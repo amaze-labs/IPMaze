@@ -1,11 +1,11 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { Plus, RadioTower } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { ApplianceOverview, OverviewPort, PanelLayout } from "@/api/schemas";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { isCopper, peerAddress, peerAddressText, peerLabel, portSpec } from "@/lib/appliances";
-import { portShape, resolvePanel, type Cell } from "@/lib/panelLayout";
+import { portShape, resolvePanel, type Cell, type HoleCell } from "@/lib/panelLayout";
 import { cn } from "@/lib/utils";
 
 type GridTrack = { kind: "copper" | "cage" | "cell" | "gap" } | { kind: "handle"; block: number; after: number };
@@ -22,6 +22,10 @@ type GridTrack = { kind: "copper" | "cage" | "cell" | "gap" } | { kind: "handle"
  * to the selection (shift / cmd / ctrl), for picking a bond's members. `sm` is the card thumbnail, no text, no tooltip.
  * `onSplit` (the layout editor) puts a "+" between the columns of a block
  * that splits it there.
+ *
+ * A block's holes (#511) are drawn as empty places, so the ports around them
+ * keep theirs; in the editor `onSelectHole` makes them clickable. `onMove`
+ * (the editor, #512) lets a port be dragged onto another one.
  */
 export function FrontPanel({
   appliance,
@@ -31,6 +35,11 @@ export function FrontPanel({
   onSelect,
   onSplit,
   newIds,
+  onSelectHole,
+  selectedHole,
+  onMove,
+  canMove,
+  canDrop,
 }: {
   appliance: Pick<ApplianceOverview, "kind" | "ports" | "bonds" | "panel_layout">;
   /** A draft to draw instead of the saved layout (the editor's preview). */
@@ -42,11 +51,23 @@ export function FrontPanel({
   onSplit?: (block: number, afterNumber: number) => void;
   /** Ports the layout editor's draft creates on save: drawn dashed. */
   newIds?: ReadonlySet<string>;
+  /** The editor: a click on an empty place (#511). */
+  onSelectHole?: (number: number) => void;
+  selectedHole?: number | null;
+  /** The editor: a port dropped on another one takes its place (#512). */
+  onMove?: (fromId: string, toId: string) => void;
+  canMove?: (port: OverviewPort) => boolean;
+  /** Where a dragged port may land (default: where one may be dragged from). */
+  canDrop?: (port: OverviewPort) => boolean;
 }) {
   const { t } = useTranslation(["appliances", "common"]);
   const lg = size === "lg";
   const panel = resolvePanel(appliance.ports, layout !== undefined ? layout : appliance.panel_layout);
   const bondName = new Map(appliance.bonds.map((b) => [b.id, b.name]));
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  const movable = (p: OverviewPort) => !!onMove && (canMove ? canMove(p) : true);
+  const droppable = (p: OverviewPort) => !!onMove && (canDrop ? canDrop(p) : movable(p));
 
   // Interleave the editor's split handles between the columns of a block
   // that a range can split: one row, or two rows numbered by column (1 over
@@ -55,6 +76,7 @@ export function FrontPanel({
   const gridCol: number[] = []; // logical column (1-based) → grid column (1-based)
   const lastNumber = new Map<number, number>(); // logical column → its highest port
   for (const c of panel.cells) lastNumber.set(c.col, Math.max(lastNumber.get(c.col) ?? -1, c.port.number));
+  for (const h of panel.holes) lastNumber.set(h.col, Math.max(lastNumber.get(h.col) ?? -1, h.number));
   const handleAfter = new Map<number, number>(); // logical column → block index
   if (onSplit) {
     for (const { group, cols } of panel.groups) {
@@ -108,7 +130,9 @@ export function FrontPanel({
       p.role === "wan"
         ? cn("ring-inset ring-danger", lg ? "ring-2" : "ring-[1.5px]")
         : state === "free" && "ring-1 ring-inset ring-foreground/15",
-      selectedIds?.has(p.id) && "outline-2 outline-offset-2 outline-primary"
+      selectedIds?.has(p.id) && "outline-2 outline-offset-2 outline-primary",
+      dragId === p.id && "opacity-40",
+      overId === p.id && dragId !== p.id && "outline-2 outline-offset-2 outline-link"
     );
     const marks = (
       <>
@@ -177,6 +201,31 @@ export function FrontPanel({
           "aria-label": label,
           "aria-pressed": !!selectedIds?.has(p.id),
           style: place(c),
+          ...(onMove && {
+            draggable: movable(p),
+            onDragStart: (e) => {
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", p.id);
+              setDragId(p.id);
+            },
+            onDragEnd: () => {
+              setDragId(null);
+              setOverId(null);
+            },
+            onDragOver: (e) => {
+              if (!dragId || !droppable(p)) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "move";
+              if (overId !== p.id) setOverId(p.id);
+            },
+            onDragLeave: () => setOverId((o) => (o === p.id ? null : o)),
+            onDrop: (e) => {
+              e.preventDefault();
+              if (dragId && dragId !== p.id && droppable(p)) onMove(dragId, p.id);
+              setDragId(null);
+              setOverId(null);
+            },
+          }),
           onClick: (e) => onSelect?.(p, e.shiftKey || e.metaKey || e.ctrlKey),
           onKeyDown: (e) => {
             if (e.key === "Enter" || e.key === " ") {
@@ -188,6 +237,34 @@ export function FrontPanel({
       >
         {marks}
       </Tooltip>
+    );
+  };
+
+  // An empty place a block keeps for a removed port (#511).
+  const hole = (h: HoleCell) => {
+    const style: CSSProperties = { gridColumn: gridCol[h.col], gridRow: h.row };
+    const cls = cn(
+      "flex items-center justify-center border border-dashed border-foreground/15 font-mono tabular-nums text-default-300",
+      lg ? "h-7 rounded-[6px] text-[10.5px]" : "h-3 rounded-[3px]"
+    );
+    if (!lg || !onSelectHole) return <span key={`hole-${h.number}`} aria-hidden className={cls} style={style} />;
+    return (
+      <button
+        key={`hole-${h.number}`}
+        type="button"
+        aria-label={t("panel.aria.hole", { n: h.number })}
+        aria-pressed={selectedHole === h.number}
+        title={t("panel.aria.hole", { n: h.number })}
+        onClick={() => onSelectHole(h.number)}
+        className={cn(
+          cls,
+          "cursor-pointer hover:border-foreground/30 focus-visible:outline-2 focus-visible:outline-primary",
+          selectedHole === h.number && "outline-2 outline-offset-2 outline-primary"
+        )}
+        style={style}
+      >
+        {h.number}
+      </button>
     );
   };
 
@@ -207,6 +284,7 @@ export function FrontPanel({
         style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${panel.rows}, auto)`, justifyContent: "start" }}
       >
         {panel.cells.map(cell)}
+        {panel.holes.map(hole)}
         {grid.map((g, i) =>
           g.kind === "handle" ? (
             <button

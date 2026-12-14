@@ -974,6 +974,7 @@ export const PORT_MEDIA = [
   "QSFP28",
   "LTE",
   "5G",
+  "USB",
 ] as const;
 export type PortMedia = (typeof PORT_MEDIA)[number];
 
@@ -996,6 +997,8 @@ const PORT_MEDIA_SPEEDS: Record<PortMedia, readonly PortSpeed[]> = {
   QSFP28: ["40G", "100G"],
   LTE: [],
   "5G": [],
+  // A USB port (#513): no line speed, no PoE, any role.
+  USB: [],
 };
 
 /** The speed a media is picked at, until the user says otherwise. UI only:
@@ -1009,6 +1012,7 @@ export const PORT_MEDIA_TYPICAL_SPEED: Record<PortMedia, PortSpeed | ""> = {
   QSFP28: "100G",
   LTE: "",
   "5G": "",
+  USB: "",
 };
 
 /** The speeds a port on this media can have; every speed while the media is
@@ -1040,6 +1044,9 @@ export const PanelBlockSchema = z.object({
   // A one-row block in a two-row panel: top, middle or bottom.
   align: z.enum(["top", "middle", "bottom"]).nullable(),
   gap_after: z.boolean(),
+  // Numbers inside first..last with no port (#511): an empty place on the
+  // panel. A layout saved before them has none.
+  holes: z.array(z.number().int()).default([]),
 });
 export type PanelBlock = z.infer<typeof PanelBlockSchema>;
 export const PanelLayoutSchema = z.object({ blocks: z.array(PanelBlockSchema) });
@@ -1268,6 +1275,8 @@ export const AppliancePanelUpdateSchema = z.object({
   range_defaults: z
     .array(AppliancePortDefaultsSchema.extend({ first: z.number().int(), last: z.number().int() }))
     .optional(),
+  // The final number of every port the editor moved (#512), applied first.
+  port_numbers: z.array(z.object({ port_id: z.string().uuid(), number: z.number().int() })).optional(),
 });
 export type AppliancePanelUpdate = z.infer<typeof AppliancePanelUpdateSchema>;
 

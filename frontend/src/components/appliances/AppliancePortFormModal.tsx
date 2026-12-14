@@ -290,7 +290,7 @@ export function AppliancePortFormModal({
                       name="speed"
                       render={({ field }) => (
                         <SelectInput
-                          isDisabled={cellular && !field.value}
+                          isDisabled={speedOptions.length === 0 && !field.value}
                           aria-label={t("portForm.speed")}
                           value={field.value || null}
                           onChange={(k) => field.onChange(k == null ? "" : String(k))}

@@ -10,7 +10,9 @@
       "range": "Blocco {{n}}: le porte vanno da 0 a 65535.",
       "reversed": "Blocco {{n}}: la prima porta viene dopo l'ultima.",
       "overlap": "I blocchi {{a}} e {{b}} coprono la stessa porta.",
-      "max": "Un pannello frontale ha al massimo {{max}} porte."
+      "max": "Un pannello frontale ha al massimo {{max}} porte.",
+      "allHoles": "Il blocco {{n}} è solo posti vuoti: rimuovi il blocco.",
+      "movedOut": "La porta {{n}} è stata spostata fuori da ogni blocco."
     },
     "presets": {
       "default": {
@@ -45,8 +47,9 @@
     "preview": "Anteprima",
     "emptyPreview": "Ancora nessuna porta. Scegli quante e da dove partire qui sotto, oppure aggiungi un blocco: il suo intervallo diventa le porte.",
     "scroll": "scorri →",
-    "deletedOnSave": "Fuori da ogni blocco, eliminate al salvataggio: <mono>{{ranges}}</mono>.",
+    "deletedOnSave": "Rimosse o fuori da ogni blocco, eliminate al salvataggio: <mono>{{ranges}}</mono>.",
     "dashedNew": "Le porte tratteggiate sono nuove: vengono create al salvataggio.",
+    "editHint": "Clicca una porta per spostarla o rimuoverla, oppure trascinala su un'altra.",
     "splitHint": "Punta tra due colonne e clicca + per iniziare lì un nuovo blocco.",
     "startFrom": "Parti da",
     "clientPorts": "Porte client",
@@ -83,8 +86,19 @@
       "title_one": "Eliminare {{count}} porta?",
       "title_many": "Eliminare {{count}} porte?",
       "title_other": "Eliminare {{count}} porte?",
-      "body": "Fuori da ogni blocco, quindi questo salvataggio elimina <mono>{{ranges}}</mono>.",
+      "body": "Rimosse o fuori da ogni blocco, quindi questo salvataggio elimina <mono>{{ranges}}</mono>.",
       "ok": "Salva ed elimina"
+    },
+    "selection": {
+      "left": "Sposta a sinistra",
+      "right": "Sposta a destra",
+      "remove": "Rimuovi porta",
+      "restore": "Ripristina porta",
+      "hole": "Posto vuoto {{n}}",
+      "cantRemove": "Non si può rimuovere: {{why}}.",
+      "cabled": "è cablata",
+      "bonded": "è in un bond",
+      "uplink": "è su una linea Internet"
     }
   },
   "kind": {
@@ -118,7 +132,8 @@
       "new": "{{spec}}: nuova, creata al salvataggio",
       "connected": "{{spec}}: collegata a {{peer}}",
       "connectedAddr": "{{spec}}: collegata a {{peer}}, {{addr}}",
-      "free": "{{spec}}: libera"
+      "free": "{{spec}}: libera",
+      "hole": "Posto vuoto {{n}}"
     },
     "noPorts": "Nessuna porta registrata.",
     "splitAfter": "Dividi il blocco dopo la porta {{n}}",

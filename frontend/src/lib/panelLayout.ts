@@ -23,6 +23,8 @@ export interface Group<P extends Port = Port> {
   /** Index of the saved block it comes from; null for the default drawing
    *  and for the ports no block covers. */
   block: number | null;
+  /** Its empty places (#511): hole numbers with no port, drawn in place. */
+  holes: number[];
 }
 
 export type Track = "copper" | "cage" | "cell" | "gap";
@@ -39,10 +41,19 @@ export interface Cell<P extends Port = Port> {
   span: boolean;
 }
 
+/** An empty place a block keeps for a removed port (#511). */
+export interface HoleCell {
+  number: number;
+  block: number;
+  col: number;
+  row: number;
+}
+
 export interface ResolvedPanel<P extends Port = Port> {
   rows: 1 | 2;
   tracks: Track[];
   cells: Cell<P>[];
+  holes: HoleCell[];
   /** Per group, the grid columns it fills (for the editor's split handles). */
   groups: { group: Group<P>; cols: number[] }[];
   /** Ports no saved block covers (always drawn, after the last block). */
@@ -68,11 +79,12 @@ function defaultGroups<P extends Port>(ports: P[]): Group<P>[] {
     align: rows === 2 ? "middle" : null,
     gapAfter: true,
     block: null,
+    holes: [],
   }));
-  if (copper.length) out.push({ ports: copper, rows, order: "columns", align: null, gapAfter: true, block: null });
+  if (copper.length) out.push({ ports: copper, rows, order: "columns", align: null, gapAfter: true, block: null, holes: [] });
   if (cages.length)
-    out.push({ ports: cages, rows: rows === 2 && cages.length > 1 ? 2 : 1, order: "columns", align: null, gapAfter: true, block: null });
-  if (cells.length) out.push({ ports: cells, rows: 1, order: "columns", align: rows === 2 ? "middle" : null, gapAfter: true, block: null });
+    out.push({ ports: cages, rows: rows === 2 && cages.length > 1 ? 2 : 1, order: "columns", align: null, gapAfter: true, block: null, holes: [] });
+  if (cells.length) out.push({ ports: cells, rows: 1, order: "columns", align: rows === 2 ? "middle" : null, gapAfter: true, block: null, holes: [] });
   return out;
 }
 
@@ -82,13 +94,16 @@ function groupsFor<P extends Port>(ports: P[], layout: PanelLayout | null | unde
   const groups = layout.blocks.map((b, block) => {
     const inBlock = ports.filter((p) => p.number >= b.first && p.number <= b.last && !placed.has(p.id)).sort(byNumber);
     inBlock.forEach((p) => placed.add(p.id));
-    return { ports: inBlock, rows: b.rows, order: b.order, align: b.align, gapAfter: b.gap_after, block } as Group<P>;
+    // A port still on a hole (the plain layout update only draws) is drawn.
+    const taken = new Set(inBlock.map((p) => p.number));
+    const holes = (b.holes ?? []).filter((n) => n >= b.first && n <= b.last && !taken.has(n));
+    return { ports: inBlock, rows: b.rows, order: b.order, align: b.align, gapAfter: b.gap_after, block, holes } as Group<P>;
   });
   const unplaced = ports.filter((p) => !placed.has(p.id)).sort(byNumber);
   // Never hide a port: whatever no block covers is drawn after the last one.
   if (unplaced.length) {
     const rows = groups.some((g) => g.rows === 2) && unplaced.length > 1 ? 2 : 1;
-    groups.push({ ports: unplaced, rows, order: "columns", align: null, gapAfter: true, block: null });
+    groups.push({ ports: unplaced, rows, order: "columns", align: null, gapAfter: true, block: null, holes: [] });
   }
   return { groups, unplaced };
 }
@@ -99,15 +114,20 @@ export function resolvePanel<P extends Port>(ports: P[], layout: PanelLayout | n
   const rows: 1 | 2 = shown.some((g) => g.rows === 2) ? 2 : 1;
   const tracks: Track[] = [];
   const cells: Cell<P>[] = [];
+  const holes: HoleCell[] = [];
   const out: ResolvedPanel<P>["groups"] = [];
 
   shown.forEach((g, gi) => {
-    const n = g.ports.length;
+    // The block's places in number order: its ports and its holes.
+    const items: (P | number)[] = [...g.ports, ...g.holes].sort(
+      (x, y) => (typeof x === "number" ? x : x.number) - (typeof y === "number" ? y : y.number)
+    );
+    const n = items.length;
     const cols = g.rows === 2 ? Math.ceil(n / 2) : n;
     const start = tracks.length; // 0-based index of this group's first column
     // a column is as wide as its widest port: a pill, else a cage, else copper
     const colKind = Array.from({ length: cols }, (): Track => "copper");
-    g.ports.forEach((port, i) => {
+    items.forEach((item, i) => {
       let c: number, r: number, span = false;
       if (g.rows === 2) {
         [c, r] = g.order === "rows" ? [i % cols, Math.floor(i / cols)] : [Math.floor(i / 2), i % 2];
@@ -120,15 +140,19 @@ export function resolvePanel<P extends Port>(ports: P[], layout: PanelLayout | n
         else if (rows === 2 && g.align === "middle") [r, span] = [1, true];
         else r = 1;
       }
-      const shape = portShape(port);
+      if (typeof item === "number") {
+        holes.push({ number: item, block: g.block!, col: start + c + 1, row: r });
+        return;
+      }
+      const shape = portShape(item);
       if (shape === "cell" || (shape === "cage" && colKind[c] === "copper")) colKind[c] = shape;
-      cells.push({ port, col: start + c + 1, row: r, span });
+      cells.push({ port: item, col: start + c + 1, row: r, span });
     });
     colKind.forEach((k) => tracks.push(k));
     out.push({ group: g, cols: Array.from({ length: cols }, (_, k) => start + k + 1) });
     if (g.gapAfter && gi < shown.length - 1) tracks.push("gap");
   });
-  return { rows, tracks, cells, groups: out, unplaced };
+  return { rows, tracks, cells, holes, groups: out, unplaced };
 }
 
 // ---- Editor helpers --------------------------------------------------
@@ -140,6 +164,7 @@ const block = (first: number, last: number, rows: 1 | 2, extra: Partial<PanelBlo
   order: "columns",
   align: null,
   gap_after: true,
+  holes: [],
   ...extra,
 });
 
@@ -183,7 +208,13 @@ export function presetBlocks(ports: Port[], id: PresetId): PanelBlock[] {
 export function splitBlock<B extends PanelBlock>(blocks: B[], index: number, afterNumber: number): B[] {
   const b = blocks[index];
   if (!b || afterNumber < b.first || afterNumber >= b.last) return blocks;
-  return [...blocks.slice(0, index), { ...b, last: afterNumber, gap_after: true }, { ...b, first: afterNumber + 1 }, ...blocks.slice(index + 1)];
+  const holes = b.holes ?? [];
+  return [
+    ...blocks.slice(0, index),
+    { ...b, last: afterNumber, gap_after: true, holes: holes.filter((n) => n <= afterNumber) },
+    { ...b, first: afterNumber + 1, holes: holes.filter((n) => n > afterNumber) },
+    ...blocks.slice(index + 1),
+  ];
 }
 
 /** The most ports a saved panel may hold (`models.PANEL_PORTS_MAX`). */
@@ -196,6 +227,8 @@ export function layoutProblem(blocks: PanelBlock[]): string | null {
     if (!Number.isInteger(b.first) || !Number.isInteger(b.last)) return i18n.t("appliances:layout.problem.whole", { n: i + 1 });
     if (b.first < 0 || b.last > 65535) return i18n.t("appliances:layout.problem.range", { n: i + 1 });
     if (b.first > b.last) return i18n.t("appliances:layout.problem.reversed", { n: i + 1 });
+    const holes = new Set((b.holes ?? []).filter((n) => n >= b.first && n <= b.last));
+    if (holes.size === b.last - b.first + 1) return i18n.t("appliances:layout.problem.allHoles", { n: i + 1 });
   }
   const spans = blocks.map((b, i) => ({ ...b, i })).sort((a, b) => a.first - b.first);
   for (let k = 1; k < spans.length; k++) {
@@ -203,7 +236,7 @@ export function layoutProblem(blocks: PanelBlock[]): string | null {
       return i18n.t("appliances:layout.problem.overlap", { a: spans[k - 1].i + 1, b: spans[k].i + 1 });
   }
   // Disjoint by now, so the lengths add up to the ports the panel holds.
-  if (blocks.reduce((n, b) => n + b.last - b.first + 1, 0) > PANEL_PORTS_MAX)
+  if (blocks.reduce((n, b) => n + b.last - b.first + 1 - (b.holes?.length ?? 0), 0) > PANEL_PORTS_MAX)
     return i18n.t("appliances:layout.problem.max", { max: PANEL_PORTS_MAX });
   return null;
 }
@@ -213,7 +246,7 @@ export interface PanelPlan<P extends Port> {
   kept: P[];
   /** Numbers inside a block with no port yet: created on save. */
   added: number[];
-  /** Ports outside every block: deleted on save. */
+  /** Ports outside every block, or on a hole: deleted on save. */
   removed: P[];
 }
 
@@ -221,13 +254,31 @@ export interface PanelPlan<P extends Port> {
  *  PUT /api/appliances/{id}/panel (#177). An AP's uplink is never touched.
  *  Only for a valid draft (`layoutProblem` null). */
 export function panelPlan<P extends Port>(ports: P[], blocks: PanelBlock[], kind: ApplianceKind): PanelPlan<P> {
-  const inBlock = (n: number) => blocks.some((b) => n >= b.first && n <= b.last);
+  const inBlock = (n: number) => blocks.some((b) => n >= b.first && n <= b.last && !(b.holes ?? []).includes(n));
   const intrinsic = (p: P) => isIntrinsicUplink(p, kind);
   const kept = ports.filter((p) => intrinsic(p) || inBlock(p.number)).sort(byNumber);
   const removed = ports.filter((p) => !intrinsic(p) && !inBlock(p.number)).sort(byNumber);
   const have = new Set(ports.map((p) => p.number));
   const added: number[] = [];
   for (const b of [...blocks].sort((x, y) => x.first - y.first))
-    for (let n = b.first; n <= b.last; n++) if (!have.has(n) && !(kind === "ap" && n === 0)) added.push(n);
+    for (let n = b.first; n <= b.last; n++)
+      if (!have.has(n) && !(b.holes ?? []).includes(n) && !(kind === "ap" && n === 0)) added.push(n);
   return { kept, added, removed };
+}
+
+/** Drag `fromId` onto `toId` in `line` (the panel's ports in number order,
+ *  #512): it takes that place and the ports in between shift by one, like a
+ *  sortable list. The numbers themselves stay (holes stay put): what comes
+ *  back is the number each port of the line ends up on. */
+export function moveInLine<P extends Port>(line: P[], fromId: string, toId: string): Map<string, number> {
+  const slots = line.map((p) => p.number).sort((x, y) => x - y);
+  const order = [...line].sort(byNumber);
+  const from = order.findIndex((p) => p.id === fromId);
+  const to = order.findIndex((p) => p.id === toId);
+  const out = new Map<string, number>();
+  if (from < 0 || to < 0 || from === to) return out;
+  const [moved] = order.splice(from, 1);
+  order.splice(to, 0, moved);
+  order.forEach((p, i) => out.set(p.id, slots[i]));
+  return out;
 }

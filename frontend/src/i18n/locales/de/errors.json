@@ -403,5 +403,11 @@
   "import_route_member_other_overlay": "{{label}}: Router-Mitglied '{{ref}}' gehört zu einem anderen overlay",
   "value_not_storable": "Ein Wert lässt sich nicht speichern: Entferne Steuerzeichen (wie NUL) und halte die Textlänge ein.",
   "import_duplicate_subnet": "{{label}}: Subnetz {{subnet}} steht zweimal im Dokument",
-  "field_not_nullable": "{{field}} darf nicht null sein: lass das Feld weg, um den aktuellen Wert zu behalten"
+  "field_not_nullable": "{{field}} darf nicht null sein: lass das Feld weg, um den aktuellen Wert zu behalten",
+  "panel_hole_outside_block": "Der leere Platz {{number}} liegt außerhalb seines Blocks {{first}}–{{last}}",
+  "panel_block_all_holes": "Block {{first}}–{{last}} besteht nur aus leeren Plätzen: entferne stattdessen den Block",
+  "panel_port_moved_twice": "Ein Port bekommt zwei Nummern",
+  "panel_port_numbers_collide": "Zwei Ports kämen auf die Nummer {{number}}",
+  "panel_port_move_outside_layout": "Port {{number}} liegt in keinem Block des Layouts",
+  "panel_hole_port_connected": "Port {{number}} ist verbunden (ein Kabel, ein Bond oder ein Uplink): trenne ihn, bevor du ihn entfernst"
 }

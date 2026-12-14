@@ -10,7 +10,9 @@
       "range": "Bloco {{n}}: as portas vão de 0 a 65535.",
       "reversed": "Bloco {{n}}: a primeira porta vem depois da última.",
       "overlap": "Os blocos {{a}} e {{b}} cobrem a mesma porta.",
-      "max": "Um painel frontal comporta no máximo {{max}} portas."
+      "max": "Um painel frontal comporta no máximo {{max}} portas.",
+      "allHoles": "O bloco {{n}} só tem lugares vazios: remova o bloco.",
+      "movedOut": "A porta {{n}} foi movida para fora de todos os blocos."
     },
     "presets": {
       "default": {
@@ -45,8 +47,9 @@
     "preview": "Prévia",
     "emptyPreview": "Nenhuma porta ainda. Escolha quantas e um ponto de partida abaixo, ou adicione um bloco: o intervalo dele vira as portas.",
     "scroll": "role →",
-    "deletedOnSave": "Fora de qualquer bloco, excluídas ao salvar: <mono>{{ranges}}</mono>.",
+    "deletedOnSave": "Removidas ou fora de todos os blocos, excluídas ao salvar: <mono>{{ranges}}</mono>.",
     "dashedNew": "As portas tracejadas são novas: elas são criadas ao salvar.",
+    "editHint": "Clique em uma porta para movê-la ou removê-la, ou arraste-a sobre outra.",
     "splitHint": "Aponte entre duas colunas e clique em + para começar um novo bloco ali.",
     "startFrom": "Começar de",
     "clientPorts": "Portas de cliente",
@@ -83,8 +86,19 @@
       "title_one": "Excluir {{count}} porta?",
       "title_many": "Excluir {{count}} portas?",
       "title_other": "Excluir {{count}} portas?",
-      "body": "Fora de todos os blocos, então salvar exclui <mono>{{ranges}}</mono>.",
+      "body": "Removidas ou fora de todos os blocos, então salvar exclui <mono>{{ranges}}</mono>.",
       "ok": "Salvar e excluir"
+    },
+    "selection": {
+      "left": "Mover para a esquerda",
+      "right": "Mover para a direita",
+      "remove": "Remover porta",
+      "restore": "Restaurar porta",
+      "hole": "Lugar vazio {{n}}",
+      "cantRemove": "Não dá para remover: {{why}}.",
+      "cabled": "está cabeada",
+      "bonded": "está em um bond",
+      "uplink": "está em uma linha de Internet"
     }
   },
   "kind": {
@@ -118,7 +132,8 @@
       "new": "{{spec}}: nova, criada ao salvar",
       "connected": "{{spec}}: conectada a {{peer}}",
       "connectedAddr": "{{spec}}: conectada a {{peer}}, {{addr}}",
-      "free": "{{spec}}: livre"
+      "free": "{{spec}}: livre",
+      "hole": "Lugar vazio {{n}}"
     },
     "noPorts": "Nenhuma porta registrada.",
     "splitAfter": "Dividir o bloco depois da porta {{n}}",

@@ -248,6 +248,14 @@ def _port_is_linked(
     return session.exec(stmt).first() is not None
 
 
+def _port_is_connected(session: Session, port: AppliancePort) -> bool:
+    """Cabled (either end), a bond member, or carrying an Internet uplink:
+    what makes a port impossible to remove alone (#511)."""
+    if port.bond_id is not None or _port_is_linked(session, port.id):
+        return True
+    return session.exec(select(Uplink).where(Uplink.port_id == port.id)).first() is not None
+
+
 def _interface_is_linked(session: Session, interface_id: UUID) -> bool:
     """True if `interface_id` is cabled by EITHER an appliance link (as the
     host peer) OR a host-to-host link. The "cabled at most once" rule spans
@@ -690,21 +698,50 @@ def update_panel(
     require_write(ctx)
     a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     layout = payload.panel_layout
+    ports = _ports_for_appliance(session, a.id)
+
+    # Renumbering first (#512): everything after goes by the FINAL numbers.
+    by_id = {p.id: p for p in ports}
+    final = {p.id: p.number for p in ports}
+    for move in payload.port_numbers:
+        port = by_id.get(move.port_id)
+        if port is None:
+            raise api_error("port_not_found")
+        if _is_intrinsic_uplink(a, port) or (a.kind == "ap" and move.number == AP_UPLINK_PORT_NUMBER):
+            raise api_error("ap_uplink_fixed")
+        final[port.id] = move.number
+    seen: set[int] = set()
+    for n in final.values():
+        if n in seen:
+            raise api_error("panel_port_numbers_collide", number=n)
+        seen.add(n)
+    moved = [p for p in ports if final[p.id] != p.number]
 
     to_create: list[int] = []
     to_delete: list[AppliancePort] = []
     if layout is not None:
         wanted: set[int] = set()
+        holes: set[int] = set()
         for b in layout.blocks:
             wanted.update(range(b.first, b.last + 1))
-            if len(wanted) > PANEL_PORTS_MAX:
+            holes.update(b.holes)
+            if len(wanted) - len(holes) > PANEL_PORTS_MAX:
                 raise api_error("panel_too_many_ports", max_ports=PANEL_PORTS_MAX)
-        ports = _ports_for_appliance(session, a.id)
-        have = {p.number for p in ports}
+        # A move lands inside a block; on a hole it is removed with the hole.
+        for p in moved:
+            if final[p.id] not in wanted:
+                raise api_error("panel_port_move_outside_layout", number=final[p.id])
+        wanted -= holes
         to_delete = [
             p for p in ports
-            if p.number not in wanted and not _is_intrinsic_uplink(a, p)
+            if final[p.id] not in wanted and not _is_intrinsic_uplink(a, p)
         ]
+        # A hole removes ONE port, chosen in the editor (#511): never one that
+        # is connected. Shrinking a block still deletes behind its confirm.
+        for p in to_delete:
+            if final[p.id] in holes and _port_is_connected(session, p):
+                raise api_error("panel_hole_port_connected", number=final[p.id])
+        have = {final[p.id] for p in ports}
         to_create = sorted(
             n for n in wanted - have
             if not (a.kind == "ap" and n == AP_UPLINK_PORT_NUMBER)
@@ -713,6 +750,16 @@ def update_panel(
     for port in to_delete:
         _delete_port(session, a, port)
     # Deletes first: a cascade must not meet a row this save just added.
+    session.flush()
+    # Two steps, so a shift never meets the unique (appliance, number) halfway.
+    survivors = [p for p in moved if p not in to_delete]
+    for i, p in enumerate(survivors):
+        p.number = -(i + 1)
+        session.add(p)
+    session.flush()
+    for p in survivors:
+        p.number = final[p.id]
+        session.add(p)
     session.flush()
     for n in to_create:
         defaults = next(

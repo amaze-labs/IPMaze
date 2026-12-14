@@ -10,7 +10,9 @@
       "range": "Bloque {{n}}: los puertos van de 0 a 65535.",
       "reversed": "Bloque {{n}}: el primer puerto está después del último.",
       "overlap": "Los bloques {{a}} y {{b}} cubren el mismo puerto.",
-      "max": "Un panel frontal tiene como máximo {{max}} puertos."
+      "max": "Un panel frontal tiene como máximo {{max}} puertos.",
+      "allHoles": "El bloque {{n}} solo tiene huecos: elimina el bloque.",
+      "movedOut": "El puerto {{n}} se movió fuera de todo bloque."
     },
     "presets": {
       "default": {
@@ -45,8 +47,9 @@
     "preview": "Vista previa",
     "emptyPreview": "Aún no hay puertos. Elige cuántos y un punto de partida abajo, o añade un bloque: su rango se convierte en los puertos.",
     "scroll": "desplazar →",
-    "deletedOnSave": "Fuera de todo bloque, se eliminan al guardar: <mono>{{ranges}}</mono>.",
+    "deletedOnSave": "Quitados o fuera de todo bloque, se eliminan al guardar: <mono>{{ranges}}</mono>.",
     "dashedNew": "Los puertos discontinuos son nuevos: se crean al guardar.",
+    "editHint": "Haz clic en un puerto para moverlo o quitarlo, o arrástralo sobre otro.",
     "splitHint": "Apunta entre dos columnas y haz clic en + para empezar ahí un nuevo bloque.",
     "startFrom": "Empezar desde",
     "clientPorts": "Puertos de cliente",
@@ -83,8 +86,19 @@
       "title_one": "¿Eliminar {{count}} puerto?",
       "title_other": "¿Eliminar {{count}} puertos?",
       "title_many": "¿Eliminar {{count}} puertos?",
-      "body": "Fuera de todo bloque, así que este guardado elimina <mono>{{ranges}}</mono>.",
+      "body": "Quitados o fuera de todo bloque, así que este guardado elimina <mono>{{ranges}}</mono>.",
       "ok": "Guardar y eliminar"
+    },
+    "selection": {
+      "left": "Mover a la izquierda",
+      "right": "Mover a la derecha",
+      "remove": "Quitar puerto",
+      "restore": "Restaurar puerto",
+      "hole": "Hueco {{n}}",
+      "cantRemove": "No se puede quitar: {{why}}.",
+      "cabled": "está cableado",
+      "bonded": "está en un bond",
+      "uplink": "está en una línea de Internet"
     }
   },
   "kind": {
@@ -118,7 +132,8 @@
       "new": "{{spec}}: nuevo, se crea al guardar",
       "connected": "{{spec}}: conectado a {{peer}}",
       "connectedAddr": "{{spec}}: conectado a {{peer}}, {{addr}}",
-      "free": "{{spec}}: libre"
+      "free": "{{spec}}: libre",
+      "hole": "Hueco {{n}}"
     },
     "noPorts": "No hay puertos registrados.",
     "splitAfter": "Dividir el bloque después del puerto {{n}}",
