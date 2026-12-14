@@ -108,7 +108,7 @@ func safeURL(raw string) string {
 func getJSON(ctx context.Context, client *http.Client, u string, headers map[string]string) (any, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s: invalid request", safeURL(u))
 	}
 	for k, v := range headers {
 		req.Header.Set(k, v)
@@ -116,7 +116,12 @@ func getJSON(ctx context.Context, client *http.Client, u string, headers map[str
 	req.Header.Set("Accept", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		// A *url.Error quotes the whole URL, query included (it may carry a key).
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
+		}
+		return nil, fmt.Errorf("%s: %w", safeURL(u), err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {

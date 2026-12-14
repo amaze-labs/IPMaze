@@ -392,3 +392,14 @@ func TestCycleRereadsTheSiteAfterAFailedWrite(t *testing.T) {
 		t.Fatalf("want the site read again after the failure: %d GET %d PUT", m.gets, len(m.puts))
 	}
 }
+
+func TestSourceErrorsNeverQuoteTheQuery(t *testing.T) {
+	ln, _ := net.Listen("tcp", "127.0.0.1:0")
+	addr := ln.Addr().String()
+	ln.Close() // nothing listens: the request fails
+	_, err := getJSON(context.Background(), &http.Client{Timeout: time.Second},
+		"http://"+addr+"/state?api_key=top-secret", nil)
+	if err == nil || strings.Contains(err.Error(), "top-secret") {
+		t.Fatalf("the error must not quote the query: %v", err)
+	}
+}
