@@ -404,5 +404,6 @@
   "database_busy": "O banco de dados está ocupado com outra gravação. Tente novamente em um instante.",
   "import_route_member_other_overlay": "{{label}}: o membro roteador '{{ref}}' pertence a outro overlay",
   "value_not_storable": "Um valor não pode ser salvo: remova os caracteres de controle (como NUL) e respeite o tamanho do texto.",
-  "import_duplicate_subnet": "{{label}}: a sub-rede {{subnet}} aparece duas vezes no documento"
+  "import_duplicate_subnet": "{{label}}: a sub-rede {{subnet}} aparece duas vezes no documento",
+  "field_not_nullable": "{{field}} não pode ser null: omita-o para manter o valor atual"
 }

@@ -49,6 +49,8 @@ Rules for the FastAPI app (`backend/`). The root `CLAUDE.md` (stack, working rul
 
 - Endpoints that **create a resource** answer `201 Created` (`status_code=201` on the `@router.post`): sites, wifis, networks, interfaces, hosts, vips, clusters, labels, bonds, appliances, ports, site-vpns, links, bridges, reservations, overlays and their members and routes, tenants, convert-to-tenant, invitations, tokens. Everything else — actions (login, connect, agent report, import), edits, deletes — answers `200`, except `PUT /api/sites/{id}/public-ip` (`204`, no body). `tests/test_status_codes.py` pins the exact set from `/openapi.json`; keep it in step when adding a create.
 
+- An explicit null on a required field of an update is a 422 `field_not_nullable` (#478), never a 409 from the NOT NULL column at commit: the `*Update` model inherits `RefusesNull` and lists those fields in `NOT_NULL`; omitting the field keeps the stored value. `tests/test_null_on_required.py` derives the set from the tables. A route that gives null a meaning of its own (a site's `color`, `hide_personal_workspace` on the user: "leave it") keeps that field out, listed in the test's `_NULL_MEANS_LEAVE_IT`.
+
 ## Output discipline
 
 - **No exported UUIDs**: `/api/export` serializes resources with local `_ref` strings (`s_0`, `n_3`, ...). The importer maps them to fresh UUIDs in the caller's CURRENT scope (`owner_fields(ctx)`: personal, or the active workspace — admins only there). Any `id`/`user_id`/`created_at` field in the import payload is silently dropped (`extra="ignore"`).

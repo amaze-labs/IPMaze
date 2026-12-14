@@ -72,6 +72,7 @@
   "emoji_too_long": "Emoji must be at most {{max_chars}} characters",
   "enum": "Should be {{expected}}",
   "extra_forbidden": "Extra inputs are not permitted",
+  "field_not_nullable": "{{field}} can't be null: leave it out to keep the current value",
   "float_parsing": "Input should be a valid number",
   "float_type": "Input should be a valid number",
   "gateway_outside_subnet": "Gateway must be within the subnet",
