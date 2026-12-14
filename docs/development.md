@@ -121,17 +121,18 @@ and the type decides the next version: `feat:` raises the minor number,
 patch. Pull request titles are checked for the same format.
 
 **Every push to `main` is a release** (`.github/workflows/release.yml`): the
-version is computed from the commits since the last tag, and the three images
+version is computed from the commits since the last tag, and the four images
 are published to GHCR under that version and `latest`:
 
 ```
 ghcr.io/amaze-labs/ipmaze
 ghcr.io/amaze-labs/ipmaze-speedtest
+ghcr.io/amaze-labs/ipmaze-position
 ghcr.io/amaze-labs/ipmaze-mazedns
 ```
 
 An image whose files didn't change is retagged rather than rebuilt, so all
-three always share a version. The git tag (`1.2.3`, no `v`) is pushed last,
+four always share a version. The git tag (`1.2.3`, no `v`) is pushed last,
 once every image is out.
 The GitHub Release that follows lists the commits and the images, and
 carries the CycloneDX SBOMs of the API's Python dependencies and of the web
