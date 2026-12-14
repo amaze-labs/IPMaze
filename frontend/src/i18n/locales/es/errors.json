@@ -404,5 +404,6 @@
   "database_busy": "La base de datos está ocupada con otra escritura. Inténtalo de nuevo en un momento.",
   "import_route_member_other_overlay": "{{label}}: el miembro router '{{ref}}' pertenece a otro overlay",
   "value_not_storable": "Un valor no se puede guardar: quita los caracteres de control (como NUL) y respeta la longitud del texto.",
-  "import_duplicate_subnet": "{{label}}: la subred {{subnet}} aparece dos veces en el documento"
+  "import_duplicate_subnet": "{{label}}: la subred {{subnet}} aparece dos veces en el documento",
+  "field_not_nullable": "{{field}} no puede ser null: omítelo para conservar el valor actual"
 }

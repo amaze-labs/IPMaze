@@ -2,7 +2,7 @@ import base64 as _base64
 import binascii
 import hashlib
 import os
-from typing import Annotated, Any, Optional, List
+from typing import Annotated, Any, ClassVar, Optional, List
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 from ipaddress import IPv4Address, IPv4Network, ip_address, ip_network
@@ -21,6 +21,7 @@ from pydantic import (
     EmailStr,
     Field as PydanticField,
     TypeAdapter,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
@@ -29,6 +30,27 @@ from api_errors import ApiError, api_error, invalid
 from db_types import UtcDateTime
 import schema_doc
 from schema_doc import SchemaDoc, enum_of
+
+
+class RefusesNull:
+    """Mixin for an update model (#478): an explicit null on a field whose
+    column is NOT NULL is a 422 `field_not_nullable` naming the field —
+    before, the commit refused it and the caller got a 409
+    `integrity_violation` about its own input. Omitting the field still
+    keeps the stored value (a before-validator never runs on a default).
+    A route that gives null a meaning of its own (a site's `color`: "leave
+    it") keeps the field out of `NOT_NULL`. `tests/test_null_on_required.py`
+    derives the set from the tables, so a new required field can't be
+    forgotten."""
+
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset()
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _refuse_null_on_required(cls, value: Any, info: ValidationInfo) -> Any:
+        if value is None and info.field_name in cls.NOT_NULL:
+            raise invalid("field_not_nullable", field=info.field_name)
+        return value
 
 
 # =====================================================================
@@ -724,7 +746,8 @@ def _username_key_on_rename(_mapper, _conn, user: "User") -> None:
         user.username_key = username_key(user.username)
 
 
-class UserUpdate(SQLModel):
+class UserUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"username"})
     # Only trimmed here (before the bounds, #481): the rules
     # (`check_username`) apply in the route, and only to a NEW name — a
     # profile save that resends a name stored before them (#472) must not be
@@ -793,7 +816,8 @@ class TenantRead(TenantBase):
     updated_at: datetime
 
 
-class TenantUpdate(SQLModel):
+class TenantUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name"})
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
 
@@ -985,9 +1009,10 @@ class TenantTokenCreated(TenantTokenRead):
     token: str
 
 
-class TenantTokenUpdate(BaseModel):
+class TenantTokenUpdate(RefusesNull, BaseModel):
     """Partial update: rename and/or switch role (manager<->viewer). The
     token value itself is immutable — rotate by deleting + re-minting."""
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "role"})
     name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
     role: Optional[TokenRole] = None
 
@@ -1154,7 +1179,8 @@ class SiteRead(SiteBase):
     latest_speedtest: Optional["SiteSpeedtestRead"] = None
 
 
-class SiteUpdate(SQLModel):
+class SiteUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "latitude", "longitude", "speedtest_expected"})
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
     latitude: Optional[Latitude] = None
@@ -1359,7 +1385,8 @@ class WifiRead(WifiBase):
     updated_at: datetime
 
 
-class WifiUpdate(SQLModel):
+class WifiUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"ssid"})
     ssid: Optional[Ssid] = Field(default=None, max_length=SSID_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
     password: Optional[WifiPassword] = Field(default=None, max_length=WIFI_PASSWORD_STORED_MAX)
@@ -1515,7 +1542,8 @@ class NetworkRead(NetworkBase):
     updated_at: datetime
 
 
-class NetworkUpdate(SQLModel):
+class NetworkUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"subnet"})
     subnet: Optional[Ipv4Subnet] = Field(default=None, max_length=SUBNET_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
     gateway: Optional[NetworkAddress] = Field(default=None, max_length=IP_MAX)
@@ -1717,7 +1745,8 @@ class HostInterfaceOrder(BaseModel):
     interface_ids: List[UUID] = Field(max_length=1024)
 
 
-class InterfaceUpdate(SQLModel):
+class InterfaceUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"tagged", "addressing", "host_id"})
     ip: Ipv4OrBlank = Field(default=None, max_length=IP_MAX)
     mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
     name: OptionalName = Field(default=None, max_length=NAME_MAX)
@@ -1820,7 +1849,8 @@ class VipRead(VipBase):
     updated_at: datetime
 
 
-class VipUpdate(SQLModel):
+class VipUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"hostname", "ip", "network_id"})
     hostname: Optional[str] = Field(default=None, max_length=HOSTNAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
     ip: Optional[Ipv4] = Field(default=None, max_length=IP_MAX)
@@ -2020,7 +2050,8 @@ class HostRead(HostBase):
     updated_at: datetime
 
 
-class HostUpdate(SQLModel):
+class HostUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"hostname", "kind"})
     hostname: Optional[str] = Field(default=None, max_length=HOSTNAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
     kind: Optional[HostKind] = Field(default=None, max_length=10)
@@ -2096,7 +2127,8 @@ class LabelRead(LabelBase):
     updated_at: datetime
 
 
-class LabelUpdate(SQLModel):
+class LabelUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name"})
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
 
@@ -2166,7 +2198,8 @@ class ClusterRead(ClusterBase):
     updated_at: datetime
 
 
-class ClusterUpdate(SQLModel):
+class ClusterUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name"})
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
     # Member sync — semantics:
@@ -2256,7 +2289,8 @@ class SiteVpnRead(SiteVpnBase):
     updated_at: datetime
 
 
-class SiteVpnUpdate(SQLModel):
+class SiteVpnUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"site_a_id", "site_b_id", "ip_a", "ip_b"})
     site_a_id: Optional[UUID] = None
     site_b_id: Optional[UUID] = None
     ip_a: Optional[VpnEndpoint] = Field(default=None, max_length=NAME_MAX)
@@ -2377,7 +2411,8 @@ class OverlayRead(OverlayBase):
     updated_at: datetime
 
 
-class OverlayUpdate(SQLModel):
+class OverlayUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "provider", "topology"})
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     provider: Optional[str] = Field(default=None, max_length=32)
     topology: Optional[OverlayTopology] = Field(default=None, max_length=16)
@@ -2477,7 +2512,8 @@ class OverlayMemberRead(OverlayMemberBase):
     updated_at: datetime
 
 
-class OverlayMemberUpdate(SQLModel):
+class OverlayMemberUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "kind", "is_router", "connected"})
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     kind: Optional[OverlayMemberKind] = Field(default=None, max_length=16)
     host_id: Optional[UUID] = None
@@ -2575,7 +2611,8 @@ class OverlayRouteRead(OverlayRouteBase):
     updated_at: datetime
 
 
-class OverlayRouteUpdate(SQLModel):
+class OverlayRouteUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"subnet", "site_id", "router_member_id", "metric", "masquerade", "enabled"})
     subnet: Optional[Ipv4Subnet] = Field(default=None, max_length=SUBNET_MAX)
     name: OptionalName = Field(default=None, max_length=NAME_MAX)
     site_id: Optional[UUID] = None
@@ -2840,7 +2877,8 @@ class AppliancePortRead(AppliancePortBase):
     updated_at: datetime
 
 
-class AppliancePortUpdate(SQLModel):
+class AppliancePortUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"number", "poe", "role"})
     # The create's bounds (#431): a number outside them was stored, and the
     # appliance could no longer be read (AppliancePortRead refused it).
     number: Optional[int] = Field(default=None, ge=0, le=65535)
@@ -2947,7 +2985,8 @@ class BondRead(BaseModel):
     updated_at: datetime
 
 
-class BondUpdate(BaseModel):
+class BondUpdate(RefusesNull, BaseModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "mode"})
     name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
     mode: Optional[BondMode] = None
     # Replace semantics (like HostUpdate.label_ids): None = leave untouched,
@@ -3216,7 +3255,8 @@ class ApplianceRead(NetworkApplianceBase):
     links: List[ApplianceLinkRead] = []
 
 
-class ApplianceUpdate(SQLModel):
+class ApplianceUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "site_id"})
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     model: Optional[str] = Field(default=None, max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
@@ -3475,10 +3515,11 @@ class UserApiTokenCreate(BaseModel):
     scope: ApiTokenScope
 
 
-class UserApiTokenUpdate(BaseModel):
+class UserApiTokenUpdate(RefusesNull, BaseModel):
     """Rename and/or lower the scope (#386). Each field is optional, an
     omitted one is left as it is. The scope only goes down (`read-write` →
     `read`); raising it is a new token (#319), refused in the route."""
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "scope"})
     name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
     scope: Optional[ApiTokenScope] = None
 

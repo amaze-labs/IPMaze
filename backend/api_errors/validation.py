@@ -4,6 +4,8 @@ What the pydantic validators and the `_normalize_*` / `assert_*` helpers in
 `models.py` raise (`invalid(...)`), all 422."""
 
 ERRORS: dict[str, tuple[int | None, str]] = {
+    # ---- updates (#478) ----------------------------------------------------
+    "field_not_nullable": (422, "{field} can't be null: leave it out to keep the current value"),
     # ---- shared normalizers (MAC, IP, CIDR) --------------------------------
     "mac_invalid": (422, "Invalid MAC address format."),
     "ipv4_invalid": (422, "Must be a valid IPv4 address"),
