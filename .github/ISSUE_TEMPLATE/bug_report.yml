@@ -48,6 +48,7 @@ body:
         - Web app
         - API
         - Speedtest agent
+        - Position agent
         - MazeDNS sync
         - Documentation
         - Not sure

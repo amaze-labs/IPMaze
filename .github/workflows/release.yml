@@ -4,7 +4,7 @@
 #      .github/scripts/next-version.sh);
 #   2. run the verify-*.yml of whatever changed since that tag, and stop
 #      there if one fails (#450);
-#   3. publish ALL THREE images (API, speedtest, mazedns) as
+#   3. publish ALL FOUR images (API, speedtest, position, mazedns) as
 #      <version> and latest. Each one is rebuilt when something that ends up
 #      in it changed since the previous release, otherwise the previous
 #      release is retagged;
@@ -104,6 +104,8 @@ jobs:
                "paths": "backend frontend Dockerfile .dockerignore"},
               {"key": "speedtest", "name": "ipmaze-speedtest", "context": "integrations/speedtest",
                "paths": "integrations/speedtest"},
+              {"key": "position", "name": "ipmaze-position", "context": "integrations/position",
+               "paths": "integrations/position"},
               {"key": "mazedns", "name": "ipmaze-mazedns", "context": "integrations/mazedns",
                "paths": "integrations/mazedns"}
             ]
@@ -116,6 +118,7 @@ jobs:
                "paths": "backend docs/demo-workspace.json .github/api-contract .github/workflows/verify-backend.yml"},
               {"key": "frontend", "paths": "frontend .github/workflows/verify-frontend.yml"},
               {"key": "speedtest", "paths": "integrations/speedtest .github/workflows/verify-speedtest.yml"},
+              {"key": "position", "paths": "integrations/position .github/workflows/verify-position.yml"},
               {"key": "mazedns", "paths": "integrations/mazedns .github/workflows/verify-mazedns.yml"}
             ]
         run: |
@@ -184,6 +187,14 @@ jobs:
       contents: read
     uses: ./.github/workflows/verify-speedtest.yml
 
+  verify-position:
+    name: Verify position
+    needs: version
+    if: needs.version.outputs.skip != 'true' && contains(fromJSON(needs.version.outputs.verify || '[]'), 'position')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify-position.yml
+
   verify-mazedns:
     name: Verify mazedns
     needs: version
@@ -196,7 +207,7 @@ jobs:
   # still waits for the tests, e.g. of a demo-workspace change.
   verified:
     name: Tests passed
-    needs: [version, verify-backend, verify-frontend, verify-speedtest, verify-mazedns]
+    needs: [version, verify-backend, verify-frontend, verify-speedtest, verify-position, verify-mazedns]
     if: ${{ !cancelled() && needs.version.result == 'success' && needs.version.outputs.skip != 'true' }}
     runs-on: [self-hosted, linux, x64]
     steps:

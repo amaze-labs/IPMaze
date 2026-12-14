@@ -82,6 +82,7 @@ with an API token. None is needed: the app is complete without them.
 | Integration | What it does |
 | --- | --- |
 | [Speedtest agent](integrations/speedtest/README.md) | Measures a site's bandwidth and public IP on a schedule. |
+| [Position agent](integrations/position/README.md) | Keeps a mobile site's map position current from a GPS source (Signal K, gpsd, NMEA 0183, any JSON API). |
 | [MazeDNS](integrations/mazedns/README.md) | Publishes hosts, appliances and VIPs as local DNS records. |
 
 ## Documentation

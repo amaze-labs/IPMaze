@@ -25,7 +25,7 @@ never backported: upgrade to get it.
 ## Scope
 
 The web app and API (`ghcr.io/amaze-labs/ipmaze`) and the integration images
-(`ipmaze-speedtest`, `ipmaze-mazedns`).
+(`ipmaze-speedtest`, `ipmaze-position`, `ipmaze-mazedns`).
 
 These are deliberate and documented, not vulnerabilities:
 

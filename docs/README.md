@@ -15,6 +15,7 @@ gets it running in two commands. These guides cover the rest.
 
 The integrations each have their own guide:
 [Speedtest agent](../integrations/speedtest/README.md) ·
+[Position agent](../integrations/position/README.md) ·
 [MazeDNS](../integrations/mazedns/README.md).
 
 ## Common tasks

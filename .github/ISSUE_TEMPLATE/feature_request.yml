@@ -30,6 +30,7 @@ body:
         - Web app
         - API
         - Speedtest agent
+        - Position agent
         - MazeDNS sync
         - A new integration
         - Documentation
