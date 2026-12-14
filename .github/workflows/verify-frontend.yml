@@ -27,7 +27,9 @@ env:
 jobs:
   verify:
     name: Typecheck and build
-    runs-on: [self-hosted, linux, x64]
+    # Pull requests (fork code included, #507) on an ephemeral GitHub-hosted runner; the release's
+    # workflow_call, the schedule and workflow_dispatch only see main, on the self-hosted runners.
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted", "linux", "x64"]') }}
     defaults:
       run:
         working-directory: frontend
