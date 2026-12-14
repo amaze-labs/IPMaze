@@ -15,8 +15,6 @@ gets it running in two commands. These guides cover the rest.
 
 The integrations each have their own guide:
 [Speedtest agent](../integrations/speedtest/README.md) ·
-[Omada](../integrations/omada/README.md) ·
-[NetBird](../integrations/netbird/README.md) ·
 [MazeDNS](../integrations/mazedns/README.md).
 
 ## Common tasks

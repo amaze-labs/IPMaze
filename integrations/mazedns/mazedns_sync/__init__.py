@@ -1,6 +1,6 @@
 """IPMaze → MazeDNS one-way sync sidecar.
 
-Standalone integration (mirrors `integrations/omada/`): env-configured,
+Standalone integration: env-configured,
 token-authenticated, its own Docker image, never imported by the backend. It
 reads the hosts and appliances recorded in IPMaze and publishes each as ONE
 MazeDNS Local DNS record (`<name>.<MAZEDNS_DOMAIN>`), tagging every record it
