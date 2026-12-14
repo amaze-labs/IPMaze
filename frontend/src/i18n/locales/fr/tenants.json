@@ -119,7 +119,24 @@
     "serviceAccount": "compte de service",
     "range": "{{start}}–{{end}} sur {{total}}",
     "previousPage": "Page précédente",
-    "nextPage": "Page suivante"
+    "nextPage": "Page suivante",
+    "nothingYet": "Rien n'a encore été enregistré.",
+    "showFull": "Afficher tout le journal",
+    "allActors": "Tout le monde",
+    "clearFilters": "Effacer les filtres",
+    "eventCount_one": "{{count}} événement",
+    "eventCount_other": "{{count}} événements",
+    "detail": {
+      "when": "Quand",
+      "actorId": "ID de l'auteur",
+      "tokenId": "ID du jeton",
+      "targetId": "ID de la cible",
+      "request": "Requête",
+      "status": "Statut",
+      "ip": "Adresse IP",
+      "requestId": "ID de requête",
+      "metadata": "Métadonnées"
+    }
   },
   "invitations": {
     "title": "Invitations en attente",
