@@ -43,6 +43,8 @@ from dependencies import (
     workspace_admin_session,
 )
 from api_errors import api_error
+import rate_limit
+from logging_config import get_logger
 from rate_limit import enforce, invitation_create_limiter
 from audit import record_audit, request_fields
 
@@ -51,6 +53,8 @@ from audit import record_audit, request_fields
 # the `X-Tenant-ID` header (that header drives resource scoping elsewhere).
 # Membership / admin checks therefore go through the local helpers below,
 # NOT through `get_context` / `require_admin` (which read the header).
+log = get_logger("tenants")
+
 router = APIRouter(dependencies=[Depends(verify_jwt)])
 
 
@@ -97,9 +101,14 @@ def _require_admin(
     return membership
 
 
-def _count_admins(session: Session, tenant_id: UUID) -> int:
+def count_admins(session: Session, tenant_id: UUID) -> int:
     """Number of admin memberships in this tenant. Used by the last-admin
-    guard so a tenant can never be left with zero admins."""
+    guard so a tenant can never be left with zero admins.
+
+    The tenant row is locked first (`FOR UPDATE` on PostgreSQL; SQLite has
+    one writer anyway), so two admins leaving at once can't both count two
+    and leave none (#452): the second waits, then counts one."""
+    session.exec(select(Tenant.id).where(Tenant.id == tenant_id).with_for_update())
     return session.exec(
         select(func.count())
         .select_from(TenantMembership)
@@ -392,7 +401,15 @@ def create_invitation(
             has_account=invitee is not None,
             can_sign_up=resolution.signup_allowed,
         )
-        background.add_task(mailer.send, resolution.email, subject, body)
+        # Capped per workspace and address, per inviter and per instance
+        # (#458); over it no mail goes out and the answer is the same 201.
+        if rate_limit.mail_allowed(
+            "invitation", f"{tenant_id}:{resolution.email}",
+            sender=str(user_data["user_id"]), address=resolution.email,
+        ):
+            background.add_task(mailer.send, resolution.email, subject, body)
+        else:
+            log.warning("Invitation mail not sent: over the mail limit")
     _audit_tenant_event(
         request, session, user_data,
         action="invitation.create", tenant_id=tenant_id,
@@ -488,7 +505,7 @@ def update_member_role(
     if (
         membership.role == ROLE_ADMIN
         and payload.role != ROLE_ADMIN
-        and _count_admins(session, tenant_id) <= 1
+        and count_admins(session, tenant_id) <= 1
     ):
         raise api_error("last_admin")
 
@@ -544,7 +561,7 @@ def remove_member(
     if membership is None:
         raise api_error("member_not_found")
 
-    if membership.role == ROLE_ADMIN and _count_admins(session, tenant_id) <= 1:
+    if membership.role == ROLE_ADMIN and count_admins(session, tenant_id) <= 1:
         raise api_error("last_admin")
 
     removed_role = membership.role
@@ -655,6 +672,7 @@ def update_token(
     tenant_id: UUID,
     token_id: UUID,
     payload: TenantTokenUpdate,
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -667,9 +685,20 @@ def update_token(
     if token is None:
         raise api_error("tenant_token_not_found")
 
+    previous_role = token.role
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(token, key, value)
     session.add(token)
+    # A viewer token turned manager writes from then on: audited like its
+    # creation and revocation (#471).
+    if token.role != previous_role:
+        _audit_tenant_event(
+            request, session, user_data,
+            action="tenant_token.update", tenant_id=tenant_id,
+            target_type="tenant_token", target_id=str(token.id),
+            target_label=token.name,
+            metadata={"role": token.role, "previous_role": previous_role},
+        )
     session.commit()
     session.refresh(token)
     return token

@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { I18nProvider } from "react-aria-components";
+import { I18nProvider } from "@heroui/react";
 import { useTranslation } from "react-i18next";
 
 /**

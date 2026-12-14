@@ -146,7 +146,9 @@
       "disabled": "Verschlüsselung ausgeschaltet: Die Passwörter sind wieder im Klartext.",
       "wasReset": "Verschlüsselung zurückgesetzt: Die Passwörter sind gelöscht.",
       "wrongPassphrase": "Die aktuelle Passphrase ist falsch.",
-      "breached": "Diese Passphrase taucht in einem bekannten Datenleck auf: Wähle eine andere."
-    }
+      "breached": "Diese Passphrase taucht in einem bekannten Datenleck auf: Wähle eine andere.",
+      "undecryptable": "„{{ssid}}“ lässt sich mit dieser Passphrase nicht öffnen: Sein Passwort wurde mit einer anderen verschlüsselt. Setze es neu oder lösche dieses Wi-Fi und versuche es dann erneut."
+    },
+    "changedElsewhere": "Die Passphrase der Wi-Fi-Passwörter hat sich geändert, seit du sie entsperrt hast. Entsperre sie erneut und speichere dann."
   }
 }

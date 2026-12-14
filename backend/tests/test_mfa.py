@@ -121,7 +121,7 @@ def test_setup_needs_the_password(user_client):
     r = user_client.post(
         "/api/users/me/mfa/setup", json={"password": "not-it-not-it-not-it"}
     )
-    assert r.status_code == 401
+    assert r.status_code == 403  # signed in: never a 401 (#455)
     assert user_client.get("/api/users/me/mfa").json()["enabled"] is False
 
 
@@ -130,7 +130,7 @@ def test_enable_with_wrong_code_leaves_mfa_off(user_client):
 
     user_client.post("/api/users/me/mfa/setup", json={"password": PASSWORD})
     r = user_client.post("/api/users/me/mfa/enable", json={"code": "000000"})
-    assert r.status_code == 401
+    assert r.status_code == 403  # signed in: never a 401 (#455)
     assert user_client.get("/api/users/me/mfa").json()["enabled"] is False
 
 
@@ -171,12 +171,12 @@ def test_disable_needs_password_and_code(user_client):
     r = user_client.post(
         "/api/users/me/mfa/disable", json={"password": PASSWORD, "code": "000000"}
     )
-    assert r.status_code == 401
+    assert r.status_code == 403  # signed in: never a 401 (#455)
     r = user_client.post(
         "/api/users/me/mfa/disable",
         json={"password": "wrong-wrong-wrong-wrong", "code": _code_for(secret, 1)},
     )
-    assert r.status_code == 401
+    assert r.status_code == 403  # signed in: never a 401 (#455)
     assert user_client.get("/api/users/me/mfa").json()["enabled"] is True
     # A recovery code is fine as the second factor for turning it off.
     r = user_client.post(
@@ -191,7 +191,7 @@ def test_disable_needs_password_and_code(user_client):
 def test_regenerate_needs_a_totp_code_not_a_recovery_code(user_client):
     secret, codes = _enrol(user_client)
     r = user_client.post("/api/users/me/mfa/recovery-codes", json={"code": codes[0]})
-    assert r.status_code == 401
+    assert r.status_code == 403  # signed in: never a 401 (#455)
     r = user_client.post(
         "/api/users/me/mfa/recovery-codes", json={"code": _code_for(secret, 1)}
     )
@@ -419,4 +419,4 @@ def test_regenerating_with_a_totp_spent_concurrently_is_refused(user_client, mon
     r = user_client.post(
         "/api/users/me/mfa/recovery-codes", json={"code": _code_for(secret, 1)}
     )
-    assert r.status_code == 401, r.text
+    assert r.status_code == 403, r.text  # signed in: never a 401 (#455)

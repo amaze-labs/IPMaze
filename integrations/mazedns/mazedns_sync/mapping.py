@@ -41,6 +41,10 @@ class Desired:
     records: dict[str, Record] = field(default_factory=dict)
     # Operator-facing lines: why something was NOT published.
     skipped: list[str] = field(default_factory=list)
+    # IPMaze answered no host, no appliance and no VIP at all: an empty or
+    # restored database, a token landing in an empty scope — the reconciler
+    # deletes nothing on it (#449).
+    inventory_empty: bool = False
 
 
 def _address(ip: Optional[str]) -> Optional[tuple[str, str]]:
@@ -82,7 +86,8 @@ def build_desired(
     overlay_networks: set[str],
     vips: Iterable[dict] = (),
 ) -> Desired:
-    out = Desired()
+    vips = list(vips)
+    out = Desired(inventory_empty=not hosts and not appliances and not vips)
     candidates: list[Record] = []
 
     def add(kind: str, obj_id: str, name: str, ip: Optional[str],

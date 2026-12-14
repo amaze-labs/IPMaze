@@ -9,6 +9,8 @@
          is required to actually block the gesture. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="description" content="Lightweight IPAM for homelabs and small networks." />
+    <!-- The page background of the theme in use, set by /theme-init.js
+         and ThemeContext (#485): an opaque status bar takes this colour. -->
     <meta name="theme-color" content="#000000" />
 
     <!-- Favicons -->
@@ -19,7 +21,14 @@
     <!-- iOS -->
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- `default`, not `black-translucent` (#484): since iOS 26 the system
+         picks the clock colour itself, and with `black-translucent` the page
+         runs under the status bar, where iOS always blurs it. With `default`
+         the page starts below it, and the status bar takes the colour of the
+         sticky top bar (the page background, since that bar is frosted).
+         iOS reads this when the app is added to the Home Screen: an existing
+         install keeps the old value until it is removed and added again. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="IPMaze" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="format-detection" content="telephone=no" />

@@ -705,7 +705,7 @@ export function TenantSettingsModal({
                   )}
                   {isAdmin && (
                     <SettingsPanel id="audit">
-                      <AuditLogSection tenantId={id} />
+                      <AuditLogSection tenantId={id} tenantName={tenant.name} />
                     </SettingsPanel>
                   )}
 

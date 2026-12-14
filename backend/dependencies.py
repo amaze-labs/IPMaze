@@ -58,9 +58,17 @@ _is_sqlite = database_url.startswith("sqlite")
 # `check_same_thread` is a SQLite-only pysqlite arg; passing it to psycopg
 # would raise. Postgres instead gets `pool_pre_ping` so a stale pooled
 # connection (idle timeout, DB restart) is transparently recycled.
+# SQLite has ONE writer: a request that writes while another write is in
+# progress (an import of a few thousand rows takes seconds) waits for the
+# lock. pysqlite's default 5 s made a writer behind a long import fail
+# (#446); 30 s covers the largest import, and a wait still longer is a 503
+# `database_busy` with Retry-After (`main.py`), never a 500.
+SQLITE_BUSY_TIMEOUT_SECONDS = 30
+
 if _is_sqlite:
     engine = create_engine(
-        database_url, connect_args={"check_same_thread": False}
+        database_url,
+        connect_args={"check_same_thread": False, "timeout": SQLITE_BUSY_TIMEOUT_SECONDS},
     )
 else:
     engine = create_engine(database_url, pool_pre_ping=True)
@@ -108,9 +116,13 @@ ALGORITHM = "HS256"
 
 
 def _load_session_signing_key() -> Ed25519PrivateKey | None:
-    pem = os.getenv("SESSION_SIGNING_PRIVATE_KEY")
-    if pem is None:
+    # Empty or blank is "not set" (#470): that is how a `.env` leaves it.
+    pem = (os.getenv("SESSION_SIGNING_PRIVATE_KEY") or "").strip()
+    if not pem:
         return None
+    # A `.env` / docker `env_file` holds one line per variable: the PEM's
+    # line breaks are written there as `\n`.
+    pem = pem.replace("\\n", "\n")
     try:
         key = load_pem_private_key(pem.encode(), password=None)
     except (ValueError, TypeError):
@@ -475,6 +487,9 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 def create_access_token(data: dict) -> str:
     """Encode a JWT access token. UUID values are serialized as strings."""
     to_encode = {k: (str(v) if isinstance(v, UUID) else v) for k, v in data.items()}
+    # Every token gets its own id, so one session can be revoked on its own
+    # (#463, `RevokedSession`).
+    to_encode.setdefault("jti", secrets.token_urlsafe(16))
     expire = datetime.now(timezone.utc) + timedelta(seconds=ACCESS_TOKEN_EXPIRE_SECONDS)
     to_encode["exp"] = expire
     if _session_signing_key is not None:
@@ -540,9 +555,9 @@ def _throttle_invalid_token(request: Request) -> None:
     """Count an invalid Authorization-header credential against the
     caller's IP; raises 429 (Retry-After set) once the budget is gone.
     Lazy import for the same reason verify_jwt lazy-imports models."""
-    from rate_limit import client_ip, enforce, invalid_token_limiter
+    from rate_limit import enforce, invalid_token_limiter, rate_key
 
-    enforce(invalid_token_limiter, f"badtok:{client_ip(request)}")
+    enforce(invalid_token_limiter, f"badtok:{rate_key(request)}")
 
 
 def touch_last_used(session: Session, tok) -> None:
@@ -613,7 +628,7 @@ def verify_jwt(
     non-existent user (e.g. after the user was deleted or the DB was
     dropped)."""
     # Lazy import to keep dependencies importable before models is fully loaded.
-    from models import User
+    from models import RevokedSession, User
 
     if header_creds is not None:
         token = header_creds.credentials
@@ -667,6 +682,11 @@ def verify_jwt(
     # user row. A missing claim counts as 0 so sessions minted before the
     # claim existed stay valid until the user's first revocation.
     if payload.get("sv", 0) != user.session_version:
+        raise api_error("session_revoked")
+    # A session signed out on its own (#463). A token without a `jti` was
+    # minted before it existed and simply runs to its `exp`.
+    jti = payload.get("jti")
+    if isinstance(jti, str) and session.get(RevokedSession, jti) is not None:
         raise api_error("session_revoked")
 
     result = {"user_id": user_id, "username": username}

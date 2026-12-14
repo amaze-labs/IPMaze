@@ -354,6 +354,7 @@
   "user_not_found": "Usuário não encontrado",
   "username_exists": "O nome de usuário já existe",
   "username_taken": "Nome de usuário já em uso",
+  "username_invalid": "Um nome de usuário não pode conter @ nem caracteres de controle, nem ficar em branco",
   "uuid_parsing": "Deve ser um UUID válido",
   "uuid_type": "Deve ser um UUID válido",
   "vip_not_found": "VIP não encontrado",
@@ -398,5 +399,10 @@
   "mesh_member_address_taken": "{{ip}} é usado duas vezes na nova faixa",
   "mesh_router_peer_choice": "Informe para cada roteador um host_id ou um appliance_id, não os dois",
   "mesh_appliance_router_address": "Dê a um equipamento roteador o seu endereço na mesh (ip), sem interface",
-  "ip_used_by_overlay_member": "O IP {{ip}} já é usado por um membro desta mesh"
+  "ip_used_by_overlay_member": "O IP {{ip}} já é usado por um membro desta mesh",
+  "account_delete_last_admin": "Você é o último admin de \"{{tenant}}\": torne outro membro admin, ou exclua o espaço de trabalho, antes de excluir a conta",
+  "database_busy": "O banco de dados está ocupado com outra gravação. Tente novamente em um instante.",
+  "import_route_member_other_overlay": "{{label}}: o membro roteador '{{ref}}' pertence a outro overlay",
+  "value_not_storable": "Um valor não pode ser salvo: remova os caracteres de controle (como NUL) e respeite o tamanho do texto.",
+  "import_duplicate_subnet": "{{label}}: a sub-rede {{subnet}} aparece duas vezes no documento"
 }

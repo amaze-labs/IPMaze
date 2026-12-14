@@ -144,11 +144,22 @@ What IPMaze already does, and what is left to you.
 
 - **Rate limiting** is on by default (`RATE_LIMIT_ENABLED=true`): login at
   5/min per client address **and** 5/min per username, registration at 3/min
-  per address, the two-factor step at 5/min, and invalid API tokens at 20/min
-  per address. Over the limit the answer is `429` with `Retry-After`. A
+  per address, the two-factor step at 5/min (and, after 10 wrong codes in a
+  row, closed for 15 minutes, then 30, then an hour… up to a day, until a
+  sign-in completes — a recovery code still gets in), and invalid API
+  tokens at 20/min
+  per address. An IPv6 client counts as its whole /64, since one host owns
+  that many addresses. Over the limit the answer is `429` with `Retry-After`. A
   username over its limit is not locked out: an address that made no login
   attempt in the last minute still gets one try, and only the right password
   gets in (at most 10 such tries a minute per username).
+  Outgoing mail is capped, each purpose on its own budget so invitations
+  never use up the resets': a password reset at 3 an hour to one address
+  (past that no new link is issued, so the last one mailed stays valid),
+  an invitation at 3 an hour from one workspace to one address, 10 an hour
+  to one address from all workspaces, 20 an hour per inviter, and each
+  purpose at 100 an hour for the instance. A capped mail is
+  logged, and the request still answers as usual.
   Passwords are hashed with argon2. The counters live in memory: they reset
   on restart and are not shared between replicas, so a limit at the proxy
   (optionally with fail2ban on the access log) is still a good second layer.
@@ -169,14 +180,22 @@ What IPMaze already does, and what is left to you.
   `DOCS_ENABLED=false` to remove `/docs`, `/redoc`, `/openapi.json` and
   `/llms.txt`.
 - **Request size** is capped at 2 MB (`MAX_BODY_BYTES`), and at 32 MB for an
-  import (`MAX_IMPORT_BYTES`: a backup carries every site photo). A reverse
+  import by someone who may run it (`MAX_IMPORT_BYTES`: a backup carries every
+  site photo). A reverse
   proxy has a limit of its own — nginx's `client_max_body_size` is 1 MB by
   default — so set it to at least the import's, or restoring a backup stops
   at the proxy.
+- **Compression**: the web app's files are sent gzipped to a browser that
+  accepts it (the 2 MB entry script goes out as about 600 kB); the API's
+  answers are not compressed. A reverse proxy that compresses too sees an
+  already-encoded answer and leaves it as it is.
 
 ## PostgreSQL
 
-SQLite is the default and is enough for a homelab. To use PostgreSQL, set
+SQLite is the default and is enough for a homelab. It has one writer: while
+an import runs (seconds, for thousands of rows), the other writes wait for it,
+up to 30 s, and are answered `503` with `Retry-After` past that; reads go on.
+An instance shared by many people belongs on PostgreSQL. To use it, set
 `DATABASE_URL` in `.env`:
 
 ```bash

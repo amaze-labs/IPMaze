@@ -24,6 +24,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "import_network_ref_not_found": (422, "{label}: {field} '{ref}' does not match any network"),
     "import_overlay_ref_not_found": (422, "{label}: {field} '{ref}' does not match any overlay"),
     "import_overlay_member_ref_not_found": (422, "{label}: {field} '{ref}' does not match any overlay member"),
+    # The API's route_member_not_in_overlay, for a document (#460).
+    "import_route_member_other_overlay": (422, "{label}: router member '{ref}' belongs to another overlay"),
     "import_port_ref_not_found": (422, "{label}: {field} '{ref}' does not match any port"),
     "import_site_ref_not_found": (422, "{label}: {field} '{ref}' does not match any site"),
     "import_wifi_ref_not_found": (422, "{label}: {field} '{ref}' does not match any wifi"),
@@ -44,6 +46,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "import_bridge_chain_cycle": (422, "{label}: bridge chain would form a cycle"),
     "import_bridge_chain_too_long": (422, "{label}: bridge chain exceeds 32 hops"),
     "import_duplicate_ip_interface": (422, "Duplicate IP '{ip}' in network '{network_ref}' (interface)"),
+    "import_duplicate_subnet": (422, "{label}: subnet {subnet} is in the document twice"),
     "import_duplicate_ip_vip": (422, "Duplicate IP '{ip}' in network '{network_ref}' (vip vs interface or other vip)"),
     "import_duplicate_ip_management": (
         422,

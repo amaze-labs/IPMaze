@@ -147,7 +147,9 @@
       "disabled": "Cifrado desactivado: las contraseñas vuelven a estar en claro.",
       "wasReset": "Cifrado restablecido: las contraseñas se han borrado.",
       "wrongPassphrase": "La frase de contraseña actual es incorrecta.",
-      "breached": "Esta frase de contraseña aparece en una filtración de datos conocida: elige otra."
-    }
+      "breached": "Esta frase de contraseña aparece en una filtración de datos conocida: elige otra.",
+      "undecryptable": "\"{{ssid}}\" no se abre con esta frase de contraseña: su contraseña se cifró con otra. Vuelve a establecerla o elimina ese Wi-Fi, y reinténtalo."
+    },
+    "changedElsewhere": "La frase de contraseña de las contraseñas Wi-Fi cambió desde que las desbloqueaste. Desbloquéalas de nuevo y guarda."
   }
 }

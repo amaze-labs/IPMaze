@@ -30,7 +30,8 @@ from models import (
     TenantMembership,
     User,
 )
-from rate_limit import client_ip, enforce, invitation_token_limiter, register_limiter
+from usernames import username_taken
+from rate_limit import enforce, invitation_token_limiter, rate_key, register_limiter
 
 router = APIRouter(tags=["invitations"])
 
@@ -180,7 +181,7 @@ def lookup_link(
     session: Session = Depends(get_session),
 ):
     """Public: what an emailed link points at."""
-    enforce(invitation_token_limiter, f"invite-link:ip:{client_ip(request)}")
+    enforce(invitation_token_limiter, f"invite-link:ip:{rate_key(request)}")
     inv = _by_token(session, payload.token)
     tenant = session.get(Tenant, inv.tenant_id)
     return InvitationLinkRead(
@@ -201,7 +202,7 @@ def accept_link(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    enforce(invitation_token_limiter, f"invite-link:ip:{client_ip(request)}")
+    enforce(invitation_token_limiter, f"invite-link:ip:{rate_key(request)}")
     inv = _by_token(session, payload.token)
     bound = invitations.bound_user_id(inv)
     if bound is not None and bound != user_data["user_id"]:
@@ -218,7 +219,7 @@ def register_link(
 ) -> dict:
     """Public: create the account an invitation was sent to and join. Works
     with REGISTRATION_ENABLED=false: the link is the invitation."""
-    ip = client_ip(request)
+    ip = rate_key(request)
     enforce(invitation_token_limiter, f"invite-link:ip:{ip}")
     enforce(register_limiter, f"register:ip:{ip}")
     if auth_config.mode == "oidc":
@@ -227,7 +228,7 @@ def register_link(
     if not invitations.can_register(session, inv):
         raise api_error("invitation_cannot_register")
     assert_password_compliant(payload.password)
-    if session.exec(select(User).where(User.username == payload.username)).first():
+    if username_taken(session, payload.username):
         raise api_error("username_exists")
     user = User(
         username=payload.username,
@@ -257,7 +258,7 @@ def decline_link(
     session: Session = Depends(get_session),
 ):
     """Public: the link is the credential."""
-    enforce(invitation_token_limiter, f"invite-link:ip:{client_ip(request)}")
+    enforce(invitation_token_limiter, f"invite-link:ip:{rate_key(request)}")
     inv = _by_token(session, payload.token)
     tenant_id = inv.tenant_id
     _audit(

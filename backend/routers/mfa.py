@@ -56,12 +56,14 @@ from mfa import (
     verify_totp,
 )
 from models import MfaCodeRequest, MfaDisableRequest, MfaSetupRequest, User
+import rate_limit
 from rate_limit import (
-    client_ip,
     enforce,
     mfa_login_ip_limiter,
     mfa_login_user_limiter,
     mfa_manage_limiter,
+    rate_key,
+    too_many,
 )
 
 log = get_logger("mfa")
@@ -237,7 +239,7 @@ def mfa_enable(
         raise api_error("mfa_setup_required")
     step = verify_totp(user.mfa_secret, request.code, None)
     if step is None:
-        raise api_error("mfa_invalid_code")
+        raise api_error("mfa_invalid_code", status_code=403)
 
     user.mfa_enabled = True
     user.mfa_enabled_at = datetime.now(timezone.utc)
@@ -276,7 +278,7 @@ def mfa_disable(
         raise api_error("mfa_not_enabled")
     _require_password(user, request.password)
     if _verify_any(session, user, request.code) is None:
-        raise api_error("mfa_invalid_code")
+        raise api_error("mfa_invalid_code", status_code=403)
     user.mfa_enabled = False
     user.mfa_enabled_at = None
     user.mfa_secret = None
@@ -306,7 +308,7 @@ def mfa_regenerate_recovery_codes(
     if not user.mfa_enabled:
         raise api_error("mfa_not_enabled")
     if not _claim_totp(session, user, request.code):
-        raise api_error("mfa_invalid_code")
+        raise api_error("mfa_invalid_code", status_code=403)
     codes = _issue_recovery_codes(user)
     session.add(user)
     record_account_event(
@@ -333,13 +335,22 @@ def login_mfa(
     code (consumed), then mints the real session cookie and clears the
     challenge. A wrong code keeps the challenge so the user can retry
     within its 5-minute window; both limiters count every attempt."""
-    enforce(mfa_login_ip_limiter, f"mfa:ip:{client_ip(http_request)}")
+    enforce(mfa_login_ip_limiter, f"mfa:ip:{rate_key(http_request)}")
 
     token = http_request.cookies.get(MFA_PENDING_COOKIE)
     payload = decode_pending_token(token) if token else None
     if payload is None:
         raise api_error("mfa_challenge_expired")
     enforce(mfa_login_user_limiter, f"mfa:user:{payload['user_id']}")
+    # Ten wrong one-time codes in a row close the step for a while, longer
+    # each time (#473); checked before the code, so the right one waits too.
+    # A recovery code still goes through: at ~50 bits it can't be guessed
+    # at 5 a minute, and it is the owner's way in while someone who has
+    # the password keeps the account locked.
+    totp = looks_like_totp(request.code)
+    locked_for = rate_limit.mfa_lockout.retry_after(payload["user_id"]) if totp else None
+    if locked_for is not None:
+        raise too_many(locked_for)
 
     try:
         user = session.get(User, UUID(payload["user_id"]))
@@ -361,9 +372,16 @@ def login_mfa(
             http_request, session, action="auth.login.mfa_failed",
             actor_user_id=user.id, actor_label=user.username,
         )
+        if totp and rate_limit.mfa_lockout.failed(str(user.id)):
+            log.warning("Second-factor step locked for user_id=%s", user.id)
+            record_account_event(
+                http_request, session, action="auth.login.mfa_locked",
+                actor_user_id=user.id, actor_label=user.username,
+            )
         session.commit()
         raise api_error("mfa_invalid_code")
 
+    rate_limit.mfa_lockout.succeeded(str(user.id))
     mark_signed_in(session, user)
     record_account_event(
         http_request, session, action="auth.login.success",

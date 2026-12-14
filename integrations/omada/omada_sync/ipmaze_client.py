@@ -102,6 +102,11 @@ class IPMazeClient:
     def delete_network(self, network_id: str) -> None:
         self._request("DELETE", f"/api/networks/{network_id}")
 
+    def list_network_addresses(self, network_id: str) -> list[dict]:
+        """Every allocated address of one network, with its owner's kind
+        (host / vip / appliance / reservation / ...)."""
+        return self._request("GET", f"/api/networks/{network_id}/addresses")
+
     # ---- hosts ----
 
     def list_hosts(self, external_source: Optional[str] = None) -> list[dict]:

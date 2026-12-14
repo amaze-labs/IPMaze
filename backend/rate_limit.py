@@ -13,6 +13,7 @@ uvicorn — see FORWARDED_ALLOW_IPS in the Dockerfile.
 Disable globally with RATE_LIMIT_ENABLED=false (e.g. for load testing).
 """
 
+import ipaddress
 import math
 import os
 import threading
@@ -69,6 +70,15 @@ class RateLimiter:
                 bucket.tokens -= 1.0
                 return None
             return (1.0 - bucket.tokens) / self.refill_rate
+
+    def has_token(self, key: str) -> bool:
+        """True when a `hit` on ``key`` would be allowed now. Consumes nothing."""
+        now = time.monotonic()
+        with self._lock:
+            bucket = self._buckets.get(key)
+            if bucket is None:
+                return True
+            return bucket.tokens + (now - bucket.updated) * self.refill_rate >= 1.0
 
     def is_idle(self, key: str) -> bool:
         """True when ``key`` has made no request for a whole window (or never):
@@ -133,9 +143,131 @@ invitation_create_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 # Link lookup / accept / decline: 10/min per client IP, against token guessing.
 invitation_token_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 
+# Mail (#458): what goes OUT is capped, per purpose, so the per-route limits
+# (which count the caller) can't be multiplied into a spam relay — and one
+# purpose can't use up another's budget (a flood of invitations must never
+# stop a password reset). Each caller checks BEFORE it changes anything:
+# a reset over its budget keeps the link already sent valid.
+#   reset:      3 an hour to one address, 100 an hour for the instance;
+#   invitation: 3 an hour from one workspace to one address, 10 an hour to
+#               one address from every workspace together, 20 an hour from
+#               one inviter, 100 an hour for the instance.
+_MAIL_LIMITS = {
+    "reset": {
+        "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
+        "instance": RateLimiter(capacity=100, window_seconds=3600.0),
+    },
+    "invitation": {
+        "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
+        "address": RateLimiter(capacity=10, window_seconds=3600.0),
+        "sender": RateLimiter(capacity=20, window_seconds=3600.0),
+        "instance": RateLimiter(capacity=100, window_seconds=3600.0),
+    },
+}
+
+
+_mail_lock = threading.Lock()
+
+
+def mail_allowed(
+    purpose: str, recipient: str, sender: str | None = None, address: str | None = None
+) -> bool:
+    """Spend one mail of `purpose` for `recipient` (and the bare `address`
+    across every recipient key, and `sender`, and the instance); False when
+    any budget is over. Always True with RATE_LIMIT_ENABLED=false."""
+    if not RATE_LIMIT_ENABLED:
+        return True
+    limits = _MAIL_LIMITS[purpose]
+    spends = [(limits["recipient"], f"mail:{purpose}:to:{recipient.strip().lower()}")]
+    if address is not None:
+        spends.append((limits["address"], f"mail:{purpose}:addr:{address.strip().lower()}"))
+    if sender is not None:
+        spends.append((limits["sender"], f"mail:{purpose}:from:{sender}"))
+    spends.append((limits["instance"], f"mail:{purpose}:instance"))
+    # Every budget is checked before any is spent: a mail one of them
+    # refuses must not use up the others (a sender over its cap spending
+    # the address's budget).
+    with _mail_lock:
+        if not all(limiter.has_token(key) for limiter, key in spends):
+            return False
+        for limiter, key in spends:
+            limiter.hit(key)
+        return True
+
+
+class MfaLockout:
+    """A growing lockout of the second-factor step, per account (#473).
+
+    The per-minute limits alone let someone who has the password try about
+    7,200 codes a day, unnoticed. Here every FAILURES wrong codes in a row
+    close the step for BASE seconds, doubled each time, up to CAP; a
+    sign-in that completes starts the account over. In memory, like every
+    limiter of this module: a restart forgets it."""
+
+    FAILURES = 10
+    BASE = 15 * 60
+    CAP = 24 * 60 * 60
+
+    def __init__(self) -> None:
+        # account -> [wrong codes since the last lock, locks so far, locked until]
+        self._state: dict[str, list[float]] = {}
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _now() -> float:
+        return time.monotonic()
+
+    def retry_after(self, key: str) -> float | None:
+        """Seconds left while the account is locked out, else None."""
+        if not RATE_LIMIT_ENABLED:
+            return None
+        with self._lock:
+            st = self._state.get(key)
+            left = st[2] - self._now() if st else 0
+            return left if left > 0 else None
+
+    def failed(self, key: str) -> bool:
+        """Count a wrong code; True when it starts a lockout."""
+        if not RATE_LIMIT_ENABLED:
+            return False
+        with self._lock:
+            st = self._state.setdefault(key, [0, 0, 0.0])
+            st[0] += 1
+            if st[0] < self.FAILURES:
+                return False
+            st[0] = 0
+            st[1] += 1
+            st[2] = self._now() + min(self.CAP, self.BASE * 2 ** (st[1] - 1))
+            return True
+
+    def succeeded(self, key: str) -> None:
+        with self._lock:
+            self._state.pop(key, None)
+
+
+mfa_lockout = MfaLockout()
+
 
 def client_ip(request: Request) -> str:
+    """The client's address as seen — for logs and audit rows."""
     return request.client.host if request.client else "unknown"
+
+
+def rate_key(request: Request) -> str:
+    """The client a per-address limit counts (#457): the address for IPv4,
+    its /64 for IPv6 — one IPv6 host owns a whole /64, as many fresh
+    addresses as it likes, so a limit keyed on the full address never
+    applied. An IPv4 client on a dual stack (`::ffff:a.b.c.d`) is its IPv4."""
+    host = client_ip(request)
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return host
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.ipv4_mapped is not None:
+            return str(addr.ipv4_mapped)
+        return str(ipaddress.IPv6Network((addr, 64), strict=False))
+    return str(addr)
 
 
 def too_many(retry_after: float) -> ApiError:

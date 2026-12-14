@@ -122,16 +122,25 @@ class NetBirdClient:
             return None
         return resp.json()
 
+    def _get_list(self, path: str) -> list:
+        """A list endpoint's rows. NetBird answers `[]` when there are none:
+        an empty body or a 204 is a broken answer, never "zero rows" — read
+        as such, the next delete pass would remove everything (#449)."""
+        rows = self._get(path)
+        if not isinstance(rows, list):
+            raise NetBirdError(f"NetBird GET {path} returned no list")
+        return rows
+
     # ---- reads ----
 
     def fetch_groups(self) -> dict[str, dict]:
         """Group id -> group. Used to expand a router's `peer_groups` into
         peers, and to give each peer its group NAMES for Site resolution."""
-        rows = self._get("/api/groups") or []
+        rows = self._get_list("/api/groups")
         return {g["id"]: g for g in rows if g.get("id")}
 
     def fetch_peers(self, groups: Optional[dict[str, dict]] = None) -> list[NetBirdPeer]:
-        rows = self._get("/api/peers") or []
+        rows = self._get_list("/api/peers")
         out: list[NetBirdPeer] = []
         for p in rows:
             pid = p.get("id")
@@ -172,7 +181,7 @@ class NetBirdClient:
 
         One extra pair of calls per network; accounts have a handful, so this
         is not worth batching or caching between cycles."""
-        rows = self._get("/api/networks") or []
+        rows = self._get_list("/api/networks")
         if not rows:
             log.warning(
                 "NetBird reports no networks. Routed subnets are read from "
@@ -199,7 +208,7 @@ class NetBirdClient:
         return out
 
     def _fetch_resources(self, network_id: str) -> list[NetBirdResource]:
-        rows = self._get(f"/api/networks/{network_id}/resources") or []
+        rows = self._get_list(f"/api/networks/{network_id}/resources")
         return [
             NetBirdResource(
                 id=r["id"],
@@ -213,7 +222,7 @@ class NetBirdClient:
         ]
 
     def _fetch_routers(self, network_id: str) -> list[NetBirdRouter]:
-        rows = self._get(f"/api/networks/{network_id}/routers") or []
+        rows = self._get_list(f"/api/networks/{network_id}/routers")
         out: list[NetBirdRouter] = []
         for r in rows:
             if not r.get("id"):

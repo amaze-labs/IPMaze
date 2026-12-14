@@ -22,6 +22,11 @@ version's:
   the same browser, requests run as you straight away; otherwise click
   *Authorize* and paste an API token.
 - **`/redoc`** — the same, as a single readable page.
+
+  Both pages load Swagger UI / ReDoc from `cdn.jsdelivr.net`, each at one
+  fixed version whose hash the page checks (Subresource Integrity): the
+  browser fetches them from there, and refuses a file that isn't the expected
+  one. `DOCS_ENABLED=false` removes them.
 - **`/openapi.json`** — the OpenAPI 3 schema, to import into Bruno, Insomnia,
   Postman, Hoppscotch or a client generator. Each operation's
   `operationId` is a stable name (`read_hosts_overview`). Fields list what

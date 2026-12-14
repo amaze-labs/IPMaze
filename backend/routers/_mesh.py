@@ -330,7 +330,12 @@ def build_mesh_sites(
         here = [r for r in routes if r.site_id == sid]
         routers = []
         for mid in site_router_member_ids(members, routes, host_sites, sid, appliance_sites):
-            m = members_by_id[mid]
+            # A route's router is a member of its own overlay (the API and
+            # the importer both refuse otherwise, #460); a row that still
+            # breaks it is skipped, never a 500 for the whole read.
+            m = members_by_id.get(mid)
+            if m is None:
+                continue
             appliance = appliances.get(m.appliance_id) if m.appliance_id is not None else None
             if appliance is not None:
                 routers.append(MeshRouterOut(

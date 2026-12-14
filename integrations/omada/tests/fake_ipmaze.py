@@ -30,6 +30,10 @@ class FakeIPMaze:
         self.hosts: dict[str, dict] = {}
         self.interfaces: dict[str, dict] = {}
         self.links: list[dict] = []
+        # Rows the sync never lists, made by hand on a network: deleting the
+        # network cascades them, like the real API (#447).
+        self.vips: dict[str, dict] = {}
+        self.reservations: dict[str, dict] = {}
         self.writes: list[str] = []  # audit trail of mutating calls
 
     # -- networks --
@@ -50,6 +54,18 @@ class FakeIPMaze:
     def delete_network(self, nid: str) -> None:
         self.writes.append("delete_network")
         self.networks.pop(nid, None)
+        for table in (self.interfaces, self.vips, self.reservations):
+            for rid in [r for r, v in table.items() if v.get("network_id") == nid]:
+                table.pop(rid)
+
+    def list_network_addresses(self, nid: str) -> list[dict]:
+        rows = [{"ip": i.get("ip"), "kind": "host", "interface_id": i["id"]}
+                for i in self.interfaces.values() if i.get("network_id") == nid and i.get("ip")]
+        rows += [{"ip": v["ip"], "kind": "vip", "vip_id": v["id"]}
+                 for v in self.vips.values() if v["network_id"] == nid]
+        rows += [{"ip": r["ip"], "kind": "reservation", "reservation_id": r["id"]}
+                 for r in self.reservations.values() if r["network_id"] == nid]
+        return rows
 
     # -- appliances --
     def list_appliances(self, external_source: Optional[str] = None) -> list[dict]:

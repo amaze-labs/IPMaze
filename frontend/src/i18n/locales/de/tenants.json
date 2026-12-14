@@ -119,7 +119,24 @@
     "serviceAccount": "Service-Account",
     "range": "{{start}}–{{end}} von {{total}}",
     "previousPage": "Vorherige Seite",
-    "nextPage": "Nächste Seite"
+    "nextPage": "Nächste Seite",
+    "nothingYet": "Noch nichts aufgezeichnet.",
+    "showFull": "Ganzes Log anzeigen",
+    "allActors": "Alle",
+    "clearFilters": "Filter zurücksetzen",
+    "eventCount_one": "{{count}} Ereignis",
+    "eventCount_other": "{{count}} Ereignisse",
+    "detail": {
+      "when": "Wann",
+      "actorId": "Akteur-ID",
+      "tokenId": "Token-ID",
+      "targetId": "Ziel-ID",
+      "request": "Anfrage",
+      "status": "Status",
+      "ip": "IP-Adresse",
+      "requestId": "Anfrage-ID",
+      "metadata": "Metadaten"
+    }
   },
   "invitations": {
     "title": "Ausstehende Einladungen",

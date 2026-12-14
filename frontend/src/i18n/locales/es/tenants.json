@@ -119,7 +119,24 @@
     "serviceAccount": "cuenta de servicio",
     "range": "{{start}}–{{end}} de {{total}}",
     "previousPage": "Página anterior",
-    "nextPage": "Página siguiente"
+    "nextPage": "Página siguiente",
+    "nothingYet": "Todavía no hay nada registrado.",
+    "showFull": "Ver el registro completo",
+    "allActors": "Todos",
+    "clearFilters": "Borrar filtros",
+    "eventCount_one": "{{count}} evento",
+    "eventCount_other": "{{count}} eventos",
+    "detail": {
+      "when": "Cuándo",
+      "actorId": "ID del autor",
+      "tokenId": "ID del token",
+      "targetId": "ID del objetivo",
+      "request": "Solicitud",
+      "status": "Estado",
+      "ip": "Dirección IP",
+      "requestId": "ID de solicitud",
+      "metadata": "Metadatos"
+    }
   },
   "invitations": {
     "title": "Invitaciones pendientes",

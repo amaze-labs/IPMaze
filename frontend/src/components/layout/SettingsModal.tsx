@@ -466,7 +466,7 @@ export function SettingsModal({
       toast.success(t("password.changedSignIn"));
     },
     onError: (err) => {
-      if (err instanceof ApiError && err.status === 401) {
+      if (err instanceof ApiError && err.code === "old_password_incorrect") {
         setPasswordError(t("password.oldIncorrect"));
       } else if (err instanceof ApiError && err.status === 400) {
         // Policy rejection: backend returns

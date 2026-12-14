@@ -149,12 +149,24 @@ class TestHostReuse(ReconcileCase):
         self.assertNotIn("delete_host", self.fake.writes)
 
     def test_a_host_this_sync_created_is_deleted_when_its_peer_goes(self):
-        self.sync([peer("p1", "gw1")], [network()])
-        self.assertEqual(len(self.fake.hosts), 1)
+        self.sync([peer("p1", "gw1"), peer("p2", "gw2", ip="100.64.0.2")], [network()])
+        self.assertEqual(len(self.fake.hosts), 2)
 
+        self.sync([peer("p2", "gw2", ip="100.64.0.2")], [])
+        self.assertEqual([h["hostname"] for h in self.fake.hosts.values()], ["gw2"])
+        self.assertEqual(len(self.fake.members), 1)
+
+    def test_an_account_answering_no_peers_deletes_nothing(self):
+        """#449: no peers at all while the sync owns some is an outage, a
+        token that lost its access or an emptied account — never a reason
+        to delete the whole mesh."""
+        self.sync([peer("p1", "gw1")], [network()])
+        self.fake.writes.clear()
         self.sync([], [])
-        self.assertEqual(len(self.fake.hosts), 0)
-        self.assertEqual(len(self.fake.members), 0)
+        self.assertEqual(len(self.fake.hosts), 1)
+        self.assertEqual(len(self.fake.members), 1)
+        self.assertEqual(len(self.fake.routes), 1)
+        self.assertEqual([w for w in self.fake.writes if w.startswith("delete")], [])
 
     def test_user_devices_get_no_host(self):
         self.sync(
@@ -315,11 +327,15 @@ class TestMeshNetworkAndInterfaces(ReconcileCase):
 
     def test_the_interface_is_removed_when_the_peer_goes(self):
         manual = self.fake.create_host({"hostname": "nas", "external_source": None})
-        self.sync([peer("p1", "nas")], [], env=self.ENV)
-        self.assertEqual(len(self.fake.interfaces), 1)
+        other = peer("p2", "gw2", ip="100.64.0.2")
+        self.sync([peer("p1", "nas"), other], [], env=self.ENV)
+        self.assertEqual(len(self.fake.interfaces), 2)
 
-        self.sync([], [], env=self.ENV)
-        self.assertEqual(len(self.fake.interfaces), 0)
+        self.sync([other], [], env=self.ENV)
+        self.assertEqual(
+            [i["host_id"] for i in self.fake.interfaces.values()],
+            [h["id"] for h in self.fake.hosts.values() if h["hostname"] == "gw2"],
+        )
         # The operator's host survives.
         self.assertIn(manual["id"], self.fake.hosts)
 

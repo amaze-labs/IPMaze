@@ -7,8 +7,19 @@ Idempotency & safety:
   - Existing rows are fetched scoped to `?external_source=EXTERNAL_SOURCE` and
     indexed by `external_id`. Anything WITHOUT that tag is never read here and
     therefore never updated or deleted — manual data is untouchable.
+  - Of those, only the rows of IPMAZE_SITE_ID are this container's (#448):
+    one container runs per Site, all with the same default tag, and each
+    used to delete the other sites' rows as vanished. Networks and
+    appliances carry their site; a host is another site's when its
+    interfaces are only on other sites' networks.
   - Create missing, PUT changed (by `external_id`), and — only when
     SYNC_DELETE — delete managed rows whose `external_id` left the desired set.
+  - An answer with NO networks (or NO devices) while the sync owns some is
+    an outage, a lost scope or a restore, never "everything is gone": that
+    kind's delete pass is skipped for the cycle (#447).
+  - Deleting a Network cascades server-side to every interface, VIP and
+    reservation on it, made by hand or not: a mirrored network that still
+    holds one the sync doesn't own is left in place, with a warning (#447).
   - Children (ports, interfaces) are matched under their managed parent by
     their natural key (port number / interface MAC).
   - DRY_RUN logs every planned create/update/delete and writes nothing.
@@ -100,6 +111,10 @@ class Reconciler:
 
     # ---- helpers ----
 
+    def _here(self, row: dict) -> bool:
+        """A network or an appliance of this container's site (#448)."""
+        return row.get("site_id") == self._cfg.ipmaze_site_id
+
     def _safe(self, what: str, fn, counts: Counts, bucket: str):
         """Run a single write, accounting it; skip (don't abort) on a
         non-auth IPMaze error."""
@@ -135,7 +150,7 @@ class Reconciler:
         existing = {
             r["external_id"]: r
             for r in self._ip.list_networks(external_source=self._es)
-            if r.get("external_id")
+            if r.get("external_id") and self._here(r)
         }
         desired_ids = {d.external_id for d in desired}
 
@@ -173,10 +188,36 @@ class Reconciler:
             except ValueError:
                 pass
 
+        if self._upstream_empty("network", desired, existing):
+            return
         self._delete_orphans(
             existing, desired_ids, "network", self.summary.networks,
-            self._ip.delete_network,
+            self._ip.delete_network, keep=self._network_holds_foreign_rows,
         )
+
+    def _upstream_empty(self, kind: str, desired: list, existing: dict) -> bool:
+        """True (and the delete pass skipped) when Omada listed none of a
+        kind the sync still owns rows of (#447)."""
+        if desired or not existing or not self._delete:
+            return False
+        log.warning(
+            "Omada listed no %ss but %d are mirrored: keeping them this cycle "
+            "(an outage, a lost API scope or a restore). Delete them by hand "
+            "if they are really gone.", kind, len(existing),
+        )
+        return True
+
+    def _network_holds_foreign_rows(self, row: dict) -> Optional[str]:
+        """Why a mirrored network can't be deleted: deleting it would take a
+        row the sync doesn't own with it (#447). None when it can go."""
+        owned_hosts = {h["id"] for h in self._ip.list_hosts(external_source=self._es)}
+        for iface in self._ip.list_interfaces():
+            if iface.get("network_id") == row["id"] and iface.get("host_id") not in owned_hosts:
+                return "an interface not mirrored from Omada is on it"
+        for addr in self._ip.list_network_addresses(row["id"]):
+            if addr.get("kind") in ("vip", "reservation", "member"):
+                return f"a {addr['kind']} is on it"
+        return None
 
     # ---- appliances + ports ----
 
@@ -186,7 +227,7 @@ class Reconciler:
         existing = {
             r["external_id"]: r
             for r in self._ip.list_appliances(external_source=self._es)
-            if r.get("external_id")
+            if r.get("external_id") and self._here(r)
         }
         desired_ids = {d.external_id for d in desired}
         id_by_external: dict[str, str] = {}
@@ -229,10 +270,11 @@ class Reconciler:
                     row["id"], d, existing_ports=row.get("ports") or []
                 )
 
-        self._delete_orphans(
-            existing, desired_ids, "appliance", self.summary.appliances,
-            self._ip.delete_appliance,
-        )
+        if not self._upstream_empty("appliance", desired, existing):
+            self._delete_orphans(
+                existing, desired_ids, "appliance", self.summary.appliances,
+                self._ip.delete_appliance,
+            )
         return id_by_external
 
     def _reconcile_ports(
@@ -290,19 +332,30 @@ class Reconciler:
     # ---- hosts + interfaces ----
 
     def _reconcile_hosts(self, desired: list[DesiredHost]) -> dict[str, str]:
-        existing = {
-            r["external_id"]: r
-            for r in self._ip.list_hosts(external_source=self._es)
-            if r.get("external_id")
-        }
-        desired_ids = {d.external_id for d in desired}
-        id_by_external: dict[str, str] = {}
-
         # All interfaces in scope, grouped by host — we only ever touch those
         # belonging to a host we manage.
         ifaces_by_host: dict[str, list[dict]] = {}
         for iface in self._ip.list_interfaces():
             ifaces_by_host.setdefault(iface.get("host_id"), []).append(iface)
+        # A host has no site of its own: it is another site's when every
+        # network its interfaces are on belongs to another site (#448).
+        site_of_network = {n["id"]: n.get("site_id") for n in self._ip.list_networks()}
+
+        def elsewhere(host: dict) -> bool:
+            sites = {
+                site_of_network.get(i.get("network_id"))
+                for i in ifaces_by_host.get(host["id"], [])
+                if i.get("network_id")
+            }
+            return bool(sites) and self._cfg.ipmaze_site_id not in sites
+
+        existing = {
+            r["external_id"]: r
+            for r in self._ip.list_hosts(external_source=self._es)
+            if r.get("external_id") and not elsewhere(r)
+        }
+        desired_ids = {d.external_id for d in desired}
+        id_by_external: dict[str, str] = {}
 
         for d in desired:
             if not self._has_matching_network(d.interface.ip):
@@ -408,7 +461,9 @@ class Reconciler:
         # Re-fetch appliances to get their port id-by-number (the create pass
         # already wrote them).
         port_id_by_apnum: dict[tuple[str, int], str] = {}
-        ap_rows = self._ip.list_appliances(external_source=self._es)
+        ap_rows = [
+            r for r in self._ip.list_appliances(external_source=self._es) if self._here(r)
+        ]
         ap_by_external = {r.get("external_id"): r for r in ap_rows}
         iface_id_by_hostmac: dict[str, str] = {}
         ifaces = self._ip.list_interfaces()
@@ -485,13 +540,18 @@ class Reconciler:
             counts.skipped += 1
 
     def _delete_orphans(self, existing: dict, desired_ids: set, kind: str,
-                        counts: Counts, fn) -> None:
+                        counts: Counts, fn, keep=None) -> None:
         if not self._delete:
             return
         for ext_id, row in existing.items():
             if ext_id in desired_ids:
                 continue
             label = row.get("name") or row.get("subnet") or row.get("hostname") or ext_id
+            reason = keep(row) if keep is not None else None
+            if reason:
+                log.warning("keep %s %s (gone from Omada): %s", kind, label, reason)
+                counts.skipped += 1
+                continue
             if self._dry:
                 self._plan_count("delete", kind, label, counts)
                 continue

@@ -18,6 +18,7 @@ Design constraints (explicit security goals):
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import datetime, timezone
 from typing import Annotated, List, Optional
 from uuid import UUID
@@ -122,6 +123,12 @@ SCHEMA_ID = "ipmaze-export-v1"
 # left over from another system). populate_by_name lets us name the Python
 # field `ref` while accepting `_ref` in the JSON.
 _COMMON_CFG = ConfigDict(populate_by_name=True, extra="ignore")
+
+# Hard ceiling per resource list in an import document, and per list of refs
+# inside a row (#445: a ref list can't name more rows than the document can
+# hold). Far above any real inventory, low enough that a hostile payload
+# can't make the importer allocate without bound.
+_IMPORT_LIST_MAX = 10_000
 
 
 # The document's fields are documented as the CRUD models document them
@@ -243,7 +250,7 @@ class HostIn(BaseModel):
     kind: Annotated[str, enum_of(_m.ALLOWED_HOST_KINDS)] = "physical"
     # Optional (#211); a document from before the field imports with none.
     role: Optional[Annotated[str, enum_of(_m.HOST_ROLES)]] = None
-    label_refs: List[str] = Field(default_factory=list)
+    label_refs: List[str] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     cluster_ref: Optional[str] = None
     # Optional pointer at another host in the SAME document (the PRIMARY/current
     # hypervisor). Only valid when kind == "virtual"; the referenced host must
@@ -252,7 +259,7 @@ class HostIn(BaseModel):
     # The full eligible HA placement set (#69), refs of every parent host. The
     # primary (`parent_host_ref`) is one of these. A legacy doc with only
     # `parent_host_ref` → set = [parent_host_ref].
-    parent_host_refs: List[str] = Field(default_factory=list)
+    parent_host_refs: List[str] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     # Generic external-ownership tag (round-tripped verbatim).
     external_source: Optional[str] = None
     external_id: Optional[str] = None
@@ -397,7 +404,7 @@ class ApplianceIn(BaseModel):
     management_mac: Optional[_Mac] = None
     management_network_ref: Optional[str] = None
     # AP only — the Wifis it broadcasts.
-    wifi_refs: List[str] = Field(default_factory=list)
+    wifi_refs: List[str] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     # Generic external-ownership tag (round-tripped verbatim).
     external_source: Optional[str] = None
     external_id: Optional[str] = None
@@ -470,18 +477,12 @@ class BondIn(BaseModel):
     # bond) or interface_refs (host bond), matching the parent.
     appliance_ref: Optional[str] = None
     host_ref: Optional[str] = None
-    member_refs: List[str] = Field(default_factory=list)
+    member_refs: List[str] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     # Host bonds: the `_ref` of the bond's device interface (`bond0`, the
     # row carrying the bond's network + IP), exported as an ordinary
     # interface. Optional — documents from before the device row existed
     # have none, and the importer then creates an IP-less one.
     interface_ref: Optional[str] = None
-
-
-# Hard ceiling per resource list in an import document. Far above any real
-# inventory, low enough that a hostile payload can't make the importer
-# allocate without bound.
-_IMPORT_LIST_MAX = 10_000
 
 
 class ImportPayload(BaseModel):
@@ -1015,22 +1016,29 @@ def export_all(
 # document instead of the tables: a migration is a frozen snapshot and must
 # not import app code, so the two are kept in step by hand — change one,
 # change both. A mesh range holds peers' interfaces only (M10).
-def _mesh_blockers(payload: "ImportPayload", ref: str) -> list[str]:
-    checks = [
-        ("more than one overlay uses it",
-         sum(1 for o in payload.overlays if o.network_ref == ref) > 1),
-        ("a VIP is on it",
-         any(v.network_ref == ref for v in payload.vips)),
-        ("an appliance's management address is on it",
-         any(a.management_network_ref == ref for a in payload.appliances)),
-        ("an address is reserved on it",
-         any(r.network_ref == ref for r in payload.ip_reservations)),
-        ("a DHCP interface is on it",
-         any(i.network_ref == ref and i.addressing == "dhcp" for i in payload.interfaces)),
-        ("a Wi-Fi client is on it",
-         any(i.network_ref == ref and i.wifi_ref is not None for i in payload.interfaces)),
-    ]
-    return [reason for reason, hit in checks if hit]
+def _mesh_blockers(payload: "ImportPayload"):
+    """`ref -> [reasons]` for the document. The rows are indexed ONCE: a
+    check that scanned the document per network made a document of a few
+    thousand legacy overlays cost seconds (#445)."""
+    overlay_uses = Counter(o.network_ref for o in payload.overlays)
+    on_vip = {v.network_ref for v in payload.vips}
+    on_management = {a.management_network_ref for a in payload.appliances}
+    on_reservation = {r.network_ref for r in payload.ip_reservations}
+    on_dhcp = {i.network_ref for i in payload.interfaces if i.addressing == "dhcp"}
+    on_wifi = {i.network_ref for i in payload.interfaces if i.wifi_ref is not None}
+
+    def blockers(ref: str) -> list[str]:
+        checks = [
+            ("more than one overlay uses it", overlay_uses[ref] > 1),
+            ("a VIP is on it", ref in on_vip),
+            ("an appliance's management address is on it", ref in on_management),
+            ("an address is reserved on it", ref in on_reservation),
+            ("a DHCP interface is on it", ref in on_dhcp),
+            ("a Wi-Fi client is on it", ref in on_wifi),
+        ]
+        return [reason for reason, hit in checks if hit]
+
+    return blockers
 
 
 def _follow_mesh_subnet(overlay: "OverlayIn", network: "NetworkIn") -> None:
@@ -1052,14 +1060,22 @@ def _resolve_network_kinds(payload: "ImportPayload") -> None:
     gateway, DHCP, VLAN or Wi-Fi, routes no longer pointing at it, and the
     network's subnet wins over the overlay's. Anything else stays a site
     network, still linked (a legacy link, M12)."""
-    overlay_refs = {o.network_ref for o in payload.overlays if o.network_ref is not None}
+    overlays_by_network: dict[str, list] = {}
+    for o in payload.overlays:
+        if o.network_ref is not None:
+            overlays_by_network.setdefault(o.network_ref, []).append(o)
+    routes_by_network: dict[str, list] = {}
+    for r in payload.overlay_routes:
+        if r.network_ref is not None:
+            routes_by_network.setdefault(r.network_ref, []).append(r)
+    mesh_blockers = _mesh_blockers(payload)
     for n in payload.networks:
         if n.kind is not None:
             continue
-        if n.ref not in overlay_refs:
+        if n.ref not in overlays_by_network:
             n.kind = NETWORK_KIND_SITE
             continue
-        reasons = _mesh_blockers(payload, n.ref)
+        reasons = mesh_blockers(n.ref)
         if reasons:
             log.warning(
                 "import: network %s stays a site network: %s", n.subnet, "; ".join(reasons)
@@ -1072,12 +1088,10 @@ def _resolve_network_kinds(payload: "ImportPayload") -> None:
         n.dhcp_dns = None
         n.vlan = None
         n.wifi_ref = None
-        for r in payload.overlay_routes:
-            if r.network_ref == n.ref:
-                r.network_ref = None
-        for o in payload.overlays:
-            if o.network_ref == n.ref:
-                _follow_mesh_subnet(o, n)
+        for r in routes_by_network.get(n.ref, []):
+            r.network_ref = None
+        for o in overlays_by_network[n.ref]:
+            _follow_mesh_subnet(o, n)
 
 
 # The row an import error names (#334): `label` is the English the `detail`
@@ -1120,6 +1134,9 @@ def _check_mesh_networks(payload: "ImportPayload") -> None:
         return api_error("import_row_invalid", **row, message=invalid(code).message())
 
     mesh_refs = set()
+    overlays_by_network: dict[str, list] = {}
+    for o in payload.overlays:
+        overlays_by_network.setdefault(o.network_ref, []).append(o)
     for n in payload.networks:
         row = _row("network", n.subnet)
         if n.kind == NETWORK_KIND_MESH:
@@ -1128,7 +1145,7 @@ def _check_mesh_networks(payload: "ImportPayload") -> None:
                 for v in (n.site_ref, n.gateway, n.dhcp_start, n.dhcp_end, n.dhcp_dns, n.vlan, n.wifi_ref)
             ):
                 raise refuse(row, "mesh_network_fields")
-            owners = [o for o in payload.overlays if o.network_ref == n.ref]
+            owners = overlays_by_network.get(n.ref, [])
             if not owners:
                 raise refuse(row, "mesh_network_via_overlay")
             if len(owners) > 1:
@@ -1381,6 +1398,18 @@ def import_all(
     # becomes a mesh network when it is clean, as the migration did.
     _resolve_network_kinds(payload)
     _check_mesh_networks(payload)
+    # One subnet once among the site networks (#466), in every scope: a
+    # workspace has no index for it (the create route checks it) and
+    # Personal's index only answered a bare 409. Mesh ranges are exempt,
+    # as in that index (#343 M13). The import replaces the scope, so the
+    # document is the whole of it.
+    seen_subnets: set[str] = set()
+    for n in payload.networks:
+        if n.kind != NETWORK_KIND_SITE:
+            continue
+        if n.subnet in seen_subnets:
+            raise api_error("import_duplicate_subnet", **_row("network", n.subnet), subnet=n.subnet)
+        seen_subnets.add(n.subnet)
 
     # --------------------------------------------------------------
     # 1. Cross-ref validation (pure in-memory, no DB calls yet)
@@ -1410,7 +1439,8 @@ def import_all(
     _check_unique([o.ref for o in payload.overlays], "overlay")
     _check_unique([m.ref for m in payload.overlay_members], "overlay member")
     overlay_refs = {o.ref for o in payload.overlays}
-    overlay_member_refs = {m.ref for m in payload.overlay_members}
+    member_overlay_ref = {m.ref: m.overlay_ref for m in payload.overlay_members}
+    overlay_member_refs = set(member_overlay_ref)
 
     for o in payload.overlays:
         if o.network_ref is not None and o.network_ref not in network_refs:
@@ -1420,6 +1450,7 @@ def import_all(
                 field="network_ref",
                 ref=o.network_ref,
             )
+    member_appliance_refs = {a.ref for a in payload.appliances}
     for m in payload.overlay_members:
         if m.overlay_ref not in overlay_refs:
             raise api_error(
@@ -1438,7 +1469,7 @@ def import_all(
         if m.appliance_ref is not None:
             if m.host_ref is not None:
                 raise api_error("member_host_and_appliance")
-            if m.appliance_ref not in {a.ref for a in payload.appliances}:
+            if m.appliance_ref not in member_appliance_refs:
                 raise api_error(
                     "import_appliance_ref_not_found",
                     **_row("overlay_member", m.name),
@@ -1459,6 +1490,10 @@ def import_all(
                 **row,
                 field="router_member_ref",
                 ref=r.router_member_ref,
+            )
+        if member_overlay_ref[r.router_member_ref] != r.overlay_ref:
+            raise api_error(
+                "import_route_member_other_overlay", **row, ref=r.router_member_ref
             )
 
     for n in payload.networks:
@@ -1862,6 +1897,7 @@ def import_all(
     net_site_ref = {n.ref: n.site_ref for n in payload.networks}
     host_kind_ref = {h.ref: h.kind for h in payload.hosts}
     appliance_by_ref = {a.ref: a for a in payload.appliances}
+    ap_wifi_refs = {a.ref: set(a.wifi_refs) for a in payload.appliances}
     bonded_refs = member_refs_all | set(device_refs)
     for idx, iface in enumerate(payload.interfaces):
         what = _row("interface", iface.name, idx)
@@ -1883,7 +1919,7 @@ def import_all(
             ap = appliance_by_ref.get(ap_ref)
             if ap is None or ap.kind != "ap":
                 raise api_error("import_wifi_ap_not_ap", **what, ref=ap_ref)
-            if iface.wifi_ref not in ap.wifi_refs:
+            if iface.wifi_ref not in ap_wifi_refs[ap_ref]:
                 raise api_error("import_wifi_ap_not_broadcasting", **what)
             if ap.site_ref != net_site_ref.get(iface.network_ref):
                 raise api_error("import_wifi_ap_other_site", **what)

@@ -43,7 +43,7 @@ The direct dependencies of `frontend/package.json`:
 | `react`, `react-dom` | MIT | © Meta Platforms, Inc. and affiliates |
 | `react-router-dom` | MIT | © React Training LLC, © Remix Software Inc. |
 | `@heroui/react` | Apache-2.0 | © 2025 NextUI Inc. |
-| `react-aria-components` | Apache-2.0 | © 2019 Adobe |
+| `react-aria-components` (bundled through `@heroui/react`) | Apache-2.0 | © 2019 Adobe |
 | `@tanstack/react-query` | MIT | © 2021 – present Tanner Linsley |
 | `react-hook-form`, `@hookform/resolvers` | MIT | © 2019 – present Beier (Bill) Luo |
 | `zod` | MIT | © 2025 Colin McDonnell |
@@ -137,7 +137,7 @@ own terms, accepted by the operator (see the agent's
 
 ### `ipmaze-netbird`, `ipmaze-omada`, `ipmaze-mazedns`
 
-Installed with `pip` from each integration's `pyproject.toml`:
+Installed with `uv` from each integration's `uv.lock`, the versions it pins:
 
 | Package | Licence | Copyright | Used by |
 | --- | --- | --- | --- |

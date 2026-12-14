@@ -4,7 +4,8 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
-from sqlmodel import Session, select, delete as sql_delete
+from sqlalchemy import and_
+from sqlmodel import Session, delete as sql_delete, func, select
 
 from api_errors import api_error
 from models import (
@@ -20,7 +21,13 @@ from models import (
     SiteUpdate,
     TenantMembership,
 )
-from dependencies import get_session, get_context, require_write, RequestContext
+from dependencies import (
+    RequestContext,
+    get_context,
+    get_session,
+    require_workspace_mfa,
+    require_write,
+)
 from routers._scope import owner_fields, scope_list, scoped_get
 from openapi_contract import datetime_query
 
@@ -53,7 +60,12 @@ def site_accessible(session: Session, site: Site, ctx: RequestContext) -> bool:
             TenantMembership.user_id == ctx.user_id,
         )
     ).first()
-    return membership is not None
+    if membership is None:
+        return False
+    # Found by membership, not through get_context's X-Tenant-ID branch:
+    # the workspace's MFA policy has to be held here too (#451).
+    require_workspace_mfa(session, site.tenant_id, ctx.user_id)
+    return True
 
 
 def require_site_writable(
@@ -91,6 +103,7 @@ def require_site_writable(
     ).first()
     if membership is None:
         raise not_found
+    require_workspace_mfa(session, site.tenant_id, ctx.user_id)  # (#451)
     if membership.role == ROLE_VIEWER:
         raise read_only
 
@@ -165,21 +178,33 @@ def update_site(
 def _latest_speedtests_by_site(
     session: Session, ctx: RequestContext, site_ids: list[UUID]
 ) -> dict[UUID, SiteSpeedtest]:
-    """Single query that returns the most recent SiteSpeedtest per site,
-    scoped the same way as the parent sites. Sorted by (site_id,
-    measured_at DESC) so the first row seen for each site_id is the latest."""
+    """The most recent SiteSpeedtest of each site, picked by the database:
+    the newest `measured_at` per site, joined back to its row (#467). It
+    used to load every report of the listed sites and keep the first per
+    site in Python — 30 days of history on every list and metrics scrape.
+    Scoped the same way as the parent sites."""
     if not site_ids:
         return {}
-    stmt = (
-        scope_list(select(SiteSpeedtest), SiteSpeedtest, ctx)
+    newest = (
+        select(
+            SiteSpeedtest.site_id.label("site_id"),
+            func.max(SiteSpeedtest.measured_at).label("measured_at"),
+        )
         .where(SiteSpeedtest.site_id.in_(site_ids))
-        .order_by(SiteSpeedtest.site_id, SiteSpeedtest.measured_at.desc())
+        .group_by(SiteSpeedtest.site_id)
+        .subquery()
     )
-    rows = session.exec(stmt).all()
+    stmt = scope_list(select(SiteSpeedtest), SiteSpeedtest, ctx).join(
+        newest,
+        and_(
+            SiteSpeedtest.site_id == newest.c.site_id,
+            SiteSpeedtest.measured_at == newest.c.measured_at,
+        ),
+    )
     latest: dict[UUID, SiteSpeedtest] = {}
-    for st in rows:
-        if st.site_id not in latest:
-            latest[st.site_id] = st
+    for st in session.exec(stmt).all():
+        # Two reports at the very same instant: either is the latest.
+        latest.setdefault(st.site_id, st)
     return latest
 
 

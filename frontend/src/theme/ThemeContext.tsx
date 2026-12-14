@@ -269,6 +269,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.classList.toggle("dark", theme === "dark");
     root.classList.toggle("light", theme === "light");
+    // The installed app's status bar takes the theme colour (#485): it is
+    // the page background of the theme now in use, read back from the CSS
+    // so the two never drift. public/theme-init.js sets it before the first
+    // paint.
+    const background = getComputedStyle(root).getPropertyValue("--background").trim();
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta && background) meta.setAttribute("content", background);
   }, [theme]);
 
   useEffect(() => {

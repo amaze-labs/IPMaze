@@ -102,6 +102,7 @@ class Reconciler:
         self.cfg = cfg
         self.es = cfg.external_source
         self.summary = SyncSummary()
+        self._no_peers = False
 
     # -- write helpers ------------------------------------------------
 
@@ -117,9 +118,21 @@ class Reconciler:
 
     # -- entry point --------------------------------------------------
 
+    def _deletes_allowed(self) -> bool:
+        return self.cfg.sync_delete and not self._no_peers
+
     def run(self, desired: DesiredState) -> SyncSummary:
         for reason in desired.skipped:
             log.warning("Skipped: %s", reason)
+        # No peers at all is an outage, a token that lost its access or an
+        # emptied account — never a reason to delete the mesh (#449). The
+        # cycle still creates and updates; it deletes nothing.
+        self._no_peers = not desired.members
+        if self._no_peers and self.cfg.sync_delete:
+            log.warning(
+                "NetBird listed no peers: deleting nothing this cycle. Remove "
+                "the overlay's rows by hand if the account is really empty."
+            )
 
         sites = {s["name"]: s["id"] for s in (self.ip.list_sites() or [])}
         overlay = self._ensure_overlay()
@@ -439,7 +452,7 @@ class Reconciler:
             host_ids[m.external_id] = row["id"]
 
         # Hosts this sync created for peers NetBird no longer has.
-        if self.cfg.sync_delete:
+        if self._deletes_allowed():
             for external_id, row in owned.items():
                 if external_id in wanted_ids:
                     continue
@@ -533,7 +546,7 @@ class Reconciler:
 
         # An interface on the mesh network whose peer is gone. Safe to delete
         # even on a host this sync does not own: the interface itself is ours.
-        if self.cfg.sync_delete:
+        if self._deletes_allowed():
             for host_id, row in by_host.items():
                 if host_id in wanted_hosts or not _is_ours(row, self.cfg.overlay_interface):
                     continue
@@ -606,7 +619,7 @@ class Reconciler:
             else:
                 self.summary.members.skipped += 1
 
-        if self.cfg.sync_delete:
+        if self._deletes_allowed():
             wanted = {m.external_id for m in members}
             for external_id, row in by_external.items():
                 if external_id in wanted:
@@ -695,7 +708,7 @@ class Reconciler:
             else:
                 self.summary.routes.skipped += 1
 
-        if self.cfg.sync_delete:
+        if self._deletes_allowed():
             for external_id, row in by_external.items():
                 if external_id in applied:
                     continue

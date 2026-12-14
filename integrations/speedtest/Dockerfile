@@ -5,7 +5,7 @@
 # Build: docker build -t ipmaze-agent ./integrations/speedtest
 # =============================================================================
 
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS builder
 WORKDIR /src
 COPY go.mod ./
 COPY main.go ./
@@ -28,7 +28,7 @@ RUN mkdir /librespeed && cd /librespeed \
  && mkdir -p /out/licenses/librespeed-cli \
  && cp "$(go env GOMODCACHE)/github.com/librespeed/speedtest-cli@${LIBRESPEED_VERSION}/LICENSE" /out/licenses/librespeed-cli/LICENSE
 
-FROM alpine:3.24
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 # The LibreSpeed CLI (the default engine) is in the image, built above. The
 # Ookla speedtest CLI (AGENT_ENGINE=ookla) is NOT: it is Ookla's closed-source
 # software, licensed for personal, non-commercial use, and we don't

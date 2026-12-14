@@ -354,6 +354,7 @@
   "user_not_found": "Utilisateur introuvable",
   "username_exists": "Ce nom d'utilisateur existe déjà",
   "username_taken": "Ce nom d'utilisateur est déjà pris",
+  "username_invalid": "Un nom d'utilisateur ne peut contenir ni @ ni caractères de contrôle, ni être vide",
   "uuid_parsing": "Doit être un UUID valide",
   "uuid_type": "Doit être un UUID valide",
   "vip_not_found": "VIP introuvable",
@@ -398,5 +399,10 @@
   "mesh_member_address_taken": "{{ip}} est utilisée deux fois dans la nouvelle plage",
   "mesh_router_peer_choice": "Donne à chaque routeur un host_id ou un appliance_id, pas les deux",
   "mesh_appliance_router_address": "Donne à un équipement routeur son adresse dans le mesh (ip), sans interface",
-  "ip_used_by_overlay_member": "L'IP {{ip}} est déjà utilisée par un membre de ce mesh"
+  "ip_used_by_overlay_member": "L'IP {{ip}} est déjà utilisée par un membre de ce mesh",
+  "account_delete_last_admin": "Tu es le dernier admin de « {{tenant}} » : nomme un autre membre admin, ou supprime l'espace de travail, avant de supprimer le compte",
+  "database_busy": "La base de données est occupée par une autre écriture. Réessaie dans un instant.",
+  "import_route_member_other_overlay": "{{label}} : le membre routeur '{{ref}}' appartient à un autre overlay",
+  "value_not_storable": "Une valeur ne peut pas être enregistrée : retire les caractères de contrôle (comme NUL) et respecte la longueur du texte.",
+  "import_duplicate_subnet": "{{label}} : le sous-réseau {{subnet}} figure deux fois dans le document"
 }

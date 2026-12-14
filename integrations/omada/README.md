@@ -156,7 +156,18 @@ cascades its ports / interfaces server-side. Set `SYNC_DELETE=false` to only
 ever create and update — vanished rows are then left in place.
 
 Delete only ever considers rows the sync owns (fetched with
-`?external_source=EXTERNAL_SOURCE`); see below.
+`?external_source=EXTERNAL_SOURCE`); see below. Two more guards keep an
+outage from emptying the inventory:
+
+- When Omada lists **no networks** (or **no devices**) while the sync still
+  owns some, that kind's delete pass is skipped for the cycle, with a
+  warning: an empty answer is an outage, a lost API scope or a controller
+  restore far more often than a site with nothing left. Delete them by hand
+  if they are really gone.
+- Deleting a network removes every interface, VIP and reservation on it,
+  including the ones you made by hand. A mirrored network that still holds
+  one of those (or a mesh member) is **kept**, with a warning naming why;
+  move or delete that row, and the next cycle removes the network.
 
 ## Manual rows are protected
 
@@ -167,8 +178,13 @@ The sync **only** reads its own rows — every list call is filtered by
 children of a manual parent: ports/interfaces are only reconciled under
 appliances/hosts the sync manages.
 
-Corollary: don't reuse one `EXTERNAL_SOURCE` value across two integrations
-pointed at the same workspace, and don't change it after a first sync — doing
+Of its own rows, a container only considers those of its `IPMAZE_SITE_ID`:
+networks and appliances by their site, a host by the networks its interfaces
+are on. One container per site can therefore share the default
+`EXTERNAL_SOURCE` in one workspace without touching each other's rows.
+
+Corollary: don't reuse one `EXTERNAL_SOURCE` value across two different
+integrations pointed at the same workspace, and don't change it after a first sync — doing
 so orphans the previously-mirrored rows (they keep the old tag and the sync
 stops recognizing them).
 

@@ -22,6 +22,7 @@ Booleans are `true` / `false`.
 | Variable | Default | |
 | --- | --- | --- |
 | `SECRET_KEY` | — (**required**) | Signs session cookies and the OIDC state. At least 32 characters: `openssl rand -hex 32`. Changing it logs everybody out. |
+| `SESSION_SIGNING_PRIVATE_KEY` | empty | Optional. An Ed25519 private key (unencrypted PEM) that signs the browser sessions instead of `SECRET_KEY`; the MFA step and the OIDC state stay on `SECRET_KEY`. Setting it, changing it or removing it logs everybody out. Generate one with `openssl genpkey -algorithm ed25519`; in a `.env` file write it on one line, its line breaks as `\n`. Empty = not used. |
 | `DATABASE_URL` | empty | Empty = SQLite. A PostgreSQL URL (`postgresql://user:pass@host:5432/db`) uses PostgreSQL instead. See [PostgreSQL](installation.md#postgresql). |
 | `DATABASE_FILE` | `/data/database.db` in the image, `database.db` from source | The SQLite file. Ignored when `DATABASE_URL` is set. |
 
@@ -96,7 +97,7 @@ for how accounts are created and an example.
 | `DOCS_ENABLED` | `true` | Serve the API documentation (`/docs`, `/redoc`, `/openapi.json`, `/llms.txt`). `false` removes all four. |
 | `METRICS_ENABLED` | `true` | Serve `/api/metrics`, the caller's workspace in the Prometheus format ([API](api.md#prometheus-metrics)). `false` removes it. |
 | `MAX_BODY_BYTES` | `2097152` (2 MB) | Largest request accepted (413 above), on every route but the import. |
-| `MAX_IMPORT_BYTES` | `33554432` (32 MB) | Largest import document accepted (`POST /api/import`, 413 above): a backup carries every site photo. Raise it if a backup with many site photos is refused — and the reverse proxy's own limit with it. |
+| `MAX_IMPORT_BYTES` | `33554432` (32 MB) | Largest import document accepted (`POST /api/import`, 413 above): a backup carries every site photo. Only for a caller who may import (the Personal scope's owner, a workspace's admin); anyone else gets `MAX_BODY_BYTES`. Raise it if a backup with many site photos is refused — and the reverse proxy's own limit with it. |
 | `AUDIT_RETENTION_DAYS` | `90` | Days of audit log kept. |
 
 ## Interface

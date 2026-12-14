@@ -116,6 +116,7 @@ def deliver(message: EmailMessage) -> None:
 
 
 def send(to: str, subject: str, text: str) -> None:
+    """Deliver now. The callers check `rate_limit.mail_allowed` first (#458)."""
     try:
         deliver(build(to, subject, text))
         log.info("Email sent: %s", subject)

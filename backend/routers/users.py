@@ -1,12 +1,21 @@
+from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Request, Response
+from sqlalchemy import delete as sql_delete, update as sql_update
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
-from api_errors import api_error
+from api_errors import ApiError, api_error
+from usernames import username_taken
 from models import (
+    check_username,
+    RevokedSession,
     API_TOKEN_SCOPE_READ,
+    OWNED_MODELS,
+    ROLE_ADMIN,
+    Tenant,
     User,
     UserRead,
     UserUpdate,
@@ -30,6 +39,7 @@ from dependencies import (
     set_access_token_cookie,
     mark_signed_in,
     verify_jwt,
+    decode_access_token,
     auth_config,
     password_policy,
     assert_password_compliant,
@@ -38,7 +48,6 @@ from dependencies import (
     require_browser_session,
     ACCESS_TOKEN_COOKIE,
     clear_access_token_cookie,
-    decode_access_token,
     REGISTRATION_ENABLED,
 )
 import mailer
@@ -46,10 +55,11 @@ from audit import record_audit, request_fields
 from logging_config import get_logger
 from mfa import create_pending_token, set_pending_cookie
 from routers._personal import personal_workspace_is_empty
+from routers.tenants import count_admins
 from rate_limit import (
     account_reauth_limiter,
-    client_ip,
     enforce,
+    rate_key,
     register_limiter,
     throttle_login,
     too_many,
@@ -225,10 +235,9 @@ def register(
     _reject_in_oidc_mode("registration_managed_by_idp")
     if not REGISTRATION_ENABLED:
         raise api_error("registration_disabled")
-    enforce(register_limiter, f"register:ip:{client_ip(http_request)}")
+    enforce(register_limiter, f"register:ip:{rate_key(http_request)}")
     assert_password_compliant(request.password)
-    statement = select(User).where(User.username == request.username)
-    if session.exec(statement).first():
+    if username_taken(session, request.username):
         raise api_error("username_exists")
 
     user = User(
@@ -261,9 +270,15 @@ def login(
     # counted. Over the username limit, an IP idle for a minute still gets
     # one try that only a correct password survives (#309): `on_probation`
     # is then the Retry-After a wrong one answers with.
-    on_probation = throttle_login(client_ip(http_request), request.username)
-    statement = select(User).where(User.username == request.username)
-    user = session.exec(statement).first()
+    # The name as typed, else without the spaces around it (#481):
+    # registration trims, and a password manager sends back `alice ` as it
+    # was typed there. The exact name wins, so an account stored with a
+    # space before #472 still signs in. The per-username limit counts the
+    # trimmed name — padding one with spaces buys no attempts.
+    typed, trimmed = request.username, request.username.strip()
+    on_probation = throttle_login(rate_key(http_request), trimmed)
+    found = session.exec(select(User).where(User.username.in_([typed, trimmed]))).all()
+    user = next((u for u in found if u.username == typed), found[0] if found else None)
     # Reject password login for OIDC-provisioned users (password_hash is None
     # on those). Same generic 401 to avoid leaking whether the username
     # exists — and the same Argon2 work either way (dummy hash) so the
@@ -344,30 +359,46 @@ def logout(
     http_request: Request,
     session: Session = Depends(get_session),
 ) -> dict:
-    """Clear the auth cookie. CLI users using the Authorization header
-    simply discard their token client-side; this endpoint is a no-op for them."""
+    """Sign this browser session out: clear the cookie AND revoke the
+    session's JWT (#463), so a copy of the cookie stops working too. The
+    account's other sessions stay signed in (that is "Sign out everywhere").
+    Static `ipmz_` tokens are not sessions: nothing to do for them."""
     clear_access_token_cookie(response)
 
-    # Best-effort actor: decode the (about-to-be-cleared) session cookie. We
-    # don't require a valid session — logout stays idempotent — so a missing
-    # or expired cookie just logs "anonymous".
-    actor_user_id: Optional[UUID] = None
-    actor_label = "anonymous"
+    # Logout needs no session — it stays idempotent — but only a real one
+    # is recorded (#453): the same checks as any signed-in request (a live
+    # account, not revoked, not a purpose token). Recording every call, as
+    # "anonymous", let a loop of anonymous POSTs fill the audit log.
     token = http_request.cookies.get(ACCESS_TOKEN_COOKIE)
-    if token:
-        try:
-            payload = decode_access_token(token)
-            actor_user_id = UUID(payload["user_id"])
-            actor_label = payload.get("username") or "anonymous"
-        except Exception:
-            pass
+    if not token:
+        return {"detail": "Logged out"}
+    try:
+        user_data = verify_jwt(
+            http_request, cookie_token=token, header_creds=None, session=session
+        )
+    except ApiError:
+        return {"detail": "Logged out"}
+    # verify_jwt has just accepted this token, so it decodes.
+    claims = decode_access_token(token)
+    now = datetime.now(timezone.utc)
+    session.exec(sql_delete(RevokedSession).where(RevokedSession.expires_at < now))
+    if isinstance(claims.get("jti"), str):
+        session.add(RevokedSession(
+            jti=claims["jti"],
+            expires_at=datetime.fromtimestamp(claims["exp"], tz=timezone.utc),
+        ))
     _audit_account(
         http_request, session,
         action="auth.logout",
-        actor_user_id=actor_user_id,
-        actor_label=actor_label,
+        actor_user_id=user_data["user_id"],
+        actor_label=user_data["username"],
     )
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        # The same session signed out twice at once: the other request
+        # revoked it and recorded it.
+        session.rollback()
     return {"detail": "Logged out"}
 
 
@@ -433,15 +464,31 @@ def update_user(
     # If the username is being changed, verify it's not already taken.
     new_username = update_data.get("username")
     if new_username is not None and new_username != user_db.username:
-        existing = session.exec(
-            select(User).where(User.username == new_username)
-        ).first()
-        if existing is not None:
+        try:
+            check_username(new_username)
+        except ValueError:
+            raise api_error("username_invalid")
+        if username_taken(session, new_username, except_user_id=user_db.id):
             raise api_error("username_taken")
 
+    # Where recovery goes and how the account signs in (#471). The address
+    # itself is not written to the log: the event is enough to notice.
+    previous_username = user_db.username
+    email_changed = "email" in update_data and update_data["email"] != user_db.email
     for key, value in update_data.items():
         setattr(user_db, key, value)
 
+    if email_changed:
+        _audit_account(
+            http_request, session, action="user.email.change",
+            actor_user_id=user_db.id, actor_label=user_db.username,
+        )
+    if user_db.username != previous_username:
+        _audit_account(
+            http_request, session, action="user.username.change",
+            actor_user_id=user_db.id, actor_label=user_db.username,
+            metadata={"previous_username": previous_username, "username": user_db.username},
+        )
     session.add(user_db)
     session.commit()
     session.refresh(user_db)
@@ -475,6 +522,9 @@ def change_my_password(
     if not user_db:
         raise api_error("user_not_found")
 
+    # Same budget as the other re-authentications (#454): whoever holds a
+    # session must not get unlimited guesses at the account's password.
+    enforce(account_reauth_limiter, f"reauth:{user_db.id}")
     if not user_db.password_hash or not verify_password(
         request.old_password, user_db.password_hash
     ):
@@ -482,6 +532,13 @@ def change_my_password(
             "Failed password change (wrong old password) for user_id=%s",
             user_db.id,
         )
+        _audit_account(
+            http_request, session,
+            action="auth.password_change.failed",
+            actor_user_id=user_db.id,
+            actor_label=user_db.username,
+        )
+        session.commit()
         raise api_error("old_password_incorrect")
 
     # Old password is correct → only now enforce the new-password policy,
@@ -687,8 +744,8 @@ def delete_me(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Permanently delete the authenticated user. DB-level cascades remove all
-    sites, networks, interfaces, hosts, wifis and labels owned by this user."""
+    """Permanently delete the authenticated user and their Personal
+    workspace. What they created in a shared workspace stays there (#443)."""
     require_browser_session(http_request, "account_delete_browser_only")
     user_id = user_data["user_id"]
     user_db = session.get(User, user_id)
@@ -698,6 +755,39 @@ def delete_me(
         user_db, body.password if body else None, "current_password_required_delete"
     )
 
+    # Never leave a workspace without an admin (#452): nobody could revoke
+    # its service tokens, manage its members or delete it. Handing the role
+    # over, or deleting the workspace, is the caller's choice to make.
+    admin_of = session.exec(
+        select(Tenant)
+        .join(TenantMembership, TenantMembership.tenant_id == Tenant.id)
+        .where(
+            TenantMembership.user_id == user_id,
+            TenantMembership.role == ROLE_ADMIN,
+        )
+        .order_by(Tenant.name)
+    ).all()
+    for tenant in admin_of:
+        if count_admins(session, tenant.id) <= 1:
+            raise api_error("account_delete_last_admin", tenant=tenant.name)
+
+    # A workspace row keeps its creator's `user_id`, and that foreign key
+    # cascades — it is what removes the Personal rows below. Detach the
+    # workspace ones first (#443): they belong to the workspace, and other
+    # members' rows may hang under them. NULL is what a service token's
+    # rows already carry.
+    for model in OWNED_MODELS:
+        session.exec(
+            sql_update(model)
+            .where(model.user_id == user_id, model.tenant_id.is_not(None))
+            .values(user_id=None)
+        )
+    # Recorded before the row goes: the event keeps the name (its actor
+    # link is set NULL with the account, #471).
+    _audit_account(
+        http_request, session, action="user.delete",
+        actor_user_id=user_id, actor_label=user_db.username,
+    )
     session.delete(user_db)
     session.commit()
     log.info("Account deleted: user_id=%s", user_id)

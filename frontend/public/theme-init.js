@@ -19,4 +19,10 @@
   var root = document.documentElement;
   root.classList.toggle("dark", dark);
   root.classList.toggle("light", !dark);
+  // The status bar of the installed app takes this colour (#485): the page
+  // background, `--background` in src/styles/globals.css (the stylesheet may
+  // not be loaded yet, so the two values are spelled out). ThemeContext keeps
+  // it in step from then on.
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", dark ? "#000000" : "#fafafc");
 })();

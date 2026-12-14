@@ -119,7 +119,24 @@
     "serviceAccount": "service account",
     "range": "{{start}}–{{end}} of {{total}}",
     "previousPage": "Previous page",
-    "nextPage": "Next page"
+    "nextPage": "Next page",
+    "nothingYet": "Nothing recorded yet.",
+    "showFull": "Show full log",
+    "allActors": "Everyone",
+    "clearFilters": "Clear filters",
+    "eventCount_one": "{{count}} event",
+    "eventCount_other": "{{count}} events",
+    "detail": {
+      "when": "When",
+      "actorId": "Actor ID",
+      "tokenId": "Token ID",
+      "targetId": "Target ID",
+      "request": "Request",
+      "status": "Status",
+      "ip": "IP address",
+      "requestId": "Request ID",
+      "metadata": "Metadata"
+    }
   },
   "invitations": {
     "title": "Pending invitations",

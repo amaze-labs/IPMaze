@@ -10,14 +10,10 @@ on:
       - "docs/demo-workspace.json"
       - ".github/workflows/verify-backend.yml"
       - ".github/api-contract/**"
-  push:
-    branches: [main]
-    paths:
-      - "backend/**"
-      # tests/test_demo_workspace.py imports it (#370)
-      - "docs/demo-workspace.json"
-      - ".github/workflows/verify-backend.yml"
-      - ".github/api-contract/**"
+  # On main, release.yml calls this before it builds anything (#450): a
+  # push no longer starts it on its own, so the tests run once and gate
+  # the release.
+  workflow_call: {}
   # Weekly, so an advisory published against an unchanged lock still fails
   # the audit below (#416).
   schedule:
@@ -25,7 +21,8 @@ on:
   workflow_dispatch: {}
 
 concurrency:
-  group: verify-backend-${{ github.ref }}
+  # event_name: a run called by the release never cancels a scheduled one.
+  group: verify-backend-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -33,6 +30,11 @@ permissions:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  # uv, pinned by version and checksum (#475) — the published
+  # uv-x86_64-unknown-linux-gnu.tar.gz.sha256 of the release — rather than
+  # astral.sh's install script piped into a shell. The same uv as the images.
+  UV_VERSION: "0.11.14"
+  UV_SHA256: "f3b623eb0e6141a7053d571d59a0bdc341e0f238ea8f5f0b4815ddbec9a2a296"
 
 jobs:
   test:
@@ -45,13 +47,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Installed from Astral's own script rather than a marketplace action:
-      # every action in this repo is pinned by SHA, and the installer needs no
-      # SHA to pin.
+      # The release tarball, its checksum checked (env UV_VERSION / UV_SHA256):
+      # no marketplace action to pin, no install script run unread.
       - name: Install uv
         run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          set -eu
+          tarball="uv-x86_64-unknown-linux-gnu.tar.gz"
+          dir="$RUNNER_TEMP/uv-${UV_VERSION}"
+          mkdir -p "$dir"
+          curl -fsSLo "$dir/$tarball" \
+            "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${tarball}"
+          echo "${UV_SHA256}  $dir/${tarball}" | sha256sum -c -
+          tar xzf "$dir/$tarball" -C "$dir" --strip-components=1
+          echo "$dir" >> "$GITHUB_PATH"
 
       # --locked: a pyproject.toml change without its uv.lock fails here
       # instead of being resolved on the fly (#416).
@@ -107,12 +115,63 @@ jobs:
 
       - name: Install uv
         run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          set -eu
+          tarball="uv-x86_64-unknown-linux-gnu.tar.gz"
+          dir="$RUNNER_TEMP/uv-${UV_VERSION}"
+          mkdir -p "$dir"
+          curl -fsSLo "$dir/$tarball" \
+            "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${tarball}"
+          echo "${UV_SHA256}  $dir/${tarball}" | sha256sum -c -
+          tar xzf "$dir/$tarball" -C "$dir" --strip-components=1
+          echo "$dir" >> "$GITHUB_PATH"
 
       - name: Sync dependencies
         working-directory: backend
         run: uv sync --locked
 
       - name: Schemathesis
+        run: .github/api-contract/run.sh
+
+  contract-postgres:
+    # The same run on PostgreSQL (#459): the suite runs on SQLite, which
+    # stores what PostgreSQL refuses (a NUL character, an over-long string)
+    # — the documented second database was otherwise exercised by nothing.
+    name: API contract (PostgreSQL)
+    runs-on: [self-hosted, linux, x64]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ipmaze
+          POSTGRES_PASSWORD: contract-run-only
+          POSTGRES_DB: ipmaze
+        # A free host port, not a fixed one: two runs can share a runner.
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U ipmaze -d ipmaze"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        run: |
+          set -eu
+          tarball="uv-x86_64-unknown-linux-gnu.tar.gz"
+          dir="$RUNNER_TEMP/uv-${UV_VERSION}"
+          mkdir -p "$dir"
+          curl -fsSLo "$dir/$tarball" \
+            "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${tarball}"
+          echo "${UV_SHA256}  $dir/${tarball}" | sha256sum -c -
+          tar xzf "$dir/$tarball" -C "$dir" --strip-components=1
+          echo "$dir" >> "$GITHUB_PATH"
+
+      - name: Sync dependencies
+        working-directory: backend
+        run: uv sync --locked
+
+      - name: Schemathesis
+        env:
+          DATABASE_URL: postgresql://ipmaze:contract-run-only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/ipmaze
         run: .github/api-contract/run.sh

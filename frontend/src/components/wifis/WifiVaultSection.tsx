@@ -102,6 +102,12 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
   };
 
   const fail = (key: "wrongPassphrase" | "breached") => new Error(i18n.t(`wifis:vault.settings.${key}`));
+  /** A row's password in clear; a row this key can't open is named (#461):
+   *  a change or a disable can't go on without every password. */
+  const openRow = (key: CryptoKey, w: { ssid: string; password: string }) =>
+    decryptSecret(key, w.password).catch(() => {
+      throw new Error(i18n.t("wifis:vault.settings.undecryptable", { ssid: w.ssid }));
+    });
 
   /** The new passphrase's vault, after the breach check when it's on. */
   const newVault = async () => {
@@ -122,7 +128,7 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
         rows.map(async (w) => ({ wifi_id: w.id, old: w.password, new: await encryptSecret(key, w.password) })),
       );
       await setWifiVault(v, swaps, { tenant });
-      setKeyFor(tenant, key);
+      setKeyFor(tenant, { key, verifier: v.verifier });
       return t("vault.settings.enabled", { count: swaps.length });
     });
 
@@ -135,11 +141,11 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
         rows.map(async (w) => ({
           wifi_id: w.id,
           old: w.password,
-          new: await encryptSecret(key, await decryptSecret(oldKey, w.password)),
+          new: await encryptSecret(key, await openRow(oldKey, w)),
         })),
       );
       await setWifiVault(v, swaps, { tenant });
-      setKeyFor(tenant, key);
+      setKeyFor(tenant, { key, verifier: v.verifier });
       return t("vault.settings.changed");
     });
 
@@ -148,7 +154,7 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
       const key = await currentKey();
       const rows = await scopeWifis(tenant);
       const swaps = await Promise.all(
-        rows.map(async (w) => ({ wifi_id: w.id, old: w.password, new: await decryptSecret(key, w.password) })),
+        rows.map(async (w) => ({ wifi_id: w.id, old: w.password, new: await openRow(key, w) })),
       );
       await disableWifiVault(swaps, { tenant });
       setKeyFor(tenant, undefined);

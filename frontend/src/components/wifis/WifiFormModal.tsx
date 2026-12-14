@@ -142,7 +142,13 @@ export function WifiFormModal({
     mutationFn: async (values: FormValues) => {
       const payload: Partial<WifiCreate> = buildPayload(values);
       if (sealed) delete payload.password; // kept as stored
-      else if (encrypted && payload.password) payload.password = await encryptSecret(vault.key!, payload.password);
+      else if (encrypted && payload.password) {
+        // The key is checked against the vault the server holds now: one
+        // changed since the unlock would store a password nobody can read.
+        const key = await vault.confirmKey();
+        if (!key) throw new Error(t("vault.changedElsewhere"));
+        payload.password = await encryptSecret(key, payload.password);
+      }
       return isEdit ? updateWifi(wifi!.id, payload) : createWifi(payload as WifiCreate);
     },
     onSuccess: (data) => {

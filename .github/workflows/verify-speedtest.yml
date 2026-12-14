@@ -11,15 +11,15 @@ on:
     paths:
       - "integrations/speedtest/**"
       - ".github/workflows/verify-speedtest.yml"
-  push:
-    branches: [main]
-    paths:
-      - "integrations/speedtest/**"
-      - ".github/workflows/verify-speedtest.yml"
+  # On main, release.yml calls this before it builds anything (#450): a
+  # push no longer starts it on its own, so the tests run once and gate
+  # the release.
+  workflow_call: {}
   workflow_dispatch: {}
 
 concurrency:
-  group: verify-speedtest-${{ github.ref }}
+  # event_name: a run called by the release never cancels a scheduled one.
+  group: verify-speedtest-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -52,6 +52,20 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        # Persistent builder on the self-hosted runner: BuildKit keeps its layer cache on the
+        # runner's disk between jobs instead of pulling it from the GitHub Actions cache
+        # (type=gha re-downloaded the same layers on every job at 15-350 kbit/s; the
+        # 2026-12-09 release took 6.5 h). Releases use a builder of their own, so no other
+        # build writes layers a release then reuses (what the per-scope gha caches did).
+        with:
+          name: ipmaze
+          driver: docker-container
+          cleanup: false
+          buildkitd-config-inline: |
+            [worker.oci]
+              gc = true
+              maxUsedSpace = "40%"
+              minFreeSpace = "15%"
 
       - name: Build (no push)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -61,8 +75,6 @@ jobs:
           push: false
           load: true
           tags: ipmaze-speedtest:ci
-          cache-from: type=gha,scope=speedtest-verify
-          cache-to: type=gha,mode=max,scope=speedtest-verify
           provenance: false
           sbom: false
 

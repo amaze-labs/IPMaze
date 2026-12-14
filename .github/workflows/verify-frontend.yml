@@ -7,15 +7,15 @@ on:
     paths:
       - "frontend/**"
       - ".github/workflows/verify-frontend.yml"
-  push:
-    branches: [main]
-    paths:
-      - "frontend/**"
-      - ".github/workflows/verify-frontend.yml"
+  # On main, release.yml calls this before it builds anything (#450): a
+  # push no longer starts it on its own, so the tests run once and gate
+  # the release.
+  workflow_call: {}
   workflow_dispatch: {}
 
 concurrency:
-  group: verify-frontend-${{ github.ref }}
+  # event_name: a run called by the release never cancels a scheduled one.
+  group: verify-frontend-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
 
       # Self-hosted runners have no preinstalled Node (GitHub's ubuntu-latest image did): install the current LTS.
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
 

@@ -51,6 +51,13 @@ const AuthContext = createContext<AuthState | null>(null);
 // is successfully established, so a later session expiry can auto-login again.
 export const OIDC_AUTOLOGIN_FLAG = "ipmaze.oidc.autologin_attempted";
 
+// Tabs of one browser share one session cookie (#462): a sign-out, or a
+// sign-in as someone else, in one tab is said to the others, which end
+// their session or re-read who they are. A tab that comes back to the
+// foreground re-reads it too (a browser without BroadcastChannel).
+const SESSION_CHANNEL = "ipmaze.session";
+type SessionMessage = { type: "signed-out" } | { type: "signed-in"; userId: string };
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -59,16 +66,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // The account this tab last showed: its queries are in memory under keys
   // that carry no user (#397).
   const shownUserId = useRef<string | null>(null);
+  const channel = useRef<BroadcastChannel | null>(null);
+  const tell = (msg: SessionMessage) => {
+    try {
+      channel.current?.postMessage(msg);
+    } catch {
+      /* the channel is closed — nothing to tell */
+    }
+  };
 
   // The session is over (sign-out, a 401): nothing of the account stays in
   // the browser — neither the queries in memory nor the offline copy (#331).
-  const endSession = useCallback(async () => {
-    shownUserId.current = null;
-    queryClient.clear();
-    setUser(null);
-    await adoptCopy(null);
-    await forgetAll();
-  }, [queryClient]);
+  // `tellOthers` is false when another tab said so: it already told them.
+  const endSession = useCallback(
+    async (tellOthers: boolean = true) => {
+      const wasShown = shownUserId.current !== null;
+      shownUserId.current = null;
+      queryClient.clear();
+      setUser(null);
+      if (tellOthers && wasShown) tell({ type: "signed-out" });
+      await adoptCopy(null);
+      await forgetAll();
+    },
+    [queryClient],
+  );
 
   const refresh = useCallback(async () => {
     try {
@@ -76,9 +97,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Another account than the one shown so far: drop the previous one's
       // data before the first render of the new one (#397).
       if (shownUserId.current !== null && shownUserId.current !== me.id) queryClient.clear();
+      const changed = shownUserId.current !== me.id;
       shownUserId.current = me.id;
       await adoptCopy(me.id);
       setUser(me);
+      if (changed) tell({ type: "signed-in", userId: me.id });
       // A session is live — let a future expiry trigger a fresh single
       // auto-login attempt (and clear any suppression left by a prior logout).
       try {
@@ -126,6 +149,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener("ipmaze:unauthorized", onUnauthorized);
     return () => window.removeEventListener("ipmaze:unauthorized", onUnauthorized);
   }, [refresh, endSession]);
+
+  // What the other tabs of this browser say (#462).
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const ch = new BroadcastChannel(SESSION_CHANNEL);
+    channel.current = ch;
+    ch.onmessage = (e: MessageEvent<SessionMessage>) => {
+      const msg = e.data;
+      if (msg?.type === "signed-out" && shownUserId.current !== null) void endSession(false);
+      else if (msg?.type === "signed-in" && msg.userId !== shownUserId.current) void refresh();
+    };
+    return () => {
+      channel.current = null;
+      ch.close();
+    };
+  }, [refresh, endSession]);
+
+  // Back in the foreground: still the same account? (#462)
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && shownUserId.current !== null) void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [refresh]);
 
   // The account's language wins over the browser's (#330); null clears the
   // mirror so the browser's applies again.

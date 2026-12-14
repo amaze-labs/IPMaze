@@ -15,6 +15,13 @@ registering. Registration is open until you close it with
 `REGISTRATION_ENABLED=false`, and it is the only way to create an account —
 see [The first account](installation.md#the-first-account).
 
+A username is unique regardless of case: with `alice` registered, `Alice`
+is taken. Spaces around it are dropped, at sign-in too, and it can't contain
+`@` (the invitation and password-reset forms read a name with one as an
+email) or control characters. Accounts created before these rules keep their names
+and sign in as before; two of them whose names differ only in case both
+stay.
+
 Passwords need at least 15 characters and nothing else: no required digits or
 symbols, following NIST SP 800-63B. A passphrase is the intended use.
 `PASSWORD_BREACH_CHECK_ENABLED=true` also refuses passwords known from
@@ -67,7 +74,10 @@ their server.
 Because the link goes to the account's email, changing that email asks for
 the current password, and so does deleting the account (`DELETE /api/users/me`
 with `{"password": "…"}`). An account signed in through OIDC has no password
-here and is not asked.
+here and is not asked. Deleting an account deletes its Personal workspace;
+what it created in a shared workspace stays there, owned by the workspace.
+The last admin of a workspace can't delete their account: make another
+member admin, or delete the workspace, first.
 
 An email address, on an account or in an invitation, must be plain ASCII:
 many mail servers refuse an internationalised one, and the link would never
@@ -85,7 +95,8 @@ registration and password changes are turned off.
 
 On a user's first login IPMaze creates their account, bound to the provider's
 subject (`sub`), not to the username — they can rename themselves freely
-later. If the username is already taken by another account, the new one gets
+later. If the username is already taken by another account (in any case),
+the new one gets
 a short random suffix (`alice-a3f9c1d2`) rather than taking the existing
 account over. A local account is never handed to a provider identity
 (`OIDC_LINK_LOCAL_BY_USERNAME` is retired): to keep a local account's data,
@@ -127,8 +138,10 @@ session is reasonable:
 ACCESS_TOKEN_EXPIRE_SECONDS=604800   # a week
 ```
 
-Changing the password signs every session out, the current one included;
-so does **Sign out everywhere**. API tokens are not sessions and are not
+**Sign out** ends that session on the server, not only in the browser: a
+copy of its cookie stops working too, and your other devices stay signed
+in. Changing the password signs every session out, the current one
+included; so does **Sign out everywhere**. API tokens are not sessions and are not
 affected — revoke them one by one.
 
 ## API tokens

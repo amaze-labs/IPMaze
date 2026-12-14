@@ -180,7 +180,9 @@ container loses nothing.
   **deleted** when the object, its label, its address or its name is gone,
   or when the name starts colliding. A rename is delete + create (MazeDNS
   can't change a rewrite's domain in place), so the new name starts
-  switched on.
+  switched on. When IPMaze answers no host, no appliance and no VIP at all
+  (an empty or restored database, a token landing in an empty workspace),
+  nothing is deleted that cycle: the published zone stays as it is.
 - **Detach** in MazeDNS turns one of its rows into a manual one: from then on
   the sync reports that name as a conflict and never touches it.
 

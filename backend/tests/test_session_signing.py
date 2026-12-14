@@ -47,3 +47,23 @@ def test_configured_signer_requires_ed25519_private_key(monkeypatch):
     monkeypatch.setenv("SESSION_SIGNING_PRIVATE_KEY", "invalid")
     with pytest.raises(RuntimeError, match="SESSION_SIGNING_PRIVATE_KEY"):
         dependencies._load_session_signing_key()
+
+
+# ---- #470: an empty value is "not set", and a .env can carry the PEM -----
+def test_an_empty_or_blank_key_is_not_set(monkeypatch):
+    for value in ("", "   ", "\n"):
+        monkeypatch.setenv("SESSION_SIGNING_PRIVATE_KEY", value)
+        assert dependencies._load_session_signing_key() is None
+
+
+def test_a_pem_on_one_line_with_escaped_newlines_loads(monkeypatch):
+    """A .env file / docker `env_file` holds one line per variable: the PEM
+    is written there with `\\n` for its line breaks."""
+    private_key = Ed25519PrivateKey.generate()
+    pem = private_key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    ).decode()
+    monkeypatch.setenv("SESSION_SIGNING_PRIVATE_KEY", pem.strip().replace("\n", "\\n"))
+    assert dependencies._load_session_signing_key().public_key().public_bytes_raw() == (
+        private_key.public_key().public_bytes_raw()
+    )
