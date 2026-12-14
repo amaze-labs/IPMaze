@@ -1,6 +1,7 @@
 import base64 as _base64
 import binascii
 import hashlib
+import os
 from typing import Annotated, Any, Optional, List
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
@@ -516,7 +517,15 @@ def normalize_mailable_email_address(v):
     return _email_validator.validate_email(typed, check_deliverability=False).ascii_email.lower()
 
 
+# GRAVATAR_ENABLED=false (#435): no avatar URL is ever built from an email,
+# so neither the users' email hashes nor the visitors' addresses reach
+# gravatar.com; the SPA shows the initials, and main.py's CSP drops the host.
+GRAVATAR_ENABLED = os.getenv("GRAVATAR_ENABLED", "true").lower() == "true"
+
+
 def build_gravatar_url(email: Optional[str], size: int = 128) -> Optional[str]:
+    if not GRAVATAR_ENABLED:
+        return None
     try:
         normalized = normalize_email_address(email)
     except ValueError:

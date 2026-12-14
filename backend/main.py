@@ -61,6 +61,7 @@ from routers import (
     ui,
     workspace,
 )
+from models import GRAVATAR_ENABLED
 from dependencies import (
     COOKIE_SAMESITE,
     COOKIE_SECURE,
@@ -502,8 +503,9 @@ _CSP_ENABLED = os.getenv("CSP_ENABLED", "true").lower() == "true"
 # Baseline CSP, written against what the SPA actually loads:
 #   - img-src: OpenFreeMap sprites and the Natural Earth raster underlay of
 #     the basemap (MiniMap.tsx), plus Gravatar avatars (build_gravatar_url
-#     in models.py); data:/blob: for Leaflet marker icons, PWA assets and
-#     locally-rendered base64 avatars.
+#     in models.py; not with GRAVATAR_ENABLED=false, #435); data:/blob:
+#     for Leaflet marker icons, PWA assets and locally-rendered base64
+#     avatars.
 #   - connect-src: MapLibre pulls vector tiles and glyph ranges from
 #     tiles.openfreemap.org over fetch/XHR, not as <img>.
 #   - worker-src / child-src blob:: MapLibre spawns its render workers from
@@ -521,13 +523,18 @@ _CSP_ENABLED = os.getenv("CSP_ENABLED", "true").lower() == "true"
 #     overlays and ThemeContext writes the accent variables through style
 #     attributes at runtime; the Vite bundle itself is same-origin.
 #   - no eval, no remote scripts, no embedding (frame-ancestors 'none').
+def _img_src(gravatar: bool) -> str:
+    return "img-src 'self' data: blob: https://tiles.openfreemap.org" + (
+        " https://www.gravatar.com" if gravatar else ""
+    )
+
+
 _CSP_POLICY = "; ".join(
     [
         "default-src 'self'",
         "script-src 'self' 'wasm-unsafe-eval'",
         "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob: "
-        "https://tiles.openfreemap.org https://www.gravatar.com",
+        _img_src(GRAVATAR_ENABLED),
         "font-src 'self' data:",
         "connect-src 'self' https://tiles.openfreemap.org"
         + (" https://api.pwnedpasswords.com" if password_policy.breach_check_enabled else ""),
