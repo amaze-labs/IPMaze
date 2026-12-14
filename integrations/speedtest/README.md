@@ -164,6 +164,7 @@ and names it.
 | `IPMAZE_URL`                      | yes      | —                                    | Base URL of your IPMaze deployment, no trailing slash.                                      |
 | `IPMAZE_SITE_ID`                  | yes      | —                                    | UUID of the Site to report under. From the URL on the Site details page.                   |
 | `IPMAZE_TOKEN`                    | yes      | —                                    | User static API token (`ipmz_…`, read-write, Settings → API tokens) OR tenant service-account token (`ipmzt_…`, manager role). |
+| `IPMAZE_EXTRA_HEADERS`            | no       | (empty)                              | Extra headers for the report request only, as one line of JSON: `{"Name":"value"}` ([Behind an access gateway](#behind-an-access-gateway)). Never sent to the speedtest servers or the public-IP lookup. |
 | `AGENT_ENGINE`                    | no       | `librespeed`                         | `librespeed` or `ookla` ([Two engines](#two-engines)).                                      |
 | `AGENT_ACCEPT_OOKLA_LICENSE`      | with `ookla` | —                                | `true` once you have read and accept Ookla's terms ([Ookla](#ookla)). Anything else is not an acceptance. Ignored by LibreSpeed. |
 | `AGENT_INTERVAL_SECONDS`          | no       | `3600`                               | Seconds between cycles. Minimum 60.                                                          |
@@ -175,6 +176,26 @@ and names it.
 | `AGENT_REPORT_PUBLIC_IP`          | no       | `true`                               | Set to `false` to skip the public-IP probe (backend leaves `Site.current_public_ip` alone). |
 | `AGENT_PUBLIC_IP_URL`             | no       | `https://api.ipify.org?format=json`  | Source for the WAN IP. Accepts `{"ip": "..."}` JSON or raw text.                            |
 | `AGENT_LOG_LEVEL`                 | no       | `INFO`                               | `DEBUG` / `INFO` / `WARN` / `ERROR`.                                                         |
+
+## Behind an access gateway
+
+If IPMaze sits behind a reverse proxy or an access gateway that wants
+credentials of its own on every request (a service token's headers, a
+shared key), put them in `IPMAZE_EXTRA_HEADERS` as one JSON object of
+header name → value, on one line so it fits an env file:
+
+```bash
+IPMAZE_EXTRA_HEADERS={"X-Gateway-Client-Id":"example-id","X-Gateway-Client-Secret":"example-secret"}
+```
+
+They go on the report to `IPMAZE_URL` and nowhere else: not to the
+speedtest servers, not to the public-IP lookup, not to Ookla's download,
+and never across a redirect (the agent follows none on the report). The
+agent exits with code 2 if the value isn't a JSON object of strings, if a
+name isn't a valid header name, if a value holds a line break, or if it
+tries to set a header the agent sets itself (`Authorization`,
+`Content-Type`, `Host`, `Content-Length`). Only the names are logged.
+Treat the variable as a secret, like `IPMAZE_TOKEN`.
 
 ## What it sends
 

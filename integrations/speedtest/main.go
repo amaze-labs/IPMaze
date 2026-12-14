@@ -20,6 +20,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -72,6 +73,10 @@ var (
 	ipmazeURL string
 	siteID    string
 	token     string
+
+	// Optional headers for the report request only (IPMAZE_EXTRA_HEADERS),
+	// e.g. the credentials of an access gateway in front of IPMaze.
+	extraHeaders map[string]string
 
 	intervalSeconds         int
 	speedtestTimeoutSeconds int
@@ -153,6 +158,12 @@ func loadConfig() {
 			"cleartext on every report; anyone on the path can read it. " +
 			"Use HTTPS for anything beyond a trusted local network.")
 	}
+	h, err := parseExtraHeaders(os.Getenv("IPMAZE_EXTRA_HEADERS"))
+	if err != nil {
+		slog.Error("invalid extra headers", "key", "IPMAZE_EXTRA_HEADERS", "error", err)
+		os.Exit(2)
+	}
+	extraHeaders = h
 
 	intervalSeconds = envInt("AGENT_INTERVAL_SECONDS", 3600, 60)
 	speedtestTimeoutSeconds = envInt("AGENT_SPEEDTEST_TIMEOUT_SECONDS", 180, 30)
@@ -183,6 +194,69 @@ func loadConfig() {
 			"key", "AGENT_ACCEPT_OOKLA_LICENSE", "terms", strings.Join(ooklaTerms, " "))
 		os.Exit(2)
 	}
+}
+
+// Headers the agent sets itself: IPMAZE_EXTRA_HEADERS can't replace them.
+var reservedHeaders = map[string]bool{
+	"Authorization": true, "Content-Type": true, "Host": true, "Content-Length": true,
+}
+
+// parseExtraHeaders reads IPMAZE_EXTRA_HEADERS: one JSON object of header
+// name → string value, on one line so it fits a docker --env-file. Empty =
+// no extra headers. Errors never quote a value: values are credentials.
+func parseExtraHeaders(raw string) (map[string]string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	var in map[string]string
+	if err := json.Unmarshal([]byte(raw), &in); err != nil {
+		return nil, errors.New(`not a JSON object of string values, e.g. {"X-Name":"value"}`)
+	}
+	out := make(map[string]string, len(in))
+	for name, value := range in {
+		if !validHeaderName(name) {
+			return nil, fmt.Errorf("invalid header name %q", name)
+		}
+		canon := http.CanonicalHeaderKey(name)
+		if reservedHeaders[canon] {
+			return nil, fmt.Errorf("header %s is set by the agent itself", canon)
+		}
+		if _, dup := out[canon]; dup {
+			return nil, fmt.Errorf("header %s given twice", canon)
+		}
+		if strings.ContainsAny(value, "\r\n\x00") {
+			return nil, fmt.Errorf("value of header %s contains a line break or NUL", canon)
+		}
+		out[canon] = value
+	}
+	return out, nil
+}
+
+// validHeaderName: an RFC 9110 token (letters, digits and !#$%&'*+-.^_`|~).
+func validHeaderName(name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, c := range name {
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		case strings.ContainsRune("!#$%&'*+-.^_`|~", c):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// headerNames lists the extra headers by name, sorted, for the log.
+func headerNames(h map[string]string) []string {
+	names := make([]string, 0, len(h))
+	for k := range h {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	return names
 }
 
 // licenseAccepted is true only for an explicit yes: anything else,
@@ -612,8 +686,7 @@ func postReport(ctx context.Context, p agentPayload) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Content-Type", "application/json")
+	setReportHeaders(req)
 	attrs := []any{"url", url, "download_mbps", p.DownloadMbps, "upload_mbps", p.UploadMbps}
 	if p.PingMs != nil {
 		attrs = append(attrs, "ping_ms", *p.PingMs)
@@ -633,6 +706,17 @@ func postReport(ctx context.Context, p agentPayload) error {
 		return fmt.Errorf("report rejected: %d %s", resp.StatusCode, head)
 	}
 	return nil
+}
+
+// setReportHeaders puts the extra headers and the agent's own on the report
+// request — the only request that carries them (never the public-IP lookup,
+// the speedtest servers or the Ookla download).
+func setReportHeaders(req *http.Request) {
+	for k, v := range extraHeaders {
+		req.Header.Set(k, v)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
 }
 
 func runCycle(ctx context.Context) {
@@ -657,6 +741,7 @@ func main() {
 		"site", siteID,
 		"engine", engine,
 		"interval_seconds", intervalSeconds,
+		"extra_headers", strings.Join(headerNames(extraHeaders), ","),
 	)
 
 	interval := time.Duration(intervalSeconds) * time.Second

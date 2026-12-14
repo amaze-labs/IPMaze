@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -153,5 +154,57 @@ func TestLibreSpeedArgsNeverShare(t *testing.T) {
 	}
 	if got := librespeedArgs("51", ""); got[len(got)-2] != "--server" || got[len(got)-1] != "51" {
 		t.Errorf("server id not passed: %v", got)
+	}
+}
+
+func TestParseExtraHeaders(t *testing.T) {
+	h, err := parseExtraHeaders(`{"x-gateway-client-id":"id-1","X-Gateway-Client-Secret":"s;e=c:r\"et"}`)
+	if err != nil {
+		t.Fatalf("valid headers refused: %v", err)
+	}
+	if h["X-Gateway-Client-Id"] != "id-1" || h["X-Gateway-Client-Secret"] != `s;e=c:r"et` || len(h) != 2 {
+		t.Fatalf("unexpected headers: %v", h)
+	}
+	for _, empty := range []string{"", "   "} {
+		if h, err := parseExtraHeaders(empty); err != nil || h != nil {
+			t.Errorf("parseExtraHeaders(%q) = %v, %v; want nil, nil", empty, h, err)
+		}
+	}
+	for _, bad := range []string{
+		`X-A: b`,                        // not JSON
+		`["X-A","b"]`,                   // not an object
+		`{"X-A":1}`,                     // not a string value
+		`{"X A":"b"}`,                   // invalid name
+		`{"":"b"}`,                      // empty name
+		`{"X-A":"b\r\nX-Evil: 1"}`,      // header injection
+		`{"authorization":"Bearer x"}`,  // agent's own
+		`{"Content-Type":"text/plain"}`, // agent's own
+		`{"host":"example.org"}`,        // agent's own
+		`{"X-A":"b","x-a":"c"}`,         // same header twice
+	} {
+		if _, err := parseExtraHeaders(bad); err == nil {
+			t.Errorf("parseExtraHeaders(%s) accepted", bad)
+		}
+	}
+}
+
+func TestExtraHeaderErrorsNeverQuoteValues(t *testing.T) {
+	_, err := parseExtraHeaders(`{"X-A":"top-secret\n"}`)
+	if err == nil || strings.Contains(err.Error(), "top-secret") {
+		t.Fatalf("error must not quote the value: %v", err)
+	}
+}
+
+func TestReportHeadersKeepTheAgentsOwn(t *testing.T) {
+	oldH, oldT := extraHeaders, token
+	t.Cleanup(func() { extraHeaders, token = oldH, oldT })
+	extraHeaders = map[string]string{"X-Gateway-Client-Id": "id-1"}
+	token = "ipmz_test"
+	req, _ := http.NewRequest(http.MethodPost, "https://ipmaze.example.com/api/sites/x/agent/report", nil)
+	setReportHeaders(req)
+	if req.Header.Get("X-Gateway-Client-Id") != "id-1" ||
+		req.Header.Get("Authorization") != "Bearer ipmz_test" ||
+		req.Header.Get("Content-Type") != "application/json" {
+		t.Fatalf("unexpected headers: %v", req.Header)
 	}
 }
