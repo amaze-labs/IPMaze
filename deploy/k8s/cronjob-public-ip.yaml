@@ -1,25 +1,29 @@
 # IPMaze: scheduled public-IP refresher
-# Updates a Site's egress public IP every 15 minutes without running a
-# full speedtest. Useful for sites with dynamic IPs / CGNAT where you
-# want the dashboard IP to stay fresh between speedtest cycles.
 #
-# Operational notes:
-# - Replace `namespace: ipmaze` with your real namespace.
-# - Replace `ipmz_REPLACE_ME_WITH_YOUR_TOKEN` with the real value
-#   before applying. For production prefer sealed-secrets,
-#   external-secrets or sops; don't commit the cleartext token.
-# - The `curlimages/curl` image is the official one — ~5 MB,
-#   multi-arch (amd64 + arm64). No `apk add` at runtime.
-# - `concurrencyPolicy: Forbid` prevents a slow job from
-#   piling up onto the next schedule.
-# - `securityContext` is already tight: non-root, RuntimeDefault
-#   seccomp profile.
+# Every 15 minutes, asks a lookup service for this cluster's egress
+# address and records it as a Site's public IP
+# (PUT /api/sites/{site_id}/public-ip) — no speedtest needed. Useful for
+# sites on a dynamic IP or behind CGNAT.
+#
+# Before applying:
+# - set `namespace:` on every object;
+# - put a real `ipmz_` token in the Secret — or better, create it with
+#   sealed-secrets, external-secrets or sops: never commit it in clear;
+# - set IPMAZE_URL and IPMAZE_SITE_ID in the ConfigMap.
+#
+# Everything carries `app.kubernetes.io/name: ipmaze-public-ip`, so
+#   kubectl -n ipmaze get cronjob,job,pod,cm,secret -l app.kubernetes.io/name=ipmaze-public-ip
+# shows the whole thing.
 
 apiVersion: v1
 kind: Secret
 metadata:
   name: ipmaze-public-ip
   namespace: ipmaze
+  labels:
+    app.kubernetes.io/name: ipmaze-public-ip
+    app.kubernetes.io/component: public-ip-refresher
+    app.kubernetes.io/part-of: ipmaze
 type: Opaque
 stringData:
   api-token: ipmz_REPLACE_ME_WITH_YOUR_TOKEN
@@ -29,6 +33,10 @@ kind: ConfigMap
 metadata:
   name: ipmaze-public-ip
   namespace: ipmaze
+  labels:
+    app.kubernetes.io/name: ipmaze-public-ip
+    app.kubernetes.io/component: public-ip-refresher
+    app.kubernetes.io/part-of: ipmaze
 data:
   IPMAZE_URL: "https://ipmaze.example.com"
   IPMAZE_SITE_ID: "00000000-0000-0000-0000-000000000000"
@@ -39,19 +47,34 @@ kind: CronJob
 metadata:
   name: ipmaze-public-ip
   namespace: ipmaze
+  labels:
+    app.kubernetes.io/name: ipmaze-public-ip
+    app.kubernetes.io/component: public-ip-refresher
+    app.kubernetes.io/part-of: ipmaze
 spec:
-  schedule: "*/15 * * * *"          # every 15 minutes
-  concurrencyPolicy: Forbid          # don't pile up if the API is slow
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid          # a slow run never overlaps the next
+  startingDeadlineSeconds: 300
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 5
-  startingDeadlineSeconds: 300
   jobTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ipmaze-public-ip
+        app.kubernetes.io/component: public-ip-refresher
+        app.kubernetes.io/part-of: ipmaze
     spec:
       backoffLimit: 1
-      ttlSecondsAfterFinished: 3600  # auto-cleanup job objects
+      ttlSecondsAfterFinished: 3600
       template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: ipmaze-public-ip
+            app.kubernetes.io/component: public-ip-refresher
+            app.kubernetes.io/part-of: ipmaze
         spec:
           restartPolicy: OnFailure
+          automountServiceAccountToken: false
           securityContext:
             runAsUser: 1000
             runAsGroup: 1000
@@ -60,8 +83,13 @@ spec:
               type: RuntimeDefault
           containers:
             - name: updater
-              image: curlimages/curl:8.10.0
+              image: curlimages/curl:8.24.0
               imagePullPolicy: IfNotPresent
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
               envFrom:
                 - configMapRef:
                     name: ipmaze-public-ip
@@ -75,21 +103,23 @@ spec:
               args:
                 - |
                   set -eu
-                  IP="$(curl -fsSL --max-time 10 "$PUBLIC_IP_URL")"
-                  if [ -z "$IP" ]; then
-                    echo "Empty IP from $PUBLIC_IP_URL" >&2
-                    exit 1
-                  fi
-                  echo "Public IP detected: $IP"
-                  HTTP_CODE=$(curl -fsS --max-time 15 -o /dev/stderr -w "%{http_code}" \
+
+                  IP="$(curl -fsSL --max-time 10 "$PUBLIC_IP_URL" | tr -d '[:space:]')"
+                  case "$IP" in
+                    "" | *[!0-9A-Fa-f.:]*)
+                      echo "Not an address from $PUBLIC_IP_URL: '$IP'" >&2
+                      exit 1 ;;
+                  esac
+                  echo "Public IP: $IP"
+
+                  # --fail-with-body: an error status fails the job and
+                  # still prints IPMaze's explanation.
+                  curl -sS --fail-with-body --max-time 15 \
+                    -w 'IPMaze answered %{http_code}\n' \
                     -X PUT "$IPMAZE_URL/api/sites/$IPMAZE_SITE_ID/public-ip" \
                     -H "Authorization: Bearer $IPMAZE_TOKEN" \
                     -H "Content-Type: application/json" \
-                    -d "{\"public_ip\":\"$IP\"}")
-                  echo "API returned: $HTTP_CODE"
-                  if [ "$HTTP_CODE" != "204" ]; then
-                    exit 1
-                  fi
+                    -d "{\"public_ip\":\"$IP\"}"
               resources:
                 requests:
                   cpu: 10m
