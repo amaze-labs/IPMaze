@@ -1,7 +1,13 @@
 {
   "security": {
     "open": "Ouvert",
-    "openChip": "ouvert"
+    "openChip": "ouvert",
+    "enterprise": "Enterprise"
+  },
+  "enterprise": {
+    "cardLine": "Connexion personnelle · 802.1X",
+    "howToJoin": "Chacun se connecte avec son propre compte (802.1X) : il n'y a pas de mot de passe partagé, donc ni code QR ni affiche.",
+    "formHint": "802.1X : chaque utilisateur se connecte avec son propre compte, il n'y a donc pas de mot de passe partagé."
   },
   "toolbar": {
     "security": "Sécurité",

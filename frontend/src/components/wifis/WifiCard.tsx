@@ -1,13 +1,14 @@
 import { memo, useState, type MouseEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
-import { Check, Copy, LaptopMinimal, Lock, LockOpen, MapPin, Network as NetworkIcon, Pencil, QrCode, Router } from "lucide-react";
+import { Check, Copy, KeyRound, LaptopMinimal, Lock, LockOpen, MapPin, Network as NetworkIcon, Pencil, QrCode, Router } from "lucide-react";
 
 import type { WifiOverview } from "@/api/schemas";
 import type { OpenWifi } from "@/auth/WifiVaultContext";
 import { card } from "@/components/common/Section";
 import { Button } from "@/components/ui/Button";
 import { cn, copyToClipboard } from "@/lib/utils";
+import { canJoinByQr } from "@/lib/wifi";
 import { BandChips, SecurityChip } from "./parts";
 
 export interface WifiCardProps {
@@ -64,6 +65,7 @@ export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoi
   const { t } = useTranslation(["wifis", "common"]);
   const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
+  const enterprise = !canJoinByQr(wifi.security);
   const open = () => {
     // A drag that selected text is not a click on the card.
     if (window.getSelection()?.toString()) return;
@@ -143,16 +145,24 @@ export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoi
       </div>
 
       <div className="mt-auto flex items-center gap-1.5 border-t border-foreground/[0.06] px-3 py-2.5" onClick={stop}>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="border border-primary/35 bg-primary/[0.13] text-link hover:bg-primary/20"
-          startContent={<QrCode size={13} />}
-          onPress={() => onJoin(wifi)}
-        >
-          {t("card.showToJoin")}
-        </Button>
-        {wifi.sealed ? (
+        {enterprise ? (
+          // 802.1X (#518): nothing shared to show, copy or print.
+          <span className="flex min-w-0 items-center gap-1.5 px-1 text-xs text-default-400">
+            <KeyRound size={13} className="shrink-0" aria-hidden />
+            <span className="truncate">{t("enterprise.cardLine")}</span>
+          </span>
+        ) : (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="border border-primary/35 bg-primary/[0.13] text-link hover:bg-primary/20"
+            startContent={<QrCode size={13} />}
+            onPress={() => onJoin(wifi)}
+          >
+            {t("card.showToJoin")}
+          </Button>
+        )}
+        {enterprise ? null : wifi.sealed ? (
           // Encrypted and this tab is locked (#351): nothing to copy.
           <Button size="sm" variant="outline" isDisabled startContent={<Lock size={13} />}>
             {t("vault.locked")}

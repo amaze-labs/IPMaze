@@ -1,4 +1,4 @@
-import { Lock, LockOpen } from "lucide-react";
+import { KeyRound, Lock, LockOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Chip, type ChipTone } from "@/components/common/Chip";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 // Security is described, not judged: the colour follows the scheme's
 // strength, there is no warning attached to it.
 const SECURITY_TONE: Record<SecurityGroup, ChipTone> = {
+  enterprise: "success",
   wpa3: "success",
   wpa2: "neutral",
   legacy: "warning",
@@ -19,7 +20,8 @@ const SECURITY_TONE: Record<SecurityGroup, ChipTone> = {
 export function SecurityChip({ security, className }: { security: string | null | undefined; className?: string }) {
   const { t } = useTranslation("wifis");
   const group = securityGroup(security);
-  const Icon = group === "open" ? LockOpen : Lock;
+  // Enterprise: a key per person rather than one shared lock.
+  const Icon = group === "open" ? LockOpen : group === "enterprise" ? KeyRound : Lock;
   return (
     <Chip mono uppercase tone={SECURITY_TONE[group]} className={className}>
       <Icon size={10} aria-hidden />

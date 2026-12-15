@@ -1,5 +1,6 @@
 /* Small Wi-Fi rules shared by the cards, the join sheet and the detail. */
 
+import { isEnterpriseSecurity } from "@/api/schemas";
 import i18n from "@/i18n";
 
 /** The `band` column is a comma-joined list ("2.4 Ghz,5 Ghz"). */
@@ -14,17 +15,20 @@ export function parseBands(band: string | null | undefined): string[] {
 export const bandNumber = (band: string) => band.replace(/\s*ghz$/i, "");
 
 /** Security as the cards group it. `null` security means an open network
- *  (password and security imply each other, see WifiSchema). */
-export type SecurityGroup = "wpa3" | "wpa2" | "legacy" | "open";
+ *  (password and security go together, see WifiCreateSchema); an
+ *  Enterprise one (802.1X) is its own group, whatever its WPA version. */
+export type SecurityGroup = "enterprise" | "wpa3" | "wpa2" | "legacy" | "open";
 
 export function securityGroup(security: string | null | undefined): SecurityGroup {
   if (!security) return "open";
+  if (isEnterpriseSecurity(security)) return "enterprise";
   if (security.includes("WPA3")) return "wpa3";
   if (security === "WPA2") return "wpa2";
   return "legacy";
 }
 
 export const SECURITY_GROUPS: { id: SecurityGroup; label: () => string }[] = [
+  { id: "enterprise", label: () => i18n.t("wifis:security.enterprise") },
   { id: "wpa3", label: () => "WPA3" },
   { id: "wpa2", label: () => "WPA2" },
   { id: "legacy", label: () => "WEP/WPA" },
@@ -32,7 +36,12 @@ export const SECURITY_GROUPS: { id: SecurityGroup; label: () => string }[] = [
 ];
 
 /** Strongest first, for the Security sort. */
-export const SECURITY_RANK: Record<SecurityGroup, number> = { wpa3: 0, wpa2: 1, legacy: 2, open: 3 };
+export const SECURITY_RANK: Record<SecurityGroup, number> = { enterprise: 0, wpa3: 1, wpa2: 2, legacy: 3, open: 4 };
+
+/** Whether a phone can join from what we store: an Enterprise network
+ *  needs each user's own credentials, which the `WIFI:` QR code can't carry
+ *  in a way phones read reliably — so it gets no QR and no poster. */
+export const canJoinByQr = (security: string | null | undefined): boolean => !isEnterpriseSecurity(security);
 
 export type PasswordRun = { kind: "digit" | "symbol" | "letter"; text: string };
 

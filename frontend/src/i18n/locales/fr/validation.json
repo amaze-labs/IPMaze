@@ -27,6 +27,7 @@
   "endpointBRequired": "L'extrémité B est obligatoire",
   "endpointARequired": "L'extrémité A est obligatoire",
   "passwordNeeded": "Un mot de passe est requis pour ce type de sécurité",
+  "passwordEnterprise": "Un réseau Enterprise n'a pas de mot de passe partagé",
   "dhcpNeedsNetwork": "Une interface DHCP doit être sur un réseau",
   "maxChars": "{{n}} caractères max.",
   "minValue": "Min. {{n}}",

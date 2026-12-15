@@ -64,7 +64,7 @@ export function WifisPage() {
   }, [overview, sites]);
 
   const securityCounts = useMemo(() => {
-    const c: Record<SecurityGroup, number> = { wpa3: 0, wpa2: 0, legacy: 0, open: 0 };
+    const c: Record<SecurityGroup, number> = { enterprise: 0, wpa3: 0, wpa2: 0, legacy: 0, open: 0 };
     for (const w of wifis) c[securityGroup(w.security)] += 1;
     return c;
   }, [wifis]);

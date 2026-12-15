@@ -50,7 +50,7 @@ CLOSED_SETS: dict[str, tuple[str, str]] = {
 }
 CLOSED_SETS_EXEMPT: dict[str, str] = {
     "ALLOWED_BANDS": "a label: nothing behaves differently per band",
-    "ALLOWED_SECURITY": "a label: nothing behaves differently per security",
+    "ALLOWED_SECURITY": "a label within each shape; the shapes are `test_every_wifi_security_shape`",
     "ALLOWED_PORT_SPEEDS": "a label; what a media allows is the media's case",
     "SITE_COLORS": "a colour, picked automatically when unset",
     "ALLOWED_TENANT_ROLES": "workspace membership, not in an export",
@@ -208,3 +208,13 @@ def test_no_wifi_vault(doc):
     """All or nothing per scope (#351): a vault would turn every password
     into an envelope nobody can open without the passphrase."""
     assert doc.get("wifi_vault") is None
+
+
+def test_every_wifi_security_shape(doc):
+    """A pre-shared-key network carries its password, an Enterprise one
+    (802.1X, #518) has none: they read, join and print differently."""
+    wifis = doc["wifis"]
+    assert any(w.get("security") in models.PSK_SECURITY and w.get("password") for w in wifis)
+    assert any(w.get("security") in models.ENTERPRISE_SECURITY and not w.get("password") for w in wifis), (
+        "no Enterprise Wi-Fi"
+    )

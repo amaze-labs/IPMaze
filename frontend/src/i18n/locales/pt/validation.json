@@ -27,6 +27,7 @@
   "endpointBRequired": "O endpoint B é obrigatório",
   "endpointARequired": "O endpoint A é obrigatório",
   "passwordNeeded": "Este tipo de segurança exige uma senha",
+  "passwordEnterprise": "Uma rede Enterprise não tem senha compartilhada",
   "dhcpNeedsNetwork": "Uma interface DHCP deve estar em uma rede",
   "maxChars": "Máx. {{n}} caracteres",
   "minValue": "Mín. {{n}}",

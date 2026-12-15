@@ -1,7 +1,13 @@
 {
   "security": {
     "open": "Aperta",
-    "openChip": "aperta"
+    "openChip": "aperta",
+    "enterprise": "Enterprise"
+  },
+  "enterprise": {
+    "cardLine": "Accesso personale · 802.1X",
+    "howToJoin": "Ognuno si collega con il proprio account (802.1X): non c'è una password condivisa, quindi niente codice QR né poster.",
+    "formHint": "802.1X: ogni utente accede con il proprio account, quindi non c'è una password condivisa."
   },
   "toolbar": {
     "security": "Sicurezza",

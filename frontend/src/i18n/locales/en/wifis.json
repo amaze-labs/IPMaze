@@ -1,7 +1,13 @@
 {
   "security": {
     "open": "Open",
-    "openChip": "open"
+    "openChip": "open",
+    "enterprise": "Enterprise"
+  },
+  "enterprise": {
+    "cardLine": "Own sign-in · 802.1X",
+    "howToJoin": "Each person joins with their own account (802.1X): there is no shared password, so no QR code or poster.",
+    "formHint": "802.1X: each user signs in with their own account, so there is no shared password."
   },
   "toolbar": {
     "security": "Security",

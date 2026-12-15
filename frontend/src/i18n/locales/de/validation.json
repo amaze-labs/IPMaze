@@ -27,6 +27,7 @@
   "endpointBRequired": "Endpunkt B ist erforderlich",
   "endpointARequired": "Endpunkt A ist erforderlich",
   "passwordNeeded": "Diese Verschlüsselung braucht ein Passwort",
+  "passwordEnterprise": "Ein Enterprise-Netz hat kein gemeinsames Passwort",
   "dhcpNeedsNetwork": "Eine DHCP-Schnittstelle muss in einem Netzwerk sein",
   "maxChars": "Max. {{n}} Zeichen",
   "minValue": "Min. {{n}}",

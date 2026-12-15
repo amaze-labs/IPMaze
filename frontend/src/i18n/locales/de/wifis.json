@@ -1,7 +1,13 @@
 {
   "security": {
     "open": "Offen",
-    "openChip": "offen"
+    "openChip": "offen",
+    "enterprise": "Enterprise"
+  },
+  "enterprise": {
+    "cardLine": "Eigene Anmeldung · 802.1X",
+    "howToJoin": "Jede Person verbindet sich mit ihrem eigenen Konto (802.1X): Es gibt kein gemeinsames Passwort, daher keinen QR-Code und kein Poster.",
+    "formHint": "802.1X: Jeder Benutzer meldet sich mit seinem eigenen Konto an, daher gibt es kein gemeinsames Passwort."
   },
   "toolbar": {
     "security": "Sicherheit",

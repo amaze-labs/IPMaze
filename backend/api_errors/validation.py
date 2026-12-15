@@ -40,7 +40,11 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "wifi_security_required": (422, "Security is required when a password is set: pick one of {allowed}"),
     "wifi_password_required": (
         422,
-        "A password is required when a security type is set (leave security empty for an open network)",
+        "A password is required with a pre-shared-key security type (pick an Enterprise type for 802.1X, leave security empty for an open network)",
+    ),
+    "wifi_password_enterprise": (
+        422,
+        "An Enterprise network has no shared password: every user signs in with their own credentials",
     ),
     "ssid_too_long": (422, "SSID must be at most 32 bytes in UTF-8"),
     "wifi_band_invalid": (422, "Each band must be one of {allowed}"),

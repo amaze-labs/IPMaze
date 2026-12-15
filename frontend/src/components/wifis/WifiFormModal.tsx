@@ -9,6 +9,7 @@ import {
   WifiCreate,
   WIFI_BANDS,
   WIFI_SECURITY,
+  isEnterpriseSecurity,
 } from "@/api/schemas";
 import { createWifi, updateWifi } from "@/api/endpoints/wifis";
 import { useWifiVault, type OpenWifi } from "@/auth/WifiVaultContext";
@@ -72,7 +73,8 @@ function buildPayload(values: FormValues): WifiCreate {
   return {
     ssid: values.ssid.trim(),
     description: values.description.trim() || null,
-    password: values.password === "" ? null : values.password,
+    // An Enterprise network has no shared password (#518).
+    password: values.password === "" || isEnterpriseSecurity(values.security) ? null : values.password,
     band: values.bands.length > 0 ? values.bands.join(", ") : null,
     security: values.security
       ? (values.security as (typeof WIFI_SECURITY)[number])
@@ -102,28 +104,35 @@ export function WifiFormModal({
     handleSubmit,
     reset,
     setValue,
+    getValues,
     trigger,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ defaultValues: emptyForm() });
 
-  // Password and security imply each other (the API enforces the same
-  // rule on the merged row): a password with a scheme, or Open with none.
-  // Open is a real choice in the select; each field checks the other on
-  // submit, and clearing the password switches back to Open — an open
-  // network is the only shape without a scheme.
+  // Password and security go together (the API enforces the same rule on
+  // the merged row): a password with a PSK scheme, an Enterprise scheme
+  // with none (#518: every user brings their own credentials, so the
+  // password field goes away), or Open with neither. Open is a real choice
+  // in the select; each field checks the other on submit, and clearing the
+  // password of a PSK network switches back to Open.
   const password = useWatch({ control, name: "password" });
   const security = useWatch({ control, name: "security" });
+  const enterprise = isEnterpriseSecurity(security);
   // A sealed password is still there, just not shown.
   const hasPassword = !!password || sealed;
   useEffect(() => {
-    if (!hasPassword) setValue("security", "", { shouldValidate: true });
-  }, [hasPassword, setValue]);
+    if (!hasPassword && !isEnterpriseSecurity(getValues("security"))) {
+      setValue("security", "", { shouldValidate: true });
+    }
+  }, [hasPassword, setValue, getValues]);
 
   // A row stored before the rule existed can hold a security type with no
   // password: it opens with its scheme and no password, which can't be
-  // saved as is, so say why up front instead of on submit.
-  const securityHint =
-    !hasPassword && !!security
+  // saved as is, so say why up front instead of on submit. An Enterprise
+  // scheme says instead why there is no password.
+  const securityHint = enterprise
+    ? t("enterprise.formHint")
+    : !hasPassword && !!security
       ? t("form.securityNeedsPassword", { security })
       : undefined;
 
@@ -141,7 +150,8 @@ export function WifiFormModal({
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {
       const payload: Partial<WifiCreate> = buildPayload(values);
-      if (sealed) delete payload.password; // kept as stored
+      // Enterprise: null drops a stored password, sealed or not.
+      if (sealed && !isEnterpriseSecurity(values.security)) delete payload.password; // kept as stored
       else if (encrypted && payload.password) {
         // The key is checked against the vault the server holds now: one
         // changed since the unlock would store a password nobody can read.
@@ -237,8 +247,8 @@ export function WifiFormModal({
                 />
               </div>
 
-              {/* Password */}
-              <div>
+              {/* Password — none on an Enterprise network (#518). */}
+              <div hidden={enterprise}>
                 <label htmlFor="wifi-password" className={fieldLabel}>
                   {t("join.password")}{" "}
                   <span className={fieldLabelSuffix}>
@@ -253,6 +263,7 @@ export function WifiFormModal({
                       !!v ||
                       sealed ||
                       !values.security ||
+                      isEnterpriseSecurity(values.security) ||
                       t("form.passwordRequired"),
                   }}
                   render={({ field }) => (

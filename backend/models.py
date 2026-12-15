@@ -81,7 +81,11 @@ API_TOKEN_SCOPE_READ_WRITE = "read-write"
 API_TOKEN_SCOPES = {API_TOKEN_SCOPE_READ, API_TOKEN_SCOPE_READ_WRITE}
 
 ALLOWED_BANDS = {"2.4 Ghz", "5 Ghz", "6 Ghz"}
-ALLOWED_SECURITY = {"WEP", "WPA", "WPA2", "WPA3", "WPA2/WPA3"}
+# The pre-shared-key schemes carry a password; an Enterprise (802.1X) one
+# never does — every user signs in with their own credentials (#518).
+PSK_SECURITY = {"WEP", "WPA", "WPA2", "WPA3", "WPA2/WPA3"}
+ENTERPRISE_SECURITY = {"WPA2-Enterprise", "WPA3-Enterprise", "WPA2/WPA3-Enterprise"}
+ALLOWED_SECURITY = PSK_SECURITY | ENTERPRISE_SECURITY
 # Host categories:
 #   physical → bare-metal machine
 #   virtual  → VM / container running on a hypervisor
@@ -250,7 +254,7 @@ SSID_MAX = 32
 IP_MAX = 45            # supports IPv4 and IPv6 strings
 SUBNET_MAX = 49        # supports CIDR notation up to IPv6
 MAC_MAX = 17           # XX:XX:XX:XX:XX:XX
-SECURITY_MAX = 10
+SECURITY_MAX = 24
 BAND_MAX = 64
 EMAIL_MAX = 320
 
@@ -1220,22 +1224,28 @@ class SitePublicIpUpdate(BaseModel):
 def validate_wifi_password_security(
     password: Optional[str], security: Optional[str]
 ) -> None:
-    """A Wifi's password and security type imply each other.
+    """A Wifi's password and security type go together.
 
     A PSK with no encryption scheme is contradictory (and leaves the join
-    QR code guessing a `T:` value), and a security type with no passphrase
-    describes an encrypted network nobody can join from what we store. So
-    only two shapes are accepted: password + security, or neither.
+    QR code guessing a `T:` value), and a pre-shared-key scheme with no
+    passphrase describes an encrypted network nobody can join from what we
+    store. An Enterprise scheme (802.1X, #518) is the other way round: every
+    user brings their own credentials, so there is no password to store.
+    So three shapes are accepted: a PSK scheme + its password, an
+    Enterprise scheme alone, or neither (an open network).
 
     Raises ValueError — the callers are a pydantic validator (422) and the
     PUT route, which checks the MERGED row: `WifiUpdate` is partial and
     cannot see what the stored row already holds.
     """
     has_password = bool(password)
-    has_security = bool(security)
-    if has_password and not has_security:
-        raise invalid("wifi_security_required", allowed=sorted(ALLOWED_SECURITY))
-    if has_security and not has_password:
+    if security in ENTERPRISE_SECURITY:
+        if has_password:
+            raise invalid("wifi_password_enterprise")
+        return
+    if has_password and not security:
+        raise invalid("wifi_security_required", allowed=sorted(PSK_SECURITY))
+    if security and not has_password:
         raise invalid("wifi_password_required")
 
 

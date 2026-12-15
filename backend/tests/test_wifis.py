@@ -2,8 +2,10 @@
 
 A PSK with no encryption scheme is contradictory — and it made the join
 QR code guess a `T:` value — while a security type with no passphrase
-describes a network nobody can join from what we store. Only two shapes
-are accepted: password + security, or neither.
+describes a network nobody can join from what we store. An Enterprise
+(802.1X) type is the other way round: no shared password exists (#518).
+Three shapes are accepted: a PSK type + its password, an Enterprise type
+alone, or neither.
 """
 
 from uuid import UUID
@@ -13,6 +15,7 @@ from sqlmodel import Session, select
 
 OPEN = {"ssid": "guest"}
 SECURED = {"ssid": "home", "password": "hunter2hunter2", "security": "WPA3"}
+ENTERPRISE = {"ssid": "corp", "security": "WPA2/WPA3-Enterprise"}
 
 
 def _create(client, body):
@@ -106,3 +109,52 @@ def test_a_row_stored_before_the_rule_fails_on_its_next_edit(user_client):
 
     r = user_client.put(f"/api/wifis/{wifi['id']}", json={"security": "WPA2"})
     assert r.status_code == 200, r.text
+
+
+@pytest.mark.parametrize("security", ["WPA2-Enterprise", "WPA3-Enterprise", "WPA2/WPA3-Enterprise"])
+def test_enterprise_network_has_no_password(user_client, security):
+    r = _create(user_client, {"ssid": "corp", "security": security})
+    assert r.status_code == 201, r.text
+    assert r.json()["security"] == security
+    assert r.json()["password"] is None
+
+
+def test_enterprise_network_refuses_a_password(user_client):
+    r = _create(user_client, {**ENTERPRISE, "password": "hunter2hunter2"})
+    assert r.status_code == 422
+    assert r.json()["detail"][0]["type"] == "wifi_password_enterprise"
+
+
+@pytest.mark.parametrize(
+    "patch, expected",
+    [
+        # A PSK network turned Enterprise must drop its password with it …
+        ({"security": "WPA3-Enterprise"}, 422),
+        ({"security": "WPA3-Enterprise", "password": None}, 200),
+    ],
+)
+def test_psk_to_enterprise_drops_the_password(user_client, patch, expected):
+    wifi = _create(user_client, SECURED).json()
+    r = user_client.put(f"/api/wifis/{wifi['id']}", json=patch)
+    assert r.status_code == expected, r.text
+
+
+def test_enterprise_to_psk_needs_a_password(user_client):
+    wifi = _create(user_client, ENTERPRISE).json()
+    r = user_client.put(f"/api/wifis/{wifi['id']}", json={"security": "WPA2"})
+    assert r.status_code == 422
+    r = user_client.put(f"/api/wifis/{wifi['id']}", json={"security": "WPA2", "password": "s3cret-passw0rd"})
+    assert r.status_code == 200, r.text
+
+
+def test_enterprise_network_imports_without_a_password(user_client):
+    doc = user_client.get("/api/export").json()
+    doc["wifis"] = [{"_ref": "w_0", **ENTERPRISE}]
+    r = user_client.post("/api/import", json=doc)
+    assert r.status_code == 200, r.text
+    (wifi,) = user_client.get("/api/wifis").json()
+    assert wifi["security"] == "WPA2/WPA3-Enterprise"
+
+    doc["wifis"] = [{"_ref": "w_0", **ENTERPRISE, "password": "hunter2hunter2"}]
+    r = user_client.post("/api/import", json=doc)
+    assert r.status_code == 422, r.text

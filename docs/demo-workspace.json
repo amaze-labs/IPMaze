@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-14T23:34:17.656193Z",
+  "exported_at": "2026-12-15T08:29:06.294206Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -79,6 +79,14 @@
       "password": "welcome-guest",
       "band": "5 Ghz",
       "security": "WPA2"
+    },
+    {
+      "_ref": "w_4",
+      "ssid": "office-corp",
+      "description": "Company laptops, 802.1X sign-in",
+      "password": null,
+      "band": "5 Ghz, 6 Ghz",
+      "security": "WPA2/WPA3-Enterprise"
     }
   ],
   "labels": [
@@ -5113,7 +5121,8 @@
       "management_network_ref": "n_4",
       "wifi_refs": [
         "w_2",
-        "w_3"
+        "w_3",
+        "w_4"
       ],
       "external_source": null,
       "external_id": null,
@@ -5277,7 +5286,8 @@
       "management_network_ref": "n_4",
       "wifi_refs": [
         "w_2",
-        "w_3"
+        "w_3",
+        "w_4"
       ],
       "external_source": "omada",
       "external_id": "02:00:5e:20:00:04",

@@ -314,7 +314,16 @@ export const WIFI_SECURITY = [
   "WPA2",
   "WPA3",
   "WPA2/WPA3",
+  "WPA2-Enterprise",
+  "WPA3-Enterprise",
+  "WPA2/WPA3-Enterprise",
 ] as const;
+
+/** An Enterprise (802.1X) network has no shared password: every user
+ *  signs in with their own credentials (#518). Mirrors
+ *  `ENTERPRISE_SECURITY` in the backend's models.py. */
+export const isEnterpriseSecurity = (security: string | null | undefined): boolean =>
+  !!security && security.endsWith("-Enterprise");
 
 export const WifiSchema = z.object({
   id: z.string().uuid(),
@@ -343,12 +352,23 @@ const WifiFieldsSchema = z.object({
   security: z.enum(WIFI_SECURITY).optional().nullable(),
 });
 
-// Password and security imply each other: a PSK with no scheme is
-// contradictory, a scheme with no PSK describes a network nobody can join
-// from what we store. Mirrors `validate_wifi_password_security` in the
+// Password and security go together: a PSK with no scheme is
+// contradictory, a PSK scheme with no password describes a network nobody
+// can join from what we store, and an Enterprise scheme has no shared
+// password at all. Mirrors `validate_wifi_password_security` in the
 // backend.
 export const WifiCreateSchema = WifiFieldsSchema.superRefine((v, ctx) => {
   const hasPassword = !!v.password;
+  if (isEnterpriseSecurity(v.security)) {
+    if (hasPassword) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["password"],
+        error: () => i18n.t("validation:passwordEnterprise"),
+      });
+    }
+    return;
+  }
   const hasSecurity = !!v.security;
   if (hasPassword && !hasSecurity) {
     ctx.addIssue({

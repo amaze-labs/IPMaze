@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { QRCodeSVG } from "qrcode.react";
-import { Eye, EyeOff, LaptopMinimal, MapPin, Network as NetworkIcon, Pencil, Printer, QrCode, RefreshCw, Router, Trash2, Wifi as WifiIcon } from "lucide-react";
+import { Eye, EyeOff, KeyRound, LaptopMinimal, MapPin, Network as NetworkIcon, Pencil, Printer, QrCode, RefreshCw, Router, Trash2, Wifi as WifiIcon } from "lucide-react";
 
 import { ApiError } from "@/api/client";
 import type { WifiOverview } from "@/api/schemas";
@@ -24,7 +24,7 @@ import { WifiJoinSheet } from "@/components/wifis/WifiJoinSheet";
 import { WifiPrintModal } from "@/components/wifis/WifiPrintModal";
 import { BandChips, PASSWORD_MASK, PasswordText, SecurityChip } from "@/components/wifis/parts";
 import { buildWifiQrPayload } from "@/lib/utils";
-import { bandNumber, parseBands } from "@/lib/wifi";
+import { bandNumber, canJoinByQr, parseBands } from "@/lib/wifi";
 import { detailTitle, eyebrow, section, Section } from "@/components/common/Section";
 import { BackLink } from "@/components/common/BackLink";
 import { Chip } from "@/components/common/Chip";
@@ -44,6 +44,27 @@ function JoinTile({ wifi, onJoin, onPrint }: { wifi: OpenWifi; onJoin: () => voi
   const { t } = useTranslation(["wifis", "common"]);
   const [revealed, setRevealed] = useState(false);
   const bands = parseBands(wifi.band).map((b) => `${bandNumber(b)} GHz`).join(" / ");
+  const facts = (
+    <p className="text-xs text-default-400">
+      {wifi.security || t("security.openChip")}
+      {bands ? ` · ${bands}` : ""}
+    </p>
+  );
+  if (!canJoinByQr(wifi.security)) {
+    // 802.1X (#518): each person signs in with their own account, so
+    // there is no shared password, no QR and no poster.
+    return (
+      <div className={tile}>
+        <p className={eyebrowRow}>
+          <KeyRound size={12} aria-hidden /> {t("detail.howToJoin")}
+        </p>
+        <div className="mt-3 flex flex-col gap-2.5">
+          <p className="text-sm text-default-600">{t("enterprise.howToJoin")}</p>
+          {facts}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={tile}>
       <p className={eyebrowRow}>
@@ -106,10 +127,7 @@ function JoinTile({ wifi, onJoin, onPrint }: { wifi: OpenWifi; onJoin: () => voi
               {t("common:actions.print")}
             </Button>
           </div>
-          <p className="text-xs text-default-400">
-            {wifi.security || t("security.openChip")}
-            {bands ? ` · ${bands}` : ""}
-          </p>
+          {facts}
         </div>
       </div>
     </div>
