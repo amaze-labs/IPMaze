@@ -19,6 +19,7 @@
   "api_tokens_browser_only": "Los tokens de API se gestionan desde una sesión del navegador, no con un token de API",
   "appliance_bond_no_network": "Solo los bonds de host llevan una red / IP (los puertos de equipo no tienen)",
   "appliance_kind_invalid": "kind debe ser {{allowed}}",
+  "appliance_unmanaged_mgmt": "Un equipo no gestionado no tiene dirección de gestión: quita su IP, MAC y red de gestión, o márcalo como gestionado",
   "appliance_not_found": "Equipo no encontrado",
   "attach_requires_vm": "Solo las interfaces de VM pueden conectarse a un puente",
   "attach_to_self": "Una interfaz no puede conectarse a sí misma",

@@ -118,6 +118,7 @@
   },
   "card": {
     "noManagementIp": "sin IP de gestión",
+    "unmanaged": "no gestionado",
     "broadcastsNothing": "No emite nada registrado",
     "uplinkTo": "uplink → {{peer}}",
     "uplinkToMarkup": "uplink → <mono>{{peer}}</mono>",
@@ -263,6 +264,10 @@
     "selectSite": "Selecciona un sitio",
     "noSites": "Aún no hay sitios — crea uno primero",
     "management": "Gestión",
+    "managed": {
+      "label": "Gestionado",
+      "hint": "Tiene una dirección de gestión. Desactivado para un dispositivo no gestionado, sin IP con la que alcanzarlo."
+    },
     "managementIp": "IP de gestión",
     "managementMac": "MAC de gestión",
     "managementNetwork": "Red de gestión",

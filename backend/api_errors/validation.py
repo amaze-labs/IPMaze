@@ -81,6 +81,10 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "panel_block_all_holes": (422, "Block {first}–{last} is only holes: remove the block instead"),
     "panel_port_moved_twice": (422, "A port is given two numbers"),
     "appliance_kind_invalid": (422, "kind must be one of {allowed}"),
+    "appliance_unmanaged_mgmt": (
+        422,
+        "An unmanaged appliance has no management address: clear its management IP, MAC and network, or mark it managed",
+    ),
     "port_speed_invalid": (422, "speed must be one of {allowed}"),
     "port_media_invalid": (422, "media must be one of {allowed}"),
     "port_role_invalid": (422, "role must be one of {allowed}"),

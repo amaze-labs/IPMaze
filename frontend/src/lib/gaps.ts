@@ -172,7 +172,8 @@ export function computeGaps(
       kind: "appliance",
       count: (count) => i18n.t("common:counts.appliances", { count }),
       items: appliances
-        .filter((a) => !a.management_ip)
+        // An unmanaged appliance (#529) has no address to record.
+        .filter((a) => !a.management_ip && a.managed !== false)
         .map((a) => ({ key: a.id, name: a.name, href: `/appliances/${a.id}`, detail: i18n.t("gaps:detail.noManagementIp") }))
         .sort(byName),
     },

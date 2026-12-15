@@ -2782,6 +2782,10 @@ class NetworkApplianceBase(SQLModel):
     management_network_id: Optional[UUID] = Field(
         default=None, foreign_key="network.id", index=True, ondelete="SET NULL"
     )
+    # False = an unmanaged device (#529): no management interface at all, so
+    # no management IP, MAC or network — `validate_unmanaged`, also checked
+    # on the merged row on update and on import.
+    managed: bool = Field(default=True, nullable=False, sa_column_kwargs={"server_default": "1"})
     # Generic external-ownership tag. Lets an external integration (e.g.
     # "omada") mirror this resource idempotently: it claims the rows it
     # created via (external_source, external_id) and never touches
@@ -2798,6 +2802,19 @@ class NetworkApplianceBase(SQLModel):
         if v not in ALLOWED_APPLIANCE_KINDS:
             raise invalid("appliance_kind_invalid", allowed=sorted(ALLOWED_APPLIANCE_KINDS))
         return v
+
+    @model_validator(mode="after")
+    def _validate_unmanaged(self):
+        validate_unmanaged(self.managed, self.management_ip, self.management_mac, self.management_network_id)
+        return self
+
+
+def validate_unmanaged(managed: bool, ip: Optional[str], mac: Optional[str], network_id: Optional[UUID]) -> None:
+    """An unmanaged appliance (#529) has no management interface: nothing to
+    address it by. Raises ValueError (a 422 in a validator, `from_value_error`
+    in the update route, which checks the MERGED row)."""
+    if not managed and (ip or mac or network_id):
+        raise invalid("appliance_unmanaged_mgmt")
 
 
 class NetworkAppliance(NetworkApplianceBase, table=True):
@@ -3293,7 +3310,7 @@ class ApplianceRead(NetworkApplianceBase):
 
 
 class ApplianceUpdate(RefusesNull, SQLModel):
-    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "site_id"})
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "site_id", "managed"})
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     model: Optional[str] = Field(default=None, max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
@@ -3302,6 +3319,9 @@ class ApplianceUpdate(RefusesNull, SQLModel):
     management_mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
     # Send `null` to detach from any management network; omit to leave as-is.
     management_network_id: Optional[UUID] = None
+    # Omitted = unchanged; null is refused (NOT NULL). False needs no
+    # management IP / MAC / network on the merged row (#529).
+    managed: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
     # Replace semantics (like HostUpdate.label_ids): None = leave untouched,
     # [] = clear all, [...] = set exactly these.
     wifi_ids: Optional[List[UUID]] = None

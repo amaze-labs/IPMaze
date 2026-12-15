@@ -117,6 +117,7 @@
   },
   "card": {
     "noManagementIp": "keine Management-IP",
+    "unmanaged": "nicht verwaltet",
     "broadcastsNothing": "Sendet nichts Erfasstes",
     "uplinkTo": "Uplink → {{peer}}",
     "uplinkToMarkup": "Uplink → <mono>{{peer}}</mono>",
@@ -258,6 +259,10 @@
     "selectSite": "Standort wählen",
     "noSites": "Noch keine Standorte — erstelle zuerst einen",
     "management": "Management",
+    "managed": {
+      "label": "Verwaltet",
+      "hint": "Es hat eine Verwaltungsadresse. Aus für ein nicht verwaltetes Gerät ohne erreichbare IP."
+    },
     "managementIp": "Management-IP",
     "managementMac": "Management-MAC",
     "managementNetwork": "Management-Netzwerk",

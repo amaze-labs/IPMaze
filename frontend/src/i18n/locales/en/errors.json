@@ -19,6 +19,7 @@
   "appliance_kind_invalid": "kind must be one of {{allowed}}",
   "appliance_not_found": "Appliance not found",
   "appliance_ref_not_found": "Appliance {{appliance_id}} not found",
+  "appliance_unmanaged_mgmt": "An unmanaged appliance has no management address: clear its management IP, MAC and network, or mark it managed",
   "attach_requires_vm": "Only VM interfaces can attach to a bridge",
   "attach_to_self": "An interface cannot attach to itself",
   "attachment_not_found": "Attachment not found",

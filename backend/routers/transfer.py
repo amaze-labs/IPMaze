@@ -405,6 +405,14 @@ class ApplianceIn(BaseModel):
     management_ip: Optional[_IpAny] = None
     management_mac: Optional[_Mac] = None
     management_network_ref: Optional[str] = None
+    # Missing (or null) in a document before #529 = managed.
+    managed: bool = True
+
+    @field_validator("managed", mode="before")
+    @classmethod
+    def _managed_defaults_true(cls, v):
+        return True if v is None else v
+
     # AP only — the Wifis it broadcasts.
     wifi_refs: List[str] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
     # Generic external-ownership tag (round-tripped verbatim).
@@ -901,6 +909,7 @@ def export_all(
                 "management_network_ref": network_ref.get(a.management_network_id)
                 if a.management_network_id
                 else None,
+                "managed": a.managed,
                 "wifi_refs": sorted(appliance_wifi_refs.get(a.id, [])),
                 "external_source": a.external_source,
                 "external_id": a.external_id,
@@ -1376,11 +1385,20 @@ def import_all(
                 "description": a.description,
                 "management_ip": a.management_ip,
                 "management_mac": a.management_mac,
+                "managed": a.managed,
                 "external_source": a.external_source,
                 "external_id": a.external_id,
             },
             _row("appliance", a.name),
         )
+        # The unmanaged rule (#529) on the network the row names, which the
+        # model above only knows as a ref.
+        if not a.managed and a.management_network_ref:
+            raise api_error(
+                "import_row_invalid",
+                **_row("appliance", a.name),
+                message="An unmanaged appliance has no management network",
+            )
     for p in payload.appliance_ports:
         _crud_validate(
             AppliancePortBase, p,
@@ -2294,6 +2312,7 @@ def import_all(
                 if a.management_network_ref
                 else None
             ),
+            managed=a.managed,
             external_source=a.external_source,
             external_id=a.external_id,
             panel_layout=a.panel_layout.model_dump() if a.panel_layout else None,

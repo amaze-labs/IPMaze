@@ -17,6 +17,7 @@
   "api_tokens_browser_only": "API-Tokens werden in einer Browser-Sitzung verwaltet, nicht mit einem API-Token",
   "appliance_bond_no_network": "Nur Host-Bonds tragen ein Netzwerk / eine IP (Geräte-Ports haben keine)",
   "appliance_kind_invalid": "kind muss {{allowed}} sein",
+  "appliance_unmanaged_mgmt": "Ein nicht verwaltetes Gerät hat keine Verwaltungsadresse: Verwaltungs-IP, MAC und Netz entfernen oder es als verwaltet markieren",
   "appliance_not_found": "Netzwerkgerät nicht gefunden",
   "attach_requires_vm": "Nur VM-Schnittstellen können an eine Bridge angehängt werden",
   "attach_to_self": "Eine Schnittstelle kann nicht an sich selbst hängen",

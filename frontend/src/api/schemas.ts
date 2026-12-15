@@ -1166,6 +1166,8 @@ export const ApplianceOverviewSchema = z.object({
   management_network: z
     .object({ id: z.string().uuid(), subnet: z.string(), vlan: z.number().int().nullable(), description: z.string().nullable() })
     .nullable(),
+  // False = unmanaged (#529): no management address expected. `catch`: older backend.
+  managed: z.boolean().catch(true),
   external_source: z.string().nullable(),
   external_id: z.string().nullable(),
   panel_layout: PanelLayoutSchema.nullable(),
@@ -1234,6 +1236,7 @@ export const NetworkApplianceSchema = z.object({
   management_ip: z.string().nullable().optional(),
   management_mac: z.string().nullable().optional(),
   management_network_id: z.string().uuid().nullable().optional(),
+  managed: z.boolean().catch(true),
   site_id: z.string().uuid(),
   user_id: z.string().uuid().nullable().optional(),
   tenant_id: tenantIdField,
@@ -1268,6 +1271,7 @@ export const ApplianceCreateSchema = z.object({
     .optional()
     .nullable(),
   management_network_id: z.string().uuid().optional().nullable(),
+  managed: z.boolean().optional(),
   site_id: z.string().uuid({ error: () => i18n.t("validation:siteRequired") }),
   wifi_ids: z.array(z.string().uuid()).default([]),
   port_count: z.number().int().min(1).max(1024).optional().nullable(),
@@ -1285,6 +1289,7 @@ export const ApplianceUpdateSchema = z.object({
     .optional()
     .nullable(),
   management_network_id: z.string().uuid().optional().nullable(),
+  managed: z.boolean().optional(),
   wifi_ids: z.array(z.string().uuid()).optional(),
   panel_layout: PanelLayoutSchema.optional().nullable(),
 });

@@ -140,6 +140,8 @@ class ApplianceOverview(BaseModel):
     management_ip: Optional[str]
     management_mac: Optional[str]
     management_network: Optional[ApplianceNetwork]
+    # False = unmanaged (#529): no management address is expected.
+    managed: bool
     external_source: Optional[str]
     external_id: Optional[str]
     # NULL = the default drawing (see models.PanelLayout).
@@ -342,6 +344,7 @@ def read_appliances_overview(
                     if net
                     else None
                 ),
+                managed=a.managed,
                 external_source=a.external_source,
                 external_id=a.external_id,
                 panel_layout=a.panel_layout,

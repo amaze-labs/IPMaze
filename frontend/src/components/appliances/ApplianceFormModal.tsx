@@ -30,7 +30,7 @@ import { KindChip } from "@/components/appliances/parts";
 import { useTenant } from "@/auth/TenantContext";
 import i18n from "@/i18n";
 import { Button } from "@/components/ui/Button";
-import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
+import { TextAreaInput, TextInput, ToggleSwitch, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import {
   Modal,
   ModalBody,
@@ -82,6 +82,7 @@ const FormSchema = z
     management_ip: z.string().max(45, { error: () => i18n.t("appliances:form.max45") }),
     management_mac: z.string(),
     management_network_id: z.string(),
+    managed: z.boolean(),
     wifi_ids: z.array(z.string()),
   })
   .refine((v) => v.management_mac === "" || macRegex.test(v.management_mac), {
@@ -100,6 +101,7 @@ const emptyForm = (): FormValues => ({
   management_ip: "",
   management_mac: "",
   management_network_id: "",
+  managed: true,
   wifi_ids: [],
 });
 
@@ -112,6 +114,7 @@ const fromAppliance = (a: NetworkAppliance): FormValues => ({
   management_ip: a.management_ip ?? "",
   management_mac: a.management_mac ?? "",
   management_network_id: a.management_network_id ?? "",
+  managed: a.managed ?? true,
   wifi_ids: a.wifi_ids ?? [],
 });
 
@@ -146,6 +149,7 @@ export function ApplianceFormModal({
   const watchedKind = watch("kind");
   const watchedSiteId = watch("site_id");
   const watchedMgmtNet = watch("management_network_id");
+  const watchedManaged = watch("managed");
   const watchedMgmtIp = watch("management_ip") ?? "";
 
   // Scope the management-network picker to the appliance's site (escape hatch:
@@ -204,9 +208,12 @@ export function ApplianceFormModal({
   const mutation = useMutation({
     meta: { conflict: t("form.conflict") },
     mutationFn: async (values: FormValues) => {
-      const mgmtIp = values.management_ip.trim() || null;
-      const mgmtMac = values.management_mac.trim() || null;
-      const mgmtNet = values.management_network_id || null;
+      // Unmanaged (#529): no management address at all, whatever the
+      // hidden fields still hold — switching back finds them again.
+      const managed = values.managed;
+      const mgmtIp = managed ? values.management_ip.trim() || null : null;
+      const mgmtMac = managed ? values.management_mac.trim() || null : null;
+      const mgmtNet = managed ? values.management_network_id || null : null;
 
       if (isEdit) {
         return updateAppliance(appliance!.id, {
@@ -217,6 +224,7 @@ export function ApplianceFormModal({
           management_ip: mgmtIp,
           management_mac: mgmtMac,
           management_network_id: mgmtNet,
+          managed,
           // Replace semantics — only meaningful for APs.
           ...(values.kind === "ap" ? { wifi_ids: values.wifi_ids } : {}),
         });
@@ -233,6 +241,7 @@ export function ApplianceFormModal({
         management_ip: mgmtIp,
         management_mac: mgmtMac,
         management_network_id: mgmtNet,
+        managed,
         wifi_ids: values.kind === "ap" ? values.wifi_ids : [],
       });
     },
@@ -416,6 +425,21 @@ export function ApplianceFormModal({
                 </ModalSection>
 
                 <ModalSection title={t("form.management")}>
+                  <Controller
+                    control={control}
+                    name="managed"
+                    render={({ field }) => (
+                      // Off = unmanaged (#529): no address to record. The
+                      // text is the switch's own label.
+                      <ToggleSwitch isSelected={field.value} onValueChange={field.onChange} className="py-1">
+                        <span className="ml-1 flex min-w-0 flex-col">
+                          <span className="text-sm font-medium">{t("form.managed.label")}</span>
+                          <span className="text-xs text-default-400">{t("form.managed.hint")}</span>
+                        </span>
+                      </ToggleSwitch>
+                    )}
+                  />
+                  <div hidden={!watchedManaged} className="flex flex-col gap-4">
                   {/* Management IP + MAC */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -528,6 +552,7 @@ export function ApplianceFormModal({
                         />
                       )}
                     />
+                  </div>
                   </div>
                 </ModalSection>
 

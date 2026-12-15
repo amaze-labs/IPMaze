@@ -230,3 +230,8 @@ def test_a_cloud_site_with_a_vm_on_no_node(doc):
         h["_ref"] in hosts and h["kind"] == "virtual" and not h.get("parent_host_refs") and not h.get("parent_host_ref")
         for h in doc["hosts"]
     ), "no VM on no node at a cloud site"
+
+
+def test_an_unmanaged_appliance(doc):
+    """#529: an unmanaged switch has no management address, and that is not a gap."""
+    assert any(not a.get("managed", True) and not a.get("management_ip") for a in doc["appliances"]), "no unmanaged appliance"

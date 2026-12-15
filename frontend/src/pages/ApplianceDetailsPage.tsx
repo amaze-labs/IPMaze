@@ -371,8 +371,13 @@ export function ApplianceDetailsPage() {
           </>
         )}
         <div>
-          <b className="mr-1.5 font-mono text-xl font-semibold text-appliance-fg">{a.management_ip ?? "—"}</b>
-          <span className="text-[13px] text-default-400">{a.management_network?.subnet ?? (a.management_ip ? "" : t("card.noManagementIp"))}</span>
+          {/* Unmanaged (#529): no address, so no "—" standing for a missing one. */}
+          {(a.management_ip || a.managed !== false) && (
+            <b className="mr-1.5 font-mono text-xl font-semibold text-appliance-fg">{a.management_ip ?? "—"}</b>
+          )}
+          <span className="text-[13px] text-default-400">
+            {a.management_network?.subnet ?? (a.management_ip ? "" : t(a.managed === false ? "card.unmanaged" : "card.noManagementIp"))}
+          </span>
           {/* Only when recorded (#195): no MAC, no placeholder. */}
           {a.management_mac && (
             <span className="text-[13px] text-default-400">

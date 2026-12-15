@@ -117,6 +117,7 @@
   },
   "card": {
     "noManagementIp": "no management IP",
+    "unmanaged": "unmanaged",
     "broadcastsNothing": "Broadcasts nothing recorded",
     "uplinkTo": "uplink → {{peer}}",
     "uplinkToMarkup": "uplink → <mono>{{peer}}</mono>",
@@ -258,6 +259,10 @@
     "selectSite": "Select a site",
     "noSites": "No sites yet — create one first",
     "management": "Management",
+    "managed": {
+      "label": "Managed",
+      "hint": "It has a management address. Off for an unmanaged device, with no IP to reach it by."
+    },
     "managementIp": "Management IP",
     "managementMac": "Management MAC",
     "managementNetwork": "Management network",

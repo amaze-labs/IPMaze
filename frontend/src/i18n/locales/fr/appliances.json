@@ -118,6 +118,7 @@
   },
   "card": {
     "noManagementIp": "pas d'IP d'administration",
+    "unmanaged": "non géré",
     "broadcastsNothing": "Ne diffuse rien d'enregistré",
     "uplinkTo": "uplink → {{peer}}",
     "uplinkToMarkup": "uplink → <mono>{{peer}}</mono>",
@@ -263,6 +264,10 @@
     "selectSite": "Sélectionne un site",
     "noSites": "Aucun site pour l'instant — crées-en un d'abord",
     "management": "Administration",
+    "managed": {
+      "label": "Géré",
+      "hint": "Il a une adresse de gestion. Désactivé pour un appareil non géré, sans IP pour l'atteindre."
+    },
     "managementIp": "IP d'administration",
     "managementMac": "MAC d'administration",
     "managementNetwork": "Réseau d'administration",

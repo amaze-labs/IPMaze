@@ -19,6 +19,7 @@
   "api_tokens_browser_only": "I token API si gestiscono da una sessione del browser, non con un token API",
   "appliance_bond_no_network": "Solo i bond degli host hanno una rete / un IP (le porte degli apparati no)",
   "appliance_kind_invalid": "kind deve essere {{allowed}}",
+  "appliance_unmanaged_mgmt": "Un apparato non gestito non ha un indirizzo di gestione: togli IP, MAC e rete di gestione, oppure segnalo come gestito",
   "appliance_not_found": "Apparato non trovato",
   "attach_requires_vm": "Solo le interfacce delle VM possono agganciarsi a un bridge",
   "attach_to_self": "Un'interfaccia non può agganciarsi a sé stessa",

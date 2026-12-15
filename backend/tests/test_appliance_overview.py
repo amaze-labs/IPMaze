@@ -44,7 +44,7 @@ def test_every_key_is_present(api):
     row = _ov(api)["ap-1"]
     assert set(row) == {
         "id", "kind", "name", "model", "description", "site_id", "management_ip", "management_mac",
-        "management_network", "external_source", "external_id", "created_at", "updated_at",
+        "management_network", "managed", "external_source", "external_id", "created_at", "updated_at",
         "wifis", "wifi_clients", "ports", "bonds", "panel_layout",
     }
     # An AP's intrinsic uplink is port 0, uncabled.

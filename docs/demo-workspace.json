@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-15T10:44:08.552840Z",
+  "exported_at": "2026-12-15T10:56:22.237503Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -5001,6 +5001,7 @@
       "management_ip": "10.10.10.1",
       "management_mac": null,
       "management_network_ref": "n_0",
+      "managed": true,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5046,6 +5047,7 @@
       "management_ip": "10.10.99.2",
       "management_mac": null,
       "management_network_ref": "n_3",
+      "managed": true,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5082,6 +5084,7 @@
       "management_ip": "10.10.99.10",
       "management_mac": null,
       "management_network_ref": "n_3",
+      "managed": true,
       "wifi_refs": [
         "w_0",
         "w_1"
@@ -5100,6 +5103,7 @@
       "management_ip": "10.10.99.11",
       "management_mac": null,
       "management_network_ref": "n_3",
+      "managed": true,
       "wifi_refs": [
         "w_0",
         "w_1"
@@ -5118,6 +5122,7 @@
       "management_ip": "10.20.0.1",
       "management_mac": null,
       "management_network_ref": "n_4",
+      "managed": true,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5154,6 +5159,7 @@
       "management_ip": "10.20.0.2",
       "management_mac": null,
       "management_network_ref": "n_4",
+      "managed": true,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5181,6 +5187,7 @@
       "management_ip": "10.20.0.3",
       "management_mac": null,
       "management_network_ref": "n_4",
+      "managed": true,
       "wifi_refs": [
         "w_2",
         "w_3",
@@ -5200,6 +5207,7 @@
       "management_ip": "10.30.0.1",
       "management_mac": null,
       "management_network_ref": "n_6",
+      "managed": true,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5256,6 +5264,7 @@
       "management_ip": "10.30.0.2",
       "management_mac": null,
       "management_network_ref": "n_6",
+      "managed": true,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5283,6 +5292,7 @@
       "management_ip": "10.30.0.3",
       "management_mac": "02:00:5E:10:30:03",
       "management_network_ref": "n_6",
+      "managed": true,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5346,6 +5356,7 @@
       "management_ip": "10.20.0.4",
       "management_mac": "02:00:5E:20:00:04",
       "management_network_ref": "n_4",
+      "managed": true,
       "wifi_refs": [
         "w_2",
         "w_3",
@@ -5353,6 +5364,22 @@
       ],
       "external_source": "omada",
       "external_id": "02:00:5e:20:00:04",
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_11",
+      "kind": "switch",
+      "name": "sw-desk",
+      "model": "5 × 1G RJ45, unmanaged",
+      "description": "Desk switch in the meeting room",
+      "site_ref": "s_1",
+      "management_ip": null,
+      "management_mac": null,
+      "management_network_ref": null,
+      "managed": false,
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
       "panel_layout": null
     }
   ],
@@ -6226,6 +6253,56 @@
       "media": "USB",
       "poe": false,
       "role": "access"
+    },
+    {
+      "_ref": "port_87",
+      "appliance_ref": "ap_11",
+      "number": 1,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_88",
+      "appliance_ref": "ap_11",
+      "number": 2,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_89",
+      "appliance_ref": "ap_11",
+      "number": 3,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_90",
+      "appliance_ref": "ap_11",
+      "number": 4,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_91",
+      "appliance_ref": "ap_11",
+      "number": 5,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
     }
   ],
   "uplinks": [
@@ -6521,6 +6598,11 @@
     {
       "port_ref": "port_40",
       "peer_port_ref": "port_85",
+      "peer_interface_ref": null
+    },
+    {
+      "port_ref": "port_91",
+      "peer_port_ref": "port_41",
       "peer_interface_ref": null
     }
   ],
