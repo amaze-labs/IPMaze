@@ -16,7 +16,7 @@
  *
  * Lazy-loaded (Leaflet + MapLibre), like MiniMap.
  */
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useNavigate } from "react-router-dom";
@@ -216,6 +216,23 @@ function placePill(p: EdgePill, w: number, h: number, pw: number, taken: Box[]):
   return at(start);
 }
 
+/** Where the phone's "N sites out of view" button goes (its top-left): the
+ *  first spot, from the bottom centre outwards and upwards, that covers no
+ *  pin, label, card, zoom, legend or credits (`taken`). A fixed spot sat on
+ *  a site's pin whenever the fit left one at the bottom. */
+function placeOutOfView(w: number, h: number, bw: number, bh: number, taken: Box[]): { x: number; y: number } {
+  const free = (x: number, y: number) => !taken.some((o) => overlap({ x0: x - 4, y0: y - 4, x1: x + bw + 4, y1: y + bh + 4 }, o));
+  const centre = (w - bw) / 2;
+  const xs = [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150].map((d) => Math.min(Math.max(centre + d, 8), Math.max(8, w - bw - 8)));
+  for (let y = h - 30 - bh; y >= 8; y -= 30) for (const x of xs) if (free(x, y)) return { x, y };
+  return { x: centre, y: h - 30 - bh };
+}
+
+/** An element's box inside the map, container px (null before it renders). */
+function boxOf(el: HTMLElement | null): Box | null {
+  return el ? { x0: el.offsetLeft, y0: el.offsetTop, x1: el.offsetLeft + el.offsetWidth, y1: el.offsetTop + el.offsetHeight } : null;
+}
+
 /** `A · B · C · +N` past three. */
 function namesLine(names: string[]): string {
   return names.length <= 3 ? names.join(" · ") : `${names.slice(0, 3).join(" · ")} · +${names.length - 3}`;
@@ -226,6 +243,9 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
   const { isDark } = useTheme();
   const navigate = useNavigate();
   const [map, setMap] = useState<L.Map | null>(null);
+  // The card and the legend, so the phone's out-of-view button keeps off them.
+  const cardRef = useRef<HTMLDivElement>(null);
+  const legendRef = useRef<HTMLDivElement>(null);
   const byId = useMemo(() => new Map(sites.map((s) => [s.id, s])), [sites]);
 
   // Leaflet sizes itself once, on mount; the box settles after that (lazy
@@ -454,7 +474,7 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
 
       {/* On a phone (#523) only the names: the counts line repeats the
           counters right above the map, and the full card hid a third of it. */}
-      <div className="absolute left-3 top-3 z-[3] max-w-[min(260px,calc(100%-4rem))] rounded-2xl border border-foreground/[0.08] bg-content1/90 px-3.5 py-2.5 shadow-md backdrop-blur max-sm:left-2 max-sm:top-2 max-sm:rounded-xl max-sm:px-2.5 max-sm:py-1.5">
+      <div ref={cardRef} className="absolute left-3 top-3 z-[3] max-w-[min(260px,calc(100%-4rem))] rounded-2xl border border-foreground/[0.08] bg-content1/90 px-3.5 py-2.5 shadow-md backdrop-blur max-sm:left-2 max-sm:top-2 max-sm:rounded-xl max-sm:px-2.5 max-sm:py-1.5">
         <p className={cn(eyebrow, "max-sm:hidden")}>{t("map.yourNetwork")}</p>
         <p className="mt-1 truncate text-sm font-semibold max-sm:mt-0 max-sm:text-xs" title={names.join(" · ")}>
           {namesLine(names)}
@@ -487,16 +507,33 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
         )}
       </div>
 
-      {layout && layout.outside > 0 && layout.phone && (
-        <button
-          type="button"
-          onClick={() => map && fitSites(map, sites, true)}
-          className="absolute bottom-12 left-1/2 z-[3] flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-foreground/[0.1] bg-content1/95 px-3 py-1.5 text-[11.5px] font-medium shadow-md"
-        >
-          {t("map.outOfView", { count: layout.outside })}
-          <ArrowRight size={12} aria-hidden className="text-default-500" />
-        </button>
-      )}
+      {/* In Nearby the card's own "All sites" says the same: no second button. */}
+      {layout &&
+        layout.outside > 0 &&
+        layout.phone &&
+        !(focus && view === "nearby") &&
+        (() => {
+          const text = t("map.outOfView", { count: layout.outside });
+          const fixed = [
+            boxOf(cardRef.current),
+            boxOf(legendRef.current),
+            { x0: layout.w - 52, y0: 0, x1: layout.w, y1: 96 }, // zoom
+            { x0: layout.w - 190, y0: layout.h - 24, x1: layout.w, y1: layout.h }, // credits
+          ].filter((b): b is Box => b !== null);
+          // Its size, estimated like a label's: the text, the arrow, the padding.
+          const at = placeOutOfView(layout.w, layout.h, labelSize(text).w + 26, 30, [...layout.taken, ...fixed]);
+          return (
+            <button
+              type="button"
+              onClick={() => map && fitSites(map, sites, true)}
+              style={{ left: at.x, top: at.y }}
+              className="absolute z-[3] flex items-center gap-1.5 whitespace-nowrap rounded-full border border-foreground/[0.1] bg-content1/95 px-3 py-1.5 text-[11.5px] font-medium shadow-md"
+            >
+              {text}
+              <ArrowRight size={12} aria-hidden className="text-default-500" />
+            </button>
+          );
+        })()}
       {layout &&
         !layout.phone &&
         layout.pills.map((p) => {
@@ -537,7 +574,7 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
       </div>
 
       {(vpns.length > 0 || overlays.length > 0) && (
-        <div className="absolute bottom-5 left-3 z-[3] flex gap-3 rounded-lg bg-content1/90 px-2.5 py-1.5 text-[11px] text-default-500 shadow-sm">
+        <div ref={legendRef} className="absolute bottom-5 left-3 z-[3] flex gap-3 rounded-lg bg-content1/90 px-2.5 py-1.5 text-[11px] text-default-500 shadow-sm">
           {vpns.length > 0 && (
             <span className="flex items-center gap-1.5">
               <span aria-hidden className="w-5 border-t-2 border-default-500" /> {t("map.legendVpn")}
