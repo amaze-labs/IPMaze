@@ -115,15 +115,18 @@ export function SiteFactTiles({
     : null;
   const ping = st?.ping_ms ?? null;
   // Five tiles with a ping, four without: the wide public tile (last on a
-  // phone, spanning the row) only fills a hole in the five-tile grid.
+  // phone, spanning the row) only fills a hole in the five-tile grid. With
+  // four, a phone gives the address and the last tile a row each (#523): a
+  // half-width tile clipped the address ("198.51.100.2…").
   const five = ping != null;
+  const wideOnPhone = "col-span-2 @3xl:col-span-1";
 
   const publicTile = (
     <FactTile
       valueClassName={oneLine}
       label={t("card.rows.public")}
       icon={<Globe size={12} />}
-      className={st && five ? "order-last col-span-2 @3xl:order-none @3xl:col-span-1" : undefined}
+      className={st ? (five ? "order-last col-span-2 @3xl:order-none @3xl:col-span-1" : wideOnPhone) : undefined}
       empty={pub ? undefined : <NotRecorded onEdit={onEdit} canWrite={canWrite} />}
       sub={
         !pub
@@ -157,7 +160,8 @@ export function SiteFactTiles({
     const sub = down != null || upMbps != null ? `${fmt(down)}↓ / ${fmt(upMbps)}↑` : null;
     return (
       <div className="@container mb-[18px]">
-        <div className="grid grid-cols-2 gap-2.5">
+        {/* One per row until both fit whole (#523). */}
+        <div className="grid grid-cols-1 gap-2.5 @md:grid-cols-2">
           {publicTile}
           <FactTile
             valueClassName={oneLine}
@@ -194,7 +198,7 @@ export function SiteFactTiles({
         )}
         {publicTile}
         {st.isp ? (
-          <FactTile valueClassName={oneLine} label={t("tiles.isp")} icon={<Building2 size={12} />} sub={measured}>
+          <FactTile valueClassName={oneLine} label={t("tiles.isp")} icon={<Building2 size={12} />} sub={measured} className={five ? undefined : wideOnPhone}>
             <span className="truncate">{st.isp}</span>
           </FactTile>
         ) : (
@@ -206,6 +210,7 @@ export function SiteFactTiles({
             icon={<Clock size={12} />}
             sub={ping == null ? st.server || undefined : undefined}
             title={new Date(st.measured_at).toLocaleString(locale())}
+            className={five ? undefined : wideOnPhone}
           >
             <span className="truncate">{measuredAge ? ago(measuredAge) : "—"}</span>
           </FactTile>

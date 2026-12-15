@@ -452,12 +452,14 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
         })}
       </LeafletMap>
 
-      <div className={cn("absolute left-3 top-3 z-[3] max-w-[min(260px,calc(100%-4rem))] rounded-2xl border border-foreground/[0.08] bg-content1/90 px-3.5 py-2.5 shadow-md backdrop-blur")}>
-        <p className={eyebrow}>{t("map.yourNetwork")}</p>
-        <p className="mt-1 truncate text-sm font-semibold" title={names.join(" · ")}>
+      {/* On a phone (#523) only the names: the counts line repeats the
+          counters right above the map, and the full card hid a third of it. */}
+      <div className="absolute left-3 top-3 z-[3] max-w-[min(260px,calc(100%-4rem))] rounded-2xl border border-foreground/[0.08] bg-content1/90 px-3.5 py-2.5 shadow-md backdrop-blur max-sm:left-2 max-sm:top-2 max-sm:rounded-xl max-sm:px-2.5 max-sm:py-1.5">
+        <p className={cn(eyebrow, "max-sm:hidden")}>{t("map.yourNetwork")}</p>
+        <p className="mt-1 truncate text-sm font-semibold max-sm:mt-0 max-sm:text-xs" title={names.join(" · ")}>
           {namesLine(names)}
         </p>
-        <p className="mt-0.5 text-xs text-default-400">
+        <p className="mt-0.5 text-xs text-default-400 max-sm:hidden">
           {t("common:counts.sites", { count: sites.length })} · {t("counters.siteVpns", { count: vpns.length })}
           {hosts != null && <> · {t("common:counts.hosts", { count: hosts })}</>}
         </p>
