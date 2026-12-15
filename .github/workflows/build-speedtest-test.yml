@@ -50,6 +50,7 @@ jobs:
           OWNER: ${{ github.repository_owner }}
 
       - name: Set up Docker Buildx
+        id: buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         # Persistent builder on the self-hosted runner: BuildKit keeps its layer cache on the
         # runner's disk between jobs instead of pulling it from the GitHub Actions cache
@@ -77,6 +78,8 @@ jobs:
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
+          # Named: a builder that already exists is not made the current one (#515).
+          builder: ${{ steps.buildx.outputs.name }}
           context: ./integrations/speedtest
           platforms: ${{ matrix.platform }}
           outputs: type=image,name=${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
