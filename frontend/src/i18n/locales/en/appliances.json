@@ -132,6 +132,7 @@
       "connected": "{{spec}}: connected to {{peer}}",
       "connectedAddr": "{{spec}}: connected to {{peer}}, {{addr}}",
       "free": "{{spec}}: free",
+      "line": "{{spec}}: Internet line, {{line}}",
       "hole": "Empty place {{n}}"
     },
     "noPorts": "No ports recorded.",
@@ -141,7 +142,8 @@
   "legend": {
     "toHost": "to a host",
     "toAppliance": "to an appliance",
-    "free": "free"
+    "free": "free",
+    "toInternet": "to the Internet"
   },
   "inspector": {
     "free": "free",
@@ -157,6 +159,7 @@
     "no": "no",
     "connectedTo": "Connected to",
     "freeLine": "Free.",
+    "onLineNoCable": "On its Internet line: no cable to the modem recorded.",
     "editPort": "Edit port",
     "uplink": "Internet line"
   },
@@ -297,7 +300,9 @@
       "wifiClients_other": "Wi-Fi clients",
       "portsInUse": "ports in use",
       "toHosts": "to hosts",
-      "toAppliances": "to appliances"
+      "toAppliances": "to appliances",
+      "internetLines_one": "Internet line",
+      "internetLines_other": "Internet lines"
     },
     "answer": {
       "ssidCount_one": "{{count}} SSID",
@@ -311,7 +316,9 @@
       "ports": "{{used}} of {{ports}} in use.",
       "portsUplinked": "{{used}} of {{ports}} in use, uplinked to <b>{{peer}}</b>.",
       "portsManaged": "{{used}} of {{ports}} in use, managed at <mono>{{ip}}</mono>.",
-      "portsUplinkedManaged": "{{used}} of {{ports}} in use, uplinked to <b>{{peer}}</b>, managed at <mono>{{ip}}</mono>."
+      "portsUplinkedManaged": "{{used}} of {{ports}} in use, uplinked to <b>{{peer}}</b>, managed at <mono>{{ip}}</mono>.",
+      "online": "Online through <b>{{main}}</b>.",
+      "onlineFailover": "Online through <b>{{main}}</b>, with <b>{{failover}}</b> as failover."
     },
     "frontPanel": "Front panel",
     "frontPanelHint": "{{ports}} · point at one for what is plugged in",

@@ -9,14 +9,24 @@ import { portTag } from "@/lib/ports";
 import { uplinkDashed, uplinkKind, uplinkRole, uplinkSpeed } from "@/lib/uplinks";
 
 /**
- * The site's Internet lines (#361): one row per WAN port of its routers that
- * records an uplink, primary first — the line, the carrier, the public
- * address, the subscription and the router port it lands on. "Seen" marks
- * the line whose address the agent last reported, as the overview derived
- * it; nothing is guessed. Lines are recorded on the router's WAN port (Edit
- * port), so the section is drawn only when there is one.
+ * Internet lines (#361): one row per WAN port that records an uplink,
+ * primary first — the line, the carrier, the public address, the
+ * subscription and the router port it lands on. "Seen" marks the line whose
+ * address the agent last reported, as the site overview derived it; nothing
+ * is guessed. Lines are recorded on the router's WAN port (Edit port), so
+ * the section is drawn only when there is one.
+ *
+ * The site page lists every router's lines, each linking to its router. The
+ * router page (#522) lists its own: `onSelectPort` turns the port into a
+ * button that opens it in the port inspector, without the router's name.
  */
-export function SiteUplinksSection({ uplinks }: { uplinks: SiteOverview["uplinks"] }) {
+export function UplinksSection({
+  uplinks,
+  onSelectPort,
+}: {
+  uplinks: SiteOverview["uplinks"];
+  onSelectPort?: (portId: string) => void;
+}) {
   const { t } = useTranslation(["sites", "common"]);
   if (!uplinks.length) return null;
   return (
@@ -41,9 +51,19 @@ export function SiteUplinksSection({ uplinks }: { uplinks: SiteOverview["uplinks
                   {t("uplinks.reported")}
                 </span>
               )}
-              <Link to={`/appliances/${u.appliance_id}`} className="ml-auto font-mono text-xs text-default-500 hover:text-link">
-                {u.appliance_name} · {portTag({ number: u.port_number, label: u.port_label }, "WAN ")}
-              </Link>
+              {onSelectPort ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectPort(u.port_id)}
+                  className="ml-auto font-mono text-xs text-default-500 hover:text-link"
+                >
+                  {portTag({ number: u.port_number, label: u.port_label }, "WAN ")}
+                </button>
+              ) : (
+                <Link to={`/appliances/${u.appliance_id}`} className="ml-auto font-mono text-xs text-default-500 hover:text-link">
+                  {u.appliance_name} · {portTag({ number: u.port_number, label: u.port_label }, "WAN ")}
+                </Link>
+              )}
             </li>
           );
         })}

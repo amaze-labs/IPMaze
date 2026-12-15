@@ -38,7 +38,15 @@ export function portSpec(a: Pick<ApplianceOverview, "kind">, p: OverviewPort): s
     .join(" · ");
 }
 
-export const portsInUse = (a: Pick<ApplianceOverview, "ports">) => a.ports.filter((p) => p.peer).length;
+/** A WAN port whose Internet line is recorded (#361) and no cable: it is in
+ *  use — on its line — even with nothing recorded at the far end (#522). */
+export const onLine = (p: Pick<OverviewPort, "peer" | "uplink">) => !p.peer && !!p.uplink;
+
+/** In use = cabled, or on its Internet line. The ONE rule the cards, the
+ *  detail page and the cabling drawing count with. */
+export const portInUse = (p: Pick<OverviewPort, "peer" | "uplink">) => !!p.peer || !!p.uplink;
+
+export const portsInUse = (a: Pick<ApplianceOverview, "ports">) => a.ports.filter(portInUse).length;
 
 /** The port this appliance is uplinked through: an `uplink`-role port that is
  *  cabled, else the first port cabled to a router. */

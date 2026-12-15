@@ -202,7 +202,9 @@ export function PortInspector({
           )}
         </div>
       ) : (
-        <p className="text-[12.5px] text-default-400">{t("inspector.freeLine")}</p>
+        // On its Internet line, it is not free (#522): only the cable to the
+        // modem is missing, and nothing asks for one.
+        <p className="text-[12.5px] text-default-400">{t(port.uplink ? "inspector.onLineNoCable" : "inspector.freeLine")}</p>
       )}
       <div className="flex flex-wrap gap-2">
         <ReadOnlyTooltip show={!canWrite}>

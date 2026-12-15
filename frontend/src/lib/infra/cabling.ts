@@ -1,5 +1,5 @@
 import { isCellularMedia, type ApplianceOverview, type HostOverview, type OverviewPort, type PortPeer } from "@/api/schemas";
-import { isCopper, peerLabel } from "@/lib/appliances";
+import { isCopper, peerLabel, portsInUse } from "@/lib/appliances";
 import i18n from "@/i18n";
 import { applianceKindLabel, COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
 import type { HostCable, InfraModel, SiteModel, WifiClient } from "@/lib/infra/model";
@@ -203,7 +203,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
 
   // ---- each column: its panel, its fans ------------------------------------
   const panelNote = i18n.t("infrastructure:cabling.panelAsDrawn");
-  const inUse = (a: ApplianceOverview) => i18n.t("infrastructure:cabling.portsInUse", { used: a.ports.filter((p) => p.peer).length, total: a.ports.length });
+  const inUse = (a: ApplianceOverview) => i18n.t("infrastructure:cabling.portsInUse", { used: portsInUse(a), total: a.ports.length });
   const cols: Column[] = order.map((a) => {
     const panel = resolvePanel(a.ports, a.panel_layout);
     const here = occ.get(a.id)!;

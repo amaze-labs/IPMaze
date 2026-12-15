@@ -23,7 +23,7 @@ import { SiteFactTiles } from "@/components/sites/detail/SiteFactTiles";
 import { SiteNetworksSection } from "@/components/sites/detail/SiteNetworksSection";
 import { SiteLivesHereSection } from "@/components/sites/detail/SiteLivesHereSection";
 import { SiteLinksSection } from "@/components/sites/detail/SiteLinksSection";
-import { SiteUplinksSection } from "@/components/sites/detail/SiteUplinksSection";
+import { UplinksSection } from "@/components/common/UplinksSection";
 import { SiteBandwidthSection } from "@/components/sites/detail/SiteBandwidthSection";
 import { SiteLocationSection } from "@/components/sites/detail/SiteLocationSection";
 import { RetryNote } from "@/components/sites/detail/parts";
@@ -178,7 +178,7 @@ export function SiteDetailsPage() {
         now={now}
       />
 
-      {overview && <SiteUplinksSection uplinks={overview.uplinks} />}
+      {overview && <UplinksSection uplinks={overview.uplinks} />}
 
       <SiteNetworksSection
         siteId={site.id}

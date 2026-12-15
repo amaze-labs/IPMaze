@@ -42,9 +42,12 @@ import { Pill } from "@/components/common/Pill";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { detailTitle, section, Section } from "@/components/common/Section";
 import { Timestamps } from "@/components/common/Timestamps";
+import { UplinksSection } from "@/components/common/UplinksSection";
 import { Button } from "@/components/ui/Button";
-import { numberRanges, peerAddress, peerLabel, uplinkPort } from "@/lib/appliances";
+import { numberRanges, onLine, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort } from "@/lib/appliances";
 import { portName } from "@/lib/ports";
+import { byUplinkRole, uplinkKind } from "@/lib/uplinks";
+import { locale } from "@/i18n";
 import { usePageTitle } from "@/lib/pageTitle";
 
 function Count({ n, label, className }: { n: ReactNode; label: string; className?: string }) {
@@ -242,7 +245,27 @@ export function ApplianceDetailsPage() {
   const cabledPorts = a.ports.filter((p) => p.peer);
   const toHosts = cabledPorts.filter((p) => p.peer!.kind === "host");
   const toAppliances = cabledPorts.filter((p) => p.peer!.kind === "appliance");
-  const free = a.ports.filter((p) => !p.peer).map((p) => p.number);
+  // WAN ports on their recorded Internet line (#522): in use, never free.
+  const lines = a.ports.filter(onLine);
+  const free = a.ports.filter((p) => !portInUse(p)).map((p) => p.number);
+  const uplinks = a.ports
+    .filter((p) => p.uplink)
+    .map((p) => ({
+      ...p.uplink!,
+      appliance_id: a.id,
+      appliance_name: a.name,
+      port_id: p.id,
+      port_number: p.number,
+      port_label: p.label ?? null,
+      port_media: p.media ?? null,
+      reported: null,
+    }))
+    .sort((x, y) => byUplinkRole(x, y) || x.port_number - y.port_number);
+  // "Online through Fibre, with Cellular and Satellite as failover": the
+  // failover lines apart, unless every line is one.
+  const mainLines = uplinks.some((u) => u.role !== "failover") ? uplinks.filter((u) => u.role !== "failover") : uplinks;
+  const failoverLines = mainLines === uplinks ? [] : uplinks.filter((u) => u.role === "failover");
+  const listOf = (us: typeof uplinks) => new Intl.ListFormat(locale(), { type: "conjunction" }).format(us.map(uplinkKind));
   const up = uplinkPort(a);
   const select = (p: OverviewPort, additive: boolean) =>
     setPickedIds((cur) => {
@@ -269,7 +292,7 @@ export function ApplianceDetailsPage() {
       peer: up?.peer ? peerLabel(up.peer) : "",
       ssids: t("detail.answer.ssidCount", { count: a.wifis.length }),
       clients: t("detail.answer.clientCount", { count: a.wifi_clients.length }),
-      used: cabledPorts.length,
+      used: portsInUse(a),
       ports: t("common:counts.ports", { count: a.ports.length }),
       ip: a.management_ip ?? "",
     },
@@ -336,7 +359,7 @@ export function ApplianceDetailsPage() {
             <Count
               n={
                 <>
-                  {cabledPorts.length}
+                  {portsInUse(a)}
                   <span className="text-base text-default-400">/{a.ports.length}</span>
                 </>
               }
@@ -344,6 +367,7 @@ export function ApplianceDetailsPage() {
             />
             <Count n={toHosts.length} label={t("detail.count.toHosts")} />
             <Count n={toAppliances.length} label={t("detail.count.toAppliances")} />
+            {uplinks.length > 0 && <Count n={uplinks.length} label={t("detail.count.internetLines", { count: uplinks.length })} />}
           </>
         )}
         <div>
@@ -359,6 +383,17 @@ export function ApplianceDetailsPage() {
         </div>
         <p className="basis-full text-[13.5px] text-default-600">
           <Trans t={t} i18nKey={answerKey} values={answerParts.values} components={answerParts.components} />
+          {uplinks.length > 0 && (
+            <>
+              {" "}
+              <Trans
+                t={t}
+                i18nKey={failoverLines.length ? "detail.answer.onlineFailover" : "detail.answer.online"}
+                values={{ main: listOf(mainLines), failover: listOf(failoverLines) }}
+                components={answerParts.components}
+              />
+            </>
+          )}
         </p>
       </div>
 
@@ -416,7 +451,7 @@ export function ApplianceDetailsPage() {
             <div className="grid gap-[18px] @4xl:grid-cols-[minmax(0,1fr)_300px] @4xl:items-start">
               <div className="flex min-w-0 flex-col gap-3.5">
                 <FrontPanel appliance={a} selectedIds={pickedSet} onSelect={select} />
-                <FrontPanelLegend />
+                <FrontPanelLegend lines={lines.length > 0} />
                 {free.length > 0 && (
                   <p className="text-xs text-default-400">
                     <Trans
@@ -456,6 +491,8 @@ export function ApplianceDetailsPage() {
           )}
         </Section>
       </div>
+
+      <UplinksSection uplinks={uplinks} onSelectPort={open} />
 
       <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
         <Section title={t("common:entities.hosts")} right={toHosts.length}>

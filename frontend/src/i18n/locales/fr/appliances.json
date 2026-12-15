@@ -133,6 +133,7 @@
       "connected": "{{spec}} : connecté à {{peer}}",
       "connectedAddr": "{{spec}} : connecté à {{peer}}, {{addr}}",
       "free": "{{spec}} : libre",
+      "line": "{{spec}} : ligne Internet, {{line}}",
       "hole": "Place vide {{n}}"
     },
     "noPorts": "Aucun port enregistré.",
@@ -142,7 +143,8 @@
   "legend": {
     "toHost": "vers un hôte",
     "toAppliance": "vers un équipement",
-    "free": "libre"
+    "free": "libre",
+    "toInternet": "vers Internet"
   },
   "inspector": {
     "free": "libre",
@@ -158,6 +160,7 @@
     "no": "non",
     "connectedTo": "Connecté à",
     "freeLine": "Libre.",
+    "onLineNoCable": "Sur sa ligne Internet : aucun câble vers le modem enregistré.",
     "editPort": "Modifier le port",
     "uplink": "Ligne Internet"
   },
@@ -304,7 +307,9 @@
       "wifiClients_other": "clients Wi-Fi",
       "portsInUse": "ports utilisés",
       "toHosts": "vers des hôtes",
-      "toAppliances": "vers des équipements"
+      "toAppliances": "vers des équipements",
+      "internetLines_one": "ligne Internet",
+      "internetLines_other": "lignes Internet"
     },
     "answer": {
       "ssidCount_one": "{{count}} SSID",
@@ -320,7 +325,9 @@
       "ports": "{{used}} sur {{ports}} utilisés.",
       "portsUplinked": "{{used}} sur {{ports}} utilisés, uplink vers <b>{{peer}}</b>.",
       "portsManaged": "{{used}} sur {{ports}} utilisés, administré sur <mono>{{ip}}</mono>.",
-      "portsUplinkedManaged": "{{used}} sur {{ports}} utilisés, uplink vers <b>{{peer}}</b>, administré sur <mono>{{ip}}</mono>."
+      "portsUplinkedManaged": "{{used}} sur {{ports}} utilisés, uplink vers <b>{{peer}}</b>, administré sur <mono>{{ip}}</mono>.",
+      "online": "En ligne via <b>{{main}}</b>.",
+      "onlineFailover": "En ligne via <b>{{main}}</b>, avec <b>{{failover}}</b> en secours."
     },
     "frontPanel": "Face avant",
     "frontPanelHint": "{{ports}} · pointe-en un pour voir ce qui y est branché",

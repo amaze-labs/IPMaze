@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 
 import type { ApplianceOverview, OverviewPort, PanelLayout } from "@/api/schemas";
 import { Tooltip } from "@/components/ui/Tooltip";
-import { isCopper, peerAddress, peerAddressText, peerLabel, portSpec } from "@/lib/appliances";
+import { isCopper, onLine, peerAddress, peerAddressText, peerLabel, portSpec } from "@/lib/appliances";
+import { uplinkKind } from "@/lib/uplinks";
 import { portShape, resolvePanel, type Cell, type HoleCell } from "@/lib/panelLayout";
 import { cn } from "@/lib/utils";
 
@@ -115,7 +116,8 @@ export function FrontPanel({
     // a cellular modem (#361): a pill with an antenna and its media
     const cell = portShape(p) === "cell";
     const fresh = !!newIds?.has(p.id);
-    const state = fresh ? "new" : !p.peer ? "free" : p.peer.kind === "host" ? "host" : "appliance";
+    // A WAN port on its recorded Internet line is in use (#522), a cable or not.
+    const state = fresh ? "new" : onLine(p) ? "line" : !p.peer ? "free" : p.peer.kind === "host" ? "host" : "appliance";
     const cls = cn(
       "relative flex items-center justify-center font-mono font-semibold tabular-nums",
       lg ? "h-7 rounded-[6px] text-[10.5px]" : "h-3 rounded-[3px]",
@@ -124,6 +126,7 @@ export function FrontPanel({
       state === "free" && "bg-background text-default-500 dark:text-default-400",
       state === "host" && "bg-success/85 text-black/70",
       state === "appliance" && "bg-appliance/90 text-black/70",
+      state === "line" && "bg-danger/20 text-danger-700 dark:bg-danger/30 dark:text-danger-200",
       state === "new" && "bg-primary/10 text-link outline-1 outline-dashed -outline-offset-1 outline-link",
       // One ring per port: `cn` is plain clsx, so two ring colours on the
       // same cell would leave the winner to stylesheet order.
@@ -169,6 +172,8 @@ export function FrontPanel({
             {addr && <span className="text-default-400"> · {addr}</span>}
             {p.peer.bond_name && <span className="text-default-400"> ({p.peer.bond_name})</span>}
           </span>
+        ) : p.uplink ? (
+          <span className="text-default-600">→ {[uplinkKind(p.uplink), p.uplink.carrier].filter(Boolean).join(" · ")}</span>
         ) : (
           <span className="text-default-400">{t("common:states.free")}</span>
         )}
@@ -181,7 +186,9 @@ export function FrontPanel({
         ? addr
           ? t("panel.aria.connectedAddr", { spec, peer: peerLabel(p.peer), addr })
           : t("panel.aria.connected", { spec, peer: peerLabel(p.peer) })
-        : t("panel.aria.free", { spec });
+        : p.uplink
+          ? t("panel.aria.line", { spec, line: uplinkKind(p.uplink) })
+          : t("panel.aria.free", { spec });
     return (
       <Tooltip
         key={p.id}
@@ -305,7 +312,9 @@ export function FrontPanel({
   );
 }
 
-export function FrontPanelLegend() {
+/** `lines`: draw the "to the Internet" swatch — only an appliance with a
+ *  recorded Internet line has such a port (#522). */
+export function FrontPanelLegend({ lines = false }: { lines?: boolean }) {
   const { t } = useTranslation(["appliances", "common"]);
   const item = (swatch: string, label: string) => (
     <span className="inline-flex items-center gap-1.5">
@@ -321,6 +330,7 @@ export function FrontPanelLegend() {
       {item("h-1.5 w-1.5 rounded-full bg-warning", "PoE")}
       {item("h-0.5 w-3 rounded-full bg-lag", "LAG")}
       {item("h-2.5 w-2.5 rounded-[3px] ring-[1.5px] ring-inset ring-danger", "WAN")}
+      {lines && item("h-2.5 w-2.5 rounded-[3px] bg-danger/20 ring-[1.5px] ring-inset ring-danger dark:bg-danger/30", t("legend.toInternet"))}
     </div>
   );
 }
