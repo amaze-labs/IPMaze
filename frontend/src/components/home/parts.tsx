@@ -3,7 +3,7 @@
  * network, the sites table and hosts by role. Every number is read off an
  * existing read model; nothing is coloured by health.
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Tag, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -15,6 +15,7 @@ import { ROLE_META } from "@/lib/hostRoles";
 import { isMeshNetwork } from "@/lib/networks";
 import { linkLine } from "@/lib/siteFormat";
 import { cn } from "@/lib/utils";
+import { useMoreToTheRight } from "@/lib/useMoreToTheRight";
 import i18n, { locale } from "@/i18n";
 
 /** A query that failed, said in place. */
@@ -115,7 +116,7 @@ function Column({ net, u }: { net: Network; u?: NetworkUsage }) {
       to={`/networks/${net.id}`}
       title={title}
       aria-label={title}
-      className="group flex min-w-[6px] max-w-[72px] flex-1 flex-col items-stretch gap-1 focus-visible:outline-none"
+      className="group flex min-w-[26px] max-w-[72px] flex-1 flex-col items-stretch gap-1 focus-visible:outline-none"
     >
       <span className="flex h-28 flex-col-reverse overflow-hidden rounded-md bg-content3 ring-primary/60 transition-[box-shadow] group-hover:ring-1 group-focus-visible:ring-2 sm:h-40">
         {parts.map((p, i) =>
@@ -146,13 +147,19 @@ export function AddressSpace({
   const leases = rows.reduce((t, u) => t + u.dhcp_free, 0);
   const noStatic = rows.filter((u) => u.next_ip == null && !u.full).length;
   const { t } = useTranslation("home");
+  // A column never narrows past its VLAN tag (#527): when the sites don't
+  // fit — a phone, many networks — the row scrolls sideways, its right edge
+  // fading while there is more.
+  const [scrollHost, setScrollHost] = useState<HTMLDivElement | null>(null);
+  const more = useMoreToTheRight(scrollHost);
   return (
     <Section title={t("space.title")}>
       <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_190px]">
         <div className="min-w-0">
-          <div className="flex gap-4 sm:gap-6">
+          <div ref={setScrollHost} className={cn("min-w-0", more && "[mask-image:linear-gradient(to_right,black_calc(100%_-_40px),transparent)]")}>
+          <div className="flex gap-4 overflow-x-auto pb-1 sm:gap-6">
             {groups.map(({ site, nets }) => (
-              <div key={site.id} className="min-w-0" style={{ flex: `${Math.max(1, nets.length)} 1 0` }}>
+              <div key={site.id} className="min-w-fit" style={{ flex: `${Math.max(1, nets.length)} 1 0` }}>
                 <div className="flex gap-1 sm:gap-1.5">
                   {nets.length === 0 ? (
                     <span className="flex h-28 items-center text-xs text-default-400 sm:h-40">{t("space.noNetworks")}</span>
@@ -169,6 +176,7 @@ export function AddressSpace({
                 </Link>
               </div>
             ))}
+          </div>
           </div>
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-default-500">
             {SEGMENTS.map((s) => (
