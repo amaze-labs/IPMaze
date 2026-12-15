@@ -223,18 +223,29 @@ card thumbnail and the drawings still share one geometry.
 `holes`), or a new slot (a place with no port: possible after a plain
 `PUT /api/appliances/{id}` that only draws). Ports in no block, which only the
 API can produce, go into one extra block at the end, so opening and saving the
-editor never deletes a port nobody saw. The AP intrinsic uplink stays out of
-every block, as today. With no saved layout, the draft is
+editor never deletes a port nobody saw. An AP's intrinsic uplink is never a
+slot (never moved, numbered or counted): `uplinkOf` reads where the saved
+layout puts it, that is first in the block holding place 0 when that block
+holds more ("lead"; the editor before #519 laid it out like any copper port,
+so a saved AP usually starts at 0), a block of its own, or none. The save draws
+it back there. With no saved layout, the draft is
 `presetBlocks(…, "default")`.
 
-**From a draft to the save:** places are assigned walking every slot in
-order, across all blocks, strictly increasing, **with as few moves as
-possible**: a port slot keeps its current place when it is above the previous
-slot's place, else it takes the previous + 1. A new slot or a hole always
-takes the previous + 1. The walk starts above 0 on an AP (0 is its uplink's)
-and at 0 elsewhere. Untouched ports keep their `number`, as with #512, where
-only dragged ports were renumbered. A switch numbered from 0, or a layout with
-gaps in its numbering, stays as it is. (Builder's call.)
+**From a draft to the save:** places are worked out once, by `planDraft`,
+**moving as few ports as possible**. Each block is one contiguous run of
+places, never on 0 on an AP (its uplink's) and never such that a port or a port
+to create lands on the place of a port the draft dropped (that port is deleted
+by staying outside every block, or on an empty place). While every block still
+holds its ports where they are (a save that changes nothing, numbers or rows
+only, ports to create at a block's end), those places are kept whatever order
+the blocks are in: the default drawing puts a management port first. Otherwise
+places are walked left to right, strictly increasing: each block starts where
+most of its ports already are (ties: the leftmost port's), else after the
+previous block. An AP's uplink is drawn first in the block that starts at
+place 1, else on its own before every block. Untouched ports keep their
+`number`, as with #512, where only dragged ports were renumbered. A switch
+numbered from 0, or a layout with gaps between its blocks, stays as it is.
+(Revised after implementation, to match `planDraft`.)
 `panel_layout` = each block's `first`/`last` and the places of its holes.
 `port_numbers` = every existing port whose place changed. `range_defaults` =
 each block's place range with its defaults. `printed_numbers` = every port and
