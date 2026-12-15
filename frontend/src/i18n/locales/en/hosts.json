@@ -129,12 +129,16 @@
       "networksSub": "with a host on them",
       "dhcpSub": "leased by a server",
       "noAddress": "No address",
-      "noAddressSub": "no IP and no DHCP"
+      "noAddressSub": "no IP and no DHCP",
+      "static": "Static",
+      "staticSub": "an address recorded on it",
+      "openNetwork": "Open network"
     },
     "nav": {
-      "aria": "Sites and groups",
+      "aria": "Sites and networks",
       "closeSite": "Close {{site}}",
-      "openSite": "Open {{site}}"
+      "openSite": "Open {{site}}",
+      "noNetwork": "No network"
     }
   },
   "detail": {
@@ -234,16 +238,11 @@
     "interfaces": "Interfaces"
   },
   "toolbar": {
-    "groupNode": "Hypervisor node",
     "view": "View",
     "tree": "Tree",
-    "flat": "Flat",
     "split": "Split",
     "expandAll": "Expand all",
     "collapseAll": "Collapse all",
-    "groupBy": "Group by",
-    "noGrouping": "No grouping",
-    "sortHosts": "Sort hosts",
     "compactRows": "Compact rows: one address each",
     "filterBySite": "Filter by site",
     "allSites": "All sites",

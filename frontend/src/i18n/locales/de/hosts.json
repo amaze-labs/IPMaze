@@ -129,12 +129,16 @@
       "networksSub": "mit einem Host darin",
       "dhcpSub": "von einem Server vergeben",
       "noAddress": "Keine Adresse",
-      "noAddressSub": "keine IP und kein DHCP"
+      "noAddressSub": "keine IP und kein DHCP",
+      "static": "Statisch",
+      "staticSub": "eine Adresse in diesem Netz erfasst",
+      "openNetwork": "Netz öffnen"
     },
     "nav": {
-      "aria": "Standorte und Gruppen",
+      "aria": "Standorte und Netze",
       "closeSite": "{{site}} schließen",
-      "openSite": "{{site}} öffnen"
+      "openSite": "{{site}} öffnen",
+      "noNetwork": "Kein Netz"
     }
   },
   "detail": {
@@ -234,16 +238,11 @@
     "interfaces": "Schnittstellen"
   },
   "toolbar": {
-    "groupNode": "Hypervisor-Knoten",
     "view": "Ansicht",
     "tree": "Baum",
-    "flat": "Flach",
     "split": "Geteilt",
     "expandAll": "Alle ausklappen",
     "collapseAll": "Alle einklappen",
-    "groupBy": "Gruppieren nach",
-    "noGrouping": "Keine Gruppierung",
-    "sortHosts": "Hosts sortieren",
     "compactRows": "Kompakte Zeilen: je eine Adresse",
     "filterBySite": "Nach Standort filtern",
     "allSites": "Alle Standorte",

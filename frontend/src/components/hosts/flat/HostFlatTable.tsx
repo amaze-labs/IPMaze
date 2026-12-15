@@ -1,9 +1,9 @@
 /**
- * Flat mode of the hosts list (spec §3.4, exploration A's rows): one dense
- * sortable table, optionally grouped by Site / Cluster / Hypervisor node
- * (`groupHosts`). The page owns every piece of state — sort, collapsed
- * groups, the open panel — so switching Tree ↔ Flat
- * or regrouping never loses it.
+ * The hosts table of the Split view's detail pane (#260; the Flat view it
+ * came from is gone, #524): one dense sortable table, optionally grouped by
+ * hypervisor node (`groupHosts`). The page owns every piece of state — sort,
+ * collapsed groups, the open panel — so switching Tree ↔ Split never loses
+ * it.
  */
 import { useMemo, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
@@ -50,6 +50,9 @@ export interface HostFlatTableProps {
   /** Columns left out on top of the grouping's own rule: the Split view's
    *  narrow detail pane drops what its navigator already says (#260). */
   hide?: readonly (keyof FlatColumns)[];
+  /** The network the list is about (the Split's network pick, #524): each
+   *  row leads with its address there, and the address sort reads it. */
+  leadNetworkId?: string | null;
 }
 
 const natural = (a: string, b: string) =>
@@ -64,7 +67,7 @@ const natural = (a: string, b: string) =>
 type ClusterKey = { name: string; rank: 0 | 1 };
 type SortVal = string | number | ClusterKey | null;
 
-function sortValue(row: HostOverview, key: HostSortKey, siteName: SiteNameOf): SortVal {
+function sortValue(row: HostOverview, key: HostSortKey, siteName: SiteNameOf, lead: string | null): SortVal {
   switch (key) {
     case "hostname":
       return row.hostname;
@@ -76,14 +79,15 @@ function sortValue(row: HostOverview, key: HostSortKey, siteName: SiteNameOf): S
     case "ip": {
       // The backend sends interfaces by integer IP, IP-less last: the first
       // one with an address is the host's lowest. IPv4 only, like the model.
-      const ip = row.interfaces.find((i) => i.ip)?.ip;
+      // With a lead network, the address on it first (#524).
+      const ip = (lead ? row.interfaces.find((i) => i.ip && i.network?.id === lead) : undefined)?.ip ?? row.interfaces.find((i) => i.ip)?.ip;
       const n = ip ? ipToInt(ip) : Number.NaN;
       return Number.isNaN(n) ? null : n;
     }
     case "mac":
       // The MAC of the line the row leads with (its first address), as the
       // MAC column draws it.
-      return addressLines(row, "one").shown[0]?.mac ?? null;
+      return addressLines(row, "one", lead).shown[0]?.mac ?? null;
     case "updated": {
       const t = Date.parse(row.updated_at);
       return Number.isNaN(t) ? null : t;
@@ -91,11 +95,11 @@ function sortValue(row: HostOverview, key: HostSortKey, siteName: SiteNameOf): S
   }
 }
 
-function makeCompare(sort: HostSort, siteName: SiteNameOf) {
+function makeCompare(sort: HostSort, siteName: SiteNameOf, lead: string | null = null) {
   const sign = sort.dir === "asc" ? 1 : -1;
   return (a: HostOverview, b: HostOverview) => {
-    const A = sortValue(a, sort.key, siteName);
-    const B = sortValue(b, sort.key, siteName);
+    const A = sortValue(a, sort.key, siteName, lead);
+    const B = sortValue(b, sort.key, siteName, lead);
     const tie = natural(a.hostname, b.hostname) || natural(a.id, b.id);
     if (A === null || B === null) return A === B ? tie : A === null ? 1 : -1;
     let r: number;
@@ -205,6 +209,7 @@ export function HostFlatTable({
   onEdit,
   editPendingId,
   hide = NO_HIDE,
+  leadNetworkId = null,
 }: HostFlatTableProps) {
   const { t } = useTranslation(["hosts", "common"]);
   const colLabel: Record<(typeof COLUMNS)[number]["id"], string> = {
@@ -243,7 +248,7 @@ export function HostFlatTable({
       if (r.site_id && name !== undefined) sites.set(r.site_id, { name });
     }
     const names: HostNames = new Map(hostsById);
-    const cmp = makeCompare(sort, siteNameById);
+    const cmp = makeCompare(sort, siteNameById, leadNetworkId);
     // Group order is groupHosts' (named groups by name, the catch-all last);
     // the sort applies inside each group, and to a node's guests.
     return groupHosts(rows, groupBy, sites, names).map((g) => ({
@@ -251,7 +256,7 @@ export function HostFlatTable({
       rows: [...g.rows].sort(cmp),
       nested: g.nested && new Map([...g.nested].map(([id, vms]) => [id, [...vms].sort(cmp)])),
     }));
-  }, [rows, groupBy, sort, siteNameById, hostsById]);
+  }, [rows, groupBy, sort, siteNameById, hostsById, leadNetworkId]);
 
   const toggleSort = (key: HostSortKey) =>
     onSortChange(
@@ -261,7 +266,7 @@ export function HostFlatTable({
           { key, dir: key === "updated" ? "desc" : "asc" }
     );
 
-  const rowProps = { cols, colSpan, hostsById, siteName: siteNameById, density, canWrite, onEdit, onTogglePanel };
+  const rowProps = { cols, colSpan, hostsById, siteName: siteNameById, density, canWrite, onEdit, onTogglePanel, leadNetworkId };
   // The legend explains only the glyphs on screen: "mirrored" exists only
   // when an integration fills some row (#190).
   const anyMirrored = useMemo(() => rows.some((r) => r.external_source != null), [rows]);

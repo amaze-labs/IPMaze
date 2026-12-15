@@ -16,18 +16,25 @@ export interface HostSplitDetailProps {
   /** The pick's own page ("Open site"), when it has one. */
   open?: { to: string; label: string };
   rows: HostOverview[];
+  /** A network pick (#524): the counts are about the rows' interfaces on it. */
+  networkId?: string;
   onBack: () => void;
   /** The table of `rows`. */
   children: ReactNode;
 }
 
 /**
- * The Split view's detail pane (#260): the pick's name, four counts over its
- * hosts — what is recorded, never a state — and the Flat view's table.
+ * The Split view's detail pane (#260): the pick's name, counts over its
+ * hosts — what is recorded, never a state — and the hosts table. A site or
+ * All hosts: hosts, networks, DHCP, no address. A network (#524): hosts,
+ * and how many of them have a static address or a DHCP lease ON it.
  */
-export function HostSplitDetail({ title, context, open, rows, onBack, children }: HostSplitDetailProps) {
+export function HostSplitDetail({ title, context, open, rows, networkId, onBack, children }: HostSplitDetailProps) {
   const { t } = useTranslation(["hosts", "common"]);
   const vms = rows.filter((r) => r.kind === "virtual").length;
+  const on = (r: HostOverview) => r.interfaces.filter((i) => i.network?.id === networkId);
+  const staticOn = networkId ? rows.filter((r) => on(r).some((i) => i.ip)).length : 0;
+  const dhcpOn = networkId ? rows.filter((r) => !on(r).some((i) => i.ip) && on(r).some((i) => i.addressing === "dhcp")).length : 0;
   const networks = new Set(rows.flatMap((r) => r.interfaces.flatMap((i) => (i.network ? [i.network.id] : [])))).size;
   const dhcp = rows.filter((r) => r.interfaces.some((i) => i.addressing === "dhcp")).length;
   const noAddress = rows.filter((r) => !hasAddress(r)).length;
@@ -44,22 +51,35 @@ export function HostSplitDetail({ title, context, open, rows, onBack, children }
           </Link>
         )}
       </header>
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      <div className={networkId ? "grid grid-cols-3 gap-2.5" : "grid grid-cols-2 gap-2.5 lg:grid-cols-4"}>
         <FactTile
           label={t("common:entities.hosts")}
           sub={`${t("split.detail.physical", { count: rows.length - vms })} · ${t("common:counts.vms", { count: vms })}`}
         >
           {rows.length}
         </FactTile>
-        <FactTile label={t("common:entities.networks")} sub={t("split.detail.networksSub")}>
-          {networks}
-        </FactTile>
-        <FactTile label="DHCP" sub={t("split.detail.dhcpSub")}>
-          {dhcp}
-        </FactTile>
-        <FactTile label={t("split.detail.noAddress")} sub={t("split.detail.noAddressSub")}>
-          {noAddress}
-        </FactTile>
+        {networkId ? (
+          <>
+            <FactTile label={t("split.detail.static")} sub={t("split.detail.staticSub")}>
+              {staticOn}
+            </FactTile>
+            <FactTile label="DHCP" sub={t("split.detail.dhcpSub")}>
+              {dhcpOn}
+            </FactTile>
+          </>
+        ) : (
+          <>
+            <FactTile label={t("common:entities.networks")} sub={t("split.detail.networksSub")}>
+              {networks}
+            </FactTile>
+            <FactTile label="DHCP" sub={t("split.detail.dhcpSub")}>
+              {dhcp}
+            </FactTile>
+            <FactTile label={t("split.detail.noAddress")} sub={t("split.detail.noAddressSub")}>
+              {noAddress}
+            </FactTile>
+          </>
+        )}
       </div>
       {children}
     </div>

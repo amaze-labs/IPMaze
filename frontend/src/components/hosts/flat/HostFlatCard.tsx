@@ -18,6 +18,7 @@ export function HostFlatCard({
   tree,
   isNode,
   density,
+  lead = null,
 }: {
   row: HostOverview;
   /** Resolved name; undefined with a `site_id` = a site we cannot name. */
@@ -26,6 +27,8 @@ export function HostFlatCard({
   tree: "mid" | "last" | null;
   isNode: boolean;
   density: FlatDensity;
+  /** The network whose address leads (#524). */
+  lead?: string | null;
 }) {
   const { t } = useTranslation("hosts");
   const line = tree
@@ -46,7 +49,7 @@ export function HostFlatCard({
         {t("flat.card.site", { site: row.site_id ? (siteName ?? t("tree.unknownSite")) : t("tree.unplaced") })}
       </div>
       <div className="mt-1">
-        <HostAddresses row={row} lines={density === "compact" ? "one" : "addressed"} />
+        <HostAddresses row={row} lines={density === "compact" ? "one" : "addressed"} lead={lead} />
       </div>
     </div>
   );

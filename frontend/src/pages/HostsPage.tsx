@@ -24,14 +24,15 @@ import { HostTree } from "@/components/hosts/tree/HostTree";
 import { useHostsFilters } from "@/components/hosts/useHostsFilters";
 import { PAGE_COLUMN, PAGE_TOP, useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { Button } from "@/components/ui/Button";
-import { ALL_PICK, findPick, hostsUnder, pickSite } from "@/lib/hostSplit";
-import { buildHostTree, parentKeys, visibleWithContext, type GroupBy } from "@/lib/hostTree";
+import { ALL_PICK, hostsUnder, networksBySite, onNetwork, onNoNetwork, parsePick, pickSite, type SitePickNode } from "@/lib/hostSplit";
+import { buildHostTree, parentKeys, visibleWithContext } from "@/lib/hostTree";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
 import { locale } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { usePageTitle } from "@/lib/pageTitle";
 
-const VIEWS = ["tree", "flat", "split"] as const;
+// Flat is gone (#524): a browser that stored it opens the Tree.
+const VIEWS = ["tree", "split"] as const;
 const DENSITIES = ["comfortable", "compact"] as const;
 const NO_ROWS: HostOverview[] = [];
 const NO_LABELS: Label[] = [];
@@ -43,6 +44,8 @@ const SPLIT_HIDE: readonly (keyof FlatColumns)[] = ["site", "mac", "labels"];
 const SPLIT_HIDE_ALL: readonly (keyof FlatColumns)[] = ["mac", "labels"];
 /** `?group=`: the Split pick under (or instead of) the `?site=` scope. */
 const GROUP_PARAM = "group";
+const BY_NAME: HostSort = { key: "hostname", dir: "asc" };
+const BY_ADDRESS: HostSort = { key: "ip", dir: "asc" };
 
 /** The editor takes the write model; the overview row carries every field
  *  it reads. Built once per pencil press and kept in state, so a background
@@ -67,7 +70,7 @@ function hostFromOverview(row: HostOverview): Host {
 }
 
 export function HostsPage() {
-  const { t } = useTranslation(["hosts", "common"]);
+  const { t } = useTranslation(["hosts", "common", "networks"]);
   usePageTitle(t("common:entities.hosts"));
   const { canWrite } = useTenant();
 
@@ -84,10 +87,11 @@ export function HostsPage() {
   const f = useHostsFilters(rows);
   const { filters, patch } = f;
 
-  const [view, setView] = usePersistedChoice<HostsView>("ipmaze.hosts.view", VIEWS, "split");
+  const [view, setView] = usePersistedChoice<HostsView>("ipmaze.hosts.view", VIEWS, "tree");
   const [density, setDensity] = usePersistedChoice<HostsDensity>("ipmaze.hosts.density", DENSITIES, "compact");
-  const [groupBy, setGroupBy] = useState<GroupBy>("site");
-  const [sort, setSort] = useState<HostSort>({ key: "hostname", dir: "asc" });
+  // The Split table's sort; until the user picks one, a network is read by
+  // address and everything else by hostname (#524).
+  const [sortChoice, setSort] = useState<HostSort | null>(null);
   const [collapsedTree, setCollapsedTree] = useState<Set<string>>(() => new Set());
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
   const [openPanelId, setOpenPanelId] = useState<string | null>(null);
@@ -173,8 +177,19 @@ export function HostsPage() {
   const [params] = useSearchParams();
   const splitRows = useMemo(() => rows.filter(f.match), [rows, f.match]);
   const splitTree = useMemo(() => buildHostTree(splitRows, sitesMap, hostsById), [splitRows, sitesMap, hostsById]);
-  // A `?group=` left behind by Tree or Flat (they change `?site=` only)
-  // counts only while it sits in the current site.
+  // Each site's networks (#524) and its hosts on none, for the navigator.
+  const splitNetworks = useMemo(() => networksBySite(splitRows), [splitRows]);
+  const splitNoNetwork = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const n of splitTree) {
+      if (n.type !== "site" || !n.siteId) continue;
+      const c = hostsUnder(n).filter(onNoNetwork).length;
+      if (c > 0) m.set(n.siteId, c);
+    }
+    return m;
+  }, [splitTree]);
+  // A `?group=` left behind by the Tree (it changes `?site=` only) counts
+  // only while it sits in the current site.
   const groupParam = params.get(GROUP_PARAM);
   const group = groupParam !== null && pickSite(groupParam) === filters.siteId ? groupParam : null;
   const selectedKey = group ?? (filters.siteId ? `site:${filters.siteId}` : null);
@@ -269,54 +284,38 @@ export function HostsPage() {
             </button>
           </p>
         )}
-        {view === "tree" ? (
-          <HostTree
-            tree={shown.tree}
-            dimmed={shown.dimmed}
-            expanded={expanded}
-            onToggle={toggleTree}
-            openPanelId={openPanelId}
-            onTogglePanel={togglePanel}
-            hostsById={hostsById}
-            siteNameById={siteNameById}
-            density={density}
-            canWrite={canWrite}
-            onEdit={onEdit}
-            editPendingId={editPendingId}
-          />
-        ) : (
-          <HostFlatTable
-            rows={f.matched}
-            groupBy={groupBy}
-            sort={sort}
-            onSortChange={setSort}
-            collapsed={collapsedGroups}
-            onToggleGroup={toggleGroup}
-            openPanelId={openPanelId}
-            onTogglePanel={togglePanel}
-            hostsById={hostsById}
-            siteNameById={siteNameById}
-            density={density}
-            canWrite={canWrite}
-            onEdit={onEdit}
-            editPendingId={editPendingId}
-          />
-        )}
+        <HostTree
+          tree={shown.tree}
+          dimmed={shown.dimmed}
+          expanded={expanded}
+          onToggle={toggleTree}
+          openPanelId={openPanelId}
+          onTogglePanel={togglePanel}
+          hostsById={hostsById}
+          siteNameById={siteNameById}
+          density={density}
+          canWrite={canWrite}
+          onEdit={onEdit}
+          editPendingId={editPendingId}
+        />
       </>
     );
   }
 
-  // The Split's detail: the pick's hosts in the Flat view's table, a
-  // cluster grouped by node. A pick a filter emptied (or a site with no
-  // hosts) says so instead of an empty pane.
+  // The Split's detail (#524): All hosts, a site, a site's network (its
+  // hosts by their address there) or a site's hosts on no network. A pick a
+  // filter emptied (or a network no host is on any more) says so instead of
+  // an empty pane.
   let splitDetail = null;
   if (split) {
-    const found = selectedKey && selectedKey !== ALL_PICK ? findPick(splitTree, selectedKey) : null;
-    const table = (shown: HostOverview[], by: GroupBy, hide: readonly (keyof FlatColumns)[]) => (
+    const pick = selectedKey && selectedKey !== ALL_PICK ? parsePick(selectedKey) : ({ kind: "all" } as const);
+    const siteNode = (siteId: string | null) =>
+      splitTree.find((n): n is SitePickNode => n.type === "site" && n.siteId === siteId) ?? null;
+    const table = (shown: HostOverview[], hide: readonly (keyof FlatColumns)[], lead: string | null = null) => (
       <HostFlatTable
         rows={shown}
-        groupBy={by}
-        sort={sort}
+        groupBy="none"
+        sort={sortChoice ?? (lead ? BY_ADDRESS : BY_NAME)}
         onSortChange={setSort}
         collapsed={collapsedGroups}
         onToggleGroup={toggleGroup}
@@ -329,42 +328,72 @@ export function HostsPage() {
         onEdit={onEdit}
         editPendingId={editPendingId}
         hide={hide}
+        leadNetworkId={lead}
       />
     );
-    if (selectedKey === null || selectedKey === ALL_PICK) {
+    const nothing = (
+      <div className="px-4 py-5 md:px-5">
+        <NoMatches
+          plural={t("page.matchesNoun")}
+          hint={f.hasFilters ? t("page.noMatchHere") : t("page.nothingHere")}
+          onClear={f.hasFilters ? f.clear : closePick}
+          clearLabel={f.hasFilters ? t("page.clearFilters") : t("page.showAllHosts")}
+        />
+      </div>
+    );
+    if (pick.kind === "all") {
       splitDetail = (
         <HostSplitDetail title={t("tree.allHosts")} rows={splitRows} onBack={closePick}>
-          {table(splitRows, "none", SPLIT_HIDE_ALL)}
+          {table(splitRows, SPLIT_HIDE_ALL)}
         </HostSplitDetail>
       );
-    } else if (!found) {
-      splitDetail = (
-        <div className="px-4 py-5 md:px-5">
-          <NoMatches
-            plural={t("page.matchesNoun")}
-            hint={f.hasFilters ? t("page.noMatchHere") : t("page.nothingHere")}
-            onClear={f.hasFilters ? f.clear : closePick}
-            clearLabel={f.hasFilters ? t("page.clearFilters") : t("page.showAllHosts")}
-          />
-        </div>
+    } else if (pick.kind === "site") {
+      const node = splitTree.find((n): n is SitePickNode => n.type === "site" && n.key === pick.key);
+      splitDetail = node ? (
+        <HostSplitDetail
+          title={node.name}
+          context={node.siteId ? undefined : t("tree.noDerivedSite")}
+          open={node.siteId ? { to: `/sites/${node.siteId}`, label: t("page.openSite") } : undefined}
+          rows={hostsUnder(node)}
+          onBack={closePick}
+        >
+          {table(hostsUnder(node), SPLIT_HIDE)}
+        </HostSplitDetail>
+      ) : (
+        nothing
       );
+    } else if (pick.kind === "net") {
+      const net = splitNetworks.get(pick.siteId)?.find((n) => n.id === pick.networkId);
+      const shown = splitRows.filter((r) => onNetwork(r, pick.networkId));
+      const context = [net?.vlan != null ? t("networks:vlan", { vlan: net.vlan }) : null, net?.description, siteNameById(pick.siteId)]
+        .filter(Boolean)
+        .join(" · ");
+      splitDetail =
+        net && shown.length > 0 ? (
+          <HostSplitDetail
+            title={<span className="font-mono">{net.subnet}</span>}
+            context={context}
+            open={{ to: `/networks/${net.id}`, label: t("split.detail.openNetwork") }}
+            rows={shown}
+            networkId={net.id}
+            onBack={closePick}
+          >
+            {table(shown, SPLIT_HIDE, net.id)}
+          </HostSplitDetail>
+        ) : (
+          nothing
+        );
     } else {
-      const { node, site } = found;
-      const shown = hostsUnder(node);
-      const siteLabel = site.siteId ? site.name : undefined;
-      const head =
-        node.type === "site"
-          ? { title: node.name, context: node.siteId ? undefined : t("tree.noDerivedSite"), open: node.siteId ? { to: `/sites/${node.siteId}`, label: t("page.openSite") } : undefined }
-          : node.type === "cluster" && node.clusterId
-            ? { title: <span className="font-mono">{node.name}</span>, context: siteLabel, open: { to: `/clusters/${node.clusterId}`, label: t("page.openInClusters") } }
-            : node.type === "role"
-              ? { title: node.name, context: siteLabel ? `${siteLabel} · ${t("tree.standalone")}` : t("tree.standalone") }
-              : { title: node.type === "cluster" ? node.name : "", context: siteLabel };
-      splitDetail = (
-        <HostSplitDetail {...head} rows={shown} onBack={closePick}>
-          {table(shown, node.type === "cluster" && node.clusterId ? "node" : "none", SPLIT_HIDE)}
-        </HostSplitDetail>
-      );
+      const node = siteNode(pick.siteId);
+      const shown = node ? hostsUnder(node).filter(onNoNetwork) : [];
+      splitDetail =
+        node && shown.length > 0 ? (
+          <HostSplitDetail title={t("split.nav.noNetwork")} context={node.name} rows={shown} onBack={closePick}>
+            {table(shown, SPLIT_HIDE)}
+          </HostSplitDetail>
+        ) : (
+          nothing
+        );
     }
   }
 
@@ -403,10 +432,6 @@ export function HostsPage() {
       onDensityChange={setDensity}
       onExpandAll={() => setCollapsedTree(new Set())}
       onCollapseAll={() => setCollapsedTree(new Set(allParents))}
-      groupBy={groupBy}
-      onGroupByChange={setGroupBy}
-      sort={sort}
-      onSortChange={setSort}
     />
   );
   const modals = (
@@ -447,7 +472,14 @@ export function HostsPage() {
             column the list floated away from the sidebar on a wide screen. */}
         <div className="flex min-h-0 w-full flex-1">
           <div className={detailOnPhone ? "hidden md:flex md:min-h-0 md:flex-col" : "flex w-full flex-col md:w-auto md:min-h-0"}>
-            <HostSplitNav tree={splitTree} total={splitRows.length} selectedKey={selectedKey} pickTo={pickTo} />
+            <HostSplitNav
+              tree={splitTree}
+              networks={splitNetworks}
+              noNetwork={splitNoNetwork}
+              total={splitRows.length}
+              selectedKey={selectedKey}
+              pickTo={pickTo}
+            />
           </div>
           <div
             className={

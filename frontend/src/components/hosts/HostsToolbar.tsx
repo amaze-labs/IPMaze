@@ -1,6 +1,6 @@
 /**
- * The hosts list's toolbar (spec §3.2): Tree | Flat | Split, Expand / Collapse all (tree) or Group by + phone sort
- * (flat), density at the far right; then the site scope and the kind / label /
+ * The hosts list's toolbar (spec §3.2): Tree | Split (Flat is gone, #524),
+ * Expand / Collapse all (tree), density at the far right; then the site scope and the kind / label /
  * integration-owned pills — the last only when some host is mirrored by an
  * integration (`withMirrored`, #190). No search of its own (#206): the
  * global search finds a host. Stateless: the page owns every value.
@@ -11,23 +11,21 @@
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowDownUp, ChevronsDownUp, ChevronsUpDown, Cpu, HardDrive, ListTree, MapPin, PanelLeft, RefreshCw, Rows3, Rows4, Table2 } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, Cpu, HardDrive, ListTree, MapPin, PanelLeft, RefreshCw, Rows3, Rows4 } from "lucide-react";
 
 import type { HostKind, Ref, Site } from "@/api/schemas";
 import { Segmented } from "@/components/common/Segmented";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
-import type { GroupBy } from "@/lib/hostTree";
 import { labelColor } from "@/lib/labelColor";
 import { locale } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Pill } from "@/components/common/Pill";
 import { eyebrow } from "@/components/common/Section";
-import type { HostSort, HostSortKey } from "./flat/HostFlatTable";
 import type { HostsFilters } from "./useHostsFilters";
 import { useMoreToTheRight } from "@/lib/useMoreToTheRight";
 
-export type HostsView = "tree" | "flat" | "split";
+export type HostsView = "tree" | "split";
 export type HostsDensity = "comfortable" | "compact";
 
 export interface HostsToolbarProps {
@@ -45,10 +43,6 @@ export interface HostsToolbarProps {
   onDensityChange: (d: HostsDensity) => void;
   onExpandAll: () => void;
   onCollapseAll: () => void;
-  groupBy: GroupBy;
-  onGroupByChange: (g: GroupBy) => void;
-  sort: HostSort;
-  onSortChange: (s: HostSort) => void;
 }
 
 
@@ -58,20 +52,6 @@ const ALL_SITES = "__all__";
 
 export function HostsToolbar(p: HostsToolbarProps) {
   const { t } = useTranslation(["hosts", "common"]);
-  const GROUP_OPTIONS: { id: GroupBy; label: string }[] = [
-    { id: "none", label: t("common:states.none") },
-    { id: "site", label: t("common:fields.site") },
-    { id: "cluster", label: t("common:fields.cluster") },
-    { id: "node", label: t("toolbar.groupNode") },
-  ];
-  const SORT_OPTIONS: { id: HostSortKey; label: string }[] = [
-    { id: "hostname", label: t("flat.col.hostname") },
-    { id: "site", label: t("common:fields.site") },
-    { id: "cluster", label: t("common:fields.cluster") },
-    { id: "ip", label: "IP" },
-    { id: "mac", label: t("common:fields.mac") },
-    { id: "updated", label: t("treeView.head.updated") },
-  ];
   const [pillsHost, setPillsHost] = useState<HTMLDivElement | null>(null);
   const morePills = useMoreToTheRight(pillsHost);
   const { filters, onPatch } = p;
@@ -90,11 +70,10 @@ export function HostsToolbar(p: HostsToolbarProps) {
           onChange={p.onViewChange}
           options={[
             { id: "tree", label: t("toolbar.tree"), icon: <ListTree size={14} aria-hidden /> },
-            { id: "flat", label: t("toolbar.flat"), icon: <Table2 size={14} aria-hidden /> },
             { id: "split", label: t("toolbar.split"), icon: <PanelLeft size={14} aria-hidden /> },
           ]}
         />
-        {p.view === "split" ? null : p.view === "tree" ? (
+        {p.view === "tree" && (
           <>
             <Button variant="ghost" size="sm" startContent={<ChevronsUpDown size={14} />} onPress={p.onExpandAll} aria-label={t("toolbar.expandAll")}>
               <span className="max-sm:hidden">{t("toolbar.expandAll")}</span>
@@ -102,44 +81,6 @@ export function HostsToolbar(p: HostsToolbarProps) {
             <Button variant="ghost" size="sm" startContent={<ChevronsDownUp size={14} />} onPress={p.onCollapseAll} aria-label={t("toolbar.collapseAll")}>
               <span className="max-sm:hidden">{t("toolbar.collapseAll")}</span>
             </Button>
-          </>
-        ) : (
-          <>
-            <span className={cn("shrink-0 max-lg:hidden", eyebrow)}>{t("toolbar.groupBy")}</span>
-            <Segmented label={t("toolbar.groupBy")} value={p.groupBy} onChange={p.onGroupByChange} options={GROUP_OPTIONS} className="max-md:hidden" />
-            <SelectInput
-              aria-label={t("toolbar.groupBy")}
-              size="sm"
-              value={p.groupBy}
-              onChange={(k) => k != null && p.onGroupByChange(String(k) as GroupBy)}
-              startContent={<Rows3 size={13} className="text-default-400" />}
-              className="w-[150px] md:hidden"
-            >
-              {GROUP_OPTIONS.map((o) => (
-                <SelectItem key={o.id} id={o.id} textValue={o.id === "none" ? t("toolbar.noGrouping") : o.label}>
-                  {o.id === "none" ? t("toolbar.noGrouping") : o.label}
-                </SelectItem>
-              ))}
-            </SelectInput>
-            {/* The table's column headers sort on desktop; phones have cards. */}
-            <SelectInput
-              aria-label={t("toolbar.sortHosts")}
-              size="sm"
-              value={p.sort.key}
-              onChange={(k) => {
-                if (k == null) return;
-                const key = String(k) as HostSortKey;
-                p.onSortChange({ key, dir: key === "updated" ? "desc" : "asc" });
-              }}
-              startContent={<ArrowDownUp size={13} className="text-default-400" />}
-              className="w-[130px] md:hidden"
-            >
-              {SORT_OPTIONS.map((o) => (
-                <SelectItem key={o.id} id={o.id} textValue={o.label}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectInput>
           </>
         )}
         <Button

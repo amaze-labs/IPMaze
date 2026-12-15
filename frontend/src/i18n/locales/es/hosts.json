@@ -133,12 +133,16 @@
       "networksSub": "con un host en ellas",
       "dhcpSub": "concedidas por un servidor",
       "noAddress": "Sin dirección",
-      "noAddressSub": "sin IP y sin DHCP"
+      "noAddressSub": "sin IP y sin DHCP",
+      "static": "Estáticas",
+      "staticSub": "una dirección registrada en esta red",
+      "openNetwork": "Abrir la red"
     },
     "nav": {
-      "aria": "Sitios y grupos",
+      "aria": "Sitios y redes",
       "closeSite": "Cerrar {{site}}",
-      "openSite": "Abrir {{site}}"
+      "openSite": "Abrir {{site}}",
+      "noNetwork": "Sin red"
     }
   },
   "detail": {
@@ -241,16 +245,11 @@
     "interfaces": "Interfaces"
   },
   "toolbar": {
-    "groupNode": "Nodo hipervisor",
     "view": "Vista",
     "tree": "Árbol",
-    "flat": "Plana",
     "split": "Dividida",
     "expandAll": "Expandir todo",
     "collapseAll": "Contraer todo",
-    "groupBy": "Agrupar por",
-    "noGrouping": "Sin agrupar",
-    "sortHosts": "Ordenar hosts",
     "compactRows": "Filas compactas: una dirección cada una",
     "filterBySite": "Filtrar por sitio",
     "allSites": "Todos los sitios",

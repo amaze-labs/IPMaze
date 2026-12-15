@@ -44,6 +44,8 @@ export interface HostFlatRowProps {
   /** The editor for this row is waiting on its pickers: the pencil spins. */
   editPending: boolean;
   onTogglePanel: (hostId: string) => void;
+  /** The network the list is about: its address leads the row (#524). */
+  leadNetworkId?: string | null;
 }
 
 const dash = <span className="text-default-400/60 text-xs">—</span>;
@@ -106,7 +108,7 @@ function RowActions({
 }
 
 function HostFlatRowImpl(props: HostFlatRowProps) {
-  const { row, cols, colSpan, tree, isNode, open, hostsById, siteName, density, canWrite, onEdit, editPending, onTogglePanel } = props;
+  const { row, cols, colSpan, tree, isNode, open, hostsById, siteName, density, canWrite, onEdit, editPending, onTogglePanel, leadNetworkId = null } = props;
   const { t } = useTranslation("hosts");
   const ref = useRef<HTMLTableRowElement>(null);
   // Focus is on the row or one of its actions: the actions join the tab order.
@@ -187,19 +189,22 @@ function HostFlatRowImpl(props: HostFlatRowProps) {
         )}
         {cols.runsOn && (
           <td className={td}>
-            <span className="flex items-center min-h-5">
+            {/* A node's "node · 22 VMs · +1 HA" is wider than the column:
+                cut it here (its title says it whole) rather than run over
+                the addresses (#524). */}
+            <span className="flex min-h-5 min-w-0 items-center overflow-hidden [&>*]:truncate">
               <RunsOn row={row} hostsById={hostsById} />
             </span>
           </td>
         )}
         {cols.addresses && (
           <td className={`${td} whitespace-normal`}>
-            <HostAddresses row={row} lines={density === "compact" ? "one" : "addressed"} />
+            <HostAddresses row={row} lines={density === "compact" ? "one" : "addressed"} lead={leadNetworkId} />
           </td>
         )}
         {cols.mac && (
           <td className={td}>
-            <HostMacs row={row} lines={density === "compact" ? "one" : "addressed"} />
+            <HostMacs row={row} lines={density === "compact" ? "one" : "addressed"} lead={leadNetworkId} />
           </td>
         )}
         {cols.labels && (
@@ -220,7 +225,7 @@ function HostFlatRowImpl(props: HostFlatRowProps) {
         )}
         {/* Phone (<md): the desktop cells hide and this one card stands in. */}
         <td className="hidden max-md:block border-b border-foreground/[0.05]">
-          <HostFlatCard row={row} siteName={site} open={open} tree={tree} isNode={isNode} density={density} />
+          <HostFlatCard row={row} siteName={site} open={open} tree={tree} isNode={isNode} density={density} lead={leadNetworkId} />
         </td>
       </tr>
       {open && (

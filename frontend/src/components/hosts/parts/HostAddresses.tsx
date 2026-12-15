@@ -82,8 +82,14 @@ function More({ others }: { others: HostOverviewInterface[] }) {
 export function addressLines(
   row: HostOverview,
   lines: "addressed" | "one",
+  lead: string | null = null,
 ): { shown: HostOverviewInterface[]; others: HostOverviewInterface[] } {
-  const ifaces = row.interfaces;
+  // `lead` (#524): the network a list is about — the Split's network pick —
+  // whose interfaces come first, so a host on two networks leads with the
+  // address it is listed for. Otherwise the backend's order.
+  const ifaces = lead
+    ? [...row.interfaces.filter((i) => i.network?.id === lead), ...row.interfaces.filter((i) => i.network?.id !== lead)]
+    : row.interfaces;
   const addressed = ifaces.filter((i) => i.addressing !== "none" || i.ip);
   const pool = addressed.length > 0 ? addressed : ifaces;
   if (lines === "addressed") return { shown: pool, others: [] };
@@ -93,11 +99,11 @@ export function addressLines(
 
 /** The MAC of each line `HostAddresses` draws, at the same line height, so
  *  each sits beside its address; `—` where none is recorded. */
-export function HostMacs({ row, lines }: { row: HostOverview; lines: "addressed" | "one" }) {
+export function HostMacs({ row, lines, lead = null }: { row: HostOverview; lines: "addressed" | "one"; lead?: string | null }) {
   if (row.interfaces.length === 0) return null;
   return (
     <span className="flex flex-col min-w-0">
-      {addressLines(row, lines).shown.map((iface) =>
+      {addressLines(row, lines, lead).shown.map((iface) =>
         iface.mac ? (
           <span key={iface.id} className="font-mono tabular-nums text-[11px] leading-5 text-default-500" title={iface.label}>
             {iface.mac}
@@ -127,10 +133,13 @@ export function HostAddresses({
   row,
   compact = false,
   lines = "all",
+  lead = null,
 }: {
   row: HostOverview;
   compact?: boolean;
   lines?: "all" | "addressed" | "one";
+  /** The network whose address leads (`addressLines`), in the row modes. */
+  lead?: string | null;
 }) {
   const { t } = useTranslation("hosts");
   const ifaces = row.interfaces;
@@ -141,14 +150,14 @@ export function HostAddresses({
   if (lines === "addressed") {
     return (
       <span className="flex flex-col min-w-0">
-        {addressLines(row, lines).shown.map((iface) => (
+        {addressLines(row, lines, lead).shown.map((iface) => (
           <Line key={iface.id} iface={iface} />
         ))}
       </span>
     );
   }
   if (lines === "one") {
-    const { shown: [primary], others } = addressLines(row, lines);
+    const { shown: [primary], others } = addressLines(row, lines, lead);
     return (
       <span className="flex min-w-0">
         <Line iface={primary} extra={<More others={others} />} />

@@ -133,12 +133,16 @@
       "networksSub": "con un host",
       "dhcpSub": "assegnati da un server",
       "noAddress": "Senza indirizzo",
-      "noAddressSub": "né IP né DHCP"
+      "noAddressSub": "né IP né DHCP",
+      "static": "Statici",
+      "staticSub": "un indirizzo registrato su questa rete",
+      "openNetwork": "Apri la rete"
     },
     "nav": {
-      "aria": "Siti e gruppi",
+      "aria": "Siti e reti",
       "closeSite": "Chiudi {{site}}",
-      "openSite": "Apri {{site}}"
+      "openSite": "Apri {{site}}",
+      "noNetwork": "Nessuna rete"
     }
   },
   "detail": {
@@ -241,16 +245,11 @@
     "interfaces": "Interfacce"
   },
   "toolbar": {
-    "groupNode": "Nodo hypervisor",
     "view": "Vista",
     "tree": "Albero",
-    "flat": "Elenco",
     "split": "Pannelli",
     "expandAll": "Espandi tutto",
     "collapseAll": "Comprimi tutto",
-    "groupBy": "Raggruppa per",
-    "noGrouping": "Nessun raggruppamento",
-    "sortHosts": "Ordina host",
     "compactRows": "Righe compatte: un indirizzo ciascuna",
     "filterBySite": "Filtra per sito",
     "allSites": "Tutti i siti",
