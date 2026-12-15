@@ -1,18 +1,20 @@
 {
   "port": {
     "name": "Port {{n}}",
-    "nameInline": "port {{n}}"
+    "nameInline": "port {{n}}",
+    "mediaIndexed": "{{media}} {{n}}",
+    "unnumbered": "Port sans numéro",
+    "unnumberedInline": "port sans numéro",
+    "unnumberedIndexed": "Port sans numéro {{n}}",
+    "unnumberedIndexedInline": "port sans numéro {{n}}"
   },
   "layout": {
     "problem": {
       "empty": "Ajoute au moins un bloc, ou reviens au dessin par défaut.",
-      "whole": "Bloc {{n}} : les ports doivent être des nombres entiers.",
       "range": "Bloc {{n}} : les ports vont de 0 à 65535.",
-      "reversed": "Bloc {{n}} : le premier port est après le dernier.",
-      "overlap": "Les blocs {{a}} et {{b}} couvrent le même port.",
       "max": "Une face avant contient au plus {{max}} ports.",
       "allHoles": "Le bloc {{n}} n'a que des places vides : supprime plutôt le bloc.",
-      "movedOut": "Le port {{n}} a été déplacé hors de tout bloc."
+      "printedTwice": "Le numéro {{n}} est utilisé par deux ports."
     },
     "presets": {
       "default": {
@@ -45,11 +47,11 @@
     "title": "Disposition de la face avant",
     "noPortsYet": "aucun port pour l'instant",
     "preview": "Aperçu",
-    "emptyPreview": "Aucun port pour l'instant. Choisis combien et un point de départ ci-dessous, ou ajoute un bloc : sa plage devient les ports.",
+    "emptyPreview": "Aucun port pour l'instant. Choisis combien et un point de départ ci-dessous, ou ajoute un bloc.",
     "scroll": "défiler →",
-    "deletedOnSave": "Retirés ou dans aucun bloc, supprimés à l'enregistrement : <mono>{{ranges}}</mono>.",
+    "deletedOnSave": "Retirés ou dans aucun bloc, supprimés à l'enregistrement : <mono>{{names}}</mono>.",
     "dashedNew": "Les ports en pointillés sont nouveaux : ils sont créés à l'enregistrement.",
-    "editHint": "Clique sur un port pour le déplacer ou le retirer, ou fais-le glisser sur un autre.",
+    "editHint": "Clique sur un port pour le déplacer ou le retirer. Fais-le glisser sur un autre pour les échanger, ou à côté d'un port pour l'y placer.",
     "splitHint": "Pointe entre deux colonnes et clique sur + pour y commencer un nouveau bloc.",
     "startFrom": "Partir de",
     "clientPorts": "Ports clients",
@@ -58,8 +60,17 @@
     "blocks": "Blocs, de gauche à droite",
     "addBlock": "Ajouter un bloc",
     "block": {
-      "first": "Premier port du bloc {{n}}",
-      "last": "Dernier port du bloc {{n}}",
+      "count": "Ports du bloc {{n}}",
+      "portsUnit_one": "port",
+      "portsUnit_other": "ports",
+      "empty_one": "· {{count}} vide",
+      "empty_other": "· {{count}} vides",
+      "numbersCaption": "Numéros",
+      "numbers": "Numéros du bloc {{n}}",
+      "numbersFrom": "À partir de",
+      "numbersNone": "Aucun",
+      "numbersCustom": "Personnalisés",
+      "numbersStart": "Premier numéro du bloc {{n}}",
       "rows": "Rangées du bloc {{n}}",
       "oneRow": "1 rangée",
       "twoRows": "2 rangées",
@@ -74,19 +85,21 @@
       "gapAfter": "Espace après",
       "remove": "Retirer le bloc {{n}}",
       "newRanges": "Nouveaux <mono>{{ranges}}</mono>",
+      "newCount_one": "{{count}} nouveau",
+      "newCount_other": "{{count}} nouveaux",
       "newSpeed": "Vitesse des nouveaux ports du bloc {{n}}",
       "newMedia": "Média des nouveaux ports du bloc {{n}}",
       "newPoe": "PoE des nouveaux ports du bloc {{n}}"
     },
     "noBlock": "Aucun bloc : ajoutes-en un, ou pars d'un modèle.",
-    "help": "Les plages sont les ports de l'équipement : un numéro dans un bloc reçoit un port à l'enregistrement, avec la vitesse, le média et le PoE définis sur ce bloc ; un port hors de tout bloc est supprimé. Chaque port reste modifiable ensuite, depuis son inspecteur. Un port d'administration (rôle MGMT) a son propre bloc, une rangée, au milieu.",
+    "help": "Les blocs sont des groupes de ports côte à côte, de gauche à droite. Le nombre ajoute ou retire des ports à l'enregistrement ; les Numéros sont ceux imprimés sur l'équipement, et celui d'un port se corrige depuis Modifier le port.",
     "reset": "Réinitialiser<wide> par défaut</wide>",
     "save": "Enregistrer la disposition",
     "confirm": {
       "title_one": "Supprimer {{count}} port ?",
       "title_many": "Supprimer {{count}} ports ?",
       "title_other": "Supprimer {{count}} ports ?",
-      "body": "Retirés ou hors de tout bloc, donc cet enregistrement supprime <mono>{{ranges}}</mono>.",
+      "body": "Retirés ou hors de tout bloc, donc cet enregistrement supprime <mono>{{names}}</mono>.",
       "ok": "Enregistrer et supprimer"
     },
     "selection": {
@@ -94,7 +107,9 @@
       "right": "Vers la droite",
       "remove": "Retirer le port",
       "restore": "Rétablir le port",
+      "removePlace": "Retirer la place",
       "hole": "Place vide {{n}}",
+      "holeUnnumbered": "Place vide",
       "cantRemove": "Impossible de le retirer : {{why}}.",
       "cabled": "il est câblé",
       "bonded": "il est dans un bond",
@@ -135,11 +150,12 @@
       "connectedAddr": "{{spec}} : connecté à {{peer}}, {{addr}}",
       "free": "{{spec}} : libre",
       "line": "{{spec}} : ligne Internet, {{line}}",
-      "hole": "Place vide {{n}}"
+      "hole": "Place vide {{n}}",
+      "holeUnnumbered": "Place vide"
     },
     "noPorts": "Aucun port enregistré.",
-    "splitAfter": "Couper le bloc après le port {{n}}",
-    "gapAfter": "Espace après le port {{n}}"
+    "splitAfter": "Couper le bloc après {{name}}",
+    "gapAfter": "Espace après {{name}}"
   },
   "legend": {
     "toHost": "vers un hôte",
@@ -222,9 +238,11 @@
   },
   "portForm": {
     "max120": "120 caractères max.",
-    "number": "Numéro de port",
+    "number": "Numéro",
     "numberIntrinsic": "Intégré au point d'accès.",
-    "numberLayout": "Défini par la disposition de la face avant.",
+    "numberHint": "Tel qu'imprimé sur l'équipement. Laissez vide si le port n'en a pas.",
+    "numberTaken": "Un autre port de cet équipement porte déjà le numéro {{n}}",
+    "numberInvalid": "Un nombre entier de 0 à 65535.",
     "optional": "(facultatif)",
     "speed": "Vitesse",
     "poeCopperOnly": "PoE · cuivre uniquement",

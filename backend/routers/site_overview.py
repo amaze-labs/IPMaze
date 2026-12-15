@@ -45,6 +45,7 @@ from models import (
     Vip,
 )
 from routers._host_site import derive_host_sites
+from routers._port_name import load_unnumbered_indexes
 from routers._mesh import (
     MeshSiteOut,
     build_mesh_sites,
@@ -116,6 +117,10 @@ class SiteUplink(BaseModel):
     port_number: int
     port_label: Optional[str]
     port_media: Optional[str]
+    # #519: the WAN port's printed number, and its rank among the unnumbered
+    # ports of its media ("SFP+ 2").
+    printed_number: Optional[int]
+    unnumbered_index: Optional[int]
     kind: str
     role: str
     carrier: Optional[str]
@@ -361,7 +366,7 @@ def read_sites_overview(
     out: list[SiteOverview] = []
     # Internet lines (#361): every uplink of a router's WAN port, by site.
     uplinks_by_site: dict[UUID, list[SiteUplink]] = defaultdict(list)
-    for u, port, appl in session.exec(
+    uplink_rows = session.exec(
         scope_list(
             select(Uplink, AppliancePort, NetworkAppliance)
             .join(AppliancePort, AppliancePort.id == Uplink.port_id)
@@ -369,11 +374,14 @@ def read_sites_overview(
             Uplink,
             ctx,
         )
-    ).all():
+    ).all()
+    uplink_rank = load_unnumbered_indexes(session, {appl.id for _, _, appl in uplink_rows})
+    for u, port, appl in uplink_rows:
         uplinks_by_site[appl.site_id].append(
             SiteUplink(
                 appliance_id=appl.id, appliance_name=appl.name, port_id=port.id, port_number=port.number,
-                port_label=port.label, port_media=port.media, kind=u.kind, role=u.role, carrier=u.carrier,
+                port_label=port.label, port_media=port.media,
+                printed_number=port.printed_number, unnumbered_index=uplink_rank.get(port.id), kind=u.kind, role=u.role, carrier=u.carrier,
                 public_address=u.public_address, download_mbps=u.download_mbps, upload_mbps=u.upload_mbps,
                 reported=_reported(sites[appl.site_id].current_public_ip, u.public_address) if appl.site_id in sites else None,
             )

@@ -1,18 +1,20 @@
 {
   "port": {
     "name": "Porta {{n}}",
-    "nameInline": "porta {{n}}"
+    "nameInline": "porta {{n}}",
+    "mediaIndexed": "{{media}} {{n}}",
+    "unnumbered": "Porta sem número",
+    "unnumberedInline": "porta sem número",
+    "unnumberedIndexed": "Porta sem número {{n}}",
+    "unnumberedIndexedInline": "porta sem número {{n}}"
   },
   "layout": {
     "problem": {
       "empty": "Adicione pelo menos um bloco ou volte ao desenho padrão.",
-      "whole": "Bloco {{n}}: as portas devem ser números inteiros.",
       "range": "Bloco {{n}}: as portas vão de 0 a 65535.",
-      "reversed": "Bloco {{n}}: a primeira porta vem depois da última.",
-      "overlap": "Os blocos {{a}} e {{b}} cobrem a mesma porta.",
       "max": "Um painel frontal comporta no máximo {{max}} portas.",
       "allHoles": "O bloco {{n}} só tem lugares vazios: remova o bloco.",
-      "movedOut": "A porta {{n}} foi movida para fora de todos os blocos."
+      "printedTwice": "O número {{n}} é usado por duas portas."
     },
     "presets": {
       "default": {
@@ -45,11 +47,11 @@
     "title": "Layout do painel frontal",
     "noPortsYet": "nenhuma porta ainda",
     "preview": "Prévia",
-    "emptyPreview": "Nenhuma porta ainda. Escolha quantas e um ponto de partida abaixo, ou adicione um bloco: o intervalo dele vira as portas.",
+    "emptyPreview": "Nenhuma porta ainda. Escolha quantas e um ponto de partida abaixo, ou adicione um bloco.",
     "scroll": "role →",
-    "deletedOnSave": "Removidas ou fora de todos os blocos, excluídas ao salvar: <mono>{{ranges}}</mono>.",
+    "deletedOnSave": "Removidas ou fora de todos os blocos, excluídas ao salvar: <mono>{{names}}</mono>.",
     "dashedNew": "As portas tracejadas são novas: elas são criadas ao salvar.",
-    "editHint": "Clique em uma porta para movê-la ou removê-la, ou arraste-a sobre outra.",
+    "editHint": "Clique em uma porta para movê-la ou removê-la. Arraste-a sobre outra para trocá-las, ou ao lado de uma para colocá-la ali.",
     "splitHint": "Aponte entre duas colunas e clique em + para começar um novo bloco ali.",
     "startFrom": "Começar de",
     "clientPorts": "Portas de cliente",
@@ -58,8 +60,17 @@
     "blocks": "Blocos, da esquerda para a direita",
     "addBlock": "Adicionar bloco",
     "block": {
-      "first": "Primeira porta do bloco {{n}}",
-      "last": "Última porta do bloco {{n}}",
+      "count": "Portas do bloco {{n}}",
+      "portsUnit_one": "porta",
+      "portsUnit_other": "portas",
+      "empty_one": "· {{count}} vazia",
+      "empty_other": "· {{count}} vazias",
+      "numbersCaption": "Números",
+      "numbers": "Números do bloco {{n}}",
+      "numbersFrom": "A partir de",
+      "numbersNone": "Nenhum",
+      "numbersCustom": "Personalizados",
+      "numbersStart": "Primeiro número do bloco {{n}}",
       "rows": "Fileiras do bloco {{n}}",
       "oneRow": "1 fileira",
       "twoRows": "2 fileiras",
@@ -74,19 +85,21 @@
       "gapAfter": "Espaço depois",
       "remove": "Remover bloco {{n}}",
       "newRanges": "Novas <mono>{{ranges}}</mono>",
+      "newCount_one": "{{count}} nova",
+      "newCount_other": "{{count}} novas",
       "newSpeed": "Velocidade das novas portas do bloco {{n}}",
       "newMedia": "Mídia das novas portas do bloco {{n}}",
       "newPoe": "PoE das novas portas do bloco {{n}}"
     },
     "noBlock": "Nenhum bloco: adicione um ou comece de um preset.",
-    "help": "Os intervalos são as portas do equipamento: um número dentro de um bloco ganha uma porta ao salvar, com a velocidade, a mídia e o PoE definidos nesse bloco; uma porta fora de todos os blocos é excluída. Cada porta continua editável depois, pelo inspetor dela. Uma porta de gerenciamento (função MGMT) ganha um bloco só dela, uma fileira, no meio.",
+    "help": "Blocos são grupos de portas lado a lado, da esquerda para a direita. A quantidade adiciona ou remove portas ao salvar; os Números são os impressos no equipamento, e o de uma porta se corrige em Editar porta.",
     "reset": "Restaurar<wide> o padrão</wide>",
     "save": "Salvar layout",
     "confirm": {
       "title_one": "Excluir {{count}} porta?",
       "title_many": "Excluir {{count}} portas?",
       "title_other": "Excluir {{count}} portas?",
-      "body": "Removidas ou fora de todos os blocos, então salvar exclui <mono>{{ranges}}</mono>.",
+      "body": "Removidas ou fora de todos os blocos, então salvar exclui <mono>{{names}}</mono>.",
       "ok": "Salvar e excluir"
     },
     "selection": {
@@ -94,7 +107,9 @@
       "right": "Mover para a direita",
       "remove": "Remover porta",
       "restore": "Restaurar porta",
+      "removePlace": "Remover lugar",
       "hole": "Lugar vazio {{n}}",
+      "holeUnnumbered": "Lugar vazio",
       "cantRemove": "Não dá para remover: {{why}}.",
       "cabled": "está cabeada",
       "bonded": "está em um bond",
@@ -135,11 +150,12 @@
       "connectedAddr": "{{spec}}: conectada a {{peer}}, {{addr}}",
       "free": "{{spec}}: livre",
       "line": "{{spec}}: linha de Internet, {{line}}",
-      "hole": "Lugar vazio {{n}}"
+      "hole": "Lugar vazio {{n}}",
+      "holeUnnumbered": "Lugar vazio"
     },
     "noPorts": "Nenhuma porta registrada.",
-    "splitAfter": "Dividir o bloco depois da porta {{n}}",
-    "gapAfter": "Espaço depois da porta {{n}}"
+    "splitAfter": "Dividir o bloco depois de {{name}}",
+    "gapAfter": "Espaço depois de {{name}}"
   },
   "legend": {
     "toHost": "para um host",
@@ -222,9 +238,11 @@
   },
   "portForm": {
     "max120": "Máx. 120 caracteres",
-    "number": "Número da porta",
+    "number": "Número",
     "numberIntrinsic": "Embutida no access point.",
-    "numberLayout": "Definido pelo layout do painel frontal.",
+    "numberHint": "Como impresso no equipamento. Deixe vazio se a porta não tiver.",
+    "numberTaken": "Outra porta deste equipamento já tem o número {{n}}",
+    "numberInvalid": "Um número inteiro de 0 a 65535.",
     "optional": "(opcional)",
     "speed": "Velocidade",
     "poeCopperOnly": "PoE · só cobre",

@@ -17,7 +17,7 @@ import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/common/Segmented";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
-import { portName } from "@/lib/ports";
+import { portName, printedNumber, rankUnnumbered } from "@/lib/ports";
 import { interfaceLabel } from "@/lib/interfaces";
 import { sameSiteOrUnknown, useCableSites } from "@/lib/cableSites";
 import { fieldLabel } from "@/components/ui/fields";
@@ -114,7 +114,7 @@ export function ConnectPortModal({
   const peerPorts = useMemo(() => {
     const appl = appliances.find((a) => a.id === peerApplianceId);
     if (!appl) return [];
-    return [...appl.ports]
+    return rankUnnumbered(appl.ports, appl.kind)
       .filter((p) => !connectedPortIds.has(p.id) && p.id !== port?.id)
       .sort((a, b) => a.number - b.number);
   }, [appliances, peerApplianceId, connectedPortIds, port?.id]);
@@ -264,7 +264,7 @@ export function ConnectPortModal({
                         onChange={(id) => setPeerPortId(id ?? "")}
                         getKey={(p) => p.id}
                         searchText={(p) =>
-                          `${portName(p, peerKind)} ${p.number} ${p.role}`
+                          `${portName(p, peerKind)} ${printedNumber(p) ?? p.media ?? ""} ${p.role}`
                         }
                         getLabel={(p) => portName(p, peerKind)}
                         sortBy={(a, b) => a.number - b.number}

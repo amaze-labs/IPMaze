@@ -4,7 +4,7 @@ import i18n from "@/i18n";
 import { applianceKindLabel, cableColor, COL, Drawing, hostKindLabel, textW, vlanColor } from "@/lib/infra/draw";
 import type { HostCable, InfraModel, SiteModel } from "@/lib/infra/model";
 import { resolvePanel } from "@/lib/panelLayout";
-import { portTag } from "@/lib/ports";
+import { cellMark, portTag } from "@/lib/ports";
 import { isCellularMedia } from "@/api/schemas";
 import { uplinkCloud, uplinkSpeed, wanClouds } from "@/lib/uplinks";
 
@@ -291,7 +291,7 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
     const on = a.ports.filter((p) => cableCol.has(p.id) || wanIds.has(p.id));
     run(x + 22, y + 66, [[i18n.t("infrastructure:path.portsOnPath"), COL.mute], ...on.flatMap((p, i): [string, string][] => [
       ...(i ? [[", ", COL.mute] as [string, string]] : []),
-      [p.role === "mgmt" ? "MGMT" : String(p.number), cableCol.get(p.id) ?? COL.mute],
+      [p.role === "mgmt" ? "MGMT" : cellMark(p), cableCol.get(p.id) ?? COL.mute],
     ])], 17);
   };
 

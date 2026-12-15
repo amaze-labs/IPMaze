@@ -1,5 +1,6 @@
 import type { AppliancePort, ApplianceKind } from "@/api/schemas";
 import i18n from "@/i18n";
+import { unnumberedIndexes } from "@/lib/panelDraft";
 
 /** An access point's uplink is intrinsic (created with the AP, not
  *  deletable) and lives at port number 0 — see the backend's
@@ -27,43 +28,106 @@ export function isIntrinsicUplink(
   );
 }
 
-/** What a port is called (#196): the name the user gave it, else "Uplink"
- *  for an AP's intrinsic port, else "Port N". A named port is never called
- *  by its number — the number is its PLACE (front-panel cells, layout
- *  ranges), not its name. `lower` for the middle of a sentence ("port 25",
- *  "uplink"); a label is the user's and keeps its case. */
+/** What names a port beyond its place: the number printed on the device
+ *  (#519), its media, and — from a read model — its rank among the
+ *  unnumbered ports of that media on the appliance. */
+export type NameablePort = Pick<AppliancePort, "number" | "role" | "label"> & {
+  printed_number?: number | null;
+  media?: string | null;
+  unnumbered_index?: number | null;
+};
+
+/** The number the device prints next to the socket; null = none. Missing
+ *  (an offline copy from before #519) it was the number. */
+export function printedNumber(port: Pick<NameablePort, "number" | "printed_number">): number | null {
+  return port.printed_number === undefined ? port.number : port.printed_number;
+}
+
+/** What a port is called (#196, #519): the name the user gave it, else
+ *  "Uplink" for an AP's intrinsic port, else "Port N" with the number
+ *  PRINTED on the device, else its media ("USB", or "SFP+ 2" when several
+ *  unnumbered ports share it), else "Unnumbered port". The place
+ *  (`number`) is never shown. Twin of the backend's rule in
+ *  `routers/_port_name.py`. `lower` for the middle of a sentence
+ *  ("port 25", "uplink"); a label is the user's and keeps its case. */
 export function portName(
-  port: Pick<AppliancePort, "number" | "role" | "label">,
+  port: NameablePort,
   applianceKind: ApplianceKind | undefined,
   opts: { lower?: boolean } = {},
 ): string {
   if (port.label) return port.label;
   if (isIntrinsicUplink(port, applianceKind)) return opts.lower ? "uplink" : "Uplink";
-  return i18n.t(opts.lower ? "appliances:port.nameInline" : "appliances:port.name", { n: port.number });
+  const printed = printedNumber(port);
+  if (printed !== null) {
+    return i18n.t(opts.lower ? "appliances:port.nameInline" : "appliances:port.name", { n: printed });
+  }
+  const n = port.unnumbered_index ?? null;
+  if (port.media) return n === null ? port.media : i18n.t("appliances:port.mediaIndexed", { media: port.media, n });
+  if (n !== null) {
+    return i18n.t(opts.lower ? "appliances:port.unnumberedIndexedInline" : "appliances:port.unnumberedIndexed", { n });
+  }
+  return i18n.t(opts.lower ? "appliances:port.unnumberedInline" : "appliances:port.unnumbered");
 }
 
-/** `portName` for the flat cable shapes (`CabledTo`, `PortPeer`), which
- *  carry the far port as `port_number` / `port_label` / `port_role`. Null
- *  when no port is recorded. */
-export function cabledPortName(
-  c: {
-    port_number: number | null;
-    port_label: string | null;
-    port_role: AppliancePort["role"] | null;
-    appliance_kind: ApplianceKind | null;
-  },
-  opts: { lower?: boolean } = {},
-): string | null {
+/** CRUD port rows (`GET /api/appliances`) carry no `unnumbered_index`:
+ *  give each its rank over the appliance's WHOLE port list, so two free
+ *  unnumbered SFP+ ports read "SFP+ 1" / "SFP+ 2" in a picker. Rows from a
+ *  read model keep the backend's. */
+export function rankUnnumbered<P extends AppliancePort>(ports: P[], kind: ApplianceKind | undefined): P[] {
+  const rank = unnumberedIndexes(ports, kind);
+  return ports.map((p) => (p.unnumbered_index !== undefined ? p : { ...p, unnumbered_index: rank.get(p.id) ?? null }));
+}
+
+/** The flat cable shapes (`CabledTo`, `PortPeer`) carry the far port as
+ *  `port_*` keys. */
+export interface CabledPort {
+  port_number: number | null;
+  port_label: string | null;
+  port_role: AppliancePort["role"] | null;
+  port_printed_number?: number | null;
+  port_media?: string | null;
+  port_unnumbered_index?: number | null;
+  appliance_kind: ApplianceKind | null;
+}
+
+function cabledAsPort(c: CabledPort & { port_number: number }): NameablePort {
+  return {
+    number: c.port_number,
+    label: c.port_label,
+    role: c.port_role ?? "access",
+    printed_number: c.port_printed_number,
+    media: c.port_media,
+    unnumbered_index: c.port_unnumbered_index,
+  };
+}
+
+/** `portName` for the flat cable shapes. Null when no port is recorded. */
+export function cabledPortName(c: CabledPort, opts: { lower?: boolean } = {}): string | null {
   if (c.port_number === null) return null;
-  return portName(
-    { number: c.port_number, label: c.port_label, role: c.port_role ?? "access" },
-    c.appliance_kind ?? undefined,
-    opts,
-  );
+  return portName(cabledAsPort({ ...c, port_number: c.port_number }), c.appliance_kind ?? undefined, opts);
 }
 
-/** A port in a drawing's tight spots: its name, else its bare number with
- *  `prefix` ("p3", "WAN 1"). */
-export function portTag(port: Pick<AppliancePort, "number" | "label">, prefix = ""): string {
-  return port.label || `${prefix}${port.number}`;
+/** The printed number of a cable's far port; null when none (or no port). */
+export function cabledPrintedNumber(c: CabledPort): number | null {
+  if (c.port_number === null) return null;
+  return printedNumber(cabledAsPort({ ...c, port_number: c.port_number }));
+}
+
+/** A port in a drawing's tight spots: its name, else its printed number
+ *  with `prefix` ("p3", "WAN 1"), else its media ("SFP+ 2"), else "·". */
+export function portTag(port: Omit<NameablePort, "role">, prefix = ""): string {
+  if (port.label) return port.label;
+  const printed = printedNumber(port);
+  if (printed !== null) return `${prefix}${printed}`;
+  const n = port.unnumbered_index ?? null;
+  if (port.media) return n === null ? port.media : `${port.media} ${n}`;
+  return n === null ? "·" : `· ${n}`;
+}
+
+/** The text a front-panel cell shows (#519): the printed number, else the
+ *  media, else "·". MGMT, cellular and the AP uplink are the callers'. */
+export function cellMark(port: Pick<NameablePort, "number" | "printed_number" | "media">): string {
+  const printed = printedNumber(port);
+  if (printed !== null) return String(printed);
+  return port.media || "·";
 }

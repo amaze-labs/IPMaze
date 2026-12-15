@@ -202,21 +202,6 @@ export function presetBlocks(ports: Port[], id: PresetId): PanelBlock[] {
   return out;
 }
 
-/** Split block `index` right after port `afterNumber`: the left part keeps
- *  a gap, the right part inherits the block's own settings (and anything a
- *  draft carries on it, like the editor's new-port defaults). */
-export function splitBlock<B extends PanelBlock>(blocks: B[], index: number, afterNumber: number): B[] {
-  const b = blocks[index];
-  if (!b || afterNumber < b.first || afterNumber >= b.last) return blocks;
-  const holes = b.holes ?? [];
-  return [
-    ...blocks.slice(0, index),
-    { ...b, last: afterNumber, gap_after: true, holes: holes.filter((n) => n <= afterNumber) },
-    { ...b, first: afterNumber + 1, holes: holes.filter((n) => n > afterNumber) },
-    ...blocks.slice(index + 1),
-  ];
-}
-
 /** The most ports a saved panel may hold (`models.PANEL_PORTS_MAX`). */
 export const PANEL_PORTS_MAX = 1024;
 
@@ -224,18 +209,13 @@ export const PANEL_PORTS_MAX = 1024;
 export function layoutProblem(blocks: PanelBlock[]): string | null {
   if (blocks.length === 0) return i18n.t("appliances:layout.problem.empty");
   for (const [i, b] of blocks.entries()) {
-    if (!Number.isInteger(b.first) || !Number.isInteger(b.last)) return i18n.t("appliances:layout.problem.whole", { n: i + 1 });
-    if (b.first < 0 || b.last > 65535) return i18n.t("appliances:layout.problem.range", { n: i + 1 });
-    if (b.first > b.last) return i18n.t("appliances:layout.problem.reversed", { n: i + 1 });
+    // Only an appliance whose ports sit near the top of the range, through
+    // the API, leaves a block no room below it.
+    if (b.last > 65535) return i18n.t("appliances:layout.problem.range", { n: i + 1 });
     const holes = new Set((b.holes ?? []).filter((n) => n >= b.first && n <= b.last));
     if (holes.size === b.last - b.first + 1) return i18n.t("appliances:layout.problem.allHoles", { n: i + 1 });
   }
-  const spans = blocks.map((b, i) => ({ ...b, i })).sort((a, b) => a.first - b.first);
-  for (let k = 1; k < spans.length; k++) {
-    if (spans[k].first <= spans[k - 1].last)
-      return i18n.t("appliances:layout.problem.overlap", { a: spans[k - 1].i + 1, b: spans[k].i + 1 });
-  }
-  // Disjoint by now, so the lengths add up to the ports the panel holds.
+  // The editor's blocks never overlap, so the lengths add up to the ports the panel holds.
   if (blocks.reduce((n, b) => n + b.last - b.first + 1 - (b.holes?.length ?? 0), 0) > PANEL_PORTS_MAX)
     return i18n.t("appliances:layout.problem.max", { max: PANEL_PORTS_MAX });
   return null;
@@ -264,21 +244,4 @@ export function panelPlan<P extends Port>(ports: P[], blocks: PanelBlock[], kind
     for (let n = b.first; n <= b.last; n++)
       if (!have.has(n) && !(b.holes ?? []).includes(n) && !(kind === "ap" && n === 0)) added.push(n);
   return { kept, added, removed };
-}
-
-/** Drag `fromId` onto `toId` in `line` (the panel's ports in number order,
- *  #512): it takes that place and the ports in between shift by one, like a
- *  sortable list. The numbers themselves stay (holes stay put): what comes
- *  back is the number each port of the line ends up on. */
-export function moveInLine<P extends Port>(line: P[], fromId: string, toId: string): Map<string, number> {
-  const slots = line.map((p) => p.number).sort((x, y) => x - y);
-  const order = [...line].sort(byNumber);
-  const from = order.findIndex((p) => p.id === fromId);
-  const to = order.findIndex((p) => p.id === toId);
-  const out = new Map<string, number>();
-  if (from < 0 || to < 0 || from === to) return out;
-  const [moved] = order.splice(from, 1);
-  order.splice(to, 0, moved);
-  order.forEach((p, i) => out.set(p.id, slots[i]));
-  return out;
 }

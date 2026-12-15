@@ -1,18 +1,20 @@
 {
   "port": {
     "name": "Puerto {{n}}",
-    "nameInline": "puerto {{n}}"
+    "nameInline": "puerto {{n}}",
+    "mediaIndexed": "{{media}} {{n}}",
+    "unnumbered": "Puerto sin número",
+    "unnumberedInline": "puerto sin número",
+    "unnumberedIndexed": "Puerto sin número {{n}}",
+    "unnumberedIndexedInline": "puerto sin número {{n}}"
   },
   "layout": {
     "problem": {
       "empty": "Añade al menos un bloque, o restablece el dibujo predeterminado.",
-      "whole": "Bloque {{n}}: los puertos deben ser números enteros.",
       "range": "Bloque {{n}}: los puertos van de 0 a 65535.",
-      "reversed": "Bloque {{n}}: el primer puerto está después del último.",
-      "overlap": "Los bloques {{a}} y {{b}} cubren el mismo puerto.",
       "max": "Un panel frontal tiene como máximo {{max}} puertos.",
       "allHoles": "El bloque {{n}} solo tiene huecos: elimina el bloque.",
-      "movedOut": "El puerto {{n}} se movió fuera de todo bloque."
+      "printedTwice": "El número {{n}} lo usan dos puertos."
     },
     "presets": {
       "default": {
@@ -45,11 +47,11 @@
     "title": "Disposición del panel frontal",
     "noPortsYet": "aún sin puertos",
     "preview": "Vista previa",
-    "emptyPreview": "Aún no hay puertos. Elige cuántos y un punto de partida abajo, o añade un bloque: su rango se convierte en los puertos.",
+    "emptyPreview": "Aún no hay puertos. Elige cuántos y un punto de partida abajo, o añade un bloque.",
     "scroll": "desplazar →",
-    "deletedOnSave": "Quitados o fuera de todo bloque, se eliminan al guardar: <mono>{{ranges}}</mono>.",
+    "deletedOnSave": "Quitados o fuera de todo bloque, se eliminan al guardar: <mono>{{names}}</mono>.",
     "dashedNew": "Los puertos discontinuos son nuevos: se crean al guardar.",
-    "editHint": "Haz clic en un puerto para moverlo o quitarlo, o arrástralo sobre otro.",
+    "editHint": "Haz clic en un puerto para moverlo o quitarlo. Arrástralo sobre otro para intercambiarlos, o al lado de uno para ponerlo ahí.",
     "splitHint": "Apunta entre dos columnas y haz clic en + para empezar ahí un nuevo bloque.",
     "startFrom": "Empezar desde",
     "clientPorts": "Puertos de cliente",
@@ -58,8 +60,17 @@
     "blocks": "Bloques, de izquierda a derecha",
     "addBlock": "Añadir bloque",
     "block": {
-      "first": "Primer puerto del bloque {{n}}",
-      "last": "Último puerto del bloque {{n}}",
+      "count": "Puertos del bloque {{n}}",
+      "portsUnit_one": "puerto",
+      "portsUnit_other": "puertos",
+      "empty_one": "· {{count}} hueco",
+      "empty_other": "· {{count}} huecos",
+      "numbersCaption": "Números",
+      "numbers": "Números del bloque {{n}}",
+      "numbersFrom": "Desde",
+      "numbersNone": "Ninguno",
+      "numbersCustom": "Personalizados",
+      "numbersStart": "Primer número del bloque {{n}}",
       "rows": "Filas del bloque {{n}}",
       "oneRow": "1 fila",
       "twoRows": "2 filas",
@@ -74,19 +85,21 @@
       "gapAfter": "Hueco después",
       "remove": "Quitar bloque {{n}}",
       "newRanges": "Nuevos <mono>{{ranges}}</mono>",
+      "newCount_one": "{{count}} nuevo",
+      "newCount_other": "{{count}} nuevos",
       "newSpeed": "Velocidad de los puertos nuevos del bloque {{n}}",
       "newMedia": "Medio de los puertos nuevos del bloque {{n}}",
       "newPoe": "PoE de los puertos nuevos del bloque {{n}}"
     },
     "noBlock": "Ningún bloque: añade uno, o empieza desde una plantilla.",
-    "help": "Los rangos son los puertos del equipo: un número dentro de un bloque obtiene un puerto al guardar, con la velocidad, el medio y el PoE definidos en ese bloque; un puerto fuera de todo bloque se elimina. Cada puerto sigue siendo editable después, desde su inspector. Un puerto de gestión (rol MGMT) tiene su propio bloque, de una fila, en medio.",
+    "help": "Los bloques son grupos de puertos uno al lado del otro, de izquierda a derecha. La cantidad añade o quita puertos al guardar; los Números son los impresos en el equipo, y el de un puerto se corrige desde Editar puerto.",
     "reset": "Restablecer<wide> predeterminado</wide>",
     "save": "Guardar disposición",
     "confirm": {
       "title_one": "¿Eliminar {{count}} puerto?",
       "title_other": "¿Eliminar {{count}} puertos?",
       "title_many": "¿Eliminar {{count}} puertos?",
-      "body": "Quitados o fuera de todo bloque, así que este guardado elimina <mono>{{ranges}}</mono>.",
+      "body": "Quitados o fuera de todo bloque, así que este guardado elimina <mono>{{names}}</mono>.",
       "ok": "Guardar y eliminar"
     },
     "selection": {
@@ -94,7 +107,9 @@
       "right": "Mover a la derecha",
       "remove": "Quitar puerto",
       "restore": "Restaurar puerto",
+      "removePlace": "Quitar hueco",
       "hole": "Hueco {{n}}",
+      "holeUnnumbered": "Hueco",
       "cantRemove": "No se puede quitar: {{why}}.",
       "cabled": "está cableado",
       "bonded": "está en un bond",
@@ -135,11 +150,12 @@
       "connectedAddr": "{{spec}}: conectado a {{peer}}, {{addr}}",
       "free": "{{spec}}: libre",
       "line": "{{spec}}: línea de Internet, {{line}}",
-      "hole": "Hueco {{n}}"
+      "hole": "Hueco {{n}}",
+      "holeUnnumbered": "Hueco"
     },
     "noPorts": "No hay puertos registrados.",
-    "splitAfter": "Dividir el bloque después del puerto {{n}}",
-    "gapAfter": "Hueco después del puerto {{n}}"
+    "splitAfter": "Dividir el bloque después de {{name}}",
+    "gapAfter": "Hueco después de {{name}}"
   },
   "legend": {
     "toHost": "a un host",
@@ -222,9 +238,11 @@
   },
   "portForm": {
     "max120": "Máx. 120 caracteres",
-    "number": "Número de puerto",
+    "number": "Número",
     "numberIntrinsic": "Integrado en el punto de acceso.",
-    "numberLayout": "Definido por la disposición del panel frontal.",
+    "numberHint": "Tal como está impreso en el equipo. Déjalo vacío si el puerto no tiene.",
+    "numberTaken": "Otro puerto de este equipo ya tiene el número {{n}}",
+    "numberInvalid": "Un número entero de 0 a 65535.",
     "optional": "(opcional)",
     "speed": "Velocidad",
     "poeCopperOnly": "PoE · solo cobre",

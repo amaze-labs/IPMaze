@@ -1,18 +1,20 @@
 {
   "port": {
     "name": "Port {{n}}",
-    "nameInline": "Port {{n}}"
+    "nameInline": "Port {{n}}",
+    "mediaIndexed": "{{media}} {{n}}",
+    "unnumbered": "Port ohne Nummer",
+    "unnumberedInline": "Port ohne Nummer",
+    "unnumberedIndexed": "Port ohne Nummer {{n}}",
+    "unnumberedIndexedInline": "Port ohne Nummer {{n}}"
   },
   "layout": {
     "problem": {
       "empty": "Füge mindestens einen Block hinzu, oder setze auf die Standardzeichnung zurück.",
-      "whole": "Block {{n}}: Ports müssen ganze Zahlen sein.",
       "range": "Block {{n}}: Ports gehen von 0 bis 65535.",
-      "reversed": "Block {{n}}: der erste Port liegt nach dem letzten.",
-      "overlap": "Die Blöcke {{a}} und {{b}} decken denselben Port ab.",
       "max": "Eine Frontansicht fasst höchstens {{max}} Ports.",
       "allHoles": "Block {{n}} besteht nur aus leeren Plätzen: entferne stattdessen den Block.",
-      "movedOut": "Port {{n}} wurde aus allen Blöcken hinausgeschoben."
+      "printedTwice": "Die Nummer {{n}} wird von zwei Ports verwendet."
     },
     "presets": {
       "default": {
@@ -45,11 +47,11 @@
     "title": "Layout der Frontansicht",
     "noPortsYet": "noch keine Ports",
     "preview": "Vorschau",
-    "emptyPreview": "Noch keine Ports. Wähle unten Anzahl und Ausgangspunkt, oder füge einen Block hinzu: sein Bereich wird zu den Ports.",
+    "emptyPreview": "Noch keine Ports. Wähle unten Anzahl und Ausgangspunkt, oder füge einen Block hinzu.",
     "scroll": "scrollen →",
-    "deletedOnSave": "Entfernt oder in keinem Block, wird beim Speichern gelöscht: <mono>{{ranges}}</mono>.",
+    "deletedOnSave": "Entfernt oder in keinem Block, wird beim Speichern gelöscht: <mono>{{names}}</mono>.",
     "dashedNew": "Gestrichelte Ports sind neu: sie werden beim Speichern erstellt.",
-    "editHint": "Klicke auf einen Port, um ihn zu verschieben oder zu entfernen, oder ziehe ihn auf einen anderen.",
+    "editHint": "Klicke auf einen Port, um ihn zu verschieben oder zu entfernen. Ziehe ihn auf einen anderen, um beide zu tauschen, oder neben einen, um ihn dort einzufügen.",
     "splitHint": "Zeige zwischen zwei Spalten und klicke +, um dort einen neuen Block zu beginnen.",
     "startFrom": "Ausgehend von",
     "clientPorts": "Client-Ports",
@@ -58,8 +60,17 @@
     "blocks": "Blöcke, von links nach rechts",
     "addBlock": "Block hinzufügen",
     "block": {
-      "first": "Block {{n}} erster Port",
-      "last": "Block {{n}} letzter Port",
+      "count": "Block {{n}} Ports",
+      "portsUnit_one": "Port",
+      "portsUnit_other": "Ports",
+      "empty_one": "· {{count}} leer",
+      "empty_other": "· {{count}} leer",
+      "numbersCaption": "Nummern",
+      "numbers": "Block {{n}} Nummern",
+      "numbersFrom": "Ab",
+      "numbersNone": "Keine",
+      "numbersCustom": "Eigene",
+      "numbersStart": "Block {{n}} erste Nummer",
       "rows": "Block {{n}} Reihen",
       "oneRow": "1 Reihe",
       "twoRows": "2 Reihen",
@@ -74,18 +85,20 @@
       "gapAfter": "Lücke danach",
       "remove": "Block {{n}} entfernen",
       "newRanges": "Neu <mono>{{ranges}}</mono>",
+      "newCount_one": "{{count}} neu",
+      "newCount_other": "{{count}} neu",
       "newSpeed": "Block {{n}} Geschwindigkeit neuer Ports",
       "newMedia": "Block {{n}} Medium neuer Ports",
       "newPoe": "Block {{n}} PoE neuer Ports"
     },
     "noBlock": "Kein Block: füge einen hinzu, oder starte mit einer Vorlage.",
-    "help": "Die Bereiche sind die Ports des Netzwerkgeräts: eine Nummer in einem Block bekommt beim Speichern einen Port, mit der Geschwindigkeit, dem Medium und PoE dieses Blocks; ein Port außerhalb aller Blöcke wird gelöscht. Jeder Port bleibt danach in seinem Inspektor bearbeitbar. Ein Management-Port (Rolle MGMT) bekommt einen eigenen Block, eine Reihe, in der Mitte.",
+    "help": "Blöcke sind Gruppen nebeneinanderliegender Ports, von links nach rechts. Die Anzahl fügt beim Speichern Ports hinzu oder entfernt sie; Nummern sind die auf dem Gerät aufgedruckten, und die eines einzelnen Ports lässt sich unter Port bearbeiten korrigieren.",
     "reset": "Zurücksetzen<wide> auf Standard</wide>",
     "save": "Layout speichern",
     "confirm": {
       "title_one": "{{count}} Port löschen?",
       "title_other": "{{count}} Ports löschen?",
-      "body": "Entfernt oder außerhalb aller Blöcke, dieses Speichern löscht also <mono>{{ranges}}</mono>.",
+      "body": "Entfernt oder außerhalb aller Blöcke, dieses Speichern löscht also <mono>{{names}}</mono>.",
       "ok": "Speichern und löschen"
     },
     "selection": {
@@ -93,7 +106,9 @@
       "right": "Nach rechts",
       "remove": "Port entfernen",
       "restore": "Port wiederherstellen",
+      "removePlace": "Platz entfernen",
       "hole": "Leerer Platz {{n}}",
+      "holeUnnumbered": "Leerer Platz",
       "cantRemove": "Kann nicht entfernt werden: {{why}}.",
       "cabled": "er ist verkabelt",
       "bonded": "er ist in einem Bond",
@@ -134,11 +149,12 @@
       "connectedAddr": "{{spec}}: verbunden mit {{peer}}, {{addr}}",
       "free": "{{spec}}: frei",
       "line": "{{spec}}: Internetleitung, {{line}}",
-      "hole": "Leerer Platz {{n}}"
+      "hole": "Leerer Platz {{n}}",
+      "holeUnnumbered": "Leerer Platz"
     },
     "noPorts": "Keine Ports erfasst.",
-    "splitAfter": "Block nach Port {{n}} teilen",
-    "gapAfter": "Lücke nach Port {{n}}"
+    "splitAfter": "Block nach {{name}} teilen",
+    "gapAfter": "Lücke nach {{name}}"
   },
   "legend": {
     "toHost": "zu einem Host",
@@ -217,9 +233,11 @@
   },
   "portForm": {
     "max120": "Max. 120 Zeichen",
-    "number": "Port-Nummer",
+    "number": "Nummer",
     "numberIntrinsic": "Im Access Point eingebaut.",
-    "numberLayout": "Durch das Layout der Frontansicht festgelegt.",
+    "numberHint": "Wie auf dem Gerät aufgedruckt. Leer lassen, wenn der Port keine hat.",
+    "numberTaken": "Ein anderer Port dieses Netzwerkgeräts hat bereits die Nummer {{n}}",
+    "numberInvalid": "Eine ganze Zahl von 0 bis 65535.",
     "optional": "(optional)",
     "speed": "Geschwindigkeit",
     "poeCopperOnly": "PoE · nur Kupfer",

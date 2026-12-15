@@ -152,8 +152,9 @@ def test_overview_cabling_to_appliance_port_and_host(api):
     assert h["host_id"] == h2["id"] and h["interface_id"] == e3["id"]
     assert h["appliance_id"] is None
     assert set(c) == set(h) == {"kind", "appliance_id", "appliance_name", "appliance_kind",
-                                "port_number", "port_label", "port_role", "host_id",
-                                "hostname", "interface_id", "interface"}
+                                "port_number", "port_label", "port_role",
+                                "port_printed_number", "port_media", "port_unnumbered_index",
+                                "host_id", "hostname", "interface_id", "interface"}
     assert {i["name"]: i for i in rows["b"]["interfaces"]}["eth0"]["cabled_to"]["hostname"] == "a"
 
 

@@ -57,11 +57,11 @@ export function UplinksSection({
                   onClick={() => onSelectPort(u.port_id)}
                   className="ml-auto font-mono text-xs text-default-500 hover:text-link"
                 >
-                  {portTag({ number: u.port_number, label: u.port_label }, "WAN ")}
+                  {portTag({ number: u.port_number, label: u.port_label, printed_number: u.printed_number, media: u.port_media, unnumbered_index: u.unnumbered_index }, "WAN ")}
                 </button>
               ) : (
                 <Link to={`/appliances/${u.appliance_id}`} className="ml-auto font-mono text-xs text-default-500 hover:text-link">
-                  {u.appliance_name} · {portTag({ number: u.port_number, label: u.port_label }, "WAN ")}
+                  {u.appliance_name} · {portTag({ number: u.port_number, label: u.port_label, printed_number: u.printed_number, media: u.port_media, unnumbered_index: u.unnumbered_index }, "WAN ")}
                 </Link>
               )}
             </li>

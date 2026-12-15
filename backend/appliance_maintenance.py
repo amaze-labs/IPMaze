@@ -29,6 +29,8 @@ def intrinsic_uplink_values(appliance_id, *, user_id, tenant_id, created_by_toke
         "id": uuid4(),
         "appliance_id": appliance_id,
         "number": AP_UPLINK_PORT_NUMBER,
+        # It is named "Uplink", never by a number (#519).
+        "printed_number": None,
         "label": AP_UPLINK_PORT_LABEL,
         "role": "uplink",
         "poe": False,
