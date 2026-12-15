@@ -13,7 +13,7 @@
 import { memo, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeftRight, ArrowRight, Gauge, Globe, Network as NetworkIcon, Router, Server } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Cloud, Gauge, Globe, Network as NetworkIcon, Router, Server } from "lucide-react";
 import { SiteBand } from "@/components/common/SiteBand";
 
 import type { Site, SiteOverview } from "@/api/schemas";
@@ -238,6 +238,13 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now }: S
                 {site.name}
               </Link>
             </h2>
+            {site.cloud && (
+              // A provider's region (#528).
+              <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-default-400" title={t("cloud.title")}>
+                <Cloud size={11} aria-hidden />
+                {t("cloud.chip")}
+              </span>
+            )}
             <span className="ml-auto shrink-0 whitespace-nowrap font-mono text-[11px] tabular-nums text-default-400">
               {formatCoords(site.latitude, site.longitude)}
             </span>

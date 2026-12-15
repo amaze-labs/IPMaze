@@ -1108,6 +1108,10 @@ class SiteBase(SQLModel):
     speedtest_expected: bool = Field(
         default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
+    # A cloud provider's region (#528): its machines run on infrastructure
+    # nobody records, so a VM there has no node and a server no cable —
+    # not a gap. Nothing else branches on it.
+    cloud: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
     # NULL only in a request (the router assigns `next_site_color`) or in
     # data written around the API; the SPA draws a missing one as slate.
     color: Optional[SiteColor] = Field(default=None, max_length=10)
@@ -1187,7 +1191,7 @@ class SiteRead(SiteBase):
 
 
 class SiteUpdate(RefusesNull, SQLModel):
-    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "latitude", "longitude", "speedtest_expected"})
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "latitude", "longitude", "speedtest_expected", "cloud"})
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
     latitude: Optional[Latitude] = None
@@ -1199,7 +1203,16 @@ class SiteUpdate(RefusesNull, SQLModel):
     public_subnet: PublicSubnet = Field(default=None, max_length=SUBNET_MAX)
     # Omitted = unchanged; null is refused, so the schema doesn't offer it.
     speedtest_expected: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
+    cloud: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
     color: Optional[SiteColor] = Field(default=None, max_length=10)
+
+    @field_validator("cloud")
+    @classmethod
+    def _validate_cloud(cls, v):
+        # Omit it to leave it alone; an explicit null would hit NOT NULL.
+        if v is None:
+            raise invalid("site_cloud_invalid")
+        return v
 
     @field_validator("speedtest_expected")
     @classmethod

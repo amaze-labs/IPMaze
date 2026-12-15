@@ -36,6 +36,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "bandwidth_negative": (422, "Bandwidth must be non-negative"),
     "public_subnet_invalid": (422, "Must be a valid IPv4 CIDR (e.g. 151.45.67.0/29 or 203.0.113.42/32)"),
     "speedtest_expected_invalid": (422, "speedtest_expected must be true or false"),
+    "site_cloud_invalid": (422, "cloud must be true or false"),
     # ---- Wi-Fi -------------------------------------------------------------
     "wifi_security_required": (422, "Security is required when a password is set: pick one of {allowed}"),
     "wifi_password_required": (

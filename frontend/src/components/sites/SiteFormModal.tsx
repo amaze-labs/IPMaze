@@ -13,6 +13,7 @@ import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import {
   TextAreaInput,
+  ToggleSwitch,
   TextInput,
   fieldLabel,
   fieldLabelSuffix,
@@ -101,6 +102,7 @@ export function SiteFormModal({
               upload_mbps: site.upload_mbps ?? undefined,
               public_subnet: site.public_subnet ?? "",
               speedtest_expected: site.speedtest_expected,
+              cloud: site.cloud,
               color: site.color ?? undefined,
             }
           : ({
@@ -108,6 +110,7 @@ export function SiteFormModal({
               description: "",
               public_subnet: "",
               speedtest_expected: false,
+              cloud: false,
               // color omitted = Auto: the API picks the least-used one.
               // latitude and longitude omitted on create so fields render empty
             } as Partial<SiteCreate> as SiteCreate)
@@ -284,6 +287,20 @@ export function SiteFormModal({
                   </div>
                 </div>
 
+                <Controller
+                  control={control}
+                  name="cloud"
+                  render={({ field }) => (
+                    // A provider's region (#528): the text is the switch's
+                    // own label, it names it and takes the click.
+                    <ToggleSwitch isSelected={field.value ?? false} onValueChange={field.onChange} className="py-1">
+                      <span className="ml-1 flex min-w-0 flex-col">
+                        <span className="text-sm font-medium">{t("form.cloud.label")}</span>
+                        <span className="text-xs text-default-400">{t("form.cloud.hint")}</span>
+                      </span>
+                    </ToggleSwitch>
+                  )}
+                />
               </ModalSection>
 
               <ModalSection title={t("form.uplink")}>

@@ -131,6 +131,10 @@
       "choosePhotoButton": "Foto wählen",
       "resized": "Auf 1280 px verkleinert, JPEG",
       "photo": "Standortfoto"
+    },
+    "cloud": {
+      "label": "Cloud-Anbieter",
+      "hint": "Die VMs laufen auf den Knoten des Anbieters und die Server verkabelt der Anbieter: es fehlt nichts."
     }
   },
   "agent": {
@@ -391,5 +395,9 @@
   "uplinks": {
     "title": "Internetleitungen",
     "reported": "vom Agenten gesehen"
+  },
+  "cloud": {
+    "chip": "Cloud",
+    "title": "Die Region eines Cloud-Anbieters: ihre VMs laufen auf Knoten, die wir nicht erfassen."
   }
 }

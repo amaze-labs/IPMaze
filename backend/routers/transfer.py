@@ -158,8 +158,10 @@ class SiteIn(BaseModel):
     # Missing (or null) in an older backup = false: the alert is opt-in
     # (#190), the same default a new site gets.
     speedtest_expected: bool = False
+    # Missing (or null) in a document before #528 = not a cloud site.
+    cloud: bool = False
 
-    @field_validator("speedtest_expected", mode="before")
+    @field_validator("speedtest_expected", "cloud", mode="before")
     @classmethod
     def _expected_defaults_false(cls, v):
         return False if v is None else v
@@ -723,6 +725,7 @@ def export_all(
                 "upload_mbps": s.upload_mbps,
                 "public_subnet": s.public_subnet,
                 "speedtest_expected": s.speedtest_expected,
+                "cloud": s.cloud,
                 "color": s.color,
             }
             for s in sites
@@ -1244,6 +1247,7 @@ def import_all(
                 "upload_mbps": s.upload_mbps,
                 "public_subnet": s.public_subnet,
                 "speedtest_expected": s.speedtest_expected,
+                "cloud": s.cloud,
                 "color": s.color,
             },
             _row("site", s.name),
@@ -2085,6 +2089,7 @@ def import_all(
             upload_mbps=s.upload_mbps,
             public_subnet=s.public_subnet,
             speedtest_expected=s.speedtest_expected,
+            cloud=s.cloud,
             color=s.color or next_site_color(site_colors),
         )
         site_colors.append(row.color)

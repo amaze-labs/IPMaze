@@ -218,3 +218,15 @@ def test_every_wifi_security_shape(doc):
     assert any(w.get("security") in models.ENTERPRISE_SECURITY and not w.get("password") for w in wifis), (
         "no Enterprise Wi-Fi"
     )
+
+
+def test_a_cloud_site_with_a_vm_on_no_node(doc):
+    """#528: at a cloud site a VM has no node to record, and that is not a gap."""
+    cloud = {s["_ref"] for s in doc["sites"] if s.get("cloud")}
+    assert cloud, "no cloud site"
+    nets = {n["_ref"] for n in doc["networks"] if n.get("site_ref") in cloud}
+    hosts = {i["host_ref"] for i in doc["interfaces"] if i.get("network_ref") in nets}
+    assert any(
+        h["_ref"] in hosts and h["kind"] == "virtual" and not h.get("parent_host_refs") and not h.get("parent_host_ref")
+        for h in doc["hosts"]
+    ), "no VM on no node at a cloud site"

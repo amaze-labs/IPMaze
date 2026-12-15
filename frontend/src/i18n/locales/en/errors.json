@@ -342,6 +342,7 @@
   "router_member_needs_host": "A router member must reference a host or an appliance",
   "session_cookie_ambiguous": "Two session cookies were sent; sign in again",
   "session_revoked": "Session revoked",
+  "site_cloud_invalid": "cloud must be true or false",
   "site_color_invalid": "color must be one of {{allowed}}",
   "site_look_conflict": "A site shows either an emoji or a photo: send icon_emoji or image_base64, not both",
   "site_network_needs_site": "A site network needs a site",

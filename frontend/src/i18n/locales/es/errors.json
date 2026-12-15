@@ -325,6 +325,7 @@
   "site_vpn_not_found": "VPN no encontrada",
   "spa_bundle_missing": "Falta el bundle de la SPA",
   "speedtest_expected_invalid": "speedtest_expected debe ser true o false",
+  "site_cloud_invalid": "cloud debe ser true o false",
   "ssid_too_long": "El SSID debe tener como máximo 32 bytes UTF-8",
   "string_pattern_mismatch": "Debe coincidir con el patrón {{pattern}}",
   "string_too_long": "Debe tener como máximo {{max_length}} caracteres",

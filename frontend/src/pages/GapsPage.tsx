@@ -15,10 +15,11 @@ import { CircleCheck, RefreshCw, Router, Server, Wifi, type LucideIcon } from "l
 
 import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
 import { listHostsOverview } from "@/api/endpoints/hosts";
+import { listSites } from "@/api/endpoints/sites";
 import { WIFIS_OVERVIEW_KEY, listWifis, listWifisOverview } from "@/api/endpoints/wifis";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Section } from "@/components/common/Section";
-import { computeGaps, gapObjects, type GapCheck } from "@/lib/gaps";
+import { cloudSiteIds, computeGaps, gapObjects, type GapCheck } from "@/lib/gaps";
 import { usePageTitle } from "@/lib/pageTitle";
 
 /** Past this many entries a check shows the first ones and a "Show all". */
@@ -35,15 +36,16 @@ export function GapsPage() {
   const appliancesQ = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview, refetchOnMount: "always" });
   const wifisQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis });
   const wifiOverviewQ = useQuery({ queryKey: WIFIS_OVERVIEW_KEY, queryFn: listWifisOverview, refetchOnMount: "always" });
-  const queries = [hostsQ, appliancesQ, wifisQ, wifiOverviewQ];
+  const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites });
+  const queries = [hostsQ, appliancesQ, wifisQ, wifiOverviewQ, sitesQ];
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
 
   const checks = useMemo(
     () =>
       hostsQ.data && appliancesQ.data && wifisQ.data && wifiOverviewQ.data
-        ? computeGaps(hostsQ.data, appliancesQ.data, wifisQ.data, wifiOverviewQ.data)
+        ? computeGaps(hostsQ.data, appliancesQ.data, wifisQ.data, wifiOverviewQ.data, cloudSiteIds(sitesQ.data))
         : null,
-    [hostsQ.data, appliancesQ.data, wifisQ.data, wifiOverviewQ.data]
+    [hostsQ.data, appliancesQ.data, wifisQ.data, wifiOverviewQ.data, sitesQ.data]
   );
 
   if (queries.some((q) => q.isLoading)) {

@@ -1,5 +1,5 @@
 import { Suspense, lazy } from "react";
-import { Globe, MapPin, Network as NetworkIcon, Pencil, Trash2 } from "lucide-react";
+import { Cloud, Globe, MapPin, Network as NetworkIcon, Pencil, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { Site, SiteOverview } from "@/api/schemas";
@@ -118,6 +118,14 @@ export function SiteDetailHeader({
                 <span aria-hidden className={cn("h-[7px] w-[7px] rounded-full", TONE_DOT[age.tone])} />
                 {speedtestChipLabel(age)}
               </span>
+            )}
+
+            {site.cloud && (
+              // A provider's region (#528): its VMs have no nodes, its servers no cables.
+              <Chip title={t("cloud.title")}>
+                <Cloud size={11} aria-hidden className="text-default-400" />
+                {t("cloud.chip")}
+              </Chip>
             )}
 
             <CopyChip value={`${site.latitude}, ${site.longitude}`} kind={t("copyKinds.coordinates")}>

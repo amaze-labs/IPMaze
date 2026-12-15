@@ -132,6 +132,10 @@
       "choosePhotoButton": "Choisir une photo",
       "resized": "Redimensionnée à 1280 px, JPEG",
       "photo": "Photo du site"
+    },
+    "cloud": {
+      "label": "Fournisseur cloud",
+      "hint": "Les VM tournent sur les nœuds du fournisseur et ses serveurs sont câblés par le fournisseur : rien ne manque."
     }
   },
   "agent": {
@@ -402,5 +406,9 @@
   "uplinks": {
     "title": "Lignes Internet",
     "reported": "vue par l'agent"
+  },
+  "cloud": {
+    "chip": "Cloud",
+    "title": "La région d'un fournisseur cloud : ses VM tournent sur des nœuds que nous n'enregistrons pas."
   }
 }

@@ -132,6 +132,10 @@
       "choosePhotoButton": "Elegir foto",
       "resized": "Redimensionada a 1280 px, JPEG",
       "photo": "Foto del sitio"
+    },
+    "cloud": {
+      "label": "Proveedor cloud",
+      "hint": "Las VM corren en los nodos del proveedor y el proveedor cablea sus servidores: no falta nada."
     }
   },
   "agent": {
@@ -402,5 +406,9 @@
   "uplinks": {
     "title": "Líneas de Internet",
     "reported": "vista por el agente"
+  },
+  "cloud": {
+    "chip": "Cloud",
+    "title": "La región de un proveedor cloud: sus VM corren en nodos que no registramos."
   }
 }

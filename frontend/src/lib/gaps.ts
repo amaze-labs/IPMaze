@@ -53,12 +53,19 @@ function hostNoSite(h: HostOverview): string | null {
  *  "Hosts with no address" check and the Hosts split view's count share. */
 export const hasAddress = (h: HostOverview) => h.interfaces.some((i) => i.ip || i.addressing === "dhcp");
 
+/** The ids of the cloud sites (#528) in a site list. */
+export const cloudSiteIds = (sites: { id: string; cloud?: boolean }[] | undefined): ReadonlySet<string> =>
+  new Set((sites ?? []).filter((s) => s.cloud).map((s) => s.id));
+
 export function computeGaps(
   hosts: HostOverview[],
   appliances: ApplianceOverview[],
   wifis: Wifi[],
-  wifiOverview: WifiOverview[]
+  wifiOverview: WifiOverview[],
+  /** Cloud sites (#528): their VMs have no node, their servers no cable. */
+  cloud: ReadonlySet<string> = new Set()
 ): GapCheck[] {
+  const atCloud = (h: HostOverview) => h.site_id !== null && cloud.has(h.site_id);
   const reach = new Map(wifiOverview.map((o) => [o.wifi_id, o.sites.length]));
   const hostItems = (pick: (h: HostOverview) => string | null) =>
     hosts
@@ -107,7 +114,9 @@ export function computeGaps(
       why: i18n.t("gaps:checks.vmPlacement.why"),
       kind: "host",
       count: (count) => i18n.t("common:counts.vms", { count }),
-      items: hostItems((h) => (h.kind === "virtual" && h.parent_host_ids.length === 0 ? i18n.t("gaps:detail.noEligibleNode") : null)),
+      items: hostItems((h) =>
+        h.kind === "virtual" && h.parent_host_ids.length === 0 && !atCloud(h) ? i18n.t("gaps:detail.noEligibleNode") : null
+      ),
     },
     {
       id: "static-no-ip",
@@ -141,7 +150,7 @@ export function computeGaps(
       kind: "host",
       count: (count) => i18n.t("common:counts.hosts", { count }),
       items: hostItems((h) =>
-        h.kind === "physical" && !h.interfaces.some((i) => i.cabled_to || i.wifi)
+        h.kind === "physical" && !atCloud(h) && !h.interfaces.some((i) => i.cabled_to || i.wifi)
           ? h.interfaces.length === 0
             ? i18n.t("gaps:detail.noInterfaces")
             : i18n.t("gaps:detail.noCableNoWifi")

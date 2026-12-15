@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-15T08:29:06.294206Z",
+  "exported_at": "2026-12-15T10:44:08.552840Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -15,6 +15,7 @@
       "upload_mbps": 500.0,
       "public_subnet": "198.51.100.24/30",
       "speedtest_expected": false,
+      "cloud": false,
       "color": "blue"
     },
     {
@@ -29,6 +30,7 @@
       "upload_mbps": 100.0,
       "public_subnet": null,
       "speedtest_expected": false,
+      "cloud": false,
       "color": "lime"
     },
     {
@@ -43,7 +45,23 @@
       "upload_mbps": 10000.0,
       "public_subnet": "203.0.113.0/29",
       "speedtest_expected": true,
+      "cloud": false,
       "color": "yellow"
+    },
+    {
+      "_ref": "s_3",
+      "name": "Cloud EU",
+      "description": "Rented VPS at a cloud provider: its hypervisors are not ours.",
+      "latitude": 48.86,
+      "longitude": 2.35,
+      "image_base64": null,
+      "icon_emoji": "☁️",
+      "download_mbps": null,
+      "upload_mbps": null,
+      "public_subnet": null,
+      "speedtest_expected": false,
+      "cloud": true,
+      "color": "red"
     }
   ],
   "wifi_vault": null,
@@ -275,6 +293,21 @@
       "vlan": null,
       "kind": "mesh",
       "site_ref": null,
+      "wifi_ref": null,
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_9",
+      "subnet": "10.60.0.0/24",
+      "description": "Provider private network",
+      "gateway": "10.60.0.1",
+      "dhcp_start": null,
+      "dhcp_end": null,
+      "dhcp_dns": null,
+      "vlan": null,
+      "kind": "site",
+      "site_ref": "s_3",
       "wifi_ref": null,
       "external_source": null,
       "external_id": null
@@ -2395,6 +2428,21 @@
       "kind": "physical",
       "role": "other",
       "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_137",
+      "hostname": "vps-01",
+      "description": "Public reverse proxy",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [
+        "l_0"
+      ],
       "cluster_ref": null,
       "parent_host_ref": null,
       "parent_host_refs": [],
@@ -4605,6 +4653,20 @@
       "position": null,
       "wifi_ref": null,
       "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_157",
+      "name": "eth0",
+      "ip": "10.60.0.10",
+      "mac": "02:00:5E:60:00:0A",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_137",
+      "network_ref": "n_9",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
     }
   ],
   "vips": [
@@ -6464,8 +6526,8 @@
   ],
   "host_links": [
     {
-      "interface_a_ref": "if_145",
-      "interface_b_ref": "if_144"
+      "interface_a_ref": "if_144",
+      "interface_b_ref": "if_145"
     }
   ],
   "interface_bridges": [

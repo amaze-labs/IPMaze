@@ -131,6 +131,10 @@
       "choosePhotoButton": "Choose photo",
       "resized": "Resized to 1280 px, JPEG",
       "photo": "Site photo"
+    },
+    "cloud": {
+      "label": "Cloud provider",
+      "hint": "Its VMs run on the provider's nodes and its servers are cabled by the provider: neither is missing."
     }
   },
   "agent": {
@@ -391,5 +395,9 @@
   "uplinks": {
     "title": "Internet lines",
     "reported": "seen by the agent"
+  },
+  "cloud": {
+    "chip": "Cloud",
+    "title": "A cloud provider's region: its VMs run on nodes we don't record."
   }
 }

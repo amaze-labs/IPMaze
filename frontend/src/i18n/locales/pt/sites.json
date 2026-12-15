@@ -132,6 +132,10 @@
       "choosePhotoButton": "Escolher foto",
       "resized": "Redimensionada para 1280 px, JPEG",
       "photo": "Foto do site"
+    },
+    "cloud": {
+      "label": "Provedor de nuvem",
+      "hint": "As VMs rodam nos nós do provedor e o provedor cabeia os servidores: nada está faltando."
     }
   },
   "agent": {
@@ -402,5 +406,9 @@
   "uplinks": {
     "title": "Linhas de Internet",
     "reported": "vista pelo agente"
+  },
+  "cloud": {
+    "chip": "Cloud",
+    "title": "A região de um provedor de nuvem: as VMs rodam em nós que não registramos."
   }
 }

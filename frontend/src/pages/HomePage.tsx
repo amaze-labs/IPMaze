@@ -26,7 +26,7 @@ import { AddressSpace, Counters, Failed, RolesBars, SitesTable, type Counter } f
 import type { MapLink, MapSite } from "@/components/home/HomeMap";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { section } from "@/components/common/Section";
-import { computeGaps, gapObjects } from "@/lib/gaps";
+import { cloudSiteIds, computeGaps, gapObjects } from "@/lib/gaps";
 import { isMeshNetwork } from "@/lib/networks";
 import { utilizationPercent } from "@/lib/utilization";
 import { cn } from "@/lib/utils";
@@ -65,9 +65,9 @@ export function HomePage() {
   const gaps = useMemo(
     () =>
       hostsQ.data && appliancesQ.data && wifiListQ.data && wifisQ.data
-        ? gapObjects(computeGaps(hostsQ.data, appliancesQ.data, wifiListQ.data, wifisQ.data))
+        ? gapObjects(computeGaps(hostsQ.data, appliancesQ.data, wifiListQ.data, wifisQ.data, cloudSiteIds(sitesQ.data)))
         : 0,
-    [hostsQ.data, appliancesQ.data, wifiListQ.data, wifisQ.data]
+    [hostsQ.data, appliancesQ.data, wifiListQ.data, wifisQ.data, sitesQ.data]
   );
   // A mesh VPN's range (#343) is site-less: loaded, never counted — not in
   // the network counter, the address space, nor its free / full numbers.

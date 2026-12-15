@@ -174,6 +174,9 @@ export const SiteSchema = z.object({
   // or stale speedtest is a warning — see `speedtestAge`. `catch` keeps an
   // older backend (no flag in the payload) parsing, with the alert off.
   speedtest_expected: z.boolean().catch(false),
+  // A cloud provider's region (#528): its VMs have no node, its servers no
+  // cable, and the Gaps checks don't ask for them. `catch`: older backend.
+  cloud: z.boolean().catch(false),
   // `catch`: an older backend (no field) or a row written around the API
   // draws as slate (`siteColorVar`).
   color: z.enum(SITE_COLORS).nullable().catch(null),
@@ -243,6 +246,8 @@ export const SiteCreateSchema = z.object({
     .nullable(),
   // Omitted = the API's default (false). Never null: the column is NOT NULL.
   speedtest_expected: z.boolean().optional(),
+  // Omitted = the API's default (false). Never null.
+  cloud: z.boolean().optional(),
   // Omitted on create = the API picks the least-used one.
   color: z.enum(SITE_COLORS).optional(),
 });

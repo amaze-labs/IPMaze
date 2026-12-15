@@ -132,6 +132,10 @@
       "choosePhotoButton": "Scegli foto",
       "resized": "Ridimensionata a 1280 px, JPEG",
       "photo": "Foto del sito"
+    },
+    "cloud": {
+      "label": "Provider cloud",
+      "hint": "Le VM girano sui nodi del provider e i server li cabla il provider: non manca niente."
     }
   },
   "agent": {
@@ -402,5 +406,9 @@
   "uplinks": {
     "title": "Linee Internet",
     "reported": "vista dall'agente"
+  },
+  "cloud": {
+    "chip": "Cloud",
+    "title": "La regione di un provider cloud: le sue VM girano su nodi che non registriamo."
   }
 }
