@@ -11,8 +11,9 @@
  * pins that touch AND are neighbours on the ground are one group marker, a
  * label takes the free side, a VPN label shortens to "VPN" where it would
  * cover something. When some sites are neighbours and others far away, the
- * map starts on the busiest neighbours ("Nearby"), the rest as pills on the
- * edge; the switch in the card ("All sites") is kept in `ipmaze.home.mapView`.
+ * card has a switch: "All sites", where the map starts (#526), and "Nearby",
+ * the busiest neighbours with the rest as pills on the edge; the choice is
+ * kept in `ipmaze.home.mapView`.
  *
  * Lazy-loaded (Leaflet + MapLibre), like MiniMap.
  */
@@ -183,7 +184,8 @@ function fitSites(map: L.Map, list: { lat: number; lon: number }[], animate: boo
   });
 }
 
-const MAP_VIEWS = ["nearby", "all"] as const;
+// All sites first: the map starts on every site (#526), Nearby is the zoom-in.
+const MAP_VIEWS = ["all", "nearby"] as const;
 
 /** A pill's anchor on its edge: it hangs inside the map from the point. */
 const EDGE_ANCHOR: Record<EdgePill["edge"], string> = {
@@ -257,8 +259,9 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
     return () => ro.disconnect();
   }, [map]);
 
-  // The view the map starts on (#339): the neighbours holding the most hosts
-  // when some sites are neighbours and others far away, else every site.
+  // The neighbours holding the most hosts, when some sites are neighbours and
+  // others far away (#339): what Nearby shows. The map starts on every site
+  // (#526) unless the viewer picked Nearby.
   const coords = sites.map((s) => `${s.lat},${s.lon}`).join(";");
   const hostCounts = sites.map((s) => s.hosts ?? 0).join(",");
   const focus = useMemo(
@@ -266,7 +269,7 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `coords` and `hostCounts` are what it reads
     [coords, hostCounts]
   );
-  const [viewChoice, setViewChoice] = usePersistedChoice("ipmaze.home.mapView", MAP_VIEWS, "nearby");
+  const [viewChoice, setViewChoice] = usePersistedChoice("ipmaze.home.mapView", MAP_VIEWS, "all");
   const view = focus ? viewChoice : "all";
 
   // Groups, label sides and pills depend on the zoom and the view: recomputed
