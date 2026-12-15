@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type DragEvent } from "react";
 import { Plus, RadioTower } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -7,9 +7,19 @@ import { Tooltip } from "@/components/ui/Tooltip";
 import { isCopper, onLine, peerAddress, peerAddressText, peerLabel, portSpec } from "@/lib/appliances";
 import { uplinkKind } from "@/lib/uplinks";
 import { portShape, resolvePanel, type Cell, type HoleCell } from "@/lib/panelLayout";
+import { cellMark, portName, printedNumber } from "@/lib/ports";
 import { cn } from "@/lib/utils";
 
 type GridTrack = { kind: "copper" | "cage" | "cell" | "gap" } | { kind: "handle"; block: number; after: number };
+
+/** Where a dragged port lands (#519): on a port (the two swap), beside one
+ *  (it goes there), or on an empty place (it moves into it). */
+export type PanelDrop =
+  | { kind: "swap"; toId: string }
+  | { kind: "insert"; toId: string; side: "before" | "after" }
+  | { kind: "hole"; place: number };
+
+const sameDrop = (a: PanelDrop | null, b: PanelDrop | null) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * An appliance's front panel, drawn from its ports and its saved layout
@@ -25,8 +35,12 @@ type GridTrack = { kind: "copper" | "cage" | "cell" | "gap" } | { kind: "handle"
  * that splits it there.
  *
  * A block's holes (#511) are drawn as empty places, so the ports around them
- * keep theirs; in the editor `onSelectHole` makes them clickable. `onMove`
- * (the editor, #512) lets a port be dragged onto another one.
+ * keep theirs; in the editor `onSelectHole` makes them clickable and
+ * `holeLabel` says the number the place stands for (#519: a place is not a
+ * printed number, so nothing is shown without one). `onDrop` (the editor,
+ * #512, #519) lets a port be dragged: onto another one's middle to swap
+ * them, onto its left or right third to put it there, or onto an empty
+ * place; the gaps between cells take the drop the last cell pointed at.
  */
 export function FrontPanel({
   appliance,
@@ -38,9 +52,11 @@ export function FrontPanel({
   newIds,
   onSelectHole,
   selectedHole,
-  onMove,
-  canMove,
-  canDrop,
+  onDrop,
+  canDrag,
+  canDropOn,
+  holeLabel,
+  holeAriaLabel,
 }: {
   appliance: Pick<ApplianceOverview, "kind" | "ports" | "bonds" | "panel_layout">;
   /** A draft to draw instead of the saved layout (the editor's preview). */
@@ -55,20 +71,29 @@ export function FrontPanel({
   /** The editor: a click on an empty place (#511). */
   onSelectHole?: (number: number) => void;
   selectedHole?: number | null;
-  /** The editor: a port dropped on another one takes its place (#512). */
-  onMove?: (fromId: string, toId: string) => void;
-  canMove?: (port: OverviewPort) => boolean;
-  /** Where a dragged port may land (default: where one may be dragged from). */
-  canDrop?: (port: OverviewPort) => boolean;
+  /** The editor: where a dragged port was dropped (#512, #519). */
+  onDrop?: (fromId: string, drop: PanelDrop) => void;
+  canDrag?: (port: OverviewPort) => boolean;
+  /** Which ports a dragged one may land on or beside (default: the draggable ones). */
+  canDropOn?: (port: OverviewPort) => boolean;
+  /** The editor: what an empty place shows (null = nothing), by its place. */
+  holeLabel?: (place: number) => string | null;
+  holeAriaLabel?: (place: number) => string;
 }) {
   const { t } = useTranslation(["appliances", "common"]);
   const lg = size === "lg";
   const panel = resolvePanel(appliance.ports, layout !== undefined ? layout : appliance.panel_layout);
   const bondName = new Map(appliance.bonds.map((b) => [b.id, b.name]));
   const [dragId, setDragId] = useState<string | null>(null);
-  const [overId, setOverId] = useState<string | null>(null);
-  const movable = (p: OverviewPort) => !!onMove && (canMove ? canMove(p) : true);
-  const droppable = (p: OverviewPort) => !!onMove && (canDrop ? canDrop(p) : movable(p));
+  const [over, setOver] = useState<PanelDrop | null>(null);
+  const draggable = (p: OverviewPort) => !!onDrop && (canDrag ? canDrag(p) : true);
+  const droppable = (p: OverviewPort) => !!onDrop && (canDropOn ? canDropOn(p) : draggable(p));
+  // dragover fires every few ms: re-render only when the target changes.
+  const point = (d: PanelDrop | null) => setOver((o) => (sameDrop(o, d) ? o : d));
+  const endDrag = () => {
+    setDragId(null);
+    setOver(null);
+  };
 
   // Interleave the editor's split handles between the columns of a block
   // that a range can split: one row, or two rows numbered by column (1 over
@@ -91,6 +116,11 @@ export function FrontPanel({
     const block = handleAfter.get(i + 1);
     if (block !== undefined) grid.push({ kind: "handle", block, after: lastNumber.get(i + 1)! });
   });
+  // What the place a split handle cuts after is called: its port, else the empty place.
+  const placeName = (n: number) => {
+    const c = panel.cells.find((x) => x.port.number === n);
+    return c ? portName(c.port, appliance.kind) : (holeAriaLabel?.(n) ?? t("panel.aria.holeUnnumbered"));
+  };
 
   // Fixed tracks between a floor and a ceiling: the grid grows up to the
   // ceiling, shrinks to the floor, and the wrapper scrolls past that.
@@ -135,8 +165,10 @@ export function FrontPanel({
         : state === "free" && "ring-1 ring-inset ring-foreground/15",
       selectedIds?.has(p.id) && "outline-2 outline-offset-2 outline-primary",
       dragId === p.id && "opacity-40",
-      overId === p.id && dragId !== p.id && "outline-2 outline-offset-2 outline-link"
+      over?.kind === "swap" && over.toId === p.id && "outline-2 outline-offset-2 outline-link"
     );
+    // Dropping here puts the port beside this one: a bar in the gap on that side.
+    const insertSide = over?.kind === "insert" && over.toId === p.id ? over.side : null;
     const marks = (
       <>
         {lg &&
@@ -147,12 +179,25 @@ export function FrontPanel({
             </>
           ) : p.role === "mgmt" ? (
             <span className="text-[8px] tracking-wide">MGMT</span>
+          ) : appliance.kind === "ap" && p.number === 0 ? (
+            <span>{t("panel.up")}</span>
+          ) : printedNumber(p) === null ? (
+            // #519: a port the device prints no number for shows its media,
+            // small like MGMT.
+            <span className="text-[8px] tracking-wide">{cellMark(p)}</span>
           ) : (
-            <span>{appliance.kind === "ap" && p.number === 0 ? t("panel.up") : p.number}</span>
+            <span>{cellMark(p)}</span>
           ))}
         {lg && p.poe && <span aria-hidden className="absolute right-0.5 top-0.5 h-1 w-1 rounded-full bg-warning" />}
         {p.bond_id && (
           <span aria-hidden className={cn("absolute inset-x-0 rounded-full bg-lag", lg ? "-bottom-[5px] h-0.5" : "-bottom-[3px] h-px")} />
+        )}
+        {insertSide && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 w-0.5 rounded-full bg-link"
+            style={{ [insertSide === "before" ? "left" : "right"]: -3 }}
+          />
         )}
       </>
     );
@@ -208,29 +253,27 @@ export function FrontPanel({
           "aria-label": label,
           "aria-pressed": !!selectedIds?.has(p.id),
           style: place(c),
-          ...(onMove && {
-            draggable: movable(p),
+          ...(onDrop && {
+            draggable: draggable(p),
             onDragStart: (e) => {
               e.dataTransfer.effectAllowed = "move";
               e.dataTransfer.setData("text/plain", p.id);
               setDragId(p.id);
             },
-            onDragEnd: () => {
-              setDragId(null);
-              setOverId(null);
-            },
+            onDragEnd: endDrag,
+            // The drop itself is the panel's (below), so the gaps take it too.
             onDragOver: (e) => {
-              if (!dragId || !droppable(p)) return;
-              e.preventDefault();
-              e.dataTransfer.dropEffect = "move";
-              if (overId !== p.id) setOverId(p.id);
-            },
-            onDragLeave: () => setOverId((o) => (o === p.id ? null : o)),
-            onDrop: (e) => {
-              e.preventDefault();
-              if (dragId && dragId !== p.id && droppable(p)) onMove(dragId, p.id);
-              setDragId(null);
-              setOverId(null);
+              if (!dragId) return;
+              if (p.id === dragId || !droppable(p)) return point(null);
+              const r = e.currentTarget.getBoundingClientRect();
+              const x = (e.clientX - r.left) / r.width;
+              point(
+                x < 1 / 3
+                  ? { kind: "insert", toId: p.id, side: "before" }
+                  : x > 2 / 3
+                    ? { kind: "insert", toId: p.id, side: "after" }
+                    : { kind: "swap", toId: p.id }
+              );
             },
           }),
           onClick: (e) => onSelect?.(p, e.shiftKey || e.metaKey || e.ctrlKey),
@@ -255,22 +298,26 @@ export function FrontPanel({
       lg ? "h-7 rounded-[6px] text-[10.5px]" : "h-3 rounded-[3px]"
     );
     if (!lg || !onSelectHole) return <span key={`hole-${h.number}`} aria-hidden className={cls} style={style} />;
+    const aria = holeAriaLabel?.(h.number) ?? t("panel.aria.holeUnnumbered");
+    const target = over?.kind === "hole" && over.place === h.number;
     return (
       <button
         key={`hole-${h.number}`}
         type="button"
-        aria-label={t("panel.aria.hole", { n: h.number })}
+        aria-label={aria}
         aria-pressed={selectedHole === h.number}
-        title={t("panel.aria.hole", { n: h.number })}
+        title={aria}
         onClick={() => onSelectHole(h.number)}
+        onDragOver={onDrop ? () => dragId && point({ kind: "hole", place: h.number }) : undefined}
         className={cn(
           cls,
           "cursor-pointer hover:border-foreground/30 focus-visible:outline-2 focus-visible:outline-primary",
-          selectedHole === h.number && "outline-2 outline-offset-2 outline-primary"
+          selectedHole === h.number && "outline-2 outline-offset-2 outline-primary",
+          target && "border-solid border-link outline-2 outline-offset-2 outline-link"
         )}
         style={style}
       >
-        {h.number}
+        {holeLabel?.(h.number) ?? ""}
       </button>
     );
   };
@@ -289,6 +336,23 @@ export function FrontPanel({
           lg ? "w-full min-w-min gap-x-1 gap-y-2 rounded-2xl p-3 pb-4" : "gap-[2px] rounded-[9px] p-1.5"
         )}
         style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${panel.rows}, auto)`, justifyContent: "start" }}
+        {...(onDrop && {
+          // The panel takes every drop, so a gap between cells keeps the
+          // last target the pointer showed.
+          onDragOver: (e: DragEvent<HTMLDivElement>) => {
+            if (!dragId) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+          },
+          onDragLeave: (e: DragEvent<HTMLDivElement>) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
+          },
+          onDrop: (e: DragEvent<HTMLDivElement>) => {
+            e.preventDefault();
+            if (dragId && over && (over.kind === "hole" || over.toId !== dragId)) onDrop(dragId, over);
+            endDrag();
+          },
+        })}
       >
         {panel.cells.map(cell)}
         {panel.holes.map(hole)}
@@ -297,9 +361,10 @@ export function FrontPanel({
             <button
               key={`h${i}`}
               type="button"
-              aria-label={t("panel.splitAfter", { n: g.after })}
-              title={t("panel.gapAfter", { n: g.after })}
+              aria-label={t("panel.splitAfter", { name: placeName(g.after) })}
+              title={t("panel.gapAfter", { name: placeName(g.after) })}
               onClick={() => onSplit?.(g.block, g.after)}
+              onDragOver={() => dragId && point(null)}
               className="group relative flex items-center justify-center rounded-[4px] text-transparent hover:bg-primary/15 hover:text-link focus-visible:bg-primary/15 focus-visible:text-link focus-visible:outline-none"
               style={{ gridColumn: i + 1, gridRow: `1 / span ${panel.rows}` }}
             >

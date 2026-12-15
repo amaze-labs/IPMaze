@@ -210,12 +210,26 @@ def _default_port(
     return AppliancePort(
         appliance_id=appliance.id,
         number=number,
+        printed_number=number,
         speed=d.speed if d else None,
         media=d.media if d else None,
         poe=bool(d.poe) if (d and d.poe is not None) else False,
         tenant_id=ctx.tenant_id,
         **owner_fields(ctx),
     )
+
+
+def printed_number_taken(
+    session: Session, appliance_id: UUID, printed: int, exclude_port_id: UUID | None = None
+) -> bool:
+    """Whether another port of the appliance already prints `printed` (#519)."""
+    q = select(AppliancePort.id).where(
+        AppliancePort.appliance_id == appliance_id,
+        AppliancePort.printed_number == printed,
+    )
+    if exclude_port_id is not None:
+        q = q.where(AppliancePort.id != exclude_port_id)
+    return session.exec(q).first() is not None
 
 
 def _delete_port(
@@ -527,8 +541,18 @@ def create_port(
     if existing is not None:
         raise api_error("port_number_taken", number=payload.number)
 
+    # #519: a caller that only knows `number` gets it printed, unless another
+    # port already prints it — never a 409 for a field it didn't send.
+    values = payload.model_dump()
+    if "printed_number" not in payload.model_fields_set:
+        values["printed_number"] = (
+            None if printed_number_taken(session, a.id, payload.number) else payload.number
+        )
+    elif payload.printed_number is not None and printed_number_taken(session, a.id, payload.printed_number):
+        raise api_error("port_printed_number_taken", printed_number=payload.printed_number)
+
     port = AppliancePort(
-        **payload.model_dump(),
+        **values,
         appliance_id=a.id,
         tenant_id=ctx.tenant_id,
         **owner_fields(ctx),
@@ -557,11 +581,13 @@ def update_port(
 
     data = payload.model_dump(exclude_unset=True)
     _assert_wan_allowed(a, data.get("role", port.role))
-    # The intrinsic uplink keeps its identity (number 0, role uplink); speed,
-    # media, PoE and label stay editable like on any port.
+    # The intrinsic uplink keeps its identity (number 0, role uplink, no
+    # printed number: it is named "Uplink", #519); speed, media, PoE and
+    # label stay editable like on any port.
     if _is_intrinsic_uplink(a, port) and (
         data.get("number", port.number) != port.number
         or data.get("role", port.role) != "uplink"
+        or data.get("printed_number") is not None
     ):
         raise api_error("ap_uplink_fixed")
     if (
@@ -598,6 +624,16 @@ def update_port(
         ).first()
         if clash is not None:
             raise api_error("port_number_taken", number=data["number"])
+        # #519: a script renumbering "port 5" to 7 still sees "Port 7", as
+        # long as the two never parted.
+        if "printed_number" not in data and port.printed_number == port.number:
+            data["printed_number"] = data["number"]
+    if (
+        data.get("printed_number") is not None
+        and data["printed_number"] != port.printed_number
+        and printed_number_taken(session, a.id, data["printed_number"], exclude_port_id=port.id)
+    ):
+        raise api_error("port_printed_number_taken", printed_number=data["printed_number"])
 
     for key, value in data.items():
         setattr(port, key, value)
@@ -762,6 +798,32 @@ def update_panel(
             if not (a.kind == "ap" and n == AP_UPLINK_PORT_NUMBER)
         )
 
+    # Printed numbers (#519), all decided before the first write: by final
+    # place, the surviving ports keep theirs, the created ones print their
+    # place when nobody else does, then the listed places override.
+    deleted_ids = {p.id for p in to_delete}
+    survivors_by_place = {final[p.id]: p for p in ports if p.id not in deleted_ids}
+    printed: dict[int, Optional[int]] = {n: p.printed_number for n, p in survivors_by_place.items()}
+    listed = {e.number: e.printed_number for e in payload.printed_numbers}
+    for n, value in listed.items():
+        port = survivors_by_place.get(n)
+        if port is not None and _is_intrinsic_uplink(a, port):
+            raise api_error("ap_uplink_fixed")
+        if port is None and n not in to_create:
+            raise api_error("panel_printed_place_empty", number=n)
+    kept = {v for n, v in printed.items() if n not in listed and v is not None}
+    for n in to_create:
+        printed[n] = listed[n] if n in listed else (None if n in kept or n in listed.values() else n)
+    for n, value in listed.items():
+        printed[n] = value
+    seen_printed: set[int] = set()
+    for value in printed.values():
+        if value is None:
+            continue
+        if value in seen_printed:
+            raise api_error("port_printed_number_taken", printed_number=value)
+        seen_printed.add(value)
+
     for port in to_delete:
         _delete_port(session, a, port)
     # Deletes first: a cascade must not meet a row this save just added.
@@ -776,12 +838,25 @@ def update_panel(
         p.number = final[p.id]
         session.add(p)
     session.flush()
+    # Printed numbers in two steps too: a renumbering (1, 2, 3 → 2, 3, 1)
+    # never meets the unique (appliance, printed_number) halfway.
+    changing = [p for p in survivors_by_place.values() if printed[final[p.id]] != p.printed_number]
+    for p in changing:
+        p.printed_number = None
+        session.add(p)
+    session.flush()
+    for p in changing:
+        p.printed_number = printed[final[p.id]]
+        session.add(p)
+    session.flush()
     for n in to_create:
         defaults = next(
             (r for r in payload.range_defaults if r.first <= n <= r.last),
             payload.port_defaults,
         )
-        session.add(_default_port(a, n, defaults, ctx))
+        port = _default_port(a, n, defaults, ctx)
+        port.printed_number = printed[n]
+        session.add(port)
 
     a.panel_layout = layout.model_dump() if layout is not None else None
     session.add(a)

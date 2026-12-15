@@ -45,7 +45,7 @@ import { Timestamps } from "@/components/common/Timestamps";
 import { UplinksSection } from "@/components/common/UplinksSection";
 import { Button } from "@/components/ui/Button";
 import { numberRanges, onLine, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort } from "@/lib/appliances";
-import { portName } from "@/lib/ports";
+import { portName, portTag, printedNumber } from "@/lib/ports";
 import { byUplinkRole, uplinkKind } from "@/lib/uplinks";
 import { locale } from "@/i18n";
 import { usePageTitle } from "@/lib/pageTitle";
@@ -247,7 +247,11 @@ export function ApplianceDetailsPage() {
   const toAppliances = cabledPorts.filter((p) => p.peer!.kind === "appliance");
   // WAN ports on their recorded Internet line (#522): in use, never free.
   const lines = a.ports.filter(onLine);
-  const free = a.ports.filter((p) => !portInUse(p)).map((p) => p.number);
+  // By the printed numbers (#519); a port with none is named ("SFP+ 2").
+  const freePorts = a.ports.filter((p) => !portInUse(p));
+  const freeNumbers = freePorts.map(printedNumber).filter((n): n is number => n !== null);
+  const freeNamed = freePorts.filter((p) => printedNumber(p) === null).map((p) => portTag(p));
+  const free = [...(freeNumbers.length ? [numberRanges(freeNumbers)] : []), ...freeNamed];
   const uplinks = a.ports
     .filter((p) => p.uplink)
     .map((p) => ({
@@ -258,6 +262,8 @@ export function ApplianceDetailsPage() {
       port_number: p.number,
       port_label: p.label ?? null,
       port_media: p.media ?? null,
+      printed_number: printedNumber(p),
+      unnumbered_index: p.unnumbered_index ?? null,
       reported: null,
     }))
     .sort((x, y) => byUplinkRole(x, y) || x.port_number - y.port_number);
@@ -462,7 +468,7 @@ export function ApplianceDetailsPage() {
                     <Trans
                       t={t}
                       i18nKey="detail.free"
-                      values={{ ranges: numberRanges(free) }}
+                      values={{ ranges: free.join(", ") }}
                       components={{ mono: <span className="font-mono text-default-600" /> }}
                     />
                   </p>

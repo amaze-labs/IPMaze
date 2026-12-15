@@ -1,18 +1,20 @@
 {
   "port": {
     "name": "Porta {{n}}",
-    "nameInline": "porta {{n}}"
+    "nameInline": "porta {{n}}",
+    "mediaIndexed": "{{media}} {{n}}",
+    "unnumbered": "Porta senza numero",
+    "unnumberedInline": "porta senza numero",
+    "unnumberedIndexed": "Porta senza numero {{n}}",
+    "unnumberedIndexedInline": "porta senza numero {{n}}"
   },
   "layout": {
     "problem": {
       "empty": "Aggiungi almeno un blocco, o ripristina il disegno predefinito.",
-      "whole": "Blocco {{n}}: le porte devono essere numeri interi.",
       "range": "Blocco {{n}}: le porte vanno da 0 a 65535.",
-      "reversed": "Blocco {{n}}: la prima porta viene dopo l'ultima.",
-      "overlap": "I blocchi {{a}} e {{b}} coprono la stessa porta.",
       "max": "Un pannello frontale ha al massimo {{max}} porte.",
       "allHoles": "Il blocco {{n}} è solo posti vuoti: rimuovi il blocco.",
-      "movedOut": "La porta {{n}} è stata spostata fuori da ogni blocco."
+      "printedTwice": "Il numero {{n}} è usato da due porte."
     },
     "presets": {
       "default": {
@@ -45,11 +47,11 @@
     "title": "Layout del pannello frontale",
     "noPortsYet": "ancora nessuna porta",
     "preview": "Anteprima",
-    "emptyPreview": "Ancora nessuna porta. Scegli quante e da dove partire qui sotto, oppure aggiungi un blocco: il suo intervallo diventa le porte.",
+    "emptyPreview": "Ancora nessuna porta. Scegli quante e da dove partire qui sotto, oppure aggiungi un blocco.",
     "scroll": "scorri →",
-    "deletedOnSave": "Rimosse o fuori da ogni blocco, eliminate al salvataggio: <mono>{{ranges}}</mono>.",
+    "deletedOnSave": "Rimosse o fuori da ogni blocco, eliminate al salvataggio: <mono>{{names}}</mono>.",
     "dashedNew": "Le porte tratteggiate sono nuove: vengono create al salvataggio.",
-    "editHint": "Clicca una porta per spostarla o rimuoverla, oppure trascinala su un'altra.",
+    "editHint": "Clicca una porta per spostarla o rimuoverla. Trascinala su un'altra per scambiarle, oppure di fianco a una per metterla lì.",
     "splitHint": "Punta tra due colonne e clicca + per iniziare lì un nuovo blocco.",
     "startFrom": "Parti da",
     "clientPorts": "Porte client",
@@ -58,8 +60,17 @@
     "blocks": "Blocchi, da sinistra a destra",
     "addBlock": "Aggiungi blocco",
     "block": {
-      "first": "Prima porta del blocco {{n}}",
-      "last": "Ultima porta del blocco {{n}}",
+      "count": "Porte del blocco {{n}}",
+      "portsUnit_one": "porta",
+      "portsUnit_other": "porte",
+      "empty_one": "· {{count}} vuota",
+      "empty_other": "· {{count}} vuote",
+      "numbersCaption": "Numeri",
+      "numbers": "Numeri del blocco {{n}}",
+      "numbersFrom": "Da",
+      "numbersNone": "Nessuno",
+      "numbersCustom": "Personalizzati",
+      "numbersStart": "Primo numero del blocco {{n}}",
       "rows": "File del blocco {{n}}",
       "oneRow": "1 fila",
       "twoRows": "2 file",
@@ -74,19 +85,21 @@
       "gapAfter": "Stacco dopo",
       "remove": "Rimuovi il blocco {{n}}",
       "newRanges": "Nuove <mono>{{ranges}}</mono>",
+      "newCount_one": "{{count}} nuova",
+      "newCount_other": "{{count}} nuove",
       "newSpeed": "Velocità delle nuove porte del blocco {{n}}",
       "newMedia": "Media delle nuove porte del blocco {{n}}",
       "newPoe": "PoE delle nuove porte del blocco {{n}}"
     },
     "noBlock": "Nessun blocco: aggiungine uno, o parti da un preset.",
-    "help": "Gli intervalli sono le porte dell'apparato: ogni numero dentro un blocco diventa una porta al salvataggio, con la velocità, il media e il PoE impostati su quel blocco; una porta fuori da ogni blocco viene eliminata. Ogni porta resta modificabile in seguito, dal suo inspector. Una porta di gestione (ruolo MGMT) ha un blocco tutto suo, una fila, al centro.",
+    "help": "I blocchi sono gruppi di porte affiancate, da sinistra a destra. Il conteggio aggiunge o toglie porte al salvataggio; i Numeri sono quelli stampati sull'apparato, e quello di una singola porta si corregge da Modifica porta.",
     "reset": "Ripristina<wide> predefinito</wide>",
     "save": "Salva layout",
     "confirm": {
       "title_one": "Eliminare {{count}} porta?",
       "title_many": "Eliminare {{count}} porte?",
       "title_other": "Eliminare {{count}} porte?",
-      "body": "Rimosse o fuori da ogni blocco, quindi questo salvataggio elimina <mono>{{ranges}}</mono>.",
+      "body": "Rimosse o fuori da ogni blocco, quindi questo salvataggio elimina <mono>{{names}}</mono>.",
       "ok": "Salva ed elimina"
     },
     "selection": {
@@ -94,7 +107,9 @@
       "right": "Sposta a destra",
       "remove": "Rimuovi porta",
       "restore": "Ripristina porta",
+      "removePlace": "Rimuovi posto",
       "hole": "Posto vuoto {{n}}",
+      "holeUnnumbered": "Posto vuoto",
       "cantRemove": "Non si può rimuovere: {{why}}.",
       "cabled": "è cablata",
       "bonded": "è in un bond",
@@ -135,11 +150,12 @@
       "connectedAddr": "{{spec}}: collegata a {{peer}}, {{addr}}",
       "free": "{{spec}}: libera",
       "line": "{{spec}}: linea Internet, {{line}}",
-      "hole": "Posto vuoto {{n}}"
+      "hole": "Posto vuoto {{n}}",
+      "holeUnnumbered": "Posto vuoto"
     },
     "noPorts": "Nessuna porta registrata.",
-    "splitAfter": "Dividi il blocco dopo la porta {{n}}",
-    "gapAfter": "Stacco dopo la porta {{n}}"
+    "splitAfter": "Dividi il blocco dopo {{name}}",
+    "gapAfter": "Stacco dopo {{name}}"
   },
   "legend": {
     "toHost": "verso un host",
@@ -222,9 +238,11 @@
   },
   "portForm": {
     "max120": "Massimo 120 caratteri",
-    "number": "Numero di porta",
+    "number": "Numero",
     "numberIntrinsic": "Integrata nell'access point.",
-    "numberLayout": "Definito dal layout del pannello frontale.",
+    "numberHint": "Come stampato sull'apparato. Lascialo vuoto se la porta non ne ha.",
+    "numberTaken": "Un'altra porta di questo apparato ha già il numero {{n}}",
+    "numberInvalid": "Un numero intero da 0 a 65535.",
     "optional": "(facoltativo)",
     "speed": "Velocità",
     "poeCopperOnly": "PoE · solo rame",

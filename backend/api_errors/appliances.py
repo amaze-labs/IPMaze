@@ -23,6 +23,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     ),
     "port_zero_reserved": (422, "Port 0 is reserved for an access point's intrinsic uplink"),
     "port_number_taken": (409, "Port number {number} already exists on this appliance"),
+    "port_printed_number_taken": (409, "Another port of this appliance is already number {printed_number}"),
+    "panel_printed_place_empty": (422, "No port ends up on place {number}"),
     "panel_port_numbers_collide": (422, "Two ports would end up on number {number}"),
     "panel_port_move_outside_layout": (422, "Port number {number} is in no block of the layout"),
     "panel_hole_port_connected": (409, "Port {number} is connected (a cable, a bond or an uplink): disconnect it before removing it"),

@@ -42,6 +42,7 @@ from models import (
 )
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
+from routers._port_name import unnumbered_indexes
 from routers._scope import scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -73,6 +74,11 @@ class PortPeer(BaseModel):
     port_number: Optional[int]
     port_label: Optional[str]
     port_role: Optional[str]
+    # What the far port's name needs (#519): its printed number, else its
+    # media and its rank among the unnumbered ports of that media.
+    port_printed_number: Optional[int]
+    port_media: Optional[str]
+    port_unnumbered_index: Optional[int]
     host_id: Optional[UUID]
     hostname: Optional[str]
     host_kind: Optional[str]
@@ -93,6 +99,10 @@ class OverviewPort(BaseModel):
     id: UUID
     appliance_id: UUID
     number: int
+    # #519: the number on the device (null = none), and the rank that names
+    # an unnumbered port among those of its media ("SFP+ 2").
+    printed_number: Optional[int]
+    unnumbered_index: Optional[int]
     label: Optional[str]
     speed: Optional[str]
     media: Optional[str]
@@ -184,6 +194,7 @@ def read_appliances_overview(
         for p in session.exec(scope_list(select(AppliancePort), AppliancePort, ctx)).all()
         if p.appliance_id in appliances
     }
+    rank = unnumbered_indexes(ports.values(), {a.id: a.kind for a in appliances.values()})
     uplink_of = {
         u.port_id: UplinkRead.model_validate(u, from_attributes=True)
         for u in session.exec(scope_list(select(Uplink), Uplink, ctx)).all()
@@ -292,6 +303,9 @@ def read_appliances_overview(
                     "port_number": fp.number,
                     "port_label": fp.label,
                     "port_role": fp.role,
+                    "port_printed_number": fp.printed_number,
+                    "port_media": fp.media,
+                    "port_unnumbered_index": rank.get(fp.id),
                 }
             )
         if kind == "iface" and far in ifaces and ifaces[far].host_id in hosts:
@@ -357,6 +371,8 @@ def read_appliances_overview(
                         id=p.id,
                         appliance_id=p.appliance_id,
                         number=p.number,
+                        printed_number=p.printed_number,
+                        unnumbered_index=rank.get(p.id),
                         label=p.label,
                         speed=p.speed,
                         media=p.media,

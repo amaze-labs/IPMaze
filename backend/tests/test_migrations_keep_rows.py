@@ -263,3 +263,35 @@ def test_downgrade_drops_a_bond_whose_device_is_on_a_mesh(tmp_path):
     con.close()
     assert bonds == 0
     assert members == [("eth0", None, None), ("eth1", None, None)]
+
+
+def test_printed_number_copies_the_number(tmp_path):
+    """#519: every port prints its number after the upgrade, so no panel
+    changes, except an access point's intrinsic uplink, which has none.
+    A switch's port 0 is an ordinary port (#135) and prints 0."""
+    db = tmp_path / "populated.db"
+    _alembic(db, "upgrade", "ae471d3c4e07")  # the revision before #519
+
+    con = sqlite3.connect(db)
+    user, site, sw, ap = (uuid.uuid4().hex for _ in range(4))
+    _insert(con, "user", id=user, username="migration-probe")
+    _insert(con, "site", id=site, name="A", user_id=user, latitude=0.0, longitude=0.0)
+    _insert(con, "network_appliance", id=sw, site_id=site, user_id=user, name="sw-probe", kind="switch")
+    _insert(con, "network_appliance", id=ap, site_id=site, user_id=user, name="ap-probe", kind="ap")
+    ports = {}
+    for appliance, number, role in ((sw, 0, "access"), (sw, 1, "access"), (sw, 5, "access"), (ap, 0, "uplink"), (ap, 1, "access")):
+        pid = uuid.uuid4().hex
+        ports[pid] = (appliance, number)
+        _insert(con, "appliance_port", id=pid, appliance_id=appliance, user_id=user, number=number, role=role, poe=0)
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+
+    con = sqlite3.connect(db)
+    printed = {
+        (ports[pid][0], ports[pid][1]): value
+        for pid, value in con.execute("SELECT id, printed_number FROM appliance_port")
+    }
+    con.close()
+    assert printed == {(sw, 0): 0, (sw, 1): 1, (sw, 5): 5, (ap, 0): None, (ap, 1): 1}

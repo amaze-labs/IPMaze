@@ -88,7 +88,11 @@ export async function deleteAppliance(id: string): Promise<void> {
 // ---- Ports (nested) --------------------------------------------------
 
 export interface AppliancePortInput {
+  /** The place on the front panel (#519). */
   number: number;
+  /** The number printed on the device; null = none. Omitted on create: the
+   *  place, when no other port prints it. */
+  printed_number?: number | null;
   label?: string | null;
   speed?: PortSpeed | null;
   media?: PortMedia | null;

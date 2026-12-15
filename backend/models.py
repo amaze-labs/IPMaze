@@ -2867,7 +2867,24 @@ PortRole = Annotated[str, _one_of(ALLOWED_PORT_ROLES, "port_role_invalid")]
 class AppliancePortBase(SQLModel):
     # 0 is the intrinsic AP uplink (see AP_UPLINK_PORT_NUMBER); the router
     # refuses to create it by hand.
-    number: int = Field(ge=0, le=65535)
+    number: int = Field(
+        ge=0, le=65535,
+        description=(
+            "The port's place on the front panel, left to right as the layout's blocks "
+            "lay it out (0 = an access point's intrinsic uplink). Not the number printed "
+            "on the device: see `printed_number`."
+        ),
+    )
+    # #519: what the device prints next to the socket, apart from its place.
+    # NULL = none (an SFP+ or a USB port a router doesn't count).
+    printed_number: Optional[int] = Field(
+        default=None, ge=0, le=65535,
+        description=(
+            "The number printed next to the socket on the device; null = none. Unique per "
+            "appliance among numbered ports. Not the place: see `number`. Omitted on create, "
+            "it is `number` when no other port of the appliance prints it, else none."
+        ),
+    )
     label: Optional[str] = Field(default=None, max_length=NAME_MAX)
     speed: Optional[PortSpeed] = Field(default=None, max_length=10)
     media: Optional[PortMedia] = Field(default=None, max_length=10)
@@ -2880,6 +2897,11 @@ class AppliancePort(AppliancePortBase, table=True):
     __table_args__ = (
         UniqueConstraint(
             "appliance_id", "number", name="uq_port_appliance_number"
+        ),
+        # NULLs never collide (SQLite and PostgreSQL alike): only numbered
+        # ports are unique (#519).
+        UniqueConstraint(
+            "appliance_id", "printed_number", name="uq_port_appliance_printed_number"
         ),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -2936,6 +2958,9 @@ class AppliancePortUpdate(RefusesNull, SQLModel):
     # The create's bounds (#431): a number outside them was stored, and the
     # appliance could no longer be read (AppliancePortRead refused it).
     number: Optional[int] = Field(default=None, ge=0, le=65535)
+    # Null = no printed number (#519). A `number` change without it carries
+    # the printed number along while the two were equal.
+    printed_number: Optional[int] = Field(default=None, ge=0, le=65535)
     label: Optional[str] = Field(default=None, max_length=NAME_MAX)
     speed: Optional[PortSpeed] = Field(default=None, max_length=10)
     media: Optional[PortMedia] = Field(default=None, max_length=10)
@@ -3347,6 +3372,14 @@ class PanelPortNumber(BaseModel):
     number: int = Field(ge=0, le=65535)
 
 
+class PanelPrintedNumber(BaseModel):
+    """One entry of the panel save's `printed_numbers` (#519): the number the
+    port at a FINAL place prints (null = none). Keyed by place, so it names
+    the ports this save creates as well as the existing ones."""
+    number: int = Field(ge=0, le=65535)
+    printed_number: Optional[int] = Field(ge=0, le=65535)
+
+
 class AppliancePanelUpdate(BaseModel):
     """PUT /api/appliances/{id}/panel (#177): the layout is where ports come
     from. Saving stores the layout AND makes the ports match it, in one
@@ -3364,13 +3397,19 @@ class AppliancePanelUpdate(BaseModel):
 
     `port_numbers` (#512) renumbers existing ports first: the layout's
     creates and deletes then go by the FINAL numbers. A block's `holes`
-    (#511) delete the port there, unless it is connected (409)."""
+    (#511) delete the port there, unless it is connected (409).
+
+    `printed_numbers` (#519) sets what the port at each listed final place
+    prints, last. An unlisted port keeps its printed number; an unlisted
+    port this save creates prints its place when no other port does, else
+    nothing. Two ports on one printed number is a 409."""
     panel_layout: Optional[PanelLayout]
     port_defaults: Optional[AppliancePortDefaults] = None
     range_defaults: List[AppliancePortRangeDefaults] = Field(
         default=[], max_length=PANEL_BLOCKS_MAX
     )
     port_numbers: List[PanelPortNumber] = Field(default=[], max_length=PANEL_PORTS_MAX)
+    printed_numbers: List[PanelPrintedNumber] = Field(default=[], max_length=PANEL_PORTS_MAX)
 
     @model_validator(mode="after")
     def _ranges_disjoint(self):
@@ -3380,6 +3419,11 @@ class AppliancePanelUpdate(BaseModel):
                 raise invalid("port_ranges_overlap")
         if len({m.port_id for m in self.port_numbers}) != len(self.port_numbers):
             raise invalid("panel_port_moved_twice")
+        seen: set[int] = set()
+        for entry in self.printed_numbers:
+            if entry.number in seen:
+                raise invalid("panel_printed_place_twice", number=entry.number)
+            seen.add(entry.number)
         return self
 
 

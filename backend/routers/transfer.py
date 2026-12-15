@@ -428,11 +428,21 @@ class AppliancePortIn(BaseModel):
     ref: str = Field(alias="_ref")
     appliance_ref: str
     number: int
+    # #519: absent (a document from before it) = the number, as the upgrade
+    # did — `printed_or_number` resolves it; an explicit null stays none.
+    printed_number: Optional[int] = Field(default=None, ge=0, le=65535)
     label: Optional[str] = None
     speed: Optional[Annotated[str, enum_of(_m.ALLOWED_PORT_SPEEDS)]] = None
     media: Optional[Annotated[str, enum_of(_m.ALLOWED_PORT_MEDIA)]] = None
     poe: bool = False
     role: Annotated[str, enum_of(ALLOWED_PORT_ROLES)] = "access"
+
+    def printed_or_number(self, appliance_kind: Optional[str]) -> Optional[int]:
+        if "printed_number" in self.model_fields_set:
+            return self.printed_number
+        if appliance_kind == "ap" and self.number == AP_UPLINK_PORT_NUMBER and self.role == "uplink":
+            return None
+        return self.number
 
 
 class UplinkIn(BaseModel):
@@ -922,6 +932,7 @@ def export_all(
                 "_ref": port_ref[p.id],
                 "appliance_ref": appliance_ref.get(p.appliance_id),
                 "number": p.number,
+                "printed_number": p.printed_number,
                 "label": p.label,
                 "speed": p.speed,
                 "media": p.media,
@@ -1743,7 +1754,18 @@ def import_all(
             raise api_error("import_wifi_on_non_ap", **_row("appliance", a.name))
 
     appliance_kind_by_ref = {a.ref: a.kind for a in payload.appliances}
+    printed_seen: set[tuple[str, int]] = set()
     for p in payload.appliance_ports:
+        # Unique per appliance, as the API (#519), on the resolved value.
+        printed = p.printed_or_number(appliance_kind_by_ref.get(p.appliance_ref))
+        if printed is not None:
+            if (p.appliance_ref, printed) in printed_seen:
+                raise api_error(
+                    "import_port_printed_number_duplicate",
+                    **_row("appliance_port", p.ref),
+                    printed_number=printed,
+                )
+            printed_seen.add((p.appliance_ref, printed))
         if p.appliance_ref not in appliance_refs:
             raise api_error(
                 "import_appliance_ref_not_found",
@@ -2336,6 +2358,7 @@ def import_all(
             **owner,
             appliance_id=appliance_uuid[p.appliance_ref],
             number=p.number,
+            printed_number=p.printed_or_number(appliance_kind_by_ref.get(p.appliance_ref)),
             label=p.label,
             speed=p.speed,
             media=p.media,

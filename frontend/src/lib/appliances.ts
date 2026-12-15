@@ -1,5 +1,5 @@
 import type { ApplianceOverview, OverviewPort, PortPeer } from "@/api/schemas";
-import { cabledPortName, portName } from "@/lib/ports";
+import { cabledPortName, isIntrinsicUplink, portName, printedNumber } from "@/lib/ports";
 
 /** A port with no media recorded is drawn as copper: it is what most are. */
 export const isCopper = (p: Pick<OverviewPort, "media">) => p.media == null || p.media === "RJ45";
@@ -33,7 +33,9 @@ export const peerAddressText = (a: PeerAddress | null) => (a?.kind === "static" 
 /** "Port 5 · RJ45 · 1G · PoE" — what the port itself is (its name first,
  *  when it has one). */
 export function portSpec(a: Pick<ApplianceOverview, "kind">, p: OverviewPort): string {
-  return [portName(p, a.kind), p.media, p.speed, p.poe && "PoE", p.role === "wan" && "WAN", p.role === "mgmt" && "MGMT"]
+  // An unnumbered port is already called by its media ("SFP+ 2", #519).
+  const namedByMedia = !p.label && !isIntrinsicUplink(p, a.kind) && printedNumber(p) === null;
+  return [portName(p, a.kind), !namedByMedia && p.media, p.speed, p.poe && "PoE", p.role === "wan" && "WAN", p.role === "mgmt" && "MGMT"]
     .filter(Boolean)
     .join(" · ");
 }

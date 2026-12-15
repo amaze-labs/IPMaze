@@ -92,7 +92,7 @@ import { BondFormModal } from "@/components/bonds/BondFormModal";
 import { ConnectBondModal } from "@/components/bonds/ConnectBondModal";
 import { ConnectInterfaceModal } from "@/components/bonds/ConnectInterfaceModal";
 import { invalidateWiring } from "@/components/bonds/wiring";
-import { portName } from "@/lib/ports";
+import { portName, rankUnnumbered } from "@/lib/ports";
 import {
   ConnectionPreview,
   PreviewBond,
@@ -737,7 +737,7 @@ export function HostFormModal({
     }
   >();
   for (const a of appliances) {
-    for (const p of a.ports) {
+    for (const p of rankUnnumbered(a.ports, a.kind)) {
       portInfo.set(p.id, {
         portName: portName(p, a.kind),
         applianceName: a.name,

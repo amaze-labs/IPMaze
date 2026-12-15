@@ -1,18 +1,20 @@
 {
   "port": {
     "name": "Port {{n}}",
-    "nameInline": "port {{n}}"
+    "nameInline": "port {{n}}",
+    "mediaIndexed": "{{media}} {{n}}",
+    "unnumbered": "Unnumbered port",
+    "unnumberedInline": "unnumbered port",
+    "unnumberedIndexed": "Unnumbered port {{n}}",
+    "unnumberedIndexedInline": "unnumbered port {{n}}"
   },
   "layout": {
     "problem": {
       "empty": "Add at least one block, or reset to the default drawing.",
-      "whole": "Block {{n}}: ports must be whole numbers.",
       "range": "Block {{n}}: ports go from 0 to 65535.",
-      "reversed": "Block {{n}}: the first port is after the last.",
-      "overlap": "Blocks {{a}} and {{b}} cover the same port.",
       "max": "A front panel holds at most {{max}} ports.",
       "allHoles": "Block {{n}} is only empty places: remove the block instead.",
-      "movedOut": "Port {{n}} was moved outside every block."
+      "printedTwice": "Number {{n}} is used by two ports."
     },
     "presets": {
       "default": {
@@ -45,11 +47,11 @@
     "title": "Front panel layout",
     "noPortsYet": "no ports yet",
     "preview": "Preview",
-    "emptyPreview": "No ports yet. Pick how many and a starting point below, or add a block: its range becomes the ports.",
+    "emptyPreview": "No ports yet. Pick how many and a starting point below, or add a block.",
     "scroll": "scroll →",
-    "deletedOnSave": "Removed, or in no block, deleted on save: <mono>{{ranges}}</mono>.",
+    "deletedOnSave": "Removed, or in no block, deleted on save: <mono>{{names}}</mono>.",
     "dashedNew": "Dashed ports are new: they are created on save.",
-    "editHint": "Click a port to move or remove it, or drag it onto another.",
+    "editHint": "Click a port to move or remove it. Drag it onto another to swap them, or to the side of one to put it there.",
     "splitHint": "Point between two columns and click + to start a new block there.",
     "startFrom": "Start from",
     "clientPorts": "Client ports",
@@ -58,8 +60,17 @@
     "blocks": "Blocks, left to right",
     "addBlock": "Add block",
     "block": {
-      "first": "Block {{n}} first port",
-      "last": "Block {{n}} last port",
+      "count": "Block {{n}} ports",
+      "portsUnit_one": "port",
+      "portsUnit_other": "ports",
+      "empty_one": "· {{count}} empty",
+      "empty_other": "· {{count}} empty",
+      "numbersCaption": "Numbers",
+      "numbers": "Block {{n}} numbers",
+      "numbersFrom": "From",
+      "numbersNone": "None",
+      "numbersCustom": "Custom",
+      "numbersStart": "Block {{n}} first number",
       "rows": "Block {{n}} rows",
       "oneRow": "1 row",
       "twoRows": "2 rows",
@@ -74,18 +85,20 @@
       "gapAfter": "Gap after",
       "remove": "Remove block {{n}}",
       "newRanges": "New <mono>{{ranges}}</mono>",
+      "newCount_one": "{{count}} new",
+      "newCount_other": "{{count}} new",
       "newSpeed": "Block {{n}} new ports' speed",
       "newMedia": "Block {{n}} new ports' media",
       "newPoe": "Block {{n}} new ports' PoE"
     },
     "noBlock": "No block: add one, or start from a preset.",
-    "help": "The ranges are the appliance's ports: a number inside a block gets a port on save, with the speed, media and PoE set on that block; a port outside every block is deleted. Each port stays editable afterwards, from its inspector. A management port (role MGMT) gets a block of its own, one row, in the middle.",
+    "help": "Blocks are groups of ports side by side, left to right. The count adds or removes ports on save; Numbers are the ones printed on the device, and a port's own can be corrected from Edit port.",
     "reset": "Reset<wide> to default</wide>",
     "save": "Save layout",
     "confirm": {
       "title_one": "Delete {{count}} port?",
       "title_other": "Delete {{count}} ports?",
-      "body": "Removed, or outside every block, so this save deletes <mono>{{ranges}}</mono>.",
+      "body": "Removed, or outside every block, so this save deletes <mono>{{names}}</mono>.",
       "ok": "Save and delete"
     },
     "selection": {
@@ -93,7 +106,9 @@
       "right": "Move right",
       "remove": "Remove port",
       "restore": "Restore port",
+      "removePlace": "Remove place",
       "hole": "Empty place {{n}}",
+      "holeUnnumbered": "Empty place",
       "cantRemove": "Can't be removed: {{why}}.",
       "cabled": "it is cabled",
       "bonded": "it is in a bond",
@@ -134,11 +149,12 @@
       "connectedAddr": "{{spec}}: connected to {{peer}}, {{addr}}",
       "free": "{{spec}}: free",
       "line": "{{spec}}: Internet line, {{line}}",
-      "hole": "Empty place {{n}}"
+      "hole": "Empty place {{n}}",
+      "holeUnnumbered": "Empty place"
     },
     "noPorts": "No ports recorded.",
-    "splitAfter": "Split the block after port {{n}}",
-    "gapAfter": "Gap after port {{n}}"
+    "splitAfter": "Split the block after {{name}}",
+    "gapAfter": "Gap after {{name}}"
   },
   "legend": {
     "toHost": "to a host",
@@ -217,9 +233,11 @@
   },
   "portForm": {
     "max120": "Max 120 characters",
-    "number": "Port number",
+    "number": "Number",
     "numberIntrinsic": "Built into the access point.",
-    "numberLayout": "Set by the front-panel layout.",
+    "numberHint": "As printed on the device. Leave it empty if the port has none.",
+    "numberTaken": "Another port of this appliance is already number {{n}}",
+    "numberInvalid": "A whole number from 0 to 65535.",
     "optional": "(optional)",
     "speed": "Speed",
     "poeCopperOnly": "PoE · copper only",

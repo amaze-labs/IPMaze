@@ -58,6 +58,7 @@ from models import (
     Vip,
 )
 from routers._iface_label import interface_label
+from routers._port_name import unnumbered_indexes
 from routers._scope import scope_list, scoped_get
 from routers._host_site import derive_host_sites
 from routers._mesh import site_excluded_network_ids
@@ -280,6 +281,7 @@ def get_topology(
     # ---- ports / links restricted to the included appliances & interfaces -
     inc_port_ids = {p.id for p in ports if p.appliance_id in inc_appliances}
     ports_by_appliance: dict[UUID, list[AppliancePort]] = {}
+    port_rank = unnumbered_indexes(ports, {a.id: a.kind for a in appliances})
     for p in ports:
         if p.appliance_id in inc_appliances:
             ports_by_appliance.setdefault(p.appliance_id, []).append(p)
@@ -380,6 +382,8 @@ def get_topology(
                     {
                         "id": str(p.id),
                         "number": p.number,
+                        "printed_number": p.printed_number,
+                        "unnumbered_index": port_rank.get(p.id),
                         "label": p.label,
                         "speed": p.speed,
                         "media": p.media,

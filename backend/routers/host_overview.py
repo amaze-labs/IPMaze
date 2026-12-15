@@ -47,6 +47,7 @@ from routers._mesh import site_excluded_network_ids
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
 from routers._iface_order import interface_sort_key
+from routers._port_name import load_unnumbered_indexes
 from routers._scope import scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -77,6 +78,11 @@ class CabledTo(BaseModel):
     port_number: Optional[int]
     port_label: Optional[str]
     port_role: Optional[str]
+    # What the port's name needs (#519): its printed number, else its media
+    # and its rank among the unnumbered ports of that media.
+    port_printed_number: Optional[int]
+    port_media: Optional[str]
+    port_unnumbered_index: Optional[int]
     host_id: Optional[UUID]
     hostname: Optional[str]
     interface_id: Optional[UUID]
@@ -240,7 +246,7 @@ def read_hosts_overview(
         # The link AND the appliance it reaches are scoped: a link row can
         # never point across scopes today, but the name we print must not
         # depend on that (defence in depth, same statement — no extra query).
-        for link, port, appliance in session.exec(
+        cable_rows = session.exec(
             scope_list(
                 scope_list(
                     select(ApplianceLink, AppliancePort, NetworkAppliance)
@@ -253,7 +259,9 @@ def read_hosts_overview(
                 NetworkAppliance,
                 ctx,
             )
-        ).all():
+        ).all()
+        rank = load_unnumbered_indexes(session, {appliance.id for _, _, appliance in cable_rows})
+        for link, port, appliance in cable_rows:
             appliance_cable[link.peer_interface_id] = CabledTo(
                 kind="appliance",
                 appliance_id=appliance.id,
@@ -262,6 +270,9 @@ def read_hosts_overview(
                 port_number=port.number,
                 port_label=port.label,
                 port_role=port.role,
+                port_printed_number=port.printed_number,
+                port_media=port.media,
+                port_unnumbered_index=rank.get(port.id),
                 host_id=None,
                 hostname=None,
                 interface_id=None,
@@ -306,6 +317,9 @@ def read_hosts_overview(
             port_number=None,
             port_label=None,
             port_role=None,
+            port_printed_number=None,
+            port_media=None,
+            port_unnumbered_index=None,
             host_id=peer_host.id,
             hostname=peer_host.hostname,
             interface_id=peer.id,

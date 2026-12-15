@@ -204,6 +204,31 @@ def test_interfaces_named_and_unnamed(doc):
     assert any(not i.get("name") for i in doc["interfaces"]), "no unnamed interface (#201)"
 
 
+def test_ports_numbered_unnumbered_and_off_their_place(doc):
+    """#519: a port that prints no number, and one printing another than its
+    place (fw-colo: SFP+ and USB unnumbered, RJ45 counted from 1)."""
+    ports = doc["appliance_ports"]
+    assert any(p.get("printed_number") is None and p["number"] != 0 for p in ports)
+    assert any(p.get("printed_number") not in (None, p["number"]) for p in ports)
+
+
+def test_ports_named_by_media_alone_and_unnumbered(doc):
+    """#519, the names past "Port N": an unnumbered port alone of its media
+    on its appliance is named by the media ("USB"), one with no media is an
+    "Unnumbered port" (sw-colo). Labelled ones count toward "alone"."""
+    unnumbered = [
+        p for p in doc["appliance_ports"]
+        if p.get("printed_number") is None and not (p["number"] == 0 and p.get("role") == "uplink")
+    ]
+    share: dict[tuple[str, str | None], int] = {}
+    for p in unnumbered:
+        key = (p["appliance_ref"], p.get("media"))
+        share[key] = share.get(key, 0) + 1
+    named = [p for p in unnumbered if not p.get("label")]
+    assert any(p.get("media") and share[(p["appliance_ref"], p["media"])] == 1 for p in named)
+    assert any(not p.get("media") for p in named)
+
+
 def test_no_wifi_vault(doc):
     """All or nothing per scope (#351): a vault would turn every password
     into an envelope nobody can open without the passphrase."""

@@ -57,6 +57,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # ---- routers/transfer.py: appliances, ports, links ---------------------
     "import_wifi_on_non_ap": (422, "{label}: only access points (kind=ap) can broadcast Wi-Fi"),
     "import_port_role_invalid": (422, "{label}: invalid role '{role}'"),
+    "import_port_printed_number_duplicate": (422, "{label}: another port of its appliance is already number {printed_number}"),
     "import_wan_on_non_router": (422, "{label}: only routers can have WAN ports"),
     "import_link_peer_ambiguous": (422, "{label}: exactly one of peer_port_ref or peer_interface_ref must be set"),
     "import_port_linked_to_self": (422, "{label}: a port cannot be linked to itself"),

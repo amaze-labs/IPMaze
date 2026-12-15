@@ -7,7 +7,7 @@ import { guestsOf, type HostsById } from "@/components/hosts/parts/HostBits";
 import i18n from "@/i18n";
 import { currentNodeId } from "@/lib/hostTree";
 import { wifiConnection } from "@/lib/interfaces";
-import { cabledPortName } from "@/lib/ports";
+import { cabledPortName, cabledPrintedNumber } from "@/lib/ports";
 
 /** One figure of the box: a big mono number and what it counts, as on the
  *  appliance page. */
@@ -66,10 +66,14 @@ function cableText(c: CabledTo): string {
   return `${c.appliance_name ?? i18n.t("hosts:answer.anAppliance")}${c.port_number !== null ? ` ${cabledPortName(c, { lower: true })}` : ""}`;
 }
 
-/** A LAG's ports on one switch, in bond order: `port 5+6`, or the names
- *  when any is named (`uplink-a + uplink-b`). */
+/** A LAG's ports on one switch, in bond order: `port 5+6` (the printed
+ *  numbers, #519), or the names when any is named or unnumbered
+ *  (`uplink-a + uplink-b`, `SFP+ 1 + SFP+ 2`). */
 function lagPorts(cables: CabledTo[]): string {
-  if (cables.every((c) => !c.port_label)) return i18n.t("hosts:answer.lagPorts", { ports: cables.map((c) => c.port_number).join("+") });
+  const printed = cables.map(cabledPrintedNumber);
+  if (cables.every((c, i) => !c.port_label && printed[i] !== null)) {
+    return i18n.t("hosts:answer.lagPorts", { ports: printed.join("+") });
+  }
   return cables.map((c) => cabledPortName(c, { lower: true })).join(" + ");
 }
 

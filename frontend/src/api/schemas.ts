@@ -1080,7 +1080,14 @@ export type PanelLayout = z.infer<typeof PanelLayoutSchema>;
 export const AppliancePortSchema = z.object({
   id: z.string().uuid(),
   appliance_id: z.string().uuid(),
+  // The PLACE on the front panel, never shown (#519).
   number: z.number().int(),
+  // What the device prints next to the socket; null = none. Missing only in
+  // an offline copy from before #519, where it was the number.
+  printed_number: z.number().int().nullable().optional(),
+  // Read models only: the rank naming an unnumbered port among those of its
+  // media on the appliance ("SFP+ 2"); null when numbered or alone.
+  unnumbered_index: z.number().int().nullable().optional(),
   label: z.string().nullable().optional(),
   speed: z.enum(PORT_SPEEDS).nullable().optional(),
   media: z.enum(PORT_MEDIA).nullable().optional(),
@@ -1111,6 +1118,11 @@ export const PortPeerSchema = z.object({
   port_number: z.number().int().nullable(),
   port_label: z.string().nullable(),
   port_role: z.enum(PORT_ROLES).nullable(),
+  // What the far port's name needs (#519); optional for an offline copy
+  // from before it.
+  port_printed_number: z.number().int().nullable().optional(),
+  port_media: z.string().nullable().optional(),
+  port_unnumbered_index: z.number().int().nullable().optional(),
   host_id: z.string().uuid().nullable(),
   hostname: z.string().nullable(),
   host_kind: z.enum(HOST_KINDS).nullable(),
@@ -1307,6 +1319,11 @@ export const AppliancePanelUpdateSchema = z.object({
     .optional(),
   // The final number of every port the editor moved (#512), applied first.
   port_numbers: z.array(z.object({ port_id: z.string().uuid(), number: z.number().int() })).optional(),
+  // What the port at each FINAL place prints (#519), applied last; it names
+  // the ports this save creates too. Unlisted ports keep theirs.
+  printed_numbers: z
+    .array(z.object({ number: z.number().int(), printed_number: z.number().int().nullable() }))
+    .optional(),
 });
 export type AppliancePanelUpdate = z.infer<typeof AppliancePanelUpdateSchema>;
 
@@ -1406,6 +1423,11 @@ export const CabledToSchema = z.object({
   port_number: z.number().int().nullable(),
   port_label: z.string().nullable(),
   port_role: z.enum(PORT_ROLES).nullable(),
+  // What the port's name needs (#519); optional for an offline copy from
+  // before it.
+  port_printed_number: z.number().int().nullable().optional(),
+  port_media: z.string().nullable().optional(),
+  port_unnumbered_index: z.number().int().nullable().optional(),
   host_id: z.string().uuid().nullable(),
   hostname: z.string().nullable(),
   interface_id: z.string().uuid().nullable(),
@@ -1630,6 +1652,8 @@ export const SiteOverviewSchema = z.object({
       port_number: z.number().int(),
       port_label: z.string().nullable(),
       port_media: z.string().nullable(),
+      printed_number: z.number().int().nullable().optional(),
+      unnumbered_index: z.number().int().nullable().optional(),
       reported: z.boolean().nullable(),
     }),
   ),

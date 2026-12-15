@@ -35,7 +35,7 @@ import {
 } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader, ModalSection } from "@/components/ui/Modal";
 import i18n from "@/i18n";
-import { isIntrinsicUplink, portName } from "@/lib/ports";
+import { isIntrinsicUplink, portName, printedNumber } from "@/lib/ports";
 
 interface AppliancePortFormModalProps {
   isOpen: boolean;
@@ -50,7 +50,14 @@ interface AppliancePortFormModalProps {
   port: (AppliancePort & { uplink?: Uplink | null }) | null;
 }
 
+// The number printed on the device (#519): empty = none.
+const PRINTED_RE = /^\d{1,5}$/;
 const FormSchema = z.object({
+  printed: z
+    .string()
+    .refine((v) => v.trim() === "" || (PRINTED_RE.test(v.trim()) && Number(v.trim()) <= 65535), {
+      error: () => i18n.t("appliances:portForm.numberInvalid"),
+    }),
   label: z.string().max(120, { error: () => i18n.t("appliances:portForm.max120") }),
   speed: z.string(),
   media: z.string(),
@@ -79,6 +86,7 @@ const noUplink = {
 } as const;
 
 const emptyForm = (): FormValues => ({
+  printed: "",
   label: "",
   speed: "",
   media: "",
@@ -90,6 +98,7 @@ const emptyForm = (): FormValues => ({
 const num = (v: number | null) => (v == null ? "" : String(v));
 
 const fromPort = (p: AppliancePort & { uplink?: Uplink | null }): FormValues => ({
+  printed: num(printedNumber(p)),
   label: p.label ?? "",
   speed: p.speed ?? "",
   media: p.media ?? "",
@@ -169,10 +178,14 @@ export function AppliancePortFormModal({
     if (isOpen) reset(port ? fromPort(port) : emptyForm());
   }, [isOpen, port, reset]);
 
+  const printedValue = watch("printed");
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {
-      // The number is not editable: it is the port's place in the layout.
+      // The place (`number`) is the layout's; the printed number is sent
+      // only when it changed, so an untouched port never meets a 409.
+      const printed = values.printed.trim() === "" ? null : Number(values.printed.trim());
       const body = {
+        ...(!isIntrinsic && printed !== printedNumber(port!) ? { printed_number: printed } : {}),
         label: values.label.trim() || null,
         speed: (values.speed || null) as PortSpeed | null,
         media: (values.media || null) as PortMedia | null,
@@ -206,6 +219,8 @@ export function AppliancePortFormModal({
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       onClose();
     },
+    // Two saves racing for one number reach the unique constraint (#519).
+    meta: { conflict: t("portForm.numberTaken", { n: printedValue.trim() }) },
   });
 
   return (
@@ -246,17 +261,31 @@ export function AppliancePortFormModal({
                   <label htmlFor="port-number" className={fieldLabel}>
                     {t("portForm.number")}
                   </label>
-                  <TextInput
-                    id="port-number"
-                    aria-label={t("portForm.number")}
-                    value={port ? String(port.number) : ""}
-                    isDisabled
-                    description={
-                      isIntrinsic
-                        ? t("portForm.numberIntrinsic")
-                        : t("portForm.numberLayout")
-                    }
-                  />
+                  {isIntrinsic ? (
+                    <TextInput
+                      id="port-number"
+                      aria-label={t("portForm.number")}
+                      value=""
+                      isDisabled
+                      description={t("portForm.numberIntrinsic")}
+                    />
+                  ) : (
+                    <Controller
+                      control={control}
+                      name="printed"
+                      render={({ field }) => (
+                        <TextInput
+                          {...field}
+                          id="port-number"
+                          aria-label={t("portForm.number")}
+                          inputMode="numeric"
+                          isInvalid={!!errors.printed}
+                          errorMessage={errors.printed?.message}
+                          description={t("portForm.numberHint")}
+                        />
+                      )}
+                    />
+                  )}
                 </div>
                 <div>
                   <label htmlFor="port-label" className={fieldLabel}>

@@ -28,7 +28,7 @@ import {
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { locale } from "@/i18n";
 import { sameSiteOrUnknown, useCableSites } from "@/lib/cableSites";
-import { portName } from "@/lib/ports";
+import { portName, printedNumber, rankUnnumbered } from "@/lib/ports";
 
 // The ways an interface can be connected. The first two are real
 // (point-to-point) cables, the third a logical Proxmox-style bridge, the
@@ -163,7 +163,7 @@ export function ConnectInterfaceModal({
   const freePorts = useMemo(() => {
     const appl = appliances.find((a) => a.id === applianceId);
     if (!appl) return [] as AppliancePort[];
-    return [...appl.ports]
+    return rankUnnumbered(appl.ports, appl.kind)
       .filter((p) => !connectedPortIds.has(p.id))
       .sort((a, b) => a.number - b.number);
   }, [appliances, applianceId, connectedPortIds]);
@@ -378,7 +378,7 @@ export function ConnectInterfaceModal({
                         onChange={(id) => setPortId(id ?? "")}
                         getKey={(p) => p.id}
                         searchText={(p) =>
-                          `${portName(p, applianceKind)} ${p.number} ${p.role}`
+                          `${portName(p, applianceKind)} ${printedNumber(p) ?? p.media ?? ""} ${p.role}`
                         }
                         getLabel={(p) => portName(p, applianceKind)}
                         sortBy={(a, b) => a.number - b.number}

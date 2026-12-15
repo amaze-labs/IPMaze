@@ -4,7 +4,7 @@ import i18n from "@/i18n";
 import { applianceKindLabel, COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
 import type { HostCable, InfraModel, SiteModel, WifiClient } from "@/lib/infra/model";
 import { resolvePanel, type Cell } from "@/lib/panelLayout";
-import { portName, portTag } from "@/lib/ports";
+import { cellMark, portName, portTag } from "@/lib/ports";
 import { uplinkCloud, wanClouds, type WanCloud } from "@/lib/uplinks";
 
 /**
@@ -460,7 +460,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
       portCell(d, px, g.ry, p);
       // a cellular pill carries its media, not a number (#361)
       if (isCellularMedia(p.media)) continue;
-      const lbl = p.role === "mgmt" ? "MGMT" : String(p.number);
+      const lbl = p.role === "mgmt" ? "MGMT" : cellMark(p);
       d.text({ x: px + (lbl.length === 1 ? 17 : lbl.length === 2 ? 11 : lbl.length === 3 ? 7 : 4), y: g.ry + 8, text: lbl, size: lbl.length > 3 ? 11 : 13 });
     }
     // the occupants, at the edge of their fan
