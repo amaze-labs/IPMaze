@@ -87,18 +87,30 @@ export function SyncGlyph({ source }: { source: string }) {
 /**
  * Border-only cluster chip. `derived` is the hypervisor cluster a VM runs on
  * (from its nodes, never stored): dashed and dimmed so membership ("runs
- * this") never reads like placement ("runs on this").
+ * this") never reads like placement ("runs on this"). `compact` folds a
+ * derived one into a `+1` in its colour, its title naming it: next to the
+ * member chip, two names don't fit a table cell and the row would grow a
+ * line (#532).
  */
 export function ClusterRefChip({
   cluster,
   derived = false,
+  compact = false,
 }: {
   cluster: Ref;
   derived?: boolean;
+  compact?: boolean;
 }) {
   const { t } = useTranslation("hosts");
   if (!derived) return <ClusterChip cluster={cluster} />;
   // Native title for the same reason as `SyncGlyph`: no tab stop per row.
+  if (compact)
+    return (
+      <Chip mono dashed tone={clusterColor(cluster.id)} className="px-1.5 text-[10px] opacity-70" title={t("bits.runsOnNodesOf", { cluster: cluster.name })}>
+        <span aria-hidden>+1</span>
+        <span className="sr-only">{t("bits.runsOnNodesOf", { cluster: cluster.name })}</span>
+      </Chip>
+    );
   return (
     <Chip uppercase dashed tone={clusterColor(cluster.id)} className={`${CLUSTER_CHIP_FIT} opacity-70`} title={t("bits.runsOnNodesOf", { cluster: cluster.name })}>
       <span className="truncate">

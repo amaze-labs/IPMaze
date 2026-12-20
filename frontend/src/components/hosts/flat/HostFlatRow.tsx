@@ -180,9 +180,11 @@ function HostFlatRowImpl(props: HostFlatRowProps) {
         )}
         {cols.cluster && (
           <td className={td}>
-            <span className="flex flex-wrap items-center gap-1 min-h-5">
+            {/* One line, like every other cell: beside a member chip the
+                hypervisor cluster folds into a `+1` (#532). */}
+            <span className="flex min-h-5 min-w-0 items-center gap-1">
               {row.cluster && <ClusterRefChip cluster={row.cluster} />}
-              {derived && <ClusterRefChip cluster={derived} derived />}
+              {derived && <ClusterRefChip cluster={derived} derived compact={!!row.cluster} />}
               {!row.cluster && !derived && dash}
             </span>
           </td>
