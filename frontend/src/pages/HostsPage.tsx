@@ -481,11 +481,15 @@ export function HostsPage() {
               pickTo={pickTo}
             />
           </div>
+          {/* `relative`: the pane scrolls on its own, so it must be the
+              containing block of what it holds — an `sr-only` (absolute)
+              left to the shell sat at its row's height and stretched the
+              whole page (#533). */}
           <div
             className={
               detailOnPhone
-                ? "flex min-w-0 flex-1 flex-col md:min-h-0 md:overflow-y-auto"
-                : "hidden md:flex md:min-h-0 md:min-w-0 md:flex-1 md:flex-col md:overflow-y-auto"
+                ? "relative flex min-w-0 flex-1 flex-col md:min-h-0 md:overflow-y-auto"
+                : "relative hidden md:flex md:min-h-0 md:min-w-0 md:flex-1 md:flex-col md:overflow-y-auto"
             }
           >
             {splitDetail}
