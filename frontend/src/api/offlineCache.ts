@@ -49,9 +49,30 @@ function keyOf(url: URL, scope: string | null | undefined): string {
   return k.toString();
 }
 
+// The last live /api/users/me (#537). It says WHOSE copy this is, so it can't
+// be saved like the rest: on a load no account is known until it is read, and
+// it may name another account than the copy's owner (#397). It waits here
+// until `adoptCopy` / `setOfflineCopy` say it may be kept. Without it a reload
+// offline has no account, and ends on the login page.
+const ME = "/api/users/me";
+let lastMe: { key: string; copy: Response } | null = null;
+
+async function saveMe(): Promise<void> {
+  if (!lastMe || !copyOn()) return;
+  try {
+    await (await caches.open(CACHE_NAME)).put(lastMe.key, lastMe.copy.clone());
+  } catch {
+    // Best-effort, like `remember`.
+  }
+}
+
 /** Save `copy` — a clone the caller took BEFORE reading the body. Only while
  *  the signed-in account has the copy on for this device. */
 export async function remember(url: URL, scope: string | null | undefined, copy: Response): Promise<void> {
+  if (url.pathname === ME) {
+    lastMe = { key: keyOf(url, scope), copy };
+    return;
+  }
   if (!copyOn()) return;
   try {
     await (await caches.open(CACHE_NAME)).put(keyOf(url, scope), copy);
@@ -119,8 +140,10 @@ export const offlineCopySupported = available;
  *  never trips this. */
 export async function adoptCopy(userId: string | null): Promise<void> {
   account = userId;
+  if (userId === null) lastMe = null;
   emitCopy();
   if (userId !== null && readOwner() !== userId) await forgetAll();
+  await saveMe();
 }
 
 /** Settings → Offline: on keeps a copy for the signed-in account on this
@@ -133,6 +156,7 @@ export async function setOfflineCopy(on: boolean): Promise<void> {
     /* storage unavailable: nothing is kept */
   }
   if (!copyOn()) await forgetAll();
+  await saveMe();
   emitCopy();
 }
 

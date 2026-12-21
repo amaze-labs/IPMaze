@@ -7,7 +7,7 @@ import "./styles/globals.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toast } from "@heroui/react";
 import { registerSW } from "virtual:pwa-register";
 
@@ -67,17 +67,29 @@ const updateSW = registerSW({
   },
 });
 
+// "always" (#537): by default TanStack Query PAUSES everything while the
+// browser says it is offline, so `apiFetch` never runs — the offline copy is
+// never read, and a write waits in silence instead of failing. `apiFetch`
+// decides what no network means. "always" also turns `refetchOnReconnect`
+// off, hence the explicit value: back online, what came from the copy is
+// replaced even when it is not stale yet.
+// The manager assumes "online" until an event says otherwise: an app opened
+// offline would miss the reconnection.
+onlineManager.setOnline(navigator.onLine);
+
 const queryClient = new QueryClient({
   // A failed mutation is a toast (#287), through this one handler.
   mutationCache,
   defaultOptions: {
     queries: {
+      networkMode: "always",
+      refetchOnReconnect: "always",
       staleTime: 30_000,
       gcTime: 5 * 60_000,
       retry: 1,
       refetchOnWindowFocus: true,
     },
-    mutations: { retry: 0 },
+    mutations: { networkMode: "always", retry: 0 },
   },
 });
 

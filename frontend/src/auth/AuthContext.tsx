@@ -93,7 +93,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      const me = UserSchema.parse(await apiFetch<unknown>("/api/users/me"));
+      // `tenant: null`: the account is the same in every workspace, and a load
+      // (no workspace yet) must find it in the offline copy (#537).
+      const me = UserSchema.parse(await apiFetch<unknown>("/api/users/me", { tenant: null }));
       // Another account than the one shown so far: drop the previous one's
       // data before the first render of the new one (#397).
       if (shownUserId.current !== null && shownUserId.current !== me.id) queryClient.clear();
