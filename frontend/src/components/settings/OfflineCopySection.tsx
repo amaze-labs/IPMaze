@@ -1,8 +1,11 @@
 import { useTranslation } from "react-i18next";
 
-import { offlineCopySupported, setOfflineCopy, useOfflineCopyOn } from "@/api/offlineCache";
+import { offlineCopySupported, setOfflineCopy, useFillState, useOfflineCopyOn } from "@/api/offlineCache";
+import { useTenant } from "@/auth/TenantContext";
 import { ModalSection } from "@/components/ui/Modal";
 import { ToggleSwitch } from "@/components/ui/fields";
+import { shortAgo } from "@/lib/shortAgo";
+import { useNow } from "@/lib/useNow";
 
 /** The offline copy (#331) is off until the account switches it on for THIS
  *  device (#398): signing in from a computer that isn't yours must not leave
@@ -27,6 +30,30 @@ export function OfflineCopySection() {
           </span>
         </span>
       </ToggleSwitch>
+      {on && <FillStatus />}
     </ModalSection>
+  );
+}
+
+/** Whether the active workspace can be read offline yet (#537): going offline
+ *  before the copy is whole leaves pages out, and nothing else says so. */
+function FillStatus() {
+  const { t } = useTranslation(["settings", "common"]);
+  const { activeTenantId } = useTenant();
+  const { record, progress } = useFillState(activeTenantId);
+  const now = useNow();
+  const age = record?.savedAt == null ? null : shortAgo(record.savedAt, now);
+  const ago = age === null || age === t("common:time.justNow") ? age : t("common:time.ago", { age });
+  const incomplete = !progress && !!record && record.missing > 0;
+  return (
+    <p role="status" className={`text-xs ${incomplete ? "text-warning" : "text-default-500"}`}>
+      {progress
+        ? t("offline.saving", progress)
+        : incomplete
+          ? t("offline.incomplete", { count: record.missing })
+          : ago
+            ? t("offline.saved", { ago })
+            : t("offline.notSaved")}
+    </p>
   );
 }

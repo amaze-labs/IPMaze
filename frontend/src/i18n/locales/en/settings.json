@@ -101,7 +101,12 @@
     "hint": "Keeps a copy of the active workspace in this browser — Wi-Fi passwords included — to read it when IPMaze can't be reached. Turn it on only on a computer that is yours: every other device stays without one until someone turns it on there.",
     "toggle": "Keep an offline copy on this device",
     "toggleHint": "Only for your account, only in this browser. Signing out deletes the copy; it is saved again at your next sign-in here.",
-    "unsupported": "This browser can keep one only over HTTPS."
+    "unsupported": "This browser can keep one only over HTTPS.",
+    "saving": "Saving the workspace: {{done}} of {{total}}. Stay connected until it ends.",
+    "saved": "The whole workspace is saved: {{ago}}.",
+    "incomplete_one": "The copy is incomplete: {{count}} item couldn't be saved. IPMaze tries again within a few minutes.",
+    "incomplete_other": "The copy is incomplete: {{count}} items couldn't be saved. IPMaze tries again within a few minutes.",
+    "notSaved": "The workspace isn't saved yet: it is as soon as IPMaze can be reached."
   },
   "data": {
     "backupTitle": "Backup & restore",

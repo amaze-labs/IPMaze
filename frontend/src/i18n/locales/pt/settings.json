@@ -101,7 +101,12 @@
     "hint": "Mantém neste navegador uma cópia do workspace ativo — senhas de Wi-Fi incluídas — para consultá-lo quando o IPMaze não estiver acessível. Ative só em um computador seu: qualquer outro dispositivo fica sem cópia até alguém ativá-la lá.",
     "toggle": "Manter uma cópia offline neste dispositivo",
     "toggleHint": "Só para a sua conta, só neste navegador. Sair apaga a cópia; ela é salva de novo no seu próximo login aqui.",
-    "unsupported": "Este navegador só consegue mantê-la via HTTPS."
+    "unsupported": "Este navegador só consegue mantê-la via HTTPS.",
+    "saving": "Salvando o espaço de trabalho: {{done}} de {{total}}. Fique conectado até terminar.",
+    "saved": "Todo o espaço de trabalho está salvo: {{ago}}.",
+    "incomplete_one": "A cópia está incompleta: não foi possível salvar {{count}} item. O IPMaze tenta de novo em alguns minutos.",
+    "incomplete_other": "A cópia está incompleta: não foi possível salvar {{count}} itens. O IPMaze tenta de novo em alguns minutos.",
+    "notSaved": "O espaço de trabalho ainda não está salvo: será assim que o IPMaze estiver acessível."
   },
   "data": {
     "backupTitle": "Backup e restauração",

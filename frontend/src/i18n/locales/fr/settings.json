@@ -101,7 +101,12 @@
     "hint": "Garde dans ce navigateur une copie de l'espace de travail actif — mots de passe Wi-Fi compris — pour le consulter quand IPMaze est injoignable. Ne l'activez que sur un ordinateur qui vous appartient : tout autre appareil reste sans copie tant que personne ne l'y active.",
     "toggle": "Garder une copie hors ligne sur cet appareil",
     "toggleHint": "Uniquement pour votre compte, uniquement dans ce navigateur. Se déconnecter supprime la copie ; elle est à nouveau enregistrée à votre prochaine connexion ici.",
-    "unsupported": "Ce navigateur ne peut la garder qu'en HTTPS."
+    "unsupported": "Ce navigateur ne peut la garder qu'en HTTPS.",
+    "saving": "Enregistrement de l'espace de travail : {{done}} sur {{total}}. Restez connecté jusqu'à la fin.",
+    "saved": "Tout l'espace de travail est enregistré : {{ago}}.",
+    "incomplete_one": "La copie est incomplète : {{count}} élément n'a pas pu être enregistré. IPMaze réessaie dans quelques minutes.",
+    "incomplete_other": "La copie est incomplète : {{count}} éléments n'ont pas pu être enregistrés. IPMaze réessaie dans quelques minutes.",
+    "notSaved": "L'espace de travail n'est pas encore enregistré : il le sera dès qu'IPMaze sera joignable."
   },
   "data": {
     "backupTitle": "Sauvegarde et restauration",

@@ -101,7 +101,12 @@
     "hint": "Hält eine Kopie des aktiven Workspace in diesem Browser – WLAN-Passwörter eingeschlossen –, um ihn zu lesen, wenn IPMaze nicht erreichbar ist. Schalte sie nur auf einem eigenen Computer ein: Jedes andere Gerät bleibt ohne, bis jemand sie dort einschaltet.",
     "toggle": "Offline-Kopie auf diesem Gerät behalten",
     "toggleHint": "Nur für dein Konto, nur in diesem Browser. Abmelden löscht die Kopie; bei der nächsten Anmeldung hier wird sie erneut gespeichert.",
-    "unsupported": "Dieser Browser kann sie nur über HTTPS behalten."
+    "unsupported": "Dieser Browser kann sie nur über HTTPS behalten.",
+    "saving": "Arbeitsbereich wird gespeichert: {{done}} von {{total}}. Bleib verbunden, bis es fertig ist.",
+    "saved": "Der ganze Arbeitsbereich ist gespeichert: {{ago}}.",
+    "incomplete_one": "Die Kopie ist unvollständig: {{count}} Element konnte nicht gespeichert werden. IPMaze versucht es in wenigen Minuten erneut.",
+    "incomplete_other": "Die Kopie ist unvollständig: {{count}} Elemente konnten nicht gespeichert werden. IPMaze versucht es in wenigen Minuten erneut.",
+    "notSaved": "Der Arbeitsbereich ist noch nicht gespeichert: Das geschieht, sobald IPMaze erreichbar ist."
   },
   "data": {
     "backupTitle": "Backup & Wiederherstellung",

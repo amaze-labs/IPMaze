@@ -2,12 +2,16 @@
 // pages opened on this device: every list the pages read, then every
 // object's detail read model. Each call goes through `apiFetch`, which saves
 // it — so the copy holds exactly the URLs the pages ask for. A page that
-// starts reading a new endpoint for its detail adds it here.
+// starts reading a new endpoint for its detail adds it here
+// (scripts/check-offline-fill.mjs fails the build otherwise).
 //
 // Runs after sign-in / a workspace switch, then whenever the last full fill
 // of that workspace (kept across reloads) is over 30 minutes old and the tab
 // is visible, a few requests at a time, and stops as soon as a request is
 // answered from the copy (IPMaze is unreachable: there is nothing to refresh).
+// A fill counts as full only when every response was read AND written (#537);
+// one that left something out says so and runs again after 5 minutes, one
+// cut short by the network as soon as it is back.
 
 import { useEffect } from "react";
 
@@ -20,34 +24,52 @@ import { getHostOverview, listHosts, listHostsOverview } from "@/api/endpoints/h
 import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listLabels } from "@/api/endpoints/labels";
 import { listNetworkAddresses, listNetworks, listNetworkUsage } from "@/api/endpoints/networks";
-import { listMeshSites, listOverlayRoutes, listOverlays } from "@/api/endpoints/overlays";
+import { listMeshSites, listOverlayMembers, listOverlayRoutes, listOverlays } from "@/api/endpoints/overlays";
 import { getSite, getSiteOverview, listSiteSpeedtests, listSites, listSitesOverview } from "@/api/endpoints/sites";
 import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { getNavLinks } from "@/api/endpoints/ui";
 import { listVips } from "@/api/endpoints/vips";
 import { getWifi, getWifiOverview, listWifis, listWifisOverview } from "@/api/endpoints/wifis";
 import { getWifiVault } from "@/api/endpoints/wifiVault";
-import { filledAt, isShowingCopy, setFilledAt, useOfflineCopyOn } from "@/api/offlineCache";
+import { ApiError } from "@/api/client";
+import {
+  copyMisses, type FillRecord, isShowingCopy, readFill, saveFill, setFillProgress, useOfflineCopyOn,
+} from "@/api/offlineCache";
 
 const EVERY_MS = 30 * 60 * 1000;
+const RETRY_MS = 5 * 60 * 1000;
 const PARALLEL = 4;
 
 type Job = () => Promise<unknown>;
 
-async function runAll(jobs: Job[], stop: () => boolean) {
+// IPMaze couldn't answer. Any other refusal (deleted meanwhile, not allowed
+// for this role) IS the answer: the page shows the same online, and trying
+// again would never end.
+const unanswered = (err: unknown) => err instanceof ApiError && (err.status === 0 || err.status === 429 || err.status >= 500);
+
+/** How many jobs got no answer. */
+async function runAll(jobs: Job[], stop: () => boolean, onDone: (done: number) => void): Promise<number> {
   let next = 0;
+  let done = 0;
+  let failed = 0;
   const worker = async () => {
     while (next < jobs.length && !stop()) {
       const job = jobs[next++];
-      await job().catch(() => undefined);
+      await job().catch((err) => {
+        if (unanswered(err)) failed++;
+      });
+      onDone(++done);
     }
   };
   await Promise.all(Array.from({ length: PARALLEL }, worker));
+  return failed;
 }
 
-/** True when the whole workspace was read live (nothing came from the copy). */
-async function prefetchWorkspace(stop: () => boolean): Promise<boolean> {
-  const halt = () => stop() || isShowingCopy();
+/** How many responses are missing from the copy; null when it stopped before
+ *  the end (another workspace, IPMaze unreachable). */
+async function prefetchWorkspace(scope: string | null, stop: () => boolean): Promise<number | null> {
+  const halt = () => stop() || isShowingCopy() || !navigator.onLine;
+  const before = await copyMisses();
   // The lists — the details below are read off the first ones.
   const [hosts, sites, appliances, wifis, networks, overlays] = await Promise.all([
     listHostsOverview(),
@@ -57,7 +79,7 @@ async function prefetchWorkspace(stop: () => boolean): Promise<boolean> {
     listNetworks(),
     listOverlays(),
   ]);
-  if (halt()) return false;
+  if (halt()) return null;
   const jobs: Job[] = [
     listSitesOverview, listWifisOverview, listNetworkUsage, listHosts, listClusters, listLabels, listAppliances,
     listVips, listInterfaces, () => listSiteVpns(), listHostLinks, () => listBonds(), listApplianceLinks,
@@ -72,11 +94,19 @@ async function prefetchWorkspace(stop: () => boolean): Promise<boolean> {
     ...appliances.map((a) => () => getApplianceOverview(a.id)),
     ...wifis.flatMap((w) => [() => getWifiOverview(w.id), () => getWifi(w.id)]),
     ...networks.map((n) => () => listNetworkAddresses(n.id)),
-    ...overlays.flatMap((o) => [() => listOverlayRoutes(o.id), () => listMeshSites(o.id)]),
+    ...overlays.flatMap((o) => [() => listOverlayRoutes(o.id), () => listOverlayMembers(o.id), () => listMeshSites(o.id)]),
   ];
-  await runAll(jobs, halt);
-  return !halt();
+  const progress = (done: number) => {
+    if (!stop()) setFillProgress(scope, { done, total: jobs.length });
+  };
+  progress(0);
+  const failed = await runAll(jobs, halt, progress);
+  if (halt()) return null;
+  return failed + (await copyMisses()) - before;
 }
+
+const isDue = (last: FillRecord | null) =>
+  !last || Date.now() - last.triedAt >= (last.missing > 0 ? RETRY_MS : EVERY_MS);
 
 /** Keep the offline copy of the active workspace filled — only while the
  *  account keeps one on this device (#398). */
@@ -86,27 +116,37 @@ export function useOfflinePrefetch(scope: string | null) {
     if (!on) return;
     let cancelled = false;
     let running = false;
+    const fill = async () => {
+      // Read even offline: Settings says what the copy holds.
+      const last = await readFill(scope);
+      if (cancelled || !navigator.onLine || !isDue(last)) return;
+      const missing = await prefetchWorkspace(scope, () => cancelled);
+      if (missing === null || cancelled) return;
+      const now = Date.now();
+      await saveFill(scope, { savedAt: missing ? (last?.savedAt ?? null) : now, triedAt: now, missing });
+    };
     const tick = () => {
-      if (cancelled || running || document.hidden || Date.now() - filledAt(scope) < EVERY_MS) return;
+      if (cancelled || running || document.hidden) return;
       running = true;
-      prefetchWorkspace(() => cancelled)
-        .then((done) => {
-          if (done) setFilledAt(scope, Date.now());
-        })
+      fill()
         .catch(() => undefined)
         .finally(() => {
           running = false;
+          setFillProgress(scope, null);
         });
     };
     // Let the page's own queries go first.
-    const first = window.setTimeout(tick, 5_000);
+    const first = window.setTimeout(tick, 1_000);
     const timer = window.setInterval(tick, 60_000);
     document.addEventListener("visibilitychange", tick);
+    // Cut short by the network: go on as soon as it is back.
+    window.addEventListener("online", tick);
     return () => {
       cancelled = true;
       window.clearTimeout(first);
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("online", tick);
     };
   }, [scope, on]);
 }

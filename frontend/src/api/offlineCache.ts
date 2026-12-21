@@ -74,11 +74,28 @@ export async function remember(url: URL, scope: string | null | undefined, copy:
     return;
   }
   if (!copyOn()) return;
-  try {
-    await (await caches.open(CACHE_NAME)).put(keyOf(url, scope), copy);
-  } catch {
-    // Quota, private mode, a body already read: the copy is best-effort.
-  }
+  const write = caches
+    .open(CACHE_NAME)
+    .then((c) => c.put(keyOf(url, scope), copy))
+    // Quota, private mode, a body cut short: the page doesn't care, the fill
+    // does (`copyMisses`).
+    .catch(() => {
+      misses++;
+    })
+    .finally(() => writes.delete(write));
+  writes.add(write);
+  await write;
+}
+
+// Responses that did not make it into the copy since the page loaded: a write
+// that failed, or an answer that came FROM the copy.
+let misses = 0;
+const writes = new Set<Promise<void>>();
+
+/** The count of misses, once every write in progress has ended. */
+export async function copyMisses(): Promise<number> {
+  await Promise.all(writes);
+  return misses;
 }
 
 /** Before sign-in is known (a load with IPMaze down) there is no account yet:
@@ -92,25 +109,71 @@ export async function recall(url: URL, scope: string | null | undefined): Promis
   }
 }
 
-// When the whole workspace was last saved, per scope (offlinePrefetch.ts):
-// kept across reloads so a reload doesn't refill it, dropped with the copy.
-const FILLED_PREFIX = "ipmaze.offline.filledAt.";
+// How complete the copy of a workspace is (offlinePrefetch.ts writes it,
+// Settings → Offline shows it). It is kept INSIDE the copy (#537): the browser
+// may delete the Cache Storage on its own, and a record that outlived it would
+// say "saved" about nothing.
+export type FillRecord = {
+  /** The last time every response landed; null: never yet. */
+  savedAt: number | null;
+  /** The last fill that ran to its end, whole or not. */
+  triedAt: number;
+  /** Responses that fill could not read or save. */
+  missing: number;
+};
+export type FillState = { record: FillRecord | null; progress: { done: number; total: number } | null };
 
-export function filledAt(scope: string | null): number {
+const NO_FILL: FillState = { record: null, progress: null };
+const fills = new Map<string, FillState>();
+const fillListeners = new Set<() => void>();
+const fillKey = (scope: string | null) => keyOf(new URL("/__ipmaze_fill", window.location.origin), scope);
+
+function setFill(scope: string | null, next: Partial<FillState>) {
+  const k = scope || "personal";
+  fills.set(k, { ...(fills.get(k) ?? NO_FILL), ...next });
+  fillListeners.forEach((l) => l());
+}
+
+export async function readFill(scope: string | null): Promise<FillRecord | null> {
+  let record: FillRecord | null = null;
   try {
-    return Number(localStorage.getItem(FILLED_PREFIX + (scope || "personal"))) || 0;
+    const saved = await (await caches.open(CACHE_NAME)).match(fillKey(scope));
+    if (saved) record = (await saved.json()) as FillRecord;
   } catch {
-    return 0;
+    /* no copy, or an unreadable one: it is filled again */
+  }
+  // With no space left the record can't be saved either: this tab still
+  // knows the last fill failed, and doesn't start over every minute.
+  const known = fills.get(scope || "personal")?.record;
+  if (!record && known && known.missing > 0) record = known;
+  setFill(scope, { record });
+  return record;
+}
+
+export async function saveFill(scope: string | null, record: FillRecord): Promise<void> {
+  if (!copyOn()) return;
+  setFill(scope, { record });
+  try {
+    await (await caches.open(CACHE_NAME)).put(fillKey(scope), Response.json(record));
+  } catch {
+    /* no space: `readFill` falls back on what this tab knows */
   }
 }
 
-export function setFilledAt(scope: string | null, at: number) {
-  try {
-    localStorage.setItem(FILLED_PREFIX + (scope || "personal"), String(at));
-  } catch {
-    /* storage unavailable: it refills on the next load */
-  }
+export const setFillProgress = (scope: string | null, progress: FillState["progress"]) => setFill(scope, { progress });
+
+export function useFillState(scope: string | null): FillState {
+  return useSyncExternalStore(
+    (l) => {
+      fillListeners.add(l);
+      return () => fillListeners.delete(l);
+    },
+    () => fills.get(scope || "personal") ?? NO_FILL,
+  );
 }
+
+// Where versions before #537 kept the time of the last fill: only removed.
+const OLD_FILLED_PREFIX = "ipmaze.offline.filledAt.";
 
 // The account that switched the copy on for this device (#397, #398). A key
 // of its own, not part of the cache key: another account must find nothing,
@@ -156,6 +219,10 @@ export async function setOfflineCopy(on: boolean): Promise<void> {
     /* storage unavailable: nothing is kept */
   }
   if (!copyOn()) await forgetAll();
+  // Ask the browser not to delete it when it runs short of space (#537). Only
+  // here, on the user's own click: Firefox answers with a permission prompt.
+  // Refused, the copy works the same and is filled again if it goes.
+  else void navigator.storage?.persist?.().catch(() => undefined);
   await saveMe();
   emitCopy();
 }
@@ -177,8 +244,10 @@ export function useOfflineCopyOn(): boolean {
 export async function forgetAll(): Promise<void> {
   status = { offline: false, savedAt: null };
   emit();
+  fills.clear();
+  fillListeners.forEach((l) => l());
   try {
-    for (const k of Object.keys(localStorage)) if (k.startsWith(FILLED_PREFIX)) localStorage.removeItem(k);
+    for (const k of Object.keys(localStorage)) if (k.startsWith(OLD_FILLED_PREFIX)) localStorage.removeItem(k);
   } catch {
     /* storage unavailable */
   }
@@ -199,6 +268,7 @@ const emit = () => listeners.forEach((l) => l());
 
 /** A response came from the copy: remember the oldest save time shown. */
 export function markServedFromCopy(res: Response) {
+  misses++;
   const date = Date.parse(res.headers.get("date") ?? "");
   const savedAt = Number.isNaN(date) ? status.savedAt : Math.min(status.savedAt ?? date, date);
   if (status.offline && savedAt === status.savedAt) return;
