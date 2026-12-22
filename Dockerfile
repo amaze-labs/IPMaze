@@ -121,6 +121,9 @@ WORKDIR /app
 COPY --chown=app:app backend/ ./
 COPY --from=frontend-builder --chown=app:app /build/dist ./static
 
+# The licence this image is under, and those of what it bundles (#553).
+COPY LICENSE THIRD-PARTY-NOTICES.md /usr/share/licenses/ipmaze/
+
 # /data is the SQLite home — must be writable, and an empty volume should
 # work out of the box.
 RUN mkdir -p /data && chown -R app:app /data /app

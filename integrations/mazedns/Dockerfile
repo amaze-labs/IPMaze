@@ -39,6 +39,7 @@ COPY --from=builder /opt/venv /opt/venv
 
 WORKDIR /app
 COPY mazedns_sync ./mazedns_sync
+COPY LICENSE /usr/share/licenses/ipmaze/
 
 # Drop privileges — the sidecar only needs outbound HTTP.
 RUN useradd --uid 1000 --create-home --shell /usr/sbin/nologin mazedns

@@ -20,6 +20,7 @@ RUN addgroup -g 1000 -S agent && adduser -u 1000 -S agent -G agent
 WORKDIR /home/agent
 
 COPY --from=builder /out/ipmaze-position /usr/local/bin/ipmaze-position
+COPY LICENSE /usr/share/licenses/ipmaze/
 
 # Defaults live in the code (main.go loadConfig), not here.
 USER 1000

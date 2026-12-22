@@ -101,7 +101,7 @@ jobs:
           IMAGES: >-
             [
               {"key": "api", "name": "ipmaze", "context": ".",
-               "paths": "backend frontend Dockerfile .dockerignore"},
+               "paths": "backend frontend Dockerfile .dockerignore LICENSE THIRD-PARTY-NOTICES.md"},
               {"key": "speedtest", "name": "ipmaze-speedtest", "context": "integrations/speedtest",
                "paths": "integrations/speedtest"},
               {"key": "position", "name": "ipmaze-position", "context": "integrations/position",
@@ -117,6 +117,8 @@ jobs:
               {"key": "backend",
                "paths": "backend docs/demo-workspace.json .github/api-contract .github/workflows/verify-backend.yml"},
               {"key": "frontend", "paths": "frontend .github/workflows/verify-frontend.yml"},
+              {"key": "image",
+               "paths": "backend frontend Dockerfile .dockerignore LICENSE THIRD-PARTY-NOTICES.md .github/scripts/smoke-test-image.sh .github/workflows/verify-image.yml"},
               {"key": "speedtest", "paths": "integrations/speedtest .github/workflows/verify-speedtest.yml"},
               {"key": "position", "paths": "integrations/position .github/workflows/verify-position.yml"},
               {"key": "mazedns", "paths": "integrations/mazedns .github/workflows/verify-mazedns.yml"}
@@ -179,6 +181,14 @@ jobs:
       contents: read
     uses: ./.github/workflows/verify-frontend.yml
 
+  verify-image:
+    name: Verify image
+    needs: version
+    if: needs.version.outputs.skip != 'true' && contains(fromJSON(needs.version.outputs.verify || '[]'), 'image')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify-image.yml
+
   verify-speedtest:
     name: Verify speedtest
     needs: version
@@ -207,7 +217,7 @@ jobs:
   # still waits for the tests, e.g. of a demo-workspace change.
   verified:
     name: Tests passed
-    needs: [version, verify-backend, verify-frontend, verify-speedtest, verify-position, verify-mazedns]
+    needs: [version, verify-backend, verify-frontend, verify-image, verify-speedtest, verify-position, verify-mazedns]
     if: ${{ !cancelled() && needs.version.result == 'success' && needs.version.outputs.skip != 'true' }}
     runs-on: [self-hosted, linux, x64]
     steps:

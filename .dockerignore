@@ -5,7 +5,8 @@
 .gitignore
 .github
 *.md
-LICENSE
+# Shipped in the image with LICENSE (#553)
+!THIRD-PARTY-NOTICES.md
 
 # Editor / OS noise
 .vscode

@@ -147,8 +147,8 @@ Installed with `uv` from the integration's `uv.lock`, the versions it pins:
 ## Not redistributed by this repository
 
 The base images referenced by the Dockerfiles — `node:26-alpine` (build only),
-`python:3.14-slim-bookworm`, `python:3.14-slim`, `golang:1.27-alpine` (build
-only) and `alpine:3.24` — are pulled at build time and are not part of this
+`python:3.15-slim-bookworm`, `python:3.15-slim`, `golang:1.27-alpine` (build
+only) and `alpine:3.25` — are pulled at build time and are not part of this
 repository. The published images contain their runtime layers (the Python
 interpreter, under the PSF licence, and the Debian or Alpine system packages)
 plus this project's files; consult those images for their own notices.

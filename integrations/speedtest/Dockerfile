@@ -44,6 +44,7 @@ WORKDIR /home/agent
 COPY --from=builder /out/ipmaze-agent /usr/local/bin/ipmaze-agent
 COPY --from=builder /out/librespeed-cli /usr/local/bin/librespeed-cli
 COPY --from=builder /out/licenses/ /usr/share/licenses/
+COPY LICENSE /usr/share/licenses/ipmaze/
 
 USER 1000
 
