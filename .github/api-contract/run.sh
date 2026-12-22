@@ -11,7 +11,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 work="$(mktemp -d)"
-# A free port, not a fixed one: two runs can share a self-hosted runner.
+# A free port, not a fixed one: two runs can share a machine.
 port="${API_CONTRACT_PORT:-$(cd "$repo/backend" && uv run --frozen python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')}"
 base="http://127.0.0.1:${port}"
 schemathesis="${SCHEMATHESIS_VERSION:-4.33.1}"

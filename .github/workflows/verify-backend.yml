@@ -39,9 +39,7 @@ env:
 jobs:
   test:
     name: Tests and migration drift
-    # Pull requests (fork code included, #507) on an ephemeral GitHub-hosted runner; the release's
-    # workflow_call, the schedule and workflow_dispatch only see main, on the self-hosted runners.
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted", "linux", "x64"]') }}
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: backend
@@ -110,9 +108,7 @@ jobs:
     # status and body as declared, auth enforced, 405s that list the right
     # methods. Same script as a local run.
     name: API contract
-    # Pull requests (fork code included, #507) on an ephemeral GitHub-hosted runner; the release's
-    # workflow_call, the schedule and workflow_dispatch only see main, on the self-hosted runners.
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted", "linux", "x64"]') }}
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -141,9 +137,7 @@ jobs:
     # stores what PostgreSQL refuses (a NUL character, an over-long string)
     # — the documented second database was otherwise exercised by nothing.
     name: API contract (PostgreSQL)
-    # Pull requests (fork code included, #507) on an ephemeral GitHub-hosted runner; the release's
-    # workflow_call, the schedule and workflow_dispatch only see main, on the self-hosted runners.
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted", "linux", "x64"]') }}
+    runs-on: ubuntu-latest
     services:
       postgres:
         image: postgres:17-alpine
@@ -151,7 +145,6 @@ jobs:
           POSTGRES_USER: ipmaze
           POSTGRES_PASSWORD: contract-run-only
           POSTGRES_DB: ipmaze
-        # A free host port, not a fixed one: two runs can share a runner.
         ports:
           - 5432
         options: >-
