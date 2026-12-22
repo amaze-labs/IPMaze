@@ -126,9 +126,9 @@ _COMMON_CFG = ConfigDict(populate_by_name=True, extra="ignore")
 
 # Hard ceiling per resource list in an import document, and per list of refs
 # inside a row (#445: a ref list can't name more rows than the document can
-# hold). Far above any real inventory, low enough that a hostile payload
-# can't make the importer allocate without bound.
-_IMPORT_LIST_MAX = 10_000
+# hold). No export that fits `MAX_IMPORT_BYTES` reaches it: at 10,000 a large
+# workspace could not restore its own backup (#563).
+_IMPORT_LIST_MAX = 250_000
 
 
 # The document's fields are documented as the CRUD models document them

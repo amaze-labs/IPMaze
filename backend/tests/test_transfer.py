@@ -347,3 +347,13 @@ def test_an_import_error_names_its_row_in_parts(user_client):
     # `detail` reads as it always has; `row` lets the SPA word it.
     assert body["detail"] == "Interface #0 (unnamed): network_ref 'n_NOPE' does not match any network"
     assert body["params"]["row"] == {"kind": "interface", "name": None, "index": 0}
+
+
+def test_a_backup_of_a_large_workspace_restores(api):
+    """The import stopped at 10,000 rows of a kind; the export doesn't (#563)."""
+    api.site()
+    doc = api.c.get("/api/export").json()
+    doc["labels"] = [{"_ref": f"l{i}", "name": f"label-{i}"} for i in range(10_001)]
+    r = api.c.post("/api/import", json=doc)
+    assert r.status_code == 200, r.text[:300]
+    assert r.json()["imported"]["labels"] == 10_001

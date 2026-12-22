@@ -68,12 +68,14 @@ def test_a_workspace_manager_gets_the_ordinary_ceiling(user_client, make_client)
 
 # ---- #445: a ref list inside a row is bounded like a list of rows --------
 def test_a_ref_list_longer_than_any_document_is_refused(user_client):
+    from routers.transfer import _IMPORT_LIST_MAX
+
     doc = {
         "$schema": "ipmaze-export-v1",
         "sites": [{"_ref": "s0", "name": "site-a", "latitude": 45.0, "longitude": 9.0}],
         "wifis": [{"_ref": "w0", "ssid": "home-wifi"}],
         "appliances": [{"_ref": "a0", "site_ref": "s0", "name": "ap-a", "kind": "ap",
-                        "wifi_refs": ["w0"] * 10_001}],
+                        "wifi_refs": ["w0"] * (_IMPORT_LIST_MAX + 1)}],
     }
     r = user_client.post("/api/import", json=doc)
     assert r.status_code == 422, r.text
