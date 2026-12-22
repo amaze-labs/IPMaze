@@ -30,7 +30,7 @@ site-to-site VPNs — in one place, with a web UI and a REST API.
 | | |
 | --- | --- |
 | ![Home: counters, a map of the sites and the address space](docs/images/home.png) | ![Hosts grouped by site, cluster and role](docs/images/hosts.png) |
-| **Home**: a map of the sites and the address space at a glance | **Hosts** grouped by site, cluster and role |
+| **Home**: the sites, on a map or as a diagram, and the address space at a glance | **Hosts** grouped by site, cluster and role |
 | ![A switch's front panel](docs/images/appliance.png) | ![The cabling of a site](docs/images/cabling.png) |
 | **Appliances**: the front panel and what each port reaches | **Infrastructure**: the cabling of a site, drawn from the inventory |
 | ![Hypervisor nodes with their VMs](docs/images/clusters.png) | ![Site cards](docs/images/sites.png) |
