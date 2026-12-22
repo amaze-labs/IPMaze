@@ -105,9 +105,18 @@ def run_migrations_online() -> None:
                 render_as_batch=_render_as_batch,
                 compare_type=True,
                 compare_server_default=True,
+                # The whole upgrade is one transaction, on SQLite too, whose
+                # DDL is transactional (#546): a process killed halfway
+                # left tables changed and the version not moved, and the
+                # next start failed on them ("table already exists").
+                transactional_ddl=True,
             )
 
             with context.begin_transaction():
+                # pysqlite opens a transaction before an INSERT or an UPDATE,
+                # never before DDL: open it ourselves.
+                if engine.dialect.name == "sqlite":
+                    connection.exec_driver_sql("BEGIN IMMEDIATE")
                 context.run_migrations()
         finally:
             if engine.dialect.name == "sqlite":

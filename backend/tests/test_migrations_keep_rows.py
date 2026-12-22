@@ -321,3 +321,40 @@ def test_an_access_point_from_before_the_uplink_port_upgrades(tmp_path):
     ).fetchall()
     con.close()
     assert sorted(rows) == sorted((a, 0, "Uplink", "uplink", None, user) for a in (ap, ready))
+
+
+_KILLED_UPGRADE = """
+import os, sys
+from sqlalchemy import event
+from dependencies import engine
+left = [int(sys.argv[1])]
+@event.listens_for(engine, "after_cursor_execute")
+def _(conn, cursor, statement, *a):
+    if statement.lstrip().upper().startswith(("CREATE", "ALTER", "DROP", "INSERT", "UPDATE")):
+        left[0] -= 1
+        if left[0] == 0:
+            os._exit(9)  # like a kill: no rollback, no cleanup
+from alembic import command
+from alembic.config import Config
+command.upgrade(Config("alembic.ini"), "head")
+"""
+
+
+def test_an_upgrade_killed_halfway_completes_at_the_next_start(tmp_path):
+    """#546: applied whole or not at all. `BEFORE` → head, killed after its
+    n-th statement, then started again."""
+    base = tmp_path / "base.db"
+    _alembic(base, "upgrade", BEFORE)
+    for n in (2, 9, 40):
+        db = tmp_path / f"killed-{n}.db"
+        db.write_bytes(base.read_bytes())
+        env = {**os.environ, "DATABASE_FILE": str(db)}
+        env.pop("DATABASE_URL", None)
+        killed = subprocess.run(
+            [sys.executable, "-c", _KILLED_UPGRADE, str(n)], cwd=BACKEND, env=env, capture_output=True
+        )
+        assert killed.returncode == 9, killed.stderr.decode()
+        _alembic(db, "upgrade", "head")
+        con = sqlite3.connect(db)
+        assert con.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        con.close()
