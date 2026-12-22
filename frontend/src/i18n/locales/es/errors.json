@@ -184,6 +184,8 @@
   "language_invalid": "language debe ser {{allowed}} (o null)",
   "last_admin": "Un espacio de trabajo debe conservar al menos un admin",
   "mfa_policy_needs_own_mfa": "Activa la autenticación en dos pasos en tu propia cuenta antes de exigirla al espacio de trabajo.",
+  "last_seen_out_of_range": "last_seen debe ser una fecha y hora que exista en UTC",
+  "member_has_routes": "Este miembro todavía anuncia rutas; elimínalas o asígnalas antes a otro router",
   "latitude_out_of_range": "La latitud debe estar entre -90 y 90",
   "less_than": "Debe ser menor que {{lt}}",
   "less_than_equal": "Debe ser menor o igual que {{le}}",

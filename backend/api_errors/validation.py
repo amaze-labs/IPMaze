@@ -33,6 +33,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "site_color_invalid": (422, "color must be one of {allowed}"),
     "latitude_out_of_range": (422, "Latitude must be between -90 and 90"),
     "longitude_out_of_range": (422, "Longitude must be between -180 and 180"),
+    "last_seen_out_of_range": (422, "last_seen must be a date and time that exists in UTC"),
     "bandwidth_negative": (422, "Bandwidth must be non-negative"),
     "public_subnet_invalid": (422, "Must be a valid IPv4 CIDR (e.g. 151.45.67.0/29 or 203.0.113.42/32)"),
     "speedtest_expected_invalid": (422, "speedtest_expected must be true or false"),

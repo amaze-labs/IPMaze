@@ -1052,6 +1052,20 @@ def _validate_site_color(v):
     return v
 
 
+def _check_last_seen(v: datetime) -> datetime:
+    # Stored in UTC (`UtcDateTime`), where the first and last hours of the
+    # calendar don't exist for every offset (#562).
+    try:
+        if v.tzinfo is not None:
+            v.astimezone(timezone.utc)
+    except OverflowError:
+        raise invalid("last_seen_out_of_range")
+    return v
+
+
+LastSeen = Annotated[datetime, AfterValidator(_check_last_seen)]
+
+
 def _check_bandwidth(v):
     if v < 0:
         raise invalid("bandwidth_negative")
@@ -2468,7 +2482,7 @@ class OverlayMemberBase(SQLModel):
     overlay_ip: Ipv4OrBlank = Field(default=None, max_length=IP_MAX)
     is_router: bool = False
     connected: bool = False
-    last_seen: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    last_seen: Optional[LastSeen] = Field(default=None, sa_type=UtcDateTime)
     client_version: Optional[str] = Field(default=None, max_length=32)
     external_source: Optional[str] = Field(
         default=None, max_length=32, index=True
@@ -2549,7 +2563,7 @@ class OverlayMemberUpdate(RefusesNull, SQLModel):
     overlay_ip: Ipv4OrBlank = Field(default=None, max_length=IP_MAX)
     is_router: Optional[bool] = None
     connected: Optional[bool] = None
-    last_seen: Optional[datetime] = None
+    last_seen: Optional[LastSeen] = None
     client_version: Optional[str] = Field(default=None, max_length=32)
     external_source: Optional[str] = Field(default=None, max_length=32)
     external_id: Optional[str] = Field(default=None, max_length=128)
@@ -3727,6 +3741,13 @@ class AgentReport(BaseModel):
     @field_validator("public_ip")
     @classmethod
     def _validate_ip(cls, v):
+
+    @field_validator("server", "isp")
+    @classmethod
+    def _fit_the_column(cls, v):
+        # A name too long is cut, not a measurement refused (#562).
+        return v[:NAME_MAX] if v else v
+
         if v is None:
             return v
         try:

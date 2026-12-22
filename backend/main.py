@@ -763,7 +763,7 @@ async def api_error_handler(request: Request, exc: ApiError):
     (WWW-Authenticate, Retry-After)."""
     return JSONResponse(
         status_code=exc.status_code,
-        content={"detail": exc.detail, "code": exc.code, "params": exc.params},
+        content=_json_safe({"detail": exc.detail, "code": exc.code, "params": exc.params}),
         headers=exc.headers,
     )
 
@@ -805,11 +805,14 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 
 
 def _json_safe(value):
-    """`value` with every Infinity / NaN as text: JSON has neither."""
+    """`value` as an answer can carry it: JSON has no Infinity / NaN, and
+    half a surrogate pair can't be encoded (#562)."""
     if isinstance(value, float) and not math.isfinite(value):
         return str(value)
+    if isinstance(value, str):
+        return value.encode("utf-8", "replace").decode("utf-8")
     if isinstance(value, dict):
-        return {k: _json_safe(v) for k, v in value.items()}
+        return {_json_safe(k): _json_safe(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [_json_safe(v) for v in value]
     return value
@@ -817,8 +820,8 @@ def _json_safe(value):
 
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(request: Request, exc: RequestValidationError):
-    """FastAPI's own 422, which repeats the refused input: a number that is
-    not finite made the answer itself a 500 (#548)."""
+    """FastAPI's own 422, which repeats the refused input: what JSON can't
+    carry made the answer itself a 500 (#548, #562)."""
     return await request_validation_exception_handler(
         request, RequestValidationError(_json_safe(exc.errors()), body=exc.body)
     )
@@ -852,6 +855,16 @@ async def data_error_handler(request: Request, exc: DataError):
         "Value not storable on %s %s: %s",
         request.method, request.url.path, _db_message(exc),
     )
+    response = await api_error_handler(request, api_error("value_not_storable"))
+    _api_cache_policy(request, response)
+    return response
+
+
+@app.exception_handler(UnicodeEncodeError)
+async def unicode_error_handler(request: Request, exc: UnicodeEncodeError):
+    """Half a surrogate pair (`"\\ud800"` in JSON) that no field check caught:
+    no database stores it (#562)."""
+    log.warning("Value not storable on %s %s: %s", request.method, request.url.path, exc.reason)
     response = await api_error_handler(request, api_error("value_not_storable"))
     _api_cache_policy(request, response)
     return response
@@ -987,6 +1000,23 @@ if auth_config.mode == "oidc":
 # the frontend is served by `vite dev` on its own port with CORS
 # allowing the API origin (legacy two-process setup).
 # ---------------------------------------------------------------------
+
+
+def _spa_file(root: Path, full_path: str) -> Path | None:
+    """The bundled file at this URL path, None when there is none (the SPA's
+    own route). A path outside the bundle, or one no file can have (a NUL,
+    a name too long), is a 404, not the 500 the file system's error was
+    (#562)."""
+    if not full_path:
+        return None
+    try:
+        candidate = (root / full_path).resolve()
+        candidate.relative_to(root.resolve())
+        return candidate if candidate.is_file() else None
+    except (ValueError, OSError):
+        raise api_error("path_not_found")
+
+
 _STATIC_DIR = os.getenv("STATIC_DIR")
 if _STATIC_DIR:
     static_path = Path(_STATIC_DIR)
@@ -1036,28 +1066,22 @@ if _STATIC_DIR:
             # root-level public asset would receive index.html as
             # response body. /assets/* still goes through the
             # _ImmutableStaticFiles mount above and never reaches here.
-            if full_path:
-                candidate = (static_path / full_path).resolve()
-                try:
-                    candidate.relative_to(static_path.resolve())
-                except ValueError:
-                    # Path traversal attempt → deny.
-                    raise api_error("path_not_found")
-                if candidate.is_file():
-                    # Service-worker script, registerSW shim, and the PWA
-                    # manifest must never be served from a stale cache:
-                    # browsers detect SW updates by byte-comparing the
-                    # fetched script, which only works if the fetch goes
-                    # to the network.  The manifest is read on every install
-                    # / update check and must also stay fresh.
-                    if candidate.name in _NO_CACHE_FILENAMES:
-                        return FileResponse(
-                            candidate,
-                            headers={
-                                "Cache-Control": "no-cache, no-store, must-revalidate"
-                            },
-                        )
-                    return FileResponse(candidate)
+            candidate = _spa_file(static_path, full_path)
+            if candidate is not None:
+                # Service-worker script, registerSW shim, and the PWA
+                # manifest must never be served from a stale cache:
+                # browsers detect SW updates by byte-comparing the
+                # fetched script, which only works if the fetch goes
+                # to the network.  The manifest is read on every install
+                # / update check and must also stay fresh.
+                if candidate.name in _NO_CACHE_FILENAMES:
+                    return FileResponse(
+                        candidate,
+                        headers={
+                            "Cache-Control": "no-cache, no-store, must-revalidate"
+                        },
+                    )
+                return FileResponse(candidate)
 
             if not index_html.is_file():
                 raise api_error("spa_bundle_missing")

@@ -184,6 +184,8 @@
   "language_invalid": "language deve essere {{allowed}} (o null)",
   "last_admin": "Un workspace deve avere almeno un admin",
   "mfa_policy_needs_own_mfa": "Attiva l'autenticazione a due fattori sul tuo account prima di richiederla al workspace.",
+  "last_seen_out_of_range": "last_seen deve essere una data e ora esistente in UTC",
+  "member_has_routes": "Questo membro annuncia ancora delle rotte: prima rimuovile o assegnale a un altro router",
   "latitude_out_of_range": "La latitudine deve essere tra -90 e 90",
   "less_than": "Deve essere minore di {{lt}}",
   "less_than_equal": "Deve essere minore o uguale a {{le}}",

@@ -373,8 +373,14 @@ class OverlayMemberIn(BaseModel):
     overlay_ip: _Ipv4OrBlank = None
     is_router: bool = False
     connected: bool = False
-    last_seen: Optional[str] = None
+    last_seen: Optional[_m.LastSeen] = None
     client_version: Optional[str] = None
+
+
+    @field_validator("last_seen", mode="before")
+    @classmethod
+    def _blank_is_never(cls, v):
+        return None if v == "" else v
 
 
 class OverlayRouteIn(BaseModel):
@@ -2529,7 +2535,7 @@ def import_all(
             overlay_ip=m.overlay_ip,
             is_router=m.is_router,
             connected=m.connected,
-            last_seen=datetime.fromisoformat(m.last_seen) if m.last_seen else None,
+            last_seen=m.last_seen,
             client_version=m.client_version,
         )
         session.add(row)

@@ -182,6 +182,8 @@
   "language_invalid": "language muss {{allowed}} (oder null) sein",
   "last_admin": "Ein Arbeitsbereich braucht mindestens einen admin",
   "mfa_policy_needs_own_mfa": "Aktiviere die Zwei-Faktor-Authentifizierung für dein eigenes Konto, bevor du sie vom Arbeitsbereich verlangst.",
+  "last_seen_out_of_range": "last_seen muss ein Zeitpunkt sein, der in UTC existiert",
+  "member_has_routes": "Dieses Mitglied kündigt noch Routen an; entferne sie zuerst oder gib sie einem anderen Router",
   "latitude_out_of_range": "Der Breitengrad muss zwischen -90 und 90 liegen",
   "less_than": "Muss kleiner als {{lt}} sein",
   "less_than_equal": "Muss kleiner oder gleich {{le}} sein",

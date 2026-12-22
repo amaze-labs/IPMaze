@@ -201,6 +201,7 @@
   "language_invalid": "language must be one of {{allowed}} or null",
   "last_admin": "A tenant must keep at least one admin",
   "latitude_out_of_range": "Latitude must be between -90 and 90",
+  "last_seen_out_of_range": "last_seen must be a date and time that exists in UTC",
   "less_than": "Should be less than {{lt}}",
   "less_than_equal": "Should be less than or equal to {{le}}",
   "link_peer_required": "Exactly one of peer_port_id or peer_interface_id must be set",
