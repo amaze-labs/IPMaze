@@ -7,13 +7,15 @@ import {
   ReactNode,
   useCallback,
 } from "react";
+import { toast } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { apiFetch, ApiError } from "@/api/client";
+import { apiFetch, ApiError, formatApiError } from "@/api/client";
 import { adoptCopy, forgetAll } from "@/api/offlineCache";
 import i18n, { applyAccountLanguage } from "@/i18n";
 import { User, UserSchema } from "@/api/schemas";
 import { AuthConfig, getAuthConfig } from "@/api/endpoints/auth";
 import { verifyMfaLogin } from "@/api/endpoints/mfa";
+import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
 
 type AuthState = {
   user: User | null;
@@ -32,7 +34,9 @@ type AuthState = {
   // Step 2 of a two-factor login: completes the pending challenge and
   // establishes the session.
   verifyMfa: (code: string) => Promise<void>;
-  logout: () => Promise<void>;
+  /** False when the server didn't sign out (said in a toast): the session is
+   *  still valid, and so is everything on screen. */
+  logout: () => Promise<boolean>;
   register: (
     username: string,
     password: string,
@@ -248,11 +252,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     try {
       await apiFetch("/api/logout", { method: "POST" });
-    } catch {
-      // ignore network errors on logout
-    } finally {
-      await endSession();
+    } catch (err) {
+      // A 401: the session was already over. Anything else and the cookie still
+      // opens the account (#550): the login page would say otherwise.
+      if (!(err instanceof ApiError) || err.status !== 401) {
+        try {
+          sessionStorage.removeItem(OIDC_AUTOLOGIN_FLAG);
+        } catch {
+          /* sessionStorage unavailable — ignore */
+        }
+        toast.danger(i18n.t("layout:auth.signOutFailed", { reason: formatApiError(err) }), { timeout: ERROR_TOAST_MS });
+        return false;
+      }
     }
+    await endSession();
+    return true;
   }, [endSession]);
 
   return (

@@ -6,7 +6,8 @@
   },
   "auth": {
     "passwordLoginOidc": "Anmelden per Passwort ist im OIDC-Modus nicht verfügbar",
-    "registrationOidc": "Registrierung ist im OIDC-Modus nicht verfügbar"
+    "registrationOidc": "Registrierung ist im OIDC-Modus nicht verfügbar",
+    "signOutFailed": "Du bist noch angemeldet: Das Abmelden ist fehlgeschlagen. {{reason}}"
   },
   "offline": {
     "banner": "IPMaze ist nicht erreichbar: angezeigt wird die auf diesem Gerät gespeicherte Kopie. Änderungen brauchen eine Verbindung.",

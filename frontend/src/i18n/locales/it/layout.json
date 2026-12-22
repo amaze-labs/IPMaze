@@ -6,7 +6,8 @@
   },
   "auth": {
     "passwordLoginOidc": "L'accesso con password non è disponibile in modalità OIDC",
-    "registrationOidc": "La registrazione non è disponibile in modalità OIDC"
+    "registrationOidc": "La registrazione non è disponibile in modalità OIDC",
+    "signOutFailed": "Sei ancora connesso: l'uscita non è riuscita. {{reason}}"
   },
   "offline": {
     "banner": "IPMaze non è raggiungibile: stai vedendo la copia salvata su questo dispositivo. Per le modifiche serve una connessione.",

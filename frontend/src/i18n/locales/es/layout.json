@@ -6,7 +6,8 @@
   },
   "auth": {
     "passwordLoginOidc": "El inicio de sesión con contraseña no está disponible en modo OIDC",
-    "registrationOidc": "El registro no está disponible en modo OIDC"
+    "registrationOidc": "El registro no está disponible en modo OIDC",
+    "signOutFailed": "Sigues con la sesión iniciada: no se pudo cerrar. {{reason}}"
   },
   "offline": {
     "banner": "No se puede contactar con IPMaze: se muestra la copia guardada en este dispositivo. Los cambios necesitan conexión.",

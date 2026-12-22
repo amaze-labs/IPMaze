@@ -612,7 +612,7 @@ export function SettingsModal({
       emailChanged);
 
   const onSignOut = async () => {
-    await logout();
+    if (!(await logout())) return;
     onClose();
     navigate("/login");
   };
