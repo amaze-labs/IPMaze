@@ -31,6 +31,7 @@ Rules for the FastAPI app (`backend/`). The root `CLAUDE.md` (stack, working rul
 ## Logging
 
 - App logger is `ipmaze.*` — get sub-loggers via `get_logger("name")` from `logging_config`.
+- A database error never carries the values (#545): the engine has `hide_parameters=True`, and the handlers in `main.py` log only the first line of the driver's message (PostgreSQL's DETAIL line holds the row).
 - A single text formatter feeds every backend channel: `ipmaze`, `uvicorn`, `uvicorn.error`, `uvicorn.access`. Output shape is `YYYY-MM-DDTHH:MM:SS[+ZZZZ] [LEVEL] name req=<id>: msg`. Set `LOG_FORMAT=json` for one JSON object per line (Loki/ELK/CloudWatch).
 - `request_id` is propagated via a `ContextVar` in `logging_config.py` (`request_id_var`). A `RequestIdFilter` stamps every record so the formatter never `KeyError`s. Default `-` outside of HTTP requests (startup, migrations, …).
 - The image starts the app with `uvicorn main:app`, NOT `fastapi run` (#283): fastapi-cli imports `main.py` first and only then hands uvicorn its own `log_config`, which re-installs uvicorn's handlers over `configure_logging()` (every request logged twice, uvicorn lines outside `LOG_FORMAT`). uvicorn applies its config first and imports the app after, so ours wins. (`fastapi dev` has the same effect locally; cosmetic there.)

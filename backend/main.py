@@ -801,6 +801,13 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     return await api_error_handler(request, api_error(code, headers=headers or None))
 
 
+def _db_message(exc: Exception) -> str:
+    """The database's own message without the row: PostgreSQL adds a DETAIL
+    line with the values ("Failing row contains (…)"), a Wi-Fi password
+    included (#545)."""
+    return str(getattr(exc, "orig", exc)).split("\n", 1)[0]
+
+
 @app.exception_handler(IntegrityError)
 async def integrity_error_handler(request: Request, exc: IntegrityError):
     """SQLAlchemy IntegrityError (unique violation, missing FK, etc.) -> 409."""
@@ -808,7 +815,7 @@ async def integrity_error_handler(request: Request, exc: IntegrityError):
         "DB integrity error on %s %s: %s",
         request.method,
         request.url.path,
-        getattr(exc, "orig", exc),
+        _db_message(exc),
     )
     return await api_error_handler(request, api_error("integrity_violation"))
 
@@ -820,7 +827,7 @@ async def data_error_handler(request: Request, exc: DataError):
     both — is the caller's input: 422, not the 500 it was (#459)."""
     log.warning(
         "Value not storable on %s %s: %s",
-        request.method, request.url.path, getattr(exc, "orig", exc),
+        request.method, request.url.path, _db_message(exc),
     )
     response = await api_error_handler(request, api_error("value_not_storable"))
     _api_cache_policy(request, response)

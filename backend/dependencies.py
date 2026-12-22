@@ -65,13 +65,16 @@ _is_sqlite = database_url.startswith("sqlite")
 # `database_busy` with Retry-After (`main.py`), never a 500.
 SQLITE_BUSY_TIMEOUT_SECONDS = 30
 
+# `hide_parameters`: an error names its statement, never the values (#545) —
+# the log would hold a Wi-Fi password, a hash, a token.
 if _is_sqlite:
     engine = create_engine(
         database_url,
+        hide_parameters=True,
         connect_args={"check_same_thread": False, "timeout": SQLITE_BUSY_TIMEOUT_SECONDS},
     )
 else:
-    engine = create_engine(database_url, pool_pre_ping=True)
+    engine = create_engine(database_url, pool_pre_ping=True, hide_parameters=True)
 
 
 # Enforce foreign-key constraints on SQLite (off by default).

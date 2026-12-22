@@ -55,3 +55,40 @@ def test_a_write_still_locked_after_the_wait_is_a_503(app, user_client):
         "/api/sites", json={"name": "site-a", "latitude": 45.0, "longitude": 9.0}
     )
     assert r.status_code == 201, r.text
+
+
+def test_a_database_error_never_carries_the_values(user_client):
+    """#545: the statement's parameters end up in the log with the
+    traceback — a Wi-Fi password among them."""
+    import pytest
+    from sqlalchemy import text
+    from sqlalchemy.exc import OperationalError
+
+    with engine.connect() as conn, pytest.raises(OperationalError) as e:
+        conn.execute(text("INSERT INTO no_such_table VALUES (:password)"), {"password": "hunter2-wifi"})
+    assert "no_such_table" in str(e.value)
+    assert "hunter2-wifi" not in str(e.value)
+
+
+def test_an_integrity_error_logs_no_row_values():
+    """PostgreSQL adds the row to its message, on a DETAIL line."""
+    import asyncio
+    import logging
+    from types import SimpleNamespace
+
+    from sqlalchemy.exc import IntegrityError
+
+    from main import integrity_error_handler, log
+
+    orig = Exception('null value in column "ssid"\nDETAIL:  Failing row contains (hunter2-wifi).')
+    request = SimpleNamespace(method="POST", url=SimpleNamespace(path="/api/wifis"))
+    records = []
+    h = logging.Handler()
+    h.emit = lambda r: records.append(r.getMessage())
+    log.addHandler(h)
+    try:
+        asyncio.run(integrity_error_handler(request, IntegrityError("INSERT", {}, orig)))
+    finally:
+        log.removeHandler(h)
+    assert records and 'null value in column "ssid"' in records[0]
+    assert "hunter2-wifi" not in records[0]
