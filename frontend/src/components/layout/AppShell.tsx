@@ -76,7 +76,7 @@ function AppShellInner() {
           page's panes scroll on their own; phones keep the window scroll. */}
       <main className={cn("flex-1 min-w-0 overflow-x-hidden", fullBleed && "flex flex-col min-h-dvh md:h-dvh")}>
         {/* Mobile top bar — only below md */}
-        <header className="md:hidden sticky top-0 z-30 flex shrink-0 items-center gap-3 h-14 px-3 bg-background/80 backdrop-blur-xl border-b border-foreground/[0.06] pt-safe-top [&]:h-[calc(3.5rem+var(--safe-top))]">
+        <header className="md:hidden sticky top-0 z-30 flex shrink-0 items-center gap-3 h-14 px-3 bg-background/80 backdrop-blur-xl border-b border-foreground/[0.06] pt-[var(--safe-top)] [&]:h-[calc(3.5rem+var(--safe-top))]">
           <button
             type="button"
             onClick={() => setMobileNavOpen(true)}
