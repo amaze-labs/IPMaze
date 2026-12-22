@@ -402,3 +402,28 @@ def test_a_row_bound_by_email_before_the_fix_is_link_only(user_client, make_clie
     victim = _user(make_client, "victim")
     assert victim.post("/api/invitations/link/accept", json={"token": _token(sent)}).status_code == 200
     assert "mallory" not in _members(user_client, t)
+
+
+@pytest.mark.parametrize("scope", ["read", "read-write"])
+def test_an_api_token_cannot_accept(user_client, make_client, monkeypatch, scope):
+    """A token reaches data, never who can get into a workspace (#561)."""
+    sent = _capture(monkeypatch)
+    t = _tenant(user_client)
+    bob = _user(make_client, "bob", "bob@example.com")
+    tok = bob.post("/api/users/me/api-tokens", json={"name": "ci", "scope": scope}).json()["token"]
+    script = make_client()
+    script.headers["Authorization"] = f"Bearer {tok}"
+
+    invite(user_client, t, "bob", "admin")
+    inv = script.get("/api/invitations").json()[0]["id"]      # reading stays open
+    assert script.post(f"/api/invitations/{inv}/accept").status_code == 403
+    if scope == "read-write":
+        r = script.post(f"/api/invitations/{inv}/accept")
+        assert r.json()["code"] == "invitation_browser_only"
+    invite(user_client, t, "bob@example.com", "admin")
+    link = {"token": _token(sent)}
+    assert script.post("/api/invitations/link/accept", json=link).status_code == 403
+    assert "bob" not in _members(user_client, t)
+
+    assert bob.post("/api/invitations/link/accept", json=link).status_code == 200
+    assert _members(user_client, t)["bob"] == "admin"

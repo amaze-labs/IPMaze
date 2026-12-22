@@ -162,6 +162,7 @@
   "invalid_token": "Ungültiges Token",
   "invalid_value": "{{message}}",
   "inventory_label_not_found": "Label '{{label}}' nicht gefunden",
+  "invitation_browser_only": "Zum Annehmen einer Einladung ist eine Browsersitzung nötig, kein API-Token",
   "ip_address_invalid": "Ungültige IP-Adresse",
   "ip_already_reserved": "IP {{ip}} ist in diesem Netzwerk bereits reserviert",
   "ip_format_invalid": "Ungültiges IP-Format.",

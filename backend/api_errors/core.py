@@ -50,6 +50,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         403,
         "Workspace administration requires a browser session, not an API token",
     ),
+    "invitation_browser_only": (403, "Accepting an invitation requires a browser session, not an API token"),
     "mfa_browser_only": (403, "Two-factor settings require a browser session, not an API token"),
     "account_identity_browser_only": (
         403,

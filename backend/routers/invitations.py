@@ -17,6 +17,7 @@ from dependencies import (
     get_password_hash,
     get_session,
     mark_signed_in,
+    require_browser_session,
     set_access_token_cookie,
     verify_jwt,
 )
@@ -202,6 +203,8 @@ def accept_link(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
+    # Joining a workspace is the person's, never a script's (#561).
+    require_browser_session(request, "invitation_browser_only")
     enforce(invitation_token_limiter, f"invite-link:ip:{rate_key(request)}")
     inv = _by_token(session, payload.token)
     bound = invitations.bound_user_id(inv)
@@ -277,6 +280,7 @@ def accept_invitation(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
+    require_browser_session(request, "invitation_browser_only")
     inv = _mine_live(session, invitation_id, user_data["user_id"])
     return _accept(
         session, request, inv, user_data["user_id"], user_data["username"],

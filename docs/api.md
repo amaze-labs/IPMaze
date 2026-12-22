@@ -127,7 +127,7 @@ The invited person, signed in:
 | Route | |
 | --- | --- |
 | `GET /api/invitations` | invitations waiting for you |
-| `POST /api/invitations/{id}/accept` | join with the invitation's role |
+| `POST /api/invitations/{id}/accept` | join with the invitation's role. Browser session only (`403` for an API token, `read-write` included) |
 | `POST /api/invitations/{id}/decline` | |
 
 Accept and decline answer `404` when the invitation isn't yours, or is gone:
@@ -139,7 +139,7 @@ IP; an invalid or expired one is `400`):
 | Route | |
 | --- | --- |
 | `POST /api/invitations/link/lookup` | `{"token": "…"}`, public: workspace, role, email, whether an account can be created |
-| `POST /api/invitations/link/accept` | `{"token": "…"}`, signed in; `403` if the invitation is for another account |
+| `POST /api/invitations/link/accept` | `{"token": "…"}`, signed in with a browser session (`403` for an API token); `403` if the invitation is for another account |
 | `POST /api/invitations/link/decline` | `{"token": "…"}`, public |
 | `POST /api/invitations/link/register` | `{"token", "username", "password", "full_name"}`, public, local mode only: creates the account, joins and signs it in |
 

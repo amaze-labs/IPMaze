@@ -164,6 +164,7 @@
   "invalid_token": "Token invalide",
   "invalid_value": "{{message}}",
   "inventory_label_not_found": "Étiquette '{{label}}' introuvable",
+  "invitation_browser_only": "Accepter une invitation demande une session de navigateur, pas un token API",
   "ip_address_invalid": "Adresse IP invalide",
   "ip_already_reserved": "L'IP {{ip}} est déjà réservée sur ce réseau",
   "ip_format_invalid": "Format d'IP invalide.",
