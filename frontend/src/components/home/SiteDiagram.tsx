@@ -65,6 +65,16 @@ export function SiteDiagram({ sites, vpns, overlays, hosts }: SiteDiagramProps) 
   }, []);
 
   const byId = useMemo(() => new Map(sites.map((s) => [s.id, s])), [sites]);
+  const connections = useMemo(
+    () =>
+      [...vpns, ...overlays].flatMap((l) => {
+        const [a, b] = [byId.get(l.a)?.name, byId.get(l.b)?.name];
+        if (!a || !b || l.a === l.b) return [];
+        const kind = l.label ? `${t("map.legendVpn")}, ${l.label}` : t("map.legendOverlay");
+        return [t("map.linkItem", { a, b, kind })];
+      }),
+    [vpns, overlays, byId, t]
+  );
   const phone = width < 640;
   const minHeight = phone ? 300 : 420;
 
@@ -142,6 +152,7 @@ export function SiteDiagram({ sites, vpns, overlays, hosts }: SiteDiagramProps) 
               l.label && (
                 <span
                   key={l.key}
+                  aria-hidden
                   className={VPN_LABEL}
                   style={{ left: l.mid.x, top: l.mid.y }}
                   title={l.label === "full" ? undefined : vpnTooltip(l.links, byId)}
@@ -150,6 +161,14 @@ export function SiteDiagram({ sites, vpns, overlays, hosts }: SiteDiagramProps) 
                   {l.label === "full" && <span className="font-mono"> · {l.links[0].label}</span>}
                 </span>
               )
+          )}
+          {/* The lines and their labels, for who can't see them. */}
+          {connections.length > 0 && (
+            <ul className="sr-only" aria-label={t("map.links")}>
+              {connections.map((c, k) => (
+                <li key={k}>{c}</li>
+              ))}
+            </ul>
           )}
           {sites.map((s, i) => {
             const p = drawing.points[i];

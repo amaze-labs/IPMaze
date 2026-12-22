@@ -78,6 +78,8 @@
     "viewMap": "Map",
     "viewLogical": "Logical",
     "diagram": "Sites and the links between them",
+    "links": "Links between the sites",
+    "linkItem": "{{a}} and {{b}}: {{kind}}",
     "unplaced_one": "{{count}} site without a position",
     "unplaced_other": "{{count}} sites without a position"
   }

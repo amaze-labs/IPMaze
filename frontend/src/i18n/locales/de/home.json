@@ -78,6 +78,8 @@
     "viewMap": "Karte",
     "viewLogical": "Logisch",
     "diagram": "Die Standorte und ihre Verbindungen",
+    "links": "Verbindungen zwischen den Standorten",
+    "linkItem": "{{a}} und {{b}}: {{kind}}",
     "unplaced_one": "{{count}} Standort ohne Position",
     "unplaced_other": "{{count}} Standorte ohne Position"
   }

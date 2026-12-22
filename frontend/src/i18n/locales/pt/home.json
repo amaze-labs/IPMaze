@@ -85,6 +85,8 @@
     "viewMap": "Mapa",
     "viewLogical": "Lógica",
     "diagram": "Os sites e suas ligações",
+    "links": "Ligações entre os sites",
+    "linkItem": "{{a}} e {{b}}: {{kind}}",
     "unplaced_one": "{{count}} site sem posição",
     "unplaced_many": "{{count}} sites sem posição",
     "unplaced_other": "{{count}} sites sem posição"
