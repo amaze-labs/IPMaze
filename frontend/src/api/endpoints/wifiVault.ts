@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiFetch } from "@/api/client";
+import { forgetWifiSecrets } from "@/api/offlineCache";
 
 // A scope's Wi-Fi vault (#351): what a browser needs to derive the key from
 // the passphrase and check it. Useless without the passphrase.
@@ -34,22 +35,25 @@ export async function getWifiVault(opts: Scope = {}): Promise<WifiVaultState> {
   return WifiVaultStateSchema.parse(await apiFetch<unknown>("/api/wifi-vault", opts));
 }
 
-/** Switch encryption on, or change the passphrase. */
-export async function setWifiVault(vault: WifiVault, passwords: WifiPasswordSwap[], opts: Scope = {}) {
-  return WifiVaultStateSchema.parse(
-    await apiFetch<unknown>("/api/wifi-vault", { ...opts, method: "PUT", json: { vault, passwords } }),
-  );
+// Every write below swaps the scope's passwords, so the ones in the offline
+// copy go with it (#544) — on an error too: an answer lost on the way back says
+// nothing about what the server did.
+async function swap(path: string, tenant: string | null, init: { method: string; json?: unknown }) {
+  try {
+    return WifiVaultStateSchema.parse(await apiFetch<unknown>(path, { ...init, tenant }));
+  } finally {
+    await forgetWifiSecrets(tenant);
+  }
 }
 
-export async function disableWifiVault(passwords: WifiPasswordSwap[], opts: Scope = {}) {
-  return WifiVaultStateSchema.parse(
-    await apiFetch<unknown>("/api/wifi-vault/disable", { ...opts, method: "POST", json: { passwords } }),
-  );
-}
+type SwapScope = { tenant: string | null };
+
+/** Switch encryption on, or change the passphrase. */
+export const setWifiVault = (vault: WifiVault, passwords: WifiPasswordSwap[], { tenant }: SwapScope) =>
+  swap("/api/wifi-vault", tenant, { method: "PUT", json: { vault, passwords } });
+
+export const disableWifiVault = (passwords: WifiPasswordSwap[], { tenant }: SwapScope) =>
+  swap("/api/wifi-vault/disable", tenant, { method: "POST", json: { passwords } });
 
 /** Lost passphrase: clears every password of the scope. */
-export async function resetWifiVault(opts: Scope = {}) {
-  return WifiVaultStateSchema.parse(
-    await apiFetch<unknown>("/api/wifi-vault/reset", { ...opts, method: "POST" }),
-  );
-}
+export const resetWifiVault = ({ tenant }: SwapScope) => swap("/api/wifi-vault/reset", tenant, { method: "POST" });

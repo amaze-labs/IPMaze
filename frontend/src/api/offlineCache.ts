@@ -66,14 +66,55 @@ async function saveMe(): Promise<void> {
   }
 }
 
+// The responses that carry Wi-Fi passwords, and the vault that opens them.
+const WIFI_SECRETS = /^\/api\/(wifis|wifi-vault)(\/|$)/;
+
+// How many times each scope's Wi-Fi passwords were swapped here. `apiFetch`
+// takes it before a request: an answer asked for before a swap may still hold
+// the old passwords, and is not saved after it.
+const swaps = new Map<string, number>();
+export const wifiSwaps = (scope: string | null | undefined): number => swaps.get(scope || "personal") ?? 0;
+
+/** The passwords of `scope` were just encrypted, re-encrypted or cleared
+ *  (#544): what the copy holds of them goes NOW, not at the next fill, which is
+ *  made due (within a minute) so the Wi-Fis can be read offline again. Only
+ *  this browser's copy: another one keeps its own until its next fill. */
+export async function forgetWifiSecrets(scope: string | null): Promise<void> {
+  swaps.set(scope || "personal", wifiSwaps(scope) + 1);
+  if (!available()) return;
+  try {
+    await Promise.all(writes);
+    if (!(await caches.has(CACHE_NAME))) return;
+    const cache = await caches.open(CACHE_NAME);
+    let gone = 0;
+    for (const req of await cache.keys()) {
+      const url = new URL(req.url);
+      if (url.searchParams.get(SCOPE_PARAM) !== (scope || "personal") || !WIFI_SECRETS.test(url.pathname)) continue;
+      if (await cache.delete(req)) gone++;
+    }
+    // A fill in progress may already have counted them as saved.
+    misses += gone;
+    const last = await readFill(scope);
+    if (gone && last) await saveFill(scope, { ...last, triedAt: 0, missing: last.missing + gone });
+  } catch {
+    // The copy can't be edited: better none than one with the old passwords.
+    await forgetAll();
+  }
+}
+
 /** Save `copy` — a clone the caller took BEFORE reading the body. Only while
- *  the signed-in account has the copy on for this device. */
-export async function remember(url: URL, scope: string | null | undefined, copy: Response): Promise<void> {
+ *  the signed-in account has the copy on for this device. `asked` is
+ *  `wifiSwaps(scope)` as it was when the request left. */
+export async function remember(url: URL, scope: string | null | undefined, copy: Response, asked: number): Promise<void> {
   if (url.pathname === ME) {
     lastMe = { key: keyOf(url, scope), copy };
     return;
   }
   if (!copyOn()) return;
+  if (asked !== wifiSwaps(scope) && WIFI_SECRETS.test(url.pathname)) {
+    misses++;
+    return;
+  }
   const write = caches
     .open(CACHE_NAME)
     .then((c) => c.put(keyOf(url, scope), copy))

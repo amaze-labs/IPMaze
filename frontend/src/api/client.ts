@@ -1,6 +1,6 @@
 import i18n, { locale } from "@/i18n";
 
-import { isCacheable, isUpstreamDown, markLive, markServedFromCopy, recall, remember } from "./offlineCache";
+import { isCacheable, isUpstreamDown, markLive, markServedFromCopy, recall, remember, wifiSwaps } from "./offlineCache";
 
 // Active tenant scope for the whole SPA. `null` means "Personal" scope
 // (no header sent — the backend falls back to personal, tenant_id IS NULL).
@@ -158,6 +158,7 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
 
   // Network first, then the copy saved on this device (#331, offlineCache.ts).
   const cacheable = isCacheable(opts.method, url);
+  const asked = wifiSwaps(scope);
   const fromCopy = async () => {
     const saved = cacheable ? await recall(url, scope) : undefined;
     if (saved) markServedFromCopy(saved);
@@ -184,7 +185,7 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     if (saved) return readBody<T>(saved, opts);
   } else {
     markLive();
-    if (cacheable && res.ok) void remember(url, scope, res.clone());
+    if (cacheable && res.ok) void remember(url, scope, res.clone(), asked);
   }
 
   if (res.status === 401) {
