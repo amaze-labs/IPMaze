@@ -168,24 +168,34 @@ export function WorkspaceSettingsPage() {
     control,
     handleSubmit,
     reset,
-    formState: { errors, isDirty },
+    // `dirtyFields` is read here so that it is tracked: `keepDirtyValues` below.
+    formState: { errors, isDirty, dirtyFields: _dirty },
   } = useForm<TenantUpdate>({
     resolver: zodResolver(TenantUpdateSchema),
     defaultValues: { name: "", description: "" },
   });
 
+  const seeded = useRef<string | null>(null);
   useEffect(() => {
     if (isOpen && tenantQuery.data) {
-      reset({
-        name: tenantQuery.data.name,
-        description: tenantQuery.data.description ?? "",
-      });
+      // A refetch never replaces what is being typed (#565); another
+      // workspace's page starts from its own.
+      const again = seeded.current === tenantQuery.data.id;
+      seeded.current = tenantQuery.data.id;
+      reset(
+        {
+          name: tenantQuery.data.name,
+          description: tenantQuery.data.description ?? "",
+        },
+        again ? { keepDirtyValues: true } : undefined,
+      );
     }
   }, [isOpen, tenantQuery.data, reset]);
 
   const updateMutation = useMutation({
     mutationFn: (input: TenantUpdate) => updateTenant(id, input),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
+      reset({ name: saved.name, description: saved.description ?? "" });
       queryClient.invalidateQueries({ queryKey: ["tenant", id] });
       await refreshTenants();
     },
@@ -248,8 +258,10 @@ export function WorkspaceSettingsPage() {
   const roleMutation = useMutation({
     mutationFn: ({ userId, role }: { userId: string; role: TenantRole }) =>
       updateTenantMemberRole(id, userId, role),
-    onSuccess: () => {
+    onSuccess: async (_member, { userId }) => {
       invalidateMembers();
+      // My own role is what the page's controls are drawn from (#566).
+      if (userId === user?.id) await refreshTenants();
     },
   });
 
@@ -260,8 +272,6 @@ export function WorkspaceSettingsPage() {
     },
   });
 
-      // My own role is what the page's controls are drawn from (#566).
-      if (userId === user?.id) await refreshTenants();
   // ---- leave / delete / convert: the workspace is gone for me, so drop to
   // Personal (the first tenant while it is hidden, #294) and land on
   // the Home, which exists there ----

@@ -319,6 +319,8 @@ export function InterfaceFormModal({
                         label={t("ifaceTable.addressing")}
                         value={field.value}
                         onChange={(v) => {
+                          // A click on the mode it is in: the typed IP stays.
+                          if (v === field.value) return;
                           field.onChange(v);
                           if (v === "static") {
                             // Coming back to static with a network

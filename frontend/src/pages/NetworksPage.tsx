@@ -192,6 +192,9 @@ export function NetworksPage() {
   // ---- modals ------------------------------------------------------------
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  // The row as it was on opening: the live one, changed by a refetch, would
+  // reset the form under the user (#565).
+  const [editing, setEditing] = useState<Network | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   // State, never an inline literal: HostFormModal re-seeds on a new object.
   const [addHost, setAddHost] = useState<{ network_id: string; ip: string | null } | null>(null);
@@ -358,7 +361,10 @@ export function NetworksPage() {
             onHighlight={setHighlightIp}
             aggregate={aggregate}
             canWrite={canWrite}
-            onEdit={() => setEditOpen(true)}
+            onEdit={() => {
+              setEditing(selected);
+              setEditOpen(true);
+            }}
             onDelete={() => setDeleteOpen(true)}
             onAddHostAt={onAddHostAtDetail}
             onBack={backToList}
@@ -379,7 +385,7 @@ export function NetworksPage() {
       <NetworkFormModal
         isOpen={editOpen && !selectedMesh}
         onClose={() => setEditOpen(false)}
-        network={selectedMesh ? null : selected}
+        network={selectedMesh ? null : editing}
         sites={sites}
         wifis={wifis}
       />

@@ -4,6 +4,9 @@
 //   - never while a dialog is open — every editor in the app is a modal, so
 //     an open one may hold a half-filled form, even in a tab left in the
 //     background to copy a MAC address;
+//   - nor while a form of a page (workspace settings, sign-in) holds text
+//     typed and not sent, or a step marked `data-keep-page` is on screen: the
+//     two-factor one, left to read the code elsewhere (#565);
 //   - otherwise when the tab is hidden, when nobody has touched it for
 //     IDLE_MS (a wall display that never goes hidden still gets the new
 //     build), or right after a load, before the first click or key press.
@@ -19,7 +22,30 @@ const loadedAt = Date.now();
 let lastInput = 0;
 let pending: (() => void) | null = null;
 
-const busy = () => document.querySelector('[role="dialog"], [role="alertdialog"]') !== null;
+// The forms typed in since their last submit.
+const typedIn = new Set<HTMLFormElement>();
+document.addEventListener("input", (e) => {
+  const form = (e.target as Element | null)?.closest?.("form");
+  if (form) typedIn.add(form);
+}, true);
+document.addEventListener("submit", (e) => typedIn.delete(e.target as HTMLFormElement), true);
+
+const NOT_TEXT = new Set(["checkbox", "radio", "hidden", "button", "submit"]);
+const holdsText = (form: HTMLFormElement) =>
+  Array.from(form.elements).some(
+    (el) =>
+      (el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !NOT_TEXT.has(el.type))) &&
+      el.value !== "",
+  );
+
+function busy(): boolean {
+  if (document.querySelector('[role="dialog"], [role="alertdialog"], [data-keep-page]')) return true;
+  for (const form of typedIn) {
+    if (!form.isConnected) typedIn.delete(form);
+    else if (holdsText(form)) return true;
+  }
+  return false;
+}
 
 function tryRun(): void {
   if (!pending || busy()) return;

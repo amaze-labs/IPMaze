@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trans, useTranslation } from "react-i18next";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -100,19 +100,20 @@ export function BondFormModal({
   // The picked network is full (next-ip 409): leave the IP for manual entry.
   const [networkFull, setNetworkFull] = useState(false);
 
+  // Seeded on open only: `members` is rebuilt by the parent on every render,
+  // and a refetched bond must not reset the form (#565).
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (isOpen) {
-      setName(bond?.name ?? "");
-      setMode((bond?.mode as BondMode) ?? "lacp");
-      setOrdered(members ?? []);
-      setNetworkId(bond?.network_id ?? "");
-      setIp(bond?.ip ?? "");
-      setNetworkFull(false);
-    }
-    // `members` is rebuilt by the parent on every render; keying the reset
-    // on the modal opening (and the bond) is what we want.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, bond]);
+    const opening = isOpen && !wasOpen.current;
+    wasOpen.current = isOpen;
+    if (!opening) return;
+    setName(bond?.name ?? "");
+    setMode((bond?.mode as BondMode) ?? "lacp");
+    setOrdered(members ?? []);
+    setNetworkId(bond?.network_id ?? "");
+    setIp(bond?.ip ?? "");
+    setNetworkFull(false);
+  }, [isOpen, bond, members]);
 
   const isHostBond = !!(parent?.host_id ?? bond?.host_id);
   // The IP block only exists for host bonds whose parent handed us networks.

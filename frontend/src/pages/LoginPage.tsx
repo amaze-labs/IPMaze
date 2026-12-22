@@ -250,7 +250,9 @@ window.location.replace(OIDC_LOGIN_URL);
   if (step === "mfa") {
     return (
       <AuthShell title={title} subtitle={subtitle}>
-        <form onSubmit={onMfaSubmit} className={authCard}>
+        {/* An update never reloads this step away while the user is off
+            reading the code (lib/updateGate.ts). */}
+        <form onSubmit={onMfaSubmit} className={authCard} data-keep-page>
           <div className="space-y-5">
             <div className="flex items-start gap-3">
               <div className="shrink-0 h-9 w-9 rounded-xl bg-primary/15 border border-primary/30 flex items-center justify-center text-primary">
