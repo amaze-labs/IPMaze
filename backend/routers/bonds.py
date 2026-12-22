@@ -125,11 +125,13 @@ def _ensure_device(
         addressing = "dhcp"
     else:
         addressing = "none"
-    validate_interface_placement(
-        session, ctx, network_id, ip,
-        exclude_interface_id=dev.id if dev is not None else None,
-        addressing=addressing,
-    )
+    # As in the interfaces router, an unchanged placement isn't judged (#554).
+    if dev is None or (network_id, ip, addressing) != (dev.network_id, dev.ip, dev.addressing):
+        validate_interface_placement(
+            session, ctx, network_id, ip,
+            exclude_interface_id=dev.id if dev is not None else None,
+            addressing=addressing,
+        )
     if dev is None:
         dev = Interface(
             name=bond.name,

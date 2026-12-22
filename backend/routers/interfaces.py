@@ -137,12 +137,17 @@ def update_interface(
             final_addressing = "none"
         update_data["addressing"] = final_addressing
     # Same rules as create, excluding this row from the collision check so
-    # an unchanged (network, ip) never collides with itself.
-    validate_interface_placement(
-        session, ctx, final_network_id, final_ip,
-        exclude_interface_id=interface_db.id,
-        addressing=final_addressing,
-    )
+    # an unchanged (network, ip) never collides with itself. A placement that
+    # stays as it is isn't judged again: an interface the network's gateway
+    # was set onto, or an old address outside the subnet, still renames (#554).
+    if (final_network_id, final_ip, final_addressing) != (
+        interface_db.network_id, interface_db.ip, interface_db.addressing
+    ):
+        validate_interface_placement(
+            session, ctx, final_network_id, final_ip,
+            exclude_interface_id=interface_db.id,
+            addressing=final_addressing,
+        )
     # The wireless connection (#204) holds against the final row: a network
     # or host change can break it as surely as a new Wi-Fi can.
     validate_interface_wifi(

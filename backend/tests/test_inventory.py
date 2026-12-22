@@ -1,5 +1,7 @@
 """Ansible inventory and ssh_config derived from a label (#240)."""
 
+import pytest
+
 from tests.conftest import login, register
 
 
@@ -113,3 +115,35 @@ def test_inventory_is_scoped(api, make_client):
     register(other, "mallory")
     login(other, "mallory")
     assert other.get("/api/inventory/ssh-config", params={"label": "ssh"}).status_code == 404
+
+
+# ---- An interface on the gateway address (#554) ------------------------
+
+@pytest.fixture
+def on_gateway(api):
+    """An interface whose network's gateway was then set onto its address."""
+    net = api.network(api.site()["id"])
+    host = api.host("fw1")
+    iface = api.interface(host["id"], "lan", network_id=net["id"], ip="10.0.0.1")
+    r = api.c.put(f"/api/networks/{net['id']}", json={"gateway": "10.0.0.1"})
+    assert r.status_code == 200, r.text
+    return {"net": net, "host": host, "iface": iface}
+
+
+def test_an_interface_on_the_gateway_can_still_be_edited(api, on_gateway):
+    i = on_gateway["iface"]
+    r = api.c.put(f"/api/interfaces/{i['id']}", json={"name": "lan0"})
+    assert r.status_code == 200, r.text
+    # The editor sends the whole row back.
+    r = api.c.put(f"/api/interfaces/{i['id']}", json={
+        "name": "lan1", "host_id": on_gateway["host"]["id"], "network_id": on_gateway["net"]["id"],
+        "ip": "10.0.0.1", "addressing": "static",
+    })
+    assert r.status_code == 200 and r.json()["name"] == "lan1", r.text
+
+
+def test_an_interface_still_cannot_move_onto_the_gateway(api, on_gateway):
+    other = api.interface(on_gateway["host"]["id"], "b", network_id=on_gateway["net"]["id"], ip="10.0.0.9")
+    api.c.put(f"/api/interfaces/{on_gateway['iface']['id']}", json={"ip": "10.0.0.7"})
+    r = api.c.put(f"/api/interfaces/{other['id']}", json={"ip": "10.0.0.1"})
+    assert r.status_code == 422 and r.json()["code"] == "ip_is_gateway"
