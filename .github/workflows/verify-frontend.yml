@@ -27,9 +27,7 @@ env:
 jobs:
   verify:
     name: Typecheck and build
-    # Pull requests (fork code included, #507) on an ephemeral GitHub-hosted runner; the release's
-    # workflow_call, the schedule and workflow_dispatch only see main, on the self-hosted runners.
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted", "linux", "x64"]') }}
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: frontend
@@ -37,7 +35,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Self-hosted runners have no preinstalled Node (GitHub's ubuntu-latest image did): install the current LTS.
+      # The current LTS, not whichever Node the runner's image carries.
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

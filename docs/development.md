@@ -152,5 +152,5 @@ Other workflows:
 - **`build-*`** are started by hand (*Actions → Run workflow*) and publish a
   test image tagged `dev` from any branch.
 
-Every image is built for `linux/amd64` and `linux/arm64`; the arm64 one under
-emulation (QEMU), except the stages whose output is the same on both.
+Every image is built for `linux/amd64` and `linux/arm64`, each on a GitHub-hosted
+runner of that architecture. Every workflow runs on GitHub-hosted runners.
