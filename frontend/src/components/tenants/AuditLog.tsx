@@ -76,7 +76,8 @@ export function AuditLog({ tenantId }: { tenantId: string }) {
         offset,
       }),
     enabled: !!tenantId,
-    placeholderData: (prev) => prev,
+    // The page before, while the next loads — of THIS workspace (#539).
+    placeholderData: (prev, query) => (query?.queryKey[1] === tenantId ? prev : undefined),
   });
 
   const items = auditQuery.data?.items ?? [];

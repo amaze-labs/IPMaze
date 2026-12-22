@@ -221,7 +221,7 @@ function SignedIn({
       // Pull the new membership first, then switch into the workspace
       // (setActiveTenant validates against the refreshed list).
       // The link is spent: drop its lookup, or the switch's
-      // invalidate-everything would re-ask for it (a 400) on the way out.
+      // reload of everything would re-ask for it (a 400) on the way out.
       queryClient.removeQueries({ queryKey: ["invitation-link", token] });
       await refreshTenants();
       setActiveTenant(outcome.tenant_id);

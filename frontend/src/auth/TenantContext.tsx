@@ -71,6 +71,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     setTenants(list);
   }, []);
   const [activeTenantId, setActiveTenantIdState] = useState<string | null>(null);
+  // The scope as of the last move, before React commits it.
+  const scopeRef = useRef<string | null>(null);
   const [activeRole, setActiveRole] = useState<TenantRole | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   // Gate the first render of children until we've reconciled the persisted
@@ -81,9 +83,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   // Push a scope into the API client + local state. Returns the RESOLVED id
   // (a stale/unknown id collapses to Personal, or to the first tenant while
   // Personal is hidden — read via the ref so this stays stable). Does NOT
-  // invalidate queries —
-  // shared by the initial reconcile (nothing fetched yet) and by
-  // setActiveTenant (which invalidates on top).
+  // touch the queries — shared by the initial reconcile (nothing fetched yet)
+  // and by the moves below (`reloadFor` on top).
   const applyScope = useCallback(
     (id: string | null, list: TenantWithRole[]): string | null => {
       const hidden = userRef.current?.hide_personal_workspace ?? false;
@@ -95,12 +96,26 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         (hidden ? open[0] : undefined) ??
         null;
       const resolvedId = match ? match.id : null;
+      scopeRef.current = resolvedId;
       setActiveTenantId(resolvedId); // api/client holder → header on next call
       setActiveTenantIdState(resolvedId);
       setActiveRole(match ? match.role : null);
       return resolvedId;
     },
     [],
+  );
+
+  // The query keys carry no scope, so after a move everything cached is the
+  // previous workspace's. Reset, not invalidated (#539): an invalidation keeps
+  // the old rows on screen until the new ones land, and a first load still in
+  // flight — asked for the OLD scope — is not asked again: its answer became
+  // the new workspace's page.
+  const reloadFor = useCallback(
+    (previous: string | null) => {
+      if (scopeRef.current !== previous) void queryClient.resetQueries();
+      else void queryClient.invalidateQueries();
+    },
+    [queryClient],
   );
 
   const loadAndReconcile = useCallback(async () => {
@@ -152,6 +167,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
 
     if (!user) {
       // Genuinely logged out → reset to Personal.
+      scopeRef.current = null;
       setActiveTenantId(null);
       setActiveTenantIdState(null);
       setActiveRole(null);
@@ -170,17 +186,16 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     try {
       const list = await listTenants();
       commitTenants(list);
-      const resolved = applyScope(activeTenantId, list);
       // If the active tenant disappeared, scope just flipped (to Personal, or
       // the first tenant while it is hidden) — every cached list is now
-      // wrong-scope, so refetch.
-      if (resolved !== activeTenantId) {
-        queryClient.invalidateQueries();
-      }
+      // wrong-scope.
+      // The scope as it is NOW: a switch made while the list was loading stays.
+      const previous = scopeRef.current;
+      if (applyScope(previous, list) !== previous) reloadFor(previous);
     } catch {
       /* keep current state on transient failure */
     }
-  }, [activeTenantId, applyScope, commitTenants, queryClient]);
+  }, [applyScope, commitTenants, reloadFor]);
 
   // A call in the active workspace answered `workspace_mfa_required` (#414:
   // the admin just turned the policy on, or this account turned two-factor
@@ -204,12 +219,11 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     (id: string | null) => {
       // Validate against the freshest list (ref), not the state closure, so
       // a just-created tenant resolves correctly.
+      const previous = scopeRef.current;
       applyScope(id, tenantsRef.current);
-      // New scope → every cached list/detail is stale. Invalidate ALL so
-      // every page refetches under the new tenant.
-      queryClient.invalidateQueries();
+      reloadFor(previous);
     },
-    [applyScope, queryClient],
+    [applyScope, reloadFor],
   );
 
   // Hold back children (and thus their first queries) until reconciled, to
