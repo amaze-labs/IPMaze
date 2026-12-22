@@ -262,9 +262,11 @@ export const UserSchema = z.object({
   id: z.string().uuid(),
   username: z.string(),
   full_name: z.string().nullable().optional(),
-  email: z.string().email().nullable().optional(),
+  // A response: what an email is, the backend decided (#549). A stricter rule
+  // here refuses the whole account, and the app never opens.
+  email: z.string().nullable().optional(),
   avatar_base64: z.string().nullable().optional(),
-  gravatar_url: z.string().url().nullable().optional(),
+  gravatar_url: z.string().nullable().optional(),
   // Default workspace shown on login: null = Personal, else a tenant id.
   default_tenant_id: z.string().uuid().nullable().optional(),
   // #294: Personal hidden from the UI. The EFFECTIVE value — the backend
