@@ -1,25 +1,14 @@
-"""Data invariants for network appliances that a schema migration can't
-express — shared by the Alembic data migration that introduced them and by
-the tests that prove them.
-
-Today: every access point has its intrinsic uplink port (number 0, role
-"uplink"). New APs get it from the router; this backfills the ones created
-before it existed.
-"""
+"""Every access point has its intrinsic uplink port (number 0, role
+"uplink"): what the appliances router and the importer create it with. The
+APs from before it existed got theirs from migration a7c3e9d1b204, which
+writes its own columns on purpose (#547)."""
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import insert, select, text
-
-from models import (
-    AP_UPLINK_PORT_LABEL,
-    AP_UPLINK_PORT_NUMBER,
-    AppliancePort,
-    NetworkAppliance,
-)
+from models import AP_UPLINK_PORT_LABEL, AP_UPLINK_PORT_NUMBER
 
 
 def intrinsic_uplink_values(appliance_id, *, user_id, tenant_id, created_by_token_id) -> dict:
@@ -40,30 +29,3 @@ def intrinsic_uplink_values(appliance_id, *, user_id, tenant_id, created_by_toke
         "created_at": now,
         "updated_at": now,
     }
-
-
-def backfill_ap_uplinks(conn) -> int:
-    """Insert port 0 for every AP that lacks one. `conn` is a SQLAlchemy
-    Connection (the migration's `op.get_bind()`, or `engine.begin()` in
-    tests). Idempotent; returns how many rows were inserted."""
-    a = NetworkAppliance.__table__
-    p = AppliancePort.__table__
-    has_uplink = (
-        select(p.c.id)
-        .where(p.c.appliance_id == a.c.id, p.c.number == AP_UPLINK_PORT_NUMBER)
-        .exists()
-    )
-    rows = conn.execute(
-        select(a.c.id, a.c.user_id, a.c.tenant_id, a.c.created_by_token_id)
-        .where(a.c.kind == "ap", ~has_uplink)
-    ).all()
-    for appliance_id, user_id, tenant_id, token_id in rows:
-        conn.execute(
-            insert(p).values(
-                **intrinsic_uplink_values(
-                    appliance_id, user_id=user_id, tenant_id=tenant_id,
-                    created_by_token_id=token_id,
-                )
-            )
-        )
-    return len(rows)

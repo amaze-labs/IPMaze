@@ -113,36 +113,6 @@ def test_the_uplink_can_be_cabled_to_a_switch(api, site):
     assert r.status_code == 201, r.text
 
 
-def test_backfill_gives_existing_aps_their_uplink(api, site):
-    """APs created before the intrinsic uplink existed: the data migration
-    adds port 0 to each one that lacks it (and only to APs)."""
-    from dependencies import engine
-    from models import AppliancePort
-    from appliance_maintenance import backfill_ap_uplinks
-
-    ap = api.appliance(site["id"], name="ap1", kind="ap", ports=2)
-    sw = api.appliance(site["id"], name="sw1", kind="switch", ports=2)
-    with Session(engine) as s:
-        uplink = s.exec(
-            select(AppliancePort).where(
-                AppliancePort.appliance_id == UUID(ap["id"]), AppliancePort.number == 0
-            )
-        ).one()
-        s.delete(uplink)
-        s.commit()
-    assert [p["number"] for p in _ports(api, ap["id"])] == [1, 2]
-
-    with engine.begin() as conn:
-        assert backfill_ap_uplinks(conn) == 1
-        assert backfill_ap_uplinks(conn) == 0   # idempotent
-
-    ports = _ports(api, ap["id"])
-    assert [p["number"] for p in ports] == [0, 1, 2]
-    assert ports[0]["role"] == "uplink" and ports[0]["label"] == "Uplink"
-    assert ports[0]["user_id"] == ap["user_id"]
-    assert [p["number"] for p in _ports(api, sw["id"])] == [1, 2]
-
-
 def test_import_gives_an_ap_from_an_older_export_its_uplink(api, site, make_client):
     from tests.conftest import login, register
 

@@ -295,3 +295,29 @@ def test_printed_number_copies_the_number(tmp_path):
     }
     con.close()
     assert printed == {(sw, 0): 0, (sw, 1): 1, (sw, 5): 5, (ap, 0): None, (ap, 1): 1}
+
+
+def test_an_access_point_from_before_the_uplink_port_upgrades(tmp_path):
+    """#547: the data migration writes the columns of ITS time — the live
+    model has ones later migrations add."""
+    db = tmp_path / "old-ap.db"
+    _alembic(db, "upgrade", "0a9542be5150")  # the revision before it
+
+    con = sqlite3.connect(db)
+    user, site, ap, ready, sw = (uuid.uuid4().hex for _ in range(5))
+    _insert(con, "user", id=user, username="ap-probe")
+    _insert(con, "site", id=site, name="A", user_id=user, latitude=0.0, longitude=0.0)
+    for id_, kind in ((ap, "ap"), (ready, "ap"), (sw, "switch")):
+        _insert(con, "network_appliance", id=id_, site_id=site, user_id=user, name=f"{kind}-{id_[:4]}", kind=kind)
+    _insert(con, "appliance_port", appliance_id=ready, user_id=user, number=0, label="Uplink", role="uplink")
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+
+    con = sqlite3.connect(db)
+    rows = con.execute(
+        "SELECT appliance_id, number, label, role, printed_number, user_id FROM appliance_port"
+    ).fetchall()
+    con.close()
+    assert sorted(rows) == sorted((a, 0, "Uplink", "uplink", None, user) for a in (ap, ready))
