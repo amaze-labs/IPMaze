@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime as dt
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlmodel import Session
 
 import mailer
@@ -19,6 +19,7 @@ from api_errors import api_error
 from audit import record_account_event
 from dependencies import assert_password_compliant, auth_config, get_password_hash, get_session
 from logging_config import get_logger
+from models import PASSWORD_MAX
 import rate_limit
 from rate_limit import (
     client_ip,
@@ -42,7 +43,8 @@ class ResetRequest(BaseModel):
 
 class ResetConfirm(BaseModel):
     token: str
-    new_password: str
+    # The login's own bounds: past them the account could not sign in (#558).
+    new_password: str = Field(min_length=1, max_length=PASSWORD_MAX)
 
 
 def _require_enabled() -> None:

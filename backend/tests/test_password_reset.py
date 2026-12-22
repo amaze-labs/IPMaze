@@ -265,3 +265,17 @@ def test_another_profile_edit_keeps_the_pending_link(client, smtp):
     r = client.put(f"/api/users/{me['id']}", json={"email": "dave@example.com", "username": "dave2"})
     assert r.status_code == 200, r.text
     assert client.post(CONFIRM, json={"token": token, "new_password": NEW_PASSWORD}).status_code == 200
+
+
+@pytest.mark.parametrize("password", ["", "x" * 129])
+def test_confirm_refuses_what_the_login_refuses(client, smtp, password, monkeypatch):
+    """A 200-character password was set, then no login could take it (#558)."""
+    import dependencies
+
+    monkeypatch.setattr(dependencies, "password_policy", dependencies.PasswordPolicy(enabled=False))
+    token = _pending_link(client, smtp)
+    r = client.post(CONFIRM, json={"token": token, "new_password": password})
+    assert r.status_code == 422, r.text
+    r = client.post(CONFIRM, json={"token": token, "new_password": "y" * 128})
+    assert r.status_code == 200, r.text
+    assert _login(client, "dave", "y" * 128).status_code == 200
