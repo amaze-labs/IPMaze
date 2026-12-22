@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { siteColorVar } from "@/components/common/SiteBand";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, useWatch, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import { Site, SiteCreate, SiteCreateSchema, SITE_COLORS, type SiteColor } from "@/api/schemas";
+import { Site, SiteCreate, SiteFormSchema, SITE_COLORS, type SiteColor } from "@/api/schemas";
 import { createSite, updateSite } from "@/api/endpoints/sites";
 import { eyebrow } from "@/components/common/Section";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -58,13 +58,15 @@ export function SiteFormModal({
     reset,
     formState: { errors, isSubmitting },
   } = useForm<SiteCreate>({
-    resolver: zodResolver(SiteCreateSchema),
+    resolver: zodResolver(SiteFormSchema),
     // Lat/lng intentionally left undefined so the create form starts empty.
     defaultValues: {
       name: "",
       description: "",
     } as Partial<SiteCreate> as SiteCreate,
   });
+
+  const [lat, lon] = useWatch({ control, name: ["latitude", "longitude"] });
 
   // The look lives outside RHF: three exclusive modes. Switching mode keeps
   // both values, so going back finds them again; the payload is built from
@@ -228,7 +230,8 @@ export function SiteFormModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="site-lat" className={fieldLabel}>
-                      {t("form.latitude")}
+                      {t("form.latitude")}{" "}
+                      <span className={fieldLabelSuffix}>{t("form.optional")}</span>
                     </label>
                     <Controller
                       control={control}
@@ -240,7 +243,6 @@ export function SiteFormModal({
                           value={field.value}
                           onValueChange={field.onChange}
                           inputClassName="font-mono"
-                          isRequired
                           isInvalid={!!errors.latitude}
                           errorMessage={errors.latitude?.message}
                         />
@@ -249,7 +251,8 @@ export function SiteFormModal({
                   </div>
                   <div>
                     <label htmlFor="site-lng" className={fieldLabel}>
-                      {t("form.longitude")}
+                      {t("form.longitude")}{" "}
+                      <span className={fieldLabelSuffix}>{t("form.optional")}</span>
                     </label>
                     <Controller
                       control={control}
@@ -261,7 +264,6 @@ export function SiteFormModal({
                           value={field.value}
                           onValueChange={field.onChange}
                           inputClassName="font-mono"
-                          isRequired
                           isInvalid={!!errors.longitude}
                           errorMessage={errors.longitude?.message}
                         />
@@ -269,6 +271,7 @@ export function SiteFormModal({
                     />
                   </div>
                 </div>
+                <p className="-mt-1 text-xs text-default-400">{t("form.positionHint")}</p>
 
                 <Controller
                   control={control}
@@ -383,6 +386,7 @@ export function SiteFormModal({
                 <SiteLookField
                   key={lookNonce}
                   mode={lookMode}
+                  placed={lat != null && lon != null}
                   onModeChange={onLookModeChange}
                   emoji={emoji}
                   onEmojiChange={(e) => {

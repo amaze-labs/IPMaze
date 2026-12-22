@@ -12,6 +12,7 @@ import type { Site } from "@/api/schemas";
 import { createSiteVpn } from "@/api/endpoints/siteVpns";
 import { SITES_OVERVIEW_KEY, listSites } from "@/api/endpoints/sites";
 import { useTenant } from "@/auth/TenantContext";
+import { sitePosition } from "@/lib/siteFormat";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { ComboBoxInput, TextInput } from "@/components/ui/fields";
@@ -32,7 +33,11 @@ export function invalidateSiteVpns(queryClient: QueryClient) {
 const compactInputClass =
   "sm:!min-h-0 sm:h-7 sm:px-1.5 sm:py-0 sm:rounded-medium sm:!border-0 sm:!bg-transparent sm:!shadow-none sm:hover:!bg-foreground/[0.04] sm:focus:!bg-foreground/[0.05] sm:!text-xs placeholder:text-default-500";
 
-const siteSub = (s: Site) => s.public_subnet ?? `${s.latitude.toFixed(2)}, ${s.longitude.toFixed(2)}`;
+const siteSub = (s: Site) => {
+  if (s.public_subnet) return s.public_subnet;
+  const p = sitePosition(s);
+  return p ? `${p.lat.toFixed(2)}, ${p.lon.toFixed(2)}` : undefined;
+};
 
 /**
  * The "add a site-to-site VPN" row, from the perspective of `siteId`: this

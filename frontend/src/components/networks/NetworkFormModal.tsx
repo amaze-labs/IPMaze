@@ -14,6 +14,7 @@ import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { WifiFormModal } from "@/components/wifis/WifiFormModal";
 import { isValidIPv4, parseCidr, nthHost, lastHost } from "@/lib/net";
+import { sitePosition } from "@/lib/siteFormat";
 import { Button } from "@/components/ui/Button";
 import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import {
@@ -528,9 +529,10 @@ export function NetworkFormModal({
                           }
                           getTitle={(s) => s.name}
                           getDescription={(s) => {
+                            const p = sitePosition(s);
                             const parts = [
                               s.public_subnet,
-                              `${s.latitude.toFixed(3)}, ${s.longitude.toFixed(3)}`,
+                              p && `${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}`,
                             ].filter(Boolean) as string[];
                             return parts.length > 0
                               ? parts.join("  ·  ")

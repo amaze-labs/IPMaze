@@ -23,6 +23,8 @@
   "publicCidr": "Must be a CIDR (e.g. 198.51.100.0/29)",
   "longitudeNumber": "Longitude must be a number",
   "latitudeNumber": "Latitude must be a number",
+  "latitudeMissing": "Set the latitude too, or clear the longitude",
+  "longitudeMissing": "Set the longitude too, or clear the latitude",
   "ipRequired": "IP is required",
   "endpointBRequired": "Endpoint B is required",
   "endpointARequired": "Endpoint A is required",

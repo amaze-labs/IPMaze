@@ -1,7 +1,7 @@
 /**
  * The "Look" section of the site form: how the site presents itself in the
  * detail header and next to its name. Three exclusive modes — the real map
- * (nothing stored), one emoji, or a photo — mirroring the API, which keeps
+ * (nothing stored; an icon for a site without a position), one emoji, or a photo — mirroring the API, which keeps
  * `icon_emoji` and `image_base64` mutually exclusive. The parent owns the
  * state (it builds the payload); this component only edits it.
  */
@@ -38,6 +38,8 @@ const CURATED = new Set<string>(SITE_EMOJIS);
 
 export interface SiteLookFieldProps {
   mode: SiteLookMode;
+  /** The site has a position, so the map mode has a map to show (#572). */
+  placed: boolean;
   onModeChange: (mode: SiteLookMode) => void;
   emoji: string | null;
   onEmojiChange: (emoji: string | null) => void;
@@ -51,6 +53,7 @@ export interface SiteLookFieldProps {
 
 export function SiteLookField({
   mode,
+  placed,
   onModeChange,
   emoji,
   onEmojiChange,
@@ -118,7 +121,7 @@ export function SiteLookField({
 
       {mode === "map" && (
         <p className="pl-1 text-xs text-default-400">
-          {t("form.look.mapHint")}
+          {placed ? t("form.look.mapHint") : t("form.look.noMapHint")}
         </p>
       )}
 

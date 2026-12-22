@@ -162,8 +162,9 @@ export const SiteSchema = z.object({
   id: z.string().uuid(),
   name: z.string().min(1).max(120),
   description: z.string().max(500).nullable().optional(),
-  latitude: z.number().min(-90).max(90),
-  longitude: z.number().min(-180).max(180),
+  // Both or neither (#572): null = nobody placed the site.
+  latitude: z.number().min(-90).max(90).nullable(),
+  longitude: z.number().min(-180).max(180).nullable(),
   image_base64: z.string().nullable().optional(),
   // One emoji shown instead of the photo; the API keeps the two exclusive.
   icon_emoji: z.string().nullable().optional(),
@@ -226,11 +227,15 @@ export const SiteCreateSchema = z.object({
   latitude: z
     .number({ error: () => i18n.t("validation:latitudeNumber") })
     .min(-90, { error: () => i18n.t("validation:minValue", { n: -90 }) })
-    .max(90, { error: () => i18n.t("validation:maxValue", { n: 90 }) }),
+    .max(90, { error: () => i18n.t("validation:maxValue", { n: 90 }) })
+    .optional()
+    .nullable(),
   longitude: z
     .number({ error: () => i18n.t("validation:longitudeNumber") })
     .min(-180, { error: () => i18n.t("validation:minValue", { n: -180 }) })
-    .max(180, { error: () => i18n.t("validation:maxValue", { n: 180 }) }),
+    .max(180, { error: () => i18n.t("validation:maxValue", { n: 180 }) })
+    .optional()
+    .nullable(),
   image_base64: z.string().nullable().optional(),
   // Not validated here: the look is built outside the form (SiteLookField)
   // and the API decides what one emoji is.
@@ -253,6 +258,16 @@ export const SiteCreateSchema = z.object({
 });
 
 export const SiteUpdateSchema = SiteCreateSchema.partial();
+
+/** The site form's: a position is both coordinates or neither (#572), said on
+ *  the empty field. Apart from the create schema: a refined object can't be
+ *  made partial. */
+export const SiteFormSchema = SiteCreateSchema.superRefine((s, ctx) => {
+  if (s.latitude == null && s.longitude != null)
+    ctx.addIssue({ code: "custom", path: ["latitude"], message: i18n.t("validation:latitudeMissing") });
+  if (s.longitude == null && s.latitude != null)
+    ctx.addIssue({ code: "custom", path: ["longitude"], message: i18n.t("validation:longitudeMissing") });
+});
 
 export type Site = z.infer<typeof SiteSchema>;
 export type SiteCreate = z.infer<typeof SiteCreateSchema>;

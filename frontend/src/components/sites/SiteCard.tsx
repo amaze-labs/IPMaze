@@ -27,6 +27,7 @@ import {
   GBIT_THRESHOLD_MBPS,
   linkLine,
   publicAddress,
+  sitePosition,
   type LinkLine as LinkLineData,
 } from "@/lib/siteFormat";
 import { shortAgo } from "@/lib/shortAgo";
@@ -202,6 +203,7 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now }: S
   const line = linkLine(site);
   const subscription = line ? null : subscriptionText(site);
   const pub = publicAddress(site, now);
+  const position = sitePosition(site);
   const open = () => {
     // A drag that selected text is not a click on the card.
     if (window.getSelection()?.toString()) return;
@@ -245,9 +247,11 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now }: S
                 {t("cloud.chip")}
               </span>
             )}
-            <span className="ml-auto shrink-0 whitespace-nowrap font-mono text-[11px] tabular-nums text-default-400">
-              {formatCoords(site.latitude, site.longitude)}
-            </span>
+            {position && (
+              <span className="ml-auto shrink-0 whitespace-nowrap font-mono text-[11px] tabular-nums text-default-400">
+                {formatCoords(position.lat, position.lon)}
+              </span>
+            )}
           </div>
           {site.description ? (
             <p className="mt-0.5 truncate text-xs text-default-400" title={site.description}>

@@ -23,6 +23,8 @@
   "publicCidr": "Debe ser un CIDR (p. ej. 198.51.100.0/29)",
   "longitudeNumber": "La longitud debe ser un número",
   "latitudeNumber": "La latitud debe ser un número",
+  "latitudeMissing": "Indica también la latitud, o vacía la longitud",
+  "longitudeMissing": "Indica también la longitud, o vacía la latitud",
   "ipRequired": "La IP es obligatoria",
   "endpointBRequired": "El extremo B es obligatorio",
   "endpointARequired": "El extremo A es obligatorio",

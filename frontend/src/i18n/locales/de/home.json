@@ -73,6 +73,12 @@
     "viewAll": "Alle Standorte · {{n}}",
     "outOfView_one": "{{count}} Standort außerhalb der Ansicht",
     "outOfView_other": "{{count}} Standorte außerhalb der Ansicht",
-    "showSites": "{{names}} auf der Karte zeigen"
+    "showSites": "{{names}} auf der Karte zeigen",
+    "view": "Ansicht der Startseite",
+    "viewMap": "Karte",
+    "viewLogical": "Logisch",
+    "diagram": "Die Standorte und ihre Verbindungen",
+    "unplaced_one": "{{count}} Standort ohne Position",
+    "unplaced_other": "{{count}} Standorte ohne Position"
   }
 }
