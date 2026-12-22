@@ -17,6 +17,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import os
+import re
 import secrets
 import unicodedata
 from datetime import datetime, timedelta, timezone
@@ -294,7 +295,7 @@ def _sync_oidc_profile(
     if username != user.username:
         if not username_taken(session, username, except_user_id=user.id):
             user.username = username
-        else:
+        elif not _is_disambiguation_of(user.username, username):
             unique_username = _disambiguate_username(session, username)
             if unique_username != username:
                 log.info(
@@ -309,6 +310,13 @@ def _sync_oidc_profile(
         user.full_name = full_name
     if email is not None:
         user.email = email
+
+
+def _is_disambiguation_of(name: str, base: str) -> bool:
+    """`name` is what `_disambiguate_username` makes of `base`: the account
+    keeps it, instead of a new suffix at every sign-in (#560)."""
+    stem, _, suffix = name.rpartition("-")
+    return stem == base[: USERNAME_MAX - 9] and re.fullmatch(r"[0-9a-f]{8}", suffix) is not None
 
 
 def _disambiguate_username(session: Session, base: str) -> str:
@@ -341,6 +349,10 @@ def _disambiguate_username(session: Session, base: str) -> str:
 # ---------------------------------------------------------------------
 # ID token validation (authlib for signature + standard claims + nonce)
 # ---------------------------------------------------------------------
+
+# Seconds the provider's clock may be off ours (#560).
+_CLOCK_LEEWAY = 60
+
 
 async def _validate_id_token(
     id_token: str, expected_nonce: str
@@ -376,6 +388,7 @@ async def _validate_id_token(
 
     try:
         claims_registry = JWTClaimsRegistry(
+            leeway=_CLOCK_LEEWAY,
             iss={
                 "essential": True,
                 "value": discovery.get("issuer", auth_config.oidc.issuer),
