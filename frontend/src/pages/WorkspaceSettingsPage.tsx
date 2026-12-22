@@ -260,6 +260,8 @@ export function WorkspaceSettingsPage() {
     },
   });
 
+      // My own role is what the page's controls are drawn from (#566).
+      if (userId === user?.id) await refreshTenants();
   // ---- leave / delete / convert: the workspace is gone for me, so drop to
   // Personal (the first tenant while it is hidden, #294) and land on
   // the Home, which exists there ----
