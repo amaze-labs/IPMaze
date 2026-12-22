@@ -14,6 +14,7 @@ from models import (
     HostInterfaceOrder,
 )
 from dependencies import get_session, get_context, require_write, RequestContext
+from routers._ha import drop_stale_bridges
 from routers._iface_order import interface_sort_key
 from routers._iface_wifi import interface_ap_ids, set_interface_aps, validate_interface_wifi
 from routers._ip_validation import validate_interface_placement
@@ -204,10 +205,14 @@ def update_interface(
             r.bridged_to_interface_id = None
             session.add(r)
 
+    host_changes = "host_id" in update_data and update_data["host_id"] != interface_db.host_id
     for key, value in update_data.items():
         setattr(interface_db, key, value)
 
     session.add(interface_db)
+    # Its bridge attachments held for the old host (#538).
+    if host_changes:
+        drop_stale_bridges(session, interface_db.host_id)
     set_interface_aps(session, interface_db.id, new_aps)
     session.commit()
     session.refresh(interface_db)

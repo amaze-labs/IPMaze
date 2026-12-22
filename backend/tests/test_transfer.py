@@ -321,14 +321,14 @@ def test_import_drops_a_placement_spanning_two_clusters(api, make_client, ha_vm)
 
 
 def test_import_still_rejects_structurally_broken_placements(api, make_client, ha_vm):
-    """Dropping is for the cluster rule only — a physical host with parents is
-    a malformed document and stays a 422."""
+    """Dropping is for what the app itself could leave behind (#133, #538):
+    a parent the document doesn't hold is a malformed document, a 422."""
     doc = api.c.get("/api/export").json()
     vm = next(h for h in doc["hosts"] if h["hostname"] == "vm1")
-    vm["kind"] = "physical"
+    vm["parent_host_refs"], vm["parent_host_ref"] = ["h_NOPE"], None
     _, r = _import_as_new_user(make_client, doc)
     assert r.status_code == 422
-    assert "only virtual hosts may have parent nodes" in r.json()["detail"]
+    assert r.json()["code"] == "import_host_ref_not_found"
 
 
 # ---------------------------------------------------------------------

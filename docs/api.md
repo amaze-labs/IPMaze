@@ -220,6 +220,10 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
 - Import **replaces** the workspace, in one transaction: either the whole file
   is loaded or nothing changes. `?replace=false` refuses to run on a
   workspace that already has data.
+- The answer counts what was loaded (`imported`) and lists `warnings`: things an
+  earlier version let a workspace keep and that no longer hold together, such as
+  a bridge on a node the VM has left. The link is dropped, an address outside
+  its subnet is kept as it was, and the rest is loaded.
 - In a shared workspace, export and import are for admins.
 - Networks carry their `kind`. In a file written before mesh networks, an
   overlay's network becomes its mesh network on import when nothing else

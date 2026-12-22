@@ -1,4 +1,4 @@
-from ipaddress import ip_address
+from ipaddress import ip_address, ip_network
 from typing import Literal, Optional
 from uuid import UUID
 
@@ -35,6 +35,21 @@ from routers._ip_validation import load_used_ips, network_allocation
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
+
+
+def _refuse_addresses_outside(session: Session, network: Network, subnet: str) -> None:
+    """A subnet can't be edited so that an address recorded in it falls
+    outside (#538): the row would name an address its network doesn't have.
+    One that is outside already (an edit from before this rule) doesn't
+    block: the edit that brings the subnet back over it must go through."""
+    new, old = ip_network(subnet, strict=False), ip_network(network.subnet, strict=False)
+    lock_row(session, Network, network.id)
+    outside = sorted(
+        (a for a in map(ip_address, load_used_ips(session, network.id)) if a in old and a not in new),
+        key=int,
+    )
+    if outside:
+        raise api_error("subnet_address_outside", ip=str(outside[0]), count=len(outside), subnet=subnet)
 
 
 @router.post("/api/networks", status_code=201, response_model=NetworkRead, tags=["networks"])
@@ -134,6 +149,9 @@ def update_network(
         ).first()
         if dup is not None:
             raise api_error("subnet_exists")
+
+    if "subnet" in update_data and update_data["subnet"] not in (None, network_db.subnet):
+        _refuse_addresses_outside(session, network_db, update_data["subnet"])
 
     # Re-run cross-field consistency on the merged values.
     final_subnet = update_data.get("subnet", network_db.subnet)

@@ -57,6 +57,18 @@ def test_one_address_is_never_stored_twice(api, lan, kind):
     assert r.json()["code"] == "ip_used_by_vip"
 
 
+def test_a_subnet_edit_waits_for_an_address_being_added(api, lan):
+    from models import Vip
+
+    user_id = _user_id(api)
+    r = _while_another_writes(
+        lambda s: s.add(Vip(hostname="vip-a", ip="10.0.0.200", network_id=UUID(lan["id"]), user_id=user_id)),
+        lambda: api.c.put(f"/api/networks/{lan['id']}", json={"subnet": "10.0.0.0/25"}),
+    )
+    assert r.status_code == 409, r.text
+    assert r.json()["code"] == "subnet_address_outside"
+
+
 @pytest.fixture
 def two_admins(make_client):
     alice, bob = make_client(), make_client()

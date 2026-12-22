@@ -54,6 +54,7 @@ Rules for the FastAPI app (`backend/`). The root `CLAUDE.md` (stack, working rul
 ## Output discipline
 
 - **No exported UUIDs**: `/api/export` serializes resources with local `_ref` strings (`s_0`, `n_3`, ...). The importer maps them to fresh UUIDs in the caller's CURRENT scope (`owner_fields(ctx)`: personal, or the active workspace — admins only there). Any `id`/`user_id`/`created_at` field in the import payload is silently dropped (`extra="ignore"`).
+- **A workspace's own export always imports** (#538): one bad row refuses the whole document, and it is found at restore time. So an edit never leaves a row the importer refuses (`drop_stale_bridges` in `routers/_ha.py` after anything that moves a VM, a node or an interface; `subnet_address_outside` on a subnet edit; `host_on_wifi`), and what an earlier version could leave is a `warnings` entry in the import, never a 422: a link that means nothing is dropped, an address is kept. A new rule on stored rows needs both halves. `tests/test_backup_always_restores.py`.
 - **Avatar storage**: `User.avatar_base64` holds RAW base64 (no `data:image/...;base64,` prefix). Frontend strips the prefix before upload and rebuilds the data URL at render. Max ~100KB chars validated server-side.
 - **Versioning**: `APP_VERSION` env (baked at build time via `ARG`/`ENV` in Dockerfile) exposed by `GET /api/version`. Frontend reads it via useQuery and renders the tag in sidebar; empty value → tag hidden.
 

@@ -13,10 +13,11 @@ from models import (
     HostParent,
     HostRead,
     HostUpdate,
+    Interface,
     Label,
 )
 from dependencies import get_session, get_context, require_write, RequestContext
-from routers._ha import clear_ha_placement, prune_inconsistent_parents
+from routers._ha import clear_ha_placement, drop_stale_bridges, prune_inconsistent_parents
 from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -359,12 +360,13 @@ def update_host(
     )
 
     # Flipping virtual → physical with no explicit parents in this request is
-    # now incoherent — clear the primary and the whole eligible set.
+    # now incoherent — clear the primary and the whole eligible set. A null
+    # primary names no parent either (#538).
     flipped_to_physical = (
         "kind" in update_data
         and update_data["kind"] == "physical"
         and new_parent_ids is None
-        and "parent_host_id" not in update_data
+        and update_data.get("parent_host_id") is None
     )
     if flipped_to_physical:
         clear_ha_placement(session, host_db)
@@ -383,6 +385,17 @@ def update_host(
         is not None
     ):
         raise api_error("host_runs_vms", hostname=host_db.hostname)
+    # Nor can a host on the air: a VM is bridged, never on a Wi-Fi (#204,
+    # #538). Disconnect it first.
+    if (
+        update_data.get("kind") == "virtual"
+        and host_db.kind == "physical"
+        and session.exec(
+            select(Interface.id).where(Interface.host_id == host_db.id, Interface.wifi_id.is_not(None)).limit(1)
+        ).first()
+        is not None
+    ):
+        raise api_error("host_on_wifi", hostname=host_db.hostname)
 
     for key, value in update_data.items():
         setattr(host_db, key, value)
@@ -391,6 +404,8 @@ def update_host(
     if node_cluster_changes:
         session.flush()
         prune_inconsistent_parents(session, host_db)
+    if new_parent_ids is not None or {"parent_host_id", "kind"} & update_data.keys():
+        drop_stale_bridges(session, host_db.id)
     session.commit()
     session.refresh(host_db)
     return _serialize_host(session, host_db)

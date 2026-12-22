@@ -19,6 +19,7 @@ Design constraints (explicit security goals):
 from __future__ import annotations
 
 from collections import Counter
+from ipaddress import ip_address, ip_network
 from datetime import datetime, timezone
 from typing import Annotated, List, Optional
 from uuid import UUID
@@ -96,7 +97,6 @@ from models import (
     WifiVaultParams,
     is_wifi_secret,
     WifiBase,
-    assert_ip_in_subnet,
     assert_network_coherent,
     find_ip_collision_in_network,
     next_site_color,
@@ -1215,10 +1215,13 @@ def import_all(
       1. Schema-level checks: `$schema` matches, all `_ref` values are
          unique within their resource type, every cross-ref resolves.
       2. Cross-field validation: network coherence (subnet / gateway / DHCP
-         range) and interface IP within network subnet.
+         range).
       3. Insert in dependency order; FK + unique constraints catch the rest.
 
-    Any failure → rollback, no partial state."""
+    Any failure → rollback, no partial state. A backup may hold a few things
+    the API has since learnt to refuse (a bridge on a node the VM left, an
+    address outside its subnet): they never fail it — each is dropped or
+    kept, and listed in `warnings`."""
     # Tenant scope: full restore is an admin-only operation (also blocks
     # service-account manager/viewer tokens, which never hold ROLE_ADMIN).
     # Personal scope (tenant_id None) stays open to the owning user.
@@ -1550,11 +1553,13 @@ def import_all(
     # host with parents must be virtual) without a second iteration.
     host_kind_by_ref = {h.ref: h.kind for h in payload.hosts}
     host_cluster_by_ref = {h.ref: h.cluster_ref for h in payload.hosts}
-    # Non-fatal findings, returned to the caller as `warnings`. Today: an
-    # eligible placement set whose nodes span two clusters, which the API
-    # itself refuses (#133) and which no export can produce — only a
-    # hand-edited document. Refusing the whole backup for it would make a
-    # restore impossible, so the links are dropped and said so.
+    # Non-fatal findings, returned to the caller as `warnings`: what the API
+    # refuses but an earlier version could leave in a workspace, and so in
+    # its backups (#133, #538) — a placement across clusters or on a host
+    # that is no VM, a bridge on a node the VM left, a VM on a Wi-Fi, a
+    # second cable, an address outside its subnet. Refusing the whole backup
+    # for one would make a restore impossible: a link that means nothing any
+    # more is dropped, an address (the user's data) is kept, and it is said.
     #
     # A VM with parent nodes and NO cluster of its own is NOT a finding any
     # more: placement is independent of the VM's cluster, so that document is
@@ -1579,9 +1584,10 @@ def import_all(
         eff_parent_refs = h.parent_host_refs or (
             [h.parent_host_ref] if h.parent_host_ref else []
         )
-        if eff_parent_refs:
-            if h.kind != "virtual":
-                raise api_error("import_parent_on_non_virtual", **_row("host", h.hostname))
+        if eff_parent_refs and h.kind != "virtual":
+            warnings.append(f"Host '{h.hostname}': parent nodes dropped — only a VM runs on other hosts")
+            h.parent_host_refs, h.parent_host_ref = [], None
+        elif eff_parent_refs:
             if (
                 h.parent_host_ref is not None
                 and h.parent_host_ref not in eff_parent_refs
@@ -1612,6 +1618,12 @@ def import_all(
                 dropped_parent_refs.setdefault(h.ref, set()).update(kept)
 
     subnet_by_network_ref = {n.ref: n.subnet for n in payload.networks}
+
+    def _warn_if_outside(row: dict, ip: str, network_ref: str) -> None:
+        subnet = subnet_by_network_ref[network_ref]
+        if ip_address(ip) not in ip_network(subnet, strict=False):
+            warnings.append(f"{row['label']}: {ip} is outside its network {subnet} — restored as it was")
+
     iface_by_ref = {
         iface.ref: iface for iface in payload.interfaces if iface.ref is not None
     }
@@ -1702,10 +1714,7 @@ def import_all(
                 field="network_ref",
                 ref=r.network_ref,
             )
-        try:
-            assert_ip_in_subnet(r.ip, subnet_by_network_ref[r.network_ref])
-        except ValueError as e:
-            raise api_error("import_row_invalid", **_row("reservation", r.ip, idx), message=str(e))
+        _warn_if_outside(_row("reservation", index=idx), r.ip, r.network_ref)
 
     for idx, t in enumerate(payload.site_vpns):
         if t.site_a_ref not in site_refs:
@@ -1825,6 +1834,12 @@ def import_all(
                     ref=lk.peer_interface_ref,
                 )
 
+    hostname_by_ref = {h.ref: h.hostname for h in payload.hosts}
+
+    def _iface_name(ref: str) -> str:
+        i = iface_by_ref[ref]
+        return f"{hostname_by_ref[i.host_ref]} {i.name or '(unnamed interface)'}"
+
     # ---- Host-link cross-refs (#74) ----
     # "Cabled at most once" spans appliance_links + host_links: an interface
     # used as an appliance-link host peer may not also be a host-link endpoint,
@@ -1835,6 +1850,7 @@ def import_all(
         if lk.peer_interface_ref is not None
     }
     seen_hostlink_iface_refs: set[str] = set()
+    kept_host_links = []
     for idx, hl in enumerate(payload.host_links):
         for ref in (hl.interface_a_ref, hl.interface_b_ref):
             if ref not in interface_ref_set:
@@ -1846,10 +1862,14 @@ def import_all(
                 )
         if hl.interface_a_ref == hl.interface_b_ref:
             raise api_error("import_interface_linked_to_self", **_row("host_link", index=idx))
-        for ref in (hl.interface_a_ref, hl.interface_b_ref):
-            if ref in appliance_peer_iface_refs or ref in seen_hostlink_iface_refs:
-                raise api_error("import_interface_already_cabled", **_row("host_link", index=idx), ref=ref)
-            seen_hostlink_iface_refs.add(ref)
+        ends = {hl.interface_a_ref, hl.interface_b_ref}
+        if ends & (appliance_peer_iface_refs | seen_hostlink_iface_refs):
+            names = " and ".join(_iface_name(r) for r in (hl.interface_a_ref, hl.interface_b_ref))
+            warnings.append(f"Cable between {names} dropped — an interface has one cable, and one of these has another")
+            continue
+        seen_hostlink_iface_refs |= ends
+        kept_host_links.append(hl)
+    payload.host_links = kept_host_links
 
     # ---- Interface→bridge cross-refs (#75) ----
     # The source must be a VM interface; the bridge must be on one of the VM's
@@ -1863,9 +1883,10 @@ def import_all(
         h.ref: set(
             h.parent_host_refs
             or ([h.parent_host_ref] if h.parent_host_ref else [])
-        )
+        ) - dropped_parent_refs.get(h.ref, set())
         for h in payload.hosts
     }
+    kept_bridges = []
     for idx, ib in enumerate(payload.interface_bridges):
         for ref in (ib.vm_interface_ref, ib.bridge_interface_ref):
             if ref not in interface_ref_set:
@@ -1879,12 +1900,18 @@ def import_all(
             raise api_error("import_bridge_attach_self", **_row("interface_bridge", index=idx))
         vm_host_ref = iface_host_by_ref[ib.vm_interface_ref]
         bridge_host_ref = iface_host_by_ref[ib.bridge_interface_ref]
-        if host_kind_by_ref.get(vm_host_ref) != "virtual":
-            raise api_error("import_bridge_attach_non_vm", **_row("interface_bridge", index=idx))
-        if vm_host_ref == bridge_host_ref:
-            raise api_error("import_bridge_same_host", **_row("interface_bridge", index=idx))
-        if bridge_host_ref not in parent_refs_by_host.get(vm_host_ref, set()):
-            raise api_error("import_bridge_not_on_parent", **_row("interface_bridge", index=idx))
+        # A host is never its own parent, so this covers the same-host case.
+        if (
+            host_kind_by_ref.get(vm_host_ref) != "virtual"
+            or bridge_host_ref not in parent_refs_by_host.get(vm_host_ref, set())
+        ):
+            warnings.append(
+                f"Bridge of {_iface_name(ib.vm_interface_ref)} on {_iface_name(ib.bridge_interface_ref)} "
+                "dropped — the bridge must be on a node the VM can run on"
+            )
+            continue
+        kept_bridges.append(ib)
+    payload.interface_bridges = kept_bridges
 
     # ---- Bonds cross-refs ----
     _check_unique([b.ref for b in payload.bonds], "bond")
@@ -1954,7 +1981,12 @@ def import_all(
         if iface.network_ref is None or net_wifi_ref.get(iface.network_ref) != iface.wifi_ref:
             raise api_error("import_wifi_network_mismatch", **what)
         if host_kind_ref.get(iface.host_ref) == "virtual":
-            raise api_error("import_wifi_on_vm", **what)
+            warnings.append(
+                f"Interface {hostname_by_ref[iface.host_ref]} {iface.name or '(unnamed)'}: "
+                "Wi-Fi dropped — a VM is bridged, never on a Wi-Fi"
+            )
+            iface.wifi_ref, iface.wifi_ap_refs = None, []
+            continue
         if iface.ref is not None and iface.ref in bonded_refs:
             raise api_error("import_wifi_on_bond", **what)
         if iface.ref is not None and (iface.ref in appliance_peer_iface_refs or iface.ref in seen_hostlink_iface_refs):
@@ -2000,8 +2032,7 @@ def import_all(
 
     # --------------------------------------------------------------
     # 2. Cross-field validation (re-uses the same helpers as the
-    #    individual CRUD endpoints, so an exported-then-imported
-    #    document can never be looser than what was creatable directly)
+    #    individual CRUD endpoints)
     # --------------------------------------------------------------
     for n in payload.networks:
         try:
@@ -2014,18 +2045,10 @@ def import_all(
     for idx, iface in enumerate(payload.interfaces):
         if iface.ip is None or iface.network_ref is None:
             continue
-        try:
-            assert_ip_in_subnet(
-                iface.ip, subnet_by_network_ref[iface.network_ref]
-            )
-        except ValueError as e:
-            raise api_error("import_row_invalid", **_row("interface", iface.name, idx), message=str(e))
+        _warn_if_outside(_row("interface", iface.name, idx), iface.ip, iface.network_ref)
 
     for idx, v in enumerate(payload.vips):
-        try:
-            assert_ip_in_subnet(v.ip, subnet_by_network_ref[v.network_ref])
-        except ValueError as e:
-            raise api_error("import_row_invalid", **_row("vip", v.hostname, idx), message=str(e))
+        _warn_if_outside(_row("vip", v.hostname, idx), v.ip, v.network_ref)
 
     # Management IP inside its network's subnet — same rule as the
     # appliances router (`_validate_mgmt_ip`): only checked when BOTH the
@@ -2035,13 +2058,7 @@ def import_all(
     for a in payload.appliances:
         if a.management_ip is None or a.management_network_ref is None:
             continue
-        try:
-            assert_ip_in_subnet(
-                a.management_ip,
-                subnet_by_network_ref[a.management_network_ref],
-            )
-        except ValueError as e:
-            raise api_error("import_row_invalid", **_row("appliance", a.name), message=str(e))
+        _warn_if_outside(_row("appliance", a.name), a.management_ip, a.management_network_ref)
 
     # --------------------------------------------------------------
     # 3. Replace mode: wipe existing data first

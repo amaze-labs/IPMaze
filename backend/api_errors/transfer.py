@@ -32,7 +32,6 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # The interface's Wi-Fi connection (#204) says "Wi-Fi", the network's and AP's "wifi".
     "import_connection_wifi_ref_not_found": (422, "{label}: wifi_ref '{ref}' does not match any Wi-Fi"),
     # ---- routers/transfer.py: hosts and HA placement -----------------------
-    "import_parent_on_non_virtual": (422, "{label}: only virtual hosts may have parent nodes"),
     "import_primary_parent_not_eligible": (422, "{label}: the primary parent must be one of the eligible nodes"),
     "import_parent_is_self": (422, "{label}: a parent node cannot be self"),
     "import_parent_not_physical": (422, "{label}: parent host must be physical"),
@@ -62,12 +61,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "import_link_peer_ambiguous": (422, "{label}: exactly one of peer_port_ref or peer_interface_ref must be set"),
     "import_port_linked_to_self": (422, "{label}: a port cannot be linked to itself"),
     "import_interface_linked_to_self": (422, "{label}: an interface cannot be linked to itself"),
-    "import_interface_already_cabled": (422, "{label}: interface '{ref}' is already cabled"),
     # ---- routers/transfer.py: VM interface -> bridge (#75) -----------------
     "import_bridge_attach_self": (422, "{label}: an interface cannot attach to itself"),
-    "import_bridge_attach_non_vm": (422, "{label}: only VM interfaces can attach to a bridge"),
-    "import_bridge_same_host": (422, "{label}: the bridge must be on a different (parent) host"),
-    "import_bridge_not_on_parent": (422, "{label}: the bridge must be on one of the VM's parent nodes"),
     # ---- routers/transfer.py: bonds ----------------------------------------
     "import_bond_mode_invalid": (422, "Bond '{name}': mode must be one of {modes}"),
     "import_bond_name_length": (422, "Bond '{name}': name must be 1-{max_length} characters"),
@@ -85,7 +80,6 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # ---- routers/transfer.py: Wi-Fi connections (#204) ---------------------
     "import_ap_without_wifi": (422, "{label}: an access point needs a Wi-Fi"),
     "import_wifi_network_mismatch": (422, "{label}: its network must be one of the Wi-Fi's networks"),
-    "import_wifi_on_vm": (422, "{label}: a VM's interface is bridged, not on a Wi-Fi"),
     "import_wifi_on_bond": (422, "{label}: a bond and its members are cabled, not on a Wi-Fi"),
     "import_wifi_on_cabled": (422, "{label}: a cabled interface is not on a Wi-Fi"),
     "import_wifi_ap_not_ap": (422, "{label}: wifi_ap_ref '{ref}' is not an access point"),
