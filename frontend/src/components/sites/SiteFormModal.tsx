@@ -12,6 +12,7 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import {
+  NumberInput,
   TextAreaInput,
   ToggleSwitch,
   TextInput,
@@ -233,20 +234,11 @@ export function SiteFormModal({
                       control={control}
                       name="latitude"
                       render={({ field }) => (
-                        <TextInput
+                        <NumberInput
                           id="site-lat"
                           aria-label={t("form.latitude")}
-                          value={
-                            field.value === undefined || Number.isNaN(field.value)
-                              ? ""
-                              : String(field.value)
-                          }
-                          onChange={(e) => {
-                            const v = e.target.value;
-                            field.onChange(v === "" ? undefined : parseFloat(v));
-                          }}
-                          type="number"
-                          step="any"
+                          value={field.value}
+                          onValueChange={field.onChange}
                           inputClassName="font-mono"
                           isRequired
                           isInvalid={!!errors.latitude}
@@ -263,20 +255,11 @@ export function SiteFormModal({
                       control={control}
                       name="longitude"
                       render={({ field }) => (
-                        <TextInput
+                        <NumberInput
                           id="site-lng"
                           aria-label={t("form.longitude")}
-                          value={
-                            field.value === undefined || Number.isNaN(field.value)
-                              ? ""
-                              : String(field.value)
-                          }
-                          onChange={(e) => {
-                            const v = e.target.value;
-                            field.onChange(v === "" ? undefined : parseFloat(v));
-                          }}
-                          type="number"
-                          step="any"
+                          value={field.value}
+                          onValueChange={field.onChange}
                           inputClassName="font-mono"
                           isRequired
                           isInvalid={!!errors.longitude}
@@ -317,22 +300,11 @@ export function SiteFormModal({
                       control={control}
                       name="download_mbps"
                       render={({ field }) => (
-                        <TextInput
+                        <NumberInput
                           id="site-download"
                           aria-label={t("form.downloadAria")}
-                          value={
-                            field.value === undefined ||
-                            field.value === null ||
-                            Number.isNaN(field.value)
-                              ? ""
-                              : String(field.value)
-                          }
-                          onChange={(e) => {
-                            const v = e.target.value;
-                            field.onChange(v === "" ? null : parseFloat(v));
-                          }}
-                          type="number"
-                          step="any"
+                          value={field.value}
+                          onValueChange={field.onChange}
                           min={0}
                           isInvalid={!!errors.download_mbps}
                           errorMessage={errors.download_mbps?.message}
@@ -351,22 +323,11 @@ export function SiteFormModal({
                       control={control}
                       name="upload_mbps"
                       render={({ field }) => (
-                        <TextInput
+                        <NumberInput
                           id="site-upload"
                           aria-label={t("form.uploadAria")}
-                          value={
-                            field.value === undefined ||
-                            field.value === null ||
-                            Number.isNaN(field.value)
-                              ? ""
-                              : String(field.value)
-                          }
-                          onChange={(e) => {
-                            const v = e.target.value;
-                            field.onChange(v === "" ? null : parseFloat(v));
-                          }}
-                          type="number"
-                          step="any"
+                          value={field.value}
+                          onValueChange={field.onChange}
                           min={0}
                           isInvalid={!!errors.upload_mbps}
                           errorMessage={errors.upload_mbps?.message}

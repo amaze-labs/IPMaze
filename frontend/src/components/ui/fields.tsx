@@ -6,6 +6,7 @@ import type {
   ReactNode,
   Ref,
 } from "react";
+import { useState } from "react";
 import {
   CloseButton,
   ComboBox,
@@ -180,6 +181,42 @@ export function TextInput({
       {description != null && <Description>{description}</Description>}
       <FieldError>{errorMessage}</FieldError>
     </TextField>
+  );
+}
+
+const parseNumber = (text: string): number | null => {
+  const n = text.trim() === "" ? NaN : Number(text);
+  return Number.isNaN(n) ? null : n;
+};
+
+/**
+ * A decimal number in a form that holds numbers. The TEXT is kept here, never
+ * redrawn from the number (#541): `45.470` and `-0` are the numbers 45.47 and
+ * 0 on the way to `45.4705` and `-0.1`, and a field redrawn from them loses
+ * the zero, or the sign, while it is being typed. `null` = empty.
+ */
+export function NumberInput({
+  value,
+  onValueChange,
+  ...props
+}: Omit<TextInputProps, "value" | "defaultValue" | "onChange" | "onValueChange" | "type" | "step"> & {
+  value: number | null | undefined;
+  onValueChange: (value: number | null) => void;
+}) {
+  const [text, setText] = useState(value == null ? "" : String(value));
+  // Another number from outside (the form was reset): draw that one.
+  if (parseNumber(text) !== (value ?? null)) setText(value == null ? "" : String(value));
+  return (
+    <TextInput
+      {...props}
+      type="number"
+      step="any"
+      value={text}
+      onValueChange={(next) => {
+        setText(next);
+        onValueChange(parseNumber(next));
+      }}
+    />
   );
 }
 
