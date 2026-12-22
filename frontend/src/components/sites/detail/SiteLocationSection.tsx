@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { Site } from "@/api/schemas";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { Section, tableHead } from "@/components/common/Section";
+import { sitePosition } from "@/lib/siteFormat";
 
 // MiniMap is code-split: leaflet + MapLibre (+ their CSS) only ship
 // once a page that mounts a map renders.
@@ -24,11 +25,14 @@ function hemi(v: number, pos: string, neg: string, digits: number) {
 /**
  * §3.3 item 7 — the site's lazy Leaflet mini-map, at the end of the
  * detail: coordinates are identity, not the answer. The coordinates copy
- * as plain decimal degrees ("lat, lon"), the form any map accepts.
+ * as plain decimal degrees ("lat, lon"), the form any map accepts. Nothing
+ * at all for a site without a position (#572).
  */
 export function SiteLocationSection({ site }: SiteLocationSectionProps) {
   const { t } = useTranslation("sites");
-  const { latitude: lat, longitude: lon } = site;
+  const position = sitePosition(site);
+  if (!position) return null;
+  const { lat, lon } = position;
   const decimal = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
   const osm = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=13/${lat}/${lon}`;
 

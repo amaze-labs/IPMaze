@@ -4,7 +4,8 @@ Keeps a **mobile site's** position current: a boat, a camper, a vehicle, a
 field kit. On a schedule the agent reads a fix from a GPS source on site and
 writes the site's `latitude` / `longitude` through the public API
 (`PUT /api/sites/{site_id}`). Nothing else of the site changes. One container
-per moving site, best run on the small board that travels with it.
+per moving site, best run on the small board that travels with it. The site may
+start without a position: the first fix records it.
 
 Image: `ghcr.io/amaze-labs/ipmaze-position:latest` (or a release version, e.g.
 `:1.2.3`), published by the **Release** workflow on every push to `main`;

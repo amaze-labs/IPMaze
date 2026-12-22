@@ -73,6 +73,14 @@
     "viewAll": "All sites · {{n}}",
     "outOfView_one": "{{count}} site out of view",
     "outOfView_other": "{{count}} sites out of view",
-    "showSites": "Show {{names}} on the map"
+    "showSites": "Show {{names}} on the map",
+    "view": "Home view",
+    "viewMap": "Map",
+    "viewLogical": "Logical",
+    "diagram": "Sites and the links between them",
+    "links": "Links between the sites",
+    "linkItem": "{{a}} and {{b}}: {{kind}}",
+    "unplaced_one": "{{count}} site without a position",
+    "unplaced_other": "{{count}} sites without a position"
   }
 }

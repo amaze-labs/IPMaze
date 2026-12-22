@@ -80,6 +80,15 @@
     "viewAll": "Todos os sites · {{n}}",
     "outOfView_one": "{{count}} site fora da vista",
     "outOfView_other": "{{count}} sites fora da vista",
-    "showSites": "Mostrar {{names}} no mapa"
+    "showSites": "Mostrar {{names}} no mapa",
+    "view": "Vista do início",
+    "viewMap": "Mapa",
+    "viewLogical": "Lógica",
+    "diagram": "Os sites e suas ligações",
+    "links": "Ligações entre os sites",
+    "linkItem": "{{a}} e {{b}}: {{kind}}",
+    "unplaced_one": "{{count}} site sem posição",
+    "unplaced_many": "{{count}} sites sem posição",
+    "unplaced_other": "{{count}} sites sem posição"
   }
 }

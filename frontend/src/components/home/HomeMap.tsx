@@ -15,6 +15,9 @@
  * the busiest neighbours with the rest as pills on the edge; the choice is
  * kept in `ipmaze.home.mapView`.
  *
+ * It draws the sites that have a position (#572); `SiteDiagram` draws them all.
+ * What the two share is in `lib/homeSites.ts` and `siteMapParts.tsx`.
+ *
  * Lazy-loaded (Leaflet + MapLibre), like MiniMap.
  */
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -27,7 +30,7 @@ import { useTranslation } from "react-i18next";
 import { DARK_STYLE, LIGHT_STYLE, MapAttribution } from "@/components/map/MiniMap";
 import { MapLibreTileLayer } from "@/components/map/MapLibreTileLayer";
 import { LeafletMap, LeafletMarker, LeafletPolyline } from "@/components/map/leaflet";
-import { eyebrow } from "@/components/common/Section";
+import { LinksLegend, SitesSummary, VPN_LABEL } from "@/components/home/siteMapParts";
 import { useTheme } from "@/theme/ThemeContext";
 import { cn } from "@/lib/utils";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
@@ -45,30 +48,23 @@ import {
   type SitePoint,
 } from "@/lib/mapGroups";
 import i18n, { locale } from "@/i18n";
-import type { SiteColor } from "@/api/schemas";
 import { siteColorVar } from "@/components/common/SiteBand";
 import { routeLinks } from "@/lib/mapRoutes";
-
-export interface MapSite {
-  id: string;
-  name: string;
-  emoji: string | null;
-  lat: number;
-  lon: number;
-  hosts: number | null;
-  networks: number | null;
-  color: SiteColor | null;
-}
-
-/** A line between two sites: a site VPN (with its endpoints) or an overlay. */
-export interface MapLink {
-  a: string;
-  b: string;
-  /** "ip_a ↔ ip_b" for a VPN; null for an overlay. */
-  label: string | null;
-}
+import {
+  isPlaced,
+  joinLinks,
+  labelSize,
+  nameOf,
+  siteTotals,
+  vpnHead,
+  vpnLabelPicker,
+  vpnTooltip,
+  type MapLink,
+  type MapSite,
+} from "@/lib/homeSites";
 
 export interface HomeMapProps {
+  /** Every site; the map draws the placed ones (#572). */
   sites: MapSite[];
   vpns: MapLink[];
   overlays: MapLink[];
@@ -92,14 +88,7 @@ const LABEL_SIDE: Record<LabelSide, string> = {
 const LABEL = "absolute whitespace-nowrap rounded-md bg-content1/90 px-1.5 py-0.5 text-[11px] font-semibold text-foreground shadow-sm";
 const COUNTS = "max-sm:hidden font-mono font-normal text-default-500";
 
-/** A label's size on screen, estimated (11 px text: ~6.6 px a character). */
-const labelSize = (text: string) => ({ w: text.length * 6.6 + 14, h: 20 });
-
-function siteCounts(s: MapSite): string {
-  return s.hosts != null && s.networks != null
-    ? ` · ${i18n.t("common:counts.hosts", { count: s.hosts })} · ${i18n.t("home:map.nets", { count: s.networks })}`
-    : "";
-}
+const siteCounts = (s: MapSite) => siteTotals(s).map((n) => ` · ${n}`).join("");
 
 function pinIcon(s: MapSite, side: LabelSide): L.DivIcon {
   const counts = siteCounts(s);
@@ -150,18 +139,14 @@ function groupIcon(members: MapSite[], side: LabelSide): L.DivIcon {
 /** A VPN's label: in full when it fits on its line, else just "VPN", the
  *  endpoints in the tooltip (#339). `count` > 1 for the VPNs between two groups. */
 function vpnLabelIcon(label: string, full: boolean, count: number): L.DivIcon {
-  const head = count > 1 ? i18n.t("home:map.vpnCount", { count }) : "VPN";
   return L.divIcon({
     className: "ipmaze-marker",
     iconSize: [0, 0],
     html:
-      `<span class="absolute -translate-x-1/2 -translate-y-1/2 cursor-default whitespace-nowrap rounded-md border border-foreground/10 bg-content1/90 px-1.5 py-0.5 text-[10.5px] text-default-500">` +
-      `${esc(head)}${full ? `<span class="max-sm:hidden font-mono"> · ${esc(label)}</span>` : ""}</span>`,
+      `<span class="${VPN_LABEL}">` +
+      `${esc(vpnHead(count))}${full ? `<span class="max-sm:hidden font-mono"> · ${esc(label)}</span>` : ""}</span>`,
   });
 }
-
-/** A VPN label wants about this much line to sit on (`VPN · a ↔ b`). */
-const VPN_LABEL_PX = 220;
 
 const kmBetween: Km = (a, b) => L.latLng(a.lat, a.lon).distanceTo(L.latLng(b.lat, b.lon)) / 1000;
 
@@ -235,12 +220,7 @@ function boxOf(el: HTMLElement | null): Box | null {
   return el ? { x0: el.offsetLeft, y0: el.offsetTop, x1: el.offsetLeft + el.offsetWidth, y1: el.offsetTop + el.offsetHeight } : null;
 }
 
-/** `A · B · C · +N` past three. */
-function namesLine(names: string[]): string {
-  return names.length <= 3 ? names.join(" · ") : `${names.slice(0, 3).join(" · ")} · +${names.length - 3}`;
-}
-
-export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
+export function HomeMap({ sites: all, vpns, overlays, hosts }: HomeMapProps) {
   const { t } = useTranslation(["home", "common"]);
   const { isDark } = useTheme();
   const navigate = useNavigate();
@@ -248,6 +228,7 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
   // The card and the legend, so the phone's out-of-view button keeps off them.
   const cardRef = useRef<HTMLDivElement>(null);
   const legendRef = useRef<HTMLDivElement>(null);
+  const sites = useMemo(() => all.filter(isPlaced), [all]);
   const byId = useMemo(() => new Map(sites.map((s) => [s.id, s])), [sites]);
 
   // Leaflet sizes itself once, on mount; the box settles after that (lazy
@@ -333,20 +314,10 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
   const nodeOf = new Map<string, number>();
   nodes.forEach((n, i) => n.members.forEach((s) => nodeOf.set(s.id, i)));
 
-  /** Links between two nodes, one line per pair; a link inside a node is not drawn. */
-  const joined = (list: MapLink[]) => {
-    const out = new Map<string, { a: number; b: number; links: MapLink[] }>();
-    for (const l of list) {
-      const a = nodeOf.get(l.a);
-      const b = nodeOf.get(l.b);
-      if (a == null || b == null || a === b) continue;
-      const key = a < b ? `${a}-${b}` : `${b}-${a}`;
-      out.set(key, { a, b, links: [...(out.get(key)?.links ?? []), l] });
-    }
-    return [...out.entries()].map(([key, j]) => ({ key, ...j }));
-  };
-  const vpnPairs = joined(vpns);
-  const overlayPairs = joined(overlays);
+  /** Between two sites the map has, drawn or inside one group. */
+  const onMap = (l: MapLink) => byId.has(l.a) && byId.has(l.b);
+  const vpnPairs = joinLinks(vpns, nodeOf);
+  const overlayPairs = joinLinks(overlays, nodeOf);
   // Straight where that is clear, else an arc around the pins and the lines
   // already drawn (#355): VPNs first, so they stay the straightest.
   const routes = layout
@@ -379,28 +350,9 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
   };
   const vpnLines = vpnPairs.map((j, k) => ({ ...j, ...drawn(j, k) }));
   const overlayLines = overlayPairs.map((j, k) => ({ ...j, ...drawn(j, vpnPairs.length + k) }));
-  // A VPN label in full only on a line long enough for it AND where it covers
-  // no marker, no site label and no VPN label drawn before it; else "VPN";
-  // where even that covers something, no label (the line says it).
-  const vpnTaken: Box[] = [...(layout?.taken ?? [])];
-  const vpnLabel = (text: string, px: number, mid: { x: number; y: number }): "full" | "short" | null => {
-    if (!layout) return "full";
-    const tries: ["full" | "short", string][] = px >= VPN_LABEL_PX ? [["full", `VPN · ${text}`], ["short", "VPN ·"]] : [["short", "VPN ·"]];
-    for (const [kind, sample] of tries) {
-      const { w, h } = labelSize(sample);
-      const box = { x0: mid.x - w / 2, y0: mid.y - h / 2, x1: mid.x + w / 2, y1: mid.y + h / 2 };
-      if (vpnTaken.some((o) => overlap(box, o))) continue;
-      vpnTaken.push(box);
-      return kind;
-    }
-    return null;
-  };
-  const siteName = (id: string) => byId.get(id)?.name ?? "";
-  const nameOf = (s: MapSite) => (s.emoji ? `${s.emoji} ${s.name}` : s.name);
+  const vpnLabel = layout ? vpnLabelPicker(layout.taken) : () => "full" as const;
   const kmText = (km: number) => t("map.km", { km: Math.round(km).toLocaleString(locale()) });
 
-  // The card names the busiest sites first: past three, the rest are "+N".
-  const names = [...sites].sort((a, b) => (b.hosts ?? 0) - (a.hosts ?? 0)).map(nameOf);
   const btn =
     "flex h-8 w-8 items-center justify-center text-default-500 hover:bg-content2 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60";
 
@@ -424,11 +376,8 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
         {vpnLines.map((j) => {
           // The label sits halfway along the line, where the collision check put it.
           const mid = j.midLatLng;
-          const kind = vpnLabel(j.links.length === 1 ? (j.links[0].label ?? "") : "", j.links.length === 1 ? j.px : 0, j.mid);
+          const kind = vpnLabel(j.links, j.px, j.mid);
           const full = kind === "full";
-          const tip = j.links
-            .map((l) => `${siteName(l.a)} ↔ ${siteName(l.b)}${l.label ? ` · ${l.label}` : ""}`)
-            .join("\n");
           return (
             <Fragment key={`v-${j.key}`}>
               <LeafletPolyline positions={j.pts} pathOptions={{ className: "stroke-default-500", weight: 2, interactive: false }} />
@@ -441,7 +390,7 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
                   icon={vpnLabelIcon(j.links[0].label ?? "", full, j.links.length)}
                   // Shortened, the label keeps its endpoints in the tooltip — so it takes the pointer.
                   interactive={!full}
-                  title={full ? undefined : tip}
+                  title={full ? undefined : vpnTooltip(j.links, byId)}
                   keyboard={false}
                 />
               )}
@@ -475,17 +424,7 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
         })}
       </LeafletMap>
 
-      {/* On a phone (#523) only the names: the counts line repeats the
-          counters right above the map, and the full card hid a third of it. */}
-      <div ref={cardRef} className="absolute left-3 top-3 z-[3] max-w-[min(260px,calc(100%-4rem))] rounded-2xl border border-foreground/[0.08] bg-content1/90 px-3.5 py-2.5 shadow-md backdrop-blur max-sm:left-2 max-sm:top-2 max-sm:rounded-xl max-sm:px-2.5 max-sm:py-1.5">
-        <p className={cn(eyebrow, "max-sm:hidden")}>{t("map.yourNetwork")}</p>
-        <p className="mt-1 truncate text-sm font-semibold max-sm:mt-0 max-sm:text-xs" title={names.join(" · ")}>
-          {namesLine(names)}
-        </p>
-        <p className="mt-0.5 text-xs text-default-400 max-sm:hidden">
-          {t("common:counts.sites", { count: sites.length })} · {t("counters.siteVpns", { count: vpns.length })}
-          {hosts != null && <> · {t("common:counts.hosts", { count: hosts })}</>}
-        </p>
+      <SitesSummary ref={cardRef} sites={all} vpns={vpns} hosts={hosts}>
         {focus && (
           <div className="mt-2 flex gap-0.5 rounded-lg border border-foreground/[0.06] bg-content2/80 p-0.5 text-[11px]">
             {MAP_VIEWS.map((v) => (
@@ -508,7 +447,7 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
             ))}
           </div>
         )}
-      </div>
+      </SitesSummary>
 
       {/* In Nearby the card's own "All sites" says the same: no second button. */}
       {layout &&
@@ -576,20 +515,7 @@ export function HomeMap({ sites, vpns, overlays, hosts }: HomeMapProps) {
         </button>
       </div>
 
-      {(vpns.length > 0 || overlays.length > 0) && (
-        <div ref={legendRef} className="absolute bottom-5 left-3 z-[3] flex gap-3 rounded-lg bg-content1/90 px-2.5 py-1.5 text-[11px] text-default-500 shadow-sm">
-          {vpns.length > 0 && (
-            <span className="flex items-center gap-1.5">
-              <span aria-hidden className="w-5 border-t-2 border-default-500" /> {t("map.legendVpn")}
-            </span>
-          )}
-          {overlays.length > 0 && (
-            <span className="flex items-center gap-1.5">
-              <span aria-hidden className="w-5 border-t-2 border-dashed border-default-500" /> {t("map.legendOverlay")}
-            </span>
-          )}
-        </div>
-      )}
+      <LinksLegend ref={legendRef} vpns={vpns.some(onMap)} overlays={overlays.some(onMap)} className="bottom-5" />
 
       <MapAttribution className="right-1 rounded-sm bg-content1/70 px-1" />
     </div>

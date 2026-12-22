@@ -97,6 +97,7 @@
     "location": "Location",
     "latitude": "Latitude",
     "longitude": "Longitude",
+    "positionHint": "Leave both empty for a site without a position.",
     "uplink": "Uplink",
     "download": "Download (Mbps)",
     "downloadAria": "Download Mbps",
@@ -120,6 +121,7 @@
         "photo": "Photo"
       },
       "mapHint": "The site shows its own map. Pick an emoji or a photo to replace it in the detail header.",
+      "noMapHint": "Without a position the site shows a plain icon. Pick an emoji or a photo to replace it in the detail header.",
       "selectedEmoji": "Selected emoji {{emoji}}",
       "noEmoji": "No emoji selected",
       "anyEmoji": "Any emoji",

@@ -1098,11 +1098,20 @@ SiteImage = Annotated[
 ]
 
 
+def validate_site_position(latitude: Optional[float], longitude: Optional[float]) -> None:
+    """A site's position is both coordinates or neither (#572), ONE copy: the
+    create model's validator, which the import runs too, and the update route
+    on the row it would store."""
+    if (latitude is None) != (longitude is None):
+        raise invalid("site_position_incomplete")
+
+
 class SiteBase(SQLModel):
     name: str = Field(max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
-    latitude: Latitude
-    longitude: Longitude
+    # Optional, both or neither (#572): a site nobody placed is not at 0,0.
+    latitude: Optional[Latitude] = None
+    longitude: Optional[Longitude] = None
     image_base64: SiteImage = None
     # One emoji shown instead of the photo — the two are mutually
     # exclusive (enforced in routers/sites.py, not here, so an import
@@ -1181,7 +1190,12 @@ class Site(SiteBase, table=True):
 
 
 class SiteCreate(SiteBase):
-    pass
+    # Not on SiteBase: SiteRead inherits it, and a row written around the API
+    # must still be readable.
+    @model_validator(mode="after")
+    def _validate_position(self):
+        validate_site_position(self.latitude, self.longitude)
+        return self
 
 
 class SiteRead(SiteBase):
@@ -1206,9 +1220,10 @@ class SiteRead(SiteBase):
 
 
 class SiteUpdate(RefusesNull, SQLModel):
-    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "latitude", "longitude", "speedtest_expected", "cloud"})
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "speedtest_expected", "cloud"})
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    # Null clears; one alone is judged on the resulting row, by the route.
     latitude: Optional[Latitude] = None
     longitude: Optional[Longitude] = None
     image_base64: SiteImage = None

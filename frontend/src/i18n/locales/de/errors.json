@@ -319,6 +319,7 @@
   "site_look_conflict": "Ein Standort zeigt entweder ein Emoji oder ein Foto: sende icon_emoji oder image_base64, nicht beides",
   "site_network_needs_site": "Ein Standortnetzwerk braucht einen Standort",
   "site_not_found": "Standort nicht gefunden",
+  "site_position_incomplete": "latitude und longitude müssen beide gesetzt oder beide null sein",
   "site_ref_not_found": "Standort {{site_id}} nicht gefunden",
   "site_vpn_not_found": "VPN nicht gefunden",
   "spa_bundle_missing": "SPA-Bundle fehlt",

@@ -1,7 +1,8 @@
 /**
- * The site card's band (spec §3.2): ALWAYS a static thumbnail of the real
- * map centred on the site's pin — never the photo, which only the detail
- * header shows (the user's call: the list reads as a map of places) —
+ * The site card's band (spec §3.2): a static thumbnail of the real map
+ * centred on the site's pin — never the photo, which only the detail header
+ * shows (the user's call: the list reads as a map of places); a site without
+ * a position (#572) has a plain band with its emoji, else an icon —
  * carrying at most ONE chip: how fresh the speedtest report is. None at all
  * without a speedtest, unless the site expects an agent: then the chip is
  * the "No speedtest yet" warning (`speedtestAge`, #190). The site's emoji,
@@ -14,9 +15,10 @@
  * requests.
  */
 import { Suspense, lazy } from "react";
+import { MapPin } from "lucide-react";
 
 import type { Site } from "@/api/schemas";
-import { speedtestAge, speedtestChipLabel, speedtestChipTitle } from "@/lib/siteFormat";
+import { sitePosition, speedtestAge, speedtestChipLabel, speedtestChipTitle } from "@/lib/siteFormat";
 import { cn } from "@/lib/utils";
 
 const MiniMap = lazy(() =>
@@ -32,6 +34,7 @@ const DOT = {
 
 export function SiteCardBand({ site, now }: { site: Site; now: number }) {
   const age = speedtestAge(site, now);
+  const position = sitePosition(site);
 
   // The map is composited (a MapLibre WebGL canvas in Leaflet's translate3d
   // panes), and some engines (Safari) clip a composited layer to the card's
@@ -43,9 +46,15 @@ export function SiteCardBand({ site, now }: { site: Site; now: number }) {
       {/* Decorative: the card itself is the link, so the map must not take
           the click (or show Leaflet's grab cursor). */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
-        <Suspense fallback={<div className="h-full w-full animate-pulse bg-content2" />}>
-          <MiniMap latitude={site.latitude} longitude={site.longitude} zoom={12} />
-        </Suspense>
+        {position ? (
+          <Suspense fallback={<div className="h-full w-full animate-pulse bg-content2" />}>
+            <MiniMap latitude={position.lat} longitude={position.lon} zoom={12} />
+          </Suspense>
+        ) : (
+          <div className="grid h-full w-full place-items-center text-[44px] leading-none text-default-400">
+            {site.icon_emoji ?? <MapPin size={32} strokeWidth={1.5} />}
+          </div>
+        )}
       </div>
       {age && (
         <span

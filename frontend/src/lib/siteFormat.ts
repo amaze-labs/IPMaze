@@ -28,6 +28,12 @@ export function formatMbps(n: number, gbit: boolean = n >= GBIT_THRESHOLD_MBPS):
   return n < 10 ? `${+n.toFixed(1)}` : `${Math.round(n)}`;
 }
 
+/** Where the site is, or null when nobody placed it (#572): the one check
+ *  before anything draws a map or prints coordinates. */
+export function sitePosition(site: Pick<Site, "latitude" | "longitude">): { lat: number; lon: number } | null {
+  return site.latitude == null || site.longitude == null ? null : { lat: site.latitude, lon: site.longitude };
+}
+
 /** `45.78 N 8.79 E` — two decimals is ~1 km, enough to say where; a copy
  *  button next to it carries the full precision. */
 export function formatCoords(lat: number, lon: number): string {

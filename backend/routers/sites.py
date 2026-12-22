@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import and_
 from sqlmodel import Session, delete as sql_delete, func, select
 
-from api_errors import api_error
+from api_errors import api_error, from_value_error
+from db_lock import lock_row
 from models import (
     next_site_color,
     ROLE_VIEWER,
@@ -21,6 +22,7 @@ from models import (
     SiteSpeedtestRead,
     SiteUpdate,
     TenantMembership,
+    validate_site_position,
 )
 from dependencies import (
     RequestContext,
@@ -167,6 +169,16 @@ def update_site(
         changes["image_base64"] = None
     elif new_image is not None:
         changes["icon_emoji"] = None
+    # Both coordinates or neither, on the row as it would be stored (#572).
+    if changes.keys() & {"latitude", "longitude"}:
+        lock_row(session, Site, site_db.id)
+        session.refresh(site_db)
+        try:
+            validate_site_position(
+                changes.get("latitude", site_db.latitude), changes.get("longitude", site_db.longitude)
+            )
+        except ValueError as exc:
+            raise from_value_error(exc) from exc
 
     for key, value in changes.items():
         setattr(site_db, key, value)

@@ -97,6 +97,7 @@
     "location": "Ort",
     "latitude": "Breitengrad",
     "longitude": "Längengrad",
+    "positionHint": "Lass beide Felder leer für einen Standort ohne Position.",
     "uplink": "Uplink",
     "download": "Download (Mbit/s)",
     "downloadAria": "Download Mbit/s",
@@ -120,6 +121,7 @@
         "photo": "Foto"
       },
       "mapHint": "Der Standort zeigt seine eigene Karte. Wähle ein Emoji oder ein Foto, um sie im Kopf der Detailseite zu ersetzen.",
+      "noMapHint": "Ohne Position zeigt der Standort ein einfaches Symbol. Wähle ein Emoji oder ein Foto, um es im Kopf der Detailseite zu ersetzen.",
       "selectedEmoji": "Gewähltes Emoji {{emoji}}",
       "noEmoji": "Kein Emoji gewählt",
       "anyEmoji": "Beliebiges Emoji",

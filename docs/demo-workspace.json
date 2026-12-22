@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-15T11:11:01.719436Z",
+  "exported_at": "2026-12-22T22:03:39.806191Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -62,6 +62,21 @@
       "speedtest_expected": false,
       "cloud": true,
       "color": "red"
+    },
+    {
+      "_ref": "s_4",
+      "name": "Field kit",
+      "description": "A router and an AP in a case: it has no fixed place.",
+      "latitude": null,
+      "longitude": null,
+      "image_base64": null,
+      "icon_emoji": "🧳",
+      "download_mbps": null,
+      "upload_mbps": null,
+      "public_subnet": null,
+      "speedtest_expected": false,
+      "cloud": false,
+      "color": "stone"
     }
   ],
   "wifi_vault": null,
@@ -6731,8 +6746,8 @@
   ],
   "host_links": [
     {
-      "interface_a_ref": "if_144",
-      "interface_b_ref": "if_145"
+      "interface_a_ref": "if_145",
+      "interface_b_ref": "if_144"
     }
   ],
   "interface_bridges": [

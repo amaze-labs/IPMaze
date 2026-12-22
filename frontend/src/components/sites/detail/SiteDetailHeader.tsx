@@ -7,7 +7,7 @@ import { Chip } from "@/components/common/Chip";
 import { CopyChip } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
-import { formatCoords, publicAddress, speedtestAge, speedtestChipLabel, speedtestChipTitle } from "@/lib/siteFormat";
+import { formatCoords, publicAddress, sitePosition, speedtestAge, speedtestChipLabel, speedtestChipTitle } from "@/lib/siteFormat";
 import { siteImageSrc } from "@/lib/siteImage";
 import { cn } from "@/lib/utils";
 import { locale } from "@/i18n";
@@ -41,7 +41,8 @@ const TONE_DOT = {
 /**
  * The header's thumbnail: the site's photo, else its emoji on a tinted
  * tile, else a small static map of where it is — the same thumbnail-mode
- * MiniMap the list cards use (no drag, no zoom, no attribution).
+ * MiniMap the list cards use (no drag, no zoom, no attribution). An icon for
+ * a site without a position (#572).
  */
 function SiteThumb({ site }: { site: Site }) {
   const img = siteImageSrc(site.image_base64);
@@ -57,10 +58,18 @@ function SiteThumb({ site }: { site: Site }) {
       </div>
     );
   }
+  const position = sitePosition(site);
+  if (!position) {
+    return (
+      <div aria-hidden className="grid h-full w-full place-items-center text-default-400">
+        <MapPin className="h-6 w-6 sm:h-8 sm:w-8" strokeWidth={1.5} />
+      </div>
+    );
+  }
   return (
     <div aria-hidden className="pointer-events-none h-full w-full">
       <Suspense fallback={<div className="h-full w-full animate-pulse bg-content2" />}>
-        <MiniMap latitude={site.latitude} longitude={site.longitude} zoom={11} />
+        <MiniMap latitude={position.lat} longitude={position.lon} zoom={11} />
       </Suspense>
     </div>
   );
@@ -84,6 +93,7 @@ export function SiteDetailHeader({
   const { t } = useTranslation(["sites", "common"]);
   const age = speedtestAge(site, now);
   const pub = publicAddress(site, now);
+  const position = sitePosition(site);
   const pct = overview && overview.usable > 0 ? Math.round((overview.allocated / overview.usable) * 100) : 0;
 
   return (
@@ -128,10 +138,12 @@ export function SiteDetailHeader({
               </Chip>
             )}
 
-            <CopyChip value={`${site.latitude}, ${site.longitude}`} kind={t("copyKinds.coordinates")}>
-              <MapPin size={11} aria-hidden className="text-default-400" />
-              {formatCoords(site.latitude, site.longitude)}
-            </CopyChip>
+            {position && (
+              <CopyChip value={`${position.lat}, ${position.lon}`} kind={t("copyKinds.coordinates")}>
+                <MapPin size={11} aria-hidden className="text-default-400" />
+                {formatCoords(position.lat, position.lon)}
+              </CopyChip>
+            )}
 
             {pub && (
               <CopyChip value={pub.value} kind={t("copyKinds.publicAddress")}>

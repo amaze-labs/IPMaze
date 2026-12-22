@@ -7,7 +7,7 @@
  * opens, so it warms them. No state either — nothing is coloured up / down,
  * the page shows what is recorded, not health we don't track.
  */
-import { Suspense, lazy, useMemo, useState } from "react";
+import { Suspense, lazy, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
@@ -23,25 +23,33 @@ import { WIFIS_OVERVIEW_KEY, listWifis, listWifisOverview } from "@/api/endpoint
 import { useTenant } from "@/auth/TenantContext";
 import { EmptyState } from "@/components/common/EmptyState";
 import { AddressSpace, Counters, Failed, RolesBars, SitesTable, type Counter } from "@/components/home/parts";
-import type { MapLink, MapSite } from "@/components/home/HomeMap";
+import { Segmented } from "@/components/common/Segmented";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { section } from "@/components/common/Section";
+import { isPlaced, type MapLink, type MapSite } from "@/lib/homeSites";
 import { cloudSiteIds, computeGaps, gapObjects } from "@/lib/gaps";
 import { isMeshNetwork } from "@/lib/networks";
 import { utilizationPercent } from "@/lib/utilization";
 import { cn } from "@/lib/utils";
+import { usePersistedChoice } from "@/lib/usePersistedChoice";
 import { usePageTitle } from "@/lib/pageTitle";
 import { locale } from "@/i18n";
 
 const HomeMap = lazy(() => import("@/components/home/HomeMap").then((m) => ({ default: m.HomeMap })));
 
-const MAP_BOX = "h-[300px] overflow-hidden sm:h-[420px]";
+// Apart from the map, so a workspace with no placed site never loads Leaflet (#572).
+const SiteDiagram = lazy(() => import("@/components/home/SiteDiagram").then((m) => ({ default: m.SiteDiagram })));
+
+const MAP_HEIGHT = "h-[300px] sm:h-[420px]";
+const SITE_VIEWS = ["map", "logical"] as const;
 
 export function HomePage() {
   const { t } = useTranslation(["home", "sites", "common"]);
   usePageTitle();
   const { canWrite } = useTenant();
   const [createOpen, setCreateOpen] = useState(false);
+  const [siteView, setSiteView] = usePersistedChoice("ipmaze.home.siteView", SITE_VIEWS, "map");
+  const siteViewRow = useRef<HTMLDivElement>(null);
 
   const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites });
   const overviewQ = useQuery({ queryKey: SITES_OVERVIEW_KEY, queryFn: listSitesOverview });
@@ -82,7 +90,25 @@ export function HomePage() {
   );
   const usage = useMemo(() => new Map(siteUsage.map((u) => [u.network_id, u])), [siteUsage]);
 
-  // Lines on the map. A VPN is listed from both of its sites: once is enough.
+  const mapSites = useMemo(
+    () =>
+      sites.map((s): MapSite => {
+        const o = overview?.get(s.id);
+        return {
+          id: s.id,
+          name: s.name,
+          emoji: s.icon_emoji ?? null,
+          color: s.color,
+          lat: s.latitude,
+          lon: s.longitude,
+          hosts: o?.hosts ?? null,
+          networks: o?.networks ?? null,
+        };
+      }),
+    [sites, overview]
+  );
+
+  // Lines between the sites. A VPN is listed from both of its sites: once is enough.
   const { vpns, overlays } = useMemo(() => {
     const vpns = new Map<string, MapLink>();
     const overlays = new Map<string, MapLink>();
@@ -221,19 +247,12 @@ export function HomePage() {
     ] as const
   ).filter(([q]) => q.isError);
 
-  const mapSites: MapSite[] = sites.map((s) => {
-    const o = overview?.get(s.id);
-    return {
-      id: s.id,
-      name: s.name,
-      emoji: s.icon_emoji ?? null,
-      color: s.color,
-      lat: s.latitude,
-      lon: s.longitude,
-      hosts: o?.hosts ?? null,
-      networks: o?.networks ?? null,
-    };
-  });
+  // Which drawing of the sites (#572): no position at all, the logical view;
+  // every site placed, the map; some of each, the viewer's choice.
+  const unplaced = mapSites.filter((s) => !isPlaced(s)).length;
+  const choice = unplaced > 0 && unplaced < mapSites.length;
+  const view = choice ? siteView : unplaced > 0 ? "logical" : "map";
+  const drawing = { sites: mapSites, vpns, overlays, hosts: hosts?.length ?? null };
 
   return (
     <div className="flex animate-fade-in flex-col gap-4 sm:gap-5">
@@ -253,10 +272,40 @@ export function HomePage() {
         />
       )}
 
-      <div className={cn(section, MAP_BOX, "p-0")}>
-        <Suspense fallback={<div className="h-full w-full bg-content2" />}>
-          <HomeMap sites={mapSites} vpns={vpns} overlays={overlays} hosts={hosts?.length ?? null} />
-        </Suspense>
+      <div className="flex flex-col gap-2">
+        {choice && (
+          <div ref={siteViewRow} className="flex min-h-7 flex-wrap items-center justify-end gap-x-3 gap-y-1">
+            {view === "map" && (
+              <button
+                type="button"
+                onClick={() => {
+                  // This button goes away with the map: leave the focus on the switch.
+                  siteViewRow.current?.querySelector<HTMLElement>("[aria-pressed=false]")?.focus();
+                  setSiteView("logical");
+                }}
+                className="mr-auto inline-flex items-center gap-1.5 rounded-small text-[13px] text-default-400 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60"
+              >
+                {t("map.unplaced", { count: unplaced })}
+                <ArrowRight size={13} aria-hidden />
+              </button>
+            )}
+            <Segmented
+              size="sm"
+              label={t("map.view")}
+              value={view}
+              onChange={setSiteView}
+              options={[
+                { id: "map", label: t("map.viewMap") },
+                { id: "logical", label: t("map.viewLogical") },
+              ]}
+            />
+          </div>
+        )}
+        <div className={cn(section, "overflow-hidden p-0", view === "map" && MAP_HEIGHT)}>
+          <Suspense fallback={<div className={cn("w-full bg-content2", MAP_HEIGHT)} />}>
+            {view === "map" ? <HomeMap {...drawing} /> : <SiteDiagram {...drawing} />}
+          </Suspense>
+        </div>
       </div>
 
       {networksQ.isError || usageQ.isError ? (

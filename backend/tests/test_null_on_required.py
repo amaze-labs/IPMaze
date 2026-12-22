@@ -89,7 +89,7 @@ def test_tenant_name_null_is_a_422(user_client):
 
 def test_site_null_on_required_is_a_422_and_color_still_means_leave_it(api):
     site = api.site("site-a")
-    for field in ("name", "latitude", "longitude", "speedtest_expected"):
+    for field in ("name", "speedtest_expected"):
         _refused(api.c.put(f"/api/sites/{site['id']}", json={field: None}), field)
     r = api.c.put(f"/api/sites/{site['id']}", json={"color": None, "description": None})
     assert r.status_code == 200, r.text

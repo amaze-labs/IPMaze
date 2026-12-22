@@ -350,6 +350,7 @@
   "site_look_conflict": "A site shows either an emoji or a photo: send icon_emoji or image_base64, not both",
   "site_network_needs_site": "A site network needs a site",
   "site_not_found": "Site not found",
+  "site_position_incomplete": "latitude and longitude must both be set or both be null",
   "site_ref_not_found": "Site {{site_id}} not found",
   "site_vpn_not_found": "VPN not found",
   "spa_bundle_missing": "SPA bundle missing",
