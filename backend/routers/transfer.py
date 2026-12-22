@@ -88,7 +88,7 @@ from models import (
     OverlayRoute,
     OverlayRouteBase,
     Site,
-    SiteBase,
+    SiteCreate,
     SiteVpn,
     SiteVpnBase,
     Vip,
@@ -146,8 +146,9 @@ class SiteIn(BaseModel):
     ref: str = Field(alias="_ref")
     name: str
     description: Optional[str] = None
-    latitude: float
-    longitude: float
+    # Missing or null = no position (#572); one alone is refused.
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     image_base64: Optional[str] = None
     icon_emoji: Optional[str] = None
     download_mbps: Optional[float] = None
@@ -1266,7 +1267,7 @@ def import_all(
 
     for s in payload.sites:
         _crud_validate(
-            SiteBase, s,
+            SiteCreate, s,
             {
                 "name": s.name, "description": s.description,
                 "latitude": s.latitude, "longitude": s.longitude,

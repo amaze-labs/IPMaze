@@ -377,3 +377,40 @@ def test_a_stored_infinite_bandwidth_is_dropped(tmp_path):
     con = sqlite3.connect(db)
     assert con.execute("SELECT download_mbps, upload_mbps FROM site").fetchall() == [(None, 100.0)]
     con.close()
+
+
+def test_the_site_position_becomes_optional_and_back(tmp_path):
+    """#572: rebuilding `site` keeps its children and its partial unique
+    indexes, both ways; the downgrade puts a site without a position at 0,0."""
+    db = tmp_path / "position.db"
+    _alembic(db, "upgrade", "c4e8a1f7d203")
+    con = sqlite3.connect(db)
+    user, placed, unplaced = (uuid.uuid4().hex for _ in range(3))
+    _insert(con, "user", id=user, username="position-probe")
+    _insert(con, "site", id=placed, name="A", user_id=user, latitude=45.0, longitude=9.0)
+    _insert(con, "network", site_id=placed, user_id=user, subnet="10.20.0.0/24")
+
+    def state():
+        return (
+            dict(con.execute("SELECT name, latitude || ',' || longitude FROM site").fetchall()),
+            con.execute("SELECT count(*) FROM network WHERE site_id = ?", [placed]).fetchone()[0],
+            sorted(con.execute("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'site'"
+                               " AND sql IS NOT NULL").fetchall()),
+        )
+
+    con.commit()
+    before = state()
+    assert any("WHERE" in sql for _, sql in before[2])
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+    con = sqlite3.connect(db)
+    assert state() == before
+    _insert(con, "site", id=unplaced, name="B", user_id=user, latitude=None, longitude=None)
+    con.commit()
+    con.close()
+
+    _alembic(db, "downgrade", "c4e8a1f7d203")
+    con = sqlite3.connect(db)
+    assert state() == ({"A": "45.0,9.0", "B": "0.0,0.0"}, 1, before[2])
+    con.close()

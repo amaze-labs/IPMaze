@@ -46,7 +46,7 @@ def test_a_member_refuses_a_last_seen_out_of_range(api):
     r'{"name": "\ud800", "latitude": 45, "longitude": 9}',
     r'{"name": "a", "latitude": "\ud800", "longitude": 9}',
     r'{"name": "a", "latitude": {"\udfff": 1}, "longitude": 9}',
-    r'{"name": "a", "\ud800": 1}',
+    r'{"\ud800": 1}',
 ])
 def test_half_a_surrogate_pair_is_a_422(api, body):
     r = api.c.post("/api/sites", headers=H, content=body)
