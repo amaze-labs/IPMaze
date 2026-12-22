@@ -613,6 +613,7 @@ def update_port(
     port = _scoped_port_of_appliance(session, a, port_id)
 
     data = payload.model_dump(exclude_unset=True)
+    remove_uplink = data.pop("remove_uplink", False)
     _assert_wan_allowed(a, data.get("role", port.role))
     # The intrinsic uplink keeps its identity (number 0, role uplink, no
     # printed number: it is named "Uplink", #519); speed, media, PoE and
@@ -642,8 +643,10 @@ def update_port(
         )
         if error:
             raise from_value_error(error)
-    # An uplink is a WAN port's (#361): it isn't dropped behind the user.
-    if data.get("role", port.role) != "wan" and session.exec(select(Uplink.id).where(Uplink.port_id == port.id)).first():
+    # An uplink is a WAN port's (#361): it isn't dropped behind the user, only
+    # when asked, in the one transaction that changes the port (#567).
+    uplink = session.exec(select(Uplink).where(Uplink.port_id == port.id)).first()
+    if uplink is not None and not remove_uplink and data.get("role", port.role) != "wan":
         raise api_error("port_has_uplink")
 
     # Enforce per-appliance number uniqueness when the number changes.
@@ -668,6 +671,8 @@ def update_port(
     ):
         raise api_error("port_printed_number_taken", printed_number=data["printed_number"])
 
+    if uplink is not None and remove_uplink:
+        session.delete(uplink)
     for key, value in data.items():
         setattr(port, key, value)
 

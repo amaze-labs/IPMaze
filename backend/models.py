@@ -2982,6 +2982,11 @@ class AppliancePortUpdate(RefusesNull, SQLModel):
     media: Optional[PortMedia] = Field(default=None, max_length=10)
     poe: Optional[bool] = None
     role: Optional[PortRole] = Field(default=None, max_length=10)
+    remove_uplink: Optional[bool] = Field(
+        default=None,
+        description="`true` removes the port's Internet line in the same save, so a port that has one can stop "
+        "being WAN; without it that is a 409 `port_has_uplink`.",
+    )
 
 
 # ---- Bond (link aggregation / LAG) ----------------------------------

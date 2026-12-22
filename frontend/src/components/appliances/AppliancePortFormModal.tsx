@@ -21,7 +21,7 @@ import {
   portPoeAllowed,
   portSpeedsFor,
 } from "@/api/schemas";
-import { deletePortUplink, setPortUplink, updateAppliancePort } from "@/api/endpoints/appliances";
+import { setPortUplink, updateAppliancePort } from "@/api/endpoints/appliances";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
@@ -192,12 +192,13 @@ export function AppliancePortFormModal({
         role: values.role,
         poe: values.poe,
       };
-      // The uplink is a WAN port's (#361): dropped first when the port stops
-      // being one (the API refuses the role change while it is there),
-      // written after the port when it is one.
+      // The uplink is a WAN port's (#361): dropped with the save that ends it
+      // (#567: a refused save keeps it), written after the port when it is one.
       const keep = values.role === "wan" && values.hasUplink;
-      if (port!.uplink && !keep) await deletePortUplink(applianceId, port!.id);
-      const saved = await updateAppliancePort(applianceId, port!.id, body);
+      const saved = await updateAppliancePort(applianceId, port!.id, {
+        ...body,
+        ...(port!.uplink && !keep ? { remove_uplink: true } : {}),
+      });
       if (keep) {
         await setPortUplink(applianceId, port!.id, {
           kind: values.upKind,

@@ -102,3 +102,36 @@ def test_round_trip(api, gw, make_client):
     login(third, "grace")
     r = third.post("/api/import", json=bad)
     assert r.status_code == 422 and r.json()["code"] == "import_uplink_port_not_wan"
+
+
+# ---- Leaving the line in the same save (#567) --------------------------
+
+def _port(api, gw, port, **body):
+    return api.c.put(f"/api/appliances/{gw['gw']['id']}/ports/{port['id']}", json=body)
+
+
+def _line(api, gw, port):
+    ports = api.c.get("/api/appliances/overview").json()
+    row = next(a for a in ports if a["id"] == gw["gw"]["id"])
+    return next(p for p in row["ports"] if p["id"] == port["id"])["uplink"]
+
+
+def test_a_port_drops_its_line_with_the_role(api, gw):
+    assert _uplink(api, gw, gw["fiber"], kind="fiber", carrier="ISP One").status_code == 200
+    r = _port(api, gw, gw["fiber"], role="access")
+    assert r.status_code == 409 and r.json()["code"] == "port_has_uplink"
+    r = _port(api, gw, gw["fiber"], role="access", remove_uplink=True)
+    assert r.status_code == 200 and r.json()["role"] == "access", r.text
+    assert _line(api, gw, gw["fiber"]) is None
+    # Nothing to remove is fine, and a WAN port may just forget its line.
+    assert _port(api, gw, gw["fiber"], label="x", remove_uplink=True).status_code == 200
+    assert _uplink(api, gw, gw["lte"], kind="cellular").status_code == 200
+    assert _port(api, gw, gw["lte"], remove_uplink=True).json()["role"] == "wan"
+    assert _line(api, gw, gw["lte"]) is None
+
+
+def test_a_refused_save_keeps_the_line(api, gw):
+    assert _uplink(api, gw, gw["fiber"], kind="fiber", carrier="ISP One").status_code == 200
+    r = _port(api, gw, gw["fiber"], role="access", remove_uplink=True, printed_number=3)
+    assert r.status_code == 409 and r.json()["code"] == "port_printed_number_taken", r.text
+    assert _line(api, gw, gw["fiber"])["carrier"] == "ISP One"

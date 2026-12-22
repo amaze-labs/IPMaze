@@ -100,7 +100,10 @@ export interface AppliancePortInput {
   role?: PortRole;
 }
 
-export type AppliancePortPatch = Partial<AppliancePortInput>;
+export type AppliancePortPatch = Partial<AppliancePortInput> & {
+  /** Drop the port's Internet line in the same save (#567). */
+  remove_uplink?: boolean;
+};
 
 export async function updateAppliancePort(
   applianceId: string,
@@ -120,9 +123,6 @@ export async function setPortUplink(applianceId: string, portId: string, input: 
   return UplinkSchema.parse(data);
 }
 
-export async function deletePortUplink(applianceId: string, portId: string): Promise<void> {
-  await apiFetch(`/api/appliances/${applianceId}/ports/${portId}/uplink`, { method: "DELETE" });
-}
 
 // ---- Links / connections --------------------------------------------
 
