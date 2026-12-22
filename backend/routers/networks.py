@@ -27,6 +27,7 @@ from models import (
     Wifi,
     assert_network_coherent,
 )
+from db_lock import lock_row
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._iface_label import interface_label
 from routers._iface_wifi import pinned_off_site, wifi_users_on_network
@@ -34,14 +35,6 @@ from routers._ip_validation import load_used_ips, network_allocation
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
-
-
-def _lock_workspace(session: Session, tenant_id) -> None:
-    """Hold the workspace row while its subnets are checked and written
-    (#466): the check is read-then-insert, so two concurrent creates of one
-    subnet could both pass it. `FOR UPDATE` on PostgreSQL makes the second
-    wait for the first; SQLite has one writer anyway."""
-    session.exec(select(Tenant.id).where(Tenant.id == tenant_id).with_for_update())
 
 
 @router.post("/api/networks", status_code=201, response_model=NetworkRead, tags=["networks"])
@@ -64,7 +57,8 @@ def create_network(
     # a CIDR can't be auto-renamed at migration time). Personal scope is
     # covered by the uq_network_personal_subnet partial index.
     if ctx.tenant_id is not None:
-        _lock_workspace(session, ctx.tenant_id)
+        # Held while the subnet is checked and written (#466, #542).
+        lock_row(session, Tenant, ctx.tenant_id)
         dup = session.exec(
             scope_list(select(Network), Network, ctx).where(
                 Network.subnet == network.subnet,
@@ -129,7 +123,8 @@ def update_network(
         and "subnet" in update_data
         and update_data["subnet"] != network_db.subnet
     ):
-        _lock_workspace(session, ctx.tenant_id)
+        # Held while the subnet is checked and written (#466, #542).
+        lock_row(session, Tenant, ctx.tenant_id)
         dup = session.exec(
             scope_list(select(Network), Network, ctx).where(
                 Network.subnet == update_data["subnet"],

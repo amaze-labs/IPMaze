@@ -3460,6 +3460,12 @@ def find_ip_collision_in_network(
     already taken by an interface, VIP or another appliance.
     """
     from sqlmodel import select  # local import: keep models.py decoupled
+
+    from db_lock import lock_row
+
+    # Held before looking (#542): of two requests taking one address at
+    # once, the second waits and finds it taken.
+    lock_row(session, Network, network_id)
     stmt = select(Interface).where(
         Interface.network_id == network_id, Interface.ip == ip
     )

@@ -33,6 +33,7 @@ from models import (
 import invitations
 from openapi_contract import datetime_query
 import mailer
+from db_lock import lock_row
 from dependencies import (
     generate_tenant_token,
     get_session,
@@ -105,10 +106,10 @@ def count_admins(session: Session, tenant_id: UUID) -> int:
     """Number of admin memberships in this tenant. Used by the last-admin
     guard so a tenant can never be left with zero admins.
 
-    The tenant row is locked first (`FOR UPDATE` on PostgreSQL; SQLite has
-    one writer anyway), so two admins leaving at once can't both count two
-    and leave none (#452): the second waits, then counts one."""
-    session.exec(select(Tenant.id).where(Tenant.id == tenant_id).with_for_update())
+    The tenant row is locked first (`db_lock.lock_row`), so two admins
+    leaving at once can't both count two and leave none (#452, #542): the
+    second waits, then counts one."""
+    lock_row(session, Tenant, tenant_id)
     return session.exec(
         select(func.count())
         .select_from(TenantMembership)
