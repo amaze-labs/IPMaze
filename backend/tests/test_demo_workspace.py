@@ -257,6 +257,12 @@ def test_a_cloud_site_with_a_vm_on_no_node(doc):
     ), "no VM on no node at a cloud site"
 
 
+def test_a_site_with_a_position_and_one_without(doc):
+    """#572: the Home draws the two apart, and only the mix shows its switch."""
+    placed = {s.get("latitude") is not None for s in doc["sites"]}
+    assert placed == {True, False}, "the demo needs a site with a position and one without"
+
+
 def test_an_unmanaged_appliance(doc):
     """#529: an unmanaged switch has no management address, and that is not a gap."""
     assert any(not a.get("managed", True) and not a.get("management_ip") for a in doc["appliances"]), "no unmanaged appliance"
