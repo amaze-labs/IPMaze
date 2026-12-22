@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useMatch } from "react-router-dom";
 import { useForm, Controller } from "react-hook-form";
@@ -30,6 +30,7 @@ import {
   HostKind,
   HostRole,
   Interface,
+  InterfaceCreate,
   Label,
   Network,
 } from "@/api/schemas";
@@ -225,6 +226,18 @@ function blankStaged(): StagedIface {
     addressing: "static",
   };
 }
+
+const stagedPayload = (s: StagedIface, hostId: string): InterfaceCreate => ({
+  name: s.name.trim() || null,
+  // No network ⇒ no IP, and only a static interface has one at all (mirrors
+  // the staging contract).
+  ip: s.addressing === "static" && s.network_id ? s.ip?.trim() || null : null,
+  mac: s.mac?.trim() || null,
+  network_id: s.network_id,
+  tagged: s.tagged,
+  addressing: s.addressing,
+  host_id: hostId,
+});
 
 // A staged interface counts as "real" (worth persisting) once it has any
 // content. Pre-added blank rows the user never touched are dropped on save.
@@ -449,6 +462,10 @@ function InlineInterfaceRow({
   );
 }
 
+// The error line is below the interfaces, off screen on a long form: brought
+// into view when it appears.
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
+
 export function HostFormModal({
   isOpen,
   onClose,
@@ -507,7 +524,10 @@ export function HostFormModal({
   );
   // Interfaces staged during host creation (persisted after createHost).
   const [staged, setStaged] = useState<StagedIface[]>([]);
-  // Inline create-mode validation error for the staged interfaces.
+  // What a create that failed halfway already saved (#551): the host, and its
+  // interfaces by `tmpId`, each as it was sent. The next Save completes it.
+  const created = useRef<{ host: Host; ifaces: Map<string, { id: string; sent: string }> } | null>(null);
+  // The host is saved but not all of its interfaces: said in the form.
   const [stagedError, setStagedError] = useState<string | null>(null);
 
   const updateStaged = (tmpId: string, patch: Partial<StagedIface>) =>
@@ -934,6 +954,7 @@ export function HostFormModal({
               },
             ]
       );
+      created.current = null;
       setStagedError(null);
       setClusterModalOpen(false);
       setLabelModalOpen(false);
@@ -987,23 +1008,31 @@ export function HostFormModal({
       }
       // Create the host first, then persist each staged interface against the
       // new host id, sequentially. On the first interface failure we stop and
-      // throw (the host already exists); onSettled still refreshes both lists.
-      const newHost = await createHost(payload);
-      for (const s of staged.filter(stagedHasContent)) {
-        await createInterface({
-          name: s.name.trim() || null,
-          // No network ⇒ no IP, and only a static interface has one at all
-          // (mirrors the staging contract).
-          ip:
-            s.addressing === "static" && s.network_id
-              ? s.ip?.trim() || null
-              : null,
-          mac: s.mac?.trim() || null,
-          network_id: s.network_id,
-          tagged: s.tagged,
-          addressing: s.addressing,
-          host_id: newHost.id,
-        });
+      // throw; the host already exists, so the next Save goes on from there
+      // (#551): what was saved is updated, removed or left alone, never
+      // created twice. onSettled still refreshes both lists.
+      if (created.current) created.current.host = await updateHost(created.current.host.id, payload);
+      else created.current = { host: await createHost(payload), ifaces: new Map() };
+      const { host: newHost, ifaces: saved } = created.current;
+      const rows = staged.filter(stagedHasContent);
+      try {
+        // First what frees an address another row may be taking.
+        for (const [tmpId, s] of [...saved]) {
+          if (rows.some((row) => row.tmpId === tmpId)) continue;
+          await deleteInterface(s.id);
+          saved.delete(tmpId);
+        }
+        for (const row of rows) {
+          const iface = stagedPayload(row, newHost.id);
+          const sent = JSON.stringify(iface);
+          const before = saved.get(row.tmpId);
+          if (before?.sent === sent) continue;
+          const { id } = before ? await updateInterface(before.id, iface) : await createInterface(iface);
+          saved.set(row.tmpId, { id, sent });
+        }
+      } catch (err) {
+        setStagedError(t("hostForm.partlySaved", { host: newHost.hostname }));
+        throw err;
       }
       return newHost;
     },
@@ -2022,7 +2051,11 @@ export function HostFormModal({
                   </div>
                 )}
 
-                <ModalError>{stagedError}</ModalError>
+                {stagedError && (
+                  <div ref={intoView}>
+                    <ModalError>{stagedError}</ModalError>
+                  </div>
+                )}
               </form>
             </ModalBody>
 

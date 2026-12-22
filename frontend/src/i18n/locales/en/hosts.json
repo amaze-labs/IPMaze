@@ -471,6 +471,7 @@
     "bridgedTo": "bridged to",
     "node": "node",
     "unnamed": "unnamed",
+    "partlySaved": "{{host}} is saved, but not all of its interfaces. Fix the one that was refused and save again.",
     "conflict": "A host with this hostname already exists.",
     "editTitle": "Edit host",
     "newTitle": "New host",

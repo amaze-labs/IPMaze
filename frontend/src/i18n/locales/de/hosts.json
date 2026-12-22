@@ -471,6 +471,7 @@
     "bridgedTo": "gebridgt zu",
     "node": "Knoten",
     "unnamed": "unbenannt",
+    "partlySaved": "{{host}} ist gespeichert, aber nicht alle Schnittstellen. Korrigiere die abgelehnte und speichere erneut.",
     "conflict": "Ein Host mit diesem Hostnamen existiert bereits.",
     "editTitle": "Host bearbeiten",
     "newTitle": "Neuer Host",

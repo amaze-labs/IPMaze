@@ -490,6 +490,7 @@
     "bridgedTo": "en puente con",
     "node": "nodo",
     "unnamed": "sin nombre",
+    "partlySaved": "{{host}} está guardado, pero no todas sus interfaces. Corrige la que se rechazó y guarda de nuevo.",
     "conflict": "Ya existe un host con este hostname.",
     "editTitle": "Editar host",
     "newTitle": "Nuevo host",

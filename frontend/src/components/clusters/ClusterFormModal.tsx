@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -93,7 +93,8 @@ export function ClusterFormModal({
     control,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    // `dirtyFields` is read here so that it is tracked: `keepDirtyValues` below.
+    formState: { errors, isSubmitting, dirtyFields: _dirty },
   } = useForm<FormValues>({ defaultValues: emptyForm() });
 
   // Sort hosts/vips alphabetically for the multi-select — stable order
@@ -117,12 +118,19 @@ export function ClusterFormModal({
     [vips]
   );
 
+  // Seeded when the form opens. A refetch while it is open (#551) only brings
+  // the fields nobody touched up to date — the members, when the hosts and
+  // VIPs land after the opening — never what was typed.
+  const seeded = useRef<string | null>(null);
   useEffect(() => {
-    if (isOpen) {
-      reset(
-        cluster ? fromCluster(cluster, hosts, vips) : emptyForm()
-      );
+    if (!isOpen) {
+      seeded.current = null;
+      return;
     }
+    const target = cluster?.id ?? "new";
+    const again = seeded.current === target;
+    seeded.current = target;
+    reset(cluster ? fromCluster(cluster, hosts, vips) : emptyForm(), again ? { keepDirtyValues: true } : undefined);
   }, [isOpen, cluster, hosts, vips, reset]);
 
   const mutation = useMutation({

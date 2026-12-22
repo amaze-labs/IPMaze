@@ -490,6 +490,7 @@
     "bridgedTo": "pontée à",
     "node": "nœud",
     "unnamed": "sans nom",
+    "partlySaved": "{{host}} est enregistré, mais pas toutes ses interfaces. Corrige celle qui a été refusée et enregistre à nouveau.",
     "conflict": "Un hôte avec ce nom d'hôte existe déjà.",
     "editTitle": "Modifier l'hôte",
     "newTitle": "Nouvel hôte",
