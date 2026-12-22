@@ -20,7 +20,7 @@
   "securityNeeded": "Escolha um tipo de segurança quando houver senha",
   "networkRequired": "A rede é obrigatória",
   "cidr": "Deve ser um CIDR válido (ex.: 192.168.1.0/24)",
-  "publicCidr": "Deve ser um CIDR (ex.: 151.45.67.0/29)",
+  "publicCidr": "Deve ser um CIDR (ex.: 198.51.100.0/29)",
   "longitudeNumber": "A longitude deve ser um número",
   "latitudeNumber": "A latitude deve ser um número",
   "ipRequired": "O IP é obrigatório",

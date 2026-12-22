@@ -35,7 +35,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "longitude_out_of_range": (422, "Longitude must be between -180 and 180"),
     "last_seen_out_of_range": (422, "last_seen must be a date and time that exists in UTC"),
     "bandwidth_negative": (422, "Bandwidth must be non-negative"),
-    "public_subnet_invalid": (422, "Must be a valid IPv4 CIDR (e.g. 151.45.67.0/29 or 203.0.113.42/32)"),
+    "public_subnet_invalid": (422, "Must be a valid IPv4 CIDR (e.g. 198.51.100.0/29 or 203.0.113.42/32)"),
     "speedtest_expected_invalid": (422, "speedtest_expected must be true or false"),
     "site_cloud_invalid": (422, "cloud must be true or false"),
     # ---- Wi-Fi -------------------------------------------------------------

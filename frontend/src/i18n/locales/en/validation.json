@@ -20,7 +20,7 @@
   "securityNeeded": "Pick a security type when a password is set",
   "networkRequired": "Network is required",
   "cidr": "Must be a valid CIDR (e.g. 192.168.1.0/24)",
-  "publicCidr": "Must be a CIDR (e.g. 151.45.67.0/29)",
+  "publicCidr": "Must be a CIDR (e.g. 198.51.100.0/29)",
   "longitudeNumber": "Longitude must be a number",
   "latitudeNumber": "Latitude must be a number",
   "ipRequired": "IP is required",

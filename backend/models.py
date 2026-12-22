@@ -1111,7 +1111,7 @@ class SiteBase(SQLModel):
     icon_emoji: SiteEmoji = Field(default=None, max_length=SITE_EMOJI_MAX)
     download_mbps: Optional[Bandwidth] = None
     upload_mbps: Optional[Bandwidth] = None
-    # Public IPv4 range assigned to this site (e.g. "151.45.67.0/29" or
+    # Public IPv4 range assigned to this site (e.g. "198.51.100.0/29" or
     # "203.0.113.42/32" for a single IP). Optional — many homelabs have
     # only a dynamic CGNAT address and no public range.
     public_subnet: PublicSubnet = Field(default=None, max_length=SUBNET_MAX)
@@ -3741,11 +3741,6 @@ class AgentReport(BaseModel):
     )
     server: Optional[str] = PydanticField(default=None, max_length=200)
     isp: Optional[str] = PydanticField(default=None, max_length=200)
-    public_ip: Optional[Annotated[str, schema_doc.IP_ANY]] = None
-
-    @field_validator("public_ip")
-    @classmethod
-    def _validate_ip(cls, v):
 
     @field_validator("server", "isp")
     @classmethod
@@ -3753,6 +3748,11 @@ class AgentReport(BaseModel):
         # A name too long is cut, not a measurement refused (#562).
         return v[:NAME_MAX] if v else v
 
+    public_ip: Optional[Annotated[str, schema_doc.IP_ANY]] = None
+
+    @field_validator("public_ip")
+    @classmethod
+    def _validate_ip(cls, v):
         if v is None:
             return v
         try:
