@@ -389,3 +389,44 @@ def test_a_member_stays_on_the_bond_host(api, user_client, host_with_ifaces):
     # Not in a bond: it moves.
     r = user_client.put(f"/api/interfaces/{eth2['id']}", json={"host_id": other["id"]})
     assert r.status_code == 200, r.text
+
+
+def test_connecting_bonds_skips_a_member_cabled_to_another_host(api, host_with_ifaces):
+    """#552: a host-to-host cable is a cable too."""
+    host, (_, eth0, eth1) = host_with_ifaces
+    peer = api.interface(api.host("nas")["id"], "eth0")
+    r = api.c.post(f"/api/interfaces/{eth0['id']}/link", json={"peer_interface_id": peer["id"]})
+    assert r.status_code == 201, r.text
+    bond = api.bond(name="bond0", host_id=host["id"], member_ids=[eth0["id"], eth1["id"]])
+    sw = api.appliance(api.site()["id"], ports=2)
+    lag = api.bond(name="lag1", appliance_id=sw["id"], member_ids=[p["id"] for p in sw["ports"]])
+    r = api.c.post(f"/api/bonds/{bond['id']}/connect", json={"peer_bond_id": lag["id"]})
+    assert r.status_code == 200, r.text
+    assert [link["peer_interface_id"] for link in r.json()["created"]] == [eth1["id"]]
+    assert [s["a_member_id"] for s in r.json()["skipped"]] == [eth0["id"]]
+
+
+@pytest.mark.parametrize("body", [{"name": "bond9"}, {"name": "bond9", "ip": None}])
+def test_renaming_a_bond_keeps_its_dhcp(api, lan, body):
+    """#552: `dhcp` is a decision, never re-inferred from the empty IP."""
+    bond = api.bond(name="bond0", host_id=lan["host"]["id"], member_ids=[lan["eth0"]["id"]])
+    r = api.c.put(
+        f"/api/interfaces/{bond['interface_id']}",
+        json={"network_id": lan["net"]["id"], "addressing": "dhcp"},
+    )
+    assert r.status_code == 200, r.text
+    r = api.c.put(f"/api/bonds/{bond['id']}", json=body)
+    assert r.status_code == 200, r.text
+    dev = _iface(api, bond["interface_id"])
+    assert (dev["name"], dev["addressing"], dev["network_id"]) == ("bond9", "dhcp", lan["net"]["id"])
+    # off the network there is no DHCP server; an address makes it static
+    assert api.c.put(f"/api/bonds/{bond['id']}", json={"ip": "10.0.0.9"}).status_code == 200
+    assert _iface(api, bond["interface_id"])["addressing"] == "static"
+
+
+def test_a_dhcp_bond_taken_off_its_network_has_no_addressing(api, lan):
+    bond = api.bond(name="bond0", host_id=lan["host"]["id"], member_ids=[lan["eth0"]["id"]])
+    api.c.put(f"/api/interfaces/{bond['interface_id']}", json={"network_id": lan["net"]["id"], "addressing": "dhcp"})
+    r = api.c.put(f"/api/bonds/{bond['id']}", json={"network_id": None})
+    assert r.status_code == 200, r.text
+    assert _iface(api, bond["interface_id"])["addressing"] == "none"

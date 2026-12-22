@@ -32,7 +32,7 @@ from models import (
     Interface,
     NetworkAppliance,
 )
-from routers._iface_wifi import interface_on_wifi
+from routers._iface_wifi import interface_cabled, interface_on_wifi
 from routers._ip_validation import validate_interface_placement
 from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
 
@@ -115,10 +115,16 @@ def _ensure_device(
     itself. Validation runs BEFORE any row is touched."""
     dev = _device(session, bond)
     # A bond's addressing follows its IP: the bond endpoints expose
-    # `(network_id, ip)` and nothing else, so there is no third state to
-    # express here — an IP-less bond device is addressless, not "static with
-    # a missing address".
-    addressing = "static" if ip is not None else "none"
+    # `(network_id, ip)` and nothing else, so an IP-less bond device is
+    # addressless, not "static with a missing address". `dhcp` is set on the
+    # device itself and stays while the bond keeps its network and takes no
+    # address (#552): never inferred away, as in the interfaces router.
+    if ip is not None:
+        addressing = "static"
+    elif dev is not None and dev.addressing == "dhcp" and network_id is not None:
+        addressing = "dhcp"
+    else:
+        addressing = "none"
     validate_interface_placement(
         session, ctx, network_id, ip,
         exclude_interface_id=dev.id if dev is not None else None,
@@ -242,16 +248,8 @@ def _port_is_linked(session: Session, port_id: UUID) -> bool:
 
 
 def _interface_is_linked(session: Session, interface_id: UUID) -> bool:
-    if interface_on_wifi(session, interface_id):
-        return True
-    return (
-        session.exec(
-            select(ApplianceLink).where(
-                ApplianceLink.peer_interface_id == interface_id
-            )
-        ).first()
-        is not None
-    )
+    # A cable to an appliance or to another host (#552), or a Wi-Fi.
+    return interface_on_wifi(session, interface_id) or interface_cabled(session, interface_id)
 
 
 def _member_is_linked(session: Session, member, kind: str) -> bool:
