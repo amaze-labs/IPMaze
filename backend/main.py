@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import re
 import time
@@ -15,6 +16,8 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI, Request, Depends
 from fastapi.exception_handlers import http_exception_handler as fastapi_http_exception_handler
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -799,6 +802,26 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     if exc.status_code == 405:
         headers["Allow"] = ", ".join(_allowed_methods(request))
     return await api_error_handler(request, api_error(code, headers=headers or None))
+
+
+def _json_safe(value):
+    """`value` with every Infinity / NaN as text: JSON has neither."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {k: _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    return value
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError):
+    """FastAPI's own 422, which repeats the refused input: a number that is
+    not finite made the answer itself a 500 (#548)."""
+    return await request_validation_exception_handler(
+        request, RequestValidationError(_json_safe(exc.errors()), body=exc.body)
+    )
 
 
 def _db_message(exc: Exception) -> str:

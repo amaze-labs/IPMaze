@@ -358,3 +358,22 @@ def test_an_upgrade_killed_halfway_completes_at_the_next_start(tmp_path):
         con = sqlite3.connect(db)
         assert con.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         con.close()
+
+
+def test_a_stored_infinite_bandwidth_is_dropped(tmp_path):
+    """#548: it made every export fail."""
+    db = tmp_path / "infinite.db"
+    _alembic(db, "upgrade", "22043c298fbf")
+    con = sqlite3.connect(db)
+    user = uuid.uuid4().hex
+    _insert(con, "user", id=user, username="inf-probe")
+    _insert(
+        con, "site", name="A", user_id=user, latitude=0.0, longitude=0.0,
+        download_mbps=float("inf"), upload_mbps=100.0,
+    )
+    con.commit()
+    con.close()
+    _alembic(db, "upgrade", "head")
+    con = sqlite3.connect(db)
+    assert con.execute("SELECT download_mbps, upload_mbps FROM site").fetchall() == [(None, 100.0)]
+    con.close()

@@ -1068,7 +1068,9 @@ def _check_public_subnet(v):
     return v
 
 
-Bandwidth = Annotated[float, AfterValidator(_check_bandwidth)]
+# Finite (#548): `1e999` in JSON is Infinity, which no export can write.
+FiniteFloat = Annotated[float, PydanticField(allow_inf_nan=False)]
+Bandwidth = Annotated[FiniteFloat, AfterValidator(_check_bandwidth)]
 Latitude = Annotated[float, _within(-90, 90, "latitude_out_of_range")]
 Longitude = Annotated[float, _within(-180, 180, "longitude_out_of_range")]
 PublicSubnet = Annotated[Optional[str], AfterValidator(_check_public_subnet), schema_doc.CIDR_ANY.but(blank_ok="empty")]
@@ -3783,8 +3785,8 @@ class UplinkBase(SQLModel):
     # The line's public IP or subnet, when it has a fixed one.
     public_address: Annotated[Optional[str], schema_doc.PUBLIC_ADDRESS] = Field(default=None, max_length=SUBNET_MAX)
     # The subscription, in Mbit/s.
-    download_mbps: Optional[float] = Field(default=None, ge=0)
-    upload_mbps: Optional[float] = Field(default=None, ge=0)
+    download_mbps: Optional[FiniteFloat] = Field(default=None, ge=0)
+    upload_mbps: Optional[FiniteFloat] = Field(default=None, ge=0)
 
     @field_validator("kind")
     @classmethod
