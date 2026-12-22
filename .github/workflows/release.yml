@@ -59,6 +59,14 @@ jobs:
       build_matrix: ${{ steps.changed.outputs.build_matrix }}
       verify: ${{ steps.changed.outputs.verify }}
     steps:
+      # "Run workflow" offers every branch, and this publishes `latest` (#568).
+      # A test image of a branch is what `build-*` is for.
+      - name: Only main is released
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::A release runs on main only, not on $GITHUB_REF_NAME"
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
