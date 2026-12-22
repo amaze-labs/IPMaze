@@ -11,7 +11,8 @@ Threat model, in one place:
 - **Short-lived, single-use, latest-wins.** 30 minutes; a new request
   replaces the previous token; a successful reset clears it, in the same
   conditional UPDATE that sets the password (``consume``), so two
-  concurrent confirms can't both succeed.
+  concurrent confirms can't both succeed. A password change or a new
+  email voids it too (``clear``).
 - **A reset is a credential change**: ``session_version`` is bumped so
   every existing session is logged out; MFA enrolment is left untouched.
 """
@@ -109,6 +110,8 @@ def consume(session: Session, user: User, token: str, password_hash: str) -> boo
 
 
 def clear(user: User) -> None:
+    """Void a pending link: the password or the email it was sent for has
+    changed (#543). ``consume`` clears it by itself."""
     user.password_reset_token_hash = None
     user.password_reset_expires_at = None
 

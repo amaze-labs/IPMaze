@@ -51,6 +51,7 @@ from dependencies import (
     REGISTRATION_ENABLED,
 )
 import mailer
+import password_reset
 from audit import record_audit, request_fields
 from logging_config import get_logger
 from mfa import create_pending_token, set_pending_cookie
@@ -479,6 +480,8 @@ def update_user(
         setattr(user_db, key, value)
 
     if email_changed:
+        # A link already sent sits in the mailbox the account just left (#543).
+        password_reset.clear(user_db)
         _audit_account(
             http_request, session, action="user.email.change",
             actor_user_id=user_db.id, actor_label=user_db.username,
@@ -546,6 +549,8 @@ def change_my_password(
     assert_password_compliant(request.new_password)
 
     user_db.password_hash = get_password_hash(request.new_password)
+    # A link sent before must not undo this (#543).
+    password_reset.clear(user_db)
     # Revoke every session cookie, this one included (#415): a password
     # change is the canonical "someone else may have my credentials"
     # moment, and the browser it is made from may be the stolen one. The

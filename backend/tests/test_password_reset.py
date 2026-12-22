@@ -230,3 +230,38 @@ def test_confirm_raced_by_another_confirm_is_400(client, smtp, monkeypatch):
     assert _login(client, "alice", NEW_PASSWORD).status_code == 401
     assert _login(client, "alice", other).status_code == 200
     assert _user("alice").password_reset_token_hash is None
+
+
+def _pending_link(client, smtp) -> str:
+    _register(client, "dave", "dave@example.com")
+    assert client.post(REQUEST, json={"identifier": "dave"}).status_code == 200
+    assert _login(client, "dave").status_code == 200
+    return _token(smtp[-1])
+
+
+def test_a_password_change_voids_a_pending_link(client, smtp):
+    """#543: whoever holds the old link must not undo the change."""
+    token = _pending_link(client, smtp)
+    r = client.post("/api/users/me/password", json={"old_password": PASSWORD, "new_password": NEW_PASSWORD})
+    assert r.status_code == 200, r.text
+    r = client.post(CONFIRM, json={"token": token, "new_password": "yet another long passphrase"})
+    assert r.status_code == 400, r.text
+    assert _login(client, "dave", NEW_PASSWORD).status_code == 200
+
+
+def test_an_email_change_voids_a_pending_link(client, smtp):
+    """#543: the link sits in the mailbox the account just moved away from."""
+    token = _pending_link(client, smtp)
+    me = client.get("/api/users/me").json()
+    r = client.put(f"/api/users/{me['id']}", json={"email": "dave@example.org", "current_password": PASSWORD})
+    assert r.status_code == 200, r.text
+    r = client.post(CONFIRM, json={"token": token, "new_password": NEW_PASSWORD})
+    assert r.status_code == 400, r.text
+
+
+def test_another_profile_edit_keeps_the_pending_link(client, smtp):
+    token = _pending_link(client, smtp)
+    me = client.get("/api/users/me").json()
+    r = client.put(f"/api/users/{me['id']}", json={"email": "dave@example.com", "username": "dave2"})
+    assert r.status_code == 200, r.text
+    assert client.post(CONFIRM, json={"token": token, "new_password": NEW_PASSWORD}).status_code == 200
