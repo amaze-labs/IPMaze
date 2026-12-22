@@ -30,6 +30,7 @@ from models import (
 from db_lock import lock_row
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._iface_label import interface_label
+from routers._bond_device import keep_bond_devices
 from routers._iface_wifi import pinned_off_site, wifi_users_on_network
 from routers._ip_validation import load_used_ips, network_allocation
 from routers._scope import owner_fields, scope_list, scoped_get
@@ -467,7 +468,8 @@ def delete_network(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    """DB-level cascade removes all child Interfaces."""
+    """DB-level cascade removes all child Interfaces, except a bond's device:
+    it stays with the bond, without an address."""
     require_write(ctx)
     network_db = scoped_get(session, Network, network_id, ctx, "network_not_found")
     if network_db.kind == NETWORK_KIND_MESH:
@@ -476,3 +478,4 @@ def delete_network(
     session.delete(network_db)
     session.commit()
     return {"message": "Network deleted"}
+    keep_bond_devices(session, [network_db.id])

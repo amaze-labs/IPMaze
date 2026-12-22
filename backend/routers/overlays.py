@@ -44,6 +44,7 @@ from models import (
     Site,
 )
 from routers._ip_validation import validate_ip_in_network
+from routers._bond_device import keep_bond_devices
 from routers._mesh import check_member_addresses, ensure_mesh_network, mesh_description, mesh_network_of
 from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
 
@@ -244,6 +245,7 @@ def delete_overlay(
 
 # ---------------------------------------------------------------------
 #  Members
+            keep_bond_devices(session, [network.id])
 # ---------------------------------------------------------------------
 
 def _member(

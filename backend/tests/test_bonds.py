@@ -430,3 +430,52 @@ def test_a_dhcp_bond_taken_off_its_network_has_no_addressing(api, lan):
     r = api.c.put(f"/api/bonds/{bond['id']}", json={"network_id": None})
     assert r.status_code == 200, r.text
     assert _iface(api, bond["interface_id"])["addressing"] == "none"
+
+
+# ---- The device and its address (#554, #557) ---------------------------
+
+def _host_bond(api, **kw):
+    site = api.site()
+    net = api.network(site["id"])
+    host = api.host("srv1")
+    nics = [api.interface(host["id"], n)["id"] for n in ("eth0", "eth1")]
+    bond = api.bond(name="bond0", host_id=host["id"], member_ids=nics, network_id=net["id"], **kw)
+    return site, net, host, bond
+
+
+def test_a_bond_on_the_gateway_address_can_be_renamed(api):
+    _, net, _, bond = _host_bond(api, ip="10.0.0.1")
+    assert api.c.put(f"/api/networks/{net['id']}", json={"gateway": "10.0.0.1"}).status_code == 200
+    r = api.c.put(f"/api/bonds/{bond['id']}", json={"name": "bond1"})
+    assert r.status_code == 200, r.text
+    assert (r.json()["name"], r.json()["ip"]) == ("bond1", "10.0.0.1")
+
+
+@pytest.mark.parametrize("what", ["network", "site"])
+def test_the_device_outlives_its_network(api, what):
+    """`interface.network_id` cascades: the bond lost its bond0, and the
+    bridge on top of it its target, until the next restart."""
+    site, net, host, bond = _host_bond(api, ip="10.0.0.5")
+    br = api.interface(host["id"], "vmbr0")
+    r = api.c.put(f"/api/interfaces/{br['id']}", json={"bridged_to_interface_id": bond["interface_id"]})
+    assert r.status_code == 200, r.text
+    plain = api.interface(host["id"], "eth9", network_id=net["id"], ip="10.0.0.6")
+    target = net if what == "network" else site
+    assert api.c.delete(f"/api/{what}s/{target['id']}").status_code == 200
+
+    after = api.c.get(f"/api/bonds/{bond['id']}").json()
+    assert after["interface_id"] == bond["interface_id"]
+    assert (after["network_id"], after["ip"]) == (None, None)
+    rows = {i["id"]: i for i in api.c.get("/api/interfaces").json()}
+    assert rows[bond["interface_id"]]["addressing"] == "none"
+    assert rows[br["id"]]["bridged_to_interface_id"] == bond["interface_id"]
+    assert plain["id"] not in rows                     # the rest still goes
+
+
+def test_the_device_outlives_its_mesh(api):
+    host = api.host("srv1")
+    mesh = api.c.post("/api/overlays", json={"name": "m", "provider": "x", "subnet": "100.64.0.0/24"}).json()
+    bond = api.bond(name="bond0", host_id=host["id"], member_ids=[], network_id=mesh["network_id"], ip="100.64.0.5")
+    assert api.c.delete(f"/api/overlays/{mesh['id']}").status_code == 200
+    after = api.c.get(f"/api/bonds/{bond['id']}").json()
+    assert (after["interface_id"], after["ip"]) == (bond["interface_id"], None)

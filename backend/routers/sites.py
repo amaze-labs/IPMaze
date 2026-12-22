@@ -12,6 +12,7 @@ from models import (
     next_site_color,
     ROLE_VIEWER,
     AgentReport,
+    Network,
     Site,
     SiteCreate,
     SitePublicIpUpdate,
@@ -28,6 +29,7 @@ from dependencies import (
     require_workspace_mfa,
     require_write,
 )
+from routers._bond_device import keep_bond_devices
 from routers._scope import owner_fields, scope_list, scoped_get
 from openapi_contract import datetime_query
 
@@ -240,10 +242,12 @@ def delete_site(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    """DB-level cascade removes all child Networks and (transitively) Interfaces."""
+    """DB-level cascade removes all child Networks and (transitively) Interfaces;
+    a bond's device stays with the bond, without an address."""
     require_write(ctx)
     site_db = scoped_get(session, Site, site_id, ctx, "site_not_found")
 
+    keep_bond_devices(session, session.exec(select(Network.id).where(Network.site_id == site_id)).all())
     session.delete(site_db)
     session.commit()
     return {"message": "Site deleted"}
