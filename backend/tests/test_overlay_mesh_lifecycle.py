@@ -250,3 +250,21 @@ def test_renaming_the_overlay_refreshes_the_network_description(api):
     assert r.status_code == 200, r.text
     n = api.c.get(f"/api/networks/{o['network_id']}").json()
     assert n["description"] == "Range of mesh mesh-z"
+
+
+def test_a_description_written_by_hand_stays(api):
+    """Any PUT with `name` or `subnet` in it wrote the generated one over it (#555)."""
+    o = api.c.post("/api/overlays", json={"name": "mesh-a", "provider": "x", "subnet": "100.64.0.0/24"}).json()
+    net = f"/api/networks/{o['network_id']}"
+    url = f"/api/overlays/{o['id']}"
+
+    def says():
+        return api.c.get(net).json()["description"]
+
+    # Still the generated one: it follows the name, whatever else is sent.
+    assert api.c.put(url, json={"name": "mesh-b", "subnet": "100.64.0.0/23"}).status_code == 200
+    assert says() == "Range of mesh mesh-b"
+    assert api.c.put(net, json={"description": "Laptops and phones"}).status_code == 200
+    for body in ({"name": "mesh-b"}, {"name": "mesh-c"}, {"subnet": "100.64.0.0/22"}, {"name": "mesh-d", "subnet": "100.64.0.0/21"}):
+        assert api.c.put(url, json=body).status_code == 200
+        assert says() == "Laptops and phones", body

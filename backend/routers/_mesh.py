@@ -119,7 +119,6 @@ def ensure_mesh_network(
                     "mesh_address_outside", ip=iface.ip, host=host.hostname, subnet=subnet
                 )
         network.subnet = subnet
-        network.description = mesh_description(overlay.name)
         session.add(network)
     overlay.subnet = subnet
     return network

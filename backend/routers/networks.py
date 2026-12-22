@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from sqlmodel import Session, select
+from sqlmodel import Session, or_, select
 
 from api_errors import api_error, from_value_error
 from models import (
@@ -21,6 +21,7 @@ from models import (
     NetworkUpdate,
     Overlay,
     OverlayMember,
+    OverlayRoute,
     Site,
     Tenant,
     Vip,
@@ -29,8 +30,8 @@ from models import (
 )
 from db_lock import lock_row
 from dependencies import get_session, get_context, require_write, RequestContext
-from routers._iface_label import interface_label
 from routers._bond_device import keep_bond_devices
+from routers._iface_label import interface_label
 from routers._iface_wifi import pinned_off_site, wifi_users_on_network
 from routers._ip_validation import load_used_ips, network_allocation
 from routers._scope import owner_fields, scope_list, scoped_get
@@ -51,6 +52,20 @@ def _refuse_addresses_outside(session: Session, network: Network, subnet: str) -
     )
     if outside:
         raise api_error("subnet_address_outside", ip=str(outside[0]), count=len(outside), subnet=subnet)
+
+
+def _drop_ended_route_links(session: Session, network: Network) -> None:
+    """A route names a network only while its CIDR is exactly the network's,
+    at the same site (`overlays.py` `_validate_route`): an edit that ends the
+    match leaves the route a summary one, matched by containment (#555)."""
+    for route in session.exec(
+        select(OverlayRoute).where(
+            OverlayRoute.network_id == network.id,
+            or_(OverlayRoute.subnet != network.subnet, OverlayRoute.site_id != network.site_id),
+        )
+    ).all():
+        route.network_id = None
+        session.add(route)
 
 
 @router.post("/api/networks", status_code=201, response_model=NetworkRead, tags=["networks"])
@@ -170,6 +185,7 @@ def update_network(
         setattr(network_db, key, value)
 
     session.add(network_db)
+    _drop_ended_route_links(session, network_db)
     session.commit()
     session.refresh(network_db)
     return network_db
@@ -475,7 +491,7 @@ def delete_network(
     if network_db.kind == NETWORK_KIND_MESH:
         raise api_error("mesh_network_delete_via_overlay")
 
+    keep_bond_devices(session, [network_db.id])
     session.delete(network_db)
     session.commit()
     return {"message": "Network deleted"}
-    keep_bond_devices(session, [network_db.id])

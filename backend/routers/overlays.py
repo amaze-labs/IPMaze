@@ -194,6 +194,18 @@ def update_overlay(
     ):
         raise api_error("overlay_range_required")
 
+    # The range's description follows the name while it is the generated one;
+    # one written by hand is the user's (#555).
+    network = mesh_network_of(session, row)
+    if (
+        "name" in data
+        and network is not None
+        and network.kind == NETWORK_KIND_MESH
+        and network.description == mesh_description(row.name)
+    ):
+        network.description = mesh_description(data["name"])
+        session.add(network)
+
     for key, value in data.items():
         setattr(row, key, value)
     if has_subnet and new_subnet is None:
@@ -208,11 +220,6 @@ def update_overlay(
         if row.network_id is None:
             _no_member_ips(session, row)
         ensure_mesh_network(session, ctx, row, new_subnet)
-    elif "name" in data and row.network_id is not None:
-        network = mesh_network_of(session, row)
-        if network is not None and network.kind == NETWORK_KIND_MESH:
-            network.description = mesh_description(row.name)
-            session.add(network)
 
     return _commit(session, row, api_error("overlay_name_taken", name=row.name))
 
@@ -238,6 +245,7 @@ def delete_overlay(
         ).first()
         # A legacy link can point at a site network: only the link goes.
         if network is not None and network.kind == NETWORK_KIND_MESH and shared is None:
+            keep_bond_devices(session, [network.id])
             session.delete(network)
     session.commit()
     return {"message": "Overlay deleted"}
@@ -245,7 +253,6 @@ def delete_overlay(
 
 # ---------------------------------------------------------------------
 #  Members
-            keep_bond_devices(session, [network.id])
 # ---------------------------------------------------------------------
 
 def _member(
@@ -385,6 +392,11 @@ def update_member(
         ctx,
         member_id=row.id,
     )
+    # A route's router is a router (`_validate_route`): its routes go first.
+    if data.get("is_router") is False and session.exec(
+        select(OverlayRoute.id).where(OverlayRoute.router_member_id == row.id)
+    ).first():
+        raise api_error("member_has_routes")
 
     for key, value in data.items():
         setattr(row, key, value)

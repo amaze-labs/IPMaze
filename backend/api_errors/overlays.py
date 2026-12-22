@@ -29,6 +29,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "mesh_member_address_taken": (409, "{ip} is used twice in the new range"),
     "route_member_not_in_overlay": (422, "router_member_id must be a member of this overlay"),
     "route_member_not_router": (422, "router_member_id must reference a member with is_router set"),
+    "member_has_routes": (409, "This member still advertises routes; remove them or give them to another router first"),
     "route_network_subnet_mismatch": (
         422,
         "network_id must be a network whose subnet is exactly {subnet}; leave it null for a summary route",

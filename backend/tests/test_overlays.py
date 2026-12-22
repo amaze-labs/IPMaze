@@ -1237,3 +1237,39 @@ def test_worst_state():
     assert worst_state(["up", "down", "degraded"]) == "down"
     assert worst_state([None, None]) is None
     assert worst_state([]) is None
+
+
+# ---------------------------------------------------------------------
+#  Edits that end what a row says (#555), appliance-only sites (#556)
+# ---------------------------------------------------------------------
+
+@pytest.mark.parametrize("change", ["subnet", "site"])
+def test_a_network_edit_ends_the_exact_match_of_a_route(api, change):
+    a, b = api.site("a"), api.site("b")
+    net = api.network(a["id"], "10.10.0.0/24")
+    o = _overlay(api)
+    m = _router_member(api, o["id"])
+    r = _route(api, o["id"], a["id"], m["id"], "10.10.0.0/24", network_id=net["id"])
+    # An edit that keeps the match keeps the link.
+    assert api.c.put(f"/api/networks/{net['id']}", json={"description": "x", "subnet": "10.10.0.0/24"}).status_code == 200
+    url = f"/api/overlays/{o['id']}/routes"
+    assert api.c.get(url).json()[0]["network_id"] == net["id"]
+
+    body = {"subnet": "10.10.0.0/23"} if change == "subnet" else {"site_id": b["id"]}
+    assert api.c.put(f"/api/networks/{net['id']}", json=body).status_code == 200
+    assert api.c.get(url).json()[0]["network_id"] is None
+    res = api.c.put(f"{url}/{r['id']}", json={"enabled": False})
+    assert res.status_code == 200, res.text
+
+
+def test_a_member_with_routes_stays_a_router(api):
+    site = api.site()
+    o = _overlay(api)
+    m = _router_member(api, o["id"])
+    r = _route(api, o["id"], site["id"], m["id"])
+    url = f"/api/overlays/{o['id']}"
+    res = api.c.put(f"{url}/members/{m['id']}", json={"is_router": False})
+    assert res.status_code == 409 and res.json()["code"] == "member_has_routes", res.text
+    assert api.c.put(f"{url}/members/{m['id']}", json={"connected": True}).status_code == 200
+    assert api.c.delete(f"{url}/routes/{r['id']}").status_code == 200
+    assert api.c.put(f"{url}/members/{m['id']}", json={"is_router": False}).status_code == 200
