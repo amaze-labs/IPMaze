@@ -7,6 +7,7 @@
 - [Sessions](#sessions)
 - [API tokens](#api-tokens)
 - [Shared workspaces](#shared-workspaces)
+- [Encrypted Wi-Fi passwords](#encrypted-wi-fi-passwords)
 
 ## Local accounts
 
@@ -25,8 +26,8 @@ stay.
 Passwords need at least 15 characters and nothing else: no required digits or
 symbols, following NIST SP 800-63B. A passphrase is the intended use.
 `PASSWORD_BREACH_CHECK_ENABLED=true` also refuses passwords known from
-breaches. Each user edits their profile, password and avatar in *Settings →
-Account*.
+breaches. Each user edits their profile and avatar in *Settings →
+Profile*, and their password in *Settings → Security*.
 
 Login is limited to 5 attempts a minute per address and 5 per username. The
 per-username limit stops a spray from many addresses at one account, but it

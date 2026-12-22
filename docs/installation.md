@@ -24,7 +24,7 @@ Requirements: Docker 20.10+ with the Compose plugin. The images are built for
 # docker-compose.yml
 services:
   ipmaze:
-    image: ghcr.io/amaze-labs/ipmaze:latest   # or a release, e.g. :1.228.15
+    image: ghcr.io/amaze-labs/ipmaze:latest   # or a release, e.g. :3.9.43
     container_name: ipmaze
     restart: unless-stopped
     ports:
@@ -172,9 +172,13 @@ What IPMaze already does, and what is left to you.
   the proxy already sets wins; nothing is sent twice.
 
   If you write your own CSP at the proxy: the UI needs
-  `style-src 'unsafe-inline'`, and the map needs
-  `https://tiles.openfreemap.org` in both `img-src` and `connect-src`, plus
-  `worker-src 'self' blob:`.
+  `style-src 'unsafe-inline'`; encrypting the Wi-Fi passwords needs
+  `script-src 'self' 'wasm-unsafe-eval'`; images need `data:` and `blob:` in
+  `img-src`; and the map needs `https://tiles.openfreemap.org` in both
+  `img-src` and `connect-src`, plus `worker-src 'self' blob:`. Add
+  `https://www.gravatar.com` to `img-src` unless `GRAVATAR_ENABLED=false`, and
+  `https://api.pwnedpasswords.com` to `connect-src` with
+  `PASSWORD_BREACH_CHECK_ENABLED=true`.
 - **Things to switch off** on an instance reachable from the Internet:
   `REGISTRATION_ENABLED=false` once the accounts exist, and
   `DOCS_ENABLED=false` to remove `/docs`, `/redoc`, `/openapi.json` and
@@ -186,7 +190,7 @@ What IPMaze already does, and what is left to you.
   default — so set it to at least the import's, or restoring a backup stops
   at the proxy.
 - **Compression**: the web app's files are sent gzipped to a browser that
-  accepts it (the 2 MB entry script goes out as about 600 kB); the API's
+  accepts it (the 2.4 MB entry script goes out as about 680 kB); the API's
   answers are not compressed. A reverse proxy that compresses too sees an
   already-encoded answer and leaves it as it is.
 
@@ -217,7 +221,7 @@ docker compose up -d
 
 Database migrations run automatically at start-up, before the app answers any
 request. Your data is in the volume and survives the new container. Pin a
-release (`ghcr.io/amaze-labs/ipmaze:1.228.15`) instead of `latest` to choose
+release (`ghcr.io/amaze-labs/ipmaze:3.9.43`) instead of `latest` to choose
 when to upgrade; the version in use is shown under the logo.
 
 Release versions follow the commits: a feature bumps the minor number, a fix

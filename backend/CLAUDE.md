@@ -5,7 +5,7 @@ Rules for the FastAPI app (`backend/`). The root `CLAUDE.md` (stack, working rul
 ## Tests and migrations
 
 - Backend tests: `cd backend && uv sync --group dev && uv run pytest`. The harness (`backend/tests/conftest.py`) pins env before importing the app, migrates a temp SQLite through the real Alembic chain once per session and truncates every table between tests — so a new migration is exercised by every run. No frontend test runner yet: `npm run typecheck` + a browser walk-through.
-- New migration: autogenerate against a freshly migrated scratch DB (`DATABASE_FILE=/tmp/x.db SECRET_KEY=<32+ chars> uv run alembic upgrade head && uv run alembic revision --autogenerate -m "..."`), review it (name FKs like `fk_<table>_<col>_<reftable>`; add `import db_types` when a `UtcDateTime` column is involved — the template doesn't), then `uv run alembic check` must say "No new upgrade operations detected".
+- New migration: autogenerate against a freshly migrated scratch DB (`DATABASE_FILE=/tmp/x.db SECRET_KEY=<32+ chars> uv run alembic upgrade head && uv run alembic revision --autogenerate -m "..."`), review it (name FKs like `fk_<table>_<col>_<reftable>`; add `import db_types` when a `UtcDateTime` column is involved — the template doesn't), then on the same scratch DB `uv run alembic upgrade head` again and `uv run alembic check` must say "No new upgrade operations detected".
 
 ## Auth internals
 

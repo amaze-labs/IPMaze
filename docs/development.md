@@ -5,6 +5,7 @@ How to propose a change — issue first, commit types, what to check — is in
 
 - [Running from source](#running-from-source)
 - [Tests and checks](#tests-and-checks)
+- [Dependencies](#dependencies)
 - [Database migrations](#database-migrations)
 - [Project layout](#project-layout)
 - [Commits and releases](#commits-and-releases)
@@ -79,10 +80,13 @@ database and review it:
 
 ```bash
 cd backend
-DATABASE_FILE=/tmp/scratch.db SECRET_KEY=$(openssl rand -hex 32) uv run alembic upgrade head
-DATABASE_FILE=/tmp/scratch.db SECRET_KEY=$(openssl rand -hex 32) \
-  uv run alembic revision --autogenerate -m "describe the change"
+export DATABASE_FILE=/tmp/scratch.db SECRET_KEY=$(openssl rand -hex 32)
+uv run alembic upgrade head
+uv run alembic revision --autogenerate -m "describe the change"
+# review the new file, then apply it and compare again
+uv run alembic upgrade head
 uv run alembic check          # must say "No new upgrade operations detected"
+unset DATABASE_FILE SECRET_KEY
 ```
 
 SQLite can't alter a table in place, so migrations run in batch mode and
@@ -146,9 +150,10 @@ Other workflows:
   weekly), an API contract run (Schemathesis fuzzing the API against its
   own `/openapi.json`; locally `.github/api-contract/run.sh`), a secret scan of the whole history (`verify-secrets`, on every
   change: a finding that is not a secret goes in `.gitleaksignore` by its
-  fingerprint), frontend typecheck and build, each
-  integration's tests plus an image build and a start-up smoke test. They
-  publish nothing.
+  fingerprint), frontend typecheck and build, the
+  app's image built and started (`verify-image`; locally
+  `.github/scripts/smoke-test-image.sh`), each integration's tests plus an
+  image build and a start-up smoke test. They publish nothing.
 - **`build-*`** are started by hand (*Actions → Run workflow*) and publish a
   test image tagged `dev` from any branch.
 

@@ -173,7 +173,8 @@ address or a reservation can't use it. The overlay owns it:
   changes its `description`.
 
 A site joins a mesh through its routing peers (hosts of the site, each with
-an interface on the mesh network) and the entries it exposes to the mesh
+an interface on the mesh network, or its appliances, such as the router
+running the VPN) and the entries it exposes to the mesh
 (a name and a CIDR; a name with several CIDRs is one entry). One call sets
 both:
 
@@ -187,7 +188,7 @@ curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: appl
 
 | Call | What it does |
 |---|---|
-| `PUT /api/overlays/{overlay_id}/sites/{site_id}` | Sets the site's part, whole: `routers` (`host_id` plus `interface_id`, an interface it already has on the mesh, or `interface: {name, ip}`, one to create) and `entries` (`name`, `subnet`), routed by every listed router. A `422` for a host not at the site, for entries with no router (`mesh_entries_need_router`), and for a new interface on a host that already has one on the mesh (`mesh_iface_exists`: send its `interface_id`). Answers the site's part |
+| `PUT /api/overlays/{overlay_id}/sites/{site_id}` | Sets the site's part, whole: `routers` (`host_id` plus `interface_id`, an interface it already has on the mesh, or `interface: {name, ip}`, one to create; or, for an appliance, `appliance_id` plus `ip`, its address on the mesh) and `entries` (`name`, `subnet`), routed by every listed router. A `422` for a host or an appliance not at the site, for entries with no router (`mesh_entries_need_router`), and for a new interface on a host that already has one on the mesh (`mesh_iface_exists`: send its `interface_id`). Answers the site's part |
 | `DELETE /api/overlays/{overlay_id}/sites/{site_id}` | The site leaves the mesh: the site's routes go; a routing peer's member row goes too unless it routes at another site or its host belongs to another site; the interfaces on the mesh stay |
 | `GET /api/overlays/{overlay_id}/sites` | Every site's part: `routers`, `entries`, `peer_site_ids`, `state` |
 
@@ -230,7 +231,7 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   uses it (no VIP, management address, reservation, DHCP interface or Wi-Fi
   client, no second overlay), as the upgrade does; otherwise it stays a site
   network.
-- [`docs/demo-workspace.json`](demo-workspace.json) is an example: three
+- [`docs/demo-workspace.json`](demo-workspace.json) is an example: five
   sites with networks, hosts, VMs, switches, cabling, VIPs, clusters, Wi-Fi,
   bonds and mesh VPNs, all invented — every list of the format, and every
   case it records, appears in it at least once.

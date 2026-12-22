@@ -104,7 +104,7 @@ for how accounts are created and an example.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `UI_NAV_LINKS` | empty | Extra links at the bottom of the sidebar, `Label\|href[\|icon]` separated by `;` — e.g. `Grafana\|https://grafana.lan\|activity;Wiki\|/wiki\|book-open`. External links open in a new tab. Icons: `activity`, `bar-chart-3`, `book-open`, `credit-card`, `globe`, `home`, `layout-dashboard`, `life-buoy`, `link`, `shield`, `terminal`. At most 20 links. |
+| `UI_NAV_LINKS` | empty | Extra links at the bottom of the sidebar, `Label\|href[\|icon]` separated by `;` — e.g. `Grafana\|https://grafana.lan\|activity;Wiki\|/wiki\|book-open`. External links open in a new tab. Icons: `activity`, `bar-chart-3`, `book-open`, `credit-card`, `external-link`, `globe`, `home`, `layout-dashboard`, `life-buoy`, `link`, `shield`, `terminal`. At most 20 links. |
 | `APP_VERSION` | set by the release image | Version shown under the logo and by `GET /api/version`. Empty hides it. |
 
 ## Logging
