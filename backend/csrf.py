@@ -36,7 +36,7 @@ from __future__ import annotations
 from typing import Iterable, Optional
 from urllib.parse import urlsplit
 
-from dependencies import STATIC_TOKEN_PREFIX, TENANT_TOKEN_PREFIX
+from dependencies import is_token_call
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
@@ -60,16 +60,6 @@ def normalize_origin(value: Optional[str]) -> Optional[str]:
         host = f"[{host}]"
     default = 443 if parts.scheme == "https" else 80
     return f"{parts.scheme}://{host}" + (f":{port}" if port and port != default else "")
-
-
-def is_token_call(authorization: Optional[str]) -> bool:
-    """An `ipmz_` / `ipmzt_` API token in a Bearer header: the one channel a
-    browser never attaches by itself."""
-    scheme, _, value = (authorization or "").strip().partition(" ")
-    value = value.strip()
-    return scheme.lower() == "bearer" and value.startswith(
-        (STATIC_TOKEN_PREFIX, TENANT_TOKEN_PREFIX)
-    )
 
 
 def trusted_origins(public_base_url: Optional[str], allowlist: Iterable[str]) -> frozenset[str]:

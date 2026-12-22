@@ -734,16 +734,26 @@ def require_workspace_mfa(session: Session, tenant_id: UUID, user_id: UUID) -> N
         raise api_error("workspace_mfa_required")
 
 
+def is_token_call(authorization: Optional[str]) -> bool:
+    """An `ipmz_` / `ipmzt_` API token in a Bearer header: the one channel a
+    browser never attaches by itself."""
+    scheme, _, value = (authorization or "").strip().partition(" ")
+    value = value.strip()
+    return scheme.lower() == "bearer" and value.startswith(
+        (STATIC_TOKEN_PREFIX, TENANT_TOKEN_PREFIX)
+    )
+
+
 def require_browser_session(request: Request, code: str) -> None:
     """403 unless the caller signed in with the session cookie (#305).
 
     For the routes that change who the account IS or how it gets in —
     two-factor, the email / username, its API token, deleting it. A static
     `ipmz_` token is for scripts and leaks with them (CI, cron, env files):
-    it may read and write data, never take the account over. `verify_jwt`
-    only ever accepts an Authorization header carrying an `ipmz_` token, so
-    "header present + authenticated" means an API token."""
-    if request.headers.get("authorization"):
+    it may read and write data, never take the account over. Any other
+    header is not one: behind a proxy with basic auth the browser re-sends
+    `Basic …` on its own, and `verify_jwt` used the cookie (#559)."""
+    if is_token_call(request.headers.get("authorization")):
         raise api_error(code)
 
 

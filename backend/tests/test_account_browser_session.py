@@ -5,6 +5,8 @@ the two-factor settings already did."""
 
 import pytest
 
+from tests.conftest import register
+
 
 @pytest.fixture
 def token_client(user_client, make_client):
@@ -81,3 +83,29 @@ def test_a_token_cannot_change_the_password_or_sign_out_everywhere(user_client, 
         json={"old_password": PASSWORD, "new_password": PASSWORD + " again"},
     )
     assert r.status_code == 200, r.text
+
+
+def test_a_proxys_basic_credentials_are_not_a_token(user_client):
+    """The browser re-sends `Basic …` by itself behind a proxy with basic
+    auth; the session is still the cookie's (#559)."""
+    user_client.headers["Authorization"] = "Basic dXNlcjpwYXNz"
+    r = user_client.post("/api/users/me/api-tokens", json={"name": "ci", "scope": "read"})
+    assert r.status_code == 201, r.text
+    t = user_client.post("/api/tenants", json={"name": "acme"}).json()["id"]
+    register(user_client, "bob")
+    r = user_client.post(f"/api/tenants/{t}/invitations", json={"identifier": "bob", "role": "viewer"})
+    assert r.status_code == 201, r.text
+    # The forgery boundary still holds on that channel.
+    r = user_client.post("/api/users/me/api-tokens", json={"name": "x", "scope": "read"},
+                         headers={"Sec-Fetch-Site": "cross-site"})
+    assert r.status_code == 403
+
+
+@pytest.mark.parametrize("scheme", ["Bearer", "bearer", "BEARER"])
+def test_a_token_is_one_however_the_scheme_is_written(user_client, make_client, scheme):
+    tok = user_client.post("/api/users/me/api-tokens", json={"name": "ci", "scope": "read-write"}).json()["token"]
+    c = make_client()
+    c.cookies = user_client.cookies                     # even next to a session
+    c.headers["Authorization"] = f"{scheme} {tok}"
+    r = c.post("/api/users/me/api-tokens", json={"name": "x", "scope": "read"})
+    assert r.status_code == 403, r.text
