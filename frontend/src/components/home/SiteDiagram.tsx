@@ -34,6 +34,10 @@ import { MARK_R, layoutDiagram } from "@/lib/siteDiagram";
 /** A longer name is cut, and whole in its tooltip. */
 const MAX_LABEL = 168;
 
+/** Past this many lines (16 sites all linked to each other) none is bent: no
+ *  bend finds a free way through them, and trying costs time at every width. */
+const MAX_ROUTED = 120;
+
 /** The totals on one line, or one each where a phone's column is too narrow. */
 function totalLines(s: MapSite, phone: boolean): string[] {
   const totals = siteTotals(s);
@@ -81,7 +85,10 @@ export function SiteDiagram({ sites, vpns, overlays, hosts }: SiteDiagramProps) 
     const labelH = phone ? 55 : 38;
     const layout = layoutDiagram(nodes, pairs, { width, minHeight, top, bottom, labelH });
     let { points, height } = layout;
-    let routes = routeLinks(pairs, points.map((p) => ({ ...p, r: MARK_R })));
+    let routes = routeLinks(pairs, points.map((p) => ({ ...p, r: MARK_R })), {
+      width,
+      straight: pairs.length > MAX_ROUTED,
+    });
     // An arc over the first row, or under the last, would run behind the card
     // or the legend: make room for it.
     const ys = routes.flatMap((r) => r.pts.map((p) => p.y));
@@ -96,7 +103,12 @@ export function SiteDiagram({ sites, vpns, overlays, hosts }: SiteDiagramProps) 
       { x0: p.x - MARK_R, y0: p.y - MARK_R, x1: p.x + MARK_R, y1: p.y + MARK_R },
       { x0: p.x - nodes[i].w / 2, y0: p.y + MARK_R, x1: p.x + nodes[i].w / 2, y1: p.y + MARK_R + labelH },
     ]);
-    const pick = vpnLabelPicker(taken);
+    // Nor may a VPN's label be cut by the sides.
+    const pick = vpnLabelPicker([
+      ...taken,
+      { x0: -width, y0: 0, x1: 0, y1: height },
+      { x0: width, y0: 0, x1: 2 * width, y1: height },
+    ]);
     return {
       points,
       height,
