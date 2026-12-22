@@ -174,6 +174,7 @@ def get_topology(
         return bond_name_by_id.get(bid) if bid is not None else None
 
     # ---- decide which entities are in focus for the requested scope ----
+    focus_overlay_ids: set[UUID] = set()
     if site_id is not None:
         scope = "site"
         focus_site = scoped_get(session, Site, site_id, ctx, "site_not_found")
@@ -210,14 +211,19 @@ def get_topology(
         # sites present as nodes, so pull in the peers of every overlay
         # that touches the focused site.
         focus_overlay_ids = {
-            m.overlay_id for m in overlay_members if m.host_id in inc_hosts
+            m.overlay_id for m in overlay_members
+            if m.host_id in inc_hosts or m.appliance_id in inc_appliances
         } | {
             r.overlay_id for r in overlay_routes if r.site_id == focus_site.id
         }
         for r in overlay_routes:
             if r.overlay_id in focus_overlay_ids and r.site_id in sites_by_id:
                 inc_sites.add(r.site_id)
+        appliance_site = {a.id: a.site_id for a in appliances}
         for m in overlay_members:
+            if m.overlay_id in focus_overlay_ids and m.appliance_id in appliance_site:
+                inc_appliances.add(m.appliance_id)
+                inc_sites.add(appliance_site[m.appliance_id])
             if m.overlay_id in focus_overlay_ids and m.host_id is not None:
                 if m.host_id not in hosts_by_id:
                     continue
@@ -338,7 +344,7 @@ def get_topology(
     if site_id is not None or network_id is not None:
         inc_overlays = {
             m.overlay_id for m in overlay_members if m.host_id in inc_hosts
-        } | {
+        } | focus_overlay_ids | {
             r.overlay_id for r in overlay_routes
             if r.site_id in inc_sites or r.network_id in inc_networks
         }
@@ -411,7 +417,7 @@ def get_topology(
                         "id": str(i.id),
                         "name": interface_label(i, networks_by_id.get(i.network_id)),
                         "ip": i.ip,
-                        "network_id": str(i.network_id),
+                        "network_id": str(i.network_id) if i.network_id else None,
                         "bond_id": str(i.bond_id) if i.bond_id else None,
                         "bond_name": _bond_name(i.bond_id),
                     }

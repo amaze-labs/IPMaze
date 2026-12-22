@@ -1273,3 +1273,27 @@ def test_a_member_with_routes_stays_a_router(api):
     assert api.c.put(f"{url}/members/{m['id']}", json={"connected": True}).status_code == 200
     assert api.c.delete(f"{url}/routes/{r['id']}").status_code == 200
     assert api.c.put(f"{url}/members/{m['id']}", json={"is_router": False}).status_code == 200
+
+
+def test_an_overlay_shows_at_the_site_of_its_appliance(api):
+    a, b = api.site("a"), api.site("b")
+    gws = [api.appliance(s["id"], n, kind="router") for s, n in ((a, "gw-a"), (b, "gw-b"))]
+    o = _overlay(api)
+    for gw in gws:
+        _member(api, o["id"], name=gw["name"], appliance_id=gw["id"], is_router=True)
+    alone = _overlay(api, name="elsewhere")
+    _member(api, alone["id"], name="gw-b", appliance_id=gws[1]["id"])
+
+    topo = _topo(api, site_id=a["id"])
+    assert _node(topo, f"overlay:{o['id']}")
+    ids = {n["id"] for n in topo["nodes"]}
+    assert f"overlay:{alone['id']}" not in ids
+    # Both ends of the site pair are there, as with host members.
+    assert f"site:{b['id']}" in ids
+    assert _site_pairs(topo) == _site_pairs(_topo(api))
+
+
+def test_an_interface_without_a_network_says_null(api):
+    api.interface(api.host("srv")["id"], "eth0")
+    node = next(n for n in _topo(api)["nodes"] if n["type"] == "host")
+    assert node["data"]["interfaces"][0]["network_id"] is None
