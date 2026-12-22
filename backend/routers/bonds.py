@@ -43,34 +43,31 @@ router = APIRouter(dependencies=[Depends(get_context)])
 # Helpers
 # ---------------------------------------------------------------------
 
+def _members_of(session: Session, bonds: list[Bond]) -> dict[UUID, list]:
+    """Member rows of each bond in BOND ORDER: the `bond_order` position
+    stamped at create/update (0 = first; for active-backup that's the primary,
+    the rest is the failover order). Rows bonded before the column existed
+    have NULL and sort last, by port number / (name, ip) as before. The order
+    drives the member_ids in BondRead and deterministic pairing in /connect.
+    One query per kind of bond, however many there are (#564)."""
+    out: dict[UUID, list] = {b.id: [] for b in bonds}
+    for model, tail, ids in (
+        (AppliancePort, (AppliancePort.number,), [b.id for b in bonds if b.appliance_id is not None]),
+        (Interface, (Interface.name, Interface.ip), [b.id for b in bonds if b.appliance_id is None]),
+    ):
+        if not ids:
+            continue
+        for m in session.exec(
+            select(model)
+            .where(model.bond_id.in_(ids))
+            .order_by(model.bond_order.asc().nulls_last(), *tail)
+        ).all():
+            out[m.bond_id].append(m)
+    return out
+
+
 def _members(session: Session, bond: Bond) -> list:
-    """Member rows of a bond in BOND ORDER: the `bond_order` position stamped
-    at create/update (0 = first; for active-backup that's the primary, the
-    rest is the failover order). Rows bonded before the column existed have
-    NULL and sort last, by port number / (name, ip) as before. The order
-    drives the member_ids in BondRead and deterministic pairing in /connect."""
-    if bond.appliance_id is not None:
-        return list(
-            session.exec(
-                select(AppliancePort)
-                .where(AppliancePort.bond_id == bond.id)
-                .order_by(
-                    AppliancePort.bond_order.asc().nulls_last(),
-                    AppliancePort.number,
-                )
-            ).all()
-        )
-    return list(
-        session.exec(
-            select(Interface)
-            .where(Interface.bond_id == bond.id)
-            .order_by(
-                Interface.bond_order.asc().nulls_last(),
-                Interface.name,
-                Interface.ip,
-            )
-        ).all()
-    )
+    return _members_of(session, [bond])[bond.id]
 
 
 def _set_members(session: Session, bond: Bond, members: list) -> None:
@@ -189,8 +186,21 @@ def _reject_ip_on_appliance_bond(bond_or_payload, data: dict) -> None:
         raise api_error("appliance_bond_no_network")
 
 
+def _serialize_bonds(session: Session, bonds: list[Bond]) -> list[dict]:
+    members = _members_of(session, bonds)
+    host_bonds = [b.id for b in bonds if b.host_id is not None]
+    devices = {
+        d.represents_bond_id: d
+        for d in session.exec(select(Interface).where(Interface.represents_bond_id.in_(host_bonds))).all()
+    } if host_bonds else {}
+    return [_bond_read(b, members[b.id], devices.get(b.id)) for b in bonds]
+
+
 def _serialize_bond(session: Session, bond: Bond) -> dict:
-    dev = _device(session, bond)
+    return _serialize_bonds(session, [bond])[0]
+
+
+def _bond_read(bond: Bond, members: list, dev: Optional[Interface]) -> dict:
     return {
         "id": bond.id,
         "name": bond.name,
@@ -200,7 +210,7 @@ def _serialize_bond(session: Session, bond: Bond) -> dict:
         "user_id": bond.user_id,
         "tenant_id": bond.tenant_id,
         "created_by_token_id": bond.created_by_token_id,
-        "member_ids": [m.id for m in _members(session, bond)],
+        "member_ids": [m.id for m in members],
         "interface_id": dev.id if dev is not None else None,
         "network_id": dev.network_id if dev is not None else None,
         "ip": dev.ip if dev is not None else None,
@@ -323,7 +333,7 @@ def read_bonds(
     if host_id is not None:
         stmt = stmt.where(Bond.host_id == host_id)
     bonds = session.exec(stmt).all()
-    return [_serialize_bond(session, b) for b in bonds]
+    return _serialize_bonds(session, bonds)
 
 
 @router.get("/api/bonds/{bond_id}", response_model=BondRead, tags=["bonds"])

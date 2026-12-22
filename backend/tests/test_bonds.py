@@ -479,3 +479,53 @@ def test_the_device_outlives_its_mesh(api):
     assert api.c.delete(f"/api/overlays/{mesh['id']}").status_code == 200
     after = api.c.get(f"/api/bonds/{bond['id']}").json()
     assert (after["interface_id"], after["ip"]) == (bond["interface_id"], None)
+
+
+# ---- The lists don't query per row (#564) ------------------------------
+
+def _statements(call):
+    from sqlalchemy import event
+
+    from dependencies import engine
+
+    seen = []
+    hook = lambda conn, cur, statement, *a: seen.append(statement)  # noqa: E731
+    event.listen(engine, "before_cursor_execute", hook)
+    try:
+        r = call()
+    finally:
+        event.remove(engine, "before_cursor_execute", hook)
+    assert r.status_code == 200, r.text
+    return len(seen), r.json()
+
+
+def test_the_lists_take_a_fixed_number_of_queries(api):
+    site = api.site()
+    sws = []
+
+    def add(n):
+        for k in range(n):
+            i = len(sws)
+            sw = api.appliance(site["id"], f"sw{i}", ports=4)
+            host = api.host(f"h{i}")
+            nics = [api.interface(host["id"], x)["id"] for x in ("eth1", "eth0")]
+            api.bond(name="bond0", host_id=host["id"], member_ids=nics)
+            ports = [p["id"] for p in sw["ports"]]
+            api.bond(name="lag", appliance_id=sw["id"], member_ids=[ports[2], ports[1]])
+            api._post(f"/api/appliances/{sw['id']}/ports/{ports[0]}/link", {"peer_interface_id": nics[0]})
+            if sws:
+                api._post(f"/api/appliances/{sw['id']}/ports/{ports[3]}/link", {"peer_port_id": sws[-1]["ports"][1]["id"]})
+            sws.append(sw)
+
+    add(2)
+    few = {p: _statements(lambda p=p: api.c.get(p))[0] for p in ("/api/bonds", "/api/appliances")}
+    add(4)
+    for path, before in few.items():
+        now, rows = _statements(lambda p=path: api.c.get(p))
+        assert now == before, path
+        # The list says of each row what its own page says.
+        for row in rows:
+            one = api.c.get(f"{path}/{row['id']}").json()
+            assert {k: v for k, v in row.items() if k != "links"} == {k: v for k, v in one.items() if k != "links"}
+            assert sorted(l["id"] for l in row.get("links", [])) == sorted(l["id"] for l in one.get("links", []))
+    assert any(len(r["links"]) == 3 for r in api.c.get("/api/appliances").json())

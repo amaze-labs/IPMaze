@@ -139,12 +139,45 @@ def _links_for_ports(
     ).all()
 
 
-def _serialize_appliance(session: Session, a: NetworkAppliance) -> dict:
-    """Build the ApplianceRead payload, attaching ports, links and wifi_ids
+def _serialize_appliances(session: Session, appliances: list[NetworkAppliance]) -> list[dict]:
+    """Build the ApplianceRead payloads, attaching ports, links and wifi_ids
     server-side (no ORM relationships — mirrors how sites attach
-    latest_speedtest)."""
-    ports = _ports_for_appliance(session, a.id)
-    links = _links_for_ports(session, [p.id for p in ports])
+    latest_speedtest). Three queries, however many appliances (#564)."""
+    ids = [a.id for a in appliances]
+    if not ids:
+        return []
+    ports: dict[UUID, list[AppliancePort]] = {i: [] for i in ids}
+    owner: dict[UUID, UUID] = {}
+    for p in session.exec(
+        select(AppliancePort).where(AppliancePort.appliance_id.in_(ids)).order_by(AppliancePort.number)
+    ).all():
+        ports[p.appliance_id].append(p)
+        owner[p.id] = p.appliance_id
+    wifis: dict[UUID, list[UUID]] = {i: [] for i in ids}
+    for appliance_id, wifi_id in session.exec(
+        select(ApplianceWifi.appliance_id, ApplianceWifi.wifi_id).where(ApplianceWifi.appliance_id.in_(ids))
+    ).all():
+        wifis[appliance_id].append(wifi_id)
+    # Every link with one of the ports on EITHER endpoint: on both appliances
+    # when it joins two of them, once when both ends are on one. By subquery:
+    # the ports can be more than a statement takes parameters.
+    links: dict[UUID, list[ApplianceLink]] = {i: [] for i in ids}
+    ours = select(AppliancePort.id).where(AppliancePort.appliance_id.in_(ids))
+    for ln in session.exec(
+        select(ApplianceLink).where(or_(ApplianceLink.port_id.in_(ours), ApplianceLink.peer_port_id.in_(ours)))
+    ).all():
+        for appliance_id in {owner.get(ln.port_id), owner.get(ln.peer_port_id)} - {None}:
+            links[appliance_id].append(ln)
+    return [_appliance_read(a, ports[a.id], links[a.id], wifis[a.id]) for a in appliances]
+
+
+def _serialize_appliance(session: Session, a: NetworkAppliance) -> dict:
+    return _serialize_appliances(session, [a])[0]
+
+
+def _appliance_read(
+    a: NetworkAppliance, ports: list[AppliancePort], links: list[ApplianceLink], wifi_ids: list[UUID]
+) -> dict:
     return {
         "id": a.id,
         "kind": a.kind,
@@ -165,7 +198,7 @@ def _serialize_appliance(session: Session, a: NetworkAppliance) -> dict:
         "created_by_token_id": a.created_by_token_id,
         "created_at": a.created_at,
         "updated_at": a.updated_at,
-        "wifi_ids": _wifi_ids_for_appliance(session, a.id),
+        "wifi_ids": wifi_ids,
         "ports": [AppliancePortRead.model_validate(p, from_attributes=True) for p in ports],
         "links": [ApplianceLinkRead.model_validate(l, from_attributes=True) for l in links],
     }
@@ -381,7 +414,7 @@ def read_appliances(
             NetworkAppliance.external_source == external_source
         )
     appliances = session.exec(statement).all()
-    return [_serialize_appliance(session, a) for a in appliances]
+    return _serialize_appliances(session, appliances)
 
 
 @router.get(
