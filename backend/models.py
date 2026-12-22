@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 from ipaddress import IPv4Address, IPv4Network, ip_address, ip_network
 import re
 import unicodedata
+from collections import Counter
 
 import email_validator as _email_validator
 
@@ -1038,11 +1039,9 @@ SITE_COLORS = ("blue", "yellow", "red", "lime", "stone", "slate")
 
 def next_site_color(in_use) -> str:
     """The least-used colour among `in_use` (the scope's sites), ties broken
-    by palette order: what a site gets when nobody picked one."""
-    counts = {c: 0 for c in SITE_COLORS}
-    for c in in_use:
-        if c in counts:
-            counts[c] += 1
+    by palette order: what a site gets when nobody picked one. A `Counter` is
+    read as the tally it is (#570)."""
+    counts = Counter(in_use)
     return min(SITE_COLORS, key=lambda c: (counts[c], SITE_COLORS.index(c)))
 
 

@@ -3,6 +3,8 @@ nodes must agree with EACH OTHER on one cluster, and the primary is optional —
 "I don't know which node it is on right now" is a legitimate answer. Plus the
 export/import round-trips of all of that."""
 
+import time
+
 import pytest
 
 
@@ -357,3 +359,22 @@ def test_a_backup_of_a_large_workspace_restores(api):
     r = api.c.post("/api/import", json=doc)
     assert r.status_code == 200, r.text[:300]
     assert r.json()["imported"]["labels"] == 10_001
+
+
+def test_checking_the_cables_takes_time_in_proportion(api):
+    """Every cable rebuilt the set of the interfaces already cabled (#570):
+    this document took the square of its size to be refused."""
+    n = 30_000
+    api.site()
+    doc = api.c.get("/api/export").json()
+    doc["hosts"] = [{"_ref": "h", "hostname": "web-01", "kind": "physical"}]
+    doc["interfaces"] = [{"_ref": f"i{i}", "host_ref": "h"} for i in range(2 * n)]
+    doc["host_links"] = [{"interface_a_ref": f"i{2 * i}", "interface_b_ref": f"i{2 * i + 1}"} for i in range(n)]
+    # The last cable is refused: the checks run, nothing is written.
+    doc["host_links"].append({"interface_a_ref": "i0", "interface_b_ref": "i0"})
+    started = time.process_time()
+    r = api.c.post("/api/import", json=doc)
+    took = time.process_time() - started
+    assert r.status_code == 422, r.text[:300]
+    assert r.json()["code"] == "import_interface_linked_to_self"
+    assert took < 8, f"{took:.1f}s"

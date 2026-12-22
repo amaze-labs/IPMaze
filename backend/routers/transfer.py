@@ -1856,6 +1856,7 @@ def import_all(
         if lk.peer_interface_ref is not None
     }
     seen_hostlink_iface_refs: set[str] = set()
+    # No union of the two per row: that is the square of the document (#570).
     kept_host_links = []
     for idx, hl in enumerate(payload.host_links):
         for ref in (hl.interface_a_ref, hl.interface_b_ref):
@@ -1869,7 +1870,7 @@ def import_all(
         if hl.interface_a_ref == hl.interface_b_ref:
             raise api_error("import_interface_linked_to_self", **_row("host_link", index=idx))
         ends = {hl.interface_a_ref, hl.interface_b_ref}
-        if ends & (appliance_peer_iface_refs | seen_hostlink_iface_refs):
+        if ends & appliance_peer_iface_refs or ends & seen_hostlink_iface_refs:
             names = " and ".join(_iface_name(r) for r in (hl.interface_a_ref, hl.interface_b_ref))
             warnings.append(f"Cable between {names} dropped — an interface has one cable, and one of these has another")
             continue
@@ -2137,7 +2138,7 @@ def import_all(
     port_uuid: dict[str, UUID] = {}
 
     # Colours already in the scope (a merge import keeps the existing sites).
-    site_colors = list(session.exec(scope_list(select(Site.color), Site, ctx)).all())
+    site_colors = Counter(session.exec(scope_list(select(Site.color), Site, ctx)).all())
     for s in payload.sites:
         row = Site(
             tenant_id=tenant_id,
@@ -2155,7 +2156,7 @@ def import_all(
             cloud=s.cloud,
             color=s.color or next_site_color(site_colors),
         )
-        site_colors.append(row.color)
+        site_colors[row.color] += 1
         session.add(row)
         session.flush()
         site_uuid[s.ref] = row.id

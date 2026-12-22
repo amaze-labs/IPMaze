@@ -1,5 +1,7 @@
 """A colour per site (#247): a closed set, stored, assigned when omitted."""
 
+from collections import Counter
+
 from models import SITE_COLORS, next_site_color
 from tests.conftest import login, register
 
@@ -9,6 +11,9 @@ def test_next_site_color_is_the_least_used():
     assert next_site_color(["blue"]) == "yellow"
     assert next_site_color(list(SITE_COLORS)) == "blue"
     assert next_site_color(["blue", "blue", "yellow"]) == "red"
+    # Counts too: an import keeps a tally, not every colour so far (#570).
+    tally = Counter({c: 2 for c in SITE_COLORS} | {"yellow": 1})
+    assert next_site_color(tally) == "yellow"
 
 
 def test_new_sites_get_distinct_colours_and_can_pick_one(api):
