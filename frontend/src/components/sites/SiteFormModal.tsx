@@ -236,6 +236,8 @@ export function SiteFormModal({
                     <Controller
                       control={control}
                       name="latitude"
+                      // The error sits on the empty field: clearing the other one lifts it.
+                      rules={{ deps: "longitude" }}
                       render={({ field }) => (
                         <NumberInput
                           id="site-lat"
@@ -257,6 +259,7 @@ export function SiteFormModal({
                     <Controller
                       control={control}
                       name="longitude"
+                      rules={{ deps: "latitude" }}
                       render={({ field }) => (
                         <NumberInput
                           id="site-lng"
