@@ -91,7 +91,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
-  const refresh = useCallback(async () => {
+  // `keepShown` false: the browser is signed in as someone else, so the
+  // account on screen must go even if the new one can't be read.
+  const readAccount = useCallback(async (keepShown: boolean) => {
     try {
       // `tenant: null`: the account is the same in every workspace, and a load
       // (no workspace yet) must find it in the offline copy (#537).
@@ -112,8 +114,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         /* sessionStorage unavailable (private mode / SSR) — ignore */
       }
     } catch (err) {
-      setUser(null);
-      if (!(err instanceof ApiError) || err.status !== 401) {
+      const signedOut = err instanceof ApiError && err.status === 401;
+      // Only a 401 says the session is over (#540): IPMaze restarting, or a
+      // proxy's 502, says nothing about it, and the account shown stays.
+      if (signedOut || !keepShown || shownUserId.current === null) setUser(null);
+      if (!signedOut) {
         // eslint-disable-next-line no-console
         console.warn("auth refresh failed:", err);
       }
@@ -121,6 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsLoading(false);
     }
   }, [queryClient]);
+  const refresh = useCallback(() => readAccount(true), [readAccount]);
 
   // Fetch the auth config once on mount. `config` stays null on failure
   // — consumers (LoginPage, RegisterPage, SettingsModal) treat null as
@@ -160,13 +166,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ch.onmessage = (e: MessageEvent<SessionMessage>) => {
       const msg = e.data;
       if (msg?.type === "signed-out" && shownUserId.current !== null) void endSession(false);
-      else if (msg?.type === "signed-in" && msg.userId !== shownUserId.current) void refresh();
+      else if (msg?.type === "signed-in" && msg.userId !== shownUserId.current) void readAccount(false);
     };
     return () => {
       channel.current = null;
       ch.close();
     };
-  }, [refresh, endSession]);
+  }, [readAccount, endSession]);
 
   // Back in the foreground: still the same account? (#462)
   useEffect(() => {
