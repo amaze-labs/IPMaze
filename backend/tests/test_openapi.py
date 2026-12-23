@@ -105,6 +105,21 @@ def test_a_unix_timestamp_is_documented_and_accepted(user_client):
     assert r.status_code == 200, r.text
 
 
+@pytest.mark.parametrize(
+    "number, taken",
+    [("-62135596800000.03", False), ("-62135596800000", True), ("253402300799999.03", True), ("253402300800000", False)],
+)
+def test_a_timestamp_is_refused_where_the_document_says(user_client, number, taken):
+    """#592: the last millisecond of the year 9999 has fractions too."""
+    t = user_client.post("/api/tenants", json={"name": "team"}).json()["id"]
+    r = user_client.get(f"/api/tenants/{t}/audit", params={"until": number})
+    assert r.status_code == (200 if taken else 422), r.text
+    doc = user_client.get("/openapi.json").json()
+    until = next(p for p in doc["paths"]["/api/tenants/{tenant_id}/audit"]["get"]["parameters"] if p["name"] == "until")
+    limits = next(s for s in until["schema"]["anyOf"] if s["type"] == "number")
+    assert (limits["minimum"] <= float(number) < limits["exclusiveMaximum"]) == taken
+
+
 def test_the_routers_own_errors_carry_a_code(user_client):
     """No route, wrong method, a body that isn't JSON, too big a body: the
     same {detail, code, params} as every other error (#419)."""
