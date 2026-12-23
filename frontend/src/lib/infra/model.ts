@@ -1,4 +1,4 @@
-import type { ApplianceOverview, HostOverview, MeshEntry, MeshRouter, Network, OverviewPort, Site, SiteMesh, SiteVpn, Wifi } from "@/api/schemas";
+import type { ApplianceOverview, HostOverview, MeshEntry, MeshRouter, Network, OverviewPort, Site, SiteMesh, SiteVpn, Vip, Wifi } from "@/api/schemas";
 import { currentNodeId } from "@/lib/hostTree";
 
 /**
@@ -72,6 +72,10 @@ export interface InfraModel {
   networkById: Map<string, Network>;
   /** Every Wi-Fi's SSID, broadcast by a recorded AP or not (#576). */
   ssidById: Map<string, string>;
+  /** Hosts with the role `router` (#598), by name, and the VIPs a pair of
+   *  them holds a gateway with: who routes what is `routing.ts`. */
+  routerHosts: HostOverview[];
+  vips: Pick<Vip, "ip" | "network_id" | "cluster_id">[];
 }
 
 export interface InfraMesh {
@@ -109,6 +113,7 @@ export function buildInfraModel(input: {
   /** The site overview's `meshes`, every site's rows. */
   meshes?: SiteMesh[];
   wifis: Pick<Wifi, "id" | "ssid">[];
+  vips: InfraModel["vips"];
 }): InfraModel {
   const hostById = new Map(input.hosts.map((h) => [h.id, h]));
   const applianceById = new Map(input.appliances.map((a) => [a.id, a]));
@@ -196,5 +201,6 @@ export function buildInfraModel(input: {
   const meshes = meshesOf(input.meshes ?? [], sites.map((x) => x.site.id));
 
   const ssidById = new Map(input.wifis.map((w) => [w.id, w.ssid]));
-  return { sites, vpns, meshes, hostById, applianceById, networkById, ssidById };
+  const routerHosts = input.hosts.filter((h) => h.role === "router").sort(byName);
+  return { sites, vpns, meshes, hostById, applianceById, networkById, ssidById, routerHosts, vips: input.vips };
 }

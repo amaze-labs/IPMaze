@@ -96,7 +96,7 @@ function cloudOutline(x: number, y: number, w: number, h: number): [number, numb
 
 type Side = "left" | "right" | "top" | "bottom";
 type Rect = { x: number; y: number; w: number; h: number };
-type Cloud = { els: El[]; attach: [number, number]; wired: boolean; toward?: Side };
+type Cloud = { els: El[]; attach: [number, number]; wired: boolean; toward?: Side; wire?: Partial<El> };
 
 export class Drawing {
   els: El[] = [];
@@ -228,13 +228,14 @@ export class Drawing {
    * The Internet, a cloud `w` × `h` centred on `cx` with its top at `y`.
    * `attach` is where its wire reaches it (default: the middle of its
    * bottom edge), in scene coordinates; `toward` the way the wire is heading
-   * there, which `moveCloudOut` keeps (#368).
+   * there, which `moveCloudOut` keeps (#368); `wire` how that wire is drawn,
+   * so the piece `moveCloudOut` adds is drawn like it.
    */
   cloud(
     cx: number,
     y: number,
     sub?: string,
-    o: { w?: number; h?: number; size?: number; attach?: [number, number]; wired?: boolean; toward?: Side; title?: string; faint?: boolean } = {},
+    o: { w?: number; h?: number; size?: number; attach?: [number, number]; wired?: boolean; toward?: Side; title?: string; faint?: boolean; wire?: Partial<El> } = {},
   ): El {
     const w = o.w ?? 280, h = o.h ?? 104;
     // A recorded line (#361) reads its own name (`Fibre`, `Cellular ·
@@ -256,7 +257,7 @@ export class Drawing {
     if (sub) els.push(this.label(cx, y + h / 2 + 6, sub, { size: 14 }));
     for (const x of els) x.opacity = opacity;
     const [ax, ay] = o.attach ?? [cx, y + h];
-    this.clouds.push({ els, attach: [ax - (cx - w / 2), ay - y], wired: o.wired ?? true, toward: o.toward });
+    this.clouds.push({ els, attach: [ax - (cx - w / 2), ay - y], wired: o.wired ?? true, toward: o.toward, wire: o.wire });
     return e;
   }
 
@@ -277,6 +278,9 @@ export class Drawing {
    * the one behind it. Without a heading, the nearest side. A wire leaving
    * through the top or the bottom steps aside, past their right end, round
    * what it would cross in `avoid` (the frame's title and subtitle).
+   *
+   * A cloud drawn beside the point its wire reaches (one of several on one
+   * wire, #598) keeps that place, the wire branching just outside the frame.
    */
   moveCloudOut(c: Cloud, box: Rect, gap = 70, side?: Side, wire: Partial<El> = { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 }, avoid: Rect[] = []) {
     const shape = this.boxOf(c.els[0]);
@@ -300,6 +304,7 @@ export class Drawing {
       : s === "top" ? [P[0], box.y - gap]
       : [P[0], box.y + box.h + gap];
     const path: [number, number][] = [P];
+    let lean = c.toward === s && (s === "top" || s === "bottom") ? shape.x + shape.w / 2 - P[0] : 0;
     if (s === "top" || s === "bottom") {
       const M = 30, y0 = Math.min(P[1], to[1]), y1 = Math.max(P[1], to[1]);
       const hit = (x: number) => avoid.filter((r) => x > r.x - M && x < r.x + r.w + M && r.y < y1 && r.y + r.h > y0);
@@ -311,6 +316,7 @@ export class Drawing {
           h = hit(to[0]);
         }
         path.push([P[0], yj], [to[0], yj]);
+        lean = 0; // side by side from there on
       }
     }
     // Never on a cloud already moved out (#361: a router with two lines
@@ -324,6 +330,7 @@ export class Drawing {
       : { x: to[0], y: to[1] - H / 2, w: W, h: H };
     const overlaps = (r: Rect, q: Rect) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h;
     const before: [number, number] = [to[0], to[1]];
+    to[0] += lean;
     while (this.cloudSpots.some((r) => overlaps(r, rectAt()))) {
       if (s === "top" || s === "bottom") to[0] += W + 40;
       else to[1] += H + 30;
@@ -346,7 +353,7 @@ export class Drawing {
       e.y += dy;
     }
     c.attach = [to[0] - (shape.x + dx), to[1] - (shape.y + dy)];
-    if (c.wired) this.line(path, wire);
+    if (c.wired) this.line(path, c.wire ?? wire);
   }
 
   /** An element's box; a line's from its points (its x, y is its FIRST point). */

@@ -3,6 +3,7 @@ import { isCopper, peerLabel, portsInUse } from "@/lib/appliances";
 import i18n from "@/i18n";
 import { applianceKindLabel, COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
 import type { HostCable, InfraModel, SiteModel, WifiClient } from "@/lib/infra/model";
+import { routerLines, siteRouterHosts, standsOn } from "@/lib/infra/routing";
 import { resolvePanel, type Cell } from "@/lib/panelLayout";
 import { cellMark, portName, portTag } from "@/lib/ports";
 import { uplinkCloud, wanClouds, type WanCloud } from "@/lib/uplinks";
@@ -31,6 +32,13 @@ import { uplinkCloud, wanClouds, type WanCloud } from "@/lib/uplinks";
  * "also via" the others; when it roams across any AP of several, in a block
  * that joins them (their names, then the clients), since a frame around APs
  * cabled to different ports would cut through the drawing.
+ *
+ * A router host's Internet lines (#598) hang from the box of the machine it
+ * stands on — a VM's node, else itself — one cloud per line, on the side away
+ * from the panel, its wire named after the interface. A line two routers of a
+ * pair share is one cloud on a node that runs both, else one on each node. A
+ * router VM whose node is unknown or not drawn, or a router host with a line
+ * and no cable, has a box of its own under the columns that says so.
  */
 const HEAD = 300, PCOL = 54, GAPW = 30, PW = 44, PH = 32, SWH = 150, STUB = 22;
 // channels: an empty one is just the ports' stubs; a track leaves room for its label
@@ -46,8 +54,11 @@ const WAN_STUB = 14;
 type Occupant = { kind: "host"; host: HostOverview; cable: HostCable } | { kind: "appliance"; appliance: ApplianceOverview; port: OverviewPort };
 /** A port: x from the column's left edge, y from the panel's top. */
 interface PortGeo { x: number; y: number; up: boolean; rx: number; ry: number; cell: Cell<OverviewPort> }
-/** A box in a fan: x from the column's left edge. */
-interface Slot { o: Occupant; port: OverviewPort; up: boolean; x: number; w: number; h: number; extra: number; size: BoxSize }
+/** A box in a fan: x from the column's left edge. `claim`: the width it keeps
+ *  for itself, its clouds' when they are wider than the box. */
+interface Slot { o: Occupant; port: OverviewPort; up: boolean; x: number; w: number; h: number; extra: number; size: BoxSize; clouds: HungCloud[]; claim: number }
+/** A cloud beyond a box, and what its wire is called. */
+interface HungCloud { uplink: WanCloud["uplink"]; tag: string }
 type Span = [number, number];
 interface Column {
   a: ApplianceOverview;
@@ -74,7 +85,7 @@ const wanTags = (wans: OverviewPort[]) => wans.map((w) => portTag(w, "WAN ")).jo
 const CLOUD_GAP = 40;
 const cloudsW = (n: number) => n * CLOUD.w + Math.max(0, n - 1) * CLOUD_GAP;
 /** Draws one of them: its line's name and carrier, or plain Internet. */
-function wanCloud(d: Drawing, wc: WanCloud, cx: number, y: number, attach: [number, number], toward: "left" | "top" | "bottom") {
+function wanCloud(d: Drawing, wc: Pick<WanCloud, "uplink">, cx: number, y: number, attach: [number, number], toward: "left" | "top" | "bottom") {
   const look = wc.uplink ? uplinkCloud(wc.uplink) : null;
   d.cloud(cx, y, look?.sub, { attach, toward, title: look?.title, faint: look?.faint });
 }
@@ -201,6 +212,33 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     occ.set(a.id, here);
   }
 
+  // ---- the Internet lines of the router hosts (#598), by the box they hang from
+  const hung = new Map<string, HungCloud[]>(); // host id → its clouds
+  const alone: { host: HostOverview; node: HostOverview | null }[] = []; // routers with a box of their own
+  const routing = new Set(siteRouterHosts(m, s).map((h) => h.id));
+  for (const r of m.routerHosts) {
+    const node = standsOn(m, r);
+    const drawn = !!node && placedHost.has(node.id);
+    // it is drawn where it stands, else where it routes
+    const at = (node ?? r).site_id;
+    if (!drawn && (at ? at !== s.site.id : !routing.has(r.id))) continue;
+    // all its lines hang from it there, one on another site's network too
+    const lines = routerLines(m, r, at === s.site.id ? undefined : s);
+    if (!drawn) {
+      if (r.kind !== "virtual" && !lines.length) continue;
+      alone.push({ host: r, node });
+    }
+    const box = drawn ? node.id : r.id;
+    const list = hung.get(box) ?? [];
+    for (const { uplink, iface } of lines) {
+      const tag = [box === r.id ? null : r.hostname, iface?.label].filter(Boolean).join(" · ");
+      const same = list.find((c) => c.uplink?.id === uplink.id);
+      if (same) same.tag = `${same.tag} + ${tag}`;
+      else list.push({ uplink, tag });
+    }
+    if (list.length) hung.set(box, list);
+  }
+
   // ---- each column: its panel, its fans ------------------------------------
   const panelNote = i18n.t("infrastructure:cabling.panelAsDrawn");
   const inUse = (a: ApplianceOverview) => i18n.t("infrastructure:cabling.portsInUse", { used: portsInUse(a), total: a.ports.length });
@@ -229,11 +267,12 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
           const o = here.get(c.port.id)!;
           const size = o.kind === "host" ? hostSize(s, o.host, o.cable) : applSize(o.appliance, applWhere(o.port, o.appliance, null), pinnedTo(o.appliance));
           // a router drawn here carries its Internet beyond its box
-          const extra = o.kind === "appliance" && wanPorts(o.appliance).length ? CLOUD.h + CLOUD.gap : 0;
-          return { o, port: c.port, up, x: 0, w: size.w, h: size.h, extra, size };
+          const clouds = o.kind === "host" ? hung.get(o.host.id) ?? [] : wanClouds(o.appliance).map((wc) => ({ uplink: wc.uplink, tag: wanTags(wc.ports) }));
+          const extra = clouds.length ? CLOUD.h + CLOUD.gap : 0;
+          return { o, port: c.port, up, x: 0, w: size.w, h: size.h, extra, size, clouds, claim: Math.max(size.w, cloudsW(clouds.length)) };
         });
     const slots = { up: fan(true), down: fan(false) };
-    const fanW = (l: Slot[]) => l.reduce((t, sl) => t + sl.w, 0) + Math.max(0, l.length - 1) * BOXGAP;
+    const fanW = (l: Slot[]) => l.reduce((t, sl) => t + sl.claim, 0) + Math.max(0, l.length - 1) * BOXGAP;
     // The Internet leaves the WAN port's own row (#215): a cloud on the other
     // side would run its line across the other row's port and its cable.
     // Beside the panel when that side has a fan, or when the WANs sit on
@@ -255,8 +294,8 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     for (const l of [slots.up, slots.down]) {
       let sx = mid - fanW(l) / 2;
       for (const sl of l) {
-        sl.x = sx;
-        sx += sl.w + BOXGAP;
+        sl.x = sx + (sl.claim - sl.w) / 2;
+        sx += sl.claim + BOXGAP;
       }
     }
     // a fan only as deep as its spread needs: steep enough that two
@@ -264,7 +303,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     const depth = (l: Slot[]) => (l.length ? Math.min(280, Math.max(90, ...l.map((sl) => Math.abs(sl.x + sl.w / 2 - ports.get(sl.port.id)!.x) * 0.3))) : 0);
     const wx = wgs.length ? wgs.reduce((t, g) => t + g.x, 0) / wgs.length : mid;
     const fanSpan = (l: Slot[], cloud: boolean): Span | null =>
-      l.length ? [l[0].x, l[l.length - 1].x + l[l.length - 1].w] : cloud ? [wx - cloudsW(nClouds) / 2, wx + cloudsW(nClouds) / 2] : null;
+      l.length ? [mid - fanW(l) / 2, mid + fanW(l) / 2] : cloud ? [wx - cloudsW(nClouds) / 2, wx + cloudsW(nClouds) / 2] : null;
     const layers = { panel: [panelX - left, panelX + swW] as Span, up: fanSpan(slots.up, wan === "up"), down: fanSpan(slots.down, wan === "down") };
     return { a, layers, x: 0, panelX, swW, ports, slots, depth: { up: depth(slots.up), down: depth(slots.down) }, wan };
   });
@@ -470,7 +509,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
         const bx = c.x + sl.x, by = up ? edge - sl.h : edge;
         if (sl.o.kind === "host") hostBox(d, s, bx, by, sl.o.host, sl.o.cable, sl.size);
         else applBox(d, bx, by, sl.o.appliance, sl.o.port, null, sl.size, pinnedTo(sl.o.appliance));
-        if (sl.extra) internet(d, bx + sl.w / 2, up ? by : by + sl.h, up, (sl.o as { appliance: ApplianceOverview }).appliance);
+        internet(d, bx + sl.w / 2, up ? by : by + sl.h, up, sl.clouds);
         top = Math.min(top, by - (up ? sl.extra : 0));
         bottom = Math.max(bottom, by + sl.h + (up ? 0 : sl.extra));
       }
@@ -559,10 +598,11 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
   const vmsOnShownNodes = new Set([...s.vmsByNode.entries()].filter(([node]) => slotOf.has(node)).flatMap(([, vms]) => vms.map((v) => v.id)));
   // On the air: clients roaming across several APs, in a block that names
   // them (or with no AP recorded); the rest sit in their AP's box.
+  const boxed = new Set(alone.map((r) => r.host.id));
   const onAir = new Set(s.wifiClients.map((c) => c.host.id));
   [...roaming.values()].sort((a, b) => a.title.localeCompare(b.title)).forEach((g) => loose(g.title, g.hosts, g.aps));
-  loose(i18n.t("infrastructure:cabling.noCable"), s.hosts.filter((h) => h.kind === "physical" && !placedHost.has(h.id) && !onAir.has(h.id)));
-  loose(i18n.t("infrastructure:cabling.vmsNodeNotDrawn"), s.hosts.filter((h) => h.kind === "virtual" && !vmsOnShownNodes.has(h.id)));
+  loose(i18n.t("infrastructure:cabling.noCable"), s.hosts.filter((h) => h.kind === "physical" && !placedHost.has(h.id) && !onAir.has(h.id) && !boxed.has(h.id)));
+  loose(i18n.t("infrastructure:cabling.vmsNodeNotDrawn"), s.hosts.filter((h) => h.kind === "virtual" && !vmsOnShownNodes.has(h.id) && !boxed.has(h.id)));
   // Left over: really uncabled, or (an AP on an AP) cabled to no column.
   let lx = minX;
   for (const a of s.appliances.filter((x) => !bandIds.has(x.id) && !placedAppl.has(x.id))) {
@@ -570,6 +610,16 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     const size = applSize(a, applWhere(null, a, far), pinnedTo(a));
     applBox(d, lx, y, a, null, far, size, pinnedTo(a));
     lx += size.w + BOXGAP;
+  }
+  // The routers no drawn box holds (#598), their Internet under them.
+  for (const { host, node } of alone) {
+    const clouds = hung.get(host.id) ?? [];
+    const where = host.kind !== "virtual" ? i18n.t("infrastructure:cabling.notCabled") : node ? i18n.t("infrastructure:sheet.rows.on", { node: node.hostname }) : i18n.t("infrastructure:scene.nodeUnknown");
+    const w = Math.max(150, textW(host.hostname, 20) + 36, textW(where, 13) + 30), claim = Math.max(w, cloudsW(clouds.length));
+    const x = lx + (claim - w) / 2;
+    hostFrame(d, x, y, w, 64, host, vlanColor(firstVlan(host)), where);
+    internet(d, x + w / 2, y + 64, false, clouds);
+    lx += claim + BOXGAP;
   }
 
   const cables = s.hostCables.length;
@@ -663,13 +713,17 @@ export function cablingLegend(d: Drawing, x: number, y: number, vlans: (number |
 
 const firstVlan = (h: HostOverview) => h.interfaces.find((i) => i.network)?.network?.vlan ?? null;
 
+/** A host's box: its name, one line under it, its colour down the left edge. */
+function hostFrame(d: Drawing, x: number, y: number, w: number, h: number, host: HostOverview, color: string, sub: string) {
+  d.rect({ x, y, width: w, height: h, strokeColor: color, backgroundColor: host.kind === "virtual" ? COL.vmBg : COL.white, strokeWidth: 2 });
+  d.rect({ x, y, width: 10, height: h, strokeColor: color, backgroundColor: color, roundness: null });
+  d.text({ x: x + 18, y: y + 8, text: host.hostname, size: 20, link: `/hosts/${host.id}` });
+  d.text({ x: x + 18, y: y + 38, text: sub, size: 13, color: COL.mute });
+}
+
 function hostBox(d: Drawing, s: SiteModel, x: number, y: number, h: HostOverview, c: HostCable, size: BoxSize) {
   const vms = s.vmsByNode.get(h.id) ?? [];
-  const vc = vlanColor(c.vlan ?? firstVlan(h));
-  d.rect({ x, y, width: size.w, height: size.h, strokeColor: vc, backgroundColor: COL.white, strokeWidth: 2 });
-  d.rect({ x, y, width: 10, height: size.h, strokeColor: vc, backgroundColor: vc, roundness: null });
-  d.text({ x: x + 18, y: y + 8, text: h.hostname, size: 20, link: `/hosts/${h.id}` });
-  d.text({ x: x + 18, y: y + 38, text: cableSub(c), size: 13, color: COL.mute });
+  hostFrame(d, x, y, size.w, size.h, h, vlanColor(c.vlan ?? firstVlan(h)), cableSub(c));
   vms.forEach((v, k) => {
     const vx = x + 16 + (k % size.perRow) * (size.chipW + 6), vy = y + 64 + Math.floor(k / size.perRow) * 24;
     d.rect({ x: vx, y: vy, width: size.chipW, height: 20, strokeColor: vlanColor(firstVlan(v)), backgroundColor: COL.vmBg });
@@ -695,16 +749,16 @@ function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: O
   });
 }
 
-/** The Internet beyond a router's box: above it, or below a box drawn below. */
-function internet(d: Drawing, cx: number, edge: number, up: boolean, a: ApplianceOverview) {
+/** The Internet beyond a box: above it, or below a box drawn below. */
+function internet(d: Drawing, cx: number, edge: number, up: boolean, clouds: HungCloud[]) {
+  if (!clouds.length) return;
   const far = up ? edge - CLOUD.gap : edge + CLOUD.gap;
-  const wcs = wanClouds(a);
-  wcs.forEach((wc, k) => {
-    // one cloud per recorded line (#361), side by side
-    const x = cx + (k - (wcs.length - 1) / 2) * (CLOUD.w + CLOUD_GAP);
-    const mid = (edge + far) / 2;
-    d.line(x === cx ? [[cx, edge], [cx, far]] : [[cx, edge], [cx, mid], [x, mid], [x, far]], { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 });
-    wanCloud(d, wc, x, up ? far - CLOUD.h : far, [x, far], up ? "top" : "bottom");
-    d.withCloud(d.text({ x: x + 10, y: up ? far + 4 : edge + 4, text: wanTags(wc.ports), size: 15, color: COL.mute }));
+  d.line([[cx, edge], [cx, far]], { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 });
+  clouds.forEach((wc, k) => {
+    // one cloud per recorded line (#361), side by side on one wire, which
+    // branches outside the site's frame (`moveCloudOut`)
+    const x = cx + (k - (clouds.length - 1) / 2) * (CLOUD.w + CLOUD_GAP);
+    wanCloud(d, wc, x, up ? far - CLOUD.h : far, [cx, far], up ? "top" : "bottom");
+    d.withCloud(d.text({ x: x + 10, y: up ? far + 4 : edge + 4, text: wc.tag, size: 15, color: COL.mute }));
   });
 }

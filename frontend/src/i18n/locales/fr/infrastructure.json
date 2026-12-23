@@ -33,7 +33,9 @@
       "address": "adresse",
       "network": "réseau",
       "gateway": "passerelle",
-      "hops": "sauts jusqu'à Internet",
+      "hops_one": "saut jusqu'à Internet",
+      "hops_many": "sauts jusqu'à Internet",
+      "hops_other": "sauts jusqu'à Internet",
       "vmOn": "Une VM sur {{node}}."
     },
     "loadFailed": "Impossible de charger l'inventaire",
@@ -69,7 +71,8 @@
       "virtual": "virtuel"
     },
     "meshes_one": "{{count}} mesh",
-    "meshes_other": "{{count}} mesh"
+    "meshes_other": "{{count}} mesh",
+    "nodeUnknown": "nœud inconnu"
   },
   "cabling": {
     "portPrefix": "p",
@@ -106,6 +109,8 @@
   "logical": {
     "gw": "pass. {{gw}}",
     "routedHere": "Réseaux routés ici",
+    "routedByPair": "Réseaux routés par cette paire, lequel est actif n'est pas enregistré",
+    "routedByName": "Réseaux routés par {{name}}",
     "routerNotRecorded": "Routeur non renseigné",
     "noRouterRecorded": "Aucun routeur enregistré",
     "notCabledToRouter": "Non câblé à un routeur"
@@ -150,7 +155,19 @@
       "airAny_one": "Sur le Wi-Fi {{ssid}}, via {{aps}}, le seul AP qui le diffuse ici",
       "airAny_other": "Sur le Wi-Fi {{ssid}}, via n'importe lequel de {{aps}}",
       "airNoAp": "Sur le Wi-Fi {{ssid}}, mais aucun AP enregistré ne le diffuse ici",
-      "meetAt": "ils se rejoignent à {{name}}"
+      "meetAt": "ils se rejoignent à {{name}}",
+      "itsWayOut": "C'est un routeur : voici sa sortie.",
+      "routedBy": "{{name}} route son réseau.",
+      "routedOn": "{{name}}, une VM sur {{node}}, route son réseau.",
+      "pair": "{{names}} routent son réseau ensemble : lequel est actif n'est pas enregistré.",
+      "staysOnNode": "Il atteint {{name}} par {{bridge}}, sans quitter {{node}}.",
+      "sameNodeNoBridge": "{{name}} est aussi sur {{node}}, mais le bridge entre les deux n'est pas enregistré.",
+      "routerNodeUnknown": "Le nœud où tourne {{name}} n'est pas connu, donc le chemin s'arrête là.",
+      "itsNodeUnknown": "Le nœud où il tourne n'est pas connu.",
+      "routerNotReached": "Les câbles enregistrés ne vont pas jusqu'à {{name}}.",
+      "onward": "De là, il sort par {{name}}.",
+      "onwardPair": "De là, il sort par {{names}} : lequel est actif n'est pas enregistré.",
+      "noWayOut": "La sortie de {{name}} n'est pas enregistrée."
     },
     "physicalNode": "physique · le nœud où il tourne",
     "via": "via ",
@@ -174,6 +191,8 @@
     "links_other": "{{count}} liens",
     "toProvider": "vers le fournisseur",
     "overTheAir": "par radio",
+    "sameNode": "le même nœud",
+    "bridgeNotRecorded": "bridge non enregistré",
     "title": "chemin de {{host}}"
   },
   "sheet": {

@@ -33,7 +33,9 @@
       "address": "dirección",
       "network": "red",
       "gateway": "puerta de enlace",
-      "hops": "saltos hasta Internet",
+      "hops_one": "salto hasta Internet",
+      "hops_many": "saltos hasta Internet",
+      "hops_other": "saltos hasta Internet",
       "vmOn": "Una VM en {{node}}."
     },
     "loadFailed": "No se pudo cargar el inventario",
@@ -69,7 +71,8 @@
       "virtual": "virtual"
     },
     "meshes_one": "{{count}} mesh",
-    "meshes_other": "{{count}} mesh"
+    "meshes_other": "{{count}} mesh",
+    "nodeUnknown": "nodo desconocido"
   },
   "cabling": {
     "portPrefix": "p",
@@ -106,6 +109,8 @@
   "logical": {
     "gw": "gw {{gw}}",
     "routedHere": "Redes enrutadas aquí",
+    "routedByPair": "Redes enrutadas por esta pareja, no se registra cuál está activo",
+    "routedByName": "Redes enrutadas por {{name}}",
     "routerNotRecorded": "Router no registrado",
     "noRouterRecorded": "Ningún router registrado",
     "notCabledToRouter": "No cableado a un router"
@@ -150,7 +155,19 @@
       "airAny_one": "En la Wi-Fi {{ssid}}, vía {{aps}}, el único AP que la emite aquí",
       "airAny_other": "En la Wi-Fi {{ssid}}, vía cualquiera de {{aps}}",
       "airNoAp": "En la Wi-Fi {{ssid}}, pero ningún AP registrado la emite aquí",
-      "meetAt": "se unen en {{name}}"
+      "meetAt": "se unen en {{name}}",
+      "itsWayOut": "Es un router: esta es su salida.",
+      "routedBy": "{{name}} enruta su red.",
+      "routedOn": "{{name}}, una VM en {{node}}, enruta su red.",
+      "pair": "{{names}} enrutan su red juntos: no se registra cuál está activo.",
+      "staysOnNode": "Llega a {{name}} por {{bridge}}, sin salir de {{node}}.",
+      "sameNodeNoBridge": "{{name}} también está en {{node}}, pero el bridge entre ambos no está registrado.",
+      "routerNodeUnknown": "No se sabe en qué nodo se ejecuta {{name}}, así que el recorrido termina ahí.",
+      "itsNodeUnknown": "No se sabe en qué nodo se ejecuta.",
+      "routerNotReached": "Los cables registrados no llegan hasta {{name}}.",
+      "onward": "Desde ahí sale por {{name}}.",
+      "onwardPair": "Desde ahí sale por {{names}}: no se registra cuál está activo.",
+      "noWayOut": "La salida de {{name}} no está registrada."
     },
     "physicalNode": "físico · el nodo donde se ejecuta",
     "via": "mediante ",
@@ -174,6 +191,8 @@
     "links_many": "{{count}} enlaces",
     "toProvider": "al proveedor",
     "overTheAir": "por radio",
+    "sameNode": "el mismo nodo",
+    "bridgeNotRecorded": "bridge no registrado",
     "title": "recorrido de {{host}}"
   },
   "sheet": {

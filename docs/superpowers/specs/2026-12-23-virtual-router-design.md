@@ -136,7 +136,8 @@ breaking these rules, so an export always imports. A document without `interface
 1. the appliance router whose management IP is the gateway (today's rule);
 2. the router host with an interface on the gateway address;
 3. the VIP on the gateway: the router hosts of the VIP's cluster. More than one is drawn as a pair, none is active;
-4. the site's only router appliance (today's fallback), or its only router host when it has no router appliance;
+4. the site's only router appliance (today's fallback), or its only router host when it has no router appliance; never
+   a transit network, one a router host's Internet line stands on: its gateway is the carrier's;
 5. "router not recorded".
 
 With no router host, 1, 4 and 5 are exactly what the logical drawing does today. An appliance has one management IP, so
@@ -145,8 +146,9 @@ not take them away. The other side of it: next to an ISP router, a network whose
 to the ISP router until its address is recorded. A VIP belongs to a cluster, not to a host, so the pair comes from the
 cluster's members; the model needs the VIPs as a new input.
 
-A router host is part of a site's drawings when its derived site is that one, or when it holds the gateway of one of
-the site's networks (a firewall with networks at two sites has no derived site).
+A router host is part of a site's drawings when its derived site is that one, when it holds the gateway of one of the
+site's networks (a firewall with networks at two sites has no derived site), or when it has no derived site and its
+Internet line stands on a network of the site: being drawn there for its line does not make it the site's only router.
 
 - **Logical**: a router host is drawn at the routers' level with the router icon and "on `<node>`" ("node not
   recorded" when the placement does not say). Its clouds come from its interface lines. Under it, the switches

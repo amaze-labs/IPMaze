@@ -11,6 +11,7 @@ import { listHostsOverview } from "@/api/endpoints/hosts";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { listSites, listSitesOverview, SITES_OVERVIEW_KEY } from "@/api/endpoints/sites";
+import { listVips } from "@/api/endpoints/vips";
 import { listWifis } from "@/api/endpoints/wifis";
 import type { HostOverview } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -27,6 +28,7 @@ import { locale } from "@/i18n";
 import { Drawing, hostKindLabel, vlanColor } from "@/lib/infra/draw";
 import { drawLogical } from "@/lib/infra/logical";
 import { buildInfraModel } from "@/lib/infra/model";
+import { siteRouterHosts } from "@/lib/infra/routing";
 import { drawPath, type PathAnswer } from "@/lib/infra/path";
 import { drawSites } from "@/lib/infra/sites";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
@@ -124,15 +126,17 @@ export function InfrastructurePage() {
   // Meshes (#359) come with the site overview: the Sites pages' cache.
   const overviewQ = useQuery({ queryKey: SITES_OVERVIEW_KEY, queryFn: listSitesOverview });
   const wifisQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis });
+  // A pair of router hosts holds a gateway with a VIP (#598).
+  const vipsQ = useQuery({ queryKey: ["vips"], queryFn: listVips });
   // Same cache entry as the sidebar's tag: immutable for the session.
   const version = useQuery({ queryKey: ["app-version"], queryFn: getAppVersion, staleTime: Infinity, gcTime: Infinity, retry: false }).data?.version ?? null;
-  const queries = [sitesQ, networksQ, hostsQ, appliancesQ, vpnsQ, overviewQ, wifisQ];
+  const queries = [sitesQ, networksQ, hostsQ, appliancesQ, vpnsQ, overviewQ, wifisQ, vipsQ];
   const loading = queries.some((q) => q.isLoading);
   const error = queries.find((q) => q.error)?.error as Error | undefined;
 
   const model = useMemo(
     () =>
-      sitesQ.data && networksQ.data && hostsQ.data && appliancesQ.data && vpnsQ.data && overviewQ.data && wifisQ.data
+      sitesQ.data && networksQ.data && hostsQ.data && appliancesQ.data && vpnsQ.data && overviewQ.data && wifisQ.data && vipsQ.data
         ? buildInfraModel({
             sites: sitesQ.data,
             networks: networksQ.data,
@@ -141,9 +145,10 @@ export function InfrastructurePage() {
             vpns: vpnsQ.data,
             meshes: overviewQ.data.flatMap((o) => o.meshes),
             wifis: wifisQ.data,
+            vips: vipsQ.data,
           })
         : null,
-    [sitesQ.data, networksQ.data, hostsQ.data, appliancesQ.data, vpnsQ.data, overviewQ.data, wifisQ.data]
+    [sitesQ.data, networksQ.data, hostsQ.data, appliancesQ.data, vpnsQ.data, overviewQ.data, wifisQ.data, vipsQ.data]
   );
   const shownSites = useMemo(() => (model ? (siteId ? model.sites.filter((s) => s.site.id === siteId) : model.sites) : []), [model, siteId]);
   const pathHost: HostOverview | undefined = hostId ? model?.hostById.get(hostId) : undefined;
@@ -154,7 +159,8 @@ export function InfrastructurePage() {
     const d = new Drawing(view, version);
     let answer: PathAnswer | null = null;
     if (view === "path") {
-      const s = pathHost && model.sites.find((x) => x.site.id === pathHost.site_id);
+      // a router host with networks at two sites has no site of its own
+      const s = pathHost && (model.sites.find((x) => x.site.id === pathHost.site_id) ?? model.sites.find((x) => siteRouterHosts(model, x).includes(pathHost)));
       if (!pathHost || !s) return { elements: [], answer: null };
       answer = drawPath(d, model, s, pathHost, narrow);
     } else if (view === "logical") {
@@ -308,7 +314,7 @@ export function InfrastructurePage() {
           {answer.hops != null && (
             <span>
               <b className="mr-1.5 font-mono text-lg font-semibold">{answer.hops}</b>
-              <span className="text-xs text-default-400">{t("page.answer.hops")}</span>
+              <span className="text-xs text-default-400">{t("page.answer.hops", { count: answer.hops })}</span>
             </span>
           )}
           <p className="basis-full text-[13px] text-default-600">

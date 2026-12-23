@@ -33,7 +33,8 @@
       "address": "Adresse",
       "network": "Netzwerk",
       "gateway": "Gateway",
-      "hops": "Hops ins Internet",
+      "hops_one": "Hop ins Internet",
+      "hops_other": "Hops ins Internet",
       "vmOn": "Eine VM auf {{node}}."
     },
     "loadFailed": "Das Inventar konnte nicht geladen werden",
@@ -68,7 +69,8 @@
       "virtual": "virtuell"
     },
     "meshes_one": "{{count}} Mesh",
-    "meshes_other": "{{count}} Meshes"
+    "meshes_other": "{{count}} Meshes",
+    "nodeUnknown": "Knoten unbekannt"
   },
   "cabling": {
     "portPrefix": "p",
@@ -102,6 +104,8 @@
   "logical": {
     "gw": "GW {{gw}}",
     "routedHere": "Hierher geroutete Netzwerke",
+    "routedByPair": "Von diesem Paar geroutete Netzwerke, welcher aktiv ist, ist nicht erfasst",
+    "routedByName": "Von {{name}} geroutete Netzwerke",
     "routerNotRecorded": "Router nicht erfasst",
     "noRouterRecorded": "Kein Router erfasst",
     "notCabledToRouter": "Nicht mit einem Router verkabelt"
@@ -138,7 +142,19 @@
       "airAny_one": "Im WLAN {{ssid}}, über {{aps}}, den einzigen AP, der es hier sendet",
       "airAny_other": "Im WLAN {{ssid}}, über einen beliebigen von {{aps}}",
       "airNoAp": "Im WLAN {{ssid}}, aber kein AP ist hier als Sender erfasst",
-      "meetAt": "sie treffen sich bei {{name}}"
+      "meetAt": "sie treffen sich bei {{name}}",
+      "itsWayOut": "Er ist ein Router: Das ist sein Weg nach außen.",
+      "routedBy": "{{name}} routet sein Netzwerk.",
+      "routedOn": "{{name}}, eine VM auf {{node}}, routet sein Netzwerk.",
+      "pair": "{{names}} routen sein Netzwerk gemeinsam: Welcher aktiv ist, ist nicht erfasst.",
+      "staysOnNode": "Er erreicht {{name}} über {{bridge}}, ohne {{node}} zu verlassen.",
+      "sameNodeNoBridge": "{{name}} läuft auch auf {{node}}, aber die Bridge zwischen beiden ist nicht erfasst.",
+      "routerNodeUnknown": "Der Knoten, auf dem {{name}} läuft, ist nicht bekannt, der Pfad endet also dort.",
+      "itsNodeUnknown": "Der Knoten, auf dem er läuft, ist nicht bekannt.",
+      "routerNotReached": "Bis zu {{name}} sind nicht alle Kabel erfasst.",
+      "onward": "Von dort geht es über {{name}} nach außen.",
+      "onwardPair": "Von dort geht es über {{names}} nach außen: Welcher aktiv ist, ist nicht erfasst.",
+      "noWayOut": "Der Weg nach außen von {{name}} ist nicht erfasst."
     },
     "physicalNode": "physisch · der Knoten, auf dem sie läuft",
     "via": "über ",
@@ -158,6 +174,8 @@
     "links_other": "{{count}} Verbindungen",
     "toProvider": "zum Provider",
     "overTheAir": "über Funk",
+    "sameNode": "derselbe Knoten",
+    "bridgeNotRecorded": "Bridge nicht erfasst",
     "title": "Pfad von {{host}}"
   },
   "sheet": {

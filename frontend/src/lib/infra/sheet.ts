@@ -6,6 +6,7 @@ import { wifiConnection } from "@/lib/interfaces";
 import { networkWifis } from "@/lib/networks";
 import { byUplinkRole, uplinkCloud, uplinkSpeed, wanClouds } from "@/lib/uplinks";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
+import { gatewayHosts, routerLines, siteRouterHosts } from "@/lib/infra/routing";
 
 /**
  * The IP sheet (#263): a printable A4 directory of one site's addresses,
@@ -85,7 +86,8 @@ export interface WayOut {
   internet: { address: string; line: string } | null;
   /** Its recorded Internet lines (#361), primary first: each its own box. */
   uplinks: { title: string; address: string | null; line: string }[];
-  /** Routers by management IP; without one, the gateways, said as such. */
+  /** Routers by management IP, a router host (#598) by the gateway it holds
+   *  (a pair: its VIP, twice); without one, the gateways, said as such. */
   routers: { address: string; name: string }[];
   gateways: string[];
   dns: { address: string; name: string | null }[];
@@ -156,9 +158,11 @@ function sheetRows(addresses: NetworkAddress[], m: InfraModel, o: SheetOptions):
             : null
           : a.kind === "reservation"
             ? "RES"
-            : a.kind === "host" && a.host_kind === "virtual"
-              ? "VM"
-              : null;
+            : a.kind === "host" && host?.role === "router"
+              ? "RTR"
+              : a.kind === "host" && a.host_kind === "virtual"
+                ? "VM"
+                : null;
     rows.push({
       ip: a.ip,
       name:
@@ -196,14 +200,28 @@ function wayOut(s: SiteModel, m: InfraModel, nets: SheetNetwork[], wifis: Map<st
   const owner = new Map<string, string>();
   for (const n of nets) for (const r of n.rows) if (r.name && r.tag !== "RES" && !owner.has(r.ip)) owner.set(r.ip, r.name);
   const dns = [...new Set(nets.flatMap((n) => n.network.dhcp_dns ?? []))];
+  const routerHosts = siteRouterHosts(m, s);
+  const lines = [
+    ...s.appliances.flatMap((a) => wanClouds(a).flatMap((wc) => (wc.uplink ? [wc.uplink] : []))),
+    ...routerHosts.flatMap((h) => routerLines(m, h, s).map((l) => l.uplink)),
+  ];
+  // how a router host is reached here: the gateway it holds, else its address
+  const reach = (h: HostOverview) =>
+    s.networks.find((n) => gatewayHosts(m, n).some((x) => x.id === h.id))?.gateway ??
+    h.interfaces.find((i) => i.ip && i.network?.site_id === site.id)?.ip;
   const wifiIds = [...new Set(nets.flatMap((n) => networkWifis(n.network, [...wifis.values()]).map((w) => w.id)))];
   return {
     internet: address ? { address, line: [site.latest_speedtest?.isp, sub].filter(Boolean).join(" · ") } : null,
-    uplinks: s.appliances
-      .flatMap((a) => wanClouds(a).flatMap((wc) => (wc.uplink ? [wc.uplink] : [])))
+    uplinks: [...new Map(lines.map((u) => [u.id, u])).values()]
       .sort(byUplinkRole)
       .map((u) => ({ title: uplinkCloud(u).title, address: u.public_address, line: [u.carrier, uplinkSpeed(u)].filter(Boolean).join(" · ") })),
-    routers: s.appliances.filter((a) => a.kind === "router" && a.management_ip).map((a) => ({ address: a.management_ip!, name: a.name })),
+    routers: [
+      ...s.appliances.filter((a) => a.kind === "router" && a.management_ip).map((a) => ({ address: a.management_ip!, name: a.name })),
+      ...routerHosts.flatMap((h) => {
+        const address = reach(h);
+        return address ? [{ address, name: h.hostname }] : [];
+      }),
+    ],
     gateways: [...new Set(nets.map((n) => n.network.gateway).filter((g): g is string => !!g))],
     dns: dns.map((address) => ({ address, name: owner.get(address) ?? null })),
     wifis: wifiIds.flatMap((id) => {
