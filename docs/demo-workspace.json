@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-23T16:00:09.533275Z",
+  "exported_at": "2026-12-23T22:49:57.192110Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -5420,7 +5420,19 @@
       ],
       "external_source": null,
       "external_id": null,
-      "panel_layout": null
+      "panel_layout": {
+        "blocks": [
+          {
+            "first": 1,
+            "last": 4,
+            "rows": 1,
+            "order": "columns",
+            "align": null,
+            "gap_after": false,
+            "holes": []
+          }
+        ]
+      }
     },
     {
       "_ref": "ap_4",
@@ -6734,6 +6746,50 @@
       "label": null,
       "speed": null,
       "media": null,
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_94",
+      "appliance_ref": "ap_3",
+      "number": 1,
+      "printed_number": 1,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_95",
+      "appliance_ref": "ap_3",
+      "number": 2,
+      "printed_number": 2,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_96",
+      "appliance_ref": "ap_3",
+      "number": 3,
+      "printed_number": 3,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "role": "access"
+    },
+    {
+      "_ref": "port_97",
+      "appliance_ref": "ap_3",
+      "number": 4,
+      "printed_number": 4,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
       "poe": false,
       "role": "access"
     }

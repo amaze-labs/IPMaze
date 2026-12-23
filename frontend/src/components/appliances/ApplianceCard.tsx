@@ -8,14 +8,17 @@ import { ApplianceKindIcon, KindChip, SyncedChip } from "@/components/appliances
 import { Chip } from "@/components/common/Chip";
 import { card } from "@/components/common/Section";
 import { peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
+import { isIntrinsicUplink } from "@/lib/ports";
 
-/** One appliance: what it is, where it is managed, its front panel (or, for
- *  an AP, what it broadcasts) and what it is uplinked to. */
+/** One appliance: what it is, where it is managed, its front panel and what it
+ *  is uplinked to. An AP says what it broadcasts, and draws its panel only when
+ *  it has ports besides its own uplink (#609): the footer names that one. */
 export function ApplianceCard({ a }: { a: ApplianceOverview }) {
   const { t } = useTranslation("appliances");
   const used = portsInUse(a);
   const up = uplinkPort(a);
   const isAp = a.kind === "ap";
+  const hasPanel = !isAp || a.ports.some((p) => !isIntrinsicUplink(p, a.kind));
   return (
     <Link
       to={`/appliances/${a.id}`}
@@ -41,7 +44,7 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
         )}
       </p>
 
-      {isAp ? (
+      {isAp && (
         <div className="flex flex-wrap gap-1.5">
           {a.wifis.map((w) => (
             <Chip key={w.id} mono>
@@ -51,9 +54,8 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
           ))}
           {a.wifis.length === 0 && <span className="text-xs text-default-400">{t("card.broadcastsNothing")}</span>}
         </div>
-      ) : (
-        <FrontPanel appliance={a} size="sm" />
       )}
+      {hasPanel && <FrontPanel appliance={a} size="sm" />}
 
       {/* One line, always (#197): the far end's name gives way, truncated,
           with the whole name on hover. */}
