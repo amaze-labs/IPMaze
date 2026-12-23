@@ -68,6 +68,7 @@
   "email_ambiguous": "Multiple accounts share this email; use the username.",
   "email_not_ascii": "Email must be plain ASCII: write an international domain in its xn-- form",
   "email_not_string": "Email must be a string",
+  "email_required": "An email address is required",
   "email_too_long": "Email exceeds {{max_chars}} characters",
   "emoji_invalid": "Must be a single emoji",
   "emoji_too_long": "Emoji must be at most {{max_chars}} characters",

@@ -32,6 +32,7 @@
     "displayName": "Anzeigename",
     "email": "E-Mail",
     "emailHint": "Für Gravatar, wenn kein eigener Avatar hochgeladen ist.",
+    "emailRequiredHint": "Dieser Server verlangt für jedes Konto eine E-Mail: du kannst sie ändern, aber nicht entfernen.",
     "currentPassword": "Aktuelles Passwort",
     "emailPasswordHint": "Die Passwort-Wiederherstellung geht an diese E-Mail, daher fragt eine Änderung nach deinem Passwort.",
     "saved": "Gespeichert",

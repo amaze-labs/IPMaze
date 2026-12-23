@@ -32,6 +32,7 @@
     "displayName": "Nome visualizzato",
     "email": "Email",
     "emailHint": "Usata per Gravatar se non hai caricato un avatar.",
+    "emailRequiredHint": "Questo server richiede un'email per ogni account: puoi cambiarla, non rimuoverla.",
     "currentPassword": "Password attuale",
     "emailPasswordHint": "Il recupero password arriva a questa email, quindi per cambiarla serve la password.",
     "saved": "Salvato",

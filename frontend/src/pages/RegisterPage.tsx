@@ -61,7 +61,7 @@ export function RegisterPage() {
           setError(t("register.usernameTaken"));
         }
       } else if (err instanceof ApiError && err.status === 422) {
-        setError(t("register.invalidEmail"));
+        setError(err.code === "email_required" ? err.message : t("register.invalidEmail"));
       } else {
         setError(err instanceof Error ? err.message : t("register.failed"));
       }
@@ -141,11 +141,15 @@ export function RegisterPage() {
 
           <div>
             <label htmlFor="reg-email" className={fieldLabel}>
-              <Trans
-                t={t}
-                i18nKey="fields.emailOptional"
-                components={{ suffix: <span className={fieldLabelSuffix} /> }}
-              />
+              {config.email_required ? (
+                t("fields.email")
+              ) : (
+                <Trans
+                  t={t}
+                  i18nKey="fields.emailOptional"
+                  components={{ suffix: <span className={fieldLabelSuffix} /> }}
+                />
+              )}
             </label>
             <TextInput
               id="reg-email"
@@ -153,6 +157,7 @@ export function RegisterPage() {
               type="email"
               value={email}
               onValueChange={setEmail}
+              isRequired={config.email_required}
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck="false"

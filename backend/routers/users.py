@@ -49,6 +49,7 @@ from dependencies import (
     ACCESS_TOKEN_COOKIE,
     clear_access_token_cookie,
     REGISTRATION_ENABLED,
+    EMAIL_REQUIRED,
 )
 import mailer
 import password_reset
@@ -210,6 +211,7 @@ def auth_config_endpoint() -> dict:
             # provisioning — so the flag is hard false regardless of env.
             "registration_enabled": False,
             "password_reset_enabled": False,
+            "email_required": False,
             "oidc": {
                 "button_label": auth_config.oidc.button_label,
                 "profile_editing_enabled": (
@@ -222,6 +224,7 @@ def auth_config_endpoint() -> dict:
         "registration_enabled": REGISTRATION_ENABLED,
         # "Forgot password?" needs somewhere to send the link.
         "password_reset_enabled": mailer.configured(),
+        "email_required": EMAIL_REQUIRED,
     }
 
 
@@ -237,6 +240,8 @@ def register(
     if not REGISTRATION_ENABLED:
         raise api_error("registration_disabled")
     enforce(register_limiter, f"register:ip:{rate_key(http_request)}")
+    if EMAIL_REQUIRED and not request.email:
+        raise api_error("email_required")
     assert_password_compliant(request.password)
     if username_taken(session, request.username):
         raise api_error("username_exists")
@@ -428,6 +433,16 @@ def update_user(
         for k in ("email", "username")
     ):
         require_browser_session(http_request, "account_identity_browser_only")
+    # #585: an email can be changed, never removed. An account that has none
+    # still saves the rest of its profile.
+    if (
+        EMAIL_REQUIRED
+        and auth_config.mode == "local"
+        and user_db.email
+        and "email" in update_data
+        and not update_data["email"]
+    ):
+        raise api_error("email_required")
     if "email" in update_data and update_data["email"] != user_db.email:
         _require_current_password(user_db, current_password, "current_password_required_email")
 
