@@ -142,7 +142,8 @@
     "interface_bridge": "Bridge interfaccia #{{index}}",
     "overlay_route": "Rotta overlay #{{index}} ({{name}})",
     "uplink": "Linea Internet #{{index}}",
-    "unnamed": "senza nome"
+    "unnamed": "senza nome",
+    "public_address": "Indirizzo pubblico #{{index}}"
   },
   "uplink": {
     "kind": {
@@ -162,6 +163,15 @@
     "goes_one": "Viene rimossa anche questa linea Internet:",
     "goes_many": "Vengono rimosse anche queste linee Internet:",
     "goes_other": "Vengono rimosse anche queste linee Internet:",
-    "goesUnknown": "Non è stato possibile leggere le linee Internet collegate: se ce ne sono, vengono rimosse anche loro."
-  }
+    "goesUnknown": "Non è stato possibile leggere le linee Internet collegate: se ce ne sono, vengono rimosse anche loro.",
+    "goesAddresses_one": "Se ne va anche {{count}} indirizzo pubblico.",
+    "goesAddresses_many": "Se ne vanno anche {{count}} indirizzi pubblici.",
+    "goesAddresses_other": "Se ne vanno anche {{count}} indirizzi pubblici.",
+    "goesHolders": "Restano senza: {{names}}."
+  },
+  "publicAddressNotRecorded": "{{address}} non è stato registrato: {{reason}}",
+  "publicWord": "pubblico",
+  "morePublicAddresses_one": "+{{count}} altro",
+  "morePublicAddresses_many": "+{{count}} altri",
+  "morePublicAddresses_other": "+{{count}} altri"
 }

@@ -21,7 +21,8 @@
     "vip": "VIP",
     "appliance": "Equipo",
     "reservation": "Reserva",
-    "member": "Miembro de la malla"
+    "member": "Miembro de la malla",
+    "publicAddress": "Dirección pública"
   },
   "page": {
     "loadError": "No se pudieron cargar las redes",
@@ -77,7 +78,8 @@
     "gateway": "la puerta de enlace",
     "inPool": "dentro del pool DHCP ({{start}} – {{end}}): el servidor DHCP puede concederla",
     "free": "libre",
-    "usedByMember": "usada por el miembro de la malla {{name}}"
+    "usedByMember": "usada por el miembro de la malla {{name}}",
+    "publicAddress": "registrada como dirección pública de este sitio: es para quien la tome"
   },
   "detail": {
     "select": "Selecciona una red",
@@ -155,7 +157,8 @@
       "free": "libre — nadie tiene esta dirección",
       "openHost": "Abrir host",
       "openVip": "Abrir VIP",
-      "openAppliances": "Abrir equipos"
+      "openAppliances": "Abrir equipos",
+      "openSite": "Abrir el sitio"
     }
   },
   "table": {

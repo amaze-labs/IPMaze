@@ -20,7 +20,6 @@
   "securityNeeded": "Wähle eine Verschlüsselung, wenn ein Passwort gesetzt ist",
   "networkRequired": "Netzwerk ist erforderlich",
   "cidr": "Muss ein gültiges CIDR sein (z. B. 192.168.1.0/24)",
-  "publicCidr": "Muss ein CIDR sein (z. B. 198.51.100.0/29)",
   "longitudeNumber": "Längengrad muss eine Zahl sein",
   "latitudeNumber": "Breitengrad muss eine Zahl sein",
   "latitudeMissing": "Gib auch den Breitengrad an oder leere den Längengrad",

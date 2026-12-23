@@ -249,10 +249,9 @@
       "kind": "Leitung",
       "role": "Rolle",
       "carrier": "Anbieter",
-      "address": "Öffentliche Adresse",
       "download": "Download",
       "upload": "Upload",
-      "hint": "Der Anbieter, seine feste öffentliche Adresse (eine IP oder ein Subnetz) und der Vertrag. Die öffentliche Adresse und der Vertrag des Standorts bleiben seine Hauptleitung."
+      "hint": "Der Anbieter, seine öffentlichen Adressen und der Vertrag."
     }
   },
   "form": {

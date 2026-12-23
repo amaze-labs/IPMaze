@@ -27,7 +27,7 @@ function useFlag(key: keyof SheetOptions, fallback: boolean) {
 }
 
 const OPTIONS: (keyof SheetOptions)[] = ["vms", "vips", "dhcp", "mac"];
-const TAGS: Tag[] = ["GW", "RTR", "SW", "AP", "VIP", "VM", "RES"];
+const TAGS: Tag[] = ["GW", "RTR", "SW", "AP", "VIP", "VM", "RES", "PUB"];
 
 const mm = (n: number) => `${n}mm`;
 /** A millimetre in CSS px: the preview scales the paper to the pane. */
@@ -224,7 +224,8 @@ function Page({ sheet, page, n, of, printed, version, mac }: { sheet: SiteSheet;
 
       <footer className="flex shrink-0 items-end justify-between" style={{ height: mm(MM.foot), borderTop: "0.2mm solid #000", fontSize: mm(2.3), gap: mm(4) }}>
         <span>
-          {TAGS.map((tag, i) => (
+          {/* PUB is explained only on a sheet that has one. */}
+          {TAGS.filter((tag) => tag !== "PUB" || sheet.networks.some((net) => net.rows.some((r) => r.tag === "PUB"))).map((tag, i) => (
             <span key={tag}>
               {i > 0 && " · "}
               <TagMark tag={tag} inverse={tag === "GW"} /> {t(`sheet.legend.${tag}`)}
@@ -241,16 +242,19 @@ function Page({ sheet, page, n, of, printed, version, mac }: { sheet: SiteSheet;
 
 /** One box of the strip: a value over a line, or up to `STRIP_ROWS` rows. */
 interface StripItem { label: string; value?: ReactNode; line?: ReactNode; rows?: [address: string, names: string][] }
+/** The note column of a row without MACs, in millimetres. */
+const NOTE_W = 16;
 const STRIP_ROWS = 3;
 const STRIP_PAD = 2.6;
-/** A box's share of the strip: one with rows is twice as wide. */
-const stripShare = (b: StripItem) => (b.rows ? 2 : 1);
+/** A box's share of the strip: one with rows is twice as wide, one with a long
+ *  address as wide as it needs. */
+const stripShare = (b: StripItem) => (b.rows ? 2 : typeof b.value === "string" ? Math.min(2.4, Math.max(1, b.value.length / 11)) : 1);
 
 /** `room`: the millimetres its text has. An address too long for it at the
  *  usual size is set smaller, never cut (JetBrains Mono advances 0.6 em). */
 function StripBox({ item, room, first }: { item: StripItem; room: number; first: boolean }) {
   const { label, value, line, rows } = item;
-  const size = typeof value === "string" ? Math.max(2.3, Math.min(3.6, room / (0.6 * value.length))) : 3.6;
+  const size = typeof value === "string" ? Math.max(2, Math.min(3.6, room / (0.6 * value.length))) : 3.6;
   return (
     <div className="min-w-0" style={{ flex: stripShare(item), padding: `${mm(2)} ${mm(STRIP_PAD)}`, borderLeft: first ? undefined : "0.2mm solid #000" }}>
       <div className="font-bold uppercase" style={{ fontSize: mm(2.1), letterSpacing: "0.14em" }}>
@@ -453,6 +457,11 @@ function SheetItem({ item, mac }: { item: Item; mac: boolean }) {
           </span>
           {!mac && (
             <span className={nowrap} style={{ fontSize: mm(2.3), color: "#444" }}>
+              {r.publicAddress && (
+                // Set smaller when long, so the address is never the part cut.
+                <span style={{ fontSize: mm(Math.min(2.3, NOTE_W / (0.57 * r.publicAddress.length))), color: "#000" }}>{r.publicAddress}</span>
+              )}
+              {r.publicAddress && r.note && " · "}
               {r.note}
             </span>
           )}

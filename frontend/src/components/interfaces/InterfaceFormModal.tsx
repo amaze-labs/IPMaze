@@ -14,10 +14,13 @@ import { getHostOverview, listHosts } from "@/api/endpoints/hosts";
 import { getNextIp } from "@/api/endpoints/networks";
 import { ApiError } from "@/api/client";
 import { locale } from "@/i18n";
-import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
+import { isMeshNetwork, networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
+import { extraPublicAddresses, invalidatePublicAddresses } from "@/lib/publicAddresses";
 import { uplinkDraft, uplinkWrite, type UplinkDraft } from "@/lib/uplinks";
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
+import { LinesGoNote } from "@/components/common/LinesGoNote";
+import { PublicAddressesField, recordPublicAddresses, splitPublicAddresses, type PublicAddressesHandle } from "@/components/common/PublicAddressesField";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { UplinkFields } from "@/components/common/UplinkFields";
 import { IpHint } from "@/components/networks/IpHint";
@@ -55,6 +58,16 @@ interface FormValues {
 
 /** The three addressing modes, in the order they appear in the picker. */
 const ADDRESSING_MODES: Addressing[] = ["static", "dhcp", "none"];
+
+interface SaveInput {
+  values: FormValues;
+  /** The line to set or remove; null = left as it is. */
+  uplink: UplinkDraft | null;
+  /** The machine's public addresses; absent = left as they are. */
+  list?: string[];
+  /** Or each recorded on its own, at a site only the form could ask for. */
+  record?: { siteId: string; addresses: string[] };
+}
 
 const emptyForm = (): FormValues => ({
   name: "",
@@ -156,49 +169,90 @@ export function InterfaceFormModal({
   // saved one arriving late never lands on top of an edit.
   const canHaveLine = routerHost && !iface?.bond_id;
   const [line, setLine] = useState<UplinkDraft | null>(null);
-  const lineQuery = useQuery({
+  // It also says the host's site, where a public address is recorded when the
+  // interface's network has none.
+  const overview = useQuery({
     queryKey: ["hosts", "overview", hostId],
     queryFn: () => getHostOverview(hostId),
-    enabled: isOpen && canHaveLine && isEdit,
+    enabled: isOpen,
   });
-  const savedLine = lineQuery.data?.interfaces.find((i) => i.id === iface?.id)?.uplink ?? null;
+  const savedLine = overview.data?.interfaces.find((i) => i.id === iface?.id)?.uplink ?? null;
   // A create that got as far as the interface and failed on its line: the
   // next save goes on from there, never creates it twice.
   const createdId = useRef<string | null>(null);
+
+  // The machine's public addresses (#610): none on a bond's member, on a mesh
+  // interface, or where an Internet line carries them. `publics` is null until
+  // the user touches it, and then the whole set goes with the interface.
+  const [publics, setPublics] = useState<string[] | null>(null);
+  const [ownSite, setOwnSite] = useState("");
+  const [siteMissing, setSiteMissing] = useState(false);
+  const publicsRef = useRef<PublicAddressesHandle>(null);
+  const lineRef = useRef<PublicAddressesHandle>(null);
+  const lineDraft = line ?? uplinkDraft(savedLine);
+  const network = networks.find((n) => n.id === networkWatch);
+  const shownPublics = publics ?? extraPublicAddresses(iface?.ip, iface?.public_addresses ?? []);
+  const knownSite = network?.site_id ?? overview.data?.site_id;
+  // Nothing says the site (a machine on no network): the form asks for it.
+  const askSite = !knownSite && !!overview.data;
+  const showPublics =
+    !iface?.bond_id && !(network && isMeshNetwork(network)) && !(canHaveLine && lineDraft.recorded);
 
   useEffect(() => {
     if (isOpen) {
       setNetworkFull(false);
       setLine(null);
       createdId.current = null;
+      setPublics(null);
+      setOwnSite("");
+      setSiteMissing(false);
       reset(iface ? fromInterface(iface) : emptyForm());
     }
   }, [isOpen, iface, reset]);
 
   const mutation = useMutation({
     meta: { conflict: t("ifaceForm.conflict") },
-    mutationFn: async (values: FormValues) => {
-      const payload = buildPayload(values, hostId);
+    mutationFn: async ({ values, uplink, list, record }: SaveInput) => {
+      const payload = { ...buildPayload(values, hostId), ...(list && { public_addresses: list }) };
       const id = iface?.id ?? createdId.current;
       const saved = id ? await updateInterface(id, payload) : await createInterface(payload);
       if (!isEdit) createdId.current = saved.id;
-      if (canHaveLine && line) {
-        if (line.recorded) await setInterfaceUplink(saved.id, uplinkWrite(line));
+      if (uplink) {
+        if (uplink.recorded) await setInterfaceUplink(saved.id, uplinkWrite(uplink));
         else if (savedLine) await deleteInterfaceUplink(saved.id);
       }
+      if (record) await recordPublicAddresses(record.addresses, record.siteId, { interface_id: saved.id });
       return saved;
     },
     onSuccess: () => onClose(),
     // Also after a failure: the interface may be saved and its line not.
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
-      queryClient.invalidateQueries({ queryKey: ["networks"] });
-      // The site overview aggregates this (allocation, hosts, appliances).
-      queryClient.invalidateQueries({ queryKey: ["sites"] });
-      // The hosts overview rows (list, tree, detail) carry every interface.
-      queryClient.invalidateQueries({ queryKey: ["hosts"] });
-    },
+    onSettled: () => invalidatePublicAddresses(queryClient),
   });
+
+  const save = (values: FormValues) => {
+    let uplink = canHaveLine ? line : null;
+    if (canHaveLine && lineDraft.recorded) {
+      // What is still typed in an address field counts too.
+      const addresses = lineRef.current?.commit();
+      if (addresses === null) return;
+      if (addresses && addresses !== lineDraft.addresses) uplink = { ...lineDraft, addresses };
+    }
+    let list: string[] | undefined;
+    let record: SaveInput["record"];
+    if (showPublics) {
+      const typed = publicsRef.current?.commit();
+      if (typed === null) return;
+      if (typed && askSite) {
+        const split = splitPublicAddresses(typed, iface?.public_addresses ?? [], iface?.ip);
+        if (split.added.length && !ownSite) return setSiteMissing(true);
+        list = split.list;
+        if (split.added.length) record = { siteId: ownSite, addresses: split.added };
+      } else if (typed && (publics || typed !== shownPublics)) {
+        list = typed;
+      }
+    }
+    mutation.mutate({ values, uplink, list, record });
+  };
 
   // Where each network row is: its site's name, or `mesh · <overlay>` for a
   // mesh VPN's range (#343). Cached across the app via React Query.
@@ -250,7 +304,7 @@ export function InterfaceFormModal({
           <ModalBody className="py-5">
             <form
               id="interface-form"
-              onSubmit={handleSubmit((values) => mutation.mutate(values))}
+              onSubmit={handleSubmit(save)}
               className="flex flex-col gap-5"
             >
               {/* Name */}
@@ -465,6 +519,30 @@ export function InterfaceFormModal({
                   </div>
                 </div>
 
+                {showPublics && (
+                  <PublicAddressesField
+                    ref={publicsRef}
+                    on="machine"
+                    value={shownPublics}
+                    onChange={setPublics}
+                    siteId={knownSite ?? (ownSite || null)}
+                    self={{ interfaceId: iface?.id }}
+                    ownIp={ipWatch.trim() || null}
+                    askSite={
+                      askSite && shownPublics.some((a) => !iface?.public_addresses.includes(a))
+                        ? {
+                            value: ownSite,
+                            onChange: (id) => {
+                              setOwnSite(id);
+                              setSiteMissing(false);
+                            },
+                            missing: siteMissing,
+                          }
+                        : null
+                    }
+                  />
+                )}
+
                 {/* Tagged switch */}
                 <div>
                   <Controller
@@ -490,12 +568,21 @@ export function InterfaceFormModal({
                 </div>
               </ModalSection>
 
+              {canHaveLine && savedLine && !lineDraft.recorded && (
+                <p className="text-xs">
+                  <LinesGoNote lines={[savedLine]} />
+                </p>
+              )}
+
               {canHaveLine && (
                 <UplinkFields
-                  value={line ?? uplinkDraft(savedLine)}
+                  siteId={knownSite}
+                  uplinkId={savedLine?.id}
+                  addressesRef={lineRef}
+                  value={lineDraft}
                   onChange={setLine}
                   none={t("ifaceForm.lineNone")}
-                  isDisabled={isEdit && !lineQuery.data}
+                  isDisabled={isEdit && !overview.data}
                 />
               )}
             </form>

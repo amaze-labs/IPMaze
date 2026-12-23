@@ -254,10 +254,9 @@
       "kind": "Linea",
       "role": "Ruolo",
       "carrier": "Operatore",
-      "address": "Indirizzo pubblico",
       "download": "Download",
       "upload": "Upload",
-      "hint": "L'operatore, il suo indirizzo pubblico fisso (un IP o una subnet) e l'abbonamento. L'indirizzo pubblico e l'abbonamento del sito restano la sua linea principale."
+      "hint": "Il provider, i suoi indirizzi pubblici e l'abbonamento."
     }
   },
   "form": {

@@ -295,7 +295,8 @@
     "onWifi": "on Wi-Fi",
     "countVms_one": "VM",
     "countVms_other": "VMs",
-    "noSingleSite": "Its networks don't put it on a single site."
+    "noSingleSite": "Its networks don't put it on a single site.",
+    "publicOnly": "Public address {{address}}"
   },
   "page": {
     "showAllSites": "Show all sites",

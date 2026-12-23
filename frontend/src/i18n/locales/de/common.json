@@ -131,7 +131,8 @@
     "interface_bridge": "Schnittstellen-Bridge #{{index}}",
     "overlay_route": "Overlay-Route #{{index}} ({{name}})",
     "uplink": "Internetleitung #{{index}}",
-    "unnamed": "ohne Namen"
+    "unnamed": "ohne Namen",
+    "public_address": "Öffentliche Adresse #{{index}}"
   },
   "uplink": {
     "kind": {
@@ -150,6 +151,13 @@
     },
     "goes_one": "Diese Internetleitung wird mit entfernt:",
     "goes_other": "Diese Internetleitungen werden mit entfernt:",
-    "goesUnknown": "Die Internetleitungen darauf konnten nicht gelesen werden: Falls es welche gibt, werden sie mit entfernt."
-  }
+    "goesUnknown": "Die Internetleitungen darauf konnten nicht gelesen werden: Falls es welche gibt, werden sie mit entfernt.",
+    "goesAddresses_one": "{{count}} öffentliche Adresse geht mit.",
+    "goesAddresses_other": "{{count}} öffentliche Adressen gehen mit.",
+    "goesHolders": "Ohne bleiben: {{names}}."
+  },
+  "publicAddressNotRecorded": "{{address}} wurde nicht erfasst: {{reason}}",
+  "publicWord": "öffentlich",
+  "morePublicAddresses_one": "+{{count}} weitere",
+  "morePublicAddresses_other": "+{{count}} weitere"
 }

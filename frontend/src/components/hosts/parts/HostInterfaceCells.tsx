@@ -12,6 +12,8 @@ import type { HostOverview, HostOverviewBond, HostOverviewInterface } from "@/ap
 import { ApplianceKindIcon } from "@/components/appliances/parts";
 import { Chip } from "@/components/common/Chip";
 import { CopyableValue } from "@/components/common/CopyableValue";
+import { PublicOf } from "@/components/common/PublicAddressesField";
+import { extraPublicAddresses } from "@/lib/publicAddresses";
 import i18n from "@/i18n";
 import { wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
@@ -91,7 +93,19 @@ export function NameCell({ iface }: { iface: HostOverviewInterface }) {
   );
 }
 
+/** The interface's address, and its public one under it (#610). */
 export function IpCell({ iface }: { iface: HostOverviewInterface }) {
+  if (!extraPublicAddresses(iface.ip, iface.public_addresses).length) return <OwnIp iface={iface} />;
+  if (!iface.ip && iface.addressing !== "dhcp") return <PublicOf ip={null} addresses={iface.public_addresses} copy alone />;
+  return (
+    <span className="flex min-w-0 flex-col">
+      <OwnIp iface={iface} />
+      <PublicOf ip={iface.ip} addresses={iface.public_addresses} copy className="text-xs" />
+    </span>
+  );
+}
+
+function OwnIp({ iface }: { iface: HostOverviewInterface }) {
   if (iface.ip) {
     return <CopyableValue value={iface.ip} kind="IP" className="font-mono tabular-nums text-xs text-foreground" />;
   }

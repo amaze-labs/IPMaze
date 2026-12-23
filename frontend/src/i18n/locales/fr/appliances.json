@@ -254,10 +254,9 @@
       "kind": "Ligne",
       "role": "Rôle",
       "carrier": "Opérateur",
-      "address": "Adresse publique",
       "download": "Descendant",
       "upload": "Montant",
-      "hint": "L'opérateur, son adresse publique fixe (une IP ou un sous-réseau) et l'abonnement. L'adresse publique et l'abonnement du site restent sa ligne principale."
+      "hint": "Le fournisseur, ses adresses publiques et l'abonnement."
     }
   },
   "form": {

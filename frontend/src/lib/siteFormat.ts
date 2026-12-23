@@ -134,26 +134,3 @@ export function speedtestChipTitle(age: SpeedtestAge): string {
       : i18n.t("sites:speedtest.title.latest", { age: age.label });
   return age.tone === "stale" ? i18n.t("sites:speedtest.title.stale", { when }) : when;
 }
-
-export type PublicAddressSource = "subscribed" | "reported";
-
-/** The site's public address and where it comes from. The subscribed
- *  `public_subnet` wins over the reported `current_public_ip` (it is what the
- *  operator declared; the reported IP is an observation). `reported` makes no
- *  claim about who sent it — the speedtest agent, an IP-only probe or a
- *  script all write the same field (#182). `age` is set only for the
- *  reported source, when the report time is known. Null when neither is
- *  recorded. */
-export function publicAddress(
-  site: Site,
-  now: number | Date = Date.now(),
-): { value: string; source: PublicAddressSource; age?: string } | null {
-  const subnet = site.public_subnet?.trim();
-  if (subnet) return { value: subnet, source: "subscribed" };
-  const ip = site.current_public_ip?.trim();
-  if (!ip) return null;
-  const age = ageOf(site.public_ip_updated_at, now);
-  return age == null
-    ? { value: ip, source: "reported" }
-    : { value: ip, source: "reported", age: shortAgo(toMs(now) - age, now) };
-}

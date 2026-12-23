@@ -21,7 +21,8 @@
     "vip": "VIP",
     "appliance": "Equipamento",
     "reservation": "Reserva",
-    "member": "Membro da mesh"
+    "member": "Membro da mesh",
+    "publicAddress": "Endereço público"
   },
   "page": {
     "loadError": "Não foi possível carregar as redes",
@@ -77,7 +78,8 @@
     "gateway": "o gateway",
     "inPool": "dentro do pool DHCP ({{start}} – {{end}}): o servidor DHCP pode concedê-lo",
     "free": "livre",
-    "usedByMember": "usado pelo membro da mesh {{name}}"
+    "usedByMember": "usado pelo membro da mesh {{name}}",
+    "publicAddress": "registrado como endereço público deste site: fica com quem o usar"
   },
   "detail": {
     "select": "Selecione uma rede",
@@ -155,7 +157,8 @@
       "free": "livre — ninguém possui este endereço",
       "openHost": "Abrir host",
       "openVip": "Abrir VIP",
-      "openAppliances": "Abrir equipamentos"
+      "openAppliances": "Abrir equipamentos",
+      "openSite": "Abrir o site"
     }
   },
   "table": {

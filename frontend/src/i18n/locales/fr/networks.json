@@ -21,7 +21,8 @@
     "vip": "VIP",
     "appliance": "Équipement",
     "reservation": "Réservation",
-    "member": "Membre du mesh"
+    "member": "Membre du mesh",
+    "publicAddress": "Adresse publique"
   },
   "page": {
     "loadError": "Impossible de charger les réseaux",
@@ -77,7 +78,8 @@
     "gateway": "la passerelle",
     "inPool": "dans la plage DHCP ({{start}} – {{end}}) : le serveur DHCP peut l'attribuer",
     "free": "libre",
-    "usedByMember": "utilisée par le membre du mesh {{name}}"
+    "usedByMember": "utilisée par le membre du mesh {{name}}",
+    "publicAddress": "renseignée comme adresse publique de ce site : elle revient à qui la prend"
   },
   "detail": {
     "select": "Sélectionne un réseau",
@@ -155,7 +157,8 @@
       "free": "libre — personne ne possède cette adresse",
       "openHost": "Ouvrir l'hôte",
       "openVip": "Ouvrir la VIP",
-      "openAppliances": "Ouvrir les équipements"
+      "openAppliances": "Ouvrir les équipements",
+      "openSite": "Ouvrir le site"
     }
   },
   "table": {

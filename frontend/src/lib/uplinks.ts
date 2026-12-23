@@ -1,5 +1,7 @@
 import i18n, { locale } from "@/i18n";
-import type { ApplianceOverview, HostOverview, OverviewPort, SiteOverview, Uplink, UplinkWrite } from "@/api/schemas";
+import type { ApplianceOverview, HostOverview, OverviewPort, SiteUplink, Uplink, UplinkWrite } from "@/api/schemas";
+import { portTag } from "@/lib/ports";
+import { publicAddressesText } from "@/lib/publicAddresses";
 
 /** An Internet line as a form holds it (`UplinkFields`): text as typed,
  *  `recorded` off = no line. */
@@ -8,7 +10,7 @@ export interface UplinkDraft {
   kind: UplinkWrite["kind"];
   role: UplinkWrite["role"];
   carrier: string;
-  address: string;
+  addresses: string[];
   down: string;
   up: string;
 }
@@ -20,7 +22,7 @@ export const uplinkDraft = (u: UplinkWrite | null | undefined): UplinkDraft => (
   kind: u?.kind ?? "fiber",
   role: u?.role ?? "primary",
   carrier: u?.carrier ?? "",
-  address: u?.public_address ?? "",
+  addresses: u?.public_addresses ?? [],
   down: text(u?.download_mbps ?? null),
   up: text(u?.upload_mbps ?? null),
 });
@@ -34,7 +36,7 @@ export const uplinkWrite = (d: UplinkDraft): UplinkWrite => ({
   kind: d.kind,
   role: d.role,
   carrier: d.carrier.trim() || null,
-  public_address: d.address.trim() || null,
+  public_addresses: d.addresses,
   download_mbps: mbps(d.down),
   upload_mbps: mbps(d.up),
 });
@@ -60,8 +62,20 @@ export function uplinkSpeed(u: Pick<UplinkWrite, "download_mbps" | "upload_mbps"
 
 /** `Fibre · Fibra Uno · 198.51.100.25 · 1000/300 Mbit/s`: what is recorded, in that order. */
 export function uplinkLine(u: UplinkWrite): string {
-  return [uplinkKind(u), u.carrier, u.public_address, uplinkSpeed(u)].filter(Boolean).join(" · ");
+  return [uplinkKind(u), u.carrier, publicAddressesText(u.public_addresses), uplinkSpeed(u)].filter(Boolean).join(" · ");
 }
+
+/** Where a line lands: `gw-home · WAN 1`, `fw-edge · wan0`. */
+export function uplinkWhere(u: SiteUplink): string {
+  const end =
+    u.port_number === null
+      ? u.interface_label
+      : portTag({ number: u.port_number, label: u.port_label, printed_number: u.printed_number, media: u.port_media, unnumbered_index: u.unnumbered_index }, "WAN ");
+  return [u.appliance_name ?? u.hostname, end].filter(Boolean).join(" · ");
+}
+
+/** A line among others, in a few words: its carrier, else where it lands. */
+export const uplinkName = (u: SiteUplink) => u.carrier ?? uplinkWhere(u);
 
 /** A failover line is drawn lighter, a cellular one dashed. */
 export const uplinkDashed = (u: Pick<UplinkWrite, "kind">) => u.kind === "cellular" || u.kind === "satellite" || u.kind === "wireless";
@@ -81,8 +95,8 @@ export function uplinkSharers(host: HostOverview, networkId: string | null | und
 }
 
 /** The lines of a router host's page: its own, then the ones a peer of its
- *  cluster holds for both. `UplinksSection` rows, like the site overview's. */
-export function hostUplinks(host: HostOverview, hosts: Iterable<HostOverview>): SiteOverview["uplinks"] {
+ *  cluster holds for both. `PublicAddressesSection` rows, like the site overview's. */
+export function hostUplinks(host: HostOverview, hosts: Iterable<HostOverview>): SiteUplink[] {
   const all = [...hosts];
   const rowsOf = (h: HostOverview) =>
     h.interfaces
@@ -112,7 +126,7 @@ export function hostUplinks(host: HostOverview, hosts: Iterable<HostOverview>): 
 /** What a line's own cloud reads in the drawings (#361): its kind (and its
  *  role unless primary) big, the carrier and the address small. */
 export function uplinkCloud(u: UplinkWrite): { title: string; sub?: string; faint: boolean } {
-  const sub = [u.carrier, u.public_address].filter(Boolean).join(" · ");
+  const sub = [u.carrier, publicAddressesText(u.public_addresses)].filter(Boolean).join(" · ");
   return {
     title: u.role === "primary" ? uplinkKind(u) : `${uplinkKind(u)} · ${uplinkRole(u).toLowerCase()}`,
     sub: sub || undefined,

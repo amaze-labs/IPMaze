@@ -26,7 +26,6 @@ import {
   formatMbps,
   GBIT_THRESHOLD_MBPS,
   linkLine,
-  publicAddress,
   sitePosition,
   type LinkLine as LinkLineData,
 } from "@/lib/siteFormat";
@@ -96,18 +95,11 @@ export function LinkLine({ line }: { line: LinkLineData }) {
   );
 }
 
-function PublicLine({ pub }: { pub: NonNullable<ReturnType<typeof publicAddress>> }) {
-  const { t } = useTranslation(["sites", "common"]);
+function PublicLine({ address, more }: { address: string; more: number }) {
   return (
     <>
-      <span className="truncate font-mono text-[12.5px] tabular-nums">{pub.value}</span>
-      <span className="whitespace-nowrap text-[10.5px] text-default-400">
-        {pub.source === "subscribed"
-          ? t("card.public.subscribed")
-          : pub.age
-            ? t("card.public.reportedAge", { age: pub.age })
-            : t("card.public.reported")}
-      </span>
+      <span className="truncate font-mono text-[12.5px] tabular-nums">{address}</span>
+      {more > 0 && <span className="whitespace-nowrap font-mono text-[10.5px] text-default-400">+{more}</span>}
     </>
   );
 }
@@ -202,7 +194,7 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now }: S
   const updated = shortAgo(site.updated_at, now);
   const line = linkLine(site);
   const subscription = line ? null : subscriptionText(site);
-  const pub = publicAddress(site, now);
+  const pub = overview?.main_public_address;
   const position = sitePosition(site);
   const open = () => {
     // A drag that selected text is not a click on the card.
@@ -275,7 +267,7 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now }: S
           ) : null}
           {pub && (
             <Row icon={<Globe size={14} />} label={t("card.rows.public")}>
-              <PublicLine pub={pub} />
+              <PublicLine address={pub} more={overview!.more_public_addresses} />
             </Row>
           )}
           <Row icon={<NetworkIcon size={14} />} label={t("card.rows.space")}>

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -35,6 +35,9 @@ import {
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import i18n from "@/i18n";
 import { isIntrinsicUplink, portName, printedNumber } from "@/lib/ports";
+import { LinesGoNote } from "@/components/common/LinesGoNote";
+import type { PublicAddressesHandle } from "@/components/common/PublicAddressesField";
+import { invalidatePublicAddresses } from "@/lib/publicAddresses";
 import { uplinkDraft, uplinkWrite, type UplinkDraft } from "@/lib/uplinks";
 
 interface AppliancePortFormModalProps {
@@ -45,6 +48,7 @@ interface AppliancePortFormModalProps {
   applianceName?: string;
   // Parent appliance kind — gates the "WAN" role, which only routers may use.
   applianceKind: ApplianceKind;
+  siteId: string;
   /** The port to edit; null while closed. There is no "new port" here: the
    *  front-panel layout is where ports are added and removed (#177). */
   port: (AppliancePort & { uplink?: Uplink | null }) | null;
@@ -95,11 +99,13 @@ export function AppliancePortFormModal({
   applianceId,
   applianceName,
   applianceKind,
+  siteId,
   port,
 }: AppliancePortFormModalProps) {
   const { t } = useTranslation(["appliances", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
+  const addresses = useRef<PublicAddressesHandle>(null);
   // The AP's built-in uplink keeps port 0 / role uplink (the API refuses a
   // change); the rest of the fields stay editable.
   const isIntrinsic = !!port && isIntrinsicUplink(port, applianceKind);
@@ -172,12 +178,10 @@ export function AppliancePortFormModal({
       return saved;
     },
     onSuccess: () => {
-      // a site lists its Internet lines (#361)
-      queryClient.invalidateQueries({ queryKey: ["sites"] });
-      queryClient.invalidateQueries({ queryKey: ["appliances"] });
+      // A site lists its Internet lines (#361) and their public addresses
+      // (#610); a cabled host interface shows the port's number, label and role.
+      invalidatePublicAddresses(queryClient);
       queryClient.invalidateQueries({ queryKey: ["appliance", applianceId] });
-      // A cabled host interface shows the port's number, label and role.
-      queryClient.invalidateQueries({ queryKey: ["hosts"] });
       onClose();
     },
     // Two saves racing for one number reach the unique constraint (#519).
@@ -214,7 +218,12 @@ export function AppliancePortFormModal({
           <ModalBody className="py-5">
             <form
               id="port-form"
-              onSubmit={handleSubmit((values) => mutation.mutate(values))}
+              onSubmit={handleSubmit((values) => {
+                // What is still typed in the address field counts too.
+                const list = addresses.current?.commit();
+                if (list === null) return;
+                mutation.mutate(list ? { ...values, uplink: { ...values.uplink, addresses: list } } : values);
+              })}
               className="space-y-5"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -382,12 +391,25 @@ export function AppliancePortFormModal({
                 />
               </div>
 
+              {port?.uplink && !(role === "wan" && uplink.recorded) && (
+                <p className="text-xs">
+                  <LinesGoNote lines={[port.uplink]} />
+                </p>
+              )}
+
               {role === "wan" && (
                 <Controller
                   control={control}
                   name="uplink"
                   render={({ field }) => (
-                    <UplinkFields value={field.value} onChange={field.onChange} none={t("portForm.uplink.none")} />
+                    <UplinkFields
+                      value={field.value}
+                      onChange={field.onChange}
+                      none={t("portForm.uplink.none")}
+                      siteId={siteId}
+                      uplinkId={port?.uplink?.id}
+                      addressesRef={addresses}
+                    />
                   )}
                 />
               )}

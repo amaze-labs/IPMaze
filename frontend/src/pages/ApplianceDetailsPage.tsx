@@ -36,13 +36,14 @@ import { BackLink } from "@/components/common/BackLink";
 import { Chip } from "@/components/common/Chip";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
+import { LinesGoNote } from "@/components/common/LinesGoNote";
 import { NotFound } from "@/components/common/NotFound";
 import { PrintLabelModal } from "@/components/common/PrintLabelModal";
 import { Pill } from "@/components/common/Pill";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { detailTitle, section, Section } from "@/components/common/Section";
 import { Timestamps } from "@/components/common/Timestamps";
-import { UplinksSection } from "@/components/common/UplinksSection";
+import { PublicAddressesSection } from "@/components/common/PublicAddressesSection";
 import { Button } from "@/components/ui/Button";
 import { numberRanges, onLine, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort } from "@/lib/appliances";
 import { portName, portTag, printedNumber } from "@/lib/ports";
@@ -507,7 +508,7 @@ export function ApplianceDetailsPage() {
         </Section>
       </div>
 
-      <UplinksSection uplinks={uplinks} onSelectPort={open} />
+      <PublicAddressesSection uplinks={uplinks} rows={a.public_addresses} siteId={a.site_id} onSelectPort={open} />
 
       <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
         <Section title={t("common:entities.hosts")} right={toHosts.length}>
@@ -584,6 +585,7 @@ export function ApplianceDetailsPage() {
         applianceId={a.id}
         applianceName={a.name}
         applianceKind={a.kind}
+        siteId={a.site_id}
         port={portEditing}
       />
       <ConnectPortModal
@@ -695,7 +697,12 @@ export function ApplianceDetailsPage() {
         title={
           <Trans t={t} i18nKey="detail.delete.title" values={{ name: a.name }} components={{ mono: <span className="font-mono" /> }} />
         }
-        description={t("detail.delete.body")}
+        description={
+          <>
+            {t("detail.delete.body")}
+            <LinesGoNote lines={uplinks} />
+          </>
+        }
         confirmLabel={t("detail.delete.ok")}
         cancelLabel={t("common:actions.cancel")}
         variant="danger"

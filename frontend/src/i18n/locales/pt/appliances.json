@@ -254,10 +254,9 @@
       "kind": "Linha",
       "role": "Papel",
       "carrier": "Operador",
-      "address": "Endereço público",
       "download": "Download",
       "upload": "Upload",
-      "hint": "O operador, o seu endereço público fixo (um IP ou uma sub-rede) e a subscrição. O endereço público e a subscrição do site continuam a ser a sua linha principal."
+      "hint": "O provedor, seus endereços públicos e a assinatura."
     }
   },
   "form": {

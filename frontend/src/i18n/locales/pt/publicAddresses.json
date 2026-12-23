@@ -1,0 +1,76 @@
+{
+  "title": "Endereços públicos",
+  "field": {
+    "placeholder": "IP ou sub-rede",
+    "remove": "Remover {{address}}",
+    "lineHint": "Cada IP ou sub-rede que chega por esta linha, incluindo os das máquinas. Enter adiciona um.",
+    "machineHint": "Os endereços públicos que chegam a ela, além do próprio IP. Enter adiciona um.",
+    "site": "Site dos endereços públicos",
+    "siteHint": "Nenhuma rede diz em que site isso está.",
+    "takeOffTitle": "Tirar {{address}} da linha?",
+    "takeOffText": "É de {{name}}, que fica sem ele.",
+    "takeOff": "Tirar",
+    "keep": "Manter"
+  },
+  "hint": {
+    "invalid": "não é um IP nem uma sub-rede",
+    "hostBits": "{{ip}} é um endereço de {{subnet}}: digite um ou outro",
+    "listed": "já está nesta lista",
+    "onHolder": "já em {{name}}",
+    "onLine": "já na linha {{line}}",
+    "recorded": "registrado aqui, não atribuído",
+    "movesHere": "registrado no site, passa para esta linha",
+    "exists": "já registrado neste site",
+    "private": "privado: é registrado mesmo assim, marcado como privado",
+    "insideLine": "em {{subnet}}, linha {{line}}",
+    "inside": "em {{subnet}}",
+    "free": "livre: ainda não registrado"
+  },
+  "row": {
+    "unassigned": "não atribuído",
+    "vip": "VIP",
+    "private": "privado",
+    "seen": "visto pelo agente",
+    "edit": "Editar {{address}}",
+    "delete": "Excluir {{address}}",
+    "network_one": "rede · {{count}} em uso",
+    "network_other": "rede · {{count}} em uso",
+    "network_many": "rede · {{count}} em uso"
+  },
+  "line": {
+    "none": "Nenhum endereço",
+    "add": "adicionar",
+    "noLine": "Sem linha"
+  },
+  "empty": "Não registrado",
+  "detected": {
+    "age": "detectado {{ago}}, não registrado",
+    "plain": "detectado, não registrado",
+    "record": "Registrar"
+  },
+  "delete": {
+    "title": "Excluir este endereço?",
+    "holder": "{{name}} usa este endereço e fica sem esse IP público. A máquina e a interface dela não mudam.",
+    "own": "{{name}} mantém-no como IP próprio.",
+    "line": "Ele sai da linha {{line}}. A linha continua.",
+    "nobody": "Ninguém usa este endereço.",
+    "inside": "Os IPs que ele contém continuam registrados."
+  },
+  "dialog": {
+    "editTitle": "Editar endereço público",
+    "recordTitle": "Registrar endereço público",
+    "addTitle": "Adicionar endereço público",
+    "address": "Endereço (IP ou sub-rede)",
+    "line": "Chega por",
+    "noLine": "Nenhuma linha",
+    "holder": "Atribuído a",
+    "nobody": "Ninguém em particular",
+    "note": "Nota (opcional)",
+    "notePlaceholder": "por exemplo: e-mail de saída",
+    "fromAgent": "O agente saiu por esta operadora.",
+    "fromAddress": "Escolhida pelo endereço: ele está na sub-rede dela.",
+    "otherSite": "A máquina fica em {{there}}, o endereço continua sendo de {{here}}.",
+    "routers": "Sem uma máquina, ele é do roteador da linha, {{name}}.",
+    "stays": "Fica no site, não atribuído."
+  }
+}

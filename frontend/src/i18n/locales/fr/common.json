@@ -140,7 +140,8 @@
     "interface_bridge": "Pont d'interface #{{index}}",
     "overlay_route": "Route d'overlay #{{index}} ({{name}})",
     "uplink": "Ligne Internet #{{index}}",
-    "unnamed": "sans nom"
+    "unnamed": "sans nom",
+    "public_address": "Adresse publique #{{index}}"
   },
   "uplink": {
     "kind": {
@@ -160,6 +161,15 @@
     "goes_one": "Cette ligne Internet est supprimée avec :",
     "goes_many": "Ces lignes Internet sont supprimées avec :",
     "goes_other": "Ces lignes Internet sont supprimées avec :",
-    "goesUnknown": "Impossible de lire les lignes Internet associées : s'il y en a, elles sont supprimées avec."
-  }
+    "goesUnknown": "Impossible de lire les lignes Internet associées : s'il y en a, elles sont supprimées avec.",
+    "goesAddresses_one": "{{count}} adresse publique part aussi.",
+    "goesAddresses_many": "{{count}} adresses publiques partent aussi.",
+    "goesAddresses_other": "{{count}} adresses publiques partent aussi.",
+    "goesHolders": "Se retrouvent sans : {{names}}."
+  },
+  "publicAddressNotRecorded": "{{address}} n'a pas été renseigné : {{reason}}",
+  "publicWord": "public",
+  "morePublicAddresses_one": "+{{count}} autre",
+  "morePublicAddresses_many": "+{{count}} autres",
+  "morePublicAddresses_other": "+{{count}} autres"
 }

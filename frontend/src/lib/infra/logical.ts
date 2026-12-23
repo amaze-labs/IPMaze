@@ -21,8 +21,8 @@ import { uplinkCloud, uplinkDashed, wanClouds } from "@/lib/uplinks";
  *   (`routerOf`, `routing.ts`); a network it can't tell is in a card of its
  *   own, "router not recorded";
  * - the Internet sits above the routers when the site records a public
- *   address (`current_public_ip`, else `public_subnet`), joined to the
- *   routers with a WAN port (else the first one);
+ *   address (its main one, #610), joined to the routers with a WAN port
+ *   (else the first one);
  * - the switches and APs cabled to a router (recorded appliance links,
  *   same site) hang below it as a tree, each drawn once; a router host's
  *   are the ones its node's cables reach, and one already drawn is joined
@@ -335,7 +335,7 @@ function drawSite(d: Drawing, m: InfraModel, s: SiteModel, cloudY: number, meshe
       if (same) same.to.push(h.id);
       else lines.push({ uplink, to: [h.id] });
     }
-  const pub = s.site.current_public_ip || s.site.public_subnet;
+  const pub = s.publicAddress;
   if (lines.length) {
     // the clouds side by side over the routers they serve: a pair's lines
     // are over the middle of the pair, whoever records them

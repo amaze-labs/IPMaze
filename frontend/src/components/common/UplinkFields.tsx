@@ -1,6 +1,8 @@
+import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 
 import { UPLINK_KINDS, UPLINK_ROLES, type UplinkKind, type UplinkRole } from "@/api/schemas";
+import { PublicAddressesField, type PublicAddressesHandle } from "@/components/common/PublicAddressesField";
 import { ModalSection } from "@/components/ui/Modal";
 import { SelectInput, SelectItem, TextInput, ToggleSwitch, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import type { UplinkDraft } from "@/lib/uplinks";
@@ -15,11 +17,20 @@ export function UplinkFields({
   onChange,
   none,
   isDisabled = false,
+  siteId,
+  uplinkId,
+  addressesRef,
 }: {
   value: UplinkDraft;
   onChange: (next: UplinkDraft) => void;
   none: string;
   isDisabled?: boolean;
+  /** The router's site: what the addresses are checked against. */
+  siteId: string | null | undefined;
+  /** The line as recorded; none yet on a new one. */
+  uplinkId?: string | null;
+  /** The form's Save asks the field for what is still typed. */
+  addressesRef?: Ref<PublicAddressesHandle>;
 }) {
   const { t } = useTranslation(["appliances", "common"]);
   const set = (patch: Partial<UplinkDraft>) => onChange({ ...value, ...patch });
@@ -77,20 +88,6 @@ export function UplinkFields({
               />
             </div>
             <div>
-              <label htmlFor="up-address" className={fieldLabel}>
-                {t("portForm.uplink.address")} {optional}
-              </label>
-              <TextInput
-                id="up-address"
-                aria-label={t("portForm.uplink.address")}
-                value={value.address}
-                onChange={(e) => set({ address: e.target.value })}
-                maxLength={49}
-                inputClassName="font-mono"
-                placeholder="203.0.113.8"
-              />
-            </div>
-            <div>
               <label htmlFor="up-down" className={fieldLabel}>
                 {t("portForm.uplink.download")} {unit}
               </label>
@@ -119,6 +116,15 @@ export function UplinkFields({
               />
             </div>
           </div>
+          <PublicAddressesField
+            ref={addressesRef}
+            on="line"
+            value={value.addresses}
+            onChange={(addresses) => set({ addresses })}
+            siteId={siteId}
+            self={{ uplinkId }}
+            isDisabled={isDisabled}
+          />
           <p className="text-[11px] text-default-500 pl-1">{t("portForm.uplink.hint")}</p>
         </div>
       )}

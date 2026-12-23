@@ -21,7 +21,8 @@
     "vip": "VIP",
     "appliance": "Appliance",
     "reservation": "Reservation",
-    "member": "Mesh member"
+    "member": "Mesh member",
+    "publicAddress": "Public address"
   },
   "page": {
     "loadError": "Couldn't load networks",
@@ -77,7 +78,8 @@
     "gateway": "the gateway",
     "inPool": "inside the DHCP pool ({{start}} – {{end}}): the DHCP server may lease it",
     "free": "free",
-    "usedByMember": "used by mesh member {{name}}"
+    "usedByMember": "used by mesh member {{name}}",
+    "publicAddress": "recorded as a public address of this site: what takes it gets it"
   },
   "detail": {
     "select": "Select a network",
@@ -148,7 +150,8 @@
       "free": "free — nobody owns this address",
       "openHost": "Open host",
       "openVip": "Open VIP",
-      "openAppliances": "Open appliances"
+      "openAppliances": "Open appliances",
+      "openSite": "Open site"
     }
   },
   "table": {

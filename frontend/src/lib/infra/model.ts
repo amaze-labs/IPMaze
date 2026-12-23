@@ -1,4 +1,4 @@
-import type { ApplianceOverview, HostOverview, MeshEntry, MeshRouter, Network, OverviewPort, Site, SiteMesh, SiteVpn, Vip, Wifi } from "@/api/schemas";
+import type { ApplianceOverview, HostOverview, MeshEntry, MeshRouter, Network, OverviewPort, Site, SiteMesh, SiteOverview, SiteVpn, Vip, Wifi } from "@/api/schemas";
 import { currentNodeId } from "@/lib/hostTree";
 
 /**
@@ -46,6 +46,8 @@ export interface WifiClient {
 
 export interface SiteModel {
   site: Site;
+  /** The site's main public address (#610), as the API picked it. */
+  publicAddress: string | null;
   appliances: ApplianceOverview[];
   networks: Network[];
   hosts: HostOverview[];
@@ -75,7 +77,7 @@ export interface InfraModel {
   /** Hosts with the role `router` (#598), by name, and the VIPs a pair of
    *  them holds a gateway with: who routes what is `routing.ts`. */
   routerHosts: HostOverview[];
-  vips: Pick<Vip, "ip" | "network_id" | "cluster_id">[];
+  vips: Pick<Vip, "id" | "ip" | "network_id" | "cluster_id" | "public_addresses">[];
 }
 
 export interface InfraMesh {
@@ -112,6 +114,8 @@ export function buildInfraModel(input: {
   vpns: SiteVpn[];
   /** The site overview's `meshes`, every site's rows. */
   meshes?: SiteMesh[];
+  /** The site overview's rows: each site's main public address (#610). */
+  overviews?: Pick<SiteOverview, "site_id" | "main_public_address">[];
   wifis: Pick<Wifi, "id" | "ssid">[];
   vips: InfraModel["vips"];
 }): InfraModel {
@@ -151,6 +155,7 @@ export function buildInfraModel(input: {
     }
   }
 
+  const mainAddress = new Map(input.overviews?.map((o) => [o.site_id, o.main_public_address]));
   const sites = [...input.sites].sort(byName).map((site): SiteModel => {
     const appliances = input.appliances.filter((a) => a.site_id === site.id).sort(byName);
     const ids = new Set(appliances.map((a) => a.id));
@@ -178,6 +183,7 @@ export function buildInfraModel(input: {
     );
     return {
       site,
+      publicAddress: mainAddress.get(site.id) ?? null,
       appliances,
       networks: input.networks.filter((n) => n.site_id === site.id).sort((x, y) => (x.vlan ?? 0) - (y.vlan ?? 0) || x.subnet.localeCompare(y.subnet, undefined, { numeric: true })),
       hosts,

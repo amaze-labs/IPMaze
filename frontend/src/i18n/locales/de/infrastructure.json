@@ -218,7 +218,8 @@
       "AP": "AP",
       "VIP": "VIP",
       "VM": "VM",
-      "RES": "RES"
+      "RES": "RES",
+      "PUB": "PUB"
     },
     "legend": {
       "GW": "Gateway",
@@ -227,7 +228,8 @@
       "AP": "Access Point",
       "VIP": "Floating",
       "VM": "virtuelle Maschine",
-      "RES": "reserviert"
+      "RES": "reserviert",
+      "PUB": "öffentliche Adresse"
     },
     "strip": {
       "routers_one": "Router",
@@ -259,7 +261,8 @@
       "aNode": "einem Knoten",
       "anyOf_one": "einer von {{count}} Knoten",
       "anyOf_other": "einer von {{count}} Knoten",
-      "wifi": "WLAN {{conn}}"
+      "wifi": "WLAN {{conn}}",
+      "publicAddress": "öffentliche Adresse"
     },
     "onDhcp": "Per DHCP · {{n}}"
   },

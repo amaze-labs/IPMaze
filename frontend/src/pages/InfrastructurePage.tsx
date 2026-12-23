@@ -144,6 +144,7 @@ export function InfrastructurePage() {
             appliances: appliancesQ.data,
             vpns: vpnsQ.data,
             meshes: overviewQ.data.flatMap((o) => o.meshes),
+            overviews: overviewQ.data,
             wifis: wifisQ.data,
             vips: vipsQ.data,
           })

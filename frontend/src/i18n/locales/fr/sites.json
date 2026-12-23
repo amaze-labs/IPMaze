@@ -38,11 +38,6 @@
   "card": {
     "subscription": "abonnement {{down}}↓ / {{up}}↑",
     "linkTitle": "Dernier speedtest vs abonnement, {{unit}}",
-    "public": {
-      "subscribed": "abonnement",
-      "reported": "signalée",
-      "reportedAge": "signalée · {{age}}"
-    },
     "space": {
       "noNetworks": "Aucun réseau",
       "title": "{{used}} utilisées, {{free}} libres sur {{usable}} utilisables dans {{networks}}",
@@ -104,8 +99,6 @@
     "downloadAria": "Download Mbit/s",
     "upload": "Upload (Mbit/s)",
     "uploadAria": "Upload Mbit/s",
-    "publicSubnet": "Sous-réseau public (CIDR)",
-    "publicSubnetAria": "Sous-réseau public",
     "saveChanges": "Enregistrer les modifications",
     "create": "Créer le site",
     "look": {
@@ -164,7 +157,11 @@
   },
   "header": {
     "latestAt": "Dernier speedtest : {{date}}",
-    "latestAtStale": "Dernier speedtest : {{date}} — plus de 2 h, et un agent est attendu ici"
+    "latestAtStale": "Dernier speedtest : {{date}} — plus de 2 h, et un agent est attendu ici",
+    "detected": "détectée",
+    "morePublic_one": "{{count}} autre adresse publique",
+    "morePublic_other": "{{count}} autres adresses publiques",
+    "morePublic_many": "{{count}} autres adresses publiques"
   },
   "copyKinds": {
     "coordinates": "coordonnées",
@@ -175,8 +172,6 @@
     "noSubscription": "aucun abonnement enregistré",
     "pctOf": "{{pct}} % de {{subscribed}}",
     "add": "ajouter",
-    "subscribedSeen": "abonnement · {{ip}} vue",
-    "subscribedSeenAge": "abonnement · {{ip}} vue {{age}}",
     "subscription": "Abonnement",
     "subscriptionSub": "abonnement download / upload, {{unit}}",
     "measuredAgo": "mesuré {{age}}",
@@ -333,7 +328,11 @@
     "delete": {
       "title": "Supprimer {{name}} ?",
       "description": "Ses réseaux, équipements et VPN inter-sites disparaissent avec lui, ainsi que chaque interface sur ces réseaux. Les hôtes restent, sans ces adresses. C'est irréversible.",
-      "confirm": "Supprimer le site"
+      "confirm": "Supprimer le site",
+      "addresses_one": "{{count}} adresse publique disparaît avec lui.",
+      "addresses_other": "{{count}} adresses publiques disparaissent avec lui.",
+      "addresses_many": "{{count}} adresses publiques disparaissent avec lui.",
+      "holders": "Utilisées par {{names}}."
     }
   },
   "mesh": {
@@ -406,8 +405,6 @@
     }
   },
   "uplinks": {
-    "title": "Lignes Internet",
-    "reported": "vue par l'agent",
     "sharedWith": "partagée avec {{hosts}}"
   },
   "cloud": {

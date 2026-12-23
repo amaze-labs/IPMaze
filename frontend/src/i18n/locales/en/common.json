@@ -131,7 +131,8 @@
     "interface_bridge": "Interface bridge #{{index}}",
     "overlay_route": "Overlay route #{{index}} ({{name}})",
     "uplink": "Uplink #{{index}}",
-    "unnamed": "unnamed"
+    "unnamed": "unnamed",
+    "public_address": "Public address #{{index}}"
   },
   "uplink": {
     "kind": {
@@ -150,6 +151,13 @@
     },
     "goes_one": "This Internet line goes with it:",
     "goes_other": "These Internet lines go with it:",
-    "goesUnknown": "The Internet lines on it couldn't be read: any there is goes with it."
-  }
+    "goesUnknown": "The Internet lines on it couldn't be read: any there is goes with it.",
+    "goesAddresses_one": "{{count}} public address goes with it.",
+    "goesAddresses_other": "{{count}} public addresses go with it.",
+    "goesHolders": "Left without one: {{names}}."
+  },
+  "publicAddressNotRecorded": "{{address}} was not recorded: {{reason}}",
+  "publicWord": "public",
+  "morePublicAddresses_one": "+{{count}} more",
+  "morePublicAddresses_other": "+{{count}} more"
 }

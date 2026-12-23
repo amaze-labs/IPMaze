@@ -38,11 +38,6 @@
   "card": {
     "subscription": "contratado {{down}}↓ / {{up}}↑",
     "linkTitle": "Último speedtest frente a lo contratado, {{unit}}",
-    "public": {
-      "subscribed": "contratado",
-      "reported": "reportado",
-      "reportedAge": "reportado · {{age}}"
-    },
     "space": {
       "noNetworks": "No hay redes",
       "title": "{{used}} usadas, {{free}} libres de {{usable}} utilizables en {{networks}}",
@@ -104,8 +99,6 @@
     "downloadAria": "Bajada Mbps",
     "upload": "Subida (Mbps)",
     "uploadAria": "Subida Mbps",
-    "publicSubnet": "Subred pública (CIDR)",
-    "publicSubnetAria": "Subred pública",
     "saveChanges": "Guardar cambios",
     "create": "Crear sitio",
     "look": {
@@ -164,7 +157,11 @@
   },
   "header": {
     "latestAt": "Último speedtest: {{date}}",
-    "latestAtStale": "Último speedtest: {{date}} — de hace más de 2 h, y se espera un agente aquí"
+    "latestAtStale": "Último speedtest: {{date}} — de hace más de 2 h, y se espera un agente aquí",
+    "detected": "detectada",
+    "morePublic_one": "{{count}} dirección pública más",
+    "morePublic_other": "{{count}} direcciones públicas más",
+    "morePublic_many": "{{count}} direcciones públicas más"
   },
   "copyKinds": {
     "coordinates": "coordenadas",
@@ -175,8 +172,6 @@
     "noSubscription": "ningún contrato registrado",
     "pctOf": "{{pct}}% de {{subscribed}}",
     "add": "añadir",
-    "subscribedSeen": "contratado · {{ip}} visto",
-    "subscribedSeenAge": "contratado · {{ip}} visto {{age}}",
     "subscription": "Contrato",
     "subscriptionSub": "bajada / subida contratadas, {{unit}}",
     "measuredAgo": "medido {{age}}",
@@ -333,7 +328,11 @@
     "delete": {
       "title": "¿Eliminar {{name}}?",
       "description": "Sus redes, equipos y VPN entre sitios se van con él, y también todas las interfaces de esas redes. Los hosts se quedan, sin esas direcciones. No se puede deshacer.",
-      "confirm": "Eliminar sitio"
+      "confirm": "Eliminar sitio",
+      "addresses_one": "Con él desaparece {{count}} dirección pública.",
+      "addresses_other": "Con él desaparecen {{count}} direcciones públicas.",
+      "addresses_many": "Con él desaparecen {{count}} direcciones públicas.",
+      "holders": "En uso en {{names}}."
     }
   },
   "mesh": {
@@ -406,8 +405,6 @@
     }
   },
   "uplinks": {
-    "title": "Líneas de Internet",
-    "reported": "vista por el agente",
     "sharedWith": "compartida con {{hosts}}"
   },
   "cloud": {

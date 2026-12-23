@@ -21,7 +21,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Section } from "@/components/common/Section";
 import { Timestamps } from "@/components/common/Timestamps";
 import { LinesGoNote } from "@/components/common/LinesGoNote";
-import { UplinksSection } from "@/components/common/UplinksSection";
+import { PublicAddressesSection } from "@/components/common/PublicAddressesSection";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
 import { HostInterfacesTable } from "@/components/hosts/parts/HostInterfacesTable";
 import { HostDetailHeader } from "@/components/hosts/detail/HostDetailHeader";
@@ -282,6 +282,13 @@ export function HostDetailsPage() {
 
   const siteLabel = row.site_id ? siteName(row.site_id) : undefined;
 
+  // A pair shares a line (#597): only the host that recorded it lists all of
+  // its addresses, in order.
+  const lines = hostUplinks(row, rows);
+  const publicRows = lines.flatMap(
+    (l) => rows.find((h) => h.id === l.host_id)?.public_addresses.filter((a) => a.listed_uplink_id === l.id) ?? [],
+  );
+
   return (
     <div className="animate-fade-in @container pb-12">
       <HostDetailHeader
@@ -304,7 +311,12 @@ export function HostDetailsPage() {
 
       <HostAnswer row={row} hostsById={hostsById} peersKnown={peersKnown} />
 
-      <UplinksSection uplinks={hostUplinks(row, rows)} hostId={row.id} />
+      <PublicAddressesSection
+        uplinks={lines}
+        rows={publicRows}
+        siteId={row.site_id}
+        hostId={row.id}
+      />
 
       <PrintLabelModal
         target={

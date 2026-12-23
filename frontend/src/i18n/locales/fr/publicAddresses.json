@@ -1,0 +1,76 @@
+{
+  "title": "Adresses publiques",
+  "field": {
+    "placeholder": "IP ou sous-réseau",
+    "remove": "Retirer {{address}}",
+    "lineHint": "Chaque IP ou sous-réseau qui arrive par cette ligne, ceux des machines compris. Entrée en ajoute une.",
+    "machineHint": "Les adresses publiques qui y mènent, en plus de sa propre IP. Entrée en ajoute une.",
+    "site": "Site des adresses publiques",
+    "siteHint": "Aucun réseau ne dit sur quel site ça se trouve.",
+    "takeOffTitle": "Retirer {{address}} de la ligne ?",
+    "takeOffText": "{{name}} l'utilise et ne l'aura plus.",
+    "takeOff": "Retirer",
+    "keep": "Garder"
+  },
+  "hint": {
+    "invalid": "ni une IP ni un sous-réseau",
+    "hostBits": "{{ip}} est une adresse de {{subnet}} : saisis l'une ou l'autre",
+    "listed": "déjà dans cette liste",
+    "onHolder": "déjà sur {{name}}",
+    "onLine": "déjà sur la ligne {{line}}",
+    "recorded": "renseignée ici, non attribuée",
+    "movesHere": "renseignée sur le site, passe à cette ligne",
+    "exists": "déjà renseignée sur ce site",
+    "private": "privée : renseignée quand même, marquée comme privée",
+    "insideLine": "dans {{subnet}}, ligne {{line}}",
+    "inside": "dans {{subnet}}",
+    "free": "libre : pas encore renseignée"
+  },
+  "row": {
+    "unassigned": "non attribuée",
+    "vip": "VIP",
+    "private": "privée",
+    "seen": "vue par l'agent",
+    "edit": "Modifier {{address}}",
+    "delete": "Supprimer {{address}}",
+    "network_one": "réseau · {{count}} utilisée",
+    "network_other": "réseau · {{count}} utilisées",
+    "network_many": "réseau · {{count}} utilisées"
+  },
+  "line": {
+    "none": "Aucune adresse",
+    "add": "ajouter",
+    "noLine": "Sans ligne"
+  },
+  "empty": "Non renseigné",
+  "detected": {
+    "age": "détectée {{ago}}, non renseignée",
+    "plain": "détectée, non renseignée",
+    "record": "Renseigner"
+  },
+  "delete": {
+    "title": "Supprimer cette adresse ?",
+    "holder": "{{name}} l'utilise et reste sans cette IP publique. La machine et son interface ne changent pas.",
+    "own": "{{name}} la garde comme sa propre IP.",
+    "line": "Elle est retirée de la ligne {{line}}. La ligne reste.",
+    "nobody": "Personne ne l'utilise.",
+    "inside": "Les IP qu'elle contient restent renseignées."
+  },
+  "dialog": {
+    "editTitle": "Modifier l'adresse publique",
+    "recordTitle": "Renseigner une adresse publique",
+    "addTitle": "Ajouter une adresse publique",
+    "address": "Adresse (IP ou sous-réseau)",
+    "line": "Arrive par",
+    "noLine": "Aucune ligne",
+    "holder": "Attribuée à",
+    "nobody": "Personne en particulier",
+    "note": "Note (facultative)",
+    "notePlaceholder": "par exemple : courrier sortant",
+    "fromAgent": "L'agent est sorti par cet opérateur.",
+    "fromAddress": "Choisie d'après l'adresse : elle est dans son sous-réseau.",
+    "otherSite": "La machine est à {{there}}, l'adresse reste à {{here}}.",
+    "routers": "Sans machine, elle est au routeur de la ligne, {{name}}.",
+    "stays": "Reste au site, non attribuée."
+  }
+}

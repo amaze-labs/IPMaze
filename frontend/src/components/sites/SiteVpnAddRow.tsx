@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Site } from "@/api/schemas";
 import { createSiteVpn } from "@/api/endpoints/siteVpns";
-import { SITES_OVERVIEW_KEY, listSites } from "@/api/endpoints/sites";
+import { SITES_OVERVIEW_KEY, listSites, listSitesOverview } from "@/api/endpoints/sites";
 import { useTenant } from "@/auth/TenantContext";
 import { sitePosition } from "@/lib/siteFormat";
 import { cn } from "@/lib/utils";
@@ -33,8 +33,8 @@ export function invalidateSiteVpns(queryClient: QueryClient) {
 const compactInputClass =
   "sm:!min-h-0 sm:h-7 sm:px-1.5 sm:py-0 sm:rounded-medium sm:!border-0 sm:!bg-transparent sm:!shadow-none sm:hover:!bg-foreground/[0.04] sm:focus:!bg-foreground/[0.05] sm:!text-xs placeholder:text-default-500";
 
-const siteSub = (s: Site) => {
-  if (s.public_subnet) return s.public_subnet;
+const siteSub = (s: Site, address: string | null | undefined) => {
+  if (address) return address;
   const p = sitePosition(s);
   return p ? `${p.lat.toFixed(2)}, ${p.lon.toFixed(2)}` : undefined;
 };
@@ -56,6 +56,8 @@ export function SiteVpnAddRow({ siteId }: { siteId: string }) {
     queryFn: listSites,
   });
   const sites = sitesQuery.data ?? [];
+  const overviews = useQuery({ queryKey: SITES_OVERVIEW_KEY, queryFn: listSitesOverview }).data;
+  const addressOf = (id: string) => overviews?.find((o) => o.site_id === id)?.main_public_address;
 
   const otherSites = useMemo(
     () => sites.filter((s) => s.id !== siteId),
@@ -132,7 +134,7 @@ export function SiteVpnAddRow({ siteId }: { siteId: string }) {
               items={otherSites}
               getKey={(s) => s.id}
               getLabel={(s) => s.name}
-              getDescription={siteSub}
+              getDescription={(s) => siteSub(s, addressOf(s.id))}
               selectedKey={draftPeerId || null}
               onSelectionChange={(key) => setDraftPeerId(key ?? "")}
               className="min-w-0 sm:w-auto sm:flex-1"

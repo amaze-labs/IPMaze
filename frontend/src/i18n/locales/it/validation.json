@@ -20,7 +20,6 @@
   "securityNeeded": "Scegli un tipo di sicurezza se imposti una password",
   "networkRequired": "La rete è obbligatoria",
   "cidr": "Deve essere un CIDR valido (es. 192.168.1.0/24)",
-  "publicCidr": "Deve essere un CIDR (es. 198.51.100.0/29)",
   "longitudeNumber": "La longitudine deve essere un numero",
   "latitudeNumber": "La latitudine deve essere un numero",
   "latitudeMissing": "Imposta anche la latitudine, oppure svuota la longitudine",

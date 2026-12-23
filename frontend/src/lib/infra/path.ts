@@ -1,4 +1,5 @@
 import type { ApplianceOverview, HostOverview, HostOverviewInterface, Network, OverviewPort, Uplink } from "@/api/schemas";
+import { publicAddressesText } from "@/lib/publicAddresses";
 import i18n from "@/i18n";
 import { applianceKindLabel, cableColor, COL, Drawing, hostKindLabel, textW, vlanColor } from "@/lib/infra/draw";
 import type { HostCable, InfraModel, SiteModel } from "@/lib/infra/model";
@@ -370,7 +371,7 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
   // A router's line often has no address of its own on the interface: then
   // the line's public one, else the first the router holds.
   const own = isRouter && !addr?.ip && addr?.addressing !== "dhcp" ? h.interfaces.find((i) => i.ip) : undefined;
-  const shown = isRouter && !addr?.ip ? ownLines[0]?.uplink.public_address ?? (own && `${own.ip}/${own.network?.subnet.split("/")[1] ?? ""}`) : undefined;
+  const shown = isRouter && !addr?.ip ? publicAddressesText(ownLines[0]?.uplink.public_addresses ?? []) ?? (own && `${own.ip}/${own.network?.subnet.split("/")[1] ?? ""}`) : undefined;
   const answer: PathAnswer = {
     host: h,
     node,

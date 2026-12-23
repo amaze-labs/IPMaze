@@ -1,4 +1,5 @@
 import type { HostOverview, Network, NetworkAddress, Wifi } from "@/api/schemas";
+import { extraPublicAddresses, isUnassignedPublic, publicAddressesText } from "@/lib/publicAddresses";
 import i18n, { locale } from "@/i18n";
 import { currentNodeId } from "@/lib/hostTree";
 import { ROLE_META } from "@/lib/hostRoles";
@@ -61,7 +62,7 @@ const FIRST_H = BODY_H - MM.strip - MM.stripGap;
 /** JetBrains Mono advances 0.6 em; a few characters of margin on top. */
 const DHCP_CHARS = Math.floor((COL_W - 3.6) / (MM.dhcpFont * 0.6)) - 3;
 
-export type Tag = "GW" | "RTR" | "SW" | "AP" | "VIP" | "VM" | "RES";
+export type Tag = "GW" | "RTR" | "SW" | "AP" | "VIP" | "VM" | "RES" | "PUB";
 
 export interface SheetRow {
   ip: string;
@@ -70,6 +71,8 @@ export interface SheetRow {
   iface: string | null;
   tag: Tag | null;
   gateway: boolean;
+  /** A machine's public address next to this one (#610), before the note. */
+  publicAddress: string;
   note: string;
   mac: string | null;
 }
@@ -121,6 +124,17 @@ export interface SiteSheet {
 
 const APPLIANCE_TAG = { router: "RTR", switch: "SW", ap: "AP" } as const;
 
+/** A machine's public addresses next to the row's own (#610). No word before
+ *  them: the note column has room for the address alone. */
+function publicNote(a: NetworkAddress, host: HostOverview | undefined, m: InfraModel): string {
+  const own =
+    a.kind === "vip"
+      ? m.vips.find((v) => v.id === a.vip_id)?.public_addresses
+      : host?.interfaces.find((i) => i.ip === a.ip)?.public_addresses;
+  const address = publicAddressesText(extraPublicAddresses(a.ip, own ?? []));
+  return address ?? "";
+}
+
 function note(a: NetworkAddress, host: HostOverview | undefined, m: InfraModel): string {
   if (a.kind === "host" && host) {
     if (host.kind === "virtual") {
@@ -149,8 +163,11 @@ function sheetRows(addresses: NetworkAddress[], m: InfraModel, o: SheetOptions):
     if (!a.gateway && a.kind === "vip" && !o.vips) continue;
     const host = a.host_id ? m.hostById.get(a.host_id) : undefined;
     const app = a.appliance_id ? m.applianceById.get(a.appliance_id) : undefined;
-    const tag: Tag | null =
-      a.kind === "vip"
+    // Recorded, on nobody: the API lists it as a reservation (#610).
+    const unassigned = isUnassignedPublic(a);
+    const tag: Tag | null = unassigned
+      ? "PUB"
+      : a.kind === "vip"
         ? "VIP"
         : a.kind === "appliance"
           ? app
@@ -168,12 +185,15 @@ function sheetRows(addresses: NetworkAddress[], m: InfraModel, o: SheetOptions):
       name:
         a.kind === "gateway"
           ? i18n.t("infrastructure:sheet.rows.gateway")
-          : a.kind === "reservation"
-            ? i18n.t("infrastructure:sheet.rows.reserved")
-            : (a.hostname ?? ""),
+          : unassigned
+            ? i18n.t("infrastructure:sheet.rows.publicAddress")
+            : a.kind === "reservation"
+              ? i18n.t("infrastructure:sheet.rows.reserved")
+              : (a.hostname ?? ""),
       iface: host && host.interfaces.filter((i) => i.ip).length > 1 ? a.interface : null,
       tag,
       gateway: a.gateway,
+      publicAddress: publicNote(a, host, m),
       note: a.kind === "reservation" ? (a.label ?? "") : note(a, host, m),
       mac: a.mac,
     });
@@ -194,11 +214,11 @@ function dhcpClients(network: Network, m: InfraModel, o: SheetOptions): string[]
 
 function wayOut(s: SiteModel, m: InfraModel, nets: SheetNetwork[], wifis: Map<string, Wifi>): WayOut {
   const site = s.site;
-  const address = site.current_public_ip ?? site.public_subnet ?? null;
+  const address = s.publicAddress;
   const sub = site.download_mbps || site.upload_mbps ? i18n.t("infrastructure:sheet.strip.speed", { down: site.download_mbps?.toLocaleString(locale()) ?? "–", up: site.upload_mbps?.toLocaleString(locale()) ?? "–" }) : null;
   // A DNS server is named by whoever owns its address on this site's networks.
   const owner = new Map<string, string>();
-  for (const n of nets) for (const r of n.rows) if (r.name && r.tag !== "RES" && !owner.has(r.ip)) owner.set(r.ip, r.name);
+  for (const n of nets) for (const r of n.rows) if (r.name && r.tag !== "RES" && r.tag !== "PUB" && !owner.has(r.ip)) owner.set(r.ip, r.name);
   const dns = [...new Set(nets.flatMap((n) => n.network.dhcp_dns ?? []))];
   const routerHosts = siteRouterHosts(m, s);
   const lines = [
@@ -214,7 +234,7 @@ function wayOut(s: SiteModel, m: InfraModel, nets: SheetNetwork[], wifis: Map<st
     internet: address ? { address, line: [site.latest_speedtest?.isp, sub].filter(Boolean).join(" · ") } : null,
     uplinks: [...new Map(lines.map((u) => [u.id, u])).values()]
       .sort(byUplinkRole)
-      .map((u) => ({ title: uplinkCloud(u).title, address: u.public_address, line: [u.carrier, uplinkSpeed(u)].filter(Boolean).join(" · ") })),
+      .map((u) => ({ title: uplinkCloud(u).title, address: publicAddressesText(u.public_addresses), line: [u.carrier, uplinkSpeed(u)].filter(Boolean).join(" · ") })),
     routers: [
       ...s.appliances.filter((a) => a.kind === "router" && a.management_ip).map((a) => ({ address: a.management_ip!, name: a.name })),
       ...routerHosts.flatMap((h) => {

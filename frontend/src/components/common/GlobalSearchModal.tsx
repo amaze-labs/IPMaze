@@ -17,7 +17,7 @@ import {
 import { Trans, useTranslation } from "react-i18next";
 
 import i18n from "@/i18n";
-import { listSites } from "@/api/endpoints/sites";
+import { listSites, listSitesOverview, SITES_OVERVIEW_KEY } from "@/api/endpoints/sites";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import { listAppliances } from "@/api/endpoints/appliances";
@@ -31,7 +31,8 @@ import { Modal } from "@/components/ui/Modal";
 import { cn } from "@/lib/utils";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
 import { normalizeMac } from "@/lib/hostSearch";
-import { findSiteForIp } from "@/lib/siteSearch";
+import { findPublicAddress, findSiteForIp } from "@/lib/siteSearch";
+import { uplinkKind } from "@/lib/uplinks";
 import { siteLabel } from "@/lib/siteEmoji";
 
 /**
@@ -47,7 +48,8 @@ import { siteLabel } from "@/lib/siteEmoji";
  * The ONE search of the app (#206): the pages have no field of their own.
  * The current page's group comes first (`groupOrder`), and an address
  * finds the network holding it and the site owning it — the lookups the
- * Networks and Sites fields used to do.
+ * Networks and Sites fields used to do. A public address (#610) opens the
+ * machine that has it, else its site.
  */
 
 interface GlobalSearchModalProps {
@@ -157,6 +159,12 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     queryFn: listNetworks,
     enabled: isOpen,
   });
+  // Where the public addresses are (#610).
+  const overviewsQuery = useQuery({
+    queryKey: SITES_OVERVIEW_KEY,
+    queryFn: listSitesOverview,
+    enabled: isOpen,
+  });
   // The overview, not /api/hosts: it carries the interfaces (so a host
   // is found by IP) and it is the Hosts page's cache.
   const hostsQuery = useQuery({
@@ -222,37 +230,69 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     };
 
     // An address: the network holding it, and the site that owns it
-    // (network first, then its public subnet or reported public IP).
+    // (network first, then its public addresses).
     const ip = looksLikeIp(query.trim()) ? query.trim() : null;
-    const owner = ip ? findSiteForIp(ip, sitesQuery.data ?? [], networksQuery.data ?? []) : null;
-    if (owner) {
+    const overviews = overviewsQuery.data ?? [];
+    const sites = sitesQuery.data ?? [];
+    const overviewBySite = new Map(overviews.map((o) => [o.site_id, o]));
+
+    // A public address a machine has opens that machine.
+    const found = ip ? findPublicAddress(ip, overviews) : null;
+    const holder = found?.row?.holder ?? null;
+    if (holder) {
+      const site = sites.find((x) => x.id === (holder.site_id ?? found!.siteId));
+      const kind = holder.kind === "vip" ? "vip" : "host";
+      const id = holder.kind === "vip" ? holder.id : holder.host_id!;
+      out[kind].push({
+        kind,
+        id,
+        primary: holder.name,
+        mono: true,
+        secondary: <Trans t={t} i18nKey="search.publicOf" values={{ ip, site: site?.name }} components={MONO} />,
+        to: `/${kind}s/${id}`,
+      });
+    }
+
+    const owner = ip ? findSiteForIp(ip, sites, networksQuery.data ?? [], overviews) : null;
+    // With a machine to open, the site is not a hit for its public address.
+    const siteHit = owner && !(owner.public && holder) ? owner : null;
+    if (siteHit) {
+      const row = siteHit.public?.row;
+      const line = row && overviewBySite.get(siteHit.site.id)?.uplinks.find((u) => u.id === row.listed_uplink_id);
       out.site.push({
         kind: "site",
-        id: owner.site.id,
-        primary: siteLabel(owner.site),
+        id: siteHit.site.id,
+        primary: siteLabel(siteHit.site),
         mono: false,
-        secondary: owner.network ? (
-          <Trans t={t} i18nKey="search.ownsIn" values={{ ip, subnet: owner.network.subnet }} components={MONO} />
+        secondary: siteHit.network ? (
+          <Trans t={t} i18nKey="search.ownsIn" values={{ ip, subnet: siteHit.network.subnet }} components={MONO} />
         ) : (
           <Trans
             t={t}
-            i18nKey={owner.public.source === "subscribed" ? "search.ownsPublicSubnet" : "search.ownsPublicIp"}
-            values={{ ip }}
+            i18nKey={line ? "search.publicLine" : row ? "search.publicFree" : "search.publicSeen"}
+            values={{ ip, line: line ? (line.carrier ?? uplinkKind(line)) : "" }}
             components={MONO}
           />
         ),
-        to: `/sites/${owner.site.id}`,
+        to: `/sites/${siteHit.site.id}`,
       });
     }
-    for (const s of sitesQuery.data ?? []) {
-      if (s.id === owner?.site.id) continue;
-      if (matches([s.name, s.description, s.public_subnet])) {
+    for (const s of sites) {
+      if (s.id === siteHit?.site.id) continue;
+      const overview = overviewBySite.get(s.id);
+      const main = overview?.main_public_address;
+      // Also by an address recorded there that nobody has (#610); one a
+      // machine has is found as that machine.
+      const free = overview?.public_addresses.find((r) => r.id && !r.holder && matches([r.address]))?.address;
+      const byMain = matches([s.name, s.description, main]);
+      if (byMain || free) {
+        const address = byMain ? main : free;
         out.site.push({
           kind: "site",
           id: s.id,
           primary: siteLabel(s),
           mono: false,
-          secondary: s.public_subnet ? <Mono>{s.public_subnet}</Mono> : s.description ?? undefined,
+          secondary: address ? <Mono>{address}</Mono> : s.description ?? undefined,
           to: `/sites/${s.id}`,
         });
       }
@@ -289,6 +329,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     // field did before #206).
     const mac = normalizeMac(query);
     for (const h of hostsQuery.data ?? []) {
+      if (out.host.some((hit) => hit.id === h.id)) continue;
       const ips = h.interfaces.flatMap((i) => (i.ip ? [i.ip] : []));
       const macHit = mac ? h.interfaces.find((i) => i.mac && normalizeMac(i.mac) === mac) : undefined;
       if (macHit || matches([h.hostname, h.description, ...ips])) {
@@ -332,6 +373,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
       }
     }
     for (const v of vipsQuery.data ?? []) {
+      if (out.vip.some((hit) => hit.id === v.id)) continue;
       if (matches([v.hostname, v.ip, v.description])) {
         out.vip.push({
           kind: "vip",
@@ -390,6 +432,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
   }, [
     query,
     sitesQuery.data,
+    overviewsQuery.data,
     networksQuery.data,
     hostsQuery.data,
     appliancesQuery.data,

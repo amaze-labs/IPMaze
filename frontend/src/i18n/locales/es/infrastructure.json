@@ -238,7 +238,8 @@
       "AP": "AP",
       "VIP": "VIP",
       "VM": "VM",
-      "RES": "RES"
+      "RES": "RES",
+      "PUB": "PUB"
     },
     "legend": {
       "GW": "puerta de enlace",
@@ -247,7 +248,8 @@
       "AP": "punto de acceso",
       "VIP": "flotante",
       "VM": "máquina virtual",
-      "RES": "reservada"
+      "RES": "reservada",
+      "PUB": "dirección pública"
     },
     "strip": {
       "routers_one": "Router",
@@ -282,7 +284,8 @@
       "anyOf_one": "cualquiera de {{count}} nodo",
       "anyOf_other": "cualquiera de {{count}} nodos",
       "anyOf_many": "cualquiera de {{count}} nodos",
-      "wifi": "Wi-Fi {{conn}}"
+      "wifi": "Wi-Fi {{conn}}",
+      "publicAddress": "dirección pública"
     },
     "onDhcp": "En DHCP · {{n}}"
   },

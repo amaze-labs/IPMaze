@@ -308,7 +308,8 @@
     "countVms_one": "VM",
     "countVms_many": "VM",
     "countVms_other": "VM",
-    "noSingleSite": "Ses réseaux ne le placent pas sur un seul site."
+    "noSingleSite": "Ses réseaux ne le placent pas sur un seul site.",
+    "publicOnly": "Adresse publique {{address}}"
   },
   "page": {
     "showAllSites": "Afficher tous les sites",

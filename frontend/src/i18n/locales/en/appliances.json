@@ -249,10 +249,9 @@
       "kind": "Line",
       "role": "Part",
       "carrier": "Carrier",
-      "address": "Public address",
       "download": "Download",
       "upload": "Upload",
-      "hint": "The provider, its fixed public address (an IP or a subnet) and the subscription. The site's own public address and subscription stay its main line."
+      "hint": "The provider, its public addresses and the subscription."
     }
   },
   "form": {

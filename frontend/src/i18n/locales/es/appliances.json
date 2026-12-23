@@ -254,10 +254,9 @@
       "kind": "Línea",
       "role": "Papel",
       "carrier": "Operador",
-      "address": "Dirección pública",
       "download": "Bajada",
       "upload": "Subida",
-      "hint": "El operador, su dirección pública fija (una IP o una subred) y la suscripción. La dirección pública y la suscripción del sitio siguen siendo su línea principal."
+      "hint": "El proveedor, sus direcciones públicas y la suscripción."
     }
   },
   "form": {

@@ -295,7 +295,8 @@
     "onWifi": "im Wi-Fi",
     "countVms_one": "VM",
     "countVms_other": "VMs",
-    "noSingleSite": "Seine Netzwerke ordnen ihn keinem einzelnen Standort zu."
+    "noSingleSite": "Seine Netzwerke ordnen ihn keinem einzelnen Standort zu.",
+    "publicOnly": "Öffentliche Adresse {{address}}"
   },
   "page": {
     "showAllSites": "Alle Standorte anzeigen",

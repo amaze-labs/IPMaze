@@ -13,6 +13,7 @@ import { listNetworkAddresses } from "@/api/endpoints/networks";
 import type { Network, NetworkAddress } from "@/api/schemas";
 import i18n from "@/i18n";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
+import { isUnassignedPublic } from "@/lib/publicAddresses";
 import { ipToInt, parseSubnet } from "@/lib/subnet";
 import { cn } from "@/lib/utils";
 
@@ -66,6 +67,10 @@ function ipHint(
     if (row.kind === "vip") return { tone: "error", text: i18n.t("networks:ipHint.usedByVip", { name: row.hostname }) };
     if (row.kind === "appliance") return { tone: "error", text: i18n.t("networks:ipHint.managementOf", { name: row.hostname }) };
     if (row.kind === "member") return { tone: "error", text: i18n.t("networks:ipHint.usedByMember", { name: row.hostname }) };
+    // A public address of the site on no machine (#610): whoever takes it gets it.
+    if (isUnassignedPublic(row)) {
+      return { tone: "muted", text: i18n.t("networks:ipHint.publicAddress") };
+    }
     // An owner taking a reservation uses it up (#246): allowed, but said.
     if (row.kind === "reservation") return { tone: "warning", text: i18n.t("networks:ipHint.reservation", { note: row.label }) };
   }

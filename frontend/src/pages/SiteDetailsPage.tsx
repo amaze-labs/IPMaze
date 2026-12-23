@@ -23,13 +23,16 @@ import { SiteFactTiles } from "@/components/sites/detail/SiteFactTiles";
 import { SiteNetworksSection } from "@/components/sites/detail/SiteNetworksSection";
 import { SiteLivesHereSection } from "@/components/sites/detail/SiteLivesHereSection";
 import { SiteLinksSection } from "@/components/sites/detail/SiteLinksSection";
-import { UplinksSection } from "@/components/common/UplinksSection";
+import { PublicAddressesSection } from "@/components/common/PublicAddressesSection";
 import { SiteBandwidthSection } from "@/components/sites/detail/SiteBandwidthSection";
 import { SiteLocationSection } from "@/components/sites/detail/SiteLocationSection";
 import { RetryNote } from "@/components/sites/detail/parts";
 import { useNow } from "@/lib/useNow";
+import { holderName } from "@/lib/publicAddressHint";
+import { invalidatePublicAddresses } from "@/lib/publicAddresses";
 import { Timestamps } from "@/components/common/Timestamps";
 import { usePageTitle } from "@/lib/pageTitle";
+import { locale } from "@/i18n";
 
 const NO_SITES: Site[] = [];
 
@@ -102,11 +105,9 @@ export function SiteDetailsPage() {
   const deleteMutation = useMutation({
     mutationFn: async () => deleteSite(siteId as string),
     onSuccess: () => {
-      // The cascade takes the site's networks and their interfaces with it.
-      queryClient.invalidateQueries({ queryKey: ["sites"] });
-      queryClient.invalidateQueries({ queryKey: ["networks"] });
-      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
-      queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      // The cascade takes the site's networks and their interfaces with it,
+      // and its public addresses.
+      invalidatePublicAddresses(queryClient);
       queryClient.invalidateQueries({ queryKey: ["wifis"] });
       queryClient.invalidateQueries({ queryKey: ["topology"] });
       navigate("/sites");
@@ -153,6 +154,16 @@ export function SiteDetailsPage() {
   }
 
   const networks = networksQuery.data ?? [];
+  // What the site takes with it (#610): its records, not its networks' subnets.
+  const recorded = overview?.public_addresses.filter((r) => r.id) ?? [];
+  const holders = [...new Set(recorded.flatMap((r) => (r.holder ? [holderName(r.holder)] : [])))];
+  const deleteText = [
+    t("detail.delete.description"),
+    recorded.length > 0 && t("detail.delete.addresses", { count: recorded.length }),
+    holders.length > 0 && t("detail.delete.holders", { names: new Intl.ListFormat(locale(), { type: "conjunction" }).format(holders) }),
+  ]
+    .filter(Boolean)
+    .join(" ");
   const openEdit = () => setEditingSite(site);
   const networksError = networksQuery.isError
     ? { what: t("detail.what.networks"), error: networksQuery.error, onRetry: () => void networksQuery.refetch() }
@@ -179,7 +190,14 @@ export function SiteDetailsPage() {
         now={now}
       />
 
-      {overview && <UplinksSection uplinks={overview.uplinks} />}
+      {overview && (
+        <PublicAddressesSection
+          uplinks={overview.uplinks}
+          rows={overview.public_addresses}
+          detected={overview.detected}
+          siteId={site.id}
+        />
+      )}
 
       <SiteNetworksSection
         siteId={site.id}
@@ -234,7 +252,7 @@ export function SiteDetailsPage() {
         onClose={() => setConfirmDeleteOpen(false)}
         onConfirm={() => deleteMutation.mutate()}
         title={t("detail.delete.title", { name: site.name })}
-        description={t("detail.delete.description")}
+        description={deleteText}
         confirmLabel={t("detail.delete.confirm")}
         cancelLabel={t("common:actions.cancel")}
         variant="danger"

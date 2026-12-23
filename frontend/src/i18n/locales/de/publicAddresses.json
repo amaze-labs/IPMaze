@@ -1,0 +1,75 @@
+{
+  "title": "Öffentliche Adressen",
+  "field": {
+    "placeholder": "IP oder Subnetz",
+    "remove": "{{address}} entfernen",
+    "lineHint": "Jede IP und jedes Subnetz, das über diese Leitung hereinkommt, auch die der Maschinen. Enter fügt eine Adresse hinzu.",
+    "machineHint": "Die öffentlichen Adressen, über die sie erreichbar ist, neben ihrer eigenen IP. Enter fügt eine Adresse hinzu.",
+    "site": "Standort der öffentlichen Adressen",
+    "siteHint": "Kein Netzwerk sagt, an welchem Standort das ist.",
+    "takeOffTitle": "{{address}} von der Leitung nehmen?",
+    "takeOffText": "{{name}} hat sie und verliert sie damit.",
+    "takeOff": "Entfernen",
+    "keep": "Behalten"
+  },
+  "hint": {
+    "invalid": "keine IP und kein Subnetz",
+    "hostBits": "{{ip}} ist eine Adresse in {{subnet}}: gib das eine oder das andere ein",
+    "listed": "schon in dieser Liste",
+    "onHolder": "schon bei {{name}}",
+    "onLine": "schon auf der Leitung {{line}}",
+    "recorded": "hier erfasst, nicht zugewiesen",
+    "movesHere": "am Standort erfasst, wechselt zu dieser Leitung",
+    "exists": "an diesem Standort schon erfasst",
+    "private": "privat: wird trotzdem erfasst, als privat markiert",
+    "insideLine": "in {{subnet}}, Leitung {{line}}",
+    "inside": "in {{subnet}}",
+    "free": "frei: noch nicht erfasst"
+  },
+  "row": {
+    "unassigned": "nicht zugewiesen",
+    "vip": "VIP",
+    "private": "privat",
+    "seen": "vom Agent gesehen",
+    "edit": "{{address}} bearbeiten",
+    "delete": "{{address}} löschen",
+    "network_one": "Netzwerk · {{count}} belegt",
+    "network_other": "Netzwerk · {{count}} belegt"
+  },
+  "line": {
+    "none": "Keine Adresse",
+    "add": "hinzufügen",
+    "noLine": "Ohne Leitung"
+  },
+  "empty": "Nicht erfasst",
+  "detected": {
+    "age": "{{ago}} erkannt, nicht erfasst",
+    "plain": "erkannt, nicht erfasst",
+    "record": "Erfassen"
+  },
+  "delete": {
+    "title": "Diese Adresse löschen?",
+    "holder": "{{name}} nutzt sie und hat diese öffentliche IP danach nicht mehr. Die Maschine und ihre Schnittstelle bleiben unverändert.",
+    "own": "{{name}} behält sie als eigene IP.",
+    "line": "Sie wird von der Leitung {{line}} entfernt. Die Leitung bleibt.",
+    "nobody": "Niemand nutzt sie.",
+    "inside": "Die IPs darin bleiben erfasst."
+  },
+  "dialog": {
+    "editTitle": "Öffentliche Adresse bearbeiten",
+    "recordTitle": "Öffentliche Adresse erfassen",
+    "addTitle": "Öffentliche Adresse hinzufügen",
+    "address": "Adresse (IP oder Subnetz)",
+    "line": "Kommt über",
+    "noLine": "Keine Leitung",
+    "holder": "Zugewiesen an",
+    "nobody": "Niemand Bestimmtes",
+    "note": "Notiz (optional)",
+    "notePlaceholder": "zum Beispiel: ausgehende E-Mail",
+    "fromAgent": "Der Agent ging über diesen Anbieter hinaus.",
+    "fromAddress": "Anhand der Adresse gewählt: sie liegt im Subnetz der Leitung.",
+    "otherSite": "Die Maschine steht in {{there}}, die Adresse bleibt bei {{here}}.",
+    "routers": "Ohne Maschine gehört sie dem Router der Leitung, {{name}}.",
+    "stays": "Bleibt beim Standort, nicht zugewiesen."
+  }
+}
