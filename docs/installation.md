@@ -176,8 +176,9 @@ What IPMaze already does, and what is left to you.
   (past that no new link is issued, so the last one mailed stays valid),
   an invitation at 3 an hour from one workspace to one address, 10 an hour
   to one address from all workspaces, 20 an hour per inviter, a link that
-  confirms an email at 3 an hour to one address and 20 an hour per client
-  address (10 per account), with sign-ups on a budget of their own, and each
+  confirms an email at 3 an hour from one client address to one mailbox, 10 an
+  hour to one mailbox from all clients and 20 an hour per client address (10
+  per account), with sign-ups on a budget of their own, and each
   purpose at 100 an hour for the instance. A capped mail is
   logged, and the request still answers as usual — except a confirmation
   link: the sign-up, or the change of address, is refused with `429`, so

@@ -76,7 +76,12 @@ def start(
     the caller commits. Raises, with nothing sent and a link already mailed
     still valid, when the mail budget (#458) is over or the account changed
     since `user` was read."""
-    if not mail_allowed(purpose, address, sender=str(user.id), client=client):
+    # Per client IP and address, like an invitation's workspace and address:
+    # whoever types somebody else's address uses up their own share of it.
+    if not mail_allowed(
+        purpose, f"{client}:{address}",
+        sender=str(user.id), address=address, client=client,
+    ):
         raise api_error("email_link_limit")
     token = new_token()
     holder = confirmed_holder(session, user, address)

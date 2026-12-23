@@ -18,10 +18,13 @@ def outbox(monkeypatch):
     monkeypatch.setattr(rate_limit, "RATE_LIMIT_ENABLED", True)
     monkeypatch.setattr(rate_limit, "_MAIL_LIMITS", {
         "reset": {"recipient": RateLimiter(3, 3600), "instance": RateLimiter(100, 3600)},
-        "signup": {"recipient": RateLimiter(3, 3600), "instance": RateLimiter(100, 3600)},
-        "confirm": {
-            "recipient": RateLimiter(3, 3600), "sender": RateLimiter(10, 3600),
+        "signup": {
+            "recipient": RateLimiter(3, 3600), "address": RateLimiter(10, 3600),
             "instance": RateLimiter(100, 3600),
+        },
+        "confirm": {
+            "recipient": RateLimiter(3, 3600), "address": RateLimiter(10, 3600),
+            "sender": RateLimiter(10, 3600), "instance": RateLimiter(100, 3600),
         },
         "invitation": {
             "recipient": RateLimiter(3, 3600), "address": RateLimiter(10, 3600),

@@ -218,8 +218,10 @@ def import_turn(user_id: object) -> Iterator[None]:
 # stop a password reset). Each caller checks BEFORE it changes anything:
 # a reset over its budget keeps the link already sent valid.
 #   reset:      3 an hour to one address, 100 an hour for the instance;
-#   signup:     the link of a new account: 3 an hour to one address, 20 an
-#               hour from one client IP, 100 an hour for the instance;
+#   signup:     the link of a new account: 3 an hour from one client IP to
+#               one address, 10 an hour to one address from every client
+#               together, 20 an hour from one client IP, 100 an hour for the
+#               instance;
 #   confirm:    the same, and 10 an hour from one account, for a link sent
 #               again or a change of address: these can't stop the sign-ups;
 #   invitation: 3 an hour from one workspace to one address, 10 an hour to
@@ -232,11 +234,13 @@ _MAIL_LIMITS = {
     },
     "signup": {
         "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
+        "address": RateLimiter(capacity=10, window_seconds=3600.0),
         "client": RateLimiter(capacity=20, window_seconds=3600.0),
         "instance": RateLimiter(capacity=100, window_seconds=3600.0),
     },
     "confirm": {
         "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
+        "address": RateLimiter(capacity=10, window_seconds=3600.0),
         "sender": RateLimiter(capacity=10, window_seconds=3600.0),
         "client": RateLimiter(capacity=20, window_seconds=3600.0),
         "instance": RateLimiter(capacity=100, window_seconds=3600.0),
