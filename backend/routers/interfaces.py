@@ -17,7 +17,7 @@ from dependencies import get_session, get_context, require_write, RequestContext
 from routers._ha import drop_stale_bridges
 from routers._iface_order import interface_sort_key
 from routers._iface_wifi import interface_ap_ids, set_interface_aps, validate_interface_wifi
-from routers._ip_validation import validate_interface_placement
+from routers._ip_validation import hold_interface, validate_interface_placement
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -86,6 +86,7 @@ def update_interface(
     )
 
     update_data = interface.model_dump(exclude_unset=True)
+    interface_db = hold_interface(session, ctx, interface_db, update_data)
     update_data.pop("wifi_ap_id", None)
     # The APs it joins (#363): replaced when given; dropped with the Wi-Fi
     # when it disconnects; else kept, and checked against the final row.

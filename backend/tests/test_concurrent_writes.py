@@ -197,3 +197,52 @@ def test_a_wifi_is_not_deleted_under_a_client_joining_an_ap(api, lan, on_air):
     assert api.c.get(f"/api/interfaces/{nic['id']}").json()["wifi_id"] is None
     with Session(engine) as s:
         assert s.exec(select(InterfaceWifiAp)).all() == []
+
+
+@pytest.fixture
+def other_lan(api):
+    """A network without a Wi-Fi."""
+    return api.network(api.site("Office")["id"], "10.0.9.0/24")
+
+
+def test_an_interface_edit_is_checked_against_the_one_before_it(api, on_air, other_lan):
+    """#588: joining a Wi-Fi and moving network, each allowed alone, together
+    left a client on a network its Wi-Fi isn't on."""
+    from models import Interface
+
+    wifi, nic = on_air
+
+    def join_it(s):
+        s.get(Interface, UUID(nic["id"])).wifi_id = UUID(wifi["id"])
+
+    path = f"/api/interfaces/{nic['id']}"
+    r = _while_another_writes(join_it, lambda: api.c.put(path, json={"network_id": other_lan["id"]}))
+    assert (r.status_code, r.json()["code"]) == (422, "wifi_network_mismatch")
+    assert api.c.get(path).json()["network_id"] == nic["network_id"]
+
+
+def test_a_bond_address_is_checked_against_the_network_its_device_moved_to(api, lan, other_lan):
+    """#588: the bond's edit writes the same interface."""
+    from models import Interface
+
+    host = api.host("nas")
+    members = [api.interface(host["id"], name)["id"] for name in ("eth0", "eth1")]
+    bond = api._post("/api/bonds", {"name": "bond0", "host_id": host["id"], "member_ids": members, "network_id": lan["id"]})
+
+    def move_it(s):
+        dev = s.exec(select(Interface).where(Interface.represents_bond_id == UUID(bond["id"]))).one()
+        dev.network_id = UUID(other_lan["id"])
+
+    r = _while_another_writes(move_it, lambda: api.c.put(f"/api/bonds/{bond['id']}", json={"ip": "10.0.0.9"}))
+    assert (r.status_code, r.json()["code"]) == (422, "ip_outside_subnet")
+
+
+def test_an_interface_deleted_before_its_edit_is_not_found(api, on_air):
+    from models import Interface
+
+    _, nic = on_air
+    r = _while_another_writes(
+        lambda s: s.delete(s.get(Interface, UUID(nic["id"]))),
+        lambda: api.c.put(f"/api/interfaces/{nic['id']}", json={"name": "wlan1"}),
+    )
+    assert (r.status_code, r.json()["code"]) == (404, "interface_not_found")

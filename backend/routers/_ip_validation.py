@@ -24,6 +24,7 @@ from typing import Optional
 from uuid import UUID
 
 from api_errors import api_error, from_value_error
+from db_lock import lock_row
 from sqlmodel import Session, select
 
 from models import (
@@ -337,6 +338,24 @@ def validate_ip_in_network(
         raise api_error("ip_is_network_address", ip=ip, subnet=network.subnet)
     if canonical == broadcast_addr:
         raise api_error("ip_is_broadcast_address", ip=ip, subnet=network.subnet)
+
+
+def hold_interface(session, ctx, interface, sent: dict):
+    """An interface about to be edited with the fields `sent`, held and read
+    again (#588): its rules are judged on the whole row, so of two edits at
+    once the second is checked against what the first stored.
+
+    Its network comes first, the order whatever deletes or edits a network
+    takes the two in."""
+    from routers._scope import scoped_get
+
+    interface_id = interface.id
+    network_id = sent.get("network_id", interface.network_id)
+    if network_id is not None:
+        lock_row(session, Network, network_id)
+    lock_row(session, Interface, interface_id, key_share=True)
+    session.expire(interface)
+    return scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
 
 
 def validate_interface_placement(
