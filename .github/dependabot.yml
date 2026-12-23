@@ -1,6 +1,10 @@
 version: 2
 # Every ecosystem waits 7 days after a release before proposing it (#416,
 # #475): a hijacked release is usually pulled within days.
+#
+# Not one pull request for everything (`multi-ecosystem-groups`): limited to
+# minor and patch updates, such a group leaves the majors without any pull
+# request, silently (dependabot/dependabot-core issue 17013).
 updates:
   # "/" is .github/workflows; the repository's own actions are listed apart.
   - package-ecosystem: "github-actions"
@@ -46,12 +50,14 @@ updates:
           - "minor"
           - "patch"
 
-  # Backend (FastAPI, managed with uv). Watches backend/pyproject.toml and
-  # backend/uv.lock — the manifests that are actually installed. Same
-  # grouping rationale as the frontend; the test suite runs the real Alembic
-  # chain, so a grouped bump is still exercised end to end.
+  # The Python projects, both managed with uv: the backend and the MazeDNS
+  # sync, one pull request for the two. Same grouping rationale as the
+  # frontend; the test suite runs the real Alembic chain, so a grouped bump is
+  # still exercised end to end.
   - package-ecosystem: "uv"
-    directory: "/backend"
+    directories:
+      - "/backend"
+      - "/integrations/mazedns"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -66,28 +72,7 @@ updates:
       prefix: "ci"
       include: "scope"
     groups:
-      backend-minor-patch:
-        update-types:
-          - "minor"
-          - "patch"
-
-  # Integrations: each sidecar has its own lockfile and image, so each gets
-  # its own entry (and its own grouped minor/patch PR).
-  - package-ecosystem: "uv"
-    directory: "/integrations/mazedns"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "06:00"
-      timezone: "Europe/Rome"
-    cooldown:
-      default-days: 7
-    open-pull-requests-limit: 5
-    commit-message:
-      prefix: "ci"
-      include: "scope"
-    groups:
-      mazedns-minor-patch:
+      python-minor-patch:
         update-types:
           - "minor"
           - "patch"
@@ -132,3 +117,10 @@ updates:
         update-types:
           - "minor"
           - "patch"
+      # What is left: a major, or the same tag rebuilt (a new digest has no
+      # version, so the group above never takes it). One pull request per
+      # image, not one per Dockerfile that uses it.
+      docker-by-image:
+        patterns:
+          - "*"
+        group-by: "dependency-name"
