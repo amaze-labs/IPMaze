@@ -12,6 +12,8 @@ const AuthConfigSchema = z.object({
   registration_enabled: z.boolean().catch(true),
   // "Forgot password?" is shown only when the backend can send email.
   password_reset_enabled: z.boolean().catch(false),
+  // Every local account must carry an email (#585); false with OIDC.
+  email_required: z.boolean().catch(false),
   oidc: z
     .object({
       button_label: z.string(),

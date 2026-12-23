@@ -32,6 +32,7 @@
     "displayName": "Display name",
     "email": "Email",
     "emailHint": "Used for Gravatar when no custom avatar is uploaded.",
+    "emailRequiredHint": "This server requires an email on every account: you can change it, not remove it.",
     "currentPassword": "Current password",
     "emailPasswordHint": "Password recovery goes to this email, so changing it asks for your password.",
     "saved": "Saved",

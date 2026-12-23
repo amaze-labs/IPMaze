@@ -279,7 +279,7 @@ export function SettingsModal({
       if (err instanceof ApiError && err.status === 409) {
         setAccountError(t("profile.usernameTaken"));
       } else if (err instanceof ApiError && err.status === 422) {
-        setAccountError(t("profile.invalidEmail"));
+        setAccountError(err.code === "email_required" ? err.message : t("profile.invalidEmail"));
       } else if (err instanceof ApiError && err.status === 403) {
         // The server says which: managed by the IdP, or the current
         // password missing / wrong (#306).
@@ -605,6 +605,9 @@ export function SettingsModal({
 
   const emailChanged = user !== null && email.trim() !== (user.email ?? "");
   const emailNeedsPassword = emailChanged && showPasswordSection;
+  // #585: an email can be changed, never removed.
+  const emailRequired = config?.email_required === true;
+  const emailRemoved = emailRequired && !!user?.email && email.trim() === "";
   const accountChanged =
     user !== null &&
     (username.trim() !== user.username ||
@@ -784,11 +787,20 @@ export function SettingsModal({
                               autoCapitalize="off"
                               autoCorrect="off"
                               spellCheck="false"
-                              description={t("profile.emailHint")}
+                              isInvalid={emailRemoved}
+                              // An invalid field shows this in place of the description.
+                              errorMessage={
+                                emailRemoved ? t("profile.emailRequiredHint") : undefined
+                              }
+                              description={t(
+                                emailRequired
+                                  ? "profile.emailRequiredHint"
+                                  : "profile.emailHint",
+                              )}
                             />,
                           )}
                         </div>
-                        {emailNeedsPassword && (
+                        {emailNeedsPassword && !emailRemoved && (
                           <div className="sm:col-span-2">
                             <label
                               htmlFor="settings-email-password"
@@ -833,7 +845,9 @@ export function SettingsModal({
                           className="font-medium"
                           isLoading={accountMutation.isPending}
                           isDisabled={
-                            !accountChanged || (emailNeedsPassword && !emailPassword)
+                            !accountChanged ||
+                            emailRemoved ||
+                            (emailNeedsPassword && !emailPassword)
                           }
                           onPress={() => accountMutation.mutate()}
                           startContent={

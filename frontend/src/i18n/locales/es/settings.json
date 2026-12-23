@@ -32,6 +32,7 @@
     "displayName": "Nombre visible",
     "email": "Correo",
     "emailHint": "Se usa para Gravatar cuando no has subido un avatar propio.",
+    "emailRequiredHint": "Este servidor exige un correo en cada cuenta: puedes cambiarlo, no quitarlo.",
     "currentPassword": "Contraseña actual",
     "emailPasswordHint": "La recuperación de contraseña va a este correo, así que cambiarlo pide tu contraseña.",
     "saved": "Guardado",

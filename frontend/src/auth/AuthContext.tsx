@@ -24,6 +24,8 @@ type AuthState = {
   // initial fetch is in flight — callers should treat this as "unknown"
   // and not render mode-specific UI yet.
   config: AuthConfig | null;
+  // The config fetch failed: `config` is not coming.
+  configFailed: boolean;
   refresh: () => Promise<void>;
   // Resolves with `mfaRequired: true` when the password was accepted but a
   // second factor is still due — no session exists yet; call `verifyMfa`.
@@ -66,6 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [config, setConfig] = useState<AuthConfig | null>(null);
+  const [configFailed, setConfigFailed] = useState(false);
   const queryClient = useQueryClient();
   // The account this tab last showed: its queries are in memory under keys
   // that carry no user (#397).
@@ -146,6 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .catch((err) => {
         if (!cancelled) {
+          setConfigFailed(true);
           // eslint-disable-next-line no-console
           console.warn("failed to load /api/auth/config:", err);
         }
@@ -275,6 +279,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         isLoading,
         config,
+        configFailed,
         refresh,
         login,
         verifyMfa,

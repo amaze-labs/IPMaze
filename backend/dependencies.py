@@ -282,6 +282,10 @@ REGISTRATION_ENABLED = (
     os.getenv("REGISTRATION_ENABLED", "true").lower() == "true"
 )
 
+# Every local account must carry an email (#585): sign-up asks for one and it
+# can't be removed. Password recovery mails it. No effect with AUTH_MODE=oidc.
+EMAIL_REQUIRED = os.getenv("EMAIL_REQUIRED", "false").lower() == "true"
+
 
 # ---------------------------------------------------------------------
 # Auth mode (local username/password OR OpenID Connect — mutually exclusive)
