@@ -1,0 +1,136 @@
+name: Fuzz the API
+
+# Every night, random requests against the API (#596): the two Schemathesis
+# phases that depend on luck, with a seed of the night's own. They used to be
+# in the `API contract` job, where a value nobody had ever tried failed a
+# pull request or a release that had nothing to do with it. Here nothing waits
+# for them: a finding opens an issue (or adds to the open one), and its fix
+# comes with a test in backend/tests/, which every pull request then runs.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Seed (empty = the run's id)
+        default: ""
+      minutes:
+        description: Minutes per database
+        default: "20"
+
+concurrency:
+  group: fuzz-api
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  # The same uv as verify-backend.yml, pinned by version and checksum (#475).
+  UV_VERSION: "0.11.14"
+  UV_SHA256: "f3b623eb0e6141a7053d571d59a0bdc341e0f238ea8f5f0b4815ddbec9a2a296"
+
+jobs:
+  fuzz:
+    name: Fuzz (${{ matrix.database }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      # What one database finds says nothing about the other.
+      fail-fast: false
+      matrix:
+        database: [SQLite, PostgreSQL]
+    services:
+      # Started for both, used by one: a service can't depend on the matrix.
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ipmaze
+          POSTGRES_PASSWORD: contract-run-only
+          POSTGRES_DB: ipmaze
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U ipmaze -d ipmaze"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        run: |
+          set -eu
+          tarball="uv-x86_64-unknown-linux-gnu.tar.gz"
+          dir="$RUNNER_TEMP/uv-${UV_VERSION}"
+          mkdir -p "$dir"
+          curl -fsSLo "$dir/$tarball" \
+            "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${tarball}"
+          echo "${UV_SHA256}  $dir/${tarball}" | sha256sum -c -
+          tar xzf "$dir/$tarball" -C "$dir" --strip-components=1
+          echo "$dir" >> "$GITHUB_PATH"
+
+      - name: Sync dependencies
+        working-directory: backend
+        run: uv sync --locked
+
+      - name: Schemathesis
+        env:
+          DATABASE: ${{ matrix.database }}
+          POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
+          SEED: ${{ inputs.seed || github.run_id }}
+          MINUTES: ${{ inputs.minutes || '20' }}
+        run: |
+          set -euo pipefail
+          if [ "$DATABASE" = PostgreSQL ]; then
+            export DATABASE_URL="postgresql://ipmaze:contract-run-only@127.0.0.1:${POSTGRES_PORT}/ipmaze"
+          fi
+          .github/api-contract/run.sh --phases fuzzing,stateful \
+            --max-time "$((MINUTES * 60))" --seed "$SEED" 2>&1 | tee "$RUNNER_TEMP/fuzz-${DATABASE}.txt"
+
+      - name: Keep the output
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-${{ matrix.database }}
+          path: ${{ runner.temp }}/fuzz-${{ matrix.database }}.txt
+          if-no-files-found: ignore
+          retention-days: 30
+
+  report:
+    # GitHub mails a failed scheduled run to one person; an issue is seen by
+    # everybody who works on the repository.
+    name: Report
+    needs: fuzz
+    if: ${{ !cancelled() && needs.fuzz.result == 'failure' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download the output
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/fuzz
+          pattern: fuzz-*
+          merge-multiple: true
+
+      - name: Open an issue, or add to the open one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: "API fuzzing: the nightly run failed"
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/fuzz"
+          .github/scripts/fuzz-report.sh "$RUNNER_TEMP/fuzz" > "$RUNNER_TEMP/body.md"
+          open=$(gh issue list --state open --limit 200 --author "app/github-actions" --json number,title \
+            --jq "[.[] | select(.title == env.TITLE)][0].number // empty")
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh issue create --title "$TITLE" --label bug --body-file "$RUNNER_TEMP/body.md"
+          fi
