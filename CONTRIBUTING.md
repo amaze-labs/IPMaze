@@ -85,8 +85,10 @@ its number.
 - `type!:` — a breaking change (major version);
 - anything else — a fix, a tweak, docs, tests (patch version).
 
-One concern per commit. Reference the issue (`Refs #12`), and close it from
-the last commit (`Closes #12`).
+One concern per commit. Each one references the issue (`Refs #12`), and the
+pull request's description closes it (`Closes #12`), so the merge does. A fix
+to an open pull request is a new commit on its branch that references the pull
+request instead (`Refs #34`).
 
 ## Licensing
 
