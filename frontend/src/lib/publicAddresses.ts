@@ -58,8 +58,8 @@ function write(v6: boolean, value: bigint): string {
 
 /**
  * What was typed, as the API writes it: `[value]`; `[subnet, ip]` for an IP
- * with a shorter prefix (`203.0.113.10/28`), which is two things and is
- * recorded as neither until the user says which; null = not an address.
+ * with a shorter prefix (`203.0.113.10/28`), which is two things: a line
+ * records both, elsewhere the user says which; null = not an address.
  */
 export function parsePublicAddress(text: string): string[] | null {
   const p = parse(text);
@@ -79,6 +79,14 @@ export function addressContains(outer: string, inner: string): boolean {
   if (!a || !b || a.v6 !== b.v6 || a.prefix > b.prefix) return false;
   const host = BigInt(bits(a.v6) - a.prefix);
   return a.value >> host === b.value >> host;
+}
+
+/** Of the values that are or hold `address`, the narrowest; of two alike the
+ *  last. A site's rows come by line, so their order doesn't say it. */
+export function narrowestAround<T extends { address: string }>(rows: T[], address: string): T | undefined {
+  return rows
+    .filter((r) => addressContains(r.address, address))
+    .reduce<T | undefined>((best, r) => (!best || addressContains(best.address, r.address) ? r : best), undefined);
 }
 
 // Twin of the API's list: nothing in these comes in from the Internet.

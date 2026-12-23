@@ -17,7 +17,7 @@ import {
   PortSpeed,
   Uplink,
   UplinkSchema,
-  UplinkWrite,
+  UplinkInput,
 } from "@/api/schemas";
 
 // ---- Overview (read model) -------------------------------------------
@@ -118,7 +118,7 @@ export async function updateAppliancePort(
 }
 
 /** Record (or replace) the Internet line of a WAN port (#361). */
-export async function setPortUplink(applianceId: string, portId: string, input: UplinkWrite): Promise<Uplink> {
+export async function setPortUplink(applianceId: string, portId: string, input: UplinkInput): Promise<Uplink> {
   const data = await apiFetch<unknown>(`/api/appliances/${applianceId}/ports/${portId}/uplink`, { method: "PUT", json: input });
   return UplinkSchema.parse(data);
 }

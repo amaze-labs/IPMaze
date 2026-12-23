@@ -7,7 +7,7 @@
 import type { Network, PublicAddressRow, Site, SiteOverview } from "@/api/schemas";
 import { looksLikeIp } from "@/lib/ip";
 import { findOwningNetwork } from "@/lib/ipSearch";
-import { addressContains } from "@/lib/publicAddresses";
+import { addressContains, narrowestAround } from "@/lib/publicAddresses";
 
 export interface PublicAddressHit {
   siteId: string;
@@ -18,11 +18,12 @@ export interface PublicAddressHit {
 export function findPublicAddress(ip: string, overviews: SiteOverview[]): PublicAddressHit | null {
   const q = ip.trim();
   if (!looksLikeIp(q)) return null;
-  for (const o of overviews) {
-    // The rows come outermost first: the last one holding it is the narrowest.
-    const row = o.public_addresses.filter((r) => r.id && addressContains(r.address, q)).pop();
-    if (row) return { siteId: o.site_id, row };
-  }
+  const recorded = overviews.flatMap((o) =>
+    o.public_addresses.filter((r) => r.id).map((row) => ({ siteId: o.site_id, row, address: row.address })),
+  );
+  // The same value at two sites: the one a machine has, so those go last.
+  const hit = narrowestAround(recorded.sort((a, b) => Number(!!a.row.holder) - Number(!!b.row.holder)), q);
+  if (hit) return { siteId: hit.siteId, row: hit.row };
   const seen = overviews.find((o) => o.detected && addressContains(o.detected.address, q) && addressContains(q, o.detected.address));
   return seen ? { siteId: seen.site_id, row: null } : null;
 }

@@ -9,12 +9,14 @@
     "siteHint": "No network says which site this is at.",
     "takeOffTitle": "Take {{address}} off the line?",
     "takeOffText": "{{name}} has it, and is left without it.",
+    "takeOffAny": "The machine that has it, if any, is left without it.",
     "takeOff": "Take off",
     "keep": "Keep"
   },
   "hint": {
     "invalid": "not an IP or a subnet",
     "hostBits": "{{ip}} is an address inside {{subnet}}: enter one or the other",
+    "both": "adds both: {{subnet}} and {{ip}}",
     "listed": "already in this list",
     "onHolder": "already on {{name}}",
     "onLine": "already on the line {{line}}",

@@ -9,12 +9,14 @@
     "siteHint": "Kein Netzwerk sagt, an welchem Standort das ist.",
     "takeOffTitle": "{{address}} von der Leitung nehmen?",
     "takeOffText": "{{name}} hat sie und verliert sie damit.",
+    "takeOffAny": "Falls eine Maschine sie hat, verliert diese sie damit.",
     "takeOff": "Entfernen",
     "keep": "Behalten"
   },
   "hint": {
     "invalid": "keine IP und kein Subnetz",
     "hostBits": "{{ip}} ist eine Adresse in {{subnet}}: gib das eine oder das andere ein",
+    "both": "fügt beide hinzu: {{subnet}} und {{ip}}",
     "listed": "schon in dieser Liste",
     "onHolder": "schon bei {{name}}",
     "onLine": "schon auf der Leitung {{line}}",

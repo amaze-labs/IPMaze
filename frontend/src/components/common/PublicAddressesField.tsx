@@ -6,12 +6,12 @@
 import { useImperativeHandle, useState, type Ref } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "@heroui/react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { formatApiError } from "@/api/client";
-import { createPublicAddress } from "@/api/endpoints/publicAddresses";
-import { listSites } from "@/api/endpoints/sites";
+import { createPublicAddress, updatePublicAddress } from "@/api/endpoints/publicAddresses";
+import { listSites, listSitesOverview, SITES_OVERVIEW_KEY } from "@/api/endpoints/sites";
 import type { Site } from "@/api/schemas";
 
 import { ChipInput, chipPreset } from "@/components/common/ChipInput";
@@ -41,6 +41,7 @@ export function PublicAddressesField({
   siteId,
   self,
   ownIp,
+  recorded = [],
   isDisabled = false,
   askSite,
   ref,
@@ -53,6 +54,8 @@ export function PublicAddressesField({
   self?: PublicAddressContext["self"];
   /** The machine's own IP: never offered again. */
   ownIp?: string | null;
+  /** The line's addresses as they are recorded, not the ones just typed. */
+  recorded?: string[];
   isDisabled?: boolean;
   /** When nothing says the site (a machine on no network): the field asks. */
   askSite?: { value: string; onChange: (siteId: string) => void; missing: boolean } | null;
@@ -63,7 +66,7 @@ export function PublicAddressesField({
   const sites = useQuery({ queryKey: ["sites"], queryFn: listSites, enabled: !!askSite });
   const [draft, setDraft] = useState("");
   const [entered, setEntered] = useState(false);
-  const [asking, setAsking] = useState<{ address: string; name: string } | null>(null);
+  const [asking, setAsking] = useState<{ address: string; name?: string } | null>(null);
   const context: PublicAddressContext = { site, on, self, listed: value };
 
   const commit = (): string[] | null => {
@@ -72,9 +75,10 @@ export function PublicAddressesField({
     const next = [...value];
     const refused: string[] = [];
     for (const text of draft.split(/[\s,;]+/).filter(Boolean)) {
-      const address = parsePublicAddress(text)?.[0];
-      if (!address || publicAddressHint(text, { ...context, listed: next }, true)?.tone === "error") refused.push(text);
-      else next.push(address);
+      const values = parsePublicAddress(text);
+      if (!values || publicAddressHint(text, { ...context, listed: next }, true)?.tone === "error") refused.push(text);
+      // On a line `198.51.100.25/30` is two: the subnet and the IP in it.
+      else next.push(...values.filter((v) => !next.includes(v)));
     }
     if (next.length > value.length) onChange(next);
     setDraft(refused.join(" "));
@@ -84,10 +88,12 @@ export function PublicAddressesField({
   useImperativeHandle(ref, () => ({ commit }));
 
   const remove = (address: string) => onChange(value.filter((a) => a !== address));
-  // Off its line an address is deleted: the machine that has it is asked about first.
+  // Off its line an address is deleted: the machine that has it is asked about
+  // first. With no site to read (not loaded, a router at none) one may have it.
   const askOrRemove = (address: string) => {
     const row = on === "line" ? site?.public_addresses.find((r) => r.address === address && r.holder) : undefined;
     if (row?.holder && row.holder.ip !== address && row.uplink_id === self?.uplinkId) setAsking({ address, name: holderName(row.holder) });
+    else if (on === "line" && !site && recorded.includes(address)) setAsking({ address });
     else remove(address);
   };
 
@@ -171,7 +177,7 @@ export function PublicAddressesField({
           setAsking(null);
         }}
         title={t("field.takeOffTitle", { address: asking?.address })}
-        description={t("field.takeOffText", { name: asking?.name })}
+        description={asking?.name ? t("field.takeOffText", { name: asking.name }) : t("field.takeOffAny")}
         confirmLabel={t("field.takeOff")}
         cancelLabel={t("field.keep")}
         variant="warning"
@@ -193,13 +199,22 @@ export function splitPublicAddresses(typed: string[], had: string[], ownIp: stri
  *  after the machine is saved. It stays saved whatever happens to them; each
  *  one that isn't recorded is named. */
 export async function recordPublicAddresses(
+  queryClient: QueryClient,
   addresses: string[],
   siteId: string,
   holder: { interface_id: string } | { vip_id: string }
 ): Promise<void> {
+  // Asked now, not from the cache: whoever has one must not lose it.
+  const overviews = await queryClient
+    .fetchQuery({ queryKey: SITES_OVERVIEW_KEY, queryFn: listSitesOverview, staleTime: 0 })
+    .catch(() => []);
+  const rows = overviews.find((s) => s.site_id === siteId)?.public_addresses ?? [];
   for (const address of addresses) {
+    // Recorded at the site and on nobody: that record goes on the machine.
+    const free = rows.find((r) => r.address === address && r.id && !r.holder);
     try {
-      await createPublicAddress({ address, site_id: siteId, ...holder });
+      if (free?.id) await updatePublicAddress(free.id, holder);
+      else await createPublicAddress({ address, site_id: siteId, ...holder });
     } catch (err) {
       const reason = formatApiError(err);
       toast.danger(i18n.t("common:publicAddressNotRecorded", { address, reason }), { timeout: ERROR_TOAST_MS });

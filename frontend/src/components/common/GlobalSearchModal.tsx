@@ -31,6 +31,7 @@ import { Modal } from "@/components/ui/Modal";
 import { cn } from "@/lib/utils";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
 import { normalizeMac } from "@/lib/hostSearch";
+import { addressContains } from "@/lib/publicAddresses";
 import { findPublicAddress, findSiteForIp } from "@/lib/siteSearch";
 import { uplinkKind } from "@/lib/uplinks";
 import { siteLabel } from "@/lib/siteEmoji";
@@ -236,9 +237,12 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     const sites = sitesQuery.data ?? [];
     const overviewBySite = new Map(overviews.map((o) => [o.site_id, o]));
 
-    // A public address a machine has opens that machine.
+    // A public address a machine has opens that machine. A subnet around it
+    // says less than the machine whose own IP it is.
     const found = ip ? findPublicAddress(ip, overviews) : null;
-    const holder = found?.row?.holder ?? null;
+    const around = !!ip && !!found?.row && !addressContains(ip, found.row.address);
+    const own = [...(hostsQuery.data ?? []).flatMap((h) => h.interfaces), ...(vipsQuery.data ?? [])].some((x) => x.ip === ip);
+    const holder = around && own ? null : (found?.row?.holder ?? null);
     if (holder) {
       const site = sites.find((x) => x.id === (holder.site_id ?? found!.siteId));
       const kind = holder.kind === "vip" ? "vip" : "host";

@@ -291,18 +291,17 @@ const wifiLine = (w: { security: string | null; band: string | null }) => {
   return [w.security ?? i18n.t("infrastructure:sheet.strip.open"), bands && i18n.t("infrastructure:sheet.strip.ghz", { bands })].filter(Boolean).join(" ");
 };
 
-/** The way out, first page only: the Internet lines (else the public
- *  address), the router (or the
- *  bare gateway, said as such), DNS, the SSIDs, the meshes — each only when
+/** The way out, first page only: the Internet lines (and the
+ *  site's public address when no line has one), the router (or the bare
+ *  gateway, said as such), DNS, the SSIDs, the meshes — each only when
  *  recorded. */
 function WayOutStrip({ sheet }: { sheet: SiteSheet }) {
   const { t } = useTranslation(["infrastructure", "common"]);
   const w = sheet.wayOut;
   const boxes: (StripItem & { key: string })[] = [];
-  // one box per recorded Internet line (#361), else the site's address
-  if (w.uplinks.length)
-    w.uplinks.forEach((u, k) => boxes.push({ key: `u${k}`, label: u.title, value: u.address ?? "—", line: u.line }));
-  else if (w.internet) boxes.push({ key: "i", label: t("scene.internet"), value: w.internet.address, line: w.internet.line });
+  // one box per recorded Internet line (#361), and the site's address when none of them has one
+  w.uplinks.forEach((u, k) => boxes.push({ key: `u${k}`, label: u.title, value: u.address ?? "—", line: u.line }));
+  if (w.internet && !w.uplinks.some((u) => u.address)) boxes.push({ key: "i", label: t("scene.internet"), value: w.internet.address, line: w.internet.line });
   // several routers: one row per address, a pair on its one gateway
   const reached = [...new Set(w.routers.map((r) => r.address))].map((a): [string, string] => [a, w.routers.filter((r) => r.address === a).map((r) => r.name).join(" · ")]);
   if (reached.length) {

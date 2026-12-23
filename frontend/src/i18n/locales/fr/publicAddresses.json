@@ -9,12 +9,14 @@
     "siteHint": "Aucun réseau ne dit sur quel site ça se trouve.",
     "takeOffTitle": "Retirer {{address}} de la ligne ?",
     "takeOffText": "{{name}} l'utilise et ne l'aura plus.",
+    "takeOffAny": "Si une machine l'utilise, elle ne l'aura plus.",
     "takeOff": "Retirer",
     "keep": "Garder"
   },
   "hint": {
     "invalid": "ni une IP ni un sous-réseau",
     "hostBits": "{{ip}} est une adresse de {{subnet}} : saisis l'une ou l'autre",
+    "both": "ajoute les deux : {{subnet}} et {{ip}}",
     "listed": "déjà dans cette liste",
     "onHolder": "déjà sur {{name}}",
     "onLine": "déjà sur la ligne {{line}}",

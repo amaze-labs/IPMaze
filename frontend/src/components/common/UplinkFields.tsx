@@ -121,6 +121,7 @@ export function UplinkFields({
             on="line"
             value={value.addresses}
             onChange={(addresses) => set({ addresses })}
+            recorded={value.had}
             siteId={siteId}
             self={{ uplinkId }}
             isDisabled={isDisabled}

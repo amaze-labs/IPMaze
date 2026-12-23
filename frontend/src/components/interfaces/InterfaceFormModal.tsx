@@ -221,7 +221,7 @@ export function InterfaceFormModal({
         if (uplink.recorded) await setInterfaceUplink(saved.id, uplinkWrite(uplink));
         else if (savedLine) await deleteInterfaceUplink(saved.id);
       }
-      if (record) await recordPublicAddresses(record.addresses, record.siteId, { interface_id: saved.id });
+      if (record) await recordPublicAddresses(queryClient, record.addresses, record.siteId, { interface_id: saved.id });
       return saved;
     },
     onSuccess: () => onClose(),

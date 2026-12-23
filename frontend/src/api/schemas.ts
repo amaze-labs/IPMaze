@@ -1255,6 +1255,8 @@ export const UplinkWriteSchema = z.object({
   upload_mbps: z.number().nullable(),
 });
 export type UplinkWrite = z.infer<typeof UplinkWriteSchema>;
+/** A save: without `public_addresses` the line keeps the ones it has. */
+export type UplinkInput = Omit<UplinkWrite, "public_addresses"> & Partial<Pick<UplinkWrite, "public_addresses">>;
 export type UplinkKind = UplinkWrite["kind"];
 export type UplinkRole = UplinkWrite["role"];
 /** A line in an answer from before #610 (an offline copy) has one

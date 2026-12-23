@@ -9,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { listSitesOverview, SITES_OVERVIEW_KEY } from "@/api/endpoints/sites";
 import type { PublicAddressRow, SiteOverview } from "@/api/schemas";
 import i18n from "@/i18n";
-import { addressContains, isPrivateAddress, parsePublicAddress } from "@/lib/publicAddresses";
+import { isPrivateAddress, narrowestAround, parsePublicAddress } from "@/lib/publicAddresses";
 import { uplinkName } from "@/lib/uplinks";
 
 /** The site whose addresses it is checked against; null = not known (yet). */
@@ -54,7 +54,18 @@ export function publicAddressHint(
   const parsed = parsePublicAddress(value);
   if (!parsed) return entered ? error(i18n.t("publicAddresses:hint.invalid")) : null;
   const [address, ip] = parsed;
-  if (ip) return error(i18n.t("publicAddresses:hint.hostBits", { subnet: address, ip }));
+  if (ip) {
+    if (on !== "line") return error(i18n.t("publicAddresses:hint.hostBits", { subnet: address, ip }));
+    // On a line it is both, each judged as if typed alone.
+    const added = parsed.filter((v) => !listed.includes(v));
+    if (!added.length) return error(i18n.t("publicAddresses:hint.listed"));
+    const hints = added.map((v) => publicAddressHint(v, { site, on, self, listed }, entered));
+    return (
+      hints.find((h) => h?.tone === "error") ??
+      hints.find((h) => h?.tone === "warning") ??
+      muted(i18n.t("publicAddresses:hint.both", { subnet: address, ip }))
+    );
+  }
   if (listed.includes(address)) return error(i18n.t("publicAddresses:hint.listed"));
 
   const row = site?.public_addresses.find((r) => r.id && r.address === address);
@@ -78,8 +89,7 @@ export function publicAddressHint(
 
   if (isPrivateAddress(address)) return { tone: "warning", text: i18n.t("publicAddresses:hint.private") };
   if (!site) return null;
-  // The rows come outermost first, so the last one that holds it is the narrowest.
-  const around = site.public_addresses.filter((r) => addressContains(r.address, address)).pop();
+  const around = narrowestAround(site.public_addresses, address);
   if (!around) return muted(i18n.t("publicAddresses:hint.free"));
   const line = lineOf(around.listed_uplink_id);
   return muted(

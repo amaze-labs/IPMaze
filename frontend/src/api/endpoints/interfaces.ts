@@ -7,7 +7,7 @@ import {
   InterfaceUpdate,
   Uplink,
   UplinkSchema,
-  UplinkWrite,
+  UplinkInput,
 } from "@/api/schemas";
 
 export async function listInterfaces(): Promise<Interface[]> {
@@ -45,7 +45,7 @@ export async function setHostInterfaceOrder(hostId: string, interfaceIds: string
 }
 
 /** Record (or replace) the Internet line of a router host's interface (#597). */
-export async function setInterfaceUplink(id: string, input: UplinkWrite): Promise<Uplink> {
+export async function setInterfaceUplink(id: string, input: UplinkInput): Promise<Uplink> {
   const data = await apiFetch<unknown>(`/api/interfaces/${id}/uplink`, { method: "PUT", json: input });
   return UplinkSchema.parse(data);
 }

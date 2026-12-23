@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { ComboBoxInput, SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { publicAddressHint, type PublicAddressContext } from "@/lib/publicAddressHint";
-import { addressContains, invalidatePublicAddresses, parsePublicAddress } from "@/lib/publicAddresses";
+import { invalidatePublicAddresses, narrowestAround, parsePublicAddress } from "@/lib/publicAddresses";
 import { uplinkKind, uplinkName, uplinkRole } from "@/lib/uplinks";
 
 /** What the dialog opens on: a recorded row to edit, else what a new one
@@ -71,9 +71,11 @@ export function PublicAddressDialog({
   const options = (site?.uplinks ?? lines).filter((u) => u.id);
 
   const parsed = parsePublicAddress(address);
+  // Recorded already: not judged again, nor read (an old text may be no address).
+  const unchanged = !!row && address === row.address;
   const found =
     !row && parsed?.length === 1
-      ? (site?.public_addresses.filter((r) => r.listed_uplink_id && addressContains(r.address, parsed[0])).pop()?.listed_uplink_id ?? null)
+      ? (narrowestAround(site?.public_addresses.filter((r) => r.listed_uplink_id) ?? [], parsed[0])?.listed_uplink_id ?? null)
       : null;
   const picked = chosen !== undefined ? chosen : (draft.uplinkId ?? found);
   // With no site it can only go on a line.
@@ -113,7 +115,7 @@ export function PublicAddressDialog({
 
   const save = useMutation({
     mutationFn: async () => {
-      const value = parsed![0];
+      const value = unchanged ? address : parsed![0];
       const description = note.trim() || null;
       const holderIds = holder ? (holder.startsWith("v:") ? { vip_id: holder.slice(2) } : { interface_id: holder.slice(2) }) : {};
       if (!row) {
@@ -138,8 +140,6 @@ export function PublicAddressDialog({
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setEntered(true);
-    // An unchanged address is not judged again: it is recorded already.
-    const unchanged = row && address === row.address;
     if (!unchanged && (!parsed || publicAddressHint(address, context, true)?.tone === "error")) return;
     save.mutate();
   };
@@ -166,7 +166,7 @@ export function PublicAddressDialog({
                   }}
                 />
                 {/* An empty field still says so once Save was tried. */}
-                {(!row || address !== row.address) && <PublicAddressHint value={address || (entered ? "-" : "")} context={context} entered={entered} />}
+                {!unchanged && <PublicAddressHint value={address || (entered ? "-" : "")} context={context} entered={entered} />}
               </div>
               <div>
                 <SelectInput

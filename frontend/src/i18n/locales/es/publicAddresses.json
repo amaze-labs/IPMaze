@@ -9,12 +9,14 @@
     "siteHint": "Ninguna red dice en qué sitio está.",
     "takeOffTitle": "¿Quitar {{address}} de la línea?",
     "takeOffText": "La tiene {{name}}, que se queda sin ella.",
+    "takeOffAny": "Si la tiene una máquina, se queda sin ella.",
     "takeOff": "Quitar",
     "keep": "Mantener"
   },
   "hint": {
     "invalid": "no es una IP ni una subred",
     "hostBits": "{{ip}} es una dirección de {{subnet}}: escribe una u otra",
+    "both": "añade las dos: {{subnet}} y {{ip}}",
     "listed": "ya está en esta lista",
     "onHolder": "ya en {{name}}",
     "onLine": "ya en la línea {{line}}",

@@ -177,7 +177,7 @@ export function VipFormModal({
     mutationFn: async ({ values, list, record }: SaveInput) => {
       const payload = { ...buildPayload(values), ...(list && { public_addresses: list }) };
       const saved = isEdit ? await updateVip(vip!.id, payload) : await createVip(payload);
-      if (record) await recordPublicAddresses(record.addresses, record.siteId, { vip_id: saved.id });
+      if (record) await recordPublicAddresses(queryClient, record.addresses, record.siteId, { vip_id: saved.id });
       return saved;
     },
     onSuccess: (saved) => {

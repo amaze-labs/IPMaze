@@ -1,5 +1,5 @@
 import i18n, { locale } from "@/i18n";
-import type { ApplianceOverview, HostOverview, OverviewPort, SiteUplink, Uplink, UplinkWrite } from "@/api/schemas";
+import type { ApplianceOverview, HostOverview, OverviewPort, SiteUplink, Uplink, UplinkInput, UplinkWrite } from "@/api/schemas";
 import { portTag } from "@/lib/ports";
 import { publicAddressesText } from "@/lib/publicAddresses";
 
@@ -11,6 +11,8 @@ export interface UplinkDraft {
   role: UplinkWrite["role"];
   carrier: string;
   addresses: string[];
+  /** The ones it had when the form opened. */
+  had: string[];
   down: string;
   up: string;
 }
@@ -23,6 +25,7 @@ export const uplinkDraft = (u: UplinkWrite | null | undefined): UplinkDraft => (
   role: u?.role ?? "primary",
   carrier: u?.carrier ?? "",
   addresses: u?.public_addresses ?? [],
+  had: u?.public_addresses ?? [],
   down: text(u?.download_mbps ?? null),
   up: text(u?.upload_mbps ?? null),
 });
@@ -32,11 +35,13 @@ const mbps = (v: string) => {
   return Number.isFinite(n) && n >= 0 ? n : null;
 };
 
-export const uplinkWrite = (d: UplinkDraft): UplinkWrite => ({
+/** The addresses go only when the list was changed: a write replaces the set,
+ *  and one recorded meanwhile would be deleted. */
+export const uplinkWrite = (d: UplinkDraft): UplinkInput => ({
   kind: d.kind,
   role: d.role,
   carrier: d.carrier.trim() || null,
-  public_addresses: d.addresses,
+  ...(d.addresses.join() !== d.had.join() && { public_addresses: d.addresses }),
   download_mbps: mbps(d.down),
   upload_mbps: mbps(d.up),
 });
