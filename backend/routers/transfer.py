@@ -45,7 +45,13 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api_errors import api_error, cut, invalid
 from db_lock import read_snapshot
-from dependencies import get_session, get_context, require_write, RequestContext
+from dependencies import (
+    RequestContext,
+    get_context,
+    get_session,
+    require_browser_session,
+    require_write,
+)
 from audit import record_audit, actor_from_ctx, request_fields
 from logging_config import get_logger
 import models as _m
@@ -2377,6 +2383,13 @@ def import_all(
             continue
         _warn_if_outside(_row("appliance", a.name), a.management_ip, a.management_network_ref)
 
+    # The vault is the admin's, from a browser, as in its own routes (#351): a
+    # token may restore the data under it, never switch it on, change it or
+    # switch it off.
+    vault = payload.wifi_vault.model_dump() if payload.wifi_vault else None
+    if vault != (get_vault(session, ctx) or None):
+        require_browser_session(request, "workspace_admin_browser_only")
+
     # --------------------------------------------------------------
     # 3. Replace mode: wipe existing data first
     # --------------------------------------------------------------
@@ -2466,10 +2479,7 @@ def import_all(
     # The document's vault replaces the scope's: a replace import has just
     # wiped the Wi-Fis it guarded, a merge one only runs on an empty scope —
     # either way no stored password is left under the old key.
-    set_vault(
-        session, ctx,
-        payload.wifi_vault.model_dump() if payload.wifi_vault else None,
-    )
+    set_vault(session, ctx, vault)
     for w in payload.wifis:
         row = Wifi(
             tenant_id=tenant_id,

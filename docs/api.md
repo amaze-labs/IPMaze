@@ -243,6 +243,10 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   its subnet is kept as it was, and the rest is loaded. The first 500 are
   listed, then how many more there were.
 - In a shared workspace, export and import are for admins.
+- With a token, the document must keep the
+  [encryption of the Wi-Fi passwords](authentication.md#encrypted-wi-fi-passwords) as it is in the
+  workspace: one that switches it on or off, or carries another passphrase's, is
+  a `403` (`workspace_admin_browser_only`). Import it from the web app.
 - One import runs at a time on the server, and a user sends one document at a
   time: a second one is refused at once with `429` (`import_busy`) and a
   `Retry-After`, and isn't counted. A user may send 10 an hour (`rate_limited`
