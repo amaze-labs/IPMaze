@@ -9,7 +9,7 @@ from uuid import UUID
 import pytest
 from sqlmodel import Session, select
 
-from tests.conftest import PASSWORD, invite, login, register
+from tests.conftest import PASSWORD, give_email, invite, login, register
 
 
 def _tenant(user_client) -> str:
@@ -18,11 +18,9 @@ def _tenant(user_client) -> str:
 
 def _user(make_client, username, email=None):
     c = make_client()
-    body = {"username": username, "password": PASSWORD}
+    register(c, username)
     if email:
-        body["email"] = email
-    r = c.post("/api/register", json=body)
-    assert r.status_code == 200, r.text
+        give_email(username, email)
     login(c, username)
     return c
 
@@ -360,6 +358,7 @@ def test_an_account_changed_to_the_address_never_gets_the_invitation(
     sent = _capture(monkeypatch)
     t = _tenant(user_client)
     invite(user_client, t, "victim@example.com", role)
+    token = _token(sent)
     mallory = _user(make_client, "mallory", "mallory@example.com")
     me = mallory.get("/api/users/me").json()
     r = mallory.put(
@@ -368,9 +367,12 @@ def test_an_account_changed_to_the_address_never_gets_the_invitation(
     )
     assert r.status_code == 200, r.text
     assert mallory.get("/api/invitations").json() == []
+    # Nor one that has it from before addresses were confirmed (#614).
+    give_email("mallory", "victim@example.com", confirmed=False)
+    assert mallory.get("/api/invitations").json() == []
     # Only the emailed link joins — the address's owner, signing in with it.
     victim = _user(make_client, "victim")
-    r = victim.post("/api/invitations/link/accept", json={"token": _token(sent)})
+    r = victim.post("/api/invitations/link/accept", json={"token": token})
     assert r.status_code == 200, r.text
     members = _members(user_client, t)
     assert members["victim"] == role and "mallory" not in members

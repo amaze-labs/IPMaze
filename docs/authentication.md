@@ -22,11 +22,26 @@ makes it mandatory: sign-up refuses an account without an email, an email can
 be changed but not removed, and a signed-in user whose account has none is
 asked for it (with the current password) before the web app opens, the only
 other choice being to sign out. The prompt is the web app's: API tokens of
-such an account keep working. The address is not verified, and recovery still
-needs the server to be able to send email.
+such an account keep working. Recovery still needs the server to be able to
+send email; without it an address is taken as it is typed.
 
-An email belongs to one local account, whatever its case: sign-up and the
-profile refuse an address another account has. Accounts that shared one before
+Where the server sends email ([SMTP](configuration.md#email-smtp)), an address
+has to be confirmed. The one typed at sign-up or in the profile waits, and
+becomes the account's email when the link sent to it is opened and confirmed,
+within 24 hours; until then the account keeps the email it had, or has none.
+With `EMAIL_REQUIRED=true` a new account waits for that link before the web app
+opens. *Settings* sends the link again or drops the waiting address. A password
+change or reset drops it too.
+
+Accounts that already had an email keep it, unconfirmed, and recovery still
+works for them: *Settings* offers to confirm it. Until they do, the address
+goes to whoever confirms it first from another account, and theirs is left
+without one. A confirmed address is never taken away this way: its owner gets an
+email saying that someone entered it.
+
+An email belongs to one local account, whatever its case. Without SMTP,
+sign-up and the profile refuse an address another account has; with it, only
+the link can say so, and only to whoever reads that mailbox. Accounts that shared one before
 this rule all keep signing in, but only the oldest holds the address: a
 recovery by email goes to that one, the others recover by username and, with
 `EMAIL_REQUIRED=true`, are asked for a different address. Single sign-on
@@ -78,9 +93,11 @@ asks for a 6-digit code, or a recovery code in its place.
 ## Password recovery
 
 Set the `SMTP_*` variables and `PUBLIC_BASE_URL`
-([Configuration](configuration.md#password-recovery-smtp)) and the login page
+([Configuration](configuration.md#email-smtp)) and the login page
 gets a "Forgot password?" link. A local user enters their
-username or email and receives a link that works once, for 30 minutes. The
+username or email and receives a link that works once, for 30 minutes. An
+address still waiting to be confirmed receives none: an account that never
+confirmed one has no way to recover its password. The
 page answers the same whether or not the account exists, so it can't be used
 to find out who has one. A reset signs out every session of the account;
 two-factor stays on. The link always points at `PUBLIC_BASE_URL`, never at the
@@ -264,7 +281,7 @@ after 7 days.
   the link signed in joins that account; signed out, it also offers to create
   an account (local sign-in only). So inviting by email needs email set up —
   `SMTP_HOST` and `PUBLIC_BASE_URL` (see
-  [`configuration.md`](configuration.md#password-recovery-smtp)); without it,
+  [`configuration.md`](configuration.md#email-smtp)); without it,
   invite by username.
 
 The answer to an invitation never says whether the username or email exists.

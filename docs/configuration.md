@@ -11,7 +11,7 @@ Booleans are `true` / `false`.
 - [Network and proxy](#network-and-proxy)
 - [Sessions and cookies](#sessions-and-cookies)
 - [Accounts and passwords](#accounts-and-passwords)
-- [Password recovery (SMTP)](#password-recovery-smtp)
+- [Email (SMTP)](#email-smtp)
 - [Single sign-on (OIDC)](#single-sign-on-oidc)
 - [Security](#security)
 - [Interface](#interface)
@@ -48,16 +48,18 @@ Booleans are `true` / `false`.
 | --- | --- | --- |
 | `AUTH_MODE` | `local` | `local` (username and password) or `oidc` (single sign-on only). Changing it needs a restart. See [Authentication](authentication.md). |
 | `REGISTRATION_ENABLED` | `true` | Open sign-up. It is the only way to create a local account, including the first: register, then set `false`. Always off with `AUTH_MODE=oidc`. |
-| `EMAIL_REQUIRED` | `false` | Require an email on every account: sign-up asks for it, it can be changed but not removed, and a signed-in account without one is asked for it before the web app opens. API tokens keep working either way. No effect with `AUTH_MODE=oidc`. See [Local accounts](authentication.md#local-accounts). |
+| `EMAIL_REQUIRED` | `false` | Require an email on every account: sign-up asks for it, it can be changed but not removed, and a signed-in account without one is asked for it before the web app opens. With [SMTP](#email-smtp) it also has to be confirmed. API tokens keep working either way. No effect with `AUTH_MODE=oidc`. See [Local accounts](authentication.md#local-accounts). |
 | `PASSWORD_POLICY_ENABLED` | `true` | Passwords of at least 15 characters, nothing else required (NIST SP 800-63B). `false` drops the minimum, for a lab. |
 | `PASSWORD_BREACH_CHECK_ENABLED` | `false` | Refuse passwords found in [Have I Been Pwned](https://haveibeenpwned.com/Passwords) (only a hash prefix leaves the server). Needs outbound HTTPS to `api.pwnedpasswords.com`; if it is unreachable the password is accepted. |
 
-## Password recovery (SMTP)
+## Email (SMTP)
 
 Off until `SMTP_HOST` **and** [`PUBLIC_BASE_URL`](#network-and-proxy) are set.
 Then local users get a "Forgot password?" link on the login page and receive a
-single-use reset link valid 30 minutes. With `SMTP_HOST` alone the feature
+single-use reset link valid 30 minutes, and a new email address is used only
+once the link sent to it is confirmed (24 hours). With `SMTP_HOST` alone the feature
 stays off and the startup log says `PUBLIC_BASE_URL` is missing. See
+[Local accounts](authentication.md#local-accounts) and
 [Password recovery](authentication.md#password-recovery).
 
 | Variable | Default | |

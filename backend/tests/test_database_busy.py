@@ -20,15 +20,14 @@ def test_a_write_still_locked_after_the_wait_is_a_503(app, user_client):
     # the real 30 s; the pooled connection gets its timeout back after.
     def short_wait_session():
         with Session(engine) as session:
-            conn = session.connection()
-            conn.exec_driver_sql("PRAGMA busy_timeout = 200")
+            # This very connection: after a rollback the session may take
+            # another one from the pool, and leave this one impatient.
+            raw = session.connection().connection.dbapi_connection
+            raw.execute("PRAGMA busy_timeout = 200")
             try:
                 yield session
             finally:
-                session.rollback()
-                session.connection().exec_driver_sql(
-                    f"PRAGMA busy_timeout = {SQLITE_BUSY_TIMEOUT_SECONDS * 1000}"
-                )
+                raw.execute(f"PRAGMA busy_timeout = {SQLITE_BUSY_TIMEOUT_SECONDS * 1000}")
 
     # The engine's own file: DATABASE_FILE in the environment can name
     # another one once a module re-imports `tests.conftest`.

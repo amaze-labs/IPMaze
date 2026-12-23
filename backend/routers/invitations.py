@@ -245,7 +245,7 @@ def register_link(
         raise api_error("email_taken")
     for holder in holders:
         holder.email = holder.email_key = None
-        password_reset.clear(holder)
+        password_reset.clear(session, holder)
         session.add(holder)
         # Not the holder's doing: like a decline, it is whoever has the link.
         record_audit(
@@ -262,6 +262,8 @@ def register_link(
         password_hash=get_password_hash(payload.password),
         full_name=payload.full_name,
         email=inv.email,
+        # The link was read in that mailbox (#614).
+        email_verified_at=datetime.now(timezone.utc),
     )
     session.add(user)
     mark_signed_in(session, user)  # committed by _accept, with the account

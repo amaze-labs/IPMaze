@@ -66,7 +66,8 @@ const canvasCorePlugin: Plugin = {
 const SPA_ROUTES = [
   "sites", "networks", "hosts", "appliances", "vips", "clusters", "wifis",
   "labels", "gaps", "infrastructure", "workspaces",
-  "login", "register", "forgot-password", "reset-password", "invite",
+  "login", "register", "forgot-password", "reset-password", "confirm-email",
+  "invite",
 ];
 
 export default defineConfig({

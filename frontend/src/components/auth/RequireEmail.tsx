@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowRight, LogOut } from "lucide-react";
+import { ArrowLeft, ArrowRight, LogOut } from "lucide-react";
 
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/api/client";
@@ -11,18 +11,23 @@ import {
   authButtonPlain,
   authCard,
 } from "@/components/auth/AuthShell";
+import { ConfirmEmailNotice } from "@/components/auth/ConfirmEmailNotice";
 import { Button } from "@/components/ui/Button";
 import { TextInput, fieldLabel } from "@/components/ui/fields";
 import { usePageTitle } from "@/lib/pageTitle";
 
 /** Shown in place of the app to an account with no email of its own when the
  *  server requires one (#585): none, or one an older account holds (#612).
- *  Saving it opens the page the user was going to. */
+ *  Saving it opens the page the user was going to, once the link sent to the
+ *  address is opened where the server sends one (#614). */
 export function RequireEmail() {
-  const { t } = useTranslation("auth");
+  const { t } = useTranslation(["auth", "common"]);
   usePageTitle(t("requireEmail.pageTitle"));
-  const { user, refresh, logout } = useAuth();
-  const [email, setEmail] = useState("");
+  const { user, config, refresh, logout } = useAuth();
+  const confirms = config?.email_confirmation_enabled === true;
+  // A shared address may be confirmed too: it goes to whoever reads it.
+  const [email, setEmail] = useState((confirms && user?.email) || "");
+  const [changing, setChanging] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -38,6 +43,8 @@ export function RequireEmail() {
         current_password: password,
       });
       await refresh();
+      setPassword("");
+      setChanging(false);
     } catch (err) {
       if (err instanceof ApiError && err.status === 422) {
         setError(err.code === "email_required" ? err.message : t("register.invalidEmail"));
@@ -51,12 +58,27 @@ export function RequireEmail() {
     }
   }
 
+  if (confirms && user?.pending_email && !changing) {
+    return (
+      <ConfirmEmailNotice
+        email={user.pending_email}
+        onChangeAddress={() => {
+          setEmail(user.pending_email ?? "");
+          setError(null);
+          setChanging(true);
+        }}
+      />
+    );
+  }
+
   return (
     <AuthShell
       title={t("requireEmail.title")}
       subtitle={
         user?.email_shared
-          ? t("requireEmail.sharedSubtitle", { email: user.email })
+          ? t(confirms ? "requireEmail.sharedConfirmSubtitle" : "requireEmail.sharedSubtitle", {
+              email: user.email,
+            })
           : t("requireEmail.subtitle")
       }>
       <form onSubmit={onSubmit} className={authCard}>
@@ -114,6 +136,17 @@ export function RequireEmail() {
             endContent={!submitting && <ArrowRight size={16} />}>
             {t("requireEmail.submit")}
           </Button>
+          {changing && (
+            <Button
+              variant="outline"
+              size="lg"
+              fullWidth
+              className={authButtonPlain}
+              startContent={<ArrowLeft size={16} />}
+              onPress={() => setChanging(false)}>
+              {t("common:actions.back")}
+            </Button>
+          )}
           <Button
             variant="outline"
             size="lg"

@@ -751,6 +751,15 @@ class User(UserBase, table=True):
     # Single-use, replaced by every new request, cleared on success.
     password_reset_token_hash: Optional[str] = Field(default=None, index=True, max_length=64)
     password_reset_expires_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # ---- Email confirmation (local users only; see email_confirm.py, #614) ----
+    # When a link sent to `email` was last opened; NULL = never confirmed.
+    # Cleared by the mapper event below when the address changes.
+    email_verified_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # The address waiting for its link, not yet the account's: nothing but the
+    # confirmation is ever sent to it. The token at rest is its SHA-256.
+    pending_email: Optional[str] = Field(default=None, max_length=EMAIL_MAX)
+    email_token_hash: Optional[str] = Field(default=None, index=True, max_length=64)
+    email_token_expires_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     # When a sign-in last completed (#380), written by `mark_signed_in`
@@ -774,6 +783,10 @@ class UserRead(UserBase):
     # An older account holds this address (#612): recovery by email goes to
     # that one, and with EMAIL_REQUIRED the web app asks for another.
     email_shared: bool = False
+    # A new address waiting for its link to be opened, and whether `email`
+    # was ever confirmed that way (#614).
+    pending_email: Optional[str] = None
+    email_verified: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -805,8 +818,12 @@ def _email_key_on_insert(_mapper, _conn, user: "User") -> None:
 def _email_key_on_change(_mapper, _conn, user: "User") -> None:
     # Only when the address changes, like the username's key above.
     from sqlalchemy import inspect as _inspect
-    if _inspect(user).attrs.email.history.has_changes():
+    attrs = _inspect(user).attrs
+    if attrs.email.history.has_changes():
         user.email_key = _email_key_of(user)
+        # A new address is unconfirmed unless the same write says otherwise.
+        if not attrs.email_verified_at.history.has_changes():
+            user.email_verified_at = None
 
 
 class UserUpdate(RefusesNull, SQLModel):
