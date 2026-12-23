@@ -33,7 +33,7 @@ from models import (
     NetworkAppliance,
 )
 from routers._iface_wifi import interface_cabled, interface_on_wifi
-from routers._ip_validation import validate_interface_placement
+from routers._ip_validation import hold_interface, validate_interface_placement
 from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -359,6 +359,9 @@ def update_bond(
     data = payload.model_dump(exclude_unset=True)
     new_member_ids = data.pop("member_ids", None)
     _reject_ip_on_appliance_bond(bond, data)
+    dev = _device(session, bond)
+    if dev is not None:
+        dev = hold_interface(session, ctx, dev, data)
 
     if "name" in data:
         bond.name = data["name"]
@@ -369,7 +372,6 @@ def update_bond(
     # rewrites it; a rename propagates; and a bond from before the device
     # row existed gets one on its first update (with whatever was sent).
     if bond.host_id is not None:
-        dev = _device(session, bond)
         touches_device = dev is None or "name" in data or "network_id" in data or "ip" in data
         if touches_device:
             final_network_id = data.get(

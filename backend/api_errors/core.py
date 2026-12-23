@@ -11,6 +11,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "internal_error": (500, "Internal server error"),
     # SQLite's one writer is busy longer than the lock wait (#446).
     "database_busy": (503, "The database is busy with another write. Try again in a moment."),
+    # Another request deleted the row while this one was saving it (#589).
+    "deleted_meanwhile": (404, "This was deleted while it was being saved. Reload and try again."),
     # A validator's text passed through as is (a message with no code yet).
     "invalid_value": (422, "{message}"),
     "rate_limited": (429, "Too many requests. Try again later."),

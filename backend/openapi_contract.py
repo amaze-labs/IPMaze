@@ -45,7 +45,7 @@ def datetime_query(description: str):
             "anyOf": [
                 {"type": "string", "format": "date-time"},
                 # Seconds, or milliseconds past ±2e10: years 1 to 9999.
-                {"type": "number", "minimum": -62135596800000, "maximum": 253402300799999},
+                {"type": "number", "minimum": -62135596800000, "exclusiveMaximum": 253402300800000},
             ]
         },
     )

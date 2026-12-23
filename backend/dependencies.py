@@ -6,7 +6,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Optional, Tuple
 from uuid import UUID
 
-from sqlalchemy import event
+from sqlalchemy import event, inspect
+from sqlalchemy.exc import InvalidRequestError
+from sqlalchemy.orm.exc import ObjectDeletedError
 from sqlmodel import Session, SQLModel, create_engine, select
 from passlib.context import CryptContext
 import jwt
@@ -88,8 +90,22 @@ if engine.dialect.name == "sqlite":
         cursor.close()
 
 
+class RequestSession(Session):
+    def refresh(self, instance, *args, **kwargs) -> None:
+        """A row another request deleted right after our commit is an
+        `ObjectDeletedError`, as when one of its fields is read (#589), not
+        the `InvalidRequestError` every wrong use of the session raises."""
+        try:
+            super().refresh(instance, *args, **kwargs)
+        except InvalidRequestError as exc:
+            state = inspect(instance)
+            if type(exc) is InvalidRequestError and state.persistent:
+                raise ObjectDeletedError(state) from exc
+            raise
+
+
 def get_session():
-    with Session(engine) as session:
+    with RequestSession(engine) as session:
         yield session
 
 

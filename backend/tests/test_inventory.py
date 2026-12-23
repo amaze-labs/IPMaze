@@ -65,6 +65,8 @@ def test_ansible_groups(api):
 
     r = api.c.get("/api/inventory/ansible", params={"label": "ssh"})
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/yaml")
+    documented = api.c.get("/openapi.json").json()["paths"]["/api/inventory/ansible"]["get"]["responses"]["200"]
+    assert list(documented["content"]) == ["application/yaml"]
     assert r.text == (
         '# Ansible inventory from IPMaze, label "ssh" · 2 hosts\n'
         "all:\n"

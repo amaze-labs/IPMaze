@@ -9,6 +9,7 @@ import itertools
 import re
 
 import pytest
+from pydantic import ValidationError
 
 import models as m
 import schema_doc
@@ -328,3 +329,27 @@ def test_every_request_field_named_like_a_set_or_an_address_is_documented(app):
             if prop in CLOSED_NAMES | ADDRESS_NAMES and not documented:
                 bare.append(f"{name}.{prop}")
     assert bare == []
+
+
+def test_no_number_takes_a_boolean(app):
+    """Pydantic alone reads `true` as 1 (`NOT_BOOL` in models.py)."""
+    from routers import overlay_sites, transfer
+
+    comps = app.openapi()["components"]["schemas"]
+    numbers, taken = 0, []
+    for name in sorted(_request_schemas(app.openapi())):
+        for prop, schema in comps[name].get("properties", {}).items():
+            branches = schema.get("anyOf", [schema])
+            in_list = any(b.get("items", {}).get("type") in ("integer", "number") for b in branches)
+            if not in_list and not any(b.get("type") in ("integer", "number") for b in branches):
+                continue
+            numbers += 1
+            model = next(getattr(mod, name) for mod in (m, transfer, overlay_sites) if hasattr(mod, name))
+            try:
+                model.model_validate({prop: [True] if in_list else True})
+                errors = []
+            except ValidationError as exc:
+                errors = exc.errors()
+            if not any(e["loc"][0] == prop and e["type"] == "float_type" for e in errors):
+                taken.append(f"{name}.{prop}")
+    assert numbers and taken == []
