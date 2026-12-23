@@ -315,7 +315,7 @@ function NetHead({ net, cont }: { net: SheetNetwork; cont?: boolean }) {
   ];
   if (n.dhcp_dns?.length) meta.push(t("sheet.net.dns", { list: n.dhcp_dns.join(", ") }));
   if (n.dhcp_start && n.dhcp_end) meta.push(t("sheet.net.dhcp", { from: hostPart(n.dhcp_start, n.subnet), to: hostPart(n.dhcp_end, n.subnet) }));
-  if (net.ssid) meta.push(<Trans t={t} i18nKey="sheet.net.wifi" values={{ ssid: net.ssid }} components={{ b: <b /> }} />);
+  if (net.ssids.length) meta.push(<Trans t={t} i18nKey="sheet.net.wifi" values={{ ssid: net.ssids.join(", ") }} components={{ b: <b /> }} />);
   const name = [n.description, cont ? t("sheet.cont") : null].filter(Boolean).join(" · ");
   return (
     <div style={{ paddingTop: mm(MM.netTop) }}>

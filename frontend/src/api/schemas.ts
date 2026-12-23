@@ -326,7 +326,7 @@ export type LabelCreate = z.infer<typeof LabelCreateSchema>;
 export type LabelUpdate = z.infer<typeof LabelUpdateSchema>;
 
 // =====================================================================
-// WIFI (minimal — used by NetworkForm for the wifi_id selector)
+// WIFI (minimal — used by NetworkForm for the wifi_ids picker)
 // =====================================================================
 
 export const WIFI_BANDS = ["2.4 Ghz", "5 Ghz", "6 Ghz"] as const;
@@ -354,6 +354,8 @@ export const WifiSchema = z.object({
   password: z.string().nullable().optional(),
   band: z.string().nullable().optional(),
   security: z.string().nullable().optional(),
+  // The networks it is on (#576), the other side of `Network.wifi_ids`.
+  network_ids: z.array(z.string().uuid()).default([]),
   user_id: z.string().uuid().nullable(),
   tenant_id: tenantIdField,
   created_at: z.string(),
@@ -372,6 +374,8 @@ const WifiFieldsSchema = z.object({
   password: z.string().max(128, { error: () => i18n.t("validation:maxChars", { n: 128 }) }).optional().nullable(),
   band: z.string().optional().nullable(),
   security: z.enum(WIFI_SECURITY).optional().nullable(),
+  // Replaces the set; omitted keeps it.
+  network_ids: z.array(z.string().uuid()).optional(),
 });
 
 // Password and security go together: a PSK with no scheme is
@@ -488,7 +492,8 @@ export const NetworkSchema = z.object({
   // site's numbers; `isMeshNetwork` in lib/networks.ts asks it.
   kind: z.enum(NETWORK_KINDS),
   site_id: z.string().uuid().nullable(),
-  wifi_id: z.string().uuid().nullable().optional(),
+  // One VLAN behind several SSIDs is common (#576).
+  wifi_ids: z.array(z.string().uuid()).default([]),
   external_source: z.string().nullable().optional(),
   external_id: z.string().nullable().optional(),
   user_id: z.string().uuid().nullable(),
@@ -524,7 +529,7 @@ export const NetworkCreateSchema = z.object({
     .optional()
     .nullable(),
   site_id: z.string().uuid({ error: () => i18n.t("validation:siteRequired") }),
-  wifi_id: z.string().uuid().optional().nullable(),
+  wifi_ids: z.array(z.string().uuid()).optional(),
 });
 
 export const NetworkUpdateSchema = NetworkCreateSchema.partial();

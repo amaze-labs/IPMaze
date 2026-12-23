@@ -4,6 +4,12 @@ export function cn(...inputs: ClassValue[]) {
   return clsx(inputs);
 }
 
+/** The same ids, whatever their order. */
+export function sameIds(a: string[], b: string[]): boolean {
+  const set = new Set(b);
+  return new Set(a).size === set.size && a.every((id) => set.has(id));
+}
+
 export function formatUuid(uuid: string, prefixLen = 8, suffixLen = 12): string {
   if (uuid.length <= prefixLen + suffixLen + 1) return uuid;
   return `${uuid.slice(0, prefixLen)}…${uuid.slice(-suffixLen)}`;

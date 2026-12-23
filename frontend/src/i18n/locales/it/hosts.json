@@ -424,6 +424,8 @@
     "bridgeHintVm": "Un aggancio logico — bridge verso questo host o un nodo padre (es. device → vmbr0 → vlan69).",
     "bridgeHint": "Un aggancio logico a un'altra interfaccia di questo host (es. vmbr0 → vlan69).",
     "wifiOf": "il Wi-Fi di <mono>{{subnet}}</mono>",
+    "pickWifi": "Scegli un Wi-Fi",
+    "severalWifis": "<mono>{{subnet}}</mono> ha più Wi-Fi: scegli quello a cui si collega questa interfaccia.",
     "aps": "Access point",
     "anyApHint": "Si collega a qualsiasi AP che la trasmette in questo sito. Spunta quelli a cui si collega se ne raggiunge solo alcuni (un dispositivo tra due AP).",
     "onlyTheseAps_one": "Si collega solo all'AP spuntato.",

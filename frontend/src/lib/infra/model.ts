@@ -1,4 +1,4 @@
-import type { ApplianceOverview, HostOverview, MeshEntry, MeshRouter, Network, OverviewPort, Site, SiteMesh, SiteVpn } from "@/api/schemas";
+import type { ApplianceOverview, HostOverview, MeshEntry, MeshRouter, Network, OverviewPort, Site, SiteMesh, SiteVpn, Wifi } from "@/api/schemas";
 import { currentNodeId } from "@/lib/hostTree";
 
 /**
@@ -70,6 +70,8 @@ export interface InfraModel {
   hostById: Map<string, HostOverview>;
   applianceById: Map<string, ApplianceOverview>;
   networkById: Map<string, Network>;
+  /** Every Wi-Fi's SSID, broadcast by a recorded AP or not (#576). */
+  ssidById: Map<string, string>;
 }
 
 export interface InfraMesh {
@@ -106,6 +108,7 @@ export function buildInfraModel(input: {
   vpns: SiteVpn[];
   /** The site overview's `meshes`, every site's rows. */
   meshes?: SiteMesh[];
+  wifis: Pick<Wifi, "id" | "ssid">[];
 }): InfraModel {
   const hostById = new Map(input.hosts.map((h) => [h.id, h]));
   const applianceById = new Map(input.appliances.map((a) => [a.id, a]));
@@ -192,5 +195,6 @@ export function buildInfraModel(input: {
 
   const meshes = meshesOf(input.meshes ?? [], sites.map((x) => x.site.id));
 
-  return { sites, vpns, meshes, hostById, applianceById, networkById };
+  const ssidById = new Map(input.wifis.map((w) => [w.id, w.ssid]));
+  return { sites, vpns, meshes, hostById, applianceById, networkById, ssidById };
 }

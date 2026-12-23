@@ -406,6 +406,8 @@
     "bridgeHintVm": "Eine logische Zuordnung — Bridge zu diesem Host oder einem Elternknoten (z. B. Gerät → vmbr0 → vlan69).",
     "bridgeHint": "Eine logische Zuordnung zu einer anderen Schnittstelle dieses Hosts (z. B. vmbr0 → vlan69).",
     "wifiOf": "das Wi-Fi von <mono>{{subnet}}</mono>",
+    "pickWifi": "Wi-Fi wählen",
+    "severalWifis": "<mono>{{subnet}}</mono> hat mehrere Wi-Fis: wähle das, dem diese Schnittstelle beitritt.",
     "aps": "Access Points",
     "anyApHint": "Tritt jedem AP bei, der es an diesem Standort sendet. Hake die an, denen es beitritt, wenn es nur einige erreicht (ein Gerät zwischen zwei APs).",
     "onlyTheseAps_one": "Tritt nur dem angehakten AP bei.",

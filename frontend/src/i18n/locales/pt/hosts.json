@@ -424,6 +424,8 @@
     "bridgeHintVm": "Um vínculo lógico — bridge para este host ou um nó pai (ex.: device → vmbr0 → vlan69).",
     "bridgeHint": "Um vínculo lógico com outra interface deste host (ex.: vmbr0 → vlan69).",
     "wifiOf": "o Wi-Fi de <mono>{{subnet}}</mono>",
+    "pickWifi": "Escolha um Wi-Fi",
+    "severalWifis": "<mono>{{subnet}}</mono> tem vários Wi-Fi: escolha em qual esta interface entra.",
     "aps": "Access points",
     "anyApHint": "Conecta-se a qualquer AP que o transmita neste site. Marque os que usa se só alcança alguns (um dispositivo entre dois APs).",
     "onlyTheseAps_one": "Conecta-se só ao AP marcado.",

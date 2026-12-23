@@ -406,6 +406,8 @@
     "bridgeHintVm": "A logical attachment — bridge to this host or a parent node (e.g. device → vmbr0 → vlan69).",
     "bridgeHint": "A logical attachment to another interface on this host (e.g. vmbr0 → vlan69).",
     "wifiOf": "the Wi-Fi of <mono>{{subnet}}</mono>",
+    "pickWifi": "Choose a Wi-Fi",
+    "severalWifis": "<mono>{{subnet}}</mono> has several Wi-Fis: choose the one this interface joins.",
     "aps": "Access points",
     "anyApHint": "Joins any AP broadcasting it on this site. Tick the ones it joins when it only ever reaches some (a device between two APs).",
     "onlyTheseAps_one": "Joins only the ticked AP.",

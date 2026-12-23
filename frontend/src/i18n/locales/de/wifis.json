@@ -54,6 +54,9 @@
     "showPassword": "Passwort anzeigen",
     "securityRequired": "Wähle eine Verschlüsselung, wenn ein Passwort gesetzt ist",
     "bands": "Bänder",
+    "networksOptional": "(optional, eins oder mehrere wählen)",
+    "addNetwork": "Netzwerk hinzufügen…",
+    "noNetworks": "Noch keine Netzwerke",
     "saveChanges": "Änderungen speichern",
     "create": "Wi-Fi erstellen",
     "noWifisYet": "Noch keine Wi-Fi-Netzwerke"

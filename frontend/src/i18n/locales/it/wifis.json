@@ -55,6 +55,9 @@
     "showPassword": "Mostra password",
     "securityRequired": "Scegli un tipo di sicurezza se imposti una password",
     "bands": "Bande",
+    "networksOptional": "(facoltative, scegline una o più)",
+    "addNetwork": "Aggiungi una rete…",
+    "noNetworks": "Ancora nessuna rete",
     "saveChanges": "Salva modifiche",
     "create": "Crea Wi-Fi",
     "noWifisYet": "Ancora nessuna rete Wi-Fi"
