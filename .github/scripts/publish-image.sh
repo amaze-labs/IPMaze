@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Tag one image as $VERSION and `latest`. Used by release.yml and by its
-# rehearsal on a pull request (rehearse-release.yml). Environment:
+# Tag one image as $VERSION and `latest`. Used by release.yml, by its
+# rehearsal on a pull request (rehearse-release.yml) and by a pull request's
+# preview image (pull-request.yml). Environment:
 #   IMAGE     full name, without a tag
 #   VERSION   the version being released
 #   REBUILT   true: a manifest list over the per-architecture digests in
@@ -8,6 +9,7 @@
 #             $PREV's manifest (metadata only, no layers travel, older tags
 #             stay put)
 #   PREV      the previous version
+#   LATEST    false: leave `latest` where it is (a preview is no release)
 set -euo pipefail
 
 if [ "$REBUILT" = "true" ]; then
@@ -23,6 +25,9 @@ else
   sources=("${IMAGE}:${PREV}")
 fi
 
+tags=(--tag "${IMAGE}:${VERSION}")
+if [ "${LATEST:-true}" = "true" ]; then tags+=(--tag "${IMAGE}:latest"); fi
+
 # GHCR sometimes 404s a manifest it accepted seconds earlier: the digests are
 # in the registry but briefly not readable through /v2/.../manifests, and
 # `imagetools create` fails on an otherwise perfect build. Retry instead of
@@ -33,7 +38,7 @@ for attempt in 1 2 3 4 5; do
   if docker buildx imagetools create \
        --annotation "index:org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
        --annotation "index:org.opencontainers.image.licenses=AGPL-3.0-or-later" \
-       --tag "${IMAGE}:${VERSION}" --tag "${IMAGE}:latest" "${sources[@]}"; then
+       "${tags[@]}" "${sources[@]}"; then
     echo "Published ${IMAGE}:${VERSION} on attempt ${attempt}."
     docker buildx imagetools inspect "${IMAGE}:${VERSION}"
     exit 0

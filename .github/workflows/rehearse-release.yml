@@ -81,6 +81,19 @@ jobs:
           version: 0.0.1
           driver-opts: network=host
 
+      # Before any release: `latest` must not exist after it.
+      - name: Publish a preview, without latest
+        env:
+          VERSION: pr-1-abcdef0
+          REBUILT: "true"
+          LATEST: "false"
+        run: |
+          .github/scripts/publish-image.sh
+          if docker buildx imagetools inspect "$IMAGE:latest" > /dev/null 2>&1; then
+            echo "::error::a preview moved latest"
+            exit 1
+          fi
+
       - name: Publish 0.0.1, rebuilt
         env:
           VERSION: 0.0.1
@@ -99,7 +112,7 @@ jobs:
         run: |
           set -euo pipefail
           raw() { docker buildx imagetools inspect --raw "$IMAGE:$1"; }
-          for tag in 0.0.1 0.0.2 latest; do
+          for tag in pr-1-abcdef0 0.0.1 0.0.2 latest; do
             manifest=$(raw "$tag")
             platforms=$(jq -c '[.manifests[].platform | "\(.os)/\(.architecture)"] | sort' <<<"$manifest")
             source=$(jq -r '.annotations["org.opencontainers.image.source"]' <<<"$manifest")
