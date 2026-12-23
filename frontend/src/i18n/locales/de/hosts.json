@@ -455,6 +455,7 @@
     "assignedByDhcp": "Per DHCP vergeben",
     "macAria": "MAC-Adresse",
     "taggedHint": "Verkehr kommt mit VLAN-Tag (802.1Q). Aus lassen für ungetaggten / Access-Verkehr.",
+    "lineNone": "Für diese Schnittstelle ist keine Leitung erfasst.",
     "create": "Schnittstelle erstellen"
   },
   "hostForm": {
@@ -534,6 +535,9 @@
     "removeBondTitle": "Bond \"{{name}}\" entfernen?",
     "removeBondTitleBare": "Bond entfernen?",
     "removeBondBody": "Der Bond wird entfernt und seine Schnittstellen werden entgruppiert. Kabel an diesen Schnittstellen bleiben erhalten.",
+    "leaveRouterTitle": "<mono>{{name}}</mono> die Rolle Router nehmen?",
+    "leaveRouterBody": "Nur die Schnittstelle eines Routers hängt an einer Internetleitung.",
+    "leaveRouterConfirm": "Speichern und entfernen",
     "removeBond": "Bond entfernen"
   }
 }

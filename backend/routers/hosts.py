@@ -5,7 +5,9 @@ from fastapi import APIRouter, Depends, Query
 from api_errors import api_error
 from sqlmodel import Session, select
 
+from db_lock import lock_row
 from models import (
+    HOST_ROLE_ROUTER,
     Cluster,
     Host,
     HostCreate,
@@ -15,6 +17,7 @@ from models import (
     HostUpdate,
     Interface,
     Label,
+    Uplink,
 )
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._ha import clear_ha_placement, drop_stale_bridges, prune_inconsistent_parents
@@ -293,6 +296,20 @@ def update_host(
     host_db = scoped_get(session, Host, host_id, ctx, "host_not_found")
 
     update_data = host.model_dump(exclude_unset=True)
+    remove_uplinks = update_data.pop("remove_uplinks", None)
+    # A router's Internet lines (#597) go only when asked, never behind the
+    # user. Held first: a line can be recorded meanwhile.
+    if "role" in update_data or remove_uplinks:
+        lock_row(session, Host, host_id, key_share=True)
+        session.expire(host_db)
+        host_db = scoped_get(session, Host, host_id, ctx, "host_not_found")
+        lines = session.exec(
+            select(Uplink).join(Interface, Interface.id == Uplink.interface_id).where(Interface.host_id == host_id)
+        ).all()
+        if lines and not remove_uplinks and update_data.get("role", host_db.role) != HOST_ROLE_ROUTER:
+            raise api_error("host_has_uplinks", hostname=host_db.hostname)
+        for line in lines if remove_uplinks else ():
+            session.delete(line)
     new_label_ids = update_data.pop("label_ids", None)
     # `parent_host_ids` isn't a Host column — pull it out. None = not sent.
     new_parent_ids = update_data.pop("parent_host_ids", None)

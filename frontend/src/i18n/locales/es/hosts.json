@@ -473,6 +473,7 @@
     "assignedByDhcp": "Asignada por DHCP",
     "macAria": "Dirección MAC",
     "taggedHint": "El tráfico llega con una etiqueta VLAN (802.1Q). Déjalo desactivado para tráfico sin etiquetar / de acceso.",
+    "lineNone": "No hay ninguna línea registrada para esta interfaz.",
     "create": "Crear interfaz"
   },
   "hostForm": {
@@ -553,6 +554,9 @@
     "removeBondTitle": "¿Quitar el bond \"{{name}}\"?",
     "removeBondTitleBare": "¿Quitar el bond?",
     "removeBondBody": "Se quita el bond y sus interfaces se desagrupan. Los cables de esas interfaces se mantienen.",
+    "leaveRouterTitle": "¿Quitar el rol Router a <mono>{{name}}</mono>?",
+    "leaveRouterBody": "Solo la interfaz de un router está en una línea de Internet.",
+    "leaveRouterConfirm": "Guardar y quitar",
     "removeBond": "Quitar bond"
   }
 }

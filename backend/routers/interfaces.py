@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -13,12 +14,15 @@ from models import (
     Host,
     HostInterfaceOrder,
     Network,
+    Uplink,
+    UplinkRead,
+    UplinkWrite,
 )
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._ha import drop_stale_bridges
 from routers._iface_order import interface_sort_key
 from routers._iface_wifi import interface_ap_ids, set_interface_aps, validate_interface_wifi
-from routers._ip_validation import hold_interface, is_router_host, validate_interface_placement
+from routers._ip_validation import hold_interface, hold_new_interface, is_router_host, validate_interface_placement
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -49,7 +53,8 @@ def create_interface(
     `wifi_ap_ids` lists the APs it joins (each broadcasting the Wi-Fi on the
     network's site), empty for any of them."""
     require_write(ctx)
-    host = scoped_get(session, Host, interface.host_id, ctx, "host_not_found")
+    scoped_get(session, Host, interface.host_id, ctx, "host_not_found")
+    host = hold_new_interface(session, ctx, interface.host_id, interface.network_id)
 
     # Network optional; no network ⇒ no IP; with an IP: subnet + reserved
     # address checks and cross-table uniqueness. Shared with the bonds
@@ -73,6 +78,10 @@ def create_interface(
     session.commit()
     session.refresh(db_interface)
     return _read(session, db_interface)
+
+
+def _uplink(session: Session, interface_id: UUID) -> Uplink | None:
+    return session.exec(select(Uplink).where(Uplink.interface_id == interface_id)).first()
 
 
 def _on_gateway(session: Session, interface: Interface) -> bool:
@@ -108,6 +117,10 @@ def update_interface(
     host = old_host = session.get(Host, interface_db.host_id)
     if "host_id" in update_data:
         host = scoped_get(session, Host, update_data["host_id"], ctx, "host_not_found")
+
+    # An Internet line is a router's (#597): it isn't dropped behind the user.
+    if not is_router_host(host) and _uplink(session, interface_db.id) is not None:
+        raise api_error("interface_has_uplink")
 
     # A bond's device interface (bond0) stays on the bond's host, and its
     # name IS the bond's name — renaming one renames the other so the pair
@@ -312,3 +325,51 @@ def delete_interface(
     session.delete(interface_db)
     session.commit()
     return {"message": "Interface deleted"}
+
+
+@router.put("/api/interfaces/{interface_id}/uplink", response_model=UplinkRead, tags=["interfaces"])
+def set_interface_uplink(
+    interface_id: UUID,
+    payload: UplinkWrite,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Record the Internet line an interface of a router host is on (#597):
+    a router or firewall that runs as a VM has no WAN port. Same body as a
+    port's line, replaced whole; 422 unless the host's role is `router`. In
+    a bond the line belongs to the bond's own interface, not to a member."""
+    require_write(ctx)
+    interface = scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
+    interface = hold_interface(session, ctx, interface, {}, with_host=True)
+    if not is_router_host(session.get(Host, interface.host_id)):
+        raise api_error("uplink_needs_router_host")
+    if interface.bond_id is not None:
+        raise api_error("uplink_on_bond_member")
+    row = _uplink(session, interface.id)
+    if row is None:
+        row = Uplink(**payload.model_dump(), interface_id=interface.id, tenant_id=ctx.tenant_id, **owner_fields(ctx))
+    else:
+        for key, value in payload.model_dump().items():
+            setattr(row, key, value)
+        row.updated_at = datetime.now(timezone.utc)
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+@router.delete("/api/interfaces/{interface_id}/uplink", tags=["interfaces"])
+def delete_interface_uplink(
+    interface_id: UUID,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Forget the Internet line of an interface (#597); the interface stays."""
+    require_write(ctx)
+    interface = scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
+    row = _uplink(session, interface.id)
+    if row is None:
+        raise api_error("uplink_not_found")
+    session.delete(row)
+    session.commit()
+    return {"message": "Uplink deleted"}

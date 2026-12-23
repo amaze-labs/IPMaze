@@ -158,6 +158,10 @@
       "primary": "Principal",
       "failover": "Reserva",
       "balanced": "Balanceada"
-    }
+    },
+    "goes_one": "Esta linha de Internet também é removida:",
+    "goes_many": "Estas linhas de Internet também são removidas:",
+    "goes_other": "Estas linhas de Internet também são removidas:",
+    "goesUnknown": "Não foi possível ler as linhas de Internet associadas: se houver alguma, também é removida."
   }
 }

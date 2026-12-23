@@ -20,6 +20,8 @@ import { NotFound } from "@/components/common/NotFound";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Section } from "@/components/common/Section";
 import { Timestamps } from "@/components/common/Timestamps";
+import { LinesGoNote } from "@/components/common/LinesGoNote";
+import { UplinksSection } from "@/components/common/UplinksSection";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
 import { HostInterfacesTable } from "@/components/hosts/parts/HostInterfacesTable";
 import { HostDetailHeader } from "@/components/hosts/detail/HostDetailHeader";
@@ -37,6 +39,7 @@ import {
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
+import { hostUplinks } from "@/lib/uplinks";
 import { SITE_PARAM } from "@/lib/useSiteScope";
 import { usePageTitle } from "@/lib/pageTitle";
 import i18n from "@/i18n";
@@ -287,7 +290,11 @@ export function HostDetailsPage() {
         backHref={hostsHref}
         canWrite={canWrite}
         onEdit={openEdit}
-        onDelete={() => setConfirmDeleteOpen(true)}
+        onDelete={() => {
+          // read again: the dialog names the Internet lines that go with it
+          void rowQuery.refetch();
+          setConfirmDeleteOpen(true);
+        }}
         onPrintLabel={row.kind === "physical" ? () => setPrintOpen(true) : undefined}
         isEditLoading={editPending}
         editError={editError}
@@ -296,6 +303,8 @@ export function HostDetailsPage() {
       />
 
       <HostAnswer row={row} hostsById={hostsById} peersKnown={peersKnown} />
+
+      <UplinksSection uplinks={hostUplinks(row, rows)} hostId={row.id} />
 
       <PrintLabelModal
         target={
@@ -415,13 +424,17 @@ export function HostDetailsPage() {
         onConfirm={() => deleteMutation.mutate()}
         title={<Trans t={t} i18nKey="detailPage.deleteTitle" values={{ name: row.hostname }} components={{ mono: <span className="font-mono" /> }} />}
         description={
-          <Trans t={t} i18nKey="detailPage.deleteBody" components={{ b: <span className="text-foreground font-medium" /> }} />
+          <>
+            <Trans t={t} i18nKey="detailPage.deleteBody" components={{ b: <span className="text-foreground font-medium" /> }} />
+            <LinesGoNote lines={row.interfaces.flatMap((i) => i.uplink ?? [])} unknown={rowQuery.isError && row.role === "router"} />
+          </>
         }
         confirmLabel={t("detailPage.deleteHost")}
         cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={deleteMutation.isPending}
+        isChecking={rowQuery.isFetching}
       />
     </div>
   );

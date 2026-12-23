@@ -747,7 +747,10 @@ export const HostCreateSchema = z.object({
   parent_host_ids: z.array(z.string().uuid()).optional(),
 });
 
-export const HostUpdateSchema = HostCreateSchema.partial();
+export const HostUpdateSchema = HostCreateSchema.partial().extend({
+  // The save that ends the role `router` drops its interfaces' lines (#597).
+  remove_uplinks: z.boolean().optional(),
+});
 
 export type Host = z.infer<typeof HostSchema>;
 export type HostCreate = z.infer<typeof HostCreateSchema>;
@@ -1181,9 +1184,14 @@ export const UplinkWriteSchema = z.object({
   upload_mbps: z.number().nullable(),
 });
 export type UplinkWrite = z.infer<typeof UplinkWriteSchema>;
+export type UplinkKind = UplinkWrite["kind"];
+export type UplinkRole = UplinkWrite["role"];
+// On an appliance's WAN port or on a router host's interface (#597): exactly
+// one of the two is set.
 export const UplinkSchema = UplinkWriteSchema.extend({
   id: z.string().uuid(),
-  port_id: z.string().uuid(),
+  port_id: z.string().uuid().nullable(),
+  interface_id: z.string().uuid().nullable(),
 });
 export type Uplink = z.infer<typeof UplinkSchema>;
 
@@ -1496,6 +1504,8 @@ export const HostOverviewInterfaceSchema = z.object({
   cabled_to: CabledToSchema.nullable(),
   wifi: InterfaceWifiSchema.nullable(),
   bridges: z.array(HostOverviewBridgeSchema),
+  // The Internet line it is on (#597): a router host's only.
+  uplink: UplinkSchema.nullable(),
 });
 export type HostOverviewInterface = z.infer<typeof HostOverviewInterfaceSchema>;
 
@@ -1674,14 +1684,22 @@ export const SiteOverviewSchema = z.object({
   // is this line's (true), another's (false), or nothing tells (null).
   uplinks: z.array(
     UplinkWriteSchema.extend({
-      appliance_id: z.string().uuid(),
-      appliance_name: z.string(),
-      port_id: z.string().uuid(),
-      port_number: z.number().int(),
+      // On a router's WAN port…
+      appliance_id: z.string().uuid().nullable(),
+      appliance_name: z.string().nullable(),
+      port_id: z.string().uuid().nullable(),
+      port_number: z.number().int().nullable(),
       port_label: z.string().nullable(),
       port_media: z.string().nullable(),
       printed_number: z.number().int().nullable().optional(),
       unnumbered_index: z.number().int().nullable().optional(),
+      // …or on a router host's interface (#597). `shared_with`: the other
+      // routers of its cluster on the same network (a pair, one line).
+      host_id: z.string().uuid().nullable(),
+      hostname: z.string().nullable(),
+      interface_id: z.string().uuid().nullable(),
+      interface_label: z.string().nullable(),
+      shared_with: z.array(z.object({ host_id: z.string().uuid(), hostname: z.string() })),
       reported: z.boolean().nullable(),
     }),
   ),

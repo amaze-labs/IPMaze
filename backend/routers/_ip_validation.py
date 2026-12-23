@@ -30,6 +30,7 @@ from sqlmodel import Session, select
 
 from models import (
     HOST_ROLE_ROUTER,
+    Host,
     Interface,
     IpReservation,
     Network,
@@ -342,22 +343,55 @@ def validate_ip_in_network(
         raise api_error("ip_is_broadcast_address", ip=ip, subnet=network.subnet)
 
 
-def hold_interface(session, ctx, interface, sent: dict):
+def hold_interface(session, ctx, interface, sent: dict, *, with_host: bool = False):
     """An interface about to be edited with the fields `sent`, held and read
     again (#588): its rules are judged on the whole row, so of two edits at
     once the second is checked against what the first stored.
 
     Its network comes first, the order whatever deletes or edits a network
-    takes the two in."""
+    takes the two in. An edit that names a host holds that one and the
+    interface's own, and `with_host` the interface's own (#597): an Internet
+    line depends on the host's role, on the interface staying there and on it
+    joining no bond.
+
+    Moved by another edit meanwhile, it would need a network or a host held
+    after it, and two edits would wait for each other. Nothing is written
+    yet: let go of everything and start again from where it is now."""
     from routers._scope import scoped_get
 
     interface_id = interface.id
-    network_id = sent.get("network_id", interface.network_id)
+    while True:
+        host_id = interface.host_id
+        network_id = sent.get("network_id", interface.network_id)
+        if network_id is not None:
+            lock_row(session, Network, network_id)
+        # The host it is already on counts as named too: another edit may have
+        # moved the interface since, and this one then moves it back.
+        hosts = {host_id, sent.get("host_id", host_id)} if with_host or "host_id" in sent else set()
+        for hid in sorted(hosts):
+            lock_row(session, Host, hid, key_share=True)
+        lock_row(session, Interface, interface_id, key_share=True)
+        session.expire(interface)
+        interface = scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
+        same_network = sent.get("network_id", interface.network_id) == network_id
+        if same_network and (not hosts or interface.host_id in hosts):
+            return interface
+        session.rollback()
+        interface = scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
+
+
+def hold_new_interface(session, ctx, host_id, network_id) -> Host:
+    """The host an interface (or a bond, which has one) is about to be added
+    to, held and read again, its network first: `hold_interface`'s order. Its
+    role decides whether the interface may take the gateway (#590), and what
+    gives a bond's member an Internet line (#597) holds the host too."""
+    from routers._scope import scoped_get
+
     if network_id is not None:
         lock_row(session, Network, network_id)
-    lock_row(session, Interface, interface_id, key_share=True)
-    session.expire(interface)
-    return scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
+    lock_row(session, Host, host_id, key_share=True)
+    session.expire_all()
+    return scoped_get(session, Host, host_id, ctx, "host_not_found")
 
 
 def is_router_host(host) -> bool:

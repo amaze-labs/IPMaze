@@ -13,7 +13,7 @@ from collections import Counter
 import email_validator as _email_validator
 import idna  # a hard dependency of email-validator
 
-from sqlalchemy import Column, Index, JSON, UniqueConstraint, event, text
+from sqlalchemy import CheckConstraint, Column, Index, JSON, UniqueConstraint, event, text
 from sqlalchemy.orm import Session as _SASession
 from sqlmodel import Field, SQLModel
 from pydantic import (
@@ -2234,6 +2234,11 @@ class HostUpdate(RefusesNull, SQLModel):
     # leave untouched, send null to clear.
     external_source: Optional[str] = Field(default=None, max_length=32)
     external_id: Optional[str] = Field(default=None, max_length=128)
+    remove_uplinks: Optional[bool] = Field(
+        default=None,
+        description="`true` removes the Internet lines on the host's interfaces in the same save, so a router that "
+        "has one can change role; without it that is a 409 `host_has_uplinks`.",
+    )
 
 
 # =====================================================================
@@ -3895,11 +3900,13 @@ SiteRead.model_rebuild()
 # tenant_id of the tenant being dissolved). Update this tuple whenever a
 # new owned table is added.
 # =====================================================================
-# UPLINK (#361) — the Internet line a router's WAN port is on. A site with a
+# UPLINK (#361) — the Internet line a router's WAN port is on, or an
+# interface of a host whose role is `router` (#597: a firewall that runs as a
+# VM has no port of its own) — exactly one of the two. A site with a
 # fibre line and an LTE backup has two WAN ports, each with its own uplink:
 # what kind of line, whose, the public address, the subscription and its
-# part (primary / failover / balanced). One per WAN port at most; it dies
-# with the port. The site's own `public_subnet` and subscription stay the
+# part (primary / failover / balanced). One per WAN port or interface at
+# most; it dies with it. The site's own `public_subnet` and subscription stay the
 # site's main line; the agent's reported address is matched against the
 # uplinks at read time, never stored on one.
 # =====================================================================
@@ -3961,8 +3968,16 @@ class UplinkBase(SQLModel):
 
 class Uplink(UplinkBase, table=True):
     __tablename__ = "uplink"
+    __table_args__ = (
+        CheckConstraint("(port_id IS NULL) <> (interface_id IS NULL)", name="ck_uplink_port_or_interface"),
+    )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
-    port_id: UUID = Field(foreign_key="appliance_port.id", unique=True, index=True, ondelete="CASCADE")
+    port_id: Optional[UUID] = Field(
+        default=None, foreign_key="appliance_port.id", unique=True, index=True, ondelete="CASCADE"
+    )
+    interface_id: Optional[UUID] = Field(
+        default=None, foreign_key="interface.id", unique=True, index=True, ondelete="CASCADE"
+    )
     user_id: Optional[UUID] = Field(default=None, foreign_key="user.id", index=True, ondelete="CASCADE")
     tenant_id: Optional[UUID] = Field(default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE")
     created_by_token_id: Optional[UUID] = Field(
@@ -3973,12 +3988,16 @@ class Uplink(UplinkBase, table=True):
 
 
 class UplinkWrite(UplinkBase):
-    """PUT …/ports/{port_id}/uplink: the whole uplink, replacing any."""
+    """PUT …/ports/{port_id}/uplink or /interfaces/{interface_id}/uplink: the
+    whole uplink, replacing any."""
 
 
 class UplinkRead(UplinkBase):
+    """Exactly one of `port_id` and `interface_id` is set."""
+
     id: UUID
-    port_id: UUID
+    port_id: Optional[UUID]
+    interface_id: Optional[UUID]
     created_at: datetime
     updated_at: datetime
 

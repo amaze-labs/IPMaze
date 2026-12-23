@@ -396,7 +396,8 @@
   },
   "uplinks": {
     "title": "Internet lines",
-    "reported": "seen by the agent"
+    "reported": "seen by the agent",
+    "sharedWith": "shared with {{hosts}}"
   },
   "cloud": {
     "chip": "Cloud",

@@ -10,6 +10,7 @@ import time
 from uuid import UUID
 
 import pytest
+from sqlalchemy import event
 from sqlmodel import Session, select
 
 from tests.conftest import Api, join, login, register
@@ -36,6 +37,13 @@ def _while_another_writes(write, request):
 @pytest.fixture
 def lan(api):
     return api.network(api.site()["id"])
+
+
+def _rows(model) -> list:
+    from dependencies import engine
+
+    with Session(engine) as s:
+        return s.exec(select(model)).all()
 
 
 def _user_id(api) -> UUID:
@@ -293,3 +301,148 @@ def test_reading_back_a_row_never_saved_stays_a_bug():
         with pytest.raises(InvalidRequestError) as raised:
             session.refresh(Label(name="lab", color="#112233"))
         assert not isinstance(raised.value, ObjectDeletedError)
+
+
+@pytest.mark.parametrize("edit", ["role", "move", "bond"])
+def test_a_line_recorded_meanwhile_is_not_left_where_it_cant_be(api, edit):
+    """#597: a line needs a router host and no bond. Whoever changes one of
+    the two waits for a line being recorded, then sees it."""
+    from db_lock import lock_row
+    from models import Host, Uplink
+
+    user_id = _user_id(api)
+    fw = api._post("/api/hosts", {"hostname": "fw-a", "role": "router"})
+    a, b = (api._post("/api/interfaces", {"host_id": fw["id"], "name": n}) for n in ("eth0", "eth1"))
+    nas = api.host("nas")
+
+    def record(s):
+        lock_row(s, Host, UUID(fw["id"]), key_share=True)
+        s.add(Uplink(interface_id=UUID(a["id"]), kind="fiber", user_id=user_id))
+
+    requests = {
+        "role": lambda: api.c.put(f"/api/hosts/{fw['id']}", json={"role": None}),
+        "move": lambda: api.c.put(f"/api/interfaces/{a['id']}", json={"host_id": nas["id"]}),
+        "bond": lambda: api.c.post("/api/bonds", json={
+            "name": "bond0", "mode": "active-backup", "host_id": fw["id"], "member_ids": [a["id"], b["id"]]}),
+    }
+    r = _while_another_writes(record, requests[edit])
+    code = {"role": "host_has_uplinks", "move": "interface_has_uplink", "bond": "bond_member_has_uplink"}[edit]
+    assert r.json()["code"] == code, r.text
+
+
+@pytest.mark.parametrize("what", ["network", "mesh"])
+def test_a_bond_device_moving_onto_a_network_survives_its_delete(api, lan, what):
+    """#597: the delete looks for bond devices once it holds the network, or
+    the cascade takes bond0 and the line on it."""
+    from db_lock import lock_row
+    from models import Interface, Network, Uplink
+
+    if what == "mesh":
+        mesh = api._post("/api/overlays", {"name": "mesh-a", "provider": "other", "subnet": "10.99.0.0/24"})
+        network_id, url = UUID(mesh["network_id"]), f"/api/overlays/{mesh['id']}"
+    else:
+        network_id, url = UUID(lan["id"]), f"/api/networks/{lan['id']}"
+    fw = api._post("/api/hosts", {"hostname": "fw-a", "role": "router"})
+    a, b = (api._post("/api/interfaces", {"host_id": fw["id"], "name": n})["id"] for n in ("eth0", "eth1"))
+    bond = api._post("/api/bonds", {"name": "bond0", "mode": "active-backup", "host_id": fw["id"], "member_ids": [a, b]})
+    dev = next(i["id"] for i in api.c.get("/api/interfaces").json() if i["represents_bond_id"] == bond["id"])
+    assert api.c.put(f"/api/interfaces/{dev}/uplink", json={"kind": "fiber"}).status_code == 200
+
+    def move(s):
+        lock_row(s, Network, network_id)
+        s.get(Interface, UUID(dev)).network_id = network_id
+
+    r = _while_another_writes(move, lambda: api.c.delete(url))
+    assert r.status_code == 200, r.text
+    assert api.c.get(f"/api/interfaces/{dev}").json()["network_id"] is None
+    assert [str(u.interface_id) for u in _rows(Uplink)] == [dev]
+
+
+def test_an_edit_that_names_the_host_holds_it(api, monkeypatch):
+    """#597: the interface may have been moved since it was read, so the host
+    the edit names is held even when it is the one it seemed to be on (SQLite
+    has one lock for everything: here it is the calls that are checked)."""
+    from models import Host
+    from routers import _ip_validation
+
+    fw = api.host("fw-a")
+    nic = api._post("/api/interfaces", {"host_id": fw["id"], "name": "eth0"})
+    held, lock_row = [], _ip_validation.lock_row
+    monkeypatch.setattr(_ip_validation, "lock_row",
+                        lambda s, model, row_id, **kw: (held.append((model, row_id)), lock_row(s, model, row_id, **kw)))
+    url = f"/api/interfaces/{nic['id']}"
+    assert api.c.put(url, json={"name": "lan0"}).status_code == 200
+    assert [m for m, _ in held if m is Host] == []
+    assert api.c.put(url, json={"host_id": fw["id"]}).status_code == 200
+    assert (Host, UUID(fw["id"])) in held
+
+
+def _before_the_first_lock(monkeypatch, write) -> list:
+    """Commit `write(session)` right before the next request takes its first
+    lock. Returns the locks it takes, by model name, and where it lets go."""
+    from dependencies import engine
+    from routers import _ip_validation
+
+    calls, lock_row = [], _ip_validation.lock_row
+
+    def spy(session, model, row_id, **kw):
+        if not calls:
+            with Session(engine) as other:
+                write(other)
+                other.commit()
+            event.listen(session, "after_rollback", lambda _: calls.append("let go"))
+        calls.append(model.__name__)
+        lock_row(session, model, row_id, **kw)
+
+    monkeypatch.setattr(_ip_validation, "lock_row", spy)
+    return calls
+
+
+def _set(model, row_id, **values):
+    def write(session):
+        row = session.get(model, UUID(row_id))
+        for k, v in values.items():
+            setattr(row, k, v)
+        session.add(row)
+    return write
+
+
+def test_an_interface_moved_meanwhile_is_held_from_the_start(api, monkeypatch):
+    """Its new host held after it would be the opposite order of an edit that
+    holds that host and waits for the interface: each would wait for the other."""
+    from models import Interface, Uplink
+
+    a, b = (api._post("/api/hosts", {"hostname": n, "role": "router"}) for n in ("fw-a", "fw-b"))
+    nic = api._post("/api/interfaces", {"host_id": a["id"], "name": "wan0"})
+    calls = _before_the_first_lock(monkeypatch, _set(Interface, nic["id"], host_id=UUID(b["id"])))
+    r = api.c.put(f"/api/interfaces/{nic['id']}/uplink", json={"kind": "fiber", "role": "primary"})
+    assert r.status_code == 200, r.text
+    assert calls[:5] == ["Host", "Interface", "let go", "Host", "Interface"]
+    assert [str(u.interface_id) for u in _rows(Uplink)] == [nic["id"]]
+
+
+def test_an_interface_moved_to_another_network_meanwhile_is_held_from_the_start(api, lan, monkeypatch):
+    from models import Interface
+
+    other = api.network(lan["site_id"], "10.0.1.0/24")
+    nic = api.interface(api.host("printer")["id"], "eth0", network_id=lan["id"], addressing="dhcp")
+    calls = _before_the_first_lock(monkeypatch, _set(Interface, nic["id"], network_id=UUID(other["id"])))
+    r = api.c.put(f"/api/interfaces/{nic['id']}", json={"ip": "10.0.0.9", "addressing": "static"})
+    assert r.status_code == 422, r.text  # judged on the network it is on now
+    assert r.json()["code"] == "ip_outside_subnet"
+    assert calls[:5] == ["Network", "Interface", "let go", "Network", "Interface"]
+
+
+@pytest.mark.parametrize("what", ["interface", "bond"])
+def test_the_gateway_is_judged_on_the_role_the_host_has_now(api, lan, monkeypatch, what):
+    """#590: the host is held after the network, and its role read then."""
+    from models import Host
+
+    api.c.put(f"/api/networks/{lan['id']}", json={"gateway": "10.0.0.1"})
+    fw = api._post("/api/hosts", {"hostname": "fw-a", "role": "router"})
+    calls = _before_the_first_lock(monkeypatch, _set(Host, fw["id"], role="server"))
+    body = {"host_id": fw["id"], "name": "lan0", "network_id": lan["id"], "ip": "10.0.0.1"}
+    r = api.c.post(f"/api/{what}s", json=body if what == "interface" else body | {"mode": "active-backup", "member_ids": []})
+    assert r.status_code == 422, r.text
+    assert r.json()["code"] == "ip_is_gateway"
+    assert calls[:2] == ["Network", "Host"]

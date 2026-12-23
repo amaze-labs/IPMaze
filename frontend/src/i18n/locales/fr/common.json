@@ -156,6 +156,10 @@
       "primary": "Principale",
       "failover": "Secours",
       "balanced": "Équilibrée"
-    }
+    },
+    "goes_one": "Cette ligne Internet est supprimée avec :",
+    "goes_many": "Ces lignes Internet sont supprimées avec :",
+    "goes_other": "Ces lignes Internet sont supprimées avec :",
+    "goesUnknown": "Impossible de lire les lignes Internet associées : s'il y en a, elles sont supprimées avec."
   }
 }

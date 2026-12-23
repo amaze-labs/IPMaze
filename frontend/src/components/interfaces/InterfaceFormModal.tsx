@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -6,16 +6,20 @@ import { useTranslation } from "react-i18next";
 import { Addressing, Interface, InterfaceCreate, Network } from "@/api/schemas";
 import {
   createInterface,
+  deleteInterfaceUplink,
+  setInterfaceUplink,
   updateInterface,
 } from "@/api/endpoints/interfaces";
-import { listHosts } from "@/api/endpoints/hosts";
+import { getHostOverview, listHosts } from "@/api/endpoints/hosts";
 import { getNextIp } from "@/api/endpoints/networks";
 import { ApiError } from "@/api/client";
 import { locale } from "@/i18n";
 import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
+import { uplinkDraft, uplinkWrite, type UplinkDraft } from "@/lib/uplinks";
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { UplinkFields } from "@/components/common/UplinkFields";
 import { IpHint } from "@/components/networks/IpHint";
 import { Segmented } from "@/components/common/Segmented";
 import { useTenant } from "@/auth/TenantContext";
@@ -33,7 +37,8 @@ interface InterfaceFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   hostId: string;
-  /** The host's saved role is `router`: the interface may own the gateway. */
+  /** The host's saved role is `router`: the interface may own the gateway
+   *  and be on an Internet line (#597). */
   routerHost?: boolean;
   iface?: Interface | null;
   networks: Network[];
@@ -145,9 +150,27 @@ export function InterfaceFormModal({
     },
   });
 
+  // The Internet line (#597), on a router host only; a bond member has none,
+  // the bond's own interface does. The interface row doesn't carry it, the
+  // host overview does: `line` is null until the user touches it, so the
+  // saved one arriving late never lands on top of an edit.
+  const canHaveLine = routerHost && !iface?.bond_id;
+  const [line, setLine] = useState<UplinkDraft | null>(null);
+  const lineQuery = useQuery({
+    queryKey: ["hosts", "overview", hostId],
+    queryFn: () => getHostOverview(hostId),
+    enabled: isOpen && canHaveLine && isEdit,
+  });
+  const savedLine = lineQuery.data?.interfaces.find((i) => i.id === iface?.id)?.uplink ?? null;
+  // A create that got as far as the interface and failed on its line: the
+  // next save goes on from there, never creates it twice.
+  const createdId = useRef<string | null>(null);
+
   useEffect(() => {
     if (isOpen) {
       setNetworkFull(false);
+      setLine(null);
+      createdId.current = null;
       reset(iface ? fromInterface(iface) : emptyForm());
     }
   }, [isOpen, iface, reset]);
@@ -156,18 +179,24 @@ export function InterfaceFormModal({
     meta: { conflict: t("ifaceForm.conflict") },
     mutationFn: async (values: FormValues) => {
       const payload = buildPayload(values, hostId);
-      return isEdit
-        ? updateInterface(iface!.id, payload)
-        : createInterface(payload);
+      const id = iface?.id ?? createdId.current;
+      const saved = id ? await updateInterface(id, payload) : await createInterface(payload);
+      if (!isEdit) createdId.current = saved.id;
+      if (canHaveLine && line) {
+        if (line.recorded) await setInterfaceUplink(saved.id, uplinkWrite(line));
+        else if (savedLine) await deleteInterfaceUplink(saved.id);
+      }
+      return saved;
     },
-    onSuccess: () => {
+    onSuccess: () => onClose(),
+    // Also after a failure: the interface may be saved and its line not.
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
       // The site overview aggregates this (allocation, hosts, appliances).
       queryClient.invalidateQueries({ queryKey: ["sites"] });
       // The hosts overview rows (list, tree, detail) carry every interface.
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
-      onClose();
     },
   });
 
@@ -461,6 +490,14 @@ export function InterfaceFormModal({
                 </div>
               </ModalSection>
 
+              {canHaveLine && (
+                <UplinkFields
+                  value={line ?? uplinkDraft(savedLine)}
+                  onChange={setLine}
+                  none={t("ifaceForm.lineNone")}
+                  isDisabled={isEdit && !lineQuery.data}
+                />
+              )}
             </form>
           </ModalBody>
 

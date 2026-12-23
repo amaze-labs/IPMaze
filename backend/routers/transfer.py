@@ -468,10 +468,12 @@ class AppliancePortIn(BaseModel):
 
 
 class UplinkIn(BaseModel):
-    """A WAN port's Internet line (#361); the API's rules, by `UplinkWrite`."""
+    """The Internet line of a WAN port (#361) or of a router host's interface
+    (#597), exactly one of the two; the API's rules, by `UplinkWrite`."""
     model_config = _COMMON_CFG
-    # No `_ref` — leaf record, one per port.
-    port_ref: str
+    # No `_ref` — leaf record, one per port or interface.
+    port_ref: Optional[str] = None
+    interface_ref: Optional[str] = None
     kind: Annotated[str, enum_of(_m.ALLOWED_UPLINK_KINDS)]
     role: Annotated[str, enum_of(_m.ALLOWED_UPLINK_ROLES)] = UPLINK_ROLE_DEFAULT
     carrier: Optional[str] = None
@@ -481,7 +483,7 @@ class UplinkIn(BaseModel):
 
     @model_validator(mode="after")
     def _as_the_api(self):
-        clean = UplinkWrite.model_validate(self.model_dump(exclude={"port_ref"}))
+        clean = UplinkWrite.model_validate(self.model_dump(exclude={"port_ref", "interface_ref"}))
         for k, v in clean.model_dump().items():
             object.__setattr__(self, k, v)
         return self
@@ -969,7 +971,8 @@ def export_all(
         ],
         "uplinks": [
             {
-                "port_ref": port_ref[u.port_id],
+                "port_ref": port_ref.get(u.port_id),
+                "interface_ref": interface_ref.get(u.interface_id),
                 "kind": u.kind,
                 "role": u.role,
                 "carrier": u.carrier,
@@ -978,7 +981,7 @@ def export_all(
                 "upload_mbps": u.upload_mbps,
             }
             for u in uplinks
-            if u.port_id in port_ref
+            if u.port_id in port_ref or u.interface_id in interface_ref
         ],
         "appliance_links": [
             {
@@ -1827,10 +1830,29 @@ def import_all(
         ):
             raise api_error("import_wan_on_non_router", **_row("appliance_port", p.ref))
 
-    # Uplinks (#361): one per WAN port, as the API.
+    # Uplinks: one per WAN port (#361) or router host's interface (#597), as
+    # the API.
     port_role_by_ref = {p.ref: p.role for p in payload.appliance_ports}
+    router_refs = {h.ref for h in payload.hosts if h.role == _m.HOST_ROLE_ROUTER}
+    bond_member_refs = {m for b in payload.bonds for m in b.member_refs}
     uplinked: set[str] = set()
+    uplinked_ifaces: set[str] = set()
     for idx, u in enumerate(payload.uplinks):
+        if (u.port_ref is None) == (u.interface_ref is None):
+            raise api_error("import_uplink_place_ambiguous", **_row("uplink", index=idx))
+        if u.interface_ref is not None:
+            what = _row("uplink", index=idx)
+            iface = iface_by_ref.get(u.interface_ref)
+            if iface is None:
+                raise api_error("import_interface_ref_not_found", **what, field="interface_ref", ref=u.interface_ref)
+            if iface.host_ref not in router_refs:
+                raise api_error("import_uplink_host_not_router", **what, ref=u.interface_ref)
+            if u.interface_ref in bond_member_refs:
+                raise api_error("import_uplink_on_bond_member", **what, ref=u.interface_ref)
+            if u.interface_ref in uplinked_ifaces:
+                raise api_error("import_uplink_interface_twice", **what, ref=u.interface_ref)
+            uplinked_ifaces.add(u.interface_ref)
+            continue
         if u.port_ref not in port_refs:
             raise api_error("import_port_ref_not_found", **_row("uplink", index=idx), field="port_ref", ref=u.port_ref)
         if port_role_by_ref.get(u.port_ref) != "wan":
@@ -2443,7 +2465,14 @@ def import_all(
     session.flush()
 
     for u in payload.uplinks:
-        session.add(Uplink(tenant_id=tenant_id, **owner, port_id=port_uuid[u.port_ref], **u.model_dump(exclude={"port_ref"})))
+        session.add(
+            Uplink(
+                tenant_id=tenant_id, **owner,
+                port_id=port_uuid[u.port_ref] if u.port_ref is not None else None,
+                interface_id=interface_uuid[u.interface_ref] if u.interface_ref is not None else None,
+                **u.model_dump(exclude={"port_ref", "interface_ref"}),
+            )
+        )
 
     for lk in payload.appliance_links:
         row = ApplianceLink(

@@ -455,6 +455,7 @@
     "assignedByDhcp": "Assigned by DHCP",
     "macAria": "MAC address",
     "taggedHint": "Traffic arrives with a VLAN tag (802.1Q). Leave off for untagged / access traffic.",
+    "lineNone": "No line recorded for this interface.",
     "create": "Create interface"
   },
   "hostForm": {
@@ -534,6 +535,9 @@
     "removeBondTitle": "Remove bond \"{{name}}\"?",
     "removeBondTitleBare": "Remove bond?",
     "removeBondBody": "The bond is removed and its interfaces are ungrouped. Any cables on those interfaces are kept.",
+    "leaveRouterTitle": "Remove the router role from <mono>{{name}}</mono>?",
+    "leaveRouterBody": "Only a router's interface is on an Internet line.",
+    "leaveRouterConfirm": "Save and remove",
     "removeBond": "Remove bond"
   }
 }

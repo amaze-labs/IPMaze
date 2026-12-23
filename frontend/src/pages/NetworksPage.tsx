@@ -5,6 +5,7 @@ import { Spinner } from "@heroui/react";
 import { Network as NetworkIcon, RefreshCw, Trash2 } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
+import { listHostsOverview } from "@/api/endpoints/hosts";
 import { deleteNetwork, listNetworkAddresses, listNetworkUsage, listNetworks } from "@/api/endpoints/networks";
 import { deleteOverlay, listOverlayRoutes, listOverlays } from "@/api/endpoints/overlays";
 import { getSiteOverview, listSites, siteOverviewKey } from "@/api/endpoints/sites";
@@ -20,6 +21,7 @@ import { invalidateMeshes } from "@/components/sites/MeshJoinModal";
 import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { LinesGoNote } from "@/components/common/LinesGoNote";
 import { EmptyState } from "@/components/common/EmptyState";
 import { SplitListShell } from "@/components/common/SplitList";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
@@ -202,6 +204,14 @@ export function NetworksPage() {
   // keeps them afterwards).
   const labelsQ = useQuery({ queryKey: ["labels"], queryFn: listLabels, enabled: !!addHost });
   const clustersQ = useQuery({ queryKey: ["clusters"], queryFn: listClusters, enabled: !!addHost });
+
+  // The Internet lines (#597) of the interfaces that go with the network; a
+  // bond's own interface stays (#557), and so does its line. Read again each
+  // time the dialog opens: it names what is about to go.
+  const hostRowsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview, enabled: deleteOpen, staleTime: 0 });
+  const linesGoing = (hostRowsQ.data ?? [])
+    .flatMap((h) => h.interfaces)
+    .flatMap((i) => (i.network?.id === selected?.id && !i.represents_bond_id && i.uplink ? [i.uplink] : []));
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteNetwork(id),
@@ -416,12 +426,18 @@ export function NetworksPage() {
             components={{ mono: <span className="font-mono" /> }}
           />
         }
-        description={t("meshPane.delete.description", { count: meshIfaceCount })}
+        description={
+          <>
+            {t("meshPane.delete.description", { count: meshIfaceCount })}
+            <LinesGoNote lines={linesGoing} unknown={hostRowsQ.isError} />
+          </>
+        }
         confirmLabel={t("meshPane.delete.confirm")}
         cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={deleteMeshMutation.isPending}
+        isChecking={hostRowsQ.isFetching}
       />
       <ConfirmDialog
         isOpen={deleteOpen && !selectedMesh}
@@ -436,17 +452,21 @@ export function NetworksPage() {
           />
         }
         description={
-          <Trans
-            t={t}
-            i18nKey="page.delete.description"
-            components={{ strong: <span className="text-foreground font-medium" /> }}
-          />
+          <>
+            <Trans
+              t={t}
+              i18nKey="page.delete.description"
+              components={{ strong: <span className="text-foreground font-medium" /> }}
+            />
+            <LinesGoNote lines={linesGoing} unknown={hostRowsQ.isError} />
+          </>
         }
         confirmLabel={t("page.delete.confirm")}
         cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={deleteMutation.isPending}
+        isChecking={hostRowsQ.isFetching}
       />
     </div>
   );

@@ -407,7 +407,8 @@
   },
   "uplinks": {
     "title": "Linee Internet",
-    "reported": "vista dall'agente"
+    "reported": "vista dall'agente",
+    "sharedWith": "condivisa con {{hosts}}"
   },
   "cloud": {
     "chip": "Cloud",

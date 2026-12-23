@@ -33,11 +33,13 @@ import {
   InterfaceCreate,
   Label,
   Network,
+  Uplink,
 } from "@/api/schemas";
 import {
   createHost,
-  updateHost,
+  getHostOverview,
   listHosts,
+  updateHost,
 } from "@/api/endpoints/hosts";
 import {
   createInterface,
@@ -63,6 +65,7 @@ import { listWifis } from "@/api/endpoints/wifis";
 import { listSites } from "@/api/endpoints/sites";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { LinesGoNote } from "@/components/common/LinesGoNote";
 import { IpHint } from "@/components/networks/IpHint";
 import { Chip } from "@/components/common/Chip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -579,6 +582,17 @@ export function HostFormModal({
     queryFn: listNetworks,
     enabled: isOpen,
   });
+  // The Internet lines on a router's interfaces (#597), for the dialogs that
+  // take one away: only the host overview carries them. Read again each time
+  // one opens, never a copy from before: it names what is about to go.
+  const linesQuery = useQuery({
+    queryKey: ["hosts", "overview", host?.id],
+    queryFn: () => getHostOverview(host!.id),
+    enabled: isEdit && isOpen && host?.role === "router" && (!!confirmDeleteIface || !!confirmDeleteBond),
+    staleTime: 0,
+  });
+  const lineOf = (ifaceId: string | null | undefined) =>
+    linesQuery.data?.interfaces.find((i) => i.id === ifaceId)?.uplink ?? null;
   // Site names enrich the inline interface network picker's option rows.
   const sitesQuery = useQuery({
     queryKey: ["sites"],
@@ -1002,12 +1016,48 @@ export function HostFormModal({
       }))
     : [];
 
+  // Leaving the role `router` drops the lines on the interfaces (#597): only
+  // after the user has seen which.
+  const [leavingRouter, setLeavingRouter] = useState<{ values: FormValues; lines: Uplink[] } | null>(null);
+  const [checkingLines, setCheckingLines] = useState(false);
+  // Closed, or on another host, while the lines were being read: that save is
+  // over, whatever the answer.
+  const opened = useRef(0);
+  useEffect(
+    () => () => {
+      opened.current++;
+      setLeavingRouter(null);
+      setCheckingLines(false);
+    },
+    [isOpen, host]
+  );
+  const save = async (values: FormValues) => {
+    if (!isEdit || host!.role !== "router" || buildPayload(values).role === "router") return mutation.mutate({ values });
+    const mine = opened.current;
+    let lines: Uplink[] = [];
+    setCheckingLines(true);
+    try {
+      const row = await queryClient.fetchQuery({
+        queryKey: ["hosts", "overview", host!.id],
+        queryFn: () => getHostOverview(host!.id),
+        staleTime: 0,
+      });
+      lines = row.interfaces.flatMap((i) => i.uplink ?? []);
+    } catch {
+      // Not known: the save asks nothing, and the API refuses it if there is one.
+    }
+    if (mine !== opened.current) return;
+    setCheckingLines(false);
+    if (lines.length) setLeavingRouter({ values, lines });
+    else mutation.mutate({ values });
+  };
+
   const mutation = useMutation({
     meta: { conflict: t("hostForm.conflict") },
-    mutationFn: async (values: FormValues) => {
+    mutationFn: async ({ values, removeUplinks }: { values: FormValues; removeUplinks?: boolean }) => {
       const payload = buildPayload(values);
       if (isEdit) {
-        const updated = await updateHost(host!.id, payload);
+        const updated = await updateHost(host!.id, removeUplinks ? { ...payload, remove_uplinks: true } : payload);
         // Only when it changed: an untouched host keeps NULL positions,
         // i.e. the IP order (#199).
         if (orderChanged) await setHostInterfaceOrder(host!.id, orderedIds);
@@ -1047,6 +1097,7 @@ export function HostFormModal({
       onClose();
     },
     onSettled: () => {
+      setLeavingRouter(null);
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
@@ -1099,7 +1150,7 @@ export function HostFormModal({
                 onSubmit={handleSubmit((values) => {
                   // An interface needs no name (#201).
                   if (!isEdit) setStagedError(null);
-                  mutation.mutate(values);
+                  return save(values);
                 })}
                 className="space-y-5"
               >
@@ -2074,7 +2125,7 @@ export function HostFormModal({
                   type="submit"
                   variant="primary"
                   form="host-form"
-                  isLoading={isSubmitting || mutation.isPending}
+                  isLoading={isSubmitting || checkingLines || mutation.isPending}
                   isDisabled={!canWrite}
                 >
                   {isEdit ? t("form.saveChanges") : t("hostForm.create")}
@@ -2119,22 +2170,26 @@ export function HostFormModal({
             : t("hostForm.deleteIfaceTitleBare")
         }
         description={
-          confirmDeleteIface?.ip ? (
-            <Trans
-              t={t}
-              i18nKey="hostForm.deleteIfaceBodyIp"
-              values={{ ip: confirmDeleteIface.ip }}
-              components={{ mono: <span className="text-foreground font-mono font-medium" /> }}
-            />
-          ) : (
-            t("hostForm.deleteIfaceBody")
-          )
+          <>
+            {confirmDeleteIface?.ip ? (
+              <Trans
+                t={t}
+                i18nKey="hostForm.deleteIfaceBodyIp"
+                values={{ ip: confirmDeleteIface.ip }}
+                components={{ mono: <span className="text-foreground font-mono font-medium" /> }}
+              />
+            ) : (
+              t("hostForm.deleteIfaceBody")
+            )}
+            <LinesGoNote lines={[lineOf(confirmDeleteIface?.id)].filter((u) => u !== null)} unknown={linesQuery.isError} />
+          </>
         }
         confirmLabel={t("hostForm.deleteIface")}
         cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={ifaceDeleteMutation.isPending}
+        isChecking={linesQuery.isFetching}
       />
 
       {/* Connect a single interface: appliance port (cable) and/or a
@@ -2253,13 +2308,42 @@ export function HostFormModal({
             : t("hostForm.removeBondTitleBare")
         }
         description={
-          t("hostForm.removeBondBody")
+          <>
+            {t("hostForm.removeBondBody")}
+            {/* The bond's own interface goes with it, and its line too. */}
+            <LinesGoNote lines={[lineOf(confirmDeleteBond?.interface_id)].filter((u) => u !== null)} unknown={linesQuery.isError} />
+          </>
         }
         confirmLabel={t("hostForm.removeBond")}
         cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={bondDeleteMutation.isPending}
+        isChecking={linesQuery.isFetching}
+      />
+
+      <ConfirmDialog
+        isOpen={!!leavingRouter}
+        onClose={() => setLeavingRouter(null)}
+        onConfirm={() => leavingRouter && mutation.mutate({ values: leavingRouter.values, removeUplinks: true })}
+        title={
+          <Trans
+            t={t}
+            i18nKey="hostForm.leaveRouterTitle"
+            values={{ name: host?.hostname }}
+            components={{ mono: <span className="font-mono" /> }}
+          />
+        }
+        description={
+          <>
+            {t("hostForm.leaveRouterBody")}
+            <LinesGoNote lines={leavingRouter?.lines ?? []} />
+          </>
+        }
+        confirmLabel={t("hostForm.leaveRouterConfirm")}
+        cancelLabel={t("common:actions.cancel")}
+        variant="warning"
+        isLoading={mutation.isPending}
       />
 
       {/* Inline create: cluster + label, mirroring the network form's site

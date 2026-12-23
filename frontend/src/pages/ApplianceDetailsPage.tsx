@@ -264,6 +264,10 @@ export function ApplianceDetailsPage() {
       port_media: p.media ?? null,
       printed_number: printedNumber(p),
       unnumbered_index: p.unnumbered_index ?? null,
+      host_id: null,
+      hostname: null,
+      interface_label: null,
+      shared_with: [],
       reported: null,
     }))
     .sort((x, y) => byUplinkRole(x, y) || x.port_number - y.port_number);

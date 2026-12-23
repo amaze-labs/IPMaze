@@ -473,6 +473,7 @@
     "assignedByDhcp": "Atribuído por DHCP",
     "macAria": "Endereço MAC",
     "taggedHint": "O tráfego chega com uma tag de VLAN (802.1Q). Deixe desligado para tráfego untagged / access.",
+    "lineNone": "Nenhuma linha registrada para esta interface.",
     "create": "Criar interface"
   },
   "hostForm": {
@@ -553,6 +554,9 @@
     "removeBondTitle": "Remover o bond \"{{name}}\"?",
     "removeBondTitleBare": "Remover bond?",
     "removeBondBody": "O bond é removido e as interfaces dele são desagrupadas. Os cabos nessas interfaces são mantidos.",
+    "leaveRouterTitle": "Tirar a função Roteador de <mono>{{name}}</mono>?",
+    "leaveRouterBody": "Só a interface de um roteador está em uma linha de Internet.",
+    "leaveRouterConfirm": "Salvar e remover",
     "removeBond": "Remover bond"
   }
 }

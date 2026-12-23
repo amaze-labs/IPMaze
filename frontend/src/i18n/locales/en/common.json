@@ -147,6 +147,9 @@
       "primary": "Primary",
       "failover": "Failover",
       "balanced": "Load-balanced"
-    }
+    },
+    "goes_one": "This Internet line goes with it:",
+    "goes_other": "These Internet lines go with it:",
+    "goesUnknown": "The Internet lines on it couldn't be read: any there is goes with it."
   }
 }

@@ -5,6 +5,9 @@ import {
   InterfaceCreate,
   InterfaceSchema,
   InterfaceUpdate,
+  Uplink,
+  UplinkSchema,
+  UplinkWrite,
 } from "@/api/schemas";
 
 export async function listInterfaces(): Promise<Interface[]> {
@@ -39,6 +42,16 @@ export async function setHostInterfaceOrder(hostId: string, interfaceIds: string
     json: { interface_ids: interfaceIds },
   });
   return z.array(InterfaceSchema).parse(data);
+}
+
+/** Record (or replace) the Internet line of a router host's interface (#597). */
+export async function setInterfaceUplink(id: string, input: UplinkWrite): Promise<Uplink> {
+  const data = await apiFetch<unknown>(`/api/interfaces/${id}/uplink`, { method: "PUT", json: input });
+  return UplinkSchema.parse(data);
+}
+
+export async function deleteInterfaceUplink(id: string): Promise<void> {
+  await apiFetch(`/api/interfaces/${id}/uplink`, { method: "DELETE" });
 }
 
 export async function deleteInterface(id: string): Promise<void> {

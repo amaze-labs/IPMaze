@@ -14,7 +14,14 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "primary_parent_not_eligible": (422, "The primary parent must be one of the eligible nodes"),
     "host_on_wifi": (409, "{hostname} has an interface on a Wi-Fi: disconnect it before making the host virtual"),
     "host_runs_vms": (409, "VMs run on {hostname}: move them to another node before making it virtual"),
+    "host_has_uplinks": (
+        409,
+        "{hostname} has an Internet line on an interface: remove it before its role stops being router",
+    ),
     # ---- routers/interfaces.py --------------------------------------------
+    "uplink_needs_router_host": (422, "Only an interface of a host whose role is router is on an Internet line"),
+    "uplink_on_bond_member": (422, "This interface is in a bond: record the line on the bond's own interface"),
+    "interface_has_uplink": (409, "This interface is on an Internet line: remove the line before moving it to a host that is not a router"),
     "bond_device_host_fixed": (422, "This interface is a bond's device and stays on the bond's host"),
     "bond_member_host_fixed": (422, "This interface is in a bond and stays on the bond's host: take it out of the bond first"),
     "bridge_target_interface_not_found": (404, "Bridge target interface not found"),
@@ -44,6 +51,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "bond_member_out_of_scope": (422, "Member {member_id} is not in scope"),
     "bond_member_is_bond_device": (422, "Member {member_id} is a bond's own interface and can't be bonded"),
     "bond_member_on_wifi": (422, "Member {member_id} is on a Wi-Fi: a bond's members are cabled"),
+    "bond_member_has_uplink": (409, "Member {member_id} is on an Internet line: remove the line first, then record it on the bond"),
     "bond_link_to_self": (422, "A bond can't connect to itself"),
     "bond_link_needs_appliance": (422, "A connection must involve an appliance"),
     # ---- routers/_iface_wifi.py -------------------------------------------

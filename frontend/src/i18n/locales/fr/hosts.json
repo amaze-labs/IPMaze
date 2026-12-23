@@ -473,6 +473,7 @@
     "assignedByDhcp": "Attribuée par DHCP",
     "macAria": "Adresse MAC",
     "taggedHint": "Le trafic arrive avec un tag VLAN (802.1Q). Laisse désactivé pour du trafic non tagué / access.",
+    "lineNone": "Aucune ligne enregistrée pour cette interface.",
     "create": "Créer l'interface"
   },
   "hostForm": {
@@ -553,6 +554,9 @@
     "removeBondTitle": "Retirer le bond « {{name}} » ?",
     "removeBondTitleBare": "Retirer le bond ?",
     "removeBondBody": "Le bond est retiré et ses interfaces sont dégroupées. Les câbles sur ces interfaces sont conservés.",
+    "leaveRouterTitle": "Retirer le rôle Routeur à <mono>{{name}}</mono> ?",
+    "leaveRouterBody": "Seule l'interface d'un routeur porte une ligne Internet.",
+    "leaveRouterConfirm": "Enregistrer et supprimer",
     "removeBond": "Retirer le bond"
   }
 }

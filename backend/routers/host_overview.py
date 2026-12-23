@@ -40,6 +40,8 @@ from models import (
     Network,
     NetworkAppliance,
     Overlay,
+    Uplink,
+    UplinkRead,
     Wifi,
 )
 from routers._host_site import derive_host_sites
@@ -122,6 +124,8 @@ class OverviewInterface(BaseModel):
     cabled_to: Optional[CabledTo]
     wifi: Optional[OverviewWifi]
     bridges: list[OverviewBridge]
+    # The Internet line it is on (#597), on a router host.
+    uplink: Optional[UplinkRead]
 
 
 class OverviewBond(BaseModel):
@@ -343,6 +347,11 @@ def read_hosts_overview(
     for lst in bridges_by_iface.values():
         lst.sort(key=lambda x: (x.hostname, x.interface))
 
+    uplink_of = {
+        u.interface_id: UplinkRead.model_validate(u, from_attributes=True)
+        for u in session.exec(scope_list(select(Uplink), Uplink, ctx).where(Uplink.interface_id.is_not(None))).all()
+    }
+
     sites = derive_host_sites(ifaces, networks_by_id, overlay_network_ids)
 
     aps_of = interface_ap_ids(session, [i.id for i in ifaces if i.wifi_id is not None])
@@ -403,6 +412,7 @@ def read_hosts_overview(
                 or (_host_cable(host_peer[i.id]) if i.id in host_peer else None),
                 wifi=_wifi(i),
                 bridges=bridges_by_iface.get(i.id, []),
+                uplink=uplink_of.get(i.id),
             )
             for i in sorted(ifaces_by_host[h.id], key=interface_sort_key)
         ]

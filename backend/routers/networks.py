@@ -496,6 +496,7 @@ def delete_network(
     if network_db.kind == NETWORK_KIND_MESH:
         raise api_error("mesh_network_delete_via_overlay")
 
+    lock_row(session, Network, network_db.id)  # a bond's device may be moving onto it
     keep_bond_devices(session, [network_db.id])
     session.delete(network_db)
     session.commit()

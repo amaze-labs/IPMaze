@@ -22,6 +22,8 @@ import subprocess
 import sys
 import uuid
 
+import pytest
+
 BACKEND = pathlib.Path(__file__).resolve().parent.parent
 BEFORE = "ef615e72d86d"  # the revision before the `site` rebuild
 
@@ -502,3 +504,38 @@ def test_a_shared_email_goes_to_the_oldest_account(tmp_path):
         "none": (None, None),
     }
     _alembic(db, "downgrade", "d4a6f2b81e73")
+
+
+def test_an_internet_line_on_an_interface_and_back(tmp_path):
+    """#597: a port's line survives both ways; a line has exactly one of the
+    port and the interface; the downgrade drops only the interface's."""
+    db = tmp_path / "uplink-interface.db"
+    _alembic(db, "upgrade", "684b393df751")
+    con = sqlite3.connect(db)
+    user, site, gw, port, host, nic, line, vm_line = (uuid.uuid4().hex for _ in range(8))
+    _insert(con, "user", id=user, username="uplink-probe")
+    _insert(con, "site", id=site, name="site-a", user_id=user)
+    _insert(con, "network_appliance", id=gw, site_id=site, user_id=user, name="gw-a", kind="router")
+    _insert(con, "appliance_port", id=port, appliance_id=gw, number=1, role="wan", user_id=user)
+    _insert(con, "uplink", id=line, port_id=port, kind="fiber", role="primary", carrier="ISP One", user_id=user)
+    _insert(con, "host", id=host, hostname="fw-a", user_id=user)
+    _insert(con, "interface", id=nic, host_id=host, name="wan0", addressing="none", user_id=user)
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+    con = sqlite3.connect(db)
+    assert con.execute("SELECT id, port_id, interface_id, carrier FROM uplink").fetchall() == [(line, port, None, "ISP One")]
+    _insert(con, "uplink", id=vm_line, interface_id=nic, kind="dsl", role="failover", user_id=user)
+    con.commit()
+    for both_or_neither in ({"port_id": port, "interface_id": nic}, {}):
+        with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+            _insert(con, "uplink", kind="dsl", role="primary", user_id=user, **both_or_neither)
+    con.rollback()
+    con.close()
+
+    _alembic(db, "downgrade", "684b393df751")
+    con = sqlite3.connect(db)
+    assert con.execute("SELECT id, port_id, carrier FROM uplink").fetchall() == [(line, port, "ISP One")]
+    assert "interface_id" not in {c[1] for c in con.execute("PRAGMA table_info(uplink)")}
+    con.close()

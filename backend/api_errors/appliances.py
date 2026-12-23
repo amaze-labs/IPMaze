@@ -7,7 +7,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "ap_uplink_intrinsic": (409, "An access point's uplink is intrinsic — it goes away with the AP"),
     "wan_port_router_only": (422, "Only routers can have WAN ports"),
     "uplink_needs_wan": (422, "Only a WAN port is on an Internet uplink"),
-    "uplink_not_found": (404, "This port has no uplink"),
+    "uplink_not_found": (404, "There is no Internet uplink here"),
     "port_has_uplink": (409, "This port is on an Internet uplink: remove the uplink before it stops being a WAN port"),
     "wifi_ap_only": (422, "Only access points can broadcast Wi-Fi"),
     "wifi_ref_not_found": (404, "Wifi {wifi_id} not found"),

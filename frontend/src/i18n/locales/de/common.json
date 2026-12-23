@@ -147,6 +147,9 @@
       "primary": "Primär",
       "failover": "Ausfall",
       "balanced": "Lastverteilt"
-    }
+    },
+    "goes_one": "Diese Internetleitung wird mit entfernt:",
+    "goes_other": "Diese Internetleitungen werden mit entfernt:",
+    "goesUnknown": "Die Internetleitungen darauf konnten nicht gelesen werden: Falls es welche gibt, werden sie mit entfernt."
   }
 }

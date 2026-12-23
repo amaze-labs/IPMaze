@@ -197,7 +197,7 @@ def read_appliances_overview(
     rank = unnumbered_indexes(ports.values(), {a.id: a.kind for a in appliances.values()})
     uplink_of = {
         u.port_id: UplinkRead.model_validate(u, from_attributes=True)
-        for u in session.exec(scope_list(select(Uplink), Uplink, ctx)).all()
+        for u in session.exec(scope_list(select(Uplink), Uplink, ctx).where(Uplink.port_id.is_not(None))).all()
     }
 
     # A link is stored once, from `port_id`; either side may be ours.

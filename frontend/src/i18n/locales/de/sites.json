@@ -396,7 +396,8 @@
   },
   "uplinks": {
     "title": "Internetleitungen",
-    "reported": "vom Agenten gesehen"
+    "reported": "vom Agenten gesehen",
+    "sharedWith": "geteilt mit {{hosts}}"
   },
   "cloud": {
     "chip": "Cloud",
