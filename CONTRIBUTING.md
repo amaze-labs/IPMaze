@@ -70,10 +70,12 @@ The design rules and the reasons behind them are in [`CLAUDE.md`](CLAUDE.md)
 
 ## Commits and pull requests
 
+Changes reach `main` through a pull request, not a direct push.
+
 Commit messages and pull request titles follow
 [Conventional Commits](https://www.conventionalcommits.org/): `fix: …`,
 `feat: …`, `docs: …`, `refactor: …`, `test: …`, `ci: …`, `chore: …`. The type
-is not decoration: every push to `main` is a release, and the type decides
+is not decoration: every merge into `main` is a release, and the type decides
 its number.
 
 - `feat:` — something a user can now do or see that they couldn't before
