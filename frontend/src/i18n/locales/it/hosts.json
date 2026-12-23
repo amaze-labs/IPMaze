@@ -468,7 +468,8 @@
     "assignedByDhcp": "Assegnato dal DHCP",
     "macAria": "Indirizzo MAC",
     "taggedHint": "Il traffico arriva con un tag VLAN (802.1Q). Lascia disattivato per traffico untagged / access.",
-    "create": "Crea interfaccia"
+    "create": "Crea interfaccia",
+    "poeHint": "Alimentato dal cavo di questa interfaccia quando la porta all'altro capo fornisce PoE."
   },
   "hostForm": {
     "inline": {

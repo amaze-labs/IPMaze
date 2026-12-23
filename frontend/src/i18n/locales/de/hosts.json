@@ -450,7 +450,8 @@
     "assignedByDhcp": "Per DHCP vergeben",
     "macAria": "MAC-Adresse",
     "taggedHint": "Verkehr kommt mit VLAN-Tag (802.1Q). Aus lassen für ungetaggten / Access-Verkehr.",
-    "create": "Schnittstelle erstellen"
+    "create": "Schnittstelle erstellen",
+    "poeHint": "Über das Kabel dieser Schnittstelle versorgt, wenn der Port am anderen Ende PoE liefert."
   },
   "hostForm": {
     "inline": {

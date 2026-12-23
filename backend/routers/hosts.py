@@ -396,6 +396,16 @@ def update_host(
         is not None
     ):
         raise api_error("host_on_wifi", hostname=host_db.hostname)
+    # Nor one powered over a cable (#583): a VM has no port to take PoE from.
+    if (
+        update_data.get("kind") == "virtual"
+        and host_db.kind == "physical"
+        and session.exec(
+            select(Interface.id).where(Interface.host_id == host_db.id, Interface.poe_needed.is_not(None)).limit(1)
+        ).first()
+        is not None
+    ):
+        raise api_error("host_takes_poe", hostname=host_db.hostname)
 
     for key, value in update_data.items():
         setattr(host_db, key, value)

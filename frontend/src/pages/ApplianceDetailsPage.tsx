@@ -3,7 +3,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { Layers, LayoutGrid, MousePointerClick, Pencil, Printer, RefreshCw, Router, Trash2, Unplug, Wifi } from "lucide-react";
+import { Layers, LayoutGrid, MousePointerClick, Pencil, Printer, RefreshCw, Router, Trash2, Unplug, Wifi, Zap } from "lucide-react";
 
 import {
   applianceOverviewKey,
@@ -39,12 +39,14 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { PrintLabelModal } from "@/components/common/PrintLabelModal";
 import { Pill } from "@/components/common/Pill";
+import { PoeChip } from "@/components/common/Poe";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { detailTitle, section, Section } from "@/components/common/Section";
 import { Timestamps } from "@/components/common/Timestamps";
 import { UplinksSection } from "@/components/common/UplinksSection";
 import { Button } from "@/components/ui/Button";
-import { numberRanges, onLine, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort } from "@/lib/appliances";
+import { numberRanges, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort } from "@/lib/appliances";
+import { poeLine, poeName, poeShort } from "@/lib/poe";
 import { portName, portTag, printedNumber } from "@/lib/ports";
 import { byUplinkRole, uplinkKind } from "@/lib/uplinks";
 import { locale } from "@/i18n";
@@ -74,6 +76,7 @@ function ConnectionRow({ a, p, onSelect }: { a: ApplianceOverview; p: OverviewPo
         {portName(p, a.kind)}
       </button>
       <PeerLink peer={peer} />
+      {peer.poe_needed && <PoeChip need={peer.poe_needed} state={p.poe_out} />}
       {p.bond_id && (
         <Chip mono tone="lag">
           {a.bonds.find((b) => b.id === p.bond_id)?.name ?? "LAG"}
@@ -245,8 +248,6 @@ export function ApplianceDetailsPage() {
   const cabledPorts = a.ports.filter((p) => p.peer);
   const toHosts = cabledPorts.filter((p) => p.peer!.kind === "host");
   const toAppliances = cabledPorts.filter((p) => p.peer!.kind === "appliance");
-  // WAN ports on their recorded Internet line (#522): in use, never free.
-  const lines = a.ports.filter(onLine);
   // By the printed numbers (#519); a port with none is named ("SFP+ 2").
   const freePorts = a.ports.filter((p) => !portInUse(p));
   const freeNumbers = freePorts.map(printedNumber).filter((n): n is number => n !== null);
@@ -273,6 +274,11 @@ export function ApplianceDetailsPage() {
   const failoverLines = mainLines === uplinks ? [] : uplinks.filter((u) => u.role === "failover");
   const listOf = (us: typeof uplinks) => new Intl.ListFormat(locale(), { type: "conjunction" }).format(us.map(uplinkKind));
   const up = uplinkPort(a);
+  // PoE (#583): the devices this appliance powers, and — an access point —
+  // the port that powers it.
+  const powers = a.ports.filter((p) => p.poe_out === "powered" || p.poe_out === "short");
+  const tooWeak = powers.filter((p) => p.poe_out === "short");
+  const intake = a.poe_needed ? a.ports.find((p) => p.poe_in) : undefined;
   const select = (p: OverviewPort, additive: boolean) =>
     setPickedIds((cur) => {
       const live = cur.filter((id) => pickedSet.has(id));
@@ -376,6 +382,7 @@ export function ApplianceDetailsPage() {
             {uplinks.length > 0 && <Count n={uplinks.length} label={t("detail.count.internetLines", { count: uplinks.length })} />}
           </>
         )}
+        {powers.length > 0 && <Count n={powers.length} label={t("detail.count.overPoe")} />}
         <div>
           {/* Unmanaged (#529): no address, so no "—" standing for a missing one. */}
           {(a.management_ip || a.managed !== false) && (
@@ -405,6 +412,34 @@ export function ApplianceDetailsPage() {
               />
             </>
           )}
+          {powers.length > 0 && (
+            <>
+              {" "}
+              <Trans t={t} i18nKey="detail.answer.powers" count={powers.length} components={answerParts.components} />
+            </>
+          )}
+          {tooWeak.map((p) => (
+            <span key={p.id} className="text-danger">
+              {" "}
+              {t("detail.answer.shortDevice", {
+                name: p.peer!.hostname ?? p.peer!.appliance_name,
+                ...poeShort(p.peer!.poe_needed!, p.poe_standard ?? "unknown"),
+              })}
+            </span>
+          ))}
+          {a.poe_needed && " "}
+          {a.poe_needed &&
+            (!intake ? (
+              t("common:poe.uncabled", { need: poeName(a.poe_needed) })
+            ) : intake.poe_in === "powered" ? (
+              <Trans t={t} i18nKey="common:poe.poweredBy" values={{ name: intake.peer!.appliance_name }} components={answerParts.components} />
+            ) : intake.poe_in === "short" ? (
+              <span className="text-danger">
+                {t("common:poe.shortThere", poeShort(a.poe_needed, intake.peer!.port_poe_standard ?? "unknown"))}
+              </span>
+            ) : (
+              t("common:poe.noneThere")
+            ))}
         </p>
       </div>
 
@@ -462,7 +497,7 @@ export function ApplianceDetailsPage() {
             <div className="grid gap-[18px] @4xl:grid-cols-[minmax(0,1fr)_300px] @4xl:items-start">
               <div className="flex min-w-0 flex-col gap-3.5">
                 <FrontPanel appliance={a} selectedIds={pickedSet} onSelect={select} />
-                <FrontPanelLegend lines={lines.length > 0} />
+                <FrontPanelLegend appliance={a} />
                 {free.length > 0 && (
                   <p className="text-xs text-default-400">
                     <Trans
@@ -521,6 +556,16 @@ export function ApplianceDetailsPage() {
             {toAppliances.map((p) => (
               <ConnectionRow key={p.id} a={a} p={p} onSelect={() => open(p.id)} />
             ))}
+            {a.poe_needed && intake?.peer?.port_poe && (
+              <div className="flex items-center gap-2.5 border-t border-foreground/[0.06] py-2 text-[13px]">
+                <span className="min-w-[60px] shrink-0 font-mono text-[11.5px] text-default-400">{t("common:poe.power")}</span>
+                <Zap size={13} className="shrink-0 text-warning" fill="currentColor" aria-hidden />
+                <span className="min-w-0 truncate font-mono">{poeLine(intake.peer.port_poe_standard ?? "unknown", true)}</span>
+                <span className="ml-auto shrink-0 font-mono text-xs text-default-400">
+                  {t("common:poe.needs", { need: poeName(a.poe_needed) })}
+                </span>
+              </div>
+            )}
           </div>
           {toAppliances.length === 0 && <p className="text-[13px] text-default-400">{isAp ? t("detail.notConnected") : t("detail.none")}</p>}
         </Section>

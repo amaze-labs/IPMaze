@@ -11,6 +11,7 @@ import { Wifi } from "lucide-react";
 import type { HostOverview, HostOverviewBond, HostOverviewInterface } from "@/api/schemas";
 import { ApplianceKindIcon } from "@/components/appliances/parts";
 import { Chip } from "@/components/common/Chip";
+import { PoeChip } from "@/components/common/Poe";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import i18n from "@/i18n";
 import { wifiConnection } from "@/lib/interfaces";
@@ -220,6 +221,17 @@ export function BondBridgeCell({ iface, ctx }: { iface: HostOverviewInterface; c
  *  to the appliance, or `nas-01 · eth1` linking to that host — in the
  *  front-panel colours (appliance orange, host green), as `PeerLink`. */
 export function CabledToCell({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
+  const end = <ConnectionEnd iface={iface} ctx={ctx} />;
+  if (!iface.poe_needed) return end;
+  return (
+    <span className="inline-flex min-w-0 max-w-full items-center gap-2">
+      {end}
+      <PoeChip need={iface.poe_needed} state={iface.poe_in} />
+    </span>
+  );
+}
+
+function ConnectionEnd({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
   const { t } = useTranslation("hosts");
   const c = iface.cabled_to;
   // On the air instead of a cable (#204): the Wi-Fi, and the AP it is pinned to.

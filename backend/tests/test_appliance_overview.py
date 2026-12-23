@@ -45,7 +45,7 @@ def test_every_key_is_present(api):
     assert set(row) == {
         "id", "kind", "name", "model", "description", "site_id", "management_ip", "management_mac",
         "management_network", "managed", "external_source", "external_id", "created_at", "updated_at",
-        "wifis", "wifi_clients", "ports", "bonds", "panel_layout",
+        "wifis", "wifi_clients", "ports", "bonds", "panel_layout", "poe_needed",
     }
     # An AP's intrinsic uplink is port 0, uncabled.
     [uplink] = row["ports"]

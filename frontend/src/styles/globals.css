@@ -772,3 +772,8 @@ html::before {
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
 }
+
+/* The mono font joins some pairs ("PoE++"): identifiers are read as typed. */
+.font-mono {
+  font-variant-ligatures: none;
+}
