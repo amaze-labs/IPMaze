@@ -9,10 +9,13 @@ Before, a site had one `public_subnet` and an Internet line one
 - a subnet typed with a host part (`198.51.100.25/30`) is two rows, the subnet
   and the IP; what isn't an address is kept as it was typed.
 
-The two columns stay for one release, empty: during a rolling update the
-version before still reads them on this schema. A CHECK keeps them empty, so
-an address it saves meanwhile fails there instead of being lost. The next
-release drops both, with their names in `alembic/env.py`.
+During a rolling update the version before still works on this schema, so for
+one release the two columns stay, with their values: it reads and exports them
+as before. A CHECK against a copy (`..._was`) freezes them, so a change it makes
+there fails instead of being lost. It doesn't know the new table either: on
+PostgreSQL triggers carry over what it does around it, a workspace converted or
+an account deleted (on SQLite two versions never run at once). The next release
+drops the columns, the copies, the triggers and the names in `alembic/env.py`.
 
 Revision ID: f2a8c6e0b471
 Revises: e7c1b4d95a20
@@ -35,9 +38,6 @@ revision: str = 'f2a8c6e0b471'
 down_revision: Union[str, Sequence[str], None] = 'e7c1b4d95a20'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
-
-SITE_CHECK = 'ck_site_public_subnet_retired'
-UPLINK_CHECK = 'ck_uplink_public_address_retired'
 
 # This revision's columns, never the live model's (#547).
 _OWNER = ('user_id', 'tenant_id', 'created_by_token_id')
@@ -63,6 +63,33 @@ network_appliance = _table('network_appliance', 'id', 'site_id')
 interface = _table('interface', 'id', 'host_id', 'network_id')
 network = _table('network', 'id', 'site_id', text=['kind'])
 overlay = _table('overlay', 'id', 'network_id')
+
+RETIRED = (
+    (uplink, 'public_address', 'ck_uplink_public_address_retired'),
+    (site, 'public_subnet', 'ck_site_public_subnet_retired'),
+)
+
+# What the version before does around a table it doesn't know (PostgreSQL).
+FOLLOW = (
+    """CREATE FUNCTION public_address_follow_owner() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+        UPDATE public_address
+        SET user_id = NEW.user_id, tenant_id = NEW.tenant_id,
+            created_by_token_id = CASE WHEN NEW.tenant_id IS NOT NULL THEN created_by_token_id END
+        WHERE NEW.id IN (site_id, uplink_id);
+        RETURN NULL;
+    END $$""",
+    """CREATE FUNCTION public_address_outlive_user() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+        UPDATE public_address SET user_id = NULL WHERE user_id = OLD.id AND tenant_id IS NOT NULL;
+        RETURN OLD;
+    END $$""",
+    *(f"""CREATE TRIGGER public_address_follow_owner AFTER UPDATE OF tenant_id ON {table}
+    FOR EACH ROW WHEN (OLD.tenant_id IS DISTINCT FROM NEW.tenant_id)
+    EXECUTE FUNCTION public_address_follow_owner()""" for table in ('site', 'uplink')),
+    """CREATE TRIGGER public_address_outlive_user BEFORE DELETE ON "user"
+    FOR EACH ROW EXECUTE FUNCTION public_address_outlive_user()""",
+)
 
 
 def split_value(value: str) -> list[str]:
@@ -171,34 +198,57 @@ def _move_values(bind) -> None:
         raise RuntimeError(f'{len(lost)} public addresses were not carried over: nothing was changed')
 
 
+def _subnet(value: str):
+    try:
+        return ip_network(value) if '/' in value else None
+    except ValueError:
+        return None
+
+
+def _cells(addresses: list[str]) -> list[tuple]:
+    """The fewest old values that say all of `addresses`, the widest subnet
+    first: (subnet, an IP in it or None), then (what is left, None). The
+    narrowest subnet takes its IP first, so a wider one still finds another."""
+    nets = [net for net in map(_subnet, addresses) if net is not None]
+    rest, cells = [a for a in addresses if _subnet(a) is None], []
+    for net in sorted(nets, key=lambda n: n.prefixlen, reverse=True):
+        # With the subnet's first address the pair would read as the subnet alone.
+        ip = next((a for a in rest if a != str(net.network_address) and _touches(str(net), a)), None)
+        if ip is not None:
+            rest.remove(ip)
+        cells.insert(0, (str(net), ip))
+    return cells + [(a, None) for a in rest]
+
+
 def _old_values(bind) -> dict:
-    """The one value each old column takes back, by (table, row id). A subnet
-    and an IP in it both fit, the way they were typed before: the subnet at the
-    site and the IP on its line, or both as `198.51.100.25/30`."""
+    """The one value each old column takes back, by (table, row id). What the
+    two columns could say before the upgrade always fits."""
     own = defaultdict(list)
-    rows = bind.execute(sa.select(public_address)).all()
-    for row in sorted(rows, key=lambda r: ('/' not in r.address, r.created_at, r.address)):
+    for row in sorted(bind.execute(sa.select(public_address)).all(), key=lambda r: (r.created_at, r.address)):
         own[(uplink, row.uplink_id) if row.uplink_id is not None else (site, row.site_id)].append(row.address)
-    line_site, out = _site_of_lines(bind), {}
-    for key, addresses in own.items():
-        pairs = ((net, ip) for net in addresses for ip in addresses if '/' in net and '/' not in ip and _touches(net, ip))
-        net, ip = next(pairs, (addresses[0], None))
-        at = (site, line_site.get(key[1])) if key[0] is uplink else key
-        if ip is None:
-            out[key] = net
-        elif at[1] is not None and at not in own and at not in out:
-            out[at], out[key] = net, ip
-        else:
-            out[key] = f"{ip}/{net.split('/')[1]}"
-    return out
+    cells = {key: _cells(addresses) for key, addresses in own.items()}
+    out, line_site = {key: found[0] for key, found in cells.items()}, _site_of_lines(bind)
+    # A site with no address of its own takes the first value of a line that
+    # has two, or else the subnet of one that has a subnet and an IP.
+    lines = [(key, found) for key, found in cells.items() if key[0] is uplink and line_site.get(key[1])]
+    for key, found in sorted(lines, key=lambda line: len(line[1]) < 2):
+        at = (site, line_site[key[1]])
+        if at in out:
+            continue
+        if len(found) > 1:
+            out[at], out[key] = found[:2]
+        elif found[0][1] is not None:
+            net, ip = found[0]
+            out[at], out[key] = (net, None), (ip, None)
+    return {key: net if ip is None else f"{ip}/{net.split('/')[1]}" for key, (net, ip) in out.items()}
 
 
 def upgrade() -> None:
     """Upgrade schema."""
     bind = op.get_bind()
     if bind.dialect.name == 'postgresql':
-        # Nobody writes an old value after it is read. The CHECKs below take
-        # the same lock.
+        # Nobody writes an old value after it is read. What follows on the two
+        # tables takes the same lock.
         op.execute('LOCK TABLE site, uplink IN ACCESS EXCLUSIVE MODE')
     op.create_table(
         'public_address',
@@ -231,25 +281,31 @@ def upgrade() -> None:
 
     _move_values(bind)
 
-    op.execute(uplink.update().values(public_address=None))
-    op.execute(site.update().values(public_subnet=None))
-    with op.batch_alter_table('uplink', schema=None) as batch_op:
-        batch_op.create_check_constraint(UPLINK_CHECK, 'public_address IS NULL')
-    with op.batch_alter_table('site', schema=None) as batch_op:
-        batch_op.create_check_constraint(SITE_CHECK, 'public_subnet IS NULL')
+    for table, column, check in RETIRED:
+        with op.batch_alter_table(table.name, schema=None) as batch_op:
+            batch_op.add_column(sa.Column(f'{column}_was', sa.String(length=49), nullable=True))
+        op.execute(f'UPDATE {table.name} SET {column}_was = {column}')
+        with op.batch_alter_table(table.name, schema=None) as batch_op:
+            batch_op.create_check_constraint(check, f"coalesce({column}, '') = coalesce({column}_was, '')")
+    if bind.dialect.name == 'postgresql':
+        for statement in FOLLOW:
+            op.execute(statement)
 
 
 def downgrade() -> None:
     """Downgrade schema. What the upgrade moved goes back into the old columns
-    (`_old_values`). What doesn't fit there is lost: more addresses on one line
-    or site, the machines that have them, the notes."""
-    with op.batch_alter_table('site', schema=None) as batch_op:
-        batch_op.drop_constraint(SITE_CHECK, type_='check')
-    with op.batch_alter_table('uplink', schema=None) as batch_op:
-        batch_op.drop_constraint(UPLINK_CHECK, type_='check')
-
-    for (table, row_id), value in _old_values(op.get_bind()).items():
-        column = 'public_address' if table is uplink else 'public_subnet'
-        op.execute(table.update().where(table.c.id == row_id).values({column: value}))
-
+    (`_old_values`). What doesn't fit there is lost: a line's third value, a
+    site's second, the machines that have them, the notes."""
+    bind = op.get_bind()
+    if bind.dialect.name == 'postgresql':
+        op.execute('DROP FUNCTION public_address_follow_owner, public_address_outlive_user CASCADE')
+    values = _old_values(bind)
+    for table, column, check in RETIRED:
+        with op.batch_alter_table(table.name, schema=None) as batch_op:
+            batch_op.drop_constraint(check, type_='check')
+            batch_op.drop_column(f'{column}_was')
+        op.execute(table.update().values({column: None}))
+        for (at, row_id), value in values.items():
+            if at is table:
+                op.execute(table.update().where(table.c.id == row_id).values({column: value}))
     op.drop_table('public_address')

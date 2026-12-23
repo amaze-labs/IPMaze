@@ -54,9 +54,13 @@ target_metadata = SQLModel.metadata
 _render_as_batch = engine.dialect.name == "sqlite"
 
 # Columns the models no longer have and the database keeps for ONE release, so
-# that the version before still reads its rows during a rolling update (#610).
-# The next release drops them: its migration takes their names out of here.
-_RETIRED_COLUMNS = {("site", "public_subnet"), ("uplink", "public_address")}
+# that the version before still reads its rows during a rolling update (#610),
+# each with the copy a CHECK freezes it with. The next release drops them: its
+# migration takes their names out of here.
+_RETIRED_COLUMNS = {
+    ("site", "public_subnet"), ("site", "public_subnet_was"),
+    ("uplink", "public_address"), ("uplink", "public_address_was"),
+}
 
 
 def _include_object(obj, name, type_, reflected, compare_to) -> bool:

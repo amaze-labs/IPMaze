@@ -218,9 +218,15 @@ No change to the agent or to its two endpoints. What it reports is compared with
 One Alembic revision after `e7c1b4d95a20`, one transaction. On PostgreSQL it locks `site` and `uplink` first.
 
 A rolling update keeps the previous version serving until the new one is ready, on the migrated database. So the two old
-columns are emptied and stay for one release: without them every read of a site or a line would fail there. A CHECK keeps
-them empty: an address saved by the previous version in those seconds fails where its user sees it, instead of landing
-where nobody reads it. The next release drops both.
+columns stay for one release, with the values they had: without the columns every read of a site or a line would fail
+there, and without the values a backup downloaded from it in those seconds would come without its addresses. Each has a
+copy beside it (`public_subnet_was`, `public_address_was`) and a CHECK that the two say the same: an address changed by
+the previous version fails where its user sees it, instead of landing where nobody reads it.
+
+That version doesn't know the new table, so what it does to a whole scope would leave the addresses behind, or delete
+them. On PostgreSQL, the only database two versions share, the migration adds triggers: a site or a line that changes
+workspace takes its addresses along (a conversion), and deleting an account keeps the addresses it recorded in a
+workspace. The next release drops the columns, the copies and the triggers.
 
 1. Every line's address becomes a row on that line.
 2. Every `Site.public_subnet` becomes a row. If it equals, holds or lies inside the address of exactly one of the site's
@@ -229,11 +235,11 @@ where nobody reads it. The next release drops both.
    value is kept. A value that is not an address is kept as text, and reads don't break on it.
 4. **Check**: every old value is found again among the new rows of its site or line. If one is missing the migration
    fails, the transaction rolls back and the database is as it was.
-5. The two columns are set to NULL and get their CHECK. The models no longer have them, and `alembic/env.py` names them
+5. The two columns get their copy and their CHECK. The models no longer have them, and `alembic/env.py` names them
    as retired, or `alembic check` would ask to drop them.
 
-The downgrade puts back what the upgrade moved: a subnet and an IP in it go to the site and to its line, or into one
-value (`198.51.100.25/30`). More addresses on one line or site, the machines that have them and the notes don't fit in
+The downgrade fills the old columns with everything they can say: a subnet and an IP in it go to the site and to its line,
+or into one value (`198.51.100.25/30`). More addresses on one line or site, the machines that have them and the notes don't fit in
 the old columns and are lost. The docstring says so.
 
 ## 9. Checks

@@ -24,6 +24,8 @@ import uuid
 
 import pytest
 
+from models import split_public_address
+
 BACKEND = pathlib.Path(__file__).resolve().parent.parent
 BEFORE = "ef615e72d86d"  # the revision before the `site` rebuild
 
@@ -558,6 +560,9 @@ def _old_addresses(con) -> dict:
         "holding": ("198.51.100.24/29", ["198.51.100.25"]),
         "inside": ("198.51.100.26", ["198.51.100.24/29"]),
         "two-lines": ("198.51.100.24/29", ["198.51.100.25", "198.51.100.26"]),
+        "nested": ("198.51.100.0/24", ["198.51.100.0/25"]),
+        "beside": ("192.0.2.25/30", ["192.0.2.26"]),
+        "both": ("198.51.100.25/30", ["198.51.100.30/29"]),
         "none": (None, [None]),
     }
     for name, (value, lines) in cases.items():
@@ -595,13 +600,24 @@ def _old_values(con) -> tuple[dict, dict]:
     return (dict(con.execute("SELECT id, public_subnet FROM site")), dict(con.execute("SELECT id, public_address FROM uplink")))
 
 
+def _said(con, rows) -> dict[str, set[str]]:
+    """What the old columns of each site and its lines say, subnet by subnet
+    and IP by IP."""
+    values, out = {k: v for part in _old_values(con) for k, v in part.items()}, {}
+    for name, row in rows.items():
+        if value := values.get(row):
+            out.setdefault(name.split("/")[0], set()).update(split_public_address(value) or [value])
+    return out
+
+
 def test_public_addresses_are_all_carried_over(tmp_path):
     """#610: each old value is on its line or its site afterwards, the version
-    still running can read both tables and write no address, and back."""
+    still running reads the old ones and can't change them, and back."""
     db = tmp_path / "public-address.db"
     _alembic(db, "upgrade", BEFORE_PUBLIC_ADDRESSES)
     con = sqlite3.connect(db)
     rows = _old_addresses(con)
+    before, said = _old_values(con), _said(con, rows)
     con.close()
 
     _alembic(db, "upgrade", "head")
@@ -615,6 +631,9 @@ def test_public_addresses_are_all_carried_over(tmp_path):
         "holding/1": ["198.51.100.24/29", "198.51.100.25"],
         "inside/1": ["198.51.100.24/29", "198.51.100.26"],
         "two-lines": ["198.51.100.24/29"], "two-lines/1": ["198.51.100.25"], "two-lines/2": ["198.51.100.26"],
+        "nested/1": ["198.51.100.0/24", "198.51.100.0/25"],
+        "beside/1": ["192.0.2.24/30", "192.0.2.25", "192.0.2.26"],
+        "both/1": ["198.51.100.24/29", "198.51.100.24/30", "198.51.100.25", "198.51.100.30"],
         "vm": ["203.0.113.8/29"], "vm/1": ["203.0.113.10"],
     }
     # the line of the VM holds the site's subnet around its address
@@ -622,13 +641,17 @@ def test_public_addresses_are_all_carried_over(tmp_path):
     assert _moved(con, rows) == moved
     assert con.execute("SELECT DISTINCT user_id, tenant_id, interface_id, vip_id FROM public_address").fetchall() == [
         (rows["user"], None, None, None)]
-    # the version before: its reads run, its write of an address is refused
-    sites, lines = _old_values(con)
-    assert set(sites.values()) == set(lines.values()) == {None}
+    # the version before reads and exports what it did; a save that leaves an
+    # address alone passes, one that changes, removes or adds one is refused
+    assert _old_values(con) == before
     for table, column in (("site", "public_subnet"), ("uplink", "public_address")):
-        con.execute(f"UPDATE {table} SET updated_at = updated_at")
-        with pytest.raises(sqlite3.IntegrityError, match="retired"):
-            con.execute(f"UPDATE {table} SET {column} = '198.51.100.99'")
+        con.execute(f"UPDATE {table} SET updated_at = updated_at, {column} = {column}")
+        for value in ("'198.51.100.99'", "NULL"):
+            with pytest.raises(sqlite3.IntegrityError, match="retired"):
+                con.execute(f"UPDATE {table} SET {column} = {value} WHERE {column} IS NOT NULL")
+    _insert(con, "site", id=uuid.uuid4().hex, name="new", user_id=rows["user"])
+    with pytest.raises(sqlite3.IntegrityError, match="retired"):
+        _insert(con, "site", id=uuid.uuid4().hex, name="new-too", public_subnet="198.51.100.99", user_id=rows["user"])
     con.rollback()
     con.close()
     _alembic(db, "check")
@@ -641,6 +664,11 @@ def test_public_addresses_are_all_carried_over(tmp_path):
     # the site's subnet and the IP of its line are two values again
     assert (sites[rows["holding"]], lines[rows["holding/1"]]) == ("198.51.100.24/29", "198.51.100.25")
     assert (sites[rows["vm"]], lines[rows["vm/1"]]) == ("203.0.113.8/29", "203.0.113.10")
+    assert (sites[rows["nested"]], lines[rows["nested/1"]]) == ("198.51.100.0/24", "198.51.100.0/25")
+    assert (sites[rows["beside"]], lines[rows["beside/1"]]) == ("192.0.2.25/30", "192.0.2.26")
+    # nothing the old columns could say is missing, and no copy is left
+    assert _said(con, rows) == said
+    assert not con.execute("SELECT 1 FROM sqlite_master WHERE name IN ('site', 'uplink') AND sql LIKE '%_was%'").fetchall()
     con.close()
     # and up again: nothing the upgrade had moved is missing
     _alembic(db, "upgrade", "head")
@@ -650,7 +678,7 @@ def test_public_addresses_are_all_carried_over(tmp_path):
 
 
 def test_a_public_address_that_would_be_lost_stops_the_upgrade(tmp_path):
-    """#610: the values are read back before the old columns are emptied."""
+    """#610: the values are read back before the upgrade is done."""
     db = tmp_path / "public-address-lost.db"
     _alembic(db, "upgrade", BEFORE_PUBLIC_ADDRESSES)
     con = sqlite3.connect(db)
