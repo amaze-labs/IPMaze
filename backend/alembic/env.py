@@ -20,6 +20,7 @@ from alembic import context
 # match the runtime configuration (DATABASE_FILE env, SQLite FK pragma,
 # etc.) without duplicating it in alembic.ini.
 from dependencies import engine
+from migration_lock import LOCK_TIMEOUT, retry_on_lock
 from sqlmodel import SQLModel
 # Import every model module so each table is registered on
 # SQLModel.metadata before autogenerate scans it. The wildcard import
@@ -52,6 +53,15 @@ target_metadata = SQLModel.metadata
 # counterproductive on Postgres, which has native ALTER TABLE.
 _render_as_batch = engine.dialect.name == "sqlite"
 
+# Columns the models no longer have and the database keeps for ONE release, so
+# that the version before still reads its rows during a rolling update (#610).
+# The next release drops them: its migration takes their names out of here.
+_RETIRED_COLUMNS = {("site", "public_subnet"), ("uplink", "public_address")}
+
+
+def _include_object(obj, name, type_, reflected, compare_to) -> bool:
+    return not (type_ == "column" and reflected and (obj.table.name, name) in _RETIRED_COLUMNS)
+
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
@@ -62,6 +72,7 @@ def run_migrations_offline() -> None:
     context.configure(
         url=str(engine.url),
         target_metadata=target_metadata,
+        include_object=_include_object,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         # True only for SQLite — every ALTER goes through batch mode
@@ -83,6 +94,34 @@ def _sqlite_foreign_keys(connection, on: bool) -> None:
     connection.commit()
 
 
+def _upgrade(connection) -> None:
+    """The whole upgrade, one transaction: it can be run again after a rollback."""
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        include_object=_include_object,
+        # True solo su SQLite (vedi note in cima al file); su Postgres
+        # è disattivato perché il batch mode non serve.
+        render_as_batch=_render_as_batch,
+        compare_type=True,
+        compare_server_default=True,
+        # The whole upgrade is one transaction, on SQLite too, whose
+        # DDL is transactional (#546): a process killed halfway
+        # left tables changed and the version not moved, and the
+        # next start failed on them ("table already exists").
+        transactional_ddl=True,
+    )
+
+    with context.begin_transaction():
+        # pysqlite opens a transaction before an INSERT or an UPDATE,
+        # never before DDL: open it ourselves.
+        if engine.dialect.name == "sqlite":
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
+        else:
+            connection.exec_driver_sql(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")
+        context.run_migrations()
+
+
 def run_migrations_online() -> None:
     """Run migrations in 'online' mode against the app's own engine."""
     with engine.connect() as connection:
@@ -97,27 +136,10 @@ def run_migrations_online() -> None:
         if engine.dialect.name == "sqlite":
             _sqlite_foreign_keys(connection, False)
         try:
-            context.configure(
-                connection=connection,
-                target_metadata=target_metadata,
-                # True solo su SQLite (vedi note in cima al file); su Postgres
-                # è disattivato perché il batch mode non serve.
-                render_as_batch=_render_as_batch,
-                compare_type=True,
-                compare_server_default=True,
-                # The whole upgrade is one transaction, on SQLite too, whose
-                # DDL is transactional (#546): a process killed halfway
-                # left tables changed and the version not moved, and the
-                # next start failed on them ("table already exists").
-                transactional_ddl=True,
-            )
-
-            with context.begin_transaction():
-                # pysqlite opens a transaction before an INSERT or an UPDATE,
-                # never before DDL: open it ourselves.
-                if engine.dialect.name == "sqlite":
-                    connection.exec_driver_sql("BEGIN IMMEDIATE")
-                context.run_migrations()
+            if engine.dialect.name == "sqlite":
+                _upgrade(connection)
+            else:
+                retry_on_lock(lambda: _upgrade(connection))
         finally:
             if engine.dialect.name == "sqlite":
                 _sqlite_foreign_keys(connection, True)

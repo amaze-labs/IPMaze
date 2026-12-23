@@ -50,6 +50,7 @@ from routers import (
     overlays,
     email_confirm,
     password_reset,
+    public_addresses,
     reservations,
     site_overview,
     wifi_overview,
@@ -262,6 +263,7 @@ primer on authentication, the useful reads and the rules a write must respect.
 _OPENAPI_TAGS = [
     {"name": "sites", "description": "Physical locations. A site owns its networks; `/api/sites/overview` is the joined read."},
     {"name": "networks", "description": "IPv4 subnets of a site: usage, next free address, every allocated address."},
+    {"name": "public-addresses", "description": "Addresses and subnets that come in at a site or on one of its Internet lines, and who has them."},
     {"name": "reservations", "description": "Addresses held in a network without an owner, so `next-ip` skips them."},
     {"name": "hosts", "description": "Servers, VMs, devices. `/api/hosts/overview` returns every host with its interfaces in one call."},
     {"name": "interfaces", "description": "A host's NICs: address, network, addressing mode, cable or Wi-Fi."},
@@ -967,6 +969,7 @@ app.include_router(interfaces.router)
 app.include_router(inventory.router)
 app.include_router(labels.router)
 app.include_router(networks.router)
+app.include_router(public_addresses.router)
 app.include_router(overlay_sites.router)
 app.include_router(overlays.router)
 app.include_router(site_vpns.router)

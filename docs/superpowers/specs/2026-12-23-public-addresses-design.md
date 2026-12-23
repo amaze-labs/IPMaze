@@ -63,7 +63,7 @@ Table `public_address`, scoped like every other resource (`user_id`, `tenant_id`
 | Column | Meaning |
 |---|---|
 | `address` | one IP or one subnet, IPv4 or IPv6, normalised; a `/32` or `/128` is stored as the IP |
-| `site_id` / `uplink_id` | where it comes in: a site, or one of its Internet lines. Exactly one is set (CHECK). A line's site stays derived, as today |
+| `site_id` / `uplink_id` | where it comes in: a site, or one of its Internet lines. Exactly one is set (CHECK). A line's site stays derived: its appliance's; on a router host, the site of the interface's network, else the host's own |
 | `interface_id` / `vip_id` | who has it. At most one is set (CHECK) |
 | `description` | an optional note |
 
@@ -232,8 +232,9 @@ where nobody reads it. The next release drops both.
 5. The two columns are set to NULL and get their CHECK. The models no longer have them, and `alembic/env.py` names them
    as retired, or `alembic check` would ask to drop them.
 
-The downgrade puts back the first address of each line and site; the others, the machines and the notes don't fit in the
-old columns and are lost. The docstring says so.
+The downgrade puts back what the upgrade moved: a subnet and an IP in it go to the site and to its line, or into one
+value (`198.51.100.25/30`). More addresses on one line or site, the machines that have them and the notes don't fit in
+the old columns and are lost. The docstring says so.
 
 ## 9. Checks
 

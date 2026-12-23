@@ -25,7 +25,7 @@ from models import (
     OverlayRoute,
     Site,
 )
-from routers._host_site import derive_host_sites
+from routers._host_site import load_host_sites
 from routers._iface_label import interface_label
 from routers._iface_order import interface_sort_key
 from routers._ip_validation import _reserved_endpoints
@@ -177,19 +177,7 @@ def mesh_router_sites(
 ) -> dict[UUID, Optional[UUID]]:
     """The derived Site of each host (absent or None = no single site), with
     mesh ranges and legacy overlay links kept out of the vote (M3)."""
-    host_ids = list(set(host_ids))
-    if not host_ids:
-        return {}
-    ifaces = session.exec(
-        scope_list(select(Interface), Interface, ctx).where(Interface.host_id.in_(host_ids))
-    ).all()
-    networks = session.exec(scope_list(select(Network), Network, ctx)).all()
-    overlays = session.exec(scope_list(select(Overlay), Overlay, ctx)).all()
-    return derive_host_sites(
-        ifaces,
-        {n.id: n for n in networks},
-        site_excluded_network_ids(networks, overlays),
-    )
+    return load_host_sites(session, host_ids)
 
 
 def member_site(

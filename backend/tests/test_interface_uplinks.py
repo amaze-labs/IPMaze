@@ -5,7 +5,7 @@ host's role is `router`, never on a bond member, never dropped unasked."""
 import pytest
 from sqlmodel import Session, select
 
-LINE = {"kind": "fiber", "carrier": "ISP One", "public_address": "203.0.113.8"}
+LINE = {"kind": "fiber", "carrier": "ISP One", "public_addresses": ["203.0.113.8"]}
 
 
 @pytest.fixture
@@ -135,7 +135,7 @@ def test_in_a_bond_the_line_is_the_bonds(api, fw):
 
 @pytest.mark.parametrize("what", ["interface", "host", "network"])
 def test_a_delete_that_takes_the_interface_takes_its_line(api, fw, what):
-    assert _put(api, fw["wan"]).status_code == 200 and _put(api, fw["nic"]).status_code == 200
+    assert _put(api, fw["wan"]).status_code == 200 and _put(api, fw["nic"], kind="fiber").status_code == 200
     url, left = {
         "interface": (f"/api/interfaces/{fw['nic']['id']}", [fw["wan"]["id"]]),
         "host": (f"/api/hosts/{fw['host']['id']}", []),

@@ -446,3 +446,81 @@ def test_the_gateway_is_judged_on_the_role_the_host_has_now(api, lan, monkeypatc
     assert r.status_code == 422, r.text
     assert r.json()["code"] == "ip_is_gateway"
     assert calls[:2] == ["Network", "Host"]
+
+
+@pytest.mark.parametrize("what", ["record", "line", "interface"])
+def test_a_site_never_has_a_public_address_twice(api, what):
+    """#610: nothing in the database refuses the second record: whoever adds
+    one holds the site first."""
+    from db_lock import lock_row
+    from models import PublicAddress, Site
+
+    user_id, site = _user_id(api), api.site()
+    gw = api.appliance(site["id"], "gw-a", kind="router", ports=None)
+    port = api._post(f"/api/appliances/{gw['id']}/ports", {"number": 1, "media": "RJ45", "role": "wan"})
+    nic = api.interface(api.host("vm-web")["id"], "eth0", network_id=api.network(site["id"])["id"])
+
+    def record(s):
+        lock_row(s, Site, UUID(site["id"]), key_share=True)
+        s.add(PublicAddress(address="198.51.100.25", site_id=UUID(site["id"]), user_id=user_id))
+
+    r = _while_another_writes(record, {
+        "record": lambda: api.c.post("/api/public-addresses", json={"address": "198.51.100.25", "site_id": site["id"]}),
+        "line": lambda: api.c.put(
+            f"/api/appliances/{gw['id']}/ports/{port['id']}/uplink", json={"kind": "fiber", "public_addresses": ["198.51.100.25"]}),
+        "interface": lambda: api.c.put(f"/api/interfaces/{nic['id']}", json={"public_addresses": ["198.51.100.25"]}),
+    }[what])
+    # a record of its own is one too many; a line and a machine take the one there is
+    assert (r.status_code, r.json().get("code")) == ((409, "public_address_at_site") if what == "record" else (200, None)), r.text
+    assert [a.address for a in _rows(PublicAddress)] == ["198.51.100.25"]
+
+
+def test_two_machines_never_take_one_public_address(api):
+    from db_lock import lock_row
+    from models import PublicAddress, Site
+
+    site = api.site()
+    lan = api.network(site["id"])
+    a, b = (api.interface(api.host(n)["id"], "eth0", network_id=lan["id"]) for n in ("vm-a", "vm-b"))
+    row = api._post("/api/public-addresses", {"address": "198.51.100.25", "site_id": site["id"]})
+
+    def take(s):
+        lock_row(s, Site, UUID(site["id"]), key_share=True)
+        s.get(PublicAddress, UUID(row["id"])).interface_id = UUID(a["id"])
+
+    r = _while_another_writes(
+        take, lambda: api.c.put(f"/api/interfaces/{b['id']}", json={"public_addresses": ["198.51.100.25"]}))
+    assert (r.status_code, r.json()["code"]) == (409, "public_address_on_interface"), r.text
+    assert [str(x.interface_id) for x in _rows(PublicAddress)] == [a["id"]]
+
+
+@pytest.mark.parametrize("first", ["record", "interface"])
+def test_a_public_address_and_an_interface_never_both_get_an_ip(api, first):
+    """#610: an address of a registered public network has one owner, whichever
+    of the two is written first."""
+    from db_lock import lock_row
+    from models import Interface, Network, PublicAddress
+
+    user_id, site = _user_id(api), api.site()
+    dmz = api.network(site["id"], "198.51.100.24/29")
+    a, b = api.host("vm-a"), api.host("vm-b")
+    held = api.interface(a["id"], "eth0")
+
+    def write(s):
+        lock_row(s, Network, UUID(dmz["id"]))
+        if first == "record":
+            s.add(PublicAddress(
+                address="198.51.100.26", site_id=UUID(site["id"]), interface_id=UUID(held["id"]), user_id=user_id))
+        else:
+            s.add(Interface(
+                host_id=UUID(b["id"]), name="eth1", network_id=UUID(dmz["id"]), ip="198.51.100.26",
+                addressing="static", user_id=user_id))
+
+    r = _while_another_writes(write, (
+        lambda: api.c.post("/api/interfaces", json={
+            "host_id": b["id"], "name": "eth0", "network_id": dmz["id"], "ip": "198.51.100.26"}))
+        if first == "record" else (
+        lambda: api.c.post("/api/public-addresses", json={
+            "address": "198.51.100.26", "site_id": site["id"], "interface_id": held["id"]})))
+    code = "ip_used_by_public_address" if first == "record" else "ip_used_by_interface"
+    assert (r.status_code, r.json()["code"]) == (409, code), r.text

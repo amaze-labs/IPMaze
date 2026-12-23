@@ -40,16 +40,19 @@ from models import (
     Network,
     NetworkAppliance,
     Overlay,
+    PublicAddress,
     Uplink,
     UplinkRead,
     Wifi,
 )
-from routers._host_site import derive_host_sites
+from routers._host_site import derive_host_sites, public_address_sites
 from routers._mesh import site_excluded_network_ids
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
 from routers._iface_order import interface_sort_key
 from routers._port_name import load_unnumbered_indexes
+from routers._public_address_rows import PublicAddressLists, PublicAddressRow
+from routers._public_addresses import addresses_by, uplink_reads
 from routers._scope import scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -126,6 +129,8 @@ class OverviewInterface(BaseModel):
     bridges: list[OverviewBridge]
     # The Internet line it is on (#597), on a router host.
     uplink: Optional[UplinkRead]
+    # The public addresses and subnets it has (#610).
+    public_addresses: list[str]
 
 
 class OverviewBond(BaseModel):
@@ -155,6 +160,8 @@ class HostOverview(BaseModel):
     guest_ids: list[UUID]
     interfaces: list[OverviewInterface]
     bonds: list[OverviewBond]
+    # What comes in on its lines and what its interfaces have (#610).
+    public_addresses: list[PublicAddressRow]
 
 
 def _member_sort_key(i: Interface):
@@ -348,11 +355,15 @@ def read_hosts_overview(
         lst.sort(key=lambda x: (x.hostname, x.interface))
 
     uplink_of = {
-        u.interface_id: UplinkRead.model_validate(u, from_attributes=True)
-        for u in session.exec(scope_list(select(Uplink), Uplink, ctx).where(Uplink.interface_id.is_not(None))).all()
+        u.interface_id: u
+        for u in uplink_reads(session, session.exec(scope_list(select(Uplink), Uplink, ctx).where(Uplink.interface_id.is_not(None))).all())
     }
 
-    sites = derive_host_sites(ifaces, networks_by_id, overlay_network_ids)
+    sites = derive_host_sites(
+        ifaces, networks_by_id, overlay_network_ids, public_address_sites(session, ifaces)
+    )
+    addresses = PublicAddressLists(session, ctx)
+    addresses_of = addresses_by(session, PublicAddress.interface_id, [i.id for i in ifaces])
 
     aps_of = interface_ap_ids(session, [i.id for i in ifaces if i.wifi_id is not None])
     ifaces_by_host: dict[UUID, list[Interface]] = {hid: [] for hid in target_ids}
@@ -413,6 +424,7 @@ def read_hosts_overview(
                 wifi=_wifi(i),
                 bridges=bridges_by_iface.get(i.id, []),
                 uplink=uplink_of.get(i.id),
+                public_addresses=addresses_of.get(i.id, []),
             )
             for i in sorted(ifaces_by_host[h.id], key=interface_sort_key)
         ]
@@ -436,6 +448,9 @@ def read_hosts_overview(
                 guest_ids=guests,
                 interfaces=interfaces,
                 bonds=bonds_by_host[h.id],
+                public_addresses=addresses.of(
+                    {uplink_of[i.id].id for i in ifaces_by_host[h.id] if i.id in uplink_of}, h.id
+                ),
             )
         )
     return out

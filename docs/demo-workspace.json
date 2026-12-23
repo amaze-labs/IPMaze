@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-23T11:24:21.764665Z",
+  "exported_at": "2026-12-23T16:00:09.533275Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -13,7 +13,6 @@
       "icon_emoji": null,
       "download_mbps": 1000.0,
       "upload_mbps": 500.0,
-      "public_subnet": "198.51.100.24/30",
       "speedtest_expected": false,
       "cloud": false,
       "color": "blue"
@@ -28,7 +27,6 @@
       "icon_emoji": "🏢",
       "download_mbps": 500.0,
       "upload_mbps": 100.0,
-      "public_subnet": null,
       "speedtest_expected": false,
       "cloud": false,
       "color": "lime"
@@ -43,7 +41,6 @@
       "icon_emoji": null,
       "download_mbps": 10000.0,
       "upload_mbps": 10000.0,
-      "public_subnet": "203.0.113.0/29",
       "speedtest_expected": true,
       "cloud": false,
       "color": "yellow"
@@ -58,7 +55,6 @@
       "icon_emoji": "☁️",
       "download_mbps": null,
       "upload_mbps": null,
-      "public_subnet": null,
       "speedtest_expected": false,
       "cloud": true,
       "color": "red"
@@ -73,7 +69,6 @@
       "icon_emoji": "🧳",
       "download_mbps": null,
       "upload_mbps": null,
-      "public_subnet": null,
       "speedtest_expected": false,
       "cloud": false,
       "color": "stone"
@@ -2597,6 +2592,19 @@
       ],
       "external_source": null,
       "external_id": null
+    },
+    {
+      "_ref": "h_143",
+      "hostname": "vps-02",
+      "description": "Rented server, reached at its public address",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
     }
   ],
   "interfaces": [
@@ -4942,10 +4950,25 @@
       "position": null,
       "wifi_ref": null,
       "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_167",
+      "name": "eth0",
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "none",
+      "host_ref": "h_143",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
     }
   ],
   "vips": [
     {
+      "_ref": "v_0",
       "hostname": "k8s-api",
       "description": "kube-vip, API server",
       "ip": "10.10.10.20",
@@ -4954,6 +4977,7 @@
       "cluster_ref": "c_1"
     },
     {
+      "_ref": "v_1",
       "hostname": "ingress",
       "description": "MetalLB, ingress controller",
       "ip": "10.10.10.25",
@@ -4962,6 +4986,7 @@
       "cluster_ref": "c_1"
     },
     {
+      "_ref": "v_2",
       "hostname": "www",
       "description": "keepalived floating address",
       "ip": "10.30.0.10",
@@ -4970,6 +4995,7 @@
       "cluster_ref": "c_2"
     },
     {
+      "_ref": "v_3",
       "hostname": "office-dns",
       "description": "VRRP address of the office DNS pair, no cluster recorded",
       "ip": "10.20.0.53",
@@ -4978,6 +5004,7 @@
       "cluster_ref": null
     },
     {
+      "_ref": "v_4",
       "hostname": "dmz-gw",
       "description": "CARP address of the firewall pair, the DMZ's gateway",
       "ip": "10.30.40.1",
@@ -6713,94 +6740,240 @@
   ],
   "uplinks": [
     {
+      "_ref": "u_0",
       "port_ref": "port_0",
       "interface_ref": null,
       "kind": "fiber",
       "role": "primary",
       "carrier": "Fibra Uno",
-      "public_address": "198.51.100.25",
       "download_mbps": 1000.0,
       "upload_mbps": 300.0
     },
     {
+      "_ref": "u_1",
       "port_ref": "port_6",
       "interface_ref": null,
       "kind": "cellular",
       "role": "failover",
       "carrier": "Mobile Co",
-      "public_address": null,
       "download_mbps": 150.0,
       "upload_mbps": 50.0
     },
     {
+      "_ref": "u_2",
       "port_ref": "port_7",
       "interface_ref": null,
       "kind": "satellite",
       "role": "failover",
       "carrier": "Sky Link",
-      "public_address": null,
       "download_mbps": 220.0,
       "upload_mbps": 25.0
     },
     {
+      "_ref": "u_3",
       "port_ref": "port_38",
       "interface_ref": null,
       "kind": "cable",
       "role": "balanced",
       "carrier": "Cable Net",
-      "public_address": "192.0.2.40",
       "download_mbps": 500.0,
       "upload_mbps": 50.0
     },
     {
+      "_ref": "u_4",
       "port_ref": "port_43",
       "interface_ref": null,
       "kind": "dsl",
       "role": "balanced",
       "carrier": "Copper Tel",
-      "public_address": "192.0.2.77",
       "download_mbps": 100.0,
       "upload_mbps": 20.0
     },
     {
+      "_ref": "u_5",
       "port_ref": "port_44",
       "interface_ref": null,
       "kind": "cellular",
       "role": "failover",
       "carrier": "Mobile Co",
-      "public_address": null,
       "download_mbps": null,
       "upload_mbps": null
     },
     {
+      "_ref": "u_6",
       "port_ref": "port_54",
       "interface_ref": null,
       "kind": "other",
       "role": "primary",
       "carrier": "Transit AS64500",
-      "public_address": "203.0.113.0/29",
       "download_mbps": 10000.0,
       "upload_mbps": 10000.0
     },
     {
+      "_ref": "u_7",
       "port_ref": "port_59",
       "interface_ref": null,
       "kind": "wireless",
       "role": "failover",
       "carrier": "Air Link",
-      "public_address": "203.0.113.130",
       "download_mbps": 300.0,
       "upload_mbps": 300.0
     },
     {
+      "_ref": "u_8",
       "port_ref": null,
       "interface_ref": "if_162",
       "kind": "fiber",
       "role": "primary",
       "carrier": "Metronet",
-      "public_address": "192.0.2.96/29",
       "download_mbps": 1000.0,
       "upload_mbps": 1000.0
+    }
+  ],
+  "public_addresses": [
+    {
+      "address": "198.51.100.25",
+      "site_ref": null,
+      "uplink_ref": "u_0",
+      "interface_ref": null,
+      "vip_ref": null,
+      "description": null
+    },
+    {
+      "address": "192.0.2.40",
+      "site_ref": null,
+      "uplink_ref": "u_3",
+      "interface_ref": null,
+      "vip_ref": null,
+      "description": null
+    },
+    {
+      "address": "192.0.2.77",
+      "site_ref": null,
+      "uplink_ref": "u_4",
+      "interface_ref": null,
+      "vip_ref": null,
+      "description": null
+    },
+    {
+      "address": "203.0.113.0/29",
+      "site_ref": null,
+      "uplink_ref": "u_6",
+      "interface_ref": null,
+      "vip_ref": null,
+      "description": null
+    },
+    {
+      "address": "203.0.113.130",
+      "site_ref": null,
+      "uplink_ref": "u_7",
+      "interface_ref": null,
+      "vip_ref": null,
+      "description": null
+    },
+    {
+      "address": "192.0.2.96/29",
+      "site_ref": null,
+      "uplink_ref": "u_8",
+      "interface_ref": null,
+      "vip_ref": null,
+      "description": null
+    },
+    {
+      "address": "198.51.100.24/30",
+      "site_ref": null,
+      "uplink_ref": "u_0",
+      "interface_ref": null,
+      "vip_ref": null,
+      "description": null
+    },
+    {
+      "address": "198.51.100.26",
+      "site_ref": null,
+      "uplink_ref": "u_0",
+      "interface_ref": null,
+      "vip_ref": "v_1",
+      "description": null
+    },
+    {
+      "address": "2001:db8:a100::/56",
+      "site_ref": null,
+      "uplink_ref": "u_0",
+      "interface_ref": null,
+      "vip_ref": null,
+      "description": "IPv6 prefix of the line"
+    },
+    {
+      "address": "203.0.113.2",
+      "site_ref": null,
+      "uplink_ref": "u_6",
+      "interface_ref": null,
+      "vip_ref": "v_2",
+      "description": null
+    },
+    {
+      "address": "203.0.113.3",
+      "site_ref": null,
+      "uplink_ref": "u_6",
+      "interface_ref": null,
+      "vip_ref": null,
+      "description": "Kept for the new mail server"
+    },
+    {
+      "address": "192.0.2.99",
+      "site_ref": null,
+      "uplink_ref": "u_8",
+      "interface_ref": "if_164",
+      "vip_ref": null,
+      "description": null
+    },
+    {
+      "address": "192.0.2.100",
+      "site_ref": null,
+      "uplink_ref": "u_8",
+      "interface_ref": "if_166",
+      "vip_ref": null,
+      "description": null
+    },
+    {
+      "address": "192.0.2.101",
+      "site_ref": null,
+      "uplink_ref": "u_8",
+      "interface_ref": null,
+      "vip_ref": null,
+      "description": "Kept for the staging shop"
+    },
+    {
+      "address": "198.51.100.64/29",
+      "site_ref": "s_1",
+      "uplink_ref": null,
+      "interface_ref": null,
+      "vip_ref": null,
+      "description": "From the previous provider, on no line yet"
+    },
+    {
+      "address": "203.0.113.50",
+      "site_ref": "s_3",
+      "uplink_ref": null,
+      "interface_ref": "if_157",
+      "vip_ref": null,
+      "description": null
+    },
+    {
+      "address": "203.0.113.61",
+      "site_ref": "s_3",
+      "uplink_ref": null,
+      "interface_ref": "if_167",
+      "vip_ref": null,
+      "description": null
+    },
+    {
+      "address": "203.0.113.62",
+      "site_ref": "s_3",
+      "uplink_ref": null,
+      "interface_ref": null,
+      "vip_ref": null,
+      "description": "Kept for the next server"
     }
   ],
   "appliance_links": [

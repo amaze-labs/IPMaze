@@ -539,3 +539,141 @@ def test_an_internet_line_on_an_interface_and_back(tmp_path):
     assert con.execute("SELECT id, port_id, carrier FROM uplink").fetchall() == [(line, port, "ISP One")]
     assert "interface_id" not in {c[1] for c in con.execute("PRAGMA table_info(uplink)")}
     con.close()
+
+
+BEFORE_PUBLIC_ADDRESSES = "e7c1b4d95a20"
+
+
+def _old_addresses(con) -> dict:
+    """One site per case, each `site value + the values of its lines`. Returns
+    the rows by name."""
+    rows = {"user": uuid.uuid4().hex}
+    _insert(con, "user", id=rows["user"], username="address-probe")
+    cases = {
+        "host-bits": ("198.51.100.25/30", []),
+        "ipv6": ("2001:DB8:0::/48", []),
+        "private": ("10.0.0.1", []),
+        "words": ("not-an-address", ["ask the carrier"]),
+        "equal": ("198.51.100.25", ["198.51.100.25"]),
+        "holding": ("198.51.100.24/29", ["198.51.100.25"]),
+        "inside": ("198.51.100.26", ["198.51.100.24/29"]),
+        "two-lines": ("198.51.100.24/29", ["198.51.100.25", "198.51.100.26"]),
+        "none": (None, [None]),
+    }
+    for name, (value, lines) in cases.items():
+        site = rows[name] = uuid.uuid4().hex
+        _insert(con, "site", id=site, name=name, public_subnet=value, user_id=rows["user"])
+        gw = uuid.uuid4().hex
+        _insert(con, "network_appliance", id=gw, site_id=site, user_id=rows["user"], name=f"gw-{name}", kind="router")
+        for n, address in enumerate(lines, 1):
+            port, line = uuid.uuid4().hex, uuid.uuid4().hex
+            rows[f"{name}/{n}"] = line
+            _insert(con, "appliance_port", id=port, appliance_id=gw, number=n, role="wan", user_id=rows["user"])
+            _insert(con, "uplink", id=line, port_id=port, kind="fiber", role="primary", public_address=address, user_id=rows["user"])
+    # a router that runs as a VM: its line is at the site of its networks
+    site, net, host, wan, lan, line = (uuid.uuid4().hex for _ in range(6))
+    rows |= {"vm": site, "vm/1": line}
+    _insert(con, "site", id=site, name="vm", public_subnet="203.0.113.8/29", user_id=rows["user"])
+    _insert(con, "network", id=net, site_id=site, subnet="10.20.0.0/24", kind="site", user_id=rows["user"])
+    _insert(con, "host", id=host, hostname="fw-a", role="router", user_id=rows["user"])
+    _insert(con, "interface", id=wan, host_id=host, name="wan0", addressing="none", user_id=rows["user"])
+    _insert(con, "interface", id=lan, host_id=host, name="lan0", addressing="none", network_id=net, user_id=rows["user"])
+    _insert(con, "uplink", id=line, interface_id=wan, kind="fiber", role="primary", public_address="203.0.113.10", user_id=rows["user"])
+    con.commit()
+    return rows
+
+
+def _moved(con, rows) -> dict[str, list[str]]:
+    """What each site and line of `rows` has now, by its name there."""
+    name_of, out = {v: k for k, v in rows.items()}, {}
+    for site, line, address in con.execute("SELECT site_id, uplink_id, address FROM public_address ORDER BY address"):
+        out.setdefault(name_of[site or line], []).append(address)
+    return out
+
+
+def _old_values(con) -> tuple[dict, dict]:
+    return (dict(con.execute("SELECT id, public_subnet FROM site")), dict(con.execute("SELECT id, public_address FROM uplink")))
+
+
+def test_public_addresses_are_all_carried_over(tmp_path):
+    """#610: each old value is on its line or its site afterwards, the version
+    still running can read both tables and write no address, and back."""
+    db = tmp_path / "public-address.db"
+    _alembic(db, "upgrade", BEFORE_PUBLIC_ADDRESSES)
+    con = sqlite3.connect(db)
+    rows = _old_addresses(con)
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+    con = sqlite3.connect(db)
+    moved = {
+        "host-bits": ["198.51.100.24/30", "198.51.100.25"],
+        "ipv6": ["2001:db8::/48"],
+        "private": ["10.0.0.1"],
+        "words": ["not-an-address"], "words/1": ["ask the carrier"],
+        "equal/1": ["198.51.100.25"],
+        "holding/1": ["198.51.100.24/29", "198.51.100.25"],
+        "inside/1": ["198.51.100.24/29", "198.51.100.26"],
+        "two-lines": ["198.51.100.24/29"], "two-lines/1": ["198.51.100.25"], "two-lines/2": ["198.51.100.26"],
+        "vm": ["203.0.113.8/29"], "vm/1": ["203.0.113.10"],
+    }
+    # the line of the VM holds the site's subnet around its address
+    moved["vm/1"] = ["203.0.113.10", *moved.pop("vm")]
+    assert _moved(con, rows) == moved
+    assert con.execute("SELECT DISTINCT user_id, tenant_id, interface_id, vip_id FROM public_address").fetchall() == [
+        (rows["user"], None, None, None)]
+    # the version before: its reads run, its write of an address is refused
+    sites, lines = _old_values(con)
+    assert set(sites.values()) == set(lines.values()) == {None}
+    for table, column in (("site", "public_subnet"), ("uplink", "public_address")):
+        con.execute(f"UPDATE {table} SET updated_at = updated_at")
+        with pytest.raises(sqlite3.IntegrityError, match="retired"):
+            con.execute(f"UPDATE {table} SET {column} = '198.51.100.99'")
+    con.rollback()
+    con.close()
+    _alembic(db, "check")
+
+    _alembic(db, "downgrade", BEFORE_PUBLIC_ADDRESSES)
+    con = sqlite3.connect(db)
+    sites, lines = _old_values(con)
+    assert (sites[rows["host-bits"]], sites[rows["words"]], sites[rows["none"]]) == ("198.51.100.25/30", "not-an-address", None)
+    assert (lines[rows["equal/1"]], lines[rows["words/1"]]) == ("198.51.100.25", "ask the carrier")
+    # the site's subnet and the IP of its line are two values again
+    assert (sites[rows["holding"]], lines[rows["holding/1"]]) == ("198.51.100.24/29", "198.51.100.25")
+    assert (sites[rows["vm"]], lines[rows["vm/1"]]) == ("203.0.113.8/29", "203.0.113.10")
+    con.close()
+    # and up again: nothing the upgrade had moved is missing
+    _alembic(db, "upgrade", "head")
+    con = sqlite3.connect(db)
+    assert {k: sorted(v) for k, v in _moved(con, rows).items()} == {k: sorted(v) for k, v in moved.items()}
+    con.close()
+
+
+def test_a_public_address_that_would_be_lost_stops_the_upgrade(tmp_path):
+    """#610: the values are read back before the old columns are emptied."""
+    db = tmp_path / "public-address-lost.db"
+    _alembic(db, "upgrade", BEFORE_PUBLIC_ADDRESSES)
+    con = sqlite3.connect(db)
+    _old_addresses(con)
+    before = _old_values(con)
+    con.close()
+
+    # an upgrade that writes one row less than it read
+    script = (
+        "import sqlalchemy as sa\n"
+        "from alembic import command, op\n"
+        "from alembic.config import Config\n"
+        "write = op.bulk_insert\n"
+        "op.bulk_insert = lambda table, rows, **kw: write(table, rows[1:] if table.name == 'public_address' else rows, **kw)\n"
+        "command.upgrade(Config('alembic.ini'), 'head')\n"
+    )
+    env = {**os.environ, "DATABASE_FILE": str(db)}
+    env.pop("DATABASE_URL", None)
+    r = subprocess.run([sys.executable, "-c", script], cwd=BACKEND, env=env, capture_output=True, text=True)
+    assert r.returncode != 0
+    assert "1 public addresses were not carried over" in r.stderr, r.stderr[-2000:]
+    con = sqlite3.connect(db)
+    assert _old_values(con) == before
+    assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(BEFORE_PUBLIC_ADDRESSES,)]
+    assert con.execute("SELECT count(*) FROM sqlite_master WHERE name = 'public_address'").fetchone() == (0,)
+    con.close()

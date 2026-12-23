@@ -22,6 +22,7 @@ from models import (
     SiteSpeedtestRead,
     SiteUpdate,
     TenantMembership,
+    split_public_address,
     validate_site_position,
 )
 from dependencies import (
@@ -32,6 +33,7 @@ from dependencies import (
     require_write,
 )
 from routers._bond_device import keep_bond_devices
+from routers._public_addresses import addresses_by_site, hold_places, write_old_field
 from routers._scope import owner_fields, scope_list, scoped_get
 from openapi_contract import datetime_query
 
@@ -126,6 +128,14 @@ def _scope_speedtests_to_site(stmt, site: Site):
 
 
 
+def _read(session: Session, ctx: RequestContext, site: Site) -> SiteRead:
+    """The row as the API reads it, with all the public addresses that come
+    in there (#610)."""
+    return SiteRead.model_validate(
+        site, update={"public_addresses": addresses_by_site(session, ctx).get(site.id, [])}
+    )
+
+
 @router.post("/api/sites", status_code=201, response_model=SiteRead, tags=["sites"])
 def create_site(
     site: SiteCreate,
@@ -135,14 +145,16 @@ def create_site(
     require_write(ctx)
     if site.icon_emoji is not None and site.image_base64 is not None:
         raise api_error("site_look_conflict")
-    data = site.model_dump()
+    data = site.model_dump(exclude={"public_subnet"})
     if data["color"] is None:
         data["color"] = next_site_color(session.exec(scope_list(select(Site.color), Site, ctx)).all())
     db_site = Site(**data, tenant_id=ctx.tenant_id, **owner_fields(ctx))
     session.add(db_site)
+    session.flush()
+    write_old_field(session, ctx, owner_fields(ctx), "public_subnet", site.public_subnet, site_id=db_site.id)
     session.commit()
     session.refresh(db_site)
-    return db_site
+    return _read(session, ctx, db_site)
 
 
 @router.put("/api/sites/{site_id:uuid}", response_model=SiteRead, tags=["sites"])
@@ -156,6 +168,9 @@ def update_site(
     site_db = scoped_get(session, Site, site_id, ctx, "site_not_found")
 
     changes = site.model_dump(exclude_unset=True)
+    public_subnet = changes.pop("public_subnet", None)
+    if public_subnet:
+        hold_places(session, [site_db.id], split_public_address(public_subnet) or ())
     # A site always has a colour: null means "leave it", like an omitted field.
     if changes.get("color", "") is None:
         changes.pop("color")
@@ -184,9 +199,11 @@ def update_site(
         setattr(site_db, key, value)
 
     session.add(site_db)
+    session.flush()
+    write_old_field(session, ctx, owner_fields(ctx), "public_subnet", public_subnet, site_id=site_db.id)
     session.commit()
     session.refresh(site_db)
-    return site_db
+    return _read(session, ctx, site_db)
 
 
 def _latest_speedtests_by_site(
@@ -231,8 +248,13 @@ def read_sites(
     latest_by_site = _latest_speedtests_by_site(
         session, ctx, [s.id for s in sites]
     )
+    addresses = addresses_by_site(session, ctx)
     return [
-        {**site.model_dump(), "latest_speedtest": latest_by_site.get(site.id)}
+        {
+            **site.model_dump(),
+            "latest_speedtest": latest_by_site.get(site.id),
+            "public_addresses": addresses.get(site.id, []),
+        }
         for site in sites
     ]
 
@@ -245,7 +267,11 @@ def read_site(
 ):
     site_db = scoped_get(session, Site, site_id, ctx, "site_not_found")
     latest = _latest_speedtests_by_site(session, ctx, [site_db.id]).get(site_db.id)
-    return {**site_db.model_dump(), "latest_speedtest": latest}
+    return {
+        **site_db.model_dump(),
+        "latest_speedtest": latest,
+        "public_addresses": addresses_by_site(session, ctx).get(site_db.id, []),
+    }
 
 
 @router.delete("/api/sites/{site_id:uuid}", tags=["sites"])
@@ -259,6 +285,7 @@ def delete_site(
     require_write(ctx)
     site_db = scoped_get(session, Site, site_id, ctx, "site_not_found")
 
+    lock_row(session, Site, site_id)  # first, like whoever records a public address here (#610)
     lock_rows(session, Network, site_id=site_id)  # in order: a Wi-Fi's edit holds several too (#576)
     keep_bond_devices(session, session.exec(select(Network.id).where(Network.site_id == site_id)).all())
     session.delete(site_db)

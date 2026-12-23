@@ -433,5 +433,20 @@
   "panel_printed_place_twice": "Platz {{number}} steht zweimal in printed_numbers",
   "panel_port_numbers_collide": "Zwei Ports kämen auf die Nummer {{number}}",
   "panel_port_move_outside_layout": "Port {{number}} liegt in keinem Block des Layouts",
-  "panel_hole_port_connected": "Port {{number}} ist verbunden (ein Kabel, ein Bond oder ein Uplink): trenne ihn, bevor du ihn entfernst"
+  "panel_hole_port_connected": "Port {{number}} ist verbunden (ein Kabel, ein Bond oder ein Uplink): trenne ihn, bevor du ihn entfernst",
+  "public_address_not_found": "Öffentliche Adresse nicht gefunden.",
+  "public_address_invalid": "Keine IP-Adresse und kein Subnetz, wie 203.0.113.8 oder 198.51.100.24/30.",
+  "public_address_host_bits": "{{address}} ist eine IP innerhalb eines Subnetzes: Schreib das Subnetz {{subnet}} oder die IP {{ip}}.",
+  "public_address_place_required": "Eine öffentliche Adresse kommt an einem Standort oder auf einer seiner Leitungen an: Gib eines von beiden an.",
+  "public_address_one_holder": "Eine öffentliche Adresse liegt auf einer Schnittstelle oder auf einer VIP, nicht auf beiden.",
+  "public_address_on_bond_member": "Diese Schnittstelle gehört zu einem Bond: Setz die öffentliche Adresse auf die Schnittstelle des Bonds.",
+  "public_address_no_site": "Es gibt keinen Standort, an dem diese öffentliche Adresse erfasst werden kann: Leg die Schnittstelle zuerst in ein Netzwerk eines Standorts.",
+  "public_address_at_site": "{{address}} ist schon bei {{site}} erfasst.",
+  "public_address_on_line": "{{address}} ist schon auf der Leitung {{line}}.",
+  "public_address_on_interface": "{{address}} ist schon auf {{host}}, Schnittstelle {{interface}}.",
+  "public_address_on_vip": "{{address}} ist schon auf der VIP {{vip}}.",
+  "public_address_use_list": "Hier gibt es mehr als eine öffentliche Adresse, oder eine Maschine hat sie: `{{field}}` kann nicht sagen, welche geändert werden soll. Nimm die Liste der öffentlichen Adressen.",
+  "ip_used_by_public_address": "{{ip}} ist als öffentliche Adresse dieses Standorts erfasst, und etwas anderes hat sie.",
+  "import_uplink_ref_not_found": "{{label}}: {{field}} '{{ref}}' passt zu keiner Internetleitung",
+  "import_vip_ref_not_found": "{{label}}: {{field}} '{{ref}}' passt zu keiner VIP"
 }

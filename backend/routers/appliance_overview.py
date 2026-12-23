@@ -43,6 +43,8 @@ from models import (
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
 from routers._port_name import unnumbered_indexes
+from routers._public_address_rows import PublicAddressLists, PublicAddressRow
+from routers._public_addresses import uplink_reads
 from routers._scope import scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -163,6 +165,8 @@ class ApplianceOverview(BaseModel):
     wifi_clients: list[WifiClient]
     ports: list[OverviewPort]
     bonds: list[OverviewBond]
+    # What comes in on its lines and what it has (#610).
+    public_addresses: list[PublicAddressRow]
 
 
 @router.get("/api/appliances/overview", response_model=list[ApplianceOverview], tags=["appliances"])
@@ -196,8 +200,8 @@ def read_appliances_overview(
     }
     rank = unnumbered_indexes(ports.values(), {a.id: a.kind for a in appliances.values()})
     uplink_of = {
-        u.port_id: UplinkRead.model_validate(u, from_attributes=True)
-        for u in session.exec(scope_list(select(Uplink), Uplink, ctx).where(Uplink.port_id.is_not(None))).all()
+        u.port_id: u
+        for u in uplink_reads(session, session.exec(scope_list(select(Uplink), Uplink, ctx).where(Uplink.port_id.is_not(None))).all())
     }
 
     # A link is stored once, from `port_id`; either side may be ours.
@@ -336,6 +340,12 @@ def read_appliances_overview(
         if p.appliance_id in target_ids:
             ports_by_appliance[p.appliance_id].append(p)
 
+    addresses = PublicAddressLists(session, ctx)
+    lines_of: dict[UUID, set[UUID]] = {aid: set() for aid in target_ids}
+    for pid, line in uplink_of.items():
+        if pid in ports and ports[pid].appliance_id in lines_of:
+            lines_of[ports[pid].appliance_id].add(line.id)
+
     out = []
     for a in targets:
         own = sorted(ports_by_appliance[a.id], key=lambda p: p.number)
@@ -402,6 +412,7 @@ def read_appliances_overview(
                     )
                     for b in own_bonds
                 ],
+                public_addresses=addresses.of(lines_of[a.id]),
             )
         )
     return out

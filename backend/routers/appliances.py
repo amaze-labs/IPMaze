@@ -16,7 +16,6 @@ Cross-resource uniqueness:
     `port_id` and `peer_port_id` across rows" rule is enforced here.
 """
 
-from datetime import datetime, timezone
 from uuid import UUID
 
 from typing import Optional
@@ -59,6 +58,7 @@ from models import (
 from routers._iface_wifi import interface_on_wifi, pinned_off_site, wifi_users_pinned
 from routers._mesh import refuse_mesh_network
 from routers._ip_validation import consume_reservation
+from routers._public_addresses import Taker, hold_line, write_line
 from routers._scope import owner_fields, scope_list, scoped_get
 
 from appliance_maintenance import intrinsic_uplink_values
@@ -98,7 +98,8 @@ def _validate_mgmt_ip(
         return
     _assert_mgmt_ip_in_subnet(ip, net.subnet)
     collision = find_ip_collision_in_network(
-        session, network_id, ip, exclude_appliance_id=exclude_appliance_id
+        session, network_id, ip, exclude_appliance_id=exclude_appliance_id,
+        taker=Taker(appliance_id=exclude_appliance_id),
     )
     if collision:
         raise collision
@@ -697,24 +698,21 @@ def set_port_uplink(
     """Record the Internet line a WAN port is on (#361): its `kind`
     (`fiber`, `dsl`, `cable`, `cellular`, `satellite`, `wireless`, `other`),
     its `role` (`primary`, `failover`, `balanced`), the `carrier`, the
-    `public_address` (an IP or a subnet) and the subscription in Mbit/s.
+    `public_addresses` that come in on it (IPs and subnets, the ones machines
+    have included: one left out is deleted; omitted keeps them) and the
+    subscription in Mbit/s.
     Replaces the port's uplink whole; 422 unless the port is a WAN port."""
     require_write(ctx)
     a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     port = _scoped_port_of_appliance(session, a, port_id)
     if port.role != "wan":
         raise api_error("uplink_needs_wan")
-    row = session.exec(select(Uplink).where(Uplink.port_id == port.id)).first()
-    if row is None:
-        row = Uplink(**payload.model_dump(), port_id=port.id, tenant_id=ctx.tenant_id, **owner_fields(ctx))
-    else:
-        for key, value in payload.model_dump().items():
-            setattr(row, key, value)
-        row.updated_at = datetime.now(timezone.utc)
-    session.add(row)
-    session.commit()
-    session.refresh(row)
-    return row
+
+    def line() -> Optional[Uplink]:
+        return session.exec(select(Uplink).where(Uplink.port_id == port.id)).first()
+
+    hold_line(session, payload, a.site_id, line())
+    return write_line(session, ctx, owner_fields(ctx), payload, line(), port_id=port.id)
 
 
 @router.delete(

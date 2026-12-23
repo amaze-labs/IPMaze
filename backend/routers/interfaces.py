@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -14,6 +13,7 @@ from models import (
     Host,
     HostInterfaceOrder,
     Network,
+    PublicAddress,
     Uplink,
     UplinkRead,
     UplinkWrite,
@@ -23,15 +23,33 @@ from routers._ha import drop_stale_bridges
 from routers._iface_order import interface_sort_key
 from routers._iface_wifi import interface_ap_ids, set_interface_aps, validate_interface_wifi
 from routers._ip_validation import hold_interface, hold_new_interface, is_router_host, validate_interface_placement
+from routers._host_site import load_router_line_sites
+from routers._public_addresses import (
+    addresses_by,
+    hold_line,
+    hold_places,
+    machine_site,
+    set_machine_addresses,
+    take_own_ip,
+    write_line,
+)
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
 
 def _reads(session: Session, rows: list[Interface]) -> list[InterfaceRead]:
-    """The rows as the API reads them, each with the APs it joins (#363)."""
-    aps = interface_ap_ids(session, [i.id for i in rows])
-    return [InterfaceRead.model_validate(i, update={"wifi_ap_ids": sorted(aps[i.id], key=str)}) for i in rows]
+    """The rows as the API reads them, each with the APs it joins (#363) and
+    its public addresses (#610)."""
+    ids = [i.id for i in rows]
+    aps = interface_ap_ids(session, ids)
+    addresses = addresses_by(session, PublicAddress.interface_id, ids)
+    return [
+        InterfaceRead.model_validate(i, update={
+            "wifi_ap_ids": sorted(aps[i.id], key=str), "public_addresses": addresses.get(i.id, []),
+        })
+        for i in rows
+    ]
 
 
 def _read(session: Session, row: Interface) -> InterfaceRead:
@@ -51,9 +69,12 @@ def create_interface(
     `router`. A connection is a cable or a
     Wi-Fi (`wifi_id`, the network must be one of that Wi-Fi's), never both;
     `wifi_ap_ids` lists the APs it joins (each broadcasting the Wi-Fi on the
-    network's site), empty for any of them."""
+    network's site), empty for any of them. `public_addresses` are the public
+    addresses and subnets it has: recorded at its site when they aren't yet."""
     require_write(ctx)
     scoped_get(session, Host, interface.host_id, ctx, "host_not_found")
+    if interface.public_addresses:
+        _hold_addresses(session, interface.network_id, interface.host_id, interface.public_addresses)
     host = hold_new_interface(session, ctx, interface.host_id, interface.network_id)
 
     # Network optional; no network ⇒ no IP; with an IP: subnet + reserved
@@ -61,7 +82,7 @@ def create_interface(
     # router (a bond's device interface obeys the same rules).
     validate_interface_placement(
         session, ctx, interface.network_id, interface.ip,
-        host=host, addressing=interface.addressing,
+        host=host, addressing=interface.addressing, public_addresses=interface.public_addresses,
     )
     validate_interface_wifi(
         session, ctx, interface_id=None, host_id=interface.host_id,
@@ -70,14 +91,27 @@ def create_interface(
     )
 
     db_interface = Interface(
-        **interface.model_dump(exclude={"wifi_ap_ids", "wifi_ap_id"}), tenant_id=ctx.tenant_id, **owner_fields(ctx)
+        **interface.model_dump(exclude={"wifi_ap_ids", "wifi_ap_id", "public_addresses"}),
+        tenant_id=ctx.tenant_id, **owner_fields(ctx),
     )
     session.add(db_interface)
     session.flush()
     set_interface_aps(session, db_interface.id, interface.wifi_ap_ids)
+    take_own_ip(session, db_interface)
+    _set_addresses(session, ctx, db_interface, interface.public_addresses)
     session.commit()
     session.refresh(db_interface)
     return _read(session, db_interface)
+
+
+def _hold_addresses(session: Session, network_id, host_id, values: list[str]) -> None:
+    """Hold the site its public addresses (#610) come in at, before anything
+    the interface itself holds."""
+    hold_places(session, [machine_site(session, network_id, host_id)], values, network_ids=[network_id])
+
+
+def _set_addresses(session: Session, ctx: RequestContext, row: Interface, values: list[str]) -> None:
+    set_machine_addresses(session, ctx, owner_fields(ctx), row, machine_site(session, row.network_id, row.host_id), values)
 
 
 def _uplink(session: Session, interface_id: UUID) -> Uplink | None:
@@ -105,7 +139,14 @@ def update_interface(
     )
 
     update_data = interface.model_dump(exclude_unset=True)
-    interface_db = hold_interface(session, ctx, interface_db, update_data)
+    # Its public addresses (#610): replaced when given, null keeps them too.
+    addresses = update_data.pop("public_addresses", None)
+    interface_db = hold_interface(
+        session, ctx, interface_db, update_data, with_host=addresses is not None,
+        first=None if addresses is None else lambda i: _hold_addresses(
+            session, update_data.get("network_id", i.network_id), update_data.get("host_id", i.host_id), addresses,
+        ),
+    )
     update_data.pop("wifi_ap_id", None)
     # The APs it joins (#363): replaced when given; dropped with the Wi-Fi
     # when it disconnects; else kept, and checked against the final row.
@@ -177,6 +218,7 @@ def update_interface(
             host=host,
             exclude_interface_id=interface_db.id,
             addressing=final_addressing,
+            public_addresses=addresses or (),
         )
     # The wireless connection (#204) holds against the final row: a network
     # or host change can break it as surely as a new Wi-Fi can.
@@ -249,6 +291,11 @@ def update_interface(
     if host_changes:
         drop_stale_bridges(session, interface_db.host_id)
     set_interface_aps(session, interface_db.id, new_aps)
+    session.flush()
+    if {"ip", "network_id"} & update_data.keys():
+        take_own_ip(session, interface_db)
+    if addresses is not None:
+        _set_addresses(session, ctx, interface_db, addresses)
     session.commit()
     session.refresh(interface_db)
     return _read(session, interface_db)
@@ -340,22 +387,19 @@ def set_interface_uplink(
     a bond the line belongs to the bond's own interface, not to a member."""
     require_write(ctx)
     interface = scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
-    interface = hold_interface(session, ctx, interface, {}, with_host=True)
+    interface = hold_interface(
+        session, ctx, interface, {}, with_host=True,
+        first=lambda i: hold_line(
+            session, payload, load_router_line_sites(session, [i])[i.id], _uplink(session, i.id), i.network_id
+        ),
+    )
     if not is_router_host(session.get(Host, interface.host_id)):
         raise api_error("uplink_needs_router_host")
     if interface.bond_id is not None:
         raise api_error("uplink_on_bond_member")
-    row = _uplink(session, interface.id)
-    if row is None:
-        row = Uplink(**payload.model_dump(), interface_id=interface.id, tenant_id=ctx.tenant_id, **owner_fields(ctx))
-    else:
-        for key, value in payload.model_dump().items():
-            setattr(row, key, value)
-        row.updated_at = datetime.now(timezone.utc)
-    session.add(row)
-    session.commit()
-    session.refresh(row)
-    return row
+    return write_line(
+        session, ctx, owner_fields(ctx), payload, _uplink(session, interface.id), interface_id=interface.id
+    )
 
 
 @router.delete("/api/interfaces/{interface_id}/uplink", tags=["interfaces"])

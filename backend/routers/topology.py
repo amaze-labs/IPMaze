@@ -60,7 +60,7 @@ from models import (
 from routers._iface_label import interface_label
 from routers._port_name import unnumbered_indexes
 from routers._scope import scope_list, scoped_get
-from routers._host_site import derive_host_sites
+from routers._host_site import derive_host_sites, public_address_sites
 from routers._mesh import site_excluded_network_ids
 from routers._overlay_state import (
     active_router_member_id,
@@ -173,6 +173,9 @@ def get_topology(
     def _bond_name(bid) -> Optional[str]:
         return bond_name_by_id.get(bid) if bid is not None else None
 
+    # Where the interfaces with no network stand (#610).
+    address_sites = public_address_sites(session, interfaces)
+
     # ---- decide which entities are in focus for the requested scope ----
     focus_overlay_ids: set[UUID] = set()
     if site_id is not None:
@@ -185,7 +188,8 @@ def get_topology(
             a.id for a in appliances if a.site_id == focus_site.id
         }
         inc_interfaces = {
-            i.id for i in interfaces if i.network_id in inc_networks
+            i.id for i in interfaces
+            if i.network_id in inc_networks or focus_site.id in address_sites.get(i.id, ())
         }
         inc_vips = {v.id for v in vips if v.network_id in inc_networks}
         inc_hosts = {
@@ -229,7 +233,12 @@ def get_topology(
                     continue
                 inc_hosts.add(m.host_id)
                 for i in interfaces:
-                    if i.host_id != m.host_id or i.network_id is None:
+                    if i.host_id != m.host_id:
+                        continue
+                    if i.network_id is None:
+                        if i.id in address_sites:
+                            inc_interfaces.add(i.id)
+                            inc_sites |= address_sites[i.id] & sites_by_id.keys()
                         continue
                     net = networks_by_id.get(i.network_id)
                     if net is None:
@@ -332,6 +341,7 @@ def get_topology(
         (i for lst in ifaces_by_host.values() for i in lst),
         networks_by_id,
         overlay_network_ids,
+        address_sites,
     )
 
     def _host_site(host_id: UUID) -> Optional[str]:

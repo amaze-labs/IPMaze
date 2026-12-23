@@ -1157,6 +1157,57 @@ def _check_public_subnet(v):
     return v
 
 
+# Public addresses (#610): the IPs and subnets a provider gives a site. The
+# rules of a value live here, once, for the table, the lists and the importer.
+PUBLIC_ADDRESS_LIST_MAX = 256
+
+
+def parse_public_address(v: str):
+    """The IP or the subnet a stored value is, None when it is neither (an
+    upgrade keeps what an older version stored, whatever it was)."""
+    try:
+        return ip_network(v, strict=True) if "/" in v else ip_address(v)
+    except ValueError:
+        return None
+
+
+def split_public_address(v: str) -> Optional[List[str]]:
+    """The values `v` stands for: itself, normalised, or with host bits
+    (`198.51.100.25/30`) the subnet and the IP. None when it is no address.
+    A /32 and a /128 are the IP."""
+    v = v.strip()
+    try:
+        if "/" not in v:
+            return [str(ip_address(v))]
+        net = ip_network(v, strict=False)
+        ip = ip_address(v.split("/", 1)[0])
+    except ValueError:
+        return None
+    if net.prefixlen == net.max_prefixlen:
+        return [str(ip)]
+    return [str(net)] if ip == net.network_address else [str(net), str(ip)]
+
+
+def normalize_public_address(v: str) -> str:
+    """One value, as it is stored. Host bits are refused rather than guessed
+    at: the subnet and the IP in it are two addresses."""
+    values = split_public_address(v)
+    if values is None or "%" in v:
+        raise invalid("public_address_invalid")
+    if len(values) == 2:
+        raise invalid("public_address_host_bits", address=v.strip(), subnet=values[0], ip=values[1])
+    return values[0]
+
+
+def _check_public_addresses(v):
+    # The same one twice is the same address: a set, in the order sent.
+    return None if v is None else list(dict.fromkeys(v))
+
+
+PublicAddressValue = Annotated[str, AfterValidator(normalize_public_address), schema_doc.PUBLIC_ADDRESS_VALUE]
+PublicAddressList = Annotated[List[PublicAddressValue], AfterValidator(_check_public_addresses)]
+
+
 # Finite (#548): `1e999` in JSON is Infinity, which no export can write.
 Rate = Annotated[float, PydanticField(ge=0, allow_inf_nan=False), NOT_BOOL]
 Bandwidth = Annotated[float, PydanticField(allow_inf_nan=False), NOT_BOOL, AfterValidator(_check_bandwidth)]
@@ -1195,10 +1246,6 @@ class SiteBase(SQLModel):
     icon_emoji: SiteEmoji = Field(default=None, max_length=SITE_EMOJI_MAX)
     download_mbps: Optional[Bandwidth] = None
     upload_mbps: Optional[Bandwidth] = None
-    # Public IPv4 range assigned to this site (e.g. "198.51.100.0/29" or
-    # "203.0.113.42/32" for a single IP). Optional — many homelabs have
-    # only a dynamic CGNAT address and no public range.
-    public_subnet: PublicSubnet = Field(default=None, max_length=SUBNET_MAX)
     # Opt-in alert (#190): true = "a speedtest agent should be reporting
     # here", and only then does a missing or stale speedtest raise a
     # warning in the SPA. Off (the default) the site simply shows its
@@ -1266,6 +1313,10 @@ class Site(SiteBase, table=True):
 
 
 class SiteCreate(SiteBase):
+    # Before #610: the site's one public range, now a record (PublicAddress).
+    # Still accepted, blank or null changing nothing.
+    public_subnet: PublicSubnet = Field(default=None, max_length=SUBNET_MAX)
+
     # Not on SiteBase: SiteRead inherits it, and a row written around the API
     # must still be readable.
     @model_validator(mode="after")
@@ -1285,6 +1336,8 @@ class SiteRead(SiteBase):
     # rewrite them.
     current_public_ip: Optional[str] = None
     public_ip_updated_at: Optional[datetime] = None
+    # Every public address that comes in here, on a line or not (#610).
+    public_addresses: List[str] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
     # Latest speedtest, attached server-side by /api/sites list+detail
@@ -1306,6 +1359,7 @@ class SiteUpdate(RefusesNull, SQLModel):
     icon_emoji: SiteEmoji = Field(default=None, max_length=SITE_EMOJI_MAX)
     download_mbps: Optional[Bandwidth] = None
     upload_mbps: Optional[Bandwidth] = None
+    # Before #610, like SiteCreate's: null and blank change nothing.
     public_subnet: PublicSubnet = Field(default=None, max_length=SUBNET_MAX)
     # Omitted = unchanged; null is refused, so the schema doesn't offer it.
     speedtest_expected: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
@@ -1859,6 +1913,8 @@ class InterfaceCreate(InterfaceBase):
     wifi_ap_ids: List[UUID] = Field(default_factory=list, max_length=64)
     # Before #363: the one AP it was pinned to. Still accepted, as [id].
     wifi_ap_id: Optional[UUID] = None
+    # The public addresses this machine has (#610).
+    public_addresses: PublicAddressList = Field(default_factory=list, max_length=PUBLIC_ADDRESS_LIST_MAX)
 
     @model_validator(mode="after")
     def _legacy_ap(self):
@@ -1900,6 +1956,7 @@ class InterfaceRead(InterfaceBase):
     wifi_id: Optional[UUID] = None
     # The APs it joins (#363); empty = any AP broadcasting it.
     wifi_ap_ids: List[UUID] = []
+    public_addresses: List[str] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 
@@ -1929,6 +1986,9 @@ class InterfaceUpdate(RefusesNull, SQLModel):
     wifi_ap_ids: Optional[List[UUID]] = Field(default=None, max_length=64)
     # Before #363: one AP, or null for any. Still accepted, as [id] / [].
     wifi_ap_id: Optional[UUID] = None
+    # Replaces the set (#610); omitted (or null) keeps it. One taken off stays
+    # recorded at the site, on nobody.
+    public_addresses: Optional[PublicAddressList] = Field(default=None, max_length=PUBLIC_ADDRESS_LIST_MAX)
 
     @model_validator(mode="after")
     def _legacy_ap(self):
@@ -2002,11 +2062,14 @@ class Vip(VipBase, table=True):
 
 class VipCreate(VipBase):
     network_id: UUID
+    # The public addresses this VIP has (#610).
+    public_addresses: PublicAddressList = Field(default_factory=list, max_length=PUBLIC_ADDRESS_LIST_MAX)
 
 
 class VipRead(VipBase):
     id: UUID
     network_id: UUID
+    public_addresses: List[str] = Field(default_factory=list)
     user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
     created_by_token_id: Optional[UUID] = None
@@ -2024,6 +2087,8 @@ class VipUpdate(RefusesNull, SQLModel):
     # Send `null` to detach from any cluster; omit the field to leave it
     # untouched (Pydantic exclude_unset distinguishes the two).
     cluster_id: Optional[UUID] = None
+    # Replaces the set (#610), like InterfaceUpdate's.
+    public_addresses: Optional[PublicAddressList] = Field(default=None, max_length=PUBLIC_ADDRESS_LIST_MAX)
 
 
 # =====================================================================
@@ -3595,11 +3660,18 @@ def find_ip_collision_in_network(
     exclude_vip_id=None,
     exclude_appliance_id=None,
     exclude_member_id=None,
+    taker=None,
+    public_addresses=(),
 ) -> "Optional[ApiError]":
     """Check the (network_id, ip) pair across the `interface`, `vip` and
     `network_appliance` (management IP) tables, and the `overlay_ip` of a
-    hostless member of the overlay that owns the network (#401). Returns the
+    hostless member of the overlay that owns the network (#401), and the
+    public addresses recorded at the network's site (#610). Returns the
     409 to raise (`ip_used_by_*`, #332), or None if the IP is free.
+
+    `taker` (`routers/_public_addresses.py`) says who takes the IP: a public
+    address is free to whoever has it. `public_addresses` are the ones the
+    same request gives it.
 
     `interface` and `vip` each have a DB-level UniqueConstraint("network_id",
     "ip"), so collisions WITHIN those tables are caught for free; this helper
@@ -3654,7 +3726,9 @@ def find_ip_collision_in_network(
     if session.exec(stmt).first() is not None:
         return api_error("ip_used_by_overlay_member", ip=ip)
 
-    return None
+    from routers._public_addresses import Taker, public_address_conflict  # it imports this module
+
+    return public_address_conflict(session, network_id, ip, taker or Taker(), public_addresses)
 
 
 def assert_network_coherent(
@@ -3906,9 +3980,9 @@ SiteRead.model_rebuild()
 # fibre line and an LTE backup has two WAN ports, each with its own uplink:
 # what kind of line, whose, the public address, the subscription and its
 # part (primary / failover / balanced). One per WAN port or interface at
-# most; it dies with it. The site's own `public_subnet` and subscription stay the
-# site's main line; the agent's reported address is matched against the
-# uplinks at read time, never stored on one.
+# most; it dies with it, and its public addresses (PublicAddress, #610) with it.
+# The site's own subscription stays the site's main line; the agent's reported
+# address is matched against the recorded ones at read time, never stored.
 # =====================================================================
 
 # CLOSED sets: the drawings tell a cellular line and a failover apart.
@@ -3918,16 +3992,14 @@ UPLINK_ROLE_DEFAULT = "primary"
 
 
 def _validate_public_address(v: Optional[str]) -> Optional[str]:
-    """An IP or a CIDR, normalised (`203.0.113.8`, `198.51.100.0/29`)."""
+    """The old single field (#610): checked here, split into the records it
+    stands for by `split_public_address`."""
     if v is None or not v.strip():
         return None
     v = v.strip()
-    try:
-        if "/" in v:
-            return str(ip_network(v, strict=False))
-        return str(ip_address(v))
-    except ValueError:
+    if split_public_address(v) is None:
         raise invalid("uplink_address_invalid")
+    return v
 
 
 class UplinkBase(SQLModel):
@@ -3935,8 +4007,6 @@ class UplinkBase(SQLModel):
     role: Annotated[str, enum_of(ALLOWED_UPLINK_ROLES)] = Field(default=UPLINK_ROLE_DEFAULT, max_length=16)
     # The ISP or mobile carrier, as the user calls it.
     carrier: Optional[str] = Field(default=None, max_length=NAME_MAX)
-    # The line's public IP or subnet, when it has a fixed one.
-    public_address: Annotated[Optional[str], schema_doc.PUBLIC_ADDRESS] = Field(default=None, max_length=SUBNET_MAX)
     # The subscription, in Mbit/s.
     download_mbps: Optional[Rate] = None
     upload_mbps: Optional[Rate] = None
@@ -3959,11 +4029,6 @@ class UplinkBase(SQLModel):
     @classmethod
     def _carrier(cls, v):
         return v.strip() or None if isinstance(v, str) else v
-
-    @field_validator("public_address")
-    @classmethod
-    def _address(cls, v):
-        return _validate_public_address(v)
 
 
 class Uplink(UplinkBase, table=True):
@@ -3991,13 +4056,119 @@ class UplinkWrite(UplinkBase):
     """PUT …/ports/{port_id}/uplink or /interfaces/{interface_id}/uplink: the
     whole uplink, replacing any."""
 
+    # Replaces the line's set (#610), the machines' addresses included: one
+    # taken off is deleted. Omitted (or null) keeps it.
+    public_addresses: Optional[PublicAddressList] = Field(default=None, max_length=PUBLIC_ADDRESS_LIST_MAX)
+    # Before #610: the line's one address. Ignored next to the list; blank or
+    # null changes nothing.
+    public_address: Annotated[Optional[str], schema_doc.PUBLIC_ADDRESS] = Field(default=None, max_length=SUBNET_MAX)
+
+    @field_validator("public_address")
+    @classmethod
+    def _address(cls, v):
+        return _validate_public_address(v)
+
 
 class UplinkRead(UplinkBase):
     """Exactly one of `port_id` and `interface_id` is set."""
 
+    public_addresses: List[str] = Field(default_factory=list)
+    # Deprecated (#610): the first of `public_addresses`.
+    public_address: Optional[str] = None
+
     id: UUID
     port_id: Optional[UUID]
     interface_id: Optional[UUID]
+    created_at: datetime
+    updated_at: datetime
+
+
+# =====================================================================
+# PUBLIC ADDRESSES (#610) — an IP or a subnet a provider gives a site: it
+# comes in on one of the site's lines, or just at the site, and one interface
+# or VIP may have it. Written once per site: nothing here is unique in the
+# database, because a line's site is derived (`routers/_public_addresses.py`
+# checks it under the site's lock).
+# =====================================================================
+
+class PublicAddressBase(SQLModel):
+    address: PublicAddressValue = Field(max_length=SUBNET_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+
+
+class PublicAddress(SQLModel, table=True):
+    __tablename__ = "public_address"
+    __table_args__ = (
+        CheckConstraint("(site_id IS NULL) <> (uplink_id IS NULL)", name="ck_public_address_site_or_uplink"),
+        CheckConstraint("interface_id IS NULL OR vip_id IS NULL", name="ck_public_address_one_holder"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    address: str = Field(max_length=SUBNET_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    # Where it comes in: exactly one of the two.
+    site_id: Optional[UUID] = Field(default=None, foreign_key="site.id", index=True, ondelete="CASCADE")
+    uplink_id: Optional[UUID] = Field(default=None, foreign_key="uplink.id", index=True, ondelete="CASCADE")
+    # Who has it: at most one, none = the line's router, or nobody.
+    interface_id: Optional[UUID] = Field(
+        default=None, foreign_key="interface.id", index=True, ondelete="SET NULL"
+    )
+    vip_id: Optional[UUID] = Field(default=None, foreign_key="vip.id", index=True, ondelete="SET NULL")
+    user_id: Optional[UUID] = Field(default=None, foreign_key="user.id", index=True, ondelete="CASCADE")
+    tenant_id: Optional[UUID] = Field(default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE")
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+def validate_public_address_links(site_id, uplink_id, interface_id, vip_id) -> None:
+    """A record comes in at one place and is on one machine at most, ONE
+    copy: the create model, the update route on the row it would store, and
+    the importer's references."""
+    if (site_id is None) == (uplink_id is None):
+        raise invalid("public_address_place_required")
+    if interface_id is not None and vip_id is not None:
+        raise invalid("public_address_one_holder")
+
+
+class PublicAddressCreate(PublicAddressBase):
+    site_id: Optional[UUID] = None
+    uplink_id: Optional[UUID] = None
+    interface_id: Optional[UUID] = None
+    vip_id: Optional[UUID] = None
+
+    @model_validator(mode="after")
+    def _links(self):
+        validate_public_address_links(self.site_id, self.uplink_id, self.interface_id, self.vip_id)
+        return self
+
+
+class PublicAddressUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"address"})
+    address: Optional[PublicAddressValue] = Field(default=None, max_length=SUBNET_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    # One replaces the other: a site takes the address off its line.
+    site_id: Optional[UUID] = None
+    uplink_id: Optional[UUID] = None
+    # Null = nobody; a holder set here is a move.
+    interface_id: Optional[UUID] = None
+    vip_id: Optional[UUID] = None
+
+
+class PublicAddressRead(SQLModel):
+    id: UUID
+    address: str
+    description: Optional[str] = None
+    site_id: Optional[UUID] = None
+    uplink_id: Optional[UUID] = None
+    interface_id: Optional[UUID] = None
+    vip_id: Optional[UUID] = None
+    # The site it comes in at: `site_id`, or its line's.
+    derived_site_id: Optional[UUID] = None
+    user_id: Optional[UUID] = None
+    tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 
@@ -4025,6 +4196,7 @@ OWNED_MODELS = (
     OverlayMember,
     OverlayRoute,
     Uplink,
+    PublicAddress,
 )
 
 

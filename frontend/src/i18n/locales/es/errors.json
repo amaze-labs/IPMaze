@@ -435,5 +435,20 @@
   "panel_printed_place_twice": "El lugar {{number}} aparece dos veces en printed_numbers",
   "panel_port_numbers_collide": "Dos puertos acabarían en el número {{number}}",
   "panel_port_move_outside_layout": "El puerto {{number}} no está en ningún bloque del layout",
-  "panel_hole_port_connected": "El puerto {{number}} está conectado (un cable, un bond o un uplink): desconéctalo antes de quitarlo"
+  "panel_hole_port_connected": "El puerto {{number}} está conectado (un cable, un bond o un uplink): desconéctalo antes de quitarlo",
+  "public_address_not_found": "No se encontró la dirección pública.",
+  "public_address_invalid": "No es una dirección IP ni una subred, como 203.0.113.8 o 198.51.100.24/30.",
+  "public_address_host_bits": "{{address}} es una IP dentro de una subred: escribe la subred {{subnet}} o la IP {{ip}}.",
+  "public_address_place_required": "Una dirección pública llega a un sitio o a una de sus líneas: indica uno de los dos.",
+  "public_address_one_holder": "Una dirección pública está en una interfaz o en una VIP, no en ambas.",
+  "public_address_on_bond_member": "Esta interfaz es miembro de un bond: pon la dirección pública en la interfaz del bond.",
+  "public_address_no_site": "No hay ningún sitio donde registrar esta dirección pública: pon primero la interfaz en una red de un sitio.",
+  "public_address_at_site": "{{address}} ya está registrada en {{site}}.",
+  "public_address_on_line": "{{address}} ya está en la línea {{line}}.",
+  "public_address_on_interface": "{{address}} ya está en {{host}}, interfaz {{interface}}.",
+  "public_address_on_vip": "{{address}} ya está en la VIP {{vip}}.",
+  "public_address_use_list": "Aquí hay más de una dirección pública, o la tiene una máquina: `{{field}}` no puede decir cuál cambiar. Usa la lista de direcciones públicas.",
+  "ip_used_by_public_address": "{{ip}} está registrada como dirección pública de este sitio, y la tiene otra cosa.",
+  "import_uplink_ref_not_found": "{{label}}: {{field}} '{{ref}}' no coincide con ninguna línea de Internet",
+  "import_vip_ref_not_found": "{{label}}: {{field}} '{{ref}}' no coincide con ninguna VIP"
 }

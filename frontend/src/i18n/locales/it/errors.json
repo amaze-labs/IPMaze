@@ -435,5 +435,20 @@
   "panel_printed_place_twice": "Il posto {{number}} compare due volte in printed_numbers",
   "panel_port_numbers_collide": "Due porte finirebbero sul numero {{number}}",
   "panel_port_move_outside_layout": "La porta {{number}} non è in nessun blocco del layout",
-  "panel_hole_port_connected": "La porta {{number}} è collegata (un cavo, un bond o un uplink): scollegala prima di rimuoverla"
+  "panel_hole_port_connected": "La porta {{number}} è collegata (un cavo, un bond o un uplink): scollegala prima di rimuoverla",
+  "public_address_not_found": "Indirizzo pubblico non trovato.",
+  "public_address_invalid": "Non è un indirizzo IP né una subnet, come 203.0.113.8 o 198.51.100.24/30.",
+  "public_address_host_bits": "{{address}} è un IP dentro una subnet: scrivi la subnet {{subnet}} o l'IP {{ip}}.",
+  "public_address_place_required": "Un indirizzo pubblico arriva in un sito o su una delle sue linee: indica uno dei due.",
+  "public_address_one_holder": "Un indirizzo pubblico sta su un'interfaccia o su un VIP, non su entrambi.",
+  "public_address_on_bond_member": "Questa interfaccia è membro di un bond: imposta l'indirizzo pubblico sull'interfaccia del bond.",
+  "public_address_no_site": "Non c'è un sito in cui registrare questo indirizzo pubblico: metti prima l'interfaccia su una rete di un sito.",
+  "public_address_at_site": "{{address}} è già registrato in {{site}}.",
+  "public_address_on_line": "{{address}} è già sulla linea {{line}}.",
+  "public_address_on_interface": "{{address}} è già su {{host}}, interfaccia {{interface}}.",
+  "public_address_on_vip": "{{address}} è già sul VIP {{vip}}.",
+  "public_address_use_list": "Qui c'è più di un indirizzo pubblico, o lo ha una macchina: `{{field}}` non può dire quale cambiare. Usa l'elenco degli indirizzi pubblici.",
+  "ip_used_by_public_address": "{{ip}} è registrato come indirizzo pubblico di questo sito, e lo ha qualcos'altro.",
+  "import_uplink_ref_not_found": "{{label}}: {{field}} '{{ref}}' non corrisponde a nessuna linea Internet",
+  "import_vip_ref_not_found": "{{label}}: {{field}} '{{ref}}' non corrisponde a nessun VIP"
 }

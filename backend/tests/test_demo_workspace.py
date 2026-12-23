@@ -25,6 +25,8 @@ FIELD_EXEMPT: dict[tuple[str, str], str] = {
     ("overlays", "network_ref"): "legacy link to a site network, replaced by `subnet` (#343)",
     ("interfaces", "wifi_ap_ref"): "the one pinned AP of documents before #363, replaced by `wifi_ap_refs`",
     ("networks", "wifi_ref"): "the one Wi-Fi of documents before #576, replaced by `wifi_refs`",
+    ("sites", "public_subnet"): "an older document's: an export writes `public_addresses` (#610)",
+    ("uplinks", "public_address"): "an older document's: an export writes `public_addresses` (#610)",
 }
 
 # Top-level keys that are not a list of rows.

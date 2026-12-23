@@ -19,7 +19,7 @@ in `vips.py` / `interfaces.py` — caller-visible status codes do not
 change with the consolidation.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from ipaddress import IPv4Network, IPv6Network, ip_address, ip_network
 from typing import Optional
 from uuid import UUID
@@ -40,6 +40,7 @@ from models import (
     Vip,
     assert_ip_in_subnet,
 )
+from routers._public_addresses import Recorded, Taker, owner_kind, public_ips_by_network
 
 
 def _reserved_endpoints(subnet: str) -> tuple[str, str] | None:
@@ -241,6 +242,73 @@ def load_used_ips(session: Session, network_id: UUID) -> set[str]:
     return used
 
 
+@dataclass
+class InUse:
+    """The addresses of one network in use, by the kind of their owner, and
+    its DHCP clients (which have none)."""
+    hosts: set[str] = field(default_factory=set)
+    vips: set[str] = field(default_factory=set)
+    appliances: set[str] = field(default_factory=set)
+    reservations: set[str] = field(default_factory=set)
+    dhcp_clients: int = 0
+
+    @property
+    def ips(self) -> set[str]:
+        return self.hosts | self.vips | self.appliances | self.reservations
+
+
+def load_addresses_in_use(session: Session, networks: list[Network], recorded: list[Recorded]) -> dict[UUID, InUse]:
+    """`load_used_ips` for many networks at once, by kind, with the recorded
+    public addresses (#610): one query per kind, whatever the networks."""
+    ids = [n.id for n in networks]
+    out = {i: InUse() for i in ids}
+    if not ids:
+        return out
+    for nid, ip, addressing in session.exec(
+        select(Interface.network_id, Interface.ip, Interface.addressing).where(Interface.network_id.in_(ids))
+    ).all():
+        if addressing == "dhcp":
+            out[nid].dhcp_clients += 1
+        elif ip:
+            out[nid].hosts.add(str(ip_address(ip)))
+    for nid, ip in session.exec(select(Vip.network_id, Vip.ip).where(Vip.network_id.in_(ids))).all():
+        if ip:
+            out[nid].vips.add(str(ip_address(ip)))
+    for nid, ip in session.exec(
+        select(NetworkAppliance.management_network_id, NetworkAppliance.management_ip).where(
+            NetworkAppliance.management_network_id.in_(ids), NetworkAppliance.management_ip.is_not(None),
+        )
+    ).all():
+        if ip:
+            out[nid].appliances.add(str(ip_address(ip)))
+    for nid, ip in session.exec(
+        select(IpReservation.network_id, IpReservation.ip).where(IpReservation.network_id.in_(ids))
+    ).all():
+        out[nid].reservations.add(str(ip_address(ip)))
+    # A hostless mesh member's address (#401) is a node on the mesh, like a
+    # host's interface: it counts with the hosts.
+    for nid, ip in session.exec(
+        select(Overlay.network_id, OverlayMember.overlay_ip)
+        .join(Overlay, Overlay.id == OverlayMember.overlay_id)
+        .where(
+            Overlay.network_id.in_(ids),
+            OverlayMember.host_id.is_(None),
+            OverlayMember.overlay_ip.is_not(None),
+        )
+    ).all():
+        out[nid].hosts.add(str(ip_address(ip)))
+    public = public_ips_by_network(recorded, networks)
+    for net in networks:
+        use = out[net.id]
+        kinds = {"host": use.hosts, "vip": use.vips, "appliance": use.appliances, "reservation": use.reservations}
+        # Already counted: somebody's own IP, and the network's own addresses.
+        counted = use.ips | set(_reserved_endpoints(net.subnet) or ()) | {net.gateway}
+        for ip, r in public[net.id].items():
+            if ip not in counted:
+                kinds[owner_kind(r)].add(ip)
+    return out
+
+
 def consume_reservation(session: Session, network_id: Optional[UUID], ip: Optional[str]) -> None:
     """An owner (interface, bond device, VIP, appliance management IP) taking
     a reserved address uses the reservation up (#246): it is deleted in the
@@ -343,7 +411,7 @@ def validate_ip_in_network(
         raise api_error("ip_is_broadcast_address", ip=ip, subnet=network.subnet)
 
 
-def hold_interface(session, ctx, interface, sent: dict, *, with_host: bool = False):
+def hold_interface(session, ctx, interface, sent: dict, *, with_host: bool = False, first=None):
     """An interface about to be edited with the fields `sent`, held and read
     again (#588): its rules are judged on the whole row, so of two edits at
     once the second is checked against what the first stored.
@@ -354,6 +422,9 @@ def hold_interface(session, ctx, interface, sent: dict, *, with_host: bool = Fal
     line depends on the host's role, on the interface staying there and on it
     joining no bond.
 
+    `first(interface)` holds what comes before the network in the one order
+    (the site of the public addresses it is given, #610).
+
     Moved by another edit meanwhile, it would need a network or a host held
     after it, and two edits would wait for each other. Nothing is written
     yet: let go of everything and start again from where it is now."""
@@ -363,6 +434,8 @@ def hold_interface(session, ctx, interface, sent: dict, *, with_host: bool = Fal
     while True:
         host_id = interface.host_id
         network_id = sent.get("network_id", interface.network_id)
+        if first is not None:
+            first(interface)
         if network_id is not None:
             lock_row(session, Network, network_id)
         # The host it is already on counts as named too: another edit may have
@@ -408,6 +481,7 @@ def validate_interface_placement(
     host=None,
     exclude_interface_id=None,
     addressing: str = "static",
+    public_addresses=(),
 ) -> None:
     """Everything an interface-shaped row (a host interface, or a bond's
     device interface) must satisfy before it lands on `(network_id, ip)`.
@@ -425,7 +499,9 @@ def validate_interface_placement(
         interfaces, VIPs and appliance management IPs (409). Pass
         `exclude_interface_id` on update so the row doesn't collide with
         itself. The gateway is only for a `host` whose role is `router`
-        (#590): on any other it is a typing mistake.
+        (#590): on any other it is a typing mistake. An IP recorded as a
+        public address is for whoever has it (#610); `public_addresses` are
+        the ones the same request gives the interface.
 
     An IP-less row on a network is always fine — SQLite/Postgres treat a
     NULL ip as distinct, so many IP-less interfaces per network coexist.
@@ -454,7 +530,9 @@ def validate_interface_placement(
         return
     validate_ip_in_network(ip, network, allow_gateway=is_router_host(host))
     collision = find_ip_collision_in_network(
-        session, network_id, ip, exclude_interface_id=exclude_interface_id
+        session, network_id, ip, exclude_interface_id=exclude_interface_id,
+        taker=Taker(interface_id=exclude_interface_id, host_id=host.id if host is not None else None),
+        public_addresses=public_addresses,
     )
     if collision:
         raise collision

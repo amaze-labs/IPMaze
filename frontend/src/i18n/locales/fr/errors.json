@@ -435,5 +435,20 @@
   "panel_printed_place_twice": "La place {{number}} figure deux fois dans printed_numbers",
   "panel_port_numbers_collide": "Deux ports finiraient sur le numéro {{number}}",
   "panel_port_move_outside_layout": "Le port {{number}} n'est dans aucun bloc du layout",
-  "panel_hole_port_connected": "Le port {{number}} est connecté (un câble, un bond ou un uplink) : déconnecte-le avant de le retirer"
+  "panel_hole_port_connected": "Le port {{number}} est connecté (un câble, un bond ou un uplink) : déconnecte-le avant de le retirer",
+  "public_address_not_found": "Adresse publique introuvable.",
+  "public_address_invalid": "Ce n'est ni une adresse IP ni un sous-réseau, comme 203.0.113.8 ou 198.51.100.24/30.",
+  "public_address_host_bits": "{{address}} est une IP à l'intérieur d'un sous-réseau : écris le sous-réseau {{subnet}} ou l'IP {{ip}}.",
+  "public_address_place_required": "Une adresse publique arrive sur un site ou sur une de ses lignes : indique l'un des deux.",
+  "public_address_one_holder": "Une adresse publique est sur une interface ou sur une VIP, pas les deux.",
+  "public_address_on_bond_member": "Cette interface est membre d'un bond : mets l'adresse publique sur l'interface du bond.",
+  "public_address_no_site": "Il n'y a aucun site où renseigner cette adresse publique : mets d'abord l'interface sur un réseau d'un site.",
+  "public_address_at_site": "{{address}} est déjà renseignée sur {{site}}.",
+  "public_address_on_line": "{{address}} est déjà sur la ligne {{line}}.",
+  "public_address_on_interface": "{{address}} est déjà sur {{host}}, interface {{interface}}.",
+  "public_address_on_vip": "{{address}} est déjà sur la VIP {{vip}}.",
+  "public_address_use_list": "Il y a ici plus d'une adresse publique, ou une machine l'a : `{{field}}` ne peut pas dire laquelle changer. Utilise la liste des adresses publiques.",
+  "ip_used_by_public_address": "{{ip}} est renseignée comme adresse publique de ce site, et autre chose l'a.",
+  "import_uplink_ref_not_found": "{{label}} : {{field}} '{{ref}}' ne correspond à aucune ligne Internet",
+  "import_vip_ref_not_found": "{{label}} : {{field}} '{{ref}}' ne correspond à aucune VIP"
 }

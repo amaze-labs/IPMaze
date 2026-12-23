@@ -35,6 +35,7 @@ from models import (
 )
 from routers._iface_wifi import interface_cabled, interface_on_wifi
 from routers._ip_validation import hold_interface, hold_new_interface, validate_interface_placement
+from routers._public_addresses import take_own_ip
 from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -148,6 +149,8 @@ def _ensure_device(
         dev.ip = ip
         dev.addressing = addressing
     session.add(dev)
+    session.flush()
+    take_own_ip(session, dev)
     return dev
 
 

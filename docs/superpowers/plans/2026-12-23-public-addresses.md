@@ -50,9 +50,10 @@ migration split them into the subnet and the IP.
 `tenant_id`, `created_by_token_id`, timestamps). In `OWNED_MODELS`. No unique constraint: "once per site" is a rule of
 the API, checked under a lock.
 
-An address's site is `site_id`, or its line's: the appliance's site, or the router host's derived one. An interface with
-no network votes in `derive_host_sites` with the site of its public addresses; one that comes in on a router host's line
-votes with the site that host's networks give it, so there is no circle.
+An address's site is `site_id`, or its line's: the appliance's site; on a router host, the site of the interface's
+network, else the host's derived one. One function says where a line is, for the overview's list and for its addresses.
+An interface with no network votes in `derive_host_sites` with the site of its public addresses; one that comes in on a
+router host's line votes with the site that networks alone give that line, so there is no circle.
 
 ### `/api/public-addresses`
 
@@ -101,12 +102,13 @@ nobody has it, and the new nullable `public_address_id`. No new kind, no new cou
 
 ### Old fields
 
-`Uplink.public_address` acts on the line's records, `Site.public_subnet` on all of the site's, lines' included.
+`Uplink.public_address` acts on the line's records, `Site.public_subnet` on those the site has on no line: neither
+changes what the other field said.
 
 | Sent | Result |
 |---|---|
 | absent, null, empty | no change |
-| a value recorded at the site | no change; written on a line and on no line yet, it moves to that line |
+| a value recorded at the site | no change; written on a line and on no line yet, it moves to that line; on another line, 409 `public_address_on_line` |
 | another value, none recorded | recorded (a site's: by step 2 of the migration) |
 | another value, one recorded and no machine has it | that record takes the value |
 | another value, otherwise | 409 `public_address_use_list` |
@@ -158,23 +160,25 @@ migration's rules.
 ### SPA
 
 ```ts
-// api/schemas.ts: PublicAddress, PublicAddressCreate, PublicAddressUpdate, PublicAddressRow
-// api/endpoints/publicAddresses.ts
-listPublicAddresses(siteId?: string); createPublicAddress(body); updatePublicAddress(id, body); deletePublicAddress(id)
+// api/schemas.ts: PublicAddress, PublicAddressCreate, PublicAddressUpdate, PublicAddressRow, SiteUplink
+// api/endpoints/publicAddresses.ts; no list: the overviews carry the rows
+createPublicAddress(input); updatePublicAddress(id, input); deletePublicAddress(id)
 // lib/publicAddresses.ts
-PUBLIC_ADDRESSES_KEY; invalidatePublicAddresses(queryClient)
-parsePublicAddress(text): string[] | null        // [value], [subnet, ip] for host bits, null = not an address
-addressContains(outer, inner): boolean; isPrivateAddress(value): boolean
-extraPublicAddresses(ip, publicAddresses): string[]   // without the one that is its own IP
-publicAddressHint(value, context): PublicAddressHint
+invalidatePublicAddresses(queryClient)
+parsePublicAddress(text): string[] | null             // [value], [subnet, ip] for host bits, null = not an address
+addressContains(outer, inner): boolean; isPrivateAddress(address): boolean
+extraPublicAddresses(ip, addresses): string[]         // without the one that is its own IP
+publicAddressesText(addresses): string | null         // `198.51.100.24/30 +1`
+// lib/publicAddressHint.ts
+usePublicAddressSite(siteId); publicAddressHint(value, { site, on, self, listed }, entered): { tone, text } | null
 // components/common
-<PublicAddressesSection uplinks rows detected? site? hostId? onSelectPort? />   // replaces UplinksSection
-<PublicAddressesField value onChange siteId self? isDisabled? />                // chips, with the hint
-<PublicAddressHint value context />
+<PublicAddressesSection uplinks rows detected? siteId? hostId? onSelectPort? />   // replaces UplinksSection
+<PublicAddressesField value onChange on siteId self? isDisabled? />               // chips, with the hint
+<PublicAddressHint value context entered? />
 ```
 
-A write of an address, a line, an interface or a VIP invalidates `["public-addresses"]`, `["sites"]`, `["hosts"]`,
-`["appliances"]`, `["networks"]`, `["vips"]`. Texts shared by the three components are in the `publicAddresses` catalog.
+A write of an address, a line, an interface or a VIP invalidates `["sites"]`, `["hosts"]`, `["appliances"]`,
+`["networks"]`, `["interfaces"]`, `["vips"]`. Texts shared by the three components are in the `publicAddresses` catalog.
 
 ## Tasks
 

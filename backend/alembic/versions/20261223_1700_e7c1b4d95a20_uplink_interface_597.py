@@ -26,6 +26,14 @@ CHECK = 'ck_uplink_port_or_interface'
 
 def upgrade() -> None:
     """Upgrade schema."""
+    if op.get_bind().dialect.name == 'postgresql':
+        # The next revision, in the same transaction, needs `site` and the
+        # tables its foreign keys name. All of them now, in the order the app
+        # takes them, so the version still running can't be in between (#610).
+        # Only what a foreign key needs on the others: they stay readable.
+        op.execute('LOCK TABLE "user", tenant, tenant_token IN SHARE ROW EXCLUSIVE MODE')
+        op.execute('LOCK TABLE site, uplink IN ACCESS EXCLUSIVE MODE')
+        op.execute('LOCK TABLE interface, vip IN SHARE ROW EXCLUSIVE MODE')
     with op.batch_alter_table('uplink', schema=None) as batch_op:
         batch_op.add_column(sa.Column('interface_id', sa.Uuid(), nullable=True))
         batch_op.alter_column('port_id', existing_type=sa.Uuid(), nullable=True)
