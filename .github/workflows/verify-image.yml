@@ -32,8 +32,17 @@ env:
 
 jobs:
   image:
-    name: Image builds and starts
-    runs-on: ubuntu-latest
+    name: Image builds and starts (${{ matrix.arch }})
+    strategy:
+      # Every published architecture, each on a runner of its own (#596).
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     env:
       TAG: ipmaze:ci
     steps:
@@ -47,7 +56,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          platforms: linux/amd64
+          platforms: linux/${{ matrix.arch }}
           push: false
           load: true
           tags: ${{ env.TAG }}
