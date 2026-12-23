@@ -211,6 +211,9 @@ class NetworkUsage(BaseModel):
     network_id: UUID
     usable: int
     hosts: int
+    # The part of `hosts` whose address is a DHCP reservation (#607): on DHCP,
+    # but always the same address, so it is allocated and not a client.
+    dhcp_reserved: int
     vips: int
     appliances: int
     gateway: int
@@ -252,6 +255,7 @@ def read_networks_usage(
     # Three bulk queries instead of three per network. The rows are scoped
     # by their network's scope (network_id is a CASCADE FK into a scoped row).
     host_ips: dict[UUID, set[str]] = {i: set() for i in ids}
+    dhcp_reserved: dict[UUID, int] = {i: 0 for i in ids}
     dhcp_clients: dict[UUID, int] = {i: 0 for i in ids}
     for nid, ip, addressing in session.exec(
         select(Interface.network_id, Interface.ip, Interface.addressing).where(
@@ -262,6 +266,8 @@ def read_networks_usage(
             dhcp_clients[nid] += 1
         elif ip:
             host_ips[nid].add(str(ip_address(ip)))
+            if addressing == "reserved":
+                dhcp_reserved[nid] += 1
     vip_ips: dict[UUID, set[str]] = {i: set() for i in ids}
     for nid, ip in session.exec(
         select(Vip.network_id, Vip.ip).where(Vip.network_id.in_(ids))
@@ -305,6 +311,7 @@ def read_networks_usage(
                 network_id=net.id,
                 usable=alloc.usable(),
                 hosts=len(host_ips[net.id]),
+                dhcp_reserved=dhcp_reserved[net.id],
                 vips=len(vip_ips[net.id]),
                 appliances=len(appliance_ips[net.id]),
                 gateway=1 if alloc.gateway_is_free() else 0,
@@ -380,6 +387,9 @@ class AddressRow(BaseModel):
     reservation_id: Optional[UUID] = None
     interface_id: Optional[UUID] = None
     interface: Optional[str] = None
+    # A `host` row's `Interface.addressing`: `static`, or `reserved` = a DHCP
+    # reservation (#607).
+    addressing: Optional[str] = None
     mac: Optional[str] = None
     model: Optional[str] = None
     cluster: Optional[ClusterRef] = None
@@ -396,8 +406,8 @@ def read_network_addresses(
     ctx: RequestContext = Depends(get_context),
 ):
     """The allocated addresses of one network, joined to their owner, sorted
-    by integer IP. DHCP interfaces have no address and are not rows; the pool
-    is a range the client draws from the network itself. Bounded by
+    by integer IP. DHCP clients have no address and are not rows (a DHCP
+    reservation has one: a host row, `addressing: reserved`); the pool is a range the client draws from the network itself. Bounded by
     inventory, not by prefix length.
 
     Kind priority per address: network/broadcast > interface > VIP >
@@ -422,7 +432,7 @@ def read_network_addresses(
         rows[ip] = AddressRow(
             ip=ip, kind="host", hostname=host.hostname, host_id=host.id,
             host_kind=host.kind, interface_id=iface.id, interface=interface_label(iface, net),
-            mac=iface.mac, cluster=cluster_ref(host.cluster_id),
+            addressing=iface.addressing, mac=iface.mac, cluster=cluster_ref(host.cluster_id),
         )
     for vip in session.exec(select(Vip).where(Vip.network_id == net.id)).all():
         if not vip.ip:

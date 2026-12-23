@@ -439,3 +439,40 @@ def test_addresses_404_for_another_users_network(api, make_client):
     register(other, "mallory")
     login(other, "mallory")
     assert other.get(f"/api/networks/{n['id']}/addresses").status_code == 404
+
+
+def test_dhcp_reservations_are_hosts_counted_apart(api):
+    """#607: a reserved address is allocated, in the pool or outside it. It
+    is one of `hosts`, never a dynamic client."""
+    site = api.site()
+    n = api.network(
+        site["id"], subnet="10.20.0.0/24", gateway="10.20.0.1",
+        dhcp_start="10.20.0.100", dhcp_end="10.20.0.200",
+    )
+    h = api.host("ws-01")
+    api.interface(h["id"], "eth0", network_id=n["id"], ip="10.20.0.10")
+    api.interface(h["id"], "eth1", network_id=n["id"], ip="10.20.0.110", addressing="reserved")
+    api.interface(h["id"], "eth2", network_id=n["id"], ip="10.20.0.2", addressing="reserved")
+    api.interface(h["id"], "eth3", network_id=n["id"], addressing="dhcp")
+    _vip(api, n["id"], "10.20.0.30")
+
+    u = _usage(api, n["id"])
+    assert (u["hosts"], u["dhcp_reserved"], u["dhcp_clients"]) == (3, 2, 1)
+    assert u["dhcp_free"] == 101 - 1 - 1  # the reserved one in the pool, the client
+    assert u["used"] == 3 + 1 + 1 + 1  # hosts, VIP, gateway, client
+    assert u["used"] + u["free"] + u["dhcp_free"] == u["usable"]
+    assert u["next_ip"] == "10.20.0.3"
+
+    rows = api.c.get(f"/api/networks/{n['id']}/addresses").json()
+    assert {r["ip"]: r["addressing"] for r in rows if r["kind"] != "reserved"} == {
+        "10.20.0.1": None, "10.20.0.2": "reserved", "10.20.0.10": "static",
+        "10.20.0.30": None, "10.20.0.110": "reserved",
+    }
+
+
+def test_a_reservation_on_a_network_with_no_pool(api):
+    n = api.network(api.site()["id"], subnet="10.20.0.0/24", gateway="10.20.0.1")
+    api.interface(api.host("ws-01")["id"], "eth0", network_id=n["id"], ip="10.20.0.2", addressing="reserved")
+    u = _usage(api, n["id"])
+    assert (u["hosts"], u["dhcp_reserved"], u["dhcp_free"]) == (1, 1, 0)
+    assert u["used"] + u["free"] == u["usable"]
