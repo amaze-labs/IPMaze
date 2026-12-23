@@ -18,11 +18,12 @@ see [The first account](installation.md#the-first-account).
 
 An account's email is optional, so by default an account can end up with no
 way to [recover its password](#password-recovery). `EMAIL_REQUIRED=true`
-closes that: sign-up refuses an account without an email, an email can be
-changed but not removed, and a signed-in user whose account has none is asked
-for it (with the current password) before the web app opens, the only other
-choice being to sign out. The prompt is the web app's: API tokens of such an
-account keep working. The address is not verified.
+makes it mandatory: sign-up refuses an account without an email, an email can
+be changed but not removed, and a signed-in user whose account has none is
+asked for it (with the current password) before the web app opens, the only
+other choice being to sign out. The prompt is the web app's: API tokens of
+such an account keep working. The address is not verified, and recovery still
+needs the server to be able to send email.
 
 A username is unique regardless of case: with `alice` registered, `Alice`
 is taken. Spaces around it are dropped, at sign-in too, and it can't contain
