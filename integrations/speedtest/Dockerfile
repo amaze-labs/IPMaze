@@ -28,7 +28,7 @@ RUN mkdir /librespeed && cd /librespeed \
  && mkdir -p /out/licenses/librespeed-cli \
  && cp "$(go env GOMODCACHE)/github.com/librespeed/speedtest-cli@${LIBRESPEED_VERSION}/LICENSE" /out/licenses/librespeed-cli/LICENSE
 
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 # The LibreSpeed CLI (the default engine) is in the image, built above. The
 # Ookla speedtest CLI (AGENT_ENGINE=ookla) is NOT: it is Ookla's closed-source
 # software, licensed for personal, non-commercial use, and we don't
