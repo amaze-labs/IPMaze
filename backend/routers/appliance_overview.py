@@ -27,6 +27,7 @@ from sqlmodel import Session, select
 
 from dependencies import RequestContext, get_context, get_session
 from models import (
+    AP_UPLINK_PORT_NUMBER,
     ApplianceLink,
     AppliancePort,
     ApplianceWifi,
@@ -42,6 +43,7 @@ from models import (
 )
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
+from routers._poe import PoeState, poe_state
 from routers._port_name import unnumbered_indexes
 from routers._scope import scope_list
 
@@ -79,6 +81,12 @@ class PortPeer(BaseModel):
     port_printed_number: Optional[int]
     port_media: Optional[str]
     port_unnumbered_index: Optional[int]
+    # The PoE the far port supplies (#583); null for a host interface.
+    port_poe: Optional[bool]
+    port_poe_standard: Optional[str]
+    # The PoE the device at the far end takes over this cable: a host
+    # interface's, or an access point's when the cable is in its uplink.
+    poe_needed: Optional[str]
     host_id: Optional[UUID]
     hostname: Optional[str]
     host_kind: Optional[str]
@@ -107,6 +115,13 @@ class OverviewPort(BaseModel):
     speed: Optional[str]
     media: Optional[str]
     poe: bool
+    # Null with `poe` = the standard is not recorded.
+    poe_standard: Optional[str]
+    # #583, both derived from the cable: how this port powers the device at
+    # the far end, and — on an access point's uplink — how that end powers
+    # the access point. Null = no PoE device there.
+    poe_out: Optional[PoeState]
+    poe_in: Optional[PoeState]
     role: str
     bond_id: Optional[UUID]
     created_at: datetime
@@ -152,6 +167,8 @@ class ApplianceOverview(BaseModel):
     management_network: Optional[ApplianceNetwork]
     # False = unmanaged (#529): no management address is expected.
     managed: bool
+    # The PoE an access point takes over its uplink (#583).
+    poe_needed: Optional[str]
     external_source: Optional[str]
     external_id: Optional[str]
     # NULL = the default drawing (see models.PanelLayout).
@@ -286,6 +303,10 @@ def read_appliances_overview(
                     )
                 )
 
+    def _takes_poe(a: NetworkAppliance, p: AppliancePort) -> bool:
+        """An access point is powered over its intrinsic uplink only."""
+        return a.kind == "ap" and p.number == AP_UPLINK_PORT_NUMBER
+
     def _peer(port_id: UUID) -> Optional[PortPeer]:
         kind, far = port_link.get(port_id, (None, None))
         empty = dict.fromkeys(PortPeer.model_fields, None)
@@ -306,6 +327,9 @@ def read_appliances_overview(
                     "port_printed_number": fp.printed_number,
                     "port_media": fp.media,
                     "port_unnumbered_index": rank.get(fp.id),
+                    "port_poe": fp.poe,
+                    "port_poe_standard": fp.poe_standard,
+                    "poe_needed": fa.poe_needed if _takes_poe(fa, fp) else None,
                 }
             )
         if kind == "iface" and far in ifaces and ifaces[far].host_id in hosts:
@@ -324,12 +348,37 @@ def read_appliances_overview(
                     "interface": interface_label(i, networks.get(i.network_id)),
                     "interface_ip": i.ip,
                     "interface_addressing": i.addressing,
+                    "poe_needed": i.poe_needed,
                     "bond_name": b.name if b else None,
                     "bond_ip": dev.ip if dev else None,
                     "bond_addressing": dev.addressing if dev else None,
                 }
             )
         return None
+
+    def _port(a: NetworkAppliance, p: AppliancePort) -> OverviewPort:
+        peer = _peer(p.id)
+        powered_here = _takes_poe(a, p) and peer is not None and peer.kind == "appliance"
+        return OverviewPort(
+            id=p.id,
+            appliance_id=p.appliance_id,
+            number=p.number,
+            printed_number=p.printed_number,
+            unnumbered_index=rank.get(p.id),
+            label=p.label,
+            speed=p.speed,
+            media=p.media,
+            poe=p.poe,
+            poe_standard=p.poe_standard,
+            poe_out=poe_state(peer.poe_needed, p.poe, p.poe_standard) if peer else None,
+            poe_in=poe_state(a.poe_needed, bool(peer.port_poe), peer.port_poe_standard) if powered_here else None,
+            role=p.role,
+            bond_id=p.bond_id,
+            created_at=p.created_at,
+            updated_at=p.updated_at,
+            peer=peer,
+            uplink=uplink_of.get(p.id),
+        )
 
     ports_by_appliance: dict[UUID, list[AppliancePort]] = {aid: [] for aid in target_ids}
     for p in ports.values():
@@ -359,6 +408,7 @@ def read_appliances_overview(
                     else None
                 ),
                 managed=a.managed,
+                poe_needed=a.poe_needed,
                 external_source=a.external_source,
                 external_id=a.external_id,
                 panel_layout=a.panel_layout,
@@ -366,26 +416,7 @@ def read_appliances_overview(
                 updated_at=a.updated_at,
                 wifis=sorted(wifis_by_appliance[a.id], key=lambda w: (w.name, str(w.id))),
                 wifi_clients=sorted(clients_by_appliance[a.id], key=lambda c: (c.hostname, c.interface, str(c.interface_id))),
-                ports=[
-                    OverviewPort(
-                        id=p.id,
-                        appliance_id=p.appliance_id,
-                        number=p.number,
-                        printed_number=p.printed_number,
-                        unnumbered_index=rank.get(p.id),
-                        label=p.label,
-                        speed=p.speed,
-                        media=p.media,
-                        poe=p.poe,
-                        role=p.role,
-                        bond_id=p.bond_id,
-                        created_at=p.created_at,
-                        updated_at=p.updated_at,
-                        peer=_peer(p.id),
-                        uplink=uplink_of.get(p.id),
-                    )
-                    for p in own
-                ],
+                ports=[_port(a, p) for p in own],
                 bonds=[
                     OverviewBond(
                         id=b.id,

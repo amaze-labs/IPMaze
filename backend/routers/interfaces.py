@@ -33,6 +33,13 @@ def _read(session: Session, row: Interface) -> InterfaceRead:
     return _reads(session, [row])[0]
 
 
+def assert_interface_poe(host: Host, poe_needed: str | None, represents_bond_id: UUID | None = None) -> None:
+    """PoE comes down a cable (#583): a VM's interface has none, and a bond's
+    device is not a port — its members are."""
+    if poe_needed is not None and (host.kind != "physical" or represents_bond_id is not None):
+        raise api_error("interface_poe_not_physical")
+
+
 @router.post("/api/interfaces", status_code=201, response_model=InterfaceRead, tags=["interfaces"])
 def create_interface(
     interface: InterfaceCreate,
@@ -45,9 +52,11 @@ def create_interface(
     `ip_used_by_*`) and may not be the gateway. A connection is a cable or a
     Wi-Fi (`wifi_id`, the network must be one of that Wi-Fi's), never both;
     `wifi_ap_ids` lists the APs it joins (each broadcasting the Wi-Fi on the
-    network's site), empty for any of them."""
+    network's site), empty for any of them. `poe_needed` is the PoE the device
+    takes over this interface's cable, on a physical host only."""
     require_write(ctx)
-    scoped_get(session, Host, interface.host_id, ctx, "host_not_found")
+    host = scoped_get(session, Host, interface.host_id, ctx, "host_not_found")
+    assert_interface_poe(host, interface.poe_needed)
 
     # Network optional; no network ⇒ no IP; with an IP: subnet + reserved
     # address checks and cross-table uniqueness. Shared with the bonds
@@ -97,6 +106,12 @@ def update_interface(
 
     if "host_id" in update_data:
         scoped_get(session, Host, update_data["host_id"], ctx, "host_not_found")
+    if {"host_id", "poe_needed"} & update_data.keys():
+        assert_interface_poe(
+            session.get(Host, update_data.get("host_id", interface_db.host_id)),
+            update_data.get("poe_needed", interface_db.poe_needed),
+            interface_db.represents_bond_id,
+        )
 
     # A bond's device interface (bond0) stays on the bond's host, and its
     # name IS the bond's name — renaming one renames the other so the pair

@@ -178,6 +178,27 @@ PORT_MEDIA_SPEEDS: dict[str, tuple[str, ...]] = {
     "USB": (),
 }
 PORT_POE_MEDIA = {"RJ45"}
+# What a PoE port supplies (#583): the standard, never watts — 802.3af
+# (PoE, 15.4 W at the port), 802.3at (PoE+, 30 W), 802.3bt type 3 and type 4
+# (PoE++, 60 and 90 W), or a passive supply. `poe` true with a NULL standard
+# is "supplies PoE, standard not recorded". Twin: `POE_STANDARDS` in
+# frontend/src/api/schemas.ts.
+ALLOWED_POE_STANDARDS = {"af", "at", "bt3", "bt4", "passive"}
+# What a device takes: the same standards, plus `unknown` = it takes PoE, the
+# standard is not recorded. NULL = it takes none, or nobody said.
+ALLOWED_POE_NEEDS = ALLOWED_POE_STANDARDS | {"unknown"}
+# The standards that compare; `passive` and `unknown` don't.
+POE_STANDARD_RANK = {"af": 1, "at": 2, "bt3": 3, "bt4": 4}
+
+
+def poe_with_standard(poe: Optional[bool], standard: Optional[str]) -> Optional[bool]:
+    """The `poe` a write means (`None` = the caller didn't say): a standard
+    says the port supplies PoE, so it can't come with `poe: false`."""
+    if standard is None:
+        return poe
+    if poe is False:
+        raise invalid("port_poe_standard_off")
+    return True
 
 
 def port_combination_invalid(speed: Optional[str], media: Optional[str], poe: Optional[bool], role: Optional[str] = None):
@@ -1762,6 +1783,11 @@ def _ipv4_or_blank(v):
         raise invalid("ipv4_invalid")
 
 
+PoeNeed = Annotated[
+    str, _one_of(ALLOWED_POE_NEEDS, "poe_needed_invalid"),
+    SchemaDoc(description="The PoE the device needs: a standard (see a port's `poe_standard`), or `unknown` = "
+              "it takes PoE, the standard is not recorded. Null = none."),
+]
 InterfaceAddressing = Annotated[str, _one_of(ALLOWED_INTERFACE_ADDRESSING, "interface_addressing_invalid")]
 Ipv4OrBlank = Annotated[Optional[str], AfterValidator(_ipv4_or_blank), schema_doc.IPV4.but(blank_ok=True)]
 Mac = Annotated[str, AfterValidator(_normalize_mac), schema_doc.MAC]
@@ -1783,6 +1809,10 @@ class InterfaceBase(SQLModel):
     addressing: InterfaceAddressing = Field(
         default=INTERFACE_ADDRESSING_DEFAULT, max_length=8
     )
+    # The PoE this network port takes (#583), on a physical host only
+    # (`assert_interface_poe` in routers/interfaces.py). Whether it is powered
+    # is derived from the port it is cabled to (`routers/_poe.py`).
+    poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
 
 
 class Interface(InterfaceBase, table=True):
@@ -1934,6 +1964,8 @@ class InterfaceUpdate(RefusesNull, SQLModel):
     name: OptionalName = Field(default=None, max_length=NAME_MAX)
     tagged: Optional[bool] = None
     addressing: Optional[InterfaceAddressing] = Field(default=None, max_length=8)
+    # Omit to leave as is, null = takes no PoE (#583).
+    poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
     network_id: Optional[UUID] = None
     host_id: Optional[UUID] = None
     # Intra-host bridge pointer. exclude_unset semantics: omit to leave
@@ -2890,6 +2922,12 @@ PortSpeed = Annotated[
     str, _one_of(ALLOWED_PORT_SPEEDS, "port_speed_invalid"),
     SchemaDoc(description="The port's speed; with a `media`, one that media runs at (see `media`)."),
 ]
+PoeStandard = Annotated[
+    str, _one_of(ALLOWED_POE_STANDARDS, "port_poe_standard_invalid"),
+    SchemaDoc(description="The PoE a port supplies: `af` (802.3af, PoE, 15.4 W), `at` (802.3at, PoE+, 30 W), "
+              "`bt3` / `bt4` (802.3bt type 3 / 4, PoE++, 60 / 90 W) or `passive`. Null with `poe: true` = not "
+              "recorded. Setting one means `poe: true`; `poe: false` clears it."),
+]
 
 
 class AppliancePortDefaults(BaseModel):
@@ -2899,9 +2937,11 @@ class AppliancePortDefaults(BaseModel):
     speed: Optional[PortSpeed] = None
     media: Optional[PortMedia] = None
     poe: Optional[bool] = None
+    poe_standard: Optional[PoeStandard] = None
 
     @model_validator(mode="after")
     def _check_combination(self):
+        self.poe = poe_with_standard(self.poe, self.poe_standard)
         # the ports a panel save creates are access ports
         error = port_combination_invalid(self.speed, self.media, self.poe, PORT_ROLE_DEFAULT)
         if error:
@@ -2943,6 +2983,9 @@ class NetworkApplianceBase(SQLModel):
     # no management IP, MAC or network — `validate_unmanaged`, also checked
     # on the merged row on update and on import.
     managed: bool = Field(default=True, nullable=False, sa_column_kwargs={"server_default": "1"})
+    # The PoE an access point takes over its uplink (#583); no other kind has
+    # one. Whether it is powered is derived (`routers/_poe.py`).
+    poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
     # Generic external-ownership tag. Lets an external integration (e.g.
     # "omada") mirror this resource idempotently: it claims the rows it
     # created via (external_source, external_id) and never touches
@@ -2963,6 +3006,12 @@ class NetworkApplianceBase(SQLModel):
     @model_validator(mode="after")
     def _validate_unmanaged(self):
         validate_unmanaged(self.managed, self.management_ip, self.management_mac, self.management_network_id)
+        return self
+
+    @model_validator(mode="after")
+    def _validate_poe_needed(self):
+        if self.poe_needed is not None and self.kind != "ap":
+            raise invalid("poe_needed_ap_only")
         return self
 
 
@@ -3045,6 +3094,9 @@ class AppliancePortBase(SQLModel):
     speed: Optional[PortSpeed] = Field(default=None, max_length=10)
     media: Optional[PortMedia] = Field(default=None, max_length=10)
     poe: bool = False
+    # NULL with `poe` = the standard is not recorded (#583); always NULL
+    # without it.
+    poe_standard: Optional[PoeStandard] = Field(default=None, max_length=8)
     role: PortRole = Field(default=PORT_ROLE_DEFAULT, max_length=10)
 
 
@@ -3092,6 +3144,8 @@ class AppliancePortCreate(AppliancePortBase):
     # before #295 (or imported) with an impossible combination must still read.
     @model_validator(mode="after")
     def _check_combination(self):
+        said = self.poe if "poe" in self.model_fields_set else None
+        self.poe = bool(poe_with_standard(said, self.poe_standard))
         error = port_combination_invalid(self.speed, self.media, self.poe, self.role)
         if error:
             raise error
@@ -3121,6 +3175,7 @@ class AppliancePortUpdate(RefusesNull, SQLModel):
     speed: Optional[PortSpeed] = Field(default=None, max_length=10)
     media: Optional[PortMedia] = Field(default=None, max_length=10)
     poe: Optional[bool] = None
+    poe_standard: Optional[PoeStandard] = Field(default=None, max_length=8)
     role: Optional[PortRole] = Field(default=None, max_length=10)
     remove_uplink: Optional[bool] = Field(
         default=None,
@@ -3508,6 +3563,8 @@ class ApplianceUpdate(RefusesNull, SQLModel):
     # Omitted = unchanged; null is refused (NOT NULL). False needs no
     # management IP / MAC / network on the merged row (#529).
     managed: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
+    # Access points only (#583): omit to leave as is, null = takes no PoE.
+    poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
     # Replace semantics (like HostUpdate.label_ids): None = leave untouched,
     # [] = clear all, [...] = set exactly these.
     wifi_ids: Optional[IdList] = None
@@ -3523,6 +3580,19 @@ class ApplianceUpdate(RefusesNull, SQLModel):
 # (same ceiling as `port_count` on create): a range is two numbers, and
 # 1..65535 would otherwise be a click away.
 PANEL_PORTS_MAX = 1024
+
+
+class AppliancePortsPoe(BaseModel):
+    """PUT /api/appliances/{id}/ports-poe (#583): the same PoE for a group of
+    ports, all or none."""
+    port_ids: List[UUID] = Field(min_length=1, max_length=PANEL_PORTS_MAX)
+    poe: bool
+    poe_standard: Optional[PoeStandard] = None
+
+    @model_validator(mode="after")
+    def _check_standard(self):
+        poe_with_standard(self.poe, self.poe_standard)
+        return self
 
 
 class PanelPortNumber(BaseModel):
