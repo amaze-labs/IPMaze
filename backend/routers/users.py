@@ -443,11 +443,12 @@ def update_user(
     """Update your own profile. Where the server sends email, a new address
     comes back as `pending_email` and replaces `email` once the link sent to
     it is opened."""
+    # Before the lookup: any other id gets one answer, an account's or not.
+    if user_id != user_data["user_id"]:
+        raise api_error("not_your_account")
     user_db = session.get(User, user_id)
     if not user_db:
         raise api_error("user_not_found")
-    if user_db.id != user_data["user_id"]:
-        raise api_error("not_your_account")
 
     update_data = user.model_dump(exclude_unset=True)
     current_password = update_data.pop("current_password", None)

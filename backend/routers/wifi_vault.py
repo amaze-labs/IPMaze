@@ -60,11 +60,11 @@ class WifiPasswordSwap(BaseModel):
 
 class WifiVaultSet(BaseModel):
     vault: WifiVaultParams
-    passwords: list[WifiPasswordSwap] = Field(default_factory=list, max_length=_SWAPS_MAX)
+    passwords: list[WifiPasswordSwap] = Field(default_factory=list, max_length=_SWAPS_MAX, fail_fast=True)
 
 
 class WifiVaultDisable(BaseModel):
-    passwords: list[WifiPasswordSwap] = Field(default_factory=list, max_length=_SWAPS_MAX)
+    passwords: list[WifiPasswordSwap] = Field(default_factory=list, max_length=_SWAPS_MAX, fail_fast=True)
 
 
 def _require_vault_admin(ctx: RequestContext) -> None:

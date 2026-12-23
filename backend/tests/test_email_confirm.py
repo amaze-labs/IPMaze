@@ -318,8 +318,9 @@ def budgets(monkeypatch):
     monkeypatch.setattr(users_router, "register_limiter", RateLimiter(10_000, 60))
     for name in ("signup", "confirm"):
         monkeypatch.setitem(rate_limit._MAIL_LIMITS, name, {
-            "recipient": RateLimiter(3, 3600), "sender": RateLimiter(10, 3600),
-            "client": RateLimiter(20, 3600), "instance": RateLimiter(100, 3600),
+            "recipient": RateLimiter(3, 3600), "address": RateLimiter(10, 3600),
+            "sender": RateLimiter(10, 3600), "client": RateLimiter(20, 3600),
+            "instance": RateLimiter(100, 3600),
         })
     return rate_limit._MAIL_LIMITS
 
@@ -428,3 +429,53 @@ def test_mail_switched_off_later_takes_the_address_as_typed(user_client, smtp, m
     monkeypatch.delenv("SMTP_HOST")
     assert _ask(user_client, TEAM).status_code == 200
     assert _me(user_client) == (TEAM, None, False)
+
+
+@pytest.fixture
+def at(monkeypatch):
+    """Send the next requests from this client address."""
+    import routers.email_confirm as confirm_router
+    import routers.users as users_router
+
+    def _at(ip):
+        for router in (users_router, confirm_router):
+            monkeypatch.setattr(router, "rate_key", lambda _request: ip)
+    return _at
+
+
+def test_a_change_of_address_has_its_own_share_of_the_budget(make_client, smtp, budgets, at):  # noqa: F811
+    """What one client asks for an address doesn't stop another's link."""
+    bob, alice = _signed_in(make_client, "bob"), _signed_in(make_client, "alice")
+    at("198.51.100.1")
+    assert _ask(bob, TEAM).status_code == 200
+    assert [bob.post(MINE).status_code for _ in range(3)] == [200, 200, 429]
+    # Another account from the same client has no share of its own.
+    carol = _signed_in(make_client, "carol")
+    assert _ask(carol, TEAM.upper()).status_code == 429
+    at("203.0.113.9")
+    assert _ask(alice, TEAM).status_code == 200
+    assert _confirm(alice, _link(smtp[-1])).status_code == 200
+    assert _me(alice) == (TEAM, None, True)
+
+
+def test_a_sign_up_has_its_own_share_of_the_budget(client, smtp, budgets, at):  # noqa: F811
+    def signup(name):
+        body = {"username": name, "password": PASSWORD, "email": TEAM}
+        return client.post("/api/register", json=body).status_code
+
+    at("198.51.100.1")
+    assert [signup(f"a{n}") for n in range(4)] == [200, 200, 200, 429]
+    at("203.0.113.9")
+    assert signup("alice") == 200
+    assert _confirm(client, _link(smtp[-1])).status_code == 200
+    assert _user("alice").email == TEAM
+
+
+def test_one_mailbox_is_never_flooded(client, smtp, budgets, at):  # noqa: F811
+    """Every client together: 10 an hour."""
+    codes = []
+    for n in range(12):
+        at(f"198.51.100.{n}")
+        body = {"username": f"a{n}", "password": PASSWORD, "email": TEAM}
+        codes.append(client.post("/api/register", json=body).status_code)
+    assert codes == [200] * 10 + [429] * 2 and len(smtp) == 10

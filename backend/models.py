@@ -15,12 +15,14 @@ import idna  # a hard dependency of email-validator
 
 from sqlalchemy import CheckConstraint, Column, Index, JSON, UniqueConstraint, event, text
 from sqlalchemy.orm import Session as _SASession
+from annotated_types import MaxLen
 from sqlmodel import Field, SQLModel
 from pydantic import (
     AfterValidator,
     BaseModel,
     BeforeValidator,
     EmailStr,
+    FailFast,
     Field as PydanticField,
     TypeAdapter,
     ValidationInfo,
@@ -29,7 +31,7 @@ from pydantic import (
 )
 from pydantic_core import PydanticKnownError
 
-from api_errors import ApiError, api_error, invalid
+from api_errors import ApiError, api_error, cut, invalid
 from db_types import UtcDateTime
 import schema_doc
 from schema_doc import SchemaDoc, enum_of
@@ -275,6 +277,8 @@ def _now_utc() -> datetime:
 
 def _normalize_ip(v: str) -> str:
     """Return the canonical string form of an IP address (raises ValueError)."""
+    if len(v) > IP_MAX:  # the parser copies it, more than once
+        raise invalid("ip_format_invalid")
     return str(ip_address(v))
 
 
@@ -299,6 +303,15 @@ def _normalize_ipv4_subnet(v: str) -> str:
 # into None is `Annotated[Optional[str], ...]` and used bare instead: inside
 # `Optional[...]`, the field's `max_length` would run after it, on a None.
 # ---------------------------------------------------------------------
+
+# A list in a request (never in a read model: a stored row must stay
+# readable): refused at its first wrong item, or when it is longer than this,
+# so with one error either way.
+# `tests/test_request_lists.py` checks every request body.
+LIST_MAX = 10_000  # more rows of one kind than any workspace links to one
+_BOUNDED = (MaxLen(LIST_MAX), FailFast())
+IdList = Annotated[List[UUID], *_BOUNDED]
+
 
 def _refuse_bool(v):
     if isinstance(v, bool):
@@ -368,6 +381,8 @@ def _normalized(normalize, code: str) -> AfterValidator:
 
 def _normalize_mac(v: str) -> str:
     """Return MAC in canonical AA:BB:CC:DD:EE:FF form (raises ValueError)."""
+    if len(v) > 4 * MAC_MAX:  # room for any separators; each step copies it
+        raise invalid("mac_invalid")
     cleaned = v.replace("-", "").replace(":", "").replace(" ", "").upper()
     if not _MAC_HEX.fullmatch(cleaned):
         raise invalid("mac_invalid")
@@ -1175,6 +1190,8 @@ def split_public_address(v: str) -> Optional[List[str]]:
     """The values `v` stands for: itself, normalised, or with host bits
     (`198.51.100.25/30`) the subnet and the IP. None when it is no address.
     A /32 and a /128 are the IP."""
+    if len(v) > SUBNET_MAX:  # the parser copies it, more than once
+        return None
     v = v.strip()
     try:
         if "/" not in v:
@@ -1205,7 +1222,9 @@ def _check_public_addresses(v):
 
 
 PublicAddressValue = Annotated[str, AfterValidator(normalize_public_address), schema_doc.PUBLIC_ADDRESS_VALUE]
-PublicAddressList = Annotated[List[PublicAddressValue], AfterValidator(_check_public_addresses)]
+PublicAddressList = Annotated[
+    List[PublicAddressValue], MaxLen(PUBLIC_ADDRESS_LIST_MAX), AfterValidator(_check_public_addresses)
+]
 
 
 # Finite (#548): `1e999` in JSON is Infinity, which no export can write.
@@ -1560,7 +1579,7 @@ class Wifi(WifiBase, table=True):
 
 class WifiCreate(WifiBase):
     # The networks it is on (#576), saved with it. Never a mesh network.
-    network_ids: List[UUID] = Field(default_factory=list)
+    network_ids: IdList = Field(default_factory=list)
 
 
 class WifiRead(WifiBase):
@@ -1581,7 +1600,7 @@ class WifiUpdate(RefusesNull, SQLModel):
     band: Optional[WifiBand] = Field(default=None, max_length=BAND_MAX)
     security: Optional[WifiSecurity] = Field(default=None, max_length=SECURITY_MAX)
     # Replaces the set (#576); omitted (or null) keeps it, [] empties it.
-    network_ids: Optional[List[UUID]] = None
+    network_ids: Optional[IdList] = None
 
 
 # =====================================================================
@@ -1602,11 +1621,13 @@ def _check_dhcp_dns(v):
         try:
             out.append(_normalize_ip(x))
         except ValueError:
-            raise invalid("dhcp_dns_invalid", value=repr(x))
+            raise invalid("dhcp_dns_invalid", value=repr(cut(x, IP_MAX)))
     return out
 
 
 DhcpDns = Annotated[List[Annotated[str, schema_doc.IP_ANY]], AfterValidator(_check_dhcp_dns)]
+# The bounds go before the validator: after it they'd run on its result.
+DhcpDnsIn = Annotated[List[Annotated[str, schema_doc.IP_ANY]], *_BOUNDED, AfterValidator(_check_dhcp_dns)]
 Ipv4Subnet = Annotated[str, _normalized(_normalize_ipv4_subnet, "cidr_invalid"), schema_doc.IPV4_CIDR]
 NetworkAddress = Annotated[str, _normalized(_normalize_ip, "ip_format_invalid"), schema_doc.IP_ANY]
 # 4095 is reserved by 802.1Q and 4096 doesn't fit the 12-bit VID.
@@ -1711,8 +1732,9 @@ class NetworkWifi(SQLModel, table=True):
 
 
 class NetworkCreate(NetworkBase):
+    dhcp_dns: Optional[DhcpDnsIn] = None
     site_id: Optional[UUID] = None
-    wifi_ids: List[UUID] = Field(default_factory=list)
+    wifi_ids: IdList = Field(default_factory=list)
     # Before #576 a network had one Wi-Fi: still accepted, as a set of one.
     wifi_id: Optional[UUID] = None
 
@@ -1758,11 +1780,11 @@ class NetworkUpdate(RefusesNull, SQLModel):
     gateway: Optional[NetworkAddress] = Field(default=None, max_length=IP_MAX)
     dhcp_start: Optional[NetworkAddress] = Field(default=None, max_length=IP_MAX)
     dhcp_end: Optional[NetworkAddress] = Field(default=None, max_length=IP_MAX)
-    dhcp_dns: Optional[DhcpDns] = None
+    dhcp_dns: Optional[DhcpDnsIn] = None
     vlan: Optional[Vlan] = None
     site_id: Optional[UUID] = None
     # Replaces the set; omitted (or null) keeps it, [] empties it.
-    wifi_ids: Optional[List[UUID]] = None
+    wifi_ids: Optional[IdList] = None
     # The single Wi-Fi of before #576: a set of one, null = none.
     wifi_id: Optional[UUID] = None
     # External-ownership tag (see NetworkBase). exclude_unset semantics: omit
@@ -1914,7 +1936,7 @@ class InterfaceCreate(InterfaceBase):
     # Before #363: the one AP it was pinned to. Still accepted, as [id].
     wifi_ap_id: Optional[UUID] = None
     # The public addresses this machine has (#610).
-    public_addresses: PublicAddressList = Field(default_factory=list, max_length=PUBLIC_ADDRESS_LIST_MAX)
+    public_addresses: PublicAddressList = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _legacy_ap(self):
@@ -1988,7 +2010,7 @@ class InterfaceUpdate(RefusesNull, SQLModel):
     wifi_ap_id: Optional[UUID] = None
     # Replaces the set (#610); omitted (or null) keeps it. One taken off stays
     # recorded at the site, on nobody.
-    public_addresses: Optional[PublicAddressList] = Field(default=None, max_length=PUBLIC_ADDRESS_LIST_MAX)
+    public_addresses: Optional[PublicAddressList] = Field(default=None)
 
     @model_validator(mode="after")
     def _legacy_ap(self):
@@ -2063,7 +2085,7 @@ class Vip(VipBase, table=True):
 class VipCreate(VipBase):
     network_id: UUID
     # The public addresses this VIP has (#610).
-    public_addresses: PublicAddressList = Field(default_factory=list, max_length=PUBLIC_ADDRESS_LIST_MAX)
+    public_addresses: PublicAddressList = Field(default_factory=list)
 
 
 class VipRead(VipBase):
@@ -2088,7 +2110,7 @@ class VipUpdate(RefusesNull, SQLModel):
     # untouched (Pydantic exclude_unset distinguishes the two).
     cluster_id: Optional[UUID] = None
     # Replaces the set (#610), like InterfaceUpdate's.
-    public_addresses: Optional[PublicAddressList] = Field(default=None, max_length=PUBLIC_ADDRESS_LIST_MAX)
+    public_addresses: Optional[PublicAddressList] = Field(default=None)
 
 
 # =====================================================================
@@ -2263,10 +2285,10 @@ class HostParent(SQLModel, table=True):
 
 
 class HostCreate(HostBase):
-    label_ids: List[UUID] = []
+    label_ids: IdList = []
     # The full eligible HA placement set (including the primary). When omitted
     # but `parent_host_id` is set, the set defaults to [parent_host_id].
-    parent_host_ids: List[UUID] = []
+    parent_host_ids: IdList = []
 
 
 class HostRead(HostBase):
@@ -2287,14 +2309,14 @@ class HostUpdate(RefusesNull, SQLModel):
     kind: Optional[HostKind] = Field(default=None, max_length=10)
     # exclude_unset semantics: omit to leave untouched, send null to clear.
     role: Optional[HostRole] = Field(default=None, max_length=16)
-    label_ids: Optional[List[UUID]] = None
+    label_ids: Optional[IdList] = None
     # Send `null` to detach from any cluster; omit the field to leave it
     # untouched (Pydantic exclude_unset distinguishes the two).
     cluster_id: Optional[UUID] = None
     # Same exclude_unset semantics for the hypervisor pointer.
     parent_host_id: Optional[UUID] = None
     # The eligible HA placement set. None = leave untouched; [] = clear.
-    parent_host_ids: Optional[List[UUID]] = None
+    parent_host_ids: Optional[IdList] = None
     # External-ownership tag (see HostBase). exclude_unset semantics: omit to
     # leave untouched, send null to clear.
     external_source: Optional[str] = Field(default=None, max_length=32)
@@ -2420,8 +2442,8 @@ class Cluster(ClusterBase, table=True):
 class ClusterCreate(ClusterBase):
     # Optional initial membership — if provided, these hosts/vips have
     # their `cluster_id` set to the new cluster's id right after creation.
-    host_ids: Optional[List[UUID]] = None
-    vip_ids: Optional[List[UUID]] = None
+    host_ids: Optional[IdList] = None
+    vip_ids: Optional[IdList] = None
 
 
 class ClusterRead(ClusterBase):
@@ -2442,8 +2464,8 @@ class ClusterUpdate(RefusesNull, SQLModel):
     #   []    → clear all current members
     #   [...] → REPLACE membership (entities in list join, entities currently
     #           in the cluster but not in the list are detached)
-    host_ids: Optional[List[UUID]] = None
-    vip_ids: Optional[List[UUID]] = None
+    host_ids: Optional[IdList] = None
+    vip_ids: Optional[IdList] = None
 
 
 # =====================================================================
@@ -2894,7 +2916,8 @@ class PanelBlock(BaseModel):
     # on the panel, so the ports around it don't move. The panel save
     # deletes the port at a hole (never a connected one, 409) and never
     # creates one there. Stored sorted, each once.
-    holes: List[Int] = Field(default_factory=list, max_length=1024)
+    # First wrong one only: a layout has a list of these per block.
+    holes: Annotated[List[Int], FailFast()] = Field(default_factory=list, max_length=1024)
 
     @model_validator(mode="after")
     def _check(self):
@@ -3240,7 +3263,7 @@ class BondCreate(BaseModel):
     host_id: Optional[UUID] = None
     # Initial members — appliance ports OR host interfaces, matching the
     # bond's parent. Validated/applied by the router.
-    member_ids: List[UUID] = []
+    member_ids: IdList = []
     # Host bonds only: network + IP of the bond's own device interface
     # (`Interface.represents_bond_id`). 422 on an appliance bond. Same
     # rules as an interface: an IP needs a network, must fall inside it
@@ -3283,7 +3306,7 @@ class BondUpdate(RefusesNull, BaseModel):
     mode: Optional[BondMode] = None
     # Replace semantics (like HostUpdate.label_ids): None = leave untouched,
     # [] = clear all members, [...] = set exactly these.
-    member_ids: Optional[List[UUID]] = None
+    member_ids: Optional[IdList] = None
     # Host bonds only — see BondCreate. exclude_unset semantics: omit to
     # leave the device's network/IP untouched, send null to clear.
     network_id: Optional[UUID] = None
@@ -3523,7 +3546,7 @@ class InterfaceBridgeRead(BaseModel):
 class NetworkApplianceCreate(NetworkApplianceBase):
     site_id: UUID
     # AP only — Wifis the appliance broadcasts. Ignored for router/switch.
-    wifi_ids: List[UUID] = []
+    wifi_ids: IdList = []
     # Optional bulk port generation: create ports numbered 1..port_count with
     # `port_defaults` applied to each. Omit to create an appliance with no
     # ports (add them individually later).
@@ -3562,7 +3585,7 @@ class ApplianceUpdate(RefusesNull, SQLModel):
     managed: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
     # Replace semantics (like HostUpdate.label_ids): None = leave untouched,
     # [] = clear all, [...] = set exactly these.
-    wifi_ids: Optional[List[UUID]] = None
+    wifi_ids: Optional[IdList] = None
     # External-ownership tag (see NetworkApplianceBase). exclude_unset
     # semantics: omit to leave untouched, send null to clear.
     external_source: Optional[str] = Field(default=None, max_length=32)
@@ -4058,7 +4081,7 @@ class UplinkWrite(UplinkBase):
 
     # Replaces the line's set (#610), the machines' addresses included: one
     # taken off is deleted. Omitted (or null) keeps it.
-    public_addresses: Optional[PublicAddressList] = Field(default=None, max_length=PUBLIC_ADDRESS_LIST_MAX)
+    public_addresses: Optional[PublicAddressList] = Field(default=None)
     # Before #610: the line's one address. Ignored next to the list; blank or
     # null changes nothing.
     public_address: Annotated[Optional[str], schema_doc.PUBLIC_ADDRESS] = Field(default=None, max_length=SUBNET_MAX)

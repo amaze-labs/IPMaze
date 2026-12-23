@@ -96,3 +96,100 @@ def test_one_that_no_field_check_catches_is_a_422(client):
     assert r.status_code in (401, 422), r.text
     r = client.post("/api/register", headers=H, content=r'{"username": "bob", "password": "long enough pass \ud800"}')
     assert r.status_code == 422, r.text
+
+
+def _nested(kind, depth):
+    return "[" * depth + "]" * depth if kind == "list" else '{"a":' * depth + "1" + "}" * depth
+
+
+@pytest.mark.parametrize("kind", ["list", "dict"])
+@pytest.mark.parametrize("depth", [20, 900, 1000, 5000])
+@pytest.mark.parametrize("path,body", [
+    ("/api/login", '{"username": %s, "password": "x"}'),
+    ("/api/sites", '{"name": %s, "latitude": 45, "longitude": 9}'),
+    ("/api/import", '{"$schema": "ipmaze-export-v1", "labels": %s}'),
+    ("/api/import", '{"$schema": "ipmaze-export-v1", "labels": [{"_ref": "l_0", "name": %s}]}'),
+])
+def test_a_deeply_nested_body_is_refused_as_any_other(api, app, path, body, depth, kind):
+    from fastapi.testclient import TestClient
+
+    # The answer, not the exception: pytest takes minutes to print one that deep.
+    client = TestClient(app, raise_server_exceptions=False)
+    if path != "/api/login":
+        client.cookies = api.c.cookies
+    r = client.post(path, headers=H, content=body % _nested(kind, depth))
+    # 400 when Python's own JSON reader gives up first.
+    assert r.status_code in ((422,) if depth <= 900 else (400, 422)), r.text[:200]
+    assert r.json()["detail"]
+
+
+def test_the_422_still_repeats_a_normal_input(api):
+    r = api.c.post("/api/sites", json={"name": {"a": [{"b": 1}]}, "latitude": 45, "longitude": 9})
+    assert r.status_code == 422, r.text
+    assert {"a": [{"b": 1}]} in [e["input"] for e in r.json()["detail"]]
+
+
+@pytest.mark.parametrize("content_type", ["text/plain", "application/x-www-form-urlencoded", None])
+@pytest.mark.parametrize("body", [b"\xff\xfe", b"\0" * 100_000, b'{"username": "a", "password": "b"}'])
+def test_a_body_that_is_not_json_is_a_422_that_does_not_repeat_it(client, api, content_type, body):
+    headers = {"Content-Type": content_type} if content_type else {}
+    for c, path in ((client, "/api/login"), (client, "/api/register"), (api.c, "/api/sites")):
+        r = c.post(path, headers=headers, content=body)
+        assert r.status_code == 422, r.text[:200]
+        assert [e["input"] for e in r.json()["detail"]] == ["(not JSON)"]
+
+
+def test_a_422_repeats_the_start_of_a_long_input(api):
+    long = "x" * 500_000 + "\U0001f3e0"
+    for body in (
+        {"name": long, "latitude": long, "longitude": 9},
+        {"description": [long] * 3},                       # the same input once per missing key
+        {"name": {f"key-{i}": "value" for i in range(50_000)}},
+        {"name": {long: 1}},
+        [[1] * 500_000],
+    ):
+        r = api.c.post("/api/sites", json=body)
+        assert r.status_code == 422, r.text[:200]
+        assert len(r.content) < 50_000
+        assert all(e["loc"] and e["msg"] and e["type"] for e in r.json()["detail"])
+
+
+def test_a_422_lists_the_first_errors(api):
+    host = api.host()
+    r = api.c.put(f"/api/hosts/{host['id']}/interfaces/order", json={"interface_ids": ["no"] * 1024})
+    assert r.status_code == 422, r.text[:200]
+    assert len(r.json()["detail"]) == 100
+    assert [e["loc"][-1] for e in r.json()["detail"]] == list(range(100))
+
+
+def test_an_error_names_the_start_of_a_long_value():
+    from api_errors import TEXT_MAX, api_error, invalid
+
+    long = "\U0001f3e0" * 50_000
+    e = api_error("import_ref_duplicate", kind="host", ref=long)
+    assert e.params == {"kind": "host", "ref": "\U0001f3e0" * TEXT_MAX + "…"}
+    assert len(e.detail) < TEXT_MAX + 100
+    e = api_error("import_row_invalid", label="a", message="b", row={"name": long})
+    assert len(e.params["row"]["name"]) == TEXT_MAX + 1
+    assert len(invalid("dhcp_dns_invalid", value=long).message()) < TEXT_MAX + 100
+
+
+@pytest.mark.parametrize("field, value", [
+    ("gateway", "1"), ("dhcp_dns", ["1"]), ("dhcp_dns", ["10.20.0.1", "1"]),
+])
+def test_a_long_address_is_refused_by_its_length(api, field, value):
+    site = api.site()
+    long = [v * 100_000 if v == "1" else v for v in value] if isinstance(value, list) else value * 100_000
+    r = api.c.post("/api/networks", json={"subnet": "10.20.0.0/24", "site_id": site["id"], field: long})
+    assert r.status_code == 422, r.text[:300]
+    (error,) = r.json()["detail"]
+    assert error["loc"] == ["body", field]
+    assert len(error["msg"]) < 100
+
+
+def test_a_mac_takes_any_separators_within_reason():
+    from models import _normalize_mac
+
+    assert _normalize_mac("02 - 00 - 5e - 00 - 53 - 01") == "02:00:5E:00:53:01"
+    with pytest.raises(ValueError):
+        _normalize_mac("02:00:5e:00:53:01" + " " * 1000)

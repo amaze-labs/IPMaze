@@ -37,10 +37,11 @@ To find who holds an address: list the networks (`GET /api/networks`), take the 
 - **A host with an address**: `POST /api/hosts` (`hostname`, `kind`), then `POST /api/interfaces` (`host_id`, `network_id`, `ip`). Interfaces are never created with the host.
 - **Holding an address without a device**: `POST /api/reservations` (`network_id`, `ip`, `note`).
 - **Syncing from another system**: set `external_source` (your tool's name) and `external_id` on the rows you create, and read yours back with `GET /api/hosts?external_source=…` (also networks, appliances). Never touch rows whose `external_source` is someone else's or empty: those were typed by a person.
-- `POST /api/import` REPLACES the whole workspace. Don't call it to add data.
+- `POST /api/import` REPLACES the whole workspace. Don't call it to add data. One runs at a time (429 `import_busy`: wait `Retry-After`), 10 an hour per user (refused ones count, `import_busy` doesn't), `Content-Type: application/json` (else 415 `import_not_json`), UTF-8, at most `MAX_IMPORT_ROWS` rows (50,000 by default, 413 `import_too_many_rows`; `import_too_many_values` is a document with far more structure than that many rows need).
 
 ## Rules a write must respect
 
+- A list in a body holds at most 10,000 items, some fewer (`maxItems` in `/openapi.json`): over it, 422 `too_long`. An import has its own limits.
 - `Interface.addressing` is `static` (an `ip` inside `network_id`), `dhcp` (a network, no `ip` — the DHCP server owns the address) or `none` (no `ip`: a bridge member, a trunk, a VM uplink). Omitted, it is inferred from `ip`. Don't give a DHCP interface an `ip` to remember its lease.
 - An address is unique in its network. The gateway is for the router: a VIP may take it (the floating gateway), and so may an interface of a host whose `role` is `router` (a firewall VM); any other interface is a `422`.
 - A network's `dhcp_start`..`dhcp_end` is the pool; `next-ip` never suggests inside it.

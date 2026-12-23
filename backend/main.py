@@ -1,4 +1,5 @@
-import json
+import asyncio
+import gc
 import math
 import os
 import re
@@ -6,6 +7,7 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
+from tempfile import SpooledTemporaryFile
 
 # Image version baked in at build time via the Dockerfile `ARG APP_VERSION`.
 # Empty in dev (no Docker build → no ARG) → the SPA hides the version
@@ -24,6 +26,8 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import Response as StarletteResponse
+from starlette.datastructures import UploadFile
+from starlette.routing import Match
 from starlette.concurrency import run_in_threadpool
 from starlette.types import Scope as StarletteScope
 from sqlalchemy import text
@@ -80,8 +84,10 @@ from dependencies import (
     password_policy,
     static_token_scheme,
 )
-from api_errors import ApiError, api_error
+from api_errors import TEXT_MAX, ApiError, api_error, cut
 from models import ROLE_ADMIN
+from rate_limit import import_turn, import_upload
+from routers._import_document import IMPORT_TURN, check_marks, is_json
 import api_docs
 import csrf
 import openapi_contract
@@ -344,13 +350,20 @@ app.add_middleware(
 # own backup restores.
 MAX_BODY_BYTES = int(os.getenv("MAX_BODY_BYTES", str(2 * 1024 * 1024)))
 MAX_IMPORT_BYTES = int(os.getenv("MAX_IMPORT_BYTES", str(32 * 1024 * 1024)))
-IMPORT_PATH = "/api/import"
+# The body of an import has this long to arrive: 32 MB in two minutes is
+# about 2 Mbit/s.
+IMPORT_UPLOAD_SECONDS = 120
+# What a body may take in memory while it arrives; the rest is in a file.
+IMPORT_SPOOL_BYTES = 1024 * 1024
+# Asked, not compared with the path: the router takes one a comparison
+# wouldn't (its `$` matches before a final newline).
+_IMPORT_ROUTE = next(r for r in transfer.router.routes if r.path == "/api/import")
 
 
-async def _may_import(scope) -> bool:
-    """True when the request's credentials could run an import: the owner
-    of their Personal scope, or the admin of the `X-Tenant-ID` workspace —
-    the same rule `import_all` applies (#444).
+async def _importer(scope) -> uuid.UUID | None:
+    """The user behind the request when its credentials could run an import:
+    the owner of their Personal scope, or the admin of the `X-Tenant-ID`
+    workspace — the same rule `import_all` applies (#444). Else None.
 
     The import's ceiling can't be granted by the path alone: FastAPI reads
     and parses a body before any dependency runs, so an anonymous caller
@@ -364,9 +377,9 @@ async def _may_import(scope) -> bool:
     cookie = await cookie_scheme(request)
     creds = await static_token_scheme(request)
     if cookie is None and creds is None:
-        return False
+        return None
 
-    def resolve() -> bool:
+    def resolve() -> uuid.UUID | None:
         with Session(engine) as session:
             try:
                 ctx = get_context(
@@ -377,10 +390,11 @@ async def _may_import(scope) -> bool:
                     session=session,
                 )
             except StarletteHTTPException:
-                return False
+                return None
             finally:
                 session.rollback()
-            return ctx.tenant_id is None or ctx.role == ROLE_ADMIN
+            may = ctx.tenant_id is None or ctx.role == ROLE_ADMIN
+            return ctx.user_id if may else None
 
     return await run_in_threadpool(resolve)
 
@@ -389,7 +403,14 @@ class BodySizeLimitMiddleware:
     """Pure-ASGI middleware: fail fast on a Content-Length above the cap,
     and count chunked/streamed bodies as they arrive so a client that
     lies about (or omits) Content-Length is cut off at the same limit.
-    The import's larger cap is only for a caller who may import (#444)."""
+    The import's larger cap is only for a caller who may import (#444).
+
+    It is also where such an import waits for its body and takes its turn
+    (#538): FastAPI reads and parses the body before the route or a
+    dependency could refuse it. The body goes to a temporary file, and only a
+    complete one takes the process's import slot — how fast a client sends
+    must never decide how long everyone else waits. A caller who may not
+    import takes no part in any of it."""
 
     def __init__(self, app, max_bytes: int, import_max_bytes: int):
         self.app = app
@@ -400,13 +421,10 @@ class BodySizeLimitMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        max_bytes = self.max_bytes
-        if (
-            scope["path"] == IMPORT_PATH
-            and scope["method"] == "POST"
-            and await _may_import(scope)
-        ):
-            max_bytes = self.import_max_bytes
+        importer = None
+        if _IMPORT_ROUTE.matches(scope)[0] is Match.FULL:
+            importer = await _importer(scope)
+        max_bytes = self.max_bytes if importer is None else self.import_max_bytes
 
         for name, value in scope.get("headers", []):
             if name == b"content-length":
@@ -415,7 +433,7 @@ class BodySizeLimitMiddleware:
                 except ValueError:
                     declared = -1
                 if declared > max_bytes:
-                    await self._send_413(send)
+                    await self._refuse(api_error("request_body_too_large"), scope, receive, send)
                     return
                 break
 
@@ -438,32 +456,83 @@ class BodySizeLimitMiddleware:
             await send(message)
 
         try:
-            await self.app(scope, limited_receive, tracking_send)
-        except _BodyTooLarge:
+            if importer is None:
+                await self.app(scope, limited_receive, tracking_send)
+            else:
+                await self._import(importer, scope, limited_receive, tracking_send)
+        except (_BodyTooLarge, ApiError) as exc:
             # Only answer if the app hadn't started responding yet —
             # otherwise the connection is already committed and the
             # server will tear it down.
             if not response_started:
-                await self._send_413(send)
+                error = exc if isinstance(exc, ApiError) else api_error("request_body_too_large")
+                await self._refuse(error, scope, receive, send)
+
+    async def _import(self, importer, scope, receive, send):
+        # Before the upload: FastAPI hands a body of any other type over as it
+        # is, unparsed, and its 422 would say nothing useful.
+        if not is_json(Request(scope).headers.get("content-type")):
+            raise api_error("import_not_json")
+        with import_upload(importer), SpooledTemporaryFile(max_size=IMPORT_SPOOL_BYTES) as file:
+            if not await self._store_body(receive, UploadFile(file)):
+                # The client left half way: the app answers as on any route.
+                await self.app(scope, receive, send)
+                return
+            await run_in_threadpool(check_marks, file, transfer.MAX_IMPORT_ROWS)
+            with import_turn(importer):
+                # In one piece: a parser needs it whole, and joining chunks
+                # would hold it twice.
+                file.seek(0)
+                body = [await run_in_threadpool(file.read)]
+                file.close()
+
+                async def replay():
+                    if body:
+                        return {"type": "http.request", "body": body.pop(), "more_body": False}
+                    return await receive()
+
+                scope[IMPORT_TURN] = True
+                try:
+                    await self.app(scope, replay, send)
+                finally:
+                    # An error and the frames it went through refer to each
+                    # other, the document with them: only the collector frees
+                    # those, and the next import needs the memory now.
+                    gc.collect()
 
     @staticmethod
-    async def _send_413(send):
-        # The API's error shape (#419), built by hand: this answers before
-        # FastAPI — and its exception handlers — ever see the request.
-        body = json.dumps(
-            {"detail": "Request body too large", "code": "request_body_too_large", "params": {}}
-        ).encode()
-        await send(
-            {
-                "type": "http.response.start",
-                "status": 413,
-                "headers": [
-                    (b"content-type", b"application/json"),
-                    (b"content-length", str(len(body)).encode()),
-                ],
-            }
+    async def _store_body(receive, file: UploadFile) -> bool:
+        """Write the body to `file`, to its end and within
+        IMPORT_UPLOAD_SECONDS. False when the client leaves first."""
+        try:
+            async with asyncio.timeout(IMPORT_UPLOAD_SECONDS):
+                more = True
+                while more:
+                    message = await receive()
+                    if message["type"] != "http.request":
+                        return False
+                    await file.write(message.get("body", b""))
+                    more = message.get("more_body", False)
+        except TimeoutError:
+            # The rest of the body is still on its way: close, don't wait.
+            raise api_error(
+                "import_upload_timeout",
+                seconds=IMPORT_UPLOAD_SECONDS,
+                headers={"Connection": "close"},
+            ) from None
+        await file.seek(0)
+        return True
+
+    @staticmethod
+    async def _refuse(error: ApiError, scope, receive, send):
+        # The API's error shape (#419), sent from here: FastAPI — and its
+        # exception handlers — never see the request.
+        response = JSONResponse(
+            status_code=error.status_code,
+            content={"detail": error.detail, "code": error.code, "params": error.params},
+            headers=error.headers,
         )
-        await send({"type": "http.response.body", "body": body})
+        await response(scope, receive, send)
 
 
 class _BodyTooLarge(Exception):
@@ -808,27 +877,72 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     return await api_error_handler(request, api_error(code, headers=headers or None))
 
 
-def _json_safe(value):
-    """`value` as an answer can carry it: JSON has no Infinity / NaN, and
-    half a surrogate pair can't be encoded (#562)."""
+# What an error repeats of a request, whatever was sent. How deep: no body the
+# API takes nests half as much, and every step after this one
+# (`jsonable_encoder`, `json.dumps`) recurses on the same value. How much:
+# characters, a value counting one more; one text is cut at `TEXT_MAX` before.
+_ECHO_MAX_DEPTH = 32
+_ECHO_MAX_SIZE = 20_000
+# Entries of a 422's list, which has one per wrong value.
+_MAX_VALIDATION_ERRORS = 100
+
+
+class _Room:
+    """What is left of `_ECHO_MAX_SIZE` for the values that share it."""
+
+    def __init__(self):
+        self.left = _ECHO_MAX_SIZE
+
+
+def _json_safe(value, room: _Room | None = None, depth: int = _ECHO_MAX_DEPTH):
+    """`value` as an answer can carry it: JSON has no Infinity / NaN and no
+    bytes (a body whose Content-Type isn't JSON reaches the validation as it
+    came), half a surrogate pair can't be encoded (#562), and what is longer
+    or nests deeper than the ceilings above is cut to "…"."""
+    room = room or _Room()
+    room.left -= 1
     if isinstance(value, float) and not math.isfinite(value):
         return str(value)
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return "(not JSON)"
     if isinstance(value, str):
-        return value.encode("utf-8", "replace").decode("utf-8")
+        text = cut(value, max(0, min(TEXT_MAX, room.left)))
+        room.left -= len(text)
+        return text.encode("utf-8", "replace").decode("utf-8")
+    if isinstance(value, (dict, list, tuple)) and depth == 0:
+        return "…"
     if isinstance(value, dict):
-        return {_json_safe(k): _json_safe(v) for k, v in value.items()}
+        safe = {}
+        for k, v in value.items():
+            if room.left <= 0:
+                safe["…"] = "…"
+                break
+            safe[_json_safe(k, room)] = _json_safe(v, room, depth - 1)
+        return safe
     if isinstance(value, (list, tuple)):
-        return [_json_safe(v) for v in value]
+        items = []
+        for v in value:
+            if room.left <= 0:
+                items.append("…")
+                break
+            items.append(_json_safe(v, room, depth - 1))
+        return items
     return value
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(request: Request, exc: RequestValidationError):
     """FastAPI's own 422, which repeats the refused input: what JSON can't
-    carry made the answer itself a 500 (#548, #562)."""
-    return await request_validation_exception_handler(
-        request, RequestValidationError(_json_safe(exc.errors()), body=exc.body)
-    )
+    carry, or nests too deep to write, made the answer itself a 500
+    (#548, #562). The inputs share one room — for a missing key it is
+    everything around it, once per key — and never take it from the rest of
+    an entry, which says what is wrong and where."""
+    inputs = _Room()
+    errors = [
+        {k: _json_safe(v, inputs if k == "input" else None) for k, v in error.items()}
+        for error in exc.errors()[:_MAX_VALIDATION_ERRORS]
+    ]
+    return await request_validation_exception_handler(request, RequestValidationError(errors))
 
 
 def _db_message(exc: Exception) -> str:

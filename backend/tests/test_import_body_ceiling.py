@@ -10,7 +10,7 @@ import json
 from tests.conftest import Api, join, login, register
 
 # Above MAX_BODY_BYTES (2 MB), below MAX_IMPORT_BYTES (32 MB).
-BIG = b"[" + b"[]," * (1024 * 1024) + b"[]]"
+BIG = b"[" + b" " * (3 * 1024 * 1024) + b"]"
 JSON = {"Content-Type": "application/json"}
 
 
@@ -67,9 +67,12 @@ def test_a_workspace_manager_gets_the_ordinary_ceiling(user_client, make_client)
 
 
 # ---- #445: a ref list inside a row is bounded like a list of rows --------
-def test_a_ref_list_longer_than_any_document_is_refused(user_client):
+def test_a_ref_list_longer_than_any_document_is_refused(user_client, monkeypatch):
+    """Whatever the operator raises `MAX_IMPORT_ROWS` to."""
+    from routers import transfer
     from routers.transfer import _IMPORT_LIST_MAX
 
+    monkeypatch.setattr(transfer, "MAX_IMPORT_ROWS", 10 * _IMPORT_LIST_MAX)
     doc = {
         "$schema": "ipmaze-export-v1",
         "sites": [{"_ref": "s0", "name": "site-a", "latitude": 45.0, "longitude": 9.0}],

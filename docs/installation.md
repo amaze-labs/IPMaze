@@ -176,8 +176,9 @@ What IPMaze already does, and what is left to you.
   (past that no new link is issued, so the last one mailed stays valid),
   an invitation at 3 an hour from one workspace to one address, 10 an hour
   to one address from all workspaces, 20 an hour per inviter, a link that
-  confirms an email at 3 an hour to one address and 20 an hour per client
-  address (10 per account), with sign-ups on a budget of their own, and each
+  confirms an email at 3 an hour from one client address to one mailbox, 10 an
+  hour to one mailbox from all clients and 20 an hour per client address (10
+  per account), with sign-ups on a budget of their own, and each
   purpose at 100 an hour for the instance. A capped mail is
   logged, and the request still answers as usual — except a confirmation
   link: the sign-up, or the change of address, is refused with `429`, so
@@ -207,7 +208,15 @@ What IPMaze already does, and what is left to you.
   `/llms.txt`.
 - **Request size** is capped at 2 MB (`MAX_BODY_BYTES`), and at 32 MB for an
   import by someone who may run it (`MAX_IMPORT_BYTES`: a backup carries every
-  site photo). A reverse
+  site photo). An import is also capped at 50,000 rows (`MAX_IMPORT_ROWS`),
+  one runs at a time, and a user may send 10 an hour, one after the other.
+  With SQLite, other requests can wait for the database while a large one is
+  written, up to about 10 seconds.
+  While it arrives the document is a temporary file: `/tmp` must be writable,
+  with room for one document per user importing at that moment, and a `/tmp`
+  in memory counts as the container's memory. The largest import the defaults
+  allow takes the process to about 400 MB; give the container 512 MB if
+  people you don't know can import, and more if you raise the limits. A reverse
   proxy has a limit of its own — nginx's `client_max_body_size` is 1 MB by
   default — so set it to at least the import's, or restoring a backup stops
   at the proxy.

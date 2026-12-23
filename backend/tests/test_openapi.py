@@ -70,6 +70,22 @@ def test_errors_and_security_are_declared(client):
     assert "Retry-After" in doc["paths"]["/api/login"]["post"]["responses"]["429"]["headers"]
 
 
+def test_a_route_keeps_what_it_says_of_its_own_errors(client):
+    paths = client.get("/openapi.json").json()["paths"]
+    responses = paths["/api/import"]["post"]["responses"]
+    for status, code in {
+        "408": "import_upload_timeout", "413": "import_too_many_rows",
+        "415": "import_not_json", "429": "import_busy",
+    }.items():
+        assert code in responses[status]["description"]
+        assert responses[status]["content"]["application/json"]["schema"] == {"$ref": "#/components/schemas/ApiError"}
+    assert "Retry-After" in responses["429"]["headers"]
+    assert {"oneOf"} == set(responses["422"]["content"]["application/json"]["schema"])
+    # And the others the general text.
+    assert paths["/api/login"]["post"]["responses"]["429"]["description"] == "Too many requests."
+    assert "415" not in paths["/api/sites"]["post"]["responses"]
+
+
 def test_an_api_error_body_matches_the_declared_schema(user_client):
     r = user_client.get("/api/sites/00000000-0000-0000-0000-000000000000")
     assert r.status_code == 404
