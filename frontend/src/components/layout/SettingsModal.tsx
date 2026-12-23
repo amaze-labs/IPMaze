@@ -276,7 +276,7 @@ export function SettingsModal({
     },
     onError: (err) => {
       setAccountSaved(false);
-      if (err instanceof ApiError && err.status === 409) {
+      if (err instanceof ApiError && err.code === "username_taken") {
         setAccountError(t("profile.usernameTaken"));
       } else if (err instanceof ApiError && err.status === 422) {
         setAccountError(err.code === "email_required" ? err.message : t("profile.invalidEmail"));

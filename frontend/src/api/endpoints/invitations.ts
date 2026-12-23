@@ -69,6 +69,8 @@ export async function registerThroughInvitation(input: {
   username: string;
   password: string;
   full_name?: string;
+  // Move the address from the account that has it (#612); without it, a 409.
+  take_email?: boolean;
 }): Promise<{ detail: string; username: string; tenant_id: string }> {
   return apiFetch("/api/invitations/link/register", {
     method: "POST",

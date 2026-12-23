@@ -23,13 +23,13 @@ import datetime as dt
 import hashlib
 import secrets
 
-from sqlalchemy import func, update
+from sqlalchemy import update
 from sqlmodel import Session, select
 
+from account_email import accounts_with_email
 from models import User, normalize_email_address
 
 TOKEN_TTL = dt.timedelta(minutes=30)
-MAX_RECIPIENTS = 3          # several local accounts may share an email
 _MAX_IDENTIFIER = 254
 
 
@@ -41,25 +41,28 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def find_users(session: Session, identifier: str | None) -> list[User]:
-    """Local users (with an email) matched by email — any case — or by
+def find_user(session: Session, identifier: str | None) -> User | None:
+    """The local user (with an email) matched by email — any case — or by
     exact username. Anything else, including a malformed email, is simply
-    nobody; the caller answers the same either way."""
+    nobody; the caller answers the same either way. An address is one
+    account's (#612); among accounts that shared it before the rule, it is
+    the one that holds it, else the oldest."""
     ident = (identifier or "").strip()[:_MAX_IDENTIFIER]
     if not ident:
-        return []
+        return None
     if "@" in ident:
         try:
-            normalized = normalize_email_address(ident)
+            address = normalize_email_address(ident)
         except ValueError:
-            return []
-        if not normalized:
-            return []
-        statement = select(User).where(func.lower(User.email) == normalized)
-    else:
-        statement = select(User).where(User.username == ident)
-    users = [u for u in session.exec(statement).all() if u.password_hash and u.email]
-    return users[:MAX_RECIPIENTS]
+            return None
+        return next(iter(accounts_with_email(session, address)), None)
+    return session.exec(
+        select(User).where(
+            User.username == ident,
+            User.password_hash.is_not(None),
+            User.email.is_not(None),
+        )
+    ).first()
 
 
 def issue(session: Session, user: User, now: dt.datetime) -> str:

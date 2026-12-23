@@ -294,6 +294,8 @@ export const UserSchema = z.object({
   // Two-factor authentication (local users). `catch` keeps an older
   // backend (no flag in the payload) parsing.
   mfa_enabled: z.boolean().catch(false),
+  // An older account holds this address (#612): this one needs another.
+  email_shared: z.boolean().catch(false),
   created_at: z.string(),
   updated_at: z.string(),
 });

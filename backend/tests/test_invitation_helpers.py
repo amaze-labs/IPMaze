@@ -51,15 +51,6 @@ def test_an_email_never_binds_the_account_that_carries_it(client):
     assert r.signup_allowed
 
 
-def test_an_email_shared_by_two_accounts_binds_nobody_either(client):
-    _user(client, "alice", "shared@example.com")
-    _user(client, "bob", "SHARED@example.com")
-    r = _resolve("shared@example.com", True)
-    assert r.invitee is None
-    assert r.email == "shared@example.com"
-    assert r.signup_allowed
-
-
 def test_unknown_email_allows_signup(client):
     r = _resolve("new@example.com", True)
     assert r.invitee is None

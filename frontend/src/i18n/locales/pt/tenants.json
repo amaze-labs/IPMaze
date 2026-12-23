@@ -167,6 +167,8 @@
     "emailLabel": "E-mail <suffix>(o endereço convidado)</suffix>",
     "submit": "Criar conta e entrar",
     "cannotRegister": "Este convite não pode mais criar uma conta — entre com a sua.",
+    "emailTaken": "Outra conta já usa este e-mail. Se ela for sua, entre com ela. Se você criar uma nova, o e-mail passa para ela e a outra conta não poderá mais recuperar a senha por e-mail.",
+    "submitTakeEmail": "Criar a conta e mover o e-mail",
     "decline": "Recusar",
     "accept": "Aceitar"
   }

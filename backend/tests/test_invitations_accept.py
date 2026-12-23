@@ -126,7 +126,7 @@ def test_unbound_link_joins_whoever_is_signed_in(user_client, make_client, monke
     sent = _capture(monkeypatch)
     t = _tenant(user_client)
     bob = _user(make_client, "bob", "shared@example.com")
-    carol = _user(make_client, "carol", "shared@example.com")
+    carol = _user(make_client, "carol", "carol@example.com")
     invite(user_client, t, "shared@example.com", "viewer")
     assert bob.get("/api/invitations").json() == []
     assert carol.get("/api/invitations").json() == []

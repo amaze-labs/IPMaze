@@ -469,3 +469,36 @@ def test_a_networks_wifi_becomes_a_set_and_back(tmp_path):
     assert (indexes(), children()) == (before, [3, 1, 1, 0])
     assert "network_wifi" not in {r[0] for r in con.execute("SELECT name FROM sqlite_master")}
     con.close()
+
+
+def test_a_shared_email_goes_to_the_oldest_account(tmp_path):
+    """#612: nobody loses the address they typed; one account holds the key."""
+    db = tmp_path / "ipmaze.db"
+    _alembic(db, "upgrade", "d4a6f2b81e73")
+    with sqlite3.connect(db) as con:
+        for name, email, password, day in (
+            ("young", "Team@example.com", "x", 3),
+            ("old", "team@example.com", "x", 2),
+            ("sso", "team@example.com", None, 1),
+            ("alone", "alone@example.com", "x", 1),
+            ("ascii", "user@xn--bcher-kva.example", "x", 2),
+            ("unicode", "user@bücher.example", "x", 1),
+            ("padded", " Pad@example.com ", "x", 1),
+            ("none", None, "x", 1),
+        ):
+            _insert(con, "user", username=name, email=email, password_hash=password,
+                    created_at=f"2026-01-0{day} 00:00:00.000000")
+    _alembic(db, "upgrade", "a7d2c5e81f36")
+    with sqlite3.connect(db) as con:
+        rows = {n: (e, k) for n, e, k in con.execute("SELECT username, email, email_key FROM user")}
+    assert rows == {
+        "young": ("Team@example.com", None),
+        "old": ("team@example.com", "team@example.com"),
+        "sso": ("team@example.com", None),
+        "alone": ("alone@example.com", "alone@example.com"),
+        "ascii": ("user@xn--bcher-kva.example", None),
+        "unicode": ("user@bücher.example", "user@xn--bcher-kva.example"),
+        "padded": (" Pad@example.com ", "pad@example.com"),
+        "none": (None, None),
+    }
+    _alembic(db, "downgrade", "d4a6f2b81e73")

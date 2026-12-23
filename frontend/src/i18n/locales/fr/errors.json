@@ -67,6 +67,7 @@
   "email_not_ascii": "L'e-mail doit être en ASCII simple : écrivez un domaine international sous sa forme xn--",
   "email_not_string": "L'e-mail doit être une chaîne de caractères",
   "email_required": "Une adresse e-mail est requise",
+  "email_taken": "Un autre compte utilise déjà cette adresse e-mail",
   "email_too_long": "L'e-mail dépasse {{max_chars}} caractères",
   "emoji_invalid": "Doit être un seul emoji",
   "emoji_too_long": "L'emoji doit faire au plus {{max_chars}} caractères",

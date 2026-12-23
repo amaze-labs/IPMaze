@@ -25,6 +25,13 @@ other choice being to sign out. The prompt is the web app's: API tokens of
 such an account keep working. The address is not verified, and recovery still
 needs the server to be able to send email.
 
+An email belongs to one local account, whatever its case: sign-up and the
+profile refuse an address another account has. Accounts that shared one before
+this rule all keep signing in, but only the oldest holds the address: a
+recovery by email goes to that one, the others recover by username and, with
+`EMAIL_REQUIRED=true`, are asked for a different address. Single sign-on
+accounts are not concerned, their provider owns the address.
+
 A username is unique regardless of case: with `alice` registered, `Alice`
 is taken. Spaces around it are dropped, at sign-in too, and it can't contain
 `@` (the invitation and password-reset forms read a name with one as an
@@ -268,9 +275,11 @@ An invitation to a name nobody has just sits there and expires. An admin can
 replaces the old one with a fresh 7 days and a new email.
 
 An invitation to an email address with no account lets that person create one
-and join from the link, even with `REGISTRATION_ENABLED=false`. The link
-creates an account only for an address that had no account when it was sent
-and has none now; the email field is fixed to that address.
+and join from the link, even with `REGISTRATION_ENABLED=false`; the email
+field is fixed to that address. If another account already has the address,
+the page says so first: sign in with that account, or confirm and the address
+moves to the new one. The other account keeps working without an email, and
+can no longer recover its password by email until it has a new one.
 
 With SSO (`AUTH_MODE=oidc`), only people who already have an account can be
 invited: an email with no account gets nothing, and the link never creates

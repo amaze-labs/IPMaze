@@ -8,6 +8,8 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlmodel import Session, delete, select
 
 import invitations
+import password_reset
+from account_email import accounts_with_email
 from api_errors import api_error
 from audit import record_audit, request_fields
 from dependencies import (
@@ -221,7 +223,9 @@ def register_link(
     session: Session = Depends(get_session),
 ) -> dict:
     """Public: create the account an invitation was sent to and join. Works
-    with REGISTRATION_ENABLED=false: the link is the invitation."""
+    with REGISTRATION_ENABLED=false: the link is the invitation. An address
+    another account already has is a 409, unless `take_email`: the link proves
+    the mailbox, so the address then moves to the new account."""
     ip = rate_key(request)
     enforce(invitation_token_limiter, f"invite-link:ip:{ip}")
     enforce(register_limiter, f"register:ip:{ip}")
@@ -233,6 +237,26 @@ def register_link(
     assert_password_compliant(payload.password)
     if username_taken(session, payload.username):
         raise api_error("username_exists")
+    # #612: an address is one account's. Whoever holds the link reads the
+    # mailbox, so an account that merely typed the address can't keep them out
+    # (#410) — but it may be their own, so it is said before it loses it.
+    holders = accounts_with_email(session, inv.email)
+    if holders and not payload.take_email:
+        raise api_error("email_taken")
+    for holder in holders:
+        holder.email = holder.email_key = None
+        password_reset.clear(holder)
+        session.add(holder)
+        # Not the holder's doing: like a decline, it is whoever has the link.
+        record_audit(
+            session, category="security", action="user.email.change",
+            actor_label="link holder", target_type="user",
+            target_id=str(holder.id), target_label=holder.username,
+            metadata={"moved_by": "invitation"}, **request_fields(request),
+        )
+    # Before the insert: the unit of work writes new rows first, and the
+    # address must be free by then.
+    session.flush()
     user = User(
         username=payload.username,
         password_hash=get_password_hash(payload.password),

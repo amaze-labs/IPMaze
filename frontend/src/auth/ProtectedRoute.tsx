@@ -18,10 +18,13 @@ export function ProtectedRoute({ children }: { children?: ReactNode }) {
     if (back) navigate(back, { replace: true });
   }, [isLoading, user, navigate]);
 
+  // No address of its own: none, or one an older account holds (#612).
+  const needsEmail = !!user && (!user.email || user.email_shared);
+
   // Whether an account without an email may open the app is the server's
   // answer (#585): wait for it rather than load the app and take it back. A
   // config that can't be read (offline) doesn't lock anyone out.
-  if (isLoading || (user && !user.email && !config && !configFailed)) {
+  if (isLoading || (needsEmail && !config && !configFailed)) {
     return (
       <div className="min-h-dvh flex items-center justify-center bg-background">
         <Spinner color="accent" size="lg" />
@@ -32,7 +35,7 @@ export function ProtectedRoute({ children }: { children?: ReactNode }) {
   if (!user) return <Navigate to="/login" replace />;
 
   // The web app's gate only: API tokens work without an email.
-  if (config?.email_required && !user.email) return <RequireEmail key={user.id} />;
+  if (config?.email_required && needsEmail) return <RequireEmail key={user.id} />;
 
   return <>{children ?? <Outlet />}</>;
 }

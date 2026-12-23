@@ -408,6 +408,9 @@ function SignUpForm({
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Another account has the invited address (#612): said once, then the same
+  // button moves it to the new account.
+  const [emailTaken, setEmailTaken] = useState(false);
 
   const policy = usePasswordPolicy(password);
 
@@ -418,6 +421,7 @@ function SignUpForm({
         username,
         password,
         full_name: fullName.trim() || undefined,
+        take_email: emailTaken || undefined,
       }),
     // Drawn above the submit button, like the register page.
     meta: { errorToast: false },
@@ -430,7 +434,9 @@ function SignUpForm({
       navigate("/", { replace: true });
     },
     onError: (err) => {
-      if (err instanceof ApiError && err.status === 400) {
+      if (err instanceof ApiError && err.code === "email_taken") {
+        setEmailTaken(true);
+      } else if (err instanceof ApiError && err.status === 400) {
         const inner = (err.detail as { detail?: unknown } | undefined)?.detail;
         if (
           inner &&
@@ -533,6 +539,11 @@ function SignUpForm({
           policy={policy}
         />
 
+        {emailTaken && (
+          <div role="alert" className={errorBox}>
+            {t("invitePage.emailTaken")}
+          </div>
+        )}
         {error && <div className={errorBox}>{error}</div>}
 
         <Button
@@ -545,7 +556,7 @@ function SignUpForm({
           isDisabled={!policy.satisfied}
           endContent={!register.isPending && <ArrowRight size={16} />}
         >
-          {t("invitePage.submit")}
+          {emailTaken ? t("invitePage.submitTakeEmail") : t("invitePage.submit")}
         </Button>
 
         <Expires invitation={invitation} />

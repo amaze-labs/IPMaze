@@ -5,7 +5,10 @@ from __future__ import annotations
 import re
 
 import pytest
+from sqlmodel import Session, select
 
+from dependencies import engine
+from models import AuditEvent
 from tests.conftest import PASSWORD, invite, login
 
 LINK = "/api/invitations/link"
@@ -120,8 +123,19 @@ def test_a_squatter_on_the_address_cant_keep_its_owner_out(
     login(mallory, "mallory")
     assert mallory.get("/api/invitations").json() == []
     token = _token(sent)
+    # #612: said first, since the account may be the invitee's own.
     r = _signup(make_client(), token)
+    assert r.status_code == 409 and r.json()["code"] == "email_taken", r.text
+    assert mallory.get("/api/users/me").json()["email"] == "new@example.com"
+    nina = make_client()
+    r = _signup(nina, token, take_email=True)
     assert r.status_code == 200, r.text
+    assert nina.get("/api/users/me").json()["email"] == "new@example.com"
+    assert mallory.get("/api/users/me").json()["email"] is None
+    with Session(engine) as s:
+        moved = s.exec(select(AuditEvent).where(AuditEvent.action == "user.email.change")).one()
+    # Not signed as the account that lost it.
+    assert (moved.actor_user_id, moved.actor_label, moved.target_label) == (None, "link holder", "mallory")
     assert _members(user_client, t)["nina"] == "viewer"
     assert "mallory" not in _members(user_client, t)
 
