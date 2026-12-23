@@ -215,9 +215,13 @@ function buildPayload(values: FormValues): HostCreate {
   };
 }
 
+// A counter, not crypto.randomUUID(): browsers expose that one only over HTTPS
+// or on localhost, and the app is also used over plain http on a LAN.
+let lastTmpId = 0;
+
 function blankStaged(): StagedIface {
   return {
-    tmpId: crypto.randomUUID(),
+    tmpId: `staged-${++lastTmpId}`,
     name: "",
     ip: null,
     mac: null,
