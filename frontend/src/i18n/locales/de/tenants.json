@@ -167,6 +167,8 @@
     "emailLabel": "E-Mail <suffix>(die eingeladene Adresse)</suffix>",
     "submit": "Konto erstellen und beitreten",
     "cannotRegister": "Diese Einladung kann kein Konto mehr erstellen – melde dich stattdessen an.",
+    "emailTaken": "Ein anderes Konto verwendet diese E-Mail bereits. Wenn es deins ist, melde dich damit an. Wenn du ein neues erstellst, geht die E-Mail darauf über und das andere Konto kann sein Passwort nicht mehr per E-Mail zurücksetzen.",
+    "submitTakeEmail": "Konto erstellen und E-Mail übernehmen",
     "decline": "Ablehnen",
     "accept": "Annehmen"
   }

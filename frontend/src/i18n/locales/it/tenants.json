@@ -167,6 +167,8 @@
     "emailLabel": "Email <suffix>(l'indirizzo invitato)</suffix>",
     "submit": "Crea l'account e unisciti",
     "cannotRegister": "Questo invito non può più creare un account: accedi.",
+    "emailTaken": "Un altro account usa già questa email. Se è tuo, accedi con quello. Se ne crei uno nuovo, l'email passa a quello e l'altro account non potrà più recuperare la password via email.",
+    "submitTakeEmail": "Crea l'account e sposta l'email",
     "decline": "Rifiuta",
     "accept": "Accetta"
   }

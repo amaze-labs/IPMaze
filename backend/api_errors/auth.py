@@ -8,6 +8,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "registration_disabled": (403, "Registration is disabled."),
     "username_exists": (400, "Username already exists"),
     "email_required": (422, "An email address is required"),
+    "email_taken": (409, "Another account already uses this email address"),
     "password_login_disabled": (403, "Password login is disabled (use Sign in with SSO)"),
     "login_failed": (401, "User not found or incorrect password"),
     "not_your_account": (403, "Forbidden"),

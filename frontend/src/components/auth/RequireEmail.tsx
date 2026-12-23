@@ -15,8 +15,9 @@ import { Button } from "@/components/ui/Button";
 import { TextInput, fieldLabel } from "@/components/ui/fields";
 import { usePageTitle } from "@/lib/pageTitle";
 
-/** Shown in place of the app to an account with no email when the server
- *  requires one (#585). Saving it opens the page the user was going to. */
+/** Shown in place of the app to an account with no email of its own when the
+ *  server requires one (#585): none, or one an older account holds (#612).
+ *  Saving it opens the page the user was going to. */
 export function RequireEmail() {
   const { t } = useTranslation("auth");
   usePageTitle(t("requireEmail.pageTitle"));
@@ -41,7 +42,8 @@ export function RequireEmail() {
       if (err instanceof ApiError && err.status === 422) {
         setError(err.code === "email_required" ? err.message : t("register.invalidEmail"));
       } else {
-        // A wrong password (403) and the rate limit (429) say so themselves.
+        // A wrong password (403), an address another account has (409) and
+        // the rate limit (429) say so themselves.
         setError(err instanceof Error ? err.message : t("requireEmail.failed"));
       }
     } finally {
@@ -50,7 +52,13 @@ export function RequireEmail() {
   }
 
   return (
-    <AuthShell title={t("requireEmail.title")} subtitle={t("requireEmail.subtitle")}>
+    <AuthShell
+      title={t("requireEmail.title")}
+      subtitle={
+        user?.email_shared
+          ? t("requireEmail.sharedSubtitle", { email: user.email })
+          : t("requireEmail.subtitle")
+      }>
       <form onSubmit={onSubmit} className={authCard}>
         <div className="space-y-5">
           <div>

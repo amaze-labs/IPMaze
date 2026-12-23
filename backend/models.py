@@ -11,6 +11,7 @@ import unicodedata
 from collections import Counter
 
 import email_validator as _email_validator
+import idna  # a hard dependency of email-validator
 
 from sqlalchemy import Column, Index, JSON, UniqueConstraint, event, text
 from sqlalchemy.orm import Session as _SASession
@@ -619,6 +620,19 @@ def username_key(name: str) -> str:
     return unicodedata.normalize("NFKC", name).casefold()
 
 
+def email_key(email: str) -> str:
+    """What makes two addresses the same one: the case never counts, and an
+    international domain is the same in Unicode (rows from before #434) and
+    in its `xn--` form, which is the one kept here."""
+    local, at, domain = email.strip().lower().rpartition("@")
+    if not domain.isascii():
+        try:
+            domain = idna.encode(domain, uts46=True).decode()
+        except idna.IDNAError:
+            pass  # a row from before the validation: compared as it is
+    return f"{local}{at}{domain}"
+
+
 def check_username(name: str) -> str:
     """A username someone types: trimmed, not blank, no `@` (an identifier
     with one is read as an email by the invitation and reset forms, so the
@@ -669,6 +683,12 @@ class User(UserBase, table=True):
     # when the rule arrived: it keeps its name and still signs in, and
     # `usernames.username_taken` still counts it.
     username_key: Optional[str] = Field(default=None, unique=True, index=True)
+    # `email_key(email)` of a LOCAL account, unique (#612): an address is one
+    # account's. Written by the mapper events below, and by
+    # `account_email.claim_own_email`. NULL without an email, on an SSO
+    # account, and on a local one that already shared its address with an
+    # older account when the rule arrived (`account_email.email_shared`).
+    email_key: Optional[str] = Field(default=None, unique=True, index=True)
     # The PERSONAL scope's Wi-Fi vault (#351), like `Tenant.wifi_vault`.
     # Never in `UserRead`: `GET /api/wifi-vault` is the one way to read it.
     wifi_vault: Optional[dict] = Field(
@@ -751,6 +771,9 @@ class UserRead(UserBase):
     personal_workspace_empty: bool = True
     mfa_enabled: bool = False
     language: Optional[str] = None
+    # An older account holds this address (#612): recovery by email goes to
+    # that one, and with EMAIL_REQUIRED the web app asks for another.
+    email_shared: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -767,6 +790,23 @@ def _username_key_on_rename(_mapper, _conn, user: "User") -> None:
     from sqlalchemy import inspect as _inspect
     if _inspect(user).attrs.username.history.has_changes():
         user.username_key = username_key(user.username)
+
+
+def _email_key_of(user: "User") -> Optional[str]:
+    return email_key(user.email) if user.email and user.password_hash else None
+
+
+@event.listens_for(User, "before_insert")
+def _email_key_on_insert(_mapper, _conn, user: "User") -> None:
+    user.email_key = _email_key_of(user)
+
+
+@event.listens_for(User, "before_update")
+def _email_key_on_change(_mapper, _conn, user: "User") -> None:
+    # Only when the address changes, like the username's key above.
+    from sqlalchemy import inspect as _inspect
+    if _inspect(user).attrs.email.history.has_changes():
+        user.email_key = _email_key_of(user)
 
 
 class UserUpdate(RefusesNull, SQLModel):
@@ -969,6 +1009,9 @@ class InvitationRegister(BaseModel):
     username: Username = Field(min_length=1, max_length=USERNAME_MAX)
     password: str = Field(min_length=1, max_length=PASSWORD_MAX)
     full_name: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    # Another account has the invited address (#612): move it to the new one.
+    # The link proves the mailbox; without this the answer is a 409.
+    take_email: bool = False
 
 
 class MemberRoleUpdate(BaseModel):

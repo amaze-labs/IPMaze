@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from api_errors import ApiError, api_error
+from account_email import claim_own_email, email_shared, email_taken
 from usernames import username_taken
 from models import (
     check_username,
@@ -146,6 +147,7 @@ def _to_user_read(session: Session, user: User) -> UserRead:
         personal_workspace_empty=personal_empty,
         mfa_enabled=user.mfa_enabled,
         language=user.language,
+        email_shared=email_shared(user),
         created_at=user.created_at,
         updated_at=user.updated_at,
     )
@@ -246,6 +248,8 @@ def register(
     assert_password_compliant(request.password)
     if username_taken(session, request.username):
         raise api_error("username_exists")
+    if request.email and email_taken(session, request.email):
+        raise api_error("email_taken")
 
     user = User(
         username=request.username,
@@ -446,6 +450,20 @@ def update_user(
         raise api_error("email_required")
     if "email" in update_data and update_data["email"] != user_db.email:
         _require_current_password(user_db, current_password, "current_password_required_email")
+        if (
+            user_db.password_hash
+            and update_data["email"]
+            and email_taken(session, update_data["email"], except_user_id=user_db.id)
+        ):
+            raise api_error("email_taken")
+    elif update_data.get("email") and current_password is not None and email_shared(user_db):
+        # #612: the address it shares, confirmed with the password — its own
+        # once the older account has moved on. Without the password it is a
+        # profile save resending what is there, and changes nothing.
+        require_browser_session(http_request, "account_identity_browser_only")
+        _require_current_password(user_db, current_password, "current_password_required_email")
+        if not claim_own_email(session, user_db):
+            raise api_error("email_taken")
 
     # Default workspace: None clears it (Personal); a non-null id must name a
     # tenant the caller currently belongs to. We check membership rather than

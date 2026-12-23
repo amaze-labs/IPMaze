@@ -57,6 +57,7 @@ from models import (
     USERNAME_FORBIDDEN_CATEGORIES,
     normalize_email_address,
 )
+from account_email import email_taken
 from usernames import username_taken
 
 log = get_logger("auth_oidc")
@@ -284,6 +285,11 @@ def _sync_oidc_profile(
     email: Optional[str],
 ) -> None:
     assert auth_config.oidc is not None
+
+    # An account linked before #410 still has a password, so its address is
+    # held to the local accounts' rule (#612): keep the one it has.
+    if email and user.password_hash and email_taken(session, email, except_user_id=user.id):
+        email = None
 
     if auth_config.oidc.profile_editing_enabled:
         if full_name and not user.full_name:

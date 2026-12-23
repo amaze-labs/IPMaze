@@ -167,6 +167,8 @@
     "emailLabel": "Correo electrónico <suffix>(la dirección invitada)</suffix>",
     "submit": "Crear cuenta y unirme",
     "cannotRegister": "Esta invitación ya no puede crear una cuenta; inicia sesión.",
+    "emailTaken": "Otra cuenta ya usa este correo. Si es tuya, inicia sesión con ella. Si creas una nueva, el correo pasa a ella y la otra cuenta ya no podrá recuperar su contraseña por correo.",
+    "submitTakeEmail": "Crear la cuenta y mover el correo",
     "decline": "Rechazar",
     "accept": "Aceptar"
   }

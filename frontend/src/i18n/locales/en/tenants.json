@@ -167,6 +167,8 @@
     "emailLabel": "Email <suffix>(the invited address)</suffix>",
     "submit": "Create account and join",
     "cannotRegister": "This invitation can't create an account any more — sign in instead.",
+    "emailTaken": "Another account already uses this email. If it is yours, sign in with it instead. If you create a new one, the email moves to it and the other account can no longer recover its password by email.",
+    "submitTakeEmail": "Create the account and move the email",
     "decline": "Decline",
     "accept": "Accept"
   }

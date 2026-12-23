@@ -65,21 +65,17 @@ def request_password_reset(
     _require_enabled()
     enforce(password_reset_request_limiter, f"pwreset:ip:{rate_key(http_request)}")
     now = dt.datetime.now(dt.timezone.utc)
-    users = pr.find_users(session, body.identifier)
-    base = mailer.public_base_url()
-    for user in users:
-        # Over the reset mail budget for this address (#458): nothing is
-        # issued, so the link already sent stays the valid one — someone
-        # asking on another's behalf can't leave them with a dead link.
-        if not rate_limit.mail_allowed("reset", user.email):
-            log.warning("Password reset not sent: over the mail limit")
-            pr.hash_token(pr.new_token())   # same work as the sent path
-            continue
+    user = pr.find_user(session, body.identifier)
+    # Over the reset mail budget for this address (#458): nothing is
+    # issued, so the link already sent stays the valid one — someone
+    # asking on another's behalf can't leave them with a dead link.
+    allowed = user is not None and rate_limit.mail_allowed("reset", user.email)
+    if allowed:
         token = pr.issue(session, user, now)
         # After the response — the caller can't time the SMTP round-trip.
         background.add_task(
             mailer.send, user.email, "Reset your IPMaze password",
-            pr.email_text(user.username, pr.reset_link(base, token)),
+            pr.email_text(user.username, pr.reset_link(mailer.public_base_url(), token)),
         )
         record_account_event(
             http_request, session,
@@ -87,10 +83,12 @@ def request_password_reset(
             actor_user_id=user.id, actor_label=user.username,
             metadata={"ip": client_ip(http_request)},
         )
-    if not users:
-        pr.hash_token(pr.new_token())   # same work as the matched path
+    else:
+        if user is not None:
+            log.warning("Password reset not sent: over the mail limit")
+        pr.hash_token(pr.new_token())   # same work as the sent path
     session.commit()
-    log.info("Password reset requested: %d recipient(s)", len(users))
+    log.info("Password reset requested: %d recipient(s)", int(user is not None))
     return {"detail": _GENERIC_ANSWER}
 
 
