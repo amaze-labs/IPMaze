@@ -506,13 +506,41 @@ def test_a_shared_email_goes_to_the_oldest_account(tmp_path):
         "none": (None, None),
     }
     _alembic(db, "downgrade", "d4a6f2b81e73")
+def test_a_poe_port_keeps_poe_with_no_standard(tmp_path):
+    """#583: what a port supplies was a yes / no; the yes stays, its standard
+    not recorded, and going back loses only the standard."""
+    db = tmp_path / "poe.db"
+    _alembic(db, "upgrade", "684b393df751")
+    con = sqlite3.connect(db)
+    user, site, sw = (uuid.uuid4().hex for _ in range(3))
+    _insert(con, "user", id=user, username="migration-probe")
+    _insert(con, "site", id=site, name="A", user_id=user)
+    _insert(con, "network_appliance", id=sw, site_id=site, user_id=user, name="sw-probe", kind="switch")
+    _insert(con, "appliance_port", appliance_id=sw, number=1, poe=1)
+    _insert(con, "appliance_port", appliance_id=sw, number=2, poe=0)
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "1299909385ef")
+    con = sqlite3.connect(db)
+    rows = con.execute("SELECT number, poe, poe_standard FROM appliance_port ORDER BY number").fetchall()
+    con.execute("UPDATE appliance_port SET poe_standard = 'at' WHERE number = 1")
+    con.commit()
+    con.close()
+    assert rows == [(1, 1, None), (2, 0, None)]
+
+    _alembic(db, "downgrade", "684b393df751")
+    con = sqlite3.connect(db)
+    rows = con.execute("SELECT number, poe FROM appliance_port ORDER BY number").fetchall()
+    con.close()
+    assert rows == [(1, 1), (2, 0)]
 
 
 def test_an_internet_line_on_an_interface_and_back(tmp_path):
     """#597: a port's line survives both ways; a line has exactly one of the
     port and the interface; the downgrade drops only the interface's."""
     db = tmp_path / "uplink-interface.db"
-    _alembic(db, "upgrade", "684b393df751")
+    _alembic(db, "upgrade", "1299909385ef")
     con = sqlite3.connect(db)
     user, site, gw, port, host, nic, line, vm_line = (uuid.uuid4().hex for _ in range(8))
     _insert(con, "user", id=user, username="uplink-probe")
@@ -536,7 +564,7 @@ def test_an_internet_line_on_an_interface_and_back(tmp_path):
     con.rollback()
     con.close()
 
-    _alembic(db, "downgrade", "684b393df751")
+    _alembic(db, "downgrade", "1299909385ef")
     con = sqlite3.connect(db)
     assert con.execute("SELECT id, port_id, carrier FROM uplink").fetchall() == [(line, port, "ISP One")]
     assert "interface_id" not in {c[1] for c in con.execute("PRAGMA table_info(uplink)")}

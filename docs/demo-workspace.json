@@ -2620,7 +2620,8 @@
       "bridged_to_ref": null,
       "position": 2,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_1",
@@ -2634,7 +2635,8 @@
       "bridged_to_ref": "if_0",
       "position": 0,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_2",
@@ -2648,7 +2650,8 @@
       "bridged_to_ref": null,
       "position": 4,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_3",
@@ -2662,7 +2665,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_4",
@@ -2676,7 +2680,8 @@
       "bridged_to_ref": "if_3",
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_5",
@@ -2690,7 +2695,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_6",
@@ -2704,7 +2710,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_7",
@@ -2718,7 +2725,8 @@
       "bridged_to_ref": "if_6",
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_8",
@@ -2732,7 +2740,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_9",
@@ -2746,7 +2755,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_10",
@@ -2760,7 +2770,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_11",
@@ -2774,7 +2785,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_12",
@@ -2788,7 +2800,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_13",
@@ -2802,7 +2815,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_14",
@@ -2816,7 +2830,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_15",
@@ -2830,7 +2845,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_16",
@@ -2844,7 +2860,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_17",
@@ -2858,7 +2875,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_18",
@@ -2872,7 +2890,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_19",
@@ -2886,7 +2905,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_20",
@@ -2900,7 +2920,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": "at"
     },
     {
       "_ref": "if_21",
@@ -2914,7 +2935,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": "af"
     },
     {
       "_ref": "if_22",
@@ -2928,7 +2950,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_23",
@@ -2942,7 +2965,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_0",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_24",
@@ -2956,7 +2980,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_0",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_25",
@@ -2970,7 +2995,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_0",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_26",
@@ -2984,7 +3010,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_0",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_27",
@@ -2998,7 +3025,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_1",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_28",
@@ -3012,7 +3040,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_1",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_29",
@@ -3026,7 +3055,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_30",
@@ -3040,7 +3070,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_31",
@@ -3054,7 +3085,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_32",
@@ -3068,7 +3100,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_33",
@@ -3082,7 +3115,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_34",
@@ -3096,7 +3130,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_35",
@@ -3110,7 +3145,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_36",
@@ -3124,7 +3160,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_37",
@@ -3138,7 +3175,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_38",
@@ -3152,7 +3190,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_39",
@@ -3166,7 +3205,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_40",
@@ -3180,7 +3220,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_41",
@@ -3194,7 +3235,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_42",
@@ -3208,7 +3250,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_43",
@@ -3222,7 +3265,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_44",
@@ -3236,7 +3280,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_45",
@@ -3250,7 +3295,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_46",
@@ -3264,7 +3310,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_47",
@@ -3278,7 +3325,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_48",
@@ -3292,7 +3340,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_49",
@@ -3306,7 +3355,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_50",
@@ -3320,7 +3370,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_51",
@@ -3334,7 +3385,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_52",
@@ -3348,7 +3400,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_53",
@@ -3362,7 +3415,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_54",
@@ -3376,7 +3430,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_55",
@@ -3390,7 +3445,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_56",
@@ -3404,7 +3460,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_57",
@@ -3418,7 +3475,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_58",
@@ -3432,7 +3490,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_59",
@@ -3446,7 +3505,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_60",
@@ -3460,7 +3520,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_61",
@@ -3474,7 +3535,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_62",
@@ -3488,7 +3550,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_63",
@@ -3502,7 +3565,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_64",
@@ -3516,7 +3580,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_65",
@@ -3530,7 +3595,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_66",
@@ -3544,7 +3610,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_67",
@@ -3558,7 +3625,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_68",
@@ -3572,7 +3640,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_69",
@@ -3586,7 +3655,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_70",
@@ -3600,7 +3670,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_71",
@@ -3614,7 +3685,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_72",
@@ -3628,7 +3700,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_73",
@@ -3642,7 +3715,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_74",
@@ -3656,7 +3730,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_75",
@@ -3670,7 +3745,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_76",
@@ -3684,7 +3760,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_77",
@@ -3698,7 +3775,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_78",
@@ -3712,7 +3790,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_79",
@@ -3726,7 +3805,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_80",
@@ -3740,7 +3820,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_81",
@@ -3754,7 +3835,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_82",
@@ -3768,7 +3850,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_83",
@@ -3782,7 +3865,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_84",
@@ -3796,7 +3880,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_85",
@@ -3810,7 +3895,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_86",
@@ -3824,7 +3910,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_87",
@@ -3838,7 +3925,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_88",
@@ -3852,7 +3940,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_89",
@@ -3866,7 +3955,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_90",
@@ -3880,7 +3970,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_91",
@@ -3894,7 +3985,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_92",
@@ -3908,7 +4000,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_93",
@@ -3922,7 +4015,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_94",
@@ -3936,7 +4030,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_95",
@@ -3950,7 +4045,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_96",
@@ -3964,7 +4060,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": "af"
     },
     {
       "_ref": "if_97",
@@ -3978,7 +4075,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": "af"
     },
     {
       "_ref": "if_98",
@@ -3992,7 +4090,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": "af"
     },
     {
       "_ref": "if_99",
@@ -4006,7 +4105,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": "af"
     },
     {
       "_ref": "if_100",
@@ -4020,7 +4120,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": "af"
     },
     {
       "_ref": "if_101",
@@ -4034,7 +4135,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": "af"
     },
     {
       "_ref": "if_102",
@@ -4051,7 +4153,8 @@
       "wifi_ap_refs": [
         "ap_2",
         "ap_3"
-      ]
+      ],
+      "poe_needed": null
     },
     {
       "_ref": "if_103",
@@ -4065,7 +4168,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_1",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_104",
@@ -4079,7 +4183,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_1",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_105",
@@ -4093,7 +4198,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_1",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_106",
@@ -4107,7 +4213,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_1",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_107",
@@ -4121,7 +4228,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_1",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_108",
@@ -4135,7 +4243,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_1",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_109",
@@ -4149,7 +4258,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_1",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_110",
@@ -4163,7 +4273,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_1",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_111",
@@ -4177,7 +4288,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_1",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_112",
@@ -4191,7 +4303,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_1",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_113",
@@ -4205,7 +4318,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_1",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_114",
@@ -4219,7 +4333,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_0",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_115",
@@ -4233,7 +4348,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_0",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_116",
@@ -4247,7 +4363,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_0",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_117",
@@ -4261,7 +4378,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_0",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_118",
@@ -4275,7 +4393,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_0",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_119",
@@ -4289,7 +4408,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_0",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_120",
@@ -4303,7 +4423,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_2",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_121",
@@ -4317,7 +4438,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_2",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_122",
@@ -4331,7 +4453,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_2",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_123",
@@ -4345,7 +4468,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_2",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_124",
@@ -4359,7 +4483,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_2",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_125",
@@ -4373,7 +4498,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_2",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_126",
@@ -4387,7 +4513,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_2",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_127",
@@ -4401,7 +4528,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_2",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_128",
@@ -4415,7 +4543,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_2",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_129",
@@ -4429,7 +4558,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_2",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_130",
@@ -4443,7 +4573,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_2",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_131",
@@ -4457,7 +4588,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_2",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_132",
@@ -4471,7 +4603,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_2",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_133",
@@ -4485,7 +4618,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_2",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_134",
@@ -4499,7 +4633,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_2",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_135",
@@ -4513,7 +4648,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_2",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_136",
@@ -4527,7 +4663,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": "w_2",
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_137",
@@ -4541,7 +4678,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_138",
@@ -4555,7 +4693,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_139",
@@ -4569,7 +4708,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_140",
@@ -4583,7 +4723,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_141",
@@ -4597,7 +4738,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_142",
@@ -4611,7 +4753,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_143",
@@ -4625,7 +4768,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_144",
@@ -4639,7 +4783,8 @@
       "bridged_to_ref": null,
       "position": 3,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_145",
@@ -4653,7 +4798,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_146",
@@ -4667,7 +4813,8 @@
       "bridged_to_ref": null,
       "position": 1,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_147",
@@ -4683,7 +4830,8 @@
       "wifi_ref": "w_1",
       "wifi_ap_refs": [
         "ap_3"
-      ]
+      ],
+      "poe_needed": null
     },
     {
       "_ref": "if_148",
@@ -4697,7 +4845,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_149",
@@ -4711,7 +4860,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_150",
@@ -4725,7 +4875,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_151",
@@ -4739,7 +4890,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_152",
@@ -4753,7 +4905,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_153",
@@ -4767,7 +4920,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_154",
@@ -4781,7 +4935,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_155",
@@ -4795,7 +4950,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_156",
@@ -4809,7 +4965,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_157",
@@ -4823,7 +4980,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_158",
@@ -4837,7 +4995,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_159",
@@ -4851,7 +5010,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_160",
@@ -4865,7 +5025,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_161",
@@ -4879,7 +5040,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_162",
@@ -4893,7 +5055,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_163",
@@ -4907,7 +5070,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_164",
@@ -4921,7 +5085,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_165",
@@ -4935,7 +5100,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_166",
@@ -4949,7 +5115,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     },
     {
       "_ref": "if_167",
@@ -4963,7 +5130,8 @@
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
-      "wifi_ap_refs": []
+      "wifi_ap_refs": [],
+      "poe_needed": null
     }
   ],
   "vips": [
@@ -5345,7 +5513,8 @@
             "holes": []
           }
         ]
-      }
+      },
+      "poe_needed": null
     },
     {
       "_ref": "ap_1",
@@ -5382,7 +5551,8 @@
             "holes": []
           }
         ]
-      }
+      },
+      "poe_needed": null
     },
     {
       "_ref": "ap_2",
@@ -5401,7 +5571,8 @@
       ],
       "external_source": null,
       "external_id": null,
-      "panel_layout": null
+      "panel_layout": null,
+      "poe_needed": "at"
     },
     {
       "_ref": "ap_3",
@@ -5432,7 +5603,8 @@
             "holes": []
           }
         ]
-      }
+      },
+      "poe_needed": "unknown"
     },
     {
       "_ref": "ap_4",
@@ -5469,7 +5641,8 @@
             "holes": []
           }
         ]
-      }
+      },
+      "poe_needed": null
     },
     {
       "_ref": "ap_5",
@@ -5497,7 +5670,8 @@
             "holes": []
           }
         ]
-      }
+      },
+      "poe_needed": null
     },
     {
       "_ref": "ap_6",
@@ -5517,7 +5691,8 @@
       ],
       "external_source": null,
       "external_id": null,
-      "panel_layout": null
+      "panel_layout": null,
+      "poe_needed": "at"
     },
     {
       "_ref": "ap_7",
@@ -5574,7 +5749,8 @@
             "holes": []
           }
         ]
-      }
+      },
+      "poe_needed": null
     },
     {
       "_ref": "ap_8",
@@ -5611,7 +5787,8 @@
             "holes": []
           }
         ]
-      }
+      },
+      "poe_needed": null
     },
     {
       "_ref": "ap_9",
@@ -5675,7 +5852,8 @@
             "holes": []
           }
         ]
-      }
+      },
+      "poe_needed": null
     },
     {
       "_ref": "ap_10",
@@ -5695,7 +5873,8 @@
       ],
       "external_source": "omada",
       "external_id": "02:00:5e:20:00:04",
-      "panel_layout": null
+      "panel_layout": null,
+      "poe_needed": "at"
     },
     {
       "_ref": "ap_11",
@@ -5711,7 +5890,8 @@
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
-      "panel_layout": null
+      "panel_layout": null,
+      "poe_needed": null
     }
   ],
   "appliance_ports": [
@@ -5724,7 +5904,8 @@
       "speed": "2.5G",
       "media": "RJ45",
       "poe": false,
-      "role": "wan"
+      "role": "wan",
+      "poe_standard": null
     },
     {
       "_ref": "port_1",
@@ -5735,7 +5916,8 @@
       "speed": "2.5G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_2",
@@ -5746,7 +5928,8 @@
       "speed": "2.5G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_3",
@@ -5756,8 +5939,9 @@
       "label": null,
       "speed": "2.5G",
       "media": "RJ45",
-      "poe": false,
-      "role": "access"
+      "poe": true,
+      "role": "access",
+      "poe_standard": "passive"
     },
     {
       "_ref": "port_4",
@@ -5768,7 +5952,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_5",
@@ -5779,7 +5964,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_6",
@@ -5790,7 +5976,8 @@
       "speed": null,
       "media": "LTE",
       "poe": false,
-      "role": "wan"
+      "role": "wan",
+      "poe_standard": null
     },
     {
       "_ref": "port_7",
@@ -5801,7 +5988,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "wan"
+      "role": "wan",
+      "poe_standard": null
     },
     {
       "_ref": "port_8",
@@ -5812,7 +6000,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "af"
     },
     {
       "_ref": "port_9",
@@ -5823,7 +6012,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "af"
     },
     {
       "_ref": "port_10",
@@ -5834,7 +6024,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "af"
     },
     {
       "_ref": "port_11",
@@ -5845,7 +6036,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "af"
     },
     {
       "_ref": "port_12",
@@ -5856,7 +6048,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "af"
     },
     {
       "_ref": "port_13",
@@ -5867,7 +6060,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "af"
     },
     {
       "_ref": "port_14",
@@ -5878,7 +6072,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "af"
     },
     {
       "_ref": "port_15",
@@ -5889,7 +6084,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "af"
     },
     {
       "_ref": "port_16",
@@ -5900,7 +6096,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "at"
     },
     {
       "_ref": "port_17",
@@ -5911,7 +6108,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "at"
     },
     {
       "_ref": "port_18",
@@ -5922,7 +6120,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "at"
     },
     {
       "_ref": "port_19",
@@ -5933,7 +6132,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "at"
     },
     {
       "_ref": "port_20",
@@ -5944,7 +6144,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "at"
     },
     {
       "_ref": "port_21",
@@ -5955,7 +6156,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "at"
     },
     {
       "_ref": "port_22",
@@ -5966,7 +6168,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "at"
     },
     {
       "_ref": "port_23",
@@ -5977,7 +6180,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "at"
     },
     {
       "_ref": "port_24",
@@ -5988,7 +6192,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "at"
     },
     {
       "_ref": "port_25",
@@ -5999,7 +6204,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "at"
     },
     {
       "_ref": "port_26",
@@ -6010,7 +6216,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "at"
     },
     {
       "_ref": "port_27",
@@ -6021,7 +6228,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "at"
     },
     {
       "_ref": "port_28",
@@ -6032,7 +6240,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "bt4"
     },
     {
       "_ref": "port_29",
@@ -6043,7 +6252,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "bt4"
     },
     {
       "_ref": "port_30",
@@ -6054,7 +6264,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "bt3"
     },
     {
       "_ref": "port_31",
@@ -6065,7 +6276,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "bt3"
     },
     {
       "_ref": "port_32",
@@ -6076,7 +6288,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "uplink"
+      "role": "uplink",
+      "poe_standard": null
     },
     {
       "_ref": "port_33",
@@ -6087,7 +6300,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_34",
@@ -6098,7 +6312,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_35",
@@ -6109,7 +6324,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_36",
@@ -6120,7 +6336,8 @@
       "speed": null,
       "media": null,
       "poe": false,
-      "role": "uplink"
+      "role": "uplink",
+      "poe_standard": null
     },
     {
       "_ref": "port_37",
@@ -6131,7 +6348,8 @@
       "speed": null,
       "media": null,
       "poe": false,
-      "role": "uplink"
+      "role": "uplink",
+      "poe_standard": null
     },
     {
       "_ref": "port_38",
@@ -6142,7 +6360,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "wan"
+      "role": "wan",
+      "poe_standard": null
     },
     {
       "_ref": "port_39",
@@ -6153,7 +6372,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_40",
@@ -6164,7 +6384,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_41",
@@ -6175,7 +6396,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_42",
@@ -6186,7 +6408,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_43",
@@ -6197,7 +6420,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "wan"
+      "role": "wan",
+      "poe_standard": null
     },
     {
       "_ref": "port_44",
@@ -6208,7 +6432,8 @@
       "speed": null,
       "media": "5G",
       "poe": false,
-      "role": "wan"
+      "role": "wan",
+      "poe_standard": null
     },
     {
       "_ref": "port_45",
@@ -6219,7 +6444,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_46",
@@ -6230,7 +6456,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_47",
@@ -6241,7 +6468,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_48",
@@ -6252,7 +6480,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_49",
@@ -6263,7 +6492,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_50",
@@ -6274,7 +6504,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_51",
@@ -6285,7 +6516,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_52",
@@ -6296,7 +6528,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "role": "access",
+      "poe_standard": "af"
     },
     {
       "_ref": "port_53",
@@ -6307,7 +6540,8 @@
       "speed": null,
       "media": null,
       "poe": false,
-      "role": "uplink"
+      "role": "uplink",
+      "poe_standard": null
     },
     {
       "_ref": "port_54",
@@ -6318,7 +6552,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "wan"
+      "role": "wan",
+      "poe_standard": null
     },
     {
       "_ref": "port_55",
@@ -6329,7 +6564,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_56",
@@ -6340,7 +6576,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_57",
@@ -6351,7 +6588,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_58",
@@ -6362,7 +6600,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_59",
@@ -6373,7 +6612,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "wan"
+      "role": "wan",
+      "poe_standard": null
     },
     {
       "_ref": "port_60",
@@ -6384,7 +6624,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_61",
@@ -6395,7 +6636,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_62",
@@ -6406,7 +6648,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_63",
@@ -6417,7 +6660,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_64",
@@ -6428,7 +6672,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_65",
@@ -6439,7 +6684,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_66",
@@ -6450,7 +6696,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_67",
@@ -6461,7 +6708,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_68",
@@ -6472,7 +6720,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_69",
@@ -6483,7 +6732,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_70",
@@ -6494,7 +6744,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_71",
@@ -6505,7 +6756,8 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_72",
@@ -6516,7 +6768,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "mgmt"
+      "role": "mgmt",
+      "poe_standard": null
     },
     {
       "_ref": "port_73",
@@ -6527,7 +6780,8 @@
       "speed": "1G",
       "media": "SFP",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_74",
@@ -6538,7 +6792,8 @@
       "speed": "1G",
       "media": "SFP",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_75",
@@ -6549,7 +6804,8 @@
       "speed": "1G",
       "media": "SFP",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_76",
@@ -6560,7 +6816,8 @@
       "speed": "100M",
       "media": "SFP",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_77",
@@ -6571,7 +6828,8 @@
       "speed": "25G",
       "media": "SFP28",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_78",
@@ -6582,7 +6840,8 @@
       "speed": "25G",
       "media": "SFP28",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_79",
@@ -6593,7 +6852,8 @@
       "speed": "25G",
       "media": "SFP28",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_80",
@@ -6604,7 +6864,8 @@
       "speed": "25G",
       "media": "SFP28",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_81",
@@ -6615,7 +6876,8 @@
       "speed": "40G",
       "media": "QSFP",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_82",
@@ -6626,7 +6888,8 @@
       "speed": "40G",
       "media": "QSFP",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_83",
@@ -6637,7 +6900,8 @@
       "speed": "100G",
       "media": "QSFP28",
       "poe": false,
-      "role": "uplink"
+      "role": "uplink",
+      "poe_standard": null
     },
     {
       "_ref": "port_84",
@@ -6648,7 +6912,8 @@
       "speed": "100G",
       "media": "QSFP28",
       "poe": false,
-      "role": "uplink"
+      "role": "uplink",
+      "poe_standard": null
     },
     {
       "_ref": "port_85",
@@ -6659,7 +6924,8 @@
       "speed": null,
       "media": null,
       "poe": false,
-      "role": "uplink"
+      "role": "uplink",
+      "poe_standard": null
     },
     {
       "_ref": "port_86",
@@ -6670,7 +6936,8 @@
       "speed": null,
       "media": "USB",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_87",
@@ -6681,7 +6948,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_88",
@@ -6692,7 +6960,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_89",
@@ -6703,7 +6972,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_90",
@@ -6714,7 +6984,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_91",
@@ -6725,7 +6996,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_92",
@@ -6736,7 +7008,8 @@
       "speed": null,
       "media": "USB",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_93",
@@ -6747,7 +7020,8 @@
       "speed": null,
       "media": null,
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_94",
@@ -6758,7 +7032,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_95",
@@ -6769,7 +7044,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_96",
@@ -6780,7 +7056,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     },
     {
       "_ref": "port_97",
@@ -6791,7 +7068,8 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "role": "access",
+      "poe_standard": null
     }
   ],
   "uplinks": [

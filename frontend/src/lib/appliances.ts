@@ -1,4 +1,5 @@
 import type { ApplianceOverview, OverviewPort, PortPeer } from "@/api/schemas";
+import { poeName, suppliesPoe } from "@/lib/poe";
 import { cabledPortName, isIntrinsicUplink, portName, printedNumber } from "@/lib/ports";
 
 /** A port with no media recorded is drawn as copper: it is what most are. */
@@ -30,12 +31,12 @@ export function peerAddress(peer: PortPeer): PeerAddress | null {
 /** The address in words — "10.0.0.7", "DHCP" — or null when there is none. */
 export const peerAddressText = (a: PeerAddress | null) => (a?.kind === "static" ? a.ip : a?.kind === "dhcp" ? "DHCP" : null);
 
-/** "Port 5 · RJ45 · 1G · PoE" — what the port itself is (its name first,
+/** "Port 5 · RJ45 · 1G · PoE+" — what the port itself is (its name first,
  *  when it has one). */
 export function portSpec(a: Pick<ApplianceOverview, "kind">, p: OverviewPort): string {
   // An unnumbered port is already called by its media ("SFP+ 2", #519).
   const namedByMedia = !p.label && !isIntrinsicUplink(p, a.kind) && printedNumber(p) === null;
-  return [portName(p, a.kind), !namedByMedia && p.media, p.speed, p.poe && "PoE", p.role === "wan" && "WAN", p.role === "mgmt" && "MGMT"]
+  return [portName(p, a.kind), !namedByMedia && p.media, p.speed, suppliesPoe(p, a.kind) && poeName(p.poe_standard ?? "unknown"), p.role === "wan" && "WAN", p.role === "mgmt" && "MGMT"]
     .filter(Boolean)
     .join(" · ");
 }

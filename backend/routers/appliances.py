@@ -37,6 +37,7 @@ from models import (
     AppliancePortDefaults,
     AppliancePortRead,
     AppliancePortUpdate,
+    AppliancePortsPoe,
     ApplianceRead,
     ApplianceWifi,
     HostLink,
@@ -50,6 +51,7 @@ from models import (
     Wifi,
     assert_ip_in_subnet,
     find_ip_collision_in_network,
+    poe_with_standard,
     port_combination_invalid,
     Uplink,
     UplinkRead,
@@ -189,6 +191,7 @@ def _appliance_read(
         "management_mac": a.management_mac,
         "management_network_id": a.management_network_id,
         "managed": a.managed,
+        "poe_needed": a.poe_needed,
         "panel_layout": a.panel_layout,
         "site_id": a.site_id,
         # An integration finds the rows it mirrored by these (#372).
@@ -248,6 +251,7 @@ def _default_port(
         speed=d.speed if d else None,
         media=d.media if d else None,
         poe=bool(d.poe) if (d and d.poe is not None) else False,
+        poe_standard=d.poe_standard if d else None,
         tenant_id=ctx.tenant_id,
         **owner_fields(ctx),
     )
@@ -281,6 +285,20 @@ def _assert_wan_allowed(appliance: NetworkAppliance, role: str | None) -> None:
     """Only routers may have WAN ports."""
     if role == "wan" and appliance.kind != "router":
         raise api_error("wan_port_router_only")
+
+
+def _settle_poe(data: dict) -> None:
+    """A write's `poe` and `poe_standard` agree (#583): a standard turns PoE
+    on, turning PoE off clears the standard — also for a caller that only
+    knows `poe`."""
+    try:
+        poe = poe_with_standard(data.get("poe"), data.get("poe_standard"))
+    except ValueError as exc:
+        raise from_value_error(exc) from exc
+    if poe is not None:
+        data["poe"] = poe
+    if poe is False:
+        data["poe_standard"] = None
 
 
 def _port_is_linked(
@@ -366,6 +384,7 @@ def create_appliance(
         management_mac=payload.management_mac,
         management_network_id=payload.management_network_id,
         managed=payload.managed,
+        poe_needed=payload.poe_needed,
         site_id=payload.site_id,
         external_source=payload.external_source,
         external_id=payload.external_id,
@@ -464,6 +483,9 @@ def update_appliance(
         )
     except ValueError as exc:
         raise from_value_error(exc) from exc
+
+    if data.get("poe_needed") is not None and a.kind != "ap":
+        raise api_error("poe_needed_ap_only")
 
     if "site_id" in data and data["site_id"] is not None:
         scoped_get(session, Site, data["site_id"], ctx, "site_not_found")
@@ -632,6 +654,7 @@ def update_port(
     ):
         raise api_error("port_zero_reserved")
 
+    _settle_poe(data)
     # The combination that will be stored (#295), checked only when the
     # update touches it: renaming a port whose stored combination predates
     # the rule must still work.
@@ -681,6 +704,39 @@ def update_port(
     session.commit()
     session.refresh(port)
     return port
+
+
+@router.put(
+    "/api/appliances/{appliance_id}/ports-poe",
+    response_model=ApplianceRead,
+    tags=["appliances"],
+)
+def update_ports_poe(
+    appliance_id: UUID,
+    payload: AppliancePortsPoe,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Give a group of ports the same PoE (#583): `poe` and, when known, its
+    `poe_standard`. All or nothing: a port of another appliance is a 404 and a
+    port that can't have PoE (copper only) a 422, with nothing written."""
+    require_write(ctx)
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+    by_id = {p.id: p for p in _ports_for_appliance(session, a.id)}
+    for port_id in set(payload.port_ids):
+        port = by_id.get(port_id)
+        if port is None:
+            raise api_error("port_not_found")
+        if payload.poe:
+            error = port_combination_invalid(None, port.media, True)
+            if error:
+                raise from_value_error(error)
+        port.poe = payload.poe
+        port.poe_standard = payload.poe_standard
+        session.add(port)
+    session.commit()
+    session.refresh(a)
+    return _serialize_appliance(session, a)
 
 
 @router.put(

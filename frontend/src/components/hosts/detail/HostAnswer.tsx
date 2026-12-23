@@ -5,9 +5,10 @@ import type { CabledTo, HostOverview, HostOverviewInterface } from "@/api/schema
 import { PublicOf } from "@/components/common/PublicAddressesField";
 import { section } from "@/components/common/Section";
 import { guestsOf, type HostsById } from "@/components/hosts/parts/HostBits";
-import i18n from "@/i18n";
+import i18n, { locale } from "@/i18n";
 import { currentNodeId } from "@/lib/hostTree";
 import { wifiConnection } from "@/lib/interfaces";
+import { poeName, poeShort } from "@/lib/poe";
 import { cabledPortName, cabledPrintedNumber } from "@/lib/ports";
 import { extraPublicAddresses, publicAddressesText } from "@/lib/publicAddresses";
 
@@ -220,6 +221,11 @@ export function HostAnswer({
   const wireless = isVm ? 0 : row.interfaces.filter((i) => i.wifi).length;
   const guests = !isVm && row.guest_ids.length > 0 && peersKnown ? guestsOf(row, hostsById) : null;
 
+  // Over PoE (#583): who powers it, or why nobody does. One sentence each.
+  const takes = row.interfaces.filter((i) => i.poe_needed);
+  const poweredBy = [...new Set(takes.filter((i) => i.poe_in === "powered").map((i) => i.cabled_to?.appliance_name ?? ""))].filter(Boolean);
+  const unpowered = poweredBy.length === 0 && takes.length > 0 && !takes.some((i) => i.poe_in === "short");
+
   const parts: ReactNode[] = [];
   if (primary) {
     parts.push(
@@ -270,7 +276,29 @@ export function HostAnswer({
             {p}
           </span>
         ))}
-        .{row.interfaces.length > 0 && row.site_id === null && ` ${t("answer.noSingleSite")}`}
+        .
+        {poweredBy.length > 0 && (
+          <>
+            {" "}
+            <Trans
+              t={t}
+              i18nKey="common:poe.poweredBy"
+              values={{ name: new Intl.ListFormat(locale(), { type: "conjunction" }).format(poweredBy) }}
+              components={{ b: <b className="font-semibold text-foreground" /> }}
+            />
+          </>
+        )}
+        {takes
+          .filter((i) => i.poe_in === "short")
+          .map((i) => (
+            <span key={i.id} className="text-danger">
+              {" "}
+              {t("common:poe.shortThere", poeShort(i.poe_needed!, i.cabled_to?.port_poe_standard ?? "unknown"))}
+            </span>
+          ))}
+        {unpowered &&
+          ` ${takes.some((i) => i.poe_in === "none") ? t("common:poe.noneThere") : t("common:poe.uncabled", { need: poeName(takes[0].poe_needed!) })}`}
+        {row.interfaces.length > 0 && row.site_id === null && ` ${t("answer.noSingleSite")}`}
       </p>
     </div>
   );

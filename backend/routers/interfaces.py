@@ -56,6 +56,13 @@ def _read(session: Session, row: Interface) -> InterfaceRead:
     return _reads(session, [row])[0]
 
 
+def assert_interface_poe(host: Host, poe_needed: str | None, represents_bond_id: UUID | None = None) -> None:
+    """PoE comes down a cable (#583): a VM's interface has none, and a bond's
+    device is not a port — its members are."""
+    if poe_needed is not None and (host.kind != "physical" or represents_bond_id is not None):
+        raise api_error("interface_poe_not_physical")
+
+
 @router.post("/api/interfaces", status_code=201, response_model=InterfaceRead, tags=["interfaces"])
 def create_interface(
     interface: InterfaceCreate,
@@ -69,13 +76,16 @@ def create_interface(
     `router`. A connection is a cable or a
     Wi-Fi (`wifi_id`, the network must be one of that Wi-Fi's), never both;
     `wifi_ap_ids` lists the APs it joins (each broadcasting the Wi-Fi on the
-    network's site), empty for any of them. `public_addresses` are the public
-    addresses and subnets it has: recorded at its site when they aren't yet."""
+    network's site), empty for any of them. `poe_needed` is the PoE the device
+    takes over this interface's cable, on a physical host only. `public_addresses`
+    are the public addresses and subnets it has: recorded at its site when they
+    aren't yet."""
     require_write(ctx)
     scoped_get(session, Host, interface.host_id, ctx, "host_not_found")
     if interface.public_addresses:
         _hold_addresses(session, interface.network_id, interface.host_id, interface.public_addresses)
     host = hold_new_interface(session, ctx, interface.host_id, interface.network_id)
+    assert_interface_poe(host, interface.poe_needed)
 
     # Network optional; no network ⇒ no IP; with an IP: subnet + reserved
     # address checks and cross-table uniqueness. Shared with the bonds
@@ -162,6 +172,13 @@ def update_interface(
     # An Internet line is a router's (#597): it isn't dropped behind the user.
     if not is_router_host(host) and _uplink(session, interface_db.id) is not None:
         raise api_error("interface_has_uplink")
+
+    if {"host_id", "poe_needed"} & update_data.keys():
+        assert_interface_poe(
+            host,
+            update_data.get("poe_needed", interface_db.poe_needed),
+            interface_db.represents_bond_id,
+        )
 
     # A bond's device interface (bond0) stays on the bond's host, and its
     # name IS the bond's name — renaming one renames the other so the pair

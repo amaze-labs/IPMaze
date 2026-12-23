@@ -341,6 +341,8 @@ class InterfaceIn(BaseModel):
     # field existed, so it is inferred from the IP there — an address means
     # `static`, none means `none` — which is exactly what those rows meant.
     addressing: Optional[Annotated[str, enum_of(_m.ALLOWED_INTERFACE_ADDRESSING)]] = None
+    # The PoE it needs (#583); absent in older documents.
+    poe_needed: Optional[Annotated[str, enum_of(_m.ALLOWED_POE_NEEDS)]] = None
     host_ref: _Ref
     # Optional — an interface need not be on a network (and with no network
     # there is no IP; both validated below, mirroring InterfaceCreate).
@@ -478,6 +480,8 @@ class ApplianceIn(BaseModel):
     def _managed_defaults_true(cls, v):
         return True if v is None else v
 
+    # The PoE an access point needs (#583); absent in older documents.
+    poe_needed: Optional[Annotated[str, enum_of(_m.ALLOWED_POE_NEEDS)]] = None
     # AP only — the Wifis it broadcasts.
     wifi_refs: List[_Ref] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     # Generic external-ownership tag (round-tripped verbatim).
@@ -500,6 +504,8 @@ class AppliancePortIn(BaseModel):
     speed: Optional[Annotated[str, enum_of(_m.ALLOWED_PORT_SPEEDS)]] = None
     media: Optional[Annotated[str, enum_of(_m.ALLOWED_PORT_MEDIA)]] = None
     poe: bool = False
+    # #583: absent in older documents = the standard is not recorded.
+    poe_standard: Optional[Annotated[str, enum_of(_m.ALLOWED_POE_STANDARDS)]] = None
     role: Annotated[str, enum_of(ALLOWED_PORT_ROLES)] = "access"
 
     def printed_or_number(self, appliance_kind: Optional[str]) -> Optional[int]:
@@ -954,6 +960,7 @@ def export_all(
                 "mac": i.mac,
                 "tagged": bool(i.tagged),
                 "addressing": i.addressing,
+                "poe_needed": i.poe_needed,
                 "host_ref": host_ref.get(i.host_id),
                 "network_ref": network_ref.get(i.network_id),
                 "bridged_to_ref": interface_ref.get(i.bridged_to_interface_id)
@@ -1053,6 +1060,7 @@ def export_all(
                 if a.management_network_id
                 else None,
                 "managed": a.managed,
+                "poe_needed": a.poe_needed,
                 "wifi_refs": sorted(appliance_wifi_refs.get(a.id, [])),
                 "external_source": a.external_source,
                 "external_id": a.external_id,
@@ -1070,6 +1078,7 @@ def export_all(
                 "speed": p.speed,
                 "media": p.media,
                 "poe": bool(p.poe),
+                "poe_standard": p.poe_standard,
                 "role": p.role,
             }
             for p in ports
@@ -1613,6 +1622,7 @@ def import_all(
             {
                 "name": iface.name, "ip": iface.ip,
                 "mac": iface.mac, "tagged": iface.tagged,
+                "poe_needed": iface.poe_needed,
                 **(
                     {"addressing": iface.addressing}
                     if iface.addressing is not None
@@ -1680,6 +1690,7 @@ def import_all(
                 "management_ip": a.management_ip,
                 "management_mac": a.management_mac,
                 "managed": a.managed,
+                "poe_needed": a.poe_needed,
                 "external_source": a.external_source,
                 "external_id": a.external_id,
             },
@@ -1698,10 +1709,16 @@ def import_all(
             AppliancePortBase, p,
             {
                 "number": p.number, "label": p.label, "speed": p.speed,
-                "media": p.media, "poe": p.poe, "role": p.role,
+                "media": p.media, "poe": p.poe, "poe_standard": p.poe_standard, "role": p.role,
             },
             _row("appliance_port", p.ref),
         )
+        if p.poe_standard is not None and not p.poe:
+            raise api_error(
+                "import_row_invalid",
+                **_row("appliance_port", p.ref),
+                message="A port with a PoE standard supplies PoE",
+            )
     for bd in payload.bonds:
         # Bond has no non-table base schema (BondCreate wants member
         # UUIDs we don't have yet), so mirror its two field rules here.
@@ -2292,9 +2309,15 @@ def import_all(
     host_kind_ref = {h.ref: h.kind for h in payload.hosts}
     appliance_by_ref = {a.ref: a for a in payload.appliances}
     ap_wifi_refs = {a.ref: set(a.wifi_refs) for a in payload.appliances}
-    bonded_refs = member_refs_all | set(device_refs)
+    bond_device_refs = set(device_refs)
+    bonded_refs = member_refs_all | bond_device_refs
     for idx, iface in enumerate(payload.interfaces):
         what = _row("interface", iface.name, idx)
+        # Only a physical host's own port takes PoE (#583), as the API.
+        if iface.poe_needed is not None and (
+            host_kind_ref.get(iface.host_ref) == "virtual" or iface.ref in bond_device_refs
+        ):
+            raise api_error("import_row_invalid", **what, message="Only a physical host's network port takes PoE")
         if iface.wifi_ref is None:
             if iface.wifi_ap_refs:
                 raise api_error("import_ap_without_wifi", **what)
@@ -2599,6 +2622,7 @@ def import_all(
             ip=iface.ip,
             mac=iface.mac,
             tagged=iface.tagged,
+            poe_needed=iface.poe_needed,
             position=iface.position,
             addressing=(
                 iface.addressing
@@ -2677,6 +2701,7 @@ def import_all(
                 else None
             ),
             managed=a.managed,
+            poe_needed=a.poe_needed,
             external_source=a.external_source,
             external_id=a.external_id,
             panel_layout=a.panel_layout.model_dump() if a.panel_layout else None,
@@ -2706,6 +2731,7 @@ def import_all(
             speed=p.speed,
             media=p.media,
             poe=p.poe,
+            poe_standard=p.poe_standard,
             role=p.role,
         )
         add(row)

@@ -45,6 +45,7 @@ CLOSED_SETS: dict[str, tuple[str, str]] = {
     "ALLOWED_APPLIANCE_KINDS": ("appliances", "kind"),
     "ALLOWED_PORT_MEDIA": ("appliance_ports", "media"),
     "ALLOWED_PORT_ROLES": ("appliance_ports", "role"),
+    "ALLOWED_POE_STANDARDS": ("appliance_ports", "poe_standard"),
     "ALLOWED_BOND_MODES": ("bonds", "mode"),
     "ALLOWED_PANEL_ORDERS": ("panel_blocks", "order"),
     "ALLOWED_PANEL_ALIGNS": ("panel_blocks", "align"),
@@ -55,6 +56,7 @@ CLOSED_SETS_EXEMPT: dict[str, str] = {
     "ALLOWED_BANDS": "a label: nothing behaves differently per band",
     "ALLOWED_SECURITY": "a label within each shape; the shapes are `test_every_wifi_security_shape`",
     "ALLOWED_PORT_SPEEDS": "a label; what a media allows is the media's case",
+    "ALLOWED_POE_NEEDS": "the standards plus `unknown`; what behaves differently is `test_every_case_of_poe`",
     "SITE_COLORS": "a colour, picked automatically when unset",
     "ALLOWED_TENANT_ROLES": "workspace membership, not in an export",
     "ALLOWED_TOKEN_ROLES": "service tokens, not in an export",
@@ -218,6 +220,20 @@ def test_ports_numbered_unnumbered_and_off_their_place(doc):
     ports = doc["appliance_ports"]
     assert any(p.get("printed_number") is None and p["number"] != 0 for p in ports)
     assert any(p.get("printed_number") not in (None, p["number"]) for p in ports)
+
+
+def test_every_case_of_poe(demo_client, doc):
+    """#583: a device its port powers, one whose port is not enough, one whose
+    port gives nothing; a need and a supply with no standard recorded; and
+    both kinds of device, an access point and a host."""
+    ports = doc["appliance_ports"]
+    assert any(p.get("poe") and not p.get("poe_standard") for p in ports), "no PoE port without a standard"
+    needs = [a["poe_needed"] for a in doc["appliances"] if a.get("poe_needed")]
+    assert "unknown" in needs and any(n != "unknown" for n in needs)
+    assert any(i.get("poe_needed") for i in doc["interfaces"]), "no host powered over PoE"
+    assert demo_client.post("/api/import", json=doc).status_code == 200
+    overview = demo_client.get("/api/appliances/overview").json()
+    assert {p["poe_in"] for a in overview for p in a["ports"]} == {"powered", "short", "none", None}
 
 
 def test_ports_named_by_media_alone_and_unnumbered(doc):

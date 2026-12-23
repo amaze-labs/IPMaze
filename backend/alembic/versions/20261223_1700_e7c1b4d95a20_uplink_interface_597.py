@@ -5,7 +5,7 @@ as a VM has none: its line is on an interface. `port_id` becomes nullable,
 `interface_id` is added, and a row has exactly one of the two.
 
 Revision ID: e7c1b4d95a20
-Revises: 684b393df751
+Revises: 1299909385ef
 Create Date: 2026-12-23 17:00:00
 
 """
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'e7c1b4d95a20'
-down_revision: Union[str, Sequence[str], None] = '684b393df751'
+down_revision: Union[str, Sequence[str], None] = '1299909385ef'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

@@ -25,7 +25,9 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { UplinkFields } from "@/components/common/UplinkFields";
 import { IpHint } from "@/components/networks/IpHint";
 import { Segmented } from "@/components/common/Segmented";
+import { PoeNeedSection } from "@/components/common/Poe";
 import { useTenant } from "@/auth/TenantContext";
+import type { PoeSupply } from "@/lib/poe";
 import { Button } from "@/components/ui/Button";
 import { TextInput, ToggleSwitch, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import {
@@ -54,6 +56,7 @@ interface FormValues {
   network_id: string;
   tagged: boolean;
   addressing: Addressing;
+  poe_needed: PoeSupply;
 }
 
 /** The three addressing modes, in the order they appear in the picker. */
@@ -76,6 +79,7 @@ const emptyForm = (): FormValues => ({
   network_id: "",
   tagged: false,
   addressing: "static",
+  poe_needed: "none",
 });
 
 const fromInterface = (i: Interface): FormValues => ({
@@ -85,6 +89,7 @@ const fromInterface = (i: Interface): FormValues => ({
   network_id: i.network_id ?? "",
   tagged: !!i.tagged,
   addressing: i.addressing ?? "static",
+  poe_needed: i.poe_needed ?? "none",
 });
 
 // No network ⇒ no IP, and only a `static` interface carries one at all: the
@@ -105,6 +110,7 @@ function buildPayload(values: FormValues, hostId: string): InterfaceCreate {
     host_id: hostId,
     tagged: values.tagged,
     addressing: values.addressing,
+    poe_needed: values.poe_needed === "none" ? null : values.poe_needed,
   };
 }
 
@@ -268,7 +274,8 @@ export function InterfaceFormModal({
     queryFn: listHosts,
     enabled: isOpen,
   });
-  const hostName = hostsQuery.data?.find((h) => h.id === hostId)?.hostname;
+  const host = hostsQuery.data?.find((h) => h.id === hostId);
+  const hostName = host?.hostname;
   const ifaceName = iface?.name;
   const context =
     isEdit && ifaceName ? (
@@ -567,6 +574,18 @@ export function InterfaceFormModal({
                   />
                 </div>
               </ModalSection>
+
+              {/* PoE comes down a cable (#583): not a VM's, nor a bond's
+                  device — its members are the ports. */}
+              {host?.kind === "physical" && !iface?.represents_bond_id && (
+                <Controller
+                  control={control}
+                  name="poe_needed"
+                  render={({ field }) => (
+                    <PoeNeedSection value={field.value} onChange={field.onChange} hint={t("ifaceForm.poeHint")} />
+                  )}
+                />
+              )}
 
               {canHaveLine && savedLine && !lineDraft.recorded && (
                 <p className="text-xs">

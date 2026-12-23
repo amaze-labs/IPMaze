@@ -475,7 +475,8 @@
     "macAria": "Dirección MAC",
     "taggedHint": "El tráfico llega con una etiqueta VLAN (802.1Q). Déjalo desactivado para tráfico sin etiquetar / de acceso.",
     "lineNone": "No hay ninguna línea registrada para esta interfaz.",
-    "create": "Crear interfaz"
+    "create": "Crear interfaz",
+    "poeHint": "Alimentado por el cable de esta interfaz cuando el puerto del otro extremo suministra PoE."
   },
   "hostForm": {
     "inline": {

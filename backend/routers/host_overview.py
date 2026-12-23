@@ -50,6 +50,7 @@ from routers._mesh import site_excluded_network_ids
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
 from routers._iface_order import interface_sort_key
+from routers._poe import PoeState, poe_state
 from routers._port_name import load_unnumbered_indexes
 from routers._public_address_rows import PublicAddressLists, PublicAddressRow
 from routers._public_addresses import addresses_by, uplink_reads
@@ -88,6 +89,9 @@ class CabledTo(BaseModel):
     port_printed_number: Optional[int]
     port_media: Optional[str]
     port_unnumbered_index: Optional[int]
+    # The PoE the port supplies (#583); null for a host interface.
+    port_poe: Optional[bool]
+    port_poe_standard: Optional[str]
     host_id: Optional[UUID]
     hostname: Optional[str]
     interface_id: Optional[UUID]
@@ -120,6 +124,10 @@ class OverviewInterface(BaseModel):
     mac: Optional[str]
     addressing: str
     tagged: bool
+    # The PoE it needs (#583), and how the port it is cabled to powers it
+    # (null = needs none, or not cabled to an appliance).
+    poe_needed: Optional[str]
+    poe_in: Optional[PoeState]
     network: Optional[OverviewNetwork]
     bond_id: Optional[UUID]
     represents_bond_id: Optional[UUID]
@@ -284,6 +292,8 @@ def read_hosts_overview(
                 port_printed_number=port.printed_number,
                 port_media=port.media,
                 port_unnumbered_index=rank.get(port.id),
+                port_poe=port.poe,
+                port_poe_standard=port.poe_standard,
                 host_id=None,
                 hostname=None,
                 interface_id=None,
@@ -331,6 +341,8 @@ def read_hosts_overview(
             port_printed_number=None,
             port_media=None,
             port_unnumbered_index=None,
+            port_poe=None,
+            port_poe_standard=None,
             host_id=peer_host.id,
             hostname=peer_host.hostname,
             interface_id=peer.id,
@@ -415,6 +427,12 @@ def read_hosts_overview(
                 mac=i.mac,
                 addressing=i.addressing,
                 tagged=i.tagged,
+                poe_needed=i.poe_needed,
+                poe_in=(
+                    poe_state(i.poe_needed, bool(cable.port_poe), cable.port_poe_standard)
+                    if (cable := appliance_cable.get(i.id)) is not None
+                    else None
+                ),
                 network=_network(i.network_id),
                 bond_id=i.bond_id,
                 represents_bond_id=i.represents_bond_id,

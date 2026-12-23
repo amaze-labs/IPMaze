@@ -160,7 +160,10 @@
     "toHost": "to a host",
     "toAppliance": "to an appliance",
     "free": "free",
-    "toInternet": "to the Internet"
+    "toInternet": "to the Internet",
+    "poeUnknown": "PoE, standard not recorded",
+    "powers": "powers a device",
+    "notEnough": "not enough"
   },
   "inspector": {
     "free": "free",
@@ -172,7 +175,6 @@
     "emptyHint": "Click it to open it here; shift-click more to bond them.",
     "closePort": "Close port",
     "media": "Media",
-    "yes": "yes",
     "no": "no",
     "connectedTo": "Connected to",
     "freeLine": "Free.",
@@ -190,7 +192,9 @@
     "oneBond": "{{list}}. A port is in one bond at most.",
     "order": "In this order: the first is the primary of an active-backup bond.",
     "bond_one": "Bond {{count}} port",
-    "bond_other": "Bond {{count}} ports"
+    "bond_other": "Bond {{count}} ports",
+    "poe": "PoE of these ports",
+    "apply": "Apply"
   },
   "preview": {
     "emptyHost": "No connections yet. Cable an interface or create a bond to see the preview.",
@@ -252,7 +256,8 @@
       "download": "Download",
       "upload": "Upload",
       "hint": "The provider, its public addresses and the subscription."
-    }
+    },
+    "poeHint": "What the port can supply. A device cabled here that takes PoE shows as powered by it."
   },
   "form": {
     "nameRequired": "Name is required",
@@ -295,7 +300,8 @@
     "apUplinkBuiltIn": "An access point's uplink is built in.",
     "editedOnPage": "Ports, cables and bonds are edited on the appliance page.",
     "editLayout": "Edit layout",
-    "create": "Create appliance"
+    "create": "Create appliance",
+    "poeHint": "Powered over its uplink cable when the port at the other end supplies PoE."
   },
   "list": {
     "loadError": "Couldn't load the appliances",
@@ -324,7 +330,8 @@
       "toHosts": "to hosts",
       "toAppliances": "to appliances",
       "internetLines_one": "Internet line",
-      "internetLines_other": "Internet lines"
+      "internetLines_other": "Internet lines",
+      "overPoe": "over PoE"
     },
     "answer": {
       "ssidCount_one": "{{count}} SSID",
@@ -340,7 +347,10 @@
       "portsManaged": "{{used}} of {{ports}} in use, managed at <mono>{{ip}}</mono>.",
       "portsUplinkedManaged": "{{used}} of {{ports}} in use, uplinked to <b>{{peer}}</b>, managed at <mono>{{ip}}</mono>.",
       "online": "Online through <b>{{main}}</b>.",
-      "onlineFailover": "Online through <b>{{main}}</b>, with <b>{{failover}}</b> as failover."
+      "onlineFailover": "Online through <b>{{main}}</b>, with <b>{{failover}}</b> as failover.",
+      "powers_one": "Powers <b>{{count}} device</b> over PoE.",
+      "powers_other": "Powers <b>{{count}} devices</b> over PoE.",
+      "shortDevice": "{{name}} needs {{need}}, its port only gives {{have}}."
     },
     "frontPanel": "Front panel",
     "frontPanelHint": "{{ports}} · point at one for what is plugged in",

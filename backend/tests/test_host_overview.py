@@ -160,6 +160,7 @@ def test_overview_cabling_to_appliance_port_and_host(api):
     assert set(c) == set(h) == {"kind", "appliance_id", "appliance_name", "appliance_kind",
                                 "port_number", "port_label", "port_role",
                                 "port_printed_number", "port_media", "port_unnumbered_index",
+                                "port_poe", "port_poe_standard",
                                 "host_id", "hostname", "interface_id", "interface"}
     assert {i["name"]: i for i in rows["b"]["interfaces"]}["eth0"]["cabled_to"]["hostname"] == "a"
 
@@ -269,7 +270,7 @@ def test_overview_row_carries_every_key(api):
                         "public_addresses"}
     assert set(row["interfaces"][0]) == {"id", "name", "label", "ip", "mac", "addressing", "tagged", "network",
                                           "bond_id", "represents_bond_id", "bridged_to_interface_id",
-                                          "cabled_to", "wifi", "bridges", "uplink", "public_addresses"}
+                                          "cabled_to", "wifi", "bridges", "poe_needed", "poe_in", "uplink", "public_addresses"}
 
 
 def _count_overview_queries(api) -> int:

@@ -27,6 +27,7 @@ import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Segmented } from "@/components/common/Segmented";
 import { KindChip } from "@/components/appliances/parts";
+import { PoeNeedSection } from "@/components/common/Poe";
 import { useTenant } from "@/auth/TenantContext";
 import i18n from "@/i18n";
 import { Button } from "@/components/ui/Button";
@@ -83,6 +84,7 @@ const FormSchema = z
     management_mac: z.string(),
     management_network_id: z.string(),
     managed: z.boolean(),
+    poe_needed: z.enum(["none", "af", "at", "bt3", "bt4", "passive", "unknown"]),
     wifi_ids: z.array(z.string()),
   })
   .refine((v) => v.management_mac === "" || macRegex.test(v.management_mac), {
@@ -102,6 +104,7 @@ const emptyForm = (): FormValues => ({
   management_mac: "",
   management_network_id: "",
   managed: true,
+  poe_needed: "none",
   wifi_ids: [],
 });
 
@@ -115,6 +118,7 @@ const fromAppliance = (a: NetworkAppliance): FormValues => ({
   management_mac: a.management_mac ?? "",
   management_network_id: a.management_network_id ?? "",
   managed: a.managed ?? true,
+  poe_needed: a.poe_needed ?? "none",
   wifi_ids: a.wifi_ids ?? [],
 });
 
@@ -214,6 +218,8 @@ export function ApplianceFormModal({
       const mgmtIp = managed ? values.management_ip.trim() || null : null;
       const mgmtMac = managed ? values.management_mac.trim() || null : null;
       const mgmtNet = managed ? values.management_network_id || null : null;
+      // An access point's only (#583).
+      const poeNeeded = values.kind === "ap" && values.poe_needed !== "none" ? values.poe_needed : null;
 
       if (isEdit) {
         return updateAppliance(appliance!.id, {
@@ -225,6 +231,7 @@ export function ApplianceFormModal({
           management_mac: mgmtMac,
           management_network_id: mgmtNet,
           managed,
+          poe_needed: poeNeeded,
           // Replace semantics — only meaningful for APs.
           ...(values.kind === "ap" ? { wifi_ids: values.wifi_ids } : {}),
         });
@@ -242,6 +249,7 @@ export function ApplianceFormModal({
         management_mac: mgmtMac,
         management_network_id: mgmtNet,
         managed,
+        poe_needed: poeNeeded,
         wifi_ids: values.kind === "ap" ? values.wifi_ids : [],
       });
     },
@@ -555,6 +563,17 @@ export function ApplianceFormModal({
                   </div>
                   </div>
                 </ModalSection>
+
+                {/* AP only: powered over its uplink (#583) */}
+                {watchedKind === "ap" && (
+                  <Controller
+                    control={control}
+                    name="poe_needed"
+                    render={({ field }) => (
+                      <PoeNeedSection value={field.value} onChange={field.onChange} hint={t("form.poeHint")} />
+                    )}
+                  />
+                )}
 
                 {/* AP only: Wi-Fi multi-select */}
                 {watchedKind === "ap" && (

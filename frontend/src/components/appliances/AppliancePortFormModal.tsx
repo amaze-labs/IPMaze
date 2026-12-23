@@ -20,6 +20,7 @@ import {
   portSpeedsFor,
 } from "@/api/schemas";
 import { setPortUplink, updateAppliancePort } from "@/api/endpoints/appliances";
+import { PoeSelect } from "@/components/common/Poe";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { UplinkFields } from "@/components/common/UplinkFields";
 import { useTenant } from "@/auth/TenantContext";
@@ -28,12 +29,12 @@ import {
   SelectInput,
   SelectItem,
   TextInput,
-  ToggleSwitch,
   fieldLabel,
   fieldLabelSuffix,
 } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import i18n from "@/i18n";
+import { poeFields, poeSupply } from "@/lib/poe";
 import { isIntrinsicUplink, portName, printedNumber } from "@/lib/ports";
 import { LinesGoNote } from "@/components/common/LinesGoNote";
 import type { PublicAddressesHandle } from "@/components/common/PublicAddressesField";
@@ -66,7 +67,7 @@ const FormSchema = z.object({
   speed: z.string(),
   media: z.string(),
   role: z.enum(PORT_ROLES),
-  poe: z.boolean(),
+  poe: z.enum(["none", "af", "at", "bt3", "bt4", "passive", "unknown"]),
   // The Internet line of a WAN port (#361).
   uplink: z.custom<UplinkDraft>(),
 });
@@ -79,7 +80,7 @@ const emptyForm = (): FormValues => ({
   speed: "",
   media: "",
   role: "access",
-  poe: false,
+  poe: "none",
   uplink: uplinkDraft(null),
 });
 
@@ -89,7 +90,7 @@ const fromPort = (p: AppliancePort & { uplink?: Uplink | null }): FormValues => 
   speed: p.speed ?? "",
   media: p.media ?? "",
   role: p.role,
-  poe: p.poe,
+  poe: poeSupply(p),
   uplink: uplinkDraft(p.uplink),
 });
 
@@ -163,7 +164,7 @@ export function AppliancePortFormModal({
         speed: (values.speed || null) as PortSpeed | null,
         media: (values.media || null) as PortMedia | null,
         role: values.role,
-        poe: values.poe,
+        ...poeFields(values.poe),
       };
       // The uplink is a WAN port's (#361): dropped with the save that ends it
       // (#567: a refused save keeps it), written after the port when it is one.
@@ -324,7 +325,7 @@ export function AppliancePortFormModal({
                                 { shouldDirty: true },
                               );
                               if (!portPoeAllowed(next)) {
-                                setValue("poe", false, { shouldDirty: true });
+                                setValue("poe", "none", { shouldDirty: true });
                               }
                               // a cellular modem faces outside: a WAN port
                               // on a cellular line (#361)
@@ -369,26 +370,31 @@ export function AppliancePortFormModal({
                   </div>
                 </div>
 
-                {/* PoE sits in the row, small, as "Gap after" does in the
-                    layout editor — a PoE port is just an amber dot elsewhere. */}
-                <Controller
-                  control={control}
-                  name="poe"
-                  render={({ field }) => (
-                    // Copper only; still clickable while on, so a cage stored
-                    // with PoE before #295 can be turned off.
-                    <ToggleSwitch
-                      size="sm"
-                      isSelected={field.value}
-                      onValueChange={field.onChange}
-                      isDisabled={!poeAllowed && !poe}
-                    >
-                      <span className="text-xs text-default-500">
-                        {poeAllowed ? "PoE" : t("portForm.poeCopperOnly")}
-                      </span>
-                    </ToggleSwitch>
-                  )}
-                />
+                {/* What the port supplies (#583). Not on an access point's own
+                    uplink, which takes PoE (the appliance's "PoE it needs"),
+                    unless one was recorded there and has to be cleared. */}
+                {(!isIntrinsic || port?.poe) && (
+                  <Controller
+                    control={control}
+                    name="poe"
+                    render={({ field }) => (
+                      <div>
+                        <label className={fieldLabel}>PoE</label>
+                        {/* Copper only; still open while on, so a cage stored
+                            with PoE before #295 can be turned off. */}
+                        <PoeSelect
+                          aria-label="PoE"
+                          value={field.value}
+                          onChange={field.onChange}
+                          isDisabled={!poeAllowed && poe === "none"}
+                        />
+                        <p className="mt-1.5 pl-1 text-[11px] text-default-500">
+                          {t(poeAllowed ? "portForm.poeHint" : "portForm.poeCopperOnly")}
+                        </p>
+                      </div>
+                    )}
+                  />
+                )}
               </div>
 
               {port?.uplink && !(role === "wan" && uplink.recorded) && (
