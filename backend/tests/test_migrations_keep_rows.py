@@ -414,3 +414,58 @@ def test_the_site_position_becomes_optional_and_back(tmp_path):
     con = sqlite3.connect(db)
     assert state() == ({"A": "45.0,9.0", "B": "0.0,0.0"}, 1, before[2])
     con.close()
+
+
+def test_a_networks_wifi_becomes_a_set_and_back(tmp_path):
+    """#576: every link is carried over, `network` keeps its children and its
+    partial unique index both ways; the downgrade keeps one Wi-Fi per network
+    and takes off the air an interface on another."""
+    db = tmp_path / "network-wifis.db"
+    _alembic(db, "upgrade", "b3d7e9a15c42")
+    con = sqlite3.connect(db)
+    user, site, host, ap = (uuid.uuid4().hex for _ in range(4))
+    home, guest, lan, iot, wired, nic = (uuid.uuid4().hex for _ in range(6))
+    _insert(con, "user", id=user, username="wifi-probe")
+    _insert(con, "site", id=site, name="site-a", user_id=user)
+    _insert(con, "wifi", id=home, ssid="a-home", user_id=user)
+    _insert(con, "wifi", id=guest, ssid="b-guest", user_id=user)
+    for net, subnet, wifi in ((lan, "10.20.0.0/24", home), (iot, "10.20.1.0/24", home), (wired, "10.20.2.0/24", None)):
+        _insert(con, "network", id=net, site_id=site, user_id=user, subnet=subnet, wifi_id=wifi)
+    _insert(con, "ip_reservation", network_id=lan, ip="10.20.0.9", note="printer", user_id=user)
+    _insert(con, "host", id=host, hostname="laptop-01", user_id=user)
+    _insert(con, "network_appliance", id=ap, site_id=site, user_id=user, name="ap-hall", kind="ap")
+    _insert(con, "interface", id=nic, host_id=host, network_id=lan, wifi_id=home, name="wlan0",
+            addressing="dhcp", user_id=user)
+    _insert(con, "interface_wifi_ap", interface_id=nic, appliance_id=ap)
+
+    def indexes():
+        return sorted(con.execute("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'network'"
+                                  " AND sql IS NOT NULL AND name != 'ix_network_wifi_id'").fetchall())
+
+    def children():
+        return [con.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+                for t in ("network", "interface", "ip_reservation", "interface_wifi_ap")]
+
+    con.commit()
+    before = indexes()
+    assert any("WHERE" in sql for _, sql in before)
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+    con = sqlite3.connect(db)
+    assert set(con.execute("SELECT network_id, wifi_id FROM network_wifi")) == {(lan, home), (iot, home)}
+    assert "wifi_id" not in {c[1] for c in con.execute("PRAGMA table_info(network)")}
+    assert (indexes(), children()) == (before, [3, 1, 1, 1])
+    # a second Wi-Fi, and the interface moves to it
+    _insert(con, "network_wifi", network_id=lan, wifi_id=guest)
+    con.execute("UPDATE interface SET wifi_id = ?", [guest])
+    con.commit()
+    con.close()
+
+    _alembic(db, "downgrade", "b3d7e9a15c42")
+    con = sqlite3.connect(db)
+    assert dict(con.execute("SELECT id, wifi_id FROM network")) == {lan: home, iot: home, wired: None}
+    assert con.execute("SELECT wifi_id FROM interface").fetchone() == (None,)
+    assert (indexes(), children()) == (before, [3, 1, 1, 0])
+    assert "network_wifi" not in {r[0] for r in con.execute("SELECT name FROM sqlite_master")}
+    con.close()

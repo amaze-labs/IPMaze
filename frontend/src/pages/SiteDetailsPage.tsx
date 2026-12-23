@@ -107,6 +107,7 @@ export function SiteDetailsPage() {
       queryClient.invalidateQueries({ queryKey: ["networks"] });
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      queryClient.invalidateQueries({ queryKey: ["wifis"] });
       queryClient.invalidateQueries({ queryKey: ["topology"] });
       navigate("/sites");
     },

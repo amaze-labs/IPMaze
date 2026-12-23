@@ -24,8 +24,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         409,
         "{count} interfaces are pinned to an access point of this network's site: move them first",
     ),
-    "network_wifi_interface": (409, "{count} interface is on this network's Wi-Fi: disconnect it first"),
-    "network_wifi_interfaces": (409, "{count} interfaces are on this network's Wi-Fi: disconnect them first"),
+    "network_wifi_interface": (409, "{count} interface is on a Wi-Fi you are removing from this network: disconnect it first"),
+    "network_wifi_interfaces": (409, "{count} interfaces are on a Wi-Fi you are removing from this network: disconnect them first"),
     "network_full": (409, "No free static address in this network"),
     # ---- routers/_ip_validation.py (interfaces, bonds, VIPs, appliances) --
     "ip_is_gateway": (

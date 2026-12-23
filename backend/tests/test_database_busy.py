@@ -57,6 +57,25 @@ def test_a_write_still_locked_after_the_wait_is_a_503(app, user_client):
     assert r.status_code == 201, r.text
 
 
+def test_a_postgresql_deadlock_is_a_503(app, user_client):
+    """PostgreSQL ends a deadlock by refusing one of the two (#576): that one
+    did nothing, like a write that never got SQLite's lock."""
+    from psycopg.errors import DeadlockDetected
+    from sqlalchemy.exc import OperationalError
+
+    def refused():
+        raise OperationalError("DELETE FROM network", {}, DeadlockDetected("deadlock detected"))
+        yield
+
+    app.dependency_overrides[get_session] = refused
+    try:
+        r = user_client.get("/api/sites")
+    finally:
+        app.dependency_overrides.pop(get_session, None)
+    assert r.status_code == 503, r.text
+    assert r.json()["code"] == "database_busy"
+
+
 def test_a_database_error_never_carries_the_values(user_client):
     """#545: the statement's parameters end up in the log with the
     traceback — a Wi-Fi password among them."""

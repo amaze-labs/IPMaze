@@ -1,5 +1,5 @@
 import type { ApplianceOverview, Network, SiteColor } from "@/api/schemas";
-import i18n from "@/i18n";
+import i18n, { locale } from "@/i18n";
 import { COL, Drawing, textW, vlanColor, type El } from "@/lib/infra/draw";
 import { drawBuses, meshCard, meshCardSize, meshParts, toneOf, type MeshTone } from "@/lib/infra/mesh";
 import { ICON, type IconKind } from "@/lib/infra/icons";
@@ -80,12 +80,18 @@ const icon = (d: Drawing, kind: IconKind, cx: number, cy: number, size: number) 
 const gwText = (n: Network) =>
   !n.gateway ? "—" : i18n.t("infrastructure:logical.gw", { gw: n.gateway.includes(":") ? n.gateway : `.${n.gateway.split(".").pop()}` });
 
+/** A network's SSIDs for its row: two by name, the rest as "+N" (#576), so a
+ *  network with many doesn't stretch the card. */
+function ssidText(n: Network, ssid: Map<string, string>): string {
+  const names = n.wifi_ids.flatMap((id) => ssid.get(id) ?? []).sort((a, b) => a.localeCompare(b, locale(), { sensitivity: "base" }));
+  return names.slice(0, 2).join(" · ") + (names.length > 2 ? ` +${names.length - 2}` : "");
+}
+
 /** The networks card, its right edge at x = `right`, centred on y = 0. */
 function networksCard(d: Drawing, nets: Network[], ssid: Map<string, string>, right: number, title: string) {
   const S = 18, RH = 38;
   const rows = nets.map((n) => {
-    const wifi = n.wifi_id ? ssid.get(n.wifi_id) : undefined;
-    return [n.vlan != null ? `VLAN ${n.vlan}` : i18n.t("infrastructure:scene.noVlan"), [n.description, wifi].filter(Boolean).join(" · "), n.subnet, gwText(n)];
+    return [n.vlan != null ? `VLAN ${n.vlan}` : i18n.t("infrastructure:scene.noVlan"), [n.description, ssidText(n, ssid)].filter(Boolean).join(" · "), n.subnet, gwText(n)];
   });
   const cw = [0, 1, 2, 3].map((c) => Math.max(0, ...rows.map((r) => textW(r[c], S))));
   const W = Math.max(textW(title, 16) + 52, 26 + 18 + 12 + cw.reduce((a, b) => a + b + 26, 0));
@@ -270,8 +276,6 @@ function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: n
 /** The whole logical drawing of `sites`. */
 export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
   const index = new Map(sites.map((s, i) => [s.site.id, i]));
-  const ssid = new Map<string, string>();
-  for (const s of m.sites) for (const a of s.appliances) for (const w of a.wifis) ssid.set(w.id, w.name);
 
   // VPN lanes: a span of sites shares a lane only with spans it doesn't overlap
   const vpns = m.vpns
@@ -299,7 +303,7 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
   const meshCards = new Map<string, Map<string, El>>();
   for (const s of sites) {
     const from = d.els.length;
-    const got = drawSite(d, s, ssid, cloudY, meshParts(m, s.site.id).map((x) => ({ ...x, tone: toneOf(m, x.mesh) })));
+    const got = drawSite(d, s, m.ssidById, cloudY, meshParts(m, s.site.id).map((x) => ({ ...x, tone: toneOf(m, x.mesh) })));
     meshCards.set(s.site.id, got.meshCards);
     // framed without its Internet (#360), which goes above the box below
     const b = d.bbox(from, d.cloudEls(c0));

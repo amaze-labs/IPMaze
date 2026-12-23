@@ -11,8 +11,10 @@ import { Chip } from "@/components/common/Chip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
+import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { WifiFormModal } from "@/components/wifis/WifiFormModal";
+import { sameIds } from "@/lib/utils";
 import { isValidIPv4, parseCidr, nthHost, lastHost } from "@/lib/net";
 import { sitePosition } from "@/lib/siteFormat";
 import { Button } from "@/components/ui/Button";
@@ -47,7 +49,7 @@ interface FormValues {
   dhcp_dns: string[];
   vlan: string; // input type=number gives string; parse on submit
   site_id: string;
-  wifi_id: string;
+  wifi_ids: string[];
 }
 
 const emptyForm = (): FormValues => ({
@@ -59,7 +61,7 @@ const emptyForm = (): FormValues => ({
   dhcp_dns: [],
   vlan: "",
   site_id: "",
-  wifi_id: "",
+  wifi_ids: [],
 });
 
 const fromNetwork = (n: Network): FormValues => ({
@@ -72,7 +74,7 @@ const fromNetwork = (n: Network): FormValues => ({
   vlan: n.vlan != null ? String(n.vlan) : "",
   // Never opened on a mesh network (#343): it has no site to edit.
   site_id: n.site_id ?? "",
-  wifi_id: n.wifi_id ?? "",
+  wifi_ids: n.wifi_ids,
 });
 
 function buildPayload(values: FormValues): NetworkCreate {
@@ -85,7 +87,7 @@ function buildPayload(values: FormValues): NetworkCreate {
     dhcp_dns: values.dhcp_dns.length > 0 ? values.dhcp_dns : null,
     vlan: values.vlan === "" ? null : Number(values.vlan),
     site_id: values.site_id,
-    wifi_id: values.wifi_id || null,
+    wifi_ids: values.wifi_ids,
   };
   return payload;
 }
@@ -282,6 +284,9 @@ export function NetworkFormModal({
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {
       const payload = buildPayload(values);
+      // The set replaces the stored one: sent only when changed here, or saving
+      // another field would undo a link made elsewhere meanwhile (#576).
+      if (network && sameIds(values.wifi_ids, network.wifi_ids)) delete payload.wifi_ids;
       return isEdit
         ? updateNetwork(network!.id, payload)
         : createNetwork(payload);
@@ -293,6 +298,8 @@ export function NetworkFormModal({
       // The hosts overview embeds each interface's network (subnet, VLAN,
       // site — the host's derived site follows it).
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      // Each Wi-Fi lists its networks (#576).
+      queryClient.invalidateQueries({ queryKey: ["wifis"] });
       if (!isEdit) onCreated?.(data);
       onClose();
     },
@@ -547,24 +554,24 @@ export function NetworkFormModal({
                     />
                   </div>
 
-                  {/* Wi-Fi (optional) */}
+                  {/* Wi-Fis (optional, several: #576) */}
                   <div>
                     <label htmlFor="net-wifi" className={fieldLabel}>
                       {t("common:entities.wifi")}{" "}
                       <span className={fieldLabelSuffix}>
-                        {t("optional")}
+                        {t("form.wifisOptional")}
                       </span>
                     </label>
                     <Controller
                       control={control}
-                      name="wifi_id"
+                      name="wifi_ids"
                       render={({ field }) => (
-                        <EntityAutocomplete<Wifi>
+                        <EntityMultiPicker<Wifi>
                           id="net-wifi"
                           ariaLabel={t("common:entities.wifi")}
                           items={allWifis}
-                          value={field.value}
-                          onChange={(id) => field.onChange(id ?? "")}
+                          selectedIds={field.value}
+                          onChange={field.onChange}
                           onCreateNew={
                             canWrite ? () => setWifiModalOpen(true) : undefined
                           }
@@ -577,6 +584,7 @@ export function NetworkFormModal({
                             })
                           }
                           getTitle={(w) => w.ssid}
+                          renderChip={(w) => w.ssid}
                           getDescription={(w) => {
                             const parts = [w.security, w.band].filter(
                               Boolean
@@ -585,7 +593,7 @@ export function NetworkFormModal({
                               ? parts.join("  ·  ")
                               : undefined;
                           }}
-                          placeholder={t("form.selectWifi")}
+                          placeholder={t("form.addWifi")}
                           emptyPlaceholder={t("form.noWifis")}
                         />
                       )}
@@ -630,13 +638,15 @@ export function NetworkFormModal({
         }}
       />
 
+      {/* The link is made by this form's own save. */}
       <WifiFormModal
+        hideNetworks
         isOpen={wifiModalOpen}
         onClose={() => setWifiModalOpen(false)}
         onCreated={(createdWifi) => {
           queryClient.invalidateQueries({ queryKey: ["wifis"] });
           setLocallyCreatedWifis((prev) => [...prev, createdWifi]);
-          setValue("wifi_id", createdWifi.id, {
+          setValue("wifi_ids", [...getValues("wifi_ids"), createdWifi.id], {
             shouldValidate: true,
             shouldDirty: true,
           });

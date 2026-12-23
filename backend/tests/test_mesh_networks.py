@@ -44,6 +44,7 @@ def test_mesh_network_without_site_is_accepted():
         {"dhcp_dns": ["1.1.1.1"]},
         {"vlan": 10},
         {"wifi_id": uuid4()},
+        {"wifi_ids": [uuid4()]},
     ],
 )
 def test_mesh_network_has_no_site_gateway_dhcp_vlan_wifi(fields):

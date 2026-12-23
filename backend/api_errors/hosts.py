@@ -51,6 +51,14 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "wifi_vm_interface": (422, "A VM's interface is bridged, not on a Wi-Fi"),
     "wifi_bond_interface": (422, "A bond and its members are cabled, not on a Wi-Fi"),
     "wifi_network_mismatch": (422, "The interface's network must be one of this Wi-Fi's networks"),
+    "wifi_network_interface": (
+        409,
+        "{count} interface is on this Wi-Fi through a network you are removing from it: disconnect it first",
+    ),
+    "wifi_network_interfaces": (
+        409,
+        "{count} interfaces are on this Wi-Fi through a network you are removing from it: disconnect them first",
+    ),
     "wifi_ap_not_ap": (422, "Only an access point carries a Wi-Fi"),
     "wifi_ap_not_broadcasting": (422, "That access point does not broadcast this Wi-Fi"),
     "wifi_ap_other_site": (422, "That access point is on another site: it does not carry this network"),

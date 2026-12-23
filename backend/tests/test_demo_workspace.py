@@ -24,6 +24,7 @@ DEMO = pathlib.Path(__file__).resolve().parents[2] / "docs" / "demo-workspace.js
 FIELD_EXEMPT: dict[tuple[str, str], str] = {
     ("overlays", "network_ref"): "legacy link to a site network, replaced by `subnet` (#343)",
     ("interfaces", "wifi_ap_ref"): "the one pinned AP of documents before #363, replaced by `wifi_ap_refs`",
+    ("networks", "wifi_ref"): "the one Wi-Fi of documents before #576, replaced by `wifi_refs`",
 }
 
 # Top-level keys that are not a list of rows.
@@ -158,6 +159,11 @@ def test_wifi_clients_both_pinned_and_roaming(doc):
     assert any(len(i.get("wifi_ap_refs") or []) == 1 for i in on_air), "no client pinned to one AP"
     assert any(len(i.get("wifi_ap_refs") or []) > 1 for i in on_air), "no client joining a set of APs (#363)"
     assert any(not i.get("wifi_ap_refs") for i in on_air), "no roaming client"
+
+
+def test_networks_with_one_wifi_and_with_several(doc):
+    counts = {len(n["wifi_refs"]) for n in doc["networks"]}
+    assert {0, 1} <= counts and max(counts) > 1, "no network with several Wi-Fis (#576)"
 
 
 def test_ha_placement_with_and_without_a_known_primary(doc):

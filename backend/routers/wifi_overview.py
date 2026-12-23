@@ -2,7 +2,7 @@
 and the answer-first Wi-Fi detail.
 
 A Wi-Fi row has no site of its own: it REACHES a site through the networks
-mapped to it (`Network.wifi_id`) and through the access points broadcasting
+it is on (`NetworkWifi`) and through the access points broadcasting
 it (`ApplianceWifi`), and every site says which — `via_ap_ids` /
 `via_network_ids` — so the SPA never re-derives it. Built from a fixed
 number of bulk queries whatever the Wi-Fi count.
@@ -25,7 +25,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from dependencies import RequestContext, get_context, get_session
-from models import ApplianceWifi, Host, Interface, Network, NetworkAppliance, Site, Wifi
+from models import ApplianceWifi, Host, Interface, Network, NetworkAppliance, NetworkWifi, Site, Wifi
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
 from routers._scope import scope_list
@@ -109,12 +109,17 @@ def read_wifis_overview(
 
     sites = {s.id: s for s in session.exec(scope_list(select(Site), Site, ctx)).all()}
 
-    networks = session.exec(
-        scope_list(select(Network), Network, ctx).where(Network.wifi_id.in_(target_ids))
-    ).all()
+    net_by_id: dict[UUID, Network] = {}
     nets_by_wifi: dict[UUID, list[Network]] = defaultdict(list)
-    for n in networks:
-        nets_by_wifi[n.wifi_id].append(n)
+    for wid, n in session.exec(
+        scope_list(
+            select(NetworkWifi.wifi_id, Network).join(Network, Network.id == NetworkWifi.network_id),
+            Network,
+            ctx,
+        ).where(NetworkWifi.wifi_id.in_(target_ids))
+    ).all():
+        net_by_id[n.id] = n
+        nets_by_wifi[wid].append(n)
 
     appliances = {
         a.id: a
@@ -136,7 +141,6 @@ def read_wifis_overview(
             h.id: h
             for h in session.exec(scope_list(select(Host), Host, ctx).where(Host.id.in_({i.host_id for i in wireless}))).all()
         }
-        net_by_id = {n.id: n for n in networks}
         aps_of = interface_ap_ids(session, [i.id for i in wireless])
         for i in wireless:
             h = hosts.get(i.host_id)

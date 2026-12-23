@@ -8,7 +8,7 @@ from sqlalchemy import and_
 from sqlmodel import Session, delete as sql_delete, func, select
 
 from api_errors import api_error, from_value_error
-from db_lock import lock_row
+from db_lock import lock_row, lock_rows
 from models import (
     next_site_color,
     ROLE_VIEWER,
@@ -259,6 +259,7 @@ def delete_site(
     require_write(ctx)
     site_db = scoped_get(session, Site, site_id, ctx, "site_not_found")
 
+    lock_rows(session, Network, site_id=site_id)  # in order: a Wi-Fi's edit holds several too (#576)
     keep_bond_devices(session, session.exec(select(Network.id).where(Network.site_id == site_id)).all())
     session.delete(site_db)
     session.commit()

@@ -54,6 +54,9 @@
     "showPassword": "Show password",
     "securityRequired": "Pick a security type when a password is set",
     "bands": "Bands",
+    "networksOptional": "(optional, select one or more)",
+    "addNetwork": "Add a network…",
+    "noNetworks": "No networks yet",
     "saveChanges": "Save changes",
     "create": "Create Wi-Fi",
     "noWifisYet": "No Wi-Fi networks yet"

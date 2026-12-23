@@ -25,18 +25,22 @@ from models import (
     Site,
     Tenant,
     Vip,
-    Wifi,
     assert_network_coherent,
 )
 from db_lock import lock_row
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._bond_device import keep_bond_devices
 from routers._iface_label import interface_label
-from routers._iface_wifi import pinned_off_site, wifi_users_on_network
+from routers._iface_wifi import network_wifi_ids, network_wifi_links, pinned_off_site, set_network_wifis
 from routers._ip_validation import load_used_ips, network_allocation
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
+
+
+def _read(network: Network, wifi_ids: list[UUID]) -> NetworkRead:
+    """The row as the API reads it, with its Wi-Fis (#576)."""
+    return NetworkRead.model_validate(network, update={"wifi_ids": wifi_ids})
 
 
 def _refuse_addresses_outside(session: Session, network: Network, subnet: str) -> None:
@@ -78,11 +82,10 @@ def create_network(
     # A mesh network is its overlay's range: created there, never here.
     if network.kind == NETWORK_KIND_MESH:
         raise api_error("mesh_network_via_overlay")
-    # Referenced site/wifi must be in the SAME scope, otherwise you could
-    # attach a tenant network to a personal site (or vice-versa).
+    # The referenced site must be in the SAME scope, otherwise you could
+    # attach a tenant network to a personal site (or vice-versa). The Wi-Fis
+    # too: `set_network_wifis`.
     scoped_get(session, Site, network.site_id, ctx, "site_not_found")
-    if network.wifi_id is not None:
-        scoped_get(session, Wifi, network.wifi_id, ctx, "wifi_not_found")
 
     # Tenant subnet uniqueness is enforced here (no DB partial index for it —
     # a CIDR can't be auto-renamed at migration time). Personal scope is
@@ -100,12 +103,15 @@ def create_network(
             raise api_error("subnet_exists")
 
     db_network = Network(
-        **network.model_dump(), tenant_id=ctx.tenant_id, **owner_fields(ctx)
+        **network.model_dump(exclude={"wifi_ids", "wifi_id"}), tenant_id=ctx.tenant_id, **owner_fields(ctx)
     )
     session.add(db_network)
+    session.flush()
+    if network.wifi_ids:
+        set_network_wifis(session, ctx, db_network, network.wifi_ids)
     session.commit()
     session.refresh(db_network)
-    return db_network
+    return _read(db_network, network_wifi_ids(session, db_network.id))
 
 
 @router.put("/api/networks/{network_id:uuid}", response_model=NetworkRead, tags=["networks"])
@@ -115,6 +121,9 @@ def update_network(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
+    """`wifi_ids` replaces the network's Wi-Fis, omitted keeps them. A Wi-Fi
+    can't be taken away while an interface is on it through this network
+    (409 `network_wifi_interface`)."""
     require_write(ctx)
     network_db = scoped_get(session, Network, network_id, ctx, "network_not_found")
 
@@ -125,6 +134,8 @@ def update_network(
         raise api_error("mesh_network_locked")
     if "site_id" in update_data and update_data["site_id"] is None:
         raise api_error("site_network_needs_site")
+    update_data.pop("wifi_id", None)
+    wifi_ids = update_data.pop("wifi_ids", None)
 
     if "site_id" in update_data:
         scoped_get(session, Site, update_data["site_id"], ctx, "site_not_found")
@@ -134,18 +145,6 @@ def update_network(
             n = pinned_off_site(session, network_id=network_db.id, site_id=update_data["site_id"])
             if n:
                 raise api_error("network_ap_pinned_interfaces" if n > 1 else "network_ap_pinned_interface", count=n)
-    if "wifi_id" in update_data and update_data["wifi_id"] is not None:
-        scoped_get(session, Wifi, update_data["wifi_id"], ctx, "wifi_not_found")
-    # Interfaces on the old Wi-Fi through this network would be left on a
-    # Wi-Fi their network no longer belongs to (#204): ask, don't rewrite.
-    if (
-        "wifi_id" in update_data
-        and network_db.wifi_id is not None
-        and update_data["wifi_id"] != network_db.wifi_id
-    ):
-        n = wifi_users_on_network(session, network_db.id, network_db.wifi_id)
-        if n:
-            raise api_error("network_wifi_interfaces" if n > 1 else "network_wifi_interface", count=n)
 
     # Tenant subnet uniqueness (see create_network) — only when the subnet is
     # actually changing. Personal scope is handled by the DB partial index.
@@ -181,6 +180,10 @@ def update_network(
     except ValueError as e:
         raise from_value_error(e) from e
 
+    # After the workspace's lock above: always workspace first, then network.
+    if wifi_ids is not None:
+        set_network_wifis(session, ctx, network_db, wifi_ids)
+
     for key, value in update_data.items():
         setattr(network_db, key, value)
 
@@ -188,7 +191,7 @@ def update_network(
     _drop_ended_route_links(session, network_db)
     session.commit()
     session.refresh(network_db)
-    return network_db
+    return _read(network_db, network_wifi_ids(session, network_db.id))
 
 
 @router.get("/api/networks", response_model=list[NetworkRead], tags=["networks"])
@@ -200,7 +203,8 @@ def read_networks(
     statement = scope_list(select(Network), Network, ctx)
     if external_source is not None:
         statement = statement.where(Network.external_source == external_source)
-    return session.exec(statement).all()
+    wifis_of, _ = network_wifi_links(session, ctx)
+    return [_read(n, wifis_of[n.id]) for n in session.exec(statement).all()]
 
 
 class NetworkUsage(BaseModel):
@@ -325,7 +329,8 @@ def read_network(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    return scoped_get(session, Network, network_id, ctx, "network_not_found")
+    network = scoped_get(session, Network, network_id, ctx, "network_not_found")
+    return _read(network, network_wifi_ids(session, network.id))
 
 
 @router.get(

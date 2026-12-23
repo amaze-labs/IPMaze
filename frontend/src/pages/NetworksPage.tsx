@@ -29,7 +29,7 @@ import { looksLikeIp } from "@/lib/ipSearch";
 import { ipInCidr } from "@/lib/ip";
 import { intToIp, ipToInt } from "@/lib/subnet";
 import { aggregateUsage } from "@/lib/utilization";
-import { isMeshNetwork } from "@/lib/networks";
+import { isMeshNetwork, networkWifis } from "@/lib/networks";
 import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds } from "@/lib/overlaySupernets";
 import { usePageTitle } from "@/lib/pageTitle";
 
@@ -214,6 +214,8 @@ export function NetworksPage() {
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       queryClient.invalidateQueries({ queryKey: ["vips"] });
+      // Each Wi-Fi lists its networks (#576).
+      queryClient.invalidateQueries({ queryKey: ["wifis"] });
       queryClient.invalidateQueries({ queryKey: ["topology"] });
       // The site overview aggregates this (allocation, hosts, appliances).
       queryClient.invalidateQueries({ queryKey: ["sites"] });
@@ -351,7 +353,7 @@ export function NetworksPage() {
             network={selected}
             notFound={notFound}
             site={sites.find((s) => s.id === selected?.site_id)}
-            wifi={wifis.find((w) => w.id === selected?.wifi_id)}
+            wifis={networkWifis(selected, wifis)}
             usage={selected ? usageById.get(selected.id) : undefined}
             addresses={addressesQ.data ?? []}
             addressesLoading={addressesQ.isLoading}

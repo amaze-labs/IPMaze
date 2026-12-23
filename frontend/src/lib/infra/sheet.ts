@@ -3,6 +3,7 @@ import i18n, { locale } from "@/i18n";
 import { currentNodeId } from "@/lib/hostTree";
 import { ROLE_META } from "@/lib/hostRoles";
 import { wifiConnection } from "@/lib/interfaces";
+import { networkWifis } from "@/lib/networks";
 import { byUplinkRole, uplinkCloud, uplinkSpeed, wanClouds } from "@/lib/uplinks";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
 
@@ -74,7 +75,7 @@ export interface SheetRow {
 
 export interface SheetNetwork {
   network: Network;
-  ssid: string | null;
+  ssids: string[];
   rows: SheetRow[];
   /** DHCP clients by name: the DHCP server owns their address. */
   dhcp: string[];
@@ -195,7 +196,7 @@ function wayOut(s: SiteModel, m: InfraModel, nets: SheetNetwork[], wifis: Map<st
   const owner = new Map<string, string>();
   for (const n of nets) for (const r of n.rows) if (r.name && r.tag !== "RES" && !owner.has(r.ip)) owner.set(r.ip, r.name);
   const dns = [...new Set(nets.flatMap((n) => n.network.dhcp_dns ?? []))];
-  const wifiIds = [...new Set(nets.map((n) => n.network.wifi_id).filter((id): id is string => !!id))];
+  const wifiIds = [...new Set(nets.flatMap((n) => networkWifis(n.network, [...wifis.values()]).map((w) => w.id)))];
   return {
     internet: address ? { address, line: [site.latest_speedtest?.isp, sub].filter(Boolean).join(" · ") } : null,
     uplinks: s.appliances
@@ -326,7 +327,7 @@ export function buildSiteSheet(s: SiteModel, m: InfraModel, addresses: Map<strin
   const networks = s.networks.map(
     (network): SheetNetwork => ({
       network,
-      ssid: network.wifi_id ? (wifis.get(network.wifi_id)?.ssid ?? null) : null,
+      ssids: networkWifis(network, [...wifis.values()]).map((w) => w.ssid),
       rows: sheetRows(addresses.get(network.id) ?? [], m, o),
       dhcp: dhcpClients(network, m, o),
     })

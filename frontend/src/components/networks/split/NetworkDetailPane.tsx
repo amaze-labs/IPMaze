@@ -22,7 +22,7 @@ export interface NetworkDetailPaneProps {
   network: Network | null;         // null ⇒ empty state
   notFound?: boolean;              // deep link outside scope
   site?: Site;
-  wifi?: Wifi;
+  wifis: Wifi[];                   // by SSID; often several (#576)
   usage?: NetworkUsage;
   addresses: NetworkAddress[];
   addressesLoading: boolean;
@@ -86,7 +86,7 @@ export default function NetworkDetailPane(props: NetworkDetailPaneProps) {
 function NetworkDetail({
   network,
   site,
-  wifi,
+  wifis,
   usage,
   addresses,
   addressesLoading,
@@ -168,12 +168,12 @@ function NetworkDetail({
               )}
               {overlay && <Pill className="border-secondary/40 text-secondary">{t("pills.overlay")}</Pill>}
               {advertised && <Pill className="border-primary/40 text-primary">{t("pills.advertised")}</Pill>}
-              {wifi && (
-                <Link to="/wifis" className="inline-flex items-center gap-1 hover:text-foreground transition-colors">
+              {wifis.map((w) => (
+                <Link key={w.id} to={`/wifis/${w.id}`} className="inline-flex items-center gap-1 hover:text-foreground transition-colors">
                   <WifiIcon size={13} />
-                  {wifi.ssid}
+                  {w.ssid}
                 </Link>
-              )}
+              ))}
               {network.external_source && (
                 <Pill className="border-foreground/[0.1] bg-foreground/[0.04] text-default-500">
                   {t("detail.mirroredBy", { source: network.external_source })}

@@ -118,3 +118,82 @@ def test_a_workspace_subnet_is_never_stored_twice(make_client):
     )
     assert r.status_code == 409, r.text
     assert r.json()["code"] == "subnet_exists"
+
+
+@pytest.fixture
+def on_air(api, lan):
+    """`lan` with a Wi-Fi, and an interface not on it yet."""
+    wifi = api._post("/api/wifis", {"ssid": "home-wifi", "network_ids": [lan["id"]]})
+    nic = api.interface(api.host("laptop-01")["id"], "wlan0", network_id=lan["id"], addressing="dhcp")
+    return wifi, nic
+
+
+@pytest.mark.parametrize("side", ["network", "wifi"])
+def test_a_wifi_link_is_not_removed_under_a_client_joining(api, lan, on_air, side):
+    """#576: either side counts the interfaces only after it holds the network."""
+    from models import Interface
+
+    wifi, nic = on_air
+    path, body = (f"/api/networks/{lan['id']}", {"wifi_ids": []}) if side == "network" else (f"/api/wifis/{wifi['id']}", {"network_ids": []})
+
+    def join_it(s):
+        row = s.get(Interface, UUID(nic["id"]))
+        row.wifi_id = UUID(wifi["id"])
+        s.add(row)
+
+    r = _while_another_writes(join_it, lambda: api.c.put(path, json=body))
+    assert r.status_code == 409, r.text
+
+
+def test_a_client_does_not_join_through_a_link_being_removed(api, lan, on_air):
+    from models import NetworkWifi
+
+    wifi, nic = on_air
+    r = _while_another_writes(
+        lambda s: s.delete(s.get(NetworkWifi, (UUID(lan["id"]), UUID(wifi["id"])))),
+        lambda: api.c.put(f"/api/interfaces/{nic['id']}", json={"wifi_id": wifi["id"]}),
+    )
+    assert (r.status_code, r.json()["code"]) == (422, "wifi_network_mismatch")
+
+
+def test_a_wifi_edit_keeps_a_link_to_a_network_it_does_not_hold(api, lan, on_air, monkeypatch):
+    """#576: on PostgreSQL the network's side can link a network while the
+    Wi-Fi's set is being replaced. SQLite has one writer, so the link appears
+    here in the request's own transaction, once it holds its networks."""
+    from models import Network, NetworkWifi
+    from routers import _iface_wifi
+
+    wifi, _ = on_air
+    late = api.network(api.site("Office")["id"], "10.0.9.0/24")
+    lock_row = _iface_wifi.lock_row
+
+    def linked_meanwhile(session, model, row_id, **kw):
+        lock_row(session, model, row_id, **kw)
+        if model is Network:
+            session.add(NetworkWifi(network_id=UUID(late["id"]), wifi_id=UUID(wifi["id"])))
+            session.flush()
+
+    monkeypatch.setattr(_iface_wifi, "lock_row", linked_meanwhile)
+    r = api.c.put(f"/api/wifis/{wifi['id']}", json={"network_ids": []})
+    assert r.status_code == 200, r.text
+    assert r.json()["network_ids"] == [late["id"]]
+
+
+def test_a_wifi_is_not_deleted_under_a_client_joining_an_ap(api, lan, on_air):
+    """#576: the delete clears the AP set of the clients it finds, so it holds
+    the Wi-Fi before it looks for them."""
+    from dependencies import engine
+    from models import Interface, InterfaceWifiAp
+
+    wifi, nic = on_air
+    ap = api._post("/api/appliances", {"name": "ap-hall", "kind": "ap", "site_id": lan["site_id"], "wifi_ids": [wifi["id"]]})
+
+    def join_it(s):
+        s.get(Interface, UUID(nic["id"])).wifi_id = UUID(wifi["id"])
+        s.add(InterfaceWifiAp(interface_id=UUID(nic["id"]), appliance_id=UUID(ap["id"])))
+
+    r = _while_another_writes(join_it, lambda: api.c.delete(f"/api/wifis/{wifi['id']}"))
+    assert r.status_code == 200, r.text
+    assert api.c.get(f"/api/interfaces/{nic['id']}").json()["wifi_id"] is None
+    with Session(engine) as s:
+        assert s.exec(select(InterfaceWifiAp)).all() == []

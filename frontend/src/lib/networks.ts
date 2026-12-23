@@ -1,5 +1,5 @@
-import type { Network } from "@/api/schemas";
-import i18n from "@/i18n";
+import type { Network, Wifi } from "@/api/schemas";
+import i18n, { locale } from "@/i18n";
 
 const vlanText = (vlan: number) => i18n.t("networks:vlan", { vlan });
 
@@ -80,4 +80,11 @@ export function networkPlace(
     return name ? i18n.t("networks:meshOf", { name }) : i18n.t("networks:mesh");
   }
   return n.site_id ? siteNameById.get(n.site_id) : undefined;
+}
+
+/** A network's Wi-Fis (#576: it may have several), by SSID. */
+export function networkWifis<T extends Pick<Wifi, "id" | "ssid">>(n: Pick<Network, "wifi_ids"> | null | undefined, wifis: T[]): T[] {
+  return wifis
+    .filter((w) => n?.wifi_ids.includes(w.id))
+    .sort((a, b) => a.ssid.localeCompare(b.ssid, locale(), { sensitivity: "base" }));
 }

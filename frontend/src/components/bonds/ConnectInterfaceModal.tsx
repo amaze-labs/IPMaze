@@ -28,6 +28,7 @@ import {
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { locale } from "@/i18n";
 import { sameSiteOrUnknown, useCableSites } from "@/lib/cableSites";
+import { networkWifis } from "@/lib/networks";
 import { portName, printedNumber, rankUnnumbered } from "@/lib/ports";
 
 // The ways an interface can be connected. The first two are real
@@ -94,6 +95,8 @@ export function ConnectInterfaceModal({
   const [bridgePeerId, setBridgePeerId] = useState("");
   // The APs it joins (#363); none ticked = any AP broadcasting it.
   const [apIds, setApIds] = useState<Set<string>>(new Set());
+  // Which of the network's Wi-Fis, asked only when it has several (#576).
+  const [wifiId, setWifiId] = useState<string | null>(null);
 
   const reset = () => {
     setApplianceId("");
@@ -101,6 +104,7 @@ export function ConnectInterfaceModal({
     setHostPeerId("");
     setBridgePeerId("");
     setApIds(new Set());
+    setWifiId(null);
   };
 
   // A cable joins two things at ONE site (#376): where this interface is,
@@ -122,12 +126,13 @@ export function ConnectInterfaceModal({
   // A VM is bridged and a bond member cabled: neither goes on the air.
   const canAir = !isVm && !sourceInterface?.bond_id;
 
-  // The Wi-Fi is decided by the interface's network (#204: the network must
-  // be one of the Wi-Fi's networks, and a network belongs to one Wi-Fi).
+  // An interface joins a Wi-Fi of its own network (#204); with several
+  // (#576) the user says which.
   const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks, enabled: isOpen && canAir });
   const wifisQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis, enabled: isOpen && canAir });
   const ifaceNetwork = networksQ.data?.find((n) => n.id === sourceInterface?.network_id);
-  const wifi = ifaceNetwork?.wifi_id ? wifisQ.data?.find((w) => w.id === ifaceNetwork.wifi_id) : undefined;
+  const airWifis = useMemo(() => networkWifis(ifaceNetwork, wifisQ.data ?? []), [ifaceNetwork, wifisQ.data]);
+  const wifi = airWifis.length === 1 ? airWifis[0] : airWifis.find((w) => w.id === wifiId);
   // An AP carries the Wi-Fi's subnet only on its own site (#207): the same
   // SSID at another site is delivered on that site's network.
   const wifiAps = useMemo(
@@ -484,24 +489,54 @@ export function ConnectInterfaceModal({
 
               {/* --- Wireless · Wi-Fi --- */}
               {mode === "wifi" &&
-                (wifi ? (
+                (airWifis.length ? (
                   <>
-                    <div>
-                      <span className={fieldLabel}>Wi-Fi</span>
-                      <p className="text-sm">
-                        <span className="font-mono">{wifi.ssid}</span>
-                        <span className="text-default-500">
-                          {" · "}
-                          <Trans
-                            t={t}
-                            i18nKey="connectIface.wifiOf"
-                            values={{ subnet: ifaceNetwork!.subnet }}
-                            components={{ mono: <span className="font-mono" /> }}
-                          />
-                        </span>
-                      </p>
-                    </div>
-                    <fieldset>
+                    {airWifis.length === 1 ? (
+                      <div>
+                        <span className={fieldLabel}>Wi-Fi</span>
+                        <p className="text-sm">
+                          <span className="font-mono">{airWifis[0].ssid}</span>
+                          <span className="text-default-500">
+                            {" · "}
+                            <Trans
+                              t={t}
+                              i18nKey="connectIface.wifiOf"
+                              values={{ subnet: ifaceNetwork!.subnet }}
+                              components={{ mono: <span className="font-mono" /> }}
+                            />
+                          </span>
+                        </p>
+                      </div>
+                    ) : (
+                      <div>
+                        <label htmlFor="ci-wifi" className={fieldLabel}>
+                          Wi-Fi
+                        </label>
+                        <SelectInput
+                          id="ci-wifi"
+                          aria-label="Wi-Fi"
+                          placeholder={t("connectIface.pickWifi")}
+                          value={wifiId}
+                          onChange={(k) => {
+                            setWifiId(k == null ? null : String(k));
+                            setApIds(new Set());
+                          }}
+                          description={
+                            <Trans
+                              t={t}
+                              i18nKey="connectIface.severalWifis"
+                              values={{ subnet: ifaceNetwork!.subnet }}
+                              components={{ mono: <span className="font-mono" /> }}
+                            />
+                          }
+                        >
+                          {airWifis.map((w) => (
+                            <SelectItem key={w.id} id={w.id} textValue={w.ssid} />
+                          ))}
+                        </SelectInput>
+                      </div>
+                    )}
+                    <fieldset hidden={!wifi}>
                       <legend className={fieldLabel}>{t("connectIface.aps")}</legend>
                       {wifiAps.length > 0 && (
                         <div className="flex flex-col gap-1.5 pl-1 pt-0.5">

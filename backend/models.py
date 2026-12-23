@@ -1429,11 +1429,13 @@ class Wifi(WifiBase, table=True):
 
 
 class WifiCreate(WifiBase):
-    pass
+    # The networks it is on (#576), saved with it. Never a mesh network.
+    network_ids: List[UUID] = Field(default_factory=list)
 
 
 class WifiRead(WifiBase):
     id: UUID
+    network_ids: List[UUID] = Field(default_factory=list)
     user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
     created_by_token_id: Optional[UUID] = None
@@ -1448,6 +1450,8 @@ class WifiUpdate(RefusesNull, SQLModel):
     password: Optional[WifiPassword] = Field(default=None, max_length=WIFI_PASSWORD_STORED_MAX)
     band: Optional[WifiBand] = Field(default=None, max_length=BAND_MAX)
     security: Optional[WifiSecurity] = Field(default=None, max_length=SECURITY_MAX)
+    # Replaces the set (#576); omitted (or null) keeps it, [] empties it.
+    network_ids: Optional[List[UUID]] = None
 
 
 # =====================================================================
@@ -1542,9 +1546,6 @@ class Network(NetworkBase, table=True):
     site_id: Optional[UUID] = Field(
         default=None, foreign_key="site.id", index=True, ondelete="CASCADE"
     )
-    wifi_id: Optional[UUID] = Field(
-        default=None, foreign_key="wifi.id", index=True, ondelete="SET NULL"
-    )
     # NULLABLE since tenant service-account tokens: a row created by an
     # `ipmzt_` token has no owning user (user_id IS NULL) and is attributed
     # to the token via `created_by_token_id`. Personal- and member-created
@@ -1565,16 +1566,38 @@ class Network(NetworkBase, table=True):
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
+class NetworkWifi(SQLModel, table=True):
+    """The Wi-Fis that put a client on a network (#576): one SSID is usually
+    on several networks (one per site), and a network may have several SSIDs.
+    Written only through `routers/_iface_wifi.py`, and the importer."""
+    __tablename__ = "network_wifi"
+    network_id: UUID = Field(
+        foreign_key="network.id", primary_key=True, index=True, ondelete="CASCADE"
+    )
+    wifi_id: UUID = Field(
+        foreign_key="wifi.id", primary_key=True, index=True, ondelete="CASCADE"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
 class NetworkCreate(NetworkBase):
     site_id: Optional[UUID] = None
+    wifi_ids: List[UUID] = Field(default_factory=list)
+    # Before #576 a network had one Wi-Fi: still accepted, as a set of one.
     wifi_id: Optional[UUID] = None
+
+    @model_validator(mode="after")
+    def _legacy_wifi(self):
+        if self.wifi_id is not None and "wifi_ids" not in self.model_fields_set:
+            self.wifi_ids = [self.wifi_id]
+        return self
 
     @model_validator(mode="after")
     def _validate_kind_fields(self):
         """#343 M1: a mesh network carries none of a site network's fields,
         and a site network needs its site."""
         if self.kind == NETWORK_KIND_MESH:
-            if any(
+            if self.wifi_ids or any(
                 v is not None
                 for v in (
                     self.site_id, self.gateway, self.dhcp_start, self.dhcp_end,
@@ -1590,7 +1613,7 @@ class NetworkCreate(NetworkBase):
 class NetworkRead(NetworkBase):
     id: UUID
     site_id: Optional[UUID] = None
-    wifi_id: Optional[UUID] = None
+    wifi_ids: List[UUID] = Field(default_factory=list)
     user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
     created_by_token_id: Optional[UUID] = None
@@ -1608,11 +1631,21 @@ class NetworkUpdate(RefusesNull, SQLModel):
     dhcp_dns: Optional[DhcpDns] = None
     vlan: Optional[Vlan] = None
     site_id: Optional[UUID] = None
+    # Replaces the set; omitted (or null) keeps it, [] empties it.
+    wifi_ids: Optional[List[UUID]] = None
+    # The single Wi-Fi of before #576: a set of one, null = none.
     wifi_id: Optional[UUID] = None
     # External-ownership tag (see NetworkBase). exclude_unset semantics: omit
     # to leave untouched, send null to clear.
     external_source: Optional[str] = Field(default=None, max_length=32)
     external_id: Optional[str] = Field(default=None, max_length=128)
+
+    @model_validator(mode="after")
+    def _legacy_wifi(self):
+        if "wifi_id" in self.model_fields_set and "wifi_ids" not in self.model_fields_set:
+            self.wifi_ids = [self.wifi_id] if self.wifi_id is not None else []
+            self.model_fields_set.add("wifi_ids")
+        return self
 
 
 # =====================================================================
