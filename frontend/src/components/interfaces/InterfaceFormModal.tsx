@@ -3,7 +3,7 @@ import { useForm, useWatch, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import { Addressing, Interface, InterfaceCreate, Network, hasOwnIp } from "@/api/schemas";
+import { Addressing, Interface, InterfaceCreate, Network, hasOwnIp, isOnDhcp } from "@/api/schemas";
 import {
   createInterface,
   updateInterface,
@@ -132,13 +132,14 @@ export function InterfaceFormModal({
     (useWatch({ control, name: "addressing" }) as Addressing | undefined) ??
     "static";
   const reserved = addressingWatch === "reserved";
-  const onDhcp = reserved || addressingWatch === "dhcp";
+  const onDhcp = isOnDhcp(addressingWatch);
   const ipEditable = hasOwnIp(addressingWatch) && !!networkWatch;
   const ipWatch = useWatch({ control, name: "ip" }) ?? "";
 
   // Authoritative "next free IP" — auto-fills (overwriting) the IP on every
   // network selection change. 409 ⇒ network full, leave IP blank for manual
   // entry.
+  const suggested = useRef(new Set<string>());
   const nextIpMutation = useMutation({
     meta: { errorToast: false }, // its 409 IS the "network full" hint (#287)
     mutationFn: (networkId: string) => getNextIp(networkId),
@@ -146,6 +147,7 @@ export function InterfaceFormModal({
       // Switched to another mode while it was asked: not its address.
       if (getValues("addressing") !== "static") return;
       setNetworkFull(false);
+      suggested.current.add(res.ip);
       setValue("ip", res.ip, { shouldValidate: true });
     },
     onError: (err) => {
@@ -158,16 +160,16 @@ export function InterfaceFormModal({
   });
 
   // The last address typed (or saved) on this network, so a static one can
-  // become a reservation without typing it again (#607). The next free one
-  // the form filled in is not one of them: only the server knows which
-  // address it reserves.
+  // become a reservation without typing it again (#607). One the form filled
+  // in (`suggested`) doesn't count: only the server knows which address it
+  // reserves.
   const typedIp = useRef("");
 
   const changeAddressing = (next: Addressing) => {
     // A click on the mode it is in: the typed IP stays.
     if (next === addressingWatch) return;
     const ip = getValues("ip").trim();
-    if (hasOwnIp(addressingWatch) && ip && ip !== nextIpMutation.data?.ip) typedIp.current = ip;
+    if (hasOwnIp(addressingWatch) && ip && !suggested.current.has(ip)) typedIp.current = ip;
     setValue("addressing", next);
     setNetworkFull(false);
     clearErrors("ip");
@@ -185,6 +187,7 @@ export function InterfaceFormModal({
   useEffect(() => {
     if (isOpen) {
       typedIp.current = "";
+      suggested.current.clear();
       setNetworkFull(false);
       reset(iface ? fromInterface(iface) : emptyForm());
     }
@@ -331,6 +334,7 @@ export function InterfaceFormModal({
                           } else {
                             // No network, or no address of our own ⇒ no IP.
                             // A reservation's is the server's to say.
+                            clearErrors("ip");
                             setValue("ip", "", { shouldValidate: !reserved });
                           }
                         }}

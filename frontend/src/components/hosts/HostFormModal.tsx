@@ -324,6 +324,11 @@ function InlineInterfaceRow({
   const [networkFull, setNetworkFull] = useState(false);
   const n = index + 1;
 
+  // As in the interface form: the last address typed on this network comes
+  // back for a reservation, one the form filled in doesn't (#607).
+  const typedIp = useRef<string | null>(null);
+  const suggested = useRef(new Set<string>());
+
   const nextIp = useMutation({
     meta: { errorToast: false }, // its 409 IS the "network full" hint (#287)
     mutationFn: (networkId: string) => getNextIp(networkId),
@@ -332,6 +337,7 @@ function InlineInterfaceRow({
       if (row.addressing !== "static") return;
       setNetworkFull(false);
       setSuggestedIp(res.ip);
+      suggested.current.add(res.ip);
       if (!row.ip) onChange({ ip: res.ip });
     },
     onError: (err) => {
@@ -343,13 +349,9 @@ function InlineInterfaceRow({
     },
   });
 
-  // As in the interface form: the last address typed on this network comes
-  // back for a reservation, the suggested one doesn't (#607).
-  const typedIp = useRef<string | null>(null);
-
   const changeAddressing = (next: Addressing) => {
     const ip = row.ip?.trim() || null;
-    if (hasOwnIp(row.addressing) && ip && ip !== suggestedIp) typedIp.current = ip;
+    if (hasOwnIp(row.addressing) && ip && !suggested.current.has(ip)) typedIp.current = ip;
     if (next === "static") {
       onChange({ addressing: next });
       if (row.network_id) nextIp.mutate(row.network_id);
@@ -394,7 +396,8 @@ function InlineInterfaceRow({
         value={row.network_id}
         onChange={(id) => {
           const nid = id ?? "";
-          onChange({ network_id: nid || null, ip: nid ? row.ip : null });
+          // A reservation's address belongs to the network it was made on.
+          onChange({ network_id: nid || null, ip: nid && row.addressing !== "reserved" ? row.ip : null });
           setNetworkFull(false);
           setSuggestedIp(null);
           typedIp.current = null;
@@ -2243,6 +2246,7 @@ export function HostFormModal({
           label: ifaceById.get(id)?.name ?? id,
         }))}
         networks={networks}
+        addressing={editingBond?.interface_id ? ifaceById.get(editingBond.interface_id)?.addressing : undefined}
       />
 
       {/* Connect a host bond to an appliance bond */}

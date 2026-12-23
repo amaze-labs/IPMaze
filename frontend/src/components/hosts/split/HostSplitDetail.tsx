@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 
-import type { HostOverview } from "@/api/schemas";
+import { isOnDhcp, type HostOverview } from "@/api/schemas";
 import { BackLink } from "@/components/common/BackLink";
 import { FactTile } from "@/components/common/FactTile";
 import { hasAddress } from "@/lib/gaps";
@@ -27,16 +27,18 @@ export interface HostSplitDetailProps {
  * The Split view's detail pane (#260): the pick's name, counts over its
  * hosts — what is recorded, never a state — and the hosts table. A site or
  * All hosts: hosts, networks, DHCP, no address. A network (#524): hosts,
- * and how many of them have a static address or a DHCP lease ON it.
+ * and how many of them have a static address ON it, or one from DHCP, a lease
+ * or a reservation (#607).
  */
 export function HostSplitDetail({ title, context, open, rows, networkId, onBack, children }: HostSplitDetailProps) {
   const { t } = useTranslation(["hosts", "common"]);
   const vms = rows.filter((r) => r.kind === "virtual").length;
   const on = (r: HostOverview) => r.interfaces.filter((i) => i.network?.id === networkId);
-  const staticOn = networkId ? rows.filter((r) => on(r).some((i) => i.ip)).length : 0;
-  const dhcpOn = networkId ? rows.filter((r) => !on(r).some((i) => i.ip) && on(r).some((i) => i.addressing === "dhcp")).length : 0;
+  const isStatic = (i: HostOverview["interfaces"][number]) => !!i.ip && !isOnDhcp(i.addressing);
+  const staticOn = networkId ? rows.filter((r) => on(r).some(isStatic)).length : 0;
+  const dhcpOn = networkId ? rows.filter((r) => !on(r).some(isStatic) && on(r).some((i) => isOnDhcp(i.addressing))).length : 0;
   const networks = new Set(rows.flatMap((r) => r.interfaces.flatMap((i) => (i.network ? [i.network.id] : [])))).size;
-  const dhcp = rows.filter((r) => r.interfaces.some((i) => i.addressing === "dhcp")).length;
+  const dhcp = rows.filter((r) => r.interfaces.some((i) => isOnDhcp(i.addressing))).length;
   const noAddress = rows.filter((r) => !hasAddress(r)).length;
 
   return (

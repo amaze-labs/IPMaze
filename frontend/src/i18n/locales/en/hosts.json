@@ -361,6 +361,7 @@
     "modeAria": "Bond mode",
     "networkAria": "Bond network",
     "ipAria": "Bond IP address",
+    "reservedHint": "On a DHCP reservation: enter the address the server always gives it",
     "failoverOrder": "Failover order",
     "members": "Members",
     "membersAria": "Bond members in order",

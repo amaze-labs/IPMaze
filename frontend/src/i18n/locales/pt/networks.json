@@ -125,6 +125,7 @@
     "noOwner": "nenhum dono registrado",
     "notSet": "não definido",
     "allStatic": "tudo estático",
+    "noPool": "nenhum pool registrado",
     "pool": "<mono>{{pool}}</mono> no pool · <mono>{{leased}}</mono> concedidos",
     "dns": "DNS",
     "resolvers_one": "{{count}} resolvedor",

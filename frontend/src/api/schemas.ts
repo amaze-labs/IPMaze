@@ -464,6 +464,9 @@ export type Addressing = z.infer<typeof AddressingSchema>;
 /** The interface has an address of its own, that doesn't move. */
 export const hasOwnIp = (a: Addressing) => a === "static" || a === "reserved";
 
+/** A DHCP server gives the interface its address, dynamic or reserved. */
+export const isOnDhcp = (a: Addressing) => a === "dhcp" || a === "reserved";
+
 // A host interface recorded on the Wi-Fi (#204), and the APs it joins (#363);
 // none = through any AP broadcasting it.
 const WifiOverviewClientSchema = z.object({
@@ -563,8 +566,9 @@ export const NetworkUsageSchema = z.object({
   network_id: z.string().uuid(),
   usable: z.number().int(),
   hosts: z.number().int(),
-  // The part of `hosts` on a DHCP reservation (#607).
-  dhcp_reserved: z.number().int(),
+  // The part of `hosts` on a DHCP reservation (#607); absent from an offline
+  // copy saved before it.
+  dhcp_reserved: z.number().int().default(0),
   vips: z.number().int(),
   appliances: z.number().int(),
   gateway: z.number().int(),
@@ -611,8 +615,8 @@ export const NetworkAddressSchema = z.object({
   interface_id: z.string().uuid().nullable(),
   interface: z.string().nullable(),
   // A host row's: `reserved` = the DHCP server always gives it this address
-  // (#607). Null on the other kinds.
-  addressing: AddressingSchema.nullable(),
+  // (#607). Null on the other kinds, absent from an older offline copy.
+  addressing: AddressingSchema.nullable().optional(),
   mac: z.string().nullable(),
   model: z.string().nullable(),
   cluster: z.object({ id: z.string().uuid(), name: z.string() }).nullable(),
@@ -865,7 +869,7 @@ const addressingAllowsIp = (v: {
 const dhcpNeedsNetwork = (v: {
   addressing?: Addressing;
   network_id?: string | null;
-}) => (v.addressing !== "dhcp" && v.addressing !== "reserved") || !!v.network_id;
+}) => !v.addressing || !isOnDhcp(v.addressing) || !!v.network_id;
 
 export const InterfaceCreateSchema = InterfaceWriteObject.refine(
   ipRequiresNetwork,

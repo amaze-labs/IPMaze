@@ -118,6 +118,7 @@
     "noOwner": "no owner recorded",
     "notSet": "not set",
     "allStatic": "all static",
+    "noPool": "no pool recorded",
     "pool": "<mono>{{pool}}</mono> in pool · <mono>{{leased}}</mono> leased",
     "dns": "DNS",
     "resolvers_one": "{{count}} resolver",

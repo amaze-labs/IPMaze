@@ -377,6 +377,7 @@
     "modeAria": "Modalità del bond",
     "networkAria": "Rete del bond",
     "ipAria": "Indirizzo IP del bond",
+    "reservedHint": "Con prenotazione DHCP: scrivi l'indirizzo che il server gli dà sempre",
     "failoverOrder": "Ordine di failover",
     "members": "Membri",
     "membersAria": "Membri del bond in ordine",
@@ -470,7 +471,7 @@
         "hint": "Il server dà sempre lo stesso indirizzo a questo dispositivo"
       }
     },
-    "reservedNeedsIp": "Scrivi l'indirizzo che il server gli riserva",
+    "reservedNeedsIp": "Scrivi l'indirizzo prenotato sul server",
     "conflict": "In questa rete esiste già un'interfaccia con questo IP.",
     "context": "Un'interfaccia di rete",
     "editTitle": "Modifica interfaccia",

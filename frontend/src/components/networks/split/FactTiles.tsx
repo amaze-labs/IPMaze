@@ -63,7 +63,8 @@ export default function FactTiles({ network, gatewayRow, usage }: FactTilesProps
         <FactTile
           label={t("form.dhcp")}
           title={hasPool ? `${network.dhcp_start} – ${network.dhcp_end}` : undefined}
-          empty={hasPool ? undefined : t("facts.allStatic")}
+          // DHCP interfaces with no pool: it is only not recorded.
+          empty={hasPool ? undefined : t(usage && usage.dhcp_clients + usage.dhcp_reserved > 0 ? "facts.noPool" : "facts.allStatic")}
           sub={
             hasPool ? (
               <span className="truncate">

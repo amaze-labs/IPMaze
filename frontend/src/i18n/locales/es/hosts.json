@@ -377,6 +377,7 @@
     "modeAria": "Modo del bond",
     "networkAria": "Red del bond",
     "ipAria": "Dirección IP del bond",
+    "reservedHint": "Con reserva DHCP: escribe la dirección que el servidor siempre le da",
     "failoverOrder": "Orden de conmutación",
     "members": "Miembros",
     "membersAria": "Miembros del bond en orden",

@@ -125,6 +125,7 @@
     "noOwner": "aucun propriétaire enregistré",
     "notSet": "non défini",
     "allStatic": "tout en statique",
+    "noPool": "aucune plage enregistrée",
     "pool": "<mono>{{pool}}</mono> dans la plage · <mono>{{leased}}</mono> attribuées",
     "dns": "DNS",
     "resolvers_one": "{{count}} résolveur",

@@ -118,6 +118,7 @@
     "noOwner": "kein Besitzer erfasst",
     "notSet": "nicht gesetzt",
     "allStatic": "alle statisch",
+    "noPool": "kein Pool erfasst",
     "pool": "<mono>{{pool}}</mono> im Pool · <mono>{{leased}}</mono> vergeben",
     "dns": "DNS",
     "resolvers_one": "{{count}} Resolver",
