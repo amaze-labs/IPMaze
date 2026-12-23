@@ -410,6 +410,7 @@
   "ip_used_by_overlay_member": "La IP {{ip}} ya la usa un miembro de esta malla",
   "account_delete_last_admin": "Eres el último admin de \"{{tenant}}\": haz admin a otro miembro, o elimina el espacio de trabajo, antes de eliminar la cuenta",
   "database_busy": "La base de datos está ocupada con otra escritura. Inténtalo de nuevo en un momento.",
+  "deleted_meanwhile": "Este elemento se eliminó mientras se guardaba. Recarga e inténtalo de nuevo.",
   "import_route_member_other_overlay": "{{label}}: el miembro router '{{ref}}' pertenece a otro overlay",
   "value_not_storable": "Un valor no se puede guardar: quita los caracteres de control (como NUL) y respeta la longitud del texto.",
   "import_duplicate_subnet": "{{label}}: la subred {{subnet}} aparece dos veces en el documento",

@@ -246,3 +246,50 @@ def test_an_interface_deleted_before_its_edit_is_not_found(api, on_air):
         lambda: api.c.put(f"/api/interfaces/{nic['id']}", json={"name": "wlan1"}),
     )
     assert (r.status_code, r.json()["code"]) == (404, "interface_not_found")
+
+
+@pytest.fixture
+def label(api):
+    return api._post("/api/labels", {"name": "lab", "color": "#112233"})
+
+
+def test_an_edit_of_a_row_deleted_before_its_commit_is_a_404(api, label):
+    """#589: a 500 once, for every table: `StaleDataError`."""
+    from models import Label
+
+    r = _while_another_writes(
+        lambda s: s.delete(s.get(Label, UUID(label["id"]))),
+        lambda: api.c.put(f"/api/labels/{label['id']}", json={"name": "rack"}),
+    )
+    assert (r.status_code, r.json()["code"]) == (404, "deleted_meanwhile")
+
+
+def test_an_edit_of_a_row_deleted_right_after_its_commit_is_a_404(api, label):
+    """#589: saved, then gone before the route reads it back."""
+    from sqlalchemy import delete, event
+
+    from dependencies import engine
+    from models import Label
+
+    def delete_it(_session):
+        with engine.begin() as conn:
+            conn.execute(delete(Label))
+
+    event.listen(Session, "after_commit", delete_it, once=True)
+    r = api.c.put(f"/api/labels/{label['id']}", json={"name": "rack"})
+    assert (r.status_code, r.json()["code"]) == (404, "deleted_meanwhile")
+
+
+def test_reading_back_a_row_never_saved_stays_a_bug():
+    """Only a deleted row is the caller's 404: a wrong use of the session is
+    still an error of ours."""
+    from sqlalchemy.exc import InvalidRequestError
+    from sqlalchemy.orm.exc import ObjectDeletedError
+
+    from dependencies import get_session
+    from models import Label
+
+    for session in get_session():
+        with pytest.raises(InvalidRequestError) as raised:
+            session.refresh(Label(name="lab", color="#112233"))
+        assert not isinstance(raised.value, ObjectDeletedError)

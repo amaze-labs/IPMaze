@@ -58,6 +58,7 @@
   "database_busy": "The database is busy with another write. Try again in a moment.",
   "datetime_parsing": "Input should be a valid date and time",
   "default_tenant_not_member": "Not a member of that tenant",
+  "deleted_meanwhile": "This was deleted while it was being saved. Reload and try again.",
   "dhcp_dns_invalid": "Invalid IP in dhcp_dns: {{value}}",
   "dhcp_forbids_ip": "A DHCP interface cannot carry a static IP — the address belongs to the DHCP server",
   "dhcp_range_incomplete": "dhcp_start and dhcp_end must both be set or both be null",

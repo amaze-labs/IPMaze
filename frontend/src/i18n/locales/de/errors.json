@@ -408,6 +408,7 @@
   "ip_used_by_overlay_member": "IP {{ip}} ist bereits von einem Mitglied dieses Mesh belegt",
   "account_delete_last_admin": "Du bist der letzte admin von „{{tenant}}“: Mach ein anderes Mitglied zum admin oder lösche den Arbeitsbereich, bevor du das Konto löschst",
   "database_busy": "Die Datenbank ist mit einem anderen Schreibvorgang beschäftigt. Versuche es gleich noch einmal.",
+  "deleted_meanwhile": "Dieser Eintrag wurde während des Speicherns gelöscht. Lade neu und versuche es noch einmal.",
   "import_route_member_other_overlay": "{{label}}: Router-Mitglied '{{ref}}' gehört zu einem anderen overlay",
   "value_not_storable": "Ein Wert lässt sich nicht speichern: Entferne Steuerzeichen (wie NUL) und halte die Textlänge ein.",
   "import_duplicate_subnet": "{{label}}: Subnetz {{subnet}} steht zweimal im Dokument",

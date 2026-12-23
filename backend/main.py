@@ -28,6 +28,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.types import Scope as StarletteScope
 from sqlalchemy import text
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError
+from sqlalchemy.orm.exc import ObjectDeletedError, StaleDataError
 from sqlmodel import Session
 
 from routers import (
@@ -844,6 +845,15 @@ async def integrity_error_handler(request: Request, exc: IntegrityError):
         _db_message(exc),
     )
     return await api_error_handler(request, api_error("integrity_violation"))
+
+
+@app.exception_handler(StaleDataError)
+@app.exception_handler(ObjectDeletedError)
+async def deleted_meanwhile_handler(request: Request, exc: Exception):
+    """The row was deleted by another request while this one saved it, or
+    before it read it back -> 404, as if this one had come second (#589)."""
+    log.warning("Row deleted meanwhile on %s %s", request.method, request.url.path)
+    return await api_error_handler(request, api_error("deleted_meanwhile"))
 
 
 @app.exception_handler(DataError)
