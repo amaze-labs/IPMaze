@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-22T22:03:39.806191Z",
+  "exported_at": "2026-12-23T07:14:11.738661Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -180,7 +180,7 @@
       "vlan": 10,
       "kind": "site",
       "site_ref": "s_0",
-      "wifi_ref": null,
+      "wifi_refs": [],
       "external_source": null,
       "external_id": null
     },
@@ -197,7 +197,9 @@
       "vlan": 20,
       "kind": "site",
       "site_ref": "s_0",
-      "wifi_ref": "w_0",
+      "wifi_refs": [
+        "w_0"
+      ],
       "external_source": null,
       "external_id": null
     },
@@ -214,7 +216,9 @@
       "vlan": 30,
       "kind": "site",
       "site_ref": "s_0",
-      "wifi_ref": "w_1",
+      "wifi_refs": [
+        "w_1"
+      ],
       "external_source": null,
       "external_id": null
     },
@@ -229,7 +233,7 @@
       "vlan": 99,
       "kind": "site",
       "site_ref": "s_0",
-      "wifi_ref": null,
+      "wifi_refs": [],
       "external_source": null,
       "external_id": null
     },
@@ -246,7 +250,10 @@
       "vlan": 1,
       "kind": "site",
       "site_ref": "s_1",
-      "wifi_ref": "w_2",
+      "wifi_refs": [
+        "w_2",
+        "w_4"
+      ],
       "external_source": null,
       "external_id": null
     },
@@ -263,7 +270,9 @@
       "vlan": 50,
       "kind": "site",
       "site_ref": "s_1",
-      "wifi_ref": "w_3",
+      "wifi_refs": [
+        "w_3"
+      ],
       "external_source": "omada",
       "external_id": "6a1f0c2e9b3d4e0012ab34cd"
     },
@@ -278,7 +287,7 @@
       "vlan": 100,
       "kind": "site",
       "site_ref": "s_2",
-      "wifi_ref": null,
+      "wifi_refs": [],
       "external_source": null,
       "external_id": null
     },
@@ -293,7 +302,7 @@
       "vlan": null,
       "kind": "mesh",
       "site_ref": null,
-      "wifi_ref": null,
+      "wifi_refs": [],
       "external_source": null,
       "external_id": null
     },
@@ -308,7 +317,7 @@
       "vlan": null,
       "kind": "mesh",
       "site_ref": null,
-      "wifi_ref": null,
+      "wifi_refs": [],
       "external_source": null,
       "external_id": null
     },
@@ -323,7 +332,7 @@
       "vlan": null,
       "kind": "site",
       "site_ref": "s_3",
-      "wifi_ref": null,
+      "wifi_refs": [],
       "external_source": null,
       "external_id": null
     }
@@ -6746,8 +6755,8 @@
   ],
   "host_links": [
     {
-      "interface_a_ref": "if_145",
-      "interface_b_ref": "if_144"
+      "interface_a_ref": "if_144",
+      "interface_b_ref": "if_145"
     }
   ],
   "interface_bridges": [

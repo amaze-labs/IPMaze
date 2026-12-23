@@ -35,6 +35,7 @@ from dependencies import get_session, require_workspace_mfa, verify_jwt, workspa
 from api_errors import api_error
 from audit import record_audit, request_fields
 from logging_config import get_logger
+from routers._iface_wifi import hold_wifi_links
 from routers._personal import personal_workspace_is_empty
 
 log = get_logger("workspace")
@@ -64,7 +65,7 @@ def delete_personal_workspace(
       Site → Network → Interface, Vip, SiteSpeedtest; SiteVpn (via site FKs)
       Host → Interface, HostLabel
       Label → HostLabel
-      Wifi → sets Network.wifi_id NULL (moot — networks go via Site cascade)
+      Wifi → clears network_wifi, appliance_wifi
       Cluster → sets Host/Vip.cluster_id NULL (moot — already deleted)
       Overlay → OverlayMember, OverlayRoute; its mesh Network (#343) has no
                 Site to cascade from, so mesh networks are deleted after
@@ -75,6 +76,7 @@ def delete_personal_workspace(
 
     # Each query is pinned to (user_id == caller AND tenant_id IS NULL) so a
     # stray X-Tenant-ID header can never widen the blast radius to tenant rows.
+    hold_wifi_links(session, user_id=user_id, tenant_id=None)
     for model in (Host, Site, Label, Wifi, Cluster, Overlay):
         rows = session.exec(
             select(model).where(
@@ -151,6 +153,7 @@ def convert_personal_to_tenant(
     # tenant_id IS NULL) so a stray X-Tenant-ID header can't drag another
     # scope's rows in. Bulk UPDATE per table — no FK reshuffling, just the
     # scope column flips.
+    hold_wifi_links(session, user_id=user_id, tenant_id=None)
     for model in OWNED_MODELS:
         session.exec(
             sql_update(model)
@@ -255,6 +258,7 @@ def convert_tenant_to_personal(
 
     # Reassign every tenant row to the caller's personal scope. With the
     # guards above, no per-scope unique index can be violated here.
+    hold_wifi_links(session, tenant_id=tenant_id)
     for model in OWNED_MODELS:
         session.exec(
             sql_update(model)

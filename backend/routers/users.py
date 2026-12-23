@@ -55,6 +55,7 @@ import password_reset
 from audit import record_audit, request_fields
 from logging_config import get_logger
 from mfa import create_pending_token, set_pending_cookie
+from routers._iface_wifi import hold_wifi_links
 from routers._personal import personal_workspace_is_empty
 from routers.tenants import count_admins
 from rate_limit import (
@@ -776,6 +777,7 @@ def delete_me(
         if count_admins(session, tenant.id) <= 1:
             raise api_error("account_delete_last_admin", tenant=tenant.name)
 
+    hold_wifi_links(session, user_id=user_id)
     # A workspace row keeps its creator's `user_id`, and that foreign key
     # cascades — it is what removes the Personal rows below. Detach the
     # workspace ones first (#443): they belong to the workspace, and other

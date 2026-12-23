@@ -36,6 +36,7 @@ from pydantic import (
 from sqlmodel import Session, select
 
 from api_errors import api_error, invalid
+from db_lock import read_snapshot
 from dependencies import get_session, get_context, require_write, RequestContext
 from audit import record_audit, actor_from_ctx, request_fields
 from logging_config import get_logger
@@ -78,6 +79,7 @@ from models import (
     LabelBase,
     Network,
     NetworkAppliance,
+    NetworkWifi,
     NetworkApplianceBase,
     PanelLayout,
     NetworkBase,
@@ -104,7 +106,7 @@ from models import (
 from appliance_maintenance import intrinsic_uplink_values
 from models import AP_UPLINK_PORT_NUMBER
 from routers._wifi_vault import get_vault, set_vault
-from routers._iface_wifi import interface_ap_ids
+from routers._iface_wifi import hold_wifi_links, interface_ap_ids, network_wifi_links
 from routers._scope import owner_fields, scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)], tags=["transfer"])
@@ -236,11 +238,20 @@ class NetworkIn(BaseModel):
     # optional here and required of a site network by the M1 check.
     kind: Optional[Annotated[str, enum_of(_m.NETWORK_KINDS)]] = None
     site_ref: Optional[str] = None
+    wifi_refs: List[str] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX)
+    # Documents before #576: the one Wi-Fi a network had.
     wifi_ref: Optional[str] = None
     # Generic external-ownership tag (round-tripped verbatim so a mirrored
     # backup re-imports as still-owned by its integration).
     external_source: Optional[str] = None
     external_id: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _legacy_wifi_ref(self):
+        if self.wifi_ref is not None and not self.wifi_refs:
+            self.wifi_refs = [self.wifi_ref]
+        self.wifi_ref = None
+        return self
 
 
 class HostIn(BaseModel):
@@ -569,6 +580,9 @@ def export_all(
     if ctx.tenant_id is not None and ctx.role != ROLE_ADMIN:
         raise api_error("transfer_admin_only")
 
+    # One moment of the workspace: a change made between two reads could leave
+    # a row without the one it points at, which import refuses.
+    read_snapshot(session)
     sites = session.exec(
         scope_list(select(Site), Site, ctx).order_by(Site.created_at)
     ).all()
@@ -590,6 +604,7 @@ def export_all(
     interfaces = session.exec(
         scope_list(select(Interface), Interface, ctx).order_by(Interface.created_at)
     ).all()
+    wifis_of, _ = network_wifi_links(session, ctx)
     aps_of = interface_ap_ids(session, [i.id for i in interfaces if i.wifi_id is not None])
     vips = session.exec(
         scope_list(select(Vip), Vip, ctx).order_by(Vip.created_at)
@@ -797,7 +812,7 @@ def export_all(
                 "vlan": n.vlan,
                 "kind": n.kind,
                 "site_ref": site_ref.get(n.site_id) if n.site_id else None,
-                "wifi_ref": wifi_ref.get(n.wifi_id) if n.wifi_id else None,
+                "wifi_refs": sorted(wifi_ref[w] for w in wifis_of[n.id] if w in wifi_ref),
                 "external_source": n.external_source,
                 "external_id": n.external_id,
             }
@@ -1009,6 +1024,10 @@ def export_all(
         ],
     }
 
+    # The snapshot ends here, not when the client has downloaded the answer:
+    # on SQLite the writers are waiting.
+    session.commit()
+
     # Tenant-scope exports are audited (security event; counts in metadata).
     # Personal-scope exports are not audited. GET has no commit of its own, so
     # we commit the lone audit row explicitly.
@@ -1117,7 +1136,7 @@ def _resolve_network_kinds(payload: "ImportPayload") -> None:
         n.gateway = n.dhcp_start = n.dhcp_end = None
         n.dhcp_dns = None
         n.vlan = None
-        n.wifi_ref = None
+        n.wifi_refs = []
         for r in routes_by_network.get(n.ref, []):
             r.network_ref = None
         for o in overlays_by_network[n.ref]:
@@ -1170,9 +1189,9 @@ def _check_mesh_networks(payload: "ImportPayload") -> None:
     for n in payload.networks:
         row = _row("network", n.subnet)
         if n.kind == NETWORK_KIND_MESH:
-            if any(
+            if n.wifi_refs or any(
                 v is not None
-                for v in (n.site_ref, n.gateway, n.dhcp_start, n.dhcp_end, n.dhcp_dns, n.vlan, n.wifi_ref)
+                for v in (n.site_ref, n.gateway, n.dhcp_start, n.dhcp_end, n.dhcp_dns, n.vlan)
             ):
                 raise refuse(row, "mesh_network_fields")
             owners = overlays_by_network.get(n.ref, [])
@@ -1547,13 +1566,14 @@ def import_all(
                 field="site_ref",
                 ref=n.site_ref,
             )
-        if n.wifi_ref is not None and n.wifi_ref not in wifi_refs:
-            raise api_error(
-                "import_wifi_ref_not_found",
-                **_row("network", n.subnet),
-                field="wifi_ref",
-                ref=n.wifi_ref,
-            )
+        for ref in n.wifi_refs:
+            if ref not in wifi_refs:
+                raise api_error(
+                    "import_wifi_ref_not_found",
+                    **_row("network", n.subnet),
+                    field="wifi_refs",
+                    ref=ref,
+                )
 
     # Build ref -> kind / cluster maps so we can validate the eligible-parent
     # set invariants (parents must be physical and share the VM's cluster; a
@@ -1972,7 +1992,7 @@ def import_all(
             raise api_error("import_bond_device_in_bond", ref=dref)
 
     # ---- Wireless connections (#204): the API's rules, document-wide ----
-    net_wifi_ref = {n.ref: n.wifi_ref for n in payload.networks}
+    net_wifi_refs = {n.ref: set(n.wifi_refs) for n in payload.networks}
     net_site_ref = {n.ref: n.site_ref for n in payload.networks}
     host_kind_ref = {h.ref: h.kind for h in payload.hosts}
     appliance_by_ref = {a.ref: a for a in payload.appliances}
@@ -1986,7 +2006,7 @@ def import_all(
             continue
         if iface.wifi_ref not in wifi_refs:
             raise api_error("import_connection_wifi_ref_not_found", **what, ref=iface.wifi_ref)
-        if iface.network_ref is None or net_wifi_ref.get(iface.network_ref) != iface.wifi_ref:
+        if iface.network_ref is None or iface.wifi_ref not in net_wifi_refs.get(iface.network_ref, ()):
             raise api_error("import_wifi_network_mismatch", **what)
         if host_kind_ref.get(iface.host_ref) == "virtual":
             warnings.append(
@@ -2079,14 +2099,17 @@ def import_all(
         #          host-host links and bridge attachments go when their
         #          interfaces do (via the Host cascade above)
         #   Label → HostLabel
-        #   Wifi → sets Network.wifi_id to NULL (irrelevant since networks
-        #          will already be gone via Site cascade)
+        #   Wifi → network_wifi (already gone with the networks, via Site)
         #   Cluster → sets Host.cluster_id and Vip.cluster_id to NULL (same)
         #   NetworkAppliance → cascades to its ports → links, and clears
         #          appliance_wifi (deleted explicitly so it goes regardless of
         #          the Site cascade order).
         #   Bond → deleted explicitly (SET NULL on members); also cascades
         #          from its appliance/host, but we don't rely on order.
+        if ctx.tenant_id is not None:
+            hold_wifi_links(session, tenant_id=ctx.tenant_id)
+        else:
+            hold_wifi_links(session, user_id=ctx.user_id, tenant_id=None)
         # Overlays (members and routes cascade), then the mesh networks
         # they owned: a mesh network has no Site to go with (#343).
         for o in session.exec(scope_list(select(Overlay), Overlay, ctx)).all():
@@ -2218,13 +2241,14 @@ def import_all(
             vlan=n.vlan,
             kind=n.kind,
             site_id=site_uuid[n.site_ref] if n.site_ref is not None else None,
-            wifi_id=wifi_uuid[n.wifi_ref] if n.wifi_ref else None,
             external_source=n.external_source,
             external_id=n.external_id,
         )
         session.add(row)
         session.flush()
         network_uuid[n.ref] = row.id
+        for wref in set(n.wifi_refs):
+            session.add(NetworkWifi(network_id=row.id, wifi_id=wifi_uuid[wref]))
 
     # Pass 1: insert hosts WITHOUT parent_host_id (so we have an id for
     # every host before any inter-host FK is set, regardless of order).

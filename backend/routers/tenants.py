@@ -48,6 +48,7 @@ import rate_limit
 from logging_config import get_logger
 from rate_limit import enforce, invitation_create_limiter
 from audit import record_audit, request_fields
+from routers._iface_wifi import hold_wifi_links
 
 # Every endpoint requires an authenticated caller. Note: tenant-management
 # routes resolve the tenant from the URL PATH and explicitly do NOT consult
@@ -259,6 +260,7 @@ def delete_tenant(
     every membership and every resource owned by this tenant."""
     _require_admin(session, tenant_id, user_data["user_id"])
     tenant = session.get(Tenant, tenant_id)
+    hold_wifi_links(session, tenant_id=tenant_id)
     _audit_tenant_event(
         request, session, user_data,
         action="tenant.delete", tenant_id=tenant_id,

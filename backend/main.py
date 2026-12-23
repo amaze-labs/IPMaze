@@ -872,10 +872,12 @@ async def unicode_error_handler(request: Request, exc: UnicodeEncodeError):
 
 @app.exception_handler(OperationalError)
 async def operational_error_handler(request: Request, exc: OperationalError):
-    """SQLite's write lock still held after the wait (#446) -> 503 with
-    Retry-After: the request did nothing and can simply be sent again.
+    """SQLite's write lock still held after the wait (#446), or the request
+    PostgreSQL gave up to end a deadlock (#576) -> 503 with Retry-After: the
+    request did nothing and can simply be sent again.
     Any other OperationalError is a real fault: the 500."""
-    if "database is locked" in str(getattr(exc, "orig", exc)):
+    orig = getattr(exc, "orig", exc)
+    if "database is locked" in str(orig) or getattr(orig, "sqlstate", None) == "40P01":
         log.warning("Database busy on %s %s", request.method, request.url.path)
         response = await api_error_handler(
             request, api_error("database_busy", headers={"Retry-After": "5"})
