@@ -11,6 +11,7 @@ import gc
 import io
 import json
 import threading
+import time
 from pathlib import Path
 from typing import get_args, get_origin
 
@@ -133,8 +134,19 @@ def test_the_slot_is_free_again_after_a_body_over_the_ceiling(user_client, monke
     assert not rate_limit._import_slot.locked()
 
 
-def test_a_document_is_gone_when_the_slot_is_free(user_client):
-    """A refused one too: the error it raised keeps it until a collection."""
+def test_a_document_is_gone_when_the_slot_is_free(user_client, monkeypatch):
+    """A refused one too: the error it raised keeps it until a collection.
+    The thread the route ran in still holds that error for a moment after it
+    gave the answer: made longer here, so the collection can't miss it."""
+    answer = asyncio.BaseEventLoop.call_soon_threadsafe
+
+    def answer_then_linger(self, *args, **kwargs):
+        handle = answer(self, *args, **kwargs)
+        if threading.current_thread().name == "AnyIO worker thread":
+            time.sleep(0.05)
+        return handle
+
+    monkeypatch.setattr(asyncio.BaseEventLoop, "call_soon_threadsafe", answer_then_linger)
     gc.collect()
     gc.disable()
     try:
