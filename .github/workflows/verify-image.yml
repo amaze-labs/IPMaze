@@ -5,17 +5,8 @@ name: Verify the IPMaze image
 # .dockerignore leaves out, a missing runtime dependency or a broken CMD only
 # showed on whoever pulled `latest`.
 on:
-  pull_request:
-    paths:
-      - "backend/**"
-      - "frontend/**"
-      - "Dockerfile"
-      - ".dockerignore"
-      - "LICENSE"
-      - "THIRD-PARTY-NOTICES.md"
-      - ".github/scripts/smoke-test-image.sh"
-      - ".github/workflows/verify-image.yml"
-  # On main, release.yml calls this before it builds anything (#450).
+  # Called by pull-request.yml and, on main, by release.yml before it builds
+  # anything (#450): both read what starts it from .github/what-to-check.json.
   workflow_call: {}
   workflow_dispatch: {}
 

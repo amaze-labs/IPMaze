@@ -5,13 +5,8 @@ name: Verify mazedns integration
 # integration still works before a change lands: its unit tests pass, the
 # package installs the way the Dockerfile installs it, and the image builds.
 on:
-  pull_request:
-    paths:
-      - "integrations/mazedns/**"
-      - ".github/workflows/verify-mazedns.yml"
-  # On main, release.yml calls this before it builds anything (#450): a
-  # push no longer starts it on its own, so the tests run once and gate
-  # the release.
+  # Called by pull-request.yml and, on main, by release.yml before it builds
+  # anything (#450): both read what starts it from .github/what-to-check.json.
   workflow_call: {}
   workflow_dispatch: {}
 

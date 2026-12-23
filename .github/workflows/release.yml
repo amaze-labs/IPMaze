@@ -73,8 +73,10 @@ jobs:
           fetch-depth: 0     # full history for git describe and the log
           fetch-tags: true
 
-      - name: Check the version script
-        run: sh .github/scripts/next-version.test.sh
+      - name: Check the scripts
+        run: |
+          sh .github/scripts/next-version.test.sh
+          .github/scripts/what-changed.test.sh
 
       - name: Next version
         id: next
@@ -97,78 +99,22 @@ jobs:
       # exists once every image was published (see the `tag` job), so all the
       # images of `previous` are guaranteed to exist and can be retagged.
       #
-      # `paths` lists what ends up in each image. Err on the side of too many: an
-      # extra path costs a useless build, a missing one ships a stale image.
-      # Adding an integration means one more row here — its name, context and
-      # digest artifacts all derive from `key`.
+      # The images, their paths and the checks they need are in
+      # .github/what-to-check.json, shared with pull-request.yml: a release
+      # checks nothing a pull request did not (#596).
       - name: Which images changed?
         id: changed
         if: steps.next.outputs.skip != 'true'
         env:
           PREV: ${{ steps.next.outputs.previous }}
-          IMAGES: >-
-            [
-              {"key": "api", "name": "ipmaze", "context": ".",
-               "paths": "backend frontend Dockerfile .dockerignore LICENSE THIRD-PARTY-NOTICES.md"},
-              {"key": "speedtest", "name": "ipmaze-speedtest", "context": "integrations/speedtest",
-               "paths": "integrations/speedtest"},
-              {"key": "position", "name": "ipmaze-position", "context": "integrations/position",
-               "paths": "integrations/position"},
-              {"key": "mazedns", "name": "ipmaze-mazedns", "context": "integrations/mazedns",
-               "paths": "integrations/mazedns"}
-            ]
-          # Which verify-*.yml must pass before anything is published (#450):
-          # each one's pull_request paths. Together they cover every image's
-          # `paths` above, so no image is built from code its tests never saw.
-          VERIFY: >-
-            [
-              {"key": "backend",
-               "paths": "backend docs/demo-workspace.json .github/api-contract .github/workflows/verify-backend.yml"},
-              {"key": "frontend", "paths": "frontend .github/workflows/verify-frontend.yml"},
-              {"key": "image",
-               "paths": "backend frontend Dockerfile .dockerignore LICENSE THIRD-PARTY-NOTICES.md .github/scripts/smoke-test-image.sh .github/workflows/verify-image.yml"},
-              {"key": "speedtest", "paths": "integrations/speedtest .github/workflows/verify-speedtest.yml"},
-              {"key": "position", "paths": "integrations/position .github/workflows/verify-position.yml"},
-              {"key": "mazedns", "paths": "integrations/mazedns .github/workflows/verify-mazedns.yml"}
-            ]
         run: |
-          set -eu
-          rebuild=()
-          while IFS=$'\t' read -r key paths; do
-            # shellcheck disable=SC2086 # paths is a space-separated list
-            if [ -z "$PREV" ] || ! git diff --quiet "$PREV" HEAD -- $paths; then
-              rebuild+=("$key")
-              echo "- \`${key}\`: rebuilt" >> "$GITHUB_STEP_SUMMARY"
-            else
-              echo "- \`${key}\`: retagged from \`${PREV}\`" >> "$GITHUB_STEP_SUMMARY"
-            fi
-          done < <(jq -r '.[] | [.key, .paths] | @tsv' <<<"$IMAGES")
-
-          verify=()
-          while IFS=$'\t' read -r key paths; do
-            # shellcheck disable=SC2086 # paths is a space-separated list
-            if [ -z "$PREV" ] || ! git diff --quiet "$PREV" HEAD -- $paths; then
-              verify+=("$key")
-              echo "- \`verify-${key}\` must pass first" >> "$GITHUB_STEP_SUMMARY"
-            fi
-          done < <(jq -r '.[] | [.key, .paths] | @tsv' <<<"$VERIFY")
-          verify_json=$(printf '%s\n' "${verify[@]}" | jq -R . | jq -cs 'map(select(. != ""))')
-
-          rebuild_json=$(printf '%s\n' "${rebuild[@]}" | jq -R . | jq -cs 'map(select(. != ""))')
-          # One build job per rebuilt image and architecture, each on a runner
-          # of that architecture: nothing is emulated.
-          build_matrix=$(jq -c --argjson keys "$rebuild_json" '
-            {include: [
-              .[] | select(.key as $k | $keys | index($k))
-              | . + ({arch: "amd64", runner: "ubuntu-latest", platform: "linux/amd64"},
-                     {arch: "arm64", runner: "ubuntu-24.04-arm", platform: "linux/arm64"})
-            ]}' <<<"$IMAGES")
+          set -euo pipefail
+          .github/scripts/what-changed.sh "$PREV" | tee "$RUNNER_TEMP/changed"
+          cat "$RUNNER_TEMP/changed" >> "$GITHUB_OUTPUT"
           {
-            echo "images=$(jq -c '{include: .}' <<<"$IMAGES")"
-            echo "rebuild=${rebuild_json}"
-            echo "build_matrix=${build_matrix}"
-            echo "verify=${verify_json}"
-          } >> "$GITHUB_OUTPUT"
+            echo "- rebuilt: $(sed -n 's/^rebuild=//p' "$RUNNER_TEMP/changed") — the others are retagged from \`${PREV}\`"
+            echo "- must pass first: $(sed -n 's/^verify=//p' "$RUNNER_TEMP/changed")"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # The tests of what changed since the previous release run HERE, before
   # anything is built (#450): a push with a failing test, or a bad Alembic
@@ -268,9 +214,6 @@ jobs:
         env:
           OWNER: ${{ github.repository_owner }}
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -279,31 +222,12 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push by digest
-        id: build
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        uses: ./.github/actions/build-by-digest
         with:
+          image: ${{ env.IMAGE }}
           context: ${{ matrix.context }}
-          platforms: ${{ matrix.platform }}
-          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
-          build-args: |
-            APP_VERSION=${{ needs.version.outputs.version }}
-          # `source` connects the GHCR package to this repository (#282): its
-          # page shows the README, and visibility / access follow the repo.
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.licenses=AGPL-3.0-or-later
-            org.opencontainers.image.version=${{ needs.version.outputs.version }}
-            org.opencontainers.image.revision=${{ github.sha }}
-          # Attestations would show up as extra `unknown/unknown` entries in
-          # the manifest list; nothing here consumes them.
-          provenance: false
-          sbom: false
-
-      - name: Export digest
-        run: |
-          mkdir -p ${{ runner.temp }}/digests
-          digest="${{ steps.build.outputs.digest }}"
-          touch "${{ runner.temp }}/digests/${digest#sha256:}"
+          platform: ${{ matrix.platform }}
+          version: ${{ needs.version.outputs.version }}
 
       - name: Upload digest
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -334,6 +258,9 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       PREV: ${{ needs.version.outputs.previous }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: Compute lowercase image name
         run: echo "IMAGE=ghcr.io/${OWNER,,}/${{ matrix.name }}" >> "$GITHUB_ENV"
         env:
@@ -357,49 +284,11 @@ jobs:
           pattern: release-digests-${{ matrix.key }}-*
           merge-multiple: true
 
-      # A rebuilt image gets a manifest list over its per-arch digests; an
-      # unchanged one gets the new tags added to the previous release's
-      # manifest (metadata only, no layers travel, older tags stay put).
-      #
-      # GHCR sometimes 404s a manifest it accepted seconds earlier: the digests
-      # are in the registry but briefly not readable through /v2/.../manifests,
-      # and `imagetools create` fails on an otherwise perfect build. Retry
-      # instead of making the operator re-run the whole workflow.
+      # A manifest list over the per-architecture digests, or the previous
+      # release's manifest under the new tags. Rehearsed on every pull request
+      # that touches it (rehearse-release.yml).
       - name: Tag ${{ needs.version.outputs.version }} and latest
-        run: |
-          set -eu
-          if [ "$REBUILT" = "true" ]; then
-            shopt -s nullglob
-            digests=("${{ runner.temp }}"/digests/*)
-            if [ ${#digests[@]} -eq 0 ]; then
-              echo "::error::no digest files were downloaded — the build jobs did not upload any"
-              exit 1
-            fi
-            sources=$(for d in "${digests[@]}"; do printf '%s@sha256:%s ' "$IMAGE" "$(basename "$d")"; done)
-          else
-            sources="${IMAGE}:${PREV}"
-          fi
-          for attempt in 1 2 3 4 5; do
-            # shellcheck disable=SC2086 # sources is a space-separated list
-            # The manifest list carries `source` too (#282) — GHCR reads it
-            # there for a multi-arch image; a retagged unchanged image gets
-            # it the same way.
-            if docker buildx imagetools create \
-                 --annotation "index:org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
-                 --annotation "index:org.opencontainers.image.licenses=AGPL-3.0-or-later" \
-                 --tag "${IMAGE}:${VERSION}" --tag "${IMAGE}:latest" $sources; then
-              echo "Published ${IMAGE}:${VERSION} on attempt ${attempt}."
-              docker buildx imagetools inspect "${IMAGE}:${VERSION}"
-              exit 0
-            fi
-            if [ "$attempt" -lt 5 ]; then
-              wait=$((attempt * 10))
-              echo "::warning::imagetools create failed (attempt ${attempt}/5) — GHCR may not have propagated a digest yet; retrying in ${wait}s"
-              sleep "$wait"
-            fi
-          done
-          echo "::error::could not publish ${IMAGE}:${VERSION} after 5 attempts"
-          exit 1
+        run: .github/scripts/publish-image.sh
 
   tag:
     name: Tag ${{ needs.version.outputs.version }}
@@ -486,7 +375,7 @@ jobs:
       # the run — a re-run would skip anyway, HEAD being tagged by then — and
       # prints the command that publishes it by hand. Notes come from the
       # commits, not from `--generate-notes`, which lists merged pull requests
-      # and most changes here are pushed straight to `main`.
+      # and would miss a change pushed straight to `main`.
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -3,13 +3,8 @@ name: Verify frontend
 # Publishes nothing. The SPA ships inside the API image, so this is the only
 # place a type error or a broken build gets caught before that image is built.
 on:
-  pull_request:
-    paths:
-      - "frontend/**"
-      - ".github/workflows/verify-frontend.yml"
-  # On main, release.yml calls this before it builds anything (#450): a
-  # push no longer starts it on its own, so the tests run once and gate
-  # the release.
+  # Called by pull-request.yml and, on main, by release.yml before it builds
+  # anything (#450): both read what starts it from .github/what-to-check.json.
   workflow_call: {}
   workflow_dispatch: {}
 

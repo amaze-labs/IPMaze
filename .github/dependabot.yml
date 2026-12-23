@@ -2,8 +2,11 @@ version: 2
 # Every ecosystem waits 7 days after a release before proposing it (#416,
 # #475): a hijacked release is usually pulled within days.
 updates:
+  # "/" is .github/workflows; the repository's own actions are listed apart.
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: "weekly"
       day: "monday"

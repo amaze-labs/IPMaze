@@ -4,11 +4,8 @@ name: Verify position agent
 # the Go agent still vets and passes its tests, and that its image still
 # builds and starts.
 on:
-  pull_request:
-    paths:
-      - "integrations/position/**"
-      - ".github/workflows/verify-position.yml"
-  # On main, release.yml calls this before it builds anything (#450).
+  # Called by pull-request.yml and, on main, by release.yml before it builds
+  # anything (#450): both read what starts it from .github/what-to-check.json.
   workflow_call: {}
   workflow_dispatch: {}
 
