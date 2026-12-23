@@ -24,12 +24,9 @@ const BODY: Record<IconKind, string> = {
     <path d="M15 29a24 24 0 0 1 34 0"/><path d="M21 36a15 15 0 0 1 22 0"/></g><circle cx="32" cy="44" r="4" fill="#fff"/>`,
 };
 
-/** The icons as Excalidraw files, keyed by file id. */
-export function iconFiles(): Record<string, unknown> {
+/** The icons as SVG sources, keyed by file id. */
+export function iconSvgs(): Record<string, string> {
   return Object.fromEntries(
-    (Object.keys(ICON) as IconKind[]).map((k) => [
-      ICON[k],
-      { id: ICON[k], mimeType: "image/svg+xml", created: 1, dataURL: `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${BODY[k]}</svg>`)}` },
-    ])
+    (Object.keys(ICON) as IconKind[]).map((k) => [ICON[k], `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${BODY[k]}</svg>`])
   );
 }
