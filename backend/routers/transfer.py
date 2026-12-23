@@ -49,6 +49,7 @@ from models import (
     NAME_MAX,
     NETWORK_KIND_MESH,
     NETWORK_KIND_SITE,
+    NOT_BOOL,
     OWNED_MODELS,
     ROLE_ADMIN,
     SITE_IMAGE_MAX_BASE64_CHARS,
@@ -61,11 +62,13 @@ from models import (
     Bond,
     Cluster,
     ClusterBase,
+    Float,
     Host,
     HostBase,
     HostLabel,
     HostLink,
     HostParent,
+    Int,
     Interface,
     InterfaceBase,
     InterfaceBridge,
@@ -82,6 +85,7 @@ from models import (
     NetworkWifi,
     NetworkApplianceBase,
     PanelLayout,
+    PortNumber,
     NetworkBase,
     Overlay,
     OverlayBase,
@@ -149,12 +153,12 @@ class SiteIn(BaseModel):
     name: str
     description: Optional[str] = None
     # Missing or null = no position (#572); one alone is refused.
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
+    latitude: Optional[Float] = None
+    longitude: Optional[Float] = None
     image_base64: Optional[str] = None
     icon_emoji: Optional[str] = None
-    download_mbps: Optional[float] = None
-    upload_mbps: Optional[float] = None
+    download_mbps: Optional[Float] = None
+    upload_mbps: Optional[Float] = None
     public_subnet: Annotated[Optional[str], schema_doc.CIDR_ANY.but(blank_ok="empty")] = None
     # Missing in an older backup: assigned on import like a new site (#247).
     color: Optional[Annotated[str, enum_of(_m.SITE_COLORS)]] = None
@@ -231,7 +235,7 @@ class NetworkIn(BaseModel):
     dhcp_start: Optional[_IpAny] = None
     dhcp_end: Optional[_IpAny] = None
     dhcp_dns: Optional[List[_IpAny]] = None
-    vlan: Optional[int] = None
+    vlan: Optional[Int] = None
     # `site` or `mesh` (#343). Absent in a document written before mesh
     # networks: resolved on import by `_resolve_network_kinds`, the
     # migration's rule. A mesh network has no site, so `site_ref` is
@@ -301,7 +305,7 @@ class InterfaceIn(BaseModel):
     # to (vmbr0 → vlan69). Optional; validated below.
     bridged_to_ref: Optional[str] = None
     # Place among the host's interfaces (#199); absent in older documents.
-    position: Optional[int] = Field(default=None, ge=0, le=1023)
+    position: Optional[Annotated[int, Field(ge=0, le=1023), NOT_BOOL]] = None
     # Wireless connection (#204): the Wi-Fi, and the APs it joins (#363;
     # empty = any AP broadcasting it). Same rules as the API, below.
     wifi_ref: Optional[str] = None
@@ -407,7 +411,7 @@ class OverlayRouteIn(BaseModel):
     # site's real networks rather than one of them).
     network_ref: Optional[str] = None
     router_member_ref: str
-    metric: int = 9999
+    metric: Int = 9999
     masquerade: bool = True
     enabled: bool = True
 
@@ -445,10 +449,10 @@ class AppliancePortIn(BaseModel):
     model_config = _COMMON_CFG
     ref: str = Field(alias="_ref")
     appliance_ref: str
-    number: int
+    number: Int
     # #519: absent (a document from before it) = the number, as the upgrade
     # did — `printed_or_number` resolves it; an explicit null stays none.
-    printed_number: Optional[int] = Field(default=None, ge=0, le=65535)
+    printed_number: Optional[PortNumber] = None
     label: Optional[str] = None
     speed: Optional[Annotated[str, enum_of(_m.ALLOWED_PORT_SPEEDS)]] = None
     media: Optional[Annotated[str, enum_of(_m.ALLOWED_PORT_MEDIA)]] = None
@@ -472,8 +476,8 @@ class UplinkIn(BaseModel):
     role: Annotated[str, enum_of(_m.ALLOWED_UPLINK_ROLES)] = UPLINK_ROLE_DEFAULT
     carrier: Optional[str] = None
     public_address: Annotated[Optional[str], schema_doc.PUBLIC_ADDRESS] = None
-    download_mbps: Optional[float] = None
-    upload_mbps: Optional[float] = None
+    download_mbps: Optional[Float] = None
+    upload_mbps: Optional[Float] = None
 
     @model_validator(mode="after")
     def _as_the_api(self):

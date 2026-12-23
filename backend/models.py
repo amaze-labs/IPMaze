@@ -26,6 +26,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from pydantic_core import PydanticKnownError
 
 from api_errors import ApiError, api_error, invalid
 from db_types import UtcDateTime
@@ -296,6 +297,20 @@ def _normalize_ipv4_subnet(v: str) -> str:
 # into None is `Annotated[Optional[str], ...]` and used bare instead: inside
 # `Optional[...]`, the field's `max_length` would run after it, on a None.
 # ---------------------------------------------------------------------
+
+def _refuse_bool(v):
+    if isinstance(v, bool):
+        raise PydanticKnownError("float_type")
+    return v
+
+
+# A number a caller sends: pydantic alone reads `true` as 1. `NOT_BOOL` goes
+# after a bound, which the schema loses otherwise.
+NOT_BOOL = BeforeValidator(_refuse_bool)
+Int = Annotated[int, NOT_BOOL]
+Float = Annotated[float, NOT_BOOL]
+PortNumber = Annotated[int, PydanticField(ge=0, le=65535), NOT_BOOL]
+
 
 class _OneOf(SchemaDoc):
     """A closed set: anything else is `code`, listing what is allowed. The
@@ -1082,10 +1097,10 @@ def _check_public_subnet(v):
 
 
 # Finite (#548): `1e999` in JSON is Infinity, which no export can write.
-FiniteFloat = Annotated[float, PydanticField(allow_inf_nan=False)]
-Bandwidth = Annotated[FiniteFloat, AfterValidator(_check_bandwidth)]
-Latitude = Annotated[float, _within(-90, 90, "latitude_out_of_range")]
-Longitude = Annotated[float, _within(-180, 180, "longitude_out_of_range")]
+Rate = Annotated[float, PydanticField(ge=0, allow_inf_nan=False), NOT_BOOL]
+Bandwidth = Annotated[float, PydanticField(allow_inf_nan=False), NOT_BOOL, AfterValidator(_check_bandwidth)]
+Latitude = Annotated[Float, _within(-90, 90, "latitude_out_of_range")]
+Longitude = Annotated[Float, _within(-180, 180, "longitude_out_of_range")]
 PublicSubnet = Annotated[Optional[str], AfterValidator(_check_public_subnet), schema_doc.CIDR_ANY.but(blank_ok="empty")]
 SiteColor = Annotated[str, AfterValidator(_validate_site_color), enum_of(SITE_COLORS)]
 SiteEmoji = Annotated[Optional[str], BeforeValidator(normalize_site_emoji)]
@@ -1336,9 +1351,9 @@ class WifiVaultParams(BaseModel):
     so a stored vault can't make a client spin (or a weak one be planted by
     a careless script)."""
     kdf: Annotated[str, enum_of([WIFI_VAULT_KDF])] = WIFI_VAULT_KDF
-    memory_kib: int = PydanticField(ge=19456, le=1048576)
-    iterations: int = PydanticField(ge=1, le=10)
-    parallelism: int = PydanticField(ge=1, le=4)
+    memory_kib: Annotated[int, PydanticField(ge=19456, le=1048576), NOT_BOOL]
+    iterations: Annotated[int, PydanticField(ge=1, le=10), NOT_BOOL]
+    parallelism: Annotated[int, PydanticField(ge=1, le=4), NOT_BOOL]
     salt: str = PydanticField(pattern=r"^[A-Za-z0-9_-]{22,88}$")
     verifier: Annotated[str, _WIFI_SECRET_DOC]
 
@@ -1480,7 +1495,7 @@ DhcpDns = Annotated[List[Annotated[str, schema_doc.IP_ANY]], AfterValidator(_che
 Ipv4Subnet = Annotated[str, _normalized(_normalize_ipv4_subnet, "cidr_invalid"), schema_doc.IPV4_CIDR]
 NetworkAddress = Annotated[str, _normalized(_normalize_ip, "ip_format_invalid"), schema_doc.IP_ANY]
 # 4095 is reserved by 802.1Q and 4096 doesn't fit the 12-bit VID.
-Vlan = Annotated[int, _within(1, 4094, "vlan_out_of_range")]
+Vlan = Annotated[Int, _within(1, 4094, "vlan_out_of_range")]
 
 
 class NetworkBase(SQLModel):
@@ -2616,7 +2631,7 @@ class OverlayMemberUpdate(RefusesNull, SQLModel):
     external_id: Optional[str] = Field(default=None, max_length=128)
 
 
-RouteMetric = Annotated[int, _within(1, 9999, "route_metric_out_of_range")]
+RouteMetric = Annotated[Int, _within(1, 9999, "route_metric_out_of_range")]
 
 
 class OverlayRouteBase(SQLModel):
@@ -2733,9 +2748,9 @@ PANEL_BLOCKS_MAX = 64
 
 
 class PanelBlock(BaseModel):
-    first: int = Field(ge=0, le=65535)
-    last: int = Field(ge=0, le=65535)
-    rows: int = Field(default=2, ge=1, le=2)
+    first: PortNumber
+    last: PortNumber
+    rows: Annotated[int, PydanticField(ge=1, le=2), NOT_BOOL] = 2
     # `columns`: 1 over 2, 3 over 4 (how most switches number);
     # `columns_odd_bottom`: 2 over 1, 4 over 3 (#193, odd ports on the lower
     # row); `rows`: 1..N on top, then the row below.
@@ -2748,7 +2763,7 @@ class PanelBlock(BaseModel):
     # on the panel, so the ports around it don't move. The panel save
     # deletes the port at a hole (never a connected one, 409) and never
     # creates one there. Stored sorted, each once.
-    holes: List[int] = Field(default_factory=list, max_length=1024)
+    holes: List[Int] = Field(default_factory=list, max_length=1024)
 
     @model_validator(mode="after")
     def _check(self):
@@ -2819,8 +2834,8 @@ class AppliancePortRangeDefaults(AppliancePortDefaults):
     """`AppliancePortDefaults` for the ports a panel save creates inside
     `first..last` (#192): one per block, so 24 copper ports and 4 cages come
     out of one save each with their own speed / media / PoE."""
-    first: int = Field(ge=0, le=65535)
-    last: int = Field(ge=0, le=65535)
+    first: PortNumber
+    last: PortNumber
 
     @model_validator(mode="after")
     def _check_range(self):
@@ -2930,8 +2945,7 @@ PortRole = Annotated[str, _one_of(ALLOWED_PORT_ROLES, "port_role_invalid")]
 class AppliancePortBase(SQLModel):
     # 0 is the intrinsic AP uplink (see AP_UPLINK_PORT_NUMBER); the router
     # refuses to create it by hand.
-    number: int = Field(
-        ge=0, le=65535,
+    number: PortNumber = Field(
         description=(
             "The port's place on the front panel, left to right as the layout's blocks "
             "lay it out (0 = an access point's intrinsic uplink). Not the number printed "
@@ -2940,8 +2954,8 @@ class AppliancePortBase(SQLModel):
     )
     # #519: what the device prints next to the socket, apart from its place.
     # NULL = none (an SFP+ or a USB port a router doesn't count).
-    printed_number: Optional[int] = Field(
-        default=None, ge=0, le=65535,
+    printed_number: Optional[PortNumber] = Field(
+        default=None,
         description=(
             "The number printed next to the socket on the device; null = none. Unique per "
             "appliance among numbered ports. Not the place: see `number`. Omitted on create, "
@@ -3020,10 +3034,10 @@ class AppliancePortUpdate(RefusesNull, SQLModel):
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"number", "poe", "role"})
     # The create's bounds (#431): a number outside them was stored, and the
     # appliance could no longer be read (AppliancePortRead refused it).
-    number: Optional[int] = Field(default=None, ge=0, le=65535)
+    number: Optional[PortNumber] = None
     # Null = no printed number (#519). A `number` change without it carries
     # the printed number along while the two were equal.
-    printed_number: Optional[int] = Field(default=None, ge=0, le=65535)
+    printed_number: Optional[PortNumber] = None
     label: Optional[str] = Field(default=None, max_length=NAME_MAX)
     speed: Optional[PortSpeed] = Field(default=None, max_length=10)
     media: Optional[PortMedia] = Field(default=None, max_length=10)
@@ -3382,7 +3396,7 @@ class NetworkApplianceCreate(NetworkApplianceBase):
     # Optional bulk port generation: create ports numbered 1..port_count with
     # `port_defaults` applied to each. Omit to create an appliance with no
     # ports (add them individually later).
-    port_count: Optional[int] = Field(default=None, ge=1, le=1024)
+    port_count: Optional[Annotated[int, PydanticField(ge=1, le=1024), NOT_BOOL]] = None
     port_defaults: Optional[AppliancePortDefaults] = None
     panel_layout: Optional[PanelLayout] = None
 
@@ -3437,15 +3451,15 @@ class PanelPortNumber(BaseModel):
     existing port ends up on. A drag in the editor renumbers every port it
     shifts; the cable, bond, uplink and settings follow the port."""
     port_id: UUID
-    number: int = Field(ge=0, le=65535)
+    number: PortNumber
 
 
 class PanelPrintedNumber(BaseModel):
     """One entry of the panel save's `printed_numbers` (#519): the number the
     port at a FINAL place prints (null = none). Keyed by place, so it names
     the ports this save creates as well as the existing ones."""
-    number: int = Field(ge=0, le=65535)
-    printed_number: Optional[int] = Field(ge=0, le=65535)
+    number: PortNumber
+    printed_number: Optional[PortNumber]
 
 
 class AppliancePanelUpdate(BaseModel):
@@ -3781,11 +3795,9 @@ class AgentReport(BaseModel):
     """Payload sent by the speedtest agent. Bounds are deliberate: a
     stolen ipmz_ token must not be able to persist NaN/Infinity (breaks
     JSON re-serialization) or megabyte-sized server/isp strings."""
-    download_mbps: float = PydanticField(ge=0, allow_inf_nan=False)
-    upload_mbps: float = PydanticField(ge=0, allow_inf_nan=False)
-    ping_ms: Optional[float] = PydanticField(
-        default=None, ge=0, allow_inf_nan=False
-    )
+    download_mbps: Rate
+    upload_mbps: Rate
+    ping_ms: Optional[Rate] = None
     server: Optional[str] = PydanticField(default=None, max_length=200)
     isp: Optional[str] = PydanticField(default=None, max_length=200)
 
@@ -3858,8 +3870,8 @@ class UplinkBase(SQLModel):
     # The line's public IP or subnet, when it has a fixed one.
     public_address: Annotated[Optional[str], schema_doc.PUBLIC_ADDRESS] = Field(default=None, max_length=SUBNET_MAX)
     # The subscription, in Mbit/s.
-    download_mbps: Optional[FiniteFloat] = Field(default=None, ge=0)
-    upload_mbps: Optional[FiniteFloat] = Field(default=None, ge=0)
+    download_mbps: Optional[Rate] = None
+    upload_mbps: Optional[Rate] = None
 
     @field_validator("kind")
     @classmethod
