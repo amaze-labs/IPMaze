@@ -174,7 +174,7 @@
   "ip_already_reserved": "L'IP {{ip}} est déjà réservée sur ce réseau",
   "ip_format_invalid": "Format d'IP invalide.",
   "ip_is_broadcast_address": "L'IP {{ip}} est l'adresse de broadcast de {{subnet}} et ne peut pas être attribuée à un hôte ou une VIP",
-  "ip_is_gateway": "L'IP {{ip}} est la passerelle du réseau {{subnet}} et ne peut pas être attribuée à une interface d'hôte",
+  "ip_is_gateway": "L'IP {{ip}} est la passerelle du réseau {{subnet}} : seule une interface d'un hôte ayant le rôle Routeur peut la prendre",
   "ip_is_network_address": "L'IP {{ip}} est l'adresse réseau de {{subnet}} et ne peut pas être attribuée à un hôte ou une VIP",
   "ip_outside_subnet": "L'IP {{ip}} n'est pas dans le sous-réseau {{subnet}}",
   "ip_requires_network": "Une IP nécessite un réseau",

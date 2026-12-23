@@ -73,7 +73,7 @@
     "usedByVip": "usado pelo VIP {{name}}",
     "managementOf": "IP de gerenciamento de {{name}}",
     "reservation": "reservado: {{note}} — salvar o usa",
-    "gatewayInterface": "o gateway — uma interface não pode usá-lo",
+    "gatewayInterface": "o gateway: só um host com a função Roteador pode usá-lo",
     "gateway": "o gateway",
     "inPool": "dentro do pool DHCP ({{start}} – {{end}}): o servidor DHCP pode concedê-lo",
     "free": "livre",

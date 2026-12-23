@@ -12,12 +12,13 @@ from models import (
     InterfaceUpdate,
     Host,
     HostInterfaceOrder,
+    Network,
 )
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._ha import drop_stale_bridges
 from routers._iface_order import interface_sort_key
 from routers._iface_wifi import interface_ap_ids, set_interface_aps, validate_interface_wifi
-from routers._ip_validation import hold_interface, validate_interface_placement
+from routers._ip_validation import hold_interface, is_router_host, validate_interface_placement
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -42,19 +43,20 @@ def create_interface(
     """Add an interface to a host. `addressing` is `static` (an `ip` inside
     `network_id`), `dhcp` (a network, no `ip`) or `none` (no `ip`); omitted, it
     is inferred from `ip`. An address is unique in its network (409
-    `ip_used_by_*`) and may not be the gateway. A connection is a cable or a
+    `ip_used_by_*`) and may be the gateway only on a host whose role is
+    `router`. A connection is a cable or a
     Wi-Fi (`wifi_id`, the network must be one of that Wi-Fi's), never both;
     `wifi_ap_ids` lists the APs it joins (each broadcasting the Wi-Fi on the
     network's site), empty for any of them."""
     require_write(ctx)
-    scoped_get(session, Host, interface.host_id, ctx, "host_not_found")
+    host = scoped_get(session, Host, interface.host_id, ctx, "host_not_found")
 
     # Network optional; no network ⇒ no IP; with an IP: subnet + reserved
     # address checks and cross-table uniqueness. Shared with the bonds
     # router (a bond's device interface obeys the same rules).
     validate_interface_placement(
         session, ctx, interface.network_id, interface.ip,
-        addressing=interface.addressing,
+        host=host, addressing=interface.addressing,
     )
     validate_interface_wifi(
         session, ctx, interface_id=None, host_id=interface.host_id,
@@ -71,6 +73,14 @@ def create_interface(
     session.commit()
     session.refresh(db_interface)
     return _read(session, db_interface)
+
+
+def _on_gateway(session: Session, interface: Interface) -> bool:
+    """The interface holds the gateway address of its network."""
+    if interface.ip is None or interface.network_id is None:
+        return False
+    network = session.get(Network, interface.network_id)
+    return network is not None and network.gateway == interface.ip
 
 
 @router.put("/api/interfaces/{interface_id}", response_model=InterfaceRead, tags=["interfaces"])
@@ -95,8 +105,9 @@ def update_interface(
     if new_aps is None:
         new_aps = [] if final_wifi_id is None else interface_ap_ids(session, [interface_db.id])[interface_db.id]
 
+    host = old_host = session.get(Host, interface_db.host_id)
     if "host_id" in update_data:
-        scoped_get(session, Host, update_data["host_id"], ctx, "host_not_found")
+        host = scoped_get(session, Host, update_data["host_id"], ctx, "host_not_found")
 
     # A bond's device interface (bond0) stays on the bond's host, and its
     # name IS the bond's name — renaming one renames the other so the pair
@@ -141,11 +152,16 @@ def update_interface(
     # an unchanged (network, ip) never collides with itself. A placement that
     # stays as it is isn't judged again: an interface the network's gateway
     # was set onto, or an old address outside the subnet, still renames (#554).
+    # A gateway that leaves its router for another kind of host is (#590).
     if (final_network_id, final_ip, final_addressing) != (
         interface_db.network_id, interface_db.ip, interface_db.addressing
+    ) or (
+        is_router_host(old_host) and not is_router_host(host)
+        and _on_gateway(session, interface_db)
     ):
         validate_interface_placement(
             session, ctx, final_network_id, final_ip,
+            host=host,
             exclude_interface_id=interface_db.id,
             addressing=final_addressing,
         )

@@ -73,7 +73,7 @@
     "usedByVip": "usada por la VIP {{name}}",
     "managementOf": "IP de gestión de {{name}}",
     "reservation": "reservada: {{note}} — guardar la usa",
-    "gatewayInterface": "la puerta de enlace — una interfaz no puede tomarla",
+    "gatewayInterface": "la puerta de enlace: solo puede tenerla un host con el rol Router",
     "gateway": "la puerta de enlace",
     "inPool": "dentro del pool DHCP ({{start}} – {{end}}): el servidor DHCP puede concederla",
     "free": "libre",

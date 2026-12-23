@@ -104,8 +104,9 @@ HOST_KIND_DEFAULT = "physical"
 # not set) and never inferred from the hostname. A CLOSED set because the
 # icon and the grouping branch on it. Independent of `kind`. The order here
 # is the order of the sub-groups.
+HOST_ROLE_ROUTER = "router"  # may own a network's gateway (#590)
 HOST_ROLES = (
-    "server", "router", "storage", "power", "workstation", "printer",
+    "server", HOST_ROLE_ROUTER, "storage", "power", "workstation", "printer",
     "media", "surveillance", "smart_home", "mobile", "other",
 )
 ALLOWED_HOST_ROLES = set(HOST_ROLES)

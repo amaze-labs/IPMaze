@@ -191,7 +191,7 @@
   "ip_already_reserved": "IP {{ip}} is already reserved on this network",
   "ip_format_invalid": "Invalid IP format.",
   "ip_is_broadcast_address": "IP {{ip}} is the broadcast address of {{subnet}} and cannot be reassigned to a host or VIP",
-  "ip_is_gateway": "IP {{ip}} is the gateway of network {{subnet}} and cannot be reassigned to a host interface",
+  "ip_is_gateway": "IP {{ip}} is the gateway of network {{subnet}}: only an interface of a host with the role Router can take it",
   "ip_is_network_address": "IP {{ip}} is the network address of {{subnet}} and cannot be reassigned to a host or VIP",
   "ip_outside_subnet": "IP {{ip}} is not within subnet {{subnet}}",
   "ip_requires_network": "An IP requires a network",

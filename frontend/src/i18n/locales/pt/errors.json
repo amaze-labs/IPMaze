@@ -174,7 +174,7 @@
   "ip_already_reserved": "O IP {{ip}} já está reservado nesta rede",
   "ip_format_invalid": "Formato de IP inválido.",
   "ip_is_broadcast_address": "O IP {{ip}} é o endereço de broadcast de {{subnet}} e não pode ser atribuído a um host ou VIP",
-  "ip_is_gateway": "O IP {{ip}} é o gateway da rede {{subnet}} e não pode ser atribuído a uma interface de host",
+  "ip_is_gateway": "O IP {{ip}} é o gateway da rede {{subnet}}: só uma interface de um host com a função Roteador pode usá-lo",
   "ip_is_network_address": "O IP {{ip}} é o endereço de rede de {{subnet}} e não pode ser atribuído a um host ou VIP",
   "ip_outside_subnet": "O IP {{ip}} não está dentro da sub-rede {{subnet}}",
   "ip_requires_network": "Um IP precisa de uma rede",

@@ -73,7 +73,7 @@
     "usedByVip": "utilisée par la VIP {{name}}",
     "managementOf": "IP d'administration de {{name}}",
     "reservation": "réservée : {{note}} — l'enregistrement l'utilise",
-    "gatewayInterface": "la passerelle — une interface ne peut pas la prendre",
+    "gatewayInterface": "la passerelle : seul un hôte ayant le rôle Routeur peut la prendre",
     "gateway": "la passerelle",
     "inPool": "dans la plage DHCP ({{start}} – {{end}}) : le serveur DHCP peut l'attribuer",
     "free": "libre",

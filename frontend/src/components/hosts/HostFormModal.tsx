@@ -258,6 +258,7 @@ function InlineInterfaceRow({
   networkItems,
   preferredSiteId,
   placeOf,
+  routerHost,
   canWrite,
   onChange,
   onRemove,
@@ -268,6 +269,8 @@ function InlineInterfaceRow({
   preferredSiteId: string | null;
   /** A network's place for the picker: its site, or `mesh · <overlay>`. */
   placeOf: (n: Network) => string | undefined;
+  /** The new host's role is `router`: its interface may own the gateway. */
+  routerHost: boolean;
   canWrite: boolean;
   onChange: (patch: Partial<StagedIface>) => void;
   onRemove: () => void;
@@ -417,6 +420,7 @@ function InlineInterfaceRow({
               ip={row.ip}
               network={networkItems.find((n) => n.id === row.network_id)}
               role="interface"
+              routerHost={routerHost}
             />
           )}
           {!networkFull &&
@@ -515,6 +519,7 @@ export function HostFormModal({
   // Track the live value of `kind` so we can show/hide the parent host
   // picker. Parent host is only meaningful for VMs.
   const watchedKind = watch("kind");
+  const watchedRole = watch("role");
   const watchedParentIds = watch("parent_host_ids");
   const watchedPrimary = watch("parent_host_id");
 
@@ -1542,6 +1547,7 @@ export function HostFormModal({
                             networkItems={networks}
                             preferredSiteId={preferredSiteId}
                             placeOf={placeOf}
+                            routerHost={watchedRole === "router"}
                             canWrite={canWrite}
                             onChange={(patch) =>
                               handleStagedChange(row.tmpId, patch)
@@ -2093,6 +2099,7 @@ export function HostFormModal({
           isOpen={ifaceModalOpen}
           onClose={closeIfaceModal}
           hostId={host.id}
+          routerHost={host.role === "router"}
           iface={editingIface}
           networks={networks}
         />

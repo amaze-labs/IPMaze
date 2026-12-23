@@ -73,7 +73,7 @@
     "usedByVip": "used by VIP {{name}}",
     "managementOf": "management IP of {{name}}",
     "reservation": "reserved: {{note}} — saving uses it",
-    "gatewayInterface": "the gateway — an interface can't take it",
+    "gatewayInterface": "the gateway — only a host with the role Router can take it",
     "gateway": "the gateway",
     "inPool": "inside the DHCP pool ({{start}} – {{end}}): the DHCP server may lease it",
     "free": "free",

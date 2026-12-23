@@ -6,9 +6,10 @@ extended with three rejections for IPs that are never legitimately
 assignable to a host interface or a VIP, regardless of whether they
 technically fall inside the subnet:
 
-  - The `gateway` of the network (already in use by the router) — for
-    interfaces only: a VIP may sit on it, since a CARP/VRRP VIP at the
-    gateway address is the normal HA-router setup.
+  - The `gateway` of the network (already in use by the router), unless
+    the address goes to the router: a VIP (a CARP/VRRP VIP at the gateway
+    address is the normal HA-router setup) or an interface of a host whose
+    role is `router` (#590).
   - The network address (the subnet identifier itself).
   - The broadcast address (the last address of the subnet).
 
@@ -28,6 +29,7 @@ from db_lock import lock_row
 from sqlmodel import Session, select
 
 from models import (
+    HOST_ROLE_ROUTER,
     Interface,
     IpReservation,
     Network,
@@ -288,9 +290,9 @@ def validate_ip_in_network(
          The gateway is already in use by the router; assigning it
          to a host interface or a VIP would create an obvious
          layer-3 collision that the UI can't visualise after the
-         fact. Skipped with `allow_gateway=True` (VIPs): the router's
-         floating CARP/VRRP address IS the gateway, and that VIP is how
-         the gateway gets an owner.
+         fact. Skipped with `allow_gateway=True`, for what may own the
+         gateway: a VIP (the router's floating CARP/VRRP address) and an
+         interface of a host that is a router (#590).
       3. Network-address equality — the IP must NOT be the subnet
          identifier (e.g. `10.0.0.0` on `10.0.0.0/24`). This address
          is reserved by definition.
@@ -358,12 +360,18 @@ def hold_interface(session, ctx, interface, sent: dict):
     return scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
 
 
+def is_router_host(host) -> bool:
+    """A router or firewall recorded as a host (#584), a VM included."""
+    return host is not None and host.role == HOST_ROLE_ROUTER
+
+
 def validate_interface_placement(
     session,
     ctx,
     network_id,
     ip: str | None,
     *,
+    host=None,
     exclude_interface_id=None,
     addressing: str = "static",
 ) -> None:
@@ -382,7 +390,8 @@ def validate_interface_placement(
         `validate_ip_in_network`) and cross-table uniqueness against
         interfaces, VIPs and appliance management IPs (409). Pass
         `exclude_interface_id` on update so the row doesn't collide with
-        itself.
+        itself. The gateway is only for a `host` whose role is `router`
+        (#590): on any other it is a typing mistake.
 
     An IP-less row on a network is always fine — SQLite/Postgres treat a
     NULL ip as distinct, so many IP-less interfaces per network coexist.
@@ -409,7 +418,7 @@ def validate_interface_placement(
     network = scoped_get(session, Network, network_id, ctx, "network_not_found")
     if ip is None:
         return
-    validate_ip_in_network(ip, network)
+    validate_ip_in_network(ip, network, allow_gateway=is_router_host(host))
     collision = find_ip_collision_in_network(
         session, network_id, ip, exclude_interface_id=exclude_interface_id
     )

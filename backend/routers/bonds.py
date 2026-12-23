@@ -126,6 +126,7 @@ def _ensure_device(
     if dev is None or (network_id, ip, addressing) != (dev.network_id, dev.ip, dev.addressing):
         validate_interface_placement(
             session, ctx, network_id, ip,
+            host=session.get(Host, bond.host_id),
             exclude_interface_id=dev.id if dev is not None else None,
             addressing=addressing,
         )
@@ -287,12 +288,13 @@ def create_bond(
     if payload.appliance_id is not None:
         scoped_get(session, NetworkAppliance, payload.appliance_id, ctx, "appliance_not_found")
     else:
-        scoped_get(session, Host, payload.host_id, ctx, "host_not_found")
+        host = scoped_get(session, Host, payload.host_id, ctx, "host_not_found")
     _reject_ip_on_appliance_bond(payload, {"network_id": payload.network_id, "ip": payload.ip})
     # Fail on a bad / taken IP before anything is written.
     if payload.host_id is not None:
         validate_interface_placement(
             session, ctx, payload.network_id, payload.ip,
+            host=host,
             addressing="static" if payload.ip is not None else "none",
         )
 

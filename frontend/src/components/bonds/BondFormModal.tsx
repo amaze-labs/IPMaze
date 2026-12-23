@@ -13,6 +13,7 @@ import { locale } from "@/i18n";
 import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
+import { IpHint } from "@/components/networks/IpHint";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Chip } from "@/components/common/Chip";
 import { useTenant } from "@/auth/TenantContext";
@@ -193,8 +194,9 @@ export function BondFormModal({
     queryFn: listAppliances,
     enabled: isOpen && !hostId && !!applianceId,
   });
+  const owner = hostsQuery.data?.find((h) => h.id === hostId);
   const ownerName = hostId
-    ? hostsQuery.data?.find((h) => h.id === hostId)?.hostname
+    ? owner?.hostname
     : appliancesQuery.data?.find((a) => a.id === applianceId)?.name;
 
   const memberCount = ordered.length || bond?.member_ids.length || 0;
@@ -339,6 +341,15 @@ export function BondFormModal({
                       <p className="text-xs text-warning mt-1 pl-1">
                         {t("form.networkFull")}
                       </p>
+                    )}
+                    {!ipInvalid && ip && (
+                      <IpHint
+                        ip={ip}
+                        network={networkItems.find((n) => n.id === networkId)}
+                        role="interface"
+                        routerHost={owner?.role === "router"}
+                        self={{ interfaceId: bond?.interface_id }}
+                      />
                     )}
                   </div>
                 </ModalSection>

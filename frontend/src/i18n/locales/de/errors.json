@@ -172,7 +172,7 @@
   "ip_already_reserved": "IP {{ip}} ist in diesem Netzwerk bereits reserviert",
   "ip_format_invalid": "Ungültiges IP-Format.",
   "ip_is_broadcast_address": "IP {{ip}} ist die Broadcast-Adresse von {{subnet}} und kann keinem Host und keiner VIP zugewiesen werden",
-  "ip_is_gateway": "IP {{ip}} ist das Gateway des Netzwerks {{subnet}} und kann keiner Host-Schnittstelle zugewiesen werden",
+  "ip_is_gateway": "IP {{ip}} ist das Gateway des Netzwerks {{subnet}}: Nur eine Schnittstelle eines Hosts mit der Rolle Router kann sie übernehmen",
   "ip_is_network_address": "IP {{ip}} ist die Netzwerkadresse von {{subnet}} und kann keinem Host und keiner VIP zugewiesen werden",
   "ip_outside_subnet": "IP {{ip}} liegt nicht im Subnetz {{subnet}}",
   "ip_requires_network": "Eine IP braucht ein Netzwerk",

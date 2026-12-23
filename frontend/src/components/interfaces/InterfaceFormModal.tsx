@@ -33,6 +33,8 @@ interface InterfaceFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   hostId: string;
+  /** The host's saved role is `router`: the interface may own the gateway. */
+  routerHost?: boolean;
   iface?: Interface | null;
   networks: Network[];
 }
@@ -92,6 +94,7 @@ export function InterfaceFormModal({
   isOpen,
   onClose,
   hostId,
+  routerHost = false,
   iface,
   networks,
 }: InterfaceFormModalProps) {
@@ -401,6 +404,7 @@ export function InterfaceFormModal({
                         ip={ipWatch}
                         network={networks.find((n) => n.id === networkWatch)}
                         role="interface"
+                        routerHost={routerHost}
                         self={{ interfaceId: iface?.id }}
                       />
                     )}
