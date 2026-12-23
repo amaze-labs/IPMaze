@@ -284,7 +284,9 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
 `GET /api/public-addresses?site_id=…` lists a site's. An Internet line, an
 interface and a VIP show their own as `public_addresses`: a save that sends the
 list replaces it, one that leaves it out changes nothing. An address taken off a
-line is deleted, one taken off a machine stays recorded at the site.
+line is deleted, one taken off a machine stays recorded at the site. The one
+exception is a machine whose own IP is itself a recorded public address: it keeps
+that record even when the list leaves it out.
 
 ## Public IP of a site
 

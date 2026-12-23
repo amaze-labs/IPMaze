@@ -108,7 +108,8 @@ record.
     exactly one does. With no site it is a 422, and the address's own
     endpoint, which takes the site, is the way. A value taken off stays recorded, not assigned.
 - An address with host bits (`198.51.100.25/30`) is refused (422, the answer names the subnet and the IP it stands for).
-  The app makes two values of it on Enter; the old fields and an old backup are split the same way.
+  On a line the app makes two values of it on Enter; on a machine, which has one of the two, it asks for one or the
+  other. The old fields and an old backup are split the same way.
 - The two old fields follow `wifi_id` (#576): writes still accept them as a set of one. Reads return the list; a line's
   also keep `public_address` (the first value, or null), because the app refuses an answer without it and a tab opened
   before the upgrade stays on the previous version until its user accepts the new one.
