@@ -67,14 +67,29 @@ message:
   generated from the registry in `backend/api_errors/`.
 - `params` holds the values the sentence names, so a client can word it its
   own way (the web app does, in the user's language). An import error
-  (`import_*`) names the offending row as `label`, in English, and also in
-  parts as `row`: `{kind, name, index}` — `kind` is a closed set (`site`,
-  `network`, `host`, `interface`, …), `index` the row's 0-based position in
-  its list of the document.
+  about one row (most `import_*` codes) names it as `label`, in English, and
+  also in parts as `row`: `{kind, name, index}` — `kind` is a closed set
+  (`site`, `network`, `host`, `interface`, …), `index` the row's 0-based
+  position in its list of the document. The others have neither, only the
+  values of their own sentence: those about the request or the whole document
+  (`import_not_json`, `import_busy`, `import_upload_timeout`,
+  `import_too_many_rows`, `import_too_many_values`,
+  `import_schema_unsupported`), a `422` about the format, and a few that name
+  a reference, an address or a bond instead (`import_ref_duplicate`,
+  `import_duplicate_ip_*`, some `import_bond_*`).
 
 A `422` from request validation keeps FastAPI's shape — `detail` is a list
 of `{loc, msg, type, ctx}` — and an entry raised by IPMaze's own rules
-carries its code as `type`, with the values in `ctx`.
+carries its code as `type`, with the values in `ctx`. It lists the first 100
+errors.
+
+A list in a request (`label_ids`, `network_ids`, `dhcp_dns`, …) holds at most
+10,000 items, some fewer: the `maxItems` of each is in `/openapi.json`. A longer
+one is a `422` (`too_long`). In a list that takes 10,000, only the first wrong
+item is named. The lists of an import have
+[their own limits](#export-and-import).
+
+An error repeats at most the start of a long value it was sent, ending in `…`.
 
 ## Authenticating a script
 
@@ -224,8 +239,28 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
 - The answer counts what was loaded (`imported`) and lists `warnings`: things an
   earlier version let a workspace keep and that no longer hold together, such as
   a bridge on a node the VM has left. The link is dropped, an address outside
-  its subnet is kept as it was, and the rest is loaded.
+  its subnet is kept as it was, and the rest is loaded. The first 500 are
+  listed, then how many more there were.
 - In a shared workspace, export and import are for admins.
+- One import runs at a time on the server, and a user sends one document at a
+  time: a second one is refused at once with `429` (`import_busy`) and a
+  `Retry-After`, and isn't counted. A user may send 10 an hour (`rate_limited`
+  above), the ones that are refused or never complete included. The document
+  has two minutes to arrive (`408`).
+- The document is UTF-8, sent with `Content-Type: application/json`: any other
+  type, or none, is a `415` (`import_not_json`) before the upload starts. `curl`
+  sends another one unless told.
+- A document holds at most 50,000 rows, every list added up, the lists inside a
+  row (links, DNS servers, a front panel's blocks) included (`413`, `import_too_many_rows`, with `count`
+  and `limit`), and at most 40 keys, values and lists per allowed row, 2,000,000
+  in all (`413`, `import_too_many_values`): more than full rows take, and text
+  doesn't count. Keys the import doesn't know do. The server's administrator can
+  raise both: [`MAX_IMPORT_ROWS`](configuration.md).
+- A reference (`_ref`, and whatever points at one) is at most 200 characters.
+- A `422` never lists everything that is wrong. The format is checked first
+  (types, missing keys), and that answer names the first wrong row of each list.
+  Then the values and the references are, and those checks stop at the first
+  error of the whole document: fix it and send the document again.
 - Networks carry their `kind`. In a file written before mesh networks, an
   overlay's network becomes its mesh network on import when nothing else
   uses it (no VIP, management address, reservation, DHCP interface or Wi-Fi

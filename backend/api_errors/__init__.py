@@ -60,8 +60,21 @@ def template_fields(template: str) -> set[str]:
     return {f for _, f, _, _ in string.Formatter().parse(template) if f}
 
 
+# How much of one text an error repeats. No sentence or value of ours is half
+# as long; what a request sent can be megabytes, and an error names it in its
+# `detail`, its `params` and its label.
+TEXT_MAX = 1000
+
+
+def cut(text: str, limit: int = TEXT_MAX) -> str:
+    """`text`, or its start and "…" when it is longer than `limit`."""
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
 def _jsonable(v: Any) -> Any:
-    if isinstance(v, (str, int, float, bool)) or v is None:
+    if isinstance(v, str):
+        return cut(v)
+    if isinstance(v, (int, float, bool)) or v is None:
         return v
     if isinstance(v, UUID):
         return str(v)
@@ -104,6 +117,8 @@ def api_error(
     status, template = REGISTRY[code]
     if status is None and status_code is None:
         raise RuntimeError(f"api_errors: {code!r} is a pydantic built-in, not raised by the API")
+    # Cut before the sentence is made: a copy of a long value is as long.
+    params = {k: cut(v) if isinstance(v, str) else v for k, v in params.items()}
     message = template.format(**params) if detail is None else detail
     return ApiError(code, status_code or status, message, _jsonable(params), headers)
 

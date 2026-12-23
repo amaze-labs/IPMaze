@@ -78,13 +78,12 @@ def _load_membership(
 def _require_member(
     session: Session, tenant_id: UUID, user_id: UUID, *, mfa_gap_ok: bool = False
 ) -> TenantMembership:
-    """Resolve the tenant (404 if missing) and the caller's membership
-    (403 if not a member), and hold the workspace's MFA policy (#414: 403
+    """Resolve the caller's membership (403 if not a member — of a workspace
+    that doesn't exist too, as `get_context` answers: the two must not be
+    told apart), and hold the workspace's MFA policy (#414: 403
     `workspace_mfa_required`) unless `mfa_gap_ok` — only leaving the
     workspace is open to a member who doesn't meet it. Returns the
     membership."""
-    if not session.get(Tenant, tenant_id):
-        raise api_error("tenant_not_found")
     membership = _load_membership(session, tenant_id, user_id)
     if membership is None:
         raise api_error("not_a_member")

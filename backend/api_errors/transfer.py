@@ -12,6 +12,12 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "transfer_admin_only": (403, "Only tenant admins can export/import the tenant dataset"),
     "import_schema_unsupported": (422, "Unsupported $schema '{schema}', expected '{expected}'"),
     "import_workspace_not_empty": (409, "Workspace not empty. Pass replace=true to overwrite existing data."),
+    # ---- limits, before anything is written (main.py, rate_limit.py too) ---
+    "import_not_json": (415, "Send the document as JSON, with the header Content-Type: application/json."),
+    "import_busy": (429, "Another import is running, or still arriving. Try again in a moment."),
+    "import_upload_timeout": (408, "The document did not arrive within {seconds} seconds. Try again on a faster connection."),
+    "import_too_many_rows": (413, "The document has {count} rows, the limit is {limit}. The server's administrator can raise it (MAX_IMPORT_ROWS)."),
+    "import_too_many_values": (413, "The document has {count} keys, values and lists, the limit is {limit}. The server's administrator can raise it (MAX_IMPORT_ROWS)."),
     # A row the CRUD schema or a shared validator refuses; `message` is its text.
     "import_row_invalid": (422, "{label}: {message}"),
     "import_ref_duplicate": (422, "Duplicate {kind} _ref '{ref}' in payload"),

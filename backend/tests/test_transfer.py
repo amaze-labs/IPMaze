@@ -361,9 +361,10 @@ def test_a_backup_of_a_large_workspace_restores(api):
     assert r.json()["imported"]["labels"] == 10_001
 
 
-def test_checking_the_cables_takes_time_in_proportion(api):
+def test_checking_the_cables_takes_time_in_proportion(api, monkeypatch):
     """Every cable rebuilt the set of the interfaces already cabled (#570):
     this document took the square of its size to be refused."""
+    monkeypatch.setattr("routers.transfer.MAX_IMPORT_ROWS", 100_000)
     n = 30_000
     api.site()
     doc = api.c.get("/api/export").json()

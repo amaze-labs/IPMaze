@@ -93,6 +93,9 @@ RUN groupadd --system --gid 1000 app \
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    # glibc keeps a pool of freed memory per thread, up to 8 per CPU: a large
+    # import would leave its own behind in each thread it happens to run on.
+    MALLOC_ARENA_MAX=2 \
     PATH="/opt/venv/bin:$PATH" \
     # Defaults that the user can override at `docker run -e ...`
     DATABASE_FILE=/data/database.db \
