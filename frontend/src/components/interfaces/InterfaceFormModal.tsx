@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import { Addressing, Interface, InterfaceCreate, Network } from "@/api/schemas";
+import { Addressing, Interface, InterfaceCreate, Network, hasOwnIp } from "@/api/schemas";
 import {
   createInterface,
   updateInterface,
@@ -49,8 +49,10 @@ interface FormValues {
   poe_needed: PoeSupply;
 }
 
-/** The three addressing modes, in the order they appear in the picker. */
-const ADDRESSING_MODES: Addressing[] = ["static", "dhcp", "none"];
+/** The modes of the picker, in order. A DHCP reservation is not one of them:
+ *  the device is on DHCP, and what it gets is the Lease choice (#607). */
+const ADDRESSING_MODES = ["static", "dhcp", "none"] as const;
+const LEASES = ["dhcp", "reserved"] as const;
 
 const emptyForm = (): FormValues => ({
   name: "",
@@ -72,11 +74,11 @@ const fromInterface = (i: Interface): FormValues => ({
   poe_needed: i.poe_needed ?? "none",
 });
 
-// No network ⇒ no IP, and only a `static` interface carries one at all: the
+// No network ⇒ no IP, and only a static or reserved one carries one at all: the
 // form keeps network_id/ip as strings, and the outbound value is where "" → null
 // and the addressing rules are applied, so the API never sees a contradiction.
 const outboundIp = (values: FormValues): string | null =>
-  values.addressing === "static" && values.network_id
+  hasOwnIp(values.addressing) && values.network_id
     ? values.ip.trim() || null
     : null;
 
@@ -114,6 +116,8 @@ export function InterfaceFormModal({
     handleSubmit,
     reset,
     setValue,
+    getValues,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ defaultValues: emptyForm() });
 
@@ -121,13 +125,15 @@ export function InterfaceFormModal({
   // only visible trace was an escape hatch made the list look arbitrary.
   const networkItems = networks;
 
-  // The IP field is only meaningful with a network selected AND a static
-  // assignment — a DHCP lease is not ours to write down.
+  // The IP field is only meaningful with a network selected AND an address
+  // that stays — a dynamic lease is not ours to write down.
   const networkWatch = useWatch({ control, name: "network_id" }) ?? "";
   const addressingWatch =
     (useWatch({ control, name: "addressing" }) as Addressing | undefined) ??
     "static";
-  const ipEditable = addressingWatch === "static" && !!networkWatch;
+  const reserved = addressingWatch === "reserved";
+  const onDhcp = reserved || addressingWatch === "dhcp";
+  const ipEditable = hasOwnIp(addressingWatch) && !!networkWatch;
   const ipWatch = useWatch({ control, name: "ip" }) ?? "";
 
   // Authoritative "next free IP" — auto-fills (overwriting) the IP on every
@@ -137,10 +143,13 @@ export function InterfaceFormModal({
     meta: { errorToast: false }, // its 409 IS the "network full" hint (#287)
     mutationFn: (networkId: string) => getNextIp(networkId),
     onSuccess: (res) => {
+      // Switched to another mode while it was asked: not its address.
+      if (getValues("addressing") !== "static") return;
       setNetworkFull(false);
       setValue("ip", res.ip, { shouldValidate: true });
     },
     onError: (err) => {
+      if (getValues("addressing") !== "static") return;
       if (err instanceof ApiError && err.status === 409) {
         setNetworkFull(true);
         setValue("ip", "", { shouldValidate: true });
@@ -148,8 +157,34 @@ export function InterfaceFormModal({
     },
   });
 
+  // The last address typed (or saved) on this network, so a static one can
+  // become a reservation without typing it again (#607). The next free one
+  // the form filled in is not one of them: only the server knows which
+  // address it reserves.
+  const typedIp = useRef("");
+
+  const changeAddressing = (next: Addressing) => {
+    // A click on the mode it is in: the typed IP stays.
+    if (next === addressingWatch) return;
+    const ip = getValues("ip").trim();
+    if (hasOwnIp(addressingWatch) && ip && ip !== nextIpMutation.data?.ip) typedIp.current = ip;
+    setValue("addressing", next);
+    setNetworkFull(false);
+    clearErrors("ip");
+    if (next === "reserved") {
+      setValue("ip", typedIp.current);
+    } else if (next !== "static") {
+      setValue("ip", "");
+    } else if (networkWatch && !(reserved && ip)) {
+      // Coming back to static with a network chosen: offer the next free
+      // address again, unless a reservation's is there to keep.
+      nextIpMutation.mutate(networkWatch);
+    }
+  };
+
   useEffect(() => {
     if (isOpen) {
+      typedIp.current = "";
       setNetworkFull(false);
       reset(iface ? fromInterface(iface) : emptyForm());
     }
@@ -266,9 +301,11 @@ export function InterfaceFormModal({
                 <div>
                   <label htmlFor="iface-network" className={fieldLabel}>
                     {t("common:fields.network")}{" "}
-                    <span className={fieldLabelSuffix}>
-                      {t("form.optional")}
-                    </span>
+                    {!onDhcp && (
+                      <span className={fieldLabelSuffix}>
+                        {t("form.optional")}
+                      </span>
+                    )}
                   </label>
                   <Controller
                     control={control}
@@ -283,6 +320,7 @@ export function InterfaceFormModal({
                           const nid = id ?? "";
                           field.onChange(nid);
                           setNetworkFull(false);
+                          typedIp.current = "";
                           if (nid && addressingWatch === "static") {
                             // Auto-fill (overwrite) the IP with the next free
                             // address for the chosen network. Suppressed for
@@ -292,7 +330,8 @@ export function InterfaceFormModal({
                             nextIpMutation.mutate(nid);
                           } else {
                             // No network, or no address of our own ⇒ no IP.
-                            setValue("ip", "", { shouldValidate: true });
+                            // A reservation's is the server's to say.
+                            setValue("ip", "", { shouldValidate: !reserved });
                           }
                         }}
                         getKey={(n) => n.id}
@@ -322,23 +361,12 @@ export function InterfaceFormModal({
                     control={control}
                     name="addressing"
                     render={({ field }) => (
-                      <Segmented<Addressing>
+                      <Segmented<(typeof ADDRESSING_MODES)[number]>
                         label={t("ifaceTable.addressing")}
-                        value={field.value}
+                        value={field.value === "reserved" ? "dhcp" : field.value}
                         onChange={(v) => {
-                          // A click on the mode it is in: the typed IP stays.
-                          if (v === field.value) return;
-                          field.onChange(v);
-                          if (v === "static") {
-                            // Coming back to static with a network
-                            // chosen: offer the next free address again.
-                            if (networkWatch) {
-                              nextIpMutation.mutate(networkWatch);
-                            }
-                          } else {
-                            setValue("ip", "", { shouldValidate: true });
-                            setNetworkFull(false);
-                          }
+                          if (v === "dhcp" && onDhcp) return;
+                          changeAddressing(v);
                         }}
                         options={ADDRESSING_MODES.map((m) => ({
                           id: m,
@@ -347,19 +375,41 @@ export function InterfaceFormModal({
                       />
                     )}
                   />
-                  <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
-                    {t(`ifaceForm.addressing.${addressingWatch}.hint`)}
-                  </p>
+                  {/* On DHCP the line under Lease says it. */}
+                  {(addressingWatch === "static" || addressingWatch === "none") && (
+                    <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
+                      {t(`ifaceForm.addressing.${addressingWatch}.hint`)}
+                    </p>
+                  )}
                 </div>
+
+                {/* On DHCP: an address that can change, or always the same
+                    one, a DHCP reservation (#607). */}
+                {(addressingWatch === "dhcp" || addressingWatch === "reserved") && (
+                  <div>
+                    <label className={fieldLabel}>{t("ifaceForm.lease.label")}</label>
+                    <Segmented<(typeof LEASES)[number]>
+                      label={t("ifaceForm.lease.label")}
+                      value={addressingWatch}
+                      onChange={changeAddressing}
+                      options={LEASES.map((l) => ({ id: l, label: t(`ifaceForm.lease.${l}.label`) }))}
+                    />
+                    <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
+                      {t(`ifaceForm.lease.${addressingWatch}.hint`)}
+                    </p>
+                  </div>
+                )}
 
                 {/* IP + MAC */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="iface-ip" className={fieldLabel}>
                       {t("form.ipLabel")}{" "}
-                      <span className={fieldLabelSuffix}>
-                        {t("form.optional")}
-                      </span>
+                      {!reserved && (
+                        <span className={fieldLabelSuffix}>
+                          {t("form.optional")}
+                        </span>
+                      )}
                     </label>
                     <Controller
                       control={control}
@@ -371,6 +421,9 @@ export function InterfaceFormModal({
                           value: /^(?:\d{1,3}(?:\.\d{1,3}){3})?$/,
                           message: t("form.ipInvalid"),
                         },
+                        validate: (v) =>
+                          !reserved || !!v.trim() ||
+                          (networkWatch ? t("ifaceForm.reservedNeedsIp") : t("form.selectNetworkFirst")),
                       }}
                       render={({ field }) => (
                         <TextInput
@@ -408,7 +461,7 @@ export function InterfaceFormModal({
                         ip={ipWatch}
                         network={networks.find((n) => n.id === networkWatch)}
                         role="interface"
-                        self={{ interfaceId: iface?.id }}
+                        self={{ interfaceId: iface?.id, reserved }}
                       />
                     )}
                   </div>

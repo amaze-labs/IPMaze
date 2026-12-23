@@ -48,7 +48,7 @@
   },
   "export": {
     "title": "Export",
-    "hint": "hosts with a static address, by their first one",
+    "hint": "hosts with a static or DHCP-reserved address, by their first one",
     "ansible": "Ansible inventory"
   }
 }

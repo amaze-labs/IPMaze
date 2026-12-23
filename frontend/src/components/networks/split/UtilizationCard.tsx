@@ -6,6 +6,7 @@ import { locale } from "@/i18n";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
+import { RESERVED_SPLIT } from "@/lib/interfaces";
 import { isFull, utilizationPercent } from "@/lib/utilization";
 
 import { KIND_FILL } from "./AddressTable";
@@ -28,8 +29,18 @@ export default function UtilizationCard({ usage, onAddHostAt, canWrite = true }:
   // (`dhcp_free`) — the backend's numbers, never re-derived here.
   const pool = usage.dhcp_free;
 
+  const fixed = usage.hosts - usage.dhcp_reserved;
+
   const segments: { key: string; value: number; className: string; label: string }[] = [
-    { key: "hosts", value: usage.hosts, className: KIND_FILL.host, label: t("utilization.hosts", { count: usage.hosts }) },
+    { key: "hosts", value: fixed, className: KIND_FILL.host, label: t("utilization.hosts", { count: fixed }) },
+    {
+      // On DHCP, always with the same address (#607): the map's half cell,
+      // repeated along the segment however wide it is.
+      key: "dhcpReserved",
+      value: usage.dhcp_reserved,
+      className: `${RESERVED_SPLIT} bg-[length:0.625rem_100%] ${KIND_FILL.free}`,
+      label: t("utilization.hostsReserved", { count: usage.dhcp_reserved }),
+    },
     { key: "vips", value: usage.vips, className: KIND_FILL.vip, label: t("utilization.vips", { count: usage.vips }) },
     { key: "appliances", value: usage.appliances, className: KIND_FILL.appliance, label: t("utilization.appliances", { count: usage.appliances }) },
     { key: "gateway", value: usage.gateway, className: KIND_FILL.gateway, label: t("utilization.gateway") },
@@ -85,7 +96,7 @@ export default function UtilizationCard({ usage, onAddHostAt, canWrite = true }:
 
           <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-2.5 text-xs text-default-400">
             {segments.filter((s) => s.key !== "dhcp" && s.key !== "pool").map((s) =>
-              s.value > 0 ? <LegendItem key={s.key} dot={s.className} count={s.value} label={s.label} /> : null
+              s.value > 0 ? <LegendItem key={s.key} dot={s.className} count={s.value} label={s.label} large={s.key === "dhcpReserved"} /> : null
             )}
             <LegendItem dot={KIND_FILL.free} count={usage.free} label={t("utilization.free")} />
             {/* A pool-less network's DHCP clients have nothing to lease from:
@@ -119,10 +130,10 @@ export default function UtilizationCard({ usage, onAddHostAt, canWrite = true }:
   );
 }
 
-function LegendItem({ dot, count, label }: { dot: string; count: number; label: string }) {
+function LegendItem({ dot, count, label, large }: { dot: string; count: number; label: string; large?: boolean }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <i className={`inline-block w-2 h-2 rounded-[2px] ${dot}`} aria-hidden />
+      <i className={`inline-block ${large ? "w-2.5 h-2.5" : "w-2 h-2"} rounded-[2px] ${dot}`} aria-hidden />
       <b className="font-mono tabular-nums font-medium text-foreground">{fmt(count)}</b>
       {label}
     </span>

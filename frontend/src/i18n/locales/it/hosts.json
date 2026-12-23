@@ -212,6 +212,7 @@
     "addressing": {
       "static": "statico",
       "dhcp": "dhcp",
+      "reserved": "prenotazione DHCP",
       "none": "nessuno"
     },
     "activeBackupTitle": "active-backup — la prima è la primaria",
@@ -451,14 +452,25 @@
         "hint": "L'indirizzo lo assegni tu"
       },
       "dhcp": {
-        "label": "DHCP",
-        "hint": "Lo assegna un server sulla rete"
+        "label": "DHCP"
       },
       "none": {
         "label": "Nessun indirizzo",
         "hint": "Membro di bridge, uplink, trunk"
       }
     },
+    "lease": {
+      "label": "Lease",
+      "dhcp": {
+        "label": "Dinamico",
+        "hint": "L'indirizzo lo sceglie il server, e può cambiare"
+      },
+      "reserved": {
+        "label": "Prenotato",
+        "hint": "Il server dà sempre lo stesso indirizzo a questo dispositivo"
+      }
+    },
+    "reservedNeedsIp": "Scrivi l'indirizzo che il server gli riserva",
     "conflict": "In questa rete esiste già un'interfaccia con questo IP.",
     "context": "Un'interfaccia di rete",
     "editTitle": "Modifica interfaccia",
@@ -479,6 +491,7 @@
       "networkAria": "Rete dell'interfaccia {{n}}",
       "noNetworks": "Ancora nessuna rete",
       "addressingAria": "Indirizzamento dell'interfaccia {{n}}",
+      "leaseAria": "Lease DHCP dell'interfaccia {{n}}",
       "ipAria": "IP dell'interfaccia {{n}}",
       "nextFree": "prossimo libero: {{ip}}",
       "macPlaceholder": "MAC (facoltativo)",
@@ -494,6 +507,7 @@
     "node": "nodo",
     "unnamed": "senza nome",
     "partlySaved": "{{host}} è salvato, ma non tutte le sue interfacce. Correggi quella rifiutata e salva di nuovo.",
+    "reservedNeedsIp": "Interfaccia {{n}}: una prenotazione DHCP richiede una rete e un indirizzo.",
     "conflict": "Esiste già un host con questo hostname.",
     "editTitle": "Modifica host",
     "newTitle": "Nuovo host",

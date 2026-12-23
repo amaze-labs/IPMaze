@@ -206,6 +206,7 @@
     "addressing": {
       "static": "static",
       "dhcp": "dhcp",
+      "reserved": "DHCP reservation",
       "none": "none"
     },
     "activeBackupTitle": "active-backup — first is primary",
@@ -433,14 +434,25 @@
         "hint": "You assign the address"
       },
       "dhcp": {
-        "label": "DHCP",
-        "hint": "A server on the network assigns it"
+        "label": "DHCP"
       },
       "none": {
         "label": "No address",
         "hint": "Bridge member, uplink, trunk"
       }
     },
+    "lease": {
+      "label": "Lease",
+      "dhcp": {
+        "label": "Dynamic",
+        "hint": "The server picks the address, and it can change"
+      },
+      "reserved": {
+        "label": "Reserved",
+        "hint": "The server always gives this device the same address"
+      }
+    },
+    "reservedNeedsIp": "Enter the address the server reserves for it",
     "conflict": "An interface with this IP already exists in this network.",
     "context": "A network interface",
     "editTitle": "Edit interface",
@@ -461,6 +473,7 @@
       "networkAria": "Interface {{n}} network",
       "noNetworks": "No networks yet",
       "addressingAria": "Interface {{n}} addressing",
+      "leaseAria": "Interface {{n}} DHCP lease",
       "ipAria": "Interface {{n}} IP",
       "nextFree": "next free: {{ip}}",
       "macPlaceholder": "MAC (optional)",
@@ -475,6 +488,7 @@
     "node": "node",
     "unnamed": "unnamed",
     "partlySaved": "{{host}} is saved, but not all of its interfaces. Fix the one that was refused and save again.",
+    "reservedNeedsIp": "Interface {{n}}: a DHCP reservation needs a network and an address.",
     "conflict": "A host with this hostname already exists.",
     "editTitle": "Edit host",
     "newTitle": "New host",

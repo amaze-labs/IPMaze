@@ -91,6 +91,8 @@
     "segmentTitle": "{{n}} {{label}}",
     "hosts_one": "Host",
     "hosts_other": "Hosts",
+    "hostsReserved_one": "Host mit DHCP-Reservierung",
+    "hostsReserved_other": "Hosts mit DHCP-Reservierung",
     "vips_one": "VIP",
     "vips_other": "VIPs",
     "appliances_one": "Netzwerkgerät",
@@ -136,6 +138,7 @@
     "gridLabel": "Adresskarte von {{subnet}}",
     "checking": "prüfe…",
     "dhcpPool": "DHCP-Pool",
+    "hostReserved": "Host, DHCP-Reservierung",
     "free": "frei",
     "readout": {
       "hint": "Fahre über eine Zelle für ihre Adresse, klicke sie für die Details ihres Besitzers. Tippe eine Adresse ins Suchfeld, um direkt hinzuspringen.",
@@ -159,8 +162,10 @@
     "showFree": "Freie zeigen",
     "loading": "Adressen werden geladen",
     "empty": "Keine vergebenen Adressen.",
-    "dhcpNote": "DHCP-Leases werden nicht gelistet: eine DHCP-Schnittstelle hat in IPMaze keine Adresse.",
+    "dhcpNote": "Dynamische DHCP-Leases werden nicht gelistet: nur eine DHCP-Reservierung hat in IPMaze eine Adresse.",
     "gw": "+ GW",
+    "dhcp": "+ DHCP",
+    "dhcpReservation": "DHCP-Reservierung",
     "columns": {
       "ip": "IP",
       "status": "Status",
