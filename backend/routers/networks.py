@@ -93,7 +93,7 @@ def create_network(
     # covered by the uq_network_personal_subnet partial index.
     if ctx.tenant_id is not None:
         # Held while the subnet is checked and written (#466, #542).
-        lock_row(session, Tenant, ctx.tenant_id)
+        lock_row(session, Tenant, ctx.tenant_id, key_share=True)
         dup = session.exec(
             scope_list(select(Network), Network, ctx).where(
                 Network.subnet == network.subnet,
@@ -155,7 +155,7 @@ def update_network(
         and update_data["subnet"] != network_db.subnet
     ):
         # Held while the subnet is checked and written (#466, #542).
-        lock_row(session, Tenant, ctx.tenant_id)
+        lock_row(session, Tenant, ctx.tenant_id, key_share=True)
         dup = session.exec(
             scope_list(select(Network), Network, ctx).where(
                 Network.subnet == update_data["subnet"],

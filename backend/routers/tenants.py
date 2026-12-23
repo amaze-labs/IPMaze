@@ -110,7 +110,7 @@ def count_admins(session: Session, tenant_id: UUID) -> int:
     The tenant row is locked first (`db_lock.lock_row`), so two admins
     leaving at once can't both count two and leave none (#452, #542): the
     second waits, then counts one."""
-    lock_row(session, Tenant, tenant_id)
+    lock_row(session, Tenant, tenant_id, key_share=True)
     return session.exec(
         select(func.count())
         .select_from(TenantMembership)

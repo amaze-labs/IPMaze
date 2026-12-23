@@ -8,6 +8,7 @@ Cross-table uniqueness: a VIP and an Interface cannot share the same
 `find_ip_collision_in_network` before insert/update to enforce it.
 """
 
+from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -76,6 +77,28 @@ def create_vip(
     return _reads(session, [db_vip])[0]
 
 
+def _hold_vip(
+    session: Session, ctx: RequestContext, vip_id: UUID, sent: dict, addresses: Optional[list[str]]
+) -> tuple[Vip, Network]:
+    """The VIP an edit is about and the network it will be on, held and read
+    again (#610): of two edits at once the second is checked against what the
+    first stored. The site of its public addresses and the network come
+    first, the one order. Moved by another edit meanwhile, let go of
+    everything and start again from where it is now, like `hold_interface`."""
+    while True:
+        vip = scoped_get(session, Vip, vip_id, ctx, "vip_not_found")
+        network_id = sent.get("network_id", vip.network_id)
+        site_id = scoped_get(session, Network, network_id, ctx, "network_not_found").site_id
+        hold_places(session, [site_id] if addresses is not None else (), addresses or (), network_ids=[network_id])
+        lock_row(session, Vip, vip_id, key_share=True)
+        session.expire_all()
+        vip = scoped_get(session, Vip, vip_id, ctx, "vip_not_found")
+        network = scoped_get(session, Network, network_id, ctx, "network_not_found")
+        if sent.get("network_id", vip.network_id) == network_id and network.site_id == site_id:
+            return vip, network
+        session.rollback()
+
+
 @router.put("/api/vips/{vip_id}", response_model=VipRead, tags=["vips"])
 def update_vip(
     vip_id: UUID,
@@ -84,20 +107,15 @@ def update_vip(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
-    vip_db = scoped_get(session, Vip, vip_id, ctx, "vip_not_found")
-
     update_data = vip.model_dump(exclude_unset=True)
     # Its public addresses (#610): replaced when given, null keeps them too.
     addresses = update_data.pop("public_addresses", None)
 
-    final_network_id = update_data.get("network_id", vip_db.network_id)
+    vip_db, network = _hold_vip(session, ctx, vip_id, update_data, addresses)
+    final_network_id = network.id
     final_ip = update_data.get("ip", vip_db.ip)
-    network = scoped_get(session, Network, final_network_id, ctx, "network_not_found")
     refuse_mesh_network(network)
     validate_ip_in_network(final_ip, network, allow_gateway=True)
-    if addresses is not None:
-        hold_places(session, [network.site_id], addresses, network_ids=[network.id])
-        lock_row(session, Vip, vip_db.id, key_share=True)
     if final_network_id != vip_db.network_id or final_ip != vip_db.ip:
         collision = find_ip_collision_in_network(
             session,

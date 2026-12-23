@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import threading
 import time
-from uuid import UUID
+from importlib import import_module
+from pathlib import Path
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import event
@@ -377,13 +379,14 @@ def test_an_edit_that_names_the_host_holds_it(api, monkeypatch):
     assert (Host, UUID(fw["id"])) in held
 
 
-def _before_the_first_lock(monkeypatch, write) -> list:
+def _before_the_first_lock(monkeypatch, write, module: str = "_ip_validation") -> list:
     """Commit `write(session)` right before the next request takes its first
-    lock. Returns the locks it takes, by model name, and where it lets go."""
+    lock, in `routers/<module>.py`. Returns the locks it takes there, by model
+    name, and where it lets go."""
     from dependencies import engine
-    from routers import _ip_validation
 
-    calls, lock_row = [], _ip_validation.lock_row
+    module = import_module(f"routers.{module}")
+    calls, lock_row = [], module.lock_row
 
     def spy(session, model, row_id, **kw):
         if not calls:
@@ -394,7 +397,7 @@ def _before_the_first_lock(monkeypatch, write) -> list:
         calls.append(model.__name__)
         lock_row(session, model, row_id, **kw)
 
-    monkeypatch.setattr(_ip_validation, "lock_row", spy)
+    monkeypatch.setattr(module, "lock_row", spy)
     return calls
 
 
@@ -492,6 +495,52 @@ def test_two_machines_never_take_one_public_address(api):
         take, lambda: api.c.put(f"/api/interfaces/{b['id']}", json={"public_addresses": ["198.51.100.25"]}))
     assert (r.status_code, r.json()["code"]) == (409, "public_address_on_interface"), r.text
     assert [str(x.interface_id) for x in _rows(PublicAddress)] == [a["id"]]
+
+
+@pytest.mark.parametrize("sent", [{}, {"public_addresses": ["198.51.100.25"]}])
+def test_a_vip_moved_to_another_network_meanwhile_is_held_from_the_start(api, lan, other_lan, monkeypatch, sent):
+    """Its new address is judged on the network it is on now, not on the one
+    it had when the edit began."""
+    from models import PublicAddress, Vip
+
+    vip = api._post("/api/vips", {"hostname": "web", "ip": "10.0.0.5", "network_id": lan["id"]})
+    moved = _set(Vip, vip["id"], network_id=UUID(other_lan["id"]), ip="10.0.9.5")
+    calls = _before_the_first_lock(monkeypatch, moved, "_public_addresses")
+    r = api.c.put(f"/api/vips/{vip['id']}", json={"ip": "10.0.0.6", **sent})
+    assert (r.status_code, r.json()["code"]) == (422, "ip_outside_subnet"), r.text
+    once = ["Site", "Network"] if sent else ["Network"]
+    assert calls == [*once, "let go", *once]
+    assert [v.ip for v in _rows(Vip)] == ["10.0.9.5"] and not _rows(PublicAddress)
+
+
+def test_a_whole_scope_is_held_in_the_one_order(api, monkeypatch):
+    """The sites come before the networks, like for who records a public
+    address (#610): taken the other way round, each would wait for the other."""
+    from dependencies import engine
+    from routers import _iface_wifi
+
+    held = []
+    for name in ("lock_row", "lock_rows"):
+        def spy(session, model, *args, real=getattr(_iface_wifi, name), **kw):
+            held.append(model.__name__)
+            real(session, model, *args, **kw)
+
+        monkeypatch.setattr(_iface_wifi, name, spy)
+    with Session(engine) as session:
+        _iface_wifi.hold_wifi_links(session, tenant_id=uuid4())
+    assert held == ["Tenant", "Wifi", "Site", "Network"]
+
+
+def test_a_workspace_is_never_held_against_new_rows():
+    """A plain FOR UPDATE on it makes every INSERT in the workspace wait at
+    its foreign key, perhaps for a request that waits for it (#610)."""
+    held = [
+        line.strip()
+        for path in (Path(__file__).parent.parent / "routers").glob("*.py")
+        for line in path.read_text().splitlines()
+        if "lock_row(session, Tenant" in line
+    ]
+    assert held and [line for line in held if "key_share=True" not in line] == []
 
 
 @pytest.mark.parametrize("first", ["record", "interface"])

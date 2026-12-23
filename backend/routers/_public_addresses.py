@@ -566,6 +566,8 @@ def take_own_ip(session: Session, machine: Interface | Vip) -> None:
         load_recorded(session, network, PublicAddress.address == machine.ip), network
     ).get(machine.ip)
     if r is not None and r.line is None and not r.held:
+        if isinstance(machine, Interface) and machine.bond_id is not None:
+            raise api_error("public_address_on_bond_member")
         setattr(r.row, "interface_id" if isinstance(machine, Interface) else "vip_id", machine.id)
         session.add(r.row)
         session.flush()

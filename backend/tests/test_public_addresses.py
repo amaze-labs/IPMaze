@@ -363,6 +363,19 @@ def test_its_own_ip_stays_its_public_address(api, net, dmz):
     assert r["code"] == "ip_used_by_interface"
 
 
+def test_a_bond_member_given_a_recorded_ip_does_not_take_the_address(api, net, dmz):
+    """It is the bond's own interface that has one, however it gets it."""
+    nics = [api.interface(net["host"]["id"], f"eth{n}", network_id=dmz["id"]) for n in (1, 2)]
+    bond = api.bond(name="bond0", mode="lacp", member_ids=[n["id"] for n in nics], host_id=net["host"]["id"])
+    _record(api, "198.51.100.25", site_id=net["site"]["id"])
+    r = _put(api, f"/api/interfaces/{nics[0]['id']}", 422, ip="198.51.100.25")
+    assert r["code"] == "public_address_on_bond_member"
+    assert [a["interface_id"] for a in _all(api)] == [None]
+    device = next(i for i in api.c.get("/api/interfaces").json() if i["represents_bond_id"] == bond["id"])
+    _put(api, f"/api/interfaces/{device['id']}", network_id=dmz["id"], ip="198.51.100.25")
+    assert [a["interface_id"] for a in _all(api)] == [device["id"]]
+
+
 def test_a_lines_address_belongs_to_its_router(api, net, dmz):
     _line(api, net, public_addresses=["198.51.100.25"])
     row = _addresses(api, dmz)["198.51.100.25"]
