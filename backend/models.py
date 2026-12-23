@@ -105,7 +105,7 @@ HOST_KIND_DEFAULT = "physical"
 # icon and the grouping branch on it. Independent of `kind`. The order here
 # is the order of the sub-groups.
 HOST_ROLES = (
-    "server", "storage", "power", "workstation", "printer",
+    "server", "router", "storage", "power", "workstation", "printer",
     "media", "surveillance", "smart_home", "mobile", "other",
 )
 ALLOWED_HOST_ROLES = set(HOST_ROLES)

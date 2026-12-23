@@ -699,7 +699,7 @@ export type HostKind = (typeof HOST_KINDS)[number];
  *  inferred from the hostname. This order is the order of the Standalone
  *  sub-groups in the Hosts tree (`lib/hostRoles.ts`). */
 export const HOST_ROLES = [
-  "server", "storage", "power", "workstation", "printer",
+  "server", "router", "storage", "power", "workstation", "printer",
   "media", "surveillance", "smart_home", "mobile", "other",
 ] as const;
 export type HostRole = (typeof HOST_ROLES)[number];

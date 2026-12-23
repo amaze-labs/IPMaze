@@ -11,6 +11,7 @@ import {
   Lightbulb,
   Monitor,
   Printer,
+  Router,
   Smartphone,
   Tv,
   type LucideIcon,
@@ -21,6 +22,7 @@ import i18n from "@/i18n";
 
 const ROLE_ICON: Record<HostRole, LucideIcon> = {
   server: HardDrive,
+  router: Router,
   storage: Database,
   power: BatteryCharging,
   workstation: Monitor,

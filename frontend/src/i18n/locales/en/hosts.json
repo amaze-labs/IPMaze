@@ -5,6 +5,11 @@
       "group": "Servers",
       "hint": "Runs services: a hypervisor node, an appliance box, a utility host"
     },
+    "router": {
+      "label": "Router",
+      "group": "Routers",
+      "hint": "A router or a firewall, on its own box or as a VM"
+    },
     "storage": {
       "label": "Storage",
       "group": "Storage",

@@ -89,6 +89,7 @@
      never the accent. One per `HOST_ROLES` entry, read as
      `var(--role-<role>)`; "Not set" is a dashed empty segment, no colour. */
   --role-server: #60a5fa;
+  --role-router: #fb7185;
   --role-storage: #818cf8;
   --role-power: #fbbf24;
   --role-workstation: #2dd4bf;
@@ -163,6 +164,7 @@
   --success-fg: #047857;
 
   --role-server: #2563eb;
+  --role-router: #e11d48;
   --role-storage: #4f46e5;
   --role-power: #d97706;
   --role-workstation: #0d9488;

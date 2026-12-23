@@ -5,6 +5,11 @@
       "group": "Server",
       "hint": "Fa girare servizi: un nodo hypervisor, un box appliance, un host di servizio"
     },
+    "router": {
+      "label": "Router",
+      "group": "Router",
+      "hint": "Un router o un firewall, su un box dedicato o come VM"
+    },
     "storage": {
       "label": "Storage",
       "group": "Storage",

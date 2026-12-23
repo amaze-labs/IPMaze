@@ -5,6 +5,11 @@
       "group": "Serveurs",
       "hint": "Fait tourner des services : un nœud d'hyperviseur, une appliance, un hôte utilitaire"
     },
+    "router": {
+      "label": "Routeur",
+      "group": "Routeurs",
+      "hint": "Un routeur ou un pare-feu, sur son propre boîtier ou en VM"
+    },
     "storage": {
       "label": "Stockage",
       "group": "Stockage",

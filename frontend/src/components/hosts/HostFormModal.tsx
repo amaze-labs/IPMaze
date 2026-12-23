@@ -206,8 +206,6 @@ function buildPayload(values: FormValues): HostCreate {
     description: values.description.trim() || null,
     label_ids: values.label_ids,
     kind: values.kind,
-    // Sent as is, a VM's included: the picker is shown for physical hosts
-    // only, but a role set through the API is not dropped by an edit.
     role: values.role,
     cluster_id: values.cluster_id || null,
     parent_host_ids: isVm ? values.parent_host_ids : [],
@@ -1268,53 +1266,51 @@ export function HostFormModal({
                   />
                 </div>
 
-                {/* Role (#211): what the machine is. Drawn by the Hosts
-                    tree for the hosts with no cluster; never guessed from
-                    the hostname, so "Not set" is a real answer. */}
-                {watchedKind === "physical" && (
-                  <div>
-                    <label htmlFor="host-role" className={fieldLabel}>
-                      {t("common:fields.role")}{" "}
-                      <span className={fieldLabelSuffix}>
-                        {t("form.optional")}
-                      </span>
-                    </label>
-                    <Controller
-                      control={control}
-                      name="role"
-                      render={({ field }) => (
-                        <>
-                          <SelectInput
-                            id="host-role"
-                            aria-label={t("common:fields.role")}
-                            placeholder={t("tree.roleNotSet")}
-                            isClearable
-                            value={field.value}
-                            onChange={(k) => field.onChange((k as HostRole | null) ?? null)}
-                          >
-                            {HOST_ROLES.map((r) => {
-                              const RoleIcon = ROLE_META[r].icon;
-                              return (
-                                <SelectItem
-                                  key={r}
-                                  id={r}
-                                  textValue={ROLE_META[r].label}
-                                  description={roleHint(r)}
-                                  startContent={<RoleIcon size={14} strokeWidth={1.75} className="shrink-0 text-default-400" aria-hidden />}
-                                />
-                              );
-                            })}
-                          </SelectInput>
-                          {field.value && (
-                            <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
-                              {roleHint(field.value)}
-                            </p>
-                          )}
-                        </>
-                      )}
-                    />
-                  </div>
-                )}
+                {/* Role (#211): what the machine is, a VM too (#584: a
+                    firewall that runs as one). Never guessed from the
+                    hostname, so "Not set" is a real answer. */}
+                <div>
+                  <label htmlFor="host-role" className={fieldLabel}>
+                    {t("common:fields.role")}{" "}
+                    <span className={fieldLabelSuffix}>
+                      {t("form.optional")}
+                    </span>
+                  </label>
+                  <Controller
+                    control={control}
+                    name="role"
+                    render={({ field }) => (
+                      <>
+                        <SelectInput
+                          id="host-role"
+                          aria-label={t("common:fields.role")}
+                          placeholder={t("tree.roleNotSet")}
+                          isClearable
+                          value={field.value}
+                          onChange={(k) => field.onChange((k as HostRole | null) ?? null)}
+                        >
+                          {HOST_ROLES.map((r) => {
+                            const RoleIcon = ROLE_META[r].icon;
+                            return (
+                              <SelectItem
+                                key={r}
+                                id={r}
+                                textValue={ROLE_META[r].label}
+                                description={roleHint(r)}
+                                startContent={<RoleIcon size={14} strokeWidth={1.75} className="shrink-0 text-default-400" aria-hidden />}
+                              />
+                            );
+                          })}
+                        </SelectInput>
+                        {field.value && (
+                          <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
+                            {roleHint(field.value)}
+                          </p>
+                        )}
+                      </>
+                    )}
+                  />
+                </div>
 
                 {/* Eligible HA placement nodes (#133) — for every VM, no
                     matter which cluster the VM itself belongs to: the

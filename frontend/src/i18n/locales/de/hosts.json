@@ -5,6 +5,11 @@
       "group": "Server",
       "hint": "Betreibt Dienste: ein Hypervisor-Knoten, eine Appliance-Box, ein Utility-Host"
     },
+    "router": {
+      "label": "Router",
+      "group": "Router",
+      "hint": "Ein Router oder eine Firewall, als eigenes Gerät oder als VM"
+    },
     "storage": {
       "label": "Speicher",
       "group": "Speicher",

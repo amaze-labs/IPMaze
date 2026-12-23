@@ -5,6 +5,11 @@
       "group": "Servidores",
       "hint": "Ejecuta servicios: un nodo hipervisor, un equipo dedicado, un host de utilidades"
     },
+    "router": {
+      "label": "Router",
+      "group": "Routers",
+      "hint": "Un router o un firewall, en su propio equipo o como VM"
+    },
     "storage": {
       "label": "Almacenamiento",
       "group": "Almacenamiento",

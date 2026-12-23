@@ -30,6 +30,21 @@ def test_role_round_trips_through_crud_and_overview(api):
     assert api.c.put(f"/api/hosts/{h['id']}", json={"role": "surveillance"}).json()["role"] == "surveillance"
 
 
+def test_a_vm_can_be_a_router(api, make_client):
+    """#584: a firewall that runs as a VM."""
+    api.host("fw-01", kind="virtual", role="router")
+    [row] = api.c.get("/api/hosts/overview").json()
+    assert (row["kind"], row["role"]) == ("virtual", "router")
+
+    doc = api.c.get("/api/export").json()
+    other = make_client()
+    register(other, "carol")
+    login(other, "carol")
+    assert other.post("/api/import", json=doc).status_code == 200
+    [row] = other.get("/api/hosts/overview").json()
+    assert (row["kind"], row["role"]) == ("virtual", "router")
+
+
 def test_an_unknown_role_is_refused(api):
     assert api.c.post("/api/hosts", json={"hostname": "x", "role": "toaster"}).status_code == 422
     h = api.host("y")

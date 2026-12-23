@@ -5,6 +5,11 @@
       "group": "Servidores",
       "hint": "Roda serviços: um nó de hypervisor, uma caixa appliance, um host utilitário"
     },
+    "router": {
+      "label": "Roteador",
+      "group": "Roteadores",
+      "hint": "Um roteador ou um firewall, em equipamento próprio ou como VM"
+    },
     "storage": {
       "label": "Armazenamento",
       "group": "Armazenamento",
