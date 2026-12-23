@@ -99,6 +99,18 @@ def test_one_value_is_one_row(api, net):
     assert rows[0]["id"] is not None
 
 
+def test_a_network_of_one_address_is_that_address(api, net):
+    """Registered as a /32 and recorded as the IP: the same thing, one row."""
+    one = api.network(net["site"]["id"], "203.0.113.10/32")
+
+    def rows():
+        return [(r["address"], r["id"], r["network_id"]) for r in _overview(api, net["site"])["public_addresses"]]
+
+    assert rows() == [("203.0.113.10", None, one["id"])]
+    recorded = _record(api, "203.0.113.10", site_id=net["site"]["id"])
+    assert rows() == [("203.0.113.10", recorded["id"], one["id"])]
+
+
 @pytest.mark.parametrize("reported,seen,main", [
     ("198.51.100.26", "198.51.100.26", "198.51.100.24/29"),  # the narrowest, not the subnet around it
     ("198.51.100.27", "198.51.100.24/29", "198.51.100.24/29"),
@@ -185,6 +197,13 @@ def test_a_value_that_is_no_address_breaks_no_read(api, net):
     row = next(a for a in api.c.get("/api/public-addresses").json() if a["address"] == "behind the modem")
     path = f"/api/public-addresses/{row['id']}"
     assert _put(api, path, description="ask the carrier")["address"] == "behind the modem"
+    nic = api.interface(api.host("edge")["id"], "eth0")
+    assert _put(api, path, interface_id=nic["id"])["interface_id"] == nic["id"]
+    gw = api.c.get("/api/appliances/overview").json()[0]
+    port = f"/api/appliances/{gw['id']}/ports/{gw['ports'][0]['id']}"
+    _put(api, port, role="wan")
+    line = _put(api, f"{port}/uplink", kind="fiber")
+    assert _put(api, path, site_id=None, uplink_id=line["id"])["address"] == "behind the modem"
     r = api.c.post("/api/import", json=api.c.get("/api/export").json())
     assert r.status_code == 200 and r.json()["imported"]["public_addresses"] == 2, r.text
 

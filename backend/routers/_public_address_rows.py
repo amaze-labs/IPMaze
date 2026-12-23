@@ -9,14 +9,13 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
-from ipaddress import ip_network
 from typing import Any, Iterable, Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
-from models import NETWORK_KIND_MESH, Host, Interface, Network, Site, Vip
+from models import NETWORK_KIND_MESH, Host, Interface, Network, Site, Vip, split_public_address
 from routers._host_site import load_host_sites
 from routers._iface_label import interface_label
 from routers._ip_validation import load_addresses_in_use, network_allocation
@@ -114,7 +113,8 @@ def compose_site(
         # one that says who has it.
         if r.row.address not in records or (r.held and not records[r.row.address].held):
             records[r.row.address] = r
-    by_value = {str(ip_network(n.subnet, strict=False)): (n, used) for n, used in networks}
+    # Written like a record: a network of one address is that address.
+    by_value = {split_public_address(n.subnet)[0]: (n, used) for n, used in networks}
 
     rows: dict[str, PublicAddressRow] = {}
     rank: dict[str, int] = {}
