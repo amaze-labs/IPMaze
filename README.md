@@ -15,6 +15,8 @@ site-to-site VPNs — in one place, with a web UI and a REST API.
   on (HA placement included), interfaces, bonds, bridges, labels and roles.
 - **Switches, routers and access points** — a front panel drawn like the real
   one, what is plugged into each port, LAGs, PoE, the uplinks between them.
+- **Internet lines and public addresses** — the lines of each site, the public
+  IPs and subnets that come in on them, and which machine has which.
 - **Drawings of the network** — cabling per site, a logical L3 view (routers,
   the networks they route, site VPNs), the path from any host to the Internet, and a printable IP sheet. Export to
   PNG, SVG or Excalidraw.

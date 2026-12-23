@@ -10,6 +10,7 @@ scripted.
 - [Mesh VPNs](#mesh-vpns)
 - [Export and import](#export-and-import)
 - [Ansible inventory and ssh_config](#ansible-inventory-and-ssh_config)
+- [Public addresses](#public-addresses)
 - [Public IP of a site](#public-ip-of-a-site)
 - [Prometheus metrics](#prometheus-metrics)
 
@@ -231,10 +232,15 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   uses it (no VIP, management address, reservation, DHCP interface or Wi-Fi
   client, no second overlay), as the upgrade does; otherwise it stays a site
   network.
+- Public addresses are a list of their own, `public_addresses`. In a file
+  written before it, a site's `public_subnet` and a line's `public_address`
+  become records on import, as the upgrade does: `203.0.113.18/28` is the
+  subnet and the IP in it. An older IPMaze that loads a newer file leaves the
+  list out.
 - [`docs/demo-workspace.json`](demo-workspace.json) is an example: five
-  sites with networks, hosts, VMs, switches, cabling, VIPs, clusters, Wi-Fi,
-  bonds and mesh VPNs, all invented — every list of the format, and every
-  case it records, appears in it at least once.
+  sites with networks, hosts, VMs, switches, cabling, Internet lines, public
+  addresses, VIPs, clusters, Wi-Fi, bonds and mesh VPNs, all invented — every
+  list of the format, and every case it records, appears in it at least once.
 
 ## Ansible inventory and ssh_config
 
@@ -262,9 +268,28 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -G \
 - An unknown label is a `404`, so `curl -f` never overwrites a working file
   with an empty one.
 
+## Public addresses
+
+An address a provider gives a site, one IP or a whole subnet, is recorded once,
+where it comes in: on one of the site's Internet lines (`uplink_id`) or on the
+site itself (`site_id`). When a machine or a VIP has it, the record names that
+too:
+
+```bash
+curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"address\":\"203.0.113.50\",\"site_id\":\"$SITE_ID\",\"interface_id\":\"$INTERFACE_ID\"}" \
+  "$IPMAZE_URL/api/public-addresses"
+```
+
+`GET /api/public-addresses?site_id=…` lists a site's. An Internet line, an
+interface and a VIP show their own as `public_addresses`: a save that sends the
+list replaces it, one that leaves it out changes nothing. An address taken off a
+line is deleted, one taken off a machine stays recorded at the site.
+
 ## Public IP of a site
 
-A site can show its current public address. The
+A site can show its current public address, next to the
+[ones recorded](#public-addresses), which it never changes. The
 [speedtest agent](../integrations/speedtest/README.md) reports it along with
 the bandwidth. To update only the address, call
 `PUT /api/sites/{site_id}/public-ip` with `{"public_ip": "…"}`, for example
