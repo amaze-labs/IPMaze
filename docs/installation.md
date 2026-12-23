@@ -59,6 +59,24 @@ cookie then travels over plain HTTP.
 The image runs as uid 1000. With a bind mount instead of the named volume,
 make the directory writable by that user (`chown 1000:1000 ./data`).
 
+### Unraid and other container managers
+
+When you fill in a form instead of using the compose file, these are the
+settings that matter:
+
+| Setting | Value |
+|---|---|
+| Repository | `ghcr.io/amaze-labs/ipmaze:latest` |
+| Port | container port `8000` |
+| Variable | `SECRET_KEY`, a long random string (`openssl rand -hex 32`) |
+| Path | container path **`/data`**, on a host folder such as `/mnt/user/appdata/ipmaze/data` |
+
+The container path must be exactly `/data`. With any other path the app starts
+and works, but the database stays inside the container and is **lost** the next
+time it is updated or edited. Make the host folder writable by uid 1000 before
+the first start (`chown 1000:1000 /mnt/user/appdata/ipmaze/data`), and check
+that `database.db` appears in it.
+
 ### Building from source
 
 The repository's own `docker-compose.yml` builds the image from the checkout
