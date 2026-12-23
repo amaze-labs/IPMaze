@@ -47,8 +47,9 @@ def create_interface(
     ctx: RequestContext = Depends(get_context),
 ):
     """Add an interface to a host. `addressing` is `static` (an `ip` inside
-    `network_id`), `dhcp` (a network, no `ip`) or `none` (no `ip`); omitted, it
-    is inferred from `ip`. An address is unique in its network (409
+    `network_id`), `dhcp` (a network, no `ip`: a lease that can change),
+    `reserved` (on DHCP, but the server always gives it this `ip`) or `none`
+    (no `ip`); omitted, it is inferred from `ip`: `static` or `none`. An address is unique in its network (409
     `ip_used_by_*`) and may not be the gateway. A connection is a cable or a
     Wi-Fi (`wifi_id`, the network must be one of that Wi-Fi's), never both;
     `wifi_ap_ids` lists the APs it joins (each broadcasting the Wi-Fi on the
@@ -142,9 +143,9 @@ def update_interface(
     # Addressing follows the IP when the caller doesn't state one, so a client
     # written before the field still produces coherent rows: setting an
     # address on an addressless NIC makes it static, clearing a static one's
-    # address makes it addressless. A `dhcp` row is never re-inferred — moving
-    # it off DHCP is a decision, not a side effect, and trying to give it a
-    # static IP is refused below.
+    # address makes it addressless. A `dhcp` or `reserved` row is never
+    # re-inferred — moving it off DHCP is a decision, not a side effect: giving
+    # the first an IP, or taking the second's away, is refused below.
     final_addressing = update_data.get("addressing", interface_db.addressing)
     if "addressing" not in update_data and "ip" in update_data:
         if final_ip is not None and interface_db.addressing == "none":

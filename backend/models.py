@@ -145,10 +145,12 @@ ALLOWED_APPLIANCE_KINDS = {"router", "switch", "ap"}
 # How an interface gets its address. A CLOSED set, like `Host.kind`: the
 # validation branches on it. `static` = we own the address (it may still be
 # absent on legacy rows); `dhcp` = a server on the network hands it out, so the
-# row carries a network and no IP; `none` = this NIC has no address at all
-# (#67: a bridge member, a VM uplink, a trunk port). `dhcp` and `none` are what
-# finally tells those two apart — before this they were the same NULL.
-ALLOWED_INTERFACE_ADDRESSING = {"static", "dhcp", "none"}
+# row carries a network and no IP; `reserved` = a server hands it out too, but
+# always the same one (a DHCP reservation, #607), so the row carries both;
+# `none` = this NIC has no address at all (#67: a bridge member, a VM uplink, a
+# trunk port). `dhcp` and `none` are what finally tells those two apart —
+# before this they were the same NULL.
+ALLOWED_INTERFACE_ADDRESSING = {"static", "dhcp", "reserved", "none"}
 INTERFACE_ADDRESSING_DEFAULT = "static"
 
 ALLOWED_PORT_SPEEDS = {

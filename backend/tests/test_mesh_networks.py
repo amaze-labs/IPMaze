@@ -522,3 +522,22 @@ def test_import_without_replace_counts_overlays(api):
     r = api.c.post("/api/import", params={"replace": "false"}, json={"$schema": "ipmaze-export-v1"})
     assert r.status_code == 409, r.text
     assert r.json()["code"] == "import_workspace_not_empty"
+
+
+@pytest.mark.parametrize("iface", [{"addressing": "dhcp"}, {"addressing": "reserved", "ip": "10.20.0.110"}])
+def test_an_old_document_keeps_a_network_with_dhcp_interfaces_on_a_site(api, make_client, iface):
+    """A mesh holds peers' interfaces only: DHCP, dynamic or reserved (#607),
+    says the network is a site's."""
+    _, lan = _legacy(api)
+    api.interface(api.host("ws-01")["id"], "eth0", network_id=lan["id"], **iface)
+    from tests.conftest import login, register
+
+    doc = api.c.get("/api/export").json()
+    for n in doc["networks"]:
+        n.pop("kind")
+    other = make_client()
+    register(other, "carol")
+    login(other, "carol")
+    r = other.post("/api/import", json=doc)
+    assert r.status_code == 200, r.text
+    assert [n["kind"] for n in other.get("/api/networks").json()] == ["site"]
