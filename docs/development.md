@@ -148,6 +148,12 @@ Other workflows:
   would check for the parts it touches, and ends in one check, *Ready to
   merge*. Which path starts what is in `.github/what-to-check.json`, which
   the release reads too.
+  After it, a pull request that touches the app shows a *Preview image* job
+  that waits for a maintainer: approved (*Review deployments*), it publishes
+  the app as it would be once merged, tagged `pr-<number>-<commit>`, to try on
+  a test instance. It blocks nothing, moves no other tag and is never offered
+  on a fork's pull request. A test database it migrates may not start again
+  with the released version if the pull request is dropped.
 - **`verify-*`** are those checks. The release runs them again as its first
   step and stops when one fails: two pull requests can each be green and still
   break together. They are the backend tests, migration check, lock check and
