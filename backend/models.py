@@ -2986,6 +2986,12 @@ class NetworkApplianceBase(SQLModel):
     # The PoE an access point takes over its uplink (#583); no other kind has
     # one. Whether it is powered is derived (`routers/_poe.py`).
     poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
+    # The access point this one is uplinked to over the air (#580), instead of
+    # a cable in its port 0: never both, never a loop
+    # (`routers/_wireless_uplink.py`). NULL = none recorded.
+    wireless_uplink_id: Optional[UUID] = Field(
+        default=None, foreign_key="network_appliance.id", index=True, ondelete="SET NULL"
+    )
     # Generic external-ownership tag. Lets an external integration (e.g.
     # "omada") mirror this resource idempotently: it claims the rows it
     # created via (external_source, external_id) and never touches
@@ -3012,6 +3018,12 @@ class NetworkApplianceBase(SQLModel):
     def _validate_poe_needed(self):
         if self.poe_needed is not None and self.kind != "ap":
             raise invalid("poe_needed_ap_only")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_wireless_uplink(self):
+        if self.wireless_uplink_id is not None and self.kind != "ap":
+            raise invalid("wireless_uplink_ap_only")
         return self
 
 
@@ -3565,6 +3577,8 @@ class ApplianceUpdate(RefusesNull, SQLModel):
     managed: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
     # Access points only (#583): omit to leave as is, null = takes no PoE.
     poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
+    # Access points only (#580): omit to leave as is, null = no wireless uplink.
+    wireless_uplink_id: Optional[UUID] = None
     # Replace semantics (like HostUpdate.label_ids): None = leave untouched,
     # [] = clear all, [...] = set exactly these.
     wifi_ids: Optional[IdList] = None

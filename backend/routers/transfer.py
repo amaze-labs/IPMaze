@@ -471,6 +471,9 @@ class ApplianceIn(BaseModel):
 
     # The PoE an access point needs (#583); absent in older documents.
     poe_needed: Optional[Annotated[str, enum_of(_m.ALLOWED_POE_NEEDS)]] = None
+    # The access point it is uplinked to over the air (#580); absent in older
+    # documents.
+    wireless_uplink_ref: Optional[_Ref] = None
     # AP only — the Wifis it broadcasts.
     wifi_refs: List[_Ref] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     # Generic external-ownership tag (round-tripped verbatim).
@@ -1022,6 +1025,7 @@ def export_all(
                 else None,
                 "managed": a.managed,
                 "poe_needed": a.poe_needed,
+                "wireless_uplink_ref": appliance_ref.get(a.wireless_uplink_id),
                 "wifi_refs": sorted(appliance_wifi_refs.get(a.id, [])),
                 "external_source": a.external_source,
                 "external_id": a.external_id,
@@ -1939,6 +1943,33 @@ def import_all(
             raise api_error("import_wifi_on_non_ap", **_row("appliance", a.name))
 
     appliance_kind_by_ref = {a.ref: a.kind for a in payload.appliances}
+    # Wireless uplinks (#580), as the API: access points only, never a loop
+    # (nor a cable too, below with the cables).
+    air_uplink = {a.ref: a.wireless_uplink_ref for a in payload.appliances}
+    # A chain already walked to its end is not walked again: the work is the
+    # number of access points, not its square.
+    air_checked: set[str] = set()
+    for a in payload.appliances:
+        if a.wireless_uplink_ref is None:
+            continue
+        what = _row("appliance", a.name)
+        if a.wireless_uplink_ref not in appliance_refs:
+            raise api_error(
+                "import_appliance_ref_not_found", **what, field="wireless_uplink_ref", ref=a.wireless_uplink_ref
+            )
+        if a.kind != "ap" or appliance_kind_by_ref[a.wireless_uplink_ref] != "ap":
+            raise api_error(
+                "import_row_invalid", **what,
+                message="Only an access point has a wireless uplink, and only to another access point",
+            )
+        walked: set[str] = set()
+        ref: Optional[str] = a.ref
+        while ref is not None and ref not in air_checked:
+            if ref in walked:
+                raise api_error("import_row_invalid", **what, message="Its wireless uplink loops back to it")
+            walked.add(ref)
+            ref = air_uplink.get(ref)
+        air_checked |= walked
     printed_seen: set[tuple[str, int]] = set()
     for p in payload.appliance_ports:
         # Unique per appliance, as the API (#519), on the resolved value.
@@ -1984,7 +2015,17 @@ def import_all(
             raise api_error("import_uplink_port_twice", **_row("uplink", index=idx), ref=u.port_ref)
         uplinked.add(u.port_ref)
 
+    # The intrinsic uplinks that are over the air (#580): they take no cable.
+    air_ports = {
+        p.ref for p in payload.appliance_ports
+        if p.number == AP_UPLINK_PORT_NUMBER and air_uplink.get(p.appliance_ref) is not None
+    }
     for idx, lk in enumerate(payload.appliance_links):
+        if lk.port_ref in air_ports or lk.peer_port_ref in air_ports:
+            raise api_error(
+                "import_row_invalid", **_row("link", index=idx),
+                message="It is on the uplink of an access point whose uplink is wireless",
+            )
         if lk.port_ref not in port_refs:
             raise api_error("import_port_ref_not_found", **_row("link", index=idx), field="port_ref", ref=lk.port_ref)
         has_port = lk.peer_port_ref is not None
@@ -2310,6 +2351,7 @@ def import_all(
     host_uuid: dict[str, UUID] = {}
     interface_uuid: dict[str, UUID] = {}
     appliance_uuid: dict[str, UUID] = {}
+    appliance_rows: dict[str, NetworkAppliance] = {}
     port_uuid: dict[str, UUID] = {}
 
     # Colours already in the scope (a merge import keeps the existing sites).
@@ -2543,7 +2585,12 @@ def import_all(
         )
         add(row)
         appliance_uuid[a.ref] = row.id
+        appliance_rows[a.ref] = row
     session.flush()
+    # Once every appliance exists: an uplink may be listed after what it carries.
+    for a in payload.appliances:
+        if a.wireless_uplink_ref is not None:
+            appliance_rows[a.ref].wireless_uplink_id = appliance_uuid[a.wireless_uplink_ref]
     for a in payload.appliances:
         for wref in set(a.wifi_refs):
             add(

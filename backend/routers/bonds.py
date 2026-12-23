@@ -35,6 +35,7 @@ from models import (
 from routers._iface_wifi import interface_cabled, interface_on_wifi
 from routers._ip_validation import hold_interface, validate_interface_placement
 from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
+from routers._wireless_uplink import over_air
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -266,7 +267,8 @@ def _interface_is_linked(session: Session, interface_id: UUID) -> bool:
 
 def _member_is_linked(session: Session, member, kind: str) -> bool:
     return (
-        _port_is_linked(session, member.id)
+        # An access point's uplink that is over the air takes no cable (#580).
+        _port_is_linked(session, member.id) or over_air(session, member) is not None
         if kind == "appliance"
         else _interface_is_linked(session, member.id)
     )
