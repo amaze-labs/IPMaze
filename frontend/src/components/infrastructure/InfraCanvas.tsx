@@ -10,6 +10,8 @@ import { iconFiles } from "@/lib/infra/icons";
 
 // Fonts are self-hosted under /excalidraw/ (scripts/copy-excalidraw-fonts.mjs).
 (window as unknown as { EXCALIDRAW_ASSET_PATH: string }).EXCALIDRAW_ASSET_PATH = "/excalidraw/";
+// One redraw per frame, however many wheel events land in it (#619).
+(window as unknown as { EXCALIDRAW_THROTTLE_RENDER: boolean }).EXCALIDRAW_THROTTLE_RENDER = true;
 
 export type ExportKind = "png-light" | "png-dark" | "svg-light" | "svg-dark" | "excalidraw";
 
