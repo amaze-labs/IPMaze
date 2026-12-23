@@ -18,7 +18,7 @@ from collections import defaultdict
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, Response
 from sqlmodel import Session, select
 
 from api_errors import api_error
@@ -138,7 +138,12 @@ def ssh_config(
     return PlainTextResponse("\n".join(lines) + "\n")
 
 
-@router.get("/api/inventory/ansible", response_class=PlainTextResponse, tags=["inventory"])
+@router.get(
+    "/api/inventory/ansible",
+    response_class=Response,
+    responses={200: {"content": {"application/yaml": {}}}},
+    tags=["inventory"],
+)
 def ansible_inventory(
     label: str = Query(..., min_length=1),
     session: Session = Depends(get_session),
@@ -197,4 +202,4 @@ def ansible_inventory(
         lines.append("  children:")
         for g in sorted(members):
             lines += [f"    {g}:", "      hosts:"] + [f'        "{n}":' for n in sorted(members[g])]
-    return PlainTextResponse("\n".join(lines) + "\n", media_type="application/yaml")
+    return Response("\n".join(lines) + "\n", media_type="application/yaml")
