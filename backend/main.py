@@ -48,6 +48,7 @@ from routers import (
     networks,
     overlay_sites,
     overlays,
+    email_confirm,
     password_reset,
     reservations,
     site_overview,
@@ -984,6 +985,7 @@ app.include_router(mfa.router)
 if os.getenv("METRICS_ENABLED", "true").lower() == "true":
     app.include_router(metrics.router)
 app.include_router(password_reset.router)
+app.include_router(email_confirm.router)
 app.include_router(reservations.router)
 app.include_router(vips.router)
 # Before wifis.router: /api/wifis/{wifi_id} is UUID-typed (see host_overview).

@@ -10,7 +10,7 @@ import pytest
 import mailer
 import rate_limit
 from rate_limit import RateLimiter
-from tests.conftest import PASSWORD
+from tests.conftest import give_email, register
 
 
 @pytest.fixture
@@ -18,6 +18,11 @@ def outbox(monkeypatch):
     monkeypatch.setattr(rate_limit, "RATE_LIMIT_ENABLED", True)
     monkeypatch.setattr(rate_limit, "_MAIL_LIMITS", {
         "reset": {"recipient": RateLimiter(3, 3600), "instance": RateLimiter(100, 3600)},
+        "signup": {"recipient": RateLimiter(3, 3600), "instance": RateLimiter(100, 3600)},
+        "confirm": {
+            "recipient": RateLimiter(3, 3600), "sender": RateLimiter(10, 3600),
+            "instance": RateLimiter(100, 3600),
+        },
         "invitation": {
             "recipient": RateLimiter(3, 3600), "address": RateLimiter(10, 3600),
             "sender": RateLimiter(20, 3600),
@@ -56,8 +61,8 @@ def test_one_workspace_mails_one_address_three_times_an_hour(user_client, outbox
 
 
 def test_a_reset_over_its_budget_keeps_the_link_already_sent(client, outbox):
-    r = client.post("/api/register", json={"username": "carol", "password": PASSWORD, "email": "carol@example.com"})
-    assert r.status_code == 200, r.text
+    register(client, "carol")
+    give_email("carol", "carol@example.com")
     for _ in range(5):
         r = client.post("/api/auth/password-reset/request", json={"identifier": "carol@example.com"})
         assert r.status_code == 200
@@ -74,14 +79,15 @@ def test_invitations_never_use_up_the_reset_budget(user_client, client, outbox, 
     for i in range(5):
         _invite(user_client, t, f"user{i}@example.com")
     assert len(outbox) == 2                                # the invitation budget
-    client.post("/api/register", json={"username": "dave", "password": PASSWORD, "email": "dave@example.com"})
+    register(client, "dave")
+    give_email("dave", "dave@example.com")
     client.post("/api/auth/password-reset/request", json={"identifier": "dave@example.com"})
     assert outbox[-1][0] == "dave@example.com"             # a reset still goes out
 
 
 def test_many_workspaces_together_mail_one_address_ten_times_an_hour(user_client, make_client, outbox):
     """A workspace each doesn't multiply the cap on one mailbox."""
-    from tests.conftest import login, register
+    from tests.conftest import login
 
     tids = []
     for i in range(5):

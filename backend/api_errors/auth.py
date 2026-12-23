@@ -47,6 +47,9 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # it as 403 (`status_code=403`), like the password above (#455).
     "mfa_invalid_code": (401, "Invalid code"),
     "mfa_challenge_expired": (401, "MFA challenge expired — sign in again"),
-    # ---- routers/password_reset.py ----------------------------------------
+    # ---- routers/email_confirm.py, routers/password_reset.py -------------
+    "email_link_invalid": (400, "This confirmation link is invalid or has expired. Request a new one."),
+    "email_nothing_to_confirm": (409, "There is no email address to confirm"),
+    "email_link_limit": (429, "Too many confirmation emails. Try again in an hour."),
     "password_reset_link_invalid": (400, "This reset link is invalid or has expired. Request a new one."),
 }

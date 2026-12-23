@@ -53,6 +53,16 @@ export async function changePassword(input: PasswordChangeInput): Promise<void> 
   });
 }
 
+// #614: mail the link again, for the pending address or for an email never
+// confirmed; and forget the pending one.
+export async function sendEmailLink(): Promise<void> {
+  await apiFetch("/api/users/me/email-confirmation", { method: "POST" });
+}
+
+export async function cancelPendingEmail(): Promise<void> {
+  await apiFetch("/api/users/me/email-confirmation", { method: "DELETE" });
+}
+
 // Personal API tokens (#319) — browser session only (a token gets 403).
 export async function listApiTokens(): Promise<ApiToken[]> {
   const data = await apiFetch<unknown>("/api/users/me/api-tokens");

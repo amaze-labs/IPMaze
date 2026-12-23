@@ -296,6 +296,10 @@ export const UserSchema = z.object({
   mfa_enabled: z.boolean().catch(false),
   // An older account holds this address (#612): this one needs another.
   email_shared: z.boolean().catch(false),
+  // A new address waiting for the link sent to it, and whether `email` was
+  // ever confirmed that way (#614).
+  pending_email: z.string().nullable().catch(null),
+  email_verified: z.boolean().catch(false),
   created_at: z.string(),
   updated_at: z.string(),
 });

@@ -70,8 +70,8 @@ def request_password_reset(
     # issued, so the link already sent stays the valid one — someone
     # asking on another's behalf can't leave them with a dead link.
     allowed = user is not None and rate_limit.mail_allowed("reset", user.email)
-    if allowed:
-        token = pr.issue(session, user, now)
+    token = pr.issue(session, user, now) if allowed else None
+    if token:
         # After the response — the caller can't time the SMTP round-trip.
         background.add_task(
             mailer.send, user.email, "Reset your IPMaze password",
@@ -107,7 +107,7 @@ def confirm_password_reset(
     if user is None:
         raise api_error("password_reset_link_invalid")
     assert_password_compliant(body.new_password)
-    if not pr.consume(session, user, body.token, get_password_hash(body.new_password)):
+    if not pr.consume(session, user, body.token, get_password_hash(body.new_password), now):
         session.rollback()
         raise api_error("password_reset_link_invalid")
     record_account_event(

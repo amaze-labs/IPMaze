@@ -1,7 +1,7 @@
 """Outbound email — plain SMTP, off unless ``SMTP_HOST`` is set.
 
-The only thing IPMaze mails today is the password-reset link. Settings are
-read on every call so a test can flip them and so a container restart is
+IPMaze mails links: password reset, invitation, email confirmation. Settings
+are read on every call so a test can flip them and so a container restart is
 all a config change needs:
 
 ``SMTP_HOST``, ``SMTP_PORT`` (587), ``SMTP_USERNAME`` / ``SMTP_PASSWORD``

@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 
 from dependencies import engine
 from models import AuditEvent
-from tests.conftest import PASSWORD, invite, login
+from tests.conftest import PASSWORD, give_email, invite, login, register
 
 LINK = "/api/invitations/link"
 
@@ -63,6 +63,7 @@ def test_signup_through_the_link_joins_and_signs_in(user_client, make_client, mo
     assert r.json()["username"] == "nina" and r.json()["tenant_id"] == t
     me = anon.get("/api/users/me").json()
     assert me["username"] == "nina" and me["email"] == "new@example.com"
+    assert me["email_verified"] is True      # the link was read there (#614)
     assert _members(user_client, t)["nina"] == "manager"
 
 
@@ -84,10 +85,8 @@ def test_a_link_to_a_username_invitation_cannot_sign_up(user_client, make_client
     """A username invitation is for that account: its link never creates one."""
     sent = _capture(monkeypatch)
     bob = make_client()
-    assert bob.post(
-        "/api/register",
-        json={"username": "bob", "password": PASSWORD, "email": "bob@example.com"},
-    ).status_code == 200
+    register(bob, "bob")
+    give_email("bob", "bob@example.com")
     t = _tenant(user_client)
     invite(user_client, t, "bob", "viewer")
     token = _token(sent)
@@ -110,10 +109,8 @@ def test_a_squatter_on_the_address_cant_keep_its_owner_out(
 
     def squat():
         other = make_client()
-        assert other.post(
-            "/api/register",
-            json={"username": "mallory", "password": PASSWORD, "email": "New@Example.com"},
-        ).status_code == 200
+        register(other, "mallory")
+        give_email("mallory", "new@example.com", confirmed=False)
         return other
 
     mallory = squat() if squat_before else None

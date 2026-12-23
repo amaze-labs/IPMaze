@@ -4,7 +4,7 @@ direct add being gone."""
 from __future__ import annotations
 
 
-from tests.conftest import invite, join, login, register
+from tests.conftest import give_email, invite, join, login, register
 
 SHAPE = {"id", "identifier", "role", "invited_by", "created_at", "expires_at"}
 
@@ -15,11 +15,8 @@ def _tenant(user_client) -> str:
 
 def _bob(make_client, email="bob@example.com"):
     c = make_client()
-    r = c.post(
-        "/api/register",
-        json={"username": "bob", "password": "correct horse battery staple", "email": email},
-    )
-    assert r.status_code == 200, r.text
+    register(c, "bob")
+    give_email("bob", email)
     return c
 
 

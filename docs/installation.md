@@ -142,7 +142,7 @@ settings matter:
    log (`docker compose logs ipmaze`): it must show your browser's address,
    not the proxy's.
 3. **`PUBLIC_BASE_URL`** (`https://ipmaze.example.com`) if you turn on
-   password recovery: it is the address used in the emailed links, and email
+   email (password recovery, address confirmation): it is the address used in the emailed links, and email
    stays off without it.
 
 The web app and the API share one origin, so no CORS setting is needed.
@@ -175,9 +175,13 @@ What IPMaze already does, and what is left to you.
   never use up the resets': a password reset at 3 an hour to one address
   (past that no new link is issued, so the last one mailed stays valid),
   an invitation at 3 an hour from one workspace to one address, 10 an hour
-  to one address from all workspaces, 20 an hour per inviter, and each
+  to one address from all workspaces, 20 an hour per inviter, a link that
+  confirms an email at 3 an hour to one address and 20 an hour per client
+  address (10 per account), with sign-ups on a budget of their own, and each
   purpose at 100 an hour for the instance. A capped mail is
-  logged, and the request still answers as usual.
+  logged, and the request still answers as usual — except a confirmation
+  link: the sign-up, or the change of address, is refused with `429`, so
+  nobody waits for a mail that was never sent.
   Passwords are hashed with argon2. The counters live in memory: they reset
   on restart and are not shared between replicas, so a limit at the proxy
   (optionally with fail2ban on the access log) is still a good second layer.

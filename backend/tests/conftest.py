@@ -100,6 +100,23 @@ def register(client: TestClient, username: str, password: str = PASSWORD) -> Non
     assert r.status_code == 200, r.text
 
 
+def give_email(username: str, email: str, confirmed: bool = True) -> None:
+    """Put an address on an account without the mail that confirms it (#614)."""
+    from datetime import datetime, timezone
+
+    from sqlmodel import Session, select
+
+    from dependencies import engine
+    from models import User
+
+    with Session(engine) as s:
+        user = s.exec(select(User).where(User.username == username)).one()
+        user.email = email
+        user.email_verified_at = datetime.now(timezone.utc) if confirmed else None
+        s.add(user)
+        s.commit()
+
+
 def login(client: TestClient, username: str, password: str = PASSWORD) -> dict:
     r = client.post(
         "/api/login", json={"username": username, "password": password}
