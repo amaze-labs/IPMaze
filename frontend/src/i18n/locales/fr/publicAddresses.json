@@ -7,6 +7,7 @@
     "machineHint": "Les adresses publiques qui y mènent, en plus de sa propre IP. Entrée en ajoute une.",
     "site": "Site des adresses publiques",
     "siteHint": "Aucun réseau ne dit sur quel site ça se trouve.",
+    "siteMissing": "Choisis le site pour enregistrer ces adresses.",
     "takeOffTitle": "Retirer {{address}} de la ligne ?",
     "takeOffText": "{{name}} l'utilise et ne l'aura plus.",
     "takeOffAny": "Si une machine l'utilise, elle ne l'aura plus.",

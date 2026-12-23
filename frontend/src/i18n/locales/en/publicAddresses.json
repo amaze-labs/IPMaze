@@ -7,6 +7,7 @@
     "machineHint": "The public addresses that reach it, besides its own IP. Enter adds one.",
     "site": "Site of the public addresses",
     "siteHint": "No network says which site this is at.",
+    "siteMissing": "Choose the site to save these addresses.",
     "takeOffTitle": "Take {{address}} off the line?",
     "takeOffText": "{{name}} has it, and is left without it.",
     "takeOffAny": "The machine that has it, if any, is left without it.",

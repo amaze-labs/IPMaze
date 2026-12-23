@@ -7,6 +7,7 @@
     "machineHint": "Os endereços públicos que chegam a ela, além do próprio IP. Enter adiciona um.",
     "site": "Site dos endereços públicos",
     "siteHint": "Nenhuma rede diz em que site isso está.",
+    "siteMissing": "Escolha o site para salvar estes endereços.",
     "takeOffTitle": "Tirar {{address}} da linha?",
     "takeOffText": "É de {{name}}, que fica sem ele.",
     "takeOffAny": "Se for de uma máquina, ela fica sem ele.",

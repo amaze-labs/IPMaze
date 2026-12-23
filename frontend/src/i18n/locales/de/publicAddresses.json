@@ -7,6 +7,7 @@
     "machineHint": "Die öffentlichen Adressen, über die sie erreichbar ist, neben ihrer eigenen IP. Enter fügt eine Adresse hinzu.",
     "site": "Standort der öffentlichen Adressen",
     "siteHint": "Kein Netzwerk sagt, an welchem Standort das ist.",
+    "siteMissing": "Wähle den Standort, um diese Adressen zu speichern.",
     "takeOffTitle": "{{address}} von der Leitung nehmen?",
     "takeOffText": "{{name}} hat sie und verliert sie damit.",
     "takeOffAny": "Falls eine Maschine sie hat, verliert diese sie damit.",

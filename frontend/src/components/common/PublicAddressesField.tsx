@@ -129,10 +129,10 @@ export function PublicAddressesField({
             searchText={(s) => s.name}
             getLabel={(s) => s.name}
             getTitle={(s) => s.name}
+            isInvalid={askSite.missing}
+            errorMessage={t("field.siteMissing")}
           />
-          <p className={`mt-1 pl-1 text-[11px] ${askSite.missing ? "text-warning" : "text-default-500"}`}>
-            {t("field.siteHint")}
-          </p>
+          <p className="mt-1 pl-1 text-[11px] text-default-500">{t("field.siteHint")}</p>
         </div>
       )}
       <label className={fieldLabel}>
