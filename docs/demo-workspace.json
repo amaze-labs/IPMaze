@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-23T07:14:11.738661Z",
+  "exported_at": "2026-12-23T11:24:21.764665Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -164,6 +164,11 @@
       "_ref": "c_2",
       "name": "web",
       "description": "keepalived pair behind the www VIP"
+    },
+    {
+      "_ref": "c_3",
+      "name": "fw-dmz",
+      "description": "CARP pair of firewall VMs"
     }
   ],
   "networks": [
@@ -332,6 +337,51 @@
       "vlan": null,
       "kind": "site",
       "site_ref": "s_3",
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_10",
+      "subnet": "10.10.50.0/24",
+      "description": "Lab, behind its own firewall",
+      "gateway": "10.10.50.1",
+      "dhcp_start": null,
+      "dhcp_end": null,
+      "dhcp_dns": null,
+      "vlan": 50,
+      "kind": "site",
+      "site_ref": "s_0",
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_11",
+      "subnet": "192.0.2.96/29",
+      "description": "Second transit",
+      "gateway": "192.0.2.97",
+      "dhcp_start": null,
+      "dhcp_end": null,
+      "dhcp_dns": null,
+      "vlan": null,
+      "kind": "site",
+      "site_ref": "s_2",
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_12",
+      "subnet": "10.30.40.0/24",
+      "description": "DMZ",
+      "gateway": "10.30.40.1",
+      "dhcp_start": null,
+      "dhcp_end": null,
+      "dhcp_dns": null,
+      "vlan": 140,
+      "kind": "site",
+      "site_ref": "s_2",
       "wifi_refs": [],
       "external_source": null,
       "external_id": null
@@ -2470,6 +2520,81 @@
       "cluster_ref": null,
       "parent_host_ref": null,
       "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_138",
+      "hostname": "fw-lab",
+      "description": "Firewall of the lab network, a VM behind the home router",
+      "kind": "virtual",
+      "role": "router",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": "h_0",
+      "parent_host_refs": [
+        "h_0"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_139",
+      "hostname": "lab-web",
+      "description": "Test web server",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": "h_0",
+      "parent_host_refs": [
+        "h_0"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_140",
+      "hostname": "fw-dmz-01",
+      "description": "Firewall of the DMZ",
+      "kind": "virtual",
+      "role": "router",
+      "label_refs": [],
+      "cluster_ref": "c_3",
+      "parent_host_ref": "h_133",
+      "parent_host_refs": [
+        "h_133"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_141",
+      "hostname": "fw-dmz-02",
+      "description": "Firewall of the DMZ",
+      "kind": "virtual",
+      "role": "router",
+      "label_refs": [],
+      "cluster_ref": "c_3",
+      "parent_host_ref": "h_134",
+      "parent_host_refs": [
+        "h_134"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_142",
+      "hostname": "shop-01",
+      "description": "Online shop",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": "h_131",
+      "parent_host_refs": [
+        "h_131"
+      ],
       "external_source": null,
       "external_id": null
     }
@@ -4691,6 +4816,132 @@
       "position": null,
       "wifi_ref": null,
       "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_158",
+      "name": "vmbr50",
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "none",
+      "host_ref": "h_0",
+      "network_ref": "n_10",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_159",
+      "name": "wan",
+      "ip": "10.10.10.2",
+      "mac": "02:00:5E:10:50:01",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_138",
+      "network_ref": "n_0",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_160",
+      "name": "lan",
+      "ip": "10.10.50.1",
+      "mac": "02:00:5E:10:50:02",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_138",
+      "network_ref": "n_10",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_161",
+      "name": "eth0",
+      "ip": "10.10.50.10",
+      "mac": "02:00:5E:10:50:0A",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_139",
+      "network_ref": "n_10",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_162",
+      "name": "wan",
+      "ip": "192.0.2.98",
+      "mac": "02:00:5E:30:40:01",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_140",
+      "network_ref": "n_11",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_163",
+      "name": "dmz",
+      "ip": "10.30.40.2",
+      "mac": "02:00:5E:30:40:11",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_140",
+      "network_ref": "n_12",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_164",
+      "name": "wan",
+      "ip": "192.0.2.99",
+      "mac": "02:00:5E:30:40:02",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_141",
+      "network_ref": "n_11",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_165",
+      "name": "dmz",
+      "ip": "10.30.40.3",
+      "mac": "02:00:5E:30:40:12",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_141",
+      "network_ref": "n_12",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_166",
+      "name": "eth0",
+      "ip": "10.30.40.10",
+      "mac": "02:00:5E:30:40:0A",
+      "tagged": false,
+      "addressing": "static",
+      "host_ref": "h_142",
+      "network_ref": "n_12",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
     }
   ],
   "vips": [
@@ -4725,6 +4976,14 @@
       "mac": "00:00:5E:00:01:35",
       "network_ref": "n_4",
       "cluster_ref": null
+    },
+    {
+      "hostname": "dmz-gw",
+      "description": "CARP address of the firewall pair, the DMZ's gateway",
+      "ip": "10.30.40.1",
+      "mac": "00:00:5E:00:01:28",
+      "network_ref": "n_12",
+      "cluster_ref": "c_3"
     }
   ],
   "ip_reservations": [
@@ -6455,6 +6714,7 @@
   "uplinks": [
     {
       "port_ref": "port_0",
+      "interface_ref": null,
       "kind": "fiber",
       "role": "primary",
       "carrier": "Fibra Uno",
@@ -6464,6 +6724,7 @@
     },
     {
       "port_ref": "port_6",
+      "interface_ref": null,
       "kind": "cellular",
       "role": "failover",
       "carrier": "Mobile Co",
@@ -6473,6 +6734,7 @@
     },
     {
       "port_ref": "port_7",
+      "interface_ref": null,
       "kind": "satellite",
       "role": "failover",
       "carrier": "Sky Link",
@@ -6482,6 +6744,7 @@
     },
     {
       "port_ref": "port_38",
+      "interface_ref": null,
       "kind": "cable",
       "role": "balanced",
       "carrier": "Cable Net",
@@ -6491,6 +6754,7 @@
     },
     {
       "port_ref": "port_43",
+      "interface_ref": null,
       "kind": "dsl",
       "role": "balanced",
       "carrier": "Copper Tel",
@@ -6500,6 +6764,7 @@
     },
     {
       "port_ref": "port_44",
+      "interface_ref": null,
       "kind": "cellular",
       "role": "failover",
       "carrier": "Mobile Co",
@@ -6509,6 +6774,7 @@
     },
     {
       "port_ref": "port_54",
+      "interface_ref": null,
       "kind": "other",
       "role": "primary",
       "carrier": "Transit AS64500",
@@ -6518,12 +6784,23 @@
     },
     {
       "port_ref": "port_59",
+      "interface_ref": null,
       "kind": "wireless",
       "role": "failover",
       "carrier": "Air Link",
       "public_address": "203.0.113.130",
       "download_mbps": 300.0,
       "upload_mbps": 300.0
+    },
+    {
+      "port_ref": null,
+      "interface_ref": "if_162",
+      "kind": "fiber",
+      "role": "primary",
+      "carrier": "Metronet",
+      "public_address": "192.0.2.96/29",
+      "download_mbps": 1000.0,
+      "upload_mbps": 1000.0
     }
   ],
   "appliance_links": [
@@ -6755,8 +7032,8 @@
   ],
   "host_links": [
     {
-      "interface_a_ref": "if_144",
-      "interface_b_ref": "if_145"
+      "interface_a_ref": "if_145",
+      "interface_b_ref": "if_144"
     }
   ],
   "interface_bridges": [
@@ -7019,6 +7296,38 @@
     {
       "vm_interface_ref": "if_95",
       "bridge_interface_ref": "if_1"
+    },
+    {
+      "vm_interface_ref": "if_159",
+      "bridge_interface_ref": "if_1"
+    },
+    {
+      "vm_interface_ref": "if_160",
+      "bridge_interface_ref": "if_158"
+    },
+    {
+      "vm_interface_ref": "if_161",
+      "bridge_interface_ref": "if_158"
+    },
+    {
+      "vm_interface_ref": "if_162",
+      "bridge_interface_ref": "if_141"
+    },
+    {
+      "vm_interface_ref": "if_163",
+      "bridge_interface_ref": "if_141"
+    },
+    {
+      "vm_interface_ref": "if_164",
+      "bridge_interface_ref": "if_142"
+    },
+    {
+      "vm_interface_ref": "if_165",
+      "bridge_interface_ref": "if_142"
+    },
+    {
+      "vm_interface_ref": "if_166",
+      "bridge_interface_ref": "if_139"
     }
   ],
   "bonds": [
