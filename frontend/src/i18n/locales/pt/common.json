@@ -159,5 +159,24 @@
       "failover": "Reserva",
       "balanced": "Balanceada"
     }
+  },
+  "poe": {
+    "none": "Nenhum",
+    "noPoe": "Sem PoE",
+    "passive": "Passivo",
+    "passiveName": "PoE passivo",
+    "unknown": "Sim, padrão não registrado",
+    "power": "Alimentação",
+    "needed": "PoE necessário",
+    "optional": "(opcional)",
+    "needs": "precisa de {{need}}",
+    "poweredByPort": "Alimentado por esta porta",
+    "poweredByCable": "Alimentado por este cabo",
+    "poweredBy": "Alimentado via PoE por <b>{{name}}</b>.",
+    "shortHere": "Precisa de {{need}}: esta porta só fornece {{have}}.",
+    "shortThere": "Precisa de {{need}}: a porta à qual está cabeado só fornece {{have}}.",
+    "noneHere": "Usa PoE, mas esta porta não fornece.",
+    "noneThere": "Usa PoE, mas a porta à qual está cabeado não fornece.",
+    "uncabled": "Precisa de {{need}}, sem cabo até uma porta."
   }
 }

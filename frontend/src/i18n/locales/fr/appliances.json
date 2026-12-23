@@ -161,7 +161,10 @@
     "toHost": "vers un hôte",
     "toAppliance": "vers un équipement",
     "free": "libre",
-    "toInternet": "vers Internet"
+    "toInternet": "vers Internet",
+    "poeUnknown": "PoE, norme non renseignée",
+    "powers": "alimente un appareil",
+    "notEnough": "insuffisant"
   },
   "inspector": {
     "free": "libre",
@@ -173,7 +176,6 @@
     "emptyHint": "Clique dessus pour l'ouvrir ici ; maj-clic sur d'autres pour en faire un bond.",
     "closePort": "Fermer le port",
     "media": "Média",
-    "yes": "oui",
     "no": "non",
     "connectedTo": "Connecté à",
     "freeLine": "Libre.",
@@ -193,7 +195,9 @@
     "order": "Dans cet ordre : le premier est le principal d'un bond active-backup.",
     "bond_one": "Bond de {{count}} port",
     "bond_many": "Bond de {{count}} ports",
-    "bond_other": "Bond de {{count}} ports"
+    "bond_other": "Bond de {{count}} ports",
+    "poe": "PoE de ces ports",
+    "apply": "Appliquer"
   },
   "preview": {
     "emptyHost": "Aucune connexion pour l'instant. Câble une interface ou crée un bond pour voir l'aperçu.",
@@ -258,7 +262,8 @@
       "download": "Descendant",
       "upload": "Montant",
       "hint": "L'opérateur, son adresse publique fixe (une IP ou un sous-réseau) et l'abonnement. L'adresse publique et l'abonnement du site restent sa ligne principale."
-    }
+    },
+    "poeHint": "Ce que le port peut fournir. Un appareil câblé ici qui fonctionne en PoE apparaît comme alimenté par lui."
   },
   "form": {
     "nameRequired": "Le nom est obligatoire",
@@ -301,7 +306,8 @@
     "apUplinkBuiltIn": "L'uplink d'un point d'accès est intégré.",
     "editedOnPage": "Les ports, câbles et bonds se modifient sur la page de l'équipement.",
     "editLayout": "Modifier la disposition",
-    "create": "Créer l'équipement"
+    "create": "Créer l'équipement",
+    "poeHint": "Alimenté par son câble d'uplink quand le port à l'autre bout fournit du PoE."
   },
   "list": {
     "loadError": "Impossible de charger les équipements",
@@ -332,7 +338,8 @@
       "toHosts": "vers des hôtes",
       "toAppliances": "vers des équipements",
       "internetLines_one": "ligne Internet",
-      "internetLines_other": "lignes Internet"
+      "internetLines_other": "lignes Internet",
+      "overPoe": "en PoE"
     },
     "answer": {
       "ssidCount_one": "{{count}} SSID",
@@ -350,7 +357,10 @@
       "portsManaged": "{{used}} sur {{ports}} utilisés, administré sur <mono>{{ip}}</mono>.",
       "portsUplinkedManaged": "{{used}} sur {{ports}} utilisés, uplink vers <b>{{peer}}</b>, administré sur <mono>{{ip}}</mono>.",
       "online": "En ligne via <b>{{main}}</b>.",
-      "onlineFailover": "En ligne via <b>{{main}}</b>, avec <b>{{failover}}</b> en secours."
+      "onlineFailover": "En ligne via <b>{{main}}</b>, avec <b>{{failover}}</b> en secours.",
+      "powers_one": "Alimente <b>{{count}} appareil</b> en PoE.",
+      "powers_other": "Alimente <b>{{count}} appareils</b> en PoE.",
+      "shortDevice": "{{name}} requiert {{need}}, son port ne fournit que {{have}}."
     },
     "frontPanel": "Face avant",
     "frontPanelHint": "{{ports}} · pointe-en un pour voir ce qui y est branché",

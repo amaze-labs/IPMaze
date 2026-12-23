@@ -12,6 +12,7 @@ import {
   ApplianceLinkSchema,
   ApplianceOverview,
   ApplianceOverviewSchema,
+  PoeStandard,
   PortMedia,
   PortRole,
   PortSpeed,
@@ -97,6 +98,8 @@ export interface AppliancePortInput {
   speed?: PortSpeed | null;
   media?: PortMedia | null;
   poe?: boolean;
+  /** Null = not recorded (#583). */
+  poe_standard?: PoeStandard | null;
   role?: PortRole;
 }
 
@@ -115,6 +118,15 @@ export async function updateAppliancePort(
     { method: "PUT", json: input },
   );
   return AppliancePortSchema.parse(data);
+}
+
+/** Give a group of ports the same PoE, all or none (#583). */
+export async function updatePortsPoe(
+  applianceId: string,
+  input: { port_ids: string[]; poe: boolean; poe_standard: PoeStandard | null },
+): Promise<NetworkAppliance> {
+  const data = await apiFetch<unknown>(`/api/appliances/${applianceId}/ports-poe`, { method: "PUT", json: input });
+  return NetworkApplianceSchema.parse(data);
 }
 
 /** Record (or replace) the Internet line of a WAN port (#361). */

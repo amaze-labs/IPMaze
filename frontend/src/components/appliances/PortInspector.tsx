@@ -1,14 +1,20 @@
+import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { Cable, Layers, Pencil, Trash2, Unplug, X } from "lucide-react";
+import { Cable, Layers, Pencil, Trash2, TriangleAlert, Unplug, X, Zap } from "lucide-react";
 
-import type { ApplianceOverview, PortPeer, OverviewPort } from "@/api/schemas";
+import { updatePortsPoe } from "@/api/endpoints/appliances";
+import { portPoeAllowed, type ApplianceOverview, type OverviewPort, type PoeState, type PortPeer } from "@/api/schemas";
+import { invalidateWiring } from "@/components/bonds/wiring";
+import { PoeSelect } from "@/components/common/Poe";
 import { ApplianceKindIcon, PeerAddressView } from "@/components/appliances/parts";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
 import { peerAddress, peerLabel } from "@/lib/appliances";
-import { portName } from "@/lib/ports";
+import { poeFields, poeLine, poeName, poeShort, poeSupply, suppliesPoe, type PoeSupply } from "@/lib/poe";
+import { isIntrinsicUplink, portName } from "@/lib/ports";
 import { uplinkLine, uplinkRole } from "@/lib/uplinks";
 import { cn } from "@/lib/utils";
 import { eyebrow } from "@/components/common/Section";
@@ -117,6 +123,22 @@ function BondBox({
   );
 }
 
+/** How the cable powers the device at one of its ends (#583). */
+function PoeLine({ state, text }: { state: PoeState; text: string }) {
+  const Icon = state === "short" ? TriangleAlert : Zap;
+  return (
+    <span
+      className={cn(
+        "mt-1.5 flex items-start gap-1.5 border-t border-foreground/[0.08] pt-1.5 font-sans text-[12.5px]",
+        state === "short" ? "text-danger" : state === "powered" ? "text-warning" : "text-default-500"
+      )}
+    >
+      <Icon size={12} fill={state === "powered" ? "currentColor" : "none"} className="mt-[3px] shrink-0" aria-hidden />
+      {text}
+    </span>
+  );
+}
+
 /** The selected port: what it is, its LAG, and what is on the other end. */
 export function PortInspector({
   a,
@@ -157,6 +179,7 @@ export function PortInspector({
   const bond = port.bond_id ? a.bonds.find((b) => b.id === port.bond_id) : undefined;
   const peer = port.peer;
   const addr = peer ? peerAddress(peer) : null;
+  const need = isIntrinsicUplink(port, a.kind) ? a.poe_needed : null;
   const kv = "grid grid-cols-[72px_minmax(0,1fr)] gap-x-2.5 gap-y-1.5 text-[12.5px]";
   return (
     <div className="flex min-w-0 flex-col gap-3 rounded-[18px] border border-foreground/[0.08] bg-content1 p-3.5">
@@ -175,7 +198,14 @@ export function PortInspector({
         <span className="text-default-400">{t("inspector.media")}</span>
         <span className="font-mono">{[port.media, port.speed].filter(Boolean).join(" · ") || "—"}</span>
         <span className="text-default-400">PoE</span>
-        <span>{port.poe ? t("inspector.yes") : t("inspector.no")}</span>
+        {/* An access point's own uplink takes PoE; every other port supplies it. */}
+        <span className={need || port.poe ? "font-mono" : undefined}>
+          {need
+            ? t("common:poe.needs", { need: poeName(need) })
+            : suppliesPoe(port, a.kind)
+              ? poeLine(poeSupply(port), true)
+              : t("inspector.no")}
+        </span>
       </div>
       {port.uplink && (
         <div className="flex flex-col gap-0.5 rounded-2xl border border-foreground/[0.1] px-3 py-2.5 text-[12.5px]">
@@ -199,6 +229,30 @@ export function PortInspector({
               <PeerAddressView address={addr} />
               {peer.bond_name && ` (${peer.bond_name})`}
             </span>
+          )}
+          {port.poe_out && peer.poe_needed && (
+            <PoeLine
+              state={port.poe_out}
+              text={
+                port.poe_out === "powered"
+                  ? t("common:poe.poweredByPort")
+                  : port.poe_out === "short"
+                    ? t("common:poe.shortHere", poeShort(peer.poe_needed, port.poe_standard ?? "unknown"))
+                    : t("common:poe.noneHere")
+              }
+            />
+          )}
+          {port.poe_in && need && (
+            <PoeLine
+              state={port.poe_in}
+              text={
+                port.poe_in === "powered"
+                  ? t("common:poe.poweredByCable")
+                  : port.poe_in === "short"
+                    ? t("common:poe.shortThere", poeShort(need, peer.port_poe_standard ?? "unknown"))
+                    : t("common:poe.noneThere")
+              }
+            />
           )}
         </div>
       ) : (
@@ -236,6 +290,52 @@ export function PortInspector({
           onDelete={() => onDeleteBond(bond)}
         />
       )}
+    </div>
+  );
+}
+
+/** The PoE of the picked ports, set together (#583): starts on what they
+ *  share, or on nothing when they differ. */
+function PortsPoe({ a, ports, canWrite }: { a: ApplianceOverview; ports: OverviewPort[]; canWrite: boolean }) {
+  const { t } = useTranslation(["appliances", "common"]);
+  const queryClient = useQueryClient();
+  const supplies = new Set(ports.map(poeSupply));
+  const shared = supplies.size === 1 ? [...supplies][0] : null;
+  const [picked, setPicked] = useState<PoeSupply | null>(null);
+  const value = picked ?? shared;
+  const copperOnly = !!value && value !== "none" && ports.some((p) => !portPoeAllowed(p.media));
+  const save = useMutation({
+    mutationFn: (v: PoeSupply) => updatePortsPoe(a.id, { port_ids: ports.map((p) => p.id), ...poeFields(v) }),
+    onSuccess: () => {
+      setPicked(null);
+      invalidateWiring(queryClient);
+    },
+  });
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-foreground/[0.08] pt-3">
+      <span className={eyebrow}>{t("selection.poe")}</span>
+      <div className="flex items-center gap-2">
+        <PoeSelect
+          size="sm"
+          aria-label={t("selection.poe")}
+          value={value}
+          onChange={setPicked}
+          isDisabled={!canWrite}
+          className="min-w-0 flex-1"
+        />
+        <ReadOnlyTooltip show={!canWrite}>
+          <Button
+            variant="outline"
+            size="sm"
+            isLoading={save.isPending}
+            isDisabled={!canWrite || !value || value === shared || copperOnly}
+            onPress={() => value && save.mutate(value)}
+          >
+            {t("selection.apply")}
+          </Button>
+        </ReadOnlyTooltip>
+      </div>
+      {copperOnly && <p className="text-[11px] text-default-500">{t("portForm.poeCopperOnly")}</p>}
     </div>
   );
 }
@@ -318,6 +418,7 @@ export function SelectionInspector({
           {t("selection.bond", { count: picked.length })}
         </Button>
       </ReadOnlyTooltip>
+      <PortsPoe a={a} ports={picked} canWrite={canWrite} />
     </div>
   );
 }

@@ -52,13 +52,15 @@ import {
 import { PANEL_PORTS_MAX, PRESETS, layoutProblem, panelPlan, presetBlocks, type PresetId } from "@/lib/panelLayout";
 import { isIntrinsicUplink, portName } from "@/lib/ports";
 import { cn } from "@/lib/utils";
+import { PoeSelect } from "@/components/common/Poe";
+import { poeFields, poeSupply } from "@/lib/poe";
 import { eyebrow } from "@/components/common/Section";
 import { useMoreToTheRight } from "@/lib/useMoreToTheRight";
 
-const BLANK: Defaults = { speed: "", media: "", poe: false };
+const BLANK: Defaults = { speed: "", media: "", poe: false, poe_standard: null };
 const PRINTED_MAX = 65535;
 
-type Seed = Pick<OverviewPort, "role" | "speed" | "media" | "poe">;
+type Seed = Pick<OverviewPort, "role" | "speed" | "media" | "poe" | "poe_standard">;
 
 /** What most of these ports already are: the natural default for the ones a
  *  block adds. Null when none is an access port. */
@@ -66,13 +68,13 @@ function commonDefaults(ports: Seed[]): Defaults | null {
   const counts = new Map<string, number>();
   for (const p of ports) {
     if (p.role !== "access") continue;
-    const k = JSON.stringify([p.speed ?? "", p.media ?? "", p.poe]);
+    const k = JSON.stringify([p.speed ?? "", p.media ?? "", p.poe, p.poe_standard ?? null]);
     counts.set(k, (counts.get(k) ?? 0) + 1);
   }
   const best = [...counts.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
   if (!best) return null;
-  const [speed, media, poe] = JSON.parse(best) as [string, string, boolean];
-  return { speed, media, poe };
+  const [speed, media, poe, poe_standard] = JSON.parse(best) as [string, string, boolean, Defaults["poe_standard"]];
+  return { speed, media, poe, poe_standard };
 }
 
 const printedOf = (s: Slot) => (s.kind === "hole" ? null : s.printed);
@@ -195,6 +197,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
     speed: (d.speed || null) as PortSpeed | null,
     media: (d.media || null) as PortMedia | null,
     poe: d.poe,
+    poe_standard: d.poe_standard,
     role: "access",
     bond_id: null,
     created_at: "",
@@ -306,6 +309,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
         speed: p ? p.speed : ((d.speed || null) as PortSpeed | null),
         media: p ? p.media : ((d.media || null) as PortMedia | null),
         poe: p ? p.poe : d.poe,
+        poe_standard: p ? p.poe_standard : d.poe_standard,
       };
     });
     const next = regroup(
@@ -792,7 +796,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                                     ? {
                                         media,
                                         speed: PORT_MEDIA_TYPICAL_SPEED[media as PortMedia],
-                                        ...(portPoeAllowed(media) ? {} : { poe: false }),
+                                        ...(portPoeAllowed(media) ? {} : poeFields("none")),
                                       }
                                     : { media }
                                 );
@@ -804,15 +808,15 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                                 <SelectItem key={m} id={m} textValue={m} />
                               ))}
                             </SelectInput>
-                            <ToggleSwitch
+                            <PoeSelect
+                              short
                               size="sm"
-                              isSelected={b.defaults.poe}
-                              onValueChange={(v) => setDefaults({ poe: v })}
+                              value={poeSupply(b.defaults)}
+                              onChange={(v) => setDefaults(poeFields(v))}
                               isDisabled={!portPoeAllowed(b.defaults.media) && !b.defaults.poe}
                               aria-label={t("layout.block.newPoe", { n })}
-                            >
-                              <span className="text-xs text-default-500">PoE</span>
-                            </ToggleSwitch>
+                              className="w-[120px]"
+                            />
                           </div>
                         )}
                       </li>

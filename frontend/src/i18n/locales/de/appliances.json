@@ -160,7 +160,10 @@
     "toHost": "zu einem Host",
     "toAppliance": "zu einem Netzwerkgerät",
     "free": "frei",
-    "toInternet": "ins Internet"
+    "toInternet": "ins Internet",
+    "poeUnknown": "PoE, Standard nicht erfasst",
+    "powers": "versorgt ein Gerät",
+    "notEnough": "reicht nicht"
   },
   "inspector": {
     "free": "frei",
@@ -172,7 +175,6 @@
     "emptyHint": "Klicke ihn, um ihn hier zu öffnen; Shift-Klick auf weitere, um sie zu bonden.",
     "closePort": "Port schließen",
     "media": "Medium",
-    "yes": "ja",
     "no": "nein",
     "connectedTo": "Verbunden mit",
     "freeLine": "Frei.",
@@ -190,7 +192,9 @@
     "oneBond": "{{list}}. Ein Port ist in höchstens einem Bond.",
     "order": "In dieser Reihenfolge: der erste ist der primäre eines Active-Backup-Bonds.",
     "bond_one": "{{count}} Port bonden",
-    "bond_other": "{{count}} Ports bonden"
+    "bond_other": "{{count}} Ports bonden",
+    "poe": "PoE dieser Ports",
+    "apply": "Anwenden"
   },
   "preview": {
     "emptyHost": "Noch keine Verbindungen. Verkable eine Schnittstelle oder erstelle einen Bond, um die Vorschau zu sehen.",
@@ -253,7 +257,8 @@
       "download": "Download",
       "upload": "Upload",
       "hint": "Der Anbieter, seine feste öffentliche Adresse (eine IP oder ein Subnetz) und der Vertrag. Die öffentliche Adresse und der Vertrag des Standorts bleiben seine Hauptleitung."
-    }
+    },
+    "poeHint": "Was der Port liefern kann. Ein hier verkabeltes Gerät, das PoE aufnimmt, erscheint als von ihm versorgt."
   },
   "form": {
     "nameRequired": "Name ist erforderlich",
@@ -296,7 +301,8 @@
     "apUplinkBuiltIn": "Der Uplink eines Access Points ist eingebaut.",
     "editedOnPage": "Ports, Kabel und Bonds werden auf der Seite des Netzwerkgeräts bearbeitet.",
     "editLayout": "Layout bearbeiten",
-    "create": "Netzwerkgerät erstellen"
+    "create": "Netzwerkgerät erstellen",
+    "poeHint": "Über das Uplink-Kabel versorgt, wenn der Port am anderen Ende PoE liefert."
   },
   "list": {
     "loadError": "Die Netzwerkgeräte konnten nicht geladen werden",
@@ -325,7 +331,8 @@
       "toHosts": "zu Hosts",
       "toAppliances": "zu Geräten",
       "internetLines_one": "Internetleitung",
-      "internetLines_other": "Internetleitungen"
+      "internetLines_other": "Internetleitungen",
+      "overPoe": "über PoE"
     },
     "answer": {
       "ssidCount_one": "{{count}} SSID",
@@ -341,7 +348,10 @@
       "portsManaged": "{{used}} von {{ports}} belegt, verwaltet unter <mono>{{ip}}</mono>.",
       "portsUplinkedManaged": "{{used}} von {{ports}} belegt, Uplink zu <b>{{peer}}</b>, verwaltet unter <mono>{{ip}}</mono>.",
       "online": "Online über <b>{{main}}</b>.",
-      "onlineFailover": "Online über <b>{{main}}</b>, mit <b>{{failover}}</b> als Ausfallreserve."
+      "onlineFailover": "Online über <b>{{main}}</b>, mit <b>{{failover}}</b> als Ausfallreserve.",
+      "powers_one": "Versorgt <b>{{count}} Gerät</b> über PoE.",
+      "powers_other": "Versorgt <b>{{count}} Geräte</b> über PoE.",
+      "shortDevice": "{{name}} benötigt {{need}}, sein Port liefert nur {{have}}."
     },
     "frontPanel": "Frontansicht",
     "frontPanelHint": "{{ports}} · zeige auf einen, um zu sehen, was angeschlossen ist",

@@ -769,6 +769,17 @@ const macRegex =
 export const AddressingSchema = z.enum(["static", "dhcp", "none"]);
 export type Addressing = z.infer<typeof AddressingSchema>;
 
+// What a PoE port supplies, and what a device needs (#583): twins of
+// `ALLOWED_POE_STANDARDS` / `ALLOWED_POE_NEEDS` in models.py. `unknown` = it
+// takes PoE, the standard is not recorded.
+const POE_STANDARDS = ["af", "at", "bt3", "bt4", "passive"] as const;
+export type PoeStandard = (typeof POE_STANDARDS)[number];
+const PoeNeedSchema = z.enum([...POE_STANDARDS, "unknown"]);
+export type PoeNeed = z.infer<typeof PoeNeedSchema>;
+// How a cable powers the device that needs it, derived by the backend.
+const PoeStateSchema = z.enum(["powered", "short", "none"]);
+export type PoeState = z.infer<typeof PoeStateSchema>;
+
 export const InterfaceSchema = z.object({
   id: z.string().uuid(),
   ip: z.string().nullable().optional(),
@@ -777,6 +788,8 @@ export const InterfaceSchema = z.object({
   name: z.string().nullable(),
   tagged: z.boolean().default(false),
   addressing: AddressingSchema.default("static"),
+  // The PoE it takes over its cable (#583), a physical host's only.
+  poe_needed: PoeNeedSchema.nullable().optional(),
   // The network is optional — an interface need not be on one (and with no
   // network there is no IP).
   network_id: z.string().uuid().nullable().optional(),
@@ -818,6 +831,7 @@ const InterfaceWriteObject = z.object({
   // Omitted ⇒ the backend infers it from the IP (present ⇒ static, absent ⇒
   // none), which is what keeps older clients coherent.
   addressing: AddressingSchema.optional(),
+  poe_needed: PoeNeedSchema.optional().nullable(),
   // Optional — no network means no IP.
   network_id: z.string().uuid().optional().nullable(),
   host_id: z.string().uuid(),
@@ -1120,6 +1134,8 @@ export const AppliancePortSchema = z.object({
   speed: z.enum(PORT_SPEEDS).nullable().optional(),
   media: z.enum(PORT_MEDIA).nullable().optional(),
   poe: z.boolean().default(false),
+  // Null with `poe` = not recorded (#583); optional for an offline copy.
+  poe_standard: z.enum(POE_STANDARDS).nullable().optional(),
   role: z.enum(PORT_ROLES).default("access"),
   // Link-aggregation membership — null = not in a bond.
   bond_id: z.string().uuid().nullable().optional(),
@@ -1151,6 +1167,11 @@ export const PortPeerSchema = z.object({
   port_printed_number: z.number().int().nullable().optional(),
   port_media: z.string().nullable().optional(),
   port_unnumbered_index: z.number().int().nullable().optional(),
+  // The PoE the far port supplies, and what the far device needs over this
+  // cable (#583); optional for an offline copy.
+  port_poe: z.boolean().nullable().optional(),
+  port_poe_standard: z.enum(POE_STANDARDS).nullable().optional(),
+  poe_needed: PoeNeedSchema.nullable().optional(),
   host_id: z.string().uuid().nullable(),
   hostname: z.string().nullable(),
   host_kind: z.enum(HOST_KINDS).nullable(),
@@ -1190,6 +1211,10 @@ export type Uplink = z.infer<typeof UplinkSchema>;
 // A superset of AppliancePort, so a row goes straight to the port modals.
 export const OverviewPortSchema = AppliancePortSchema.extend({
   peer: PortPeerSchema.nullable(),
+  // This port powering the far device; the far port powering this access
+  // point over its uplink (#583). Null = no PoE device there.
+  poe_out: PoeStateSchema.nullable().optional(),
+  poe_in: PoeStateSchema.nullable().optional(),
   uplink: UplinkSchema.nullable().optional(),
 });
 export type OverviewPort = z.infer<typeof OverviewPortSchema>;
@@ -1208,6 +1233,8 @@ export const ApplianceOverviewSchema = z.object({
     .nullable(),
   // False = unmanaged (#529): no management address expected. `catch`: older backend.
   managed: z.boolean().catch(true),
+  // What an access point needs over its uplink (#583).
+  poe_needed: PoeNeedSchema.nullable().optional(),
   external_source: z.string().nullable(),
   external_id: z.string().nullable(),
   panel_layout: PanelLayoutSchema.nullable(),
@@ -1277,6 +1304,7 @@ export const NetworkApplianceSchema = z.object({
   management_mac: z.string().nullable().optional(),
   management_network_id: z.string().uuid().nullable().optional(),
   managed: z.boolean().catch(true),
+  poe_needed: PoeNeedSchema.nullable().optional(),
   site_id: z.string().uuid(),
   user_id: z.string().uuid().nullable().optional(),
   tenant_id: tenantIdField,
@@ -1296,6 +1324,7 @@ const AppliancePortDefaultsSchema = z.object({
   speed: z.enum(PORT_SPEEDS).optional().nullable(),
   media: z.enum(PORT_MEDIA).optional().nullable(),
   poe: z.boolean().optional().nullable(),
+  poe_standard: z.enum(POE_STANDARDS).optional().nullable(),
 });
 
 export const ApplianceCreateSchema = z.object({
@@ -1312,6 +1341,7 @@ export const ApplianceCreateSchema = z.object({
     .nullable(),
   management_network_id: z.string().uuid().optional().nullable(),
   managed: z.boolean().optional(),
+  poe_needed: PoeNeedSchema.optional().nullable(),
   site_id: z.string().uuid({ error: () => i18n.t("validation:siteRequired") }),
   wifi_ids: z.array(z.string().uuid()).default([]),
   port_count: z.number().int().min(1).max(1024).optional().nullable(),
@@ -1330,6 +1360,7 @@ export const ApplianceUpdateSchema = z.object({
     .nullable(),
   management_network_id: z.string().uuid().optional().nullable(),
   managed: z.boolean().optional(),
+  poe_needed: PoeNeedSchema.optional().nullable(),
   wifi_ids: z.array(z.string().uuid()).optional(),
   panel_layout: PanelLayoutSchema.optional().nullable(),
 });
@@ -1456,6 +1487,9 @@ export const CabledToSchema = z.object({
   port_printed_number: z.number().int().nullable().optional(),
   port_media: z.string().nullable().optional(),
   port_unnumbered_index: z.number().int().nullable().optional(),
+  // The PoE the port supplies (#583); optional for an offline copy.
+  port_poe: z.boolean().nullable().optional(),
+  port_poe_standard: z.enum(POE_STANDARDS).nullable().optional(),
   host_id: z.string().uuid().nullable(),
   hostname: z.string().nullable(),
   interface_id: z.string().uuid().nullable(),
@@ -1489,6 +1523,9 @@ export const HostOverviewInterfaceSchema = z.object({
   mac: z.string().nullable(),
   addressing: AddressingSchema,
   tagged: z.boolean(),
+  // What it needs, and how its port powers it (#583).
+  poe_needed: PoeNeedSchema.nullable().optional(),
+  poe_in: PoeStateSchema.nullable().optional(),
   network: HostOverviewNetworkSchema.nullable(),
   bond_id: z.string().uuid().nullable(),
   represents_bond_id: z.string().uuid().nullable(),

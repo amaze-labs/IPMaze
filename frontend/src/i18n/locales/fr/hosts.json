@@ -468,7 +468,8 @@
     "assignedByDhcp": "Attribuée par DHCP",
     "macAria": "Adresse MAC",
     "taggedHint": "Le trafic arrive avec un tag VLAN (802.1Q). Laisse désactivé pour du trafic non tagué / access.",
-    "create": "Créer l'interface"
+    "create": "Créer l'interface",
+    "poeHint": "Alimenté par le câble de cette interface quand le port à l'autre bout fournit du PoE."
   },
   "hostForm": {
     "inline": {

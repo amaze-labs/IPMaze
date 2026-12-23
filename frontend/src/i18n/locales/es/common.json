@@ -159,5 +159,24 @@
       "failover": "Respaldo",
       "balanced": "Balanceada"
     }
+  },
+  "poe": {
+    "none": "Ninguno",
+    "noPoe": "Sin PoE",
+    "passive": "Pasivo",
+    "passiveName": "PoE pasivo",
+    "unknown": "Sí, estándar sin registrar",
+    "power": "Alimentación",
+    "needed": "PoE que necesita",
+    "optional": "(opcional)",
+    "needs": "necesita {{need}}",
+    "poweredByPort": "Alimentado por este puerto",
+    "poweredByCable": "Alimentado por este cable",
+    "poweredBy": "Alimentado por PoE desde <b>{{name}}</b>.",
+    "shortHere": "Necesita {{need}}: este puerto solo da {{have}}.",
+    "shortThere": "Necesita {{need}}: el puerto al que está cableado solo da {{have}}.",
+    "noneHere": "Funciona con PoE, pero este puerto no lo suministra.",
+    "noneThere": "Funciona con PoE, pero el puerto al que está cableado no lo suministra.",
+    "uncabled": "Necesita {{need}}, sin cable a ningún puerto."
   }
 }

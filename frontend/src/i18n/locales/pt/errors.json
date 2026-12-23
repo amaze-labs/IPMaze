@@ -431,5 +431,11 @@
   "panel_printed_place_twice": "O lugar {{number}} aparece duas vezes em printed_numbers",
   "panel_port_numbers_collide": "Duas portas ficariam no número {{number}}",
   "panel_port_move_outside_layout": "A porta {{number}} não está em nenhum bloco do layout",
-  "panel_hole_port_connected": "A porta {{number}} está conectada (um cabo, um bond ou um uplink): desconecte-a antes de removê-la"
+  "panel_hole_port_connected": "A porta {{number}} está conectada (um cabo, um bond ou um uplink): desconecte-a antes de removê-la",
+  "port_poe_standard_invalid": "poe_standard deve ser {{allowed}}",
+  "port_poe_standard_off": "Uma porta com padrão PoE fornece PoE: poe não pode ser false",
+  "poe_needed_invalid": "poe_needed deve ser {{allowed}}",
+  "poe_needed_ap_only": "Só um access point registra o PoE necessário",
+  "host_takes_poe": "{{hostname}} tem uma interface que usa PoE: remova isso antes de tornar o host virtual",
+  "interface_poe_not_physical": "Só a porta de rede de um host físico usa PoE"
 }

@@ -148,5 +148,24 @@
       "failover": "Failover",
       "balanced": "Load-balanced"
     }
+  },
+  "poe": {
+    "none": "None",
+    "noPoe": "No PoE",
+    "passive": "Passive",
+    "passiveName": "passive PoE",
+    "unknown": "Yes, standard not recorded",
+    "power": "Power",
+    "needed": "PoE it needs",
+    "optional": "(optional)",
+    "needs": "needs {{need}}",
+    "poweredByPort": "Powered by this port",
+    "poweredByCable": "Powered by this cable",
+    "poweredBy": "Powered over PoE by <b>{{name}}</b>.",
+    "shortHere": "Needs {{need}}: this port only gives {{have}}.",
+    "shortThere": "Needs {{need}}: the port it is cabled to only gives {{have}}.",
+    "noneHere": "Takes PoE, but this port supplies none.",
+    "noneThere": "Takes PoE, but the port it is cabled to supplies none.",
+    "uncabled": "Needs {{need}}, not cabled to a port."
   }
 }
