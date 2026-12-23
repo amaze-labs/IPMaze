@@ -1,8 +1,9 @@
 # The API contract run (#419): Schemathesis against a throwaway instance
 # filled with docs/demo-workspace.json, authenticated as its owner with a
 # read-write `ipmz_` token. Started by .github/api-contract/run.sh.
+# No `max-time`: the run repeats with new seeds until the time is up, so how
+# much is tested depended on the runner's speed (#596).
 seed = 1
-max-time = 300
 workers = 4
 continue-on-failure = true
 

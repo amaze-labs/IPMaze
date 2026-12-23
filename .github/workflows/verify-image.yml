@@ -5,17 +5,8 @@ name: Verify the IPMaze image
 # .dockerignore leaves out, a missing runtime dependency or a broken CMD only
 # showed on whoever pulled `latest`.
 on:
-  pull_request:
-    paths:
-      - "backend/**"
-      - "frontend/**"
-      - "Dockerfile"
-      - ".dockerignore"
-      - "LICENSE"
-      - "THIRD-PARTY-NOTICES.md"
-      - ".github/scripts/smoke-test-image.sh"
-      - ".github/workflows/verify-image.yml"
-  # On main, release.yml calls this before it builds anything (#450).
+  # Called by pull-request.yml and, on main, by release.yml before it builds
+  # anything (#450): both read what starts it from .github/what-to-check.json.
   workflow_call: {}
   workflow_dispatch: {}
 
@@ -32,8 +23,17 @@ env:
 
 jobs:
   image:
-    name: Image builds and starts
-    runs-on: ubuntu-latest
+    name: Image builds and starts (${{ matrix.arch }})
+    strategy:
+      # Every published architecture, each on a runner of its own (#596).
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     env:
       TAG: ipmaze:ci
     steps:
@@ -47,7 +47,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          platforms: linux/amd64
+          platforms: linux/${{ matrix.arch }}
           push: false
           load: true
           tags: ${{ env.TAG }}

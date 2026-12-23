@@ -26,7 +26,7 @@ grep -q "SECRET_KEY environment variable is not set" <<<"$output" || fail "the r
 
 wait_healthy() {
   for _ in $(seq 60); do
-    get /health 2>/dev/null | grep -q '"db":true' && return 0
+    grep -q '"db":true' <<<"$(get /health 2>/dev/null)" && return 0
     [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ] || fail "the container stopped"
     sleep 1
   done
@@ -45,7 +45,10 @@ grep -q '<div id="root"' <<<"$page" || fail "/ is not the web interface"
 script=$(grep -oE '/assets/[^"]+\.js' <<<"$page" | head -n1)
 [ -n "$script" ] || fail "the page names no script"
 get "$script" >/dev/null || fail "$script is not served"
-get /openapi.json | grep -q '"/api/hosts"' || fail "/openapi.json does not describe the API"
+# Not `get … | grep -q`: grep leaves at the first match, curl then fails on the
+# closed pipe, and with pipefail the check fails at random (#596).
+spec=$(get /openapi.json) || fail "/openapi.json is not served"
+grep -q '"/api/hosts"' <<<"$spec" || fail "/openapi.json does not describe the API"
 
 echo "4. It carries its licences"
 for f in LICENSE THIRD-PARTY-NOTICES.md; do

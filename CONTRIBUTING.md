@@ -70,7 +70,9 @@ The design rules and the reasons behind them are in [`CLAUDE.md`](CLAUDE.md)
 
 ## Commits and pull requests
 
-Changes reach `main` through a pull request, not a direct push.
+Changes reach `main` through a pull request, not a direct push. The checks a
+release needs run on it, for the parts it touches; it can be merged once
+*Ready to merge* is green.
 
 Commit messages and pull request titles follow
 [Conventional Commits](https://www.conventionalcommits.org/): `fix: …`,

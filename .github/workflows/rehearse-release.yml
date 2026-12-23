@@ -1,0 +1,112 @@
+name: Rehearse the release
+
+# The parts of release.yml that no other check runs, tried on a pull request
+# that touches the workflows (#596): the scripts, then a build pushed by
+# digest for both architectures, the manifest list and a retag, with the same
+# action and script as the release, against a registry that lives as long as
+# the job. Publishes nothing. What only the real release can do: push to GHCR
+# and push the git tag.
+on:
+  # From pull-request.yml.
+  workflow_call: {}
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  # From the release's actionlint_<version>_checksums.txt.
+  ACTIONLINT_VERSION: "1.7.12"
+  ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+
+jobs:
+  rehearse:
+    name: Scripts, build, publish and retag
+    runs-on: ubuntu-latest
+    services:
+      registry:
+        image: registry:3
+        ports:
+          - 5000:5000
+    env:
+      IMAGE: localhost:5000/ipmaze-rehearsal
+      CONTEXT: ${{ github.workspace }}/.rehearsal
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the workflow files
+        run: |
+          set -eu
+          tarball="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          cd "$RUNNER_TEMP"
+          curl -fsSLo "$tarball" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${tarball}"
+          echo "${ACTIONLINT_SHA256}  ${tarball}" | sha256sum -c -
+          tar xzf "$tarball" actionlint
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/actionlint" -color
+
+      - name: Check the scripts
+        run: |
+          sh .github/scripts/next-version.test.sh
+          .github/scripts/what-changed.test.sh
+
+      # The images themselves are built and started, on both architectures, by
+      # the verify-* workflows. Here one file is enough, and with no RUN the
+      # arm64 one needs no emulation.
+      - name: Write a small image
+        run: |
+          mkdir -p "$CONTEXT"
+          echo rehearsal > "$CONTEXT/file"
+          # shellcheck disable=SC2016 # $APP_VERSION is Docker's
+          printf 'FROM scratch\nARG APP_VERSION\nENV APP_VERSION=$APP_VERSION\nCOPY file /file\n' > "$CONTEXT/Dockerfile"
+
+      - name: Build for amd64
+        uses: ./.github/actions/build-by-digest
+        with:
+          image: ${{ env.IMAGE }}
+          context: ${{ env.CONTEXT }}
+          platform: linux/amd64
+          version: 0.0.1
+          driver-opts: network=host
+
+      - name: Build for arm64
+        uses: ./.github/actions/build-by-digest
+        with:
+          image: ${{ env.IMAGE }}
+          context: ${{ env.CONTEXT }}
+          platform: linux/arm64
+          version: 0.0.1
+          driver-opts: network=host
+
+      - name: Publish 0.0.1, rebuilt
+        env:
+          VERSION: 0.0.1
+          PREV: ""
+          REBUILT: "true"
+        run: .github/scripts/publish-image.sh
+
+      - name: Publish 0.0.2, unchanged
+        env:
+          VERSION: 0.0.2
+          PREV: 0.0.1
+          REBUILT: "false"
+        run: .github/scripts/publish-image.sh
+
+      - name: Check what was published
+        run: |
+          set -euo pipefail
+          raw() { docker buildx imagetools inspect --raw "$IMAGE:$1"; }
+          for tag in 0.0.1 0.0.2 latest; do
+            manifest=$(raw "$tag")
+            platforms=$(jq -c '[.manifests[].platform | "\(.os)/\(.architecture)"] | sort' <<<"$manifest")
+            source=$(jq -r '.annotations["org.opencontainers.image.source"]' <<<"$manifest")
+            echo "$tag: $platforms $source"
+            [ "$platforms" = '["linux/amd64","linux/arm64"]' ] \
+              || { echo "::error::$tag should hold exactly amd64 and arm64"; exit 1; }
+            [ "$source" = "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" ] \
+              || { echo "::error::$tag does not name its repository"; exit 1; }
+          done
+          [ "$(raw latest)" = "$(raw 0.0.2)" ] || { echo "::error::latest is not 0.0.2"; exit 1; }

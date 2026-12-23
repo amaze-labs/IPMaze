@@ -1,0 +1,126 @@
+name: Pull request
+
+# Everything a release checks, on the pull request (#596). It always starts,
+# works out what the change touches and calls the verify-* it needs; its last
+# job, "Ready to merge", is the ONE check `main` requires. The verify-* can't
+# be required themselves: one that doesn't start because its paths are
+# untouched would block the pull request for ever.
+on:
+  pull_request: {}
+
+concurrency:
+  group: pull-request-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    outputs:
+      verify: ${{ steps.changed.outputs.verify }}
+      rehearse: ${{ steps.changed.outputs.rehearse }}
+    steps:
+      # The merge of the pull request into `main`: its first parent is `main`.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: What to check
+        id: changed
+        run: |
+          set -euo pipefail
+          base=$(git rev-parse HEAD^1)
+          rehearse=false
+          git diff --quiet "$base" HEAD -- .github/workflows .github/actions .github/scripts .github/what-to-check.json \
+            || rehearse=true
+          # A change to what decides the checks runs them all.
+          git diff --quiet "$base" HEAD -- .github/workflows/pull-request.yml .github/scripts/what-changed.sh .github/what-to-check.json \
+            || base=""
+          .github/scripts/what-changed.sh "$base" > "$RUNNER_TEMP/changed"
+          {
+            grep '^verify=' "$RUNNER_TEMP/changed"
+            echo "rehearse=$rehearse"
+          } | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
+  secrets:
+    name: Secrets
+    uses: ./.github/workflows/verify-secrets.yml
+
+  backend:
+    name: Backend
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.verify || '[]'), 'backend')
+    uses: ./.github/workflows/verify-backend.yml
+
+  frontend:
+    name: Frontend
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.verify || '[]'), 'frontend')
+    uses: ./.github/workflows/verify-frontend.yml
+
+  image:
+    name: Image
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.verify || '[]'), 'image')
+    uses: ./.github/workflows/verify-image.yml
+
+  speedtest:
+    name: Speedtest
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.verify || '[]'), 'speedtest')
+    uses: ./.github/workflows/verify-speedtest.yml
+
+  position:
+    name: Position
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.verify || '[]'), 'position')
+    uses: ./.github/workflows/verify-position.yml
+
+  mazedns:
+    name: MazeDNS
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.verify || '[]'), 'mazedns')
+    uses: ./.github/workflows/verify-mazedns.yml
+
+  rehearsal:
+    name: Release rehearsal
+    needs: changes
+    if: needs.changes.outputs.rehearse == 'true'
+    uses: ./.github/workflows/rehearse-release.yml
+
+  ready:
+    name: Ready to merge
+    needs: [changes, secrets, backend, frontend, image, speedtest, position, mazedns, rehearsal]
+    # always(), not !cancelled(): GitHub counts a skipped required check as
+    # passed, so a cancelled run would open the way to `main`.
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      # A job may be skipped only when nothing it checks was touched.
+      - name: Every check this change needs has passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          bad=$(jq -r '
+            ((.changes.outputs.verify // "") | if . == "" then [] else fromjson end) as $verify
+            | (["changes", "secrets"] + $verify
+               + (if .changes.outputs.rehearse == "true" then ["rehearsal"] else [] end)) as $needed
+            | ($needed - keys | map("\(.): no such job")) as $missing
+            | [to_entries[]
+               | select(.value.result != "success")
+               | select(.value.result != "skipped" or (.key as $k | $needed | index($k)))
+               | "\(.key): \(.value.result)"] + $missing
+            | join(", ")' <<<"$NEEDS")
+          if [ -n "$bad" ]; then
+            echo "::error::not ready to merge — $bad"
+            exit 1
+          fi
+          echo "Every check this change needs has passed."

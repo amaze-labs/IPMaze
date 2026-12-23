@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # The API contract run (#419), the same locally and in CI:
 #   .github/api-contract/run.sh [extra schemathesis args]
+# By default the phases that send the same requests every time, Examples and
+# Coverage: this run blocks a pull request and a release, so it must not
+# depend on luck (#596). Fuzzing, which does, is the nightly run's
+# (fuzz-api.yml):
+#   .github/api-contract/run.sh --phases fuzzing,stateful --max-time 300 --seed 7
 # Starts the API on a temporary SQLite (registration on just long enough to
 # create the run's account), restarts it with registration off, and runs
 # Schemathesis with .github/api-contract/schemathesis.toml. Needs uv.
@@ -70,4 +75,4 @@ start false
 
 IPMAZE_TOKEN="$token" uvx --from "schemathesis==${schemathesis}" schemathesis \
   --config-file "$here/schemathesis.toml" \
-  run "$base/openapi.json" "$@"
+  run "$base/openapi.json" --phases examples,coverage "$@"

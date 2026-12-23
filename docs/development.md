@@ -144,16 +144,26 @@ app's npm ones, as locked.
 
 Other workflows:
 
-- **`verify-*`** run on every pull request that touches their part, and
-  on `main` as the first step of the release, which stops when one fails:
-  backend tests, migration check, lock check and dependency audit (also
-  weekly), an API contract run (Schemathesis fuzzing the API against its
-  own `/openapi.json`; locally `.github/api-contract/run.sh`), a secret scan of the whole history (`verify-secrets`, on every
-  change: a finding that is not a secret goes in `.gitleaksignore` by its
-  fingerprint), frontend typecheck and build, the
+- **`pull-request.yml`** runs on every pull request everything the release
+  would check for the parts it touches, and ends in one check, *Ready to
+  merge*. Which path starts what is in `.github/what-to-check.json`, which
+  the release reads too.
+- **`verify-*`** are those checks. The release runs them again as its first
+  step and stops when one fails: two pull requests can each be green and still
+  break together. They are the backend tests, migration check, lock check and
+  dependency audit (also weekly), an API contract run (Schemathesis checking
+  the API against its own `/openapi.json`, with the same requests every time;
+  locally `.github/api-contract/run.sh`), a secret scan of the whole history
+  (`verify-secrets`, on every change: a finding that is not a secret goes in
+  `.gitleaksignore` by its fingerprint), frontend typecheck and build, the
   app's image built and started (`verify-image`; locally
   `.github/scripts/smoke-test-image.sh`), each integration's tests plus an
   image build and a start-up smoke test. They publish nothing.
+- **`rehearse-release.yml`** runs on a pull request that changes the
+  workflows: it lints them and tries the release's build, publish and retag
+  steps on a registry that lives as long as the job.
+- **`fuzz-api.yml`** sends random requests to the API every night. It blocks
+  nothing; when it finds something it opens an issue.
 - **`build-*`** are started by hand (*Actions → Run workflow*) and publish a
   test image tagged `dev` from any branch.
 

@@ -145,6 +145,7 @@ jobs:
           echo "Assembling ${#digests[@]} platform digest(s)."
           refs=$(printf '${{ env.IMAGE_NAME }}@sha256:%s ' "${digests[@]}")
           for attempt in 1 2 3 4 5; do
+            # shellcheck disable=SC2086 # refs is a space-separated list
             if docker buildx imagetools create \
                  -t ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }} $refs; then
               echo "Published ${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }} on attempt $attempt."

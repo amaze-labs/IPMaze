@@ -7,13 +7,8 @@ name: Verify speedtest agent
 # operator accepts Ookla's terms), so a version bump's checksum is checked by
 # running the agent with Ookla, not here.
 on:
-  pull_request:
-    paths:
-      - "integrations/speedtest/**"
-      - ".github/workflows/verify-speedtest.yml"
-  # On main, release.yml calls this before it builds anything (#450): a
-  # push no longer starts it on its own, so the tests run once and gate
-  # the release.
+  # Called by pull-request.yml and, on main, by release.yml before it builds
+  # anything (#450): both read what starts it from .github/what-to-check.json.
   workflow_call: {}
   workflow_dispatch: {}
 
@@ -30,8 +25,17 @@ env:
 
 jobs:
   verify:
-    name: Vet and build
-    runs-on: ubuntu-latest
+    name: Vet and build (${{ matrix.arch }})
+    strategy:
+      # Every published architecture, each on a runner of its own (#596).
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,7 +61,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./integrations/speedtest
-          platforms: linux/amd64
+          platforms: linux/${{ matrix.arch }}
           push: false
           load: true
           tags: ipmaze-speedtest:ci

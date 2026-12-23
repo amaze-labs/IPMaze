@@ -1,0 +1,60 @@
+name: Build an image and push it by digest
+description: >-
+  One image for one architecture, pushed without a tag; its digest is left as
+  a file name in $RUNNER_TEMP/digests for .github/scripts/publish-image.sh.
+  Used by release.yml and by its rehearsal on a pull request
+  (rehearse-release.yml), so what is rehearsed is what runs (#596).
+
+inputs:
+  image:
+    description: Full image name, without a tag
+    required: true
+  context:
+    description: Build context
+    required: true
+  platform:
+    description: linux/amd64 or linux/arm64
+    required: true
+  version:
+    description: The version being released
+    required: true
+  driver-opts:
+    description: Buildx driver options (the rehearsal reaches a registry on the runner)
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      with:
+        driver-opts: ${{ inputs.driver-opts }}
+
+    - name: Build and push by digest
+      id: build
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: ${{ inputs.context }}
+        platforms: ${{ inputs.platform }}
+        outputs: type=image,name=${{ inputs.image }},push-by-digest=true,name-canonical=true,push=true
+        build-args: |
+          APP_VERSION=${{ inputs.version }}
+        # `source` connects the GHCR package to this repository (#282): its
+        # page shows the README, and visibility / access follow the repo.
+        labels: |
+          org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          org.opencontainers.image.licenses=AGPL-3.0-or-later
+          org.opencontainers.image.version=${{ inputs.version }}
+          org.opencontainers.image.revision=${{ github.sha }}
+        # Attestations would show up as extra `unknown/unknown` entries in
+        # the manifest list; nothing here consumes them.
+        provenance: false
+        sbom: false
+
+    - name: Export digest
+      shell: bash
+      env:
+        DIGEST: ${{ steps.build.outputs.digest }}
+      run: |
+        mkdir -p "$RUNNER_TEMP/digests"
+        touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
