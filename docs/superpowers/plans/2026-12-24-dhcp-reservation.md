@@ -35,12 +35,12 @@
 
 **Produces:** the value `"reserved"` in `ALLOWED_INTERFACE_ADDRESSING`, and the four error codes.
 
-- [ ] Tests: create with network and ip is 201 and reads back; without a network, without an ip: 422 with the code; the gateway, an address outside the subnet: 422; an address already used, by either side: 409; two reserved interfaces on two addresses coexist; inside the pool, outside it, no pool: 201; it consumes an `IpReservation`.
-- [ ] Tests: `PUT {"ip": other}` keeps `reserved`; `PUT {"ip": null}` is 422 `reserved_requires_ip`; a rename keeps it; `reserved` → `dhcp` with `ip: null` and `static` → `reserved` with no `ip` sent are 200.
-- [ ] Tests: export and import round trip; import of a reserved row without network or ip is 422; a legacy overlay network with a reserved interface doesn't become a mesh, as with `dhcp`.
-- [ ] Tests: a bond whose device is `reserved` keeps it when renamed and when its address changes; taking the address away gives `none`.
-- [ ] Run them: they fail. Implement. Run `uv run python -m api_errors export`, translate the four codes. Run them: they pass.
-- [ ] Commit `feat: record an interface on a DHCP reservation, with its address`.
+- [x] Tests: create with network and ip is 201 and reads back; without a network, without an ip: 422 with the code; the gateway, an address outside the subnet: 422; an address already used, by either side: 409; two reserved interfaces on two addresses coexist; inside the pool, outside it, no pool: 201; it consumes an `IpReservation`.
+- [x] Tests: `PUT {"ip": other}` keeps `reserved`; `PUT {"ip": null}` is 422 `reserved_requires_ip`; a rename keeps it; `reserved` → `dhcp` with `ip: null` and `static` → `reserved` with no `ip` sent are 200.
+- [x] Tests: export and import round trip; import of a reserved row without network or ip is 422; a legacy overlay network with a reserved interface doesn't become a mesh, as with `dhcp`.
+- [x] Tests: a bond whose device is `reserved` keeps it when renamed and when its address changes; taking the address away gives `none`.
+- [x] Run them: they fail. Implement. Run `uv run python -m api_errors export`, translate the four codes. Run them: they pass.
+- [x] Commit `feat: record an interface on a DHCP reservation, with its address`.
 
 ### Task 2: The network read models
 
@@ -48,39 +48,39 @@
 
 **Produces:** `NetworkUsage.dhcp_reserved: int` (a part of `hosts`), `AddressRow.addressing: Optional[str]` (host rows only).
 
-- [ ] Tests: one static, one reserved in the pool, one reserved outside, one `dhcp`: `hosts == 3`, `dhcp_reserved == 2`, `dhcp_clients == 1`, and the sum of the spec; the addresses carry `static` / `reserved`, null on the gateway and on a VIP.
-- [ ] Fail, implement, pass. Commit `feat: tell DHCP reservations apart on a network's usage and addresses`.
+- [x] Tests: one static, one reserved in the pool, one reserved outside, one `dhcp`: `hosts == 3`, `dhcp_reserved == 2`, `dhcp_clients == 1`, and the sum of the spec; the addresses carry `static` / `reserved`, null on the gateway and on a VIP.
+- [x] Fail, implement, pass. Commit `feat: tell DHCP reservations apart on a network's usage and addresses`.
 
 ### Task 3: Who publishes an address
 
 **Files:** `backend/routers/inventory.py`, `backend/tests/test_inventory.py`, `integrations/mazedns/{mazedns_sync/mapping.py,tests/test_mapping.py,README.md}`, `integrations/CLAUDE.md`, `frontend/CLAUDE.md`, `docs/api.md`.
 
-- [ ] Tests, both sides: a host with `dhcp` first and `reserved` second is published by the reserved address; the order between `static` and `reserved` is the host's own.
-- [ ] Fail, implement (`addressing in ("static", "reserved")`), pass. Update the texts that say "first static address". Commit `feat: publish DHCP reservations in the inventories and MazeDNS`.
+- [x] Tests, both sides: a host with `dhcp` first and `reserved` second is published by the reserved address; the order between `static` and `reserved` is the host's own.
+- [x] Fail, implement (`addressing in ("static", "reserved")`), pass. Update the texts that say "first static address". Commit `feat: publish DHCP reservations in the inventories and MazeDNS`.
 
 ### Task 4: The forms
 
-**Files:** `frontend/src/api/schemas.ts`, `components/interfaces/{InterfaceFormModal,LeaseHint}.tsx`, `components/hosts/HostFormModal.tsx`, `components/networks/IpHint.tsx`, i18n `hosts`, `validation`.
+**Files:** `frontend/src/api/schemas.ts`, `components/interfaces/InterfaceFormModal.tsx`, `components/hosts/HostFormModal.tsx`, `components/networks/IpHint.tsx`, i18n `hosts`, `validation`.
 
-**Produces:** `AddressingSchema` with `"reserved"`; `hasOwnIp(a: Addressing): boolean` in `schemas.ts` (`static` or `reserved`); `IpHintSelf.reserved?: boolean`; keys `ifaceForm.lease.{label,dynamic.label,dynamic.hint,reserved.label,reserved.hint}`, `ifaceForm.reservedNeedsIp`, `hostForm.reservedNeedsIp`.
+**Produces:** `AddressingSchema` with `"reserved"`; `hasOwnIp(a: Addressing): boolean` in `schemas.ts` (`static` or `reserved`); `IpHintSelf.reserved?: boolean`; keys `ifaceForm.lease.{label,dhcp.label,dhcp.hint,reserved.label,reserved.hint}`, `ifaceForm.reservedNeedsIp`, `hostForm.reservedNeedsIp`.
 
-- [ ] Mode shows Static / DHCP / No address, DHCP active for both `dhcp` and `reserved`; Lease under it. The IP is required and editable for Reserved, never filled in with the next free one; the last address typed on this network comes back.
-- [ ] A new host's row with a missing address stops the save before any request.
-- [ ] `IpHint` never mentions the pool for a reserved address.
-- [ ] `npm run typecheck`. Commit `feat: choose a dynamic or reserved DHCP lease in the interface forms`.
+- [x] Mode shows Static / DHCP / No address, DHCP active for both `dhcp` and `reserved`; Lease under it. The IP is required and editable for Reserved, never filled in with the next free one; the last address typed on this network comes back.
+- [x] A new host's row with a missing address stops the save before any request.
+- [x] `IpHint` never mentions the pool for a reserved address.
+- [x] `npm run typecheck`. Commit `feat: choose a dynamic or reserved DHCP lease in the interface forms`.
 
 ### Task 5: The network and host pages
 
 **Files:** `components/networks/split/{AddressTable,AddressMap,UtilizationCard}.tsx`, `components/hosts/parts/HostInterfaceCells.tsx`, `styles`, i18n `networks`, `hosts`.
 
-- [ ] A `reserved-split` fill: the host-green triangle over the cell's own pool or free colour, both themes. Legend, readout, "+ DHCP" chip, usage segment, Addressing column, table note, as in the spec.
-- [ ] `npm run typecheck && npm run build`. Commit `feat: show DHCP reservations on the network and host pages`.
+- [x] `RESERVED_SPLIT` (`lib/interfaces.ts`): the host-green triangle over the cell's own pool or free colour, both themes. Legend, readout, "+ DHCP" chip, usage segment, Addressing column, table note, as in the spec.
+- [x] `npm run typecheck && npm run build`. Commit `feat: show DHCP reservations on the network and host pages`.
 
 ### Task 6: Demo, documents, checks
 
 **Files:** `docs/demo-workspace.json`, `backend/{llms.txt,openapi_examples.py}`, `CLAUDE.md`, `docs/images/` if one shows it.
 
-- [ ] Two demo reservations, one in the pool and one outside, made through the app as rule 5 says; `test_demo_workspace.py` passes.
-- [ ] The addressing rule in `CLAUDE.md` and `llms.txt`.
-- [ ] Whole backend suite, MazeDNS tests, typecheck, build; the pages in a browser, light and dark, desktop and phone.
-- [ ] A fresh review of the branch; fixes. Commit, push.
+- [x] Two demo reservations, one in the pool and one outside, made through the app as rule 5 says; `test_demo_workspace.py` passes.
+- [x] The addressing rule in `CLAUDE.md` and `llms.txt`.
+- [x] Whole backend suite, MazeDNS tests, typecheck, build; the pages in a browser, light and dark, desktop and phone.
+- [x] A fresh review of the branch; fixes. Commit, push.
