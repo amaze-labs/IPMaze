@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
+from db_lock import lock_row
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     ApplianceLink,
@@ -31,9 +32,11 @@ from models import (
     Host,
     Interface,
     NetworkAppliance,
+    Uplink,
 )
 from routers._iface_wifi import interface_cabled, interface_on_wifi
-from routers._ip_validation import hold_interface, validate_interface_placement
+from routers._ip_validation import hold_interface, hold_new_interface, validate_interface_placement
+from routers._public_addresses import take_own_ip
 from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
 from routers._wireless_uplink import over_air
 
@@ -128,6 +131,7 @@ def _ensure_device(
     if dev is None or (network_id, ip, addressing) != (dev.network_id, dev.ip, dev.addressing):
         validate_interface_placement(
             session, ctx, network_id, ip,
+            host=session.get(Host, bond.host_id),
             exclude_interface_id=dev.id if dev is not None else None,
             addressing=addressing,
         )
@@ -148,6 +152,8 @@ def _ensure_device(
         dev.ip = ip
         dev.addressing = addressing
     session.add(dev)
+    session.flush()
+    take_own_ip(session, dev)
     return dev
 
 
@@ -243,6 +249,8 @@ def _collect_members(
             raise api_error("bond_member_is_bond_device", member_id=mid)
         if getattr(m, "wifi_id", None) is not None:
             raise api_error("bond_member_on_wifi", member_id=mid)
+        if bond.host_id is not None and session.exec(select(Uplink.id).where(Uplink.interface_id == mid)).first():
+            raise api_error("bond_member_has_uplink", member_id=mid)
         objs.append(m)
     return objs
 
@@ -288,7 +296,12 @@ def create_bond(
     require_write(ctx)
     # Exactly-one parent is enforced by the model; here we check scope.
     if payload.appliance_id is not None:
-        scoped_get(session, NetworkAppliance, payload.appliance_id, ctx, "appliance_not_found")
+        # Held before the check: it may be on its way to virtual (#584).
+        appliance = scoped_get(session, NetworkAppliance, payload.appliance_id, ctx, "appliance_not_found")
+        lock_row(session, NetworkAppliance, payload.appliance_id, key_share=True)
+        session.expire(appliance)
+        if scoped_get(session, NetworkAppliance, payload.appliance_id, ctx, "appliance_not_found").virtual:
+            raise api_error("port_virtual")
     else:
         scoped_get(session, Host, payload.host_id, ctx, "host_not_found")
     _reject_ip_on_appliance_bond(payload, {"network_id": payload.network_id, "ip": payload.ip})
@@ -296,6 +309,7 @@ def create_bond(
     if payload.host_id is not None:
         validate_interface_placement(
             session, ctx, payload.network_id, payload.ip,
+            host=hold_new_interface(session, ctx, payload.host_id, payload.network_id),
             addressing="static" if payload.ip is not None else "none",
         )
 
@@ -364,7 +378,9 @@ def update_bond(
     _reject_ip_on_appliance_bond(bond, data)
     dev = _device(session, bond)
     if dev is not None:
-        dev = hold_interface(session, ctx, dev, data)
+        dev = hold_interface(session, ctx, dev, data, with_host=new_member_ids is not None)
+    elif bond.host_id is not None:
+        hold_new_interface(session, ctx, bond.host_id, data.get("network_id"))
 
     if "name" in data:
         bond.name = data["name"]

@@ -33,6 +33,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # The API's route_member_not_in_overlay, for a document (#460).
     "import_route_member_other_overlay": (422, "{label}: router member '{ref}' belongs to another overlay"),
     "import_port_ref_not_found": (422, "{label}: {field} '{ref}' does not match any port"),
+    "import_uplink_ref_not_found": (422, "{label}: {field} '{ref}' does not match any uplink"),
+    "import_vip_ref_not_found": (422, "{label}: {field} '{ref}' does not match any VIP"),
     "import_site_ref_not_found": (422, "{label}: {field} '{ref}' does not match any site"),
     "import_wifi_ref_not_found": (422, "{label}: {field} '{ref}' does not match any wifi"),
     # The interface's Wi-Fi connection (#204) says "Wi-Fi", the network's and AP's "wifi".
@@ -57,7 +59,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "import_duplicate_ip_vip": (422, "Duplicate IP '{ip}' in network '{network_ref}' (vip vs interface or other vip)"),
     "import_duplicate_ip_management": (
         422,
-        "Duplicate IP '{ip}' in network '{network_ref}' (appliance management IP)",
+        "Duplicate IP '{ip}' in network '{network_ref}' (an appliance's address)",
     ),
     # ---- routers/transfer.py: site VPNs ------------------------------------
     "import_vpn_same_site": (422, "{label}: site_a and site_b must differ"),
@@ -95,4 +97,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "import_wifi_ap_other_site": (422, "{label}: that access point is on another site than its network"),
     "import_uplink_port_not_wan": (422, "{label}: port_ref '{ref}' is not a WAN port"),
     "import_uplink_port_twice": (422, "{label}: port_ref '{ref}' already has an uplink"),
+    "import_uplink_place_ambiguous": (422, "{label}: exactly one of port_ref and interface_ref is required"),
+    "import_uplink_on_bond_member": (422, "{label}: interface_ref '{ref}' is in a bond — the line goes on the bond's own interface"),
+    "import_uplink_interface_twice": (422, "{label}: interface_ref '{ref}' already has an uplink"),
 }

@@ -43,6 +43,10 @@
       "title": "Équipements sans IP d'administration",
       "why": "Ni publiés, ni trouvables par adresse."
     },
+    "appliancePlacement": {
+      "title": "Équipements virtuels sans nœud",
+      "why": "Personne n'a enregistré où ils tournent. Un équipement avec des nœuds mais sans nœud actuel n'est pas une lacune."
+    },
     "wifiNoSite": {
       "title": "Wi-Fi qui n'atteint aucun site",
       "why": "Aucun réseau ne l'utilise et aucun AP ne le diffuse : il n'apparaît sur aucun site."

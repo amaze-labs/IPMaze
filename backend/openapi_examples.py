@@ -32,7 +32,7 @@ EXAMPLES: dict[str, tuple[str, dict, dict]] = {
         "description": "Rack in the basement: Proxmox cluster, NAS, Kubernetes.",
         "latitude": 52.0907, "longitude": 5.1214,
         "download_mbps": 1000.0, "upload_mbps": 500.0,
-        "public_subnet": "198.51.100.24/30", "color": "blue",
+        "color": "blue",
     }),
     "WifiCreate": ("wifis", {"_ref": "w_0"}, {
         "ssid": "home-wifi", "description": "Family devices",
@@ -77,8 +77,12 @@ EXAMPLES: dict[str, tuple[str, dict, dict]] = {
         "number": 1, "label": "WAN", "speed": "2.5G", "media": "RJ45", "poe": False, "role": "wan",
     }),
     "UplinkWrite": ("uplinks", {"port_ref": "port_0"}, {
-        "kind": "fiber", "role": "primary", "carrier": "Fibra Uno", "public_address": "198.51.100.25",
+        "kind": "fiber", "role": "primary", "carrier": "Fibra Uno",
         "download_mbps": 1000.0, "upload_mbps": 300.0,
+    }),
+    "PublicAddressCreate": ("public_addresses", {"address": "203.0.113.50"}, {
+        "address": "203.0.113.50",
+        "site_id": placeholder_id("site"), "interface_id": placeholder_id("interface"),
     }),
     "BondCreate": ("bonds", {"_ref": "b_0"}, {
         "name": "bond0", "mode": "lacp",

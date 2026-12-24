@@ -38,11 +38,6 @@
   "card": {
     "subscription": "subscribed {{down}}↓ / {{up}}↑",
     "linkTitle": "Latest speedtest vs subscribed, {{unit}}",
-    "public": {
-      "subscribed": "subscribed",
-      "reported": "reported",
-      "reportedAge": "reported · {{age}}"
-    },
     "space": {
       "noNetworks": "No networks",
       "title": "{{used}} used, {{free}} free of {{usable}} usable across {{networks}}",
@@ -103,8 +98,6 @@
     "downloadAria": "Download Mbps",
     "upload": "Upload (Mbps)",
     "uploadAria": "Upload Mbps",
-    "publicSubnet": "Public subnet (CIDR)",
-    "publicSubnetAria": "Public subnet",
     "saveChanges": "Save changes",
     "create": "Create site",
     "look": {
@@ -163,7 +156,10 @@
   },
   "header": {
     "latestAt": "Latest speedtest: {{date}}",
-    "latestAtStale": "Latest speedtest: {{date}} — older than 2 h, and an agent is expected here"
+    "latestAtStale": "Latest speedtest: {{date}} — older than 2 h, and an agent is expected here",
+    "detected": "detected",
+    "morePublic_one": "{{count}} more public address",
+    "morePublic_other": "{{count}} more public addresses"
   },
   "copyKinds": {
     "coordinates": "coordinates",
@@ -174,8 +170,6 @@
     "noSubscription": "no subscription recorded",
     "pctOf": "{{pct}}% of {{subscribed}}",
     "add": "add",
-    "subscribedSeen": "subscribed · {{ip}} seen",
-    "subscribedSeenAge": "subscribed · {{ip}} seen {{age}}",
     "subscription": "Subscription",
     "subscriptionSub": "subscribed down / up, {{unit}}",
     "measuredAgo": "measured {{age}}",
@@ -274,6 +268,7 @@
     "noAppliances": "No appliances at this site.",
     "mgmt": " · mgmt <ip>{{ip}}</ip>",
     "mgmtOn": " · mgmt <ip>{{ip}}</ip> on <net>{{subnet}}</net>",
+    "ipOn": " · <ip>{{ip}}</ip> on <net>{{subnet}}</net>",
     "noMgmt": " · no management IP"
   },
   "networks": {
@@ -323,7 +318,10 @@
     "delete": {
       "title": "Delete {{name}}?",
       "description": "Its networks, appliances and site-to-site VPNs go with it, and so does every interface on those networks. Hosts stay, without those addresses. This cannot be undone.",
-      "confirm": "Delete site"
+      "confirm": "Delete site",
+      "addresses_one": "{{count}} public address goes with it.",
+      "addresses_other": "{{count}} public addresses go with it.",
+      "holders": "In use on {{names}}."
     }
   },
   "mesh": {
@@ -395,8 +393,7 @@
     }
   },
   "uplinks": {
-    "title": "Internet lines",
-    "reported": "seen by the agent"
+    "sharedWith": "shared with {{hosts}}"
   },
   "cloud": {
     "chip": "Cloud",

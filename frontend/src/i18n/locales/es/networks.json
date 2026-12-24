@@ -21,7 +21,8 @@
     "vip": "VIP",
     "appliance": "Equipo",
     "reservation": "Reserva",
-    "member": "Miembro de la malla"
+    "member": "Miembro de la malla",
+    "publicAddress": "Dirección pública"
   },
   "page": {
     "loadError": "No se pudieron cargar las redes",
@@ -71,13 +72,15 @@
     "reservedAddress": "dirección reservada",
     "usedByHost": "usada por {{host}} · {{iface}}",
     "usedByVip": "usada por la VIP {{name}}",
-    "managementOf": "IP de gestión de {{name}}",
+    "usedByAppliance": "usada por {{name}}",
     "reservation": "reservada: {{note}} — guardar la usa",
-    "gatewayInterface": "la puerta de enlace — una interfaz no puede tomarla",
+    "gatewayInterface": "la puerta de enlace: solo puede tenerla un equipo o una VIP",
     "gateway": "la puerta de enlace",
     "inPool": "dentro del pool DHCP ({{start}} – {{end}}): el servidor DHCP puede concederla",
     "free": "libre",
-    "usedByMember": "usada por el miembro de la malla {{name}}"
+    "usedByMember": "usada por el miembro de la malla {{name}}",
+    "publicAddress": "registrada como dirección pública de este sitio: es para quien la tome",
+    "publicAddressMachine": "registrada como dirección pública de este sitio: solo puede tomarla una interfaz o una VIP"
   },
   "detail": {
     "select": "Selecciona una red",
@@ -160,7 +163,8 @@
       "free": "libre — nadie tiene esta dirección",
       "openHost": "Abrir host",
       "openVip": "Abrir VIP",
-      "openAppliances": "Abrir equipos"
+      "openAppliances": "Abrir equipos",
+      "openSite": "Abrir el sitio"
     }
   },
   "table": {

@@ -149,11 +149,6 @@ export type TenantTokenCreate = z.infer<typeof TenantTokenCreateSchema>;
 // `null` (or absent) means the row is in Personal scope.
 const tenantIdField = z.string().uuid().nullable().optional();
 
-// Re-used by both Site.public_subnet and Network.subnet. Loose regex —
-// the backend re-validates with `ipaddress` so the truth is server-side;
-// the regex here is just to catch obvious typos in the form.
-const publicSubnetRegex = /^\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}$/;
-
 // A site's colour (#247): a closed set, stored by the API (models.SITE_COLORS).
 export const SITE_COLORS = ["blue", "yellow", "red", "lime", "stone", "slate"] as const;
 export type SiteColor = (typeof SITE_COLORS)[number];
@@ -170,7 +165,8 @@ export const SiteSchema = z.object({
   icon_emoji: z.string().nullable().optional(),
   download_mbps: z.number().min(0).nullable().optional(),
   upload_mbps: z.number().min(0).nullable().optional(),
-  public_subnet: z.string().nullable().optional(),
+  // Every public address that comes in at the site (#610), its lines' included.
+  public_addresses: z.array(z.string()).default([]),
   // Opt-in alert (#190): true = an agent should report here, so a missing
   // or stale speedtest is a warning — see `speedtestAge`. `catch` keeps an
   // older backend (no flag in the payload) parsing, with the alert off.
@@ -242,13 +238,6 @@ export const SiteCreateSchema = z.object({
   icon_emoji: z.string().nullable().optional(),
   download_mbps: z.number().min(0, { error: () => i18n.t("validation:nonNegative") }).optional().nullable(),
   upload_mbps: z.number().min(0, { error: () => i18n.t("validation:nonNegative") }).optional().nullable(),
-  public_subnet: z
-    .union([
-      z.string().regex(publicSubnetRegex, { error: () => i18n.t("validation:publicCidr") }),
-      z.literal(""),
-    ])
-    .optional()
-    .nullable(),
   // Omitted = the API's default (false). Never null: the column is NOT NULL.
   speedtest_expected: z.boolean().optional(),
   // Omitted = the API's default (false). Never null.
@@ -612,6 +601,9 @@ export const NetworkAddressSchema = z.object({
   reservation_id: z.string().uuid().nullable(),
   // A `member` row's overlay member (#401); absent from older servers.
   member_id: z.string().uuid().nullable().optional(),
+  // The recorded public address with this value (#610). On a `reservation`
+  // row with no `reservation_id` it is the row itself: recorded, on nobody.
+  public_address_id: z.string().uuid().nullable().default(null),
   interface_id: z.string().uuid().nullable(),
   interface: z.string().nullable(),
   // A host row's: `reserved` = the DHCP server always gives it this address
@@ -822,6 +814,8 @@ export const InterfaceSchema = z.object({
   // (#363; empty = any AP broadcasting it).
   wifi_id: z.string().uuid().nullable().optional(),
   wifi_ap_ids: z.array(z.string().uuid()).optional(),
+  // The public addresses it has (#610), next to its own IP.
+  public_addresses: z.array(z.string()).default([]),
   user_id: z.string().uuid().nullable(),
   tenant_id: tenantIdField,
   created_at: z.string(),
@@ -854,6 +848,9 @@ const InterfaceWriteObject = z.object({
   wifi_id: z.string().uuid().optional().nullable(),
   // Replaces the APs it joins (#363), [] = any; omitted keeps them.
   wifi_ap_ids: z.array(z.string().uuid()).optional(),
+  // Replaces the public addresses it has (#610); omitted keeps them. One taken
+  // off stays recorded, on nobody.
+  public_addresses: z.array(z.string()).optional(),
 });
 
 // An IP only makes sense inside a network (mirrors the backend rule).
@@ -910,6 +907,8 @@ export const VipSchema = z.object({
   mac: z.string().nullable().optional(),
   network_id: z.string().uuid(),
   cluster_id: z.string().uuid().nullable().optional(),
+  // The public addresses it has (#610), next to its own IP.
+  public_addresses: z.array(z.string()).default([]),
   user_id: z.string().uuid().nullable(),
   tenant_id: tenantIdField,
   created_at: z.string(),
@@ -935,6 +934,8 @@ export const VipCreateSchema = z.object({
     .nullable(),
   network_id: z.string().uuid({ error: () => i18n.t("validation:networkRequired") }),
   cluster_id: z.string().uuid().optional().nullable(),
+  // As on an interface: replaces the set, omitted keeps it.
+  public_addresses: z.array(z.string()).optional(),
 });
 
 export const VipUpdateSchema = VipCreateSchema.partial();
@@ -1149,9 +1150,26 @@ export const AppliancePortSchema = z.object({
   poe: z.boolean().default(false),
   // Null with `poe` = not recorded (#583); optional for an offline copy.
   poe_standard: z.enum(POE_STANDARDS).nullable().optional(),
+  // The PoE the appliance takes through this port (#634), never with `poe`.
+  // An access point records its own on the appliance: a CRUD row has null
+  // there, the overview puts it on its uplink.
+  poe_needed: PoeNeedSchema.nullable().optional(),
   role: z.enum(PORT_ROLES).default("access"),
   // Link-aggregation membership — null = not in a bond.
   bond_id: z.string().uuid().nullable().optional(),
+  // A virtual appliance's port is one of its virtual NICs: its MAC and the
+  // bridges of its nodes it is attached to. Optional for an offline copy.
+  mac: z.string().nullable().optional(),
+  bridges: z
+    .array(
+      z.object({
+        interface_id: z.string().uuid(),
+        label: z.string(),
+        host_id: z.string().uuid(),
+        hostname: z.string(),
+      }),
+    )
+    .default([]),
   user_id: z.string().uuid().nullable().optional(),
   tenant_id: tenantIdField,
   created_at: z.string(),
@@ -1201,6 +1219,83 @@ export const PortPeerSchema = z.object({
 });
 export type PortPeer = z.infer<typeof PortPeerSchema>;
 
+// A public address (#610): one IP or subnet of a site, or of one of its
+// lines, and the interface or VIP that has it.
+export const PublicAddressSchema = z.object({
+  id: z.string().uuid(),
+  address: z.string(),
+  // Exactly one of the two: at the site, or on a line.
+  site_id: z.string().uuid().nullable(),
+  uplink_id: z.string().uuid().nullable(),
+  // At most one: none = nobody has it.
+  interface_id: z.string().uuid().nullable(),
+  vip_id: z.string().uuid().nullable(),
+  port_id: z.string().uuid().nullable().default(null),
+  description: z.string().nullable(),
+  derived_site_id: z.string().uuid().nullable(),
+});
+export type PublicAddress = z.infer<typeof PublicAddressSchema>;
+
+export interface PublicAddressCreate {
+  address: string;
+  site_id?: string | null;
+  uplink_id?: string | null;
+  interface_id?: string | null;
+  vip_id?: string | null;
+  port_id?: string | null;
+  description?: string | null;
+}
+/** Omitted keeps; a null holder = nobody; a site clears the line and the reverse. */
+export type PublicAddressUpdate = Partial<PublicAddressCreate>;
+
+// One row of the list the API composes (site, appliance and host overviews):
+// the recorded addresses, the site's public networks and what the agent sees,
+// once each, in the order they are drawn.
+export const PublicAddressRowSchema = z.object({
+  // Null = a registered network with a public subnet, not a record.
+  id: z.string().uuid().nullable(),
+  address: z.string(),
+  // 0 = top; n + 1 = inside the previous row of depth n.
+  depth: z.number().int(),
+  // The line it is recorded on, and the one it is listed with: its own, or the
+  // one whose subnet contains it.
+  uplink_id: z.string().uuid().nullable(),
+  listed_uplink_id: z.string().uuid().nullable(),
+  derived_site_id: z.string().uuid().nullable(),
+  // Who has it: `name` the hostname, `label` the interface's, `ip` its own
+  // one (it may be this very address).
+  holder: z
+    .object({
+      kind: z.enum(["interface", "vip", "port"]),
+      id: z.string().uuid(),
+      name: z.string(),
+      label: z.string().nullable(),
+      ip: z.string().nullable(),
+      host_id: z.string().uuid().nullable(),
+      site_id: z.string().uuid().nullable(),
+      site_name: z.string().nullable(),
+      // A port's: its appliance, and what its name needs.
+      appliance_id: z.string().uuid().nullable().optional(),
+      appliance_name: z.string().nullable().optional(),
+      port_id: z.string().uuid().nullable().optional(),
+      printed_number: z.number().int().nullable().optional(),
+      unnumbered_index: z.number().int().nullable().optional(),
+      media: z.string().nullable().optional(),
+    })
+    .nullable(),
+  // The registered network with this value, and its used addresses.
+  network_id: z.string().uuid().nullable(),
+  network_used: z.number().int().nullable(),
+  description: z.string().nullable(),
+  // In a range that never comes in from the Internet (double NAT, CGNAT).
+  private: z.boolean(),
+  // The narrowest row that is, or contains, the IP the agent reports.
+  seen: z.boolean(),
+});
+export type PublicAddressRow = z.infer<typeof PublicAddressRowSchema>;
+/** The rows of an overview; none from an answer older than #610. */
+const publicAddressRows = z.array(PublicAddressRowSchema).default([]);
+
 // The Internet line a router's WAN port is on (#361). Closed sets, twins of
 // `ALLOWED_UPLINK_KINDS` / `ALLOWED_UPLINK_ROLES` in models.py.
 export const UPLINK_KINDS = ["fiber", "dsl", "cable", "cellular", "satellite", "wireless", "other"] as const;
@@ -1210,22 +1305,40 @@ export const UplinkWriteSchema = z.object({
   kind: z.enum(UPLINK_KINDS),
   role: z.enum(UPLINK_ROLES),
   carrier: z.string().nullable(),
-  public_address: z.string().nullable(),
+  // Every address that comes in on it (#610), the machines' included: a write
+  // replaces the set.
+  public_addresses: z.array(z.string()).default([]),
   download_mbps: z.number().nullable(),
   upload_mbps: z.number().nullable(),
 });
 export type UplinkWrite = z.infer<typeof UplinkWriteSchema>;
-export const UplinkSchema = UplinkWriteSchema.extend({
-  id: z.string().uuid(),
-  port_id: z.string().uuid(),
-});
+/** A save: without `public_addresses` the line keeps the ones it has. */
+export type UplinkInput = Omit<UplinkWrite, "public_addresses"> & Partial<Pick<UplinkWrite, "public_addresses">>;
+export type UplinkKind = UplinkWrite["kind"];
+export type UplinkRole = UplinkWrite["role"];
+/** A line in an answer from before #610 (an offline copy) has one
+ *  `public_address` and no list. */
+const withAddressList = (line: unknown) => {
+  const old = line as { public_address?: string | null; public_addresses?: string[] } | null;
+  return old?.public_address && !old.public_addresses ? { ...old, public_addresses: [old.public_address] } : line;
+};
+// On an appliance's WAN port or on a host's interface: exactly one of the two
+// is set.
+export const UplinkSchema = z.preprocess(
+  withAddressList,
+  UplinkWriteSchema.extend({
+    id: z.string().uuid(),
+    port_id: z.string().uuid().nullable(),
+    interface_id: z.string().uuid().nullable().default(null),
+  }),
+);
 export type Uplink = z.infer<typeof UplinkSchema>;
 
 // A superset of AppliancePort, so a row goes straight to the port modals.
 export const OverviewPortSchema = AppliancePortSchema.extend({
   peer: PortPeerSchema.nullable(),
-  // This port powering the far device; the far port powering this access
-  // point over its uplink (#583). Null = no PoE device there.
+  // This port powering the far device; the far port powering this appliance
+  // through a port that takes PoE (#583). Null = no PoE device there.
   poe_out: PoeStateSchema.nullable().optional(),
   poe_in: PoeStateSchema.nullable().optional(),
   uplink: UplinkSchema.nullable().optional(),
@@ -1247,8 +1360,35 @@ export const ApplianceOverviewSchema = z.object({
   management_network: z
     .object({ id: z.string().uuid(), subnet: z.string(), vlan: z.number().int().nullable(), description: z.string().nullable() })
     .nullable(),
+  // The management address is its network's recorded gateway (#624).
+  management_gateway: z.boolean().default(false),
+  // Its addresses besides the management one (#624), one network each or more.
+  addresses: z
+    .array(
+      z.object({
+        network: z.object({
+          id: z.string().uuid(),
+          subnet: z.string(),
+          vlan: z.number().int().nullable(),
+          description: z.string().nullable(),
+        }),
+        ip: z.string(),
+        port_id: z.string().uuid().nullable(),
+        gateway: z.boolean(),
+      }),
+    )
+    .default([]),
   // False = unmanaged (#529): no management address expected. `catch`: older backend.
   managed: z.boolean().catch(true),
+  // A virtual router or switch: the nodes it may run on, the current one
+  // (null = unknown), their cluster, and the other router appliances behind
+  // the same gateway VIP. Defaults: an offline copy from before them.
+  virtual: z.boolean().default(false),
+  parent_host_ids: z.array(z.string().uuid()).default([]),
+  parent_host_id: z.string().uuid().nullable().default(null),
+  parents: z.array(z.object({ id: z.string().uuid(), hostname: z.string() })).default([]),
+  cluster: z.object({ id: z.string().uuid(), name: z.string() }).nullable().default(null),
+  pair: z.array(z.object({ id: z.string().uuid(), name: z.string() })).default([]),
   // What an access point needs over its uplink (#583).
   poe_needed: PoeNeedSchema.nullable().optional(),
   external_source: z.string().nullable(),
@@ -1284,6 +1424,8 @@ export const ApplianceOverviewSchema = z.object({
   bonds: z.array(
     z.object({ id: z.string().uuid(), name: z.string(), mode: z.string(), member_ids: z.array(z.string().uuid()) })
   ),
+  // The addresses listed with its lines (#610).
+  public_addresses: publicAddressRows,
 });
 export type ApplianceOverview = z.infer<typeof ApplianceOverviewSchema>;
 
@@ -1327,7 +1469,14 @@ export const NetworkApplianceSchema = z.object({
   management_ip: z.string().nullable().optional(),
   management_mac: z.string().nullable().optional(),
   management_network_id: z.string().uuid().nullable().optional(),
+  // Its addresses besides the management one (#624).
+  addresses: z
+    .array(z.object({ network_id: z.string().uuid(), ip: z.string(), port_id: z.string().uuid().nullable() }))
+    .default([]),
   managed: z.boolean().catch(true),
+  virtual: z.boolean().default(false),
+  parent_host_ids: z.array(z.string().uuid()).default([]),
+  parent_host_id: z.string().uuid().nullable().default(null),
   poe_needed: PoeNeedSchema.nullable().optional(),
   // The access point it is uplinked to over the air (#580).
   wireless_uplink_id: z.string().uuid().nullable().optional(),
@@ -1353,6 +1502,15 @@ const AppliancePortDefaultsSchema = z.object({
   poe_standard: z.enum(POE_STANDARDS).optional().nullable(),
 });
 
+// An address besides the management one (#624). `record_as_gateway` writes it
+// as its network's gateway in the same save, only when that has none.
+const ApplianceAddressWriteSchema = z.object({
+  network_id: z.string().uuid(),
+  ip: z.string().max(45),
+  port_id: z.string().uuid().optional().nullable(),
+  record_as_gateway: z.boolean().optional(),
+});
+
 export const ApplianceCreateSchema = z.object({
   kind: z.enum(APPLIANCE_KINDS),
   name: z.string().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
@@ -1366,7 +1524,13 @@ export const ApplianceCreateSchema = z.object({
     .optional()
     .nullable(),
   management_network_id: z.string().uuid().optional().nullable(),
+  management_record_as_gateway: z.boolean().optional(),
+  // Replaces the whole set; omitted keeps it.
+  addresses: z.array(ApplianceAddressWriteSchema).optional(),
   managed: z.boolean().optional(),
+  virtual: z.boolean().optional(),
+  parent_host_ids: z.array(z.string().uuid()).optional(),
+  parent_host_id: z.string().uuid().optional().nullable(),
   poe_needed: PoeNeedSchema.optional().nullable(),
   site_id: z.string().uuid({ error: () => i18n.t("validation:siteRequired") }),
   wifi_ids: z.array(z.string().uuid()).default([]),
@@ -1387,7 +1551,13 @@ export const ApplianceUpdateSchema = z.object({
     .optional()
     .nullable(),
   management_network_id: z.string().uuid().optional().nullable(),
+  management_record_as_gateway: z.boolean().optional(),
+  // Replaces the whole set; omitted keeps it.
+  addresses: z.array(ApplianceAddressWriteSchema).optional(),
   managed: z.boolean().optional(),
+  virtual: z.boolean().optional(),
+  parent_host_ids: z.array(z.string().uuid()).optional(),
+  parent_host_id: z.string().uuid().optional().nullable(),
   poe_needed: PoeNeedSchema.optional().nullable(),
   wifi_ids: z.array(z.string().uuid()).optional(),
   panel_layout: PanelLayoutSchema.optional().nullable(),
@@ -1561,6 +1731,10 @@ export const HostOverviewInterfaceSchema = z.object({
   cabled_to: CabledToSchema.nullable(),
   wifi: InterfaceWifiSchema.nullable(),
   bridges: z.array(HostOverviewBridgeSchema),
+  // The Internet line it is on.
+  uplink: UplinkSchema.nullable().default(null),
+  // The public addresses it has (#610), next to its own IP.
+  public_addresses: z.array(z.string()).default([]),
 });
 export type HostOverviewInterface = z.infer<typeof HostOverviewInterfaceSchema>;
 
@@ -1600,6 +1774,19 @@ export const HostOverviewSchema = z.object({
   guest_ids: z.array(z.string().uuid()),
   interfaces: z.array(HostOverviewInterfaceSchema),
   bonds: z.array(HostOverviewBondSchema),
+  // The addresses listed with its own lines and the ones its interfaces have (#610).
+  public_addresses: publicAddressRows,
+  // The virtual appliances that may run on this node; `current` = known to.
+  appliances: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        name: z.string(),
+        kind: z.enum(APPLIANCE_KINDS),
+        current: z.boolean(),
+      }),
+    )
+    .default([]),
 });
 export type HostOverview = z.infer<typeof HostOverviewSchema>;
 
@@ -1738,20 +1925,43 @@ export const SiteOverviewSchema = z.object({
   // Its Internet lines (#361), primary first. `reported`: the agent's address
   // is this line's (true), another's (false), or nothing tells (null).
   uplinks: z.array(
-    UplinkWriteSchema.extend({
-      appliance_id: z.string().uuid(),
-      appliance_name: z.string(),
-      port_id: z.string().uuid(),
-      port_number: z.number().int(),
+    z.preprocess(withAddressList, UplinkWriteSchema.extend({
+      // Null only in an answer older than #610.
+      id: z.string().uuid().nullable().default(null),
+      // On a router's WAN port…
+      appliance_id: z.string().uuid().nullable(),
+      appliance_name: z.string().nullable(),
+      port_id: z.string().uuid().nullable(),
+      port_number: z.number().int().nullable(),
       port_label: z.string().nullable(),
       port_media: z.string().nullable(),
       printed_number: z.number().int().nullable().optional(),
       unnumbered_index: z.number().int().nullable().optional(),
+      // …or on a host's interface. `shared_with`: the other router appliances
+      // behind the same gateway VIP (a pair, one line).
+      host_id: z.string().uuid().nullable().default(null),
+      hostname: z.string().nullable().default(null),
+      interface_id: z.string().uuid().nullable().default(null),
+      interface_label: z.string().nullable().default(null),
+      // `catch`: an older answer named hosts here.
+      shared_with: z.array(z.object({ appliance_id: z.string().uuid(), name: z.string() })).catch([]),
       reported: z.boolean().nullable(),
-    }),
+    })),
   ),
+  // Its public addresses (#610): the one to show where there is room for one,
+  // how many more there are at the top level, and the whole list.
+  main_public_address: z.string().nullable().default(null),
+  more_public_addresses: z.number().int().default(0),
+  public_addresses: publicAddressRows,
+  // What the agent reports; `covered` = a row of the list already says it.
+  detected: z
+    .object({ address: z.string(), at: z.string().nullable(), covered: z.boolean() })
+    .nullable()
+    .default(null),
 });
 export type SiteOverview = z.infer<typeof SiteOverviewSchema>;
+/** An Internet line of a site, as the overviews and the pages list it. */
+export type SiteUplink = SiteOverview["uplinks"][number];
 
 // =====================================================================
 // AUDIT EVENT (read-only) — mirrors backend AuditEventRead

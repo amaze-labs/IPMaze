@@ -21,7 +21,8 @@
     "vip": "VIP",
     "appliance": "Netzwerkgerät",
     "reservation": "Reservierung",
-    "member": "Mesh-Mitglied"
+    "member": "Mesh-Mitglied",
+    "publicAddress": "Öffentliche Adresse"
   },
   "page": {
     "loadError": "Die Netzwerke konnten nicht geladen werden",
@@ -71,13 +72,15 @@
     "reservedAddress": "reservierte Adresse",
     "usedByHost": "belegt von {{host}} · {{iface}}",
     "usedByVip": "belegt von VIP {{name}}",
-    "managementOf": "Management-IP von {{name}}",
+    "usedByAppliance": "belegt von {{name}}",
     "reservation": "reserviert: {{note}} — Speichern verbraucht sie",
-    "gatewayInterface": "das Gateway — eine Schnittstelle kann es nicht nehmen",
+    "gatewayInterface": "das Gateway – nur ein Gerät oder eine VIP kann es übernehmen",
     "gateway": "das Gateway",
     "inPool": "im DHCP-Pool ({{start}} – {{end}}): der DHCP-Server kann sie vergeben",
     "free": "frei",
-    "usedByMember": "belegt von Mesh-Mitglied {{name}}"
+    "usedByMember": "belegt von Mesh-Mitglied {{name}}",
+    "publicAddress": "als öffentliche Adresse dieses Standorts erfasst: Wer sie nimmt, bekommt sie",
+    "publicAddressMachine": "als öffentliche Adresse dieses Standorts erfasst: Nur eine Schnittstelle oder eine VIP kann sie nehmen"
   },
   "detail": {
     "select": "Wähle ein Netzwerk",
@@ -152,7 +155,8 @@
       "free": "frei — niemand besitzt diese Adresse",
       "openHost": "Host öffnen",
       "openVip": "VIP öffnen",
-      "openAppliances": "Netzwerkgeräte öffnen"
+      "openAppliances": "Netzwerkgeräte öffnen",
+      "openSite": "Standort öffnen"
     }
   },
   "table": {

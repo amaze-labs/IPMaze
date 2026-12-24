@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bookmark, Cable, Cpu, HardDrive, Router, Smartphone, Waypoints, type LucideIcon } from "lucide-react";
+import { Bookmark, Cable, Cpu, Globe, HardDrive, Router, Smartphone, Waypoints, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { AddressKind, Network, NetworkAddress } from "@/api/schemas";
@@ -11,15 +11,18 @@ import { CopyableValue } from "@/components/common/CopyableValue";
 import { TableGap } from "@/components/common/WindowGap";
 import { ToggleSwitch } from "@/components/ui/fields";
 import { blockCount, blockRange } from "@/lib/ipSearch";
+import { isUnassignedPublic } from "@/lib/publicAddresses";
 import { intToIp, ipToInt } from "@/lib/subnet";
 import { useRowWindow } from "@/lib/useRowWindow";
 
 /**
  * Where a row leads: hosts win over VIPs, VIPs over appliances. Appliances
  * have no detail route yet, so they link to the list. `null` for reserved
- * and bare gateway rows — nothing to open.
+ * and bare gateway rows — nothing to open. A public address nobody has leads
+ * to the network's site, where it is recorded.
  */
-export function rowLinkTarget(row: NetworkAddress): string | null {
+export function rowLinkTarget(row: NetworkAddress, siteId?: string | null): string | null {
+  if (isUnassignedPublic(row)) return siteId ? `/sites/${siteId}` : null;
   if (row.host_id) return `/hosts/${row.host_id}`;
   if (row.vip_id) return `/vips/${row.vip_id}`;
   if (row.appliance_id) return `/appliances/${row.appliance_id}`;
@@ -86,7 +89,7 @@ export function KindChips({ row }: { row: NetworkAddress }) {
     // Wraps rather than spill into the Host column if a pair outgrows it.
     <span className="inline-flex max-w-full flex-wrap items-center gap-1">
       <Chip uppercase className={meta.className}>
-        {t(`kinds.${row.kind}`)}
+        {t(isUnassignedPublic(row) ? "kinds.publicAddress" : `kinds.${row.kind}`)}
       </Chip>
       {isDhcpReserved(row) && (
         <Chip uppercase tone="secondary" title={t("table.dhcpReservation")}>
@@ -104,6 +107,7 @@ export function KindChips({ row }: { row: NetworkAddress }) {
 
 /** Icon for the owner of an address. */
 export function ownerIcon(row: NetworkAddress): LucideIcon {
+  if (isUnassignedPublic(row)) return Globe;
   if (row.kind === "reservation") return Bookmark;
   if (row.kind === "member") return row.appliance_id ? Router : Smartphone;
   if (row.kind === "vip") return Waypoints;
@@ -225,7 +229,13 @@ export default function AddressTable({
         </div>
       ) : wide === null ? null : (
         // Keyed: the two have rows of different heights.
-        <AddressRows key={wide ? "table" : "list"} wide={wide} rows={rows} highlightIp={highlightIp} />
+        <AddressRows
+          key={wide ? "table" : "list"}
+          wide={wide}
+          rows={rows}
+          highlightIp={highlightIp}
+          siteId={network.site_id}
+        />
       )}
 
       {network.dhcp_start && (
@@ -240,7 +250,17 @@ export default function AddressTable({
 /** The rows, as a table or, in a narrow pane (phones, and laptops once the
  *  sidebar and the list pane have taken their share), as compact rows. A
  *  /20's thousands are drawn a screenful at a time (#615). */
-function AddressRows({ wide, rows, highlightIp }: { wide: boolean; rows: Row[]; highlightIp: string | null }) {
+function AddressRows({
+  wide,
+  rows,
+  highlightIp,
+  siteId,
+}: {
+  wide: boolean;
+  rows: Row[];
+  highlightIp: string | null;
+  siteId: string | null | undefined;
+}) {
   const { t } = useTranslation("networks");
   const listRef = useRef<HTMLElement>(null);
   const keys = useMemo(() => rows.map((r) => r.ip), [rows]);
@@ -262,6 +282,7 @@ function AddressRows({ wide, rows, highlightIp }: { wide: boolean; rows: Row[]; 
             <MobileRow
               r={rows[index]}
               highlighted={rows[index].ip === highlightIp}
+              siteId={siteId}
               index={index}
               total={windowed ? rows.length : undefined}
               rowRef={rowRef}
@@ -309,6 +330,7 @@ function AddressRows({ wide, rows, highlightIp }: { wide: boolean; rows: Row[]; 
             <TableRow
               r={rows[index]}
               highlighted={rows[index].ip === highlightIp}
+              siteId={siteId}
               index={index}
               total={windowed ? rows.length : undefined}
               rowRef={rowRef}
@@ -326,6 +348,8 @@ function AddressRows({ wide, rows, highlightIp }: { wide: boolean; rows: Row[]; 
 interface RowProps {
   r: Row;
   highlighted: boolean;
+  /** The network's site: where a public address nobody has leads. */
+  siteId: string | null | undefined;
   index: number;
   total: number | undefined;
   rowRef: ((el: Element | null) => void) | undefined;
@@ -366,7 +390,7 @@ export function FreeChip({ inPool }: { inPool: boolean }) {
   );
 }
 
-function TableRow({ r, highlighted, index, total, rowRef }: RowProps) {
+function TableRow({ r, highlighted, siteId, index, total, rowRef }: RowProps) {
   const { t } = useTranslation("common");
   const navigate = useNavigate();
   const hl = highlighted ? " bg-primary/[0.08]" : "";
@@ -391,7 +415,7 @@ function TableRow({ r, highlighted, index, total, rowRef }: RowProps) {
   }
 
   const row = r.row;
-  const linkTo = rowLinkTarget(row);
+  const linkTo = rowLinkTarget(row, siteId);
   const Icon = ownerIcon(row);
   const notes = row.label ?? row.model;
 
@@ -503,7 +527,7 @@ function TableRow({ r, highlighted, index, total, rowRef }: RowProps) {
   );
 }
 
-function MobileRow({ r, highlighted, index, total, rowRef }: RowProps) {
+function MobileRow({ r, highlighted, siteId, index, total, rowRef }: RowProps) {
   const hl = highlighted ? " bg-primary/[0.08]" : "";
   const at = {
     ref: rowRef,
@@ -522,7 +546,7 @@ function MobileRow({ r, highlighted, index, total, rowRef }: RowProps) {
   }
 
   const row = r.row;
-  const linkTo = rowLinkTarget(row);
+  const linkTo = rowLinkTarget(row, siteId);
   const Icon = ownerIcon(row);
   const body = (
     <div className="px-4 py-2.5 flex flex-col gap-1">

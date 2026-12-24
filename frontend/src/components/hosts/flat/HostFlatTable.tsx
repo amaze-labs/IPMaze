@@ -17,7 +17,7 @@ import { ipToInt } from "@/lib/subnet";
 import { isPhone, useRowWindow } from "@/lib/useRowWindow";
 import { ClusterRefChip, type HostsById } from "../parts/HostBits";
 import type { SiteNameOf } from "../parts/HostInterfacesTable";
-import { addressLines } from "../parts/HostAddresses";
+import { addressLineCount, addressLines } from "../parts/HostAddresses";
 import { HostFlatPanelRow, HostFlatRow, type FlatColumns, type FlatDensity } from "./HostFlatRow";
 import { locale } from "@/i18n";
 
@@ -142,7 +142,7 @@ function rowHeight(it: Item | undefined, density: FlatDensity, phone: boolean): 
   if (it?.type === "panel") return PANEL_HEIGHT;
   const base = phone ? CARD_HEIGHT : ROW_HEIGHT[density];
   if (it?.type !== "row" || density === "compact") return base;
-  return base + (addressLines(it.host, "addressed").shown.length - 1) * 20;
+  return base + (addressLineCount(it.host) - 1) * 20;
 }
 
 const COLUMNS: { id: keyof FlatColumns | "hostname"; sort?: HostSortKey; width?: number }[] = [

@@ -30,6 +30,12 @@ def test_role_round_trips_through_crud_and_overview(api):
     assert api.c.put(f"/api/hosts/{h['id']}", json={"role": "surveillance"}).json()["role"] == "surveillance"
 
 
+def test_a_router_is_no_host(api):
+    """#584: a firewall that runs as a VM is a virtual appliance."""
+    r = api.c.post("/api/hosts", json={"hostname": "fw-01", "kind": "virtual", "role": "router"})
+    assert r.status_code == 422, r.text
+
+
 def test_an_unknown_role_is_refused(api):
     assert api.c.post("/api/hosts", json={"hostname": "x", "role": "toaster"}).status_code == 422
     h = api.host("y")

@@ -21,7 +21,8 @@
     "vip": "VIP",
     "appliance": "Apparato",
     "reservation": "Prenotazione",
-    "member": "Membro della mesh"
+    "member": "Membro della mesh",
+    "publicAddress": "Indirizzo pubblico"
   },
   "page": {
     "loadError": "Impossibile caricare le reti",
@@ -71,13 +72,15 @@
     "reservedAddress": "indirizzo riservato",
     "usedByHost": "usato da {{host}} · {{iface}}",
     "usedByVip": "usato dal VIP {{name}}",
-    "managementOf": "IP di gestione di {{name}}",
+    "usedByAppliance": "usato da {{name}}",
     "reservation": "prenotato: {{note}} — salvando lo usi",
-    "gatewayInterface": "il gateway — un'interfaccia non può usarlo",
+    "gatewayInterface": "il gateway: può averlo solo un apparato o un VIP",
     "gateway": "il gateway",
     "inPool": "dentro il pool DHCP ({{start}} – {{end}}): il server DHCP potrebbe assegnarlo",
     "free": "libero",
-    "usedByMember": "usato dal membro della mesh {{name}}"
+    "usedByMember": "usato dal membro della mesh {{name}}",
+    "publicAddress": "registrato come indirizzo pubblico di questo sito: va a chi lo prende",
+    "publicAddressMachine": "registrato come indirizzo pubblico di questo sito: possono prenderlo solo un'interfaccia o un VIP"
   },
   "detail": {
     "select": "Seleziona una rete",
@@ -160,7 +163,8 @@
       "free": "libero — nessuno occupa questo indirizzo",
       "openHost": "Apri host",
       "openVip": "Apri VIP",
-      "openAppliances": "Apri apparati"
+      "openAppliances": "Apri apparati",
+      "openSite": "Apri il sito"
     }
   },
   "table": {

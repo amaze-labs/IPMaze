@@ -20,7 +20,6 @@
   "securityNeeded": "Choisis un type de sécurité quand un mot de passe est défini",
   "networkRequired": "Le réseau est obligatoire",
   "cidr": "Doit être un CIDR valide (ex. 192.168.1.0/24)",
-  "publicCidr": "Doit être un CIDR (ex. 198.51.100.0/29)",
   "longitudeNumber": "La longitude doit être un nombre",
   "latitudeNumber": "La latitude doit être un nombre",
   "latitudeMissing": "Indique aussi la latitude, ou vide la longitude",

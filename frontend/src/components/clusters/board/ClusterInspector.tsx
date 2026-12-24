@@ -74,7 +74,7 @@ export function ClusterInspector({
 
       <div className="grid grid-cols-3 gap-2">
         <Stat n={f.members.length} label={t("inspector.members")} />
-        <Stat n={f.guests.length} label={t("inspector.guests")} />
+        <Stat n={f.guests.length + f.appliances.length} label={t("inspector.guests")} />
         <Stat n={f.vips.length} label={t("common:entities.vips")} className="text-vip-fg" />
       </div>
 

@@ -7,16 +7,24 @@ import { FrontPanel } from "@/components/appliances/FrontPanel";
 import { ApplianceKindIcon, KindChip, SyncedChip } from "@/components/appliances/parts";
 import { Chip } from "@/components/common/Chip";
 import { card } from "@/components/common/Section";
-import { airUplink, peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
+import { airUplink, applianceIp, peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
+import { isIntrinsicUplink } from "@/lib/ports";
 
-/** One appliance: what it is, where it is managed, its front panel (or, for
- *  an AP, what it broadcasts) and what it is uplinked to. */
+/** One appliance: what it is, where it is managed, its front panel and what it
+ *  is uplinked to. An AP says what it broadcasts, and draws its panel only when
+ *  it has ports besides its own uplink (#609): the footer names that one. */
 export function ApplianceCard({ a }: { a: ApplianceOverview }) {
   const { t } = useTranslation("appliances");
   const used = portsInUse(a);
   const up = uplinkPort(a);
   const air = airUplink(a);
   const isAp = a.kind === "ap";
+  const ip = applianceIp(a);
+  // Its other addresses (#624), all of them on hover.
+  const more = a.addresses.slice(a.management_ip ? 0 : 1);
+  // A virtual one (#584) has no panel: it says where it runs.
+  const node = a.parents.find((h) => h.id === a.parent_host_id);
+  const hasPanel = !a.virtual && (!isAp || a.ports.some((p) => !isIntrinsicUplink(p, a.kind)));
   return (
     <Link
       to={`/appliances/${a.id}`}
@@ -28,13 +36,18 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
         <span className="ml-auto flex shrink-0 items-center gap-1.5">
           {a.external_source && <SyncedChip source={a.external_source} />}
           <KindChip kind={a.kind} />
+          {a.virtual && <Chip>{t("virtual.chip")}</Chip>}
         </span>
       </div>
       <p className="-mt-1.5 truncate text-[12.5px] text-default-400">
-        {a.model ?? "—"}
-        {" · "}
-        {a.management_ip ? (
-          <span className="font-mono text-appliance-fg">{a.management_ip}</span>
+        {(a.model || !a.virtual) && `${a.model ?? "—"} · `}
+        {ip ? (
+          <>
+            <span className="font-mono text-appliance-fg">{ip}</span>
+            {more.length > 0 && (
+              <span title={more.map((x) => x.ip).join(", ")}> · {t("card.moreAddresses", { count: more.length })}</span>
+            )}
+          </>
         ) : a.managed === false ? (
           t("card.unmanaged")
         ) : (
@@ -42,7 +55,7 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
         )}
       </p>
 
-      {isAp ? (
+      {isAp && (
         <div className="flex flex-wrap gap-1.5">
           {a.wifis.map((w) => (
             <Chip key={w.id} mono>
@@ -52,14 +65,30 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
           ))}
           {a.wifis.length === 0 && <span className="text-xs text-default-400">{t("card.broadcastsNothing")}</span>}
         </div>
-      ) : (
-        <FrontPanel appliance={a} size="sm" />
+      )}
+      {hasPanel && <FrontPanel appliance={a} size="sm" />}
+      {a.virtual && (
+        <p className="truncate text-xs text-default-400">
+          {a.parents.length === 0 ? (
+            t("virtual.notRecorded")
+          ) : (
+            <>
+              {t("virtual.runsOn")}{" "}
+              <span className="font-mono text-default-600">{node ? node.hostname : a.parents.map((h) => h.hostname).join(", ")}</span>
+              {!node && ` · ${t("virtual.currentUnknown")}`}
+            </>
+          )}
+        </p>
       )}
 
       {/* One line, always (#197): the far end's name gives way, truncated,
           with the whole name on hover. */}
       <div className="mt-auto flex min-w-0 items-center gap-x-2.5 border-t border-foreground/[0.06] pt-2.5 text-xs text-default-400">
-        {isAp ? (
+        {a.virtual ? (
+          <span>
+            {a.ports.length} {t("virtual.count", { count: a.ports.length })}
+          </span>
+        ) : isAp ? (
           <span className="truncate" title={air ? t("card.uplinkToAir", { peer: air.name }) : up?.peer ? t("card.uplinkTo", { peer: peerLabel(up.peer) }) : undefined}>
             {air ? (
               <Trans

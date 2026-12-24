@@ -27,7 +27,7 @@ function useFlag(key: keyof SheetOptions, fallback: boolean) {
 }
 
 const OPTIONS: (keyof SheetOptions)[] = ["vms", "vips", "dhcp", "mac"];
-const TAGS: Tag[] = ["GW", "RTR", "SW", "AP", "VIP", "VM", "RES"];
+const TAGS: Tag[] = ["GW", "RTR", "SW", "AP", "VIP", "VM", "RES", "PUB"];
 
 const mm = (n: number) => `${n}mm`;
 /** A millimetre in CSS px: the preview scales the paper to the pane. */
@@ -224,7 +224,8 @@ function Page({ sheet, page, n, of, printed, version, mac }: { sheet: SiteSheet;
 
       <footer className="flex shrink-0 items-end justify-between" style={{ height: mm(MM.foot), borderTop: "0.2mm solid #000", fontSize: mm(2.3), gap: mm(4) }}>
         <span>
-          {TAGS.map((tag, i) => (
+          {/* PUB is explained only on a sheet that has one. */}
+          {TAGS.filter((tag) => tag !== "PUB" || sheet.networks.some((net) => net.rows.some((r) => r.tag === "PUB"))).map((tag, i) => (
             <span key={tag}>
               {i > 0 && " · "}
               <TagMark tag={tag} inverse={tag === "GW"} /> {t(`sheet.legend.${tag}`)}
@@ -239,18 +240,47 @@ function Page({ sheet, page, n, of, printed, version, mac }: { sheet: SiteSheet;
   );
 }
 
-function StripBox({ label, value, line, first }: { label: string; value: ReactNode; line: ReactNode; first: boolean }) {
+/** One box of the strip: a value over a line, or up to `STRIP_ROWS` rows. */
+interface StripItem { label: string; value?: ReactNode; line?: ReactNode; rows?: [address: string, names: string][] }
+/** The note column of a row without MACs, in millimetres. */
+const NOTE_W = 16;
+const STRIP_ROWS = 3;
+const STRIP_PAD = 2.6;
+/** A box's share of the strip: one with rows is twice as wide, one with a long
+ *  address as wide as it needs. */
+const stripShare = (b: StripItem) => (b.rows ? 2 : typeof b.value === "string" ? Math.min(2.4, Math.max(1, b.value.length / 11)) : 1);
+
+/** `room`: the millimetres its text has. An address too long for it at the
+ *  usual size is set smaller, never cut (JetBrains Mono advances 0.6 em). */
+function StripBox({ item, room, first }: { item: StripItem; room: number; first: boolean }) {
+  const { label, value, line, rows } = item;
+  const size = typeof value === "string" ? Math.max(2, Math.min(3.6, room / (0.6 * value.length))) : 3.6;
   return (
-    <div className="min-w-0 flex-1" style={{ padding: `${mm(2)} ${mm(2.6)}`, borderLeft: first ? undefined : "0.2mm solid #000" }}>
+    <div className="min-w-0" style={{ flex: stripShare(item), padding: `${mm(2)} ${mm(STRIP_PAD)}`, borderLeft: first ? undefined : "0.2mm solid #000" }}>
       <div className="font-bold uppercase" style={{ fontSize: mm(2.1), letterSpacing: "0.14em" }}>
         {label}
       </div>
-      <div className={`font-mono font-semibold ${nowrap}`} style={{ fontSize: mm(3.6), margin: `${mm(0.8)} 0 ${mm(0.4)}` }}>
-        {value}
-      </div>
-      <div className={nowrap} style={{ fontSize: mm(2.3) }}>
-        {line}
-      </div>
+      {rows ? (
+        <div style={{ marginTop: mm(0.6) }}>
+          {rows.map(([address, names]) => (
+            <div key={address} className={nowrap} style={{ fontSize: mm(2.3), lineHeight: mm(3.2) }}>
+              <b className="font-mono font-semibold" style={{ fontSize: mm(2.7), marginRight: mm(1.4) }}>
+                {address}
+              </b>
+              {names}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <>
+          <div className={`font-mono font-semibold ${nowrap}`} style={{ fontSize: mm(size), lineHeight: mm(4.7), margin: `${mm(0.8)} 0 ${mm(0.4)}` }}>
+            {value}
+          </div>
+          <div className={nowrap} style={{ fontSize: mm(2.3) }}>
+            {line}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -261,21 +291,23 @@ const wifiLine = (w: { security: string | null; band: string | null }) => {
   return [w.security ?? i18n.t("infrastructure:sheet.strip.open"), bands && i18n.t("infrastructure:sheet.strip.ghz", { bands })].filter(Boolean).join(" ");
 };
 
-/** The way out, first page only: the Internet lines (else the public
- *  address), the router (or the
- *  bare gateway, said as such), DNS, the SSIDs, the meshes — each only when
+/** The way out, first page only: the Internet lines (and the
+ *  site's public address when no line has one), the router (or the bare
+ *  gateway, said as such), DNS, the SSIDs, the meshes — each only when
  *  recorded. */
 function WayOutStrip({ sheet }: { sheet: SiteSheet }) {
   const { t } = useTranslation(["infrastructure", "common"]);
   const w = sheet.wayOut;
-  const boxes: { key: string; label: string; value: ReactNode; line: ReactNode }[] = [];
-  // one box per recorded Internet line (#361), else the site's address
-  if (w.uplinks.length)
-    w.uplinks.forEach((u, k) => boxes.push({ key: `u${k}`, label: u.title, value: u.address ?? "—", line: u.line }));
-  else if (w.internet) boxes.push({ key: "i", label: t("scene.internet"), value: w.internet.address, line: w.internet.line });
-  if (w.routers.length)
-    boxes.push({ key: "r", label: t("sheet.strip.routers", { count: w.routers.length }), value: compactAddresses(w.routers.map((r) => r.address)), line: w.routers.map((r) => r.name).join(" · ") });
-  else if (w.gateways.length) boxes.push({ key: "g", label: t("sheet.strip.gateways", { count: w.gateways.length }), value: compactAddresses(w.gateways), line: t("sheet.strip.noRouter") });
+  const boxes: (StripItem & { key: string })[] = [];
+  // one box per recorded Internet line (#361), and the site's address when none of them has one
+  w.uplinks.forEach((u, k) => boxes.push({ key: `u${k}`, label: u.title, value: u.address ?? "—", line: u.line }));
+  if (w.internet && !w.uplinks.some((u) => u.address)) boxes.push({ key: "i", label: t("scene.internet"), value: w.internet.address, line: w.internet.line });
+  // several routers: one row per address, a pair on its one gateway
+  const reached = [...new Set(w.routers.map((r) => r.address))].map((a): [string, string] => [a, w.routers.filter((r) => r.address === a).map((r) => r.name).join(" · ")]);
+  if (reached.length) {
+    const rows = reached.length > STRIP_ROWS ? [...reached.slice(0, STRIP_ROWS - 1), [`+${reached.length - STRIP_ROWS + 1}`, ""] as [string, string]] : reached;
+    boxes.push({ key: "r", label: t("sheet.strip.routers", { count: w.routers.length }), ...(reached.length > 1 ? { rows } : { value: reached[0][0], line: reached[0][1] }) });
+  } else if (w.gateways.length) boxes.push({ key: "g", label: t("sheet.strip.gateways", { count: w.gateways.length }), value: compactAddresses(w.gateways), line: t("sheet.strip.noRouter") });
   if (w.dns.length) boxes.push({ key: "d", label: t("sheet.strip.dns"), value: compactAddresses(w.dns.map((d) => d.address)), line: w.dns.map((d) => d.name ?? "—").join(" · ") });
   if (w.wifis.length)
     boxes.push({
@@ -294,10 +326,12 @@ function WayOutStrip({ sheet }: { sheet: SiteSheet }) {
       line: w.meshes.map((x) => `${x.name} · ${x.provider}`).join(" · "),
     });
   if (!boxes.length) boxes.push({ key: "n", label: t("sheet.strip.wayOut"), value: "—", line: t("sheet.strip.nothing") });
+  // what the borders and the paddings leave, by share
+  const share = (MM.pageW - 2 * MM.padX - 0.8 - boxes.length * (2 * STRIP_PAD + 0.2)) / boxes.reduce((n, b) => n + stripShare(b), 0);
   return (
     <div className="flex shrink-0 overflow-hidden" style={{ height: mm(MM.strip), marginBottom: mm(MM.stripGap), border: "0.4mm solid #000", borderRadius: mm(2) }}>
       {boxes.map((b, i) => (
-        <StripBox key={b.key} label={b.label} value={b.value} line={b.line} first={i === 0} />
+        <StripBox key={b.key} item={b} room={share * stripShare(b)} first={i === 0} />
       ))}
     </div>
   );
@@ -422,6 +456,11 @@ function SheetItem({ item, mac }: { item: Item; mac: boolean }) {
           </span>
           {!mac && (
             <span className={nowrap} style={{ fontSize: mm(2.3), color: "#444" }}>
+              {r.publicAddress && (
+                // Set smaller when long, so the address is never the part cut.
+                <span style={{ fontSize: mm(Math.min(2.3, NOTE_W / (0.57 * r.publicAddress.length))), color: "#000" }}>{r.publicAddress}</span>
+              )}
+              {r.publicAddress && r.note && " · "}
               {r.note}
             </span>
           )}

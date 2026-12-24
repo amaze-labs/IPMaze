@@ -7,7 +7,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "ap_uplink_intrinsic": (409, "An access point's uplink is intrinsic — it goes away with the AP"),
     "wan_port_router_only": (422, "Only routers can have WAN ports"),
     "uplink_needs_wan": (422, "Only a WAN port is on an Internet uplink"),
-    "uplink_not_found": (404, "This port has no uplink"),
+    "uplink_not_found": (404, "There is no Internet uplink here"),
     "port_has_uplink": (409, "This port is on an Internet uplink: remove the uplink before it stops being a WAN port"),
     "wifi_ap_only": (422, "Only access points can broadcast Wi-Fi"),
     "wifi_ref_not_found": (404, "Wifi {wifi_id} not found"),
@@ -21,6 +21,10 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         409,
         "{count} interfaces are pinned to this access point on a Wi-Fi it would stop broadcasting: move them first",
     ),
+    # ---- routers/_appliance_addresses.py (#624) ---------------------------
+    "appliance_address_twice": (422, "IP {ip} is on this appliance twice in network {subnet}"),
+    "appliance_gateway_needs_address": (422, "To record the gateway, give the appliance an IP and its network"),
+    "network_gateway_recorded": (409, "Network {subnet} already has gateway {gateway}"),
     "port_zero_reserved": (422, "Port 0 is reserved for an access point's intrinsic uplink"),
     "port_number_taken": (409, "Port number {number} already exists on this appliance"),
     "port_printed_number_taken": (409, "Another port of this appliance is already number {printed_number}"),
@@ -39,5 +43,10 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "port_link_to_self": (422, "A port cannot be linked to itself"),
     "peer_port_not_found": (404, "Peer port not found"),
     "peer_port_already_connected": (409, "The peer port is already connected"),
+    # ---- virtual appliances (#584) ----------------------------------------
+    "appliance_virtual": (409, "{name} is virtual: it has no front panel and no PoE"),
+    "appliance_cabled": (409, "{name} has a port with a cable or in a bond: disconnect it before making it virtual"),
+    "port_virtual": (409, "A virtual appliance's port has no cable, bond, speed, media or PoE"),
+    "port_number_required": (422, "Give the port its place on the front panel (number)"),
     "port_not_connected": (404, "This port is not connected"),
 }

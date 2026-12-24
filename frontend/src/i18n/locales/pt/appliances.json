@@ -133,6 +133,9 @@
   },
   "card": {
     "noManagementIp": "sem IP de gerenciamento",
+    "moreAddresses_one": "+{{count}} outro",
+    "moreAddresses_many": "+{{count}} outros",
+    "moreAddresses_other": "+{{count}} outros",
     "unmanaged": "não gerenciado",
     "broadcastsNothing": "Nenhuma transmissão registrada",
     "uplinkTo": "uplink → {{peer}}",
@@ -202,6 +205,7 @@
     "bond_many": "Fazer bond de {{count}} portas",
     "bond_other": "Fazer bond de {{count}} portas",
     "poe": "PoE destas portas",
+    "poeTakes": "Uma destas portas recebe PoE, então não pode fornecê-lo.",
     "apply": "Aplicar"
   },
   "preview": {
@@ -263,18 +267,24 @@
     "optional": "(opcional)",
     "speed": "Velocidade",
     "poeCopperOnly": "PoE · só cobre",
+    "poeWay": {
+      "none": "Nenhum",
+      "supplies": "Fornece PoE",
+      "takes": "Recebe PoE"
+    },
+    "poeStandard": "Padrão PoE",
+    "poeTakesHint": "Alimentado pelo cabo desta porta quando a porta na outra ponta fornece PoE.",
     "saveChanges": "Salvar alterações",
     "uplink": {
       "title": "Linha de Internet",
       "record": "Registar a linha",
       "none": "Nenhuma linha registada para esta porta WAN.",
-      "kind": "Linha",
-      "role": "Papel",
+      "kind": "Tipo de link",
+      "role": "Uso",
       "carrier": "Operador",
-      "address": "Endereço público",
       "download": "Download",
       "upload": "Upload",
-      "hint": "O operador, o seu endereço público fixo (um IP ou uma sub-rede) e a subscrição. O endereço público e a subscrição do site continuam a ser a sua linha principal."
+      "hint": "O provedor, seus endereços públicos e a assinatura."
     },
     "poeHint": "O que a porta pode fornecer. Um dispositivo cabeado aqui que usa PoE aparece como alimentado por ela."
   },
@@ -299,15 +309,27 @@
     },
     "selectSite": "Selecione um site",
     "noSites": "Nenhum site ainda — crie um primeiro",
-    "management": "Gerenciamento",
+    "addresses": {
+      "title": "Endereços",
+      "row": "Endereço {{n}}",
+      "management": "Gerenciamento",
+      "gateway": "gateway",
+      "add": "Adicionar endereço",
+      "remove": "Remover o endereço {{n}}",
+      "pickNetwork": "Escolha uma rede",
+      "port": "Porta",
+      "noPort": "Nenhuma porta registrada",
+      "networkRequired": "Escolha a rede deste endereço",
+      "ipRequired": "Informe o IP ou remova a linha",
+      "twice": "Este endereço já está na lista",
+      "recordGateway": "Registrar como gateway de {{subnet}}",
+      "recordGatewayHint": "Essa rede não tem gateway registrado."
+    },
     "managed": {
       "label": "Gerenciado",
       "hint": "Tem um endereço de gerência. Desligado para um dispositivo não gerenciado, sem IP para alcançá-lo."
     },
-    "managementIp": "IP de gerenciamento",
     "managementMac": "MAC de gerenciamento",
-    "managementNetwork": "Rede de gerenciamento",
-    "noManagementNetwork": "Sem rede de gerenciamento",
     "noNetworks": "Nenhuma rede ainda",
     "networksBroadcast": "Redes transmitidas",
     "optionalMany": "(opcional, selecione uma ou mais)",
@@ -320,7 +342,14 @@
     "editedOnPage": "Portas, cabos e bonds são editados na página do equipamento.",
     "editLayout": "Editar layout",
     "create": "Criar equipamento",
-    "poeHint": "Alimentado pelo cabo de uplink quando a porta na outra ponta fornece PoE."
+    "poeHint": "Alimentado pelo cabo de uplink quando a porta na outra ponta fornece PoE.",
+    "virtual": {
+      "title": "Virtual",
+      "hint": "Roda como VM. Não tem painel frontal, cabos nem PoE: suas portas são suas interfaces de rede virtuais.",
+      "clears": "Ao salvar, o layout do painel frontal e a velocidade, a mídia e o PoE das portas são removidos.",
+      "cabled": "Uma porta tem cabo ou está em um bond: desconecte antes, ou o salvamento será recusado.",
+      "drops": "Ao salvar, são removidos os nós onde roda e as bridges das interfaces."
+    }
   },
   "list": {
     "loadError": "Não foi possível carregar os equipamentos",
@@ -375,7 +404,9 @@
       "onlineFailover": "On-line via <b>{{main}}</b>, com <b>{{failover}}</b> como reserva.",
       "powers_one": "Alimenta <b>{{count}} dispositivo</b> via PoE.",
       "powers_other": "Alimenta <b>{{count}} dispositivos</b> via PoE.",
-      "shortDevice": "{{name}} precisa de {{need}}, a porta dele só fornece {{have}}."
+      "shortDevice": "{{name}} precisa de {{need}}, a porta dele só fornece {{have}}.",
+      "virtualManaged": "Uma VM com <b>{{ip}}</b> como endereço de gerenciamento.",
+      "virtual": "Um equipamento virtual."
     },
     "frontPanel": "Painel frontal",
     "frontPanelHint": "{{ports}} · aponte para uma para ver o que está conectado",
@@ -410,5 +441,25 @@
     "path": "Caminho",
     "airAps": "Access points por rádio",
     "airThen": "depois <mono>{{names}}</mono>"
+  },
+  "virtual": {
+    "chip": "Virtual",
+    "interfaces": "Interfaces",
+    "addInterface": "Adicionar interface",
+    "editInterface": "Editar interface",
+    "noInterfaces": "Nenhuma interface registrada.",
+    "bridges": "Bridges",
+    "bridgesHint": "Bridges e interfaces dos nós em que pode rodar.",
+    "noNode": "Primeiro registre onde roda: Editar e escolha os nós.",
+    "runsOn": "Roda em",
+    "current": "atual",
+    "currentUnknown": "nó atual desconhecido",
+    "noParents": "Não registrado. Edite para escolher os nós.",
+    "pair": "Atrás de um mesmo endereço virtual com",
+    "deleteTitle": "Excluir <mono>{{name}}</mono>?",
+    "deleteBody": "As bridges e a linha de Internet dela vão junto.",
+    "count_one": "interface",
+    "count_other": "interfaces",
+    "notRecorded": "Onde roda não foi registrado"
   }
 }

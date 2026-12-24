@@ -38,11 +38,6 @@
   "card": {
     "subscription": "gebucht {{down}}↓ / {{up}}↑",
     "linkTitle": "Letzter Speedtest vs. gebucht, {{unit}}",
-    "public": {
-      "subscribed": "gebucht",
-      "reported": "gemeldet",
-      "reportedAge": "gemeldet · {{age}}"
-    },
     "space": {
       "noNetworks": "Keine Netzwerke",
       "title": "{{used}} belegt, {{free}} frei von {{usable}} nutzbaren in {{networks}}",
@@ -103,8 +98,6 @@
     "downloadAria": "Download Mbit/s",
     "upload": "Upload (Mbit/s)",
     "uploadAria": "Upload Mbit/s",
-    "publicSubnet": "Öffentliches Subnetz (CIDR)",
-    "publicSubnetAria": "Öffentliches Subnetz",
     "saveChanges": "Änderungen speichern",
     "create": "Standort erstellen",
     "look": {
@@ -163,7 +156,10 @@
   },
   "header": {
     "latestAt": "Letzter Speedtest: {{date}}",
-    "latestAtStale": "Letzter Speedtest: {{date}} — älter als 2 Std., und hier wird ein Agent erwartet"
+    "latestAtStale": "Letzter Speedtest: {{date}} — älter als 2 Std., und hier wird ein Agent erwartet",
+    "detected": "erkannt",
+    "morePublic_one": "{{count}} weitere öffentliche Adresse",
+    "morePublic_other": "{{count}} weitere öffentliche Adressen"
   },
   "copyKinds": {
     "coordinates": "Koordinaten",
@@ -174,8 +170,6 @@
     "noSubscription": "kein Tarif erfasst",
     "pctOf": "{{pct}} % von {{subscribed}}",
     "add": "hinzufügen",
-    "subscribedSeen": "gebucht · {{ip}} gesehen",
-    "subscribedSeenAge": "gebucht · {{ip}} gesehen {{age}}",
     "subscription": "Tarif",
     "subscriptionSub": "gebucht Down / Up, {{unit}}",
     "measuredAgo": "gemessen {{age}}",
@@ -274,6 +268,7 @@
     "noAppliances": "Keine Netzwerkgeräte an diesem Standort.",
     "mgmt": " · Mgmt <ip>{{ip}}</ip>",
     "mgmtOn": " · Mgmt <ip>{{ip}}</ip> in <net>{{subnet}}</net>",
+    "ipOn": " · <ip>{{ip}}</ip> in <net>{{subnet}}</net>",
     "noMgmt": " · keine Management-IP"
   },
   "networks": {
@@ -323,7 +318,10 @@
     "delete": {
       "title": "{{name}} löschen?",
       "description": "Seine Netzwerke, Netzwerkgeräte und Standort-VPNs werden mitgelöscht, ebenso jede Schnittstelle in diesen Netzwerken. Hosts bleiben, ohne diese Adressen. Das kann nicht rückgängig gemacht werden.",
-      "confirm": "Standort löschen"
+      "confirm": "Standort löschen",
+      "addresses_one": "{{count}} öffentliche Adresse wird mit gelöscht.",
+      "addresses_other": "{{count}} öffentliche Adressen werden mit gelöscht.",
+      "holders": "Verwendet auf {{names}}."
     }
   },
   "mesh": {
@@ -395,8 +393,7 @@
     }
   },
   "uplinks": {
-    "title": "Internetleitungen",
-    "reported": "vom Agenten gesehen"
+    "sharedWith": "geteilt mit {{hosts}}"
   },
   "cloud": {
     "chip": "Cloud",

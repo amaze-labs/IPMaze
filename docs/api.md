@@ -10,6 +10,9 @@ scripted.
 - [Mesh VPNs](#mesh-vpns)
 - [Export and import](#export-and-import)
 - [Ansible inventory and ssh_config](#ansible-inventory-and-ssh_config)
+- [Addresses of a router](#addresses-of-a-router)
+- [A router that runs as a VM](#a-router-that-runs-as-a-vm)
+- [Public addresses](#public-addresses)
 - [Public IP of a site](#public-ip-of-a-site)
 - [Prometheus metrics](#prometheus-metrics)
 
@@ -177,7 +180,7 @@ in one call: `GET /api/hosts/overview`.
 
 A mesh VPN (WireGuard, NetBird, Tailscale, ZeroTier, …) is an overlay. Its
 address range is a network of `kind` `mesh`: it belongs to no site and has no
-gateway, DHCP range, VLAN or Wi-Fi, and a VIP, an appliance's management
+gateway, DHCP range, VLAN or Wi-Fi, and a VIP, an appliance's
 address or a reservation can't use it. The overlay owns it:
 
 - `POST /api/overlays` with `{"name", "provider", "subnet"}` creates the
@@ -256,7 +259,7 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   sends another one unless told.
 - A document holds at most 50,000 rows, every list added up, the lists inside a
   row (links, DNS servers, a front panel's blocks) included (`413`, `import_too_many_rows`, with `count`
-  and `limit`), and at most 42 keys, values and lists per allowed row, 2,100,000
+  and `limit`), and at most 53 keys, values and lists per allowed row, 2,650,000
   in all (`413`, `import_too_many_values`): more than full rows take, and text
   doesn't count. Keys the import doesn't know do. The server's administrator can
   raise both: [`MAX_IMPORT_ROWS`](configuration.md).
@@ -270,10 +273,21 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   uses it (no VIP, management address, reservation, DHCP interface or Wi-Fi
   client, no second overlay), as the upgrade does; otherwise it stays a site
   network.
+- An appliance carries its further addresses as `addresses`. A file without
+  them imports as before; an older IPMaze that loads a newer file leaves them
+  out.
+- A virtual appliance carries `virtual`, the nodes it may run on
+  (`parent_refs`, `parent_ref`) and, on its ports, `mac` and `bridge_refs`. An
+  older IPMaze that loads such a file makes it a physical one.
+- Public addresses are a list of their own, `public_addresses`. In a file
+  written before it, a site's `public_subnet` and a line's `public_address`
+  become records on import, as the upgrade does: `203.0.113.18/28` is the
+  subnet and the IP in it. An older IPMaze that loads a newer file leaves the
+  list out.
 - [`docs/demo-workspace.json`](demo-workspace.json) is an example: five
-  sites with networks, hosts, VMs, switches, cabling, VIPs, clusters, Wi-Fi,
-  bonds and mesh VPNs, all invented — every list of the format, and every
-  case it records, appears in it at least once.
+  sites with networks, hosts, VMs, switches, cabling, Internet lines, public
+  addresses, VIPs, clusters, Wi-Fi, bonds and mesh VPNs, all invented — every
+  list of the format, and every case it records, appears in it at least once.
 
 ## Ansible inventory and ssh_config
 
@@ -301,9 +315,80 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -G \
 - An unknown label is a `404`, so `curl -f` never overwrites a working file
   with an empty one.
 
+## Addresses of a router
+
+A router has an address in every network it routes. Its management address is
+`management_ip` and `management_network_id`; the others are `addresses`, with
+the port each is on if you want to record it:
+
+```bash
+curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"addresses\":[{\"network_id\":\"$NETWORK_ID\",\"ip\":\"10.20.0.1\",\"record_as_gateway\":true}]}" \
+  "$IPMAZE_URL/api/appliances/$APPLIANCE_ID"
+```
+
+- The list replaces the one recorded; a save that leaves it out changes nothing.
+  To add one, send the ones already there too.
+- `record_as_gateway` also writes the address as the network's gateway. It works
+  only on a network that has none: a gateway already recorded is a `409`, change
+  it on the network. For the management address the same key is
+  `management_record_as_gateway`, next to `management_ip`.
+- Any appliance can have them, a switch that routes included. An unmanaged one
+  has no address at all.
+
+## A router that runs as a VM
+
+A firewall or a switch that is a VM is an appliance with `virtual` set, not a
+host. It says which nodes it may run on, and which one it is on now if that is
+known:
+
+```bash
+curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"name\":\"fw-lab\",\"kind\":\"router\",\"virtual\":true,\"site_id\":\"$SITE_ID\",\"parent_host_ids\":[\"$NODE_ID\"],\"parent_host_id\":\"$NODE_ID\"}" \
+  "$IPMAZE_URL/api/appliances"
+```
+
+- Its ports are its virtual NICs. `POST /api/appliances/{appliance_id}/ports`
+  takes a `label`, a `role`, a `mac` and `bridge_interface_ids`, the bridges of
+  its nodes the NIC is on; `number` can be left out.
+- It has no front panel, no cables, no bonds and no PoE: those calls are a
+  `409`. Addresses, the gateway and the Internet line on a `wan` port work as on
+  any router.
+- An access point can't be virtual, and an appliance with a cable or a bond
+  can't become it until they are removed.
+- Two routers behind a floating gateway (CARP, VRRP) are recognised from the
+  VIP that holds it: each one names the other in `pair`. Record the Internet
+  line they share once, on one of them.
+
+## Public addresses
+
+An address a provider gives a site, one IP or a whole subnet, is recorded once,
+where it comes in: on one of the site's Internet lines (`uplink_id`) or on the
+site itself (`site_id`). When a machine, a VIP or a port of an appliance has it,
+the record names that too (`interface_id`, `vip_id` or `port_id`):
+
+```bash
+curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"address\":\"203.0.113.50\",\"site_id\":\"$SITE_ID\",\"interface_id\":\"$INTERFACE_ID\"}" \
+  "$IPMAZE_URL/api/public-addresses"
+```
+
+`GET /api/public-addresses?site_id=…` lists a site's. An Internet line, an
+interface and a VIP show their own as `public_addresses`: a save that sends the
+list replaces it, one that leaves it out changes nothing. An address taken off a
+line is deleted, one taken off a machine stays recorded at the site. The one
+exception is a machine whose own IP is itself a recorded public address: it keeps
+that record even when the list leaves it out.
+
+`PUT /api/appliances/{appliance_id}/ports/{port_id}/uplink` with
+`"make_wan": true` sets up a line in one call: the port becomes `wan`, and an
+address the site already has on no line moves onto it. Deleting a line deletes
+its public addresses; add `?keep_addresses=true` to leave them at the site.
+
 ## Public IP of a site
 
-A site can show its current public address. The
+A site can show its current public address, next to the
+[ones recorded](#public-addresses), which it never changes. The
 [speedtest agent](../integrations/speedtest/README.md) reports it along with
 the bandwidth. To update only the address, call
 `PUT /api/sites/{site_id}/public-ip` with `{"public_ip": "…"}`, for example

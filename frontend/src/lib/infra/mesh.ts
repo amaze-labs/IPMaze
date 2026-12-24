@@ -1,5 +1,5 @@
 import i18n from "@/i18n";
-import { COL, Drawing, textW, type El } from "@/lib/infra/draw";
+import { COL, Drawing, textW, type El, type Rect } from "@/lib/infra/draw";
 import type { InfraMesh, InfraModel } from "@/lib/infra/model";
 
 /**
@@ -91,6 +91,30 @@ export function meshCard(d: Drawing, tone: MeshTone, mesh: InfraMesh, part: Part
     ry += RH;
   }
   return frame;
+}
+
+/** A card just drawn: its frame, and its elements' place in `d.els`. */
+export interface DrawnCard { frame: El; from: number; to: number }
+
+/**
+ * Moves the cards (left to right) out of the way of the Internet: no cloud's
+ * wire (`wire`, its x where it goes up past the cards) runs through a card,
+ * no cloud sits on a card's drop. Only a card in the way moves, to the first
+ * free place at its right, the ones after it along with it.
+ */
+export function clearCards(d: Drawing, cards: DrawnCard[], ways: { wire?: number; spot: Rect }[]) {
+  const M = 30;
+  cards.forEach(({ frame, from }) => {
+    for (;;) {
+      const { x, w } = d.boxOf(frame), drop = x + w / 2;
+      const moves = ways.flatMap(({ wire, spot }) => [
+        ...(wire != null && wire > x && wire < x + w ? [wire + M - x] : []),
+        ...(drop > spot.x && drop < spot.x + spot.w ? [spot.x + spot.w + M - drop] : []),
+      ]);
+      if (!moves.length) return;
+      for (const e of d.els.slice(from, cards[cards.length - 1].to)) e.x += Math.max(...moves);
+    }
+  });
 }
 
 /** A label in a pill, like the VPN endpoints'. */

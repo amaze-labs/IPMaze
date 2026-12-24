@@ -131,7 +131,8 @@
     "interface_bridge": "Interface bridge #{{index}}",
     "overlay_route": "Overlay route #{{index}} ({{name}})",
     "uplink": "Uplink #{{index}}",
-    "unnamed": "unnamed"
+    "unnamed": "unnamed",
+    "public_address": "Public address #{{index}}"
   },
   "uplink": {
     "kind": {
@@ -147,7 +148,13 @@
       "primary": "Primary",
       "failover": "Failover",
       "balanced": "Load-balanced"
-    }
+    },
+    "goes_one": "This Internet line goes with it:",
+    "goes_other": "These Internet lines go with it:",
+    "goesUnknown": "The Internet lines on it couldn't be read: any there is goes with it.",
+    "goesAddresses_one": "{{count}} public address goes with it.",
+    "goesAddresses_other": "{{count}} public addresses go with it.",
+    "goesHolders": "Left without one: {{names}}."
   },
   "poe": {
     "none": "None",
@@ -155,6 +162,7 @@
     "passive": "Passive",
     "passiveName": "passive PoE",
     "unknown": "Yes, standard not recorded",
+    "unrecorded": "Standard not recorded",
     "power": "Power",
     "needed": "PoE it needs",
     "optional": "(optional)",
@@ -169,5 +177,18 @@
     "uncabled": "Needs {{need}}, not cabled to a port.",
     "airUplink": "Needs {{need}}: its uplink is wireless, so no port powers it."
   },
-  "overTheAir": "over the air"
+  "overTheAir": "over the air",
+  "publicAddressNotRecorded": "{{address}} was not recorded: {{reason}}",
+  "publicWord": "public",
+  "morePublicAddresses_one": "+{{count}} more",
+  "morePublicAddresses_other": "+{{count}} more",
+  "applianceAddresses": {
+    "go_one": "{{count}} address of {{names}} goes with it.",
+    "go_other": "{{count}} addresses of {{names}} go with it.",
+    "goUnknown": "The addresses of appliances on it couldn't be read: any there is goes with it."
+  },
+  "listSearch": {
+    "label": "Search this list",
+    "placeholder": "Name, IP, MAC, site…"
+  }
 }

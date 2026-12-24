@@ -5,6 +5,7 @@ import { Trans, useTranslation } from "react-i18next";
 import type { Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
 import { CopyableValue } from "@/components/common/CopyableValue";
+import { PublicOf } from "@/components/common/PublicAddressesField";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { FactTile } from "@/components/common/FactTile";
@@ -136,9 +137,12 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
               <ArrowLeft size={20} />
             </button>
             {/* The address copies itself, glyph after it (#205). */}
-            <h2 className={detailTitle}>
-              <CopyableValue value={vip.ip} kind="IP" glyphSize={15} wrap className="text-vip hover:text-vip" />
-            </h2>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+              <h2 className={detailTitle}>
+                <CopyableValue value={vip.ip} kind="IP" glyphSize={15} wrap className="text-vip hover:text-vip" />
+              </h2>
+              <PublicOf ip={vip.ip} addresses={vip.public_addresses} copy className="text-sm" />
+            </div>
           </div>
           <p className="mt-1.5 text-sm text-default-500">
             <span className="font-mono text-foreground">{vip.hostname}</span>

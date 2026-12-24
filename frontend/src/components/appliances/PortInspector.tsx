@@ -13,8 +13,8 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
 import { airUplink, isAirPort, peerAddress, peerLabel } from "@/lib/appliances";
-import { poeFields, poeLine, poeName, poeShort, poeSupply, suppliesPoe, type PoeSupply } from "@/lib/poe";
-import { isIntrinsicUplink, portName } from "@/lib/ports";
+import { poeFields, poeLine, poeName, poeShort, poeSupply, suppliesPoe, takesPoe, type PoeSupply } from "@/lib/poe";
+import { portName } from "@/lib/ports";
 import { uplinkLine, uplinkRole } from "@/lib/uplinks";
 import { cn } from "@/lib/utils";
 import { eyebrow } from "@/components/common/Section";
@@ -189,7 +189,7 @@ export function PortInspector({
   const bond = port.bond_id ? a.bonds.find((b) => b.id === port.bond_id) : undefined;
   const peer = port.peer;
   const addr = peer ? peerAddress(peer) : null;
-  const need = isIntrinsicUplink(port, a.kind) ? a.poe_needed : null;
+  const need = takesPoe(a, port);
   const air = isAirPort(a, port) ? airUplink(a) : null;
   const kv = "grid grid-cols-[72px_minmax(0,1fr)] gap-x-2.5 gap-y-1.5 text-[12.5px]";
   return (
@@ -209,7 +209,7 @@ export function PortInspector({
         <span className="text-default-400">{t("inspector.media")}</span>
         <span className="font-mono">{[port.media, port.speed].filter(Boolean).join(" · ") || "—"}</span>
         <span className="text-default-400">PoE</span>
-        {/* An access point's own uplink takes PoE; every other port supplies it. */}
+        {/* A port takes PoE or supplies it, never both (#634). */}
         <span className={need || port.poe ? "font-mono" : undefined}>
           {need
             ? t("common:poe.needs", { need: poeName(need) })
@@ -320,6 +320,7 @@ function PortsPoe({ a, ports, canWrite }: { a: ApplianceOverview; ports: Overvie
   const [picked, setPicked] = useState<PoeSupply | null>(null);
   const value = picked ?? shared;
   const copperOnly = !!value && value !== "none" && ports.some((p) => !portPoeAllowed(p.media));
+  const takes = !!value && value !== "none" && a.kind !== "ap" && ports.some((p) => p.poe_needed);
   const save = useMutation({
     mutationFn: (v: PoeSupply) => updatePortsPoe(a.id, { port_ids: ports.map((p) => p.id), ...poeFields(v) }),
     onSuccess: () => {
@@ -344,14 +345,16 @@ function PortsPoe({ a, ports, canWrite }: { a: ApplianceOverview; ports: Overvie
             variant="outline"
             size="sm"
             isLoading={save.isPending}
-            isDisabled={!canWrite || !value || value === shared || copperOnly}
+            isDisabled={!canWrite || !value || value === shared || copperOnly || takes}
             onPress={() => value && save.mutate(value)}
           >
             {t("selection.apply")}
           </Button>
         </ReadOnlyTooltip>
       </div>
-      {copperOnly && <p className="text-[11px] text-default-500">{t("portForm.poeCopperOnly")}</p>}
+      {(copperOnly || takes) && (
+        <p className="text-[11px] text-default-500">{t(copperOnly ? "portForm.poeCopperOnly" : "selection.poeTakes")}</p>
+      )}
     </div>
   );
 }

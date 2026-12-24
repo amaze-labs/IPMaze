@@ -8,7 +8,7 @@ import { eyebrow, section } from "@/components/common/Section";
 import type { TreeNode } from "@/lib/hostTree";
 import { isPhone, useRowWindow } from "@/lib/useRowWindow";
 import { HostInlinePanel } from "../HostInlinePanel";
-import { addressLines } from "../parts/HostAddresses";
+import { addressLineCount } from "../parts/HostAddresses";
 import type { HostsById } from "../parts/HostBits";
 import type { SiteNameOf } from "../parts/HostInterfacesTable";
 import { ROLE_META } from "@/lib/hostRoles";
@@ -135,7 +135,6 @@ interface Ctx {
   parentKey: string | null;
   clusterId: string | null;
   inAnyOf: boolean;
-  inRole: boolean;
   /** The site's colour down its whole subtree (#247); null = no site. */
   band: { color: SiteColor | null | undefined } | null;
 }
@@ -148,14 +147,14 @@ interface TreeRow extends TreeItemInfo, Ctx {
   setSize: number;
 }
 
-const ROOT: Ctx = { depth: 0, lines: [], parentKey: null, clusterId: null, inAnyOf: false, inRole: false, band: null };
+const ROOT: Ctx = { depth: 0, lines: [], parentKey: null, clusterId: null, inAnyOf: false, band: null };
 
 /** A row's height before it is measured, as `HostTreeRow` lays it out: one
  *  20px line per address, beside the name from `md` up, under it on phones. */
 function rowHeight(row: TreeRow, compact: boolean, phone: boolean): number {
   const name = compact ? 29 : 33;
   if (row.node.type !== "host") return name;
-  const lines = compact ? 1 : addressLines(row.node.host, "addressed").shown.length;
+  const lines = compact ? 1 : addressLineCount(row.node.host);
   return phone ? name + lines * 20 + 8 : name + (lines - 1) * 20;
 }
 
@@ -193,7 +192,6 @@ export function HostTree(props: HostTreeProps) {
           parentKey: n.key,
           clusterId: n.type === "cluster" ? n.clusterId : ctx.clusterId,
           inAnyOf: ctx.inAnyOf || n.type === "any-of",
-          inRole: ctx.inRole || n.type === "role",
           band,
         });
       });
@@ -284,7 +282,6 @@ export function HostTree(props: HostTreeProps) {
             hostsById={props.hostsById}
             groupClusterId={it.clusterId}
             inAnyOf={it.inAnyOf}
-            inRole={it.inRole}
             guestCount={host.kind === "physical" ? n.children.length : 0}
             panelOpen={openPanelId === host.id}
             onTogglePanel={() => onTogglePanel(host.id)}

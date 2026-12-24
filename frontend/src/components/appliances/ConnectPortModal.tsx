@@ -107,8 +107,9 @@ export function ConnectPortModal({
   );
 
   // Other appliances of its site (can't cable a port to its own appliance).
+  // A virtual one (#584) takes no cable.
   const otherAppliances = useMemo(
-    () => appliances.filter((a) => a.id !== applianceId && sameSiteOrUnknown(site, a.site_id)),
+    () => appliances.filter((a) => a.id !== applianceId && !a.virtual && sameSiteOrUnknown(site, a.site_id)),
     [appliances, applianceId, site],
   );
   const sourceKind = source?.kind;

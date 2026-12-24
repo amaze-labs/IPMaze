@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, useWatch, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -13,6 +13,8 @@ import {
   Vip,
 } from "@/api/schemas";
 import { createCluster, updateCluster } from "@/api/endpoints/clusters";
+import { updateHost } from "@/api/endpoints/hosts";
+import { clusterNodes } from "@/lib/placement";
 import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
@@ -97,6 +99,16 @@ export function ClusterFormModal({
     formState: { errors, isSubmitting, dirtyFields: _dirty },
   } = useForm<FormValues>({ defaultValues: emptyForm() });
 
+  // A VM added to a cluster of physical machines is not made a member: it is
+  // recorded as running on any of its nodes, the current one unknown unless it
+  // was one of them (#133).
+  const physicalCluster = !!cluster && !!clusterNodes(cluster.id, hosts);
+  const nodesIn = (ids: string[]) => hosts.filter((h) => h.kind === "physical" && ids.includes(h.id)).map((h) => h.id);
+  const placed = (ids: string[]) =>
+    physicalCluster && nodesIn(ids).length > 0 ? hosts.filter((h) => ids.includes(h.id) && h.kind === "virtual" && h.cluster_id !== cluster!.id) : [];
+  const chosenIds = useWatch({ control, name: "host_ids" }) ?? [];
+  const placedNames = placed(chosenIds).map((h) => h.hostname);
+
   // Sort hosts/vips alphabetically for the multi-select — stable order
   // makes it easier to scan a long list.
   const sortedHosts = useMemo(
@@ -136,10 +148,16 @@ export function ClusterFormModal({
   const mutation = useMutation({
     meta: { conflict: t("form.conflict") },
     mutationFn: async (values: FormValues) => {
-      const payload = buildPayload(values);
-      return isEdit
-        ? updateCluster(cluster!.id, payload)
-        : createCluster(payload);
+      const vms = placed(values.host_ids);
+      const payload = buildPayload({ ...values, host_ids: values.host_ids.filter((id) => !vms.some((v) => v.id === id)) });
+      if (!isEdit) return createCluster(payload);
+      const saved = await updateCluster(cluster!.id, payload);
+      const nodes = nodesIn(values.host_ids);
+      for (const vm of vms) {
+        const primary = vm.parent_host_id && nodes.includes(vm.parent_host_id) ? vm.parent_host_id : null;
+        await updateHost(vm.id, { parent_host_ids: nodes, parent_host_id: primary });
+      }
+      return saved;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["clusters"] });
@@ -392,6 +410,11 @@ export function ClusterFormModal({
                       />
                     )}
                   />
+                  {placedNames.length > 0 && (
+                    <p className="text-[11px] text-default-500 mt-1.5 pl-1">
+                      {t("form.placedOnNodes", { names: new Intl.ListFormat(locale(), { type: "conjunction" }).format(placedNames) })}
+                    </p>
+                  )}
                 </div>
 
                 {/* VIP members (multi-select) */}

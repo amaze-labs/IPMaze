@@ -27,6 +27,7 @@ from sqlmodel import Session, select
 from dependencies import RequestContext, get_context, get_session
 from models import (
     ApplianceLink,
+    ApplianceParent,
     AppliancePort,
     Bond,
     Cluster,
@@ -40,15 +41,20 @@ from models import (
     Network,
     NetworkAppliance,
     Overlay,
+    PublicAddress,
+    Uplink,
+    UplinkRead,
     Wifi,
 )
-from routers._host_site import derive_host_sites
+from routers._host_site import derive_host_sites, public_address_sites, settle_host_sites
 from routers._mesh import site_excluded_network_ids
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
 from routers._iface_order import interface_sort_key
 from routers._poe import PoeState, poe_state
 from routers._port_name import load_unnumbered_indexes
+from routers._public_address_rows import PublicAddressLists, PublicAddressRow
+from routers._public_addresses import addresses_by, uplink_reads
 from routers._scope import scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -130,6 +136,10 @@ class OverviewInterface(BaseModel):
     cabled_to: Optional[CabledTo]
     wifi: Optional[OverviewWifi]
     bridges: list[OverviewBridge]
+    # The Internet line it is on (#597).
+    uplink: Optional[UplinkRead]
+    # The public addresses and subnets it has (#610).
+    public_addresses: list[str]
 
 
 class OverviewBond(BaseModel):
@@ -138,6 +148,15 @@ class OverviewBond(BaseModel):
     mode: str
     member_ids: list[UUID]
     interface_id: Optional[UUID]
+
+
+class PlacedAppliance(BaseModel):
+    """A virtual appliance that may run on this node (#584); `current` = it is
+    known to run here."""
+    id: UUID
+    name: str
+    kind: str
+    current: bool
 
 
 class HostOverview(BaseModel):
@@ -157,8 +176,11 @@ class HostOverview(BaseModel):
     parent_host_id: Optional[UUID]
     parent_host_ids: list[UUID]
     guest_ids: list[UUID]
+    appliances: list[PlacedAppliance]
     interfaces: list[OverviewInterface]
     bonds: list[OverviewBond]
+    # What comes in on its lines and what its interfaces have (#610).
+    public_addresses: list[PublicAddressRow]
 
 
 def _member_sort_key(i: Interface):
@@ -178,7 +200,8 @@ def read_hosts_overview(
     # `?host_id=` filter while still being in scope.
     """Every host with its interfaces (address, network, addressing, cable or
     Wi-Fi, a display `label` for an unnamed one), bonds, labels, cluster, site
-    and HA placement (`parent_host_ids`, `guest_ids`) in one call — the read
+    HA placement (`parent_host_ids`, `guest_ids`) and the virtual appliances
+    that may run on it (`appliances`) in one call — the read
     that answers "what is on my network". `host_id` narrows it to one host."""
     all_hosts = {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx)).all()}
     if host_id is not None:
@@ -236,6 +259,21 @@ def read_hosts_overview(
             parents_by_vm[hp.vm_host_id].append(hp.parent_host_id)
         if hp.parent_host_id in guests_by_node:
             guests_by_node[hp.parent_host_id].append(hp.vm_host_id)
+
+    appliances_by_node: dict[UUID, list[PlacedAppliance]] = {hid: [] for hid in target_ids}
+    for node_id, a in session.exec(
+        scope_list(
+            select(ApplianceParent.host_id, NetworkAppliance)
+            .join(NetworkAppliance, NetworkAppliance.id == ApplianceParent.appliance_id)
+            .where(ApplianceParent.host_id.in_(target_ids))
+            .order_by(NetworkAppliance.name, NetworkAppliance.id),
+            NetworkAppliance,
+            ctx,
+        )
+    ).all():
+        appliances_by_node[node_id].append(
+            PlacedAppliance(id=a.id, name=a.name, kind=a.kind, current=a.parent_host_id == node_id)
+        )
 
     ifaces = session.exec(
         scope_list(select(Interface), Interface, ctx).where(Interface.host_id.in_(target_ids))
@@ -355,7 +393,18 @@ def read_hosts_overview(
     for lst in bridges_by_iface.values():
         lst.sort(key=lambda x: (x.hostname, x.interface))
 
-    sites = derive_host_sites(ifaces, networks_by_id, overlay_network_ids)
+    uplink_of = {
+        u.interface_id: u
+        for u in uplink_reads(session, session.exec(scope_list(select(Uplink), Uplink, ctx).where(Uplink.interface_id.is_not(None))).all())
+    }
+
+    sites = settle_host_sites(
+        session,
+        derive_host_sites(ifaces, networks_by_id, overlay_network_ids, public_address_sites(session, ifaces)),
+        target_ids,
+    )
+    addresses = PublicAddressLists(session, ctx)
+    addresses_of = addresses_by(session, PublicAddress.interface_id, [i.id for i in ifaces])
 
     aps_of = interface_ap_ids(session, [i.id for i in ifaces if i.wifi_id is not None])
     ifaces_by_host: dict[UUID, list[Interface]] = {hid: [] for hid in target_ids}
@@ -421,6 +470,8 @@ def read_hosts_overview(
                 or (_host_cable(host_peer[i.id]) if i.id in host_peer else None),
                 wifi=_wifi(i),
                 bridges=bridges_by_iface.get(i.id, []),
+                uplink=uplink_of.get(i.id),
+                public_addresses=addresses_of.get(i.id, []),
             )
             for i in sorted(ifaces_by_host[h.id], key=interface_sort_key)
         ]
@@ -442,8 +493,12 @@ def read_hosts_overview(
                 parent_host_id=h.parent_host_id,
                 parent_host_ids=parent_ids,
                 guest_ids=guests,
+                appliances=appliances_by_node[h.id],
                 interfaces=interfaces,
                 bonds=bonds_by_host[h.id],
+                public_addresses=addresses.of(
+                    {uplink_of[i.id].id for i in ifaces_by_host[h.id] if i.id in uplink_of}, h.id
+                ),
             )
         )
     return out

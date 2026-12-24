@@ -22,6 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from api_errors import ApiError, api_error
+from db_lock import lock_row
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     NETWORK_KIND_MESH,
@@ -236,6 +237,8 @@ def delete_overlay(
     require_write(ctx)
     row = _overlay(session, overlay_id, ctx)
     network_id = row.network_id
+    if network_id is not None:
+        lock_row(session, Network, network_id)  # a bond's device may be moving onto it
     session.delete(row)
     session.flush()
     if network_id is not None:

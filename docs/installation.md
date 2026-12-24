@@ -57,7 +57,9 @@ LAN without a proxy, publish `"8000:8000"` instead, knowing that the session
 cookie then travels over plain HTTP.
 
 The image runs as uid 1000. With a bind mount instead of the named volume,
-make the directory writable by that user (`chown 1000:1000 ./data`).
+make the directory writable by that user (`sudo chown 1000:1000 ./data`).
+Without it the app stops at startup, and its last log lines name the folder
+and the command.
 
 ### Unraid and other container managers
 

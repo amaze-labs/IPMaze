@@ -21,7 +21,8 @@
     "vip": "VIP",
     "appliance": "Équipement",
     "reservation": "Réservation",
-    "member": "Membre du mesh"
+    "member": "Membre du mesh",
+    "publicAddress": "Adresse publique"
   },
   "page": {
     "loadError": "Impossible de charger les réseaux",
@@ -71,13 +72,15 @@
     "reservedAddress": "adresse réservée",
     "usedByHost": "utilisée par {{host}} · {{iface}}",
     "usedByVip": "utilisée par la VIP {{name}}",
-    "managementOf": "IP d'administration de {{name}}",
+    "usedByAppliance": "utilisée par {{name}}",
     "reservation": "réservée : {{note}} — l'enregistrement l'utilise",
-    "gatewayInterface": "la passerelle — une interface ne peut pas la prendre",
+    "gatewayInterface": "la passerelle : seul un équipement ou une VIP peut la prendre",
     "gateway": "la passerelle",
     "inPool": "dans la plage DHCP ({{start}} – {{end}}) : le serveur DHCP peut l'attribuer",
     "free": "libre",
-    "usedByMember": "utilisée par le membre du mesh {{name}}"
+    "usedByMember": "utilisée par le membre du mesh {{name}}",
+    "publicAddress": "renseignée comme adresse publique de ce site : elle revient à qui la prend",
+    "publicAddressMachine": "renseignée comme adresse publique de ce site : seule une interface ou une VIP peut la prendre"
   },
   "detail": {
     "select": "Sélectionne un réseau",
@@ -160,7 +163,8 @@
       "free": "libre — personne ne possède cette adresse",
       "openHost": "Ouvrir l'hôte",
       "openVip": "Ouvrir la VIP",
-      "openAppliances": "Ouvrir les équipements"
+      "openAppliances": "Ouvrir les équipements",
+      "openSite": "Ouvrir le site"
     }
   },
   "table": {

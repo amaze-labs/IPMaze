@@ -6,9 +6,10 @@ extended with three rejections for IPs that are never legitimately
 assignable to a host interface or a VIP, regardless of whether they
 technically fall inside the subnet:
 
-  - The `gateway` of the network (already in use by the router) — for
-    interfaces only: a VIP may sit on it, since a CARP/VRRP VIP at the
-    gateway address is the normal HA-router setup.
+  - The `gateway` of the network (already in use by the router), unless
+    the address goes to the router: a VIP (a CARP/VRRP VIP at the gateway
+    address is the normal HA-router setup) or an interface of a host whose
+    role is `router` (#590).
   - The network address (the subnet identifier itself).
   - The broadcast address (the last address of the subnet).
 
@@ -18,7 +19,7 @@ in `vips.py` / `interfaces.py` — caller-visible status codes do not
 change with the consolidation.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from ipaddress import IPv4Network, IPv6Network, ip_address, ip_network
 from typing import Optional
 from uuid import UUID
@@ -28,6 +29,8 @@ from db_lock import lock_row
 from sqlmodel import Session, select
 
 from models import (
+    ApplianceAddress,
+    Host,
     Interface,
     IpReservation,
     Network,
@@ -37,6 +40,7 @@ from models import (
     Vip,
     assert_ip_in_subnet,
 )
+from routers._public_addresses import Recorded, Taker, owner_kind, public_ips_by_network
 
 
 def _reserved_endpoints(subnet: str) -> tuple[str, str] | None:
@@ -200,8 +204,8 @@ class NetworkAllocation:
 
 def load_used_ips(session: Session, network_id: UUID) -> set[str]:
     """Every address claimed on this network by an interface, a VIP, an
-    appliance management IP, a reservation (#246) or a hostless mesh
-    member (#401). Keyed on network_id,
+    appliance (its management IP or a further one, #624), a reservation
+    (#246) or a hostless mesh member (#401). Keyed on network_id,
     which the caller has already scope-checked (mirrors
     find_ip_collision_in_network)."""
     used: set[str] = {
@@ -223,6 +227,8 @@ def load_used_ips(session: Session, network_id: UUID) -> set[str]:
     ).all():
         if ip:
             used.add(str(ip_address(ip)))
+    for ip in session.exec(select(ApplianceAddress.ip).where(ApplianceAddress.network_id == network_id)).all():
+        used.add(str(ip_address(ip)))
     # A hostless mesh member's address (#401): an appliance or a roaming
     # device on the overlay that owns this network.
     for ip in session.exec(
@@ -238,8 +244,83 @@ def load_used_ips(session: Session, network_id: UUID) -> set[str]:
     return used
 
 
+@dataclass
+class InUse:
+    """The addresses of one network in use, by the kind of their owner, and
+    its DHCP clients (which have none)."""
+    hosts: set[str] = field(default_factory=set)
+    vips: set[str] = field(default_factory=set)
+    appliances: set[str] = field(default_factory=set)
+    reservations: set[str] = field(default_factory=set)
+    dhcp_clients: int = 0
+    # The part of `hosts` a DHCP server always gives the same address (#607).
+    dhcp_reserved: int = 0
+
+    @property
+    def ips(self) -> set[str]:
+        return self.hosts | self.vips | self.appliances | self.reservations
+
+
+def load_addresses_in_use(session: Session, networks: list[Network], recorded: list[Recorded]) -> dict[UUID, InUse]:
+    """`load_used_ips` for many networks at once, by kind, with the recorded
+    public addresses (#610): one query per kind, whatever the networks."""
+    ids = [n.id for n in networks]
+    out = {i: InUse() for i in ids}
+    if not ids:
+        return out
+    for nid, ip, addressing in session.exec(
+        select(Interface.network_id, Interface.ip, Interface.addressing).where(Interface.network_id.in_(ids))
+    ).all():
+        if addressing == "dhcp":
+            out[nid].dhcp_clients += 1
+        elif ip:
+            out[nid].hosts.add(str(ip_address(ip)))
+            if addressing == "reserved":
+                out[nid].dhcp_reserved += 1
+    for nid, ip in session.exec(select(Vip.network_id, Vip.ip).where(Vip.network_id.in_(ids))).all():
+        if ip:
+            out[nid].vips.add(str(ip_address(ip)))
+    for nid, ip in session.exec(
+        select(NetworkAppliance.management_network_id, NetworkAppliance.management_ip).where(
+            NetworkAppliance.management_network_id.in_(ids), NetworkAppliance.management_ip.is_not(None),
+        )
+    ).all():
+        if ip:
+            out[nid].appliances.add(str(ip_address(ip)))
+    for nid, ip in session.exec(
+        select(ApplianceAddress.network_id, ApplianceAddress.ip).where(ApplianceAddress.network_id.in_(ids))
+    ).all():
+        out[nid].appliances.add(str(ip_address(ip)))
+    for nid, ip in session.exec(
+        select(IpReservation.network_id, IpReservation.ip).where(IpReservation.network_id.in_(ids))
+    ).all():
+        out[nid].reservations.add(str(ip_address(ip)))
+    # A hostless mesh member's address (#401) is a node on the mesh, like a
+    # host's interface: it counts with the hosts.
+    for nid, ip in session.exec(
+        select(Overlay.network_id, OverlayMember.overlay_ip)
+        .join(Overlay, Overlay.id == OverlayMember.overlay_id)
+        .where(
+            Overlay.network_id.in_(ids),
+            OverlayMember.host_id.is_(None),
+            OverlayMember.overlay_ip.is_not(None),
+        )
+    ).all():
+        out[nid].hosts.add(str(ip_address(ip)))
+    public = public_ips_by_network(recorded, networks)
+    for net in networks:
+        use = out[net.id]
+        kinds = {"host": use.hosts, "vip": use.vips, "appliance": use.appliances, "reservation": use.reservations}
+        # Already counted: somebody's own IP, and the network's own addresses.
+        counted = use.ips | set(_reserved_endpoints(net.subnet) or ()) | {net.gateway}
+        for ip, r in public[net.id].items():
+            if ip not in counted:
+                kinds[owner_kind(r)].add(ip)
+    return out
+
+
 def consume_reservation(session: Session, network_id: Optional[UUID], ip: Optional[str]) -> None:
-    """An owner (interface, bond device, VIP, appliance management IP) taking
+    """An owner (interface, bond device, VIP, appliance) taking
     a reserved address uses the reservation up (#246): it is deleted in the
     owner's own transaction, so a failed save keeps it. Called where each
     owner kind is validated, after its own checks passed."""
@@ -288,9 +369,9 @@ def validate_ip_in_network(
          The gateway is already in use by the router; assigning it
          to a host interface or a VIP would create an obvious
          layer-3 collision that the UI can't visualise after the
-         fact. Skipped with `allow_gateway=True` (VIPs): the router's
-         floating CARP/VRRP address IS the gateway, and that VIP is how
-         the gateway gets an owner.
+         fact. Skipped with `allow_gateway=True`, for what may own the
+         gateway: a VIP (the router's floating CARP/VRRP address) and an
+         interface of a host that is a router (#590).
       3. Network-address equality — the IP must NOT be the subnet
          identifier (e.g. `10.0.0.0` on `10.0.0.0/24`). This address
          is reserved by definition.
@@ -340,22 +421,58 @@ def validate_ip_in_network(
         raise api_error("ip_is_broadcast_address", ip=ip, subnet=network.subnet)
 
 
-def hold_interface(session, ctx, interface, sent: dict):
+def hold_interface(session, ctx, interface, sent: dict, *, with_host: bool = False, first=None):
     """An interface about to be edited with the fields `sent`, held and read
     again (#588): its rules are judged on the whole row, so of two edits at
     once the second is checked against what the first stored.
 
     Its network comes first, the order whatever deletes or edits a network
-    takes the two in."""
+    takes the two in. An edit that names a host holds that one and the
+    interface's own, and `with_host` the interface's own (#597): an Internet
+    line depends on the interface staying there and on it joining no bond.
+
+    `first(interface)` holds what comes before the network in the one order
+    (the site of the public addresses it is given, #610).
+
+    Moved by another edit meanwhile, it would need a network or a host held
+    after it, and two edits would wait for each other. Nothing is written
+    yet: let go of everything and start again from where it is now."""
     from routers._scope import scoped_get
 
     interface_id = interface.id
-    network_id = sent.get("network_id", interface.network_id)
+    while True:
+        host_id = interface.host_id
+        network_id = sent.get("network_id", interface.network_id)
+        if first is not None:
+            first(interface)
+        if network_id is not None:
+            lock_row(session, Network, network_id)
+        # The host it is already on counts as named too: another edit may have
+        # moved the interface since, and this one then moves it back.
+        hosts = {host_id, sent.get("host_id", host_id)} if with_host or "host_id" in sent else set()
+        for hid in sorted(hosts):
+            lock_row(session, Host, hid, key_share=True)
+        lock_row(session, Interface, interface_id, key_share=True)
+        session.expire(interface)
+        interface = scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
+        same_network = sent.get("network_id", interface.network_id) == network_id
+        if same_network and (not hosts or interface.host_id in hosts):
+            return interface
+        session.rollback()
+        interface = scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
+
+
+def hold_new_interface(session, ctx, host_id, network_id) -> Host:
+    """The host an interface (or a bond, which has one) is about to be added
+    to, held and read again, its network first: `hold_interface`'s order. What
+    gives a bond's member an Internet line (#597) holds the host too."""
+    from routers._scope import scoped_get
+
     if network_id is not None:
         lock_row(session, Network, network_id)
-    lock_row(session, Interface, interface_id, key_share=True)
-    session.expire(interface)
-    return scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
+    lock_row(session, Host, host_id, key_share=True)
+    session.expire_all()
+    return scoped_get(session, Host, host_id, ctx, "host_not_found")
 
 
 def validate_interface_placement(
@@ -364,8 +481,10 @@ def validate_interface_placement(
     network_id,
     ip: str | None,
     *,
+    host=None,
     exclude_interface_id=None,
     addressing: str = "static",
+    public_addresses=(),
 ) -> None:
     """Everything an interface-shaped row (a host interface, or a bond's
     device interface) must satisfy before it lands on `(network_id, ip)`.
@@ -383,9 +502,12 @@ def validate_interface_placement(
       - the network must exist in the caller's scope (404 otherwise);
       - with an IP: subnet / gateway / reserved-address checks (422, see
         `validate_ip_in_network`) and cross-table uniqueness against
-        interfaces, VIPs and appliance management IPs (409). Pass
+        interfaces, VIPs and appliances (409). Pass
         `exclude_interface_id` on update so the row doesn't collide with
-        itself.
+        itself. The gateway is an appliance's or a VIP's, never an
+        interface's. An IP recorded as a
+        public address is for whoever has it (#610); `public_addresses` are
+        the ones the same request gives the interface.
 
     An IP-less row on a network is always fine — SQLite/Postgres treat a
     NULL ip as distinct, so many IP-less interfaces per network coexist.
@@ -419,7 +541,9 @@ def validate_interface_placement(
         return
     validate_ip_in_network(ip, network)
     collision = find_ip_collision_in_network(
-        session, network_id, ip, exclude_interface_id=exclude_interface_id
+        session, network_id, ip, exclude_interface_id=exclude_interface_id,
+        taker=Taker(interface_id=exclude_interface_id, host_id=host.id if host is not None else None),
+        public_addresses=public_addresses,
     )
     if collision:
         raise collision

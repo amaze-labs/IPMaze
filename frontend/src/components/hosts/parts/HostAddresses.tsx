@@ -1,7 +1,9 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { HostOverview, HostOverviewInterface } from "@/api/schemas";
+import { PublicOf } from "@/components/common/PublicAddressesField";
+import { extraPublicAddresses, publicAddressesText } from "@/lib/publicAddresses";
 
 /** Lines kept in `compact` mode before the rest fold into `+N`. */
 const COMPACT_LINES = 2;
@@ -30,17 +32,35 @@ function lineTitle(iface: HostOverviewInterface): string {
   return parts.join(" · ");
 }
 
-function Line({ iface, extra }: { iface: HostOverviewInterface; extra?: ReactNode }) {
+function Line({
+  iface,
+  extra,
+  withPublic = false,
+}: {
+  iface: HostOverviewInterface;
+  extra?: ReactNode;
+  withPublic?: boolean;
+}) {
+  const { t } = useTranslation("common");
+  // No address of its own and no lease (#610): the public one is its address.
+  const onlyPublic = iface.ip || iface.addressing === "dhcp" ? null : publicAddressesText(iface.public_addresses);
   let addr: ReactNode;
   if (iface.addressing === "dhcp") {
     // The address is real but the DHCP server owns it (#134).
     addr = <span className="text-secondary">dhcp</span>;
   } else if (iface.ip) {
     addr = <span className="text-foreground">{iface.ip}</span>;
+  } else if (onlyPublic) {
+    addr = (
+      <>
+        <span className="text-foreground">{onlyPublic}</span>{" "}
+        <span className="font-sans text-[11px] text-default-400">{t("publicWord")}</span>
+      </>
+    );
   } else {
     addr = <span className="text-default-400/60">—</span>;
   }
-  return (
+  const line = (
     <span
       className="flex flex-1 items-baseline gap-2 min-w-0 rounded px-1 -mx-1"
       title={lineTitle(iface)}
@@ -56,7 +76,24 @@ function Line({ iface, extra }: { iface: HostOverviewInterface; extra?: ReactNod
       {extra}
     </span>
   );
+  if (!withPublic || !hasPublicLine(iface)) return line;
+  // Under its own IP (#610): beside it, both it and the network were cut off.
+  return (
+    <span className="flex flex-col min-w-0">
+      {line}
+      <PublicOf alone ip={iface.ip} addresses={iface.public_addresses} className="text-[13px] leading-5" />
+    </span>
+  );
 }
+
+/** A comfortable row gives the public address a second line when the first
+ *  isn't already showing it; `HostMacs` leaves the same room. */
+const hasPublicLine = (i: HostOverviewInterface) =>
+  (i.ip !== null || i.addressing === "dhcp") && extraPublicAddresses(i.ip, i.public_addresses).length > 0;
+
+/** An interface in a native title: its address, else its public one, else why none. */
+const addressText = (i: HostOverviewInterface) =>
+  i.ip ?? (i.addressing === "dhcp" ? null : publicAddressesText(i.public_addresses)) ?? i.addressing;
 
 /** `+N` after the one address a list row shows; the native title lists the
  *  rest (a HeroUI Tooltip per row would add an overlay and a tab stop). */
@@ -65,7 +102,7 @@ function More({ others }: { others: HostOverviewInterface[] }) {
   return (
     <span
       className="ml-auto shrink-0 rounded-full border border-foreground/[0.10] px-1.5 font-mono text-[10px] leading-4 text-default-400"
-      title={others.map((i) => `${i.label}  ${i.ip ?? i.addressing}`).join("\n")}
+      title={others.map((i) => `${i.label}  ${addressText(i)}`).join("\n")}
     >
       +{others.length}
     </span>
@@ -90,12 +127,17 @@ export function addressLines(
   const ifaces = lead
     ? [...row.interfaces.filter((i) => i.network?.id === lead), ...row.interfaces.filter((i) => i.network?.id !== lead)]
     : row.interfaces;
-  const addressed = ifaces.filter((i) => i.addressing !== "none" || i.ip);
+  const addressed = ifaces.filter((i) => i.addressing !== "none" || i.ip || i.public_addresses.length);
   const pool = addressed.length > 0 ? addressed : ifaces;
   if (lines === "addressed") return { shown: pool, others: [] };
   const primary = pool.slice(0, 1);
   return { shown: primary, others: addressed.filter((i) => i !== primary[0]) };
 }
+
+/** How many 20px lines a comfortable row takes: what a long list guesses a
+ *  row's height from before drawing it (`useRowWindow`, #615). */
+export const addressLineCount = (row: HostOverview) =>
+  addressLines(row, "addressed").shown.reduce((n, i) => n + (hasPublicLine(i) ? 2 : 1), 0);
 
 /** The MAC of each line `HostAddresses` draws, at the same line height, so
  *  each sits beside its address; `—` where none is recorded. */
@@ -103,15 +145,18 @@ export function HostMacs({ row, lines, lead = null }: { row: HostOverview; lines
   if (row.interfaces.length === 0) return null;
   return (
     <span className="flex flex-col min-w-0">
-      {addressLines(row, lines, lead).shown.map((iface) =>
-        iface.mac ? (
-          <span key={iface.id} className="font-mono tabular-nums text-[11px] leading-5 text-default-500" title={iface.label}>
-            {iface.mac}
-          </span>
-        ) : (
-          <span key={iface.id} className="text-xs leading-5 text-default-400/60">—</span>
-        )
-      )}
+      {addressLines(row, lines, lead).shown.map((iface) => (
+        <Fragment key={iface.id}>
+          {iface.mac ? (
+            <span className="font-mono tabular-nums text-[11px] leading-5 text-default-500" title={iface.label}>
+              {iface.mac}
+            </span>
+          ) : (
+            <span className="text-xs leading-5 text-default-400/60">—</span>
+          )}
+          {lines === "addressed" && hasPublicLine(iface) && <span className="h-5" aria-hidden />}
+        </Fragment>
+      ))}
     </span>
   );
 }
@@ -151,7 +196,7 @@ export function HostAddresses({
     return (
       <span className="flex flex-col min-w-0">
         {addressLines(row, lines, lead).shown.map((iface) => (
-          <Line key={iface.id} iface={iface} />
+          <Line key={iface.id} iface={iface} withPublic />
         ))}
       </span>
     );
@@ -181,7 +226,7 @@ export function HostAddresses({
           className="text-[11px] text-default-400 font-mono leading-5"
           title={ifaces
             .filter((i) => !shown.includes(i))
-            .map((i) => `${i.label} ${i.ip ?? i.addressing}`)
+            .map((i) => `${i.label} ${addressText(i)}`)
             .join("\n")}
         >
           +{hidden}

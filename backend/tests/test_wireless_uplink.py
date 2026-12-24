@@ -179,6 +179,59 @@ def test_deleting_the_upstream_leaves_the_uplink_not_recorded(api, chain):
     assert api.c.get(f"/api/appliances/{three['id']}").json()["wireless_uplink_id"] is None
 
 
+# ---- with addresses of its own (#624) -----------------------------------
+
+
+@pytest.fixture
+def routing(api, site, ap):
+    """ap-1 ~ ap-2, which also holds an address on two networks."""
+    lan, iot = (api.network(site, f"10.{n}.0.0/24", vlan=n) for n in (20, 30))
+    one = ap("ap-1")
+    two = ap(
+        "ap-2", one, management_ip="10.20.0.2", management_network_id=lan["id"],
+        addresses=[{"network_id": iot["id"], "ip": "10.30.0.2"}],
+    )
+    return one, two, iot
+
+
+def _both(row):
+    return [h["name"] for h in row["wireless_path"]], [x["ip"] for x in row["addresses"]]
+
+
+def test_the_uplink_and_the_addresses_are_edited_apart(api, routing):
+    one, two, iot = routing
+    assert _both(_overview(api)["ap-2"]) == (["ap-1"], ["10.30.0.2"])
+    moved = [{"network_id": iot["id"], "ip": "10.30.0.3"}]
+    for body, way, ips in (
+        ({"addresses": moved}, ["ap-1"], ["10.30.0.3"]),
+        ({"wireless_uplink_id": None}, [], ["10.30.0.3"]),
+        ({"wireless_uplink_id": one["id"]}, ["ap-1"], ["10.30.0.3"]),
+        ({"wireless_uplink_id": one["id"], "addresses": []}, ["ap-1"], []),
+    ):
+        r = api.c.put(f"/api/appliances/{two['id']}", json=body)
+        assert r.status_code == 200, r.text
+        assert _both(_overview(api)["ap-2"]) == (way, ips)
+
+
+def test_a_refused_uplink_saves_no_address(api, routing):
+    one, two, _ = routing
+    r = api.c.put(f"/api/appliances/{one['id']}", json={
+        "wireless_uplink_id": two["id"], "addresses": [{"network_id": routing[2]["id"], "ip": "10.30.0.9"}]})
+    _refused(r, 409, "wireless_uplink_loop")
+    assert _both(_overview(api)["ap-1"]) == ([], [])
+
+
+def test_deletes_take_the_one_and_leave_the_other(api, routing):
+    one, two, iot = routing
+    assert api.c.delete(f"/api/networks/{iot['id']}").status_code == 200
+    assert _both(_overview(api)["ap-2"]) == (["ap-1"], [])
+    again = api.network(two["site_id"], "10.30.0.0/24", vlan=30)
+    r = api.c.put(f"/api/appliances/{two['id']}", json={"addresses": [{"network_id": again["id"], "ip": "10.30.0.2"}]})
+    assert r.status_code == 200, r.text
+    assert api.c.delete(f"/api/appliances/{one['id']}").status_code == 200
+    assert _both(_overview(api)["ap-2"]) == ([], ["10.30.0.2"])
+
+
 # ---- backup -----------------------------------------------------------
 
 
@@ -189,6 +242,14 @@ def test_a_backup_brings_the_chain_back_in_any_order(api, chain):
     rows = _overview(api)
     assert [h["name"] for h in rows["ap-3"]["wireless_path"]] == ["ap-2", "ap-1"]
     assert rows["ap-3"]["wireless_path_peer"]["appliance_name"] == "sw1"
+
+
+def test_a_backup_keeps_the_uplink_and_the_addresses(api, routing):
+    doc = api.c.get("/api/export").json()
+    r = api.c.post("/api/import", json=doc)
+    assert (r.status_code, r.json()["warnings"]) == (200, []), r.text
+    assert api.c.get("/api/export").json()["appliances"] == doc["appliances"]
+    assert _both(_overview(api)["ap-2"]) == (["ap-1"], ["10.30.0.2"])
 
 
 def test_a_document_without_the_field_still_imports(api, chain):

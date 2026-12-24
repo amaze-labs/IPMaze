@@ -14,8 +14,10 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "primary_parent_not_eligible": (422, "The primary parent must be one of the eligible nodes"),
     "host_on_wifi": (409, "{hostname} has an interface on a Wi-Fi: disconnect it before making the host virtual"),
     "host_takes_poe": (409, "{hostname} has an interface that takes PoE: clear it before making the host virtual"),
-    "host_runs_vms": (409, "VMs run on {hostname}: move them to another node before making it virtual"),
+    "host_runs_vms": (409, "VMs or virtual appliances run on {hostname}: move them to another node before making it virtual"),
     # ---- routers/interfaces.py --------------------------------------------
+    "uplink_on_bond_member": (422, "This interface is in a bond: record the line on the bond's own interface"),
+    "uplink_on_mesh_interface": (422, "An interface on a mesh network is not on an Internet line"),
     "bond_device_host_fixed": (422, "This interface is a bond's device and stays on the bond's host"),
     "bond_member_host_fixed": (422, "This interface is in a bond and stays on the bond's host: take it out of the bond first"),
     "interface_poe_not_physical": (422, "Only a physical host's network port takes PoE"),
@@ -36,7 +38,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "attach_to_self": (422, "An interface cannot attach to itself"),
     "bridge_same_host": (422, "The bridge must be on a different (parent) host"),
     "attach_requires_vm": (422, "Only VM interfaces can attach to a bridge"),
-    "bridge_not_on_parent": (422, "The bridge must be on one of the VM's parent nodes"),
+    "bridge_not_on_parent": (422, "The bridge must be on one of the nodes it may run on"),
     "already_attached": (409, "This interface is already attached to that bridge"),
     "attachment_not_found": (404, "Attachment not found"),
     # ---- routers/bonds.py -------------------------------------------------
@@ -46,6 +48,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "bond_member_out_of_scope": (422, "Member {member_id} is not in scope"),
     "bond_member_is_bond_device": (422, "Member {member_id} is a bond's own interface and can't be bonded"),
     "bond_member_on_wifi": (422, "Member {member_id} is on a Wi-Fi: a bond's members are cabled"),
+    "bond_member_has_uplink": (409, "Member {member_id} is on an Internet line: remove the line first, then record it on the bond"),
     "bond_link_to_self": (422, "A bond can't connect to itself"),
     "bond_link_needs_appliance": (422, "A connection must involve an appliance"),
     # ---- routers/_iface_wifi.py -------------------------------------------
