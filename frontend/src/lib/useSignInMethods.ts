@@ -16,20 +16,25 @@ export function useSignInMethods() {
   const passkeys = useQuery({ queryKey: ["passkeys"], queryFn: listPasskeys });
 
   const codesLeft = mfa.data?.recovery_codes_remaining ?? null;
+  const hasUsablePasskey = !!config?.passkeys_enabled && !!passkeys.data?.some((p) => p.usable);
 
   return {
     mfa,
     passkeys,
+    /** Everything below is known, not a default while something loads or failed. */
+    isKnown: !!config && mfa.isSuccess && passkeys.isSuccess,
     /** Recovery codes left; null while the account has no strong factor. */
     codesLeft,
     hasTotp: !!mfa.data?.enabled,
     /** TOTP, or any passkey, one not usable here included: the password alone
      *  is then no proof. */
     hasStrongFactor: codesLeft !== null || !!passkeys.data?.length,
+    /** The installation takes one of the account's passkeys, in a browser that
+     *  supports them. */
+    hasUsablePasskey,
     /** The browser can be asked for one. Whether this device has it, only the
      *  browser knows. */
-    canUsePasskey:
-      !!config?.passkeys_enabled && passkeysSupported() && !!passkeys.data?.some((p) => p.usable),
+    canUsePasskey: hasUsablePasskey && passkeysSupported(),
     /** After any change: it also moves the user's flags, and which workspaces a
      *  two-factor policy keeps closed (#414). */
     refreshAll: async () => {

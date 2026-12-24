@@ -35,6 +35,9 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
 
   const { codesLeft } = useSignInMethods();
   const steps = step === "codes" || !codesLeft ? 3 : 2;
+  // The recovery codes are shown once: no click-away and no Esc with them on
+  // screen, nor while the request that issues them is on its way.
+  const locked = submitting || step === "codes";
 
   useEffect(() => {
     if (isOpen) {
@@ -78,10 +81,9 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
       }}
       size="md"
       fit
-      // Step 3 shows the recovery codes once: no click-away, no Esc.
-      isDismissable={step !== "codes"}
-      isKeyboardDismissDisabled={step === "codes"}
-      hideCloseButton={step === "codes"}
+      isDismissable={!locked}
+      isKeyboardDismissDisabled={locked}
+      hideCloseButton={locked}
     >
       {(close) => (
         <>
@@ -105,7 +107,7 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
                   className="space-y-4"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (code.trim()) void confirmCode();
+                    if (code.trim() && !submitting) void confirmCode();
                   }}
                 >
                   <div className="flex flex-col items-center gap-3">
@@ -167,7 +169,7 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
 
           {step === "scan" && (
             <ModalFooter>
-              <Button variant="outline" onPress={close}>
+              <Button variant="outline" isDisabled={locked} onPress={close}>
                 {t("common:actions.cancel")}
               </Button>
               <Button

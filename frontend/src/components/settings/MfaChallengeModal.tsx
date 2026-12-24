@@ -1,10 +1,10 @@
-import type { ComponentProps, ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 
 import { IdentityProofForm } from "@/components/settings/IdentityProofForm";
 import { Modal, ModalHeader } from "@/components/ui/Modal";
 
 interface MfaChallengeModalProps
-  extends Omit<ComponentProps<typeof IdentityProofForm>, "onCancel" | "initialError"> {
+  extends Omit<ComponentProps<typeof IdentityProofForm>, "onCancel" | "initialError" | "isLocked"> {
   isOpen: boolean;
   onClose: () => void;
   title: string;
@@ -13,7 +13,8 @@ interface MfaChallengeModalProps
 }
 
 /** A small "prove it's you" modal in front of one action: turning MFA off, new
- *  recovery codes, removing a passkey. It closes once `onProof` resolves. */
+ *  recovery codes, removing a passkey. It closes once `onProof` resolves, and
+ *  can't be closed before: the answer may be codes that are shown once. */
 export function MfaChallengeModal({
   isOpen,
   onClose,
@@ -22,6 +23,8 @@ export function MfaChallengeModal({
   onProof,
   ...form
 }: MfaChallengeModalProps) {
+  const [sending, setSending] = useState(false);
+
   return (
     <Modal
       isOpen={isOpen}
@@ -30,16 +33,25 @@ export function MfaChallengeModal({
       }}
       size="sm"
       fit
+      isDismissable={!sending}
+      isKeyboardDismissDisabled={sending}
+      hideCloseButton={sending}
     >
       {(close) => (
         <>
           <ModalHeader title={title} context={context} />
           <IdentityProofForm
             {...form}
+            isLocked={sending}
             onCancel={close}
             onProof={async (proof) => {
-              await onProof(proof);
-              onClose();
+              setSending(true);
+              try {
+                await onProof(proof);
+                onClose();
+              } finally {
+                setSending(false);
+              }
             }}
           />
         </>

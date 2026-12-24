@@ -228,7 +228,9 @@
     "passkeyInstead": "Usar uma passkey em vez disso",
     "passwordInstead": "Usar a senha em vez disso",
     "codeInstead": "Usar um código do app autenticador em vez disso",
-    "passkeyUnused": "Nenhuma passkey foi usada. Você pode tentar de novo."
+    "passkeyUnused": "Nenhuma passkey foi usada. Você pode tentar de novo.",
+    "otherBrowser": "Agora só uma passkey pode confirmar que é você, e este navegador não pode usar as suas. Abra o IPMaze por https em um navegador compatível com passkeys.",
+    "noWay": "Nenhum dos métodos de login da sua conta pode confirmar aqui que é você. Entrar com sua senha continua funcionando."
   },
   "passkeys": {
     "title": "Passkeys",

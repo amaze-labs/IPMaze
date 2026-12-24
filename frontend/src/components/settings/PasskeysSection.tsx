@@ -204,8 +204,7 @@ export function PasskeysSection() {
       <AddPasskeyModal
         isOpen={addOpen}
         onClose={() => setAddOpen(false)}
-        // Kept here, not in the dialog: they are shown once, and it may have
-        // been closed while the passkey was being saved.
+        // Kept here, not in the dialog, which closes: they are shown once.
         onAdded={(codes) => {
           if (codes.length > 0) setNewCodes(codes);
           void refreshAll();
@@ -250,6 +249,9 @@ function AddPasskeyModal({
   const [options, setOptions] = useState<unknown>(null);
   // The API's answer that sent the dialog back to its first step.
   const [refused, setRefused] = useState<string | null>(null);
+  // The answer may be recovery codes, shown once: no closing before it. The
+  // browser's prompt comes earlier, and closing the dialog closes that too.
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -266,6 +268,9 @@ function AddPasskeyModal({
       }}
       size="sm"
       fit
+      isDismissable={!saving}
+      isKeyboardDismissDisabled={saving}
+      hideCloseButton={saving}
     >
       {(close) => (
         <>
@@ -284,7 +289,16 @@ function AddPasskeyModal({
           ) : (
             <NewPasskeyForm
               options={options}
+              isLocked={saving}
               onCancel={close}
+              onSave={async (name, credential) => {
+                setSaving(true);
+                try {
+                  return await addPasskey(name, credential);
+                } finally {
+                  setSaving(false);
+                }
+              }}
               onAdded={(codes) => {
                 onAdded(codes);
                 onClose();
@@ -303,12 +317,18 @@ function AddPasskeyModal({
 
 function NewPasskeyForm({
   options,
+  isLocked,
   onCancel,
+  onSave,
   onAdded,
   onRefused,
 }: {
   options: unknown;
+  /** The dialog can't be closed now: Cancel is off too. */
+  isLocked: boolean;
   onCancel: () => void;
+  /** Stores the passkey the browser made; returns the recovery codes, if any. */
+  onSave: (name: string, credential: unknown) => Promise<string[]>;
   onAdded: (recoveryCodes: string[]) => void;
   /** The API said no: `options` are spent, whatever the reason. */
   onRefused: (message: string) => void;
@@ -326,7 +346,7 @@ function NewPasskeyForm({
     meta: { errorToast: false }, // shown in the dialog (#287)
     mutationFn: async () => {
       prompt.current = new AbortController();
-      return addPasskey(name.trim(), await createPasskey(options, prompt.current.signal));
+      return onSave(name.trim(), await createPasskey(options, prompt.current.signal));
     },
     onMutate: () => {
       setError(null);
@@ -375,7 +395,7 @@ function NewPasskeyForm({
         </form>
       </ModalBody>
       <ModalFooter>
-        <Button variant="outline" onPress={onCancel}>
+        <Button variant="outline" isDisabled={isLocked} onPress={onCancel}>
           {t("common:actions.cancel")}
         </Button>
         <Button

@@ -32,6 +32,8 @@ interface IdentityProofFormProps {
   submitVariant?: "primary" | "danger";
   /** An error to start with, from the step that came back here. */
   initialError?: string | null;
+  /** The dialog can't be closed now: Cancel is off too. */
+  isLocked?: boolean;
   onCancel: () => void;
   /** Does what the proof is for. Throw to show the error here. */
   onProof: (proof: IdentityProof) => Promise<void>;
@@ -49,12 +51,22 @@ export function IdentityProofForm({
   submitLabel,
   submitVariant = "primary",
   initialError = null,
+  isLocked = false,
   onCancel,
   onProof,
 }: IdentityProofFormProps) {
   const { t } = useTranslation(["settings", "common"]);
   const id = useId();
-  const { canUsePasskey, hasTotp, hasStrongFactor, refreshAll } = useSignInMethods();
+  const {
+    passkeys,
+    isKnown,
+    codesLeft,
+    hasUsablePasskey,
+    canUsePasskey,
+    hasTotp,
+    hasStrongFactor,
+    refreshAll,
+  } = useSignInMethods();
   const [withPasskey, setWithPasskey] = useState(canUsePasskey);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -72,6 +84,10 @@ export function IdentityProofForm({
     withPasskey || ((factorOnly || password.length > 0) && (!needsCode || code.trim().length > 0));
   // With no authenticator app and no password to ask for, the passkey is alone.
   const hasOtherWay = canUsePasskey && (!factorOnly || hasTotp);
+  // Only a passkey would do, and none can be used here: there is nothing to
+  // fill in that the API would take.
+  const onlyPasskey = !hasTotp && (factorOnly || (!!passkeys.data?.length && codesLeft === 0));
+  const isStuck = isKnown && onlyPasskey && !canUsePasskey;
 
   const codeLabel = !allowsRecoveryCode
     ? t("mfa.challenge.code")
@@ -103,6 +119,25 @@ export function IdentityProofForm({
       setSubmitting(false);
     }
   };
+
+  if (isStuck) {
+    return (
+      <>
+        <ModalBody className="py-5">
+          <p className="text-xs text-default-500 leading-relaxed">{description}</p>
+          <p className="text-sm leading-relaxed">
+            {t(hasUsablePasskey ? "proof.otherBrowser" : "proof.noWay")}
+          </p>
+          <ModalError>{error}</ModalError>
+        </ModalBody>
+        <ModalFooter>
+          <Button variant="outline" isDisabled={isLocked} onPress={onCancel}>
+            {t("common:actions.close")}
+          </Button>
+        </ModalFooter>
+      </>
+    );
+  }
 
   return (
     <>
@@ -189,7 +224,7 @@ export function IdentityProofForm({
         </form>
       </ModalBody>
       <ModalFooter>
-        <Button variant="outline" onPress={onCancel}>
+        <Button variant="outline" isDisabled={isLocked} onPress={onCancel}>
           {t("common:actions.cancel")}
         </Button>
         <Button
