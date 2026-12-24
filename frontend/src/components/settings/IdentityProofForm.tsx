@@ -58,6 +58,7 @@ export function IdentityProofForm({
   const { t } = useTranslation(["settings", "common"]);
   const id = useId();
   const {
+    mfa,
     passkeys,
     isKnown,
     codesLeft,
@@ -89,9 +90,11 @@ export function IdentityProofForm({
   const onlyPasskey = !hasTotp && (factorOnly || (!!passkeys.data?.length && codesLeft === 0));
   const isStuck = isKnown && onlyPasskey && !canUsePasskey;
 
+  // Off only once it's known to be: until then the field takes both kinds.
+  const mayHaveTotp = hasTotp || !mfa.isSuccess;
   const codeLabel = !allowsRecoveryCode
     ? t("mfa.challenge.code")
-    : hasTotp
+    : mayHaveTotp
       ? t("mfa.challenge.codeOrRecovery")
       : t("mfa.challenge.recoveryCode");
 
@@ -178,7 +181,7 @@ export function IdentityProofForm({
                 value={code}
                 onValueChange={setCode}
                 inputMode={allowsRecoveryCode ? "text" : "numeric"}
-                autoComplete={hasTotp ? "one-time-code" : "off"}
+                autoComplete={mayHaveTotp ? "one-time-code" : "off"}
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck="false"
@@ -186,7 +189,7 @@ export function IdentityProofForm({
                 placeholder={
                   !allowsRecoveryCode
                     ? "123456"
-                    : hasTotp
+                    : mayHaveTotp
                       ? t("mfa.challenge.placeholderOrRecovery")
                       : "xxxxx-xxxxx-xxxxx"
                 }

@@ -142,7 +142,13 @@ export function MfaSection() {
         title={t("mfa.disableTitle")}
         context={account}
         // The passkeys go on protecting the account, if it has any.
-        description={t(passkeys.data?.length ? "mfa.disableBodyPasskeys" : "mfa.disableBody")}
+        description={t(
+          !passkeys.isSuccess
+            ? "mfa.disableBodyUnknown"
+            : passkeys.data.length > 0
+              ? "mfa.disableBodyPasskeys"
+              : "mfa.disableBody",
+        )}
         submitLabel={t("mfa.turnOff")}
         submitVariant="danger"
         onProof={(proof) => disableMutation.mutateAsync(proof)}

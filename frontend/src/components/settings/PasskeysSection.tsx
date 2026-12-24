@@ -33,15 +33,17 @@ const NAME_MAX = 120;
  *  above it. What was added stays listed where it can't be used any more. */
 export function PasskeysSection() {
   const { t } = useTranslation(["settings", "common"]);
-  const { user, config } = useAuth();
-  const { passkeys: query, hasTotp, refreshAll } = useSignInMethods();
+  const { user, config, configFailed } = useAuth();
+  const { mfa, passkeys: query, hasTotp, refreshAll } = useSignInMethods();
   const passkeys = query.data ?? [];
+  // Two-factor too: what removing a passkey does depends on it.
+  const isLoading = query.isLoading || mfa.isLoading;
 
   const [error, setError] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [newCodes, setNewCodes] = useState<string[] | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
-  // `last`: without it the account has no strong factor left.
+  // `last`: without it the account has no strong factor left, for certain.
   const [removing, setRemoving] = useState<{ passkey: Passkey; last: boolean } | null>(null);
 
   const renameMutation = useMutation({
@@ -71,7 +73,7 @@ export function PasskeysSection() {
 
       <ModalError className="text-[11px]">{error}</ModalError>
 
-      {query.isLoading ? (
+      {isLoading ? (
         <p className="text-xs italic text-default-500">{t("common:states.loading")}</p>
       ) : query.isError ? (
         <p className="text-[11px] text-danger">{t("passkeys.loadFailed")}</p>
@@ -166,7 +168,9 @@ export function PasskeysSection() {
                       variant="ghost"
                       className="text-danger"
                       aria-label={t("passkeys.remove", { name: passkey.name })}
-                      onPress={() => setRemoving({ passkey, last: !hasTotp && passkeys.length === 1 })}>
+                      onPress={() =>
+                        setRemoving({ passkey, last: mfa.isSuccess && !hasTotp && passkeys.length === 1 })
+                      }>
                       <Trash2 size={14} />
                     </Button>
                   </div>
@@ -177,7 +181,10 @@ export function PasskeysSection() {
         )
       )}
 
-      {!config?.passkeys_enabled ? (
+      {!config ? (
+        // Not known is not off: nothing while it loads.
+        configFailed && <p className="text-[11px] text-danger">{t("passkeys.availabilityUnknown")}</p>
+      ) : !config.passkeys_enabled ? (
         <p className="text-xs leading-relaxed text-default-500">
           <Trans
             t={t}
@@ -188,7 +195,7 @@ export function PasskeysSection() {
       ) : !passkeysSupported() ? (
         <p className="text-xs leading-relaxed text-default-500">{t("passkeys.unsupported")}</p>
       ) : (
-        !query.isLoading && (
+        !isLoading && (
           <Button
             type="button"
             variant="outline"
