@@ -323,8 +323,24 @@ The secrets already stored are encrypted at that start.
 - **Backups made before the key** still hold the secrets in clear text: delete
   them when you no longer need them.
 - **To replace the key**, write the new one first, `MFA_ENCRYPTION_KEYS=new,old`,
-  and restart: every secret moves to the new key. Then remove the old one and
-  restart again. Keep the old key as long as you keep a backup made under it.
+  and run `docker compose up -d`: every secret moves to the new key. Not
+  `docker compose restart`, which doesn't read `.env` again. Before you remove
+  the old key, check that the log of that start says `the first of 2 key(s)`
+  and `0 not`:
+
+  ```bash
+  docker compose logs ipmaze | grep "Two-factor secrets" | tail -1
+  ```
+
+  Then remove it, `docker compose up -d` again, and keep it as long as you keep
+  a backup made under it.
+- **With several replicas**, update all of them to a release that knows this
+  setting before you set the key. To replace it, roll out `old,new` first, then
+  `new,old`, then `new`. While replicas with different keys run together, some
+  authenticator codes are refused; recovery codes work, and nothing is lost.
+- **Copies of the database's files** (a disk snapshot, not `pg_dump`) can still
+  hold the clear text for a while: PostgreSQL keeps old rows until it vacuums.
+  With SQLite outside the Docker image, run `VACUUM` once after setting the key.
 - **To go back to a release without this setting**, restore a copy of the
   database from before the key. Removing the key alone doesn't decrypt anything.
 
@@ -335,6 +351,16 @@ lost for good, turn two-factor off for the accounts it locked:
 ```bash
 docker compose run --rm ipmaze python -m mfa reset-unreadable        # only counts them
 docker compose run --rm ipmaze python -m mfa reset-unreadable --yes
+```
+
+Without Compose (Unraid and other container managers), stop the container and
+run the same command in a new one, with the same version, the same variables
+(`DATABASE_URL` too, with PostgreSQL) and the same `/data`:
+
+```bash
+docker run --rm -e SECRET_KEY=... -e MFA_ENCRYPTION_KEYS=... \
+  -v /mnt/user/appdata/ipmaze/data:/data \
+  ghcr.io/amaze-labs/ipmaze:latest python -m mfa reset-unreadable
 ```
 
 They sign in with their password and can set two-factor up again. Nothing else

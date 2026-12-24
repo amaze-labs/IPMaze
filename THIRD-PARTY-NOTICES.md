@@ -99,14 +99,14 @@ direct dependencies of `backend/pyproject.toml`:
 | `python-dotenv` | BSD-3-Clause | © 2014 Saurabh Kumar, © 2013 Ted Tieken, © 2013 Jacob Kaplan-Moss |
 | `joserfc` | BSD-3-Clause | © 2023 Hsiaoming Yang |
 | `psycopg`, `psycopg-binary` | LGPL-3.0 | © 2020 The Psycopg Team |
+| `cryptography` | Apache-2.0 or BSD-3-Clause | © The Python Cryptographic Authority and individual contributors |
 | `pyotp` | MIT | © 2011 – 2021 Mark Percival, Nathan Reynolds, Andrey Kislyuk |
 | `prometheus-client` | Apache-2.0 and BSD-2-Clause | © 2015 The Prometheus Authors |
 
-Among their dependencies: `starlette` and `uvicorn` (BSD-3-Clause),
-`cryptography` (Apache-2.0 or BSD-3-Clause), `certifi` (MPL-2.0, the Mozilla
-CA bundle), `typing-extensions` (PSF-2.0), `email-validator` (Unlicense),
-`dnspython` (ISC). Each installed package's licence is in its `*.dist-info`
-folder under `/opt/venv` in the image.
+Among their dependencies: `starlette` and `uvicorn` (BSD-3-Clause), `certifi`
+(MPL-2.0, the Mozilla CA bundle), `typing-extensions` (PSF-2.0),
+`email-validator` (Unlicense), `dnspython` (ISC). Each installed package's
+licence is in its `*.dist-info` folder under `/opt/venv` in the image.
 
 `psycopg` and `psycopg-binary` are LGPL-3.0: they are used unmodified, as
 separate packages the Python interpreter loads, and can be replaced by any
