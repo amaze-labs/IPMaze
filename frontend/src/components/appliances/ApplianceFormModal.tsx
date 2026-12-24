@@ -242,19 +242,30 @@ export function ApplianceFormModal({
       const rows = managed ? values.addresses.filter((a) => !isBlankAddress(a)) : [];
       const asGateway = (a: (typeof rows)[number]) => a.record_as_gateway && canRecordGateway(a, networkById.get(a.network_id));
       const mgmt = rows.find((a) => a.management);
+      const further = rows
+        .filter((a) => !a.management)
+        .map((a) => ({
+          network_id: a.network_id,
+          ip: a.ip.trim(),
+          port_id: a.port_id || null,
+          ...(asGateway(a) ? { record_as_gateway: true } : {}),
+        }));
+      // Sent only when they were changed: a write replaces the set, and an
+      // address recorded meanwhile would go with it.
+      const recorded = appliance?.addresses ?? [];
+      const furtherChanged =
+        further.length !== recorded.length ||
+        further.some(
+          (a) =>
+            a.record_as_gateway ||
+            !recorded.some((r) => r.network_id === a.network_id && r.ip === a.ip && r.port_id === a.port_id)
+        );
       const addressBody = {
         management_ip: mgmt?.ip.trim() || null,
         management_mac: mgmtMac,
         management_network_id: mgmt?.network_id || null,
         ...(mgmt && asGateway(mgmt) ? { management_record_as_gateway: true } : {}),
-        addresses: rows
-          .filter((a) => !a.management)
-          .map((a) => ({
-            network_id: a.network_id,
-            ip: a.ip.trim(),
-            port_id: a.port_id || null,
-            ...(asGateway(a) ? { record_as_gateway: true } : {}),
-          })),
+        ...(furtherChanged ? { addresses: further } : {}),
       };
       // An access point's only (#583).
       const poeNeeded = values.kind === "ap" && values.poe_needed !== "none" ? values.poe_needed : null;
