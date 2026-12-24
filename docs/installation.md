@@ -11,6 +11,7 @@ in [Configuration](configuration.md).
 - [PostgreSQL](#postgresql)
 - [Upgrading](#upgrading)
 - [Backup and restore](#backup-and-restore)
+- [Encrypting the two-factor secrets](#encrypting-the-two-factor-secrets)
 - [Health check and logs](#health-check-and-logs)
 - [Installing as an app](#installing-as-an-app)
 - [The map](#the-map)
@@ -257,6 +258,9 @@ request. Your data is in the volume and survives the new container. Pin a
 release (`ghcr.io/amaze-labs/ipmaze:3.9.43`) instead of `latest` to choose
 when to upgrade; the version in use is shown under the logo.
 
+[Copy the database](#backup-and-restore) first: an older release doesn't start
+on a database a newer one has upgraded, so going back means restoring that copy.
+
 Release versions follow the commits: a feature bumps the minor number, a fix
 the patch, a breaking change the major one.
 
@@ -297,6 +301,45 @@ Two independent ways, use both:
 An export holds everything the workspace records, Wi-Fi passwords included
 (encrypted, if the workspace [encrypts them](authentication.md#encrypted-wi-fi-passwords)):
 store it like a password.
+
+## Encrypting the two-factor secrets
+
+The secrets behind the [two-factor](authentication.md#two-factor-authentication)
+codes are stored in clear text unless you give the app a key for them. With a
+key, a copy of the database alone is not enough to make anybody's codes. It is
+optional, and nobody has to set up two-factor again.
+
+[Copy the database](#backup-and-restore), then, once:
+
+```bash
+echo "MFA_ENCRYPTION_KEYS=$(openssl rand -base64 32)" >> .env
+docker compose up -d
+```
+
+The secrets already stored are encrypted at that start.
+
+- **Keep a copy of the key, apart from the database's backups.** Together they
+  protect nothing; without the key, a backup's two-factor secrets can't be read.
+- **Backups made before the key** still hold the secrets in clear text: delete
+  them when you no longer need them.
+- **To replace the key**, write the new one first, `MFA_ENCRYPTION_KEYS=new,old`,
+  and restart: every secret moves to the new key. Then remove the old one and
+  restart again. Keep the old key as long as you keep a backup made under it.
+- **To go back to a release without this setting**, restore a copy of the
+  database from before the key. Removing the key alone doesn't decrypt anything.
+
+If the key is missing or wrong, the app doesn't start, changes nothing, and its
+last log lines name the id of the key it needs: put the key back. Only if it is
+lost for good, turn two-factor off for the accounts it locked:
+
+```bash
+docker compose run --rm ipmaze python -m mfa reset-unreadable        # only counts them
+docker compose run --rm ipmaze python -m mfa reset-unreadable --yes
+```
+
+They sign in with their password and can set two-factor up again. Nothing else
+depends on this key. If you no longer have one, remove `MFA_ENCRYPTION_KEYS` or
+make a new one before starting the app.
 
 ## Health check and logs
 

@@ -89,6 +89,9 @@ asks for a 6-digit code, or a recovery code in its place.
 - A user who lost both the authenticator and the recovery codes can only be
   helped from the database: clear the `mfa_*` columns of their row in the
   `user` table.
+- The secret behind the codes can be
+  [encrypted in the database](installation.md#encrypting-the-two-factor-secrets)
+  with a key of your own. Users notice nothing.
 
 ## Password recovery
 

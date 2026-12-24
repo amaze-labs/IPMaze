@@ -29,11 +29,13 @@ The web app and API (`ghcr.io/amaze-labs/ipmaze`) and the integration images
 
 These are deliberate and documented, not vulnerabilities:
 
-- Two-factor (TOTP) secrets are stored in clear text in the database,
-  because encrypting them with `SECRET_KEY` would lock every enrolled user
-  out when the key rotates. API tokens (`ipmz_…`, `ipmzt_…`) and recovery
-  codes are hashed. Whoever can read the database can read the TOTP
-  secrets: protect it like a password store.
+- Two-factor (TOTP) secrets are stored in clear text in the database when no
+  key is set. `MFA_ENCRYPTION_KEYS` encrypts them
+  ([how](docs/installation.md#encrypting-the-two-factor-secrets)); without it
+  the app logs a warning at startup, and whoever can read the database can
+  read them: protect it like a password store. The key protects a copy of the
+  database, not a server somebody else controls. API tokens (`ipmz_…`,
+  `ipmzt_…`) and recovery codes are hashed.
 - API tokens skip two-factor authentication: they are for scripts.
 - Where an account switches it on (Settings → Offline, per device, off by
   default), the browser keeps a copy of the active workspace for reading it
