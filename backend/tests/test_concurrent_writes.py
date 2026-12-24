@@ -305,31 +305,22 @@ def test_reading_back_a_row_never_saved_stays_a_bug():
         assert not isinstance(raised.value, ObjectDeletedError)
 
 
-@pytest.mark.parametrize("edit", ["role", "move", "bond"])
-def test_a_line_recorded_meanwhile_is_not_left_where_it_cant_be(api, edit):
-    """#597: a line needs a router host and no bond. Whoever changes one of
-    the two waits for a line being recorded, then sees it."""
+def test_a_line_recorded_meanwhile_keeps_its_interface_out_of_a_bond(api):
+    """#597: a bond being made waits for a line being recorded, then sees it."""
     from db_lock import lock_row
     from models import Host, Uplink
 
     user_id = _user_id(api)
-    fw = api._post("/api/hosts", {"hostname": "fw-a", "role": "router"})
+    fw = api._post("/api/hosts", {"hostname": "fw-a"})
     a, b = (api._post("/api/interfaces", {"host_id": fw["id"], "name": n}) for n in ("eth0", "eth1"))
-    nas = api.host("nas")
 
     def record(s):
         lock_row(s, Host, UUID(fw["id"]), key_share=True)
         s.add(Uplink(interface_id=UUID(a["id"]), kind="fiber", user_id=user_id))
 
-    requests = {
-        "role": lambda: api.c.put(f"/api/hosts/{fw['id']}", json={"role": None}),
-        "move": lambda: api.c.put(f"/api/interfaces/{a['id']}", json={"host_id": nas["id"]}),
-        "bond": lambda: api.c.post("/api/bonds", json={
-            "name": "bond0", "mode": "active-backup", "host_id": fw["id"], "member_ids": [a["id"], b["id"]]}),
-    }
-    r = _while_another_writes(record, requests[edit])
-    code = {"role": "host_has_uplinks", "move": "interface_has_uplink", "bond": "bond_member_has_uplink"}[edit]
-    assert r.json()["code"] == code, r.text
+    r = _while_another_writes(record, lambda: api.c.post("/api/bonds", json={
+        "name": "bond0", "mode": "active-backup", "host_id": fw["id"], "member_ids": [a["id"], b["id"]]}))
+    assert r.json()["code"] == "bond_member_has_uplink", r.text
 
 
 @pytest.mark.parametrize("what", ["network", "mesh"])
@@ -344,7 +335,7 @@ def test_a_bond_device_moving_onto_a_network_survives_its_delete(api, lan, what)
         network_id, url = UUID(mesh["network_id"]), f"/api/overlays/{mesh['id']}"
     else:
         network_id, url = UUID(lan["id"]), f"/api/networks/{lan['id']}"
-    fw = api._post("/api/hosts", {"hostname": "fw-a", "role": "router"})
+    fw = api._post("/api/hosts", {"hostname": "fw-a"})
     a, b = (api._post("/api/interfaces", {"host_id": fw["id"], "name": n})["id"] for n in ("eth0", "eth1"))
     bond = api._post("/api/bonds", {"name": "bond0", "mode": "active-backup", "host_id": fw["id"], "member_ids": [a, b]})
     dev = next(i["id"] for i in api.c.get("/api/interfaces").json() if i["represents_bond_id"] == bond["id"])
@@ -415,7 +406,7 @@ def test_an_interface_moved_meanwhile_is_held_from_the_start(api, monkeypatch):
     holds that host and waits for the interface: each would wait for the other."""
     from models import Interface, Uplink
 
-    a, b = (api._post("/api/hosts", {"hostname": n, "role": "router"}) for n in ("fw-a", "fw-b"))
+    a, b = (api._post("/api/hosts", {"hostname": n}) for n in ("fw-a", "fw-b"))
     nic = api._post("/api/interfaces", {"host_id": a["id"], "name": "wan0"})
     calls = _before_the_first_lock(monkeypatch, _set(Interface, nic["id"], host_id=UUID(b["id"])))
     r = api.c.put(f"/api/interfaces/{nic['id']}/uplink", json={"kind": "fiber", "role": "primary"})
@@ -436,19 +427,37 @@ def test_an_interface_moved_to_another_network_meanwhile_is_held_from_the_start(
     assert calls[:5] == ["Network", "Interface", "let go", "Network", "Interface"]
 
 
-@pytest.mark.parametrize("what", ["interface", "bond"])
-def test_the_gateway_is_judged_on_the_role_the_host_has_now(api, lan, monkeypatch, what):
-    """#590: the host is held after the network, and its role read then."""
-    from models import Host
+@pytest.mark.parametrize("what", ["cable", "bond", "placement"])
+def test_an_appliance_becoming_virtual_is_seen(api, what):
+    """#584: a cable and a bond wait for the appliance being made virtual, and
+    its placement for a node that is becoming a VM."""
+    from db_lock import lock_row
+    from models import Host, NetworkAppliance
 
-    api.c.put(f"/api/networks/{lan['id']}", json={"gateway": "10.0.0.1"})
-    fw = api._post("/api/hosts", {"hostname": "fw-a", "role": "router"})
-    calls = _before_the_first_lock(monkeypatch, _set(Host, fw["id"], role="server"))
-    body = {"host_id": fw["id"], "name": "lan0", "network_id": lan["id"], "ip": "10.0.0.1"}
-    r = api.c.post(f"/api/{what}s", json=body if what == "interface" else body | {"mode": "active-backup", "member_ids": []})
-    assert r.status_code == 422, r.text
-    assert r.json()["code"] == "ip_is_gateway"
-    assert calls[:2] == ["Network", "Host"]
+    site = api.site()
+    gw = api.appliance(site["id"], "fw-a", kind="router", ports=2)
+    ports = [p["id"] for p in api.c.get(f"/api/appliances/{gw['id']}/ports").json()]
+    node = api.host("node-a", kind="physical")
+    nic = api.interface(node["id"], "eno1")
+
+    def write(s):
+        if what == "placement":
+            lock_row(s, Host, UUID(node["id"]))
+            s.get(Host, UUID(node["id"])).kind = "virtual"
+        else:
+            lock_row(s, NetworkAppliance, UUID(gw["id"]))
+            s.get(NetworkAppliance, UUID(gw["id"])).virtual = True
+
+    r = _while_another_writes(write, {
+        "cable": lambda: api.c.post(
+            f"/api/appliances/{gw['id']}/ports/{ports[0]}/link", json={"peer_interface_id": nic["id"]}),
+        "bond": lambda: api.c.post("/api/bonds", json={
+            "name": "lag1", "mode": "lacp", "appliance_id": gw["id"], "member_ids": ports}),
+        "placement": lambda: api.c.put(
+            f"/api/appliances/{gw['id']}", json={"virtual": True, "parent_host_ids": [node["id"]]}),
+    }[what])
+    assert r.status_code >= 400, r.text
+    assert r.json()["code"] == ("parent_not_physical" if what == "placement" else "port_virtual"), r.text
 
 
 @pytest.mark.parametrize("what", ["record", "line", "interface"])
@@ -515,7 +524,9 @@ def test_a_vip_moved_to_another_network_meanwhile_is_held_from_the_start(api, la
 
 def test_a_whole_scope_is_held_in_the_one_order(api, monkeypatch):
     """The sites come before the networks, like for who records a public
-    address (#610): taken the other way round, each would wait for the other."""
+    address (#610), and the hosts before the appliances, like for who places
+    a virtual one (#584): taken the other way round, each would wait for the
+    other."""
     from dependencies import engine
     from routers import _iface_wifi
 
@@ -528,7 +539,54 @@ def test_a_whole_scope_is_held_in_the_one_order(api, monkeypatch):
         monkeypatch.setattr(_iface_wifi, name, spy)
     with Session(engine) as session:
         _iface_wifi.hold_wifi_links(session, tenant_id=uuid4())
-    assert held == ["Tenant", "Wifi", "Site", "Network", "NetworkAppliance"]
+    assert held == ["Tenant", "Wifi", "Site", "Network", "Host", "NetworkAppliance"]
+
+
+def test_a_clusters_members_are_held_before_it_is_deleted(api, monkeypatch):
+    """By id: the delete's own SET NULL takes them in any order, against a
+    save that holds two of them as nodes (#584)."""
+    from models import Host
+    from routers import clusters
+
+    cluster = api._post("/api/clusters", {"name": "pve"})
+    node = api._post("/api/hosts", {"hostname": "pve-a", "cluster_id": cluster["id"]})
+    held, lock_rows = [], clusters.lock_rows
+    monkeypatch.setattr(clusters, "lock_rows",
+                        lambda s, model, **where: (held.append((model, where)), lock_rows(s, model, **where)))
+    assert api.c.delete(f"/api/clusters/{cluster['id']}").status_code == 200
+    assert held == [(Host, {"cluster_id": UUID(cluster["id"])})]
+    assert api.c.get(f"/api/hosts/{node['id']}").json()["cluster_id"] is None
+
+
+@pytest.mark.parametrize("on", ["port", "interface"])
+def test_a_line_removed_meanwhile_is_not_found(api, monkeypatch, on):
+    """Its addresses are to be kept, and what it is on went, the line with it,
+    after they were read (#584)."""
+    from dependencies import engine
+    from models import AppliancePort, Interface
+    from routers import _public_addresses
+
+    if on == "port":
+        gw = api._post("/api/appliances", {"name": "gw", "kind": "router", "site_id": api.site("Office")["id"], "port_count": 1})
+        port = api.c.get(f"/api/appliances/{gw['id']}/ports").json()[0]
+        url, wan = f"/api/appliances/{gw['id']}/ports/{port['id']}/uplink", {"make_wan": True}
+        model, row_id = AppliancePort, port["id"]
+    else:
+        nic = api._post("/api/interfaces", {"host_id": api.host("srv")["id"], "name": "eth0"})
+        url, wan = f"/api/interfaces/{nic['id']}/uplink", {}
+        model, row_id = Interface, nic["id"]
+    assert api.c.put(url, json={"kind": "fiber", "public_addresses": ["203.0.113.9"], **wan}).status_code == 200
+    load_lines = _public_addresses.load_lines
+
+    def gone(session, uplinks):
+        with Session(engine) as other:
+            other.delete(other.get(model, UUID(row_id)))
+            other.commit()
+        return load_lines(session, uplinks)
+
+    monkeypatch.setattr(_public_addresses, "load_lines", gone)
+    r = api.c.delete(url, params={"keep_addresses": True})
+    assert (r.status_code, r.json()["code"]) == (404, "uplink_not_found"), r.text
 
 
 def test_a_workspace_is_never_held_against_new_rows():

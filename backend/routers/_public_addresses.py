@@ -500,7 +500,10 @@ def _new(owner: Any, owned: dict, address: str, site_id, line: Optional[Line], *
 
 
 def line_of(session: Session, uplink: Uplink) -> Line:
-    return load_lines(session, [uplink])[uplink.id]
+    line = load_lines(session, [uplink]).get(uplink.id)
+    if line is None:  # removed since the caller read it, with its port or its site
+        raise api_error("uplink_not_found")
+    return line
 
 
 def set_line_addresses(session: Session, ctx: Any, owned: dict, uplink: Uplink, values: list[str]) -> None:
