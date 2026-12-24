@@ -99,7 +99,7 @@ class TopoEdge(BaseModel):
     source: str  # a TopoNode.id
     target: str  # a TopoNode.id
     layer: str  # "physical" | "logical" | "site"
-    kind: str  # "cable" | "membership" | "containment" | "vpn"
+    kind: str  # "cable" | "wireless" | "membership" | "containment" | "vpn"
                # | "overlay-member" | "overlay-route" | "overlay"
     data: dict = {}
 
@@ -574,6 +574,18 @@ def get_topology(
                 data=data,
             )
         )
+
+    # Physical, with no cable: an access point's uplink over the air (#580).
+    for aid in inc_appliances:
+        up = appliances_by_id[aid].wireless_uplink_id
+        if up is not None:
+            _add_edge(
+                TopoEdge(
+                    id=f"wireless:{aid}",
+                    source=_nid("appliance", aid), target=_nid("appliance", up),
+                    layer="physical", kind="wireless",
+                )
+            )
 
     # Physical: one cable per host_link (host interface ↔ host interface).
     # Both endpoints are interfaces, so the cable carries source_interface_id

@@ -103,8 +103,11 @@
       "lag": "LAG",
       "wan": "WAN",
       "link": "equipo ⇄ equipo",
+      "air": "punto de acceso por radio",
       "linkLag": "equipo ⇄ equipo, LAG"
-    }
+    },
+    "airUplink": "uplink por radio → {{name}}",
+    "airLabel": "{{a}} → {{b}}, por radio"
   },
   "logical": {
     "gw": "gw {{gw}}",
@@ -191,6 +194,7 @@
     "links_many": "{{count}} enlaces",
     "toProvider": "al proveedor",
     "overTheAir": "por radio",
+    "wirelessUplink": "uplink por radio",
     "sameNode": "el mismo nodo",
     "bridgeNotRecorded": "bridge no registrado",
     "title": "recorrido de {{host}}"

@@ -70,6 +70,7 @@ from routers._appliance_addresses import (
 )
 from routers._public_addresses import hold_line, write_line
 from routers._scope import owner_fields, scope_list, scoped_get
+from routers._wireless_uplink import check_wireless_uplink, hold_access_points, over_air
 
 from appliance_maintenance import intrinsic_uplink_values
 from models import AP_UPLINK_PORT_NUMBER
@@ -167,6 +168,7 @@ def _appliance_read(
         "management_network_id": a.management_network_id,
         "managed": a.managed,
         "poe_needed": a.poe_needed,
+        "wireless_uplink_id": a.wireless_uplink_id,
         "panel_layout": a.panel_layout,
         "site_id": a.site_id,
         # An integration finds the rows it mirrored by these (#372).
@@ -364,7 +366,10 @@ def _hold_appliance(
         management_id = sent.get("management_network_id", a.management_network_id)
         if _sends_addresses(payload, sent):
             hold_networks(session, ctx, management_id, (x.network_id for x in payload.addresses or ()))
-        lock_row(session, NetworkAppliance, appliance_id, key_share=True)
+        if a.kind == "ap" and sent.get("wireless_uplink_id") is not None:
+            hold_access_points(session, a)
+        else:
+            lock_row(session, NetworkAppliance, appliance_id, key_share=True)
         session.expire_all()
         a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
         if sent.get("management_network_id", a.management_network_id) == management_id:
@@ -397,6 +402,7 @@ def create_appliance(
     hold_networks(session, ctx, management[0], (x.network_id for x in payload.addresses))
     validate_management_address(session, ctx, payload.management_ip, payload.management_network_id)
     refuse_same_address_twice(session, management, ((x.network_id, x.ip) for x in payload.addresses))
+    check_wireless_uplink(session, ctx, payload.wireless_uplink_id, kind=payload.kind)
 
     db = NetworkAppliance(
         kind=payload.kind,
@@ -408,6 +414,7 @@ def create_appliance(
         management_network_id=payload.management_network_id,
         managed=payload.managed,
         poe_needed=payload.poe_needed,
+        wireless_uplink_id=payload.wireless_uplink_id,
         site_id=payload.site_id,
         external_source=payload.external_source,
         external_id=payload.external_id,
@@ -562,6 +569,8 @@ def update_appliance(
                 detail=f"{n} interface{'s are' if n > 1 else ' is'} pinned to this access point on a Wi-Fi it would stop broadcasting: move {'them' if n > 1 else 'it'} first",
             )
         _replace_appliance_wifis(session, a.id, new_wifi_ids)
+
+    check_wireless_uplink(session, ctx, data.get("wireless_uplink_id"), kind=a.kind, ap_id=a.id)
 
     for key, value in data.items():
         setattr(a, key, value)
@@ -1029,6 +1038,7 @@ def create_link(
         )
         if _port_is_linked(session, peer.id):
             raise api_error("peer_port_already_connected")
+        ends = (port, peer)
     else:
         peer_iface = scoped_get(
             session,
@@ -1039,6 +1049,10 @@ def create_link(
         )
         if _interface_is_linked(session, peer_iface.id):
             raise api_error("peer_interface_already_connected")
+        ends = (port,)
+    ap_name = over_air(session, *ends)
+    if ap_name is not None:
+        raise api_error("uplink_over_air", name=ap_name)
 
     link = ApplianceLink(
         port_id=port.id,

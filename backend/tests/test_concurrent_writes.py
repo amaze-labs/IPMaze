@@ -597,3 +597,39 @@ def test_an_appliance_address_and_a_vip_never_both_get_an_ip(api, first):
     assert r.status_code == 409, r.text
     assert r.json()["code"] == ("ip_used_by_vip" if first == "vip" else "ip_used_by_appliance")
     assert len(_rows(ApplianceAddress)) + len(_rows(Vip)) == 1
+
+
+def test_two_wireless_uplinks_saved_at_once_never_loop(api):
+    """#580: each alone is fine; the second must see the first."""
+    from models import NetworkAppliance
+
+    site = api.site()["id"]
+    one, two = (api.appliance(site, name=n, kind="ap", ports=None) for n in ("ap-1", "ap-2"))
+
+    def write(s):
+        s.get(NetworkAppliance, UUID(one["id"])).wireless_uplink_id = UUID(two["id"])
+
+    r = _while_another_writes(
+        write, lambda: api.c.put(f"/api/appliances/{two['id']}", json={"wireless_uplink_id": one["id"]})
+    )
+    assert (r.status_code, r.json()["code"]) == (409, "wireless_uplink_loop")
+
+
+def test_a_cable_waits_for_the_wireless_uplink_being_saved(api):
+    from models import NetworkAppliance
+
+    site = api.site()["id"]
+    sw = api.appliance(site)
+    one, two = (api.appliance(site, name=n, kind="ap", ports=None) for n in ("ap-1", "ap-2"))
+
+    def write(s):
+        s.get(NetworkAppliance, UUID(two["id"])).wireless_uplink_id = UUID(one["id"])
+
+    r = _while_another_writes(
+        write,
+        lambda: api.c.post(
+            f"/api/appliances/{two['id']}/ports/{two['ports'][0]['id']}/link",
+            json={"peer_port_id": sw["ports"][0]["id"]},
+        ),
+    )
+    assert (r.status_code, r.json()["code"]) == (409, "uplink_over_air")

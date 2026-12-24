@@ -1,4 +1,4 @@
-import type { ApplianceOverview, OverviewPort, PortPeer } from "@/api/schemas";
+import type { ApplianceOverview, NetworkAppliance, OverviewPort, PortPeer } from "@/api/schemas";
 import { poeName, suppliesPoe } from "@/lib/poe";
 import { cabledPortName, isIntrinsicUplink, portName, printedNumber } from "@/lib/ports";
 
@@ -49,11 +49,13 @@ export function portSpec(a: Pick<ApplianceOverview, "kind">, p: OverviewPort): s
  *  use — on its line — even with nothing recorded at the far end (#522). */
 export const onLine = (p: Pick<OverviewPort, "peer" | "uplink">) => !p.peer && !!p.uplink;
 
-/** In use = cabled, or on its Internet line. The ONE rule the cards, the
+/** In use = cabled, or on its Internet line; `portsInUse` counts an access
+ *  point's uplink over the air (#580) too. The ONE rule the cards, the
  *  detail page and the cabling drawing count with. */
 export const portInUse = (p: Pick<OverviewPort, "peer" | "uplink">) => !!p.peer || !!p.uplink;
 
-export const portsInUse = (a: Pick<ApplianceOverview, "ports">) => a.ports.filter(portInUse).length;
+export const portsInUse = (a: Pick<ApplianceOverview, "kind" | "ports" | "wireless_path">) =>
+  a.ports.filter((p) => portInUse(p) || isAirPort(a, p)).length;
 
 /** The port this appliance is uplinked through: an `uplink`-role port that is
  *  cabled, else the first port cabled to a router. */
@@ -64,6 +66,20 @@ export function uplinkPort(a: ApplianceOverview): OverviewPort | null {
     null
   );
 }
+
+/** The access point this one is uplinked to over the air (#580), or null. */
+export const airUplink = (a: Pick<ApplianceOverview, "wireless_path">) => a.wireless_path[0] ?? null;
+
+/** The intrinsic uplink of an access point that goes over the air: no cable
+ *  in it, and it takes none. */
+export const isAirPort = (a: Pick<ApplianceOverview, "kind" | "wireless_path">, p: Pick<OverviewPort, "number" | "role">) =>
+  !!airUplink(a) && isIntrinsicUplink(p, a.kind);
+
+/** Those ports' ids, for the pickers of a cable's end: they take none. */
+export const airPortIds = (appliances: NetworkAppliance[]) =>
+  appliances
+    .filter((a) => a.wireless_uplink_id)
+    .flatMap((a) => a.ports.filter((p) => isIntrinsicUplink(p, a.kind)).map((p) => p.id));
 
 /** "4, 7–14, 26" */
 export function numberRanges(ns: number[]): string {

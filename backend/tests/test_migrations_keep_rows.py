@@ -540,7 +540,7 @@ def test_an_internet_line_on_an_interface_and_back(tmp_path):
     """#597: a port's line survives both ways; a line has exactly one of the
     port and the interface; the downgrade drops only the interface's."""
     db = tmp_path / "uplink-interface.db"
-    _alembic(db, "upgrade", "1299909385ef")
+    _alembic(db, "upgrade", "a74ac0de9d32")
     con = sqlite3.connect(db)
     user, site, gw, port, host, nic, line, vm_line = (uuid.uuid4().hex for _ in range(8))
     _insert(con, "user", id=user, username="uplink-probe")
@@ -564,7 +564,7 @@ def test_an_internet_line_on_an_interface_and_back(tmp_path):
     con.rollback()
     con.close()
 
-    _alembic(db, "downgrade", "1299909385ef")
+    _alembic(db, "downgrade", "a74ac0de9d32")
     con = sqlite3.connect(db)
     assert con.execute("SELECT id, port_id, carrier FROM uplink").fetchall() == [(line, port, "ISP One")]
     assert "interface_id" not in {c[1] for c in con.execute("PRAGMA table_info(uplink)")}
@@ -733,3 +733,27 @@ def test_a_public_address_that_would_be_lost_stops_the_upgrade(tmp_path):
     assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(BEFORE_PUBLIC_ADDRESSES,)]
     assert con.execute("SELECT count(*) FROM sqlite_master WHERE name = 'public_address'").fetchone() == (0,)
     con.close()
+
+
+def test_an_access_point_keeps_everything_around_the_wireless_uplink(tmp_path):
+    """#580: the new self-reference rebuilds `network_appliance`; its ports
+    stay, and nothing is uplinked over the air until someone says so."""
+    db = tmp_path / "air.db"
+    _alembic(db, "upgrade", "1299909385ef")
+    con = sqlite3.connect(db)
+    user, site, ap = (uuid.uuid4().hex for _ in range(3))
+    _insert(con, "user", id=user, username="migration-probe")
+    _insert(con, "site", id=site, name="A", user_id=user)
+    _insert(con, "network_appliance", id=ap, site_id=site, user_id=user, name="ap-probe", kind="ap")
+    _insert(con, "appliance_port", appliance_id=ap, number=0)
+    con.commit()
+    con.close()
+
+    for step, target in (("upgrade", "a74ac0de9d32"), ("downgrade", "1299909385ef")):
+        _alembic(db, step, target)
+        con = sqlite3.connect(db)
+        assert con.execute("SELECT name FROM network_appliance").fetchall() == [("ap-probe",)]
+        assert con.execute("SELECT number FROM appliance_port").fetchall() == [(0,)]
+        if step == "upgrade":
+            assert con.execute("SELECT wireless_uplink_id FROM network_appliance").fetchall() == [(None,)]
+        con.close()

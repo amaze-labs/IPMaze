@@ -186,8 +186,10 @@
     "shortThere": "Precisa de {{need}}: a porta à qual está cabeado só fornece {{have}}.",
     "noneHere": "Usa PoE, mas esta porta não fornece.",
     "noneThere": "Usa PoE, mas a porta à qual está cabeado não fornece.",
-    "uncabled": "Precisa de {{need}}, sem cabo até uma porta."
+    "uncabled": "Precisa de {{need}}, sem cabo até uma porta.",
+    "airUplink": "Precisa de {{need}}: o uplink é por rádio, então nenhuma porta o alimenta."
   },
+  "overTheAir": "por rádio",
   "publicAddressNotRecorded": "{{address}} não foi registrado: {{reason}}",
   "publicWord": "público",
   "morePublicAddresses_one": "+{{count}} outro",

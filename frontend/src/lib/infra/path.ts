@@ -1,4 +1,5 @@
 import type { ApplianceOverview, HostOverview, HostOverviewInterface, Network, OverviewPort, Uplink } from "@/api/schemas";
+import { airUplink } from "@/lib/appliances";
 import { publicAddressesText } from "@/lib/publicAddresses";
 import i18n from "@/i18n";
 import { applianceKindLabel, cableColor, COL, Drawing, hostKindLabel, textW, vlanColor } from "@/lib/infra/draw";
@@ -22,7 +23,10 @@ import { uplinkCloud, uplinkSpeed, wanClouds } from "@/lib/uplinks";
  * air: a dashed hop labelled with the SSID to the APs it joins, or — joining
  * none in particular — to every AP broadcasting the Wi-Fi on its network's
  * site, then from each AP along its recorded cables as from a switch. No AP
- * is ever picked for it: several are drawn as independent paths.
+ * is ever picked for it: several are drawn as independent paths. An AP
+ * uplinked to another one over the air (#580) goes on through that one, by a
+ * dashed hop; only upwards, since nothing reaches the Internet through what
+ * hangs off it — a router host may, so the way to one goes down too.
  *
  * When the host's network is routed by a router host (#598, `routing.ts`),
  * the way goes to IT: along the cables to the node it runs on, or over the
@@ -120,14 +124,23 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
   const link = (l: Link) => { if (!links.some((x) => x.from === l.from && x.to === l.to)) links.push(l); };
 
   // appliance graph of the site (a LAG is several links between one pair)
-  const adj = new Map<string, { to: ApplianceOverview; mine: OverviewPort; theirs: OverviewPort }[]>();
+  // `ports`: null = over the air (#580), from an access point to its upstream,
+  // or back from it (`down`)
+  const adj = new Map<string, { to: ApplianceOverview; ports: [OverviewPort, OverviewPort] | null; down?: boolean }[]>();
   for (const l of s.links) {
-    adj.set(l.a.id, [...(adj.get(l.a.id) ?? []), { to: l.b, mine: l.aPort, theirs: l.bPort }]);
-    adj.set(l.b.id, [...(adj.get(l.b.id) ?? []), { to: l.a, mine: l.bPort, theirs: l.aPort }]);
+    adj.set(l.a.id, [...(adj.get(l.a.id) ?? []), { to: l.b, ports: [l.aPort, l.bPort] }]);
+    adj.set(l.b.id, [...(adj.get(l.b.id) ?? []), { to: l.a, ports: [l.bPort, l.aPort] }]);
+  }
+  for (const a of s.appliances) {
+    const up = s.appliances.find((x) => x.id === airUplink(a)?.id);
+    if (!up) continue;
+    adj.set(a.id, [...(adj.get(a.id) ?? []), { to: up, ports: null }]);
+    adj.set(up.id, [...(adj.get(up.id) ?? []), { to: a, ports: null, down: true }]);
   }
   /** Shortest chain from `a` to an appliance that is a goal (a itself when
-   *  it is one); null when none is reachable. */
-  const route = (a: ApplianceOverview, goal: (x: ApplianceOverview) => boolean): ApplianceOverview[] | null => {
+   *  it is one); null when none is reachable. `down`: through the access
+   *  points uplinked to one on the way as well. */
+  const route = (a: ApplianceOverview, goal: (x: ApplianceOverview) => boolean, down = false): ApplianceOverview[] | null => {
     const prev = new Map<string, ApplianceOverview | null>([[a.id, null]]);
     const queue = [a];
     while (queue.length) {
@@ -137,7 +150,7 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
         for (let x: ApplianceOverview | null = cur; x; x = prev.get(x.id) ?? null) chain.unshift(x);
         return chain;
       }
-      for (const n of adj.get(cur.id) ?? []) if (!prev.has(n.to.id)) { prev.set(n.to.id, cur); queue.push(n.to); }
+      for (const n of adj.get(cur.id) ?? []) if ((down || !n.down) && !prev.has(n.to.id)) { prev.set(n.to.id, cur); queue.push(n.to); }
     }
     return null;
   };
@@ -146,12 +159,17 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
   const walk = (stage: number, base: number, chains: ApplianceOverview[][]) => {
     for (const ch of chains) ch.forEach((a, i) => add({ key: at(stage, a), kind: kindOf(a), col: base + i + 1, a }));
     for (const ch of chains) for (let i = 0; i + 1 < ch.length; i++) {
-      const pairs = (adj.get(ch[i].id) ?? []).filter((n) => n.to.id === ch[i + 1].id);
+      const from = at(stage, ch[i]), to = at(stage, ch[i + 1]);
+      const pairs = (adj.get(ch[i].id) ?? []).flatMap((n) => (n.to.id === ch[i + 1].id && n.ports ? [n.ports] : []));
+      if (!pairs.length) {
+        link({ from, to, wires: [{ ports: [], label: i18n.t("infrastructure:path.wirelessUplink"), color: COL.appl }], bottom: i18n.t("infrastructure:path.overTheAir"), bundle: false, dashed: true });
+        continue;
+      }
       // a LAG only when recorded: both ports of every link in an appliance bond
-      const lag = pairs.length > 1 && pairs.every((n) => n.mine.bond_id && n.theirs.bond_id);
+      const lag = pairs.length > 1 && pairs.every(([p, q]) => p.bond_id && q.bond_id);
       link({
-        from: at(stage, ch[i]), to: at(stage, ch[i + 1]),
-        wires: pairs.map((n) => ({ ports: [n.mine.id, n.theirs.id], label: `${portTag(n.mine)} ⇄ ${portTag(n.theirs)}` })),
+        from, to,
+        wires: pairs.map(([p, q]) => ({ ports: [p.id, q.id], label: `${portTag(p)} ⇄ ${portTag(q)}` })),
         bottom: lag ? i18n.t("infrastructure:path.lagLinks", { count: pairs.length }) : pairs.length > 1 ? i18n.t("infrastructure:path.links", { count: pairs.length }) : "uplink",
         bundle: lag, dashed: false,
       });
@@ -214,8 +232,8 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
       const shared = same && mine.via && from.at.via ? [...mine.via.walked].find((id) => from.at.via!.walked.has(id)) : undefined;
       const stays = same && (!!shared || !mine.via || !from.at.via);
       const ends = new Set(mine.cables.map((c) => c.appliance.id));
-      const ways = known && !stays ? from.firsts.flatMap((f) => route(f, (a) => ends.has(a.id)) ?? []).length : 0;
-      const chains = ways ? from.firsts.map((f) => route(f, (a) => ends.has(a.id))) : [];
+      const ways = known && !stays ? from.firsts.flatMap((f) => route(f, (a) => ends.has(a.id), true) ?? []).length : 0;
+      const chains = ways ? from.firsts.map((f) => route(f, (a) => ends.has(a.id), true)) : [];
       return { r, iface: on, mine, known, same, stays, bridge: mine.start.interfaces.find((i) => i.id === shared)?.label ?? null, chains };
     });
     const leaves = boxes.some((b) => !b.stays) && from.firsts.length > 0;
@@ -394,6 +412,12 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
   return { answer, start, cables, others, chain: via && carried.length ? via.names : null, nodes, links };
 }
 
+/** An access point's uplink over the air (#580), said in its box. */
+const airText = (a: ApplianceOverview) => {
+  const up = airUplink(a);
+  return up ? i18n.t("infrastructure:cabling.airUplink", { name: up.name }) : null;
+};
+
 export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOverview, vertical: boolean) {
   const { answer, start, cables, others, chain, nodes: path, links } = hostPath(m, s, h);
   // one Internet per recorded line (#361), else one for every WAN
@@ -405,7 +429,7 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
   const gatewayText = (g: Gateway) => (g.vlan != null ? i18n.t("infrastructure:path.gatewayVlan", { gw: g.ip, vlan: g.vlan }) : i18n.t("infrastructure:path.gateway", { gw: g.ip }));
   // node widths fit their longest name
   const appls = path.flatMap((n) => (n.a ? [n.a] : []));
-  const applW = Math.max(0, ...appls.map((a) => Math.max(textW(a.name, 34), textW(a.model ?? "", 17)) + 50));
+  const applW = Math.max(0, ...appls.map((a) => Math.max(textW(a.name, 34), textW(a.model ?? "", 17), textW(airText(a) ?? "", 17)) + 50));
   const gwW = Math.max(0, ...path.map((n) => (n.gw ? textW(gatewayText(n.gw), 17) + 80 : 0)));
   const vrouterVia = (b: RouterBox) => (b.at.via && b.at.node ? `${i18n.t("infrastructure:path.via")}${b.at.via.names.join(" → ")}` : "");
   const W = {
@@ -418,7 +442,12 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
   };
   // a router draws its panel (when it has ports) and its gateway under it
   const routerPanel = appls.some((a) => a.kind === "router" && a.ports.length > 0);
-  const H = { host: answer.node ? 300 : 190, switch: 230, router: Math.max(200, 128 + (routerPanel ? 98 : 0) + (path.some((n) => n.kind === "router" && n.gw) ? 76 : 0)), ap: appls.some((a) => a.kind === "ap" && a.ports.length > 0) ? 216 : 180, vrouter: 296, internet: 150 } as const;
+  // an access point says its uplink over the air, and draws its panel unless
+  // that is all there is to say (nothing of it holds a cable of the path)
+  const lit = new Set(links.flatMap((l) => l.wires.flatMap((w) => w.ports)));
+  const showsPanel = (a: ApplianceOverview) => a.ports.length > 0 && (!airUplink(a) || a.ports.some((p) => lit.has(p.id)));
+  const apH = Math.max(180, ...appls.filter((a) => a.kind === "ap").map((a) => 128 + (airUplink(a) ? 30 : 0) + (showsPanel(a) ? 98 : 0)));
+  const H = { host: answer.node ? 300 : 190, switch: 230, router: Math.max(200, 128 + (routerPanel ? 98 : 0) + (path.some((n) => n.kind === "router" && n.gw) ? 76 : 0)), ap: apH, vrouter: 296, internet: 150 } as const;
   const STEP = 300;
   // each column's boxes one under the other, in the order they were found
   const inColumn = new Map<number, number>();
@@ -582,7 +611,9 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
     d.text({ x: x + 22, y: y + 16, text: a.name, size: 34, link: `/appliances/${a.id}` });
     d.text({ x: x + 22, y: y + 62, text: a.model ?? applianceKindLabel(a.kind), size: 17, color: COL.mute });
     let ry = y + 108;
-    if (a.ports.length) { panelAt(n.key, a, x, ry, w); ry += 98; }
+    const over = airText(a);
+    if (over) { d.text({ x: x + 22, y: ry - 6, text: over, size: 17, color: COL.appl }); ry += 30; }
+    if (showsPanel(a)) { panelAt(n.key, a, x, ry, w); ry += 98; }
     if (a.kind === "router" && n.gw) gateway(n.gw, ry);
   }
 

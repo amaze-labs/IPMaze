@@ -71,6 +71,7 @@ import { IpHint } from "@/components/networks/IpHint";
 import { Chip } from "@/components/common/Chip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { ReorderControls, moveItem, useDragReorder } from "@/components/common/Reorder";
+import { airPortIds } from "@/lib/appliances";
 import { interfaceLabel, wifiConnection } from "@/lib/interfaces";
 import { Segmented } from "@/components/common/Segmented";
 import { useTenant } from "@/auth/TenantContext";
@@ -845,7 +846,7 @@ export function HostFormModal({
       });
     }
   }
-  const connectedPortIds = new Set<string>();
+  const connectedPortIds = new Set<string>(airPortIds(appliances));
   for (const l of allLinks) {
     connectedPortIds.add(l.port_id);
     if (l.peer_port_id) connectedPortIds.add(l.peer_port_id);

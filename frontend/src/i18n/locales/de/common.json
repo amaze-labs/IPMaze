@@ -173,8 +173,10 @@
     "shortThere": "Benötigt {{need}}: Der verkabelte Port liefert nur {{have}}.",
     "noneHere": "Nimmt PoE auf, aber dieser Port liefert keins.",
     "noneThere": "Nimmt PoE auf, aber der verkabelte Port liefert keins.",
-    "uncabled": "Benötigt {{need}}, mit keinem Port verkabelt."
+    "uncabled": "Benötigt {{need}}, mit keinem Port verkabelt.",
+    "airUplink": "Benötigt {{need}}: sein Uplink läuft über Funk, also versorgt es kein Port."
   },
+  "overTheAir": "über Funk",
   "publicAddressNotRecorded": "{{address}} wurde nicht erfasst: {{reason}}",
   "publicWord": "öffentlich",
   "morePublicAddresses_one": "+{{count}} weitere",

@@ -2605,6 +2605,32 @@
       "parent_host_refs": [],
       "external_source": null,
       "external_id": null
+    },
+    {
+      "_ref": "h_144",
+      "hostname": "soil-garden",
+      "description": "Soil moisture sensor",
+      "kind": "physical",
+      "role": null,
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_145",
+      "hostname": "door-shed",
+      "description": "Shed door sensor",
+      "kind": "physical",
+      "role": null,
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
     }
   ],
   "interfaces": [
@@ -5132,6 +5158,40 @@
       "wifi_ref": null,
       "wifi_ap_refs": [],
       "poe_needed": null
+    },
+    {
+      "_ref": "if_168",
+      "name": null,
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "dhcp",
+      "poe_needed": null,
+      "host_ref": "h_144",
+      "network_ref": "n_2",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": "w_1",
+      "wifi_ap_refs": [
+        "ap_12"
+      ]
+    },
+    {
+      "_ref": "if_169",
+      "name": null,
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "dhcp",
+      "poe_needed": null,
+      "host_ref": "h_145",
+      "network_ref": "n_2",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": "w_1",
+      "wifi_ap_refs": [
+        "ap_13"
+      ]
     }
   ],
   "vips": [
@@ -5479,7 +5539,26 @@
       "management_ip": "10.10.10.1",
       "management_mac": null,
       "management_network_ref": "n_0",
+      "addresses": [
+        {
+          "network_ref": "n_1",
+          "ip": "10.10.20.1",
+          "port_ref": null
+        },
+        {
+          "network_ref": "n_2",
+          "ip": "10.10.30.1",
+          "port_ref": null
+        },
+        {
+          "network_ref": "n_3",
+          "ip": "10.10.99.1",
+          "port_ref": "port_4"
+        }
+      ],
       "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5513,25 +5592,7 @@
             "holes": []
           }
         ]
-      },
-      "poe_needed": null,
-      "addresses": [
-        {
-          "network_ref": "n_1",
-          "ip": "10.10.20.1",
-          "port_ref": null
-        },
-        {
-          "network_ref": "n_2",
-          "ip": "10.10.30.1",
-          "port_ref": null
-        },
-        {
-          "network_ref": "n_3",
-          "ip": "10.10.99.1",
-          "port_ref": "port_4"
-        }
-      ]
+      }
     },
     {
       "_ref": "ap_1",
@@ -5543,7 +5604,10 @@
       "management_ip": "10.10.99.2",
       "management_mac": null,
       "management_network_ref": "n_3",
+      "addresses": [],
       "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5568,9 +5632,7 @@
             "holes": []
           }
         ]
-      },
-      "poe_needed": null,
-      "addresses": []
+      }
     },
     {
       "_ref": "ap_2",
@@ -5582,16 +5644,17 @@
       "management_ip": "10.10.99.10",
       "management_mac": null,
       "management_network_ref": "n_3",
+      "addresses": [],
       "managed": true,
+      "poe_needed": "at",
+      "wireless_uplink_ref": null,
       "wifi_refs": [
         "w_0",
         "w_1"
       ],
       "external_source": null,
       "external_id": null,
-      "panel_layout": null,
-      "poe_needed": "at",
-      "addresses": []
+      "panel_layout": null
     },
     {
       "_ref": "ap_3",
@@ -5603,7 +5666,10 @@
       "management_ip": "10.10.99.11",
       "management_mac": null,
       "management_network_ref": "n_3",
+      "addresses": [],
       "managed": true,
+      "poe_needed": "unknown",
+      "wireless_uplink_ref": null,
       "wifi_refs": [
         "w_0",
         "w_1"
@@ -5622,9 +5688,7 @@
             "holes": []
           }
         ]
-      },
-      "poe_needed": "unknown",
-      "addresses": []
+      }
     },
     {
       "_ref": "ap_4",
@@ -5636,7 +5700,16 @@
       "management_ip": "10.20.0.1",
       "management_mac": null,
       "management_network_ref": "n_4",
+      "addresses": [
+        {
+          "network_ref": "n_5",
+          "ip": "10.20.50.1",
+          "port_ref": null
+        }
+      ],
       "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5661,15 +5734,7 @@
             "holes": []
           }
         ]
-      },
-      "poe_needed": null,
-      "addresses": [
-        {
-          "network_ref": "n_5",
-          "ip": "10.20.50.1",
-          "port_ref": null
-        }
-      ]
+      }
     },
     {
       "_ref": "ap_5",
@@ -5681,7 +5746,16 @@
       "management_ip": "10.20.0.2",
       "management_mac": null,
       "management_network_ref": "n_4",
+      "addresses": [
+        {
+          "network_ref": "n_5",
+          "ip": "10.20.50.2",
+          "port_ref": null
+        }
+      ],
       "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5697,15 +5771,7 @@
             "holes": []
           }
         ]
-      },
-      "poe_needed": null,
-      "addresses": [
-        {
-          "network_ref": "n_5",
-          "ip": "10.20.50.2",
-          "port_ref": null
-        }
-      ]
+      }
     },
     {
       "_ref": "ap_6",
@@ -5717,7 +5783,10 @@
       "management_ip": "10.20.0.3",
       "management_mac": null,
       "management_network_ref": "n_4",
+      "addresses": [],
       "managed": true,
+      "poe_needed": "at",
+      "wireless_uplink_ref": null,
       "wifi_refs": [
         "w_2",
         "w_3",
@@ -5725,9 +5794,7 @@
       ],
       "external_source": null,
       "external_id": null,
-      "panel_layout": null,
-      "poe_needed": "at",
-      "addresses": []
+      "panel_layout": null
     },
     {
       "_ref": "ap_7",
@@ -5739,7 +5806,10 @@
       "management_ip": "10.30.0.1",
       "management_mac": null,
       "management_network_ref": "n_6",
+      "addresses": [],
       "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5784,9 +5854,7 @@
             "holes": []
           }
         ]
-      },
-      "poe_needed": null,
-      "addresses": []
+      }
     },
     {
       "_ref": "ap_8",
@@ -5798,7 +5866,10 @@
       "management_ip": "10.30.0.2",
       "management_mac": null,
       "management_network_ref": "n_6",
+      "addresses": [],
       "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5823,9 +5894,7 @@
             "holes": []
           }
         ]
-      },
-      "poe_needed": null,
-      "addresses": []
+      }
     },
     {
       "_ref": "ap_9",
@@ -5837,7 +5906,10 @@
       "management_ip": "10.30.0.3",
       "management_mac": "02:00:5E:10:30:03",
       "management_network_ref": "n_6",
+      "addresses": [],
       "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5889,9 +5961,7 @@
             "holes": []
           }
         ]
-      },
-      "poe_needed": null,
-      "addresses": []
+      }
     },
     {
       "_ref": "ap_10",
@@ -5903,7 +5973,10 @@
       "management_ip": "10.20.0.4",
       "management_mac": "02:00:5E:20:00:04",
       "management_network_ref": "n_4",
+      "addresses": [],
       "managed": true,
+      "poe_needed": "at",
+      "wireless_uplink_ref": null,
       "wifi_refs": [
         "w_2",
         "w_3",
@@ -5911,9 +5984,7 @@
       ],
       "external_source": "omada",
       "external_id": "02:00:5e:20:00:04",
-      "panel_layout": null,
-      "poe_needed": "at",
-      "addresses": []
+      "panel_layout": null
     },
     {
       "_ref": "ap_11",
@@ -5925,13 +5996,57 @@
       "management_ip": null,
       "management_mac": null,
       "management_network_ref": null,
+      "addresses": [],
       "managed": false,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
-      "panel_layout": null,
-      "poe_needed": null,
-      "addresses": []
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_12",
+      "kind": "ap",
+      "name": "ap-garden",
+      "model": "Wi-Fi 6 outdoor AP",
+      "description": null,
+      "site_ref": "s_0",
+      "management_ip": "10.10.99.12",
+      "management_mac": null,
+      "management_network_ref": "n_3",
+      "addresses": [],
+      "managed": true,
+      "poe_needed": "at",
+      "wireless_uplink_ref": "ap_2",
+      "wifi_refs": [
+        "w_0",
+        "w_1"
+      ],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_13",
+      "kind": "ap",
+      "name": "ap-shed",
+      "model": "Wi-Fi 6 outdoor AP",
+      "description": null,
+      "site_ref": "s_0",
+      "management_ip": "10.10.99.13",
+      "management_mac": null,
+      "management_network_ref": "n_3",
+      "addresses": [],
+      "managed": true,
+      "poe_needed": "at",
+      "wireless_uplink_ref": "ap_12",
+      "wifi_refs": [
+        "w_1"
+      ],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
     }
   ],
   "appliance_ports": [
@@ -7110,6 +7225,30 @@
       "poe": false,
       "role": "access",
       "poe_standard": null
+    },
+    {
+      "_ref": "port_98",
+      "appliance_ref": "ap_12",
+      "number": 0,
+      "printed_number": null,
+      "label": "Uplink",
+      "speed": null,
+      "media": null,
+      "poe": false,
+      "poe_standard": null,
+      "role": "uplink"
+    },
+    {
+      "_ref": "port_99",
+      "appliance_ref": "ap_13",
+      "number": 0,
+      "printed_number": null,
+      "label": "Uplink",
+      "speed": null,
+      "media": null,
+      "poe": false,
+      "poe_standard": null,
+      "role": "uplink"
     }
   ],
   "uplinks": [

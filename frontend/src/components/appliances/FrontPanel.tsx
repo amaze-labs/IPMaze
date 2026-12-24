@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import type { ApplianceOverview, OverviewPort, PanelLayout } from "@/api/schemas";
 import { Tooltip } from "@/components/ui/Tooltip";
-import { isCopper, onLine, peerAddress, peerAddressText, peerLabel, portSpec } from "@/lib/appliances";
+import { airUplink, isAirPort, isCopper, onLine, peerAddress, peerAddressText, peerLabel, portSpec } from "@/lib/appliances";
 import { uplinkKind } from "@/lib/uplinks";
 import { portShape, resolvePanel, type Cell, type HoleCell } from "@/lib/panelLayout";
 import { cellMark, portName, printedNumber } from "@/lib/ports";
@@ -65,7 +65,7 @@ export function FrontPanel({
   holeLabel,
   holeAriaLabel,
 }: {
-  appliance: Pick<ApplianceOverview, "kind" | "ports" | "bonds" | "panel_layout">;
+  appliance: Pick<ApplianceOverview, "kind" | "ports" | "bonds" | "panel_layout" | "wireless_path">;
   /** A draft to draw instead of the saved layout (the editor's preview). */
   layout?: PanelLayout | null;
   size?: "sm" | "lg";
@@ -156,7 +156,9 @@ export function FrontPanel({
     const cell = portShape(p) === "cell";
     const fresh = !!newIds?.has(p.id);
     // A WAN port on its recorded Internet line is in use (#522), a cable or not.
-    const state = fresh ? "new" : onLine(p) ? "line" : !p.peer ? "free" : p.peer.kind === "host" ? "host" : "appliance";
+    // An access point's uplink over the air (#580): in use, by no cable.
+    const air = isAirPort(appliance, p) ? airUplink(appliance) : null;
+    const state = air ? "air" : fresh ? "new" : onLine(p) ? "line" : !p.peer ? "free" : p.peer.kind === "host" ? "host" : "appliance";
     const cls = cn(
       "relative flex items-center justify-center font-mono font-semibold tabular-nums",
       lg ? cn(tall ? "h-10" : "h-7", "rounded-[6px] text-[10.5px]") : "h-3 rounded-[3px]",
@@ -167,6 +169,7 @@ export function FrontPanel({
       state === "host" && "bg-success/85 text-black/70",
       state === "appliance" && "bg-appliance/90 text-black/70",
       state === "line" && "bg-danger/20 text-danger-700 dark:bg-danger/30 dark:text-danger-200",
+      state === "air" && "border-[1.5px] border-dashed border-appliance bg-appliance/15 text-appliance-fg",
       state === "new" && "bg-primary/10 text-link outline-1 outline-dashed -outline-offset-1 outline-link",
       // One ring per port: `cn` is plain clsx, so two ring colours on the
       // same cell would leave the winner to stylesheet order.
@@ -221,6 +224,11 @@ export function FrontPanel({
         <span className="font-medium">{spec}</span>
         {fresh ? (
           <span className="text-link">{t("panel.tipNew")}</span>
+        ) : air ? (
+          <span className="font-mono text-default-600">
+            → {air.name}
+            <span className="font-sans text-default-400"> · {t("common:overTheAir")}</span>
+          </span>
         ) : p.peer ? (
           <span className="font-mono text-default-600">
             → {peerLabel(p.peer)}
@@ -244,6 +252,8 @@ export function FrontPanel({
     );
     const label = fresh
       ? t("panel.aria.new", { spec })
+      : air
+        ? t("panel.aria.connectedAir", { spec, peer: air.name })
       : p.peer
         ? addr
           ? t("panel.aria.connectedAddr", { spec, peer: peerLabel(p.peer), addr })
@@ -397,7 +407,7 @@ export function FrontPanel({
 /** What the drawing of THIS appliance shows: the "to the Internet" swatch
  *  only with a recorded Internet line (#522), the PoE marks only for what its
  *  ports supply (#583). */
-export function FrontPanelLegend({ appliance }: { appliance: Pick<ApplianceOverview, "kind" | "ports"> }) {
+export function FrontPanelLegend({ appliance }: { appliance: Pick<ApplianceOverview, "kind" | "ports" | "wireless_path"> }) {
   const { t } = useTranslation(["appliances", "common"]);
   const lines = appliance.ports.some(onLine);
   const poe = appliance.ports.filter((p) => suppliesPoe(p, appliance.kind));
@@ -414,6 +424,7 @@ export function FrontPanelLegend({ appliance }: { appliance: Pick<ApplianceOverv
     <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[11px] text-default-400">
       {item("h-2.5 w-2.5 rounded-[3px] bg-success", t("legend.toHost"))}
       {item("h-2.5 w-2.5 rounded-[3px] bg-appliance", t("legend.toAppliance"))}
+      {airUplink(appliance) && item("h-2.5 w-2.5 rounded-[3px] border border-dashed border-appliance", t("legend.overAir"))}
       {item("h-2.5 w-2.5 rounded-[3px] ring-1 ring-inset ring-foreground/25", t("legend.free"))}
       {item("h-0.5 w-3 rounded-full bg-lag", "LAG")}
       {item("h-2.5 w-2.5 rounded-[3px] ring-[1.5px] ring-inset ring-danger", "WAN")}

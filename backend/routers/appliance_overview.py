@@ -49,6 +49,7 @@ from routers._port_name import unnumbered_indexes
 from routers._public_address_rows import PublicAddressLists, PublicAddressRow
 from routers._public_addresses import uplink_reads
 from routers._scope import scope_list
+from routers._wireless_uplink import upstream
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -159,6 +160,20 @@ class WifiClient(BaseModel):
     addressing: str
 
 
+class AirHop(BaseModel):
+    """An access point another one is uplinked to over the air (#580)."""
+
+    id: UUID
+    name: str
+    model: Optional[str]
+
+
+class AirChild(AirHop):
+    """An access point uplinked to this one, and the ones behind it."""
+
+    then: list[Ref]
+
+
 class OverviewBond(BaseModel):
     id: UUID
     name: str
@@ -193,6 +208,12 @@ class ApplianceOverview(BaseModel):
     wifis: list[Ref]
     # An AP's recorded Wi-Fi clients; empty for every other kind.
     wifi_clients: list[WifiClient]
+    # Over the air (#580), all derived from the recorded uplinks: the access
+    # points this one goes through, the nearest first (its own uplink), what
+    # the last of them is cabled to, and the ones uplinked to this one.
+    wireless_path: list[AirHop]
+    wireless_path_peer: Optional[PortPeer]
+    wireless_aps: list[AirChild]
     ports: list[OverviewPort]
     bonds: list[OverviewBond]
     # What comes in on its lines and what it has (#610).
@@ -413,6 +434,38 @@ def read_appliances_overview(
         if pid in ports and ports[pid].appliance_id in lines_of:
             lines_of[ports[pid].appliance_id].add(line.id)
 
+    # Wireless uplinks (#580), read both ways.
+    uplink_to = {a.id: a.wireless_uplink_id for a in appliances.values()}
+    behind: dict[UUID, list[NetworkAppliance]] = {}
+    for x in sorted(appliances.values(), key=lambda x: (x.name, str(x.id))):
+        if x.wireless_uplink_id in appliances:
+            behind.setdefault(x.wireless_uplink_id, []).append(x)
+    ap_uplink_port = {p.appliance_id: p for p in ports.values() if _takes_poe(appliances[p.appliance_id], p)}
+
+    def _all_behind(aid: UUID) -> list[NetworkAppliance]:
+        """Every access point that goes through `aid`, the nearest first."""
+        found, queue, seen = [], list(behind.get(aid, [])), {aid}
+        while queue:
+            x = queue.pop(0)
+            if x.id in seen:
+                continue
+            seen.add(x.id)
+            found.append(x)
+            queue += behind.get(x.id, [])
+        return found
+
+    def _air(a: NetworkAppliance) -> dict:
+        path = [appliances[i] for i in upstream(a.wireless_uplink_id, uplink_to) if i in appliances]
+        root = ap_uplink_port.get(path[-1].id) if path else None
+        return {
+            "wireless_path": [AirHop(id=x.id, name=x.name, model=x.model) for x in path],
+            "wireless_path_peer": _peer(root.id) if root else None,
+            "wireless_aps": [
+                AirChild(id=x.id, name=x.name, model=x.model, then=[Ref(id=y.id, name=y.name) for y in _all_behind(x.id)])
+                for x in behind.get(a.id, [])
+            ],
+        }
+
     out = []
     for a in targets:
         own = sorted(ports_by_appliance[a.id], key=lambda p: p.number)
@@ -449,6 +502,7 @@ def read_appliances_overview(
                 updated_at=a.updated_at,
                 wifis=sorted(wifis_by_appliance[a.id], key=lambda w: (w.name, str(w.id))),
                 wifi_clients=sorted(clients_by_appliance[a.id], key=lambda c: (c.hostname, c.interface, str(c.interface_id))),
+                **_air(a),
                 ports=[_port(a, p) for p in own],
                 bonds=[
                     OverviewBond(
