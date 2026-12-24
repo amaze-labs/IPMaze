@@ -1,8 +1,7 @@
 # TOTP secrets encrypted at rest, and passkeys — design
 
-Status: proposed, 2026-12-24. Code read at `origin/main` 21081149. Implemented by
-`../plans/2026-12-24-mfa-secret-encryption.md` and a plan of its own for passkeys, in that order, one issue and one PR each.
-Issue for the first: #657.
+Status: approved, 2026-12-24. Code read at `origin/main` 21081149. Implemented by
+`../plans/2026-12-24-mfa-secret-encryption.md` (#657) and `../plans/2026-12-24-passkeys.md` (#663), in that order, in one pull request, #659.
 
 ## Goals
 
@@ -47,6 +46,7 @@ attestation, passkey autofill in the username field, HSM / KMS, post-quantum ses
   workspace that requires one.
 - **Recovery codes belong to the account**, not to TOTP: the first of the two factors issues them, removing the last one
   deletes them. Password + recovery code is how somebody who lost the only passkey replaces it.
+  A recovery code never makes new recovery codes: that takes a passkey or a TOTP code.
 - **Workspace policy (#414)** is met by TOTP on the account, or by THIS session having been opened with a passkey. A
   password-only session doesn't meet it, even if the account has a passkey. Personal API tokens: as today, only with TOTP on.
 - Adding a passkey re-issues the caller's session as a passkey session, and drops a TOTP enrolment started but not confirmed. Removing one ends every other session.
