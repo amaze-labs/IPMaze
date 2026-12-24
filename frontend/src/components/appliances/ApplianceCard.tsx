@@ -20,7 +20,7 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
   const isAp = a.kind === "ap";
   const ip = applianceIp(a);
   // Its other addresses (#624), all of them on hover.
-  const more = a.addresses.filter((x) => x.ip !== ip);
+  const more = a.addresses.slice(a.management_ip ? 0 : 1);
   const hasPanel = !isAp || a.ports.some((p) => !isIntrinsicUplink(p, a.kind));
   return (
     <Link
