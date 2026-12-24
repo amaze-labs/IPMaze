@@ -176,6 +176,18 @@ Every address of a network, with who holds it:
 `GET /api/networks/usage`. Every host with its interfaces, site and cluster
 in one call: `GET /api/hosts/overview`.
 
+A script that keeps rows in step with another system marks the ones it
+creates with `external_source` (its own name) and `external_id` (their id over
+there), and finds them again by the first. Hosts, networks, appliances and
+VIPs have both:
+
+```bash
+curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" \
+  "$IPMAZE_URL/api/vips?external_source=k8s-lb"
+```
+
+A row with no `external_source` was typed by a person: leave it alone.
+
 ## Mesh VPNs
 
 A mesh VPN (WireGuard, NetBird, Tailscale, ZeroTier, …) is an overlay. Its

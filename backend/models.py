@@ -2080,6 +2080,12 @@ class VipBase(SQLModel):
         index=True,
         ondelete="SET NULL",
     )
+    # External-ownership tag (see HostBase): a script finds the VIPs it
+    # manages by it (#650).
+    external_source: Optional[str] = Field(
+        default=None, max_length=32, index=True
+    )
+    external_id: Optional[str] = Field(default=None, max_length=128)
 
 
 class Vip(VipBase, table=True):
@@ -2095,6 +2101,7 @@ class Vip(VipBase, table=True):
             postgresql_where=text("tenant_id IS NOT NULL"),
         ),
         UniqueConstraint("network_id", "ip", name="uq_vip_network_ip"),
+        Index("ix_vip_external", "external_source", "external_id"),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     network_id: UUID = Field(
@@ -2149,6 +2156,9 @@ class VipUpdate(RefusesNull, SQLModel):
     cluster_id: Optional[UUID] = None
     # Replaces the set (#610), like InterfaceUpdate's.
     public_addresses: Optional[PublicAddressList] = Field(default=None)
+    # Omit to leave untouched, send null to clear, as on a host.
+    external_source: Optional[str] = Field(default=None, max_length=32)
+    external_id: Optional[str] = Field(default=None, max_length=128)
 
 
 # =====================================================================

@@ -909,6 +909,8 @@ export const VipSchema = z.object({
   cluster_id: z.string().uuid().nullable().optional(),
   // The public addresses it has (#610), next to its own IP.
   public_addresses: z.array(z.string()).default([]),
+  external_source: z.string().nullable().optional(),
+  external_id: z.string().nullable().optional(),
   user_id: z.string().uuid().nullable(),
   tenant_id: tenantIdField,
   created_at: z.string(),

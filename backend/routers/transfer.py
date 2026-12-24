@@ -394,6 +394,9 @@ class VipIn(BaseModel):
     mac: Optional[_Mac] = None
     network_ref: _Ref
     cluster_ref: Optional[_Ref] = None
+    # Generic external-ownership tag (round-tripped verbatim).
+    external_source: Optional[str] = None
+    external_id: Optional[str] = None
 
 
 class IpReservationIn(BaseModel):
@@ -1016,6 +1019,8 @@ def export_all(
                 "mac": v.mac,
                 "network_ref": network_ref.get(v.network_id),
                 "cluster_ref": cluster_ref.get(v.cluster_id) if v.cluster_id else None,
+                "external_source": v.external_source,
+                "external_id": v.external_id,
             }
             for v in vips
         ],
@@ -1763,6 +1768,8 @@ def import_all(
             {
                 "hostname": v.hostname, "description": v.description,
                 "ip": v.ip, "mac": v.mac,
+                "external_source": v.external_source,
+                "external_id": v.external_id,
             },
             _row("vip", v.hostname, idx),
         )
@@ -2862,6 +2869,8 @@ def import_all(
             mac=v.mac,
             network_id=network_uuid[v.network_ref],
             cluster_id=cluster_uuid[v.cluster_ref] if v.cluster_ref else None,
+            external_source=v.external_source,
+            external_id=v.external_id,
         )
         add(row)
         if v.ref is not None:

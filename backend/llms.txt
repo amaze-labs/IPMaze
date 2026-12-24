@@ -36,7 +36,7 @@ To find who holds an address: list the networks (`GET /api/networks`), take the 
 - **A free address**: `GET /api/networks/{id}/next-ip` → `{"ip": …}`, the first address outside the DHCP pool that no interface, VIP, appliance, reservation or recorded public address holds; `409 network_full` when there is none. It is a suggestion, not a lock: if the create then answers `409 ip_used_by_*`, ask again.
 - **A host with an address**: `POST /api/hosts` (`hostname`, `kind`), then `POST /api/interfaces` (`host_id`, `network_id`, `ip`). Interfaces are never created with the host.
 - **Holding an address without a device**: `POST /api/reservations` (`network_id`, `ip`, `note`).
-- **Syncing from another system**: set `external_source` (your tool's name) and `external_id` on the rows you create, and read yours back with `GET /api/hosts?external_source=…` (also networks, appliances). Never touch rows whose `external_source` is someone else's or empty: those were typed by a person.
+- **Syncing from another system**: set `external_source` (your tool's name) and `external_id` on the rows you create, and read yours back with `GET /api/hosts?external_source=…` (also networks, appliances, VIPs). Never touch rows whose `external_source` is someone else's or empty: those were typed by a person.
 - `POST /api/import` REPLACES the whole workspace. Don't call it to add data. One runs at a time (429 `import_busy`: wait `Retry-After`), 10 an hour per user (refused ones count, `import_busy` doesn't), `Content-Type: application/json` (else 415 `import_not_json`), UTF-8, at most `MAX_IMPORT_ROWS` rows (50,000 by default, 413 `import_too_many_rows`; `import_too_many_values` is a document with far more structure than that many rows need).
 
 ## Rules a write must respect

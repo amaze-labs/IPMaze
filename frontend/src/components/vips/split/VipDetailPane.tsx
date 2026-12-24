@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Pencil, Trash2, Waypoints } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import type { Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
+import { SyncedChip } from "@/components/appliances/parts";
 import { ClusterChip } from "@/components/common/ClusterChip";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { PublicOf } from "@/components/common/PublicAddressesField";
@@ -142,6 +143,7 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
                 <CopyableValue value={vip.ip} kind="IP" glyphSize={15} wrap className="text-vip hover:text-vip" />
               </h2>
               <PublicOf ip={vip.ip} addresses={vip.public_addresses} copy className="text-sm" />
+              {vip.external_source && <SyncedChip source={vip.external_source} />}
             </div>
           </div>
           <p className="mt-1.5 text-sm text-default-500">

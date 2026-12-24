@@ -11,7 +11,7 @@ Cross-table uniqueness: a VIP and an Interface cannot share the same
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlmodel import Session, select
 
 from api_errors import api_error
@@ -158,8 +158,11 @@ def update_vip(
 def read_vips(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
+    external_source: Optional[str] = Query(default=None),
 ):
     statement = scope_list(select(Vip), Vip, ctx)
+    if external_source is not None:
+        statement = statement.where(Vip.external_source == external_source)
     return _reads(session, session.exec(statement).all())
 
 
