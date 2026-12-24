@@ -360,11 +360,11 @@ def _commit_on_alice(change):
 
 
 def _race_first_call(monkeypatch, name, change):
-    """Wrap `routers.mfa.<name>`: its FIRST call returns what it would, then
+    """Wrap `identity_proof.<name>`: its FIRST call returns what it would, then
     `change(result, user_row)` is committed by a side session."""
-    from routers import mfa as router
+    import identity_proof
 
-    original = getattr(router, name)
+    original = getattr(identity_proof, name)
     calls = []
 
     def wrapper(*args, **kwargs):
@@ -374,7 +374,7 @@ def _race_first_call(monkeypatch, name, change):
         calls.append(result)
         return result
 
-    monkeypatch.setattr(router, name, wrapper)
+    monkeypatch.setattr(identity_proof, name, wrapper)
     return calls
 
 

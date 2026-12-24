@@ -130,9 +130,9 @@ invalid_token_limiter = RateLimiter(capacity=20, window_seconds=60.0)
 
 # MFA. The code step: 5/min per client IP and 5/min per pending user — a
 # 6-digit TOTP has a million combinations, so the limiter is what makes it a
-# real second factor. The Settings routes (setup / enable / disable /
-# regenerate): 10/min per user, against wrong-code guessing from a live
-# session.
+# real second factor. The Settings routes that ask for a proof
+# (identity_proof.py), asking a passkey for one included: 10/min per user,
+# against wrong-code guessing from a live session.
 mfa_login_ip_limiter = RateLimiter(capacity=5, window_seconds=60.0)
 mfa_login_user_limiter = RateLimiter(capacity=5, window_seconds=60.0)
 mfa_manage_limiter = RateLimiter(capacity=10, window_seconds=60.0)

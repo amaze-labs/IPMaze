@@ -59,7 +59,18 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     ),
     # One answer whatever was wrong: the reason is in the audit log.
     "passkey_login_failed": (401, "This passkey can't be used to sign in"),
+    # 401 at sign-in, 403 on the signed-in routes (`take_challenge`), as for
+    # `mfa_invalid_code`.
     "passkey_challenge_expired": (401, "The passkey request has expired — try again"),
+    "passkey_not_found": (404, "Passkey not found"),
+    # ---- identity_proof.py ------------------------------------------------
+    "identity_proof_required": (403, "Confirm it is you first: with your password or a passkey"),
+    "factor_proof_required": (
+        403,
+        "The password is not enough for this account: add a two-factor or recovery code, or use a passkey",
+    ),
+    # One answer whatever was wrong: the reason is in the log.
+    "passkey_proof_failed": (403, "This passkey can't be used to confirm it is you"),
     # ---- routers/email_confirm.py, routers/password_reset.py -------------
     "email_link_invalid": (400, "This confirmation link is invalid or has expired. Request a new one."),
     "email_nothing_to_confirm": (409, "There is no email address to confirm"),

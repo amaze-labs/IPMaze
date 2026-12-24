@@ -54,6 +54,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     ),
     "invitation_browser_only": (403, "Accepting an invitation requires a browser session, not an API token"),
     "mfa_browser_only": (403, "Two-factor settings require a browser session, not an API token"),
+    "passkey_browser_only": (403, "Passkeys are managed from a browser session, not with an API token"),
     "account_identity_browser_only": (
         403,
         "Changing the email or username requires a browser session, not an API token",

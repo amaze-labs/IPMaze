@@ -4080,12 +4080,6 @@ class PasswordChangeRequest(BaseModel):
     new_password: str = Field(min_length=1, max_length=PASSWORD_MAX)
 
 
-class MfaSetupRequest(BaseModel):
-    # Password re-auth: a hijacked session must not be able to enrol its
-    # own authenticator.
-    password: str = Field(min_length=1, max_length=PASSWORD_MAX)
-
-
 class MfaCodeRequest(BaseModel):
     # A 6-digit TOTP or a recovery code (xxxxx-xxxxx-xxxxx); the router tells
     # them apart by shape.
@@ -4093,9 +4087,10 @@ class MfaCodeRequest(BaseModel):
 
 
 class PasskeyCredential(BaseModel):
-    """What `PublicKeyCredential.toJSON()` gives. No fields here: a 422 repeats
-    the input, and a credential is never sent back. `passkeys.py` reads the
-    fields it needs, bounds them, and refuses the rest as a wrong passkey."""
+    """What `PublicKeyCredential.toJSON()` gives. No fields here: `passkeys.py`
+    reads the ones it needs, bounds them, and refuses the rest as a wrong
+    passkey. Only a body of the wrong shape gets FastAPI's 422, which repeats
+    it to its own sender."""
     model_config = ConfigDict(extra="allow")
 
 
@@ -4103,9 +4098,15 @@ class PasskeyLoginRequest(BaseModel):
     credential: PasskeyCredential
 
 
-class MfaDisableRequest(BaseModel):
-    password: str = Field(min_length=1, max_length=PASSWORD_MAX)
-    code: str = Field(min_length=1, max_length=32)
+class IdentityProof(BaseModel):
+    """Who is asking, before a way to sign in changes (#663): a hijacked
+    session must not be enough. The password, with a code when the account has
+    a second factor, or a passkey's answer to
+    `POST /api/users/me/passkeys/proof-options`. Checked in identity_proof.py."""
+    password: Optional[str] = Field(default=None, min_length=1, max_length=PASSWORD_MAX)
+    # A 6-digit TOTP or a recovery code, as in `MfaCodeRequest`.
+    code: Optional[str] = Field(default=None, min_length=1, max_length=32)
+    passkey: Optional[PasskeyCredential] = None
 
 
 # =====================================================================

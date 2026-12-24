@@ -157,6 +157,17 @@ def session_claims(user: User, *, passkey: bool) -> dict:
     return claims | {"how": "passkey"} if passkey else claims
 
 
+def is_usable(passkey: UserPasskey) -> bool:
+    """Whether it can be asked for here: made for the address the installation
+    has now, with an algorithm still allowed."""
+    party = relying_party()
+    return (
+        party is not None
+        and passkey.rp_id == party.rp_id
+        and passkey.algorithm in allowed_algorithms()
+    )
+
+
 def start_challenge(response: Response, kind: str, user: User | None) -> bytes:
     """A new challenge, in a cookie on `response`. `kind` is "login",
     "register" or "proof"; only that kind, and that user, can answer it."""
@@ -183,7 +194,7 @@ def take_challenge(
     request: Request, response: Response, session: Session, kind: str, user: User | None
 ) -> bytes:
     """The challenge this request answers, used up by the call: call it before
-    anything of the answer is checked. COMMITS `session`. Raises the 401
+    anything of the answer is checked. COMMITS `session`. Raises
     `passkey_challenge_expired`, or `PasskeyRefused` for any other reason."""
     try:
         claims = jwt.decode(
@@ -199,7 +210,8 @@ def take_challenge(
         raise PasskeyRefused("challenge")
     now, expires = datetime.now(timezone.utc), datetime.fromtimestamp(claims["exp"], timezone.utc)
     if now >= expires:
-        raise api_error("passkey_challenge_expired")
+        # 403 for who is signed in: a 401 tells the web app they no longer are (#455).
+        raise api_error("passkey_challenge_expired", status_code=403 if user else None)
 
     session.exec(delete(UsedChallenge).where(UsedChallenge.expires_at < now))
     # The primary key decides between two answers sent at once. Kept past the

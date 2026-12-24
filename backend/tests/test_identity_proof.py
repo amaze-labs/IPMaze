@@ -1,0 +1,456 @@
+"""One rule for "prove it is you" before a way to sign in changes (#663): the
+strongest proof the account has. The recovery codes are the account's, not
+TOTP's."""
+
+from __future__ import annotations
+
+import dataclasses
+import logging
+
+import pytest
+from fastapi import Response
+from sqlmodel import Session, delete, select
+from starlette.requests import Request
+from webauthn.helpers import bytes_to_base64url
+
+import mfa
+import passkeys
+import rate_limit
+from api_errors import ApiError
+from dependencies import engine
+from identity_proof import (
+    IdentityProof,
+    drop_recovery_codes_if_unused,
+    has_strong_factor,
+    require_proof,
+)
+from models import UsedChallenge, User, UserPasskey
+from tests._soft_authenticator import SoftAuthenticator, add_passkey
+from tests.conftest import PASSWORD, login, register
+from tests.test_mfa import _code_for, _enrol
+from tests.test_mfa_encryption import KEY_A, KEY_B, use_keys  # noqa: F401
+from tests.test_passkey_login import ES256, RP_ID, URL, _public_url, _user  # noqa: F401
+
+PROOF_OPTIONS = "/api/users/me/passkeys/proof-options"
+MFA = "/api/users/me/mfa"
+WRONG = "not the password at all"
+
+NOTHING_SENT = (403, "identity_proof_required")
+FACTOR_MISSING = (403, "factor_proof_required")
+WRONG_PASSWORD = (403, "mfa_password_incorrect")
+WRONG_CODE = (403, "mfa_invalid_code")
+WRONG_PASSKEY = (403, "passkey_proof_failed")
+
+
+def _authenticator(username: str = "alice", **columns) -> SoftAuthenticator:
+    """A new passkey of this account."""
+    made = SoftAuthenticator(ES256, rp_id=RP_ID, origin=URL)
+    add_passkey(username, made, **columns)
+    return made
+
+
+def _change(username: str, **columns) -> None:
+    with Session(engine) as s:
+        user = s.exec(select(User).where(User.username == username)).one()
+        for name, value in columns.items():
+            setattr(user, name, value)
+        s.add(user)
+        s.commit()
+
+
+def _give_codes(username: str = "alice") -> list[str]:
+    """Recovery codes, as the first strong factor gives them."""
+    codes = mfa.generate_recovery_codes()
+    _change(username, mfa_recovery_codes=mfa.serialize_recovery_hashes(
+        [mfa.hash_recovery_code(code) for code in codes]
+    ))
+    return codes
+
+
+def _codes_left(username: str = "alice") -> int | None:
+    raw = _user(username).mfa_recovery_codes
+    return None if raw is None else len(mfa.load_recovery_hashes(raw))
+
+
+def _answer(c, authenticator: SoftAuthenticator, **kw) -> dict:
+    """The passkey's answer to a new challenge of the signed-in client."""
+    r = c.post(PROOF_OPTIONS)
+    assert r.status_code == 200, r.text
+    return authenticator.get(r.json(), **kw)
+
+
+def _said(r) -> tuple[int, str]:
+    return r.status_code, r.json().get("code")
+
+
+def _prove(username: str = "alice", **proof):
+    """What `require_proof` makes of a proof without a passkey."""
+    request = Request({"type": "http", "headers": []})
+    with Session(engine) as s:
+        user = s.exec(select(User).where(User.username == username)).one()
+        try:
+            method = require_proof(request, Response(), s, user, IdentityProof(**proof))
+        except ApiError as refused:
+            return refused.status_code, refused.code
+        s.commit()
+        return method
+
+
+# --- Asking a passkey -----------------------------------------------------------
+
+
+def test_the_options_name_only_the_callers_usable_passkeys(user_client, make_client, monkeypatch):
+    register(make_client(), "bob")
+    _authenticator("bob")
+    first = _authenticator(transports='["internal", "hybrid", "not-a-transport"]')
+    second = _authenticator()
+    _authenticator(rp_id="old.example.com")
+    _authenticator(algorithm=-257)
+    monkeypatch.setenv("PASSKEY_DISABLED_ALGORITHMS", "RS256")
+
+    r = user_client.post(PROOF_OPTIONS)
+    assert r.status_code == 200, r.text
+    options = r.json()
+    named = {c["id"]: c for c in options["allowCredentials"]}
+    assert named == {
+        bytes_to_base64url(first.credential_id): {
+            "id": bytes_to_base64url(first.credential_id), "type": "public-key",
+            "transports": ["internal", "hybrid"],
+        },
+        bytes_to_base64url(second.credential_id): {
+            "id": bytes_to_base64url(second.credential_id), "type": "public-key",
+        },
+    }
+    assert (options["rpId"], options["userVerification"]) == (RP_ID, "required")
+    assert options["timeout"] == 300_000
+    cookie = r.headers["set-cookie"]
+    assert cookie.startswith(f"{passkeys.CHALLENGE_COOKIE}=")
+    assert "Path=/api/users/me;" in cookie and "HttpOnly" in cookie
+
+
+def test_no_usable_passkey_to_ask(user_client):
+    assert _said(user_client.post(PROOF_OPTIONS)) == (404, "passkey_not_found")
+    _authenticator(rp_id="old.example.com")
+    assert _said(user_client.post(PROOF_OPTIONS)) == (404, "passkey_not_found")
+
+
+def test_who_cannot_ask_a_passkey(user_client, make_client, monkeypatch):
+    _authenticator()
+    assert make_client().post(PROOF_OPTIONS).status_code == 401
+    token = user_client.post(
+        "/api/users/me/api-tokens", json={"name": "ci", "scope": "read-write"}
+    ).json()["token"]
+    script = make_client()
+    script.headers["Authorization"] = f"Bearer {token}"
+    assert _said(script.post(PROOF_OPTIONS)) == (403, "passkey_browser_only")
+
+    with monkeypatch.context() as m:
+        m.setenv("PUBLIC_BASE_URL", "")
+        assert _said(user_client.post(PROOF_OPTIONS)) == (403, "passkey_unavailable")
+    with monkeypatch.context() as m:
+        m.setattr(passkeys, "auth_config", dataclasses.replace(passkeys.auth_config, mode="oidc"))
+        assert _said(user_client.post(PROOF_OPTIONS)) == (403, "passkey_managed_by_idp")
+    _change("alice", password_hash=None)
+    assert _said(user_client.post(PROOF_OPTIONS)) == (403, "mfa_local_only")
+
+
+def test_asking_and_proving_share_the_limit_of_the_settings(user_client, monkeypatch):
+    _authenticator()
+    monkeypatch.setattr(rate_limit, "RATE_LIMIT_ENABLED", True)
+    monkeypatch.setattr(rate_limit.mfa_manage_limiter, "_buckets", {})
+    for _ in range(5):
+        assert user_client.post(PROOF_OPTIONS).status_code == 200
+        assert user_client.post(f"{MFA}/setup", json={"password": WRONG}).status_code == 403
+    assert _said(user_client.post(PROOF_OPTIONS)) == (429, "rate_limited")
+    assert user_client.post(f"{MFA}/setup", json={"password": PASSWORD}).status_code == 429
+
+
+# --- The rule -------------------------------------------------------------------
+
+
+def test_password_alone_is_enough_only_without_a_strong_factor(user_client):
+    assert _prove(password=PASSWORD) == "password"
+    # Nothing to check a code against: it is ignored.
+    assert _prove(password=PASSWORD, code="000000") == "password"
+    assert _prove(password=WRONG) == WRONG_PASSWORD
+    assert _prove() == _prove(code="000000") == NOTHING_SENT
+
+    _enrol(user_client)
+    assert _prove(password=PASSWORD) == FACTOR_MISSING
+    assert _prove(password=WRONG) == WRONG_PASSWORD
+
+
+@pytest.mark.parametrize("columns", [{}, {"rp_id": "old.example.com"}])
+def test_any_passkey_is_a_strong_factor(user_client, columns):
+    """One made for the old address too: moving the installation must not
+    make the password enough again."""
+    _authenticator(**columns)
+    codes = _give_codes()
+    assert _prove(password=PASSWORD) == FACTOR_MISSING
+    assert _prove(password=PASSWORD, code=codes[0]) == "recovery_code"
+
+
+def test_password_and_totp__password_and_recovery_code__or_a_passkey_with_uv(user_client):
+    secret, codes = _enrol(user_client)
+    code = _code_for(secret, 1)
+    assert _prove(password=PASSWORD, code=code) == "totp"
+    assert _prove(password=PASSWORD, code=code) == WRONG_CODE
+    assert _prove(password=PASSWORD, code=codes[0]) == "recovery_code"
+    assert _prove(password=PASSWORD, code=codes[0]) == WRONG_CODE
+    # A code without the password is one factor.
+    assert _prove(code=codes[1]) == NOTHING_SENT
+    assert _codes_left() == 9
+
+    authenticator = _authenticator()
+    new_codes = f"{MFA}/recovery-codes"
+    no_uv = _answer(user_client, authenticator, uv=False)
+    assert _said(user_client.post(new_codes, json={"passkey": no_uv})) == WRONG_PASSKEY
+    right = _answer(user_client, authenticator, sign_count=3)
+    cookie = user_client.cookies[passkeys.CHALLENGE_COOKIE]
+    assert user_client.post(new_codes, json={"passkey": right}).status_code == 200
+    assert passkeys.CHALLENGE_COOKIE not in user_client.cookies
+    with Session(engine) as s:
+        row = s.exec(select(UserPasskey)).one()
+        assert row.sign_count == 3 and row.last_used_at is not None
+    user_client.cookies.set(passkeys.CHALLENGE_COOKIE, cookie, path="/api/users/me")
+    assert _said(user_client.post(new_codes, json={"passkey": right})) == WRONG_PASSKEY
+
+
+def test_another_accounts_passkey_is_refused(user_client, make_client, caplog):
+    caplog.set_level(logging.DEBUG)
+    register(make_client(), "bob")
+    bobs = _authenticator("bob")
+    _authenticator()
+    codes = _give_codes()
+    answer = _answer(user_client, bobs)
+    r = user_client.post(f"{MFA}/setup", json={"passkey": answer})
+    assert _said(r) == WRONG_PASSKEY
+    assert "unknown_credential" in caplog.text
+    for secret in (answer["id"], answer["response"]["signature"]):
+        assert secret not in caplog.text and secret not in r.text
+    # A passkey decides alone: the right password and code don't make up for it.
+    r = user_client.post(f"{MFA}/setup", json={
+        "passkey": _answer(user_client, bobs), "password": PASSWORD, "code": codes[0],
+    })
+    assert _said(r) == WRONG_PASSKEY
+    assert _codes_left() == 10 and _user("alice").mfa_secret is None
+
+
+def test_only_a_challenge_asked_for_a_proof(user_client):
+    authenticator = _authenticator()
+    options = user_client.post("/api/login/passkey/options").json()
+    value = user_client.cookies[passkeys.CHALLENGE_COOKIE]
+    user_client.cookies.delete(passkeys.CHALLENGE_COOKIE)
+    user_client.cookies.set(passkeys.CHALLENGE_COOKIE, value, path="/api/users/me")
+    r = user_client.post(f"{MFA}/setup", json={"passkey": authenticator.get(options)})
+    assert _said(r) == WRONG_PASSKEY
+    user_client.cookies.delete(passkeys.CHALLENGE_COOKIE)
+    for passkey in (authenticator.get(options), {}):
+        r = user_client.post(f"{MFA}/setup", json={"passkey": passkey})
+        assert _said(r) == WRONG_PASSKEY
+
+
+def test_an_expired_challenge_does_not_look_like_signed_out(user_client, monkeypatch):
+    """A 401 on a signed-in route sends the web app to the login (#455)."""
+    authenticator = _authenticator()
+    monkeypatch.setattr(passkeys, "CHALLENGE_TTL_SECONDS", -1)
+    r = user_client.post(f"{MFA}/setup", json={"passkey": _answer(user_client, authenticator)})
+    assert _said(r) == (403, "passkey_challenge_expired")
+
+
+def test_a_wrong_password_with_a_right_code_spends_no_code(user_client):
+    secret, codes = _enrol(user_client)
+    totp = _code_for(secret, 1)
+    for code in (totp, codes[0]):
+        assert _prove(password=WRONG, code=code) == WRONG_PASSWORD
+    assert _codes_left() == 10
+    assert _prove(password=PASSWORD, code=totp) == "totp"
+    assert _prove(password=PASSWORD, code=codes[0]) == "recovery_code"
+
+
+def test_an_enrolment_left_halfway_proves_nothing(user_client):
+    """Whoever started it with a stolen password has its codes."""
+    secret = user_client.post(f"{MFA}/setup", json={"password": PASSWORD}).json()["secret"]
+    _authenticator()
+    _give_codes()
+    code = _code_for(secret)
+    assert _prove(password=PASSWORD, code=code) == WRONG_CODE
+    assert _said(user_client.post(f"{MFA}/recovery-codes", json={"code": code})) == WRONG_CODE
+    r = user_client.post(f"{MFA}/setup", json={"password": PASSWORD, "code": code})
+    assert _said(r) == WRONG_CODE
+    assert _user("alice").mfa_last_used_step is None and _codes_left() == 10
+
+
+def test_wrong_codes_in_the_settings_do_not_lock_the_sign_in(user_client, monkeypatch):
+    """Else a hijacked session could shut the owner out."""
+    _enrol(user_client)
+    counted = []
+    monkeypatch.setattr(rate_limit.mfa_lockout, "failed", counted.append)
+    disable = {"password": PASSWORD, "code": "abcdef"}
+    assert _said(user_client.post(f"{MFA}/disable", json=disable)) == WRONG_CODE
+    assert _said(user_client.post(f"{MFA}/disable", json=disable | {"code": "000000"})) == WRONG_CODE
+    assert _said(user_client.post(f"{MFA}/recovery-codes", json={"code": "000000"})) == WRONG_CODE
+    assert counted == []
+
+
+# --- Turning TOTP on and off -----------------------------------------------------
+
+
+def test_turning_totp_on_with_a_passkey_present_needs_the_passkey_or_a_recovery_code(user_client):
+    authenticator = _authenticator()
+    codes = _give_codes()
+    setup = f"{MFA}/setup"
+    assert _said(user_client.post(setup, json={"password": PASSWORD})) == FACTOR_MISSING
+    assert _said(user_client.post(setup, json={})) == NOTHING_SENT
+    assert _user("alice").mfa_secret is None
+
+    r = user_client.post(setup, json={"password": PASSWORD, "code": codes[0]})
+    assert r.status_code == 200, r.text
+    by_code = r.json()["secret"]
+    r = user_client.post(setup, json={"passkey": _answer(user_client, authenticator)})
+    assert r.status_code == 200, r.text
+    secret = r.json()["secret"]
+    assert secret != by_code
+
+    # The account has its codes already: they stay, and are not shown again.
+    r = user_client.post(f"{MFA}/enable", json={"code": _code_for(secret)})
+    assert (r.status_code, r.json()) == (200, {"recovery_codes": []})
+    assert _codes_left() == 9
+    assert _prove(password=PASSWORD, code=codes[1]) == "recovery_code"
+
+
+def test_turning_totp_on_gives_codes_to_an_account_that_has_none_left(user_client):
+    authenticator = _authenticator()
+    _change("alice", mfa_recovery_codes="[]")
+    r = user_client.post(f"{MFA}/setup", json={"passkey": _answer(user_client, authenticator)})
+    r = user_client.post(f"{MFA}/enable", json={"code": _code_for(r.json()["secret"])})
+    assert len(r.json()["recovery_codes"]) == _codes_left() == 10
+
+
+def test_turning_totp_on_while_the_last_passkey_goes_gives_codes(user_client, monkeypatch):
+    """The codes went with that passkey after this request read the account:
+    it must not say that they are still there."""
+    secret = user_client.post(f"{MFA}/setup", json={"password": PASSWORD}).json()["secret"]
+    _give_codes()
+    monkeypatch.setattr(
+        "routers.mfa.throttle_proofs", lambda user: _change(user.username, mfa_recovery_codes=None)
+    )
+    r = user_client.post(f"{MFA}/enable", json={"code": _code_for(secret)})
+    assert len(r.json()["recovery_codes"]) == _codes_left() == 10
+
+
+def test_turning_totp_off_keeps_the_recovery_codes_while_a_passkey_exists(user_client):
+    _, codes = _enrol(user_client)
+    authenticator = _authenticator()
+    disable = f"{MFA}/disable"
+    assert _said(user_client.post(disable, json={"password": PASSWORD})) == FACTOR_MISSING
+    r = user_client.post(disable, json={"passkey": _answer(user_client, authenticator)})
+    assert r.status_code == 200, r.text
+    alice = _user("alice")
+    assert (alice.mfa_enabled, alice.mfa_secret, alice.mfa_last_used_step) == (False, None, None)
+    assert _codes_left() == 10
+    assert _prove(password=PASSWORD, code=codes[0]) == "recovery_code"
+
+
+def test_the_codes_go_with_the_last_strong_factor(user_client):
+    _enrol(user_client)
+    _authenticator()
+    with Session(engine) as s:
+        user = s.exec(select(User)).one()
+        assert has_strong_factor(s, user)
+        drop_recovery_codes_if_unused(s, user)
+        s.commit()
+        assert user.mfa_enabled and user.mfa_recovery_codes is not None
+        # TOTP is turned off by another request after this one read the row.
+        _change("alice", mfa_enabled=False)
+        s.exec(delete(UserPasskey))
+        drop_recovery_codes_if_unused(s, user)
+        s.commit()
+        assert not has_strong_factor(s, user)
+    assert _codes_left() is None
+
+
+# --- Recovery codes --------------------------------------------------------------
+
+
+def test_new_recovery_codes_with_a_passkey(user_client):
+    authenticator = _authenticator()
+    old = _give_codes()
+    # The password isn't needed, so a wrong one changes nothing.
+    r = user_client.post(f"{MFA}/recovery-codes", json={
+        "passkey": _answer(user_client, authenticator), "password": WRONG,
+    })
+    assert r.status_code == 200, r.text
+    new = r.json()["recovery_codes"]
+    assert len(new) == 10 and not set(new) & set(old)
+    assert _prove(password=PASSWORD, code=old[0]) == WRONG_CODE
+    assert _prove(password=PASSWORD, code=new[0]) == "recovery_code"
+
+
+def test_a_recovery_code_never_makes_new_recovery_codes(user_client):
+    url = f"{MFA}/recovery-codes"
+    _authenticator()
+    codes = _give_codes()
+
+    def refused():
+        for body in ({"code": codes[0]}, {"code": codes[0], "password": PASSWORD}):
+            assert _said(user_client.post(url, json=body)) == WRONG_CODE
+        assert _said(user_client.post(url, json={"password": PASSWORD})) == FACTOR_MISSING
+        assert _said(user_client.post(url, json={})) == NOTHING_SENT
+        assert _codes_left() == 10
+
+    refused()
+    with Session(engine) as s:
+        s.exec(delete(UserPasskey))
+        s.commit()
+    _change("alice", mfa_recovery_codes=None)
+    _, codes = _enrol(user_client)
+    refused()
+
+
+def test_reset_unreadable_keeps_the_codes_of_an_account_with_a_passkey(make_client, use_keys):  # noqa: F811
+    use_keys(KEY_A)
+    codes = {}
+    for name in ("ann", "ben"):
+        c = make_client()
+        register(c, name)
+        login(c, name)
+        codes[name] = _enrol(c)[1]
+    _authenticator("ann")
+    use_keys(KEY_B)
+    with Session(engine) as s:
+        assert mfa.reset_unreadable(s) == 2
+    assert not _user("ann").mfa_enabled and not _user("ben").mfa_enabled
+    assert (_codes_left("ann"), _codes_left("ben")) == (10, None)
+    assert _prove("ann", password=PASSWORD, code=codes["ann"][0]) == "recovery_code"
+
+
+def test_the_status_counts_the_codes_of_a_passkey_only_account(user_client):
+    _authenticator()
+    _give_codes()
+    assert user_client.get(MFA).json() == {
+        "enabled": False, "enabled_at": None, "recovery_codes_remaining": 10,
+    }
+
+
+def test_an_account_without_passkeys_sees_no_change(user_client):
+    url = f"{MFA}/recovery-codes"
+    r = user_client.post(url, json={"code": "000000"})
+    assert _said(r) == (409, "mfa_not_enabled")
+    r = user_client.post(f"{MFA}/setup", json={"password": PASSWORD})
+    assert set(r.json()) == {"secret", "otpauth_uri"}
+    secret = r.json()["secret"]
+    r = user_client.post(f"{MFA}/enable", json={"code": _code_for(secret, -1)})
+    codes = r.json()["recovery_codes"]
+    assert len(codes) == 10
+    r = user_client.post(url, json={"code": _code_for(secret)})
+    new = r.json()["recovery_codes"]
+    assert r.status_code == 200 and len(new) == 10 and not set(new) & set(codes)
+    r = user_client.post(f"{MFA}/disable", json={"password": PASSWORD, "code": _code_for(secret, 1)})
+    assert (r.status_code, r.json()) == (200, {"detail": "Two-factor authentication disabled"})
+    assert user_client.get(MFA).json() == {
+        "enabled": False, "enabled_at": None, "recovery_codes_remaining": None,
+    }
+    assert _codes_left() is None
+    with Session(engine) as s:
+        assert s.exec(select(UsedChallenge)).all() == []

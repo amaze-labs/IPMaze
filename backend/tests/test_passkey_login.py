@@ -462,7 +462,12 @@ def test_turning_mfa_on_keeps_how_the_session_was_opened(client, authenticator):
     """It re-issues the caller's own session: same person, same proof."""
     assert _sign_in(client, authenticator).status_code == 200
     before = client.cookies[ACCESS_TOKEN_COOKIE]
-    _enrol(client)
+    # The password alone doesn't start it on an account with a passkey.
+    proof = authenticator.get(client.post("/api/users/me/passkeys/proof-options").json())
+    r = client.post("/api/users/me/mfa/setup", json={"passkey": proof})
+    assert r.status_code == 200, r.text
+    r = client.post("/api/users/me/mfa/enable", json={"code": _code_for(r.json()["secret"])})
+    assert r.status_code == 200, r.text
     after = client.cookies[ACCESS_TOKEN_COOKIE]
     assert after != before
     assert _signed_in_with(after) == "passkey"

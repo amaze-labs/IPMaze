@@ -40,12 +40,13 @@ import jwt
 import pyotp
 from fastapi import Response
 from passlib.hash import argon2
+from sqlalchemy import case, exists
 from sqlmodel import Session, col, select, update
 
 from audit import record_audit
 from dependencies import ALGORITHM, COOKIE_SECURE, SECRET_KEY, clear_security_cookie, engine, set_security_cookie
 from logging_config import get_logger
-from models import User
+from models import User, UserPasskey
 from secret_box import SecretBoxError, is_encrypted, load_key_ring
 
 log = get_logger(__name__)
@@ -305,13 +306,16 @@ def _unreadable(session: Session) -> list[tuple[UUID, str]]:
 
 def reset_unreadable(session: Session) -> int:
     """Turn two-factor off for the accounts whose secret no key opens: they
-    sign in with the password and set it up again. Nothing else changes."""
+    sign in with the password and set it up again. The recovery codes stay
+    where the account has a passkey: they are for that one too."""
+    has_passkey = exists().where(UserPasskey.user_id == User.id)
     reset = 0
     for user_id, stored in _unreadable(session):
         if _write_if_unchanged(
             session, user_id, stored,
             mfa_secret=None, mfa_enabled=False, mfa_enabled_at=None,
-            mfa_recovery_codes=None, mfa_last_used_step=None,
+            mfa_recovery_codes=case((has_passkey, User.mfa_recovery_codes), else_=None),
+            mfa_last_used_step=None,
         ):
             record_audit(
                 session, category="security", action="auth.mfa.reset", actor_label="command line",
