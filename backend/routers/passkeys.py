@@ -54,12 +54,14 @@ from dependencies import (
     create_access_token,
     get_session,
     mark_signed_in,
+    revoke_session,
     set_access_token_cookie,
     verify_jwt,
 )
 from identity_proof import (
     drop_recovery_codes_if_unused,
     has_strong_factor,
+    hold_while_signed_in,
     issue_first_recovery_codes,
     local_account,
     require_proof,
@@ -309,8 +311,8 @@ def add_passkey(
     user_data: dict = Depends(verify_jwt),
 ):
     """Add the passkey the browser made: `credential` is its answer to
-    `POST /api/users/me/passkeys/options`, as JSON. This session becomes one
-    opened with a passkey, the others stay. `recovery_codes` are shown once,
+    `POST /api/users/me/passkeys/options`, as JSON. This session is replaced by
+    one opened with a passkey, the others stay. `recovery_codes` are shown once,
     and empty when the account has some already: those keep working."""
     user = _local_account(http_request, session, user_data)
     passkeys.required_relying_party()
@@ -326,7 +328,7 @@ def add_passkey(
         raise api_error("passkey_registration_failed") from None
 
     # The user, then the passkey. What follows is true until the commit.
-    hold_and_refresh(session, user)
+    hold_while_signed_in(http_request, session, user)
     # The options may have been asked for with a stolen password, before the
     # owner added a factor.
     if proved_by == "password" and has_strong_factor(session, user):
@@ -336,6 +338,15 @@ def add_passkey(
     ).one()
     if count >= passkeys.PASSKEY_LIMIT:
         raise api_error("passkey_limit_reached", limit=passkeys.PASSKEY_LIMIT)
+    # The session opened below takes this one's place: a copy of its cookie must
+    # not outlive a sign-out. Before the passkey, so that each conflict is told
+    # from the other.
+    revoke_session(session, http_request.state.session_token)
+    try:
+        session.flush()
+    except IntegrityError:  # signed out meanwhile
+        session.rollback()
+        raise api_error("session_revoked") from None
     session.add(passkey)
     try:
         session.flush()

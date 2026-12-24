@@ -35,7 +35,6 @@ from sqlmodel import Session
 
 from api_errors import api_error
 from audit import record_account_event
-from db_lock import hold_and_refresh
 from dependencies import (
     create_access_token,
     get_session,
@@ -46,6 +45,7 @@ from dependencies import (
 from identity_proof import (
     drop_recovery_codes_if_unused,
     has_strong_factor,
+    hold_while_signed_in,
     issue_first_recovery_codes,
     issue_recovery_codes,
     local_account,
@@ -165,7 +165,7 @@ def mfa_enable(
     throttle_proofs(user)
     # Held: removing the last passkey, at the same time, drops the codes that
     # are found here.
-    hold_and_refresh(session, user)
+    hold_while_signed_in(http_request, session, user)
     if user.mfa_enabled:
         raise api_error("mfa_already_enabled")
     if not user.mfa_secret:

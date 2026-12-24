@@ -19,7 +19,7 @@ import passkeys
 import rate_limit
 from api_errors import ApiError
 from db_lock import hold_and_refresh
-from dependencies import engine
+from dependencies import ACCESS_TOKEN_COOKIE, engine, get_password_hash
 from identity_proof import (
     IdentityProof,
     drop_recovery_codes_if_unused,
@@ -69,6 +69,47 @@ def _give_codes(username: str = "alice") -> list[str]:
     return codes
 
 
+SESSION_OVER = (401, "session_revoked")
+SIGN_OUT_EVERYWHERE = "/api/users/me/logout-all"
+
+
+def _same_session(make_client, c):
+    """Another client with this one's cookies."""
+    copy = make_client()
+    copy.cookies.update(c.cookies)
+    return copy
+
+
+def _ending(how: str, make_client, c):
+    """What ends alice's session, to run in the middle of a request: a password
+    reset, or a POST to the path `how`."""
+    if how == "reset":
+        return lambda: _change(
+            "alice", password_hash=get_password_hash("a different long password"),
+            session_version=_user("alice").session_version + 1,
+        )
+    copy = _same_session(make_client, c)
+
+    def end():
+        assert copy.post(how).status_code == 200
+
+    return end
+
+
+def _right_after(monkeypatch, module, name: str, then) -> None:
+    """Run `then` once `module.name` has returned for the first time."""
+    original, ran = getattr(module, name), []
+
+    def wrapper(*args, **kwargs):
+        result = original(*args, **kwargs)
+        if not ran:
+            ran.append(True)
+            then()
+        return result
+
+    monkeypatch.setattr(module, name, wrapper)
+
+
 def _codes_left(username: str = "alice") -> int | None:
     raw = _user(username).mfa_recovery_codes
     return None if raw is None else len(mfa.load_recovery_hashes(raw))
@@ -90,6 +131,7 @@ def _prove(username: str = "alice", **proof):
     request = Request({"type": "http", "headers": []})
     with Session(engine) as s:
         user = s.exec(select(User).where(User.username == username)).one()
+        request.state.session_token = passkeys.session_claims(user, passkey=False)
         try:
             method = require_proof(request, Response(), s, user, IdentityProof(**proof))
         except ApiError as refused:
@@ -592,3 +634,62 @@ def test_new_codes_while_the_last_passkey_goes(user_client, monkeypatch):
     assert waited == [True]
     assert r.status_code == 200, r.text
     assert _codes_left() is None
+
+
+# --- The session ends in the middle -----------------------------------------------
+
+
+@pytest.mark.parametrize("how", ["reset", SIGN_OUT_EVERYWHERE, "/api/logout"])
+@pytest.mark.parametrize("route,given", [
+    ("setup", "password"),
+    ("enable", "totp"),
+    ("disable", "password+totp"),
+    ("disable", "password+recovery"),
+    ("disable", "passkey"),
+    ("recovery-codes", "totp"),
+    ("recovery-codes", "passkey"),
+    ("options", "password"),
+    ("options", "passkey"),
+])
+def test_nothing_changes_once_the_session_is_over(
+    user_client, make_client, monkeypatch, how, route, given
+):
+    """`verify_jwt` accepted it, and it ended before the user's row was held."""
+    import identity_proof
+    import routers.mfa
+
+    authenticator = _authenticator() if given == "passkey" else None
+    if route == "enable":
+        secret = user_client.post(f"{MFA}/setup", json={"password": PASSWORD}).json()["secret"]
+        proof = {"code": _code_for(secret)}
+    elif route in ("disable", "recovery-codes") and not authenticator:
+        secret, codes = _enrol(user_client)
+        proof = {"code": codes[0] if "recovery" in given else _code_for(secret, 1)}
+    elif route == "disable":
+        secret = user_client.post(
+            f"{MFA}/setup", json={"passkey": _answer(user_client, authenticator)}
+        ).json()["secret"]
+        assert user_client.post(f"{MFA}/enable", json={"code": _code_for(secret)}).status_code == 200
+        proof = {}
+    else:
+        proof = {}
+    if "password" in given:
+        proof["password"] = PASSWORD
+    if authenticator:
+        proof["passkey"] = _answer(user_client, authenticator)
+
+    # The last step before the row is held.
+    module, name = (
+        (passkeys, "take_challenge") if authenticator
+        else (identity_proof, "verify_password") if "password" in proof
+        else (routers.mfa, "throttle_proofs")
+    )
+    _right_after(monkeypatch, module, name, _ending(how, make_client, user_client))
+    own = {"password_hash", "session_version", "updated_at"}  # what ends it writes
+    before = _user("alice").model_dump(exclude=own)
+    path = "/api/users/me/passkeys/options" if route == "options" else f"{MFA}/{route}"
+    r = user_client.post(path, json=proof)
+    assert _said(r) == SESSION_OVER
+    assert ACCESS_TOKEN_COOKIE not in r.headers.get("set-cookie", "")
+    assert _user("alice").model_dump(exclude=own) == before
+    assert _said(user_client.get("/api/users/me")) == SESSION_OVER

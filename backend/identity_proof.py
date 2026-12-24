@@ -18,7 +18,7 @@ from sqlmodel import Session, select
 import passkeys
 from api_errors import api_error
 from db_lock import hold_and_refresh
-from dependencies import require_browser_session, verify_password
+from dependencies import require_browser_session, session_is_over, verify_password
 from logging_config import get_logger
 from mfa import (
     SecretBoxError,
@@ -58,6 +58,17 @@ def local_account(
     if not user.password_hash:
         raise api_error(local_only)
     return user
+
+
+def hold_while_signed_in(request: Request, session: Session, user: User) -> None:
+    """Hold the user's row until the commit (`hold_and_refresh`), and 401 when
+    this browser session ended after `verify_jwt` accepted it: a password
+    reset, a sign-out, here or everywhere. Call it after the last commit on the
+    way and before the first write: whatever changes a way to sign in may hand
+    out a new session, which must not outlive the end of the old one."""
+    hold_and_refresh(session, user)
+    if session_is_over(session, user, request.state.session_token):
+        raise api_error("session_revoked")
 
 
 def throttle_proofs(user: User) -> None:
@@ -183,11 +194,13 @@ def require_proof(
 
     When it returns, this transaction holds the user's row and `user` is what
     the row says now: the proof was enough for THAT account, and it stays so
-    until the commit. A check made on `user` before the call has to be made
-    again. Whoever adds or removes a factor holds that row first
+    until the commit, and this browser session is still valid
+    (`hold_while_signed_in`). A check made on `user` before the call has to be
+    made again. Whoever adds or removes a factor holds that row first
     (`hold_and_refresh`)."""
     if proof.passkey is not None:
         _check_passkey(request, response, session, user, proof.passkey)
+        hold_while_signed_in(request, session, user)
         return "passkey"
     if proof.password is None:
         raise api_error("identity_proof_required")
@@ -208,6 +221,7 @@ def require_proof(
         method = spend_code(session, user, proof.code)
         if method is None:
             raise api_error("mfa_invalid_code", status_code=403)
+    hold_while_signed_in(request, session, user)
     if user.password_hash != checked:
         raise api_error("mfa_password_incorrect")
     return method
@@ -230,6 +244,7 @@ def require_factor_for_new_codes(
         raise api_error("factor_proof_required")
     else:
         raise api_error("identity_proof_required")
+    hold_while_signed_in(request, session, user)
 
 
 def issue_recovery_codes(user: User) -> list[str]:

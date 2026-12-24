@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Optional, Tuple
 from uuid import UUID
 
-from sqlalchemy import event, inspect
+from sqlalchemy import delete, event, inspect
 from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm.exc import ObjectDeletedError
 from sqlmodel import Session, SQLModel, create_engine, select
@@ -626,6 +626,36 @@ def resolve_api_token(request: Request, session: Session, token: str):
     return user, tok
 
 
+def session_is_over(session: Session, user, claims: dict) -> bool:
+    """Was the session these claims come from ended before its `exp`?"""
+    from models import RevokedSession
+
+    # Session revocation epoch: the cookie's "sv" claim must match the
+    # user row. A missing claim counts as 0 so sessions minted before the
+    # claim existed stay valid until the user's first revocation.
+    if claims.get("sv", 0) != user.session_version:
+        return True
+    # A session signed out on its own (#463). A token without a `jti` was
+    # minted before it existed and simply runs to its `exp`.
+    jti = claims.get("jti")
+    return isinstance(jti, str) and session.get(RevokedSession, jti) is not None
+
+
+def revoke_session(session: Session, claims: dict) -> None:
+    """End the one session these claims come from (#463), with the caller's
+    commit. An IntegrityError when it is written means that another request
+    has just ended it."""
+    from models import RevokedSession
+
+    now = datetime.now(timezone.utc)
+    session.exec(delete(RevokedSession).where(RevokedSession.expires_at < now))
+    if isinstance(claims.get("jti"), str):
+        session.add(RevokedSession(
+            jti=claims["jti"],
+            expires_at=datetime.fromtimestamp(claims["exp"], tz=timezone.utc),
+        ))
+
+
 def verify_jwt(
     request: Request,
     cookie_token: Optional[str] = Depends(cookie_scheme),
@@ -656,11 +686,14 @@ def verify_jwt(
     dropped).
 
     `request.state.signed_in_with` says how the session was opened:
-    "passkey", or None for any other way, an API token included."""
+    "passkey", or None for any other way, an API token included.
+    `request.state.session_token` is what the accepted session cookie says, or
+    None for an API token: `session_is_over` and `revoke_session` take it."""
     # Lazy import to keep dependencies importable before models is fully loaded.
-    from models import RevokedSession, User
+    from models import User
 
     request.state.signed_in_with = None
+    request.state.session_token = None
 
     if header_creds is not None:
         token = header_creds.credentials
@@ -710,17 +743,10 @@ def verify_jwt(
     if not user:
         raise api_error("invalid_token")
 
-    # Session revocation epoch: the cookie's "sv" claim must match the
-    # user row. A missing claim counts as 0 so sessions minted before the
-    # claim existed stay valid until the user's first revocation.
-    if payload.get("sv", 0) != user.session_version:
-        raise api_error("session_revoked")
-    # A session signed out on its own (#463). A token without a `jti` was
-    # minted before it existed and simply runs to its `exp`.
-    jti = payload.get("jti")
-    if isinstance(jti, str) and session.get(RevokedSession, jti) is not None:
+    if session_is_over(session, user, payload):
         raise api_error("session_revoked")
 
+    request.state.session_token = payload
     if payload.get("how") == "passkey":
         request.state.signed_in_with = "passkey"
     result = {"user_id": user_id, "username": username}

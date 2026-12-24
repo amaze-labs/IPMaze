@@ -6,17 +6,19 @@ from __future__ import annotations
 
 import logging
 import threading
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from sqlmodel import insert
 from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 
 import mailer
 import mfa
 import passkeys
 from dependencies import ACCESS_TOKEN_COOKIE, decode_access_token
-from models import NAME_MAX, UserPasskey
+from models import NAME_MAX, RevokedSession, UserPasskey
 from tests._soft_authenticator import EDDSA, RS256, SoftAuthenticator
 from tests.conftest import PASSWORD, give_email, login, register
 from tests.test_identity_proof import (
@@ -24,13 +26,18 @@ from tests.test_identity_proof import (
     MFA,
     NOTHING_SENT,
     PROOF_OPTIONS,
+    SESSION_OVER,
+    SIGN_OUT_EVERYWHERE,
     WRONG_PASSWORD,
     _answer,
     _authenticator,
     _change,
     _codes_left,
+    _ending,
     _give_codes,
+    _right_after,
     _said,
+    _same_session,
 )
 from tests.test_mfa import _code_for, _enrol, _race_first_call
 from tests.test_passkey_login import (  # noqa: F401
@@ -264,6 +271,7 @@ def test_the_code_given_with_the_password_counts_when_it_is_stored(user_client):
 
 def test_adding_makes_this_session_a_passkey_session(user_client, make_client):
     other = _another_browser(make_client)
+    copy = _same_session(make_client, user_client)
     before = user_client.cookies[ACCESS_TOKEN_COOKIE]
     signed_in = _user("alice").last_login_at
     assert _signed_in_with(before) is None
@@ -272,6 +280,12 @@ def test_adding_makes_this_session_a_passkey_session(user_client, make_client):
     assert _signed_in_with(after) == "passkey"
     assert decode_access_token(after)["jti"] != decode_access_token(before)["jti"]
     assert user_client.get("/api/users/me").status_code == 200
+    # It takes the old one's place: a copy of that cookie is over, as after a
+    # sign-out.
+    assert _said(copy.get("/api/users/me")) == SESSION_OVER
+    old = decode_access_token(before)
+    (revoked,) = _all(RevokedSession)
+    assert (revoked.jti, revoked.expires_at.timestamp()) == (old["jti"], old["exp"])
     # The others stay, and stay what they were.
     assert other.get("/api/users/me").status_code == 200
     assert _signed_in_with(other.cookies[ACCESS_TOKEN_COOKIE]) is None
@@ -295,6 +309,77 @@ def test_removing_ends_every_other_session(user_client, make_client, with_passke
     how = _signed_in_with(user_client.cookies[ACCESS_TOKEN_COOKIE])
     assert how == ("passkey" if with_passkey else None)
     assert _user("alice").last_login_at == signed_in
+
+
+def _nothing_added(r) -> None:
+    assert _said(r) == SESSION_OVER
+    assert ACCESS_TOKEN_COOKIE not in r.headers.get("set-cookie", "")
+    assert _names() == [] and _codes_left() is None
+    assert _audit("auth.passkey.added") == []
+
+
+@pytest.mark.parametrize("how", ["reset", SIGN_OUT_EVERYWHERE, "/api/logout"])
+def test_adding_once_the_session_is_over(user_client, make_client, monkeypatch, how):
+    credential = _new().create(_options(user_client))
+    _right_after(
+        monkeypatch, passkeys, "check_registration", _ending(how, make_client, user_client)
+    )
+    _nothing_added(_send(user_client, credential))
+    assert _said(user_client.get("/api/users/me")) == SESSION_OVER
+
+
+def test_a_sign_out_that_commits_while_the_passkey_is_stored(user_client, monkeypatch):
+    """On PostgreSQL a sign-out doesn't wait for the user's row: its own row
+    comes up only when this request writes the same one."""
+    import routers.passkeys as routes
+
+    credential = _new().create(_options(user_client))
+    claims = decode_access_token(user_client.cookies[ACCESS_TOKEN_COOKIE])
+    hold = routes.hold_while_signed_in
+
+    def wrapper(request, session, user):
+        hold(request, session, user)
+        session.exec(insert(RevokedSession).values(
+            jti=claims["jti"], expires_at=datetime.fromtimestamp(claims["exp"], timezone.utc)
+        ))
+
+    monkeypatch.setattr(routes, "hold_while_signed_in", wrapper)
+    _nothing_added(_send(user_client, credential))
+
+
+def test_one_session_adds_two_at_once(user_client, make_client, monkeypatch):
+    """The first to store its passkey replaces the session of both."""
+    copy = _same_session(make_client, user_client)
+    ready = [_new().create(_options(c)) for c in (user_client, copy)]
+    _right_after(
+        monkeypatch, passkeys, "check_registration", lambda: _send(copy, ready[1], "Phone")
+    )
+    assert _said(_send(user_client, ready[0])) == SESSION_OVER
+    assert _names() == ["Phone"]
+    assert copy.get("/api/users/me").status_code == 200
+
+
+@pytest.mark.parametrize("how", ["reset", SIGN_OUT_EVERYWHERE, "/api/logout"])
+@pytest.mark.parametrize("with_passkey", [True, False])
+def test_removing_once_the_session_is_over(
+    user_client, make_client, monkeypatch, how, with_passkey
+):
+    import identity_proof
+
+    authenticator = _new()
+    added = _add(user_client, authenticator)
+    if with_passkey:
+        proof = {"passkey": _answer(user_client, authenticator)}
+        step = (passkeys, "take_challenge")
+    else:
+        proof = WITH_PASSWORD | {"code": added["recovery_codes"][0]}
+        step = (identity_proof, "verify_password")
+    _right_after(monkeypatch, *step, _ending(how, make_client, user_client))
+    r = _remove(user_client, added["passkey"]["id"], proof)
+    assert _said(r) == SESSION_OVER
+    assert ACCESS_TOKEN_COOKIE not in r.headers.get("set-cookie", "")
+    assert _names() == ["Laptop"] and _codes_left() == 10
+    assert _said(user_client.get("/api/users/me")) == SESSION_OVER
 
 
 # --- Recovery codes and TOTP --------------------------------------------------------
@@ -389,18 +474,18 @@ def _while_it_holds_the_user(monkeypatch, other) -> tuple[list, threading.Thread
     whether it had to wait."""
     import routers.passkeys as routes
 
-    waited, hold = [], routes.hold_and_refresh
+    waited, hold = [], routes.hold_while_signed_in
     thread = threading.Thread(target=other)
 
-    def wrapper(session, user):
-        hold(session, user)
+    def wrapper(request, session, user):
+        hold(request, session, user)
         if threading.current_thread() is not thread and not waited:
             waited.append(None)
             thread.start()
             thread.join(1)
             waited[0] = thread.is_alive()
 
-    monkeypatch.setattr(routes, "hold_and_refresh", wrapper)
+    monkeypatch.setattr(routes, "hold_while_signed_in", wrapper)
     return waited, thread
 
 
@@ -435,13 +520,13 @@ def test_a_passkey_stored_just_before_the_row_is_held_counts(user_client, monkey
     others = [_authenticator() for _ in range(before)]
     proof = {"passkey": _answer(user_client, others[0])} if others else WITH_PASSWORD
     credential = _new().create(_options(user_client, proof))
-    hold = routes.hold_and_refresh
+    hold = routes.hold_while_signed_in
 
-    def wrapper(session, user):
+    def wrapper(request, session, user):
         _authenticator()  # committed by another session
-        hold(session, user)
+        hold(request, session, user)
 
-    monkeypatch.setattr(routes, "hold_and_refresh", wrapper)
+    monkeypatch.setattr(routes, "hold_while_signed_in", wrapper)
     assert _said(_send(user_client, credential)) == refusal
     assert len(_names()) == before + 1
 
@@ -450,20 +535,19 @@ def test_the_last_two_factors_removed_at_once_leave_no_codes(user_client, make_c
     authenticator = _authenticator()
     secret = _enrol_with(user_client, authenticator)
     (row,) = _all(UserPasskey)
-    proof = {"passkey": _answer(user_client, authenticator)}
     second = make_client()
     assert second.post("/api/login", json={"username": "alice"} | WITH_PASSWORD).json()["mfa_required"]
     code = _code_for(secret, 1)
     assert second.post("/api/login/mfa", json={"code": code}).status_code == 200
     _change("alice", mfa_last_used_step=None)
+    proof = {"passkey": _answer(second, authenticator)}
 
-    import identity_proof
+    # Turning TOTP off leaves the other session signed in; removing a passkey
+    # wouldn't, and the second request would be refused.
+    import routers.mfa as routes
 
-    answers, waited, drop = [], [], identity_proof.drop_recovery_codes_if_unused
-    thread = threading.Thread(target=lambda: answers.append(
-        second.post(f"{MFA}/disable", json=WITH_PASSWORD | {"code": code})
-    ))
-    import routers.passkeys as routes
+    answers, waited, drop = [], [], routes.drop_recovery_codes_if_unused
+    thread = threading.Thread(target=lambda: answers.append(_remove(second, row.id, proof)))
 
     def while_it_drops(session, user):
         drop(session, user)
@@ -472,7 +556,7 @@ def test_the_last_two_factors_removed_at_once_leave_no_codes(user_client, make_c
         waited.append(thread.is_alive())
 
     monkeypatch.setattr(routes, "drop_recovery_codes_if_unused", while_it_drops)
-    r = _remove(user_client, row.id, proof)
+    r = user_client.post(f"{MFA}/disable", json=WITH_PASSWORD | {"code": code})
     thread.join(30)
     assert waited == [True]
     assert r.status_code == answers[0].status_code == 200, (r.text, answers[0].text)
@@ -495,6 +579,8 @@ def test_the_same_authenticator_twice(user_client, make_client):
     taken = (409, "passkey_already_registered")
     r = _send(user_client, authenticator.create(options), "Again")
     assert _said(r) == taken
+    # Nothing was stored, so the session wasn't replaced either.
+    assert user_client.get("/api/users/me").status_code == 200
     # The same words when it is somebody else's.
     register(make_client(), "bob")
     bob = _another_browser(make_client, "bob")
@@ -587,8 +673,9 @@ def test_a_registration_is_refused(user_client, make_client, monkeypatch, caplog
 
 def test_a_challenge_registers_one_passkey(user_client, make_client):
     options = _options(user_client)
-    c = _with_challenge(make_client, user_client, user_client.cookies[passkeys.CHALLENGE_COOKIE])
+    challenge = user_client.cookies[passkeys.CHALLENGE_COOKIE]
     assert _send(user_client, _new().create(options)).status_code == 201
+    c = _with_challenge(make_client, user_client, challenge)
     assert _said(_send(c, _new().create(options))) == REFUSED
     assert len(_names()) == 1
 

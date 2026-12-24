@@ -1,9 +1,8 @@
-from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, Response
-from sqlalchemy import delete as sql_delete, update as sql_update
+from sqlalchemy import update as sql_update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
@@ -12,7 +11,6 @@ from account_email import claim_own_email, email_shared, email_taken
 from usernames import username_taken
 from models import (
     check_username,
-    RevokedSession,
     API_TOKEN_SCOPE_READ,
     OWNED_MODELS,
     ROLE_ADMIN,
@@ -40,7 +38,7 @@ from dependencies import (
     set_access_token_cookie,
     mark_signed_in,
     verify_jwt,
-    decode_access_token,
+    revoke_session,
     auth_config,
     password_policy,
     assert_password_compliant,
@@ -406,15 +404,7 @@ def logout(
         )
     except ApiError:
         return {"detail": "Logged out"}
-    # verify_jwt has just accepted this token, so it decodes.
-    claims = decode_access_token(token)
-    now = datetime.now(timezone.utc)
-    session.exec(sql_delete(RevokedSession).where(RevokedSession.expires_at < now))
-    if isinstance(claims.get("jti"), str):
-        session.add(RevokedSession(
-            jti=claims["jti"],
-            expires_at=datetime.fromtimestamp(claims["exp"], tz=timezone.utc),
-        ))
+    revoke_session(session, http_request.state.session_token)
     _audit_account(
         http_request, session,
         action="auth.logout",
