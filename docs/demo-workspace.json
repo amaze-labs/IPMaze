@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-23T22:49:57.192110Z",
+  "exported_at": "2026-12-24T08:29:49.926488Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -5514,7 +5514,24 @@
           }
         ]
       },
-      "poe_needed": null
+      "poe_needed": null,
+      "addresses": [
+        {
+          "network_ref": "n_1",
+          "ip": "10.10.20.1",
+          "port_ref": null
+        },
+        {
+          "network_ref": "n_2",
+          "ip": "10.10.30.1",
+          "port_ref": null
+        },
+        {
+          "network_ref": "n_3",
+          "ip": "10.10.99.1",
+          "port_ref": "port_4"
+        }
+      ]
     },
     {
       "_ref": "ap_1",
@@ -5552,7 +5569,8 @@
           }
         ]
       },
-      "poe_needed": null
+      "poe_needed": null,
+      "addresses": []
     },
     {
       "_ref": "ap_2",
@@ -5572,7 +5590,8 @@
       "external_source": null,
       "external_id": null,
       "panel_layout": null,
-      "poe_needed": "at"
+      "poe_needed": "at",
+      "addresses": []
     },
     {
       "_ref": "ap_3",
@@ -5604,7 +5623,8 @@
           }
         ]
       },
-      "poe_needed": "unknown"
+      "poe_needed": "unknown",
+      "addresses": []
     },
     {
       "_ref": "ap_4",
@@ -5642,7 +5662,14 @@
           }
         ]
       },
-      "poe_needed": null
+      "poe_needed": null,
+      "addresses": [
+        {
+          "network_ref": "n_5",
+          "ip": "10.20.50.1",
+          "port_ref": null
+        }
+      ]
     },
     {
       "_ref": "ap_5",
@@ -5671,7 +5698,14 @@
           }
         ]
       },
-      "poe_needed": null
+      "poe_needed": null,
+      "addresses": [
+        {
+          "network_ref": "n_5",
+          "ip": "10.20.50.2",
+          "port_ref": null
+        }
+      ]
     },
     {
       "_ref": "ap_6",
@@ -5692,7 +5726,8 @@
       "external_source": null,
       "external_id": null,
       "panel_layout": null,
-      "poe_needed": "at"
+      "poe_needed": "at",
+      "addresses": []
     },
     {
       "_ref": "ap_7",
@@ -5750,7 +5785,8 @@
           }
         ]
       },
-      "poe_needed": null
+      "poe_needed": null,
+      "addresses": []
     },
     {
       "_ref": "ap_8",
@@ -5788,7 +5824,8 @@
           }
         ]
       },
-      "poe_needed": null
+      "poe_needed": null,
+      "addresses": []
     },
     {
       "_ref": "ap_9",
@@ -5853,7 +5890,8 @@
           }
         ]
       },
-      "poe_needed": null
+      "poe_needed": null,
+      "addresses": []
     },
     {
       "_ref": "ap_10",
@@ -5874,7 +5912,8 @@
       "external_source": "omada",
       "external_id": "02:00:5e:20:00:04",
       "panel_layout": null,
-      "poe_needed": "at"
+      "poe_needed": "at",
+      "addresses": []
     },
     {
       "_ref": "ap_11",
@@ -5891,7 +5930,8 @@
       "external_source": null,
       "external_id": null,
       "panel_layout": null,
-      "poe_needed": null
+      "poe_needed": null,
+      "addresses": []
     }
   ],
   "appliance_ports": [
@@ -7539,8 +7579,8 @@
   ],
   "host_links": [
     {
-      "interface_a_ref": "if_145",
-      "interface_b_ref": "if_144"
+      "interface_a_ref": "if_144",
+      "interface_b_ref": "if_145"
     }
   ],
   "interface_bridges": [
