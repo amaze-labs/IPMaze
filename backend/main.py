@@ -86,6 +86,7 @@ from dependencies import (
     static_token_scheme,
 )
 from api_errors import TEXT_MAX, ApiError, api_error, cut
+from mfa import reseal_secrets
 from models import ROLE_ADMIN
 from rate_limit import import_turn, import_upload
 from routers._import_document import IMPORT_TURN, check_marks, is_json
@@ -269,8 +270,13 @@ async def lifespan(app: FastAPI):
     # here, so they're bridge targets right away). Idempotent + cheap.
     with Session(engine) as session:
         created = bonds.backfill_bond_devices(session)
+        # Not caught: starting without a key the stored secrets need would
+        # refuse every code of the accounts they belong to.
+        resealed = reseal_secrets(session)
     if created:
         log.info("Backfilled device interfaces for %d host bond(s)", created)
+    if resealed:
+        log.info("Encrypted %d two-factor secret(s) with the first key", resealed)
     yield
     log.info("Shutting down IPMaze API")
     engine.dispose()
