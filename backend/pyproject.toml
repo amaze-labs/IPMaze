@@ -27,6 +27,8 @@ dependencies = [
     # AES-256-GCM for the TOTP secrets (secret_box.py). Already there through
     # pyjwt[crypto]; named because we import it.
     "cryptography>=49",
+    # Passkeys: checks what the browser sends back (passkeys.py).
+    "webauthn>=3.0.1",
     "prometheus-client>=0.21",
 ]
 

@@ -54,6 +54,7 @@ from dependencies import (
 )
 import email_confirm
 import mailer
+import passkeys
 import password_reset
 from audit import record_audit, request_fields
 from logging_config import get_logger
@@ -219,6 +220,7 @@ def auth_config_endpoint() -> dict:
             "password_reset_enabled": False,
             "email_confirmation_enabled": False,
             "email_required": False,
+            "passkeys_enabled": False,
             "oidc": {
                 "button_label": auth_config.oidc.button_label,
                 "profile_editing_enabled": (
@@ -234,6 +236,8 @@ def auth_config_endpoint() -> dict:
         # A new address waits for the link sent to it (#614).
         "email_confirmation_enabled": email_confirm.enabled(),
         "email_required": EMAIL_REQUIRED,
+        # Needs PUBLIC_BASE_URL on https with a domain name (#663).
+        "passkeys_enabled": passkeys.relying_party() is not None,
     }
 
 

@@ -13,7 +13,9 @@ from collections import Counter
 import email_validator as _email_validator
 import idna  # a hard dependency of email-validator
 
-from sqlalchemy import CheckConstraint, Column, Index, JSON, UniqueConstraint, event, text
+from sqlalchemy import (
+    BigInteger, CheckConstraint, Column, Index, JSON, LargeBinary, UniqueConstraint, event, text,
+)
 from sqlalchemy.orm import Session as _SASession
 from annotated_types import MaxLen
 from sqlmodel import Field, SQLModel
@@ -4126,6 +4128,41 @@ class RevokedSession(SQLModel, table=True):
     password change still go through `User.session_version`. A row is
     useless once the JWT would have expired anyway: logout prunes those."""
     __tablename__ = "revoked_session"
+    jti: str = Field(primary_key=True, max_length=64)
+    expires_at: datetime = Field(index=True, nullable=False, sa_type=UtcDateTime)
+
+
+class UserPasskey(SQLModel, table=True):
+    """A passkey of a local account (#663): the public half only, the private
+    one never leaves the person's device or password manager. It belongs to
+    the account, so it is in no export."""
+    __tablename__ = "user_passkey"
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID = Field(foreign_key="user.id", index=True, ondelete="CASCADE")
+    name: str = Field(max_length=NAME_MAX)
+    # The lookup key: a passkey sign-in names no account.
+    credential_id: bytes = Field(index=True, unique=True, sa_type=LargeBinary)
+    # COSE key. No length: an ML-DSA-87 one is over 2592 bytes.
+    public_key: bytes = Field(sa_type=LargeBinary)
+    # COSE number, so that one algorithm can be refused later.
+    algorithm: int
+    # 32 bits without a sign: more than an INTEGER holds on PostgreSQL.
+    sign_count: int = Field(default=0, sa_type=BigInteger)
+    # JSON list, as the browser said it: where to look for the passkey.
+    transports: Optional[str] = Field(default=None)
+    # The address it was made for: it opens no other one.
+    rp_id: str = Field(max_length=253)
+    backup_eligible: bool
+    backed_up: bool
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    last_used_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+
+
+class UsedChallenge(SQLModel, table=True):
+    """A passkey challenge already answered, right or wrong (#663): it works
+    once. The challenge itself is in a signed cookie, only its id is here, and
+    a row is useless once that cookie has expired."""
+    __tablename__ = "used_challenge"
     jti: str = Field(primary_key=True, max_length=64)
     expires_at: datetime = Field(index=True, nullable=False, sa_type=UtcDateTime)
 

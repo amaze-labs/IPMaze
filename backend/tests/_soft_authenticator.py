@@ -1,0 +1,131 @@
+"""A browser and its authenticator, in software, for the passkey tests.
+
+It answers the options of a ceremony with the JSON a browser would send, built
+byte by byte and really signed, so `webauthn` itself verifies it. It checks
+nothing about the site that asks: a test makes a wrong answer by giving it
+another `rp_id` or `origin`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import secrets
+from typing import Any
+
+from cryptography.hazmat.primitives.asymmetric import ec, mldsa, padding, rsa
+from cryptography.hazmat.primitives.hashes import SHA256
+from webauthn.helpers import base64url_to_bytes, bytes_to_base64url, encode_cbor
+
+ES256, RS256 = -7, -257
+_ML_DSA = {
+    -48: mldsa.MLDSA44PrivateKey,
+    -49: mldsa.MLDSA65PrivateKey,
+    -50: mldsa.MLDSA87PrivateKey,
+}
+
+# Authenticator data flags. Backup eligible and backed up: a synced passkey,
+# which is what most people have.
+_UP, _UV, _BE, _BS, _AT = 0x01, 0x04, 0x08, 0x10, 0x40
+
+
+def _new_key(alg: int) -> Any:
+    if alg == ES256:
+        return ec.generate_private_key(ec.SECP256R1())
+    if alg == RS256:
+        return rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    return _ML_DSA[alg].generate()
+
+
+class SoftAuthenticator:
+    """Holds one passkey, made with the algorithm `alg` (a COSE number)."""
+
+    def __init__(self, alg: int, *, rp_id: str, origin: str):
+        self.alg = alg
+        self.rp_id = rp_id
+        self.origin = origin
+        self.credential_id = secrets.token_bytes(32)
+        self.user_handle = b""  # the account's, learnt in `create`
+        self._key = _new_key(alg)
+
+    def create(self, options: dict, *, uv: bool = True) -> dict:
+        """`navigator.credentials.create()`"""
+        if self.alg not in [param["alg"] for param in options["pubKeyCredParams"]]:
+            raise ValueError(f"The site doesn't offer the algorithm {self.alg}")
+        self.user_handle = base64url_to_bytes(options["user"]["id"])
+        attested = (
+            bytes(16)  # AAGUID: none, as with attestation "none"
+            + len(self.credential_id).to_bytes(2, "big")
+            + self.credential_id
+            + encode_cbor(self._cose_key())
+        )
+        auth_data = self._authenticator_data(uv, 0, _AT) + attested
+        return self._credential({
+            "clientDataJSON": self._client_data("webauthn.create", options),
+            "attestationObject": encode_cbor(
+                {"fmt": "none", "attStmt": {}, "authData": auth_data}
+            ),
+        }, transports=["internal", "hybrid"])
+
+    def get(
+        self, options: dict, *, uv: bool = True, sign_count: int = 0,
+        user_handle: bytes | None = None,
+    ) -> dict:
+        """`navigator.credentials.get()`; `user_handle` replaces the account's."""
+        auth_data = self._authenticator_data(uv, sign_count)
+        client_data = self._client_data("webauthn.get", options)
+        return self._credential({
+            "clientDataJSON": client_data,
+            "authenticatorData": auth_data,
+            "signature": self._sign(auth_data + hashlib.sha256(client_data).digest()),
+            "userHandle": self.user_handle if user_handle is None else user_handle,
+        })
+
+    def _credential(self, response: dict[str, bytes], **extra: Any) -> dict:
+        credential_id = bytes_to_base64url(self.credential_id)
+        return {
+            "id": credential_id,
+            "rawId": credential_id,
+            "type": "public-key",
+            "authenticatorAttachment": "platform",
+            "clientExtensionResults": {},
+            "response": {k: bytes_to_base64url(v) for k, v in response.items()} | extra,
+        }
+
+    def _client_data(self, kind: str, options: dict) -> bytes:
+        return json.dumps({
+            "type": kind, "challenge": options["challenge"],
+            "origin": self.origin, "crossOrigin": False,
+        }).encode()
+
+    def _authenticator_data(self, uv: bool, sign_count: int, more_flags: int = 0) -> bytes:
+        flags = _UP | _BE | _BS | more_flags | (_UV if uv else 0)
+        return (
+            hashlib.sha256(self.rp_id.encode()).digest()
+            + bytes([flags])
+            + sign_count.to_bytes(4, "big")
+        )
+
+    def _cose_key(self) -> dict[int, Any]:
+        """Labels: 1 = key type, 3 = algorithm, below zero what the type says."""
+        public = self._key.public_key()
+        if self.alg == ES256:
+            point = public.public_numbers()
+            return {
+                1: 2, 3: self.alg, -1: 1,
+                -2: point.x.to_bytes(32, "big"), -3: point.y.to_bytes(32, "big"),
+            }
+        if self.alg == RS256:
+            numbers = public.public_numbers()
+            return {
+                1: 3, 3: self.alg,
+                -1: numbers.n.to_bytes(256, "big"), -2: numbers.e.to_bytes(3, "big"),
+            }
+        return {1: 7, 3: self.alg, -1: public.public_bytes_raw()}
+
+    def _sign(self, data: bytes) -> bytes:
+        if self.alg == ES256:
+            return self._key.sign(data, ec.ECDSA(SHA256()))
+        if self.alg == RS256:
+            return self._key.sign(data, padding.PKCS1v15(), SHA256())
+        return self._key.sign(data)
