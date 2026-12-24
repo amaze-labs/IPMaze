@@ -463,7 +463,7 @@
   "public_address_on_interface": "{{address}} já está em {{host}}, interface {{interface}}.",
   "public_address_on_vip": "{{address}} já está no VIP {{vip}}.",
   "public_address_use_list": "Há mais de um endereço público aqui, ou uma máquina o tem: `{{field}}` não pode dizer qual alterar. Use a lista de endereços públicos.",
-  "ip_used_by_public_address": "{{ip}} está registrado como endereço público deste site, e outra coisa o usa.",
+  "ip_used_by_public_address": "{{ip}} já está registrado como endereço público deste site.",
   "import_uplink_ref_not_found": "{{label}}: {{field}} '{{ref}}' não corresponde a nenhuma linha de Internet",
   "import_vip_ref_not_found": "{{label}}: {{field}} '{{ref}}' não corresponde a nenhum VIP"
 }

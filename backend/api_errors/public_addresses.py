@@ -22,5 +22,5 @@ ERRORS: dict[str, tuple[int, str]] = {
     "public_address_use_list": (
         409, "There is more than one public address here, or a machine has it: `{field}` can't say which one to change. Use the list of public addresses."
     ),
-    "ip_used_by_public_address": (409, "{ip} is recorded as a public address of this site, and something else has it."),
+    "ip_used_by_public_address": (409, "{ip} is already recorded as a public address of this site."),
 }

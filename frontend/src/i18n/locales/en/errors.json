@@ -217,7 +217,7 @@
   "ip_used_by_appliance": "IP {{ip}} is already used by an appliance in this network",
   "ip_used_by_interface": "IP {{ip}} is already used by an interface in this network",
   "ip_used_by_overlay_member": "IP {{ip}} is already used by a member of this mesh",
-  "ip_used_by_public_address": "{{ip}} is recorded as a public address of this site, and something else has it.",
+  "ip_used_by_public_address": "{{ip}} is already recorded as a public address of this site.",
   "ip_used_by_vip": "IP {{ip}} is already used by a VIP in this network",
   "ipv4_address_invalid": "Invalid IPv4 address",
   "ipv4_invalid": "Must be a valid IPv4 address",

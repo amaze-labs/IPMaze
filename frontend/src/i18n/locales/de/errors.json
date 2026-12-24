@@ -461,7 +461,7 @@
   "public_address_on_interface": "{{address}} ist schon auf {{host}}, Schnittstelle {{interface}}.",
   "public_address_on_vip": "{{address}} ist schon auf der VIP {{vip}}.",
   "public_address_use_list": "Hier gibt es mehr als eine öffentliche Adresse, oder eine Maschine hat sie: `{{field}}` kann nicht sagen, welche geändert werden soll. Nimm die Liste der öffentlichen Adressen.",
-  "ip_used_by_public_address": "{{ip}} ist als öffentliche Adresse dieses Standorts erfasst, und etwas anderes hat sie.",
+  "ip_used_by_public_address": "{{ip}} ist bereits als öffentliche Adresse dieses Standorts erfasst.",
   "import_uplink_ref_not_found": "{{label}}: {{field}} '{{ref}}' passt zu keiner Internetleitung",
   "import_vip_ref_not_found": "{{label}}: {{field}} '{{ref}}' passt zu keiner VIP"
 }
