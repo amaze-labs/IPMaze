@@ -203,10 +203,15 @@ def poe_with_standard(poe: Optional[bool], standard: Optional[str]) -> Optional[
     return True
 
 
-def port_combination_invalid(speed: Optional[str], media: Optional[str], poe: Optional[bool], role: Optional[str] = None):
+def port_combination_invalid(
+    speed: Optional[str], media: Optional[str], poe: Optional[bool], role: Optional[str] = None,
+    poe_needed: Optional[str] = None,
+):
     """Why a port's speed / media / PoE (and role, for a cellular one) can't
     go together, as the `invalid()` error to raise, or None. ONE rule, shared
-    by port create, the panel save's defaults and port update."""
+    by port create, the panel save's defaults, port update and `ports-poe`."""
+    if poe and poe_needed is not None:
+        return invalid("port_poe_both_ways")
     if media is None:
         return None
     if media in PORT_CELLULAR_MEDIA and role is not None and role != "wan":
@@ -215,7 +220,7 @@ def port_combination_invalid(speed: Optional[str], media: Optional[str], poe: Op
         return invalid(
             "port_speed_media_mismatch", media=media, speed=speed, speeds=", ".join(PORT_MEDIA_SPEEDS[media])
         )
-    if poe and media not in PORT_POE_MEDIA:
+    if (poe or poe_needed is not None) and media not in PORT_POE_MEDIA:
         return invalid("port_poe_copper_only", media=media)
     return None
 
@@ -3074,8 +3079,9 @@ class NetworkApplianceBase(SQLModel):
     # no management IP, MAC or network — `validate_unmanaged`, also checked
     # on the merged row on update and on import.
     managed: bool = Field(default=True, nullable=False, sa_column_kwargs={"server_default": "1"})
-    # The PoE an access point takes over its uplink (#583); no other kind has
-    # one. Whether it is powered is derived (`routers/_poe.py`).
+    # The PoE an access point takes over its uplink (#583). A switch or a
+    # router records it on the port that takes it (`AppliancePort.poe_needed`,
+    # #634). Whether it is powered is derived (`routers/_poe.py`).
     poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
     # The access point this one is uplinked to over the air (#580), instead of
     # a cable in its port 0: never both, never a loop
@@ -3227,6 +3233,9 @@ class AppliancePortBase(SQLModel):
     # NULL with `poe` = the standard is not recorded (#583); always NULL
     # without it.
     poe_standard: Optional[PoeStandard] = Field(default=None, max_length=8)
+    # The PoE a switch or a router takes through this port (#634). A port
+    # supplies or takes, never both; an access point's is on the appliance.
+    poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
     role: PortRole = Field(default=PORT_ROLE_DEFAULT, max_length=10)
     # A virtual appliance's port is one of its virtual NICs (#584); a front
     # panel's port has none here.
@@ -3287,7 +3296,7 @@ class AppliancePortCreate(AppliancePortBase):
     def _check_combination(self):
         said = self.poe if "poe" in self.model_fields_set else None
         self.poe = bool(poe_with_standard(said, self.poe_standard))
-        error = port_combination_invalid(self.speed, self.media, self.poe, self.role)
+        error = port_combination_invalid(self.speed, self.media, self.poe, self.role, self.poe_needed)
         if error:
             raise error
         return self
@@ -3326,6 +3335,8 @@ class AppliancePortUpdate(RefusesNull, SQLModel):
     media: Optional[PortMedia] = Field(default=None, max_length=10)
     poe: Optional[bool] = None
     poe_standard: Optional[PoeStandard] = Field(default=None, max_length=8)
+    # Omit to leave as is, null = the port takes no PoE (#634).
+    poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
     role: Optional[PortRole] = Field(default=None, max_length=10)
     # A virtual appliance's port only.
     mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)

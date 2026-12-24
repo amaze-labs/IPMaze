@@ -6175,6 +6175,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "wan",
       "mac": null,
       "bridge_refs": []
@@ -6189,6 +6190,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6203,6 +6205,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6217,6 +6220,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "passive",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6231,6 +6235,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6245,6 +6250,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6259,6 +6265,7 @@
       "media": "LTE",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "wan",
       "mac": null,
       "bridge_refs": []
@@ -6273,6 +6280,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "wan",
       "mac": null,
       "bridge_refs": []
@@ -6287,6 +6295,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "af",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6301,6 +6310,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "af",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6315,6 +6325,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "af",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6329,6 +6340,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "af",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6343,6 +6355,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "af",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6357,6 +6370,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "af",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6371,6 +6385,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "af",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6385,6 +6400,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "af",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6399,6 +6415,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "at",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6413,6 +6430,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "at",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6427,6 +6445,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "at",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6441,6 +6460,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "at",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6455,6 +6475,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "at",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6469,6 +6490,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "at",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6483,6 +6505,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "at",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6497,6 +6520,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "at",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6511,6 +6535,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "at",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6525,6 +6550,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "at",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6539,6 +6565,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "at",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6553,6 +6580,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "at",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6567,6 +6595,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "bt4",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6581,6 +6610,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "bt4",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6595,6 +6625,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "bt3",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6609,6 +6640,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "bt3",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6623,6 +6655,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "uplink",
       "mac": null,
       "bridge_refs": []
@@ -6637,6 +6670,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6651,6 +6685,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6665,6 +6700,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6679,6 +6715,7 @@
       "media": null,
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "uplink",
       "mac": null,
       "bridge_refs": []
@@ -6693,6 +6730,7 @@
       "media": null,
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "uplink",
       "mac": null,
       "bridge_refs": []
@@ -6707,6 +6745,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "wan",
       "mac": null,
       "bridge_refs": []
@@ -6721,6 +6760,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6735,6 +6775,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6747,8 +6788,9 @@
       "label": null,
       "speed": "1G",
       "media": "RJ45",
-      "poe": false,
-      "poe_standard": null,
+      "poe": true,
+      "poe_standard": "at",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6763,6 +6805,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6777,6 +6820,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "wan",
       "mac": null,
       "bridge_refs": []
@@ -6791,6 +6835,7 @@
       "media": "5G",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "wan",
       "mac": null,
       "bridge_refs": []
@@ -6805,6 +6850,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6819,6 +6865,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6833,6 +6880,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6847,6 +6895,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6861,6 +6910,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6875,6 +6925,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6889,6 +6940,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6903,6 +6955,7 @@
       "media": "RJ45",
       "poe": true,
       "poe_standard": "af",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6917,6 +6970,7 @@
       "media": null,
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "uplink",
       "mac": null,
       "bridge_refs": []
@@ -6931,6 +6985,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "wan",
       "mac": null,
       "bridge_refs": []
@@ -6945,6 +7000,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6959,6 +7015,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6973,6 +7030,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -6987,6 +7045,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7001,6 +7060,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "wan",
       "mac": null,
       "bridge_refs": []
@@ -7015,6 +7075,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7029,6 +7090,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7043,6 +7105,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7057,6 +7120,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7071,6 +7135,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7085,6 +7150,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7099,6 +7165,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7113,6 +7180,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7127,6 +7195,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7141,6 +7210,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7155,6 +7225,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7169,6 +7240,7 @@
       "media": "SFP+",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7183,6 +7255,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "mgmt",
       "mac": null,
       "bridge_refs": []
@@ -7197,6 +7270,7 @@
       "media": "SFP",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7211,6 +7285,7 @@
       "media": "SFP",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7225,6 +7300,7 @@
       "media": "SFP",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7239,6 +7315,7 @@
       "media": "SFP",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7253,6 +7330,7 @@
       "media": "SFP28",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7267,6 +7345,7 @@
       "media": "SFP28",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7281,6 +7360,7 @@
       "media": "SFP28",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7295,6 +7375,7 @@
       "media": "SFP28",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7309,6 +7390,7 @@
       "media": "QSFP",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7323,6 +7405,7 @@
       "media": "QSFP",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7337,6 +7420,7 @@
       "media": "QSFP28",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "uplink",
       "mac": null,
       "bridge_refs": []
@@ -7351,6 +7435,7 @@
       "media": "QSFP28",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "uplink",
       "mac": null,
       "bridge_refs": []
@@ -7365,6 +7450,7 @@
       "media": null,
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "uplink",
       "mac": null,
       "bridge_refs": []
@@ -7379,6 +7465,7 @@
       "media": "USB",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7391,8 +7478,9 @@
       "label": null,
       "speed": "1G",
       "media": "RJ45",
-      "poe": false,
-      "poe_standard": null,
+      "poe": true,
+      "poe_standard": "af",
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7407,6 +7495,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7421,6 +7510,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7435,6 +7525,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7449,6 +7540,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": "at",
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7463,6 +7555,7 @@
       "media": "USB",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7477,6 +7570,7 @@
       "media": null,
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7491,6 +7585,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7505,6 +7600,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7519,6 +7615,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7533,6 +7630,7 @@
       "media": "RJ45",
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": null,
       "bridge_refs": []
@@ -7547,6 +7645,7 @@
       "media": null,
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "uplink",
       "mac": null,
       "bridge_refs": []
@@ -7561,6 +7660,7 @@
       "media": null,
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "uplink",
       "mac": null,
       "bridge_refs": []
@@ -7575,6 +7675,7 @@
       "media": null,
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "wan",
       "mac": "02:00:5E:10:50:01",
       "bridge_refs": [
@@ -7591,6 +7692,7 @@
       "media": null,
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": "02:00:5E:10:50:02",
       "bridge_refs": [
@@ -7607,6 +7709,7 @@
       "media": null,
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "wan",
       "mac": "02:00:5E:30:40:01",
       "bridge_refs": [
@@ -7623,6 +7726,7 @@
       "media": null,
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": "02:00:5E:30:40:11",
       "bridge_refs": [
@@ -7639,6 +7743,7 @@
       "media": null,
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "wan",
       "mac": "02:00:5E:30:40:02",
       "bridge_refs": [
@@ -7655,6 +7760,7 @@
       "media": null,
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "access",
       "mac": "02:00:5E:30:40:12",
       "bridge_refs": [
@@ -7671,6 +7777,7 @@
       "media": null,
       "poe": false,
       "poe_standard": null,
+      "poe_needed": null,
       "role": "uplink",
       "mac": "02:00:5E:10:60:02",
       "bridge_refs": [

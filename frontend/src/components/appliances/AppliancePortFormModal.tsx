@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import i18n from "@/i18n";
-import { poeFields, poeSupply } from "@/lib/poe";
+import { poeFields } from "@/lib/poe";
 import { isIntrinsicUplink, portName, printedNumber } from "@/lib/ports";
 import { LinesGoNote } from "@/components/common/LinesGoNote";
 import type { PublicAddressesHandle } from "@/components/common/PublicAddressesField";
@@ -57,6 +57,7 @@ interface AppliancePortFormModalProps {
 
 // The number printed on the device (#519): empty = none.
 const PRINTED_RE = /^\d{1,5}$/;
+const POE_WAYS = ["none", "supplies", "takes"] as const;
 const FormSchema = z.object({
   printed: z
     .string()
@@ -67,7 +68,9 @@ const FormSchema = z.object({
   speed: z.string(),
   media: z.string(),
   role: z.enum(PORT_ROLES),
-  poe: z.enum(["none", "af", "at", "bt3", "bt4", "passive", "unknown"]),
+  // A port supplies PoE or takes it, never both (#634), and which standard.
+  poe: z.enum(POE_WAYS),
+  poeStandard: z.enum(["af", "at", "bt3", "bt4", "passive", "unknown"]),
   // The Internet line of a WAN port (#361).
   uplink: z.custom<UplinkDraft>(),
 });
@@ -81,6 +84,7 @@ const emptyForm = (): FormValues => ({
   media: "",
   role: "access",
   poe: "none",
+  poeStandard: "unknown",
   uplink: uplinkDraft(null),
 });
 
@@ -90,7 +94,8 @@ const fromPort = (p: AppliancePort & { uplink?: Uplink | null }): FormValues => 
   speed: p.speed ?? "",
   media: p.media ?? "",
   role: p.role,
-  poe: poeSupply(p),
+  poe: p.poe ? "supplies" : p.poe_needed ? "takes" : "none",
+  poeStandard: (p.poe ? p.poe_standard : p.poe_needed) ?? "unknown",
   uplink: uplinkDraft(p.uplink),
 });
 
@@ -164,7 +169,9 @@ export function AppliancePortFormModal({
         speed: (values.speed || null) as PortSpeed | null,
         media: (values.media || null) as PortMedia | null,
         role: values.role,
-        ...poeFields(values.poe),
+        ...poeFields(values.poe === "supplies" ? values.poeStandard : "none"),
+        // An access point's need is on the appliance, never on a port.
+        ...(applianceKind === "ap" ? {} : { poe_needed: values.poe === "takes" ? values.poeStandard : null }),
       };
       // The uplink is a WAN port's (#361): dropped with the save that ends it
       // (#567: a refused save keeps it), written after the port when it is one.
@@ -370,30 +377,59 @@ export function AppliancePortFormModal({
                   </div>
                 </div>
 
-                {/* What the port supplies (#583). Not on an access point's own
-                    uplink, which takes PoE (the appliance's "PoE it needs"),
-                    unless one was recorded there and has to be cleared. */}
+                {/* What the port supplies (#583) or, on a switch or a router,
+                    takes (#634). Not on an access point's own uplink, which
+                    takes PoE (the appliance's "PoE it needs"), unless a supply
+                    was recorded there and has to be cleared. */}
                 {(!isIntrinsic || port?.poe) && (
-                  <Controller
-                    control={control}
-                    name="poe"
-                    render={({ field }) => (
+                  <div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
                         <label className={fieldLabel}>PoE</label>
                         {/* Copper only; still open while on, so a cage stored
                             with PoE before #295 can be turned off. */}
-                        <PoeSelect
-                          aria-label="PoE"
-                          value={field.value}
-                          onChange={field.onChange}
-                          isDisabled={!poeAllowed && poe === "none"}
+                        <Controller
+                          control={control}
+                          name="poe"
+                          render={({ field }) => (
+                            <SelectInput
+                              aria-label="PoE"
+                              value={field.value}
+                              onChange={(k) => k != null && field.onChange(String(k))}
+                              isDisabled={!poeAllowed && poe === "none"}
+                            >
+                              {POE_WAYS.filter((w) => w !== "takes" || applianceKind !== "ap").map((w) => (
+                                <SelectItem key={w} id={w} textValue={t(`portForm.poeWay.${w}`)} />
+                              ))}
+                            </SelectInput>
+                          )}
                         />
-                        <p className="mt-1.5 pl-1 text-[11px] text-default-500">
-                          {t(poeAllowed ? "portForm.poeHint" : "portForm.poeCopperOnly")}
-                        </p>
                       </div>
+                      {poe !== "none" && (
+                        <div>
+                          <label className={fieldLabel}>{t("portForm.poeStandard")}</label>
+                          <Controller
+                            control={control}
+                            name="poeStandard"
+                            render={({ field }) => (
+                              <PoeSelect
+                                standardOnly
+                                need={poe === "takes"}
+                                aria-label={t("portForm.poeStandard")}
+                                value={field.value}
+                                onChange={field.onChange}
+                              />
+                            )}
+                          />
+                        </div>
+                      )}
+                    </div>
+                    {(!poeAllowed || poe !== "none") && (
+                      <p className="mt-1.5 pl-1 text-[11px] text-default-500">
+                        {t(!poeAllowed ? "portForm.poeCopperOnly" : poe === "takes" ? "portForm.poeTakesHint" : "portForm.poeHint")}
+                      </p>
                     )}
-                  />
+                  </div>
                 )}
               </div>
 

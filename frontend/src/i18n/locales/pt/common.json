@@ -175,6 +175,7 @@
     "passive": "Passivo",
     "passiveName": "PoE passivo",
     "unknown": "Sim, padrão não registrado",
+    "unrecorded": "Padrão não registrado",
     "power": "Alimentação",
     "needed": "PoE necessário",
     "optional": "(opcional)",

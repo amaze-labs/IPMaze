@@ -1,7 +1,7 @@
 // PoE in words (#583). What a port supplies and what a device needs are
 // recorded; whether one is enough for the other comes from the backend
 // (`poe_out` / `poe_in` on the read models, `routers/_poe.py`), never here.
-import type { ApplianceKind, OverviewPort, PoeNeed, PoeStandard } from "@/api/schemas";
+import type { ApplianceKind, ApplianceOverview, OverviewPort, PoeNeed, PoeStandard } from "@/api/schemas";
 import i18n, { locale } from "@/i18n";
 import { isIntrinsicUplink } from "@/lib/ports";
 
@@ -21,6 +21,11 @@ export const poeFields = (v: PoeSupply): { poe: boolean; poe_standard: PoeStanda
  *  recorded there is not drawn as a supply. */
 export const suppliesPoe = (p: Pick<OverviewPort, "poe" | "number" | "role">, kind: ApplianceKind) =>
   p.poe && !isIntrinsicUplink(p, kind);
+
+/** The PoE an appliance takes through one of its ports (#634): the port's own,
+ *  or — from an offline copy without it — an access point's over its uplink. */
+export const takesPoe = (a: Pick<ApplianceOverview, "kind" | "poe_needed">, p: OverviewPort): PoeNeed | null =>
+  p.poe_needed ?? (isIntrinsicUplink(p, a.kind) ? a.poe_needed : null) ?? null;
 
 type Ranked = Exclude<PoeStandard, "passive">;
 const STANDARD: Record<Ranked, { name: string; ieee: string; watts: number }> = {

@@ -534,6 +534,8 @@ class AppliancePortIn(BaseModel):
     poe: bool = False
     # #583: absent in older documents = the standard is not recorded.
     poe_standard: Optional[Annotated[str, enum_of(_m.ALLOWED_POE_STANDARDS)]] = None
+    # #634: absent in older documents = the port takes no PoE.
+    poe_needed: Optional[Annotated[str, enum_of(_m.ALLOWED_POE_NEEDS)]] = None
     role: Annotated[str, enum_of(ALLOWED_PORT_ROLES)] = "access"
     # A virtual appliance's port (#584): its MAC and the bridges it is on.
     mac: Optional[_Mac] = None
@@ -1130,6 +1132,7 @@ def export_all(
                 "media": p.media,
                 "poe": bool(p.poe),
                 "poe_standard": p.poe_standard,
+                "poe_needed": p.poe_needed,
                 "role": p.role,
                 "mac": p.mac,
                 "bridge_refs": [
@@ -1506,7 +1509,7 @@ def _check_virtual_appliances(payload: "ImportPayload", warnings: "_Warnings") -
     for p in payload.appliance_ports:
         appliance = appliances[p.appliance_ref]
         what = _row("appliance_port", p.ref)
-        if appliance.virtual and (p.speed or p.media or p.poe or p.poe_standard):
+        if appliance.virtual and (p.speed or p.media or p.poe or p.poe_standard or p.poe_needed):
             raise _refused(what, "port_virtual")
         if not appliance.virtual and (p.mac or p.bridge_refs):
             raise _refused(what, "appliance_not_virtual")
@@ -1847,8 +1850,8 @@ def import_all(
             AppliancePortBase, p,
             {
                 "number": p.number, "label": p.label, "speed": p.speed,
-                "media": p.media, "poe": p.poe, "poe_standard": p.poe_standard, "role": p.role,
-                "mac": p.mac,
+                "media": p.media, "poe": p.poe, "poe_standard": p.poe_standard,
+                "poe_needed": p.poe_needed, "role": p.role, "mac": p.mac,
             },
             _row("appliance_port", p.ref),
         )
@@ -1857,6 +1860,12 @@ def import_all(
                 "import_row_invalid",
                 **_row("appliance_port", p.ref),
                 message="A port with a PoE standard supplies PoE",
+            )
+        if p.poe_needed is not None and p.poe:
+            raise api_error(
+                "import_row_invalid",
+                **_row("appliance_port", p.ref),
+                message="A port supplies PoE or takes it, never both",
             )
     for bd in payload.bonds:
         # Bond has no non-table base schema (BondCreate wants member
@@ -2275,6 +2284,13 @@ def import_all(
             and appliance_kind_by_ref.get(p.appliance_ref) != "router"
         ):
             raise api_error("import_wan_on_non_router", **_row("appliance_port", p.ref))
+        # An access point's need is on its appliance row (#634).
+        if p.poe_needed is not None and appliance_kind_by_ref.get(p.appliance_ref) == "ap":
+            raise api_error(
+                "import_row_invalid",
+                **_row("appliance_port", p.ref),
+                message="An access point records the PoE it needs on itself, not on a port",
+            )
     _check_virtual_appliances(payload, warnings)
 
     # Uplinks: one per WAN port (#361) or host's interface (#597), as the API.
@@ -2930,6 +2946,7 @@ def import_all(
             media=p.media,
             poe=p.poe,
             poe_standard=p.poe_standard,
+            poe_needed=p.poe_needed,
             role=p.role,
             mac=p.mac,
         )

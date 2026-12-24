@@ -224,13 +224,16 @@ def test_ports_numbered_unnumbered_and_off_their_place(doc):
 
 def test_every_case_of_poe(demo_client, doc):
     """#583: a device its port powers, one whose port is not enough, one whose
-    port gives nothing; a need and a supply with no standard recorded; and
-    both kinds of device, an access point and a host."""
+    port gives nothing; a need and a supply with no standard recorded; every
+    kind of device, an access point, a host and a switch (#634), which
+    supplies PoE on its other ports."""
     ports = doc["appliance_ports"]
     assert any(p.get("poe") and not p.get("poe_standard") for p in ports), "no PoE port without a standard"
     needs = [a["poe_needed"] for a in doc["appliances"] if a.get("poe_needed")]
     assert "unknown" in needs and any(n != "unknown" for n in needs)
     assert any(i.get("poe_needed") for i in doc["interfaces"]), "no host powered over PoE"
+    takes = {p["appliance_ref"] for p in ports if p.get("poe_needed")}
+    assert takes & {p["appliance_ref"] for p in ports if p.get("poe")}, "no switch that takes PoE and supplies it"
     assert demo_client.post("/api/import", json=doc).status_code == 200
     overview = demo_client.get("/api/appliances/overview").json()
     assert {p["poe_in"] for a in overview for p in a["ports"]} == {"powered", "short", "none", None}

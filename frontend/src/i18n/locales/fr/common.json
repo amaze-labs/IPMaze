@@ -173,6 +173,7 @@
     "passive": "Passif",
     "passiveName": "PoE passif",
     "unknown": "Oui, norme non renseignée",
+    "unrecorded": "Norme non renseignée",
     "power": "Alimentation",
     "needed": "PoE requis",
     "optional": "(facultatif)",

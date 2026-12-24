@@ -835,7 +835,7 @@ def test_a_vip_from_before_the_external_tag_belongs_to_nobody(tmp_path):
     """#650: the VIPs already there carry no tag, so no script takes one
     typed by a person for its own; their public address stays on them."""
     db = tmp_path / "vip-tag.db"
-    _alembic(db, "upgrade", "d8b2f6a4c917")
+    _alembic(db, "upgrade", "a1faca1ccde3")
     con = sqlite3.connect(db)
     user, site, net, vip = (uuid.uuid4().hex for _ in range(4))
     _insert(con, "user", id=user, username="migration-probe")
@@ -846,7 +846,7 @@ def test_a_vip_from_before_the_external_tag_belongs_to_nobody(tmp_path):
     con.commit()
     con.close()
 
-    for step, target in (("upgrade", "a33387aa9302"), ("downgrade", "d8b2f6a4c917")):
+    for step, target in (("upgrade", "a33387aa9302"), ("downgrade", "a1faca1ccde3")):
         _alembic(db, step, target)
         con = sqlite3.connect(db)
         assert con.execute("SELECT id, network_id, hostname, ip FROM vip").fetchall() == [(vip, net, "vip-a", "10.20.0.9")]

@@ -50,7 +50,7 @@ import { ApplianceAddressesSection } from "@/components/appliances/ApplianceAddr
 import { PublicAddressesSection } from "@/components/common/PublicAddressesSection";
 import { Button } from "@/components/ui/Button";
 import { airPortIds, airUplink, applianceIp, isAirPort, numberRanges, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort } from "@/lib/appliances";
-import { poeLine, poeName, poeShort } from "@/lib/poe";
+import { poeLine, poeName, poeShort, takesPoe } from "@/lib/poe";
 import { portName, portTag, printedNumber } from "@/lib/ports";
 import { byUplinkRole, uplinkKind } from "@/lib/uplinks";
 import { locale } from "@/i18n";
@@ -310,11 +310,16 @@ export function ApplianceDetailsPage() {
   const listOf = (us: typeof uplinks) => new Intl.ListFormat(locale(), { type: "conjunction" }).format(us.map(uplinkKind));
   const up = uplinkPort(a);
   const air = airUplink(a);
-  // PoE (#583): the devices this appliance powers, and — an access point —
-  // the port that powers it.
+  // PoE (#583): the devices this appliance powers, and what powers it, over
+  // each port that takes PoE (an access point's uplink, #634 any other's).
   const powers = a.ports.filter((p) => p.poe_out === "powered" || p.poe_out === "short");
   const tooWeak = powers.filter((p) => p.poe_out === "short");
-  const intake = a.poe_needed ? a.ports.find((p) => p.poe_in) : undefined;
+  const takes = a.ports.flatMap((p) => {
+    const need = takesPoe(a, p);
+    return need ? [{ p, need }] : [];
+  });
+  const poweredBy = [...new Set(takes.filter(({ p }) => p.poe_in === "powered").map(({ p }) => p.peer!.appliance_name!))];
+  const unpowered = takes.length > 0 && !takes.some(({ p }) => p.poe_in === "powered" || p.poe_in === "short");
   const select = (p: OverviewPort, additive: boolean) =>
     setPickedIds((cur) => {
       const live = cur.filter((id) => pickedSet.has(id));
@@ -481,19 +486,26 @@ export function ApplianceDetailsPage() {
               })}
             </span>
           ))}
-          {a.poe_needed && " "}
-          {a.poe_needed &&
-            (!intake ? (
-              t(air ? "common:poe.airUplink" : "common:poe.uncabled", { need: poeName(a.poe_needed) })
-            ) : intake.poe_in === "powered" ? (
-              <Trans t={t} i18nKey="common:poe.poweredBy" values={{ name: intake.peer!.appliance_name }} components={answerParts.components} />
-            ) : intake.poe_in === "short" ? (
-              <span className="text-danger">
-                {t("common:poe.shortThere", poeShort(a.poe_needed, intake.peer!.port_poe_standard ?? "unknown"))}
+          {poweredBy.length > 0 && (
+            <>
+              {" "}
+              <Trans t={t} i18nKey="common:poe.poweredBy" values={{ name: new Intl.ListFormat(locale(), { type: "conjunction" }).format(poweredBy) }} components={answerParts.components} />
+            </>
+          )}
+          {takes
+            .filter(({ p }) => p.poe_in === "short")
+            .map(({ p, need }) => (
+              <span key={p.id} className="text-danger">
+                {" "}
+                {t("common:poe.shortThere", poeShort(need, p.peer!.port_poe_standard ?? "unknown"))}
               </span>
-            ) : (
-              t("common:poe.noneThere")
             ))}
+          {unpowered &&
+            ` ${
+              takes.some(({ p }) => p.poe_in === "none")
+                ? t("common:poe.noneThere")
+                : t(air ? "common:poe.airUplink" : "common:poe.uncabled", { need: poeName(takes[0].need) })
+            }`}
         </p>
       </div>
 
@@ -615,15 +627,19 @@ export function ApplianceDetailsPage() {
             {toAppliances.map((p) => (
               <ConnectionRow key={p.id} a={a} p={p} onSelect={() => open(p.id)} />
             ))}
-            {a.poe_needed && intake?.peer?.port_poe && (
-              <div className="flex items-center gap-2.5 border-t border-foreground/[0.06] py-2 text-[13px]">
-                <span className="min-w-[60px] shrink-0 font-mono text-[11.5px] text-default-400">{t("common:poe.power")}</span>
-                <Zap size={13} className="shrink-0 text-warning" fill="currentColor" aria-hidden />
-                <span className="min-w-0 truncate font-mono">{poeLine(intake.peer.port_poe_standard ?? "unknown", true)}</span>
-                <span className="ml-auto shrink-0 font-mono text-xs text-default-400">
-                  {t("common:poe.needs", { need: poeName(a.poe_needed) })}
-                </span>
-              </div>
+            {takes.map(
+              ({ p, need }) =>
+                p.poe_in &&
+                p.peer?.port_poe && (
+                  <div key={`poe-${p.id}`} className="flex items-center gap-2.5 border-t border-foreground/[0.06] py-2 text-[13px]">
+                    <span className="min-w-[60px] shrink-0 font-mono text-[11.5px] text-default-400">{t("common:poe.power")}</span>
+                    <Zap size={13} className="shrink-0 text-warning" fill="currentColor" aria-hidden />
+                    <span className="min-w-0 truncate font-mono">{poeLine(p.peer.port_poe_standard ?? "unknown", true)}</span>
+                    <span className="ml-auto shrink-0 font-mono text-xs text-default-400">
+                      {t("common:poe.needs", { need: poeName(need) })}
+                    </span>
+                  </div>
+                )
             )}
           </div>
           {!air && toAppliances.length === 0 && <p className="text-[13px] text-default-400">{isAp ? t("detail.notConnected") : t("detail.none")}</p>}

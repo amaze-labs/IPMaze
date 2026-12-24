@@ -4,7 +4,7 @@ Two nullable columns: the version before, still serving on this schema, writes
 its VIPs without them.
 
 Revision ID: a33387aa9302
-Revises: d8b2f6a4c917
+Revises: a1faca1ccde3
 Create Date: 2026-12-24 15:07:59.576711
 
 """
@@ -19,7 +19,7 @@ import sqlmodel
 
 # revision identifiers, used by Alembic.
 revision: str = 'a33387aa9302'
-down_revision: Union[str, Sequence[str], None] = 'd8b2f6a4c917'
+down_revision: Union[str, Sequence[str], None] = 'a1faca1ccde3'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
