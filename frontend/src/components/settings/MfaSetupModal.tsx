@@ -33,7 +33,7 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const { codesLeft } = useSignInMethods();
+  const { codesLeft, refreshCodesLeft } = useSignInMethods();
   const steps = step === "codes" || !codesLeft ? 3 : 2;
   // The recovery codes are shown once: no click-away and no Esc with them on
   // screen, nor while the request that issues them is on its way.
@@ -95,8 +95,12 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
               submitLabel={t("mfa.setup.continue")}
               onCancel={close}
               onProof={async (proof) => {
-                setSetup(await setupMfa(proof));
-                setStep("scan");
+                try {
+                  setSetup(await setupMfa(proof));
+                  setStep("scan");
+                } finally {
+                  void refreshCodesLeft();
+                }
               }}
             />
           ) : (

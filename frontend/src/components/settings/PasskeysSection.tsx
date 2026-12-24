@@ -253,6 +253,7 @@ function AddPasskeyModal({
   onAdded: (recoveryCodes: string[]) => void;
 }) {
   const { t } = useTranslation("settings");
+  const { refreshCodesLeft } = useSignInMethods();
   const [options, setOptions] = useState<unknown>(null);
   // The API's answer that sent the dialog back to its first step.
   const [refused, setRefused] = useState<string | null>(null);
@@ -291,7 +292,13 @@ function AddPasskeyModal({
               submitLabel={t("mfa.setup.continue")}
               initialError={refused}
               onCancel={close}
-              onProof={async (proof) => setOptions(await getNewPasskeyOptions(proof))}
+              onProof={async (proof) => {
+                try {
+                  setOptions(await getNewPasskeyOptions(proof));
+                } finally {
+                  void refreshCodesLeft();
+                }
+              }}
             />
           ) : (
             <NewPasskeyForm

@@ -35,6 +35,9 @@ export function useSignInMethods() {
     /** The browser can be asked for one. Whether this device has it, only the
      *  browser knows. */
     canUsePasskey: hasUsablePasskey && passkeysSupported(),
+    /** After a proof that may have spent a recovery code, whatever came of it:
+     *  the next form must ask for what is left. */
+    refreshCodesLeft: () => queryClient.invalidateQueries({ queryKey: ["mfa-status"] }),
     /** After any change: it also moves the user's flags, and which workspaces a
      *  two-factor policy keeps closed (#414). */
     refreshAll: async () => {
