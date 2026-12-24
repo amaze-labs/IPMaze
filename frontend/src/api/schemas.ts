@@ -1219,6 +1219,9 @@ export const OverviewPortSchema = AppliancePortSchema.extend({
 });
 export type OverviewPort = z.infer<typeof OverviewPortSchema>;
 
+/** An access point on the way of a wireless uplink (#580). */
+const AirHopSchema = z.object({ id: z.string().uuid(), name: z.string(), model: z.string().nullable() });
+
 export const ApplianceOverviewSchema = z.object({
   id: z.string().uuid(),
   kind: z.enum(APPLIANCE_KINDS),
@@ -1256,6 +1259,14 @@ export const ApplianceOverviewSchema = z.object({
       addressing: AddressingSchema,
     })
   ),
+  // Over the air (#580): the access points this one goes through, its own
+  // uplink first; what the last one is cabled to; the ones uplinked to this
+  // one, each with those behind it. Defaults: an older backend.
+  wireless_path: z.array(AirHopSchema).default([]),
+  wireless_path_peer: PortPeerSchema.nullable().default(null),
+  wireless_aps: z
+    .array(AirHopSchema.extend({ then: z.array(z.object({ id: z.string().uuid(), name: z.string() })) }))
+    .default([]),
   ports: z.array(OverviewPortSchema),
   bonds: z.array(
     z.object({ id: z.string().uuid(), name: z.string(), mode: z.string(), member_ids: z.array(z.string().uuid()) })
@@ -1305,6 +1316,8 @@ export const NetworkApplianceSchema = z.object({
   management_network_id: z.string().uuid().nullable().optional(),
   managed: z.boolean().catch(true),
   poe_needed: PoeNeedSchema.nullable().optional(),
+  // The access point it is uplinked to over the air (#580).
+  wireless_uplink_id: z.string().uuid().nullable().optional(),
   site_id: z.string().uuid(),
   user_id: z.string().uuid().nullable().optional(),
   tenant_id: tenantIdField,
@@ -1349,6 +1362,8 @@ export const ApplianceCreateSchema = z.object({
 });
 
 export const ApplianceUpdateSchema = z.object({
+  // Null = no wireless uplink; omitted = as it is (#580).
+  wireless_uplink_id: z.string().uuid().optional().nullable(),
   name: z.string().min(1).max(120).optional(),
   model: z.string().max(120).optional().nullable(),
   description: z.string().max(500).optional().nullable(),

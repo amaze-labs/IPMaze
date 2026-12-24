@@ -177,6 +177,8 @@
     "shortThere": "Richiede {{need}}: la porta a cui è cablato dà solo {{have}}.",
     "noneHere": "Si alimenta in PoE, ma questa porta non ne fornisce.",
     "noneThere": "Si alimenta in PoE, ma la porta a cui è cablato non ne fornisce.",
-    "uncabled": "Richiede {{need}}, non cablato a una porta."
-  }
+    "uncabled": "Richiede {{need}}, non cablato a una porta.",
+    "airUplink": "Richiede {{need}}: il suo uplink è via radio, quindi nessuna porta lo alimenta."
+  },
+  "overTheAir": "via radio"
 }

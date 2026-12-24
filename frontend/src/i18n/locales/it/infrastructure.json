@@ -100,8 +100,11 @@
       "lag": "LAG",
       "wan": "WAN",
       "link": "apparato ⇄ apparato",
+      "air": "access point via radio",
       "linkLag": "apparato ⇄ apparato, LAG"
-    }
+    },
+    "airUplink": "uplink via radio → {{name}}",
+    "airLabel": "{{a}} → {{b}}, via radio"
   },
   "logical": {
     "gw": "gw {{gw}}",
@@ -174,6 +177,7 @@
     "links_other": "{{count}} link",
     "toProvider": "verso il provider",
     "overTheAir": "via radio",
+    "wirelessUplink": "uplink via radio",
     "title": "percorso di {{host}}"
   },
   "sheet": {

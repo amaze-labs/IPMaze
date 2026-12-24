@@ -35,6 +35,7 @@ import {
   type ConnectIface,
 } from "@/components/bonds/ConnectInterfaceModal";
 import { invalidateWiring } from "@/components/bonds/wiring";
+import { airPortIds } from "@/lib/appliances";
 import { wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
 import { SITE_PARAM } from "@/lib/useSiteScope";
@@ -195,7 +196,7 @@ export function HostDetailsPage() {
   );
   const appliances = useMemo(() => appliancesQuery.data ?? [], [appliancesQuery.data]);
   const connectedPortIds = useMemo(() => {
-    const s = new Set<string>();
+    const s = new Set<string>(airPortIds(appliances));
     for (const a of appliances) {
       for (const l of a.links) {
         s.add(l.port_id);

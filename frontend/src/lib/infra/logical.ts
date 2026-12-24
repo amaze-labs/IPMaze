@@ -1,4 +1,5 @@
 import type { ApplianceOverview, Network, SiteColor } from "@/api/schemas";
+import { airUplink } from "@/lib/appliances";
 import i18n, { locale } from "@/i18n";
 import { COL, Drawing, textW, vlanColor, type El } from "@/lib/infra/draw";
 import { drawBuses, meshCard, meshCardSize, meshParts, toneOf, type MeshTone } from "@/lib/infra/mesh";
@@ -20,8 +21,9 @@ import { uplinkCloud, uplinkDashed, wanClouds } from "@/lib/uplinks";
  *   address (`current_public_ip`, else `public_subnet`), joined to the
  *   routers with a WAN port (else the first one);
  * - the switches and APs cabled to a router (recorded appliance links,
- *   same site) hang below it as a tree, each drawn once; the ones cabled
- *   to no router stand in a row underneath;
+ *   same site) hang below it as a tree, each drawn once; an access point
+ *   uplinked to another one over the air (#580) hangs off that one, by a
+ *   dashed line; the ones that reach no router stand in a row underneath;
  * - a site VPN is the ONLY line between two boxes: router to router over
  *   the top, on its own lane when spans overlap, the endpoint address of
  *   each side in a pill at that side.
@@ -112,7 +114,8 @@ function networksCard(d: Drawing, nets: Network[], ssid: Map<string, string>, ri
   return { x0, W };
 }
 
-interface TNode { a: ApplianceOverview; kids: TNode[] }
+/** `air`: hung over the air (#580), not by a cable. */
+interface TNode { a: ApplianceOverview; air: boolean; kids: TNode[] }
 
 const NODE = 250; // a tree node's least width
 const SUB_W = NODE - 30; // an AP's SSIDs wrap past this
@@ -158,11 +161,19 @@ function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: n
       adj.set(x.id, list);
     }
   }
+  // and the uplinks over the air (#580)
+  const overAir = (a: ApplianceOverview, b: ApplianceOverview) => airUplink(a)?.id === b.id || airUplink(b)?.id === a.id;
+  for (const a of s.appliances) {
+    const up = s.appliances.find((x) => x.id === airUplink(a)?.id);
+    if (!up) continue;
+    adj.set(a.id, [...(adj.get(a.id) ?? []), up]);
+    adj.set(up.id, [...(adj.get(up.id) ?? []), a]);
+  }
   const seen = new Set(routers.map((r) => r.id));
   const grow = (a: ApplianceOverview): TNode[] => {
     const kids = (adj.get(a.id) ?? []).filter((p) => !seen.has(p.id));
     kids.forEach((p) => seen.add(p.id));
-    return kids.map((p) => ({ a: p, kids: [] as TNode[] })).map((n) => ((n.kids = grow(n.a)), n));
+    return kids.map((p) => ({ a: p, air: overAir(p, a), kids: [] as TNode[] })).map((n) => ((n.kids = grow(n.a)), n));
   };
 
   const LVL = 250;
@@ -174,7 +185,7 @@ function drawSite(d: Drawing, s: SiteModel, ssid: Map<string, string>, cloudY: n
       const kind: IconKind = n.a.kind === "ap" ? "ap" : "switch";
       const r = kind === "ap" ? 38 : 46;
       const mid = (lineFrom + y - r) / 2;
-      d.line([[px, lineFrom], [px, mid], [cx, mid], [cx, y - r]], { strokeColor: COL.ink, strokeWidth: 2 });
+      d.line([[px, lineFrom], [px, mid], [cx, mid], [cx, y - r]], n.air ? { strokeColor: COL.appl, strokeWidth: 2, strokeStyle: "dashed" } : { strokeColor: COL.ink, strokeWidth: 2 });
       icon(d, kind, cx, y, r * 2);
       const extra = nodeLabel(d, n.a, cx, y + r + 8);
       place(n.kids, cx, y + r + 62 + extra, y + LVL + extra);

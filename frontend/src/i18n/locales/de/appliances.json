@@ -136,6 +136,8 @@
     "broadcastsNothing": "Sendet nichts Erfasstes",
     "uplinkTo": "Uplink → {{peer}}",
     "uplinkToMarkup": "Uplink → <mono>{{peer}}</mono>",
+    "uplinkToAir": "Uplink über Funk zu {{peer}}",
+    "uplinkToAirMarkup": "Uplink <air></air> <mono>{{peer}}</mono>",
     "uplinkNotConnected": "Uplink nicht verbunden",
     "portsInUse": "<mono>{{used}}/{{total}}</mono> Ports belegt"
   },
@@ -147,6 +149,7 @@
       "new": "{{spec}}: neu, wird beim Speichern erstellt",
       "connected": "{{spec}}: verbunden mit {{peer}}",
       "connectedAddr": "{{spec}}: verbunden mit {{peer}}, {{addr}}",
+      "connectedAir": "{{spec}}: über Funk verbunden mit {{peer}}",
       "free": "{{spec}}: frei",
       "line": "{{spec}}: Internetleitung, {{line}}",
       "hole": "Leerer Platz {{n}}",
@@ -159,6 +162,7 @@
   "legend": {
     "toHost": "zu einem Host",
     "toAppliance": "zu einem Netzwerkgerät",
+    "overAir": "über Funk",
     "free": "frei",
     "toInternet": "ins Internet",
     "poeUnknown": "PoE, Standard nicht erfasst",
@@ -177,6 +181,7 @@
     "media": "Medium",
     "no": "nein",
     "connectedTo": "Verbunden mit",
+    "connectedAirTo": "Über Funk verbunden mit",
     "freeLine": "Frei.",
     "onLineNoCable": "An seiner Internetleitung: kein Kabel zum Modem erfasst.",
     "editPort": "Port bearbeiten",
@@ -227,7 +232,15 @@
     "selectPort": "Port wählen",
     "noFreePorts": "Keine freien Ports an diesem Netzwerkgerät",
     "hiddenNote": "Bereits verbundene Ports und Schnittstellen sind ausgeblendet.",
-    "onlySite": "Nur {{site}} wird aufgeführt: ein Kabel verbindet zwei Dinge am selben Standort."
+    "onlySite": "Nur {{site}} wird aufgeführt: ein Kabel verbindet zwei Dinge am selben Standort.",
+    "apAir": "Access Point, über Funk",
+    "ap": "Access Point",
+    "selectAp": "Access Point wählen",
+    "noOtherAps": "Keine anderen Access Points",
+    "apWireless": "über Funk → {{path}}",
+    "apCabled": "verkabelt → {{peer}}",
+    "airNote": "Der Uplink ist ein Kabel oder eine Funkverbindung, nie beides.",
+    "onlySiteAir": "Nur {{site}} wird aufgeführt."
   },
   "role": {
     "access": "Access",
@@ -340,8 +353,10 @@
       "clientCount_one": "{{count}} erfassten Client",
       "clientCount_other": "{{count}} erfasste Clients",
       "apUplinked": "Sendet {{ssids}}, Uplink zu <b>{{peer}}</b>.",
+      "apUplinkedAir": "Sendet {{ssids}}, Uplink über Funk zu <b>{{peer}}</b>.",
       "apNoUplink": "Sendet {{ssids}}, Uplink nicht verbunden.",
       "apClientsUplinked": "Sendet {{ssids}} an {{clients}}, Uplink zu <b>{{peer}}</b>.",
+      "apClientsUplinkedAir": "Sendet {{ssids}} an {{clients}}, Uplink über Funk zu <b>{{peer}}</b>.",
       "apClientsNoUplink": "Sendet {{ssids}} an {{clients}}, Uplink nicht verbunden.",
       "ports": "{{used}} von {{ports}} belegt.",
       "portsUplinked": "{{used}} von {{ports}} belegt, Uplink zu <b>{{peer}}</b>.",
@@ -373,12 +388,18 @@
     },
     "disconnect": {
       "title": "{{port}} trennen?",
-      "body": "Das Kabel zu <mono>{{peer}}</mono> wird entfernt. Beide Enden bleiben; nur die Verbindung verschwindet."
+      "body": "Das Kabel zu <mono>{{peer}}</mono> wird entfernt. Beide Enden bleiben; nur die Verbindung verschwindet.",
+      "bodyAir": "Der Funk-Uplink zu <mono>{{peer}}</mono> wird entfernt. Beide Access Points bleiben; nur die Verbindung verschwindet."
     },
     "delete": {
       "title": "<mono>{{name}}</mono> löschen?",
       "body": "Seine Ports und jedes daran gesteckte Kabel werden entfernt; die Hosts am anderen Ende bleiben. Das kann nicht rückgängig gemacht werden.",
+      "airBehind_one": "{{names}} hat den Uplink über Funk zu ihm und bleibt ohne Uplink.",
+      "airBehind_other": "{{names}} haben den Uplink über Funk zu ihm und bleiben ohne Uplink.",
       "ok": "Netzwerkgerät löschen"
-    }
+    },
+    "path": "Pfad",
+    "airAps": "Access Points über Funk",
+    "airThen": "dann <mono>{{names}}</mono>"
   }
 }
