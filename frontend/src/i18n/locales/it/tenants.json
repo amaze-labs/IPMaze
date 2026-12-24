@@ -24,7 +24,7 @@
     "mfaPolicy": {
       "title": "Autenticazione a due fattori",
       "label": "Richiedi l'autenticazione a due fattori",
-      "hint": "Chi accede qui con una password non può aprire questo workspace finché non attiva l'autenticazione a due fattori in Impostazioni → Sicurezza. Gli account con single sign-on sono affidati al loro provider; i token di servizio continuano a funzionare."
+      "hint": "Chi accede qui con una password non può aprire questo workspace finché non attiva l'autenticazione a due fattori in Impostazioni → Sicurezza, o non accede invece con una passkey. Gli account con single sign-on sono affidati al loro provider; i token di servizio continuano a funzionare."
     },
     "invite": {
       "title": "Invita",

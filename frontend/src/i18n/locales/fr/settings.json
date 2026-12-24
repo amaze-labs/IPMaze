@@ -187,36 +187,33 @@
     "codesLeftLow": "{{remaining}} codes de récupération restants sur 10 — génères-en un nouveau jeu bientôt.",
     "regenerate": "Régénérer les codes de récupération",
     "turnOff": "Désactiver",
-    "offHint": "Ajoute une seconde étape à la connexion : un code à 6 chiffres d'une application d'authentification, plus des codes de récupération au cas où tu la perdrais.",
+    "offHint": "Ajoute une seconde étape à la connexion par mot de passe : un code à 6 chiffres d'une application d'authentification. Des codes de récupération t'aident si tu la perds.",
     "setUp": "Configurer",
     "disableTitle": "Désactiver l'authentification à deux facteurs ?",
-    "disableBody": "Ton compte ne sera protégé que par le mot de passe. Confirme avec ton mot de passe et un code actuel (un code de récupération fonctionne aussi).",
+    "disableBody": "Ton compte ne sera protégé que par le mot de passe et tes codes de récupération cessent de fonctionner.",
+    "disableBodyPasskeys": "La connexion par mot de passe ne demandera plus de code. Tes passkeys et tes codes de récupération continuent de fonctionner.",
     "regenTitle": "Générer de nouveaux codes de récupération ?",
-    "regenBody": "Les 10 codes que tu as maintenant cessent de fonctionner et un nouveau jeu est affiché une seule fois. Confirme avec un code de ton application d'authentification.",
+    "regenBody": "Les codes que tu as maintenant cessent de fonctionner et un nouveau jeu est affiché une seule fois.",
     "generate": "Générer",
     "newCodesTitle": "Tes nouveaux codes de récupération",
     "tooManyAttempts": "Trop de tentatives. Attends une minute et réessaie.",
     "challenge": {
-      "invalidCode": "Code invalide.",
       "password": "Mot de passe",
       "codeOrRecovery": "Code d'authentification ou de récupération",
+      "recoveryCode": "Code de récupération",
       "code": "Code d'authentification",
-      "codeAria": "Code",
       "placeholderOrRecovery": "123456 ou xxxxx-xxxxx-xxxxx"
     },
     "setup": {
       "title": "Activer l'authentification à deux facteurs",
       "steps": {
-        "password": "Étape 1 sur 3 · Confirme que c'est toi",
-        "scan": "Étape 2 sur 3 · Scanne le code",
-        "codes": "Étape 3 sur 3 · Enregistre tes codes de récupération"
+        "proof": "Étape 1 sur {{steps}} · Confirme que c'est toi",
+        "scan": "Étape 2 sur {{steps}} · Scanne le code",
+        "codes": "Étape 3 sur {{steps}} · Enregistre tes codes de récupération"
       },
-      "passwordIncorrect": "Le mot de passe est incorrect.",
-      "startFailed": "Impossible de démarrer la configuration.",
       "invalidCode": "Ce code n'est pas valide. Les codes changent toutes les 30 secondes — essaie le code actuel.",
       "enableFailed": "Impossible d'activer l'authentification à deux facteurs.",
       "intro": "Il te faut une application d'authentification (Google Authenticator, Authy, 1Password, Bitwarden…). Après la configuration, la connexion demande un code à 6 chiffres de l'application en plus de ton mot de passe.",
-      "currentPassword": "Mot de passe actuel",
       "qrLabel": "QR code d'enrôlement de l'authentificateur",
       "scanHint": "Scanne avec ton application d'authentification, puis saisis le code qu'elle affiche.",
       "hideKey": "Masquer la clé de configuration",
@@ -226,12 +223,52 @@
       "turnOn": "Activer"
     }
   },
+  "proof": {
+    "passkeyButton": "Utiliser une passkey",
+    "passkeyInstead": "Utiliser plutôt une passkey",
+    "passwordInstead": "Utiliser plutôt le mot de passe",
+    "codeInstead": "Utiliser plutôt un code de l'application d'authentification",
+    "passkeyUnused": "Aucune passkey n'a été utilisée. Tu peux réessayer."
+  },
+  "passkeys": {
+    "title": "Passkeys",
+    "intro": "Connecte-toi avec ton empreinte, ton visage, le verrouillage de l'écran ou une clé de sécurité : sans mot de passe ni code.",
+    "loadFailed": "Impossible de charger tes passkeys.",
+    "synced": "Synchronisée",
+    "otherAddress": "Inutilisable à cette adresse",
+    "algorithmOff": "Algorithme désactivé",
+    "usage": "Ajoutée {{added}} · Dernière utilisation {{lastUsed}}",
+    "never": "jamais",
+    "newName": "Nouveau nom pour {{name}}",
+    "saveName": "Enregistrer le nom",
+    "cancelRename": "Annuler le renommage",
+    "rename": "Renommer {{name}}",
+    "remove": "Retirer {{name}}",
+    "unavailable": "Les passkeys ne sont pas disponibles sur cette installation : il faut https et un nom de domaine dans <code>PUBLIC_BASE_URL</code>.",
+    "unsupported": "Ce navigateur ne peut pas utiliser de passkeys, ou la page n'est pas ouverte en https.",
+    "add": "Ajouter une passkey",
+    "addTitle": "Ajouter une passkey",
+    "steps": {
+      "proof": "Étape 1 sur 2 · Confirme que c'est toi",
+      "name": "Étape 2 sur 2 · Donne-lui un nom"
+    },
+    "addBody": "Une passkey suffit à elle seule pour se connecter : confirme d'abord que c'est toi.",
+    "nameBody": "Choisis un nom qui te dise où se trouve cette passkey. Ton navigateur te demandera ensuite de la créer.",
+    "nameLabel": "Nom",
+    "namePlaceholder": "ex. Portable du travail",
+    "create": "Créer la passkey",
+    "notCreated": "Aucune passkey n'a été créée. Tu peux réessayer.",
+    "codesTitle": "Enregistre tes codes de récupération",
+    "removeTitle": "Retirer cette passkey ?",
+    "removeBody": "Elle ne te connectera plus, et tes autres sessions sont déconnectées.",
+    "removeLastBody": "Ton compte ne sera protégé que par le mot de passe et tes codes de récupération cessent de fonctionner. Tes autres sessions sont déconnectées."
+  },
   "recoveryCodes": {
-    "warning": "Range-les en lieu sûr — ils ne sont affichés <b>qu'une seule fois</b>. Chaque code te connecte une fois si tu perds l'accès à ton application d'authentification.",
+    "warning": "Range-les en lieu sûr — ils ne sont affichés <b>qu'une seule fois</b>. Chaque code sert une fois, à la place de ton application d'authentification ou de ta passkey si tu la perds.",
     "copyKind": "codes de récupération",
     "download": "Télécharger le .txt",
     "saved": "J'ai enregistré mes codes de récupération",
     "fileTitle": "Codes de récupération IPMaze",
-    "fileHint": "Chaque code te connecte une fois si tu perds ton authentificateur."
+    "fileHint": "Chaque code sert une fois, à la place de ton application d'authentification ou de ta passkey si tu la perds."
   }
 }

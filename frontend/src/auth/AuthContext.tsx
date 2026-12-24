@@ -39,8 +39,8 @@ type AuthState = {
   // establishes the session.
   verifyMfa: (code: string) => Promise<void>;
   /** Signs in with a passkey alone, no second step. Throws `PasskeyCancelled`
-   *  when none was used. */
-  loginWithPasskey: () => Promise<void>;
+   *  when none was used, or `signal` was aborted. */
+  loginWithPasskey: (signal: AbortSignal) => Promise<void>;
   /** False when the server didn't sign out (said in a toast): the session is
    *  still valid, and so is everything on screen. */
   logout: () => Promise<boolean>;
@@ -232,8 +232,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
 
-  const loginWithPasskey = useCallback(async () => {
-    await verifyPasskeyLogin(await getPasskey(await getPasskeyLoginOptions()));
+  const loginWithPasskey = useCallback(async (signal: AbortSignal) => {
+    await verifyPasskeyLogin(await getPasskey(await getPasskeyLoginOptions(), signal));
     await refresh();
   }, [refresh]);
 

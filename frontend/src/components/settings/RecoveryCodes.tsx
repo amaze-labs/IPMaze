@@ -1,8 +1,10 @@
+import type { ReactNode } from "react";
 import { Download } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { CopyableBlock } from "@/components/common/CopyableValue";
 import { Button } from "@/components/ui/Button";
+import { Modal, ModalBody, ModalHeader } from "@/components/ui/Modal";
 
 interface RecoveryCodesProps {
   codes: string[];
@@ -79,5 +81,36 @@ export function RecoveryCodes({
         </Button>
       </div>
     </div>
+  );
+}
+
+/** The same reveal in a dialog of its own, open while there are `codes`. They
+ *  are shown once: no click-away, no Esc. */
+export function RecoveryCodesModal({
+  codes,
+  title,
+  context,
+  onDone,
+}: {
+  codes: string[] | null;
+  title: string;
+  context?: ReactNode;
+  onDone: () => void;
+}) {
+  return (
+    <Modal
+      isOpen={codes !== null}
+      onOpenChange={(open) => {
+        if (!open) onDone();
+      }}
+      size="md"
+      fit
+      isDismissable={false}
+      isKeyboardDismissDisabled
+      hideCloseButton
+    >
+      <ModalHeader title={title} context={context} />
+      <ModalBody className="py-5">{codes && <RecoveryCodes codes={codes} onDone={onDone} />}</ModalBody>
+    </Modal>
   );
 }

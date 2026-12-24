@@ -16,6 +16,7 @@ const NOT_FILLED = {
   listApiTokens: "credentials, never saved (offlineCache.ts)",
   listAuditActions: "workspace administration needs a connection",
   listMyInvitations: "answering an invitation needs a connection",
+  listPasskeys: "account security, never saved (offlineCache.ts)",
   listTenantAudit: "workspace administration needs a connection",
   listTenantInvitations: "workspace administration needs a connection",
   listTenantMembers: "workspace administration needs a connection",

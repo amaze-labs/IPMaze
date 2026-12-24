@@ -217,9 +217,11 @@ def passkey_proof_options(
 
 
 def _read(passkey: UserPasskey) -> PasskeyRead:
+    reason = passkeys.unusable_reason(passkey)
     return PasskeyRead(
-        **passkey.model_dump(include=PasskeyRead.model_fields.keys() - {"usable"}),
-        usable=passkeys.is_usable(passkey),
+        **passkey.model_dump(include=PasskeyRead.model_fields.keys() - {"usable", "unusable_reason"}),
+        usable=reason is None,
+        unusable_reason=reason,
     )
 
 
@@ -259,7 +261,8 @@ def list_passkeys(
     user_data: dict = Depends(verify_jwt),
 ):
     """The account's passkeys, oldest first. `usable` is false for one made for
-    another address of this installation, or with an algorithm turned off."""
+    another address of this installation, or with an algorithm turned off, and
+    `unusable_reason` says which: `address` or `algorithm`."""
     user = _local_account(http_request, session, user_data)
     return [_read(passkey) for passkey in _mine(session, user)]
 

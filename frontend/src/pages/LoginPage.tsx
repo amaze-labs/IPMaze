@@ -24,7 +24,7 @@ import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel } from "@/components/ui/fields";
 import { usePageTitle } from "@/lib/pageTitle";
 import { inviteReturnPath } from "@/lib/inviteResume";
-import { PasskeyCancelled, passkeysSupported } from "@/lib/webauthn";
+import { PasskeyCancelled, PasskeyRefused, passkeysSupported } from "@/lib/webauthn";
 
 export const OIDC_LOGIN_URL = "/api/auth/oidc/login";
 
@@ -78,6 +78,9 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [passkeyPending, setPasskeyPending] = useState(false);
   const [passkeyUnused, setPasskeyUnused] = useState(false);
+  const passkeyPrompt = useRef<AbortController>(null);
+  // A passkey used after the page is gone must not sign anyone in.
+  useEffect(() => () => passkeyPrompt.current?.abort(), []);
   // Two-factor step: shown after the password was accepted for an account
   // with MFA on. The backend holds the challenge in a 5-minute cookie.
   const [step, setStep] = useState<"credentials" | "mfa">("credentials");
@@ -180,13 +183,14 @@ window.location.replace(OIDC_LOGIN_URL);
     setError(null);
     setPasskeyUnused(false);
     setPasskeyPending(true);
+    passkeyPrompt.current = new AbortController();
     try {
-      await loginWithPasskey();
+      await loginWithPasskey(passkeyPrompt.current.signal);
       enterApp();
     } catch (err) {
       if (err instanceof PasskeyCancelled) setPasskeyUnused(true);
-      // Anything but the API's own message is the browser's, in English.
-      else setError(err instanceof ApiError ? err.message : t("login.failed"));
+      // Any other message is the browser's, in English.
+      else setError(err instanceof ApiError || err instanceof PasskeyRefused ? err.message : t("login.failed"));
     } finally {
       setPasskeyPending(false);
     }

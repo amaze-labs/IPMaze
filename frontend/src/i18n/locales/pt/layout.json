@@ -41,8 +41,8 @@
     "pendingItem_one": "Convite pendente · {{count}}",
     "pendingItem_many": "Convites pendentes · {{count}}",
     "pendingItem_other": "Convites pendentes · {{count}}",
-    "mfaLocked": "Dois fatores obrigatórios",
-    "mfaLockedHint": "Este espaço de trabalho exige autenticação de dois fatores. Ative-a em Configurações → Segurança para abri-lo."
+    "mfaLocked": "Dois fatores ou passkey obrigatórios",
+    "mfaLockedHint": "Este espaço de trabalho exige dois fatores. Para abri-lo, entre com uma passkey ou ative a autenticação de dois fatores em Configurações → Segurança."
   },
   "form": {
     "optional": "(opcional)"

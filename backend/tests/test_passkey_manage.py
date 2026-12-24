@@ -132,7 +132,7 @@ def test_add_list_rename_remove(user_client):
     row = _all(UserPasskey)[0]
     assert made == {
         "id": str(row.id), "name": "Laptop", "algorithm": ES256, "created_at": made["created_at"],
-        "last_used_at": None, "backed_up": True, "usable": True,
+        "last_used_at": None, "backed_up": True, "usable": True, "unusable_reason": None,
     }
     assert (row.user_id, row.credential_id) == (alice.id, authenticator.credential_id)
     assert (row.rp_id, row.sign_count, row.transports) == (RP_ID, 0, '["internal", "hybrid"]')
@@ -897,6 +897,25 @@ def test_a_passkey_from_the_old_address_is_listed_not_usable_and_removable(user_
     assert (r.status_code, r.json()["usable"]) == (200, False)
     assert _remove(user_client, listed[0]["id"], proof).status_code == 200
     assert _names() == ["Turned off"]
+
+
+def test_the_list_says_why_a_passkey_is_not_usable(user_client, monkeypatch):
+    _authenticator(name="Good")
+    _authenticator(rp_id="old.example.com", name="Old")
+    _authenticator(name="Turned off", algorithm=RS256)
+    _authenticator(rp_id="old.example.com", name="Both", algorithm=RS256)
+
+    def reasons() -> dict:
+        listed = user_client.get(PASSKEYS).json()
+        assert all(p["usable"] is (p["unusable_reason"] is None) for p in listed)
+        return {p["name"]: p["unusable_reason"] for p in listed}
+
+    assert reasons() == {"Good": None, "Old": "address", "Turned off": None, "Both": "address"}
+    monkeypatch.setenv("PASSKEY_DISABLED_ALGORITHMS", "RS256")
+    assert reasons() == {"Good": None, "Old": "address", "Turned off": "algorithm", "Both": "address"}
+    # No passkeys on this installation at all: it is the address that is missing.
+    monkeypatch.delenv("PUBLIC_BASE_URL")
+    assert set(reasons().values()) == {"address"}
 
 
 def test_the_proofs_have_one_limit(user_client, monkeypatch):

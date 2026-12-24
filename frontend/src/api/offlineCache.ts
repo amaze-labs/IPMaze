@@ -26,8 +26,8 @@ import { useSyncExternalStore } from "react";
 const CACHE_NAME = "ipmaze-api-v1";
 const SCOPE_PARAM = "__ipmaze_scope";
 
-// What the copy never holds: credentials lists, MFA state, the full export.
-const NEVER = [/^\/api\/users\/me\/(api-tokens|mfa)/, /^\/api\/tenants\/[^/]+\/tokens/, /^\/api\/export/, /^\/api\/metrics/];
+// What the copy never holds: credentials lists, MFA state, passkeys, the full export.
+const NEVER = [/^\/api\/users\/me\/(api-tokens|mfa|passkeys)/, /^\/api\/tenants\/[^/]+\/tokens/, /^\/api\/export/, /^\/api\/metrics/];
 
 const available = () => typeof caches !== "undefined";
 

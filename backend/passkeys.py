@@ -51,7 +51,7 @@ from dependencies import (
     set_security_cookie,
 )
 from logging_config import request_id_var
-from models import UsedChallenge, User, UserPasskey
+from models import PasskeyUnusableReason, UsedChallenge, User, UserPasskey
 
 DISABLED_VARIABLE = "PASSKEY_DISABLED_ALGORITHMS"
 
@@ -170,15 +170,18 @@ def session_claims(user: User, *, passkey: bool) -> dict:
     return claims | {"how": "passkey"} if passkey else claims
 
 
-def is_usable(passkey: UserPasskey) -> bool:
-    """Whether it can be asked for here: made for the address the installation
-    has now, with an algorithm still allowed."""
+def unusable_reason(passkey: UserPasskey) -> PasskeyUnusableReason | None:
+    """Why it can't be asked for here, or None when it can: it was made for
+    another address than the one the installation has now (or there is none for
+    passkeys), else with an algorithm turned off."""
     party = relying_party()
-    return (
-        party is not None
-        and passkey.rp_id == party.rp_id
-        and passkey.algorithm in allowed_algorithms()
-    )
+    if party is None or passkey.rp_id != party.rp_id:
+        return "address"
+    return None if passkey.algorithm in allowed_algorithms() else "algorithm"
+
+
+def is_usable(passkey: UserPasskey) -> bool:
+    return unusable_reason(passkey) is None
 
 
 def start_challenge(

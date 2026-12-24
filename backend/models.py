@@ -2,7 +2,7 @@ import base64 as _base64
 import binascii
 import hashlib
 import os
-from typing import Annotated, Any, ClassVar, Optional, List
+from typing import Annotated, Any, ClassVar, Literal, Optional, List
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 from ipaddress import IPv4Address, IPv4Network, ip_address, ip_network
@@ -4125,6 +4125,9 @@ class PasskeyUpdate(BaseModel):
     name: PasskeyName
 
 
+PasskeyUnusableReason = Literal["address", "algorithm"]
+
+
 class PasskeyRead(BaseModel):
     """Never the credential id or the key: `id` is the row's."""
     id: UUID
@@ -4136,8 +4139,10 @@ class PasskeyRead(BaseModel):
     # Synced by a password manager, so not lost with one device.
     backed_up: bool
     # False when it was made for another address of this installation, or with
-    # an algorithm that has been turned off.
+    # an algorithm that has been turned off: `unusable_reason` says which, the
+    # address when it is both.
     usable: bool
+    unusable_reason: Optional[PasskeyUnusableReason] = None
 
 
 class PasskeyAdded(BaseModel):

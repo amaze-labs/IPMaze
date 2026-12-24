@@ -187,36 +187,33 @@
     "codesLeftLow": "Restam {{remaining}} de 10 códigos de recuperação — gere um novo conjunto em breve.",
     "regenerate": "Gerar novos códigos de recuperação",
     "turnOff": "Desativar",
-    "offHint": "Adicione uma segunda etapa ao login: um código de 6 dígitos de um app autenticador, mais códigos de recuperação caso você o perca.",
+    "offHint": "Adicione uma segunda etapa ao login com senha: um código de 6 dígitos de um app autenticador. Os códigos de recuperação ajudam caso você o perca.",
     "setUp": "Configurar",
     "disableTitle": "Desativar a autenticação de dois fatores?",
-    "disableBody": "Sua conta ficará protegida só pela senha. Confirme com sua senha e um código atual (um código de recuperação também serve).",
+    "disableBody": "Sua conta ficará protegida só pela senha e seus códigos de recuperação deixam de funcionar.",
+    "disableBodyPasskeys": "Ao entrar com sua senha, não será mais pedido um código. Suas passkeys e seus códigos de recuperação continuam funcionando.",
     "regenTitle": "Gerar novos códigos de recuperação?",
-    "regenBody": "Os 10 códigos que você tem agora deixam de funcionar e um novo conjunto é exibido uma única vez. Confirme com um código do seu app autenticador.",
+    "regenBody": "Os códigos que você tem agora deixam de funcionar e um novo conjunto é exibido uma única vez.",
     "generate": "Gerar",
     "newCodesTitle": "Seus novos códigos de recuperação",
     "tooManyAttempts": "Tentativas demais. Aguarde um minuto e tente de novo.",
     "challenge": {
-      "invalidCode": "Código inválido.",
       "password": "Senha",
       "codeOrRecovery": "Código do autenticador ou de recuperação",
+      "recoveryCode": "Código de recuperação",
       "code": "Código do autenticador",
-      "codeAria": "Código",
       "placeholderOrRecovery": "123456 ou xxxxx-xxxxx-xxxxx"
     },
     "setup": {
       "title": "Ativar a autenticação de dois fatores",
       "steps": {
-        "password": "Etapa 1 de 3 · Confirme que é você",
-        "scan": "Etapa 2 de 3 · Escaneie o código",
-        "codes": "Etapa 3 de 3 · Salve seus códigos de recuperação"
+        "proof": "Etapa 1 de {{steps}} · Confirme que é você",
+        "scan": "Etapa 2 de {{steps}} · Escaneie o código",
+        "codes": "Etapa 3 de {{steps}} · Salve seus códigos de recuperação"
       },
-      "passwordIncorrect": "Senha incorreta.",
-      "startFailed": "Não foi possível iniciar a configuração.",
       "invalidCode": "Esse código não é válido. Os códigos mudam a cada 30 segundos — tente o atual.",
       "enableFailed": "Não foi possível ativar a autenticação de dois fatores.",
       "intro": "Você vai precisar de um app autenticador (Google Authenticator, Authy, 1Password, Bitwarden…). Depois da configuração, ao entrar é pedido um código de 6 dígitos do app além da sua senha.",
-      "currentPassword": "Senha atual",
       "qrLabel": "QR code de cadastro do autenticador",
       "scanHint": "Escaneie com seu app autenticador e digite o código que ele mostrar.",
       "hideKey": "Ocultar chave de configuração",
@@ -226,12 +223,52 @@
       "turnOn": "Ativar"
     }
   },
+  "proof": {
+    "passkeyButton": "Usar uma passkey",
+    "passkeyInstead": "Usar uma passkey em vez disso",
+    "passwordInstead": "Usar a senha em vez disso",
+    "codeInstead": "Usar um código do app autenticador em vez disso",
+    "passkeyUnused": "Nenhuma passkey foi usada. Você pode tentar de novo."
+  },
+  "passkeys": {
+    "title": "Passkeys",
+    "intro": "Entre com sua digital, seu rosto, o bloqueio de tela ou uma chave de segurança: sem senha e sem código.",
+    "loadFailed": "Não foi possível carregar suas passkeys.",
+    "synced": "Sincronizada",
+    "otherAddress": "Não utilizável neste endereço",
+    "algorithmOff": "Algoritmo desativado",
+    "usage": "Adicionada {{added}} · Último uso {{lastUsed}}",
+    "never": "nunca",
+    "newName": "Novo nome para {{name}}",
+    "saveName": "Salvar nome",
+    "cancelRename": "Cancelar renomeação",
+    "rename": "Renomear {{name}}",
+    "remove": "Remover {{name}}",
+    "unavailable": "As passkeys não estão disponíveis nesta instalação: elas precisam de https e de um nome de domínio em <code>PUBLIC_BASE_URL</code>.",
+    "unsupported": "Este navegador não pode usar passkeys, ou a página não está aberta por https.",
+    "add": "Adicionar passkey",
+    "addTitle": "Adicionar uma passkey",
+    "steps": {
+      "proof": "Etapa 1 de 2 · Confirme que é você",
+      "name": "Etapa 2 de 2 · Dê um nome a ela"
+    },
+    "addBody": "Uma passkey basta sozinha para entrar, então primeiro confirme que é você.",
+    "nameBody": "Escolha um nome que diga onde esta passkey está. Depois o navegador pedirá para você criá-la.",
+    "nameLabel": "Nome",
+    "namePlaceholder": "ex.: Notebook do trabalho",
+    "create": "Criar passkey",
+    "notCreated": "Nenhuma passkey foi criada. Você pode tentar de novo.",
+    "codesTitle": "Salve seus códigos de recuperação",
+    "removeTitle": "Remover esta passkey?",
+    "removeBody": "Ela não servirá mais para entrar, e suas outras sessões são encerradas.",
+    "removeLastBody": "Sua conta ficará protegida só pela senha e seus códigos de recuperação deixam de funcionar. Suas outras sessões são encerradas."
+  },
   "recoveryCodes": {
-    "warning": "Guarde-os em um lugar seguro — eles são exibidos <b>uma única vez</b>. Cada código permite entrar uma vez se você perder o acesso ao seu app autenticador.",
+    "warning": "Guarde-os em um lugar seguro — eles são exibidos <b>uma única vez</b>. Cada código vale uma vez, no lugar do seu app autenticador ou da sua passkey se você perder um deles.",
     "copyKind": "códigos de recuperação",
     "download": "Baixar .txt",
     "saved": "Salvei meus códigos de recuperação",
     "fileTitle": "Códigos de recuperação do IPMaze",
-    "fileHint": "Cada código permite entrar uma vez se você perder o autenticador."
+    "fileHint": "Cada código vale uma vez, no lugar do seu app autenticador ou da sua passkey se você perder um deles."
   }
 }
