@@ -200,6 +200,8 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
     poe_standard: d.poe_standard,
     role: "access",
     bond_id: null,
+    mac: null,
+    bridges: [],
     created_at: "",
     updated_at: "",
     peer: null,
@@ -221,15 +223,19 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
     const rank = unnumberedIndexes(out, a.kind);
     return out.map((p) => ({ ...p, unnumbered_index: rank.get(p.id) ?? null }));
   }, [draft, plan, a.ports, a.kind, byId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // An access point left with no port but its uplink saves no block (#642),
+  // whatever empty places the draft still shows.
+  const bare = a.kind === "ap" && draft.every((b) => b.slots.every((s) => s.kind === "hole"));
+  const blocks = bare ? [] : plan.layout;
   const newIds = new Set(draft.flatMap((b) => b.slots.filter(isNew).map((s) => s.key)));
   // The server's rule over the ports at their new places: what no block holds is deleted.
   const removed = panelPlan(
     a.ports.map((p) => (plan.places.has(p.id) ? { ...p, number: plan.places.get(p.id)! } : p)),
-    plan.layout,
+    blocks,
     a.kind
   ).removed;
   const twice = printedProblem(draft);
-  const problem = layoutProblem(plan.layout) ?? (twice !== null ? t("layout.problem.printedTwice", { n: twice }) : null);
+  const problem = layoutProblem(blocks, a.kind) ?? (twice !== null ? t("layout.problem.printedTwice", { n: twice }) : null);
   const twoRowPanel = draft.some((b) => b.rows === 2);
 
   // Slot lookups: a port or a port to create by id / key, an empty place by its place.
@@ -341,7 +347,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
   });
   const saveDraft = () =>
     save.mutate({
-      panel_layout: { blocks: plan.layout },
+      panel_layout: { blocks },
       port_numbers: plan.port_numbers,
       range_defaults: plan.range_defaults,
       printed_numbers: plan.printed_numbers,
