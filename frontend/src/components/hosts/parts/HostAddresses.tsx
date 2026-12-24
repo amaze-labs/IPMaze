@@ -134,6 +134,11 @@ export function addressLines(
   return { shown: primary, others: addressed.filter((i) => i !== primary[0]) };
 }
 
+/** How many 20px lines a comfortable row takes: what a long list guesses a
+ *  row's height from before drawing it (`useRowWindow`, #615). */
+export const addressLineCount = (row: HostOverview) =>
+  addressLines(row, "addressed").shown.reduce((n, i) => n + (hasPublicLine(i) ? 2 : 1), 0);
+
 /** The MAC of each line `HostAddresses` draws, at the same line height, so
  *  each sits beside its address; `—` where none is recorded. */
 export function HostMacs({ row, lines, lead = null }: { row: HostOverview; lines: "addressed" | "one"; lead?: string | null }) {

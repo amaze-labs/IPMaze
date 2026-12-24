@@ -44,7 +44,7 @@ The direct dependencies of `frontend/package.json`:
 | `react-router-dom` | MIT | © React Training LLC, © Remix Software Inc. |
 | `@heroui/react` | Apache-2.0 | © 2025 NextUI Inc. |
 | `react-aria-components` (bundled through `@heroui/react`) | Apache-2.0 | © 2019 Adobe |
-| `@tanstack/react-query` | MIT | © 2021 – present Tanner Linsley |
+| `@tanstack/react-query`, `@tanstack/react-virtual` | MIT | © 2021 – present Tanner Linsley |
 | `react-hook-form`, `@hookform/resolvers` | MIT | © 2019 – present Beier (Bill) Luo |
 | `zod` | MIT | © 2025 Colin McDonnell |
 | `i18next`, `react-i18next` | MIT | © 2011 – present i18next |

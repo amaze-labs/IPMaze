@@ -3,10 +3,12 @@ import { useTranslation } from "react-i18next";
 import { CircleDashed, Folder, Layers, MapPin, Shuffle } from "lucide-react";
 import { SiteBand } from "@/components/common/SiteBand";
 
-import type { HostOverview } from "@/api/schemas";
+import type { HostOverview, SiteColor } from "@/api/schemas";
 import { eyebrow, section } from "@/components/common/Section";
 import type { TreeNode } from "@/lib/hostTree";
+import { isPhone, useRowWindow } from "@/lib/useRowWindow";
 import { HostInlinePanel } from "../HostInlinePanel";
+import { addressLineCount } from "../parts/HostAddresses";
 import type { HostsById } from "../parts/HostBits";
 import type { SiteNameOf } from "../parts/HostInterfacesTable";
 import { ROLE_META } from "@/lib/hostRoles";
@@ -126,20 +128,45 @@ function GroupRow({ node, frame }: { node: Exclude<TreeNode, { type: "host" }>; 
   );
 }
 
+/** What a node takes from the ones above it. */
 interface Ctx {
   depth: number;
   lines: boolean[];
   parentKey: string | null;
   clusterId: string | null;
   inAnyOf: boolean;
+  /** The site's colour down its whole subtree (#247); null = no site. */
+  band: { color: SiteColor | null | undefined } | null;
+}
+
+/** One VISIBLE node, with everything its row needs to be drawn alone. */
+interface TreeRow extends TreeItemInfo, Ctx {
+  node: TreeNode;
+  last: boolean;
+  posInSet: number;
+  setSize: number;
+}
+
+const ROOT: Ctx = { depth: 0, lines: [], parentKey: null, clusterId: null, inAnyOf: false, band: null };
+
+/** A row's height before it is measured, as `HostTreeRow` lays it out: one
+ *  20px line per address, beside the name from `md` up, under it on phones. */
+function rowHeight(row: TreeRow, compact: boolean, phone: boolean): number {
+  const name = compact ? 29 : 33;
+  if (row.node.type !== "host") return name;
+  const lines = compact ? 1 : addressLineCount(row.node.host);
+  return phone ? name + lines * 20 + 8 : name + (lines - 1) * 20;
 }
 
 /**
  * Tree mode of the hosts list (§3.3): Site → Cluster → node → VM, with the
  * "any of" pseudo-nodes for HA VMs whose current node is unknown. Renders
  * what the page built; the only state here is the keyboard's tab stop.
- * An ARIA tree: every node is a `treeitem` wrapping its row, its inline
- * panel and a `group` of its children.
+ * An ARIA tree, flat: every visible node is a `treeitem` holding its row and
+ * its inline panel, one after the other in display order, and its level and
+ * place among its siblings are said by `aria-level` / `-posinset` /
+ * `-setsize`. Flat so that a long tree draws only the rows around the screen
+ * (`useRowWindow`, #615).
  */
 export function HostTree(props: HostTreeProps) {
   const { t } = useTranslation("hosts");
@@ -147,20 +174,32 @@ export function HostTree(props: HostTreeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const compact = density === "compact";
 
-  // Visible treeitems in display order, for the keyboard.
+  // Visible nodes in display order: what is drawn, and what the keyboard
+  // walks.
   const items = useMemo(() => {
-    const out: TreeItemInfo[] = [];
-    const walk = (nodes: TreeNode[], parentKey: string | null) => {
-      for (const n of nodes) {
+    const out: TreeRow[] = [];
+    const walk = (nodes: TreeNode[], ctx: Ctx) => {
+      nodes.forEach((n, i) => {
+        const last = i === nodes.length - 1;
         const hasChildren = n.children.length > 0;
         const open = hasChildren && expanded.has(n.key);
-        out.push({ key: n.key, parentKey, hasChildren, open });
-        if (open) walk(n.children, n.key);
-      }
+        const band = n.type === "site" ? (n.siteId ? { color: n.color } : null) : ctx.band;
+        out.push({ ...ctx, node: n, key: n.key, hasChildren, open, last, posInSet: i + 1, setSize: nodes.length, band });
+        if (!open) return;
+        walk(n.children, {
+          depth: ctx.depth + 1,
+          lines: ctx.depth ? [...ctx.lines, !last] : [],
+          parentKey: n.key,
+          clusterId: n.type === "cluster" ? n.clusterId : ctx.clusterId,
+          inAnyOf: ctx.inAnyOf || n.type === "any-of",
+          band,
+        });
+      });
     };
-    walk(tree, null);
+    walk(tree, ROOT);
     return out;
   }, [tree, expanded]);
+  const keys = useMemo(() => items.map((it) => it.key), [items]);
 
   // Every node's parent, collapsed branches included: where the tab stop
   // falls back to when its row disappears.
@@ -198,82 +237,77 @@ export function HostTree(props: HostTreeProps) {
   );
   const { tabbableKey, onKeyDown, onFocus, onBlur } = useTreeKeyboard({ items, parents, containerRef, onToggle, onActivate });
 
-  const render = (nodes: TreeNode[], ctx: Ctx) =>
-    nodes.map((n, i) => {
-      const last = i === nodes.length - 1;
-      const hasChildren = n.children.length > 0;
-      const open = hasChildren && expanded.has(n.key);
-      const frame: RowFrame = {
-        depth: ctx.depth,
-        lines: ctx.lines,
-        last,
-        hasChildren,
-        open,
-        onToggle: () => onToggle(n.key),
-        dimmed: dimmed.has(n.key),
-        compact,
-      };
-      const child: Ctx = {
-        depth: ctx.depth + 1,
-        lines: ctx.depth ? [...ctx.lines, !last] : [],
-        parentKey: n.key,
-        clusterId: n.type === "cluster" ? n.clusterId : ctx.clusterId,
-        inAnyOf: ctx.inAnyOf || n.type === "any-of",
-      };
-      const host = n.type === "host" ? n.host : null;
-      const label = n.type === "host" ? n.host.hostname : n.type === "any-of" ? n.label : n.name;
+  const phone = isPhone();
+  const estimate = useCallback((i: number) => rowHeight(items[i], compact, phone), [items, compact, phone]);
+  const { rows, after, windowed, rowRef } = useRowWindow({ keys, estimate, listRef: containerRef, keepKey: tabbableKey });
 
-      return (
-        <div
-          key={n.key}
-          role="treeitem"
-          {...{ [TREE_KEY_ATTR]: n.key }}
-          aria-label={label}
-          aria-describedby={host ? rowDescribedBy(host, n.children.length) : undefined}
-          aria-level={ctx.depth + 1}
-          aria-setsize={nodes.length}
-          aria-posinset={i + 1}
-          aria-expanded={hasChildren ? open : undefined}
-          aria-selected={host ? openPanelId === host.id : undefined}
-          tabIndex={tabbableKey === n.key ? 0 : -1}
-          className={n.type === "site" ? "relative outline-none" : "outline-none"}
-        >
-          {/* The site's colour down its whole subtree (#247). */}
-          {n.type === "site" && n.siteId && <SiteBand color={n.color} />}
-          {host ? (
-            <HostTreeRow
-              frame={frame}
+  const render = (it: TreeRow, index: number) => {
+    const n = it.node;
+    const frame: RowFrame = {
+      depth: it.depth,
+      lines: it.lines,
+      last: it.last,
+      hasChildren: it.hasChildren,
+      open: it.open,
+      onToggle: () => onToggle(n.key),
+      dimmed: dimmed.has(n.key),
+      compact,
+    };
+    const host = n.type === "host" ? n.host : null;
+    const label = n.type === "host" ? n.host.hostname : n.type === "any-of" ? n.label : n.name;
+
+    return (
+      <div
+        key={n.key}
+        ref={rowRef}
+        data-index={index}
+        role="treeitem"
+        {...{ [TREE_KEY_ATTR]: n.key }}
+        aria-label={label}
+        aria-describedby={host ? rowDescribedBy(host, n.children.length) : undefined}
+        aria-level={it.depth + 1}
+        aria-setsize={it.setSize}
+        aria-posinset={it.posInSet}
+        aria-expanded={it.hasChildren ? it.open : undefined}
+        aria-selected={host ? openPanelId === host.id : undefined}
+        tabIndex={tabbableKey === n.key ? 0 : -1}
+        className="relative outline-none"
+      >
+        {/* The site's colour down its whole subtree (#247). */}
+        {it.band && <SiteBand color={it.band.color} />}
+        {host ? (
+          <HostTreeRow
+            frame={frame}
+            row={host}
+            hostsById={props.hostsById}
+            groupClusterId={it.clusterId}
+            inAnyOf={it.inAnyOf}
+            guestCount={host.kind === "physical" ? n.children.length : 0}
+            panelOpen={openPanelId === host.id}
+            onTogglePanel={() => onTogglePanel(host.id)}
+            onEdit={props.onEdit}
+            editPending={props.editPendingId === host.id}
+            canWrite={props.canWrite}
+            tabbable={tabbableKey === n.key}
+          />
+        ) : (
+          n.type !== "host" && <GroupRow node={n} frame={frame} />
+        )}
+        {host && openPanelId === host.id && (
+          <div className="border-b border-foreground/[0.05]">
+            <HostInlinePanel
               row={host}
               hostsById={props.hostsById}
-              groupClusterId={ctx.clusterId}
-              inAnyOf={ctx.inAnyOf}
-              guestCount={host.kind === "physical" ? n.children.length : 0}
-              panelOpen={openPanelId === host.id}
-              onTogglePanel={() => onTogglePanel(host.id)}
+              siteName={props.siteNameById}
               onEdit={props.onEdit}
-              editPending={props.editPendingId === host.id}
               canWrite={props.canWrite}
-              tabbable={tabbableKey === n.key}
+              editPending={props.editPendingId === host.id}
             />
-          ) : (
-            n.type !== "host" && <GroupRow node={n} frame={frame} />
-          )}
-          {host && openPanelId === host.id && (
-            <div className="border-b border-foreground/[0.05]">
-              <HostInlinePanel
-                row={host}
-                hostsById={props.hostsById}
-                siteName={props.siteNameById}
-                onEdit={props.onEdit}
-                canWrite={props.canWrite}
-                editPending={props.editPendingId === host.id}
-              />
-            </div>
-          )}
-          {open && <div role="group">{render(n.children, child)}</div>}
-        </div>
-      );
-    });
+          </div>
+        )}
+      </div>
+    );
+  };
 
   if (tree.length === 0) return null;
 
@@ -294,8 +328,13 @@ export function HostTree(props: HostTreeProps) {
         onKeyDown={onKeyDown}
         onFocus={onFocus}
         onBlur={onBlur}
+        className={windowed ? "[overflow-anchor:none]" : undefined}
       >
-        {render(tree, { depth: 0, lines: [], parentKey: null, clusterId: null, inAnyOf: false })}
+        {rows.flatMap(({ index, gap }) => {
+          const row = render(items[index], index);
+          return gap > 0 ? [<div key={`gap:${items[index].key}`} aria-hidden style={{ height: gap }} />, row] : [row];
+        })}
+        {after > 0 && <div key="gap:end" aria-hidden style={{ height: after }} />}
       </div>
     </div>
   );

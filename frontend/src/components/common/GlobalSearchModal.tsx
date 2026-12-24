@@ -334,6 +334,9 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     const siteName = new Map(sites.map((s) => [s.id, s.name]));
     const mac = normalizeMac(query);
     for (const h of hostsQuery.data ?? []) {
+      // Only the first ones are shown: with thousands of hosts, going through
+      // them all blocked the page, the palette closed included (#615).
+      if (out.host.length >= PER_GROUP_LIMIT) break;
       if (out.host.some((hit) => hit.id === h.id)) continue;
       const ips = h.interfaces.flatMap((i) => (i.ip ? [i.ip] : []));
       const macHit = mac ? h.interfaces.find((i) => i.mac && normalizeMac(i.mac) === mac) : undefined;
