@@ -212,6 +212,7 @@
     "addressing": {
       "static": "estático",
       "dhcp": "dhcp",
+      "reserved": "reserva DHCP",
       "none": "nenhum"
     },
     "activeBackupTitle": "active-backup — a primeira é a primária",
@@ -376,6 +377,7 @@
     "modeAria": "Modo do bond",
     "networkAria": "Rede do bond",
     "ipAria": "Endereço IP do bond",
+    "reservedHint": "Com reserva DHCP: digite o endereço que o servidor sempre lhe dá",
     "failoverOrder": "Ordem de failover",
     "members": "Membros",
     "membersAria": "Membros do bond em ordem",
@@ -451,14 +453,25 @@
         "hint": "Você atribui o endereço"
       },
       "dhcp": {
-        "label": "DHCP",
-        "hint": "Um servidor na rede o atribui"
+        "label": "DHCP"
       },
       "none": {
         "label": "Sem endereço",
         "hint": "Membro de bridge, uplink, trunk"
       }
     },
+    "lease": {
+      "label": "Concessão",
+      "dhcp": {
+        "label": "Dinâmica",
+        "hint": "O servidor escolhe o endereço, e ele pode mudar"
+      },
+      "reserved": {
+        "label": "Reservada",
+        "hint": "O servidor sempre dá o mesmo endereço a este dispositivo"
+      }
+    },
+    "reservedNeedsIp": "Digite o endereço que o servidor reserva para ele",
     "conflict": "Já existe uma interface com este IP nesta rede.",
     "context": "Uma interface de rede",
     "editTitle": "Editar interface",
@@ -479,6 +492,7 @@
       "networkAria": "Rede da interface {{n}}",
       "noNetworks": "Nenhuma rede ainda",
       "addressingAria": "Endereçamento da interface {{n}}",
+      "leaseAria": "Concessão DHCP da interface {{n}}",
       "ipAria": "IP da interface {{n}}",
       "nextFree": "próximo livre: {{ip}}",
       "macPlaceholder": "MAC (opcional)",
@@ -494,6 +508,7 @@
     "node": "nó",
     "unnamed": "sem nome",
     "partlySaved": "{{host}} foi salvo, mas nem todas as suas interfaces. Corrija a que foi recusada e salve novamente.",
+    "reservedNeedsIp": "Interface {{n}}: uma reserva DHCP precisa de uma rede e de um endereço.",
     "conflict": "Já existe um host com este hostname.",
     "editTitle": "Editar host",
     "newTitle": "Novo host",

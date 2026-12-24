@@ -18,10 +18,20 @@ import i18n from "@/i18n";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
+import { RESERVED_SPLIT } from "@/lib/interfaces";
 import { blockCount, blockRange } from "@/lib/ipSearch";
 import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 
-import { ClusterChip, FreeChip, KIND_FILL, KindChips, kindLabel, ownerIcon, rowLinkTarget } from "./AddressTable";
+import {
+  ClusterChip,
+  FreeChip,
+  KIND_FILL,
+  KindChips,
+  isDhcpReserved,
+  kindLabel,
+  ownerIcon,
+  rowLinkTarget,
+} from "./AddressTable";
 import { ReservationControls, ReserveButton } from "./ReservationActions";
 import { tableHead } from "@/components/common/Section";
 import { isMeshNetwork } from "@/lib/networks";
@@ -58,9 +68,11 @@ function Note({ children }: { children: ReactNode }) {
   );
 }
 
-/** Fill of one cell: owned kinds are solid, the unowned pool is a tint, a
- *  bare gateway is hollow (its ring and dot are drawn by the caller). */
+/** Fill of one cell: owned kinds are solid (a DHCP reservation covers half of
+ *  what is under it), the unowned pool is a tint, a bare gateway is hollow
+ *  (its ring and dot are drawn by the caller). */
 function cellFill(row: NetworkAddress | undefined, isGateway: boolean, inPool: boolean): string {
+  if (row && isDhcpReserved(row)) return `${RESERVED_SPLIT} ${inPool ? KIND_FILL.pool : KIND_FILL.free}`;
   if (row) return row.kind === "gateway" ? "bg-transparent" : KIND_FILL[row.kind];
   if (isGateway) return "bg-transparent";
   return inPool ? KIND_FILL.pool : KIND_FILL.free;
@@ -471,6 +483,9 @@ export default function AddressMap({
 
           <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 mt-3 text-[11px] text-default-400">
             <LegendDot className={KIND_FILL.host} label={t("kinds.host")} />
+            {addresses.some(isDhcpReserved) && (
+              <LegendDot className={`${RESERVED_SPLIT} ${KIND_FILL.free}`} label={t("map.hostReserved")} large />
+            )}
             <LegendDot className={KIND_FILL.vip} label={t("kinds.vip")} />
             <LegendDot className={KIND_FILL.appliance} label={t("kinds.appliance")} />
             <span className="inline-flex items-center gap-1.5">
@@ -504,10 +519,11 @@ export default function AddressMap({
   );
 }
 
-function LegendDot({ className, label }: { className: string; label: string }) {
+/** `large`: a swatch whose two halves must read. */
+function LegendDot({ className, label, large }: { className: string; label: string; large?: boolean }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <i aria-hidden className={`inline-block w-2 h-2 rounded-[2px] ${className}`} />
+      <i aria-hidden className={`inline-block ${large ? "w-2.5 h-2.5" : "w-2 h-2"} rounded-[2px] ${className}`} />
       {label}
     </span>
   );
@@ -609,6 +625,7 @@ function Readout({
               </span>
             </Fact>
           )}
+          {isDhcpReserved(row) && <Fact label={t("common:fields.address")}>{t("table.dhcpReservation")}</Fact>}
           {row.mac && (
             <Fact label={t("common:fields.mac")}>
               <CopyableValue value={row.mac} kind="MAC" className="font-mono" />

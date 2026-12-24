@@ -206,6 +206,7 @@
     "addressing": {
       "static": "statisch",
       "dhcp": "dhcp",
+      "reserved": "DHCP-Reservierung",
       "none": "keine"
     },
     "activeBackupTitle": "Active-Backup — der erste ist primär",
@@ -360,6 +361,7 @@
     "modeAria": "Bond-Modus",
     "networkAria": "Bond-Netzwerk",
     "ipAria": "Bond-IP-Adresse",
+    "reservedHint": "Mit DHCP-Reservierung: gib die Adresse ein, die der Server ihm immer gibt",
     "failoverOrder": "Failover-Reihenfolge",
     "members": "Mitglieder",
     "membersAria": "Bond-Mitglieder in Reihenfolge",
@@ -433,14 +435,25 @@
         "hint": "Du vergibst die Adresse"
       },
       "dhcp": {
-        "label": "DHCP",
-        "hint": "Ein Server im Netzwerk vergibt sie"
+        "label": "DHCP"
       },
       "none": {
         "label": "Keine Adresse",
         "hint": "Bridge-Mitglied, Uplink, Trunk"
       }
     },
+    "lease": {
+      "label": "Lease",
+      "dhcp": {
+        "label": "Dynamisch",
+        "hint": "Der Server wählt die Adresse, sie kann sich ändern"
+      },
+      "reserved": {
+        "label": "Reserviert",
+        "hint": "Der Server gibt diesem Gerät immer dieselbe Adresse"
+      }
+    },
+    "reservedNeedsIp": "Gib die Adresse ein, die der Server dafür reserviert",
     "conflict": "In diesem Netzwerk existiert bereits eine Schnittstelle mit dieser IP.",
     "context": "Eine Netzwerkschnittstelle",
     "editTitle": "Schnittstelle bearbeiten",
@@ -461,6 +474,7 @@
       "networkAria": "Netzwerk von Schnittstelle {{n}}",
       "noNetworks": "Noch keine Netzwerke",
       "addressingAria": "Adressierung von Schnittstelle {{n}}",
+      "leaseAria": "DHCP-Lease von Schnittstelle {{n}}",
       "ipAria": "IP von Schnittstelle {{n}}",
       "nextFree": "nächste freie: {{ip}}",
       "macPlaceholder": "MAC (optional)",
@@ -475,6 +489,7 @@
     "node": "Knoten",
     "unnamed": "unbenannt",
     "partlySaved": "{{host}} ist gespeichert, aber nicht alle Schnittstellen. Korrigiere die abgelehnte und speichere erneut.",
+    "reservedNeedsIp": "Schnittstelle {{n}}: eine DHCP-Reservierung braucht ein Netzwerk und eine Adresse.",
     "conflict": "Ein Host mit diesem Hostnamen existiert bereits.",
     "editTitle": "Host bearbeiten",
     "newTitle": "Neuer Host",
