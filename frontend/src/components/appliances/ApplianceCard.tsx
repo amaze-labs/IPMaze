@@ -7,7 +7,7 @@ import { FrontPanel } from "@/components/appliances/FrontPanel";
 import { ApplianceKindIcon, KindChip, SyncedChip } from "@/components/appliances/parts";
 import { Chip } from "@/components/common/Chip";
 import { card } from "@/components/common/Section";
-import { peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
+import { applianceIp, peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
 import { isIntrinsicUplink } from "@/lib/ports";
 
 /** One appliance: what it is, where it is managed, its front panel and what it
@@ -18,6 +18,9 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
   const used = portsInUse(a);
   const up = uplinkPort(a);
   const isAp = a.kind === "ap";
+  const ip = applianceIp(a);
+  // Its other addresses (#624), all of them on hover.
+  const more = a.addresses.filter((x) => x.ip !== ip);
   const hasPanel = !isAp || a.ports.some((p) => !isIntrinsicUplink(p, a.kind));
   return (
     <Link
@@ -35,8 +38,13 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
       <p className="-mt-1.5 truncate text-[12.5px] text-default-400">
         {a.model ?? "—"}
         {" · "}
-        {a.management_ip ? (
-          <span className="font-mono text-appliance-fg">{a.management_ip}</span>
+        {ip ? (
+          <>
+            <span className="font-mono text-appliance-fg">{ip}</span>
+            {more.length > 0 && (
+              <span title={more.map((x) => x.ip).join(", ")}> · {t("card.moreAddresses", { count: more.length })}</span>
+            )}
+          </>
         ) : a.managed === false ? (
           t("card.unmanaged")
         ) : (

@@ -72,7 +72,7 @@
     "reservedAddress": "adresse réservée",
     "usedByHost": "utilisée par {{host}} · {{iface}}",
     "usedByVip": "utilisée par la VIP {{name}}",
-    "managementOf": "IP d'administration de {{name}}",
+    "usedByAppliance": "utilisée par {{name}}",
     "reservation": "réservée : {{note}} — l'enregistrement l'utilise",
     "gatewayInterface": "la passerelle : seul un hôte ayant le rôle Routeur peut la prendre",
     "gateway": "la passerelle",

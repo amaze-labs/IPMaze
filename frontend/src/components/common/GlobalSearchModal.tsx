@@ -360,7 +360,10 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     }
     for (const a of appliancesQuery.data ?? []) {
       const kindLabel = APPLIANCE_LABEL[a.kind];
-      if (matches([a.name, a.model, a.management_ip, kindLabel])) {
+      const ips = [a.management_ip, ...a.addresses.map((x) => x.ip)].filter((ip): ip is string => !!ip);
+      if (matches([a.name, a.model, ...ips, kindLabel])) {
+        // Found by an address (#624): show that one, as for a host.
+        const shownIp = (q ? ips.find((ip) => ip.toLowerCase().includes(q)) : undefined) ?? ips[0];
         out.appliance.push({
           kind: "appliance",
           id: a.id,
@@ -369,7 +372,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           icon: APPLIANCE_ICON[a.kind],
           secondary: (
             <>
-              {kindLabel} · {a.management_ip ? <Mono>{a.management_ip}</Mono> : a.model ?? t("search.noManagementIp")}
+              {kindLabel} · {shownIp ? <Mono>{shownIp}</Mono> : a.model ?? t("search.noManagementIp")}
             </>
           ),
           to: `/appliances/${a.id}`,

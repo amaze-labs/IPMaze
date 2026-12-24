@@ -65,7 +65,7 @@ function ipHint(
   if (row && !mine) {
     if (row.kind === "host") return { tone: "error", text: i18n.t("networks:ipHint.usedByHost", { host: row.hostname, iface: row.interface }) };
     if (row.kind === "vip") return { tone: "error", text: i18n.t("networks:ipHint.usedByVip", { name: row.hostname }) };
-    if (row.kind === "appliance") return { tone: "error", text: i18n.t("networks:ipHint.managementOf", { name: row.hostname }) };
+    if (row.kind === "appliance") return { tone: "error", text: i18n.t("networks:ipHint.usedByAppliance", { name: row.hostname }) };
     if (row.kind === "member") return { tone: "error", text: i18n.t("networks:ipHint.usedByMember", { name: row.hostname }) };
     // A public address of the site on no machine (#610): whoever takes it gets it.
     if (isUnassignedPublic(row)) {
@@ -74,8 +74,8 @@ function ipHint(
     // An owner taking a reservation uses it up (#246): allowed, but said.
     if (row.kind === "reservation") return { tone: "warning", text: i18n.t("networks:ipHint.reservation", { note: row.label }) };
   }
-  // The gateway, owned by nobody else: a VIP (CARP/VRRP), the router's own
-  // management address or an interface of a router host (#590) can take it,
+  // The gateway, owned by nobody else: a VIP (CARP/VRRP), an appliance's
+  // address or an interface of a router host (#590) can take it,
   // any other interface can't.
   if (net.gateway && key(net.gateway) === k) {
     return role === "interface" && !routerHost

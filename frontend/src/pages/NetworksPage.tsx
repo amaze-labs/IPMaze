@@ -5,6 +5,7 @@ import { Spinner } from "@heroui/react";
 import { Network as NetworkIcon, RefreshCw, Trash2 } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
+import { listAppliances } from "@/api/endpoints/appliances";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import { deleteNetwork, listNetworkAddresses, listNetworkUsage, listNetworks } from "@/api/endpoints/networks";
 import { deleteOverlay, listOverlayRoutes, listOverlays } from "@/api/endpoints/overlays";
@@ -21,6 +22,7 @@ import { invalidateMeshes } from "@/components/sites/MeshJoinModal";
 import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { ApplianceAddressesGoNote } from "@/components/common/ApplianceAddressesGoNote";
 import { LinesGoNote } from "@/components/common/LinesGoNote";
 import { EmptyState } from "@/components/common/EmptyState";
 import { SplitListShell } from "@/components/common/SplitList";
@@ -213,6 +215,9 @@ export function NetworksPage() {
     .flatMap((h) => h.interfaces)
     .flatMap((i) => (i.network?.id === selected?.id && !i.represents_bond_id && i.uplink ? [i.uplink] : []));
 
+  // The addresses of appliances on it (#624) go too.
+  const applianceRowsQ = useQuery({ queryKey: ["appliances"], queryFn: listAppliances, enabled: deleteOpen, staleTime: 0 });
+
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteNetwork(id),
     onSuccess: (_data, id) => {
@@ -224,6 +229,7 @@ export function NetworksPage() {
       queryClient.invalidateQueries({ queryKey: ["interfaces"] });
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
       queryClient.invalidateQueries({ queryKey: ["vips"] });
+      queryClient.invalidateQueries({ queryKey: ["appliances"] });
       // Each Wi-Fi lists its networks (#576).
       queryClient.invalidateQueries({ queryKey: ["wifis"] });
       queryClient.invalidateQueries({ queryKey: ["topology"] });
@@ -459,6 +465,11 @@ export function NetworksPage() {
               components={{ strong: <span className="text-foreground font-medium" /> }}
             />
             <LinesGoNote lines={linesGoing} unknown={hostRowsQ.isError} />
+            <ApplianceAddressesGoNote
+              appliances={applianceRowsQ.data ?? []}
+              networkIds={new Set(selected ? [selected.id] : [])}
+              unknown={applianceRowsQ.isError}
+            />
           </>
         }
         confirmLabel={t("page.delete.confirm")}

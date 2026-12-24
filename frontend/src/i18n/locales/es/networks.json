@@ -72,7 +72,7 @@
     "reservedAddress": "dirección reservada",
     "usedByHost": "usada por {{host}} · {{iface}}",
     "usedByVip": "usada por la VIP {{name}}",
-    "managementOf": "IP de gestión de {{name}}",
+    "usedByAppliance": "usada por {{name}}",
     "reservation": "reservada: {{note}} — guardar la usa",
     "gatewayInterface": "la puerta de enlace: solo puede tenerla un host con el rol Router",
     "gateway": "la puerta de enlace",

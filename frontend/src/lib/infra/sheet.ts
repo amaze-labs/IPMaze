@@ -1,6 +1,7 @@
 import type { HostOverview, Network, NetworkAddress, Wifi } from "@/api/schemas";
 import { extraPublicAddresses, isUnassignedPublic, publicAddressesText } from "@/lib/publicAddresses";
 import i18n, { locale } from "@/i18n";
+import { applianceIp } from "@/lib/appliances";
 import { currentNodeId } from "@/lib/hostTree";
 import { ROLE_META } from "@/lib/hostRoles";
 import { wifiConnection } from "@/lib/interfaces";
@@ -89,7 +90,7 @@ export interface WayOut {
   internet: { address: string; line: string } | null;
   /** Its recorded Internet lines (#361), primary first: each its own box. */
   uplinks: { title: string; address: string | null; line: string }[];
-  /** Routers by management IP, a router host (#598) by the gateway it holds
+  /** Routers by the address they are reached at, a router host (#598) by the gateway it holds
    *  (a pair: its VIP, twice); without one, the gateways, said as such. */
   routers: { address: string; name: string }[];
   gateways: string[];
@@ -236,7 +237,10 @@ function wayOut(s: SiteModel, m: InfraModel, nets: SheetNetwork[], wifis: Map<st
       .sort(byUplinkRole)
       .map((u) => ({ title: uplinkCloud(u).title, address: publicAddressesText(u.public_addresses), line: [u.carrier, uplinkSpeed(u)].filter(Boolean).join(" · ") })),
     routers: [
-      ...s.appliances.filter((a) => a.kind === "router" && a.management_ip).map((a) => ({ address: a.management_ip!, name: a.name })),
+      ...s.appliances.flatMap((a) => {
+        const address = a.kind === "router" ? applianceIp(a) : null;
+        return address ? [{ address, name: a.name }] : [];
+      }),
       ...routerHosts.flatMap((h) => {
         const address = reach(h);
         return address ? [{ address, name: h.hostname }] : [];

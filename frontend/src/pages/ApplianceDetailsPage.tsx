@@ -44,9 +44,10 @@ import { PoeChip } from "@/components/common/Poe";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { detailTitle, section, Section } from "@/components/common/Section";
 import { Timestamps } from "@/components/common/Timestamps";
+import { ApplianceAddressesSection } from "@/components/appliances/ApplianceAddressesSection";
 import { PublicAddressesSection } from "@/components/common/PublicAddressesSection";
 import { Button } from "@/components/ui/Button";
-import { numberRanges, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort } from "@/lib/appliances";
+import { applianceIp, numberRanges, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort } from "@/lib/appliances";
 import { poeLine, poeName, poeShort } from "@/lib/poe";
 import { portName, portTag, printedNumber } from "@/lib/ports";
 import { byUplinkRole, uplinkKind } from "@/lib/uplinks";
@@ -304,6 +305,8 @@ export function ApplianceDetailsPage() {
   };
   const plain = appliancesQ.data?.find((x) => x.id === a.id) ?? null;
 
+  const ip = applianceIp(a);
+  const ipNetwork = a.management_ip ? a.management_network : a.addresses[0]?.network ?? a.management_network;
   const answerParts = {
     values: {
       peer: up?.peer ? peerLabel(up.peer) : "",
@@ -390,16 +393,16 @@ export function ApplianceDetailsPage() {
         {powers.length > 0 && <Count n={powers.length} label={t("detail.count.overPoe")} />}
         <div>
           {/* Unmanaged (#529): no address, so no "—" standing for a missing one. */}
-          {(a.management_ip || a.managed !== false) && (
-            <b className="mr-1.5 font-mono text-xl font-semibold text-appliance-fg">{a.management_ip ?? "—"}</b>
+          {(ip || a.managed !== false) && (
+            <b className="mr-1.5 font-mono text-xl font-semibold text-appliance-fg">{ip ?? "—"}</b>
           )}
           <span className="text-[13px] text-default-400">
-            {a.management_network?.subnet ?? (a.management_ip ? "" : t(a.managed === false ? "card.unmanaged" : "card.noManagementIp"))}
+            {ipNetwork?.subnet ?? (ip ? "" : t(a.managed === false ? "card.unmanaged" : "card.noManagementIp"))}
           </span>
           {/* Only when recorded (#195): no MAC, no placeholder. */}
           {a.management_mac && (
             <span className="text-[13px] text-default-400">
-              {(a.management_network || !a.management_ip) && " · "}
+              {(ipNetwork || !ip) && " · "}
               <span className="font-mono">{a.management_mac}</span>
             </span>
           )}
@@ -543,6 +546,8 @@ export function ApplianceDetailsPage() {
         </Section>
       </div>
 
+      <ApplianceAddressesSection a={a} onSelectPort={open} />
+
       <PublicAddressesSection uplinks={uplinks} rows={a.public_addresses} siteId={a.site_id} onSelectPort={open} />
 
       <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
@@ -675,7 +680,7 @@ export function ApplianceDetailsPage() {
             ? {
                 name: a.name,
                 path: `/appliances/${a.id}`,
-                address: a.management_ip,
+                address: ip,
                 site: site?.name ?? null,
                 extra: [a.model, a.description].filter(Boolean).join(" · ") || null,
                 kind: KIND_LABEL[a.kind],

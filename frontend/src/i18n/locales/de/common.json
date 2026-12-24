@@ -178,5 +178,10 @@
   "publicAddressNotRecorded": "{{address}} wurde nicht erfasst: {{reason}}",
   "publicWord": "öffentlich",
   "morePublicAddresses_one": "+{{count}} weitere",
-  "morePublicAddresses_other": "+{{count}} weitere"
+  "morePublicAddresses_other": "+{{count}} weitere",
+  "applianceAddresses": {
+    "go_one": "{{count}} Adresse von {{names}} geht mit.",
+    "go_other": "{{count}} Adressen von {{names}} gehen mit.",
+    "goUnknown": "Die Adressen von Netzwerkgeräten darin konnten nicht gelesen werden: Falls es welche gibt, werden sie mit entfernt."
+  }
 }

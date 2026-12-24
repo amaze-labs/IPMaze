@@ -278,6 +278,7 @@
     "noAppliances": "Aucun équipement sur ce site.",
     "mgmt": " · admin <ip>{{ip}}</ip>",
     "mgmtOn": " · admin <ip>{{ip}}</ip> sur <net>{{subnet}}</net>",
+    "ipOn": " · <ip>{{ip}}</ip> sur <net>{{subnet}}</net>",
     "noMgmt": " · pas d'IP d'administration"
   },
   "networks": {

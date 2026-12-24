@@ -192,5 +192,11 @@
   "publicWord": "público",
   "morePublicAddresses_one": "+{{count}} outro",
   "morePublicAddresses_many": "+{{count}} outros",
-  "morePublicAddresses_other": "+{{count}} outros"
+  "morePublicAddresses_other": "+{{count}} outros",
+  "applianceAddresses": {
+    "go_one": "{{count}} endereço de {{names}} vai junto.",
+    "go_many": "{{count}} endereços de {{names}} vão junto.",
+    "go_other": "{{count}} endereços de {{names}} vão junto.",
+    "goUnknown": "Não foi possível ler os endereços dos equipamentos: se houver algum, também é removido."
+  }
 }

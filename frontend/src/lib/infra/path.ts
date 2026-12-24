@@ -13,7 +13,8 @@ import { uplinkCloud, uplinkSpeed, wanClouds } from "@/lib/uplinks";
  * The path of ONE host to the Internet: the host (inside the node it runs on
  * when it is a VM), its cables, then — along the recorded appliance links —
  * the shortest way from each appliance it is cabled to up to a router, and
- * the router's WAN. Every hop is a real record; when one is missing the path
+ * the router's WAN: the one that holds the network's gateway (#624) when the
+ * cables reach it, else the nearest. Every hop is a real record; when one is missing the path
  * stops there and says so. Of the start's cables, the path is the ones that
  * carry the address (#238); the others are drawn, grey, off the path.
  *
@@ -282,7 +283,8 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
     applianceOut(at(stage, goal), goal);
   };
 
-  const holders = !isRouter && net ? routerOf(m, net)?.hosts ?? [] : [];
+  const routed = !isRouter && net ? routerOf(m, net) : null;
+  const holders = routed?.hosts ?? [];
   let chains: ApplianceOverview[][] = [];
   let router: ApplianceOverview | null = null;
   if (isRouter) {
@@ -299,14 +301,17 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
   } else if (holders.length) {
     chains = toHosts(0, 0, { key: "host", at: me, firsts, leave }, net!, holders, [h.id]);
   } else {
-    // the nearest router the cables lead to; none reachable: the path ends
-    // at the appliance it is cabled to
-    chains = firsts.map((a) => route(a, (x) => x.kind === "router") ?? [a]);
+    // the router that holds the gateway, else the nearest one the cables lead
+    // to; none reachable: the path ends at the appliance it is cabled to
+    const owner = routed?.appliance;
+    const nearest = (a: ApplianceOverview) => route(a, (x) => x.kind === "router");
+    chains = firsts.map((a) => (owner?.kind === "router" ? route(a, (x) => x.id === owner.id) : null) ?? nearest(a) ?? [a]);
     walk(0, 0, chains);
     leave();
     const col = (a: ApplianceOverview) => nodes.find((n) => n.key === at(0, a))?.col ?? 0;
     router = chains.map((ch) => ch[ch.length - 1]).filter((a) => a.kind === "router").sort((p, q) => col(q) - col(p))[0] ?? null;
-    for (const n of nodes) if (n.kind === "router") n.gw = net?.gateway ? { ip: net.gateway, vlan } : null;
+    // under the one that holds it, never under another
+    for (const n of nodes) if (n.kind === "router") n.gw = net?.gateway && (!owner || n.a?.id === owner.id) ? { ip: net.gateway, vlan } : null;
     if (router) applianceOut(at(0, router), router);
   }
   // an appliance reached only by an off-path cable keeps its box, no chain

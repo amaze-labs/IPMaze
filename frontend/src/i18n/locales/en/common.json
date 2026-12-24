@@ -178,5 +178,10 @@
   "publicAddressNotRecorded": "{{address}} was not recorded: {{reason}}",
   "publicWord": "public",
   "morePublicAddresses_one": "+{{count}} more",
-  "morePublicAddresses_other": "+{{count}} more"
+  "morePublicAddresses_other": "+{{count}} more",
+  "applianceAddresses": {
+    "go_one": "{{count}} address of {{names}} goes with it.",
+    "go_other": "{{count}} addresses of {{names}} go with it.",
+    "goUnknown": "The addresses of appliances on it couldn't be read: any there is goes with it."
+  }
 }

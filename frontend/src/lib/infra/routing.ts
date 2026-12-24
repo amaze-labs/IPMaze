@@ -9,15 +9,16 @@ import { hostUplinks } from "@/lib/uplinks";
  * (a firewall that runs as a VM). Which one routes a network is NOT stored,
  * so it is read off the gateway address, never guessed; first match wins:
  *
- * 1. the appliance router whose management IP is the gateway;
+ * 1. the appliance with an address of its own on the gateway (#624) — a
+ *    switch that routes too —, else the router whose management IP it is;
  * 2. the router host with an interface on the gateway address;
  * 3. the VIP on the gateway: the router hosts of its cluster. Several are a
  *    pair, and nothing says which one is active;
  * 4. the site's only router appliance, or its only router host when it has no
- *    router appliance — an appliance owns ONE address, so it reaches the
- *    site's other networks through here, and a router host added next to it
- *    must not take them away. Never a transit network, one a router host's
- *    Internet line stands on: its gateway is the carrier's;
+ *    router appliance — a router appliance with only its management address
+ *    recorded reaches the site's other networks through here, and a router
+ *    host added next to it must not take them away. Never a transit network,
+ *    one a router host's Internet line stands on: its gateway is the carrier's;
  * 5. nobody recorded.
  */
 export interface NetRouter {
@@ -60,7 +61,9 @@ export function routerOf(m: InfraModel, n: Network): NetRouter | null {
   const s = m.sites.find((x) => x.site.id === n.site_id);
   if (!s) return null;
   const routers = s.appliances.filter((a) => a.kind === "router");
-  const byAddress = n.gateway ? routers.find((a) => a.management_ip === n.gateway) : undefined;
+  const byAddress = n.gateway
+    ? s.appliances.find((a) => a.addresses.some((x) => x.network.id === n.id && x.ip === n.gateway)) ?? routers.find((a) => a.management_ip === n.gateway)
+    : undefined;
   if (byAddress) return { appliance: byAddress, hosts: [] };
   const holders = gatewayHosts(m, n);
   if (holders.length) return { appliance: null, hosts: holders };

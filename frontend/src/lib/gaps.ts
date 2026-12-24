@@ -8,6 +8,7 @@
  */
 import type { ApplianceOverview, HostOverview, Wifi, WifiOverview } from "@/api/schemas";
 import i18n, { locale } from "@/i18n";
+import { applianceIp } from "@/lib/appliances";
 
 export interface GapItem {
   /** Unique within its check (a React key). */
@@ -172,8 +173,9 @@ export function computeGaps(
       kind: "appliance",
       count: (count) => i18n.t("common:counts.appliances", { count }),
       items: appliances
-        // An unmanaged appliance (#529) has no address to record.
-        .filter((a) => !a.management_ip && a.managed !== false)
+        // An unmanaged appliance (#529) has no address to record; one with an
+        // address in a network it routes (#624) is found by that.
+        .filter((a) => !applianceIp(a) && a.managed !== false)
         .map((a) => ({ key: a.id, name: a.name, href: `/appliances/${a.id}`, detail: i18n.t("gaps:detail.noManagementIp") }))
         .sort(byName),
     },

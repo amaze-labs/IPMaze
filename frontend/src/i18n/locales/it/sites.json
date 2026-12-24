@@ -278,6 +278,7 @@
     "noAppliances": "Nessun apparato in questo sito.",
     "mgmt": " · gestione <ip>{{ip}}</ip>",
     "mgmtOn": " · gestione <ip>{{ip}}</ip> su <net>{{subnet}}</net>",
+    "ipOn": " · <ip>{{ip}}</ip> su <net>{{subnet}}</net>",
     "noMgmt": " · nessun IP di gestione"
   },
   "networks": {

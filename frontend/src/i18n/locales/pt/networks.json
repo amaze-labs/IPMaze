@@ -72,7 +72,7 @@
     "reservedAddress": "endereço reservado",
     "usedByHost": "usado por {{host}} · {{iface}}",
     "usedByVip": "usado pelo VIP {{name}}",
-    "managementOf": "IP de gerenciamento de {{name}}",
+    "usedByAppliance": "usado por {{name}}",
     "reservation": "reservado: {{note}} — salvar o usa",
     "gatewayInterface": "o gateway: só um host com a função Roteador pode usá-lo",
     "gateway": "o gateway",

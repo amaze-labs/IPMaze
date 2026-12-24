@@ -72,7 +72,7 @@
     "reservedAddress": "reserved address",
     "usedByHost": "used by {{host}} · {{iface}}",
     "usedByVip": "used by VIP {{name}}",
-    "managementOf": "management IP of {{name}}",
+    "usedByAppliance": "used by {{name}}",
     "reservation": "reserved: {{note}} — saving uses it",
     "gatewayInterface": "the gateway — only a host with the role Router can take it",
     "gateway": "the gateway",

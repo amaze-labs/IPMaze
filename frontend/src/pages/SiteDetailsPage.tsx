@@ -13,6 +13,7 @@ import { listAppliances } from "@/api/endpoints/appliances";
 import { listOverlays } from "@/api/endpoints/overlays";
 import { useTenant } from "@/auth/TenantContext";
 import { BackLink } from "@/components/common/BackLink";
+import { ApplianceAddressesGoNote } from "@/components/common/ApplianceAddressesGoNote";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
@@ -109,6 +110,7 @@ export function SiteDetailsPage() {
       // and its public addresses.
       invalidatePublicAddresses(queryClient);
       queryClient.invalidateQueries({ queryKey: ["wifis"] });
+      queryClient.invalidateQueries({ queryKey: ["appliances"] });
       queryClient.invalidateQueries({ queryKey: ["topology"] });
       navigate("/sites");
     },
@@ -252,7 +254,17 @@ export function SiteDetailsPage() {
         onClose={() => setConfirmDeleteOpen(false)}
         onConfirm={() => deleteMutation.mutate()}
         title={t("detail.delete.title", { name: site.name })}
-        description={deleteText}
+        description={
+          <>
+            {deleteText}
+            {/* Its own appliances go whole: only another site's lose one (#624). */}
+            <ApplianceAddressesGoNote
+              appliances={(appliancesQuery.data ?? []).filter((a) => a.site_id !== site.id)}
+              networkIds={new Set(networks.filter((n) => n.site_id === site.id).map((n) => n.id))}
+              unknown={appliancesQuery.isError}
+            />
+          </>
+        }
         confirmLabel={t("detail.delete.confirm")}
         cancelLabel={t("common:actions.cancel")}
         variant="danger"

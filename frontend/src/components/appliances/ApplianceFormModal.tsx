@@ -20,8 +20,14 @@ import {
   Wifi,
 } from "@/api/schemas";
 import { createAppliance, updateAppliance } from "@/api/endpoints/appliances";
-import { IpHint } from "@/components/networks/IpHint";
-import { isMeshNetwork, networkDetail, networkLabel, networkPlace, networkSearchText } from "@/lib/networks";
+import {
+  ApplianceAddressesField,
+  addressesOf,
+  canRecordGateway,
+  isBlankAddress,
+  newAddress,
+} from "@/components/appliances/ApplianceAddressesField";
+import { isMeshNetwork } from "@/lib/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -80,9 +86,17 @@ const FormSchema = z
     model: z.string().max(120, { error: () => i18n.t("appliances:portForm.max120") }),
     description: z.string().max(500, { error: () => i18n.t("appliances:form.max500") }),
     site_id: z.string().min(1, { error: () => i18n.t("appliances:form.siteRequired") }),
-    management_ip: z.string().max(45, { error: () => i18n.t("appliances:form.max45") }),
     management_mac: z.string(),
-    management_network_id: z.string(),
+    addresses: z.array(
+      z.object({
+        key: z.string(),
+        network_id: z.string(),
+        ip: z.string().max(45, { error: () => i18n.t("appliances:form.max45") }),
+        port_id: z.string(),
+        management: z.boolean(),
+        record_as_gateway: z.boolean(),
+      }),
+    ),
     managed: z.boolean(),
     poe_needed: z.enum(["none", "af", "at", "bt3", "bt4", "passive", "unknown"]),
     wifi_ids: z.array(z.string()),
@@ -90,9 +104,28 @@ const FormSchema = z
   .refine((v) => v.management_mac === "" || macRegex.test(v.management_mac), {
     error: () => i18n.t("appliances:form.macInvalid"),
     path: ["management_mac"],
+  })
+  .superRefine((v, ctx) => {
+    // Unmanaged (#529): the rows are hidden and none is saved.
+    if (!v.managed) return;
+    const seen = new Set<string>();
+    v.addresses.forEach((a, i) => {
+      const ip = a.ip.trim().toLowerCase();
+      const issue = (field: "network_id" | "ip", message: string) => ctx.addIssue({ code: "custom", path: ["addresses", i, field], message });
+      if (!a.management && !isBlankAddress(a)) {
+        if (!a.network_id) issue("network_id", i18n.t("appliances:form.addresses.networkRequired"));
+        if (!ip) issue("ip", i18n.t("appliances:form.addresses.ipRequired"));
+      }
+      if (!a.network_id || !ip) return;
+      const pair = `${a.network_id} ${ip}`;
+      if (seen.has(pair)) issue("ip", i18n.t("appliances:form.addresses.twice"));
+      seen.add(pair);
+    });
   });
 
 type FormValues = z.infer<typeof FormSchema>;
+
+const NO_PORTS: NetworkAppliance["ports"] = [];
 
 const emptyForm = (): FormValues => ({
   kind: "switch",
@@ -100,9 +133,8 @@ const emptyForm = (): FormValues => ({
   model: "",
   description: "",
   site_id: "",
-  management_ip: "",
   management_mac: "",
-  management_network_id: "",
+  addresses: [newAddress({ management: true })],
   managed: true,
   poe_needed: "none",
   wifi_ids: [],
@@ -114,9 +146,8 @@ const fromAppliance = (a: NetworkAppliance): FormValues => ({
   model: a.model ?? "",
   description: a.description ?? "",
   site_id: a.site_id,
-  management_ip: a.management_ip ?? "",
   management_mac: a.management_mac ?? "",
-  management_network_id: a.management_network_id ?? "",
+  addresses: addressesOf(a),
   managed: a.managed ?? true,
   poe_needed: a.poe_needed ?? "none",
   wifi_ids: a.wifi_ids ?? [],
@@ -144,6 +175,7 @@ export function ApplianceFormModal({
     reset,
     watch,
     setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(FormSchema),
@@ -152,38 +184,27 @@ export function ApplianceFormModal({
 
   const watchedKind = watch("kind");
   const watchedSiteId = watch("site_id");
-  const watchedMgmtNet = watch("management_network_id");
   const watchedManaged = watch("managed");
-  const watchedMgmtIp = watch("management_ip") ?? "";
 
-  // Scope the management-network picker to the appliance's site (escape hatch:
+  // Scope the addresses' network pickers to the appliance's site (escape hatch:
   // the "Show all sites" toggle). Wi-Fi is cross-site, so it's never scoped.
   const [showAllSites, setShowAllSites] = useState(false);
   const siteGuard = useSiteScopeGuard();
   const networkById = new Map(networks.map((n) => [n.id, n]));
   const siteNameById = new Map(sites.map((s) => [s.id, s.name]));
   const scopeSiteId = showAllSites ? "" : watchedSiteId;
-  // A mesh VPN's range (#343) never carries a management IP (the API says
-  // 422): it is not offered.
+  // A mesh VPN's range (#343) never carries an appliance's address (the API
+  // says 422): it is not offered.
   const siteNetworks = networks.filter((n) => !isMeshNetwork(n));
-  const scopedNetworks = (() => {
-    if (!scopeSiteId) return siteNetworks;
-    const subset = siteNetworks.filter((n) => n.site_id === scopeSiteId);
-    // Keep an already-selected cross-site network visible so it isn't silently
-    // hidden from its own picker once the toggle goes back off.
-    if (watchedMgmtNet && !subset.some((n) => n.id === watchedMgmtNet)) {
-      const sel = networkById.get(watchedMgmtNet);
-      if (sel) return [...subset, sel];
-    }
-    return subset;
-  })();
 
   // Intercept a site change: if the chosen management network belongs to the
-  // old site, defer behind a confirmation that clears it.
+  // old site, defer behind a confirmation that clears it. The other addresses
+  // stay (#624): a router keeps what it routes, as the API does on a move.
   const handleSiteChange = (newSiteId: string) => {
     const lost: string[] = [];
-    if (newSiteId && watchedMgmtNet) {
-      const net = networkById.get(watchedMgmtNet);
+    const management = getValues("addresses").find((a) => a.management);
+    if (newSiteId && management?.network_id) {
+      const net = networkById.get(management.network_id);
       if (net && net.site_id !== newSiteId) {
         lost.push(t("form.lostMgmtNetwork", { subnet: net.subnet }));
       }
@@ -193,7 +214,9 @@ export function ApplianceFormModal({
       lostItems: lost,
       apply: () => {
         setValue("site_id", newSiteId, { shouldValidate: true });
-        if (lost.length) setValue("management_network_id", "");
+        if (lost.length) {
+          setValue("addresses", getValues("addresses").map((a) => (a.management ? { ...a, network_id: "", record_as_gateway: false } : a)));
+        }
       },
     });
   };
@@ -215,9 +238,24 @@ export function ApplianceFormModal({
       // Unmanaged (#529): no management address at all, whatever the
       // hidden fields still hold — switching back finds them again.
       const managed = values.managed;
-      const mgmtIp = managed ? values.management_ip.trim() || null : null;
       const mgmtMac = managed ? values.management_mac.trim() || null : null;
-      const mgmtNet = managed ? values.management_network_id || null : null;
+      const rows = managed ? values.addresses.filter((a) => !isBlankAddress(a)) : [];
+      const asGateway = (a: (typeof rows)[number]) => a.record_as_gateway && canRecordGateway(a, networkById.get(a.network_id));
+      const mgmt = rows.find((a) => a.management);
+      const addressBody = {
+        management_ip: mgmt?.ip.trim() || null,
+        management_mac: mgmtMac,
+        management_network_id: mgmt?.network_id || null,
+        ...(mgmt && asGateway(mgmt) ? { management_record_as_gateway: true } : {}),
+        addresses: rows
+          .filter((a) => !a.management)
+          .map((a) => ({
+            network_id: a.network_id,
+            ip: a.ip.trim(),
+            port_id: a.port_id || null,
+            ...(asGateway(a) ? { record_as_gateway: true } : {}),
+          })),
+      };
       // An access point's only (#583).
       const poeNeeded = values.kind === "ap" && values.poe_needed !== "none" ? values.poe_needed : null;
 
@@ -227,9 +265,7 @@ export function ApplianceFormModal({
           model: values.model.trim() || null,
           description: values.description.trim() || null,
           site_id: values.site_id,
-          management_ip: mgmtIp,
-          management_mac: mgmtMac,
-          management_network_id: mgmtNet,
+          ...addressBody,
           managed,
           poe_needed: poeNeeded,
           // Replace semantics — only meaningful for APs.
@@ -245,9 +281,7 @@ export function ApplianceFormModal({
         model: values.model.trim() || null,
         description: values.description.trim() || null,
         site_id: values.site_id,
-        management_ip: mgmtIp,
-        management_mac: mgmtMac,
-        management_network_id: mgmtNet,
+        ...addressBody,
         managed,
         poe_needed: poeNeeded,
         wifi_ids: values.kind === "ap" ? values.wifi_ids : [],
@@ -432,7 +466,10 @@ export function ApplianceFormModal({
                   </div>
                 </ModalSection>
 
-                <ModalSection title={t("form.management")}>
+                <ModalSection
+                  title={t("form.addresses.title")}
+                  right={watchedManaged && <ShowAllSitesToggle isSelected={showAllSites} onValueChange={setShowAllSites} />}
+                >
                   <Controller
                     control={control}
                     name="managed"
@@ -448,44 +485,27 @@ export function ApplianceFormModal({
                     )}
                   />
                   <div hidden={!watchedManaged} className="flex flex-col gap-4">
-                  {/* Management IP + MAC */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label htmlFor="appliance-ip" className={fieldLabel}>
-                        IP{" "}
-                        <span className={fieldLabelSuffix}>
-                          {t("portForm.optional")}
-                        </span>
-                      </label>
-                      <Controller
-                        control={control}
-                        name="management_ip"
-                        render={({ field }) => (
-                          <TextInput
-                            {...field}
-                            id="appliance-ip"
-                            aria-label={t("form.managementIp")}
-                            isInvalid={!!errors.management_ip}
-                            errorMessage={errors.management_ip?.message}
-                            inputClassName="font-mono"
-                            autoCapitalize="off"
-                            autoCorrect="off"
-                            spellCheck="false"
-                          />
-                        )}
-                      />
-                      {!errors.management_ip && (
-                        <IpHint
-                          ip={watchedMgmtIp}
-                          network={networkById.get(watchedMgmtNet ?? "")}
-                          role="appliance"
-                          self={{ applianceId: appliance?.id }}
+                    <Controller
+                      control={control}
+                      name="addresses"
+                      render={({ field }) => (
+                        <ApplianceAddressesField
+                          value={field.value}
+                          onChange={field.onChange}
+                          errors={errors.addresses as Parameters<typeof ApplianceAddressesField>[0]["errors"]}
+                          networks={siteNetworks}
+                          siteId={scopeSiteId}
+                          showSite={showAllSites}
+                          siteNameById={siteNameById}
+                          kind={watchedKind}
+                          ports={appliance?.ports ?? NO_PORTS}
+                          applianceId={appliance?.id}
                         />
                       )}
-                    </div>
+                    />
                     <div>
                       <label htmlFor="appliance-mac" className={fieldLabel}>
-                        {t("common:fields.mac")}{" "}
+                        {t("form.managementMac")}{" "}
                         <span className={fieldLabelSuffix}>
                           {t("portForm.optional")}
                         </span>
@@ -508,59 +528,6 @@ export function ApplianceFormModal({
                         )}
                       />
                     </div>
-                  </div>
-
-                  {/* Management network */}
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <label
-                        htmlFor="appliance-network"
-                        className={`${fieldLabel} mb-0`}
-                      >
-                        {t("common:fields.network")}{" "}
-                        <span className={fieldLabelSuffix}>
-                          {t("portForm.optional")}
-                        </span>
-                      </label>
-                      <ShowAllSitesToggle
-                        isSelected={showAllSites}
-                        onValueChange={setShowAllSites}
-                      />
-                    </div>
-                    <Controller
-                      control={control}
-                      name="management_network_id"
-                      render={({ field }) => (
-                        <EntityAutocomplete<Network>
-                          id="appliance-network"
-                          ariaLabel={t("form.managementNetwork")}
-                          items={scopedNetworks}
-                          value={field.value}
-                          onChange={(id) => field.onChange(id ?? "")}
-                          getKey={(n) => n.id}
-                          searchText={(n) =>
-                            networkSearchText(n, networkPlace(n, siteNameById))
-                          }
-                          getLabel={networkLabel}
-                          inputClassName="font-mono"
-                          sortBy={(a, b) =>
-                            a.subnet.localeCompare(b.subnet, undefined, {
-                              sensitivity: "base",
-                            })
-                          }
-                          getTitle={(n) => (
-                            <span className="font-mono">{n.subnet}</span>
-                          )}
-                          getDescription={(n) =>
-                            // The site only once the picker spans sites.
-                            networkDetail(n, showAllSites ? networkPlace(n, siteNameById) : undefined)
-                          }
-                          placeholder={t("form.noManagementNetwork")}
-                          emptyPlaceholder={t("form.noNetworks")}
-                        />
-                      )}
-                    />
-                  </div>
                   </div>
                 </ModalSection>
 

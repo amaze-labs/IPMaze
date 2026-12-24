@@ -1321,6 +1321,24 @@ export const ApplianceOverviewSchema = z.object({
   management_network: z
     .object({ id: z.string().uuid(), subnet: z.string(), vlan: z.number().int().nullable(), description: z.string().nullable() })
     .nullable(),
+  // The management address is its network's recorded gateway (#624).
+  management_gateway: z.boolean().default(false),
+  // Its addresses besides the management one (#624), one network each or more.
+  addresses: z
+    .array(
+      z.object({
+        network: z.object({
+          id: z.string().uuid(),
+          subnet: z.string(),
+          vlan: z.number().int().nullable(),
+          description: z.string().nullable(),
+        }),
+        ip: z.string(),
+        port_id: z.string().uuid().nullable(),
+        gateway: z.boolean(),
+      }),
+    )
+    .default([]),
   // False = unmanaged (#529): no management address expected. `catch`: older backend.
   managed: z.boolean().catch(true),
   // What an access point needs over its uplink (#583).
@@ -1395,6 +1413,10 @@ export const NetworkApplianceSchema = z.object({
   management_ip: z.string().nullable().optional(),
   management_mac: z.string().nullable().optional(),
   management_network_id: z.string().uuid().nullable().optional(),
+  // Its addresses besides the management one (#624).
+  addresses: z
+    .array(z.object({ network_id: z.string().uuid(), ip: z.string(), port_id: z.string().uuid().nullable() }))
+    .default([]),
   managed: z.boolean().catch(true),
   poe_needed: PoeNeedSchema.nullable().optional(),
   site_id: z.string().uuid(),
@@ -1419,6 +1441,15 @@ const AppliancePortDefaultsSchema = z.object({
   poe_standard: z.enum(POE_STANDARDS).optional().nullable(),
 });
 
+// An address besides the management one (#624). `record_as_gateway` writes it
+// as its network's gateway in the same save, only when that has none.
+const ApplianceAddressWriteSchema = z.object({
+  network_id: z.string().uuid(),
+  ip: z.string().max(45),
+  port_id: z.string().uuid().optional().nullable(),
+  record_as_gateway: z.boolean().optional(),
+});
+
 export const ApplianceCreateSchema = z.object({
   kind: z.enum(APPLIANCE_KINDS),
   name: z.string().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
@@ -1432,6 +1463,9 @@ export const ApplianceCreateSchema = z.object({
     .optional()
     .nullable(),
   management_network_id: z.string().uuid().optional().nullable(),
+  management_record_as_gateway: z.boolean().optional(),
+  // Replaces the whole set; omitted keeps it.
+  addresses: z.array(ApplianceAddressWriteSchema).optional(),
   managed: z.boolean().optional(),
   poe_needed: PoeNeedSchema.optional().nullable(),
   site_id: z.string().uuid({ error: () => i18n.t("validation:siteRequired") }),
@@ -1451,6 +1485,9 @@ export const ApplianceUpdateSchema = z.object({
     .optional()
     .nullable(),
   management_network_id: z.string().uuid().optional().nullable(),
+  management_record_as_gateway: z.boolean().optional(),
+  // Replaces the whole set; omitted keeps it.
+  addresses: z.array(ApplianceAddressWriteSchema).optional(),
   managed: z.boolean().optional(),
   poe_needed: PoeNeedSchema.optional().nullable(),
   wifi_ids: z.array(z.string().uuid()).optional(),
