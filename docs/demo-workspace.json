@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-24T11:37:46.568015Z",
+  "exported_at": "2026-12-24T14:08:40.170015Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -5133,7 +5133,9 @@
       "ip": "10.10.10.20",
       "mac": null,
       "network_ref": "n_0",
-      "cluster_ref": "c_1"
+      "cluster_ref": "c_1",
+      "external_source": null,
+      "external_id": null
     },
     {
       "_ref": "v_1",
@@ -5142,7 +5144,9 @@
       "ip": "10.10.10.25",
       "mac": null,
       "network_ref": "n_0",
-      "cluster_ref": "c_1"
+      "cluster_ref": "c_1",
+      "external_source": "k8s-lb",
+      "external_id": "ingress/ingress-nginx"
     },
     {
       "_ref": "v_2",
@@ -5151,7 +5155,9 @@
       "ip": "10.30.0.10",
       "mac": null,
       "network_ref": "n_6",
-      "cluster_ref": "c_2"
+      "cluster_ref": "c_2",
+      "external_source": null,
+      "external_id": null
     },
     {
       "_ref": "v_3",
@@ -5160,7 +5166,9 @@
       "ip": "10.20.0.53",
       "mac": "00:00:5E:00:01:35",
       "network_ref": "n_4",
-      "cluster_ref": null
+      "cluster_ref": null,
+      "external_source": null,
+      "external_id": null
     },
     {
       "_ref": "v_4",
@@ -5169,7 +5177,9 @@
       "ip": "10.30.40.1",
       "mac": "00:00:5E:00:01:28",
       "network_ref": "n_12",
-      "cluster_ref": null
+      "cluster_ref": null,
+      "external_source": null,
+      "external_id": null
     }
   ],
   "ip_reservations": [

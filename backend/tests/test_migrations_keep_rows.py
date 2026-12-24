@@ -829,3 +829,28 @@ def test_a_router_host_keeps_everything_but_its_role(tmp_path):
     with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
         con.execute("UPDATE public_address SET vip_id = ? WHERE id = ?", (ids["vip"], ids["own"]))
     con.close()
+
+
+def test_a_vip_from_before_the_external_tag_belongs_to_nobody(tmp_path):
+    """#650: the VIPs already there carry no tag, so no script takes one
+    typed by a person for its own; their public address stays on them."""
+    db = tmp_path / "vip-tag.db"
+    _alembic(db, "upgrade", "d8b2f6a4c917")
+    con = sqlite3.connect(db)
+    user, site, net, vip = (uuid.uuid4().hex for _ in range(4))
+    _insert(con, "user", id=user, username="migration-probe")
+    _insert(con, "site", id=site, name="A", user_id=user)
+    _insert(con, "network", id=net, site_id=site, user_id=user, subnet="10.20.0.0/24")
+    _insert(con, "vip", id=vip, network_id=net, user_id=user, hostname="vip-a", ip="10.20.0.9")
+    _insert(con, "public_address", site_id=site, vip_id=vip, user_id=user, address="203.0.113.9")
+    con.commit()
+    con.close()
+
+    for step, target in (("upgrade", "a33387aa9302"), ("downgrade", "d8b2f6a4c917")):
+        _alembic(db, step, target)
+        con = sqlite3.connect(db)
+        assert con.execute("SELECT id, network_id, hostname, ip FROM vip").fetchall() == [(vip, net, "vip-a", "10.20.0.9")]
+        assert con.execute("SELECT vip_id, address FROM public_address").fetchall() == [(vip, "203.0.113.9")]
+        if step == "upgrade":
+            assert con.execute("SELECT external_source, external_id FROM vip").fetchall() == [(None, None)]
+        con.close()
