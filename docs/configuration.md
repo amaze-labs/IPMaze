@@ -21,7 +21,7 @@ Booleans are `true` / `false`.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `SECRET_KEY` | — (**required**) | Signs session cookies and the OIDC state. At least 32 characters: `openssl rand -hex 32`. Changing it logs everybody out. |
+| `SECRET_KEY` | — (**required**) | Signs the browser sessions, unless `SESSION_SIGNING_PRIVATE_KEY` is set, and the MFA step, the passkey requests and the OIDC state. At least 32 characters: `openssl rand -hex 32`. Changing it logs everybody out; with `SESSION_SIGNING_PRIVATE_KEY` set it only makes people start again a sign-in or a passkey request that is under way. |
 | `SESSION_SIGNING_PRIVATE_KEY` | empty | Optional. An Ed25519 private key (unencrypted PEM) that signs the browser sessions instead of `SECRET_KEY`; the MFA step, the passkey requests and the OIDC state stay on `SECRET_KEY`. Setting it, changing it or removing it logs everybody out. Generate one with `openssl genpkey -algorithm ed25519`; in a `.env` file write it on one line, its line breaks as `\n`. Empty = not used. |
 | `MFA_ENCRYPTION_KEYS` | empty | Optional. Encrypts the two-factor (TOTP) secrets in the database: a key from `openssl rand -base64 32`, or several separated by commas while you replace one (the first encrypts, all of them decrypt). Empty = stored in clear text. Once set, the app doesn't start without the key its secrets need. See [Encrypting the two-factor secrets](installation.md#encrypting-the-two-factor-secrets). |
 | `DATABASE_URL` | empty | Empty = SQLite. A PostgreSQL URL (`postgresql://user:pass@host:5432/db`) uses PostgreSQL instead. See [PostgreSQL](installation.md#postgresql). |
