@@ -27,8 +27,12 @@ export interface AddressDraft {
   record_as_gateway: boolean;
 }
 
+// A counter, not crypto.randomUUID(): browsers expose that one only over HTTPS
+// or on localhost, and the app is also used over plain http on a LAN.
+let lastKey = 0;
+
 export const newAddress = (patch: Partial<AddressDraft> = {}): AddressDraft => ({
-  key: crypto.randomUUID(),
+  key: `address-${++lastKey}`,
   network_id: "",
   ip: "",
   port_id: "",
