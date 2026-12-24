@@ -65,6 +65,9 @@ echo "SECRET_KEY=$(openssl rand -hex 32)" > .env
 docker compose up -d
 ```
 
+To keep the data in a folder of the host instead of the `ipmaze-data` volume,
+make it writable by the app's user first: `sudo chown 1000:1000 ./data`.
+
 Open <http://localhost:8000> and **register the first account** — registration
 is open by default precisely so that this works. Once you are in, set
 `REGISTRATION_ENABLED=false` in `.env` and run `docker compose up -d` again if

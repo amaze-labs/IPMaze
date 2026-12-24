@@ -222,6 +222,36 @@ def _wait_for_database() -> None:
     ) from last_exc
 
 
+def _database_file_problem() -> str | None:
+    """Why the SQLite file can't be opened, in words an operator can act on;
+    None when it can. The usual reason is a host folder, mounted in place of
+    the named volume, that the app's user may not write (#646)."""
+    if engine.dialect.name != "sqlite" or not engine.url.database:
+        return None
+    file = Path(engine.url.database).absolute()
+    folder = file.parent
+    failure = None
+    try:
+        engine.connect().close()
+    except OperationalError as exc:
+        failure = f"Can't open the database file {file}: {exc.orig}."
+    if not folder.is_dir():
+        hint = f"The folder {folder} does not exist."
+    elif blocked := next((p for p in (folder, file) if p.exists() and not os.access(p, os.W_OK)), None):
+        hint = (
+            f"{blocked} is not writable by uid {os.getuid()}, the user IPMaze runs as. "
+            "If it is a folder of the host mounted in the container, run on the host: "
+            f"sudo chown -R {os.getuid()}:{os.getgid()} <host folder>"
+        )
+    else:
+        return failure
+    if failure is None:
+        # Readable: it starts as it always did, and says why nothing saves.
+        log.error("The database is read-only: nothing can be saved. %s", hint)
+        return None
+    return f"{failure} {hint}"
+
+
 # ---------------------------------------------------------------------
 # Lifespan: replaces the deprecated @app.on_event("startup"/"shutdown")
 # ---------------------------------------------------------------------
@@ -574,6 +604,25 @@ class SpaGzipMiddleware:
 
 
 app.add_middleware(SpaGzipMiddleware)
+
+
+class DatabaseFileMiddleware:
+    """Refuses to start on a database file that can't be opened. Here and not
+    in the lifespan: an exception there is logged with the traceback of every
+    router's own lifespan, some 300 lines, and nobody finds the reason in it."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "lifespan" and (problem := _database_file_problem()):
+            await receive()
+            await send({"type": "lifespan.startup.failed", "message": problem})
+            return
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(DatabaseFileMiddleware)
 
 
 # ---------------------------------------------------------------------
