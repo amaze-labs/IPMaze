@@ -212,6 +212,7 @@
     "addressing": {
       "static": "estática",
       "dhcp": "dhcp",
+      "reserved": "reserva DHCP",
       "none": "ninguna"
     },
     "activeBackupTitle": "active-backup — el primero es el primario",
@@ -376,6 +377,7 @@
     "modeAria": "Modo del bond",
     "networkAria": "Red del bond",
     "ipAria": "Dirección IP del bond",
+    "reservedHint": "Con reserva DHCP: escribe la dirección que el servidor siempre le da",
     "failoverOrder": "Orden de conmutación",
     "members": "Miembros",
     "membersAria": "Miembros del bond en orden",
@@ -451,14 +453,25 @@
         "hint": "Tú asignas la dirección"
       },
       "dhcp": {
-        "label": "DHCP",
-        "hint": "La asigna un servidor de la red"
+        "label": "DHCP"
       },
       "none": {
         "label": "Sin dirección",
         "hint": "Miembro de puente, uplink, trunk"
       }
     },
+    "lease": {
+      "label": "Concesión",
+      "dhcp": {
+        "label": "Dinámica",
+        "hint": "El servidor elige la dirección, y puede cambiar"
+      },
+      "reserved": {
+        "label": "Reservada",
+        "hint": "El servidor siempre da la misma dirección a este dispositivo"
+      }
+    },
+    "reservedNeedsIp": "Escribe la dirección que el servidor le reserva",
     "conflict": "Ya existe una interfaz con esta IP en esta red.",
     "context": "Una interfaz de red",
     "editTitle": "Editar interfaz",
@@ -479,6 +492,7 @@
       "networkAria": "Red de la interfaz {{n}}",
       "noNetworks": "Aún no hay redes",
       "addressingAria": "Direccionamiento de la interfaz {{n}}",
+      "leaseAria": "Concesión DHCP de la interfaz {{n}}",
       "ipAria": "IP de la interfaz {{n}}",
       "nextFree": "siguiente libre: {{ip}}",
       "macPlaceholder": "MAC (opcional)",
@@ -494,6 +508,7 @@
     "node": "nodo",
     "unnamed": "sin nombre",
     "partlySaved": "{{host}} está guardado, pero no todas sus interfaces. Corrige la que se rechazó y guarda de nuevo.",
+    "reservedNeedsIp": "Interfaz {{n}}: una reserva DHCP necesita una red y una dirección.",
     "conflict": "Ya existe un host con este hostname.",
     "editTitle": "Editar host",
     "newTitle": "Nuevo host",

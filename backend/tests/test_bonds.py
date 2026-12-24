@@ -529,3 +529,23 @@ def test_the_lists_take_a_fixed_number_of_queries(api):
             assert {k: v for k, v in row.items() if k != "links"} == {k: v for k, v in one.items() if k != "links"}
             assert sorted(l["id"] for l in row.get("links", [])) == sorted(l["id"] for l in one.get("links", []))
     assert any(len(r["links"]) == 3 for r in api.c.get("/api/appliances").json())
+
+
+def test_a_bond_on_a_dhcp_reservation_keeps_it(api, lan):
+    """#607: a rename or a new address leaves it reserved; without an address
+    there is no reservation."""
+    bond = api.bond(name="bond0", host_id=lan["host"]["id"], member_ids=[lan["eth0"]["id"]])
+    r = api.c.put(
+        f"/api/interfaces/{bond['interface_id']}",
+        json={"network_id": lan["net"]["id"], "ip": "10.0.0.9", "addressing": "reserved"},
+    )
+    assert r.status_code == 200, r.text
+    for body, expected in (
+        ({"name": "bond9"}, ("10.0.0.9", "reserved")),
+        ({"ip": "10.0.0.10"}, ("10.0.0.10", "reserved")),
+        ({"ip": None}, (None, "none")),
+    ):
+        r = api.c.put(f"/api/bonds/{bond['id']}", json=body)
+        assert r.status_code == 200, r.text
+        dev = _iface(api, bond["interface_id"])
+        assert (dev["ip"], dev["addressing"]) == expected

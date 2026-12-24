@@ -115,9 +115,10 @@ def _ensure_device(
     # `(network_id, ip)` and nothing else, so an IP-less bond device is
     # addressless, not "static with a missing address". `dhcp` is set on the
     # device itself and stays while the bond keeps its network and takes no
-    # address (#552): never inferred away, as in the interfaces router.
+    # address (#552): never inferred away, as in the interfaces router. A
+    # `reserved` one stays while the bond has an address (#607).
     if ip is not None:
-        addressing = "static"
+        addressing = "reserved" if dev is not None and dev.addressing == "reserved" else "static"
     elif dev is not None and dev.addressing == "dhcp" and network_id is not None:
         addressing = "dhcp"
     else:

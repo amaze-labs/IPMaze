@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-23T17:45:18.382653Z",
+  "exported_at": "2026-12-23T23:34:10.049201Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -2943,10 +2943,10 @@
     {
       "_ref": "if_31",
       "name": "eth0",
-      "ip": null,
+      "ip": "10.20.0.110",
       "mac": "02:00:5E:10:00:1C",
       "tagged": false,
-      "addressing": "dhcp",
+      "addressing": "reserved",
       "poe_needed": null,
       "host_ref": "h_23",
       "network_ref": "n_4",
@@ -4509,7 +4509,7 @@
       "ip": "10.20.0.21",
       "mac": "02:00:5E:10:00:84",
       "tagged": false,
-      "addressing": "static",
+      "addressing": "reserved",
       "poe_needed": null,
       "host_ref": "h_127",
       "network_ref": "n_4",

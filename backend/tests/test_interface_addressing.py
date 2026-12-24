@@ -231,3 +231,122 @@ def test_import_rejects_a_dhcp_interface_carrying_an_ip(api, make_client, net):
     _, r = _import_as(make_client, doc)
     assert r.status_code == 422
     assert "cannot carry a static IP" in r.json()["detail"]
+
+
+# ---------------------------------------------------------------------
+# `reserved`: on DHCP, always with the same address (#607)
+# ---------------------------------------------------------------------
+
+@pytest.fixture
+def pool_net(api):
+    return api.network(
+        api.site("site-b")["id"], subnet="10.20.0.0/24", gateway="10.20.0.1",
+        dhcp_start="10.20.0.100", dhcp_end="10.20.0.200",
+    )
+
+
+def _reserved(api, net, ip="10.20.0.110", host="ws-01", **kw):
+    h = api.host(host)
+    r = _iface(api, h["id"], network_id=net["id"], ip=ip, addressing="reserved", **kw)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+@pytest.mark.parametrize("ip", ["10.20.0.110", "10.20.0.21"])
+def test_a_reservation_keeps_its_address_in_the_pool_or_outside(api, pool_net, ip):
+    i = _reserved(api, pool_net, ip)
+    got = api.c.get(f"/api/interfaces/{i['id']}").json()
+    assert (got["addressing"], got["ip"], got["mac"]) == ("reserved", ip, None)
+
+
+def test_a_reservation_needs_no_recorded_pool(api, net):
+    assert _reserved(api, net, "10.0.0.5")["addressing"] == "reserved"
+
+
+@pytest.mark.parametrize("ip, network, code", [
+    (None, True, "reserved_requires_ip"),
+    ("", True, "reserved_requires_ip"),
+    (None, False, "reserved_requires_network"),
+    ("10.20.0.110", False, "reserved_requires_network"),
+    ("10.20.0.1", True, None),
+    ("10.99.0.5", True, None),
+])
+def test_a_reservation_refused(api, pool_net, ip, network, code):
+    h = api.host("ws-01")
+    body = {"network_id": pool_net["id"]} if network else {}
+    r = _iface(api, h["id"], ip=ip, addressing="reserved", **body)
+    assert r.status_code == 422, r.text
+    # An IP without a network is refused by the model, before the placement.
+    if code and not (ip and not network):
+        assert r.json()["code"] == code
+
+
+@pytest.mark.parametrize("first, second", [("reserved", "static"), ("static", "reserved"), ("reserved", "reserved")])
+def test_a_reserved_address_is_taken_like_any_other(api, pool_net, first, second):
+    a, b = api.host("ws-01"), api.host("ws-02")
+    where = {"network_id": pool_net["id"], "ip": "10.20.0.110"}
+    assert _iface(api, a["id"], addressing=first, **where).status_code == 201
+    assert _iface(api, b["id"], addressing=second, **where).status_code == 409
+
+
+def test_a_reservation_uses_up_an_address_kept_for_later(api, pool_net):
+    r = api.c.post("/api/reservations", json={"network_id": pool_net["id"], "ip": "10.20.0.21", "note": "printer"})
+    assert r.status_code == 201, r.text
+    _reserved(api, pool_net, "10.20.0.21")
+    assert api.c.get("/api/reservations").json() == []
+
+
+def test_a_new_address_or_name_keeps_the_reservation(api, pool_net):
+    i = _reserved(api, pool_net)
+    for body in ({"ip": "10.20.0.111"}, {"name": "eth1"}):
+        r = api.c.put(f"/api/interfaces/{i['id']}", json=body)
+        assert r.status_code == 200, r.text
+        assert (r.json()["addressing"], r.json()["ip"]) == ("reserved", "10.20.0.111")
+
+
+@pytest.mark.parametrize("body, code", [
+    ({"ip": None}, "reserved_requires_ip"),
+    ({"ip": None, "network_id": None}, "reserved_requires_network"),
+])
+def test_clearing_a_reserved_address_is_refused_not_inferred(api, pool_net, body, code):
+    i = _reserved(api, pool_net)
+    r = api.c.put(f"/api/interfaces/{i['id']}", json=body)
+    assert (r.status_code, r.json()["code"]) == (422, code)
+    got = api.c.get(f"/api/interfaces/{i['id']}").json()
+    assert (got["ip"], got["addressing"], got["network_id"]) == ("10.20.0.110", "reserved", pool_net["id"])
+
+
+def test_moving_between_static_reserved_and_dynamic(api, pool_net):
+    h = api.host("ws-01")
+    i = _iface(api, h["id"], network_id=pool_net["id"], ip="10.20.0.110").json()
+    for body, ip in (
+        ({"addressing": "reserved"}, "10.20.0.110"),
+        ({"addressing": "dhcp", "ip": None}, None),
+        ({"addressing": "reserved", "ip": "10.20.0.110"}, "10.20.0.110"),
+        ({"addressing": "static"}, "10.20.0.110"),
+    ):
+        r = api.c.put(f"/api/interfaces/{i['id']}", json=body)
+        assert r.status_code == 200, r.text
+        assert (r.json()["addressing"], r.json()["ip"]) == (body["addressing"], ip)
+
+
+def test_round_trip_preserves_a_reservation(api, make_client, pool_net):
+    _reserved(api, pool_net)
+    doc = api.c.get("/api/export").json()
+    other, r = _import_as(make_client, doc)
+    assert r.status_code == 200, r.text
+    [got] = other.get("/api/interfaces").json()
+    assert (got["addressing"], got["ip"]) == ("reserved", "10.20.0.110")
+
+
+@pytest.mark.parametrize("cleared, code", [
+    (("ip",), "import_reserved_requires_ip"),
+    (("ip", "network_ref"), "import_reserved_requires_network"),
+])
+def test_import_refuses_a_reservation_without_its_address(api, make_client, pool_net, cleared, code):
+    _reserved(api, pool_net)
+    doc = api.c.get("/api/export").json()
+    for key in cleared:
+        doc["interfaces"][0][key] = None
+    _, r = _import_as(make_client, doc)
+    assert (r.status_code, r.json()["code"]) == (422, code)

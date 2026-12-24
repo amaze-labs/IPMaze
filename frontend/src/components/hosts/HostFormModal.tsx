@@ -33,6 +33,7 @@ import {
   InterfaceCreate,
   Label,
   Network,
+  hasOwnIp,
 } from "@/api/schemas";
 import {
   createHost,
@@ -161,8 +162,10 @@ type StagedIface = {
   addressing: Addressing;
 };
 
-/** Same three modes as the full interface modal, compact labels. */
-const STAGED_ADDRESSING: Addressing[] = ["static", "dhcp", "none"];
+/** Same modes as the full interface modal, and the same second choice on
+ *  DHCP (#607), compact labels. */
+const STAGED_ADDRESSING = ["static", "dhcp", "none"] as const;
+const STAGED_LEASES = ["dhcp", "reserved"] as const;
 
 
 /** A connection the editor is about to remove, once confirmed. `target`
@@ -233,9 +236,9 @@ function blankStaged(): StagedIface {
 
 const stagedPayload = (s: StagedIface, hostId: string): InterfaceCreate => ({
   name: s.name.trim() || null,
-  // No network ⇒ no IP, and only a static interface has one at all (mirrors
-  // the staging contract).
-  ip: s.addressing === "static" && s.network_id ? s.ip?.trim() || null : null,
+  // No network ⇒ no IP, and only a static or reserved interface has one at all
+  // (mirrors the staging contract).
+  ip: hasOwnIp(s.addressing) && s.network_id ? s.ip?.trim() || null : null,
   mac: s.mac?.trim() || null,
   network_id: s.network_id,
   tagged: s.tagged,
@@ -247,6 +250,48 @@ const stagedPayload = (s: StagedIface, hostId: string): InterfaceCreate => ({
 // content. Pre-added blank rows the user never touched are dropped on save.
 const stagedHasContent = (s: StagedIface) =>
   !!(s.name.trim() || s.network_id || s.ip || s.mac);
+
+/** A DHCP reservation is its address (#607): the API refuses one without. */
+const stagedLacksIp = (s: StagedIface) =>
+  s.addressing === "reserved" && !(s.network_id && s.ip?.trim());
+
+/** One choice out of a few as a row of equal buttons. */
+function InlineChoice<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  isDisabled,
+}: {
+  label: string;
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (id: T) => void;
+  isDisabled: boolean;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1.5">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role="radio"
+          aria-checked={o.id === value}
+          disabled={isDisabled}
+          onClick={() => onChange(o.id)}
+          className={
+            "rounded-lg border px-2 py-1.5 text-center text-[11px] transition-colors " +
+            (o.id === value
+              ? "border-primary/50 bg-primary/10 text-foreground"
+              : "border-foreground/[0.08] bg-foreground/[0.02] text-default-500 hover:text-foreground hover:bg-foreground/[0.04]")
+          }
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /**
  * Inline editor for ONE staged interface during host creation. Replaces the
@@ -279,21 +324,43 @@ function InlineInterfaceRow({
   const [networkFull, setNetworkFull] = useState(false);
   const n = index + 1;
 
+  // As in the interface form: the last address typed on this network comes
+  // back for a reservation, one the form filled in doesn't (#607).
+  const typedIp = useRef<string | null>(null);
+  const suggested = useRef(new Set<string>());
+
   const nextIp = useMutation({
     meta: { errorToast: false }, // its 409 IS the "network full" hint (#287)
     mutationFn: (networkId: string) => getNextIp(networkId),
     onSuccess: (res) => {
+      // Switched to another mode while it was asked: not its address.
+      if (row.addressing !== "static") return;
       setNetworkFull(false);
       setSuggestedIp(res.ip);
+      suggested.current.add(res.ip);
       if (!row.ip) onChange({ ip: res.ip });
     },
     onError: (err) => {
+      if (row.addressing !== "static") return;
       if (err instanceof ApiError && err.status === 409) {
         setNetworkFull(true);
         setSuggestedIp(null);
       }
     },
   });
+
+  const changeAddressing = (next: Addressing) => {
+    const ip = row.ip?.trim() || null;
+    if (hasOwnIp(row.addressing) && ip && !suggested.current.has(ip)) typedIp.current = ip;
+    if (next === "static") {
+      onChange({ addressing: next });
+      if (row.network_id) nextIp.mutate(row.network_id);
+      return;
+    }
+    onChange({ addressing: next, ip: next === "reserved" ? typedIp.current : null });
+    setNetworkFull(false);
+    setSuggestedIp(null);
+  };
 
   return (
     <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-3 space-y-3">
@@ -329,9 +396,11 @@ function InlineInterfaceRow({
         value={row.network_id}
         onChange={(id) => {
           const nid = id ?? "";
-          onChange({ network_id: nid || null, ip: nid ? row.ip : null });
+          // A reservation's address belongs to the network it was made on.
+          onChange({ network_id: nid || null, ip: nid && row.addressing !== "reserved" ? row.ip : null });
           setNetworkFull(false);
           setSuggestedIp(null);
+          typedIp.current = null;
           if (nid && row.addressing === "static") nextIp.mutate(nid);
         }}
         getKey={(n) => n.id}
@@ -346,44 +415,31 @@ function InlineInterfaceRow({
         isDisabled={!canWrite}
       />
 
-      <div
-        role="radiogroup"
-        aria-label={t("hostForm.inline.addressingAria", { n })}
-        className="grid grid-cols-3 gap-1.5"
-      >
-        {STAGED_ADDRESSING.map((m) => {
-          const active = row.addressing === m;
-          return (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              disabled={!canWrite}
-              onClick={() => {
-                onChange({
-                  addressing: m,
-                  ip: m === "static" ? row.ip : null,
-                });
-                if (m === "static") {
-                  if (row.network_id) nextIp.mutate(row.network_id);
-                } else {
-                  setNetworkFull(false);
-                  setSuggestedIp(null);
-                }
-              }}
-              className={
-                "rounded-lg border px-2 py-1.5 text-center text-[11px] transition-colors " +
-                (active
-                  ? "border-primary/50 bg-primary/10 text-foreground"
-                  : "border-foreground/[0.08] bg-foreground/[0.02] text-default-500 hover:text-foreground hover:bg-foreground/[0.04]")
-              }
-            >
-              {t(`ifaceForm.addressing.${m}.label`)}
-            </button>
-          );
-        })}
-      </div>
+      <InlineChoice
+        label={t("hostForm.inline.addressingAria", { n })}
+        options={STAGED_ADDRESSING.map((m) => ({ id: m, label: t(`ifaceForm.addressing.${m}.label`) }))}
+        value={row.addressing === "reserved" ? "dhcp" : row.addressing}
+        onChange={(m) => {
+          if (m === "dhcp" && row.addressing === "reserved") return;
+          changeAddressing(m);
+        }}
+        isDisabled={!canWrite}
+      />
+
+      {(row.addressing === "dhcp" || row.addressing === "reserved") && (
+        <div>
+          <InlineChoice
+            label={t("hostForm.inline.leaseAria", { n })}
+            options={STAGED_LEASES.map((l) => ({ id: l, label: t(`ifaceForm.lease.${l}.label`) }))}
+            value={row.addressing}
+            onChange={changeAddressing}
+            isDisabled={!canWrite}
+          />
+          <p className="text-[11px] text-default-500 mt-1.5 pl-1">
+            {t(`ifaceForm.lease.${row.addressing}.hint`)}
+          </p>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div>
@@ -391,7 +447,7 @@ function InlineInterfaceRow({
             value={row.ip ?? ""}
             onChange={(e) => onChange({ ip: e.target.value || null })}
             isDisabled={
-              !canWrite || !row.network_id || row.addressing !== "static"
+              !canWrite || !row.network_id || !hasOwnIp(row.addressing)
             }
             placeholder={
               row.addressing === "dhcp"
@@ -414,11 +470,12 @@ function InlineInterfaceRow({
             </p>
           )}
           {/* A new host's rows: nothing of theirs is saved yet, no `self`. */}
-          {row.addressing === "static" && row.ip && (
+          {hasOwnIp(row.addressing) && row.ip && (
             <IpHint
               ip={row.ip}
               network={networkItems.find((n) => n.id === row.network_id)}
               role="interface"
+              self={{ reserved: row.addressing === "reserved" }}
             />
           )}
           {!networkFull &&
@@ -1095,7 +1152,12 @@ export function HostFormModal({
                 id="host-form"
                 onSubmit={handleSubmit((values) => {
                   // An interface needs no name (#201).
-                  if (!isEdit) setStagedError(null);
+                  if (!isEdit) {
+                    // Before the host is created, not after (#607).
+                    const n = staged.findIndex((s) => stagedHasContent(s) && stagedLacksIp(s)) + 1;
+                    setStagedError(n ? t("hostForm.reservedNeedsIp", { n }) : null);
+                    if (n) return;
+                  }
                   mutation.mutate(values);
                 })}
                 className="space-y-5"
@@ -2184,6 +2246,7 @@ export function HostFormModal({
           label: ifaceById.get(id)?.name ?? id,
         }))}
         networks={networks}
+        addressing={editingBond?.interface_id ? ifaceById.get(editingBond.interface_id)?.addressing : undefined}
       />
 
       {/* Connect a host bond to an appliance bond */}

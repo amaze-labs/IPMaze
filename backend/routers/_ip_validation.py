@@ -374,6 +374,9 @@ def validate_interface_placement(
       - `dhcp` ⇒ a network and no IP (422 otherwise): the address exists but
         a server on that network owns it, so there is nothing for us to
         record or de-duplicate — and nothing to pin, since the lease moves;
+      - `reserved` ⇒ a network and an IP (422 otherwise): the server always
+        hands out the same address (#607). Whether it is in the pool is the
+        server's business, so it isn't checked;
       - `none` ⇒ no IP (422 otherwise): this NIC has no address at all;
       - no network ⇒ no IP (422): there is nothing to validate or
         de-duplicate against;
@@ -399,6 +402,11 @@ def validate_interface_placement(
             raise api_error("dhcp_requires_network")
         if ip is not None:
             raise api_error("dhcp_forbids_ip")
+    elif addressing == "reserved":
+        if network_id is None:
+            raise api_error("reserved_requires_network")
+        if ip is None:
+            raise api_error("reserved_requires_ip")
     elif addressing == "none" and ip is not None:
         raise api_error("no_addressing_forbids_ip")
 

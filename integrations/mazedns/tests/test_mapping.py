@@ -36,6 +36,13 @@ class MappingTests(unittest.TestCase):
         self.assertEqual(recs, set())
         self.assertEqual(d.skipped, [])
 
+    def test_a_dhcp_reservation_is_published(self):
+        """It doesn't move: like a static address, in the host's own order."""
+        recs, _ = _records(hosts=[host(
+            "ws-01", iface(None, "dhcp"), iface("10.20.30.21", "reserved"), iface("10.20.30.10"),
+        )])
+        self.assertEqual(recs, {("ws-01.lab.example.internal", "A", "10.20.30.21")})
+
     def test_overlay_address_passed_over(self):
         recs, _ = _records(
             hosts=[host("srv-01", iface("100.64.0.5", network=VPN), iface("10.20.30.10"))],
