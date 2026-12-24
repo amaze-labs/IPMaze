@@ -41,7 +41,7 @@ These are deliberate and documented, not vulnerabilities:
   doesn't switch the password off: an account with a passkey and no two-factor
   still opens with the password alone (a workspace that requires two-factor
   stays closed to that session). A password reset keeps the passkeys, and its
-  email says how many there are.
+  email says how many can sign in.
 - Without SMTP nobody is told that a passkey was added to their account or
   removed: there is no other channel. The list in *Settings → Security* shows the
   ones there are.

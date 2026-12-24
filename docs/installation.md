@@ -372,9 +372,11 @@ docker run --rm -e SECRET_KEY=... -e MFA_ENCRYPTION_KEYS=... \
   ghcr.io/amaze-labs/ipmaze:latest python -m mfa reset-unreadable
 ```
 
-They sign in with their password and can set two-factor up again. Nothing else
-depends on this key. If you no longer have one, remove `MFA_ENCRYPTION_KEYS` or
-make a new one before starting the app.
+They sign in with their password and can set two-factor up again, except where
+the only passkey is lost or no longer works and there is no recovery code left:
+[remove that passkey](authentication.md#removing-an-accounts-passkeys-in-the-database)
+first. Nothing else depends on this key. If you no longer have one, remove
+`MFA_ENCRYPTION_KEYS` or make a new one before starting the app.
 
 ## Health check and logs
 

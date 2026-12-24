@@ -103,10 +103,50 @@ more. In their row of the `user` table set `mfa_enabled` to false, and
 `mfa_enabled_at`, `mfa_secret` and `mfa_last_used_step` to NULL. The password
 alone then signs them in.
 
-Look at `mfa_recovery_codes` too. If the user has a passkey, even a lost one,
-leave it as it is: a code they still have is what lets them
-[add a new passkey](#losing-a-passkey). If the account has no passkey, set it to
-NULL, so that turning two-factor on again shows new codes.
+Then look at whether the account has a passkey. This lists the ones it has, lost
+ones too; write the username in place of `alice`:
+
+```sql
+SELECT name, created_at, last_used_at FROM user_passkey
+WHERE user_id = (SELECT id FROM "user" WHERE username = 'alice');
+```
+
+- **It lists none**: set `mfa_recovery_codes` to NULL too, so that turning
+  two-factor on again shows new codes.
+- **It lists some**: leave `mfa_recovery_codes` as it is. A code the user still
+  has is what lets them [add a new passkey](#losing-a-passkey), and set to NULL
+  by mistake the codes are lost for good. If the user has no code left, go on
+  with the next section.
+
+#### Removing an account's passkeys in the database
+
+For whoever runs the installation, when a user can't do it in *Settings*:
+somebody else added a passkey to the account, or its only passkey is lost and
+there is no recovery code left.
+
+1. If somebody else added a passkey, the user first changes the password, in
+   *Settings* or [by email](#password-recovery): whoever knows the old one could
+   add a passkey again.
+2. If two-factor is on and the user has the authenticator app, stop here: with
+   the password and a code from the app they can remove the passkey in
+   *Settings*, and then regenerate the recovery codes. If they don't have the
+   app, [turn two-factor off](#turning-two-factor-off-in-the-database).
+3. [Copy the database](installation.md#backup-and-restore) first. Then run these
+   lines with `sqlite3` or `psql`, with the username in place of `alice` in all
+   three:
+
+   ```sql
+   DELETE FROM user_passkey WHERE user_id = (SELECT id FROM "user" WHERE username = 'alice');
+   UPDATE "user" SET mfa_recovery_codes = NULL WHERE username = 'alice' AND NOT mfa_enabled;
+   UPDATE "user" SET session_version = session_version + 1 WHERE username = 'alice';
+   ```
+
+4. The user signs in with the password, adds a passkey or turns two-factor on,
+   and saves the ten recovery codes shown.
+
+This removes all the passkeys of the account and its recovery codes, and signs
+it out everywhere. The password and the data stay as they are, and so do the
+[API tokens](#api-tokens): the user revokes the ones they don't recognise.
 
 ## Passkeys
 
@@ -142,7 +182,9 @@ Where the server sends [email](configuration.md#email-smtp), the owner of an
 account with an address is told when a passkey is added or removed, up to an
 [hourly limit](installation.md#hardening-a-public-instance). Without SMTP
 nobody is: look at the list now and then, it shows when each one was added and
-last used.
+last used. If there is one you didn't add, change your password and remove it.
+If that asks for a code you don't have, whoever runs the installation can
+[remove it in the database](#removing-an-accounts-passkeys-in-the-database).
 
 #### Confirming it's you
 
@@ -181,9 +223,10 @@ the authenticator app: a recovery code can't make new ones.
   sign in, and your data is there, except in a workspace that
   [requires two-factor](#requiring-two-factor-in-a-workspace). But you can no
   longer add or remove a passkey, turn two-factor on or get new recovery codes.
-  There is no command that undoes it, so save the codes when they are shown.
-  With two-factor on you can't sign in either, until it is turned off in the
-  database; the rest stays as just said.
+  With two-factor on you can't sign in either. Only whoever runs the
+  installation can undo it,
+  [in the database](#removing-an-accounts-passkeys-in-the-database): save the
+  codes when they are shown.
 
 If you forgot the password too, a [password reset](#password-recovery) by email
 gives you a new one, and nothing more: it keeps the passkeys and the two-factor.
@@ -200,9 +243,11 @@ it asks you to confirm it's you, with a recovery code if you have nothing else.
 
 For you it is then a [lost passkey](#losing-a-passkey). With two-factor off and
 no other passkey, the password signs you in, but adding or removing a passkey,
-or turning two-factor on, takes a recovery code: without one you can't, unless
-the change is undone. A workspace that requires two-factor stays closed until
-you add a new passkey or turn two-factor on.
+or turning two-factor on, takes a recovery code. Without one you can't, unless
+the change is undone or whoever runs the installation
+[removes the passkey](#removing-an-accounts-passkeys-in-the-database). A
+workspace that requires two-factor stays closed until you add a new passkey or
+turn two-factor on.
 
 So if you run the installation, tell people before you make a change like that,
 while their passkeys still work: with one they can turn two-factor on, or
@@ -220,10 +265,11 @@ confirmed receives none: an account that never confirmed one has no way to
 recover its password. The page answers the same whether or not the account
 exists, so it can't be used to find out who has one. A reset signs out every
 session of the account; two-factor stays on, and the passkeys keep signing in:
-the email says how many there are, so that you can remove one you don't
-recognise. The link always points at `PUBLIC_BASE_URL`, never at the address
-the request came in on: otherwise anyone could ask for a reset of your account
-with a forged `Host` and get a genuine email sending your link to their server.
+the email says how many can, so that you can remove
+[one you didn't add](#passkeys). The link always points at `PUBLIC_BASE_URL`,
+never at the address the request came in on: otherwise anyone could ask for a
+reset of your account with a forged `Host` and get a genuine email sending your
+link to their server.
 
 Because the link goes to the account's email, changing that email asks for
 the current password, and so does deleting the account (`DELETE /api/users/me`
