@@ -691,3 +691,26 @@ def test_a_cable_waits_for_the_wireless_uplink_being_saved(api):
         ),
     )
     assert (r.status_code, r.json()["code"]) == (409, "uplink_over_air")
+
+
+@pytest.mark.parametrize("group", [False, True])
+def test_a_port_never_ends_up_supplying_and_taking_poe(api, group):
+    """#634: two saves at once, each alone fine; the import refuses the row
+    they would leave together."""
+    from db_lock import lock_row
+    from models import AppliancePort, NetworkAppliance
+
+    sw = api.appliance(api.site()["id"])
+    port = sw["ports"][0]["id"]
+
+    def write(s):
+        lock_row(s, NetworkAppliance, UUID(sw["id"]), key_share=True)
+        s.get(AppliancePort, UUID(port)).poe_needed = "at"
+
+    url = f"/api/appliances/{sw['id']}/ports"
+    r = _while_another_writes(
+        write,
+        lambda: api.c.put(f"{url}-poe", json={"port_ids": [port], "poe": True})
+        if group else api.c.put(f"{url}/{port}", json={"poe": True}),
+    )
+    assert (r.status_code, r.json()["code"]) == (422, "port_poe_both_ways")

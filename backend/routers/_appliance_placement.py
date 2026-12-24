@@ -117,7 +117,7 @@ def write_placement(session: Session, ctx: RequestContext, appliance: NetworkApp
             appliance.panel_layout = None
         for port in session.exec(select(AppliancePort).where(AppliancePort.appliance_id == appliance.id)).all():
             if virtual:
-                port.speed = port.media = port.poe_standard = None
+                port.speed = port.media = port.poe_standard = port.poe_needed = None
                 port.poe = False
             else:
                 port.mac = None

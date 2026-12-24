@@ -301,10 +301,17 @@ def _refuse_on_virtual(appliance: NetworkAppliance, values: dict) -> None:
     """A virtual appliance's port is a virtual NIC (#584): no speed, media or
     PoE there, and no MAC or bridge on a front panel's port. Saying none is
     always fine."""
-    if appliance.virtual and any(values.get(k) for k in ("speed", "media", "poe", "poe_standard")):
+    if appliance.virtual and any(values.get(k) for k in ("speed", "media", "poe", "poe_standard", "poe_needed")):
         raise api_error("port_virtual")
     if not appliance.virtual and any(values.get(k) for k in ("mac", "bridge_interface_ids")):
         raise api_error("appliance_not_virtual")
+
+
+def _assert_poe_needed_allowed(appliance: NetworkAppliance, poe_needed: str | None) -> None:
+    """An access point says what it needs on itself (#583), any other
+    appliance on the port that takes it (#634)."""
+    if poe_needed is not None and appliance.kind == "ap":
+        raise api_error("port_poe_needed_ap")
 
 
 def _settle_poe(data: dict) -> None:
@@ -723,6 +730,7 @@ def create_port(
             raise api_error("port_number_required")
         number = values["number"] = _next_free_place(session, a.id)
     _assert_wan_allowed(a, payload.role)
+    _assert_poe_needed_allowed(a, payload.poe_needed)
     # Only an AP owns port 0: its uplink is intrinsic and lives there. On a
     # switch or a router port 0 is an ordinary port — plenty of vendors number
     # their first port 0 rather than 1, and refusing it made those devices
@@ -789,6 +797,7 @@ def update_port(
     bridge_ids = data.pop("bridge_interface_ids", None)
     remove_uplink = data.pop("remove_uplink", False)
     _assert_wan_allowed(a, data.get("role", port.role))
+    _assert_poe_needed_allowed(a, data.get("poe_needed"))
     # The intrinsic uplink keeps its identity (number 0, role uplink, no
     # printed number: it is named "Uplink", #519); speed, media, PoE and
     # label stay editable like on any port.
@@ -809,12 +818,13 @@ def update_port(
     # The combination that will be stored (#295), checked only when the
     # update touches it: renaming a port whose stored combination predates
     # the rule must still work.
-    if {"speed", "media", "poe", "role"} & data.keys():
+    if {"speed", "media", "poe", "poe_needed", "role"} & data.keys():
         error = port_combination_invalid(
             data.get("speed", port.speed),
             data.get("media", port.media),
             data.get("poe", port.poe),
             data.get("role", port.role),
+            data.get("poe_needed", port.poe_needed),
         )
         if error:
             raise from_value_error(error)
@@ -872,7 +882,8 @@ def update_ports_poe(
 ):
     """Give a group of ports the same PoE (#583): `poe` and, when known, its
     `poe_standard`. All or nothing: a port of another appliance is a 404 and a
-    port that can't have PoE (copper only) a 422, with nothing written."""
+    port that can't supply PoE (not copper, or it takes PoE, #634) a 422, with
+    nothing written."""
     require_write(ctx)
     a = _held_appliance(session, ctx, appliance_id)
     if a.virtual:
@@ -883,7 +894,7 @@ def update_ports_poe(
         if port is None:
             raise api_error("port_not_found")
         if payload.poe:
-            error = port_combination_invalid(None, port.media, True)
+            error = port_combination_invalid(None, port.media, True, poe_needed=port.poe_needed)
             if error:
                 raise from_value_error(error)
         port.poe = payload.poe

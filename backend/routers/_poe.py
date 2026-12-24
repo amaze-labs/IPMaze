@@ -4,12 +4,21 @@ cable, never stored: moving the cable or changing either end would falsify it.""
 
 from typing import Literal, Optional
 
-from models import POE_STANDARD_RANK
+from models import AP_UPLINK_PORT_NUMBER, POE_STANDARD_RANK, AppliancePort, NetworkAppliance
 
 # `powered`: the port supplies PoE and nothing recorded says it is not enough.
 # `short`: the device needs a higher standard than the port's.
 # `none`: the device takes PoE, the port supplies none.
 PoeState = Literal["powered", "short", "none"]
+
+
+def port_poe_needed(appliance: NetworkAppliance, port: AppliancePort) -> Optional[str]:
+    """The PoE the appliance takes through this port: an access point's is
+    recorded on itself and comes in by its intrinsic uplink only; a switch's
+    or a router's is on the port that takes it (#634)."""
+    if appliance.kind == "ap":
+        return appliance.poe_needed if port.number == AP_UPLINK_PORT_NUMBER else None
+    return port.poe_needed
 
 
 def poe_state(needed: Optional[str], poe: bool, standard: Optional[str]) -> Optional[PoeState]:
