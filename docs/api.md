@@ -10,6 +10,7 @@ scripted.
 - [Mesh VPNs](#mesh-vpns)
 - [Export and import](#export-and-import)
 - [Ansible inventory and ssh_config](#ansible-inventory-and-ssh_config)
+- [Addresses of a router](#addresses-of-a-router)
 - [Public addresses](#public-addresses)
 - [Public IP of a site](#public-ip-of-a-site)
 - [Prometheus metrics](#prometheus-metrics)
@@ -178,7 +179,7 @@ in one call: `GET /api/hosts/overview`.
 
 A mesh VPN (WireGuard, NetBird, Tailscale, ZeroTier, …) is an overlay. Its
 address range is a network of `kind` `mesh`: it belongs to no site and has no
-gateway, DHCP range, VLAN or Wi-Fi, and a VIP, an appliance's management
+gateway, DHCP range, VLAN or Wi-Fi, and a VIP, an appliance's
 address or a reservation can't use it. The overlay owns it:
 
 - `POST /api/overlays` with `{"name", "provider", "subnet"}` creates the
@@ -257,7 +258,7 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   sends another one unless told.
 - A document holds at most 50,000 rows, every list added up, the lists inside a
   row (links, DNS servers, a front panel's blocks) included (`413`, `import_too_many_rows`, with `count`
-  and `limit`), and at most 40 keys, values and lists per allowed row, 2,000,000
+  and `limit`), and at most 44 keys, values and lists per allowed row, 2,200,000
   in all (`413`, `import_too_many_values`): more than full rows take, and text
   doesn't count. Keys the import doesn't know do. The server's administrator can
   raise both: [`MAX_IMPORT_ROWS`](configuration.md).
@@ -271,6 +272,9 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   uses it (no VIP, management address, reservation, DHCP interface or Wi-Fi
   client, no second overlay), as the upgrade does; otherwise it stays a site
   network.
+- An appliance carries its further addresses as `addresses`. A file without
+  them imports as before; an older IPMaze that loads a newer file leaves them
+  out.
 - Public addresses are a list of their own, `public_addresses`. In a file
   written before it, a site's `public_subnet` and a line's `public_address`
   become records on import, as the upgrade does: `203.0.113.18/28` is the
@@ -306,6 +310,27 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -G \
   `physical` / `virtual`.
 - An unknown label is a `404`, so `curl -f` never overwrites a working file
   with an empty one.
+
+## Addresses of a router
+
+A router has an address in every network it routes. Its management address is
+`management_ip` and `management_network_id`; the others are `addresses`, with
+the port each is on if you want to record it:
+
+```bash
+curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"addresses\":[{\"network_id\":\"$NETWORK_ID\",\"ip\":\"10.20.0.1\",\"record_as_gateway\":true}]}" \
+  "$IPMAZE_URL/api/appliances/$APPLIANCE_ID"
+```
+
+- The list replaces the one recorded; a save that leaves it out changes nothing.
+  To add one, send the ones already there too.
+- `record_as_gateway` also writes the address as the network's gateway. It works
+  only on a network that has none: a gateway already recorded is a `409`, change
+  it on the network. For the management address the same key is
+  `management_record_as_gateway`, next to `management_ip`.
+- Any appliance can have them, a switch that routes included. An unmanaged one
+  has no address at all.
 
 ## Public addresses
 
