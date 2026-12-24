@@ -26,6 +26,7 @@ from tests.test_identity_proof import (
     MFA,
     NOTHING_SENT,
     PROOF_OPTIONS,
+    RESET_PASSWORD,
     SESSION_OVER,
     SIGN_OUT_EVERYWHERE,
     WRONG_PASSWORD,
@@ -439,6 +440,71 @@ def test_a_reset_right_after_the_commit_ends_the_session_handed_out(
     assert ran and _user(username).session_version == wrote + 1
     assert (ACCESS_TOKEN_COOKIE in r.headers.get("set-cookie", "")) == (route != "disable")
     assert _said(c.get("/api/users/me")) == SESSION_OVER
+
+
+def _enabling(c):
+    secret = c.post(f"{MFA}/setup", json=WITH_PASSWORD).json()["secret"]
+    code = {"code": _code_for(secret)}
+    return lambda: c.post(f"{MFA}/enable", json=code)
+
+
+def _removing(c):
+    authenticator = _authenticator()
+    (row,) = _all(UserPasskey)
+    proof = {"passkey": _answer(c, authenticator)}
+    return lambda: _remove(c, row.id, proof)
+
+
+@pytest.mark.parametrize("prepare", [_enabling, _removing])
+def test_signing_out_everywhere_ends_a_session_issued_meanwhile(
+    user_client, make_client, monkeypatch, prepare
+):
+    """The other request commits first: the version moves once for each, and
+    this one goes through although its own session has just ended."""
+    import routers.users as routes
+
+    other = _another_browser(make_client)
+    request, answers = prepare(other), []
+    before = _user("alice").session_version
+
+    def meanwhile():
+        answers.append(request())
+        assert other.get("/api/users/me").status_code == 200
+
+    # Once the route has read the account, not when the session is checked.
+    _right_after(monkeypatch, routes, "require_browser_session", lambda: _right_after(
+        monkeypatch, RequestSession, "get", meanwhile
+    ))
+    r = user_client.post(SIGN_OUT_EVERYWHERE)
+    assert (r.status_code, r.json()) == (200, {"detail": "All sessions revoked"})
+    assert answers[0].status_code == 200, answers[0].text
+    assert _user("alice").session_version == before + 2
+    assert _said(other.get("/api/users/me")) == SESSION_OVER
+
+
+@pytest.mark.parametrize("how", ["remove", "reset", SIGN_OUT_EVERYWHERE, "/api/logout"])
+def test_a_password_change_once_the_session_is_over(user_client, make_client, monkeypatch, how):
+    """It ends while the new password is hashed: the row isn't held yet."""
+    import routers.users as routes
+
+    if how == "remove":
+        other = _another_browser(make_client)
+        end = _removing(other)
+    else:
+        end = _ending(how, make_client, user_client)
+    _right_after(monkeypatch, routes, "get_password_hash", end)
+    new = "a new passphrase, never stored"
+    r = user_client.post(
+        "/api/users/me/password", json={"old_password": PASSWORD, "new_password": new}
+    )
+    assert _said(r) == SESSION_OVER
+    assert _audit("auth.password_change") == []
+    monkeypatch.undo()
+    stays = RESET_PASSWORD if how == "reset" else PASSWORD
+    assert _said(make_client().post("/api/login", json={"username": "alice", "password": new}))[0] == 401
+    login(make_client(), "alice", stays)
+    if how == "remove":
+        assert _names() == [] and other.get("/api/users/me").status_code == 200
 
 
 # --- Recovery codes and TOTP --------------------------------------------------------

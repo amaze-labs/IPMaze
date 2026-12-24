@@ -55,6 +55,8 @@ import mailer
 import passkeys
 import password_reset
 from audit import record_audit, request_fields
+from db_lock import hold_and_refresh
+from identity_proof import hold_while_signed_in
 from logging_config import get_logger
 from mfa import create_pending_token, set_pending_cookie
 from passkeys import session_claims
@@ -608,7 +610,11 @@ def change_my_password(
     # so a wrong old-password attempt can't be used to enumerate the rules.
     assert_password_compliant(request.new_password)
 
-    user_db.password_hash = get_password_hash(request.new_password)
+    new_hash = get_password_hash(request.new_password)
+    # Only now, after both slow hashes. The session may have ended meanwhile: a
+    # change begun before a password reset must not undo it.
+    hold_while_signed_in(http_request, session, user_db)
+    user_db.password_hash = new_hash
     # A link sent before must not undo this (#543), nor an address entered
     # with the old password become where recovery goes (#614).
     password_reset.clear(session, user_db)
@@ -647,6 +653,10 @@ def logout_all_sessions(
     user_db = session.get(User, user_data["user_id"])
     if not user_db:
         raise api_error("user_not_found")
+    # Counted from what the row says now, or a session issued since it was read
+    # would carry the version written here. Never refused, not even when this
+    # session has ended meanwhile.
+    hold_and_refresh(session, user_db)
     user_db.session_version += 1
     session.add(user_db)
     _audit_account(

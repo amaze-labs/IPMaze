@@ -71,6 +71,7 @@ def _give_codes(username: str = "alice") -> list[str]:
 
 SESSION_OVER = (401, "session_revoked")
 SIGN_OUT_EVERYWHERE = "/api/users/me/logout-all"
+RESET_PASSWORD = "a different long password"
 
 
 def _same_session(make_client, c):
@@ -85,7 +86,7 @@ def _ending(how: str, make_client, c):
     reset, or a POST to the path `how`."""
     if how == "reset":
         return lambda: _change(
-            "alice", password_hash=get_password_hash("a different long password"),
+            "alice", password_hash=get_password_hash(RESET_PASSWORD),
             session_version=_user("alice").session_version + 1,
         )
     copy = _same_session(make_client, c)
