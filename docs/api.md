@@ -301,8 +301,8 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -G \
   --data-urlencode label=ansible "$IPMAZE_URL/api/inventory/ansible" -o inventory.yml
 ```
 
-- A host is listed by its first static address (overlay networks skipped);
-  hosts without one are left out.
+- A host is listed by its first static or DHCP-reserved address (overlay
+  networks skipped); hosts without one are left out.
 - Names are the hostnames made DNS-safe. A host whose name can't be used, or
   two hosts with the same name, are listed in a `#` comment instead.
 - The Ansible inventory sets `ansible_host` and groups the hosts by
@@ -407,7 +407,7 @@ VLAN, a host without a site) is empty.
 | Metric | Labels | |
 | --- | --- | --- |
 | `ipmaze_info` | `version` | Always 1. |
-| `ipmaze_network_usable_addresses`, `_used_addresses`, `_free_addresses`, `_dhcp_pool_addresses`, `_dhcp_free_addresses` | `network_id`, `subnet`, `vlan`, `site`, `site_id` | `used` is static addresses plus DHCP leases; `free` is what *Next free* can still hand out. |
+| `ipmaze_network_usable_addresses`, `_used_addresses`, `_free_addresses`, `_dhcp_pool_addresses`, `_dhcp_free_addresses` | `network_id`, `subnet`, `vlan`, `site`, `site_id` | `used` is static and DHCP-reserved addresses plus dynamic DHCP leases; `free` is what *Next free* can still hand out. |
 | `ipmaze_network_full` | same | 1 when no static address and no lease is left. |
 | `ipmaze_hosts` | `site`, `site_id`, `kind` | Physical or virtual. |
 | `ipmaze_appliances`, `ipmaze_vips` | `site`, `site_id` | |

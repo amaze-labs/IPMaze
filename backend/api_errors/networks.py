@@ -42,6 +42,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     ),
     "dhcp_requires_network": (422, "A DHCP interface must be on a network"),
     "dhcp_forbids_ip": (422, "A DHCP interface cannot carry a static IP — the address belongs to the DHCP server"),
+    "reserved_requires_network": (422, "A DHCP reservation must be on a network"),
+    "reserved_requires_ip": (422, "A DHCP reservation needs its IP — for an address that can change use dhcp"),
     "no_addressing_forbids_ip": (422, "An interface with no addressing cannot carry an IP"),
     # The sentence of `models.find_ip_collision_in_network`, passed through
     # until that helper names its own codes.

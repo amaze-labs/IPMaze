@@ -16,7 +16,7 @@ import { CopyableValue } from "@/components/common/CopyableValue";
 import { PublicOf } from "@/components/common/PublicAddressesField";
 import { extraPublicAddresses } from "@/lib/publicAddresses";
 import i18n from "@/i18n";
-import { wifiConnection } from "@/lib/interfaces";
+import { RESERVED_SPLIT, wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
 import { useHostHref } from "./HostBits";
 
@@ -154,13 +154,19 @@ export function MacCell({ iface }: { iface: HostOverviewInterface }) {
   return <CopyableValue value={iface.mac} kind="MAC" className="font-mono tabular-nums text-xs text-default-500" />;
 }
 
-const ADDRESSING_DOT = { static: "bg-success", dhcp: "bg-secondary", none: "bg-default-300" } as const;
+const ADDRESSING_DOT = {
+  static: "w-1.5 h-1.5 bg-success",
+  dhcp: "w-1.5 h-1.5 bg-secondary",
+  // Larger, so its two halves read.
+  reserved: `w-2 h-2 bg-content3 ${RESERVED_SPLIT}`,
+  none: "w-1.5 h-1.5 bg-default-300",
+} as const;
 
 export function AddressingCell({ iface }: { iface: HostOverviewInterface }) {
   const { t } = useTranslation("hosts");
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-default-500">
-      <span className={`w-1.5 h-1.5 rounded-full ${ADDRESSING_DOT[iface.addressing]}`} aria-hidden />
+      <span className={`rounded-full ${ADDRESSING_DOT[iface.addressing]}`} aria-hidden />
       {t(`ifaceCells.addressing.${iface.addressing}`)}
     </span>
   );

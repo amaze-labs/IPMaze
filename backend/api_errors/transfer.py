@@ -47,6 +47,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "import_ip_requires_network": (422, "{label}: an IP requires a network"),
     "import_dhcp_requires_network": (422, "{label}: a DHCP interface must be on a network"),
     "import_dhcp_with_ip": (422, "{label}: a DHCP interface cannot carry a static IP"),
+    "import_reserved_requires_network": (422, "{label}: a DHCP reservation must be on a network"),
+    "import_reserved_requires_ip": (422, "{label}: a DHCP reservation needs its IP"),
     "import_no_addressing_with_ip": (422, "{label}: an interface with no addressing cannot carry an IP"),
     "import_bridged_to_self": (422, "{label}: an interface cannot be bridged to itself"),
     "import_bridged_to_other_host": (422, "{label}: bridged_to interface must be on the same host"),

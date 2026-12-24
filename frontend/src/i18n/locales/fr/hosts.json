@@ -217,6 +217,7 @@
     "addressing": {
       "static": "statique",
       "dhcp": "dhcp",
+      "reserved": "réservation DHCP",
       "none": "aucun"
     },
     "activeBackupTitle": "active-backup — le premier est le principal",
@@ -382,6 +383,7 @@
     "modeAria": "Mode du bond",
     "networkAria": "Réseau du bond",
     "ipAria": "Adresse IP du bond",
+    "reservedHint": "Avec réservation DHCP : saisis l'adresse que le serveur lui donne toujours",
     "failoverOrder": "Ordre de bascule",
     "members": "Membres",
     "membersAria": "Membres du bond dans l'ordre",
@@ -457,14 +459,25 @@
         "hint": "Tu attribues l'adresse"
       },
       "dhcp": {
-        "label": "DHCP",
-        "hint": "Un serveur du réseau l'attribue"
+        "label": "DHCP"
       },
       "none": {
         "label": "Sans adresse",
         "hint": "Membre de pont, uplink, trunk"
       }
     },
+    "lease": {
+      "label": "Bail",
+      "dhcp": {
+        "label": "Dynamique",
+        "hint": "Le serveur choisit l'adresse, et elle peut changer"
+      },
+      "reserved": {
+        "label": "Réservé",
+        "hint": "Le serveur donne toujours la même adresse à cet appareil"
+      }
+    },
+    "reservedNeedsIp": "Saisis l'adresse que le serveur lui réserve",
     "conflict": "Une interface avec cette IP existe déjà dans ce réseau.",
     "context": "Une interface réseau",
     "editTitle": "Modifier l'interface",
@@ -486,6 +499,7 @@
       "networkAria": "Réseau de l'interface {{n}}",
       "noNetworks": "Aucun réseau pour l'instant",
       "addressingAria": "Adressage de l'interface {{n}}",
+      "leaseAria": "Bail DHCP de l'interface {{n}}",
       "ipAria": "IP de l'interface {{n}}",
       "nextFree": "prochaine libre : {{ip}}",
       "macPlaceholder": "MAC (facultatif)",
@@ -501,6 +515,7 @@
     "node": "nœud",
     "unnamed": "sans nom",
     "partlySaved": "{{host}} est enregistré, mais pas toutes ses interfaces. Corrige celle qui a été refusée et enregistre à nouveau.",
+    "reservedNeedsIp": "Interface {{n}} : une réservation DHCP a besoin d'un réseau et d'une adresse.",
     "conflict": "Un hôte avec ce nom d'hôte existe déjà.",
     "editTitle": "Modifier l'hôte",
     "newTitle": "Nouvel hôte",

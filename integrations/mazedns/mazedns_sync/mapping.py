@@ -4,7 +4,8 @@ Pure (no I/O), so every rule is unit-tested on plain dicts:
 
 - a HOST is published only when it carries the label `MAZEDNS_LABEL`, by its
   FIRST interface — in the host's own order, as the overview returns them —
-  that has a static address on a network that is not an overlay's;
+  that has a static or DHCP-reserved address on a network that is not an
+  overlay's;
 - an APPLIANCE (with `MAZEDNS_APPLIANCES`) by its management IP;
 - a VIP (with `MAZEDNS_VIPS`, #236) by its address;
 - the name is `dns_label(name).<domain>`, except a VIP's dotted hostname,
@@ -63,10 +64,11 @@ def _network_id(net: Optional[dict]) -> Optional[str]:
 
 
 def host_address(host: dict, overlay_networks: set[str]) -> Optional[str]:
-    """The address a host is published by: its first static, non-overlay
-    interface address. DHCP (the lease moves) and `none` are passed over."""
+    """The address a host is published by: its first static or
+    DHCP-reserved, non-overlay interface address. Dynamic DHCP (the lease
+    moves) and `none` are passed over."""
     for iface in host.get("interfaces") or []:
-        if iface.get("addressing") != "static" or not iface.get("ip"):
+        if iface.get("addressing") not in ("static", "reserved") or not iface.get("ip"):
             continue
         if _network_id(iface.get("network")) in overlay_networks:
             continue

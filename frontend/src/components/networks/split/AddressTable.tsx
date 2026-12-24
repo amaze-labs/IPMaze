@@ -75,7 +75,11 @@ export const KIND_FILL: Record<AddressKind | "dhcp" | "pool" | "free", string> =
   free: "bg-content3",
 };
 
-/** Kind chip, plus a "+ GW" outline chip when the row also sits at the gateway. */
+/** A host on a DHCP reservation (#607), drawn with `RESERVED_SPLIT`. */
+export const isDhcpReserved = (row: NetworkAddress) => row.kind === "host" && row.addressing === "reserved";
+
+/** Kind chip, plus "+ DHCP" on a DHCP reservation (#607) and a "+ GW" outline
+ *  chip when the row also sits at the gateway. */
 export function KindChips({ row }: { row: NetworkAddress }) {
   const { t } = useTranslation("networks");
   const meta = KIND_META[row.kind];
@@ -85,6 +89,11 @@ export function KindChips({ row }: { row: NetworkAddress }) {
       <Chip uppercase className={meta.className}>
         {t(isUnassignedPublic(row) ? "kinds.publicAddress" : `kinds.${row.kind}`)}
       </Chip>
+      {isDhcpReserved(row) && (
+        <Chip uppercase tone="secondary" title={t("table.dhcpReservation")}>
+          {t("table.dhcp")}
+        </Chip>
+      )}
       {row.gateway && row.kind !== "gateway" && (
         <Chip uppercase className={KIND_META.gateway.className}>
           {t("table.gw")}

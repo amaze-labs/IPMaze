@@ -440,6 +440,22 @@ const WifiOverviewApSchema = z.object({
   management_ip: z.string().nullable(),
 });
 
+/**
+ * How an interface gets its address (#134). `static` = we own it; `dhcp` = a
+ * server on the network hands it out, so the row carries a network and no IP;
+ * `reserved` = a server hands it out too, but always the same one (a DHCP
+ * reservation, #607), so the row carries both; `none` = this NIC has no
+ * address at all (a bridge member, a VM uplink, a trunk port).
+ */
+export const AddressingSchema = z.enum(["static", "dhcp", "reserved", "none"]);
+export type Addressing = z.infer<typeof AddressingSchema>;
+
+/** The interface has an address of its own, that doesn't move. */
+export const hasOwnIp = (a: Addressing) => a === "static" || a === "reserved";
+
+/** A DHCP server gives the interface its address, dynamic or reserved. */
+export const isOnDhcp = (a: Addressing) => a === "dhcp" || a === "reserved";
+
 // A host interface recorded on the Wi-Fi (#204), and the APs it joins (#363);
 // none = through any AP broadcasting it.
 const WifiOverviewClientSchema = z.object({
@@ -448,7 +464,7 @@ const WifiOverviewClientSchema = z.object({
   interface_id: z.string().uuid(),
   interface: z.string(),
   ip: z.string().nullable(),
-  addressing: z.enum(["static", "dhcp", "none"]),
+  addressing: AddressingSchema,
   network_id: z.string().uuid().nullable(),
   aps: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
 });
@@ -539,6 +555,9 @@ export const NetworkUsageSchema = z.object({
   network_id: z.string().uuid(),
   usable: z.number().int(),
   hosts: z.number().int(),
+  // The part of `hosts` on a DHCP reservation (#607); absent from an offline
+  // copy saved before it.
+  dhcp_reserved: z.number().int().default(0),
   vips: z.number().int(),
   appliances: z.number().int(),
   gateway: z.number().int(),
@@ -587,6 +606,9 @@ export const NetworkAddressSchema = z.object({
   public_address_id: z.string().uuid().nullable().default(null),
   interface_id: z.string().uuid().nullable(),
   interface: z.string().nullable(),
+  // A host row's: `reserved` = the DHCP server always gives it this address
+  // (#607). Null on the other kinds, absent from an older offline copy.
+  addressing: AddressingSchema.nullable().optional(),
   mac: z.string().nullable(),
   model: z.string().nullable(),
   cluster: z.object({ id: z.string().uuid(), name: z.string() }).nullable(),
@@ -755,15 +777,6 @@ export type HostUpdate = z.infer<typeof HostUpdateSchema>;
 const macRegex =
   /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$|^[0-9A-Fa-f]{12}$/;
 
-/**
- * How an interface gets its address (#134). `static` = we own it; `dhcp` = a
- * server on the network hands it out, so the row carries a network and no IP;
- * `none` = this NIC has no address at all (a bridge member, a VM uplink, a
- * trunk port). Before this the three were one indistinguishable NULL.
- */
-export const AddressingSchema = z.enum(["static", "dhcp", "none"]);
-export type Addressing = z.infer<typeof AddressingSchema>;
-
 // What a PoE port supplies, and what a device needs (#583): twins of
 // `ALLOWED_POE_STANDARDS` / `ALLOWED_POE_NEEDS` in models.py. `unknown` = it
 // takes PoE, the standard is not recorded.
@@ -852,11 +865,11 @@ const ipRequiresNetwork = (v: { ip?: string | null; network_id?: string | null }
 const addressingAllowsIp = (v: {
   ip?: string | null;
   addressing?: Addressing;
-}) => !v.ip || v.addressing === undefined || v.addressing === "static";
+}) => !v.ip || v.addressing === undefined || hasOwnIp(v.addressing);
 const dhcpNeedsNetwork = (v: {
   addressing?: Addressing;
   network_id?: string | null;
-}) => v.addressing !== "dhcp" || !!v.network_id;
+}) => !v.addressing || !isOnDhcp(v.addressing) || !!v.network_id;
 
 export const InterfaceCreateSchema = InterfaceWriteObject.refine(
   ipRequiresNetwork,

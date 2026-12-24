@@ -1229,7 +1229,7 @@ def _mesh_blockers(payload: "ImportPayload"):
     on_management = {a.management_network_ref for a in payload.appliances}
     on_appliance = {x.network_ref for a in payload.appliances for x in a.addresses}
     on_reservation = {r.network_ref for r in payload.ip_reservations}
-    on_dhcp = {i.network_ref for i in payload.interfaces if i.addressing == "dhcp"}
+    on_dhcp = {i.network_ref for i in payload.interfaces if i.addressing in ("dhcp", "reserved")}
     on_wifi = {i.network_ref for i in payload.interfaces if i.wifi_ref is not None}
 
     def blockers(ref: str) -> list[str]:
@@ -1994,6 +1994,11 @@ def import_all(
                 raise api_error("import_dhcp_requires_network", **_row("interface", iface.name, idx))
             if iface.ip is not None:
                 raise api_error("import_dhcp_with_ip", **_row("interface", iface.name, idx))
+        elif iface.addressing == "reserved":
+            if iface.network_ref is None:
+                raise api_error("import_reserved_requires_network", **_row("interface", iface.name, idx))
+            if iface.ip is None:
+                raise api_error("import_reserved_requires_ip", **_row("interface", iface.name, idx))
         elif iface.addressing == "none" and iface.ip is not None:
             raise api_error("import_no_addressing_with_ip", **_row("interface", iface.name, idx))
         # Intra-host bridge pointer: target must be a referenced interface on

@@ -2,7 +2,7 @@
   "nameRequired": "El nombre es obligatorio",
   "ipv4": "Debe ser una dirección IPv4 válida",
   "siteRequired": "El sitio es obligatorio",
-  "ipOnlyStatic": "Solo una interfaz estática lleva una IP",
+  "ipOnlyStatic": "Solo una interfaz estática o una reserva DHCP tiene IP",
   "mac": "Debe ser una MAC válida",
   "macAddress": "Debe ser una dirección MAC válida",
   "ipOrHostname": "Debe ser una IP o un hostname válido",

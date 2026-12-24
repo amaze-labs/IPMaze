@@ -16,6 +16,7 @@ APP_VERSION = os.getenv("APP_VERSION", "").strip()
 
 from alembic import command
 from alembic.config import Config
+from anyio import CancelScope
 from fastapi import FastAPI, Request, Depends
 from fastapi.exception_handlers import http_exception_handler as fastapi_http_exception_handler
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -497,8 +498,12 @@ class BodySizeLimitMiddleware:
                 finally:
                     # An error and the frames it went through refer to each
                     # other, the document with them: only the collector frees
-                    # those, and the next import needs the memory now.
-                    gc.collect()
+                    # those, and the next import needs the memory now. In a
+                    # thread, the last one used: it lets go of the route's
+                    # error before it takes this, while from here the
+                    # collection could run first and miss the document.
+                    with CancelScope(shield=True):
+                        await run_in_threadpool(gc.collect)
 
     @staticmethod
     async def _store_body(receive, file: UploadFile) -> bool:

@@ -24,6 +24,9 @@ export interface IpHintSelf {
   applianceId?: string | null;
   /** A hostless mesh member's own address (#401). */
   memberId?: string | null;
+  /** A DHCP reservation (#607): in the pool or outside it are both right,
+   *  so the pool is never a warning. */
+  reserved?: boolean;
 }
 
 type Tone = "error" | "warning" | "muted";
@@ -85,7 +88,7 @@ function ipHint(
       ? { tone: "error", text: i18n.t("networks:ipHint.gatewayInterface") }
       : { tone: "muted", text: i18n.t("networks:ipHint.gateway") };
   }
-  if (net.dhcp_start && net.dhcp_end && ip.includes(".")) {
+  if (!self.reserved && net.dhcp_start && net.dhcp_end && ip.includes(".")) {
     const n = ipToInt(ip);
     if (n >= ipToInt(net.dhcp_start) && n <= ipToInt(net.dhcp_end)) {
       return {

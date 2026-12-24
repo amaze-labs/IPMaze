@@ -2,7 +2,7 @@
   "nameRequired": "Name ist erforderlich",
   "ipv4": "Muss eine gültige IPv4-Adresse sein",
   "siteRequired": "Standort ist erforderlich",
-  "ipOnlyStatic": "Nur eine statische Schnittstelle hat eine IP",
+  "ipOnlyStatic": "Nur eine statische Schnittstelle oder eine DHCP-Reservierung hat eine IP",
   "mac": "Muss eine gültige MAC sein",
   "macAddress": "Muss eine gültige MAC-Adresse sein",
   "ipOrHostname": "Muss eine gültige IP oder ein Hostname sein",

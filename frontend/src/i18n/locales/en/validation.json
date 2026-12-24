@@ -2,7 +2,7 @@
   "nameRequired": "Name is required",
   "ipv4": "Must be a valid IPv4 address",
   "siteRequired": "Site is required",
-  "ipOnlyStatic": "Only a static interface carries an IP",
+  "ipOnlyStatic": "Only a static interface or a DHCP reservation has an IP",
   "mac": "Must be a valid MAC",
   "macAddress": "Must be a valid MAC address",
   "ipOrHostname": "Must be a valid IP or hostname",
