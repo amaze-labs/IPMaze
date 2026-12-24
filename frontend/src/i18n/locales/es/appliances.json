@@ -205,6 +205,7 @@
     "bond_other": "Bond de {{count}} puertos",
     "bond_many": "Bond de {{count}} puertos",
     "poe": "PoE de estos puertos",
+    "poeTakes": "Uno de estos puertos recibe PoE, así que no puede suministrarlo.",
     "apply": "Aplicar"
   },
   "preview": {
@@ -266,6 +267,13 @@
     "optional": "(opcional)",
     "speed": "Velocidad",
     "poeCopperOnly": "PoE · solo cobre",
+    "poeWay": {
+      "none": "Ninguno",
+      "supplies": "Suministra PoE",
+      "takes": "Recibe PoE"
+    },
+    "poeStandard": "Estándar PoE",
+    "poeTakesHint": "Alimentado por el cable de este puerto cuando el puerto del otro extremo suministra PoE.",
     "saveChanges": "Guardar cambios",
     "uplink": {
       "title": "Línea de Internet",

@@ -8,7 +8,7 @@ import { airUplink, isAirPort, isCopper, onLine, peerAddress, peerAddressText, p
 import { uplinkKind } from "@/lib/uplinks";
 import { portShape, resolvePanel, type Cell, type HoleCell } from "@/lib/panelLayout";
 import { cellMark, portName, printedNumber } from "@/lib/ports";
-import { poeName, poeShort, poeSupply, suppliesPoe } from "@/lib/poe";
+import { poeName, poeShort, poeSupply, suppliesPoe, takesPoe } from "@/lib/poe";
 import { PoeStrip } from "@/components/common/Poe";
 import { cn } from "@/lib/utils";
 
@@ -246,6 +246,12 @@ export function FrontPanel({
             {p.poe_out === "short"
               ? t("common:poe.shortHere", poeShort(p.peer.poe_needed, p.poe_standard ?? "unknown"))
               : t("common:poe.poweredByPort")}
+          </span>
+        )}
+        {p.poe_in === "powered" && <span className="text-warning">{t("common:poe.poweredByCable")}</span>}
+        {p.poe_in === "short" && (
+          <span className="text-danger">
+            {t("common:poe.shortThere", poeShort(takesPoe(appliance, p) ?? "unknown", p.peer?.port_poe_standard ?? "unknown"))}
           </span>
         )}
       </div>

@@ -1,5 +1,6 @@
 import type { ApplianceOverview, NetworkAppliance, OverviewPort, PortPeer } from "@/api/schemas";
-import { poeName, suppliesPoe } from "@/lib/poe";
+import { poeName, suppliesPoe, takesPoe } from "@/lib/poe";
+import i18n from "@/i18n";
 import { cabledPortName, isIntrinsicUplink, portName, printedNumber } from "@/lib/ports";
 
 /** A port with no media recorded is drawn as copper: it is what most are. */
@@ -37,10 +38,11 @@ export const peerAddressText = (a: PeerAddress | null) => (a?.kind === "static" 
 
 /** "Port 5 · RJ45 · 1G · PoE+" — what the port itself is (its name first,
  *  when it has one). */
-export function portSpec(a: Pick<ApplianceOverview, "kind">, p: OverviewPort): string {
+export function portSpec(a: Pick<ApplianceOverview, "kind" | "poe_needed">, p: OverviewPort): string {
+  const need = takesPoe(a, p);
   // An unnumbered port is already called by its media ("SFP+ 2", #519).
   const namedByMedia = !p.label && !isIntrinsicUplink(p, a.kind) && printedNumber(p) === null;
-  return [portName(p, a.kind), !namedByMedia && p.media, p.speed, suppliesPoe(p, a.kind) && poeName(p.poe_standard ?? "unknown"), p.role === "wan" && "WAN", p.role === "mgmt" && "MGMT"]
+  return [portName(p, a.kind), !namedByMedia && p.media, p.speed, suppliesPoe(p, a.kind) && poeName(p.poe_standard ?? "unknown"), need && i18n.t("common:poe.needs", { need: poeName(need) }), p.role === "wan" && "WAN", p.role === "mgmt" && "MGMT"]
     .filter(Boolean)
     .join(" · ");
 }
