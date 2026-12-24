@@ -59,6 +59,7 @@ from mfa import (
     verify_totp,
 )
 from models import MfaCodeRequest, MfaDisableRequest, MfaSetupRequest, User
+from passkeys import session_claims
 import rate_limit
 from rate_limit import (
     enforce,
@@ -272,9 +273,10 @@ def mfa_enable(
     session.commit()
     set_access_token_cookie(
         response,
-        create_access_token(
-            {"user_id": user.id, "username": user.username, "sv": user.session_version}
-        ),
+        create_access_token(session_claims(
+            # The same session, re-issued: opened the way it was.
+            user, passkey=http_request.state.signed_in_with == "passkey"
+        )),
     )
     log.info("MFA enabled for user_id=%s", user.id)
     return {"recovery_codes": codes}
@@ -407,9 +409,7 @@ def login_mfa(
 
     set_access_token_cookie(
         response,
-        create_access_token(
-            {"user_id": user.id, "username": user.username, "sv": user.session_version}
-        ),
+        create_access_token(session_claims(user, passkey=False)),
     )
     clear_pending_cookie(response)
     log.info("User logged in (mfa=%s): %s (id=%s)", method, user.username, user.id)

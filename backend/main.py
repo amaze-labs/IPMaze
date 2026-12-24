@@ -53,6 +53,7 @@ from routers import (
     networks,
     overlay_sites,
     overlays,
+    passkeys,
     email_confirm,
     password_reset,
     public_addresses,
@@ -1155,6 +1156,7 @@ app.include_router(transfer.router)
 app.include_router(ui.router)
 app.include_router(users.router)
 app.include_router(mfa.router)
+app.include_router(passkeys.router)
 # Prometheus scrape endpoint (#318), scoped like the API. Default on, like
 # the docs; METRICS_ENABLED=false removes the route.
 if os.getenv("METRICS_ENABLED", "true").lower() == "true":

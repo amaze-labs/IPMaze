@@ -544,8 +544,8 @@ def set_access_token_cookie(response: Response, token: str) -> None:
 def mark_signed_in(session: Session, user) -> None:
     """Record that `user` just signed in (#380): `User.last_login_at`.
     Called where a sign-in completes and a NEW session is issued — password
-    login without a second factor, the MFA step, the OIDC callback, the
-    invitation-link sign-up — and nowhere else: the other callers of
+    login without a second factor, the MFA step, a passkey, the OIDC callback,
+    the invitation-link sign-up — and nowhere else: the other callers of
     `set_access_token_cookie` re-issue an existing session
     (`tests/test_last_login.py` pins the list). The caller commits."""
     user.last_login_at = datetime.now(timezone.utc)
@@ -653,9 +653,14 @@ def verify_jwt(
     Returns 401 for ANY of: missing token, malformed, bad signature,
     expired, missing user_id claim, or user_id pointing to a
     non-existent user (e.g. after the user was deleted or the DB was
-    dropped)."""
+    dropped).
+
+    `request.state.signed_in_with` says how the session was opened:
+    "passkey", or None for any other way, an API token included."""
     # Lazy import to keep dependencies importable before models is fully loaded.
     from models import RevokedSession, User
+
+    request.state.signed_in_with = None
 
     if header_creds is not None:
         token = header_creds.credentials
@@ -716,6 +721,8 @@ def verify_jwt(
     if isinstance(jti, str) and session.get(RevokedSession, jti) is not None:
         raise api_error("session_revoked")
 
+    if payload.get("how") == "passkey":
+        request.state.signed_in_with = "passkey"
     result = {"user_id": user_id, "username": username}
     assert set(result.keys()) == {"user_id", "username"}, (
         "verify_jwt return shape changed — downstream code depends on "
@@ -859,6 +866,7 @@ def get_context(
     Both user paths then apply the `X-Tenant-ID` membership logic: no
     header = personal scope; a header must be a UUID (400) naming a tenant
     the caller belongs to (403 otherwise)."""
+    request.state.signed_in_with = None  # `verify_jwt` sets it for a session
     # ---- Tenant service-account token path (ipmzt_) ----
     if header_creds is not None and header_creds.credentials.startswith(
         TENANT_TOKEN_PREFIX

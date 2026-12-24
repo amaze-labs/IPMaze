@@ -59,6 +59,7 @@ import password_reset
 from audit import record_audit, request_fields
 from logging_config import get_logger
 from mfa import create_pending_token, set_pending_cookie
+from passkeys import session_claims
 from routers._iface_wifi import hold_wifi_links
 from routers._personal import personal_workspace_is_empty
 from routers.tenants import count_admins
@@ -357,13 +358,7 @@ def login(
             "username": user.username,
         }
 
-    access_token = create_access_token(
-        {
-            "user_id": user.id,
-            "username": user.username,
-            "sv": user.session_version,
-        }
-    )
+    access_token = create_access_token(session_claims(user, passkey=False))
     _audit_account(
         http_request, session,
         action="auth.login.success",

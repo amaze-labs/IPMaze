@@ -23,6 +23,7 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     BeforeValidator,
+    ConfigDict,
     EmailStr,
     FailFast,
     Field as PydanticField,
@@ -4089,6 +4090,17 @@ class MfaCodeRequest(BaseModel):
     # A 6-digit TOTP or a recovery code (xxxxx-xxxxx-xxxxx); the router tells
     # them apart by shape.
     code: str = Field(min_length=1, max_length=32)
+
+
+class PasskeyCredential(BaseModel):
+    """What `PublicKeyCredential.toJSON()` gives. No fields here: a 422 repeats
+    the input, and a credential is never sent back. `passkeys.py` reads the
+    fields it needs, bounds them, and refuses the rest as a wrong passkey."""
+    model_config = ConfigDict(extra="allow")
+
+
+class PasskeyLoginRequest(BaseModel):
+    credential: PasskeyCredential
 
 
 class MfaDisableRequest(BaseModel):

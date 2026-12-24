@@ -1,24 +1,51 @@
-"""Passkeys (WebAuthn) for local accounts: where they can be used and which
-algorithms are offered.
+"""Passkeys (WebAuthn) for local accounts: where they can be used, which
+algorithms are offered, the challenge and the check of an answer to it.
 
 A passkey is tied to one address, the RP ID, and a browser only makes one on
 https with a domain name, or on `localhost`. Both the RP ID and the origin come
 from ``PUBLIC_BASE_URL``, never from the request (as for emailed links, #336):
 the ``Host`` header is the caller's to choose.
+
+A challenge is in a signed cookie, not in the database, which so holds nothing
+for whoever only asks. Answering it writes its id down (`UsedChallenge`): one
+challenge takes one answer, right or wrong.
 """
 
 from __future__ import annotations
 
 import os
 import re
+import secrets
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
 import idna
+import jwt
+from fastapi import Request, Response
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, delete, select
+from webauthn import verify_authentication_response
+from webauthn.helpers import (
+    base64url_to_bytes,
+    bytes_to_base64url,
+    parse_authentication_credential_json,
+)
 from webauthn.helpers.cose import COSEAlgorithmIdentifier
 
 import mailer
-from dependencies import auth_config
+from api_errors import api_error
+from audit import record_audit
+from dependencies import (
+    ALGORITHM,
+    COOKIE_SECURE,
+    SECRET_KEY,
+    auth_config,
+    clear_security_cookie,
+    set_security_cookie,
+)
+from logging_config import request_id_var
+from models import UsedChallenge, User, UserPasskey
 
 DISABLED_VARIABLE = "PASSKEY_DISABLED_ALGORITHMS"
 
@@ -36,6 +63,40 @@ _DEFAULT_PORTS = {"https": 443, "http": 80}
 # A last label that is a number makes the host an IPv4 address for a browser,
 # short forms such as `10.5` included.
 _IPV4_RE = re.compile(r"(^|\.)(\d+|0x[0-9a-f]*)\.?$")
+
+CHALLENGE_TTL_SECONDS = 300
+# Longer than the challenge: an answer that comes late is told so, instead of
+# looking like one without a challenge.
+CHALLENGE_COOKIE_SECONDS = 600
+# `__Secure-` as for the MFA one: its path is narrower than `/`.
+CHALLENGE_COOKIE = "__Secure-ipmaze_passkey" if COOKIE_SECURE else "ipmaze_passkey"
+# Only sent where that kind of challenge is answered.
+_CHALLENGE_PATHS = {
+    "login": "/api/login/passkey",
+    "register": "/api/users/me",
+    "proof": "/api/users/me",
+}
+
+# The longest real field is an ML-DSA-87 signature, about 6200 characters.
+_FIELD_MAX = 16_384
+# How the library's messages start. Only the word on the right is kept: the
+# rest of a message quotes what the client sent.
+_REASONS = {
+    "Client data challenge": "challenge",
+    "Unexpected client data origin": "origin",
+    "Unexpected RP ID hash": "rp_id",
+    "User verification is required": "user_verification",
+    "Could not verify authentication signature": "signature",
+}
+
+
+class PasskeyRefused(Exception):
+    """An answer that isn't accepted. `reason` is one of our own words, for the
+    audit log: the caller of the API is never told which."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -76,6 +137,168 @@ def relying_party() -> RelyingParty | None:
     # As the browser writes it: the default port left out.
     suffix = "" if port in (None, _DEFAULT_PORTS[parts.scheme]) else f":{port}"
     return RelyingParty(rp_id=host, origin=f"{parts.scheme}://{host}{suffix}")
+
+
+def required_relying_party() -> RelyingParty:
+    """`relying_party()`, or the 403 that says why there is none."""
+    if auth_config.mode == "oidc":
+        raise api_error("passkey_managed_by_idp")
+    found = relying_party()
+    if found is None:
+        raise api_error("passkey_unavailable")
+    return found
+
+
+def session_claims(user: User, *, passkey: bool) -> dict:
+    """What `create_access_token` signs for a session of this user. `how` is
+    there only for a session opened with a passkey; `verify_jwt` reads it into
+    `request.state.signed_in_with`."""
+    claims = {"user_id": user.id, "username": user.username, "sv": user.session_version}
+    return claims | {"how": "passkey"} if passkey else claims
+
+
+def start_challenge(response: Response, kind: str, user: User | None) -> bytes:
+    """A new challenge, in a cookie on `response`. `kind` is "login",
+    "register" or "proof"; only that kind, and that user, can answer it."""
+    challenge = secrets.token_bytes(32)
+    token = jwt.encode(
+        {
+            # `verify_jwt` refuses a token with a purpose: never a session.
+            "purpose": f"passkey:{kind}",
+            "user_id": str(user.id) if user else None,
+            "challenge": bytes_to_base64url(challenge),
+            "jti": secrets.token_urlsafe(16),
+            "exp": datetime.now(timezone.utc) + timedelta(seconds=CHALLENGE_TTL_SECONDS),
+        },
+        SECRET_KEY,
+        algorithm=ALGORITHM,
+    )
+    set_security_cookie(
+        response, CHALLENGE_COOKIE, token, CHALLENGE_COOKIE_SECONDS, path=_CHALLENGE_PATHS[kind]
+    )
+    return challenge
+
+
+def take_challenge(
+    request: Request, response: Response, session: Session, kind: str, user: User | None
+) -> bytes:
+    """The challenge this request answers, used up by the call: call it before
+    anything of the answer is checked. COMMITS `session`. Raises the 401
+    `passkey_challenge_expired`, or `PasskeyRefused` for any other reason."""
+    try:
+        claims = jwt.decode(
+            request.cookies.get(CHALLENGE_COOKIE, ""), SECRET_KEY, algorithms=[ALGORITHM],
+            # Checked below, once it is known to be the right challenge.
+            options={"verify_exp": False},
+        )
+    except (jwt.PyJWTError, ValueError, RecursionError):
+        raise PasskeyRefused("challenge") from None
+    if claims.get("purpose") != f"passkey:{kind}" or claims.get("user_id") != (
+        str(user.id) if user else None
+    ):
+        raise PasskeyRefused("challenge")
+    now, expires = datetime.now(timezone.utc), datetime.fromtimestamp(claims["exp"], timezone.utc)
+    if now >= expires:
+        raise api_error("passkey_challenge_expired")
+
+    session.exec(delete(UsedChallenge).where(UsedChallenge.expires_at < now))
+    # The primary key decides between two answers sent at once. Kept past the
+    # challenge's own end, so that the cleanup never drops one still good.
+    kept = timedelta(seconds=CHALLENGE_COOKIE_SECONDS - CHALLENGE_TTL_SECONDS)
+    session.add(UsedChallenge(jti=claims["jti"], expires_at=expires + kept))
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise PasskeyRefused("challenge_used") from None
+    clear_security_cookie(response, CHALLENGE_COOKIE, path=_CHALLENGE_PATHS[kind])
+    return base64url_to_bytes(claims["challenge"])
+
+
+def _known_fields(credential: dict) -> dict:
+    """The fields of an answer that are read, each a string of a sane length:
+    nothing else the client sent reaches the library."""
+    response = credential.get("response")
+    if not isinstance(response, dict):
+        raise PasskeyRefused("malformed")
+    fields = {name: credential.get(name) for name in ("id", "rawId", "type")}
+    answer = {
+        name: response.get(name) for name in ("clientDataJSON", "authenticatorData", "signature")
+    }
+    if response.get("userHandle") is not None:
+        answer["userHandle"] = response["userHandle"]
+    for value in (*fields.values(), *answer.values()):
+        if not isinstance(value, str) or len(value) > _FIELD_MAX:
+            raise PasskeyRefused("malformed")
+    return fields | {"response": answer}
+
+
+def check_assertion(
+    session: Session, credential: dict, challenge: bytes, *, user: User | None
+) -> tuple[User, UserPasskey]:
+    """Whose passkey answered `challenge`, and which. `user` is None at sign-in,
+    where the passkey says who it is; otherwise it has to be one of theirs.
+    Raises `PasskeyRefused`. The caller commits."""
+    party = required_relying_party()
+    credential = _known_fields(credential)
+    try:
+        parsed = parse_authentication_credential_json(credential)
+    except Exception:  # whatever the library makes of a client's bytes
+        raise PasskeyRefused("malformed") from None
+
+    passkey = session.exec(
+        select(UserPasskey).where(UserPasskey.credential_id == parsed.raw_id)
+    ).first()
+    owner = session.get(User, passkey.user_id) if passkey else None
+    if passkey is None or owner is None or (user is not None and user.id != owner.id):
+        raise PasskeyRefused("unknown_credential")
+    # The library doesn't look at it. An authenticator may leave it out only
+    # where it was told which passkeys to use, so never at sign-in.
+    handle = parsed.response.user_handle
+    if handle != owner.id.bytes and not (handle is None and user is not None):
+        raise PasskeyRefused("user_handle")
+    if passkey.rp_id != party.rp_id:
+        raise PasskeyRefused("rp_id")
+    # Turned off since it was registered: refused at once.
+    if passkey.algorithm not in allowed_algorithms():
+        raise PasskeyRefused("algorithm")
+
+    try:
+        verified = verify_authentication_response(
+            credential=credential,
+            expected_challenge=challenge,
+            expected_rp_id=party.rp_id,
+            expected_origin=party.origin,
+            credential_public_key=passkey.public_key,
+            # The counter is compared below: the library would refuse.
+            credential_current_sign_count=0,
+            require_user_verification=True,
+        )
+    except Exception as exc:
+        message = str(exc)
+        reason = next((r for start, r in _REASONS.items() if message.startswith(start)), "invalid")
+        raise PasskeyRefused(reason) from None
+
+    # A copied passkey, or only one that is synced between devices: worth a
+    # line, not worth locking anybody out.
+    stored, received = passkey.sign_count, verified.new_sign_count
+    if stored and received <= stored:
+        record_audit(
+            session,
+            category="security",
+            action="auth.passkey.counter_not_increasing",
+            actor_user_id=owner.id,
+            actor_label=owner.username,
+            target_type="passkey",
+            target_id=str(passkey.id),
+            request_id=request_id_var.get(),
+            metadata={"stored": stored, "received": received},
+        )
+    passkey.sign_count = received
+    passkey.backed_up = verified.credential_backed_up
+    passkey.last_used_at = datetime.now(timezone.utc)
+    session.add(passkey)
+    return owner, passkey
 
 
 # After the import of `dependencies`, which reads backend/.env. A name that

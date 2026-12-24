@@ -58,6 +58,7 @@ from models import (
     normalize_email_address,
 )
 from account_email import email_taken
+from passkeys import session_claims
 from usernames import username_taken
 
 log = get_logger("auth_oidc")
@@ -754,13 +755,7 @@ async def _oidc_callback_impl(
             exc_info=True,
         )
 
-    access_token = create_access_token(
-        {
-            "user_id": user.id,
-            "username": user.username,
-            "sv": user.session_version,
-        }
-    )
+    access_token = create_access_token(session_claims(user, passkey=False))
     redirect = RedirectResponse("/", status_code=302)
     set_access_token_cookie(redirect, access_token)
     clear_security_cookie(redirect, OIDC_STATE_COOKIE, samesite="lax")

@@ -137,6 +137,12 @@ mfa_login_ip_limiter = RateLimiter(capacity=5, window_seconds=60.0)
 mfa_login_user_limiter = RateLimiter(capacity=5, window_seconds=60.0)
 mfa_manage_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 
+# Signing in with a passkey: 10/min per client IP, the options and the answer
+# counted apart. Nothing to guess there: it bounds the signature checks and the
+# rows an answer writes.
+passkey_options_limiter = RateLimiter(capacity=10, window_seconds=60.0)
+passkey_login_limiter = RateLimiter(capacity=10, window_seconds=60.0)
+
 # Password recovery. Request: 3/min per IP — each one may send an email.
 # Confirm: 10/min per IP against token guessing (256-bit tokens, but a
 # limiter costs nothing).

@@ -51,6 +51,15 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         503,
         "Two-factor codes can't be checked right now. Contact the administrator.",
     ),
+    # ---- routers/passkeys.py ----------------------------------------------
+    "passkey_managed_by_idp": (403, "Passkeys are managed by your identity provider"),
+    "passkey_unavailable": (
+        403,
+        "Passkeys need the public address of this installation: https with a domain name",
+    ),
+    # One answer whatever was wrong: the reason is in the audit log.
+    "passkey_login_failed": (401, "This passkey can't be used to sign in"),
+    "passkey_challenge_expired": (401, "The passkey request has expired — try again"),
     # ---- routers/email_confirm.py, routers/password_reset.py -------------
     "email_link_invalid": (400, "This confirmation link is invalid or has expired. Request a new one."),
     "email_nothing_to_confirm": (409, "There is no email address to confirm"),

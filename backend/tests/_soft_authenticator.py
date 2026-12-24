@@ -12,10 +12,19 @@ import hashlib
 import json
 import secrets
 from typing import Any
+from uuid import UUID
 
 from cryptography.hazmat.primitives.asymmetric import ec, mldsa, padding, rsa
 from cryptography.hazmat.primitives.hashes import SHA256
-from webauthn.helpers import base64url_to_bytes, bytes_to_base64url, encode_cbor
+from sqlmodel import Session, select
+from webauthn import generate_registration_options, verify_registration_response
+from webauthn.helpers import (
+    base64url_to_bytes,
+    bytes_to_base64url,
+    encode_cbor,
+    options_to_json_dict,
+)
+from webauthn.helpers.cose import COSEAlgorithmIdentifier
 
 ES256, RS256 = -7, -257
 _ML_DSA = {
@@ -129,3 +138,34 @@ class SoftAuthenticator:
         if self.alg == RS256:
             return self._key.sign(data, padding.PKCS1v15(), SHA256())
         return self._key.sign(data)
+
+
+def add_passkey(username: str, authenticator: SoftAuthenticator, **columns: Any) -> UUID:
+    """Give the account the authenticator's passkey, without the routes: the
+    row a registration would leave. `columns` replaces some of its values."""
+    from dependencies import engine
+    from models import User, UserPasskey
+
+    with Session(engine) as s:
+        user = s.exec(select(User).where(User.username == username)).one()
+        options = generate_registration_options(
+            rp_id=authenticator.rp_id, rp_name="IPMaze", user_name=username,
+            user_id=user.id.bytes,
+            supported_pub_key_algs=[COSEAlgorithmIdentifier(authenticator.alg)],
+        )
+        made = verify_registration_response(
+            credential=authenticator.create(options_to_json_dict(options)),
+            expected_challenge=options.challenge,
+            expected_rp_id=authenticator.rp_id, expected_origin=authenticator.origin,
+            require_user_verification=True,
+            supported_pub_key_algs=[COSEAlgorithmIdentifier(authenticator.alg)],
+        )
+        row = UserPasskey(**{
+            "user_id": user.id, "name": "Laptop", "credential_id": made.credential_id,
+            "public_key": made.credential_public_key, "algorithm": authenticator.alg,
+            "sign_count": made.sign_count, "rp_id": authenticator.rp_id,
+            "backup_eligible": True, "backed_up": made.credential_backed_up,
+        } | columns)
+        s.add(row)
+        s.commit()
+        return row.id
