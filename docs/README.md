@@ -9,7 +9,7 @@ gets it running in two commands. These guides cover the rest.
 | --- | --- | --- |
 | [Installation](installation.md) | whoever runs it | Docker Compose, the first account, reverse proxy, hardening, PostgreSQL, upgrades, backup and restore |
 | [Configuration](configuration.md) | whoever runs it | Every environment variable, grouped, with its default |
-| [Authentication & access](authentication.md) | admins | Local accounts, two-factor, password recovery, single sign-on, API tokens, shared workspaces and roles, encrypted Wi-Fi passwords |
+| [Authentication & access](authentication.md) | admins | Local accounts, two-factor, passkeys, password recovery, single sign-on, API tokens, shared workspaces and roles, encrypted Wi-Fi passwords |
 | [API & automation](api.md) | scripts and integrations | The API reference, tokens, export / import, Ansible inventory and `ssh_config`, a site's public IP, Prometheus metrics |
 | [Development](development.md) | contributors | Running from source, tests, migrations, project layout, releases |
 

@@ -22,7 +22,7 @@ Booleans are `true` / `false`.
 | Variable | Default | |
 | --- | --- | --- |
 | `SECRET_KEY` | — (**required**) | Signs session cookies and the OIDC state. At least 32 characters: `openssl rand -hex 32`. Changing it logs everybody out. |
-| `SESSION_SIGNING_PRIVATE_KEY` | empty | Optional. An Ed25519 private key (unencrypted PEM) that signs the browser sessions instead of `SECRET_KEY`; the MFA step and the OIDC state stay on `SECRET_KEY`. Setting it, changing it or removing it logs everybody out. Generate one with `openssl genpkey -algorithm ed25519`; in a `.env` file write it on one line, its line breaks as `\n`. Empty = not used. |
+| `SESSION_SIGNING_PRIVATE_KEY` | empty | Optional. An Ed25519 private key (unencrypted PEM) that signs the browser sessions instead of `SECRET_KEY`; the MFA step, the passkey requests and the OIDC state stay on `SECRET_KEY`. Setting it, changing it or removing it logs everybody out. Generate one with `openssl genpkey -algorithm ed25519`; in a `.env` file write it on one line, its line breaks as `\n`. Empty = not used. |
 | `MFA_ENCRYPTION_KEYS` | empty | Optional. Encrypts the two-factor (TOTP) secrets in the database: a key from `openssl rand -base64 32`, or several separated by commas while you replace one (the first encrypts, all of them decrypt). Empty = stored in clear text. Once set, the app doesn't start without the key its secrets need. See [Encrypting the two-factor secrets](installation.md#encrypting-the-two-factor-secrets). |
 | `DATABASE_URL` | empty | Empty = SQLite. A PostgreSQL URL (`postgresql://user:pass@host:5432/db`) uses PostgreSQL instead. See [PostgreSQL](installation.md#postgresql). |
 | `DATABASE_FILE` | `/data/database.db` in the image, `database.db` from source | The SQLite file. Ignored when `DATABASE_URL` is set. |
@@ -32,7 +32,7 @@ Booleans are `true` / `false`.
 | Variable | Default | |
 | --- | --- | --- |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Addresses or CIDRs trusted to set `X-Forwarded-For` / `-Proto`: your reverse proxy as the container sees it. See [Behind a reverse proxy](installation.md#behind-a-reverse-proxy). Never `*` on a reachable instance. |
-| `PUBLIC_BASE_URL` | empty | Public address of the app (`https://ipmaze.example.com`), used in emailed links. **Required with `SMTP_HOST`**: links are never built from the request's address, which a caller can forge. Also a trusted origin for the cross-site check on cookie sessions (behind a proxy that rewrites `Host`, an older browser's `Origin` is this one). |
+| `PUBLIC_BASE_URL` | empty | Public address of the app (`https://ipmaze.example.com`), used in emailed links and for [passkeys](authentication.md#passkeys). **Required with `SMTP_HOST`**: links are never built from the request's address, which a caller can forge. **Required for passkeys**, which need https and a domain name here, the ones people open the app at (or `http://localhost`, with its port, on your own machine); with an IP address or plain http they are not offered. A passkey belongs to the host name: change it and the existing ones stop signing in. They stay listed and can be removed, and work again if the old name comes back. Also a trusted origin for the cross-site check on cookie sessions (behind a proxy that rewrites `Host`, an older browser's `Origin` is this one). |
 | `CORS_ALLOWED_ORIGINS` | empty in the image | Comma-separated origins allowed to call the API from a browser. Only for a web app served from a different origin; leave empty otherwise. These origins are also trusted by the cross-site check: a browser request that changes something with the session cookie passes only from this app's own origin, `PUBLIC_BASE_URL` or one listed here (API tokens are never checked). |
 
 ## Sessions and cookies
@@ -40,7 +40,7 @@ Booleans are `true` / `false`.
 | Variable | Default | |
 | --- | --- | --- |
 | `ACCESS_TOKEN_EXPIRE_SECONDS` | `43200` | How long a browser session lasts from sign-in (12 hours). It is **not** renewed while used: at expiry the user signs in again. `SESSION_SLIDING_ENABLED` is gone (#415): a session any caller could renew would let a stolen cookie live for ever. |
-| `COOKIE_SECURE` | `false` | Send the session cookie over HTTPS only, and send HSTS. **Set `true` as soon as the app is on HTTPS.** It also names the cookies with a prefix browsers enforce (`__Host-ipmaze_session`, `__Host-ipmaze_oidc_state`, `__Secure-ipmaze_mfa_pending`), so another site under the same domain can't plant one; over plain http they are `ipmaze_session` and so on. |
+| `COOKIE_SECURE` | `false` | Send the session cookie over HTTPS only, and send HSTS. **Set `true` as soon as the app is on HTTPS.** It also names the cookies with a prefix browsers enforce (`__Host-ipmaze_session`, `__Host-ipmaze_oidc_state`, `__Secure-ipmaze_mfa_pending`, `__Secure-ipmaze_passkey`), so another site under the same domain can't plant one; over plain http they are `ipmaze_session` and so on. |
 | `COOKIE_SAMESITE` | `strict` | `strict`, `lax` or `none`. `lax` only when the web app and the API are on different origins; `none` also needs `COOKIE_SECURE=true`. |
 
 ## Accounts and passwords
@@ -52,16 +52,45 @@ Booleans are `true` / `false`.
 | `EMAIL_REQUIRED` | `false` | Require an email on every account: sign-up asks for it, it can be changed but not removed, and a signed-in account without one is asked for it before the web app opens. With [SMTP](#email-smtp) it also has to be confirmed. API tokens keep working either way. No effect with `AUTH_MODE=oidc`. See [Local accounts](authentication.md#local-accounts). |
 | `PASSWORD_POLICY_ENABLED` | `true` | Passwords of at least 15 characters, nothing else required (NIST SP 800-63B). `false` drops the minimum, for a lab. |
 | `PASSWORD_BREACH_CHECK_ENABLED` | `false` | Refuse passwords found in [Have I Been Pwned](https://haveibeenpwned.com/Passwords) (only a hash prefix leaves the server). Needs outbound HTTPS to `api.pwnedpasswords.com`; if it is unreachable the password is accepted. |
+| `PASSKEY_DISABLED_ALGORITHMS` | empty | Passkey algorithms to turn off, separated by commas. See [below](#passkey-algorithms). |
+
+#### Passkey algorithms
+
+IPMaze offers these to a new passkey, in this order, and the device takes the
+first it can make: `ML-DSA-65`, `ML-DSA-87`, `ML-DSA-44`, `RS256`, `ES256`. The
+first three are post-quantum.
+
+`ES256` is last, and temporary. It uses the P-256 curve, which is on its way
+out, but Apple Passwords, Google Password Manager, Samsung Pass and Bitwarden
+create nothing else today: without it most people could not add a passkey. Two
+dates are set to review that: 2027-06-30 to stop offering it to new passkeys,
+2027-12-31 to stop accepting the ones that use it.
+
+`PASSKEY_DISABLED_ALGORITHMS=ES256` does both today, without waiting for a
+release. An algorithm in the list is neither offered nor accepted: a passkey
+already made with it stops signing in at the next start. It stays in its owner's
+list, marked *Algorithm turned off*, and works again if you take the algorithm
+out of the variable. Before you turn one off, tell the people who use it: whoever
+has two-factor off and no other passkey then signs in with the password, needs a
+[recovery code](authentication.md#recovery-codes) to change their passkeys, and
+is locked out of a workspace that
+[requires two-factor](authentication.md#requiring-two-factor-in-a-workspace).
+
+Capitals don't matter. A name that isn't one of the five stops the app at
+startup, and the log lists the accepted ones. Turning all of them off turns
+passkeys off.
 
 ## Email (SMTP)
 
 Off until `SMTP_HOST` **and** [`PUBLIC_BASE_URL`](#network-and-proxy) are set.
 Then local users get a "Forgot password?" link on the login page and receive a
 single-use reset link valid 30 minutes, and a new email address is used only
-once the link sent to it is confirmed (24 hours). With `SMTP_HOST` alone the feature
-stays off and the startup log says `PUBLIC_BASE_URL` is missing. See
-[Local accounts](authentication.md#local-accounts) and
-[Password recovery](authentication.md#password-recovery).
+once the link sent to it is confirmed (24 hours). They are also told when a
+[passkey](authentication.md#passkeys) is added to their account or removed.
+With `SMTP_HOST` alone the feature stays off and the startup log says
+`PUBLIC_BASE_URL` is missing. See [Local
+accounts](authentication.md#local-accounts) and [Password
+recovery](authentication.md#password-recovery).
 
 | Variable | Default | |
 | --- | --- | --- |
@@ -95,7 +124,7 @@ for how accounts are created and an example.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `RATE_LIMIT_ENABLED` | `true` | Throttle login, registration, the two-factor step, invalid API tokens and imports. See [Hardening](installation.md#hardening-a-public-instance). |
+| `RATE_LIMIT_ENABLED` | `true` | Throttle login, passkeys, registration, the two-factor step, invalid API tokens and imports. See [Hardening](installation.md#hardening-a-public-instance). |
 | `CSP_ENABLED` | `true` | Send the Content-Security-Policy. Turn off only to debug a blocked resource. |
 | `GRAVATAR_ENABLED` | `true` | Show the [Gravatar](https://gravatar.com) of users who didn't upload an avatar. Its URL carries the MD5 of their email, and every viewer's browser fetches it from gravatar.com. `false` shows their initials instead and sends nothing there. |
 | `DOCS_ENABLED` | `true` | Serve the API documentation (`/docs`, `/redoc`, `/openapi.json`, `/llms.txt`). `false` removes all four. |

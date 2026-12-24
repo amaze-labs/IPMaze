@@ -24,7 +24,7 @@ site-to-site VPNs — in one place, with a web UI and a REST API.
 - **Automation** — a REST API with OpenAPI docs, static API tokens, an
   Ansible inventory and an `ssh_config` generated from a label, JSON export
   and import of the whole workspace.
-- **Teams** — local accounts with optional TOTP, or single sign-on through
+- **Teams** — local accounts with passkeys and optional TOTP, or single sign-on through
   OIDC; shared workspaces with admin / manager / viewer roles and an audit log.
 - **Light footprint** — one container, SQLite by default (PostgreSQL
   optional), installable as a PWA that still reads the workspace when the
