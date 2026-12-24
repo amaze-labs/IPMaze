@@ -57,6 +57,16 @@ export function siteRouterHosts(m: InfraModel, s: SiteModel): HostOverview[] {
   return m.routerHosts.filter((h) => routing.has(h.id) || (!h.site_id && routerLines(m, h).some((l) => l.iface?.network?.site_id === s.site.id)));
 }
 
+/** The network's gateway is recorded, on an appliance at another site: this
+ *  site's only router is not the one. */
+const heldElsewhere = (m: InfraModel, n: Network) =>
+  !!n.gateway &&
+  [...m.applianceById.values()].some(
+    (a) =>
+      a.site_id !== n.site_id &&
+      (a.addresses.some((x) => x.network.id === n.id && x.ip === n.gateway) || (a.management_network?.id === n.id && a.management_ip === n.gateway))
+  );
+
 export function routerOf(m: InfraModel, n: Network): NetRouter | null {
   const s = m.sites.find((x) => x.site.id === n.site_id);
   if (!s) return null;
@@ -67,7 +77,7 @@ export function routerOf(m: InfraModel, n: Network): NetRouter | null {
   if (byAddress) return { appliance: byAddress, hosts: [] };
   const holders = gatewayHosts(m, n);
   if (holders.length) return { appliance: null, hosts: holders };
-  if (isTransit(m, n)) return null;
+  if (isTransit(m, n) || heldElsewhere(m, n)) return null;
   if (routers.length) return routers.length === 1 ? { appliance: routers[0], hosts: [] } : null;
   const hosts = routingHosts(m, s);
   return hosts.length === 1 ? { appliance: null, hosts } : null;

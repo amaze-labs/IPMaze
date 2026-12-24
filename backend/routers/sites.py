@@ -14,6 +14,7 @@ from models import (
     ROLE_VIEWER,
     AgentReport,
     Network,
+    NetworkAppliance,
     Site,
     SiteCreate,
     SitePublicIpUpdate,
@@ -287,6 +288,7 @@ def delete_site(
 
     lock_row(session, Site, site_id)  # first, like whoever records a public address here (#610)
     lock_rows(session, Network, site_id=site_id)  # in order: a Wi-Fi's edit holds several too (#576)
+    lock_rows(session, NetworkAppliance, site_id=site_id)  # then the appliances: an edit holds one before its addresses (#624)
     keep_bond_devices(session, session.exec(select(Network.id).where(Network.site_id == site_id)).all())
     session.delete(site_db)
     session.commit()

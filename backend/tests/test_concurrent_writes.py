@@ -528,7 +528,7 @@ def test_a_whole_scope_is_held_in_the_one_order(api, monkeypatch):
         monkeypatch.setattr(_iface_wifi, name, spy)
     with Session(engine) as session:
         _iface_wifi.hold_wifi_links(session, tenant_id=uuid4())
-    assert held == ["Tenant", "Wifi", "Site", "Network"]
+    assert held == ["Tenant", "Wifi", "Site", "Network", "NetworkAppliance"]
 
 
 def test_a_workspace_is_never_held_against_new_rows():

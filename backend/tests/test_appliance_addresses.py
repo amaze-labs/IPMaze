@@ -6,9 +6,10 @@ what is judged."""
 from __future__ import annotations
 
 import copy
+import re
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
 
 
 @pytest.fixture
@@ -451,3 +452,46 @@ def test_a_mesh_in_the_document_takes_none(api, lab, document):
     mesh = next(n["_ref"] for n in doc["networks"] if n["kind"] == "mesh")
     _of(doc)["addresses"].append({"network_ref": mesh, "ip": "100.64.0.1", "port_ref": None})
     assert _import(api, doc, status=422)["code"] == "import_row_invalid"
+
+
+# ---- one order of holds ----------------------------------------------------
+
+def _holds(api, method, url, **kw):
+    """The tables a request holds rows of, in order, each once, and its
+    answer: on SQLite a hold is an UPDATE that matches nothing (`lock_row`)."""
+    from dependencies import engine
+
+    seen = []
+
+    def hook(conn, cur, statement, *a):
+        if m := re.match(r'UPDATE "?(\w+)"? SET id=', statement):
+            seen.append(m.group(1))
+
+    event.listen(engine, "before_cursor_execute", hook)
+    try:
+        r = api.c.request(method, url, **kw)
+    finally:
+        event.remove(engine, "before_cursor_execute", hook)
+    assert r.is_success, r.text
+    return list(dict.fromkeys(seen)), r.json()
+
+
+def test_the_site_then_the_networks_then_the_appliances(api, lab):
+    """Two requests that hold the same rows in two orders wait for each other
+    on PostgreSQL, and one of them is refused."""
+    other = api.site("site-b")
+    iot = [_at(lab["iot"], "10.30.0.1")]
+    held, fw = _holds(api, "POST", "/api/appliances", json={
+        "kind": "router", "name": "fw-1", "site_id": lab["site"]["id"], "port_count": 2, "addresses": iot,
+    })
+    assert held == ["site", "network"]
+    url = f"/api/appliances/{fw['id']}"
+    for method, path, body, order in (
+        ("PUT", url, {"addresses": iot}, ["network", "network_appliance"]),
+        ("PUT", url, {"site_id": other["id"], "addresses": iot}, ["site", "network", "network_appliance"]),
+        ("PUT", f"{url}/panel", {"panel_layout": None}, ["network_appliance"]),
+        ("DELETE", f"{url}/ports/{fw['ports'][0]['id']}", None, ["network_appliance"]),
+        ("DELETE", f"/api/networks/{lab['iot']['id']}", None, ["network", "network_appliance"]),
+        ("DELETE", f"/api/sites/{lab['site']['id']}", None, ["site", "network", "network_appliance"]),
+    ):
+        assert _holds(api, method, path, json=body)[0] == order, (method, path)

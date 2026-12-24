@@ -62,6 +62,7 @@ from models import (
 from routers._iface_wifi import interface_on_wifi, pinned_off_site, wifi_users_pinned
 from routers._appliance_addresses import (
     hold_networks,
+    hold_site,
     load_appliance_addresses,
     record_gateway,
     refuse_same_address_twice,
@@ -357,12 +358,15 @@ def _sends_addresses(payload: ApplianceUpdate, sent: dict) -> bool:
 def _hold_appliance(
     session: Session, ctx: RequestContext, appliance_id: UUID, payload: ApplianceUpdate, sent: dict
 ) -> NetworkAppliance:
-    """The appliance an edit is about, held and read again, after the networks
-    the addresses it sends are on (the one order): what it has besides what is
+    """The appliance an edit is about, held and read again, after the site it
+    moves to and the networks the addresses it sends are on (the one order): what it has besides what is
     sent decides too. Its management network changed by another edit
     meanwhile, let go of everything and start again, like `hold_interface`."""
     while True:
         a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+        if sent.get("site_id") not in (None, a.site_id):
+            hold_site(session, ctx, sent["site_id"])
+            a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
         management_id = sent.get("management_network_id", a.management_network_id)
         if _sends_addresses(payload, sent):
             hold_networks(session, ctx, management_id, (x.network_id for x in payload.addresses or ()))
@@ -377,6 +381,15 @@ def _hold_appliance(
         session.rollback()
 
 
+def _held_appliance(session: Session, ctx: RequestContext, appliance_id: UUID) -> NetworkAppliance:
+    """The appliance whose ports are about to go, held before them: an edit of
+    its addresses holds it first too, then the rows that name those ports."""
+    scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+    lock_row(session, NetworkAppliance, appliance_id, key_share=True)
+    session.expire_all()
+    return scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+
+
 @router.post("/api/appliances", status_code=201, response_model=ApplianceRead, tags=["appliances"])
 def create_appliance(
     payload: NetworkApplianceCreate,
@@ -387,7 +400,7 @@ def create_appliance(
     network. `record_as_gateway` makes an address the gateway of its network,
     where none is recorded (409 `network_gateway_recorded` otherwise)."""
     require_write(ctx)
-    scoped_get(session, Site, payload.site_id, ctx, "site_not_found")
+    hold_site(session, ctx, payload.site_id)
 
     if payload.kind != "ap" and payload.wifi_ids:
         raise api_error("wifi_ap_only")
@@ -852,7 +865,7 @@ def delete_port(
 ):
     """DB cascade removes any link this port is an endpoint of."""
     require_write(ctx)
-    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+    a = _held_appliance(session, ctx, appliance_id)
     port = _scoped_port_of_appliance(session, a, port_id)
     _delete_port(session, a, port)
     session.commit()
@@ -886,7 +899,7 @@ def update_panel(
     never touched. The port API stays the per-port path (integrations);
     this is the one the SPA uses to add and remove ports."""
     require_write(ctx)
-    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+    a = _held_appliance(session, ctx, appliance_id)
     layout = payload.panel_layout
     ports = _ports_for_appliance(session, a.id)
 

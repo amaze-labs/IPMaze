@@ -260,11 +260,21 @@ export function ApplianceFormModal({
             a.record_as_gateway ||
             !recorded.some((r) => r.network_id === a.network_id && r.ip === a.ip && r.port_id === a.port_id)
         );
+      const mgmtIp = mgmt?.ip.trim() || null;
+      const mgmtNetwork = mgmt?.network_id || null;
+      const mgmtGateway = !!mgmt && asGateway(mgmt);
+      // The management one too: with the further ones, or an address that was
+      // moved between the two meanwhile would be on neither side.
+      const managementChanged =
+        !appliance ||
+        furtherChanged ||
+        mgmtGateway ||
+        mgmtIp !== (appliance.management_ip ?? null) ||
+        mgmtNetwork !== (appliance.management_network_id ?? null);
       const addressBody = {
-        management_ip: mgmt?.ip.trim() || null,
-        management_mac: mgmtMac,
-        management_network_id: mgmt?.network_id || null,
-        ...(mgmt && asGateway(mgmt) ? { management_record_as_gateway: true } : {}),
+        ...(managementChanged ? { management_ip: mgmtIp, management_network_id: mgmtNetwork } : {}),
+        ...(!appliance || mgmtMac !== (appliance.management_mac ?? null) ? { management_mac: mgmtMac } : {}),
+        ...(mgmtGateway ? { management_record_as_gateway: true } : {}),
         ...(furtherChanged ? { addresses: further } : {}),
       };
       // An access point's only (#583).

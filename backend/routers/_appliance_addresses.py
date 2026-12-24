@@ -23,6 +23,7 @@ from models import (
     ApplianceAddressWrite,
     AppliancePort,
     Network,
+    Site,
     assert_ip_in_subnet,
     assert_network_coherent,
     find_ip_collision_in_network,
@@ -43,6 +44,15 @@ def load_appliance_addresses(session: Session, appliance_ids: Iterable[UUID]) ->
     for rows in out.values():
         rows.sort(key=lambda r: (address_sort_key(r.ip), str(r.network_id)))
     return out
+
+
+def hold_site(session: Session, ctx: Any, site_id: UUID) -> None:
+    """The site an appliance is created at or moves to, before its networks:
+    deleting a site holds it first, then the networks, then the appliances."""
+    scoped_get(session, Site, site_id, ctx, "site_not_found")
+    lock_row(session, Site, site_id, key_share=True)
+    session.expire_all()
+    scoped_get(session, Site, site_id, ctx, "site_not_found")
 
 
 def hold_networks(

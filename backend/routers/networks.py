@@ -29,7 +29,7 @@ from models import (
     Vip,
     assert_network_coherent,
 )
-from db_lock import lock_row
+from db_lock import lock_row, lock_rows
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._bond_device import keep_bond_devices
 from routers._iface_label import interface_label
@@ -511,6 +511,7 @@ def delete_network(
         raise api_error("mesh_network_delete_via_overlay")
 
     lock_row(session, Network, network_db.id)  # a bond's device may be moving onto it
+    lock_rows(session, NetworkAppliance, management_network_id=network_db.id)  # then the appliances, like deleting a site (#624)
     keep_bond_devices(session, [network_db.id])
     session.delete(network_db)
     session.commit()

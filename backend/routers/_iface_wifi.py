@@ -138,13 +138,15 @@ def hold_wifi_links(session: Session, **owner: Any) -> None:
     """Before a request deletes or moves a scope's Wi-Fis and networks
     together: hold them all in the order every edit does, the workspace, the
     Wi-Fis, the sites (a public address holds its site, then the network its
-    IP is in, #610), the networks, or the two could deadlock. Mesh networks
+    IP is in, #610), the networks, the appliances (an edit holds one before
+    its addresses, #624), or the two could deadlock. Mesh networks
     have no Wi-Fi, and an overlay's edit holds them its own way."""
     if owner.get("tenant_id") is not None:
         lock_row(session, Tenant, owner["tenant_id"], key_share=True)
     lock_rows(session, Wifi, **owner)
     lock_rows(session, Site, **owner)
     lock_rows(session, Network, kind=NETWORK_KIND_SITE, **owner)
+    lock_rows(session, NetworkAppliance, **owner)
 
 
 def set_wifi_networks(session: Session, ctx: RequestContext, wifi: Wifi, network_ids: Iterable[UUID]) -> None:
