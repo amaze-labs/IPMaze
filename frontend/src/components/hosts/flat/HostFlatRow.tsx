@@ -1,4 +1,4 @@
-import { Fragment, memo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { memo, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Spinner } from "@heroui/react";
@@ -30,7 +30,6 @@ export interface FlatColumns {
 export interface HostFlatRowProps {
   row: HostOverview;
   cols: FlatColumns;
-  colSpan: number;
   /** Node grouping: a guest under its node ("last" closes the line). */
   tree: "mid" | "last" | null;
   /** Node grouping: the node the group is about. */
@@ -46,6 +45,12 @@ export interface HostFlatRowProps {
   onTogglePanel: (hostId: string) => void;
   /** The network the list is about: its address leads the row (#524). */
   leadNetworkId?: string | null;
+  /** What `useRowWindow` asks of a row (#615), undefined while the table is
+   *  drawn whole. */
+  index: number | undefined;
+  rowRef: ((el: Element | null) => void) | undefined;
+  /** Its place in the table, only while some rows are left out. */
+  ariaRowIndex: number | undefined;
 }
 
 const dash = <span className="text-default-400/60 text-xs">—</span>;
@@ -108,9 +113,8 @@ function RowActions({
 }
 
 function HostFlatRowImpl(props: HostFlatRowProps) {
-  const { row, cols, colSpan, tree, isNode, open, hostsById, siteName, density, canWrite, onEdit, editPending, onTogglePanel, leadNetworkId = null } = props;
+  const { row, cols, tree, isNode, open, hostsById, siteName, density, canWrite, onEdit, editPending, onTogglePanel, leadNetworkId = null } = props;
   const { t } = useTranslation("hosts");
-  const ref = useRef<HTMLTableRowElement>(null);
   // Focus is on the row or one of its actions: the actions join the tab order.
   const [focusIn, setFocusIn] = useState(false);
   const onRowBlur = (e: FocusEvent<HTMLTableRowElement>) => {
@@ -146,98 +150,114 @@ function HostFlatRowImpl(props: HostFlatRowProps) {
   const derived = row.derived_cluster && row.derived_cluster.id !== row.cluster?.id ? row.derived_cluster : null;
 
   return (
-    <Fragment>
-      <tr
-        ref={ref}
-        tabIndex={0}
-        aria-expanded={open}
-        onClick={onClick}
-        onKeyDown={onKeyDown}
-        onFocus={() => setFocusIn(true)}
-        onBlur={onRowBlur}
-        className={`group/row max-md:block cursor-pointer transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-primary/60 ${bg}`}
-      >
-        <td className={`${td} ${line}`}>
-          <span className="flex items-center gap-2 min-w-0 leading-5">
-            <KindIcon kind={row.kind} size={15} />
-            <span className={`font-mono text-[13px] text-foreground truncate ${isNode ? "font-semibold" : "font-medium"}`}>{row.hostname}</span>
-            {row.external_source && <SyncGlyph source={row.external_source} />}
-            <ChevronDown
-              size={13}
-              aria-hidden
-              className={`ml-auto shrink-0 text-default-400 transition ${open ? "rotate-180 opacity-70" : "opacity-0 group-hover/row:opacity-70"}`}
-            />
+    <tr
+      ref={props.rowRef}
+      data-index={props.index}
+      aria-rowindex={props.ariaRowIndex}
+      tabIndex={0}
+      aria-expanded={open}
+      onClick={onClick}
+      onKeyDown={onKeyDown}
+      onFocus={() => setFocusIn(true)}
+      onBlur={onRowBlur}
+      className={`group/row max-md:block cursor-pointer transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-primary/60 ${bg}`}
+    >
+      <td className={`${td} ${line}`}>
+        <span className="flex items-center gap-2 min-w-0 leading-5">
+          <KindIcon kind={row.kind} size={15} />
+          <span className={`font-mono text-[13px] text-foreground truncate ${isNode ? "font-semibold" : "font-medium"}`}>{row.hostname}</span>
+          {row.external_source && <SyncGlyph source={row.external_source} />}
+          <ChevronDown
+            size={13}
+            aria-hidden
+            className={`ml-auto shrink-0 text-default-400 transition ${open ? "rotate-180 opacity-70" : "opacity-0 group-hover/row:opacity-70"}`}
+          />
+        </span>
+      </td>
+      {cols.site && (
+        <td className={td}>
+          {row.site_id ? (
+            <span className="block truncate text-xs leading-5 text-foreground">{site ?? t("tree.unknownSite")}</span>
+          ) : (
+            <span title={t("flat.row.unplacedTitle")}>{dash}</span>
+          )}
+        </td>
+      )}
+      {cols.cluster && (
+        <td className={td}>
+          {/* One line, like every other cell: beside a member chip the
+              hypervisor cluster folds into a `+1` (#532). */}
+          <span className="flex min-h-5 min-w-0 items-center gap-1">
+            {row.cluster && <ClusterRefChip cluster={row.cluster} />}
+            {derived && <ClusterRefChip cluster={derived} derived compact={!!row.cluster} />}
+            {!row.cluster && !derived && dash}
           </span>
         </td>
-        {cols.site && (
-          <td className={td}>
-            {row.site_id ? (
-              <span className="block truncate text-xs leading-5 text-foreground">{site ?? t("tree.unknownSite")}</span>
-            ) : (
-              <span title={t("flat.row.unplacedTitle")}>{dash}</span>
-            )}
-          </td>
-        )}
-        {cols.cluster && (
-          <td className={td}>
-            {/* One line, like every other cell: beside a member chip the
-                hypervisor cluster folds into a `+1` (#532). */}
-            <span className="flex min-h-5 min-w-0 items-center gap-1">
-              {row.cluster && <ClusterRefChip cluster={row.cluster} />}
-              {derived && <ClusterRefChip cluster={derived} derived compact={!!row.cluster} />}
-              {!row.cluster && !derived && dash}
-            </span>
-          </td>
-        )}
-        {cols.runsOn && (
-          <td className={td}>
-            {/* A node's "node · 22 VMs · +1 HA" is wider than the column:
-                cut it here (its title says it whole) rather than run over
-                the addresses (#524). */}
-            <span className="flex min-h-5 min-w-0 items-center overflow-hidden [&>*]:truncate">
-              <RunsOn row={row} hostsById={hostsById} />
-            </span>
-          </td>
-        )}
-        {cols.addresses && (
-          <td className={`${td} whitespace-normal`}>
-            <HostAddresses row={row} lines={density === "compact" ? "one" : "addressed"} lead={leadNetworkId} />
-          </td>
-        )}
-        {cols.mac && (
-          <td className={td}>
-            <HostMacs row={row} lines={density === "compact" ? "one" : "addressed"} lead={leadNetworkId} />
-          </td>
-        )}
-        {cols.labels && (
-          <td className={`${td} whitespace-normal`}>
-            {row.labels.length ? <LabelChips labels={row.labels} max={3} /> : dash}
-          </td>
-        )}
-        {cols.updated && (
-          <td className={`${td} relative`}>
-            <span
-              className={`font-mono tabular-nums text-[11px] leading-5 text-default-400 group-hover/row:invisible group-focus-within/row:invisible pointer-coarse:invisible ${editPending ? "invisible" : ""}`}
-              title={format(new Date(row.updated_at), "yyyy-MM-dd HH:mm")}
-            >
-              {shortAgo(row.updated_at)}
-            </span>
-            <RowActions row={row} canWrite={canWrite} onEdit={onEdit} editPending={editPending} tabbable={focusIn} />
-          </td>
-        )}
-        {/* Phone (<md): the desktop cells hide and this one card stands in. */}
-        <td className="hidden max-md:block border-b border-foreground/[0.05]">
-          <HostFlatCard row={row} siteName={site} open={open} tree={tree} isNode={isNode} density={density} lead={leadNetworkId} />
-        </td>
-      </tr>
-      {open && (
-        <tr className="max-md:block">
-          <td colSpan={colSpan} className="max-md:block p-0 border-b border-foreground/[0.08] whitespace-normal">
-            <HostInlinePanel row={row} hostsById={hostsById} siteName={siteName} onEdit={onEdit} canWrite={canWrite} editPending={editPending} />
-          </td>
-        </tr>
       )}
-    </Fragment>
+      {cols.runsOn && (
+        <td className={td}>
+          {/* A node's "node · 22 VMs · +1 HA" is wider than the column:
+              cut it here (its title says it whole) rather than run over
+              the addresses (#524). */}
+          <span className="flex min-h-5 min-w-0 items-center overflow-hidden [&>*]:truncate">
+            <RunsOn row={row} hostsById={hostsById} />
+          </span>
+        </td>
+      )}
+      {cols.addresses && (
+        <td className={`${td} whitespace-normal`}>
+          <HostAddresses row={row} lines={density === "compact" ? "one" : "addressed"} lead={leadNetworkId} />
+        </td>
+      )}
+      {cols.mac && (
+        <td className={td}>
+          <HostMacs row={row} lines={density === "compact" ? "one" : "addressed"} lead={leadNetworkId} />
+        </td>
+      )}
+      {cols.labels && (
+        <td className={`${td} whitespace-normal`}>
+          {row.labels.length ? <LabelChips labels={row.labels} max={3} /> : dash}
+        </td>
+      )}
+      {cols.updated && (
+        <td className={`${td} relative`}>
+          <span
+            className={`font-mono tabular-nums text-[11px] leading-5 text-default-400 group-hover/row:invisible group-focus-within/row:invisible pointer-coarse:invisible ${editPending ? "invisible" : ""}`}
+            title={format(new Date(row.updated_at), "yyyy-MM-dd HH:mm")}
+          >
+            {shortAgo(row.updated_at)}
+          </span>
+          <RowActions row={row} canWrite={canWrite} onEdit={onEdit} editPending={editPending} tabbable={focusIn} />
+        </td>
+      )}
+      {/* Phone (<md): the desktop cells hide and this one card stands in. */}
+      <td className="hidden max-md:block border-b border-foreground/[0.05]">
+        <HostFlatCard row={row} siteName={site} open={open} tree={tree} isNode={isNode} density={density} lead={leadNetworkId} />
+      </td>
+    </tr>
+  );
+}
+
+/** The inline panel under an open row: a row of its own, because a long table
+ *  draws and measures its rows one by one (#615). */
+export function HostFlatPanelRow({
+  row,
+  colSpan,
+  hostsById,
+  siteName,
+  onEdit,
+  canWrite,
+  editPending,
+  index,
+  rowRef,
+  ariaRowIndex,
+}: Pick<HostFlatRowProps, "row" | "hostsById" | "siteName" | "onEdit" | "canWrite" | "editPending" | "index" | "rowRef" | "ariaRowIndex"> & { colSpan: number }) {
+  return (
+    <tr ref={rowRef} data-index={index} aria-rowindex={ariaRowIndex} className="max-md:block">
+      <td colSpan={colSpan} className="max-md:block p-0 border-b border-foreground/[0.08] whitespace-normal">
+        <HostInlinePanel row={row} hostsById={hostsById} siteName={siteName} onEdit={onEdit} canWrite={canWrite} editPending={editPending} />
+      </td>
+    </tr>
   );
 }
 
