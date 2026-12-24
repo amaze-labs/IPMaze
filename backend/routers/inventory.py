@@ -62,8 +62,8 @@ def group_name(prefix: str, name: str) -> Optional[str]:
 
 def _one_line(s: str) -> str:
     # A recorded name ends up in a `#` comment: a newline in it must not
-    # break out of it.
-    return " ".join(s.split())
+    # break out of it, and YAML refuses a control character even there (#638).
+    return " ".join("".join(c if c.isprintable() else " " for c in s).split())
 
 
 def _collect(session: Session, ctx: RequestContext, label: str):
