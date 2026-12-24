@@ -187,14 +187,14 @@ def mfa_enable(
         http_request, session, action="auth.mfa.enabled",
         actor_user_id=user.id, actor_label=user.username,
     )
+    # Signed before the commit: `user` is read again after it, when a later
+    # change of `session_version` would go into the token.
+    token = create_access_token(session_claims(
+        # The same session, re-issued: opened the way it was.
+        user, passkey=http_request.state.signed_in_with == "passkey"
+    ))
     session.commit()
-    set_access_token_cookie(
-        response,
-        create_access_token(session_claims(
-            # The same session, re-issued: opened the way it was.
-            user, passkey=http_request.state.signed_in_with == "passkey"
-        )),
-    )
+    set_access_token_cookie(response, token)
     log.info("MFA enabled for user_id=%s", user.id)
     return {"recovery_codes": codes}
 

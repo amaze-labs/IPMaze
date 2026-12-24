@@ -143,9 +143,12 @@ def login_passkey(
         metadata={"method": "passkey"},
     )
     mark_signed_in(session, user)
+    # Before the commit, which lets the row go: a `session_version` written
+    # after it must end this session too.
+    token = create_access_token(session_claims(user, passkey=True))
     session.commit()
 
-    set_access_token_cookie(response, create_access_token(session_claims(user, passkey=True)))
+    set_access_token_cookie(response, token)
     log.info("User logged in (passkey): %s (id=%s)", user.username, user.id)
     return {
         "detail": "Logged in successfully",

@@ -17,10 +17,10 @@ from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 import mailer
 import mfa
 import passkeys
-from dependencies import ACCESS_TOKEN_COOKIE, decode_access_token
+from dependencies import ACCESS_TOKEN_COOKIE, RequestSession, decode_access_token
 from models import NAME_MAX, RevokedSession, UserPasskey
 from tests._soft_authenticator import EDDSA, RS256, SoftAuthenticator
-from tests.conftest import PASSWORD, give_email, login, register
+from tests.conftest import PASSWORD, give_email, invite, login, register
 from tests.test_identity_proof import (
     FACTOR_MISSING,
     MFA,
@@ -39,6 +39,7 @@ from tests.test_identity_proof import (
     _said,
     _same_session,
 )
+from tests.test_invitations_register import _capture, _signup, _tenant, _token
 from tests.test_mfa import _code_for, _enrol, _race_first_call
 from tests.test_passkey_login import (  # noqa: F401
     ES256,
@@ -47,6 +48,7 @@ from tests.test_passkey_login import (  # noqa: F401
     _all,
     _audit,
     _public_url,
+    _sign_in,
     _signed_in_with,
     _user,
 )
@@ -380,6 +382,63 @@ def test_removing_once_the_session_is_over(
     assert ACCESS_TOKEN_COOKIE not in r.headers.get("set-cookie", "")
     assert _names() == ["Laptop"] and _codes_left() == 10
     assert _said(user_client.get("/api/users/me")) == SESSION_OVER
+
+
+def _once_committed(monkeypatch, action: str, then) -> list:
+    """Run `then` as soon as the request that audits `action` has committed."""
+    commit, before, ran = RequestSession.commit, len(_audit(action)), []
+
+    def wrapper(session):
+        commit(session)
+        if not ran and len(_audit(action)) > before:
+            ran.append(True)
+            then()
+
+    monkeypatch.setattr(RequestSession, "commit", wrapper)
+    return ran
+
+
+@pytest.mark.parametrize("route", ["add", "remove", "enable", "disable", "sign in", "sign up"])
+def test_a_reset_right_after_the_commit_ends_the_session_handed_out(
+    user_client, make_client, monkeypatch, route
+):
+    """The new cookie carries the version its request wrote, never one that is
+    read once the row is free again."""
+    c, username = user_client, "alice"
+    if route == "add":
+        credential = _new().create(_options(c))
+        action, request = "auth.passkey.added", lambda: _send(c, credential)
+    elif route == "remove":
+        added = _add(c, _new())
+        proof = WITH_PASSWORD | {"code": added["recovery_codes"][0]}
+        action = "auth.passkey.removed"
+        request = lambda: _remove(c, added["passkey"]["id"], proof)  # noqa: E731
+    elif route == "enable":
+        secret = c.post(f"{MFA}/setup", json=WITH_PASSWORD).json()["secret"]
+        code = {"code": _code_for(secret)}
+        action, request = "auth.mfa.enabled", lambda: c.post(f"{MFA}/enable", json=code)
+    elif route == "disable":  # hands out none: the cookie it was called with
+        _, codes = _enrol(c)
+        proof = WITH_PASSWORD | {"code": codes[0]}
+        action, request = "auth.mfa.disabled", lambda: c.post(f"{MFA}/disable", json=proof)
+    elif route == "sign in":
+        authenticator, c = _authenticator(), make_client()
+        action, request = "auth.login.success", lambda: _sign_in(c, authenticator)
+    else:
+        sent = _capture(monkeypatch)
+        invite(user_client, _tenant(user_client), "new@example.com", "manager")
+        c, username, token = make_client(), "nina", _token(sent)
+        action, request = "invitation.accept", lambda: _signup(c, token)
+    version = _user(username).session_version if route != "sign up" else 0
+    wrote = version + (route in ("remove", "enable"))
+    ran = _once_committed(
+        monkeypatch, action, lambda: _change(username, session_version=wrote + 1)
+    )
+    r = request()
+    assert r.status_code in (200, 201), r.text
+    assert ran and _user(username).session_version == wrote + 1
+    assert (ACCESS_TOKEN_COOKIE in r.headers.get("set-cookie", "")) == (route != "disable")
+    assert _said(c.get("/api/users/me")) == SESSION_OVER
 
 
 # --- Recovery codes and TOTP --------------------------------------------------------

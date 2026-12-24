@@ -269,8 +269,9 @@ def register_link(
     session.add(user)
     mark_signed_in(session, user)  # committed by _accept, with the account
     session.flush()
-    result = _accept(session, request, inv, user.id, user.username)
+    # Before `_accept` commits: a later `session_version` must end it too.
     token = create_access_token(session_claims(user, passkey=False))
+    result = _accept(session, request, inv, user.id, user.username)
     set_access_token_cookie(response, token)
     return {
         "detail": "Account created",
