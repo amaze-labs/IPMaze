@@ -63,6 +63,13 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # `mfa_invalid_code`.
     "passkey_challenge_expired": (401, "The passkey request has expired — try again"),
     "passkey_not_found": (404, "Passkey not found"),
+    "passkey_local_only": (403, "Passkeys are only available for local accounts"),
+    "passkey_name_invalid": (422, "The name can't contain control characters"),
+    # One answer whatever was wrong: the reason is in the log.
+    "passkey_registration_failed": (422, "This passkey can't be added"),
+    # Whoever has it: whose it is stays unsaid.
+    "passkey_already_registered": (409, "This passkey is already registered"),
+    "passkey_limit_reached": (409, "An account can have {limit} passkeys at most: remove one first"),
     # ---- identity_proof.py ------------------------------------------------
     "identity_proof_required": (403, "Confirm it is you first: with your password or a passkey"),
     "factor_proof_required": (

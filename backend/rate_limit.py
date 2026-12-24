@@ -232,7 +232,9 @@ def import_turn(user_id: object) -> Iterator[None]:
 #               again or a change of address: these can't stop the sign-ups;
 #   invitation: 3 an hour from one workspace to one address, 10 an hour to
 #               one address from every workspace together, 20 an hour from
-#               one inviter, 100 an hour for the instance.
+#               one inviter, 100 an hour for the instance;
+#   passkey:    the notice that one was added or removed: 10 an hour to one
+#               address, 100 an hour for the instance.
 _MAIL_LIMITS = {
     "reset": {
         "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
@@ -255,6 +257,10 @@ _MAIL_LIMITS = {
         "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
         "address": RateLimiter(capacity=10, window_seconds=3600.0),
         "sender": RateLimiter(capacity=20, window_seconds=3600.0),
+        "instance": RateLimiter(capacity=100, window_seconds=3600.0),
+    },
+    "passkey": {
+        "recipient": RateLimiter(capacity=10, window_seconds=3600.0),
         "instance": RateLimiter(capacity=100, window_seconds=3600.0),
     },
 }

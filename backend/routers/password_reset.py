@@ -11,7 +11,8 @@ import datetime as dt
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import BaseModel, Field
-from sqlmodel import Session
+from sqlalchemy import func
+from sqlmodel import Session, select
 
 import mailer
 import password_reset as pr
@@ -19,7 +20,7 @@ from api_errors import api_error
 from audit import record_account_event
 from dependencies import assert_password_compliant, auth_config, get_password_hash, get_session
 from logging_config import get_logger
-from models import PASSWORD_MAX
+from models import PASSWORD_MAX, UserPasskey
 import rate_limit
 from rate_limit import (
     client_ip,
@@ -71,11 +72,16 @@ def request_password_reset(
     # asking on another's behalf can't leave them with a dead link.
     allowed = user is not None and rate_limit.mail_allowed("reset", user.email)
     token = pr.issue(session, user, now) if allowed else None
+    # Counted for nobody too: the same work, whether an account matched or not.
+    kept = session.exec(
+        select(func.count()).select_from(UserPasskey)
+        .where(UserPasskey.user_id == (user.id if user else None))
+    ).one()
     if token:
         # After the response — the caller can't time the SMTP round-trip.
         background.add_task(
             mailer.send, user.email, "Reset your IPMaze password",
-            pr.email_text(user.username, pr.reset_link(mailer.public_base_url(), token)),
+            pr.email_text(user.username, pr.reset_link(mailer.public_base_url(), token), kept),
         )
         record_account_event(
             http_request, session,

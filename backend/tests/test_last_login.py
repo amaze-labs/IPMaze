@@ -2,7 +2,8 @@
 
 Written where a NEW session is issued (password login without a second
 factor, the MFA step, a passkey, the OIDC callback, the invitation-link
-sign-up), never where an existing one is re-issued (enabling MFA), never by a
+sign-up), never where an existing one is re-issued (enabling MFA, adding or
+removing a passkey), never by a
 failed or half-done login, and never shown or accepted by the API."""
 
 from __future__ import annotations
@@ -33,6 +34,8 @@ SIGN_INS = {
 }
 RE_ISSUES = {
     ("routers/mfa.py", "mfa_enable"),            # new sv, same person
+    ("routers/passkeys.py", "add_passkey"),      # now a passkey session
+    ("routers/passkeys.py", "remove_passkey"),   # new sv, same person
 }
 
 

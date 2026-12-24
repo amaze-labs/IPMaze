@@ -18,6 +18,7 @@ import mfa
 import passkeys
 import rate_limit
 from api_errors import ApiError
+from db_lock import hold_and_refresh
 from dependencies import engine
 from identity_proof import (
     IdentityProof,
@@ -152,7 +153,7 @@ def test_who_cannot_ask_a_passkey(user_client, make_client, monkeypatch):
         m.setattr(passkeys, "auth_config", dataclasses.replace(passkeys.auth_config, mode="oidc"))
         assert _said(user_client.post(PROOF_OPTIONS)) == (403, "passkey_managed_by_idp")
     _change("alice", password_hash=None)
-    assert _said(user_client.post(PROOF_OPTIONS)) == (403, "mfa_local_only")
+    assert _said(user_client.post(PROOF_OPTIONS)) == (403, "passkey_local_only")
 
 
 def test_asking_and_proving_share_the_limit_of_the_settings(user_client, monkeypatch):
@@ -570,6 +571,7 @@ def test_new_codes_while_the_last_passkey_goes(user_client, monkeypatch):
     def remove_the_passkey():
         with Session(engine) as s:
             user = s.exec(select(User)).one()
+            hold_and_refresh(s, user)  # before the passkey, like the route
             s.exec(delete(UserPasskey))
             drop_recovery_codes_if_unused(s, user)
             s.commit()

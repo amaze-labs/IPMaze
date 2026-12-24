@@ -18,13 +18,17 @@ from sqlmodel import Session, select
 import passkeys
 from api_errors import api_error
 from db_lock import hold_and_refresh
-from dependencies import verify_password
+from dependencies import require_browser_session, verify_password
 from logging_config import get_logger
 from mfa import (
     SecretBoxError,
     consume_recovery_code,
+    generate_recovery_codes,
+    hash_recovery_code,
+    load_recovery_hashes,
     looks_like_totp,
     open_secret,
+    serialize_recovery_hashes,
     verify_totp,
 )
 from models import IdentityProof, PasskeyCredential, User, UserPasskey
@@ -37,6 +41,23 @@ log = get_logger("identity_proof")
 # code, a later TOTP step) can make a second look succeed; one retry covers
 # it, the rest is headroom against a burst.
 _CLAIM_ATTEMPTS = 3
+
+
+def local_account(
+    request: Request, session: Session, user_data: dict,
+    *, managed_by_idp: str, browser_only: str, local_only: str,
+) -> User:
+    """The caller's row, or the refusal when their ways to sign in aren't
+    managed here: each router names its own error codes."""
+    if passkeys.auth_config.mode == "oidc":
+        raise api_error(managed_by_idp)
+    require_browser_session(request, browser_only)
+    user = session.get(User, user_data["user_id"])
+    if user is None:
+        raise api_error("user_not_found")
+    if not user.password_hash:
+        raise api_error(local_only)
+    return user
 
 
 def throttle_proofs(user: User) -> None:
@@ -209,6 +230,20 @@ def require_factor_for_new_codes(
         raise api_error("factor_proof_required")
     else:
         raise api_error("identity_proof_required")
+
+
+def issue_recovery_codes(user: User) -> list[str]:
+    """New codes in place of the account's, shown once. The caller holds the
+    row, and commits."""
+    codes = generate_recovery_codes()
+    user.mfa_recovery_codes = serialize_recovery_hashes([hash_recovery_code(c) for c in codes])
+    return codes
+
+
+def issue_first_recovery_codes(user: User) -> list[str]:
+    """`issue_recovery_codes` for a factor just added: nothing when the account
+    has codes left, from another factor. Those keep working."""
+    return [] if load_recovery_hashes(user.mfa_recovery_codes) else issue_recovery_codes(user)
 
 
 def drop_recovery_codes_if_unused(session: Session, user: User) -> None:

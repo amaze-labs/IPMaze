@@ -27,6 +27,7 @@ branch that issues the pending challenge is in routers/users.py.
 """
 
 from datetime import datetime, timezone
+from functools import partial
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -36,17 +37,18 @@ from api_errors import api_error
 from audit import record_account_event
 from db_lock import hold_and_refresh
 from dependencies import (
-    auth_config,
     create_access_token,
     get_session,
     mark_signed_in,
-    require_browser_session,
     set_access_token_cookie,
     verify_jwt,
 )
 from identity_proof import (
     drop_recovery_codes_if_unused,
     has_strong_factor,
+    issue_first_recovery_codes,
+    issue_recovery_codes,
+    local_account,
     require_factor_for_new_codes,
     require_proof,
     spend_code,
@@ -58,14 +60,11 @@ from mfa import (
     MFA_PENDING_COOKIE,
     clear_pending_cookie,
     decode_pending_token,
-    generate_recovery_codes,
     generate_secret,
-    hash_recovery_code,
     load_recovery_hashes,
     looks_like_totp,
     provisioning_uri,
     seal_secret,
-    serialize_recovery_hashes,
 )
 from models import IdentityProof, MfaCodeRequest, User
 from passkeys import session_claims
@@ -86,27 +85,12 @@ router = APIRouter()
 # Helpers
 # ---------------------------------------------------------------------
 
-def _manageable_user(
-    http_request: Request, session: Session, user_data: dict
-) -> User:
-    """The caller's User row, or 403 when MFA can't be managed here."""
-    if auth_config.mode == "oidc":
-        raise api_error("mfa_managed_by_idp")
-    require_browser_session(http_request, "mfa_browser_only")
-    user = session.get(User, user_data["user_id"])
-    if user is None:
-        raise api_error("user_not_found")
-    if not user.password_hash:
-        raise api_error("mfa_local_only")
-    return user
-
-
-def _issue_recovery_codes(user: User) -> list[str]:
-    codes = generate_recovery_codes()
-    user.mfa_recovery_codes = serialize_recovery_hashes(
-        [hash_recovery_code(c) for c in codes]
-    )
-    return codes
+_manageable_user = partial(
+    local_account,
+    managed_by_idp="mfa_managed_by_idp",
+    browser_only="mfa_browser_only",
+    local_only="mfa_local_only",
+)
 
 
 def _status(session: Session, user: User) -> dict:
@@ -193,8 +177,7 @@ def mfa_enable(
     user.mfa_enabled = True
     user.mfa_enabled_at = datetime.now(timezone.utc)
     user.mfa_last_used_step = step
-    has_codes = bool(load_recovery_hashes(user.mfa_recovery_codes))
-    codes = [] if has_codes else _issue_recovery_codes(user)
+    codes = issue_first_recovery_codes(user)
     # Sessions opened before the second factor existed are dropped; the
     # caller's own cookie is re-issued below (same pattern as a password
     # change).
@@ -267,7 +250,7 @@ def mfa_regenerate_recovery_codes(
     # Again, on the row it holds: no codes for an account whose last factor went.
     if not has_strong_factor(session, user):
         raise api_error("mfa_not_enabled")
-    codes = _issue_recovery_codes(user)
+    codes = issue_recovery_codes(user)
     session.add(user)
     record_account_event(
         http_request, session, action="auth.mfa.recovery_codes_regenerated",

@@ -238,11 +238,11 @@ def test_api_token_cannot_manage_mfa(user_client, make_client):
 def test_mfa_routes_are_403_in_oidc_mode(user_client, monkeypatch):
     from types import SimpleNamespace
 
-    import routers.mfa as m
+    import passkeys
 
     # auth_config is a frozen dataclass materialised at import — swap the
-    # router's reference for a stub rather than mutating it.
-    monkeypatch.setattr(m, "auth_config", SimpleNamespace(mode="oidc"))
+    # reference `local_account` reads for a stub rather than mutating it.
+    monkeypatch.setattr(passkeys, "auth_config", SimpleNamespace(mode="oidc"))
     assert user_client.get("/api/users/me/mfa").status_code == 403
 
 # ---------------------------------------------------------------------

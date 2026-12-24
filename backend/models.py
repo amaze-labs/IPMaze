@@ -27,6 +27,7 @@ from pydantic import (
     EmailStr,
     FailFast,
     Field as PydanticField,
+    StringConstraints,
     TypeAdapter,
     ValidationInfo,
     field_validator,
@@ -4096,6 +4097,51 @@ class PasskeyCredential(BaseModel):
 
 class PasskeyLoginRequest(BaseModel):
     credential: PasskeyCredential
+
+
+def _check_passkey_name(name: str) -> str:
+    """It ends up in an email and in the audit log: one line of text."""
+    if any(unicodedata.category(ch) in {"Cc", "Zl", "Zp"} for ch in name):
+        raise invalid("passkey_name_invalid")
+    return name
+
+
+# Trimmed first: the bounds measure the name that is stored.
+PasskeyName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX),
+    AfterValidator(_check_passkey_name),
+    SchemaDoc(description="Surrounding spaces are trimmed; no control characters."),
+]
+
+
+class PasskeyCreate(BaseModel):
+    name: PasskeyName
+    credential: PasskeyCredential
+
+
+class PasskeyUpdate(BaseModel):
+    name: PasskeyName
+
+
+class PasskeyRead(BaseModel):
+    """Never the credential id or the key: `id` is the row's."""
+    id: UUID
+    name: str
+    # COSE number: -49, -50 and -48 are ML-DSA-65, -87 and -44, -257 RS256, -7 ES256.
+    algorithm: int
+    created_at: datetime
+    last_used_at: Optional[datetime] = None
+    # Synced by a password manager, so not lost with one device.
+    backed_up: bool
+    # False when it was made for another address of this installation, or with
+    # an algorithm that has been turned off.
+    usable: bool
+
+
+class PasskeyAdded(BaseModel):
+    passkey: PasskeyRead
+    # In this response only, and only for the account's first strong factor.
+    recovery_codes: List[str]
 
 
 class IdentityProof(BaseModel):

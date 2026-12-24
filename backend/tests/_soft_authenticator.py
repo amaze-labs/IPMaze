@@ -14,7 +14,7 @@ import secrets
 from typing import Any
 from uuid import UUID
 
-from cryptography.hazmat.primitives.asymmetric import ec, mldsa, padding, rsa
+from cryptography.hazmat.primitives.asymmetric import ec, ed25519, mldsa, padding, rsa
 from cryptography.hazmat.primitives.hashes import SHA256
 from sqlmodel import Session, select
 from webauthn import generate_registration_options, verify_registration_response
@@ -26,7 +26,7 @@ from webauthn.helpers import (
 )
 from webauthn.helpers.cose import COSEAlgorithmIdentifier
 
-ES256, RS256 = -7, -257
+ES256, EDDSA, RS256 = -7, -8, -257
 _ML_DSA = {
     -48: mldsa.MLDSA44PrivateKey,
     -49: mldsa.MLDSA65PrivateKey,
@@ -38,24 +38,26 @@ _ML_DSA = {
 _UP, _UV, _BE, _BS, _AT = 0x01, 0x04, 0x08, 0x10, 0x40
 
 
-def _new_key(alg: int) -> Any:
+def _new_key(alg: int, rsa_bits: int) -> Any:
     if alg == ES256:
         return ec.generate_private_key(ec.SECP256R1())
+    if alg == EDDSA:  # never offered: for a wrong answer
+        return ed25519.Ed25519PrivateKey.generate()
     if alg == RS256:
-        return rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        return rsa.generate_private_key(public_exponent=65537, key_size=rsa_bits)
     return _ML_DSA[alg].generate()
 
 
 class SoftAuthenticator:
     """Holds one passkey, made with the algorithm `alg` (a COSE number)."""
 
-    def __init__(self, alg: int, *, rp_id: str, origin: str):
+    def __init__(self, alg: int, *, rp_id: str, origin: str, rsa_bits: int = 2048):
         self.alg = alg
         self.rp_id = rp_id
         self.origin = origin
         self.credential_id = secrets.token_bytes(32)
         self.user_handle = b""  # the account's, learnt in `create`
-        self._key = _new_key(alg)
+        self._key = _new_key(alg, rsa_bits)
 
     def create(self, options: dict, *, uv: bool = True) -> dict:
         """`navigator.credentials.create()`"""
@@ -124,11 +126,13 @@ class SoftAuthenticator:
                 1: 2, 3: self.alg, -1: 1,
                 -2: point.x.to_bytes(32, "big"), -3: point.y.to_bytes(32, "big"),
             }
+        if self.alg == EDDSA:
+            return {1: 1, 3: self.alg, -1: 6, -2: public.public_bytes_raw()}
         if self.alg == RS256:
             numbers = public.public_numbers()
             return {
                 1: 3, 3: self.alg,
-                -1: numbers.n.to_bytes(256, "big"), -2: numbers.e.to_bytes(3, "big"),
+                -1: numbers.n.to_bytes(public.key_size // 8, "big"), -2: numbers.e.to_bytes(3, "big"),
             }
         return {1: 7, 3: self.alg, -1: public.public_bytes_raw()}
 

@@ -1,5 +1,6 @@
 """Passkeys (WebAuthn) for local accounts: where they can be used, which
-algorithms are offered, the challenge and the check of an answer to it.
+algorithms are offered, the challenge and the check of an answer to it: a new
+passkey (`check_registration`) or one that signs (`check_assertion`).
 
 A passkey is tied to one address, the RP ID, and a browser only makes one on
 https with a domain name, or on `localhost`. Both the RP ID and the origin come
@@ -13,6 +14,7 @@ challenge takes one answer, right or wrong.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import secrets
@@ -25,13 +27,16 @@ import jwt
 from fastapi import Request, Response
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, delete, select
-from webauthn import verify_authentication_response
+from webauthn import verify_authentication_response, verify_registration_response
 from webauthn.helpers import (
     base64url_to_bytes,
     bytes_to_base64url,
+    decode_credential_public_key,
     parse_authentication_credential_json,
 )
 from webauthn.helpers.cose import COSEAlgorithmIdentifier
+from webauthn.helpers.decode_credential_public_key import DecodedRSAPublicKey
+from webauthn.helpers.structs import AuthenticatorTransport, CredentialDeviceType
 
 import mailer
 from api_errors import api_error
@@ -78,6 +83,12 @@ _CHALLENGE_PATHS = {
     "proof": "/api/users/me",
 }
 
+# The most an account can have.
+PASSKEY_LIMIT = 20
+_RSA_MIN_BITS = 2048
+# WebAuthn's own limit.
+_CREDENTIAL_ID_MAX = 1023
+
 # The longest real field is an ML-DSA-87 signature, about 6200 characters.
 _FIELD_MAX = 16_384
 # How the library's messages start. Only the word on the right is kept: the
@@ -88,6 +99,7 @@ _REASONS = {
     "Unexpected RP ID hash": "rp_id",
     "User verification is required": "user_verification",
     "Could not verify authentication signature": "signature",
+    "Unsupported credential public key alg": "algorithm",
 }
 
 
@@ -169,9 +181,12 @@ def is_usable(passkey: UserPasskey) -> bool:
     )
 
 
-def start_challenge(response: Response, kind: str, user: User | None) -> bytes:
+def start_challenge(
+    response: Response, kind: str, user: User | None, *, proved_by: str | None = None
+) -> bytes:
     """A new challenge, in a cookie on `response`. `kind` is "login",
-    "register" or "proof"; only that kind, and that user, can answer it."""
+    "register" or "proof"; only that kind, and that user, can answer it.
+    `proved_by` is what `require_proof` returned, for a "register" one."""
     challenge = secrets.token_bytes(32)
     token = jwt.encode(
         {
@@ -179,6 +194,7 @@ def start_challenge(response: Response, kind: str, user: User | None) -> bytes:
             "purpose": f"passkey:{kind}",
             "user_id": str(user.id) if user else None,
             "challenge": bytes_to_base64url(challenge),
+            "proved_by": proved_by,
             "jti": secrets.token_urlsafe(16),
             "exp": datetime.now(timezone.utc) + timedelta(seconds=CHALLENGE_TTL_SECONDS),
         },
@@ -197,6 +213,21 @@ def take_challenge(
     """The challenge this request answers, used up by the call: call it before
     anything of the answer is checked. COMMITS `session`. Raises
     `passkey_challenge_expired`, or `PasskeyRefused` for any other reason."""
+    return base64url_to_bytes(_take(request, response, session, kind, user)["challenge"])
+
+
+def take_register_challenge(
+    request: Request, response: Response, session: Session, user: User
+) -> tuple[bytes, str]:
+    """`take_challenge` for a new passkey, with the proof its options were
+    given for."""
+    claims = _take(request, response, session, "register", user)
+    return base64url_to_bytes(claims["challenge"]), claims["proved_by"]
+
+
+def _take(
+    request: Request, response: Response, session: Session, kind: str, user: User | None
+) -> dict:
     try:
         claims = jwt.decode(
             request.cookies.get(CHALLENGE_COOKIE, ""), SECRET_KEY, algorithms=[ALGORITHM],
@@ -225,25 +256,76 @@ def take_challenge(
         session.rollback()
         raise PasskeyRefused("challenge_used") from None
     clear_security_cookie(response, CHALLENGE_COOKIE, path=_CHALLENGE_PATHS[kind])
-    return base64url_to_bytes(claims["challenge"])
+    return claims
 
 
-def _known_fields(credential: dict) -> dict:
-    """The fields of an answer that are read, each a string of a sane length:
-    nothing else the client sent reaches the library."""
+def _known_fields(credential: dict, *names: str) -> dict:
+    """The fields of an answer that are read, those of `response` being `names`,
+    each a string of a sane length: nothing else the client sent reaches the
+    library."""
     response = credential.get("response")
     if not isinstance(response, dict):
         raise PasskeyRefused("malformed")
     fields = {name: credential.get(name) for name in ("id", "rawId", "type")}
-    answer = {
-        name: response.get(name) for name in ("clientDataJSON", "authenticatorData", "signature")
-    }
+    answer = {name: response.get(name) for name in names}
     if response.get("userHandle") is not None:
         answer["userHandle"] = response["userHandle"]
     for value in (*fields.values(), *answer.values()):
         if not isinstance(value, str) or len(value) > _FIELD_MAX:
             raise PasskeyRefused("malformed")
     return fields | {"response": answer}
+
+
+def _reason(exc: Exception) -> str:
+    message = str(exc)
+    return next((r for start, r in _REASONS.items() if message.startswith(start)), "invalid")
+
+
+def _known_transports(credential: dict) -> list[str]:
+    """Only a hint of where to look for the passkey: what isn't one is left
+    out, never a reason to refuse it."""
+    sent = credential["response"].get("transports")
+    return [t.value for t in AuthenticatorTransport if isinstance(sent, list) and t.value in sent]
+
+
+def check_registration(credential: dict, challenge: bytes, *, user: User, name: str) -> UserPasskey:
+    """The new passkey that answered `challenge`, for the caller to store.
+    Raises `PasskeyRefused`. An attestation is not asked for."""
+    party = required_relying_party()
+    answer = _known_fields(credential, "clientDataJSON", "attestationObject")
+    try:
+        verified = verify_registration_response(
+            credential=answer,
+            expected_challenge=challenge,
+            expected_rp_id=party.rp_id,
+            expected_origin=party.origin,
+            require_user_verification=True,
+            supported_pub_key_algs=allowed_algorithms(),
+        )
+        key = decode_credential_public_key(verified.credential_public_key)
+    except Exception as exc:  # whatever the library makes of a client's bytes
+        raise PasskeyRefused(_reason(exc)) from None
+    if key.alg not in allowed_algorithms():
+        raise PasskeyRefused("algorithm")
+    if isinstance(key, DecodedRSAPublicKey) and (
+        int.from_bytes(key.n, "big").bit_length() < _RSA_MIN_BITS
+    ):
+        raise PasskeyRefused("rsa_size")
+    if not 0 < len(verified.credential_id) <= _CREDENTIAL_ID_MAX:
+        raise PasskeyRefused("credential_id")
+    transports = _known_transports(credential)
+    return UserPasskey(
+        user_id=user.id,
+        name=name,
+        credential_id=verified.credential_id,
+        public_key=verified.credential_public_key,
+        algorithm=int(key.alg),
+        sign_count=verified.sign_count,
+        transports=json.dumps(transports) if transports else None,
+        rp_id=party.rp_id,
+        backup_eligible=verified.credential_device_type == CredentialDeviceType.MULTI_DEVICE,
+        backed_up=verified.credential_backed_up,
+    )
 
 
 def check_assertion(
@@ -255,7 +337,7 @@ def check_assertion(
     the user, read again here. Always the user before the passkey: two requests
     that took them in different orders would wait for each other."""
     party = required_relying_party()
-    credential = _known_fields(credential)
+    credential = _known_fields(credential, "clientDataJSON", "authenticatorData", "signature")
     try:
         parsed = parse_authentication_credential_json(credential)
     except Exception:  # whatever the library makes of a client's bytes
@@ -296,9 +378,7 @@ def check_assertion(
             require_user_verification=True,
         )
     except Exception as exc:
-        message = str(exc)
-        reason = next((r for start, r in _REASONS.items() if message.startswith(start)), "invalid")
-        raise PasskeyRefused(reason) from None
+        raise PasskeyRefused(_reason(exc)) from None
 
     # A copied passkey, or only one that is synced between devices: worth a
     # line, not worth locking anybody out.
@@ -320,6 +400,23 @@ def check_assertion(
     passkey.last_used_at = datetime.now(timezone.utc)
     session.add(passkey)
     return owner, passkey
+
+
+def email_text(username: str, name: str, *, added: bool, when: datetime) -> str:
+    """What the account's owner is told, in case it wasn't them. No link, and
+    nothing of the passkey but the name they gave it."""
+    change, advice = (
+        ("added to", "change your password and remove the passkey")
+        if added
+        else ("removed from", "change your password and check your passkeys")
+    )
+    return (
+        f"Hi {username},\n\n"
+        f"A passkey was {change} your IPMaze account.\n\n"
+        f"Name: {name}\n"
+        f"Time: {when:%Y-%m-%d %H:%M} UTC\n\n"
+        f"If it wasn't you, {advice} in Settings.\n"
+    )
 
 
 # After the import of `dependencies`, which reads backend/.env. A name that

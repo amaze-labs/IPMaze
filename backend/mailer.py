@@ -1,6 +1,7 @@
 """Outbound email — plain SMTP, off unless ``SMTP_HOST`` is set.
 
-IPMaze mails links: password reset, invitation, email confirmation. Settings
+IPMaze mails links (password reset, invitation, email confirmation) and notices
+without one (a passkey added or removed). Settings
 are read on every call so a test can flip them and so a container restart is
 all a config change needs:
 
@@ -8,7 +9,7 @@ all a config change needs:
 (optional), ``SMTP_STARTTLS`` (true — STARTTLS on a plain connection),
 ``SMTP_SSL`` (false — implicit TLS, e.g. port 465), ``SMTP_FROM``.
 
-Every email carries a link, and that link is built from ``PUBLIC_BASE_URL``
+A link in an email is built from ``PUBLIC_BASE_URL``
 only — never from the request (#336): the request's ``Host`` is the
 caller's to choose, and a reset link pointing at the caller's host hands
 them the token. So email is on only when ``SMTP_HOST`` AND a valid
