@@ -53,6 +53,7 @@ class KeyRing:
     def __init__(self, keys: list[bytes]):
         self._keys = {hashlib.sha256(key).hexdigest()[:8]: AESGCM(key) for key in keys}
         self.primary_id = next(iter(self._keys))
+        self.size = len(self._keys)
 
     def encrypt(self, plaintext: str, aad: bytes) -> str:
         nonce = secrets.token_bytes(_NONCE_BYTES)

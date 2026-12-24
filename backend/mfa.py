@@ -283,6 +283,13 @@ def reseal_secrets(session: Session) -> int:
         _write_if_unchanged(session, user_id, stored, mfa_secret=new) for user_id, stored, new in sealed
     )
     session.commit()
+    # Said at every start, and read back: it is how the operator knows that the
+    # keys after the first one can go.
+    current = [KEY_RING.is_current(stored) for _, stored in _stored_secrets(session)]
+    log.info(
+        "Two-factor secrets: %d under the first of %d key(s) in MFA_ENCRYPTION_KEYS, %d not",
+        sum(current), KEY_RING.size, len(current) - sum(current),
+    )
     return written
 
 

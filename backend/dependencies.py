@@ -81,12 +81,16 @@ else:
 
 # Enforce foreign-key constraints on SQLite (off by default).
 # This is what makes `ondelete="CASCADE"` and `ondelete="SET NULL"` work.
+# `secure_delete`: what an update or a delete removes is overwritten in the
+# file, or a secret would stay readable there after it is encrypted (#657).
+# Whether it is on by default depends on how SQLite was built.
 if engine.dialect.name == "sqlite":
 
     @event.listens_for(engine, "connect")
     def _enable_sqlite_fk(dbapi_connection, _connection_record):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA secure_delete=ON")
         cursor.close()
 
 

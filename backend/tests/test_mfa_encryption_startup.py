@@ -2,6 +2,7 @@
 moves them to a new first key, and stops when it can't read one."""
 import base64
 import logging
+from pathlib import Path
 from uuid import UUID
 
 import pyotp
@@ -71,6 +72,34 @@ def test_a_new_first_key_takes_over(make_client, use_keys):
     assert mfa.KEY_RING.is_current(_row("ann")["mfa_secret"])
     assert _opens("ann", secret)
     assert _reseal() == 0
+
+
+def test_every_start_says_what_is_under_the_first_key(make_client, use_keys, caplog):
+    """How the operator knows that the old key can go: a start that never saw
+    the new one must not look like one that had nothing left to do."""
+    _enrolled(make_client, "ann")
+    with caplog.at_level(logging.INFO, logger=mfa.log.name):
+        for keys, line in (
+            (KEY_A, "1 under the first of 1 key(s) in MFA_ENCRYPTION_KEYS, 0 not"),
+            (f"{KEY_B},{KEY_A}", "1 under the first of 2 key(s) in MFA_ENCRYPTION_KEYS, 0 not"),
+            (KEY_B, "1 under the first of 1 key(s) in MFA_ENCRYPTION_KEYS, 0 not"),
+        ):
+            caplog.clear()
+            use_keys(keys)
+            _reseal()
+            assert line in caplog.text
+
+
+@pytest.mark.skipif(engine.dialect.name != "sqlite", reason="reads the SQLite file")
+def test_the_clear_text_does_not_stay_in_the_database_file(make_client, use_keys):
+    """SQLite leaves what an update replaces in the file, unless told not to."""
+    secrets = [_enrolled(make_client, f"user{n}") for n in range(12)]
+    use_keys(KEY_A)
+    assert _reseal() == 12
+    engine.dispose()
+    raw = b"".join(f.read_bytes() for f in Path(engine.url.database).parent.glob("test.db*"))
+    assert b"v1:" in raw
+    assert [s for s in secrets if s.encode() in raw] == []
 
 
 def test_a_pending_enrolment_is_kept(make_client, use_keys):

@@ -272,11 +272,9 @@ async def lifespan(app: FastAPI):
         created = bonds.backfill_bond_devices(session)
         # Not caught: starting without a key the stored secrets need would
         # refuse every code of the accounts they belong to.
-        resealed = reseal_secrets(session)
+        reseal_secrets(session)
     if created:
         log.info("Backfilled device interfaces for %d host bond(s)", created)
-    if resealed:
-        log.info("Encrypted %d two-factor secret(s) with the first key", resealed)
     yield
     log.info("Shutting down IPMaze API")
     engine.dispose()
