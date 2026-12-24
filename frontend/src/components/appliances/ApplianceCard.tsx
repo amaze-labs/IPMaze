@@ -7,7 +7,7 @@ import { FrontPanel } from "@/components/appliances/FrontPanel";
 import { ApplianceKindIcon, KindChip, SyncedChip } from "@/components/appliances/parts";
 import { Chip } from "@/components/common/Chip";
 import { card } from "@/components/common/Section";
-import { peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
+import { airUplink, peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
 
 /** One appliance: what it is, where it is managed, its front panel (or, for
  *  an AP, what it broadcasts) and what it is uplinked to. */
@@ -15,6 +15,7 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
   const { t } = useTranslation("appliances");
   const used = portsInUse(a);
   const up = uplinkPort(a);
+  const air = airUplink(a);
   const isAp = a.kind === "ap";
   return (
     <Link
@@ -59,8 +60,15 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
           with the whole name on hover. */}
       <div className="mt-auto flex min-w-0 items-center gap-x-2.5 border-t border-foreground/[0.06] pt-2.5 text-xs text-default-400">
         {isAp ? (
-          <span className="truncate" title={up?.peer ? t("card.uplinkTo", { peer: peerLabel(up.peer) }) : undefined}>
-            {up?.peer ? (
+          <span className="truncate" title={air ? t("card.uplinkToAir", { peer: air.name }) : up?.peer ? t("card.uplinkTo", { peer: peerLabel(up.peer) }) : undefined}>
+            {air ? (
+              <Trans
+                t={t}
+                i18nKey="card.uplinkToAirMarkup"
+                values={{ peer: air.name }}
+                components={{ mono: <span className="font-mono text-default-600" />, air: <Wifi size={11} aria-hidden className="mx-0.5 inline align-[-1px]" /> }}
+              />
+            ) : up?.peer ? (
               <Trans
                 t={t}
                 i18nKey="card.uplinkToMarkup"

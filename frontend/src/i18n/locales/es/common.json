@@ -177,6 +177,8 @@
     "shortThere": "Necesita {{need}}: el puerto al que está cableado solo da {{have}}.",
     "noneHere": "Funciona con PoE, pero este puerto no lo suministra.",
     "noneThere": "Funciona con PoE, pero el puerto al que está cableado no lo suministra.",
-    "uncabled": "Necesita {{need}}, sin cable a ningún puerto."
-  }
+    "uncabled": "Necesita {{need}}, sin cable a ningún puerto.",
+    "airUplink": "Necesita {{need}}: su uplink es por radio, así que ningún puerto lo alimenta."
+  },
+  "overTheAir": "por radio"
 }

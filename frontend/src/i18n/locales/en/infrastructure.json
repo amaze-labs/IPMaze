@@ -96,8 +96,11 @@
       "lag": "LAG",
       "wan": "WAN",
       "link": "appliance ⇄ appliance",
+      "air": "access point over the air",
       "linkLag": "appliance ⇄ appliance, LAG"
-    }
+    },
+    "airUplink": "uplink over the air → {{name}}",
+    "airLabel": "{{a}} → {{b}}, over the air"
   },
   "logical": {
     "gw": "gw {{gw}}",
@@ -158,6 +161,7 @@
     "links_other": "{{count}} links",
     "toProvider": "to the provider",
     "overTheAir": "over the air",
+    "wirelessUplink": "wireless uplink",
     "title": "path of {{host}}"
   },
   "sheet": {

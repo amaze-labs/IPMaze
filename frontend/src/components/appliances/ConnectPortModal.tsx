@@ -1,23 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Cable, Network as NetworkIcon, Server } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Cable, Network as NetworkIcon, Server, Wifi } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import {
+  ApplianceOverview,
   AppliancePort,
   Host,
   Interface,
   Network,
   NetworkAppliance,
 } from "@/api/schemas";
-import { linkPort } from "@/api/endpoints/appliances";
+import { APPLIANCES_OVERVIEW_KEY, linkPort, listAppliancesOverview, updateAppliance } from "@/api/endpoints/appliances";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/common/Segmented";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
-import { portName, printedNumber, rankUnnumbered } from "@/lib/ports";
+import { airUplink, peerLabel, uplinkPort } from "@/lib/appliances";
+import { isIntrinsicUplink, portName, printedNumber, rankUnnumbered } from "@/lib/ports";
 import { interfaceLabel } from "@/lib/interfaces";
 import { sameSiteOrUnknown, useCableSites } from "@/lib/cableSites";
 import { fieldLabel } from "@/components/ui/fields";
@@ -37,7 +39,7 @@ interface ConnectPortModalProps {
   connectedPortIds: Set<string>;
 }
 
-type TargetType = "interface" | "port";
+type TargetType = "interface" | "port" | "air";
 
 export function ConnectPortModal({
   isOpen,
@@ -59,6 +61,7 @@ export function ConnectPortModal({
   const [interfaceId, setInterfaceId] = useState<string>("");
   const [peerApplianceId, setPeerApplianceId] = useState<string>("");
   const [peerPortId, setPeerPortId] = useState<string>("");
+  const [airApId, setAirApId] = useState<string>("");
 
   useEffect(() => {
     if (isOpen) {
@@ -66,6 +69,7 @@ export function ConnectPortModal({
       setInterfaceId("");
       setPeerApplianceId("");
       setPeerPortId("");
+      setAirApId("");
     }
   }, [isOpen]);
 
@@ -119,6 +123,36 @@ export function ConnectPortModal({
       .sort((a, b) => a.number - b.number);
   }, [appliances, peerApplianceId, connectedPortIds, port?.id]);
 
+  // An access point's own uplink can also go over the air (#580): to another
+  // access point of its site that doesn't itself go through this one.
+  const canAir = !!port && !!source && isIntrinsicUplink(port, source.kind);
+  const overviewQ = useQuery({
+    queryKey: APPLIANCES_OVERVIEW_KEY,
+    queryFn: listAppliancesOverview,
+    enabled: isOpen && canAir,
+    refetchOnMount: "always",
+  });
+  const airAps = useMemo(
+    () =>
+      (overviewQ.data ?? []).filter(
+        (a) =>
+          a.kind === "ap" &&
+          a.id !== applianceId &&
+          sameSiteOrUnknown(site, a.site_id) &&
+          !a.wireless_path.some((h) => h.id === applianceId),
+      ),
+    [overviewQ.data, applianceId, site],
+  );
+  /** How an access point offered is uplinked itself. */
+  const airApDesc = (a: ApplianceOverview) => {
+    if (airUplink(a)) {
+      const way = [...a.wireless_path.map((h) => h.name), a.wireless_path_peer?.appliance_name].filter(Boolean);
+      return t("connect.apWireless", { path: way.join(" → ") });
+    }
+    const up = uplinkPort(a);
+    return up?.peer ? t("connect.apCabled", { peer: peerLabel(up.peer) }) : t("card.uplinkNotConnected");
+  };
+
   const ifaceLabel = (i: Interface) => {
     const host = hostsById.get(i.host_id);
     const net = i.network_id ? networksById.get(i.network_id) : undefined;
@@ -130,8 +164,9 @@ export function ConnectPortModal({
   };
 
   const mutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (): Promise<unknown> => {
       if (!port) throw new Error("No port selected");
+      if (targetType === "air") return updateAppliance(applianceId, { wireless_uplink_id: airApId });
       if (targetType === "interface") {
         return linkPort(applianceId, port.id, { peer_interface_id: interfaceId });
       }
@@ -149,7 +184,7 @@ export function ConnectPortModal({
   });
 
   const canSubmit =
-    targetType === "interface" ? !!interfaceId : !!peerPortId;
+    targetType === "interface" ? !!interfaceId : targetType === "air" ? !!airApId : !!peerPortId;
 
   return (
     <Modal
@@ -191,11 +226,33 @@ export function ConnectPortModal({
                   options={[
                     { id: "interface", label: t("connect.hostInterface"), icon: <Server size={12} aria-hidden /> },
                     { id: "port", label: t("connect.appliancePort"), icon: <NetworkIcon size={12} aria-hidden /> },
+                    ...(canAir ? [{ id: "air" as const, label: t("connect.apAir"), icon: <Wifi size={12} aria-hidden /> }] : []),
                   ]}
                 />
               </div>
 
-              {targetType === "interface" ? (
+              {targetType === "air" ? (
+                <div>
+                  <label htmlFor="connect-ap" className={fieldLabel}>
+                    {t("connect.ap")}
+                  </label>
+                  <EntityAutocomplete<ApplianceOverview>
+                    id="connect-ap"
+                    ariaLabel={t("connect.ap")}
+                    items={airAps}
+                    value={airApId}
+                    onChange={(id) => setAirApId(id ?? "")}
+                    getKey={(a) => a.id}
+                    searchText={(a) => a.name}
+                    getLabel={(a) => a.name}
+                    sortBy={(a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })}
+                    getTitle={(a) => <span className="font-mono">{a.name}</span>}
+                    getDescription={airApDesc}
+                    placeholder={t("connect.selectAp")}
+                    emptyPlaceholder={overviewQ.isPending ? t("common:states.loading") : t("connect.noOtherAps")}
+                  />
+                </div>
+              ) : targetType === "interface" ? (
                 <div>
                   <label htmlFor="connect-iface" className={fieldLabel}>
                     {t("connect.hostInterface")}
@@ -283,9 +340,9 @@ export function ConnectPortModal({
               )}
 
               <p className="text-[11px] text-default-500 pl-1 inline-flex items-center gap-1.5">
-                <Cable size={12} />
-                {t("connect.hiddenNote")}
-                {site && ` ${t("connect.onlySite", { site: sites.siteName(site) ?? "" })}`}
+                {targetType === "air" ? <Wifi size={12} className="shrink-0" /> : <Cable size={12} className="shrink-0" />}
+                {t(targetType === "air" ? "connect.airNote" : "connect.hiddenNote")}
+                {site && ` ${t(targetType === "air" ? "connect.onlySiteAir" : "connect.onlySite", { site: sites.siteName(site) ?? "" })}`}
               </p>
 
             </div>
@@ -302,7 +359,7 @@ export function ConnectPortModal({
                 isLoading={mutation.isPending}
                 isDisabled={!canWrite || !canSubmit}
                 onPress={() => mutation.mutate()}
-                startContent={<Cable size={15} />}
+                startContent={targetType === "air" ? <Wifi size={15} /> : <Cable size={15} />}
               >
                 {t("common:actions.connect")}
               </Button>

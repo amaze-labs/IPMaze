@@ -532,3 +532,27 @@ def test_a_poe_port_keeps_poe_with_no_standard(tmp_path):
     rows = con.execute("SELECT number, poe FROM appliance_port ORDER BY number").fetchall()
     con.close()
     assert rows == [(1, 1), (2, 0)]
+
+
+def test_an_access_point_keeps_everything_around_the_wireless_uplink(tmp_path):
+    """#580: the new self-reference rebuilds `network_appliance`; its ports
+    stay, and nothing is uplinked over the air until someone says so."""
+    db = tmp_path / "air.db"
+    _alembic(db, "upgrade", "1299909385ef")
+    con = sqlite3.connect(db)
+    user, site, ap = (uuid.uuid4().hex for _ in range(3))
+    _insert(con, "user", id=user, username="migration-probe")
+    _insert(con, "site", id=site, name="A", user_id=user)
+    _insert(con, "network_appliance", id=ap, site_id=site, user_id=user, name="ap-probe", kind="ap")
+    _insert(con, "appliance_port", appliance_id=ap, number=0)
+    con.commit()
+    con.close()
+
+    for step, target in (("upgrade", "a74ac0de9d32"), ("downgrade", "1299909385ef")):
+        _alembic(db, step, target)
+        con = sqlite3.connect(db)
+        assert con.execute("SELECT name FROM network_appliance").fetchall() == [("ap-probe",)]
+        assert con.execute("SELECT number FROM appliance_port").fetchall() == [(0,)]
+        if step == "upgrade":
+            assert con.execute("SELECT wireless_uplink_id FROM network_appliance").fetchall() == [(None,)]
+        con.close()

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { Cable, Layers, Pencil, Trash2, TriangleAlert, Unplug, X, Zap } from "lucide-react";
+import { Cable, Layers, Pencil, Trash2, TriangleAlert, Unplug, Wifi, X, Zap } from "lucide-react";
 
 import { updatePortsPoe } from "@/api/endpoints/appliances";
 import { portPoeAllowed, type ApplianceOverview, type OverviewPort, type PoeState, type PortPeer } from "@/api/schemas";
@@ -12,7 +12,7 @@ import { ApplianceKindIcon, PeerAddressView } from "@/components/appliances/part
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
-import { peerAddress, peerLabel } from "@/lib/appliances";
+import { airUplink, isAirPort, peerAddress, peerLabel } from "@/lib/appliances";
 import { poeFields, poeLine, poeName, poeShort, poeSupply, suppliesPoe, type PoeSupply } from "@/lib/poe";
 import { isIntrinsicUplink, portName } from "@/lib/ports";
 import { uplinkLine, uplinkRole } from "@/lib/uplinks";
@@ -123,6 +123,16 @@ function BondBox({
   );
 }
 
+/** An access point at the other end of a wireless uplink (#580). */
+export function AirLink({ ap, className }: { ap: { id: string; name: string }; className?: string }) {
+  return (
+    <Link to={`/appliances/${ap.id}`} className={cn("inline-flex min-w-0 items-center gap-1.5 font-mono text-appliance-fg hover:underline", className)}>
+      <Wifi size={13} aria-hidden className="shrink-0 text-appliance" />
+      <span className="truncate">{ap.name}</span>
+    </Link>
+  );
+}
+
 /** How the cable powers the device at one of its ends (#583). */
 function PoeLine({ state, text }: { state: PoeState; text: string }) {
   const Icon = state === "short" ? TriangleAlert : Zap;
@@ -180,6 +190,7 @@ export function PortInspector({
   const peer = port.peer;
   const addr = peer ? peerAddress(peer) : null;
   const need = isIntrinsicUplink(port, a.kind) ? a.poe_needed : null;
+  const air = isAirPort(a, port) ? airUplink(a) : null;
   const kv = "grid grid-cols-[72px_minmax(0,1fr)] gap-x-2.5 gap-y-1.5 text-[12.5px]";
   return (
     <div className="flex min-w-0 flex-col gap-3 rounded-[18px] border border-foreground/[0.08] bg-content1 p-3.5">
@@ -215,7 +226,12 @@ export function PortInspector({
           <span className="font-mono">{uplinkLine(port.uplink)}</span>
         </div>
       )}
-      {peer ? (
+      {air ? (
+        <div className="flex flex-col gap-0.5 rounded-2xl border border-dashed border-appliance/50 bg-appliance/[0.06] px-3 py-2.5 text-[12.5px]">
+          <span className={eyebrow}>{t("inspector.connectedAirTo")}</span>
+          <AirLink ap={air} className="text-sm" />
+        </div>
+      ) : peer ? (
         <div
           className={cn(
             "flex flex-col gap-0.5 rounded-2xl border px-3 py-2.5 font-mono text-[12.5px]",
@@ -267,7 +283,7 @@ export function PortInspector({
           </Button>
         </ReadOnlyTooltip>
         <ReadOnlyTooltip show={!canWrite}>
-          {peer ? (
+          {peer || air ? (
             <Button variant="outline" size="sm" startContent={<Unplug size={13} />} isDisabled={!canWrite} onPress={onDisconnect}>
               {t("common:actions.disconnect")}
             </Button>

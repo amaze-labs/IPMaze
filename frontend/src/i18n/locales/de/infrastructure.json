@@ -96,8 +96,11 @@
       "lag": "LAG",
       "wan": "WAN",
       "link": "Gerät ⇄ Gerät",
+      "air": "Access Point über Funk",
       "linkLag": "Gerät ⇄ Gerät, LAG"
-    }
+    },
+    "airUplink": "Uplink über Funk → {{name}}",
+    "airLabel": "{{a}} → {{b}}, über Funk"
   },
   "logical": {
     "gw": "GW {{gw}}",
@@ -158,6 +161,7 @@
     "links_other": "{{count}} Verbindungen",
     "toProvider": "zum Provider",
     "overTheAir": "über Funk",
+    "wirelessUplink": "Funk-Uplink",
     "title": "Pfad von {{host}}"
   },
   "sheet": {

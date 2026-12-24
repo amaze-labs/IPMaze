@@ -393,9 +393,11 @@
   "topology_scope_exclusive": "site_id and network_id are mutually exclusive",
   "transfer_admin_only": "Only tenant admins can export/import the tenant dataset",
   "uplink_address_invalid": "public_address must be an IP address or a subnet",
+  "uplink_cabled": "This access point's uplink is cabled: disconnect the cable first",
   "uplink_kind_invalid": "kind must be one of {{allowed}}",
   "uplink_needs_wan": "Only a WAN port is on an Internet uplink",
   "uplink_not_found": "This port has no uplink",
+  "uplink_over_air": "{{name}}'s uplink is wireless: disconnect it before cabling it",
   "uplink_role_invalid": "role must be one of {{allowed}}",
   "user_not_found": "User not found",
   "username_exists": "Username already exists",
@@ -436,6 +438,10 @@
   "wifi_vault_not_enabled": "Wi-Fi passwords are not encrypted in this workspace",
   "wifi_vault_stale": "The Wi-Fi passwords changed in the meantime: reload and try again",
   "wifi_vm_interface": "A VM's interface is bridged, not on a Wi-Fi",
+  "wireless_uplink_ap_only": "Only an access point has a wireless uplink, and only to another access point",
+  "wireless_uplink_loop": "{{name}} already goes through this access point: the uplink would loop",
+  "wireless_uplink_not_found": "The access point to uplink to was not found",
+  "wireless_uplink_to_self": "An access point can't be uplinked to itself",
   "workspace_admin_browser_only": "Workspace administration requires a browser session, not an API token",
   "workspace_mfa_required": "This workspace requires two-factor authentication. Turn it on in Settings → Security."
 }

@@ -137,6 +137,8 @@
     "broadcastsNothing": "Nenhuma transmissão registrada",
     "uplinkTo": "uplink → {{peer}}",
     "uplinkToMarkup": "uplink → <mono>{{peer}}</mono>",
+    "uplinkToAir": "Uplink por rádio para {{peer}}",
+    "uplinkToAirMarkup": "uplink <air></air> <mono>{{peer}}</mono>",
     "uplinkNotConnected": "uplink não conectado",
     "portsInUse": "<mono>{{used}}/{{total}}</mono> portas em uso"
   },
@@ -148,6 +150,7 @@
       "new": "{{spec}}: nova, criada ao salvar",
       "connected": "{{spec}}: conectada a {{peer}}",
       "connectedAddr": "{{spec}}: conectada a {{peer}}, {{addr}}",
+      "connectedAir": "{{spec}}: conectada por rádio a {{peer}}",
       "free": "{{spec}}: livre",
       "line": "{{spec}}: linha de Internet, {{line}}",
       "hole": "Lugar vazio {{n}}",
@@ -160,6 +163,7 @@
   "legend": {
     "toHost": "para um host",
     "toAppliance": "para um equipamento",
+    "overAir": "por rádio",
     "free": "livre",
     "toInternet": "para a Internet",
     "poeUnknown": "PoE, padrão não registrado",
@@ -178,6 +182,7 @@
     "media": "Mídia",
     "no": "não",
     "connectedTo": "Conectada a",
+    "connectedAirTo": "Conectada por rádio a",
     "freeLine": "Livre.",
     "onLineNoCable": "Na sua linha de Internet: nenhum cabo para o modem registrado.",
     "editPort": "Editar porta",
@@ -232,7 +237,15 @@
     "selectPort": "Selecione uma porta",
     "noFreePorts": "Nenhuma porta livre neste equipamento",
     "hiddenNote": "Portas e interfaces já conectadas ficam ocultas.",
-    "onlySite": "Só {{site}} é listado: um cabo liga duas coisas no mesmo site."
+    "onlySite": "Só {{site}} é listado: um cabo liga duas coisas no mesmo site.",
+    "apAir": "Access point, por rádio",
+    "ap": "Access point",
+    "selectAp": "Selecione um access point",
+    "noOtherAps": "Nenhum outro access point",
+    "apWireless": "por rádio → {{path}}",
+    "apCabled": "cabeado → {{peer}}",
+    "airNote": "O uplink é um cabo ou um link por rádio, nunca os dois.",
+    "onlySiteAir": "Só {{site}} é listado."
   },
   "role": {
     "access": "Acesso",
@@ -349,8 +362,10 @@
       "clientCount_many": "{{count}} clientes registrados",
       "clientCount_other": "{{count}} clientes registrados",
       "apUplinked": "Transmite {{ssids}}, com uplink para <b>{{peer}}</b>.",
+      "apUplinkedAir": "Transmite {{ssids}}, com uplink por rádio para <b>{{peer}}</b>.",
       "apNoUplink": "Transmite {{ssids}}, uplink não conectado.",
       "apClientsUplinked": "Transmite {{ssids}} para {{clients}}, com uplink para <b>{{peer}}</b>.",
+      "apClientsUplinkedAir": "Transmite {{ssids}} para {{clients}}, com uplink por rádio para <b>{{peer}}</b>.",
       "apClientsNoUplink": "Transmite {{ssids}} para {{clients}}, uplink não conectado.",
       "ports": "{{used}} de {{ports}} em uso.",
       "portsUplinked": "{{used}} de {{ports}} em uso, com uplink para <b>{{peer}}</b>.",
@@ -382,12 +397,18 @@
     },
     "disconnect": {
       "title": "Desconectar {{port}}?",
-      "body": "O cabo para <mono>{{peer}}</mono> é removido. As duas pontas continuam; só o link some."
+      "body": "O cabo para <mono>{{peer}}</mono> é removido. As duas pontas continuam; só o link some.",
+      "bodyAir": "O uplink por rádio para <mono>{{peer}}</mono> é removido. Os dois access points continuam; só o link some."
     },
     "delete": {
       "title": "Excluir <mono>{{name}}</mono>?",
       "body": "As portas dele e todos os cabos conectados a elas são removidos; os hosts na outra ponta continuam. Esta ação não pode ser desfeita.",
+      "airBehind_one": "{{names}} tem o uplink por rádio com ele e fica sem uplink.",
+      "airBehind_other": "{{names}} têm o uplink por rádio com ele e ficam sem uplink.",
       "ok": "Excluir equipamento"
-    }
+    },
+    "path": "Caminho",
+    "airAps": "Access points por rádio",
+    "airThen": "depois <mono>{{names}}</mono>"
   }
 }

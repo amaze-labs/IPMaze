@@ -136,6 +136,8 @@
     "broadcastsNothing": "Broadcasts nothing recorded",
     "uplinkTo": "uplink → {{peer}}",
     "uplinkToMarkup": "uplink → <mono>{{peer}}</mono>",
+    "uplinkToAir": "Uplink over the air to {{peer}}",
+    "uplinkToAirMarkup": "uplink <air></air> <mono>{{peer}}</mono>",
     "uplinkNotConnected": "uplink not connected",
     "portsInUse": "<mono>{{used}}/{{total}}</mono> ports in use"
   },
@@ -147,6 +149,7 @@
       "new": "{{spec}}: new, created on save",
       "connected": "{{spec}}: connected to {{peer}}",
       "connectedAddr": "{{spec}}: connected to {{peer}}, {{addr}}",
+      "connectedAir": "{{spec}}: connected over the air to {{peer}}",
       "free": "{{spec}}: free",
       "line": "{{spec}}: Internet line, {{line}}",
       "hole": "Empty place {{n}}",
@@ -159,6 +162,7 @@
   "legend": {
     "toHost": "to a host",
     "toAppliance": "to an appliance",
+    "overAir": "over the air",
     "free": "free",
     "toInternet": "to the Internet",
     "poeUnknown": "PoE, standard not recorded",
@@ -177,6 +181,7 @@
     "media": "Media",
     "no": "no",
     "connectedTo": "Connected to",
+    "connectedAirTo": "Connected over the air to",
     "freeLine": "Free.",
     "onLineNoCable": "On its Internet line: no cable to the modem recorded.",
     "editPort": "Edit port",
@@ -227,7 +232,15 @@
     "selectPort": "Select a port",
     "noFreePorts": "No free ports on this appliance",
     "hiddenNote": "Already-connected ports and interfaces are hidden.",
-    "onlySite": "Only {{site}} is listed: a cable joins two things at one site."
+    "onlySite": "Only {{site}} is listed: a cable joins two things at one site.",
+    "apAir": "Access point, wireless",
+    "ap": "Access point",
+    "selectAp": "Select an access point",
+    "noOtherAps": "No other access points",
+    "apWireless": "wireless → {{path}}",
+    "apCabled": "cabled → {{peer}}",
+    "airNote": "The uplink takes a cable or a wireless link, never both.",
+    "onlySiteAir": "Only {{site}} is listed."
   },
   "role": {
     "access": "Access",
@@ -340,8 +353,10 @@
       "clientCount_one": "{{count}} recorded client",
       "clientCount_other": "{{count}} recorded clients",
       "apUplinked": "Broadcasts {{ssids}}, uplinked to <b>{{peer}}</b>.",
+      "apUplinkedAir": "Broadcasts {{ssids}}, uplinked over the air to <b>{{peer}}</b>.",
       "apNoUplink": "Broadcasts {{ssids}}, uplink not connected.",
       "apClientsUplinked": "Broadcasts {{ssids}} to {{clients}}, uplinked to <b>{{peer}}</b>.",
+      "apClientsUplinkedAir": "Broadcasts {{ssids}} to {{clients}}, uplinked over the air to <b>{{peer}}</b>.",
       "apClientsNoUplink": "Broadcasts {{ssids}} to {{clients}}, uplink not connected.",
       "ports": "{{used}} of {{ports}} in use.",
       "portsUplinked": "{{used}} of {{ports}} in use, uplinked to <b>{{peer}}</b>.",
@@ -373,12 +388,18 @@
     },
     "disconnect": {
       "title": "Disconnect {{port}}?",
-      "body": "The cable to <mono>{{peer}}</mono> is removed. Both ends stay; only the link is gone."
+      "body": "The cable to <mono>{{peer}}</mono> is removed. Both ends stay; only the link is gone.",
+      "bodyAir": "The wireless uplink to <mono>{{peer}}</mono> is removed. Both access points stay; only the link goes away."
     },
     "delete": {
       "title": "Delete <mono>{{name}}</mono>?",
       "body": "Its ports and every cable plugged into them are removed; the hosts on the other end stay. This action cannot be undone.",
+      "airBehind_one": "{{names}} is uplinked to it over the air and is left without an uplink.",
+      "airBehind_other": "{{names}} are uplinked to it over the air and are left without an uplink.",
       "ok": "Delete appliance"
-    }
+    },
+    "path": "Path",
+    "airAps": "Access points over the air",
+    "airThen": "then <mono>{{names}}</mono>"
   }
 }

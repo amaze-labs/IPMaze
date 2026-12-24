@@ -293,3 +293,39 @@ def test_reading_back_a_row_never_saved_stays_a_bug():
         with pytest.raises(InvalidRequestError) as raised:
             session.refresh(Label(name="lab", color="#112233"))
         assert not isinstance(raised.value, ObjectDeletedError)
+
+
+def test_two_wireless_uplinks_saved_at_once_never_loop(api):
+    """#580: each alone is fine; the second must see the first."""
+    from models import NetworkAppliance
+
+    site = api.site()["id"]
+    one, two = (api.appliance(site, name=n, kind="ap", ports=None) for n in ("ap-1", "ap-2"))
+
+    def write(s):
+        s.get(NetworkAppliance, UUID(one["id"])).wireless_uplink_id = UUID(two["id"])
+
+    r = _while_another_writes(
+        write, lambda: api.c.put(f"/api/appliances/{two['id']}", json={"wireless_uplink_id": one["id"]})
+    )
+    assert (r.status_code, r.json()["code"]) == (409, "wireless_uplink_loop")
+
+
+def test_a_cable_waits_for_the_wireless_uplink_being_saved(api):
+    from models import NetworkAppliance
+
+    site = api.site()["id"]
+    sw = api.appliance(site)
+    one, two = (api.appliance(site, name=n, kind="ap", ports=None) for n in ("ap-1", "ap-2"))
+
+    def write(s):
+        s.get(NetworkAppliance, UUID(two["id"])).wireless_uplink_id = UUID(one["id"])
+
+    r = _while_another_writes(
+        write,
+        lambda: api.c.post(
+            f"/api/appliances/{two['id']}/ports/{two['ports'][0]['id']}/link",
+            json={"peer_port_id": sw["ports"][0]["id"]},
+        ),
+    )
+    assert (r.status_code, r.json()["code"]) == (409, "uplink_over_air")

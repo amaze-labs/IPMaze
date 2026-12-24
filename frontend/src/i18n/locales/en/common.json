@@ -166,6 +166,8 @@
     "shortThere": "Needs {{need}}: the port it is cabled to only gives {{have}}.",
     "noneHere": "Takes PoE, but this port supplies none.",
     "noneThere": "Takes PoE, but the port it is cabled to supplies none.",
-    "uncabled": "Needs {{need}}, not cabled to a port."
-  }
+    "uncabled": "Needs {{need}}, not cabled to a port.",
+    "airUplink": "Needs {{need}}: its uplink is wireless, so no port powers it."
+  },
+  "overTheAir": "over the air"
 }
