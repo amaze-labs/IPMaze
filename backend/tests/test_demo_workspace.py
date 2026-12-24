@@ -290,3 +290,60 @@ def test_a_site_with_a_position_and_one_without(doc):
 def test_an_unmanaged_appliance(doc):
     """#529: an unmanaged switch has no management address, and that is not a gap."""
     assert any(not a.get("managed", True) and not a.get("management_ip") for a in doc["appliances"]), "no unmanaged appliance"
+
+
+def test_virtual_appliances_with_and_without_a_known_node(demo_client, doc):
+    """#584: a router and a switch that run as a VM, one whose current node is
+    known and one that may run on several; and a pair behind the gateway's VIP
+    (#598), which nothing records: the overview derives it."""
+    virtual = [a for a in doc["appliances"] if a.get("virtual")]
+    assert {a["kind"] for a in virtual} == {"router", "switch"}
+    assert any(a.get("parent_ref") for a in virtual), "no virtual appliance with a known current node"
+    assert any(len(a["parent_refs"]) > 1 and not a.get("parent_ref") for a in virtual), "none whose node is unknown"
+    ports = [p for p in doc["appliance_ports"] if p["appliance_ref"] in {a["_ref"] for a in virtual}]
+    assert any(p.get("mac") for p in ports) and any(p.get("bridge_refs") for p in ports)
+    assert demo_client.post("/api/import", json=doc).status_code == 200
+    overview = demo_client.get("/api/appliances/overview").json()
+    assert any(a["pair"] for a in overview), "no pair behind a virtual address"
+
+
+def test_internet_lines_on_a_port_and_on_a_host(doc):
+    """#597: a line comes in at a router's WAN port, a virtual one's included,
+    or straight at a host's interface."""
+    lines = doc["uplinks"]
+    assert any(u.get("interface_ref") for u in lines), "no host connected directly to the Internet"
+    virtual = {a["_ref"] for a in doc["appliances"] if a.get("virtual")}
+    on = {p["appliance_ref"] for p in doc["appliance_ports"] if p["_ref"] in {u.get("port_ref") for u in lines}}
+    assert on & virtual and on - virtual, "no line on a virtual router, or none on a physical one"
+
+
+def test_public_addresses_at_every_place_and_on_every_holder(doc):
+    """#610: an address comes in on a line or at the site itself, and is on an
+    interface, a VIP, an appliance's port or nobody; a subnet as well as an IP."""
+    rows = doc["public_addresses"]
+    for key in ("site_ref", "uplink_ref", "interface_ref", "vip_ref", "port_ref"):
+        assert any(r.get(key) for r in rows), f"no public address with {key}"
+    assert any(not (r.get("interface_ref") or r.get("vip_ref") or r.get("port_ref")) for r in rows)
+    assert any("/" in r["address"] for r in rows) and any("/" not in r["address"] for r in rows)
+
+
+def test_an_access_point_with_no_ports_but_its_uplink(doc):
+    """#642: its panel is recorded and empty, unlike one never laid out."""
+    aps = [a for a in doc["appliances"] if a["kind"] == "ap"]
+    empty = [a for a in aps if a.get("panel_layout") == {"blocks": []}]
+    assert empty, "no access point with an empty panel"
+    for a in empty:
+        assert [p["number"] for p in doc["appliance_ports"] if p["appliance_ref"] == a["_ref"]] == [0]
+
+
+def test_a_host_whose_site_comes_from_where_it_runs(demo_client, doc):
+    """A VM with no address stands at the site of the node it runs on, one on
+    no node yet at the site of its cluster's other members."""
+    addressed = {i["host_ref"] for i in doc["interfaces"] if i.get("network_ref")}
+    bare = [h for h in doc["hosts"] if h["_ref"] not in addressed]
+    names = {h["hostname"] for h in bare if h.get("parent_host_refs")}, {
+        h["hostname"] for h in bare if h.get("cluster_ref") and not h.get("parent_host_refs")}
+    assert all(names), "no host without an address on a node, or in a cluster"
+    assert demo_client.post("/api/import", json=doc).status_code == 200
+    sited = {h["hostname"] for h in demo_client.get("/api/hosts/overview").json() if h["site_id"]}
+    assert names[0] & sited and names[1] & sited
