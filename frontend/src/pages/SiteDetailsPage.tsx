@@ -197,6 +197,7 @@ export function SiteDetailsPage() {
           uplinks={overview.uplinks}
           rows={overview.public_addresses}
           detected={overview.detected}
+          subscription={site}
           siteId={site.id}
         />
       )}

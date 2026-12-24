@@ -57,6 +57,9 @@ export interface SiteModel {
   vmsByNode: Map<string, HostOverview[]>;
   /** VMs of this site whose node is unknown (HA, no current node). */
   vmsUnplaced: HostOverview[];
+  /** Its virtual appliances (#584), placed the way VMs are. */
+  virtualByNode: Map<string, ApplianceOverview[]>;
+  virtualUnplaced: ApplianceOverview[];
   /** Its hosts' interfaces on a Wi-Fi. */
   wifiClients: WifiClient[];
 }
@@ -74,10 +77,11 @@ export interface InfraModel {
   networkById: Map<string, Network>;
   /** Every Wi-Fi's SSID, broadcast by a recorded AP or not (#576). */
   ssidById: Map<string, string>;
-  /** Hosts with the role `router` (#598), by name, and the VIPs a pair of
-   *  them holds a gateway with: who routes what is `routing.ts`. */
-  routerHosts: HostOverview[];
+  /** The VIPs a pair of routers holds a gateway with: who routes what is
+   *  `routing.ts`. */
   vips: Pick<Vip, "id" | "ip" | "network_id" | "cluster_id" | "public_addresses">[];
+  /** The public addresses an appliance's port has (#584), by port id. */
+  publicByPort: Map<string, string[]>;
 }
 
 export interface InfraMesh {
@@ -106,6 +110,18 @@ function meshesOf(rows: SiteMesh[], order: string[]): InfraMesh[] {
 const byName = <T extends { name?: string; hostname?: string }>(a: T, b: T) =>
   (a.name ?? a.hostname ?? "").localeCompare(b.name ?? b.hostname ?? "", undefined, { numeric: true, sensitivity: "base" });
 
+/** What runs on a node, by the node it is known to run on; the rest apart. */
+function placed<T extends Pick<HostOverview, "parent_host_id" | "parent_host_ids">>(rows: T[], hostById: Map<string, HostOverview>): [Map<string, T[]>, T[]] {
+  const byNode = new Map<string, T[]>();
+  const unplaced: T[] = [];
+  for (const row of rows) {
+    const node = currentNodeId(row);
+    if (node && hostById.has(node)) byNode.set(node, [...(byNode.get(node) ?? []), row]);
+    else unplaced.push(row);
+  }
+  return [byNode, unplaced];
+}
+
 export function buildInfraModel(input: {
   sites: Site[];
   networks: Network[];
@@ -114,8 +130,8 @@ export function buildInfraModel(input: {
   vpns: SiteVpn[];
   /** The site overview's `meshes`, every site's rows. */
   meshes?: SiteMesh[];
-  /** The site overview's rows: each site's main public address (#610). */
-  overviews?: Pick<SiteOverview, "site_id" | "main_public_address">[];
+  /** The site overview's rows: each site's public addresses (#610). */
+  overviews?: Pick<SiteOverview, "site_id" | "main_public_address" | "public_addresses">[];
   wifis: Pick<Wifi, "id" | "ssid">[];
   vips: InfraModel["vips"];
 }): InfraModel {
@@ -160,14 +176,8 @@ export function buildInfraModel(input: {
     const appliances = input.appliances.filter((a) => a.site_id === site.id).sort(byName);
     const ids = new Set(appliances.map((a) => a.id));
     const hosts = input.hosts.filter((h) => h.site_id === site.id).sort(byName);
-    const vmsByNode = new Map<string, HostOverview[]>();
-    const vmsUnplaced: HostOverview[] = [];
-    for (const h of hosts) {
-      if (h.kind !== "virtual") continue;
-      const node = currentNodeId(h);
-      if (node && hostById.has(node)) vmsByNode.set(node, [...(vmsByNode.get(node) ?? []), h]);
-      else vmsUnplaced.push(h);
-    }
+    const [vmsByNode, vmsUnplaced] = placed(hosts.filter((h) => h.kind === "virtual"), hostById);
+    const [virtualByNode, virtualUnplaced] = placed(appliances.filter((a) => a.virtual), hostById);
     const wifiClients = hosts.flatMap((h) =>
       h.interfaces
         .filter((i) => i.wifi)
@@ -191,6 +201,8 @@ export function buildInfraModel(input: {
       links: links.filter((l) => ids.has(l.a.id) || ids.has(l.b.id)),
       vmsByNode,
       vmsUnplaced,
+      virtualByNode,
+      virtualUnplaced,
       wifiClients,
     };
   });
@@ -207,6 +219,11 @@ export function buildInfraModel(input: {
   const meshes = meshesOf(input.meshes ?? [], sites.map((x) => x.site.id));
 
   const ssidById = new Map(input.wifis.map((w) => [w.id, w.ssid]));
-  const routerHosts = input.hosts.filter((h) => h.role === "router").sort(byName);
-  return { sites, vpns, meshes, hostById, applianceById, networkById, ssidById, routerHosts, vips: input.vips };
+  const publicByPort = new Map<string, string[]>();
+  for (const r of input.overviews?.flatMap((o) => o.public_addresses) ?? []) {
+    const port = r.holder?.kind === "port" ? r.holder.id : null;
+    if (port) publicByPort.set(port, [...(publicByPort.get(port) ?? []), r.address]);
+  }
+
+  return { sites, vpns, meshes, hostById, applianceById, networkById, ssidById, vips: input.vips, publicByPort };
 }

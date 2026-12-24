@@ -200,5 +200,9 @@
     "go_many": "Se ne vanno anche {{count}} indirizzi di {{names}}.",
     "go_other": "Se ne vanno anche {{count}} indirizzi di {{names}}.",
     "goUnknown": "Non è stato possibile leggere gli indirizzi degli apparati: se ce ne sono, vengono rimossi anche loro."
+  },
+  "listSearch": {
+    "label": "Cerca in questo elenco",
+    "placeholder": "Nome, IP, MAC, sito…"
   }
 }

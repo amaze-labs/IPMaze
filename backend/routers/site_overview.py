@@ -28,7 +28,6 @@ from sqlmodel import Session, select
 from api_errors import api_error
 from dependencies import RequestContext, get_context, get_session
 from models import (
-    HOST_ROLE_ROUTER,
     AppliancePort,
     Cluster,
     Host,
@@ -43,7 +42,7 @@ from models import (
     Site,
     SiteVpn,
 )
-from routers._host_site import derive_host_sites, public_address_sites, router_line_site
+from routers._host_site import derive_host_sites, public_address_sites, router_line_site, settle_host_sites
 from routers._iface_label import interface_label
 from routers._port_name import load_unnumbered_indexes
 from routers._mesh import (
@@ -57,6 +56,7 @@ from routers._ip_validation import load_addresses_in_use, network_allocation
 from routers._overlay_state import route_set_redundant, route_set_state
 from routers._public_address_rows import DetectedAddress, PublicAddressLists, PublicAddressRow
 from routers._public_addresses import UPLINK_ROLE_ORDER, contains
+from routers._router_pair import load_router_pairs
 from routers._scope import scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -106,18 +106,18 @@ class SiteMesh(MeshSiteOut):
     external_source: Optional[str]
 
 
-class SiteUplinkHost(BaseModel):
-    host_id: UUID
-    hostname: str
+class SiteUplinkRouter(BaseModel):
+    appliance_id: UUID
+    name: str
 
 
 class SiteUplink(BaseModel):
     """An Internet line of the site: a WAN port of one of its routers (#361)
-    or an interface of a router host standing there (#597) — the appliance
-    and port fields are null on the second, the host and interface ones on
-    the first. `shared_with` is derived: the other router hosts of the same
-    cluster with an interface on the line's network (a CARP pair uses one
-    line, recorded once). `reported` is true when the address the agent last
+    or an interface of a host standing there (#597) — the appliance and port
+    fields are null on the second, the host and interface ones on the first.
+    `shared_with` is derived: the other routers behind the same gateway VIP
+    as the line's (`routers/_router_pair.py`: a CARP pair uses one line,
+    recorded once); always empty for a host's line. `reported` is true when the address the agent last
     reported (`Site.current_public_ip`) is one of this line's public addresses
     (or inside one of its subnets); false when it isn't, null when nothing can
     tell (no reported address, or no public address on the line). Never
@@ -138,7 +138,7 @@ class SiteUplink(BaseModel):
     hostname: Optional[str]
     interface_id: Optional[UUID]
     interface_label: Optional[str]
-    shared_with: list[SiteUplinkHost]
+    shared_with: list[SiteUplinkRouter]
     kind: str
     role: str
     carrier: Optional[str]
@@ -249,9 +249,13 @@ def read_sites_overview(
     hosts = {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx)).all()}
     overlays = {o.id: o for o in session.exec(scope_list(select(Overlay), Overlay, ctx)).all()}
     overlay_network_ids = site_excluded_network_ids(networks, overlays.values())
-    host_site = derive_host_sites(
-        [r for r in iface_rows if r.host_id in hosts], networks_by_id, overlay_network_ids,
-        public_address_sites(session, iface_rows),
+    host_site = settle_host_sites(
+        session,
+        derive_host_sites(
+            [r for r in iface_rows if r.host_id in hosts], networks_by_id, overlay_network_ids,
+            public_address_sites(session, iface_rows),
+        ),
+        hosts,
     )
     hosts_by_site: dict[UUID, list[Host]] = defaultdict(list)
     for hid, sid in host_site.items():
@@ -360,6 +364,7 @@ def read_sites_overview(
             ctx,
         )
     ).all()
+    pairs = load_router_pairs(session, ctx)
     uplink_rank = load_unnumbered_indexes(session, {appl.id for _, _, appl in uplink_rows})
     values_of = addresses.by_line
     for u, port, appl in uplink_rows:
@@ -368,20 +373,16 @@ def read_sites_overview(
                 id=u.id, appliance_id=appl.id, appliance_name=appl.name, port_id=port.id, port_number=port.number,
                 port_label=port.label, port_media=port.media,
                 printed_number=port.printed_number, unnumbered_index=uplink_rank.get(port.id),
-                host_id=None, hostname=None, interface_id=None, interface_label=None, shared_with=[],
+                host_id=None, hostname=None, interface_id=None, interface_label=None,
+                shared_with=[SiteUplinkRouter(appliance_id=o.id, name=o.name) for o in pairs.get(appl.id, ())],
                 kind=u.kind, role=u.role, carrier=u.carrier,
                 public_addresses=values_of.get(u.id, []),
                 public_address=next(iter(values_of.get(u.id, [])), None), download_mbps=u.download_mbps, upload_mbps=u.upload_mbps,
                 reported=_reported(sites[appl.site_id].current_public_ip, values_of.get(u.id, [])) if appl.site_id in sites else None,
             )
         )
-    # The ones on a router host's interface (#597): a host that stands
+    # The ones on a host's interface (#597): a host that stands
     # nowhere has no site to list its line at.
-    routers_on: dict[tuple[UUID, UUID], set[UUID]] = defaultdict(set)
-    for r in iface_rows:
-        h = hosts.get(r.host_id)
-        if h is not None and h.role == HOST_ROLE_ROUTER and h.cluster_id is not None and r.network_id is not None:
-            routers_on[(h.cluster_id, r.network_id)].add(h.id)
     for u, iface in session.exec(
         scope_list(select(Uplink, Interface).join(Interface, Interface.id == Uplink.interface_id), Uplink, ctx)
     ).all():
@@ -392,17 +393,13 @@ def read_sites_overview(
         sid = router_line_site(iface, networks_by_id, overlay_network_ids, host_site)
         if sid is None:
             continue
-        peers = routers_on.get((h.cluster_id, net.id), set()) - {h.id} if net is not None and h.cluster_id else set()
         uplinks_by_site[sid].append(
             SiteUplink(
                 id=u.id, appliance_id=None, appliance_name=None, port_id=None, port_number=None,
                 port_label=None, port_media=None, printed_number=None, unnumbered_index=None,
                 host_id=h.id, hostname=h.hostname, interface_id=iface.id,
                 interface_label=interface_label(iface, net),
-                shared_with=sorted(
-                    (SiteUplinkHost(host_id=p, hostname=hosts[p].hostname) for p in peers),
-                    key=lambda p: (p.hostname, str(p.host_id)),
-                ),
+                shared_with=[],
                 kind=u.kind, role=u.role, carrier=u.carrier,
                 public_addresses=values_of.get(u.id, []),
                 public_address=next(iter(values_of.get(u.id, [])), None), download_mbps=u.download_mbps, upload_mbps=u.upload_mbps,
@@ -412,7 +409,7 @@ def read_sites_overview(
     for lst in uplinks_by_site.values():
         lst.sort(
             key=lambda x: (
-                UPLINK_ROLE_ORDER.get(x.role, 9), x.appliance_name or x.hostname or "",
+                x.appliance_id is None, UPLINK_ROLE_ORDER.get(x.role, 9), x.appliance_name or x.hostname or "",
                 x.port_number or 0, x.interface_label or "",
             )
         )

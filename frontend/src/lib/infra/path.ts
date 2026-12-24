@@ -1,14 +1,14 @@
-import type { ApplianceOverview, HostOverview, HostOverviewInterface, Network, OverviewPort, Uplink } from "@/api/schemas";
+import type { ApplianceOverview, HostOverview, Network, OverviewPort, Uplink } from "@/api/schemas";
 import { airUplink } from "@/lib/appliances";
 import { publicAddressesText } from "@/lib/publicAddresses";
 import i18n from "@/i18n";
 import { applianceKindLabel, cableColor, COL, Drawing, hostKindLabel, textW, vlanColor } from "@/lib/infra/draw";
 import type { HostCable, InfraModel, SiteModel } from "@/lib/infra/model";
-import { attach, ifaceOn, onwardRouter, routerLines, routerOf, standsOn, type Attachment, type RouterLine } from "@/lib/infra/routing";
+import { attach, legOn, lineHosts, nodeOf, onwardRouter, portCables, portCarriers, routerClouds, routerOf, type Carriers } from "@/lib/infra/routing";
 import { resolvePanel } from "@/lib/panelLayout";
 import { cellMark, portTag } from "@/lib/ports";
 import { isCellularMedia } from "@/api/schemas";
-import { uplinkCloud, uplinkSpeed, wanClouds } from "@/lib/uplinks";
+import { uplinkCloud, uplinkSpeed } from "@/lib/uplinks";
 
 /**
  * The path of ONE host to the Internet: the host (inside the node it runs on
@@ -26,15 +26,20 @@ import { uplinkCloud, uplinkSpeed, wanClouds } from "@/lib/uplinks";
  * is ever picked for it: several are drawn as independent paths. An AP
  * uplinked to another one over the air (#580) goes on through that one, by a
  * dashed hop; only upwards, since nothing reaches the Internet through what
- * hangs off it — a router host may, so the way to one goes down too.
+ * hangs off it — a virtual router's node may, so the way to one goes down too.
  *
- * When the host's network is routed by a router host (#598, `routing.ts`),
- * the way goes to IT: along the cables to the node it runs on, or over the
- * bridge when both stand on the same node; a pair is two paths, as which one
- * is active is not recorded. Beyond it: its Internet lines, else the router
- * of the one network it goes out through (double NAT), else nothing, said.
- * The path is unrolled, so a switch crossed twice — in to the node and out
- * of it again — is drawn twice, its cables in the same colours.
+ * When the network's router is a virtual appliance (#584, `routing.ts`), the
+ * way goes to IT: along the cables to the node it runs on, or over the bridge
+ * when both stand on the same node. It stops there, and says so, when the
+ * node or the bridge is not recorded. A pair is two paths, as which one is
+ * active is not recorded. Beyond a virtual one: its Internet lines (its
+ * pair's too), else the router of the one network it goes out through
+ * (double NAT), else nothing, said. The path is unrolled, so a switch crossed
+ * twice — in to the node and out of it again — is drawn twice, its cables in
+ * the same colours.
+ *
+ * A host with an Internet line of its own (#597) needs none of this: its
+ * clouds hang from its box.
  */
 export interface PathAnswer {
   host: HostOverview;
@@ -53,15 +58,19 @@ const isBond = (cs: HostCable[]) => cs.length > 1 && cs.every((c) => c.bondId &&
 
 /** A network's gateway, printed under the router that holds it. */
 interface Gateway { ip: string; vlan: number | null }
-/** A router host's box: how it is attached to the network it was reached on. */
-interface RouterBox { h: HostOverview; at: Attachment; iface: HostOverviewInterface | undefined; sameNode: boolean }
+/** A virtual appliance's box: the node it runs on, and the ports it is
+ *  reached on there. */
+interface VirtualBox { a: ApplianceOverview; node: HostOverview | null; on: string; via: Carriers | null; sameNode: boolean }
+/** Where a stage of the way starts: what it stands on, its chain down to the
+ *  cables, the appliances they lead to. */
+interface Origin { key: string; start: HostOverview; via: Carriers | null; firsts: ApplianceOverview[]; leave: () => void }
 interface PathCloud { uplink: Uplink | null; tags: string[] }
 interface PathNode {
   key: string;
-  kind: "host" | "switch" | "router" | "ap" | "vrouter" | "internet";
+  kind: "host" | "switch" | "router" | "ap" | "virtual" | "internet";
   col: number;
   a?: ApplianceOverview;
-  box?: RouterBox;
+  box?: VirtualBox;
   gw?: Gateway | null;
   cloud?: PathCloud;
 }
@@ -77,26 +86,17 @@ type NoteKey = keyof NoteText extends infer K ? (K extends `${infer B}_one` | `$
 const say = (key: NoteKey, values: Record<string, unknown> = {}) => i18n.t(`infrastructure:path.note.${key}`, values) as string;
 
 function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
-  // a router host starts on its way out: its line, else the network of the
-  // router it goes on to
-  const linesOf = (r: HostOverview): RouterLine[] => {
-    const here = routerLines(m, r, s);
-    return here.length ? here : routerLines(m, r);
-  };
-  const isRouter = h.role === "router";
-  const ownLines = isRouter ? linesOf(h) : [];
-  const ownNext = isRouter && !ownLines.length ? onwardRouter(m, h) : null;
-  const iface =
-    (isRouter ? ownLines[0]?.iface ?? (ownNext ? ifaceOn(h, ownNext.network) : undefined) : undefined) ??
-    h.interfaces.find((i) => i.ip) ??
-    h.interfaces.find((i) => i.network);
+  // a host with a line of its own starts on it: that is its way out
+  const ownLines = lineHosts(m, s).find((l) => l.host.id === h.id)?.lines ?? [];
+  const direct = ownLines.length > 0;
+  const iface = ownLines[0]?.iface ?? h.interfaces.find((i) => i.ip) ?? h.interfaces.find((i) => i.network);
   // the cables that carry the address; when the chain is not recorded, all of
   // them stay on the path, as nothing says which one does
   const me = attach(m, s, h, iface);
   const { node, start, all, via, carried, cables } = me;
   const others = carried.length ? all.filter((c) => !via!.ids.has(c.ifaceId)) : [];
   // no cable: through the air, when an interface of it is on a Wi-Fi (#363)
-  const airIface = cables.length || node ? undefined : iface?.wifi ? iface : h.interfaces.find((i) => i.wifi);
+  const airIface = direct || cables.length || node ? undefined : iface?.wifi ? iface : h.interfaces.find((i) => i.wifi);
   const air = airIface?.wifi
     ? {
         iface: airIface,
@@ -216,112 +216,123 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
   const clouds: { key: string; from: string; cloud: PathCloud; ports: string[] }[] = [];
   const facts = new Set<string>();
   const applianceOut = (key: string, a: ApplianceOverview) =>
-    wanClouds(a).forEach((wc) => clouds.push({ key: `net:${wc.uplink?.id ?? a.id}`, from: key, cloud: { uplink: wc.uplink, tags: wc.ports.map((p) => portTag(p, "WAN ")) }, ports: wc.ports.map((p) => p.id) }));
+    routerClouds(m, a).forEach((wc) => clouds.push({ key: `net:${wc.uplink?.id ?? a.id}`, from: key, cloud: { uplink: wc.uplink, tags: wc.ports.map((p) => portTag(p, "WAN ")) }, ports: wc.ports.map((p) => p.id) }));
 
-  /** From a box to the router hosts of `n`; returns the first legs' chains.
-   *  `behind`: the router hosts already on THIS path, so it never turns back
-   *  — not on its siblings', which may well go out through the same one. */
-  const toHosts = (stage: number, base: number, from: { key: string; at: Attachment; firsts: ApplianceOverview[]; leave: () => void }, n: Network, hosts: HostOverview[], behind: string[]) => {
-    const boxes = hosts.map((r) => {
-      const on = ifaceOn(r, n);
-      const mine = attach(m, s, r, on);
-      const known = !!standsOn(m, r);
-      const same = known && mine.start.id === from.at.start.id;
+  /** How a virtual appliance is attached to `n`: the port its address there is
+   *  on, else — the management one names none — every port that is not a WAN
+   *  one. Only recorded chains: `via` is null when its bridge isn't. */
+  const attached = (a: ApplianceOverview, n: Network) => {
+    const node = nodeOf(m, a);
+    const leg = legOn(a, n);
+    const ports = leg?.port ? [leg.port] : a.ports.filter((p) => p.role !== "wan");
+    const chains = node ? ports.flatMap((p) => portCarriers(node, p) ?? []) : [];
+    const via: Carriers | null = chains.length
+      ? { names: chains.length === 1 ? chains[0].names : [], walked: new Set(chains.flatMap((c) => [...c.walked])), ids: new Set(chains.flatMap((c) => [...c.ids])) }
+      : null;
+    const cables = [...new Map(ports.flatMap((p) => portCables(m, s, a, p)).map((c) => [c.port.id, c])).values()];
+    const on = [leg?.port ? portTag(leg.port) : null, leg?.ip].filter(Boolean).join(" · ");
+    // the VLAN of the path is known only on the port that carries it
+    return { node, via, cables, on, net: leg?.port ? n : undefined };
+  };
+
+  /** From a box to the routers of `n`; returns the first legs' chains.
+   *  `behind`: the virtual routers already on THIS path, so it never turns
+   *  back — not on its siblings', which may well go out through the same one. */
+  const toRouters = (stage: number, base: number, from: Origin, n: Network, routers: ApplianceOverview[], behind: string[]) => {
+    const boxes = routers.map((r) => {
+      const mine = r.virtual ? attached(r, n) : null;
+      const same = !!mine?.node && mine.node.id === from.start.id;
       // the bridge both are on; when both chains are recorded and share
       // nothing, the way is over the cables even on one node
-      const shared = same && mine.via && from.at.via ? [...mine.via.walked].find((id) => from.at.via!.walked.has(id)) : undefined;
-      const stays = same && (!!shared || !mine.via || !from.at.via);
-      const ends = new Set(mine.cables.map((c) => c.appliance.id));
-      const ways = known && !stays ? from.firsts.flatMap((f) => route(f, (a) => ends.has(a.id), true) ?? []).length : 0;
-      const chains = ways ? from.firsts.map((f) => route(f, (a) => ends.has(a.id), true)) : [];
-      return { r, iface: on, mine, known, same, stays, bridge: mine.start.interfaces.find((i) => i.id === shared)?.label ?? null, chains };
+      const shared = same && mine.via && from.via ? [...mine.via.walked].find((id) => from.via!.walked.has(id)) : undefined;
+      // nothing to follow: no node, no bridge, or on one node a start whose
+      // own bridge is not recorded
+      const stops = !!mine && (!mine.via || (same && !from.via));
+      const ends = new Set(mine ? mine.cables.map((c) => c.appliance.id) : [r.id]);
+      const chains = stops || shared ? [] : from.firsts.flatMap((f) => { const c = route(f, (a) => ends.has(a.id), !!mine); return c ? [c] : []; });
+      return { r, mine, same, stops, bridge: from.start.interfaces.find((i) => i.id === shared)?.label ?? null, chains };
     });
-    const leaves = boxes.some((b) => !b.stays) && from.firsts.length > 0;
-    if (!leaves && !boxes.some((b) => b.stays)) return [];
-    const chains = boxes.flatMap((b) => b.chains.filter((c): c is ApplianceOverview[] => !!c));
-    // a first appliance no router host is reachable from keeps its box
+    const leaves = boxes.some((b) => !b.bridge && !(b.stops && b.same)) && from.firsts.length > 0;
+    if (!leaves && !boxes.some((b) => b.bridge || (b.stops && b.same))) return [];
+    const chains = boxes.flatMap((b) => b.chains);
+    // a first appliance no router is reachable from keeps its box
     const loose = leaves ? from.firsts.filter((f) => !chains.some((c) => c[0].id === f.id)).map((f) => [f]) : [];
     walk(stage, base, [...chains, ...loose]);
     if (leaves) from.leave();
     const col = base + 1 + (leaves ? Math.max(1, ...chains.map((c) => c.length)) : 0);
-    const names = hosts.map((r) => r.hostname).join(", ");
+    const names = routers.map((r) => r.name).join(", ");
     // `n` is the start's own network, or one a router before them stands on
-    const own = !isRouter && from.key === "host";
-    if (hosts.length > 1) facts.add(say(own ? "pair" : "onwardPair", { names }));
+    const own = from.key === "host";
+    if (routers.length > 1) facts.add(say(own ? "pair" : "onwardPair", { names }));
     for (const b of boxes) {
-      const key = `r${stage}:${b.r.id}`;
-      add({ key, kind: "vrouter", col, box: { h: b.r, at: b.mine, iface: b.iface, sameNode: b.stays }, gw: gatewayOf(n) });
-      const name = b.r.hostname;
-      if (b.stays) {
-        link({ from: from.key, to: key, wires: [{ ports: [], label: b.bridge ?? i18n.t("infrastructure:path.sameNode"), color: vlanColor(n.vlan ?? null) }], bottom: b.bridge ? "" : i18n.t("infrastructure:path.bridgeNotRecorded"), bundle: false, dashed: !b.bridge });
-        facts.add(b.bridge ? say("staysOnNode", { name, node: b.mine.start.hostname, bridge: b.bridge }) : say("sameNodeNoBridge", { name, node: b.mine.start.hostname }));
-      } else if (!b.known) facts.add(say("routerNodeUnknown", { name }));
-      else if (!b.chains.some(Boolean)) facts.add(say("routerNotReached", { name }));
+      const name = b.r.name;
+      if (!b.mine) {
+        // a box of its own, reached by its cables
+        if (!b.chains.length) { facts.add(say("routerNotReached", { name })); continue; }
+        add({ key: at(stage, b.r), kind: kindOf(b.r), col: 0, a: b.r, gw: gatewayOf(n) });
+        if (routers.length === 1) facts.add(say("onward", { name }));
+        applianceOut(at(stage, b.r), b.r);
+        continue;
+      }
+      const key = `v${stage}:${b.r.id}`;
+      const node = b.mine.node?.hostname;
+      add({ key, kind: "virtual", col, box: { a: b.r, node: b.mine.node, on: b.mine.on, via: b.mine.via, sameNode: b.same }, gw: gatewayOf(n) });
+      if (!b.mine.node) facts.add(say("routerNodeUnknown", { name }));
+      else if (b.stops) facts.add(b.same ? say("sameNodeNoBridge", { name, node }) : say("routerNoBridge", { name, node }));
+      else if (b.bridge) {
+        link({ from: from.key, to: key, wires: [{ ports: [], label: b.bridge, color: vlanColor(n.vlan ?? null) }], bottom: "", bundle: false, dashed: false });
+        facts.add(say("staysOnNode", { name, node, bridge: b.bridge }));
+      } else if (!b.chains.length) facts.add(say("routerNotReached", { name }));
       else {
-        const ends = new Set(b.chains.flatMap((c) => (c ? [c[c.length - 1].id] : [])));
-        plug(stage, key, b.mine.cables.filter((c) => ends.has(c.appliance.id)), b.mine.carried.length ? n : undefined, true);
-        if (hosts.length === 1) facts.add(!own ? say("onward", { name }) : b.mine.node ? say("routedOn", { name, node: b.mine.node.hostname }) : say("routedBy", { name }));
+        const ends = new Set(b.chains.map((c) => c[c.length - 1].id));
+        plug(stage, key, b.mine.cables.filter((c) => ends.has(c.appliance.id)), b.mine.net, true);
+        if (routers.length === 1) facts.add(own ? say("routedOn", { name, node }) : say("onward", { name }));
       }
       if (links.some((l) => l.to === key)) wayOut(stage + 1, col, key, b.r, behind);
     }
     return chains;
   };
 
-  /** Beyond a router host: its lines, else the router it goes on to. Once per
-   *  box, whichever of a pair led to it — again only when it moved right, or
-   *  every pair on the way would double the work. */
+  /** Beyond a virtual router: its lines, else the router it goes on to. Once
+   *  per box, whichever of a pair led to it — again only when it moved right,
+   *  or every pair on the way would double the work. */
   const seenAt = new Map<string, number>();
-  const wayOut = (stage: number, base: number, key: string, r: HostOverview, before: string[]) => {
+  const wayOut = (stage: number, base: number, key: string, r: ApplianceOverview, before: string[]) => {
     if ((seenAt.get(key) ?? -1) >= base) return;
     seenAt.set(key, base);
     const behind = [...before, r.id];
-    const lines = linesOf(r);
-    if (lines.length) {
-      for (const l of lines) clouds.push({ key: `net:${l.uplink.id}`, from: key, cloud: { uplink: l.uplink, tags: l.iface ? [l.iface.label] : [] }, ports: [] });
-      return;
-    }
+    const own = routerClouds(m, r);
+    if (own.some((c) => c.uplink)) return applianceOut(key, r);
     const next = onwardRouter(m, r);
-    const hosts = next?.router.hosts.filter((x) => !behind.includes(x.id)) ?? [];
-    if (!next || (!next.router.appliance && !hosts.length)) { facts.add(say("noWayOut", { name: r.hostname })); return; }
-    const mine = key === "host" ? me : attach(m, s, r, ifaceOn(r, next.network));
-    const out = appliancesOf(mine.cables);
-    const from = { key, at: mine, firsts: out, leave: key === "host" ? leave : () => plug(stage, key, mine.cables, mine.carried.length ? next.network : undefined) };
-    if (!next.router.appliance) {
-      toHosts(stage, base, from, next.network, hosts, behind);
-      if (!links.some((l) => l.from === key)) facts.add(say("routerNotReached", { name: hosts.map((x) => x.hostname).join(", ") }));
+    const routers = next?.routers.filter((x) => !behind.includes(x.id)) ?? [];
+    if (!next || !routers.length) {
+      if (own.length) applianceOut(key, r);
+      else facts.add(say("noWayOut", { name: r.name }));
       return;
     }
-    const goal = next.router.appliance;
-    const chains = out.flatMap((f) => { const c = route(f, (a) => a.id === goal.id); return c ? [c] : []; });
-    if (!chains.length) { facts.add(say("routerNotReached", { name: goal.name })); return; }
-    walk(stage, base, [...chains, ...out.filter((f) => !chains.some((c) => c[0].id === f.id)).map((f) => [f])]);
-    from.leave();
-    add({ key: at(stage, goal), kind: "router", col: 0, gw: gatewayOf(next.network) });
-    facts.add(say("onward", { name: goal.name }));
-    applianceOut(at(stage, goal), goal);
+    const mine = attached(r, next.network);
+    if (!mine.node || !mine.via) { facts.add(say("noWayOut", { name: r.name })); return; }
+    const from: Origin = { key, start: mine.node, via: mine.via, firsts: appliancesOf(mine.cables), leave: () => plug(stage, key, mine.cables, mine.net) };
+    toRouters(stage, base, from, next.network, routers, behind);
+    if (!links.some((l) => l.from === key)) facts.add(say("routerNotReached", { name: routers.map((x) => x.name).join(", ") }));
   };
 
-  const routed = !isRouter && net ? routerOf(m, net) : null;
-  const holders = routed?.hosts ?? [];
+  const routed = !direct && net ? routerOf(m, net) : [];
+  // a virtual one, or a pair: the way goes to each. A box alone is found
+  // along the cables below
+  const holders = routed.length > 1 || routed.some((r) => r.virtual) ? routed : [];
   let chains: ApplianceOverview[][] = [];
   let router: ApplianceOverview | null = null;
-  if (isRouter) {
-    if (h.kind === "virtual" && !node && !ownLines.length && ownNext) facts.add(say("nodeUnknown"));
-    else {
-      wayOut(0, 0, "host", h, []);
-      if (h.kind === "virtual" && !node) facts.add(say("itsNodeUnknown"));
-    }
-    if (links.length || clouds.length) {
-      const rest = [...facts];
-      facts.clear();
-      [say("itsWayOut"), ...rest].forEach((f) => facts.add(f));
-    }
+  if (direct) {
+    for (const l of ownLines) clouds.push({ key: `net:${l.uplink.id}`, from: "host", cloud: { uplink: l.uplink, tags: [l.iface.label] }, ports: [] });
+    facts.add(say("itsWayOut"));
+    if (h.kind === "virtual" && !node) facts.add(say("itsNodeUnknown"));
   } else if (holders.length) {
-    chains = toHosts(0, 0, { key: "host", at: me, firsts, leave }, net!, holders, [h.id]);
+    chains = toRouters(0, 0, { key: "host", start, via, firsts, leave }, net!, holders, []);
   } else {
     // the router that holds the gateway, else the nearest one the cables lead
     // to; none reachable: the path ends at the appliance it is cabled to
-    const owner = routed?.appliance;
+    const owner = routed[0];
     const nearest = (a: ApplianceOverview) => route(a, (x) => x.kind === "router");
     chains = firsts.map((a) => (owner?.kind === "router" ? route(a, (x) => x.id === owner.id) : null) ?? nearest(a) ?? [a]);
     walk(0, 0, chains);
@@ -347,8 +358,8 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
   }
 
   // where independent paths first meet: the first appliance of the first
-  // chain that every chain reaches, else the one router host they all end at
-  const meet = chains.length > 1 ? chains[0].find((a) => chains.every((c) => c.some((x) => x.id === a.id)))?.name ?? (holders.length === 1 ? holders[0].hostname : null) : null;
+  // chain that every chain reaches, else the one virtual router they all end at
+  const meet = chains.length > 1 ? chains[0].find((a) => chains.every((c) => c.some((x) => x.id === a.id)))?.name ?? (holders.length === 1 ? holders[0].name : null) : null;
   // the answer line
   const beyond = router || holders.length ? null : say("noRouterBeyond");
   const bond = isBond(cables);
@@ -356,7 +367,7 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
   const chain = via && carried.length ? (bond ? say("chainBond", { chain: names, members: cables.map((c) => c.ifName).join(" + ") }) : names) : null;
   const airNote = (aps: string) => say(air!.joined ? "airJoins" : "airAny", { ssid: air!.ssid, aps, count: air!.aps.length });
   const cabled = links.some((l) => l.from === "host" && l.wires.some((w) => w.nic));
-  const base = isRouter || (holders.length && !air && cables.length && !cabled)
+  const base = direct || (holders.length && !air && cables.length && !cabled)
     ? null
     : air
       ? say("end", {
@@ -391,10 +402,10 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
                 .filter(Boolean)
                 .join(" · "),
             });
-  // A router's line often has no address of its own on the interface: then
-  // the line's public one, else the first the router holds.
-  const own = isRouter && !addr?.ip && addr?.addressing !== "dhcp" ? h.interfaces.find((i) => i.ip) : undefined;
-  const shown = isRouter && !addr?.ip ? publicAddressesText(ownLines[0]?.uplink.public_addresses ?? []) ?? (own && `${own.ip}/${own.network?.subnet.split("/")[1] ?? ""}`) : undefined;
+  // A line often has no address of its own on the interface: then the line's
+  // public one, else the first the host holds.
+  const other = direct && !addr?.ip && addr?.addressing !== "dhcp" ? h.interfaces.find((i) => i.ip) : undefined;
+  const shown = direct && !addr?.ip ? publicAddressesText(ownLines[0].uplink.public_addresses) || (other && `${other.ip}/${other.network?.subnet.split("/")[1] ?? ""}`) : undefined;
   const answer: PathAnswer = {
     host: h,
     node,
@@ -431,13 +442,14 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
   const appls = path.flatMap((n) => (n.a ? [n.a] : []));
   const applW = Math.max(0, ...appls.map((a) => Math.max(textW(a.name, 34), textW(a.model ?? "", 17), textW(airText(a) ?? "", 17)) + 50));
   const gwW = Math.max(0, ...path.map((n) => (n.gw ? textW(gatewayText(n.gw), 17) + 80 : 0)));
-  const vrouterVia = (b: RouterBox) => (b.at.via && b.at.node ? `${i18n.t("infrastructure:path.via")}${b.at.via.names.join(" → ")}` : "");
+  const virtualVia = (b: VirtualBox) => (b.node && b.via?.names.length ? `${i18n.t("infrastructure:path.via")}${b.via.names.join(" → ")}` : "");
+  const virtualName = (b: VirtualBox) => `${b.a.name} · ${applianceKindLabel(b.a.kind)}`;
   const W = {
     host: Math.max(380, textW(h.hostname, answer.node ? 26 : 32) + 80, answer.node ? textW(answer.node.hostname, 32) + 50 : 0, textW(answer.ip, 22) + 50),
     switch: Math.max(540, applW),
     router: Math.max(400, applW, gwW),
     ap: Math.max(360, applW),
-    vrouter: Math.max(400, gwW, ...path.flatMap((n) => (n.box ? [textW(n.box.h.hostname, n.box.h.kind === "virtual" ? 26 : 32) + 130, textW(n.box.at.start.hostname, 32) + 50, textW(vrouterVia(n.box), 14) + 90] : []))),
+    virtual: Math.max(400, gwW, ...path.flatMap((n) => (n.box ? [textW(virtualName(n.box), 26) + 80, textW(n.box.on, 16) + 80, textW(n.box.node?.hostname ?? "", 32) + 50, textW(virtualVia(n.box), 14) + 90] : []))),
     internet: Math.max(300, ...path.map((n) => { const t = n.cloud && cloudSub(n.cloud); return t ? textW(t, 14) + 70 : 0; })),
   };
   // a router draws its panel (when it has ports) and its gateway under it
@@ -447,7 +459,7 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
   const lit = new Set(links.flatMap((l) => l.wires.flatMap((w) => w.ports)));
   const showsPanel = (a: ApplianceOverview) => a.ports.length > 0 && (!airUplink(a) || a.ports.some((p) => lit.has(p.id)));
   const apH = Math.max(180, ...appls.filter((a) => a.kind === "ap").map((a) => 128 + (airUplink(a) ? 30 : 0) + (showsPanel(a) ? 98 : 0)));
-  const H = { host: answer.node ? 300 : 190, switch: 230, router: Math.max(200, 128 + (routerPanel ? 98 : 0) + (path.some((n) => n.kind === "router" && n.gw) ? 76 : 0)), ap: apH, vrouter: 296, internet: 150 } as const;
+  const H = { host: answer.node ? 300 : 190, switch: 230, router: Math.max(200, 128 + (routerPanel ? 98 : 0) + (path.some((n) => n.kind === "router" && n.gw) ? 76 : 0)), ap: apH, virtual: 296, internet: 150 } as const;
   const STEP = 300;
   // each column's boxes one under the other, in the order they were found
   const inColumn = new Map<number, number>();
@@ -560,26 +572,20 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
       d.rect({ x: x + 22, y: gy, width: w - 44, height: 56, strokeColor: COL.net, backgroundColor: "#eef2ff" });
       d.text({ x: x + 36, y: gy + 16, text: gatewayText(gw), size: 17, color: COL.net });
     };
-    // a router host (#598): the VM inside its node, or the machine itself
+    // a virtual appliance (#584), inside its node; it has no front panel
     if (n.box) {
-      const { h: r, at, iface, sameNode } = n.box;
-      const vm = r.kind === "virtual";
-      const on = [iface?.label, iface?.ip].filter(Boolean).join(" · ") || i18n.t("infrastructure:path.noAddress");
-      d.rect({ x, y, width: w, height: hh, strokeColor: COL.appl, backgroundColor: vm ? COL.white : COL.applBg, strokeWidth: 2, strokeStyle: vm && !at.node ? "dashed" : "solid" });
-      if (vm) {
-        if (at.node) d.text({ x: x + 22, y: y + 16, text: at.node.hostname, size: 32, link: `/hosts/${at.node.id}` });
-        else d.text({ x: x + 22, y: y + 32, text: i18n.t("infrastructure:scene.nodeUnknown"), size: 20, color: COL.mute });
-        if (at.node) d.text({ x: x + 22, y: y + 58, text: sameNode ? i18n.t("infrastructure:path.sameNode") : i18n.t("infrastructure:path.physicalNode"), size: 16, color: COL.mute });
-        d.rect({ x: x + 22, y: y + 90, width: w - 44, height: 110, strokeColor: COL.appl, backgroundColor: COL.applBg, strokeWidth: 2 });
-        d.text({ x: x + 40, y: y + 102, text: `${r.hostname} · VM`, size: 26, link: `/hosts/${r.id}` });
-        d.text({ x: x + 40, y: y + 140, text: on, size: 16, color: COL.mute });
-        const nic = nicColors(n.key);
-        if (at.via && at.node) run(x + 40, y + 166, [[i18n.t("infrastructure:path.via"), COL.mute], ...at.via.names.flatMap((v, i): [string, string][] => [...(i ? [[" → ", COL.mute] as [string, string]] : []), [v, nic.get(v) ?? COL.mute]])], 14);
-      } else {
-        d.text({ x: x + 22, y: y + 16, text: r.hostname, size: 32, link: `/hosts/${r.id}` });
-        d.text({ x: x + 22, y: y + 62, text: [applianceKindLabel("router"), r.description].filter(Boolean).join(" · "), size: 17, color: COL.mute });
-        d.text({ x: x + 22, y: y + 108, text: on, size: 20, color: COL.net });
-      }
+      const { a, node, on, via, sameNode } = n.box;
+      d.rect({ x, y, width: w, height: hh, strokeColor: COL.appl, backgroundColor: COL.white, strokeWidth: 2, strokeStyle: node ? "solid" : "dashed" });
+      if (node) {
+        d.text({ x: x + 22, y: y + 16, text: node.hostname, size: 32, link: `/hosts/${node.id}` });
+        d.text({ x: x + 22, y: y + 58, text: sameNode ? i18n.t("infrastructure:path.sameNode") : i18n.t("infrastructure:path.physicalNode"), size: 16, color: COL.mute });
+      } else d.text({ x: x + 22, y: y + 32, text: i18n.t("infrastructure:scene.nodeUnknown"), size: 20, color: COL.mute });
+      d.rect({ x: x + 22, y: y + 90, width: w - 44, height: 110, strokeColor: COL.appl, backgroundColor: COL.applBg, strokeWidth: 2 });
+      d.text({ x: x + 40, y: y + 102, text: virtualName(n.box), size: 26, link: `/appliances/${a.id}` });
+      d.text({ x: x + 40, y: y + 140, text: on || i18n.t("infrastructure:path.noAddress"), size: 16, color: COL.mute });
+      const nic = nicColors(n.key);
+      if (node && !via) d.text({ x: x + 40, y: y + 166, text: i18n.t("infrastructure:path.bridgeNotRecorded"), size: 14, color: COL.mute });
+      else if (node && via?.names.length) run(x + 40, y + 166, [[i18n.t("infrastructure:path.via"), COL.mute], ...via.names.flatMap((v, i): [string, string][] => [...(i ? [[" → ", COL.mute] as [string, string]] : []), [v, nic.get(v) ?? COL.mute]])], 14);
       if (n.gw) gateway(n.gw, y + 220);
       continue;
     }
@@ -685,8 +691,11 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
   };
   links.forEach(join);
   if (!links.length) {
-    const b = box.get("host")!;
-    d.text({ x: vertical ? b.x : b.x + b.w + 60, y: vertical ? b.y + b.h + 60 : b.y + b.h / 2 - 20, text: answer.note, size: 24, color: COL.mute });
+    // beside the host when it stands alone, else under every box: a router can
+    // be drawn with nothing recorded between the two
+    const b = box.get("host")!, alone = box.size === 1;
+    const under = Math.max(...[...box.values()].map((o) => o.y + o.h)) + 60;
+    d.text({ x: vertical || !alone ? b.x : b.x + b.w + 60, y: vertical || !alone ? under : b.y + b.h / 2 - 20, text: answer.note, size: 24, color: COL.mute });
   }
 
   // the logo + title, in the corner

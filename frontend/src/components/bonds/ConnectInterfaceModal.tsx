@@ -113,7 +113,8 @@ export function ConnectInterfaceModal({
   const sites = useCableSites(isOpen);
   const srcSite = sourceInterface ? sites.siteOf(sourceInterface) : null;
   const siteAppliances = useMemo(
-    () => appliances.filter((a) => sameSiteOrUnknown(srcSite, a.site_id)),
+    // A virtual appliance (#584) takes no cable.
+    () => appliances.filter((a) => !a.virtual && sameSiteOrUnknown(srcSite, a.site_id)),
     [appliances, srcSite],
   );
   const siteNote = srcSite

@@ -24,7 +24,7 @@ from sqlmodel import Session, select
 from api_errors import api_error
 from dependencies import RequestContext, get_context, get_session
 from models import Cluster, Host, HostLabel, Interface, Label, Network, Overlay, Site
-from routers._host_site import derive_host_sites, public_address_sites
+from routers._host_site import derive_host_sites, public_address_sites, settle_host_sites
 from routers._mesh import site_excluded_network_ids
 from routers._iface_order import interface_sort_key
 from routers._scope import scope_list
@@ -84,7 +84,11 @@ def _collect(session: Session, ctx: RequestContext, label: str):
     overlay_nets = site_excluded_network_ids(
         networks.values(), session.exec(scope_list(select(Overlay), Overlay, ctx)).all()
     )
-    site_of = derive_host_sites(ifaces, networks, overlay_nets, public_address_sites(session, ifaces))
+    site_of = settle_host_sites(
+        session,
+        derive_host_sites(ifaces, networks, overlay_nets, public_address_sites(session, ifaces)),
+        [h.id for h in hosts],
+    )
 
     ifaces_by_host = defaultdict(list)
     for i in ifaces:

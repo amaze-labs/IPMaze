@@ -200,5 +200,9 @@
     "go_many": "También se van {{count}} direcciones de {{names}}.",
     "go_other": "También se van {{count}} direcciones de {{names}}.",
     "goUnknown": "No se han podido leer las direcciones de los equipos: si las hay, también se eliminan."
+  },
+  "listSearch": {
+    "label": "Buscar en esta lista",
+    "placeholder": "Nombre, IP, MAC, sitio…"
   }
 }

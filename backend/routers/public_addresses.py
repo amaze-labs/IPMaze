@@ -1,5 +1,5 @@
 """CRUD on PublicAddress (#610): an address or a subnet that comes in at a
-site or on one of its Internet lines, and the interface or VIP that has it.
+site or on one of its Internet lines, and the interface, the VIP or the appliance's port that has it.
 The rules are in `_public_addresses.py`, shared with the lists written on a
 line, an interface and a VIP."""
 
@@ -13,6 +13,7 @@ from api_errors import api_error, from_value_error
 from db_lock import lock_row
 from dependencies import RequestContext, get_context, get_session, require_write
 from models import (
+    AppliancePort,
     Interface,
     PublicAddress,
     PublicAddressCreate,
@@ -28,7 +29,12 @@ from routers._scope import owner_fields, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
-_HOLDERS = {"interface_id": (Interface, "interface_not_found"), "vip_id": (Vip, "vip_not_found")}
+_HOLDERS = {
+    "interface_id": (Interface, "interface_not_found"),
+    "vip_id": (Vip, "vip_not_found"),
+    "port_id": (AppliancePort, "port_not_found"),
+}
+_PLACES = ("site_id", "uplink_id")
 
 
 def _read(r: Recorded) -> PublicAddressRead:
@@ -96,8 +102,8 @@ def create_public_address(
     ctx: RequestContext = Depends(get_context),
 ):
     """Record an address or a subnet at a site (`site_id`) or on one of its
-    Internet lines (`uplink_id`), and on the interface or VIP that has it, if
-    any. Once per site, its lines included."""
+    Internet lines (`uplink_id`), and on the interface, the VIP or the port of
+    an appliance that has it, if any. Once per site, its lines included."""
     require_write(ctx)
     values = body.model_dump()
     line, site_id = _hold(session, ctx, values)
@@ -116,21 +122,19 @@ def update_public_address(
     ctx: RequestContext = Depends(get_context),
 ):
     """What is omitted stays. A `site_id` takes the address off its line and
-    an `uplink_id` puts it on one. An `interface_id` or a `vip_id` moves it
-    there from whoever has it; null = nobody."""
+    an `uplink_id` puts it on one. An `interface_id`, a `vip_id` or a `port_id`
+    moves it there from whoever has it; null = nobody."""
     require_write(ctx)
     sent = body.model_dump(exclude_unset=True)
 
     def merged(row: PublicAddress) -> dict:
-        values = {
-            f: getattr(row, f) for f in ("address", "description", "site_id", "uplink_id", "interface_id", "vip_id")
-        }
-        for pair in (("site_id", "uplink_id"), ("interface_id", "vip_id")):
-            if any(sent.get(f) is not None for f in pair):
-                values.update(dict.fromkeys(pair))
+        values = {f: getattr(row, f) for f in ("address", "description", *_PLACES, *_HOLDERS)}
+        for choice in (_PLACES, _HOLDERS):
+            if any(sent.get(f) is not None for f in choice):
+                values.update(dict.fromkeys(choice))
         values.update(sent)
         try:
-            validate_public_address_links(*(values[f] for f in ("site_id", "uplink_id", "interface_id", "vip_id")))
+            validate_public_address_links(*(values[f] for f in (*_PLACES, *_HOLDERS)))
         except ValueError as exc:
             raise from_value_error(exc) from exc
         return values
@@ -154,7 +158,7 @@ def update_public_address(
     line, site_id = _place(session, ctx, values)
     row = before.row
     changed = {f for f, v in values.items() if v != getattr(row, f)}
-    if changed & {"interface_id", "vip_id"}:
+    if changed & _HOLDERS.keys():
         _check_holder(session, ctx, values)
     for field in changed:
         setattr(row, field, values[field])

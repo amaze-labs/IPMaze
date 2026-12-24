@@ -43,5 +43,10 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "port_link_to_self": (422, "A port cannot be linked to itself"),
     "peer_port_not_found": (404, "Peer port not found"),
     "peer_port_already_connected": (409, "The peer port is already connected"),
+    # ---- virtual appliances (#584) ----------------------------------------
+    "appliance_virtual": (409, "{name} is virtual: it has no front panel and no PoE"),
+    "appliance_cabled": (409, "{name} has a port with a cable or in a bond: disconnect it before making it virtual"),
+    "port_virtual": (409, "A virtual appliance's port has no cable, bond, speed, media or PoE"),
+    "port_number_required": (422, "Give the port its place on the front panel (number)"),
     "port_not_connected": (404, "This port is not connected"),
 }

@@ -29,6 +29,7 @@ import { ConnectPortModal } from "@/components/appliances/ConnectPortModal";
 import { FrontPanel, FrontPanelLegend } from "@/components/appliances/FrontPanel";
 import { ApplianceKindIcon, KIND_LABEL, KindChip, PeerAddressView, SyncedChip } from "@/components/appliances/parts";
 import { PanelLayoutModal } from "@/components/appliances/PanelLayoutModal";
+import { VirtualSections } from "@/components/appliances/VirtualSections";
 import { AirLink, PeerLink, PortInspector, SelectionInspector } from "@/components/appliances/PortInspector";
 import { BondFormModal } from "@/components/bonds/BondFormModal";
 import { ConnectBondModal } from "@/components/bonds/ConnectBondModal";
@@ -273,6 +274,8 @@ export function ApplianceDetailsPage() {
 
   const site = sitesQ.data?.find((s) => s.id === a.site_id);
   const isAp = a.kind === "ap";
+  // A VM (#584): no box, so no front panel, cable, PoE or label to print.
+  const isVirtual = a.virtual;
   const cabledPorts = a.ports.filter((p) => p.peer);
   const toHosts = cabledPorts.filter((p) => p.peer!.kind === "host");
   const toAppliances = cabledPorts.filter((p) => p.peer!.kind === "appliance");
@@ -345,7 +348,11 @@ export function ApplianceDetailsPage() {
     },
     components: { b: <b className="font-semibold text-foreground" />, mono: <span className="font-mono" /> },
   };
-  const answerKey = isAp
+  const answerKey = isVirtual
+    ? a.management_ip
+      ? "detail.answer.virtualManaged"
+      : "detail.answer.virtual"
+    : isAp
     ? air
       ? a.wifi_clients.length > 0
         ? "detail.answer.apClientsUplinkedAir"
@@ -377,6 +384,7 @@ export function ApplianceDetailsPage() {
           </h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13.5px] text-default-600">
             <KindChip kind={a.kind} />
+            {isVirtual && <Chip>{t("virtual.chip")}</Chip>}
             {a.external_source && <SyncedChip source={a.external_source} />}
             {a.model && <span>{a.model}</span>}
             {a.description && <span className="text-default-400">· {a.description}</span>}
@@ -388,9 +396,11 @@ export function ApplianceDetailsPage() {
               {t("common:actions.edit")}
             </Button>
           </ReadOnlyTooltip>
-          <Button variant="outline" size="sm" startContent={<Printer size={13} />} onPress={() => setPrintOpen(true)}>
-            {t("detail.printLabel")}
-          </Button>
+          {!isVirtual && (
+            <Button variant="outline" size="sm" startContent={<Printer size={13} />} onPress={() => setPrintOpen(true)}>
+              {t("detail.printLabel")}
+            </Button>
+          )}
           <ReadOnlyTooltip show={!canWrite}>
             <Button variant="danger-soft" size="sm" startContent={<Trash2 size={13} />} isDisabled={!canWrite} onPress={() => setDeleteOpen(true)}>
               {t("common:actions.delete")}
@@ -400,7 +410,12 @@ export function ApplianceDetailsPage() {
       </header>
 
       <div className={`${section} mb-[18px] flex min-w-0 flex-wrap items-baseline gap-x-7 gap-y-3 px-[22px] py-[18px]`}>
-        {isAp ? (
+        {isVirtual ? (
+          <>
+            <Count n={a.ports.length} label={t("virtual.count", { count: a.ports.length })} />
+            {uplinks.length > 0 && <Count n={uplinks.length} label={t("detail.count.internetLines", { count: uplinks.length })} />}
+          </>
+        ) : isAp ? (
           <>
             <Count n={a.wifis.length} label={t("detail.count.ssids", { count: a.wifis.length })} />
             <Count n={a.wifi_clients.length} label={t("detail.count.wifiClients", { count: a.wifi_clients.length })} />
@@ -484,7 +499,9 @@ export function ApplianceDetailsPage() {
 
       {/* Every kind, an access point too: the layout is where ports are added
           and removed (#177). */}
-      <div className="mb-[18px]">
+      {isVirtual && <VirtualSections a={a} canWrite={canWrite} />}
+
+      {!isVirtual && <div className="mb-[18px]">
         <Section
           title={t("detail.frontPanel")}
           right={
@@ -575,13 +592,13 @@ export function ApplianceDetailsPage() {
             </div>
           )}
         </Section>
-      </div>
+      </div>}
 
       <ApplianceAddressesSection a={a} onSelectPort={open} />
 
       <PublicAddressesSection uplinks={uplinks} rows={a.public_addresses} siteId={a.site_id} onSelectPort={open} />
 
-      <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
+      {!isVirtual && <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
         <Section title={t("common:entities.hosts")} right={toHosts.length}>
           {/* Wrapped, so the first row is :first-child and drops its rule. */}
           <div>
@@ -611,7 +628,7 @@ export function ApplianceDetailsPage() {
           </div>
           {!air && toAppliances.length === 0 && <p className="text-[13px] text-default-400">{isAp ? t("detail.notConnected") : t("detail.none")}</p>}
         </Section>
-      </div>
+      </div>}
 
       {isAp && (
         <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
@@ -679,6 +696,7 @@ export function ApplianceDetailsPage() {
         sites={sitesQ.data ?? []}
         networks={networksQ.data ?? []}
         wifis={wifisQ.data ?? []}
+        cabledPorts={cabledPorts.length > 0}
         onEditLayout={() => {
           setEditing(null);
           setLayoutOpen(true);

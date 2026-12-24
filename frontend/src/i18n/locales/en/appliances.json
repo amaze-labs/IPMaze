@@ -265,8 +265,8 @@
       "title": "Internet line",
       "record": "Record its line",
       "none": "No line recorded for this WAN port.",
-      "kind": "Line",
-      "role": "Part",
+      "kind": "Line type",
+      "role": "Use",
       "carrier": "Carrier",
       "download": "Download",
       "upload": "Upload",
@@ -328,7 +328,14 @@
     "editedOnPage": "Ports, cables and bonds are edited on the appliance page.",
     "editLayout": "Edit layout",
     "create": "Create appliance",
-    "poeHint": "Powered over its uplink cable when the port at the other end supplies PoE."
+    "poeHint": "Powered over its uplink cable when the port at the other end supplies PoE.",
+    "virtual": {
+      "title": "Virtual",
+      "hint": "Runs as a VM. It has no front panel, cables or PoE: its ports are its virtual network interfaces.",
+      "clears": "Saving removes its front panel layout and the speed, media and PoE of its ports.",
+      "cabled": "A port has a cable or is in a bond: disconnect them first, or the save is refused.",
+      "drops": "Saving removes where it runs and the bridges of its interfaces."
+    }
   },
   "list": {
     "loadError": "Couldn't load the appliances",
@@ -379,7 +386,9 @@
       "onlineFailover": "Online through <b>{{main}}</b>, with <b>{{failover}}</b> as failover.",
       "powers_one": "Powers <b>{{count}} device</b> over PoE.",
       "powers_other": "Powers <b>{{count}} devices</b> over PoE.",
-      "shortDevice": "{{name}} needs {{need}}, its port only gives {{have}}."
+      "shortDevice": "{{name}} needs {{need}}, its port only gives {{have}}.",
+      "virtualManaged": "A VM with <b>{{ip}}</b> as its management address.",
+      "virtual": "A virtual appliance."
     },
     "frontPanel": "Front panel",
     "frontPanelHint": "{{ports}} · point at one for what is plugged in",
@@ -414,5 +423,25 @@
     "path": "Path",
     "airAps": "Access points over the air",
     "airThen": "then <mono>{{names}}</mono>"
+  },
+  "virtual": {
+    "chip": "Virtual",
+    "interfaces": "Interfaces",
+    "addInterface": "Add interface",
+    "editInterface": "Edit interface",
+    "noInterfaces": "No interfaces recorded.",
+    "bridges": "Bridges",
+    "bridgesHint": "Bridges and interfaces of the nodes it may run on.",
+    "noNode": "First record where it runs: Edit, then pick its nodes.",
+    "runsOn": "Runs on",
+    "current": "current",
+    "currentUnknown": "current node unknown",
+    "noParents": "Not recorded. Edit to pick its nodes.",
+    "pair": "Behind one virtual address with",
+    "deleteTitle": "Delete <mono>{{name}}</mono>?",
+    "deleteBody": "Its bridges and its Internet line go with it.",
+    "count_one": "interface",
+    "count_other": "interfaces",
+    "notRecorded": "Where it runs is not recorded"
   }
 }

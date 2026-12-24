@@ -1,61 +1,55 @@
-import type { ApplianceOverview, HostOverview, HostOverviewInterface, Network, Uplink } from "@/api/schemas";
+import type { ApplianceOverview, HostOverview, HostOverviewInterface, Network, OverviewPort, Uplink } from "@/api/schemas";
+import i18n from "@/i18n";
 import { currentNodeId } from "@/lib/hostTree";
 import type { HostCable, InfraModel, SiteModel } from "@/lib/infra/model";
-import { hostUplinks } from "@/lib/uplinks";
+import { byUplinkRole, wanClouds, type WanCloud } from "@/lib/uplinks";
 
 /**
  * Who routes what (#598), the one rule every Infrastructure view reads. A
- * router is an appliance of kind `router` or a host with the role `router`
- * (a firewall that runs as a VM). Which one routes a network is NOT stored,
- * so it is read off the gateway address, never guessed; first match wins:
+ * router is an appliance, a box or a virtual one on a node (#584). Which one
+ * routes a network is NOT stored, so it is read off the gateway address,
+ * never guessed; first match wins:
  *
  * 1. the appliance with an address of its own on the gateway (#624) — a
  *    switch that routes too —, else the router whose management IP it is;
- * 2. the router host with an interface on the gateway address;
- * 3. the VIP on the gateway: the router hosts of its cluster. Several are a
- *    pair, and nothing says which one is active;
- * 4. the site's only router appliance, or its only router host when it has no
- *    router appliance — a router appliance with only its management address
- *    recorded reaches the site's other networks through here, and a router
- *    host added next to it must not take them away. Never a transit network,
- *    one a router host's Internet line stands on: its gateway is the carrier's;
- * 5. nobody recorded.
+ * 2. a VIP on the gateway, of no cluster: the site's routers with an address
+ *    on that network. Several are a pair, and nothing says which is active;
+ * 3. the site's only router — one with only its management address recorded
+ *    reaches the site's other networks through here. Never a transit network,
+ *    one an Internet line stands on: its gateway is the carrier's;
+ * 4. nobody recorded: an empty list.
  */
-export interface NetRouter {
-  appliance: ApplianceOverview | null;
-  /** More than one: a pair behind a VIP. Empty when an appliance routes it. */
-  hosts: HostOverview[];
+export function routerOf(m: InfraModel, n: Network): ApplianceOverview[] {
+  const s = m.sites.find((x) => x.site.id === n.site_id);
+  if (!s) return [];
+  const routers = s.appliances.filter((a) => a.kind === "router");
+  if (n.gateway) {
+    const own =
+      s.appliances.find((a) => a.addresses.some((x) => x.network.id === n.id && x.ip === n.gateway)) ??
+      routers.find((a) => a.management_ip === n.gateway);
+    if (own) return [own];
+    const vip = m.vips.some((v) => v.network_id === n.id && v.ip === n.gateway && !v.cluster_id);
+    const behind = vip ? routers.filter((a) => legOn(a, n)?.ip) : [];
+    if (behind.length) return behind;
+  }
+  return routers.length === 1 && !isTransit(m, n) && !heldElsewhere(m, n) ? routers : [];
 }
 
-const hostName = (a: HostOverview, b: HostOverview) => a.hostname.localeCompare(b.hostname, undefined, { numeric: true, sensitivity: "base" });
+/** An appliance's address on a network, the one on its gateway first, and the
+ *  port it is on when recorded: the management address never has one. */
+export interface Leg { ip: string | null; port: OverviewPort | undefined }
 
-/** The router hosts that hold a network's gateway: by address, else by VIP. */
-export function gatewayHosts(m: InfraModel, n: Network): HostOverview[] {
-  if (!n.gateway) return [];
-  const own = m.routerHosts.filter((h) => h.interfaces.some((i) => i.ip === n.gateway && i.network?.id === n.id));
-  if (own.length) return own;
-  const vip = m.vips.find((v) => v.network_id === n.id && v.ip === n.gateway && v.cluster_id);
-  return vip ? m.routerHosts.filter((h) => h.cluster?.id === vip.cluster_id) : [];
+export function legOn(a: ApplianceOverview, n: Pick<Network, "id" | "gateway">): Leg | null {
+  const on = a.addresses.filter((x) => x.network.id === n.id);
+  const x = on.find((y) => y.ip === n.gateway) ?? (a.management_network?.id === n.id && a.management_ip === n.gateway ? undefined : on[0]);
+  if (x) return { ip: x.ip, port: a.ports.find((p) => p.id === x.port_id) };
+  return a.management_network?.id === n.id ? { ip: a.management_ip, port: undefined } : null;
 }
 
-/** A network a router host takes an Internet line on. */
-const isTransit = (m: InfraModel, n: Network) => m.routerHosts.some((h) => h.interfaces.some((i) => !!i.uplink && i.network?.id === n.id));
-
-/** The router hosts that route at a site: the ones that stand there, and the
- *  ones that hold the gateway of one of its networks — a firewall with
- *  networks at two sites has no site of its own. */
-function routingHosts(m: InfraModel, s: SiteModel): HostOverview[] {
-  const holding = new Set(s.networks.flatMap((n) => gatewayHosts(m, n).map((h) => h.id)));
-  return m.routerHosts.filter((h) => h.site_id === s.site.id || holding.has(h.id));
-}
-
-/** The router hosts in a site's drawings: the ones that route there, and one
- *  with no site of its own whose Internet line stands on a network of this
- *  one, or that line would be drawn nowhere. */
-export function siteRouterHosts(m: InfraModel, s: SiteModel): HostOverview[] {
-  const routing = new Set(routingHosts(m, s).map((h) => h.id));
-  return m.routerHosts.filter((h) => routing.has(h.id) || (!h.site_id && routerLines(m, h).some((l) => l.iface?.network?.site_id === s.site.id)));
-}
+/** A network an Internet line stands on. */
+const isTransit = (m: InfraModel, n: Network) =>
+  [...m.hostById.values()].some((h) => h.interfaces.some((i) => !!i.uplink && i.network?.id === n.id)) ||
+  [...m.applianceById.values()].some((a) => a.addresses.some((x) => x.network.id === n.id && a.ports.some((p) => p.id === x.port_id && !!p.uplink)));
 
 /** The network's gateway is recorded, on an appliance at another site: this
  *  site's only router is not the one. */
@@ -67,62 +61,59 @@ const heldElsewhere = (m: InfraModel, n: Network) =>
       (a.addresses.some((x) => x.network.id === n.id && x.ip === n.gateway) || (a.management_network?.id === n.id && a.management_ip === n.gateway))
   );
 
-export function routerOf(m: InfraModel, n: Network): NetRouter | null {
-  const s = m.sites.find((x) => x.site.id === n.site_id);
-  if (!s) return null;
-  const routers = s.appliances.filter((a) => a.kind === "router");
-  const byAddress = n.gateway
-    ? s.appliances.find((a) => a.addresses.some((x) => x.network.id === n.id && x.ip === n.gateway)) ?? routers.find((a) => a.management_ip === n.gateway)
-    : undefined;
-  if (byAddress) return { appliance: byAddress, hosts: [] };
-  const holders = gatewayHosts(m, n);
-  if (holders.length) return { appliance: null, hosts: holders };
-  if (isTransit(m, n) || heldElsewhere(m, n)) return null;
-  if (routers.length) return routers.length === 1 ? { appliance: routers[0], hosts: [] } : null;
-  const hosts = routingHosts(m, s);
-  return hosts.length === 1 ? { appliance: null, hosts } : null;
+/** A router with the ones behind the same gateway VIP (`pair`), by name: the
+ *  line of one is the line of them all. */
+export function pairOf(m: InfraModel, a: ApplianceOverview): ApplianceOverview[] {
+  const peers = a.pair.flatMap((p) => m.applianceById.get(p.id) ?? []);
+  return [a, ...peers].sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true, sensitivity: "base" }));
 }
 
-/** A router host's interface on a network: the one on its gateway first. */
-export const ifaceOn = (h: HostOverview, n: Network): HostOverviewInterface | undefined =>
-  h.interfaces.find((i) => i.network?.id === n.id && !!i.ip && i.ip === n.gateway) ?? h.interfaces.find((i) => i.network?.id === n.id);
-
-/** An Internet line a router host goes out through, on ITS interface: a line
- *  its peer holds for both (`shared_with`) is on its own leg of that network.
- *  `at`: the ones to draw at a site, for a host drawn at two of them — not
- *  the line it takes at the other one. */
-export interface RouterLine { uplink: Uplink; iface: HostOverviewInterface | undefined }
-
-export function routerLines(m: InfraModel, h: HostOverview, at?: SiteModel): RouterLine[] {
-  return hostUplinks(h, m.routerHosts).flatMap((row) => {
-    const holder = row.host_id ? m.hostById.get(row.host_id) : undefined;
-    const on = holder?.interfaces.find((i) => i.id === row.interface_id);
-    if (!on?.uplink) return [];
-    const iface = holder!.id === h.id ? on : h.interfaces.find((i) => !!on.network && i.network?.id === on.network.id);
-    const where = on.network?.site_id;
-    if (at && h.site_id !== at.site.id && where && where !== at.site.id) return [];
-    return [{ uplink: on.uplink, iface }];
-  });
+/** A router's Internet clouds: its own, and the lines recorded on the others
+ *  of its pair, on its WAN ports that have none. */
+export function routerClouds(m: InfraModel, a: ApplianceOverview): WanCloud[] {
+  const own = wanClouds(a);
+  const peers = pairOf(m, a).flatMap((x) => (x.id === a.id ? [] : wanClouds(x).filter((c) => c.uplink)));
+  if (!peers.length) return own;
+  const bare = own.find((c) => !c.uplink)?.ports ?? [];
+  return [...own.filter((c) => c.uplink), ...peers.map((c) => ({ ports: bare, uplink: c.uplink }))];
 }
 
-/** With no line of its own, a router host goes out through the router of ONE
- *  of its networks (double NAT). Several, or none: not recorded, null. */
-export function onwardRouter(m: InfraModel, h: HostOverview): { network: Network; router: NetRouter } | null {
-  const nets = [...new Set(h.interfaces.flatMap((i) => (i.network ? [i.network.id] : [])))];
-  const routed = nets.flatMap((id) => {
+/** With no line recorded, a router goes out through the router of ONE of its
+ *  networks (double NAT). Several, or none: not recorded, null. */
+export function onwardRouter(m: InfraModel, a: ApplianceOverview): { network: Network; routers: ApplianceOverview[] } | null {
+  const nets = new Set([...a.addresses.map((x) => x.network.id), ...(a.management_network ? [a.management_network.id] : [])]);
+  const routed = [...nets].flatMap((id) => {
     const network = m.networkById.get(id);
-    const router = network ? routerOf(m, network) : null;
-    return network && router && !router.hosts.some((x) => x.id === h.id) ? [{ network, router }] : [];
+    const routers = network ? routerOf(m, network) : [];
+    return network && routers.length && !routers.some((x) => x.id === a.id) ? [{ network, routers }] : [];
   });
   return routed.length === 1 ? routed[0] : null;
 }
 
-/** The node a host stands on: itself, a VM's known node, else null. */
-export function standsOn(m: InfraModel, h: HostOverview): HostOverview | null {
-  if (h.kind !== "virtual") return h;
-  const id = currentNodeId(h);
+/** A host's own Internet line (#597), with the interface it is on. */
+export interface HostLine { uplink: Uplink; iface: HostOverviewInterface }
+
+/** The hosts with a line of their own to draw at a site: the ones that stand
+ *  there, and one with networks at two sites (so no site of its own) whose
+ *  line is on a network of this one, or it would be drawn nowhere. */
+export function lineHosts(m: InfraModel, s: SiteModel): { host: HostOverview; lines: HostLine[] }[] {
+  return [...m.hostById.values()].flatMap((host) => {
+    const lines = host.interfaces
+      .flatMap((iface) => (iface.uplink ? [{ uplink: iface.uplink, iface }] : []))
+      .filter((l) => (host.site_id ? host.site_id === s.site.id : l.iface.network?.site_id === s.site.id))
+      .sort((a, b) => byUplinkRole(a.uplink, b.uplink));
+    return lines.length ? [{ host, lines }] : [];
+  });
+}
+
+/** The node a VM or a virtual appliance is KNOWN to run on, else null. */
+export function nodeOf(m: InfraModel, x: Pick<HostOverview, "parent_host_id" | "parent_host_ids">): HostOverview | null {
+  const id = currentNodeId(x);
   return id ? m.hostById.get(id) ?? null : null;
 }
+
+/** The node a host stands on: itself, a VM's known node, else null. */
+export const standsOn = (m: InfraModel, h: HostOverview): HostOverview | null => (h.kind === "virtual" ? nodeOf(m, h) : h);
 
 /** The chain an address goes down to the cables (#238): names as walked
  *  (`vmbr0 → eth0`), the interfaces on it, the ones a cable is plugged in. */
@@ -136,9 +127,17 @@ export interface Carriers { names: string[]; walked: Set<string>; ids: Set<strin
  */
 export function carriers(h: HostOverview, node: HostOverview | null, iface: HostOverviewInterface | undefined): Carriers | null {
   if (!iface) return null;
-  const host = node ?? h;
-  const bridge = node ? iface.bridges.find((b) => b.host_id === node.id) : undefined;
-  let cur = node ? host.interfaces.find((i) => i.id === bridge?.bridge_interface_id) : iface;
+  if (!node) return down(h, iface.id);
+  return down(node, iface.bridges.find((b) => b.host_id === node.id)?.bridge_interface_id);
+}
+
+/** The same for a virtual appliance's port (#584): the bridge of the node it
+ *  is on, then down. */
+export const portCarriers = (node: HostOverview, port: OverviewPort | undefined): Carriers | null =>
+  down(node, port?.bridges.find((b) => b.host_id === node.id)?.interface_id);
+
+function down(host: HostOverview, id: string | undefined): Carriers | null {
+  let cur = host.interfaces.find((i) => i.id === id);
   const names: string[] = [];
   const walked = new Set<string>();
   while (cur && !walked.has(cur.id)) {
@@ -164,59 +163,45 @@ export interface Attachment {
   start: HostOverview;
   /** Every cable of it, and the ones that carry the address. `cables`: the
    *  ones to follow — with none recorded to carry it all of them, as nothing
-   *  says which one does, but for a router not its lines' (`lineNics`), unless
-   *  its chain is not recorded and no other is cabled: a trunk has both. */
+   *  says which one does, but not the ones of its Internet lines, unless its
+   *  chain is not recorded and no other is cabled: a trunk has both. */
   all: HostCable[];
   via: Carriers | null;
   carried: HostCable[];
   cables: HostCable[];
 }
 
-/** The NICs a router's Internet lines are recorded to leave by, other than
- *  `iface`'s own: the far side of the box, never a way to a network behind it.
- *  A line its peer holds for both leaves by its own leg of that network.
- *  Only the lines: a NIC that carries another network may be the trunk of a
- *  VLAN interface (`eth0.20`), whose parent is not recorded. */
-function lineNics(m: InfraModel, h: HostOverview, node: HostOverview | null, iface: HostOverviewInterface | undefined): Set<string> {
-  const lines = routerLines(m, h).flatMap((l) => (l.iface && l.iface.id !== iface?.id ? [l.iface] : []));
-  return new Set(lines.flatMap((i) => [...(carriers(h, node, i)?.ids ?? [])]));
-}
-
 export function attach(m: InfraModel, s: SiteModel, h: HostOverview, iface: HostOverviewInterface | undefined): Attachment {
-  const node = h.kind === "virtual" ? standsOn(m, h) : null;
+  const node = h.kind === "virtual" ? nodeOf(m, h) : null;
   const start = node ?? h;
   const all = s.hostCables.filter((c) => c.host.id === start.id);
   const via = carriers(h, node, iface);
   const carried = via ? all.filter((c) => via.ids.has(c.ifaceId)) : [];
-  if (carried.length || h.role !== "router") return { node, start, all, via, carried, cables: carried.length ? carried : all };
-  const wan = lineNics(m, h, node, iface);
+  if (carried.length) return { node, start, all, via, carried, cables: carried };
+  // The NICs its own lines are on: the far side of the box, never a way to a
+  // network behind it. Only the lines: a NIC that carries another network may
+  // be the trunk of a VLAN interface (`eth0.20`), whose parent isn't recorded.
+  const wan = new Set(h.interfaces.filter((i) => i.uplink && i.id !== iface?.id).flatMap((i) => [...(carriers(h, node, i)?.ids ?? [])]));
   const rest = all.filter((c) => !wan.has(c.ifaceId));
   return { node, start, all, via, carried, cables: via || rest.length ? rest : all };
 }
 
-/** The appliances a router host is cabled to, through the cables that carry
- *  any of its interfaces; every cable of its node when no chain is recorded. */
-export function cabledTo(m: InfraModel, s: SiteModel, h: HostOverview): ApplianceOverview[] {
-  if (!standsOn(m, h)) return [];
-  const legs = h.interfaces.map((i) => attach(m, s, h, i));
-  const carried = legs.flatMap((l) => l.carried);
-  const cables = carried.length ? carried : legs[0]?.all ?? [];
-  return [...new Map(cables.map((c) => [c.appliance.id, c.appliance])).values()];
+/** The node's cables that carry a virtual appliance's port, from the records
+ *  only: none when its node, its bridge or the chain below is not recorded. */
+export function portCables(m: InfraModel, s: SiteModel, a: ApplianceOverview, port: OverviewPort | undefined): HostCable[] {
+  const node = nodeOf(m, a);
+  const via = node && portCarriers(node, port);
+  return via ? s.hostCables.filter((c) => c.host.id === node.id && via.ids.has(c.ifaceId)) : [];
 }
 
-/** The site's router hosts as they are drawn: a pair that routes a network
- *  together is one group, anything else a group of one. */
-export function routerHostGroups(m: InfraModel, s: SiteModel): HostOverview[][] {
-  const groups: HostOverview[][] = [];
-  const hosts = siteRouterHosts(m, s).sort(hostName);
-  const pairs = s.networks.map((n) => routerOf(m, n)?.hosts ?? []).filter((p) => p.length > 1);
-  const seen = new Set<string>();
-  for (const h of hosts) {
-    if (seen.has(h.id)) continue;
-    const group = [h];
-    seen.add(h.id);
-    for (const p of pairs) if (p.some((x) => x.id === h.id)) for (const x of p) if (!seen.has(x.id)) { seen.add(x.id); group.push(x); }
-    groups.push(group.sort(hostName));
-  }
-  return groups;
+/** The appliances a virtual one is cabled to, through its ports' bridges. */
+export const cabledTo = (m: InfraModel, s: SiteModel, a: ApplianceOverview): ApplianceOverview[] => [
+  ...new Map(a.ports.flatMap((p) => portCables(m, s, a, p)).map((c) => [c.appliance.id, c.appliance])).values(),
+];
+
+/** Where a virtual appliance runs, said beside its name; null for a box. */
+export function runsOn(m: InfraModel, a: ApplianceOverview): string | null {
+  if (!a.virtual) return null;
+  const node = nodeOf(m, a);
+  return node ? i18n.t("infrastructure:sheet.rows.on", { node: node.hostname }) : i18n.t("infrastructure:scene.nodeUnknown");
 }

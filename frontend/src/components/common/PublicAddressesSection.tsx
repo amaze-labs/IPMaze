@@ -1,11 +1,10 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Globe, Pencil, Plus, RadioTower, Trash2 } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import { deletePublicAddress } from "@/api/endpoints/publicAddresses";
-import { getSite } from "@/api/endpoints/sites";
 import type { PublicAddressRow, SiteOverview, SiteUplink } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
 import { Chip } from "@/components/common/Chip";
@@ -13,13 +12,14 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { PublicAddressDialog, type PublicAddressDraft } from "@/components/common/PublicAddressDialog";
 import { Section } from "@/components/common/Section";
+import { SetUpLineDialog, type Subscription } from "@/components/common/SetUpLineDialog";
 import { Button } from "@/components/ui/Button";
 import { locale } from "@/i18n";
 import { portTag } from "@/lib/ports";
-import { holderName } from "@/lib/publicAddressHint";
+import { holderHref, holderName } from "@/lib/publicAddressHint";
 import { addressContains, invalidatePublicAddresses } from "@/lib/publicAddresses";
 import { shortAgo } from "@/lib/shortAgo";
-import { uplinkDashed, uplinkKind, uplinkRole, uplinkSpeed } from "@/lib/uplinks";
+import { uplinkDashed, uplinkKind, uplinkName, uplinkRole, uplinkSpeed } from "@/lib/uplinks";
 import { useNow } from "@/lib/useNow";
 
 export interface PublicAddressesSectionProps {
@@ -29,6 +29,8 @@ export interface PublicAddressesSectionProps {
   detected?: SiteOverview["detected"];
   /** Where an address added from here goes; null = no site can be told. */
   siteId?: string | null;
+  /** The site page: what a first primary line starts with. */
+  subscription?: Subscription;
   /** On a host's page: its own lines name only the interface. */
   hostId?: string;
   /** On an appliance's page: a line opens its port in the inspector. */
@@ -43,8 +45,9 @@ const iconButton = "size-10 min-w-10 sm:size-7 sm:min-w-7";
  * speedtest agent reports and nothing records. The API composes and orders the
  * rows; this only draws them. Also the router's page, with its own lines.
  */
-export function PublicAddressesSection({ uplinks, rows, detected, siteId = null, hostId, onSelectPort }: PublicAddressesSectionProps) {
+export function PublicAddressesSection({ uplinks, rows, detected, siteId = null, subscription, hostId, onSelectPort }: PublicAddressesSectionProps) {
   const { t } = useTranslation(["publicAddresses", "sites", "common"]);
+  const [settingUp, setSettingUp] = useState(false);
   const { canWrite } = useTenant();
   const queryClient = useQueryClient();
   const now = useNow();
@@ -55,12 +58,6 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
   const sitePage = detected !== undefined;
   const loose = sitePage ? rows.filter((r) => r.listed_uplink_id === null) : [];
   const unrecorded = sitePage && detected && !detected.covered ? detected : null;
-
-  const siteQuery = useQuery({
-    queryKey: ["sites", siteId],
-    queryFn: () => getSite(siteId!),
-    enabled: !!siteId && !!unrecorded && canWrite,
-  });
 
   const removal = useMutation({
     mutationFn: (id: string) => deletePublicAddress(id),
@@ -73,13 +70,10 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
   const canAdd = canWrite && (!!siteId || uplinks.some((u) => u.id));
   if (!uplinks.length && !loose.length && !unrecorded && !(sitePage && canAdd)) return null;
 
-  const record = (address: string) => {
-    const isp = siteQuery.data?.latest_speedtest?.isp?.trim().toLowerCase();
-    const matches = isp ? uplinks.filter((u) => u.id && u.carrier?.trim().toLowerCase() === isp) : [];
-    setDraft({ address, uplinkId: matches.length === 1 ? matches[0].id : null, fromAgent: matches.length === 1 });
-  };
+  const lines = uplinks.filter((u) => u.id);
+  const noLine = sitePage && uplinks.length === 0;
 
-  const renderRows = (list: PublicAddressRow[]) =>
+  const renderRows = (list: PublicAddressRow[], routed = false) =>
     list.length > 0 && (
       <ul className="flex flex-col">
         {list.map((r) => {
@@ -100,7 +94,7 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
               {(r.holder || r.network_id || free || r.private || note) && (
                 <span className="order-last flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-0.5 pl-[var(--indent)] sm:order-none sm:flex-1 sm:basis-0 sm:pl-0">
                   {r.holder && (
-                    <Link to={r.holder.kind === "vip" ? `/vips/${r.holder.id}` : `/hosts/${r.holder.host_id}`} className="min-w-0 break-words font-mono text-xs hover:text-link">
+                    <Link to={holderHref(r.holder)} className="min-w-0 break-words font-mono text-xs hover:text-link">
                       {holderName(r.holder)}
                     </Link>
                   )}
@@ -111,7 +105,7 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
                       <ChevronRight size={12} aria-hidden />
                     </Link>
                   )}
-                  {free && <span className="text-xs text-default-400">{t("row.unassigned")}</span>}
+                  {free && <span className="text-xs text-default-400">{t(routed ? "row.router" : "row.unassigned")}</span>}
                   {r.private && <Chip uppercase tone="muted">{t("row.private")}</Chip>}
                   {note && <span className="min-w-0 break-words text-xs text-default-400">{note}</span>}
                 </span>
@@ -135,7 +129,7 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
   const lineHead = (u: SiteUplink, empty: boolean) => {
     const Icon = uplinkDashed(u) ? RadioTower : Globe;
     const speed = uplinkSpeed(u);
-    const sharers = u.shared_with.filter((h) => h.host_id !== hostId);
+    const sharers = u.shared_with;
     const where = "ml-auto inline-flex min-h-6 items-center gap-1 font-mono text-xs text-default-500";
     const to = (children: ReactNode, href: string) => (
       <Link to={href} className={`${where} hover:text-link`}>
@@ -170,7 +164,7 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
         )}
         {sharers.length > 0 && (
           <span className="text-xs text-default-500">
-            {t("sites:uplinks.sharedWith", { hosts: new Intl.ListFormat(locale(), { type: "conjunction" }).format(sharers.map((h) => h.hostname)) })}
+            {t("sites:uplinks.sharedWith", { hosts: new Intl.ListFormat(locale(), { type: "conjunction" }).format(sharers.map((a) => a.name)) })}
           </span>
         )}
         {u.host_id ? (
@@ -195,7 +189,7 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
 
   return (
     <Section
-      title={t("title")}
+      title={sitePage ? t("internet.title") : t("title")}
       className="mb-[18px]"
       right={
         <span className="flex items-center gap-3">
@@ -210,23 +204,50 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
       }
     >
       <div id="public-addresses" className="flex scroll-mt-24 flex-col divide-y divide-foreground/[0.06]">
+        {noLine && (
+          <div className="py-2 first:pt-0">
+            <div className="flex flex-col gap-2 text-[13px]">
+              <p className="text-default-500">{t("internet.noLine")}</p>
+              {unrecorded && (
+                <p>
+                  <Trans
+                    t={t}
+                    i18nKey="internet.question"
+                    values={{ ip: unrecorded.address }}
+                    components={{ ip: <span className="font-mono tabular-nums" /> }}
+                  />
+                </p>
+              )}
+              {canWrite && siteId && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="primary" size="sm" className="min-h-10 sm:min-h-8" onPress={() => setSettingUp(true)}>
+                    {t("setUp.title")}
+                  </Button>
+                  <Button variant="ghost" size="sm" className="min-h-10 sm:min-h-8" onPress={() => setDraft({ address: unrecorded?.address })}>
+                    {t("internet.recordOnly")}
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
         {uplinks.map((u) => {
           const own = rows.filter((r) => u.id && r.listed_uplink_id === u.id);
           return (
             <div key={u.port_id ?? u.interface_id} className="py-2 first:pt-0">
               {lineHead(u, own.length === 0)}
-              {renderRows(own)}
+              {renderRows(own, !!u.appliance_id)}
             </div>
           );
         })}
         {loose.length > 0 && (
           <div className="py-2 first:pt-0">
-            {uplinks.length > 0 && <h3 className="text-[13px] font-medium text-default-500">{t("line.noLine")}</h3>}
+            {sitePage && <h3 className="text-[13px] font-medium text-default-500">{t("line.noLine")}</h3>}
             {renderRows(loose)}
           </div>
         )}
-        {!uplinks.length && !loose.length && !unrecorded && <p className="text-[13px] text-default-400">{t("empty")}</p>}
-        {unrecorded && (
+        {!noLine && !uplinks.length && !loose.length && !unrecorded && <p className="text-[13px] text-default-400">{t("empty")}</p>}
+        {!noLine && unrecorded && (
           <div className="py-2 first:pt-0">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-dashed border-foreground/20 px-3 py-2 text-[13px]">
               <CopyableValue value={unrecorded.address} kind={t("sites:copyKinds.publicAddress")} className="font-mono tabular-nums" wrap />
@@ -234,15 +255,28 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
                 {age ? t("detected.age", { ago: age === t("common:time.justNow") ? age : t("common:time.ago", { age }) }) : t("detected.plain")}
               </span>
               {canWrite && (
-                <Button variant="outline" size="sm" className="ml-auto min-h-10 sm:min-h-8" onPress={() => record(unrecorded.address)}>
-                  {t("detected.record")}
-                </Button>
+                <span className="ml-auto flex flex-wrap justify-end gap-2">
+                  {(lines.length ? lines : [null]).map((u) => (
+                    <Button
+                      key={u?.id ?? "site"}
+                      variant="outline"
+                      size="sm"
+                      className="min-h-10 sm:min-h-8"
+                      onPress={() => setDraft({ address: unrecorded.address, uplinkId: u?.id })}
+                    >
+                      {u ? t("detected.addTo", { line: uplinkName(u) }) : t("detected.record")}
+                    </Button>
+                  ))}
+                </span>
               )}
             </div>
           </div>
         )}
       </div>
 
+      {settingUp && siteId && (
+        <SetUpLineDialog siteId={siteId} seen={unrecorded?.address ?? null} subscription={subscription} onClose={() => setSettingUp(false)} />
+      )}
       {draft && <PublicAddressDialog draft={draft} siteId={siteId} lines={uplinks} onClose={() => setDraft(null)} />}
       <ConfirmDialog
         isOpen={!!removing}

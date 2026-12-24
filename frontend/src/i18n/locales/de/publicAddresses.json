@@ -37,18 +37,20 @@
     "edit": "{{address}} bearbeiten",
     "delete": "{{address}} löschen",
     "network_one": "Netzwerk · {{count}} belegt",
-    "network_other": "Netzwerk · {{count}} belegt"
+    "network_other": "Netzwerk · {{count}} belegt",
+    "router": "vom Router genutzt"
   },
   "line": {
-    "none": "Keine Adresse",
-    "add": "hinzufügen",
-    "noLine": "Ohne Leitung"
+    "none": "Keine öffentliche Adresse",
+    "add": "Adresse hinzufügen",
+    "noLine": "Direkt am Standort, ohne Leitung"
   },
   "empty": "Nicht erfasst",
   "detected": {
     "age": "{{ago}} erkannt, nicht erfasst",
     "plain": "erkannt, nicht erfasst",
-    "record": "Erfassen"
+    "record": "Erfassen",
+    "addTo": "Zu {{line}} hinzufügen"
   },
   "delete": {
     "title": "Diese Adresse löschen?",
@@ -63,16 +65,34 @@
     "recordTitle": "Öffentliche Adresse erfassen",
     "addTitle": "Öffentliche Adresse hinzufügen",
     "address": "Adresse (IP oder Subnetz)",
-    "line": "Kommt über",
-    "noLine": "Keine Leitung",
-    "holder": "Zugewiesen an",
+    "line": "Kommt an über",
+    "noLine": "Direkt am Standort, ohne Leitung",
+    "holder": "Genutzt von",
     "nobody": "Niemand Bestimmtes",
     "note": "Notiz (optional)",
     "notePlaceholder": "zum Beispiel: ausgehende E-Mail",
-    "fromAgent": "Der Agent ging über diesen Anbieter hinaus.",
     "fromAddress": "Anhand der Adresse gewählt: sie liegt im Subnetz der Leitung.",
     "otherSite": "Die Maschine steht in {{there}}, die Adresse bleibt bei {{here}}.",
     "routers": "Ohne Maschine gehört sie dem Router der Leitung, {{name}}.",
-    "stays": "Bleibt beim Standort, nicht zugewiesen."
+    "stays": "Bleibt beim Standort, nicht zugewiesen.",
+    "lineRouter": "Der Router der Leitung, {{name}}",
+    "showAll": "Auch die anderen Geräte des Standorts zeigen"
+  },
+  "internet": {
+    "title": "Internet",
+    "noLine": "Keine Leitung erfasst",
+    "question": "Der Agent sieht <ip>{{ip}}</ip>: An welchem Port des Routers kommt sie an?",
+    "recordOnly": "Nur die Adresse erfassen"
+  },
+  "setUp": {
+    "title": "Leitung einrichten",
+    "router": "Router",
+    "pickRouter": "Router wählen",
+    "port": "Port",
+    "pickPort": "Port wählen",
+    "becomesWan": "wird WAN",
+    "noPort": "Dieser Router hat keinen freien Port: Füge einen auf seiner Seite hinzu.",
+    "noRouter": "An diesem Standort ist kein Router erfasst.",
+    "appliances": "Zu den Netzwerkgeräten"
   }
 }

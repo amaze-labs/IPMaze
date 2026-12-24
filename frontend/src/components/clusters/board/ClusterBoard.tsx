@@ -4,10 +4,11 @@ import { ArrowUp, Waypoints } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import type { HostOverview, Vip } from "@/api/schemas";
+import { ApplianceKindIcon, KIND_LABEL } from "@/components/appliances/parts";
 import { Chip } from "@/components/common/Chip";
 import { card, eyebrow, section } from "@/components/common/Section";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
-import { elsewhereLabel, onlyGuests, placeGuests, scopeMembers, type ClusterFacts } from "@/lib/clusterBoard";
+import { elsewhereLabel, onlyGuests, placeGuests, scopeMembers, type ClusterFacts, type GuestAppliance } from "@/lib/clusterBoard";
 import i18n from "@/i18n";
 import { clusterColor } from "@/lib/clusterColor";
 import { cn } from "@/lib/utils";
@@ -60,6 +61,27 @@ function Block({ host, lit, end }: { host: HostOverview; lit: boolean; end?: str
   );
 }
 
+const applianceW = (a: GuestAppliance) => blockW(a.name, KIND_LABEL[a.kind]);
+
+/** A virtual appliance as a block (#584), in the appliances' colour. */
+function ApplianceBlock({ appliance: a, lit }: { appliance: GuestAppliance; lit: boolean }) {
+  return (
+    <Link
+      to={`/appliances/${a.id}`}
+      className={cn(
+        "flex h-8 min-w-0 items-center gap-2 rounded-[10px] border border-appliance/30 bg-appliance/[0.06] px-2.5 font-mono text-[12.5px] transition-opacity hover:brightness-125",
+        !lit && "opacity-55 dark:opacity-30"
+      )}
+    >
+      <ApplianceKindIcon kind={a.kind} size={13} />
+      <span className="min-w-0 truncate" title={a.name}>
+        {a.name}
+      </span>
+      <span className="ml-auto shrink-0 text-[10.5px] text-appliance-fg">{KIND_LABEL[a.kind]}</span>
+    </Link>
+  );
+}
+
 /** A VIP as a block, in VIP pink. It floats over the cluster: nothing
  *  records which member holds it, so it is never drawn next to one. */
 function VipBlock({ vip, lit = true }: { vip: Vip; lit?: boolean }) {
@@ -93,18 +115,28 @@ interface Common {
 
 function Band({ f, selectedId, siteId, siteName, href }: Common & { f: ClusterFacts }) {
   const { t } = useTranslation(["clusters", "common"]);
-  const { nodes, unknown } = placeGuests(f, siteId);
-  const guests = nodes.reduce((n, { vms }) => n + vms.length, unknown.length);
+  const { nodes, unknown, unknownAppliances, strays } = placeGuests(f, siteId);
+  const guests = nodes.reduce((n, { vms, appliances }) => n + vms.length + appliances.length, unknown.length + unknownAppliances.length);
   const elsewhere = elsewhereLabel(scopeMembers(f, siteId).hidden, siteName);
   const own = selectedId === f.cluster.id;
   const lit = (vm: HostOverview) => !selectedId || own || vm.cluster?.id === selectedId;
   const byId = new Map(f.members.map((m) => [m.id, m.hostname]));
-  // Node column = the widest of its header (icon, hostname, IP) and its VM
+  const eligible = (ids: string[]) => t("board.unknownNode", { nodes: ids.map((id) => byId.get(id) ?? "—").join(", ") });
+  // Under the nodes: the guests with no known node, and the VMs that are
+  // members like the nodes. Each a block and what it is.
+  const below = [
+    ...unknown.map((vm) => ({ id: vm.id, w: blockW(vm.hostname, vmTag(vm)), block: <Block host={vm} lit={lit(vm)} />, text: eligible(vm.parent_host_ids) })),
+    ...unknownAppliances.map((a) => ({ id: a.id, w: applianceW(a), block: <ApplianceBlock appliance={a} lit={!selectedId || own} />, text: eligible(a.parent_host_ids) })),
+    ...strays.map((vm) => ({ id: vm.id, w: blockW(vm.hostname, vmTag(vm)), block: <Block host={vm} lit={lit(vm)} />, text: t("board.notANode") })),
+  ];
+  // Node column = the widest of its header (icon, hostname, IP) and its
   // blocks, plus the column's own padding and border; the band takes the max
   // so every column is equal and the rows line up.
   const col = Math.max(
-    ...nodes.map(({ node, vms }) =>
-      Math.max(4 + 13 + 8 + monoW(node.hostname, 12.5) + 8 + monoW(firstIp(node), 11), ...vms.map((vm) => blockW(vm.hostname, vmTag(vm)))) + 22 + 4
+    0, // no node at this site, only a VM member
+    ...nodes.map(
+      ({ node, vms, appliances }) =>
+        Math.max(4 + 13 + 8 + monoW(node.hostname, 12.5) + 8 + monoW(firstIp(node), 11), ...vms.map((vm) => blockW(vm.hostname, vmTag(vm))), ...appliances.map(applianceW)) + 22 + 4
     )
   );
   return (
@@ -134,7 +166,7 @@ function Band({ f, selectedId, siteId, siteName, href }: Common & { f: ClusterFa
         </div>
       )}
       <div className={cn("grid gap-2.5", fitCols)} style={colVar(210, col)}>
-        {nodes.map(({ node, vms }) => (
+        {nodes.map(({ node, vms, appliances }) => (
           <div key={node.id} className="min-w-0 rounded-2xl border border-foreground/[0.08] bg-content1 p-2.5">
             <Link
               to={`/hosts/${node.id}`}
@@ -150,17 +182,20 @@ function Band({ f, selectedId, siteId, siteName, href }: Common & { f: ClusterFa
               {vms.map((vm) => (
                 <Block key={vm.id} host={vm} lit={lit(vm)} />
               ))}
-              {vms.length === 0 && <p className="px-0.5 py-1 text-xs text-default-400">{t("board.noVmHere")}</p>}
+              {appliances.map((a) => (
+                <ApplianceBlock key={a.id} appliance={a} lit={!selectedId || own} />
+              ))}
+              {vms.length + appliances.length === 0 && <p className="px-0.5 py-1 text-xs text-default-400">{t("board.noVmHere")}</p>}
             </div>
           </div>
         ))}
       </div>
-      {unknown.map((vm) => (
-        <div key={vm.id} className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-dashed border-foreground/[0.1] px-3 py-2.5 text-[12.5px] text-default-400">
-          <span className="min-w-0 max-w-full" style={{ width: `min(100%, ${blockW(vm.hostname, vmTag(vm)) + 4}px)` }}>
-            <Block host={vm} lit={lit(vm)} />
+      {below.map(({ id, w, block, text }) => (
+        <div key={id} className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-dashed border-foreground/[0.1] px-3 py-2.5 text-[12.5px] text-default-400">
+          <span className="min-w-0 max-w-full" style={{ width: `min(100%, ${w + 4}px)` }}>
+            {block}
           </span>
-          {t("board.unknownNode", { nodes: vm.parent_host_ids.map((id) => byId.get(id) ?? "—").join(", ") })}
+          {text}
         </div>
       ))}
     </div>

@@ -283,12 +283,8 @@ export function HostDetailsPage() {
 
   const siteLabel = row.site_id ? siteName(row.site_id) : undefined;
 
-  // A pair shares a line (#597): only the host that recorded it lists all of
-  // its addresses, in order.
-  const lines = hostUplinks(row, rows);
-  const publicRows = lines.flatMap(
-    (l) => rows.find((h) => h.id === l.host_id)?.public_addresses.filter((a) => a.listed_uplink_id === l.id) ?? [],
-  );
+  const lines = hostUplinks(row);
+  const publicRows = lines.flatMap((l) => row.public_addresses.filter((p) => p.listed_uplink_id === l.id));
 
   return (
     <div className="animate-fade-in @container pb-12">
@@ -439,7 +435,7 @@ export function HostDetailsPage() {
         description={
           <>
             <Trans t={t} i18nKey="detailPage.deleteBody" components={{ b: <span className="text-foreground font-medium" /> }} />
-            <LinesGoNote lines={row.interfaces.flatMap((i) => i.uplink ?? [])} unknown={rowQuery.isError && row.role === "router"} />
+            <LinesGoNote lines={row.interfaces.flatMap((i) => i.uplink ?? [])} unknown={rowQuery.isError} />
           </>
         }
         confirmLabel={t("detailPage.deleteHost")}

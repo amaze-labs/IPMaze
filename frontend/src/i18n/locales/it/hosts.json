@@ -5,11 +5,6 @@
       "group": "Server",
       "hint": "Fa girare servizi: un nodo hypervisor, un box appliance, un host di servizio"
     },
-    "router": {
-      "label": "Router",
-      "group": "Router",
-      "hint": "Un router o un firewall, su un box dedicato o come VM"
-    },
     "storage": {
       "label": "Storage",
       "group": "Storage",
@@ -487,9 +482,18 @@
     "assignedByDhcp": "Assegnato dal DHCP",
     "macAria": "Indirizzo MAC",
     "taggedHint": "Il traffico arriva con un tag VLAN (802.1Q). Lascia disattivato per traffico untagged / access.",
-    "lineNone": "Nessuna linea registrata per questa interfaccia.",
     "create": "Crea interfaccia",
-    "poeHint": "Alimentato dal cavo di questa interfaccia quando la porta all'altro capo fornisce PoE."
+    "poeHint": "Alimentato dal cavo di questa interfaccia quando la porta all'altro capo fornisce PoE.",
+    "direct": {
+      "label": "Collegata direttamente a Internet",
+      "hint": "Un server a noleggio, o una macchina con la sua linea.",
+      "noLine": "Senza linea (server a noleggio)",
+      "needs": "Scegli un tipo di linea o aggiungi un indirizzo pubblico.",
+      "forwarded": "Il router inoltra {{addresses}} a questa interfaccia. <anchor>Modificalo nella pagina del sito</anchor>",
+      "offTitle": "Rimuovere il collegamento diretto?",
+      "offBody": "La linea viene rimossa. I suoi indirizzi pubblici restano registrati nel sito, senza nessuno che li usi.",
+      "offConfirm": "Rimuovi"
+    }
   },
   "hostForm": {
     "inline": {
@@ -571,9 +575,7 @@
     "removeBondTitle": "Rimuovere il bond \"{{name}}\"?",
     "removeBondTitleBare": "Rimuovere il bond?",
     "removeBondBody": "Il bond viene rimosso e le sue interfacce vengono separate. Gli eventuali cavi su quelle interfacce restano.",
-    "leaveRouterTitle": "Togliere il ruolo di router a <mono>{{name}}</mono>?",
-    "leaveRouterBody": "Solo l'interfaccia di un router può essere su una linea Internet.",
-    "leaveRouterConfirm": "Salva e rimuovi",
-    "removeBond": "Rimuovi bond"
+    "removeBond": "Rimuovi bond",
+    "placedOnCluster": "\"{{cluster}}\" è un cluster di macchine fisiche: la VM è registrata come in esecuzione su uno qualsiasi dei suoi nodi, non come membro."
   }
 }

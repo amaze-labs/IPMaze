@@ -95,7 +95,7 @@ function cloudOutline(x: number, y: number, w: number, h: number): [number, numb
 }
 
 type Side = "left" | "right" | "top" | "bottom";
-type Rect = { x: number; y: number; w: number; h: number };
+export type Rect = { x: number; y: number; w: number; h: number };
 type Cloud = { els: El[]; attach: [number, number]; wired: boolean; toward?: Side; wire?: Partial<El> };
 
 export class Drawing {
@@ -284,6 +284,21 @@ export class Drawing {
    */
   moveCloudOut(c: Cloud, box: Rect, gap = 70, side?: Side, wire: Partial<El> = { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 }, avoid: Rect[] = []) {
     const shape = this.boxOf(c.els[0]);
+    const { path, spot } = this.cloudWay(c, box, this.cloudSpots, gap, side, avoid);
+    const to = path[path.length - 1];
+    for (const e of c.els) {
+      e.x += spot.x - shape.x;
+      e.y += spot.y - shape.y;
+    }
+    c.attach = [to[0] - spot.x, to[1] - spot.y];
+    if (c.wired) this.line(path, c.wire ?? wire);
+  }
+
+  /** The way `moveCloudOut` takes a cloud: the side, its wire's points and
+   *  the cloud's place, which it adds to `spots`. Moves and draws nothing, so
+   *  a layout can ask first what would be in the way. */
+  cloudWay(c: Cloud, box: Rect, spots: Rect[], gap = 70, side?: Side, avoid: Rect[] = []): { side: Side; path: [number, number][]; spot: Rect } {
+    const shape = this.boxOf(c.els[0]);
     const P: [number, number] = [shape.x + c.attach[0], shape.y + c.attach[1]];
     const dist = { left: P[0] - box.x, right: box.x + box.w - P[0], top: P[1] - box.y, bottom: box.y + box.h - P[1] };
     const back = { left: "right", right: "left", top: "bottom", bottom: "top" } as const;
@@ -292,12 +307,7 @@ export class Drawing {
       (c.toward === "top" || c.toward === "bottom"
         ? c.toward
         : (Object.entries(dist) as [Side, number][]).filter(([k]) => !c.toward || k !== back[c.toward]).sort((a, b) => a[1] - b[1])[0][0]);
-    // the edge of the cloud that faces the box, and where it goes
-    const face: [number, number] =
-      s === "left" ? [shape.x + shape.w, shape.y + shape.h / 2]
-      : s === "right" ? [shape.x, shape.y + shape.h / 2]
-      : s === "top" ? [shape.x + shape.w / 2, shape.y + shape.h]
-      : [shape.x + shape.w / 2, shape.y];
+    // where the edge of the cloud that faces the box goes
     const to: [number, number] =
       s === "left" ? [box.x - gap, P[1]]
       : s === "right" ? [box.x + box.w + gap, P[1]]
@@ -331,11 +341,12 @@ export class Drawing {
     const overlaps = (r: Rect, q: Rect) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h;
     const before: [number, number] = [to[0], to[1]];
     to[0] += lean;
-    while (this.cloudSpots.some((r) => overlaps(r, rectAt()))) {
+    while (spots.some((r) => overlaps(r, rectAt()))) {
       if (s === "top" || s === "bottom") to[0] += W + 40;
       else to[1] += H + 30;
     }
-    this.cloudSpots.push(rectAt());
+    const spot = rectAt();
+    spots.push(spot);
     if (to[0] !== before[0] || to[1] !== before[1]) {
       const last = path[path.length - 1];
       if (s === "top" || s === "bottom") {
@@ -347,13 +358,7 @@ export class Drawing {
       }
     }
     path.push(to);
-    const dx = to[0] - face[0], dy = to[1] - face[1];
-    for (const e of c.els) {
-      e.x += dx;
-      e.y += dy;
-    }
-    c.attach = [to[0] - (shape.x + dx), to[1] - (shape.y + dy)];
-    if (c.wired) this.line(path, c.wire ?? wire);
+    return { side: s, path, spot };
   }
 
   /** An element's box; a line's from its points (its x, y is its FIRST point). */

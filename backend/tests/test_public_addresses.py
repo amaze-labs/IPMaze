@@ -160,13 +160,13 @@ def test_what_goes_takes_or_frees_its_addresses(api, net):
     assert _all(api) == []
 
 
-def test_a_router_hosts_line_takes_its_addresses(api, net):
-    fw = api.host("fw-a", role="router")
+def test_a_hosts_line_takes_its_addresses(api, net):
+    fw = api.host("fw-a")
     wan = api.interface(fw["id"], "wan0", network_id=net["lan"]["id"])
     line = _put(api, f"/api/interfaces/{wan['id']}/uplink", kind="fiber", public_addresses=["198.51.100.25"])
     assert _all(api)[0]["derived_site_id"] == net["site"]["id"]
     assert line["public_addresses"] == ["198.51.100.25"]
-    _put(api, f"/api/hosts/{fw['id']}", role="server", remove_uplinks=True)
+    assert api.c.delete(f"/api/interfaces/{wan['id']}/uplink").status_code == 200
     assert _all(api) == []
 
 
@@ -395,16 +395,17 @@ def test_a_lines_address_belongs_to_its_router(api, net, dmz):
 
 @pytest.mark.parametrize("line_first", [True, False])
 def test_a_router_pairs_vip_has_its_lines_address(api, net, dmz, line_first):
-    cluster = api._post("/api/clusters", {"name": "fw-pair"})
-    fw = api.host("fw-a", role="router", cluster_id=cluster["id"])
-    wan = api.interface(fw["id"], "wan0", network_id=dmz["id"], ip="198.51.100.27")
+    fw = api._post("/api/appliances", {
+        "site_id": net["site"]["id"], "name": "fw-a", "kind": "router", "virtual": True,
+        "addresses": [{"network_id": dmz["id"], "ip": "198.51.100.27"}]})
+    wan = api._post(f"/api/appliances/{fw['id']}/ports", {"role": "wan"})
 
     def line():
-        _put(api, f"/api/interfaces/{wan['id']}/uplink", kind="fiber", public_addresses=["198.51.100.25", "198.51.100.27"])
+        _put(api, f"/api/appliances/{fw['id']}/ports/{wan['id']}/uplink", kind="fiber", public_addresses=["198.51.100.25", "198.51.100.27"])
 
     if line_first:
         line()
-    _vip(api, dmz, "vip-fw", "198.51.100.25", cluster_id=cluster["id"])
+    _vip(api, dmz, "vip-fw", "198.51.100.25")
     if not line_first:
         line()
     assert _used(api, dmz) == 2 and set(_addresses(api, dmz)) >= {"198.51.100.25", "198.51.100.27"}

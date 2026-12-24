@@ -61,7 +61,7 @@ from routers._appliance_addresses import load_appliance_addresses
 from routers._iface_label import interface_label
 from routers._port_name import unnumbered_indexes
 from routers._scope import scope_list, scoped_get
-from routers._host_site import derive_host_sites, public_address_sites
+from routers._host_site import derive_host_sites, public_address_sites, settle_host_sites
 from routers._mesh import site_excluded_network_ids
 from routers._overlay_state import (
     active_router_member_id,
@@ -340,11 +340,15 @@ def get_topology(
         if i.id in inc_interfaces and i.host_id in inc_hosts:
             ifaces_by_host.setdefault(i.host_id, []).append(i)
 
-    _sites_by_host = derive_host_sites(
-        (i for lst in ifaces_by_host.values() for i in lst),
-        networks_by_id,
-        overlay_network_ids,
-        address_sites,
+    _sites_by_host = settle_host_sites(
+        session,
+        derive_host_sites(
+            (i for lst in ifaces_by_host.values() for i in lst),
+            networks_by_id,
+            overlay_network_ids,
+            address_sites,
+        ),
+        inc_hosts,
     )
 
     def _host_site(host_id: UUID) -> Optional[str]:

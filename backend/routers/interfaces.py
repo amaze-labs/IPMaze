@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from api_errors import api_error
 from sqlmodel import Session, select
 
@@ -12,6 +12,7 @@ from models import (
     InterfaceUpdate,
     Host,
     HostInterfaceOrder,
+    NETWORK_KIND_MESH,
     Network,
     PublicAddress,
     Uplink,
@@ -22,12 +23,14 @@ from dependencies import get_session, get_context, require_write, RequestContext
 from routers._ha import drop_stale_bridges
 from routers._iface_order import interface_sort_key
 from routers._iface_wifi import interface_ap_ids, set_interface_aps, validate_interface_wifi
-from routers._ip_validation import hold_interface, hold_new_interface, is_router_host, validate_interface_placement
+from routers._ip_validation import hold_interface, hold_new_interface, validate_interface_placement
 from routers._host_site import load_router_line_sites
 from routers._public_addresses import (
     addresses_by,
+    hold_kept_addresses,
     hold_line,
     hold_places,
+    keep_line_addresses,
     machine_site,
     set_machine_addresses,
     take_own_ip,
@@ -73,8 +76,8 @@ def create_interface(
     `network_id`), `dhcp` (a network, no `ip`: a lease that can change),
     `reserved` (on DHCP, but the server always gives it this `ip`) or `none`
     (no `ip`); omitted, it is inferred from `ip`: `static` or `none`. An
-    address is unique in its network (409 `ip_used_by_*`) and may be the
-    gateway only on a host whose role is `router`. A connection is a cable or a
+    address is unique in its network (409 `ip_used_by_*`) and never the
+    network's gateway. A connection is a cable or a
     Wi-Fi (`wifi_id`, the network must be one of that Wi-Fi's), never both;
     `wifi_ap_ids` lists the APs it joins (each broadcasting the Wi-Fi on the
     network's site), empty for any of them. `poe_needed` is the PoE the device
@@ -129,12 +132,12 @@ def _uplink(session: Session, interface_id: UUID) -> Uplink | None:
     return session.exec(select(Uplink).where(Uplink.interface_id == interface_id)).first()
 
 
-def _on_gateway(session: Session, interface: Interface) -> bool:
-    """The interface holds the gateway address of its network."""
-    if interface.ip is None or interface.network_id is None:
-        return False
-    network = session.get(Network, interface.network_id)
-    return network is not None and network.gateway == interface.ip
+def _refuse_line_on_mesh(session: Session, network_id: UUID | None) -> None:
+    """An Internet line (#597) is where the Internet comes in; a mesh is a VPN
+    on top of it."""
+    network = session.get(Network, network_id) if network_id is not None else None
+    if network is not None and network.kind == NETWORK_KIND_MESH:
+        raise api_error("uplink_on_mesh_interface")
 
 
 @router.put("/api/interfaces/{interface_id}", response_model=InterfaceRead, tags=["interfaces"])
@@ -166,13 +169,12 @@ def update_interface(
     if new_aps is None:
         new_aps = [] if final_wifi_id is None else interface_ap_ids(session, [interface_db.id])[interface_db.id]
 
-    host = old_host = session.get(Host, interface_db.host_id)
+    host = session.get(Host, interface_db.host_id)
     if "host_id" in update_data:
         host = scoped_get(session, Host, update_data["host_id"], ctx, "host_not_found")
 
-    # An Internet line is a router's (#597): it isn't dropped behind the user.
-    if not is_router_host(host) and _uplink(session, interface_db.id) is not None:
-        raise api_error("interface_has_uplink")
+    if update_data.get("network_id") is not None and _uplink(session, interface_db.id) is not None:
+        _refuse_line_on_mesh(session, update_data["network_id"])
 
     if {"host_id", "poe_needed"} & update_data.keys():
         assert_interface_poe(
@@ -224,12 +226,8 @@ def update_interface(
     # an unchanged (network, ip) never collides with itself. A placement that
     # stays as it is isn't judged again: an interface the network's gateway
     # was set onto, or an old address outside the subnet, still renames (#554).
-    # A gateway that leaves its router for another kind of host is (#590).
     if (final_network_id, final_ip, final_addressing) != (
         interface_db.network_id, interface_db.ip, interface_db.addressing
-    ) or (
-        is_router_host(old_host) and not is_router_host(host)
-        and _on_gateway(session, interface_db)
     ):
         validate_interface_placement(
             session, ctx, final_network_id, final_ip,
@@ -399,10 +397,11 @@ def set_interface_uplink(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    """Record the Internet line an interface of a router host is on (#597):
-    a router or firewall that runs as a VM has no WAN port. Same body as a
-    port's line, replaced whole; 422 unless the host's role is `router`. In
-    a bond the line belongs to the bond's own interface, not to a member."""
+    """Record the Internet line a host's interface is on (#597): a machine
+    connected directly to the Internet, a rented server or one on its own
+    line. Same body as a port's line, replaced whole. In a bond the line
+    belongs to the bond's own interface, not to a member; an interface on a
+    mesh network has none."""
     require_write(ctx)
     interface = scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
     interface = hold_interface(
@@ -411,10 +410,9 @@ def set_interface_uplink(
             session, payload, load_router_line_sites(session, [i])[i.id], _uplink(session, i.id), i.network_id
         ),
     )
-    if not is_router_host(session.get(Host, interface.host_id)):
-        raise api_error("uplink_needs_router_host")
     if interface.bond_id is not None:
         raise api_error("uplink_on_bond_member")
+    _refuse_line_on_mesh(session, interface.network_id)
     return write_line(
         session, ctx, owner_fields(ctx), payload, _uplink(session, interface.id), interface_id=interface.id
     )
@@ -423,15 +421,24 @@ def set_interface_uplink(
 @router.delete("/api/interfaces/{interface_id}/uplink", tags=["interfaces"])
 def delete_interface_uplink(
     interface_id: UUID,
+    keep_addresses: bool = Query(False),
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    """Forget the Internet line of an interface (#597); the interface stays."""
+    """Forget the Internet line of an interface (#597); the interface stays.
+    Its public addresses go with it, unless `keep_addresses`: then they stay
+    recorded at the site, on no line and on nobody."""
     require_write(ctx)
     interface = scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
+    interface = hold_interface(
+        session, ctx, interface, {}, with_host=True,
+        first=lambda i: hold_kept_addresses(session, _uplink(session, i.id), i.network_id) if keep_addresses else None,
+    )
     row = _uplink(session, interface.id)
     if row is None:
         raise api_error("uplink_not_found")
+    if keep_addresses:
+        keep_line_addresses(session, ctx, row)
     session.delete(row)
     session.commit()
     return {"message": "Uplink deleted"}

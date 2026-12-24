@@ -5,11 +5,6 @@
       "group": "Servers",
       "hint": "Runs services: a hypervisor node, an appliance box, a utility host"
     },
-    "router": {
-      "label": "Router",
-      "group": "Routers",
-      "hint": "A router or a firewall, on its own box or as a VM"
-    },
     "storage": {
       "label": "Storage",
       "group": "Storage",
@@ -469,9 +464,18 @@
     "assignedByDhcp": "Assigned by DHCP",
     "macAria": "MAC address",
     "taggedHint": "Traffic arrives with a VLAN tag (802.1Q). Leave off for untagged / access traffic.",
-    "lineNone": "No line recorded for this interface.",
     "create": "Create interface",
-    "poeHint": "Powered over this interface's cable when the port at the other end supplies PoE."
+    "poeHint": "Powered over this interface's cable when the port at the other end supplies PoE.",
+    "direct": {
+      "label": "Connected directly to the Internet",
+      "hint": "A rented server, or a machine on its own line.",
+      "noLine": "No line (rented server)",
+      "needs": "Choose a line type or add a public address.",
+      "forwarded": "The router forwards {{addresses}} to this interface. <anchor>Change it on the site page</anchor>",
+      "offTitle": "Remove the direct connection?",
+      "offBody": "The line is removed. Its public addresses stay recorded at the site, on nobody.",
+      "offConfirm": "Remove"
+    }
   },
   "hostForm": {
     "inline": {
@@ -552,9 +556,7 @@
     "removeBondTitle": "Remove bond \"{{name}}\"?",
     "removeBondTitleBare": "Remove bond?",
     "removeBondBody": "The bond is removed and its interfaces are ungrouped. Any cables on those interfaces are kept.",
-    "leaveRouterTitle": "Remove the router role from <mono>{{name}}</mono>?",
-    "leaveRouterBody": "Only a router's interface is on an Internet line.",
-    "leaveRouterConfirm": "Save and remove",
-    "removeBond": "Remove bond"
+    "removeBond": "Remove bond",
+    "placedOnCluster": "\"{{cluster}}\" is a cluster of physical machines: this VM is recorded as running on any of its nodes, not as a member."
   }
 }

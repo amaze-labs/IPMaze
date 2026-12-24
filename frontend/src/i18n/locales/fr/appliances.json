@@ -271,8 +271,8 @@
       "title": "Ligne Internet",
       "record": "Enregistrer sa ligne",
       "none": "Aucune ligne enregistrée pour ce port WAN.",
-      "kind": "Ligne",
-      "role": "Rôle",
+      "kind": "Type de ligne",
+      "role": "Usage",
       "carrier": "Opérateur",
       "download": "Descendant",
       "upload": "Montant",
@@ -334,7 +334,14 @@
     "editedOnPage": "Les ports, câbles et bonds se modifient sur la page de l'équipement.",
     "editLayout": "Modifier la disposition",
     "create": "Créer l'équipement",
-    "poeHint": "Alimenté par son câble d'uplink quand le port à l'autre bout fournit du PoE."
+    "poeHint": "Alimenté par son câble d'uplink quand le port à l'autre bout fournit du PoE.",
+    "virtual": {
+      "title": "Virtuel",
+      "hint": "Fonctionne en VM. Ni face avant, ni câbles, ni PoE : ses ports sont ses interfaces réseau virtuelles.",
+      "clears": "L'enregistrement supprime la disposition de la face avant ainsi que la vitesse, le média et le PoE de ses ports.",
+      "cabled": "Un port est câblé ou dans un bond : déconnectez-les d'abord, sinon l'enregistrement est refusé.",
+      "drops": "L'enregistrement supprime ses nœuds d'exécution et les bridges de ses interfaces."
+    }
   },
   "list": {
     "loadError": "Impossible de charger les équipements",
@@ -389,7 +396,9 @@
       "onlineFailover": "En ligne via <b>{{main}}</b>, avec <b>{{failover}}</b> en secours.",
       "powers_one": "Alimente <b>{{count}} appareil</b> en PoE.",
       "powers_other": "Alimente <b>{{count}} appareils</b> en PoE.",
-      "shortDevice": "{{name}} requiert {{need}}, son port ne fournit que {{have}}."
+      "shortDevice": "{{name}} requiert {{need}}, son port ne fournit que {{have}}.",
+      "virtualManaged": "Une VM avec <b>{{ip}}</b> comme adresse de gestion.",
+      "virtual": "Un équipement virtuel."
     },
     "frontPanel": "Face avant",
     "frontPanelHint": "{{ports}} · pointe-en un pour voir ce qui y est branché",
@@ -424,5 +433,25 @@
     "path": "Chemin",
     "airAps": "Points d'accès par radio",
     "airThen": "puis <mono>{{names}}</mono>"
+  },
+  "virtual": {
+    "chip": "Virtuel",
+    "interfaces": "Interfaces",
+    "addInterface": "Ajouter une interface",
+    "editInterface": "Modifier l'interface",
+    "noInterfaces": "Aucune interface enregistrée.",
+    "bridges": "Bridges",
+    "bridgesHint": "Bridges et interfaces des nœuds sur lesquels il peut fonctionner.",
+    "noNode": "Enregistrez d'abord où il fonctionne : Modifier, puis choisissez ses nœuds.",
+    "runsOn": "Fonctionne sur",
+    "current": "actuel",
+    "currentUnknown": "nœud actuel inconnu",
+    "noParents": "Non enregistré. Modifiez pour choisir ses nœuds.",
+    "pair": "Derrière une même adresse virtuelle avec",
+    "deleteTitle": "Supprimer <mono>{{name}}</mono> ?",
+    "deleteBody": "Ses bridges et sa ligne Internet partent avec elle.",
+    "count_one": "interface",
+    "count_other": "interfaces",
+    "notRecorded": "Emplacement d'exécution non enregistré"
   }
 }

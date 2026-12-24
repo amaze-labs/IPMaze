@@ -15,12 +15,27 @@ from uuid import UUID
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
-from models import NETWORK_KIND_MESH, Host, Interface, Network, Site, Vip, split_public_address
+from models import (
+    NETWORK_KIND_MESH,
+    AppliancePort,
+    Host,
+    Interface,
+    Network,
+    NetworkAppliance,
+    Site,
+    Vip,
+    split_public_address,
+)
 from routers._host_site import load_host_sites
 from routers._iface_label import interface_label
 from routers._ip_validation import load_addresses_in_use, network_allocation
+from routers._port_name import load_unnumbered_indexes
 from routers._public_addresses import Recorded, Subnets, address_sort_key, load_recorded
 from routers._scope import scope_list
+
+_NO_PORT = dict.fromkeys(
+    ("appliance_id", "appliance_name", "port_id", "printed_number", "unnumbered_index", "media")
+)
 
 # Not reachable from the Internet: LANs, the carrier's NAT, link-local, loopback.
 _PRIVATE = Subnets((address_sort_key(n), n) for n in (
@@ -30,15 +45,23 @@ _PRIVATE = Subnets((address_sort_key(n), n) for n in (
 
 
 class PublicAddressHolder(BaseModel):
-    """The interface or the VIP that has it: `name` is the hostname, `label`
-    what to call the interface, `ip` its own one (it may be this very address),
-    and the site is where the machine is."""
-    kind: Literal["interface", "vip"]
+    """The interface, the VIP or the appliance's port that has it: `name` is
+    the hostname (an appliance's name), `label` what to call the interface (a
+    port's own label), `ip` its own one (it may be this very address; null for
+    a port), and the site is where the machine is. The `appliance_*` and port
+    fields are a port's, null on the others."""
+    kind: Literal["interface", "vip", "port"]
     id: UUID
     name: str
     label: Optional[str]
     ip: Optional[str]
     host_id: Optional[UUID]
+    appliance_id: Optional[UUID]
+    appliance_name: Optional[str]
+    port_id: Optional[UUID]
+    printed_number: Optional[int]
+    unnumbered_index: Optional[int]
+    media: Optional[str]
     site_id: Optional[UUID]
     site_name: Optional[str]
 
@@ -106,7 +129,7 @@ def compose_site(
 ) -> SiteAddresses:
     """`recorded` is one site's, in `load_recorded`'s order; `networks` its
     public networks with how many of their addresses are used; `holders` by
-    interface or VIP id."""
+    interface, VIP or port id."""
     records: dict[str, Recorded] = {}
     for r in recorded:
         # Twice at one site (one moved here with its router): one row, the
@@ -130,7 +153,7 @@ def compose_site(
             uplink_id=r.row.uplink_id if r else None,
             listed_uplink_id=None,
             derived_site_id=r.site_id if r else network.site_id,
-            holder=holders.get(r.row.interface_id or r.row.vip_id) if r and r.held else None,
+            holder=holders.get(r.holder_id) if r and r.held else None,
             network_id=network.id if network else None,
             network_used=used,
             description=r.row.description if r else None,
@@ -216,11 +239,12 @@ class PublicAddressLists:
                 site.current_public_ip if site else None, site.public_ip_updated_at if site else None,
             )
         # Every row of every place, the one it is inside of, and the ones of
-        # each line and host, by their position: `of` reads only its own.
+        # each line, host and appliance, by their position: `of` reads only
+        # its own.
         self._rows: list[PublicAddressRow] = []
         self._parent: list[Optional[int]] = []
         self._on_line: dict[UUID, list[int]] = defaultdict(list)
-        self._of_host: dict[UUID, list[int]] = defaultdict(list)
+        self._of: dict[UUID, list[int]] = defaultdict(list)
         for key in sorted(self._places, key=str):
             above: list[int] = []
             for row in self._places[key].rows:
@@ -231,12 +255,14 @@ class PublicAddressLists:
                 above.append(at)
                 if row.listed_uplink_id is not None:
                     self._on_line[row.listed_uplink_id].append(at)
-                if row.holder is not None and row.holder.host_id is not None:
-                    self._of_host[row.holder.host_id].append(at)
+                owner = row.holder and (row.holder.host_id or row.holder.appliance_id)
+                if owner:
+                    self._of[owner].append(at)
 
     def _holders(self, session: Session, recorded: list[Recorded]) -> dict[UUID, PublicAddressHolder]:
         interface_ids = {r.row.interface_id for r in recorded if r.row.interface_id is not None}
         vip_ids = {r.row.vip_id for r in recorded if r.row.vip_id is not None}
+        port_ids = {r.row.port_id for r in recorded if r.row.port_id is not None}
         out: dict[UUID, PublicAddressHolder] = {}
 
         def site_of(site_id: Optional[UUID]) -> dict:
@@ -254,24 +280,39 @@ class PublicAddressLists:
             for i, h, n in found:
                 out[i.id] = PublicAddressHolder(
                     kind="interface", id=i.id, name=h.hostname, label=interface_label(i, n), ip=i.ip, host_id=h.id,
-                    **site_of((n.site_id if n else None) or host_sites.get(h.id)),
+                    **_NO_PORT, **site_of((n.site_id if n else None) or host_sites.get(h.id)),
                 )
         if vip_ids:
             for v, n in session.exec(
                 select(Vip, Network).join(Network, Network.id == Vip.network_id).where(Vip.id.in_(vip_ids))
             ).all():
                 out[v.id] = PublicAddressHolder(
-                    kind="vip", id=v.id, name=v.hostname, label=None, ip=v.ip, host_id=None, **site_of(n.site_id)
+                    kind="vip", id=v.id, name=v.hostname, label=None, ip=v.ip, host_id=None,
+                    **_NO_PORT, **site_of(n.site_id),
+                )
+        if port_ids:
+            ports = session.exec(
+                select(AppliancePort, NetworkAppliance)
+                .join(NetworkAppliance, NetworkAppliance.id == AppliancePort.appliance_id)
+                .where(AppliancePort.id.in_(port_ids))
+            ).all()
+            rank = load_unnumbered_indexes(session, {a.id for _, a in ports})
+            for p, a in ports:
+                out[p.id] = PublicAddressHolder(
+                    kind="port", id=p.id, name=a.name, label=p.label, ip=None, host_id=None,
+                    appliance_id=a.id, appliance_name=a.name, port_id=p.id, printed_number=p.printed_number,
+                    unnumbered_index=rank.get(p.id), media=p.media, **site_of(a.site_id),
                 )
         return out
 
     def site(self, site_id: UUID) -> SiteAddresses:
         return self._places.get(site_id) or SiteAddresses([], None)
 
-    def of(self, line_ids: Iterable[UUID], host_id: Optional[UUID] = None) -> list[PublicAddressRow]:
+    def of(self, line_ids: Iterable[UUID], owner_id: Optional[UUID] = None) -> list[PublicAddressRow]:
         """What is listed with these lines, and what this host's interfaces
-        have, wherever it comes in. The depth is the one within this list."""
-        mine = set(self._of_host.get(host_id, ())).union(*(self._on_line.get(i, ()) for i in line_ids))
+        or this appliance's ports have, wherever it comes in. The depth is the
+        one within this list."""
+        mine = set(self._of.get(owner_id, ())).union(*(self._on_line.get(i, ()) for i in line_ids))
         out: list[PublicAddressRow] = []
         for at in sorted(mine):
             depth, outer = 0, self._parent[at]

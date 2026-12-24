@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
+from db_lock import lock_row
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     ApplianceLink,
@@ -295,7 +296,12 @@ def create_bond(
     require_write(ctx)
     # Exactly-one parent is enforced by the model; here we check scope.
     if payload.appliance_id is not None:
-        scoped_get(session, NetworkAppliance, payload.appliance_id, ctx, "appliance_not_found")
+        # Held before the check: it may be on its way to virtual (#584).
+        appliance = scoped_get(session, NetworkAppliance, payload.appliance_id, ctx, "appliance_not_found")
+        lock_row(session, NetworkAppliance, payload.appliance_id, key_share=True)
+        session.expire(appliance)
+        if scoped_get(session, NetworkAppliance, payload.appliance_id, ctx, "appliance_not_found").virtual:
+            raise api_error("port_virtual")
     else:
         scoped_get(session, Host, payload.host_id, ctx, "host_not_found")
     _reject_ip_on_appliance_bond(payload, {"network_id": payload.network_id, "ip": payload.ip})

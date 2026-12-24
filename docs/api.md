@@ -11,6 +11,7 @@ scripted.
 - [Export and import](#export-and-import)
 - [Ansible inventory and ssh_config](#ansible-inventory-and-ssh_config)
 - [Addresses of a router](#addresses-of-a-router)
+- [A router that runs as a VM](#a-router-that-runs-as-a-vm)
 - [Public addresses](#public-addresses)
 - [Public IP of a site](#public-ip-of-a-site)
 - [Prometheus metrics](#prometheus-metrics)
@@ -258,7 +259,7 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   sends another one unless told.
 - A document holds at most 50,000 rows, every list added up, the lists inside a
   row (links, DNS servers, a front panel's blocks) included (`413`, `import_too_many_rows`, with `count`
-  and `limit`), and at most 46 keys, values and lists per allowed row, 2,300,000
+  and `limit`), and at most 53 keys, values and lists per allowed row, 2,650,000
   in all (`413`, `import_too_many_values`): more than full rows take, and text
   doesn't count. Keys the import doesn't know do. The server's administrator can
   raise both: [`MAX_IMPORT_ROWS`](configuration.md).
@@ -275,6 +276,9 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
 - An appliance carries its further addresses as `addresses`. A file without
   them imports as before; an older IPMaze that loads a newer file leaves them
   out.
+- A virtual appliance carries `virtual`, the nodes it may run on
+  (`parent_refs`, `parent_ref`) and, on its ports, `mac` and `bridge_refs`. An
+  older IPMaze that loads such a file makes it a physical one.
 - Public addresses are a list of their own, `public_addresses`. In a file
   written before it, a site's `public_subnet` and a line's `public_address`
   become records on import, as the upgrade does: `203.0.113.18/28` is the
@@ -332,12 +336,36 @@ curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: appl
 - Any appliance can have them, a switch that routes included. An unmanaged one
   has no address at all.
 
+## A router that runs as a VM
+
+A firewall or a switch that is a VM is an appliance with `virtual` set, not a
+host. It says which nodes it may run on, and which one it is on now if that is
+known:
+
+```bash
+curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"name\":\"fw-lab\",\"kind\":\"router\",\"virtual\":true,\"site_id\":\"$SITE_ID\",\"parent_host_ids\":[\"$NODE_ID\"],\"parent_host_id\":\"$NODE_ID\"}" \
+  "$IPMAZE_URL/api/appliances"
+```
+
+- Its ports are its virtual NICs. `POST /api/appliances/{appliance_id}/ports`
+  takes a `label`, a `role`, a `mac` and `bridge_interface_ids`, the bridges of
+  its nodes the NIC is on; `number` can be left out.
+- It has no front panel, no cables, no bonds and no PoE: those calls are a
+  `409`. Addresses, the gateway and the Internet line on a `wan` port work as on
+  any router.
+- An access point can't be virtual, and an appliance with a cable or a bond
+  can't become it until they are removed.
+- Two routers behind a floating gateway (CARP, VRRP) are recognised from the
+  VIP that holds it: each one names the other in `pair`. Record the Internet
+  line they share once, on one of them.
+
 ## Public addresses
 
 An address a provider gives a site, one IP or a whole subnet, is recorded once,
 where it comes in: on one of the site's Internet lines (`uplink_id`) or on the
-site itself (`site_id`). When a machine or a VIP has it, the record names that
-too:
+site itself (`site_id`). When a machine, a VIP or a port of an appliance has it,
+the record names that too (`interface_id`, `vip_id` or `port_id`):
 
 ```bash
 curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
@@ -351,6 +379,11 @@ list replaces it, one that leaves it out changes nothing. An address taken off a
 line is deleted, one taken off a machine stays recorded at the site. The one
 exception is a machine whose own IP is itself a recorded public address: it keeps
 that record even when the list leaves it out.
+
+`PUT /api/appliances/{appliance_id}/ports/{port_id}/uplink` with
+`"make_wan": true` sets up a line in one call: the port becomes `wan`, and an
+address the site already has on no line moves onto it. Deleting a line deletes
+its public addresses; add `?keep_addresses=true` to leave them at the site.
 
 ## Public IP of a site
 

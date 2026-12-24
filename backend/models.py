@@ -106,9 +106,8 @@ HOST_KIND_DEFAULT = "physical"
 # not set) and never inferred from the hostname. A CLOSED set because the
 # icon and the grouping branch on it. Independent of `kind`. The order here
 # is the order of the sub-groups.
-HOST_ROLE_ROUTER = "router"  # may own a network's gateway (#590)
 HOST_ROLES = (
-    "server", HOST_ROLE_ROUTER, "storage", "power", "workstation", "printer",
+    "server", "storage", "power", "workstation", "printer",
     "media", "surveillance", "smart_home", "mobile", "other",
 )
 ALLOWED_HOST_ROLES = set(HOST_ROLES)
@@ -2355,11 +2354,6 @@ class HostUpdate(RefusesNull, SQLModel):
     # leave untouched, send null to clear.
     external_source: Optional[str] = Field(default=None, max_length=32)
     external_id: Optional[str] = Field(default=None, max_length=128)
-    remove_uplinks: Optional[bool] = Field(
-        default=None,
-        description="`true` removes the Internet lines on the host's interfaces in the same save, so a router that "
-        "has one can change role; without it that is a 409 `host_has_uplinks`.",
-    )
 
 
 # =====================================================================
@@ -2974,7 +2968,9 @@ class PanelBlock(BaseModel):
 
 
 class PanelLayout(BaseModel):
-    blocks: List[PanelBlock] = Field(min_length=1, max_length=PANEL_BLOCKS_MAX)
+    # Empty only on an access point, which has no port but its own uplink
+    # (#642): `refuse_empty_panel`.
+    blocks: List[PanelBlock] = Field(max_length=PANEL_BLOCKS_MAX)
 
     @model_validator(mode="after")
     def _no_overlap(self):
@@ -2983,6 +2979,14 @@ class PanelLayout(BaseModel):
             if first <= prev_last:
                 raise invalid("panel_blocks_overlap")
         return self
+
+
+def refuse_empty_panel(kind: str, layout: Optional["PanelLayout"]) -> None:
+    """A layout with no block says "no ports": true of an access point (its
+    intrinsic uplink is in none), never of a router or a switch. Raises
+    ValueError, like `validate_unmanaged`."""
+    if layout is not None and not layout.blocks and kind != "ap":
+        raise invalid("panel_layout_empty")
 
 
 # What a media runs at is a cross-field rule (`port_combination_invalid`, a
@@ -3069,6 +3073,14 @@ class NetworkApplianceBase(SQLModel):
     wireless_uplink_id: Optional[UUID] = Field(
         default=None, foreign_key="network_appliance.id", index=True, ondelete="SET NULL"
     )
+    # A router or a switch that runs as a VM (#584): no front panel, cable,
+    # bond or PoE. The nodes it may run on are `ApplianceParent` rows, with
+    # the rules of a VM's placement (`routers/_appliance_placement.py`).
+    virtual: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+    # The node it runs on now; NULL with a non-empty set = not known.
+    parent_host_id: Optional[UUID] = Field(
+        default=None, foreign_key="host.id", index=True, ondelete="SET NULL"
+    )
     # Generic external-ownership tag. Lets an external integration (e.g.
     # "omada") mirror this resource idempotently: it claims the rows it
     # created via (external_source, external_id) and never touches
@@ -3102,6 +3114,20 @@ class NetworkApplianceBase(SQLModel):
         if self.wireless_uplink_id is not None and self.kind != "ap":
             raise invalid("wireless_uplink_ap_only")
         return self
+
+    @model_validator(mode="after")
+    def _validate_virtual(self):
+        validate_virtual(self.kind, self.virtual, self.parent_host_id is not None)
+        return self
+
+
+def validate_virtual(kind: str, virtual: bool, placed: bool) -> None:
+    """An access point is a radio, never a VM; and only a virtual appliance
+    runs on nodes (#584). Raises ValueError, like `validate_unmanaged`."""
+    if virtual and kind == "ap":
+        raise invalid("appliance_virtual_ap")
+    if placed and not virtual:
+        raise invalid("appliance_not_virtual")
 
 
 def validate_unmanaged(
@@ -3192,6 +3218,9 @@ class AppliancePortBase(SQLModel):
     # without it.
     poe_standard: Optional[PoeStandard] = Field(default=None, max_length=8)
     role: PortRole = Field(default=PORT_ROLE_DEFAULT, max_length=10)
+    # A virtual appliance's port is one of its virtual NICs (#584); a front
+    # panel's port has none here.
+    mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
 
 
 class AppliancePort(AppliancePortBase, table=True):
@@ -3234,6 +3263,14 @@ class AppliancePort(AppliancePortBase, table=True):
 
 
 class AppliancePortCreate(AppliancePortBase):
+    number: Optional[PortNumber] = Field(
+        default=None,
+        description="The port's place (see the read model). Required, except on a virtual appliance: there it "
+        "defaults to the next free one.",
+    )
+    # A virtual appliance's: interfaces of its nodes, as for a VM's interface.
+    bridge_interface_ids: IdList = []
+
     # Here and not on the base: AppliancePortRead shares it, and a row stored
     # before #295 (or imported) with an impossible combination must still read.
     @model_validator(mode="after")
@@ -3246,6 +3283,14 @@ class AppliancePortCreate(AppliancePortBase):
         return self
 
 
+class PortBridge(BaseModel):
+    """A bridge of a node a virtual appliance's port is attached to."""
+    interface_id: UUID
+    label: str
+    host_id: UUID
+    hostname: str
+
+
 class AppliancePortRead(AppliancePortBase):
     id: UUID
     appliance_id: UUID
@@ -3253,6 +3298,7 @@ class AppliancePortRead(AppliancePortBase):
     tenant_id: Optional[UUID] = None
     created_by_token_id: Optional[UUID] = None
     bond_id: Optional[UUID] = None
+    bridges: List[PortBridge] = []
     created_at: datetime
     updated_at: datetime
 
@@ -3271,6 +3317,10 @@ class AppliancePortUpdate(RefusesNull, SQLModel):
     poe: Optional[bool] = None
     poe_standard: Optional[PoeStandard] = Field(default=None, max_length=8)
     role: Optional[PortRole] = Field(default=None, max_length=10)
+    # A virtual appliance's port only.
+    mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
+    # Replaces the set; omitted or null keeps it.
+    bridge_interface_ids: Optional[IdList] = None
     remove_uplink: Optional[bool] = Field(
         default=None,
         description="`true` removes the port's Internet line in the same save, so a port that has one can stop "
@@ -3415,6 +3465,25 @@ class ApplianceAddress(SQLModel, table=True):
     # The port it is on, when recorded; a port removed leaves the address.
     port_id: Optional[UUID] = Field(
         default=None, foreign_key="appliance_port.id", index=True, ondelete="SET NULL"
+    )
+
+
+class ApplianceParent(SQLModel, table=True):
+    """A node a virtual appliance may run on (#584): what `HostParent` is for
+    a VM, the current node (`parent_host_id`) included. No owner columns: it
+    is its appliance's, scope included."""
+    __tablename__ = "appliance_parent"
+    appliance_id: UUID = Field(foreign_key="network_appliance.id", primary_key=True, ondelete="CASCADE")
+    host_id: UUID = Field(foreign_key="host.id", primary_key=True, index=True, ondelete="CASCADE")
+
+
+class AppliancePortBridge(SQLModel, table=True):
+    """A virtual appliance's port on a bridge of one of its nodes (#584): what
+    `InterfaceBridge` is for a VM's interface. It is its port's."""
+    __tablename__ = "appliance_port_bridge"
+    port_id: UUID = Field(foreign_key="appliance_port.id", primary_key=True, ondelete="CASCADE")
+    bridge_interface_id: UUID = Field(
+        foreign_key="interface.id", primary_key=True, index=True, ondelete="CASCADE"
     )
 
 
@@ -3672,6 +3741,14 @@ class NetworkApplianceCreate(NetworkApplianceBase):
     port_count: Optional[Annotated[int, PydanticField(ge=1, le=1024), NOT_BOOL]] = None
     port_defaults: Optional[AppliancePortDefaults] = None
     panel_layout: Optional[PanelLayout] = None
+    # The nodes a virtual one may run on; `parent_host_id` is one of them.
+    parent_host_ids: IdList = []
+
+    @model_validator(mode="after")
+    def _validate_placement(self):
+        validate_virtual(self.kind, self.virtual, bool(self.parent_host_ids))
+        refuse_empty_panel(self.kind, self.panel_layout)
+        return self
 
 
 class ApplianceRead(NetworkApplianceBase):
@@ -3685,6 +3762,7 @@ class ApplianceRead(NetworkApplianceBase):
     panel_layout: Optional[PanelLayout] = None
     # Populated by the router (not ORM relationships).
     wifi_ids: List[UUID] = []
+    parent_host_ids: List[UUID] = []
     # Besides the management one, by address.
     addresses: List[ApplianceAddressRead] = []
     ports: List[AppliancePortRead] = []
@@ -3692,7 +3770,7 @@ class ApplianceRead(NetworkApplianceBase):
 
 
 class ApplianceUpdate(RefusesNull, SQLModel):
-    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "site_id", "managed"})
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "site_id", "managed", "virtual"})
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     model: Optional[str] = Field(default=None, max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
@@ -3708,6 +3786,14 @@ class ApplianceUpdate(RefusesNull, SQLModel):
     poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
     # Access points only (#580): omit to leave as is, null = no wireless uplink.
     wireless_uplink_id: Optional[UUID] = None
+    # A switch to virtual needs no cable and no bond on its ports (409), and
+    # clears what only a front panel has; back to physical, the placement and
+    # the bridges go (#584).
+    virtual: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
+    # Omit to leave as is, null = the current node is not known.
+    parent_host_id: Optional[UUID] = None
+    # None = leave untouched, [] = clear.
+    parent_host_ids: Optional[IdList] = None
     # Replace semantics (like HostUpdate.label_ids): None = leave untouched,
     # [] = clear all, [...] = set exactly these.
     wifi_ids: Optional[IdList] = None
@@ -4236,6 +4322,15 @@ class UplinkWrite(UplinkBase):
         return _validate_public_address(v)
 
 
+class PortUplinkWrite(UplinkWrite):
+    """The same on an appliance's port."""
+    make_wan: bool = PydanticField(
+        default=False,
+        description="`true` makes the port WAN in the same save, with the rules of a port update; without it a port "
+        "that isn't is a 422 `uplink_needs_wan`.",
+    )
+
+
 class UplinkRead(UplinkBase):
     """Exactly one of `port_id` and `interface_id` is set."""
 
@@ -4252,8 +4347,8 @@ class UplinkRead(UplinkBase):
 
 # =====================================================================
 # PUBLIC ADDRESSES (#610) — an IP or a subnet a provider gives a site: it
-# comes in on one of the site's lines, or just at the site, and one interface
-# or VIP may have it. Written once per site: nothing here is unique in the
+# comes in on one of the site's lines, or just at the site, and one interface,
+# VIP or appliance port may have it. Written once per site: nothing here is unique in the
 # database, because a line's site is derived (`routers/_public_addresses.py`
 # checks it under the site's lock).
 # =====================================================================
@@ -4267,7 +4362,11 @@ class PublicAddress(SQLModel, table=True):
     __tablename__ = "public_address"
     __table_args__ = (
         CheckConstraint("(site_id IS NULL) <> (uplink_id IS NULL)", name="ck_public_address_site_or_uplink"),
-        CheckConstraint("interface_id IS NULL OR vip_id IS NULL", name="ck_public_address_one_holder"),
+        CheckConstraint(
+            "(interface_id IS NULL AND vip_id IS NULL) OR (interface_id IS NULL AND port_id IS NULL) "
+            "OR (vip_id IS NULL AND port_id IS NULL)",
+            name="ck_public_address_one_holder",
+        ),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     address: str = Field(max_length=SUBNET_MAX)
@@ -4280,6 +4379,9 @@ class PublicAddress(SQLModel, table=True):
         default=None, foreign_key="interface.id", index=True, ondelete="SET NULL"
     )
     vip_id: Optional[UUID] = Field(default=None, foreign_key="vip.id", index=True, ondelete="SET NULL")
+    port_id: Optional[UUID] = Field(
+        default=None, foreign_key="appliance_port.id", index=True, ondelete="SET NULL"
+    )
     user_id: Optional[UUID] = Field(default=None, foreign_key="user.id", index=True, ondelete="CASCADE")
     tenant_id: Optional[UUID] = Field(default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE")
     created_by_token_id: Optional[UUID] = Field(
@@ -4289,13 +4391,13 @@ class PublicAddress(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
-def validate_public_address_links(site_id, uplink_id, interface_id, vip_id) -> None:
+def validate_public_address_links(site_id, uplink_id, interface_id, vip_id, port_id) -> None:
     """A record comes in at one place and is on one machine at most, ONE
     copy: the create model, the update route on the row it would store, and
     the importer's references."""
     if (site_id is None) == (uplink_id is None):
         raise invalid("public_address_place_required")
-    if interface_id is not None and vip_id is not None:
+    if sum(holder is not None for holder in (interface_id, vip_id, port_id)) > 1:
         raise invalid("public_address_one_holder")
 
 
@@ -4304,10 +4406,11 @@ class PublicAddressCreate(PublicAddressBase):
     uplink_id: Optional[UUID] = None
     interface_id: Optional[UUID] = None
     vip_id: Optional[UUID] = None
+    port_id: Optional[UUID] = None
 
     @model_validator(mode="after")
     def _links(self):
-        validate_public_address_links(self.site_id, self.uplink_id, self.interface_id, self.vip_id)
+        validate_public_address_links(self.site_id, self.uplink_id, self.interface_id, self.vip_id, self.port_id)
         return self
 
 
@@ -4321,6 +4424,7 @@ class PublicAddressUpdate(RefusesNull, SQLModel):
     # Null = nobody; a holder set here is a move.
     interface_id: Optional[UUID] = None
     vip_id: Optional[UUID] = None
+    port_id: Optional[UUID] = None
 
 
 class PublicAddressRead(SQLModel):
@@ -4331,6 +4435,7 @@ class PublicAddressRead(SQLModel):
     uplink_id: Optional[UUID] = None
     interface_id: Optional[UUID] = None
     vip_id: Optional[UUID] = None
+    port_id: Optional[UUID] = None
     # The site it comes in at: `site_id`, or its line's.
     derived_site_id: Optional[UUID] = None
     user_id: Optional[UUID] = None

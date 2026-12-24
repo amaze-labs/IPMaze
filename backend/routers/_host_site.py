@@ -5,8 +5,13 @@ its network's site when the network is known and is not an overlay's own
 range network (an overlay network lives at one arbitrary Site for schema
 reasons; letting it vote makes every overlay member ambiguous). An interface
 with no network votes with the site its public addresses come in at (#610: a
-rented server that has nothing else). Exactly one distinct site wins; zero or
-several means "no site".
+rented server that has nothing else). Exactly one distinct site wins, several
+mean "no site".
+
+A host with NO vote at all is where the others put it (`settle_host_sites`):
+the nodes it may run on, else its cluster's other members. Never one whose own
+votes disagree, and only on what those say by themselves, so nobody's guess
+rests on another's.
 """
 
 from collections import defaultdict
@@ -15,14 +20,26 @@ from uuid import UUID
 
 from sqlmodel import Session, select
 
-from models import AppliancePort, Interface, Network, NetworkAppliance, Overlay, PublicAddress, Uplink
+from models import (
+    AppliancePort,
+    Host,
+    HostParent,
+    Interface,
+    Network,
+    NetworkAppliance,
+    Overlay,
+    PublicAddress,
+    Uplink,
+)
 
 
 def derive_host_sites(
     interfaces: Iterable, networks_by_id: Mapping, overlay_network_ids: set,
     address_sites: Optional[Mapping[UUID, set[UUID]]] = None,
 ) -> dict[UUID, UUID | None]:
-    """`address_sites` is `public_address_sites` of the same interfaces."""
+    """What the hosts' own votes say: a host is absent with no vote, None when
+    they disagree. `settle_host_sites` completes it. `address_sites` is
+    `public_address_sites` of the same interfaces."""
     address_sites = address_sites or {}
     votes: dict[UUID, set] = defaultdict(set)
     for iface in interfaces:
@@ -41,7 +58,7 @@ def derive_host_sites(
 def router_line_site(
     interface: Interface, networks_by_id: Mapping, overlay_network_ids: set, host_sites: Mapping,
 ) -> Optional[UUID]:
-    """Where an Internet line on a router host's interface is, and with it
+    """Where an Internet line on a host's interface is, and with it
     its public addresses: the site of the interface's network, else (none, or
     a mesh range) the host's own."""
     net = networks_by_id.get(interface.network_id)
@@ -51,8 +68,9 @@ def router_line_site(
 
 def public_address_sites(session: Session, interfaces: Iterable[Interface]) -> dict[UUID, set[UUID]]:
     """The sites the public addresses of the interfaces with no network come
-    in at. A line of a router host counts for the site that NETWORKS alone
-    give it: the host's own public addresses would make a circle."""
+    in at. A line of a host counts for the site that NETWORKS alone give it:
+    the host's own public addresses, or where other hosts are, would make a
+    circle."""
     ids = [i.id for i in interfaces if i.network_id is None]
     if not ids:
         return {}
@@ -96,13 +114,9 @@ def _networks_of(session: Session, interfaces: Iterable[Interface]) -> tuple[dic
     return {n.id: n for n in networks}, site_excluded_network_ids(networks, overlays)
 
 
-def load_host_sites(
-    session: Session, host_ids: Iterable[UUID], *, networks_only: bool = False
+def _direct_sites(
+    session: Session, host_ids: set[UUID], *, networks_only: bool = False
 ) -> dict[UUID, Optional[UUID]]:
-    """The derived Site of these hosts (absent or None = no single site).
-    The caller has already scope-checked them; what they touch is in the same
-    scope."""
-    host_ids = set(host_ids)
     if not host_ids:
         return {}
     interfaces = session.exec(select(Interface).where(Interface.host_id.in_(host_ids))).all()
@@ -110,6 +124,52 @@ def load_host_sites(
         interfaces, *_networks_of(session, interfaces),
         None if networks_only else public_address_sites(session, interfaces),
     )
+
+
+def settle_host_sites(
+    session: Session, direct: Mapping[UUID, Optional[UUID]], host_ids: Iterable[UUID]
+) -> dict[UUID, Optional[UUID]]:
+    """`direct` (`derive_host_sites`) plus the hosts nothing votes for: the one
+    site of the nodes each may run on, else, when those say nothing, the one
+    site of its cluster's other members."""
+    silent = {hid for hid in host_ids if hid not in direct}
+    if not silent:
+        return dict(direct)
+    clusters = dict(session.exec(
+        select(Host.id, Host.cluster_id).where(Host.id.in_(silent), Host.cluster_id.is_not(None))
+    ).all())
+    nodes: dict[UUID, set[UUID]] = defaultdict(set)
+    for vm_id, node_id in session.exec(
+        select(HostParent.vm_host_id, HostParent.parent_host_id).where(HostParent.vm_host_id.in_(silent))
+    ).all():
+        nodes[vm_id].add(node_id)
+    members: dict[UUID, set[UUID]] = defaultdict(set)
+    if clusters:
+        for host_id, cluster_id in session.exec(
+            select(Host.id, Host.cluster_id).where(Host.cluster_id.in_(set(clusters.values())))
+        ).all():
+            members[cluster_id].add(host_id)
+    evidence = _direct_sites(session, set().union(*nodes.values(), *members.values()))
+    out = dict(direct)
+    for host_id in silent:
+        for others in (nodes[host_id], members[clusters.get(host_id)] - {host_id}):
+            said = {evidence[other] for other in others if other in evidence}
+            if said:
+                if len(said) == 1:
+                    out[host_id] = next(iter(said))
+                break
+    return out
+
+
+def load_host_sites(
+    session: Session, host_ids: Iterable[UUID], *, networks_only: bool = False
+) -> dict[UUID, Optional[UUID]]:
+    """The derived Site of these hosts (absent or None = no single site).
+    The caller has already scope-checked them; what they touch is in the same
+    scope."""
+    host_ids = set(host_ids)
+    direct = _direct_sites(session, host_ids, networks_only=networks_only)
+    return direct if networks_only else settle_host_sites(session, direct, host_ids)
 
 
 def load_router_line_sites(

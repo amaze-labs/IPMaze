@@ -43,6 +43,7 @@ from models import (
 from routers._host_site import load_host_sites, load_router_line_sites
 from routers._iface_label import interface_label
 from routers._port_name import load_unnumbered_indexes, port_name
+from routers._router_pair import fronts
 
 # The lines of a site, the main one first.
 UPLINK_ROLE_ORDER = {"primary": 0, "balanced": 1, "failover": 2}
@@ -110,7 +111,7 @@ class Subnets(Generic[T]):
 @dataclass(frozen=True)
 class Line:
     """An Internet line with its router: an appliance's WAN port, or an
-    interface of a router host."""
+    interface of a host connected directly."""
     uplink: Uplink
     site_id: Optional[UUID]
     appliance: Optional[NetworkAppliance] = None
@@ -120,9 +121,14 @@ class Line:
 
     @property
     def sort_key(self) -> tuple:
+        """An appliance's lines are the site's; a host's own one (#597) comes
+        after them, whatever its role."""
         router = self.appliance.name if self.appliance else self.host.hostname
         place = self.port.number if self.port else self.interface.name or ""
-        return (UPLINK_ROLE_ORDER.get(self.uplink.role, 9), router, str(place).rjust(6, "0"), str(self.uplink.id))
+        return (
+            self.appliance is None, UPLINK_ROLE_ORDER.get(self.uplink.role, 9), router,
+            str(place).rjust(6, "0"), str(self.uplink.id),
+        )
 
 
 @dataclass(frozen=True)
@@ -133,12 +139,18 @@ class Recorded:
 
     @property
     def held(self) -> bool:
-        return self.row.interface_id is not None or self.row.vip_id is not None
+        return self.holder_id is not None
+
+    @property
+    def holder_id(self) -> Optional[UUID]:
+        """The interface, the VIP or the appliance's port that has it."""
+        return self.row.interface_id or self.row.vip_id or self.row.port_id
 
     @property
     def sort_key(self) -> tuple:
-        """The one order (spec §4): the lines by role, what their router has
-        before what machines have; then what is on no line, assigned first."""
+        """The one order (spec §4): the lines, an appliance's first, then by
+        role, what their router has before what machines have; then what is on
+        no line, assigned first."""
         if self.line is not None:
             return (0, self.line.sort_key, self.held, address_sort_key(self.row.address), str(self.row.id))
         return (1, (), not self.held, address_sort_key(self.row.address), str(self.row.id))
@@ -210,12 +222,13 @@ def addresses_by(session: Session, column: Any, ids: Iterable[UUID]) -> dict[UUI
     ids = list(ids)
     out: dict[UUID, list[tuple]] = defaultdict(list)
     if ids:
-        for key, address, interface_id, vip_id in session.exec(
-            select(column, PublicAddress.address, PublicAddress.interface_id, PublicAddress.vip_id)
-            .where(column.in_(ids))
+        for key, address, *holder in session.exec(
+            select(
+                column, PublicAddress.address, PublicAddress.interface_id, PublicAddress.vip_id, PublicAddress.port_id
+            ).where(column.in_(ids))
         ).all():
             # On a line, what its router has comes first: it is the line's address.
-            held = column.key == "uplink_id" and (interface_id is not None or vip_id is not None)
+            held = column.key == "uplink_id" and any(h is not None for h in holder)
             out[key].append((held, address_sort_key(address), address))
     return {key: list(dict.fromkeys(a for _, _, a in sorted(rows))) for key, rows in out.items()}
 
@@ -238,6 +251,8 @@ def owner_kind(r: Recorded) -> str:
         return "host"
     if r.row.vip_id is not None:
         return "vip"
+    if r.row.port_id is not None:
+        return "appliance"
     if r.line is not None:
         return "appliance" if r.line.appliance is not None else "host"
     return "reservation"
@@ -287,29 +302,34 @@ class Taker:
     appliance_id: Optional[UUID] = None
 
 
-def _owns(r: Recorded, who: Taker) -> bool:
+def _owns(session: Session, r: Recorded, who: Taker) -> bool:
     """Whether `who` is the owner of the recorded address: whoever it is set
     on, else its line's router with the VIP of its pair."""
     if r.row.interface_id is not None:
         return who.interface_id == r.row.interface_id
     if r.row.vip_id is not None:
         return who.vip_id == r.row.vip_id
+    if r.row.port_id is not None:
+        return who.appliance_id is not None and who.appliance_id == session.get(AppliancePort, r.row.port_id).appliance_id
     if r.line is None:
         return False
     if r.line.appliance is not None:
-        return who.appliance_id == r.line.appliance.id
+        return who.appliance_id == r.line.appliance.id or (
+            who.vip_network_id is not None
+            and fronts(session, who.vip_network_id, who.vip_cluster_id, r.line.appliance)
+        )
     if who.host_id is not None:
         return who.host_id == r.line.host.id
-    if who.vip_network_id is not None:
-        return who.vip_network_id == r.line.interface.network_id or (
-            who.vip_cluster_id is not None and who.vip_cluster_id == r.line.host.cluster_id
-        )
-    return False
+    return who.vip_network_id is not None and who.vip_network_id == r.line.interface.network_id
 
 
 def _interface_name(session: Session, interface: Interface) -> str:
     network = session.get(Network, interface.network_id) if interface.network_id else None
     return interface_label(interface, network)
+
+
+def _port_name(session: Session, appliance: NetworkAppliance, port: AppliancePort) -> str:
+    return port_name(port, appliance.kind, load_unnumbered_indexes(session, [appliance.id]).get(port.id))
 
 
 def _line_name(session: Session, line: Line) -> str:
@@ -318,9 +338,7 @@ def _line_name(session: Session, line: Line) -> str:
         return line.uplink.carrier
     if line.host is not None:
         return f"{line.host.hostname} {_interface_name(session, line.interface)}"
-    port = line.port
-    index = load_unnumbered_indexes(session, [port.appliance_id]).get(port.id)
-    return f"{line.appliance.name} {port_name(port, line.appliance.kind, index)}"
+    return f"{line.appliance.name} {_port_name(session, line.appliance, line.port)}"
 
 
 def _on_other_line(session: Session, r: Recorded) -> ApiError:
@@ -330,6 +348,13 @@ def _on_other_line(session: Session, r: Recorded) -> ApiError:
 def _on_other_machine(session: Session, r: Recorded) -> ApiError:
     if r.row.vip_id is not None:
         return api_error("public_address_on_vip", address=r.row.address, vip=session.get(Vip, r.row.vip_id).hostname)
+    if r.row.port_id is not None:
+        port = session.get(AppliancePort, r.row.port_id)
+        appliance = session.get(NetworkAppliance, port.appliance_id)
+        return api_error(
+            "public_address_on_port", address=r.row.address,
+            appliance=appliance.name, port=_port_name(session, appliance, port),
+        )
     interface = session.get(Interface, r.row.interface_id)
     return api_error(
         "public_address_on_interface", address=r.row.address,
@@ -347,7 +372,7 @@ def public_address_conflict(
     if network is None:
         return None
     r = used_public_ips(load_recorded(session, network, PublicAddress.address == ip), network).get(ip)
-    if r is None or _owns(r, who):
+    if r is None or _owns(session, r, who):
         return None
     machine = who.host_id is not None or who.vip_network_id is not None
     if machine and not r.held and (r.line is None or ip in claims):
@@ -365,18 +390,18 @@ def _own_ip_owner(session: Session, r: Recorded, networks: Subnets[Network]) -> 
     for network in sorted(networks.around(address_sort_key(ip)), key=lambda n: n.id):
         lock_row(session, Network, network.id)
         for i in session.exec(select(Interface).where(Interface.network_id == network.id, Interface.ip == ip)).all():
-            if not _owns(r, Taker(interface_id=i.id, host_id=i.host_id)):
+            if not _owns(session, r, Taker(interface_id=i.id, host_id=i.host_id)):
                 return api_error("ip_used_by_interface", ip=ip)
         for v in session.exec(select(Vip).where(Vip.network_id == network.id, Vip.ip == ip)).all():
-            if not _owns(r, Taker(vip_id=v.id, vip_network_id=v.network_id, vip_cluster_id=v.cluster_id)):
+            if not _owns(session, r, Taker(vip_id=v.id, vip_network_id=v.network_id, vip_cluster_id=v.cluster_id)):
                 return api_error("ip_used_by_vip", ip=ip)
         for a in session.exec(select(NetworkAppliance).where(
             NetworkAppliance.management_network_id == network.id, NetworkAppliance.management_ip == ip,
         )).all():
-            if not _owns(r, Taker(appliance_id=a.id)):
+            if not _owns(session, r, Taker(appliance_id=a.id)):
                 return api_error("ip_used_by_appliance", ip=ip)
         further = session.get(ApplianceAddress, (network.id, ip))
-        if further is not None and not _owns(r, Taker(appliance_id=further.appliance_id)):
+        if further is not None and not _owns(session, r, Taker(appliance_id=further.appliance_id)):
             return api_error("ip_used_by_appliance", ip=ip)
         if session.exec(
             select(OverlayMember.id).join(Overlay, Overlay.id == OverlayMember.overlay_id).where(
@@ -624,7 +649,7 @@ def write_line(
 ) -> UplinkRead:
     """The PUT of an Internet line, whole, on a port or on an interface
     (`place`): the row, then its addresses. `hold_line` comes first."""
-    values = payload.model_dump(exclude={"public_address", "public_addresses"})
+    values = payload.model_dump(exclude={"public_address", "public_addresses", "make_wan"})
     if uplink is None:
         uplink = Uplink(**values, **place, tenant_id=ctx.tenant_id, **owned)
     else:
@@ -652,6 +677,61 @@ def hold_line(
         values = split_public_address(payload.public_address) if payload.public_address else None
     if values is not None:
         hold_places(session, [site_id], values, [uplink.id] if uplink and site_id is None else [], [network_id])
+
+
+def hold_kept_addresses(session: Session, uplink: Optional[Uplink], network_id: Optional[UUID] = None) -> None:
+    """Hold what `keep_line_addresses` writes: the line's site, the networks
+    its addresses are in and the line."""
+    if uplink is not None:
+        values = addresses_by(session, PublicAddress.uplink_id, [uplink.id]).get(uplink.id, [])
+        hold_places(session, [line_of(session, uplink).site_id], values, [uplink.id], [network_id])
+
+
+def keep_line_addresses(session: Session, ctx: Any, uplink: Uplink) -> None:
+    """The line is about to be removed and what came in on it stays at its
+    site, on no line and on nobody — except whose own IP it is: that is one
+    fact, it stays its own."""
+    line = line_of(session, uplink)
+    recorded = load_recorded(session, ctx, PublicAddress.uplink_id == uplink.id)
+    if recorded and line.site_id is None:
+        raise api_error("public_address_no_site")
+    networks = _site_networks(session, line.site_id)
+    for r in recorded:
+        own = _own_ip_holder(session, r, networks)
+        r.row.site_id, r.row.uplink_id = line.site_id, None
+        r.row.interface_id = r.row.vip_id = r.row.port_id = None
+        if own is not None:
+            setattr(r.row, *own)
+        session.add(r.row)
+    session.flush()
+
+
+def _own_ip_holder(session: Session, r: Recorded, networks: Subnets[Network]) -> Optional[tuple[str, UUID]]:
+    """Who has the address of a line as its own IP in a network of the site,
+    as the column and the id that say so."""
+    ip = r.row.address
+    if "/" in ip:
+        return None
+    for network in sorted(networks.around(address_sort_key(ip)), key=lambda n: n.id):
+        interface = session.exec(
+            select(Interface).where(Interface.network_id == network.id, Interface.ip == ip)
+        ).first()
+        if interface is not None:
+            return ("interface_id", interface.id) if interface.bond_id is None else None
+        vip_id = session.exec(select(Vip.id).where(Vip.network_id == network.id, Vip.ip == ip)).first()
+        if vip_id is not None:
+            return "vip_id", vip_id
+        further = session.get(ApplianceAddress, (network.id, ip))
+        if further is not None and further.port_id is not None:
+            return "port_id", further.port_id
+        if r.row.port_id is not None:
+            return "port_id", r.row.port_id
+        # The router's own, with no port recorded on it: the line's port.
+        if r.line.port is not None and (further is not None or session.exec(select(NetworkAppliance.id).where(
+            NetworkAppliance.management_network_id == network.id, NetworkAppliance.management_ip == ip,
+        )).first() is not None):
+            return "port_id", r.line.port.id
+    return None
 
 
 def refuse_recorded_twice(session: Session, ctx: Any, r: Recorded) -> None:

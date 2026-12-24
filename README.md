@@ -14,7 +14,8 @@ site-to-site VPNs — in one place, with a web UI and a REST API.
 - **Hosts and VMs** — physical hosts, virtual machines and the nodes they run
   on (HA placement included), interfaces, bonds, bridges, labels and roles.
 - **Switches, routers and access points** — a front panel drawn like the real
-  one, what is plugged into each port, LAGs, PoE, the uplinks between them.
+  one, what is plugged into each port, LAGs, PoE, the uplinks between them; a
+  firewall that runs as a VM is one too, on the node it runs on.
 - **Internet lines and public addresses** — the lines of each site, the public
   IPs and subnets that come in on them, and which machine has which.
 - **Drawings of the network** — cabling per site, a logical L3 view (routers,

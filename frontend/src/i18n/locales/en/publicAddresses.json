@@ -37,18 +37,20 @@
     "edit": "Edit {{address}}",
     "delete": "Delete {{address}}",
     "network_one": "network · {{count}} in use",
-    "network_other": "network · {{count}} in use"
+    "network_other": "network · {{count}} in use",
+    "router": "used by the router"
   },
   "line": {
-    "none": "No address",
-    "add": "add",
-    "noLine": "No line"
+    "none": "No public address",
+    "add": "Add address",
+    "noLine": "Directly at the site, no line"
   },
   "empty": "Not recorded",
   "detected": {
     "age": "detected {{ago}}, not recorded",
     "plain": "detected, not recorded",
-    "record": "Record"
+    "record": "Record",
+    "addTo": "Add to {{line}}"
   },
   "delete": {
     "title": "Delete this address?",
@@ -63,16 +65,34 @@
     "recordTitle": "Record public address",
     "addTitle": "Add public address",
     "address": "Address (IP or subnet)",
-    "line": "Comes with",
-    "noLine": "No line",
-    "holder": "Assigned to",
+    "line": "Comes in on",
+    "noLine": "Directly at the site, no line",
+    "holder": "Used by",
     "nobody": "Nobody in particular",
     "note": "Note (optional)",
     "notePlaceholder": "for example: outgoing mail",
-    "fromAgent": "The agent went out through this provider.",
     "fromAddress": "Picked from the address: it's inside the line's subnet.",
     "otherSite": "The machine is at {{there}}, the address stays with {{here}}.",
     "routers": "Without a machine it belongs to the line's router, {{name}}.",
-    "stays": "Stays with the site, not assigned."
+    "stays": "Stays with the site, not assigned.",
+    "lineRouter": "The line's router, {{name}}",
+    "showAll": "Show the site's other devices too"
+  },
+  "internet": {
+    "title": "Internet",
+    "noLine": "No line recorded",
+    "question": "The agent sees <ip>{{ip}}</ip>: which port of the router does it come in on?",
+    "recordOnly": "Record the address only"
+  },
+  "setUp": {
+    "title": "Set up the line",
+    "router": "Router",
+    "pickRouter": "Choose a router",
+    "port": "Port",
+    "pickPort": "Choose a port",
+    "becomesWan": "becomes WAN",
+    "noPort": "This router has no free port: add one on its page.",
+    "noRouter": "No router is recorded at this site.",
+    "appliances": "Go to Appliances"
   }
 }

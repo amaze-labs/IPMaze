@@ -38,18 +38,20 @@
     "delete": "Excluir {{address}}",
     "network_one": "rede · {{count}} em uso",
     "network_other": "rede · {{count}} em uso",
-    "network_many": "rede · {{count}} em uso"
+    "network_many": "rede · {{count}} em uso",
+    "router": "usado pelo roteador"
   },
   "line": {
-    "none": "Nenhum endereço",
-    "add": "adicionar",
-    "noLine": "Sem linha"
+    "none": "Nenhum endereço público",
+    "add": "Adicionar endereço",
+    "noLine": "Direto no site, sem link"
   },
   "empty": "Não registrado",
   "detected": {
     "age": "detectado {{ago}}, não registrado",
     "plain": "detectado, não registrado",
-    "record": "Registrar"
+    "record": "Registrar",
+    "addTo": "Adicionar a {{line}}"
   },
   "delete": {
     "title": "Excluir este endereço?",
@@ -65,15 +67,33 @@
     "addTitle": "Adicionar endereço público",
     "address": "Endereço (IP ou sub-rede)",
     "line": "Chega por",
-    "noLine": "Nenhuma linha",
-    "holder": "Atribuído a",
+    "noLine": "Direto no site, sem link",
+    "holder": "Usado por",
     "nobody": "Ninguém em particular",
     "note": "Nota (opcional)",
     "notePlaceholder": "por exemplo: e-mail de saída",
-    "fromAgent": "O agente saiu por esta operadora.",
     "fromAddress": "Escolhida pelo endereço: ele está na sub-rede dela.",
     "otherSite": "A máquina fica em {{there}}, o endereço continua sendo de {{here}}.",
     "routers": "Sem uma máquina, ele é do roteador da linha, {{name}}.",
-    "stays": "Fica no site, não atribuído."
+    "stays": "Fica no site, não atribuído.",
+    "lineRouter": "O roteador do link, {{name}}",
+    "showAll": "Mostrar também os outros dispositivos do site"
+  },
+  "internet": {
+    "title": "Internet",
+    "noLine": "Nenhum link registrado",
+    "question": "O agente vê <ip>{{ip}}</ip>: por qual porta do roteador ele chega?",
+    "recordOnly": "Registrar só o endereço"
+  },
+  "setUp": {
+    "title": "Configurar o link",
+    "router": "Roteador",
+    "pickRouter": "Escolha um roteador",
+    "port": "Porta",
+    "pickPort": "Escolha uma porta",
+    "becomesWan": "passa a ser WAN",
+    "noPort": "Este roteador não tem porta livre: adicione uma na página dele.",
+    "noRouter": "Nenhum roteador está registrado neste site.",
+    "appliances": "Ir para Equipamentos"
   }
 }

@@ -63,10 +63,10 @@ export function computeGaps(
   appliances: ApplianceOverview[],
   wifis: Wifi[],
   wifiOverview: WifiOverview[],
-  /** Cloud sites (#528): their VMs have no node, their servers no cable. */
+  /** Cloud sites (#528): their VMs and virtual appliances have no node, their servers no cable. */
   cloud: ReadonlySet<string> = new Set()
 ): GapCheck[] {
-  const atCloud = (h: HostOverview) => h.site_id !== null && cloud.has(h.site_id);
+  const atCloud = (x: { site_id?: string | null }) => !!x.site_id && cloud.has(x.site_id);
   const reach = new Map(wifiOverview.map((o) => [o.wifi_id, o.sites.length]));
   const hostItems = (pick: (h: HostOverview) => string | null) =>
     hosts
@@ -151,7 +151,7 @@ export function computeGaps(
       kind: "host",
       count: (count) => i18n.t("common:counts.hosts", { count }),
       items: hostItems((h) =>
-        h.kind === "physical" && !atCloud(h) && !h.interfaces.some((i) => i.cabled_to || i.wifi)
+        h.kind === "physical" && !atCloud(h) && !h.interfaces.some((i) => i.cabled_to || i.wifi || i.uplink)
           ? h.interfaces.length === 0
             ? i18n.t("gaps:detail.noInterfaces")
             : i18n.t("gaps:detail.noCableNoWifi")
@@ -177,6 +177,17 @@ export function computeGaps(
         // address in a network it routes (#624) is found by that.
         .filter((a) => !applianceIp(a) && a.managed !== false)
         .map((a) => ({ key: a.id, name: a.name, href: `/appliances/${a.id}`, detail: i18n.t("gaps:detail.noManagementIp") }))
+        .sort(byName),
+    },
+    {
+      id: "appliance-placement",
+      title: i18n.t("gaps:checks.appliancePlacement.title"),
+      why: i18n.t("gaps:checks.appliancePlacement.why"),
+      kind: "appliance",
+      count: (count) => i18n.t("common:counts.appliances", { count }),
+      items: appliances
+        .filter((a) => a.virtual && a.parent_host_ids.length === 0 && !atCloud(a))
+        .map((a) => ({ key: a.id, name: a.name, href: `/appliances/${a.id}`, detail: i18n.t("gaps:detail.noEligibleNode") }))
         .sort(byName),
     },
     {

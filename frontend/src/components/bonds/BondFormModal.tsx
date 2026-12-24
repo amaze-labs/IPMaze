@@ -358,7 +358,6 @@ export function BondFormModal({
                         ip={ip}
                         network={networkItems.find((n) => n.id === networkId)}
                         role="interface"
-                        routerHost={owner?.role === "router"}
                         self={{ interfaceId: bond?.interface_id }}
                       />
                     )}

@@ -38,18 +38,20 @@
     "delete": "Elimina {{address}}",
     "network_one": "rete · {{count}} in uso",
     "network_other": "rete · {{count}} in uso",
-    "network_many": "rete · {{count}} in uso"
+    "network_many": "rete · {{count}} in uso",
+    "router": "usato dal router"
   },
   "line": {
-    "none": "Nessun indirizzo",
-    "add": "aggiungi",
-    "noLine": "Senza linea"
+    "none": "Nessun indirizzo pubblico",
+    "add": "Aggiungi indirizzo",
+    "noLine": "Direttamente al sito, senza linea"
   },
   "empty": "Non registrato",
   "detected": {
     "age": "visto dall'agente {{ago}}, non registrato",
     "plain": "visto dall'agente, non registrato",
-    "record": "Registra"
+    "record": "Registra",
+    "addTo": "Aggiungi a {{line}}"
   },
   "delete": {
     "title": "Eliminare questo indirizzo?",
@@ -64,16 +66,34 @@
     "recordTitle": "Registra indirizzo pubblico",
     "addTitle": "Aggiungi indirizzo pubblico",
     "address": "Indirizzo (IP o subnet)",
-    "line": "Arriva con",
-    "noLine": "Nessuna linea",
-    "holder": "Assegnato a",
+    "line": "Arriva da",
+    "noLine": "Direttamente al sito, senza linea",
+    "holder": "Usato da",
     "nobody": "Nessuno in particolare",
     "note": "Nota (facoltativa)",
     "notePlaceholder": "per esempio: posta in uscita",
-    "fromAgent": "L'agente è uscito con questo operatore.",
     "fromAddress": "L'ha trovata l'indirizzo: sta nella sua subnet.",
     "otherSite": "La macchina sta a {{there}}, l'indirizzo resta di {{here}}.",
     "routers": "Senza una macchina è del router della linea, {{name}}.",
-    "stays": "Resta al sito, non assegnato."
+    "stays": "Resta al sito, non assegnato.",
+    "lineRouter": "Il router della linea, {{name}}",
+    "showAll": "Mostra anche gli altri dispositivi del sito"
+  },
+  "internet": {
+    "title": "Internet",
+    "noLine": "Nessuna linea registrata",
+    "question": "L'agente vede <ip>{{ip}}</ip>: da quale porta del router arriva?",
+    "recordOnly": "Registra solo l'indirizzo"
+  },
+  "setUp": {
+    "title": "Configura la linea",
+    "router": "Router",
+    "pickRouter": "Scegli un router",
+    "port": "Porta",
+    "pickPort": "Scegli una porta",
+    "becomesWan": "diventa WAN",
+    "noPort": "Questo router non ha porte libere: aggiungine una dalla sua pagina.",
+    "noRouter": "Nel sito non è registrato nessun router.",
+    "appliances": "Vai ad Apparati"
   }
 }

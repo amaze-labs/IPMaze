@@ -200,5 +200,9 @@
     "go_many": "{{count}} endereços de {{names}} vão junto.",
     "go_other": "{{count}} endereços de {{names}} vão junto.",
     "goUnknown": "Não foi possível ler os endereços dos equipamentos: se houver algum, também é removido."
+  },
+  "listSearch": {
+    "label": "Pesquisar nesta lista",
+    "placeholder": "Nome, IP, MAC, site…"
   }
 }

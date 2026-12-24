@@ -74,7 +74,7 @@
     "usedByVip": "belegt von VIP {{name}}",
     "usedByAppliance": "belegt von {{name}}",
     "reservation": "reserviert: {{note}} — Speichern verbraucht sie",
-    "gatewayInterface": "das Gateway – nur ein Host mit der Rolle Router kann es übernehmen",
+    "gatewayInterface": "das Gateway – nur ein Gerät oder eine VIP kann es übernehmen",
     "gateway": "das Gateway",
     "inPool": "im DHCP-Pool ({{start}} – {{end}}): der DHCP-Server kann sie vergeben",
     "free": "frei",

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 
 import { Addressing, Interface, InterfaceCreate, Network, hasOwnIp, isOnDhcp } from "@/api/schemas";
 import {
@@ -18,8 +19,8 @@ import { isMeshNetwork, networkDetail, networkSearchText, networkLabel } from "@
 import { extraPublicAddresses, invalidatePublicAddresses } from "@/lib/publicAddresses";
 import { uplinkDraft, uplinkWrite, type UplinkDraft } from "@/lib/uplinks";
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
-import { LinesGoNote } from "@/components/common/LinesGoNote";
 import { PublicAddressesField, recordPublicAddresses, splitPublicAddresses, type PublicAddressesHandle } from "@/components/common/PublicAddressesField";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { UplinkFields } from "@/components/common/UplinkFields";
@@ -33,6 +34,7 @@ import { TextInput, ToggleSwitch, fieldLabel, fieldLabelSuffix } from "@/compone
 import {
   Modal,
   ModalBody,
+  ModalError,
   ModalFooter,
   ModalHeader,
   ModalSection,
@@ -42,9 +44,6 @@ interface InterfaceFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   hostId: string;
-  /** The host's saved role is `router`: the interface may own the gateway
-   *  and be on an Internet line (#597). */
-  routerHost?: boolean;
   iface?: Interface | null;
   networks: Network[];
 }
@@ -66,8 +65,10 @@ const LEASES = ["dhcp", "reserved"] as const;
 
 interface SaveInput {
   values: FormValues;
-  /** The line to set or remove; null = left as it is. */
+  /** The line to record; null = left as it is. */
   uplink: UplinkDraft | null;
+  /** The recorded line goes; its addresses stay at the site. */
+  removeLine: boolean;
   /** The machine's public addresses; absent = left as they are. */
   list?: string[];
   /** Or each recorded on its own, at a site only the form could ask for. */
@@ -120,7 +121,6 @@ export function InterfaceFormModal({
   isOpen,
   onClose,
   hostId,
-  routerHost = false,
   iface,
   networks,
 }: InterfaceFormModalProps) {
@@ -180,11 +180,13 @@ export function InterfaceFormModal({
     },
   });
 
-  // The Internet line (#597), on a router host only; a bond member has none,
-  // the bond's own interface does. The interface row doesn't carry it, the
-  // host overview does: `line` is null until the user touches it, so the
-  // saved one arriving late never lands on top of an edit.
-  const canHaveLine = routerHost && !iface?.bond_id;
+  // Connected directly to the Internet (#597): a line, public addresses, or
+  // both. The interface row doesn't carry the line, the host overview does:
+  // `line` and `direct` are null until the user touches them, so the saved
+  // one arriving late never lands on top of an edit.
+  const [direct, setDirect] = useState<boolean | null>(null);
+  const [askOff, setAskOff] = useState(false);
+  const [directEmpty, setDirectEmpty] = useState(false);
   const [line, setLine] = useState<UplinkDraft | null>(null);
   // It also says the host's site, where a public address is recorded when the
   // interface's network has none.
@@ -212,8 +214,12 @@ export function InterfaceFormModal({
   const knownSite = network?.site_id ?? overview.data?.site_id;
   // Nothing says the site (a machine on no network): the form asks for it.
   const askSite = !knownSite && !!overview.data;
-  const showPublics =
-    !iface?.bond_id && !(network && isMeshNetwork(network)) && !(canHaveLine && lineDraft.recorded);
+  // A bond's member has none (the bond's own interface does), a mesh
+  // interface neither.
+  const canBeDirect = !iface?.bond_id && !(network && isMeshNetwork(network));
+  const recordedPublics = extraPublicAddresses(iface?.ip, iface?.public_addresses ?? []);
+  const wasDirect = !!savedLine || (!iface?.network_id && recordedPublics.length > 0);
+  const isDirect = canBeDirect && (direct ?? wasDirect);
 
   // The last address typed (or saved) on this network, so a static one can
   // become a reservation without typing it again (#607). One the form filled
@@ -246,6 +252,9 @@ export function InterfaceFormModal({
       suggested.current.clear();
       setNetworkFull(false);
       setLine(null);
+      setDirect(null);
+      setAskOff(false);
+      setDirectEmpty(false);
       createdId.current = null;
       setPublics(null);
       setOwnSite("");
@@ -256,15 +265,14 @@ export function InterfaceFormModal({
 
   const mutation = useMutation({
     meta: { conflict: t("ifaceForm.conflict") },
-    mutationFn: async ({ values, uplink, list, record }: SaveInput) => {
+    mutationFn: async ({ values, uplink, removeLine, list, record }: SaveInput) => {
       const payload = { ...buildPayload(values, hostId), ...(list && { public_addresses: list }) };
       const id = iface?.id ?? createdId.current;
+      // Before the interface takes its addresses: the line lets them go.
+      if (removeLine && id) await deleteInterfaceUplink(id, true);
       const saved = id ? await updateInterface(id, payload) : await createInterface(payload);
       if (!isEdit) createdId.current = saved.id;
-      if (uplink) {
-        if (uplink.recorded) await setInterfaceUplink(saved.id, uplinkWrite(uplink));
-        else if (savedLine) await deleteInterfaceUplink(saved.id);
-      }
+      if (uplink) await setInterfaceUplink(saved.id, uplinkWrite(uplink));
       if (record) await recordPublicAddresses(queryClient, record.addresses, record.siteId, { interface_id: saved.id });
       return saved;
     },
@@ -274,18 +282,20 @@ export function InterfaceFormModal({
   });
 
   const save = (values: FormValues) => {
-    let uplink = canHaveLine ? line : null;
-    if (canHaveLine && lineDraft.recorded) {
+    let uplink = isDirect && lineDraft.recorded ? line : null;
+    if (isDirect && lineDraft.recorded) {
       // What is still typed in an address field counts too.
       const addresses = lineRef.current?.commit();
       if (addresses === null) return;
       if (addresses && addresses !== lineDraft.addresses) uplink = { ...lineDraft, addresses };
     }
+    const removeLine = canBeDirect && !!savedLine && !(isDirect && lineDraft.recorded);
     let list: string[] | undefined;
     let record: SaveInput["record"];
-    if (showPublics) {
+    if (isDirect && !lineDraft.recorded) {
       const typed = publicsRef.current?.commit();
       if (typed === null) return;
+      if (!(typed ?? shownPublics).length) return setDirectEmpty(true);
       if (typed && askSite) {
         const split = splitPublicAddresses(typed, iface?.public_addresses ?? [], iface?.ip);
         if (split.added.length && !ownSite) return setSiteMissing(true);
@@ -294,8 +304,11 @@ export function InterfaceFormModal({
       } else if (typed && (publics || typed !== shownPublics)) {
         list = typed;
       }
+    } else if (canBeDirect && !isDirect && wasDirect && !savedLine) {
+      // Switched off: they stay recorded at the site, on nobody.
+      list = [];
     }
-    mutation.mutate({ values, uplink, list, record });
+    mutation.mutate({ values, uplink, removeLine, list, record });
   };
 
   // Where each network row is: its site's name, or `mesh · <overlay>` for a
@@ -551,7 +564,6 @@ export function InterfaceFormModal({
                         ip={ipWatch}
                         network={networks.find((n) => n.id === networkWatch)}
                         role="interface"
-                        routerHost={routerHost}
                         self={{ interfaceId: iface?.id, reserved }}
                       />
                     )}
@@ -582,30 +594,6 @@ export function InterfaceFormModal({
                     />
                   </div>
                 </div>
-
-                {showPublics && (
-                  <PublicAddressesField
-                    ref={publicsRef}
-                    on="machine"
-                    value={shownPublics}
-                    onChange={setPublics}
-                    siteId={knownSite ?? (ownSite || null)}
-                    self={{ interfaceId: iface?.id }}
-                    ownIp={ipWatch.trim() || null}
-                    askSite={
-                      askSite && shownPublics.some((a) => !iface?.public_addresses.includes(a))
-                        ? {
-                            value: ownSite,
-                            onChange: (id) => {
-                              setOwnSite(id);
-                              setSiteMissing(false);
-                            },
-                            missing: siteMissing,
-                          }
-                        : null
-                    }
-                  />
-                )}
 
                 {/* Tagged switch */}
                 <div>
@@ -644,23 +632,98 @@ export function InterfaceFormModal({
                 />
               )}
 
-              {canHaveLine && savedLine && !lineDraft.recorded && (
-                <p className="text-xs">
-                  <LinesGoNote lines={[savedLine]} />
-                </p>
+              {canBeDirect && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="leading-tight">
+                      <p className="text-sm font-medium">{t("ifaceForm.direct.label")}</p>
+                      <p className="text-xs text-default-500 mt-0.5">{t("ifaceForm.direct.hint")}</p>
+                    </div>
+                    <ToggleSwitch
+                      size="md"
+                      isSelected={isDirect}
+                      isDisabled={isEdit && !overview.data}
+                      onValueChange={(on) => {
+                        setDirectEmpty(false);
+                        if (!on && wasDirect) setAskOff(true);
+                        else setDirect(on);
+                      }}
+                      aria-label={t("ifaceForm.direct.label")}
+                    />
+                  </div>
+                  {!isDirect && !!network && recordedPublics.length > 0 && (
+                    <p className="text-xs text-default-500">
+                      <Trans
+                        t={t}
+                        i18nKey="ifaceForm.direct.forwarded"
+                        values={{ addresses: recordedPublics.join(", ") }}
+                        components={{
+                          anchor: <Link to={`/sites/${knownSite}`} onClick={onClose} className="text-link hover:underline" />,
+                        }}
+                      />
+                    </p>
+                  )}
+                </div>
               )}
 
-              {canHaveLine && (
+              {isDirect && (
                 <UplinkFields
                   siteId={knownSite}
                   uplinkId={savedLine?.id}
                   addressesRef={lineRef}
                   value={lineDraft}
-                  onChange={setLine}
-                  none={t("ifaceForm.lineNone")}
+                  onChange={(next) => {
+                    setDirectEmpty(false);
+                    // The addresses go with the choice, from the machine to the line and back.
+                    if (!next.recorded && lineDraft.recorded) setPublics(extraPublicAddresses(ipWatch.trim(), next.addresses));
+                    setLine(next.recorded && !lineDraft.recorded && !next.addresses.length ? { ...next, addresses: shownPublics } : next);
+                  }}
+                  noLine={t("ifaceForm.direct.noLine")}
                   isDisabled={isEdit && !overview.data}
-                />
+                >
+                  <PublicAddressesField
+                    ref={publicsRef}
+                    on="machine"
+                    value={shownPublics}
+                    onChange={(list) => {
+                      setDirectEmpty(false);
+                      setPublics(list);
+                    }}
+                    siteId={knownSite ?? (ownSite || null)}
+                    self={{ interfaceId: iface?.id }}
+                    ownIp={ipWatch.trim() || null}
+                    askSite={
+                      askSite && shownPublics.some((a) => !iface?.public_addresses.includes(a))
+                        ? {
+                            value: ownSite,
+                            onChange: (id) => {
+                              setOwnSite(id);
+                              setSiteMissing(false);
+                            },
+                            missing: siteMissing,
+                          }
+                        : null
+                    }
+                  />
+                  {directEmpty && <ModalError>{t("ifaceForm.direct.needs")}</ModalError>}
+                </UplinkFields>
               )}
+
+              <ConfirmDialog
+                isOpen={askOff}
+                onClose={() => setAskOff(false)}
+                onConfirm={() => {
+                  setDirect(false);
+                  setLine(null);
+                  setPublics(null);
+                  setAskOff(false);
+                }}
+                title={t("ifaceForm.direct.offTitle")}
+                description={t("ifaceForm.direct.offBody")}
+                confirmLabel={t("ifaceForm.direct.offConfirm")}
+                cancelLabel={t("common:actions.cancel")}
+                variant="danger"
+              />
             </form>
           </ModalBody>
 

@@ -198,5 +198,9 @@
     "go_many": "{{count}} adresses de {{names}} partent aussi.",
     "go_other": "{{count}} adresses de {{names}} partent aussi.",
     "goUnknown": "Impossible de lire les adresses des équipements : s'il y en a, elles sont supprimées avec."
+  },
+  "listSearch": {
+    "label": "Rechercher dans cette liste",
+    "placeholder": "Nom, IP, MAC, site…"
   }
 }

@@ -475,7 +475,7 @@ def read_network_addresses(
 
 def _public_address_row(session: Session, net: Network, ip: str, r: Recorded, cluster_ref) -> AddressRow:
     """A recorded public address that is nobody's own IP, by who has it: a
-    machine or a VIP, else the line's router, else nobody."""
+    machine, a VIP or an appliance's port, else the line's router, else nobody."""
     kind = owner_kind(r)
     if kind == "vip":
         vip = session.get(Vip, r.row.vip_id)
@@ -492,7 +492,10 @@ def _public_address_row(session: Session, net: Network, ip: str, r: Recorded, cl
             cluster=cluster_ref(host.cluster_id),
         )
     if kind == "appliance":
-        app = r.line.appliance
+        if r.row.port_id is not None:  # a port has it, on its own line, another's or none
+            app = session.get(NetworkAppliance, session.get(AppliancePort, r.row.port_id).appliance_id)
+        else:
+            app = r.line.appliance
         return AddressRow(ip=ip, kind="appliance", hostname=app.name, appliance_id=app.id, model=app.model)
     return AddressRow(ip=ip, kind="reservation", label=r.row.description)
 

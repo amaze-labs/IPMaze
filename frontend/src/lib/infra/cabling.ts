@@ -2,11 +2,12 @@ import { isCellularMedia, type ApplianceOverview, type HostOverview, type Overvi
 import { airUplink, isAirPort, isCopper, peerLabel, portsInUse } from "@/lib/appliances";
 import i18n from "@/i18n";
 import { applianceKindLabel, COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
+import { ICON } from "@/lib/infra/icons";
 import type { HostCable, InfraModel, SiteModel, WifiClient } from "@/lib/infra/model";
-import { routerLines, siteRouterHosts, standsOn } from "@/lib/infra/routing";
+import { lineHosts, nodeOf, portCarriers, routerClouds, runsOn, standsOn } from "@/lib/infra/routing";
 import { resolvePanel, type Cell } from "@/lib/panelLayout";
 import { cellMark, portName, portTag } from "@/lib/ports";
-import { uplinkCloud, wanClouds, type WanCloud } from "@/lib/uplinks";
+import { uplinkCloud, type WanCloud } from "@/lib/uplinks";
 
 /**
  * The physical cabling of one site, laid out sideways (#203). Every switch
@@ -33,12 +34,16 @@ import { uplinkCloud, wanClouds, type WanCloud } from "@/lib/uplinks";
  * that joins them (their names, then the clients), since a frame around APs
  * cabled to different ports would cut through the drawing.
  *
- * A router host's Internet lines (#598) hang from the box of the machine it
- * stands on — a VM's node, else itself — one cloud per line, on the side away
- * from the panel, its wire named after the interface. A line two routers of a
- * pair share is one cloud on a node that runs both, else one on each node. A
- * router VM whose node is unknown or not drawn, or a router host with a line
- * and no cable, has a box of its own under the columns that says so.
+ * A virtual appliance (#584) has no panel and no cable of its own: it sits
+ * in its node's box like a VM, in the appliance's colour, with the way out of
+ * each of its ports, `LAN → vmbr0 → eth0`, or that no bridge is recorded.
+ *
+ * The Internet lines of a host (#597) and of a virtual router hang from the
+ * box of the machine it stands on — its node, else itself — one cloud per
+ * line, on the side away from the panel, its wire named after the interface
+ * or the port. A line a pair of routers shares is one cloud on a node that
+ * runs both, else one at each. With a line and no drawn box to hang it from,
+ * it has a box of its own under the columns that says why.
  *
  * An access point uplinked to another one over the air (#580) hangs off it
  * by a dashed line: beyond its box, or from its panel's edge when that one is
@@ -104,14 +109,28 @@ function wanCloud(d: Drawing, wc: Pick<WanCloud, "uplink">, cx: number, y: numbe
 }
 const cableSub = (c: HostCable) => `${c.port.role === "mgmt" && !c.port.label ? "MGMT" : portTag(c.port, i18n.t("infrastructure:cabling.portPrefix"))} · ${c.ifName}${c.vlan != null ? ` · VLAN ${c.vlan}` : ""}`;
 
-/** A host box as wide as ITS texts, its VMs two (three past six) per row. */
+/** The way out of each port of a virtual appliance, from the records. */
+const portWays = (node: HostOverview, a: ApplianceOverview) =>
+  a.ports.map((p) => {
+    const bridge = p.bridges.find((b) => b.host_id === node.id);
+    const names = portCarriers(node, p)?.names ?? [bridge?.label ?? i18n.t("infrastructure:path.bridgeNotRecorded")];
+    return [portName(p, a.kind), ...names].join(" → ");
+  });
+const wayH = 15;
+const virtualH = (a: ApplianceOverview) => 24 + a.ports.length * wayH + (a.ports.length ? 4 : 0);
+
+/** A host box as wide as ITS texts, its VMs two (three past six) per row,
+ *  then its virtual appliances, one per row. */
 function hostSize(s: SiteModel, h: HostOverview, c: HostCable): BoxSize {
   const vms = s.vmsByNode.get(h.id) ?? [];
+  const appls = s.virtualByNode.get(h.id) ?? [];
   const perRow = vms.length > 6 ? 3 : vms.length > 1 ? 2 : 1;
   const chip = Math.max(60, ...vms.map((v) => textW(v.hostname, 11) + 16));
+  const applW = Math.max(0, ...appls.flatMap((a) => [textW(a.name, 12) + 34, ...portWays(h, a).map((t) => textW(t, 10) + 16)]));
   // capped so one absurd name can't blow the column up; names are never cut
-  const w = Math.min(720, Math.max(150, textW(h.hostname, 20) + 36, textW(cableSub(c), 13) + 30, vms.length ? perRow * (chip + 6) + 22 : 0));
-  return { w, h: vms.length ? 64 + Math.ceil(vms.length / perRow) * 24 + 6 : 64, chipW: Math.min(chip, (w - 22) / perRow - 6), perRow };
+  const w = Math.min(720, Math.max(150, textW(h.hostname, 20) + 36, textW(cableSub(c), 13) + 30, vms.length ? perRow * (chip + 6) + 22 : 0, applW ? applW + 28 : 0));
+  const inside = Math.ceil(vms.length / perRow) * 24 + appls.reduce((t, a) => t + virtualH(a) + 4, 0);
+  return { w, h: inside ? 64 + inside + 6 : 64, chipW: Math.min(chip, (w - 22) / perRow - 6), perRow };
 }
 
 const applWhere = (port: OverviewPort | null, a: ApplianceOverview, far: PortPeer | null) => {
@@ -278,31 +297,40 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     occ.set(a.id, here);
   }
 
-  // ---- the Internet lines of the router hosts (#598), by the box they hang from
-  const hung = new Map<string, HungCloud[]>(); // host id → its clouds
-  const alone: { host: HostOverview; node: HostOverview | null }[] = []; // routers with a box of their own
-  const routing = new Set(siteRouterHosts(m, s).map((h) => h.id));
-  for (const r of m.routerHosts) {
-    const node = standsOn(m, r);
-    const drawn = !!node && placedHost.has(node.id);
-    // it is drawn where it stands, else where it routes
-    const at = (node ?? r).site_id;
-    if (!drawn && (at ? at !== s.site.id : !routing.has(r.id))) continue;
-    // all its lines hang from it there, one on another site's network too
-    const lines = routerLines(m, r, at === s.site.id ? undefined : s);
-    if (!drawn) {
-      if (r.kind !== "virtual" && !lines.length) continue;
-      alone.push({ host: r, node });
-    }
-    const box = drawn ? node.id : r.id;
+  // ---- the Internet lines of the hosts (#597) and of the virtual routers
+  // (#584), by the box they hang from
+  const hung = new Map<string, HungCloud[]>(); // host or appliance id → its clouds
+  const alone: { id: string; frame: Frame; where: string }[] = []; // with a box of their own
+  const hang = (box: string, uplink: WanCloud["uplink"], tag: string) => {
     const list = hung.get(box) ?? [];
-    for (const { uplink, iface } of lines) {
-      const tag = [box === r.id ? null : r.hostname, iface?.label].filter(Boolean).join(" · ");
-      const same = list.find((c) => c.uplink?.id === uplink.id);
-      if (same) same.tag = `${same.tag} + ${tag}`;
-      else list.push({ uplink, tag });
+    const same = list.find((c) => c.uplink?.id === uplink?.id);
+    if (same) same.tag = `${same.tag} + ${tag}`;
+    else list.push({ uplink, tag });
+    hung.set(box, list);
+  };
+  const here = new Map(lineHosts(m, s).map((x) => [x.host.id, x.lines]));
+  for (const h of m.hostById.values()) {
+    const own = h.interfaces.flatMap((iface) => (iface.uplink ? [{ uplink: iface.uplink, iface }] : []));
+    if (!own.length) continue;
+    const node = standsOn(m, h);
+    const drawn = !!node && placedHost.has(node.id);
+    // it is drawn where it stands, all its lines with it, else where they are
+    const at = (node ?? h).site_id;
+    if (!drawn && (at ? at !== s.site.id : !here.has(h.id))) continue;
+    const box = drawn ? node.id : h.id;
+    if (!drawn) {
+      const where = h.kind !== "virtual" ? i18n.t("infrastructure:cabling.notCabled") : node ? i18n.t("infrastructure:sheet.rows.on", { node: node.hostname }) : i18n.t("infrastructure:scene.nodeUnknown");
+      alone.push({ id: h.id, frame: hostLook(h, vlanColor(firstVlan(h))), where });
     }
-    if (list.length) hung.set(box, list);
+    for (const { uplink, iface } of (!drawn && !at && here.get(h.id)) || own) hang(box, uplink, [box === h.id ? null : h.hostname, iface.label].filter(Boolean).join(" · "));
+  }
+  for (const a of s.appliances) {
+    const lines = a.virtual ? routerClouds(m, a).filter((c) => c.uplink) : [];
+    if (!lines.length) continue;
+    const node = nodeOf(m, a);
+    const drawn = !!node && placedHost.has(node.id);
+    if (!drawn) alone.push({ id: a.id, frame: applLook(a), where: runsOn(m, a)! });
+    for (const c of lines) hang(drawn ? node.id : a.id, c.uplink, [drawn ? a.name : null, wanTags(c.ports)].filter(Boolean).join(" · "));
   }
 
   // ---- each column: its panel, its fans ------------------------------------
@@ -338,7 +366,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
           const size = o.kind === "host" ? hostSize(s, o.host, o.cable) : tree!.size;
           // a router drawn here carries its Internet beyond its box, an
           // access point the ones uplinked to it
-          const clouds = o.kind === "host" ? hung.get(o.host.id) ?? [] : wanClouds(o.appliance).map((wc) => ({ uplink: wc.uplink, tag: wanTags(wc.ports) }));
+          const clouds = o.kind === "host" ? hung.get(o.host.id) ?? [] : routerClouds(m, o.appliance).map((wc) => ({ uplink: wc.uplink, tag: wanTags(wc.ports) }));
           const extra = clouds.length ? CLOUD.h + CLOUD.gap : tree ? tree.h - size.h : 0;
           const w = tree?.w ?? size.w;
           return { o, port: c.port, edgeX: 0, up, x: 0, w, h: size.h, extra, size, tree, clouds, claim: Math.max(w, cloudsW(clouds.length)) };
@@ -363,7 +391,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     const freeSide = (side: "up" | "down") => !slots[side].length;
     const wan = !wps.length ? null : rows.size > 1 ? "left" : own ? (freeSide(own) ? own : "left") : freeSide("up") ? "up" : freeSide("down") ? "down" : "left";
     const left = wan === "left" ? CLOUD.w + 80 : 0;
-    const nClouds = wanClouds(a).length;
+    const nClouds = routerClouds(m, a).length;
     const inner = Math.max(swW, fanW(slots.up), fanW(slots.down), wan && wan !== "left" ? cloudsW(nClouds) : 0);
     const mid = left + inner / 2, panelX = mid - swW / 2;
     for (const g of ports.values()) {
@@ -618,7 +646,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     }
     // the Internet at a router drawn as a column, a dashed line from each
     // WAN port (#215): one cloud per recorded line, one for the rest (#361)
-    const wcs = wanClouds(c.a);
+    const wcs = routerClouds(m, c.a);
     if (c.wan && wcs.length) {
       const dash = (pts: [number, number][]) => d.line(pts, { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 });
       const geo = (wc: WanCloud) => wc.ports.map((w) => c.ports.get(w.id)).filter((g) => !!g);
@@ -670,18 +698,18 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
   // ---- what has no place on a column ---------------------------------------
   const width = Math.max(1100, maxX - minX);
   let y = bottom + (cols.length ? 180 : 0);
-  /** A dashed group of host chips; `aps` (a roaming block) heads it with
+  /** A dashed group of chips; `aps` (a roaming block) heads it with
    *  the APs its clients move between, and its chips are dashed too. */
-  const loose = (title: string, hosts: HostOverview[], aps: ApplianceOverview[] = []) => {
-    if (!hosts.length) return;
+  const loose = (title: string, chips: Frame[], aps: ApplianceOverview[] = []) => {
+    if (!chips.length) return;
     const air = aps.length > 0;
-    const cw = Math.max(98, ...hosts.map((h) => textW(h.hostname, 12) + 14));
+    const cw = Math.max(98, ...chips.map((c) => textW(c.name, 12) + 14));
     const per = Math.max(3, Math.floor((width - 40) / (cw + 6)));
-    const rows = Math.ceil(hosts.length / per);
-    const head = `${title} · ${hosts.length}`;
+    const rows = Math.ceil(chips.length / per);
+    const head = `${title} · ${chips.length}`;
     const apW = aps.map((a) => textW(a.name, 13) + 18);
     const apRow = air ? 40 : 0;
-    const w = Math.max(Math.min(per, hosts.length) * (cw + 6) + 34, textW(head, 20) + 40, apW.reduce((t, x) => t + x + 6, 34));
+    const w = Math.max(Math.min(per, chips.length) * (cw + 6) + 34, textW(head, 20) + 40, apW.reduce((t, x) => t + x + 6, 34));
     d.rect({ x: minX, y, width: w, height: apRow + rows * 40 + 80, strokeColor: air ? COL.appl : COL.mute, backgroundColor: "transparent", strokeStyle: "dashed" });
     d.text({ x: minX + 20, y: y + 16, text: head, size: 20, color: COL.mute });
     let ax = minX + 20;
@@ -690,37 +718,41 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
       d.text({ x: ax + 9, y: y + 61, text: a.name, size: 13, link: `/appliances/${a.id}` });
       ax += apW[i] + 6;
     });
-    hosts.forEach((h, i) => {
+    chips.forEach((c, i) => {
       const hx = minX + 20 + (i % per) * (cw + 6), hy = y + 56 + apRow + Math.floor(i / per) * 40;
-      d.rect({ x: hx, y: hy, width: cw, height: 32, strokeColor: vlanColor(firstVlan(h)), backgroundColor: h.kind === "virtual" ? COL.vmBg : COL.white, strokeStyle: air ? "dashed" : "solid" });
-      d.text({ x: hx + 6, y: hy + 8, text: h.hostname, size: 12, link: `/hosts/${h.id}` });
+      d.rect({ x: hx, y: hy, width: cw, height: 32, strokeColor: c.color, backgroundColor: c.bg, strokeStyle: air ? "dashed" : "solid" });
+      d.text({ x: hx + 6, y: hy + 8, text: c.name, size: 12, link: c.link });
     });
     y += apRow + rows * 40 + 140;
   };
+  const chip = (h: HostOverview) => hostLook(h, vlanColor(firstVlan(h)));
   const vmsOnShownNodes = new Set([...s.vmsByNode.entries()].filter(([node]) => slotOf.has(node)).flatMap(([, vms]) => vms.map((v) => v.id)));
   // On the air: clients roaming across several APs, in a block that names
   // them (or with no AP recorded); the rest sit in their AP's box.
-  const boxed = new Set(alone.map((r) => r.host.id));
+  const boxed = new Set(alone.map((r) => r.id));
   const onAir = new Set(s.wifiClients.map((c) => c.host.id));
-  [...roaming.values()].sort((a, b) => a.title.localeCompare(b.title)).forEach((g) => loose(g.title, g.hosts, g.aps));
-  loose(i18n.t("infrastructure:cabling.noCable"), s.hosts.filter((h) => h.kind === "physical" && !placedHost.has(h.id) && !onAir.has(h.id) && !boxed.has(h.id)));
-  loose(i18n.t("infrastructure:cabling.vmsNodeNotDrawn"), s.hosts.filter((h) => h.kind === "virtual" && !vmsOnShownNodes.has(h.id) && !boxed.has(h.id)));
+  [...roaming.values()].sort((a, b) => a.title.localeCompare(b.title)).forEach((g) => loose(g.title, g.hosts.map(chip), g.aps));
+  loose(i18n.t("infrastructure:cabling.noCable"), s.hosts.filter((h) => h.kind === "physical" && !placedHost.has(h.id) && !onAir.has(h.id) && !boxed.has(h.id)).map(chip));
+  const drawnIn = new Set([...s.virtualByNode].flatMap(([node, list]) => (slotOf.has(node) ? list.map((a) => a.id) : [])));
+  loose(i18n.t("infrastructure:cabling.vmsNodeNotDrawn"), [
+    ...s.hosts.filter((h) => h.kind === "virtual" && !vmsOnShownNodes.has(h.id) && !boxed.has(h.id)).map(chip),
+    ...s.appliances.filter((a) => a.virtual && !drawnIn.has(a.id) && !boxed.has(a.id)).map(applLook),
+  ]);
   // Left over: really uncabled, or (an AP on an AP) cabled to no column.
   let lx = minX;
-  for (const a of s.appliances.filter((x) => !bandIds.has(x.id) && !placedAppl.has(x.id) && !localAir(s, x))) {
+  for (const a of s.appliances.filter((x) => !x.virtual && !bandIds.has(x.id) && !placedAppl.has(x.id) && !localAir(s, x))) {
     const far = a.ports.find((p) => p.peer)?.peer ?? null;
     const tree = treeOf(a, applWhere(null, a, far));
     applBox(d, lx + (tree.w - tree.size.w) / 2, y, a, null, far, tree.size, pinnedTo(a));
     drawAirKids(tree, lx, y, false);
     lx += tree.w + BOXGAP;
   }
-  // The routers no drawn box holds (#598), their Internet under them.
-  for (const { host, node } of alone) {
-    const clouds = hung.get(host.id) ?? [];
-    const where = host.kind !== "virtual" ? i18n.t("infrastructure:cabling.notCabled") : node ? i18n.t("infrastructure:sheet.rows.on", { node: node.hostname }) : i18n.t("infrastructure:scene.nodeUnknown");
-    const w = Math.max(150, textW(host.hostname, 20) + 36, textW(where, 13) + 30), claim = Math.max(w, cloudsW(clouds.length));
+  // What has an Internet line and no drawn box to hang it from.
+  for (const { id, frame, where } of alone) {
+    const clouds = hung.get(id) ?? [];
+    const w = Math.max(150, textW(frame.name, 20) + 36, textW(where, 13) + 30), claim = Math.max(w, cloudsW(clouds.length));
     const x = lx + (claim - w) / 2;
-    hostFrame(d, x, y, w, 64, host, vlanColor(firstVlan(host)), where);
+    drawFrame(d, x, y, w, 64, frame, where);
     internet(d, x + w / 2, y + 64, false, clouds);
     lx += claim + BOXGAP;
   }
@@ -823,22 +855,35 @@ export function cablingLegend(d: Drawing, x: number, y: number, vlans: (number |
 
 const firstVlan = (h: HostOverview) => h.interfaces.find((i) => i.network)?.network?.vlan ?? null;
 
-/** A host's box: its name, one line under it, its colour down the left edge. */
-function hostFrame(d: Drawing, x: number, y: number, w: number, h: number, host: HostOverview, color: string, sub: string) {
-  d.rect({ x, y, width: w, height: h, strokeColor: color, backgroundColor: host.kind === "virtual" ? COL.vmBg : COL.white, strokeWidth: 2 });
+/** How a host or a virtual appliance is named and coloured. */
+interface Frame { name: string; link: string; color: string; bg: string }
+const hostLook = (h: HostOverview, color: string): Frame => ({ name: h.hostname, link: `/hosts/${h.id}`, color, bg: h.kind === "virtual" ? COL.vmBg : COL.white });
+const applLook = (a: ApplianceOverview): Frame => ({ name: a.name, link: `/appliances/${a.id}`, color: COL.appl, bg: COL.applBg });
+
+/** Its box: its name, one line under it, its colour down the left edge. */
+function drawFrame(d: Drawing, x: number, y: number, w: number, h: number, { name, link, color, bg }: Frame, sub: string) {
+  d.rect({ x, y, width: w, height: h, strokeColor: color, backgroundColor: bg, strokeWidth: 2 });
   d.rect({ x, y, width: 10, height: h, strokeColor: color, backgroundColor: color, roundness: null });
-  d.text({ x: x + 18, y: y + 8, text: host.hostname, size: 20, link: `/hosts/${host.id}` });
+  d.text({ x: x + 18, y: y + 8, text: name, size: 20, link });
   d.text({ x: x + 18, y: y + 38, text: sub, size: 13, color: COL.mute });
 }
 
 function hostBox(d: Drawing, s: SiteModel, x: number, y: number, h: HostOverview, c: HostCable, size: BoxSize) {
   const vms = s.vmsByNode.get(h.id) ?? [];
-  hostFrame(d, x, y, size.w, size.h, h, vlanColor(c.vlan ?? firstVlan(h)), cableSub(c));
+  drawFrame(d, x, y, size.w, size.h, hostLook(h, vlanColor(c.vlan ?? firstVlan(h))), cableSub(c));
   vms.forEach((v, k) => {
     const vx = x + 16 + (k % size.perRow) * (size.chipW + 6), vy = y + 64 + Math.floor(k / size.perRow) * 24;
     d.rect({ x: vx, y: vy, width: size.chipW, height: 20, strokeColor: vlanColor(firstVlan(v)), backgroundColor: COL.vmBg });
     d.text({ x: vx + 6, y: vy + 3, text: v.hostname, size: 11, link: `/hosts/${v.id}` });
   });
+  let ay = y + 64 + Math.ceil(vms.length / size.perRow) * 24;
+  for (const a of s.virtualByNode.get(h.id) ?? []) {
+    d.rect({ x: x + 16, y: ay, width: size.w - 28, height: virtualH(a), strokeColor: COL.appl, backgroundColor: COL.applBg });
+    d.image(x + 20, ay + 4, 16, ICON[a.kind]);
+    d.text({ x: x + 40, y: ay + 4, text: a.name, size: 12, link: `/appliances/${a.id}` });
+    portWays(h, a).forEach((t, i) => d.text({ x: x + 22, y: ay + 24 + i * wayH, text: t, size: 10, color: COL.mute }));
+    ay += virtualH(a) + 4;
+  }
 }
 
 function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: OverviewPort | null, far: PortPeer | null, size: BoxSize, clients: AirChip[] = []) {

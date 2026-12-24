@@ -1,14 +1,13 @@
-import type { HostOverview, Network, NetworkAddress, Wifi } from "@/api/schemas";
+import type { ApplianceOverview, HostOverview, Network, NetworkAddress, Wifi } from "@/api/schemas";
 import { extraPublicAddresses, isUnassignedPublic, publicAddressesText } from "@/lib/publicAddresses";
 import i18n, { locale } from "@/i18n";
 import { applianceIp } from "@/lib/appliances";
-import { currentNodeId } from "@/lib/hostTree";
 import { ROLE_META } from "@/lib/hostRoles";
 import { wifiConnection } from "@/lib/interfaces";
 import { networkWifis } from "@/lib/networks";
 import { byUplinkRole, uplinkCloud, uplinkSpeed, wanClouds } from "@/lib/uplinks";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
-import { gatewayHosts, routerLines, siteRouterHosts } from "@/lib/infra/routing";
+import { lineHosts, nodeOf, routerOf } from "@/lib/infra/routing";
 
 /**
  * The IP sheet (#263): a printable A4 directory of one site's addresses,
@@ -90,8 +89,8 @@ export interface WayOut {
   internet: { address: string; line: string } | null;
   /** Its recorded Internet lines (#361), primary first: each its own box. */
   uplinks: { title: string; address: string | null; line: string }[];
-  /** Routers by the address they are reached at, a router host (#598) by the gateway it holds
-   *  (a pair: its VIP, twice); without one, the gateways, said as such. */
+  /** Routers by the address they are reached at, a pair by the gateway its
+   *  members hold together; without one, the gateways, said as such. */
   routers: { address: string; name: string }[];
   gateways: string[];
   dns: { address: string; name: string | null }[];
@@ -127,29 +126,33 @@ const APPLIANCE_TAG = { router: "RTR", switch: "SW", ap: "AP" } as const;
 
 /** A machine's public addresses next to the row's own (#610). No word before
  *  them: the note column has room for the address alone. */
-function publicNote(a: NetworkAddress, host: HostOverview | undefined, m: InfraModel): string {
+function publicNote(a: NetworkAddress, host: HostOverview | undefined, app: ApplianceOverview | undefined, m: InfraModel): string {
   const own =
     a.kind === "vip"
       ? m.vips.find((v) => v.id === a.vip_id)?.public_addresses
-      : host?.interfaces.find((i) => i.ip === a.ip)?.public_addresses;
+      : a.kind === "appliance"
+        ? app?.addresses.filter((x) => x.ip === a.ip && x.port_id).flatMap((x) => m.publicByPort.get(x.port_id!) ?? [])
+        : host?.interfaces.find((i) => i.ip === a.ip)?.public_addresses;
   const address = publicAddressesText(extraPublicAddresses(a.ip, own ?? []));
   return address ?? "";
 }
 
-function note(a: NetworkAddress, host: HostOverview | undefined, m: InfraModel): string {
+/** Where a VM or a virtual appliance runs: its node, else out of how many. */
+function placed(x: HostOverview | ApplianceOverview, m: InfraModel): string {
+  if (x.parent_host_id || x.parent_host_ids.length === 1) return i18n.t("infrastructure:sheet.rows.on", { node: nodeOf(m, x)?.hostname ?? i18n.t("infrastructure:sheet.rows.aNode") });
+  return x.parent_host_ids.length > 1 ? i18n.t("infrastructure:sheet.rows.anyOf", { count: x.parent_host_ids.length }) : "";
+}
+
+function note(a: NetworkAddress, host: HostOverview | undefined, app: ApplianceOverview | undefined, m: InfraModel): string {
   if (a.kind === "host" && host) {
-    if (host.kind === "virtual") {
-      const node = currentNodeId(host);
-      if (node) return i18n.t("infrastructure:sheet.rows.on", { node: m.hostById.get(node)?.hostname ?? i18n.t("infrastructure:sheet.rows.aNode") });
-      return host.parent_host_ids.length > 1 ? i18n.t("infrastructure:sheet.rows.anyOf", { count: host.parent_host_ids.length }) : "";
-    }
+    if (host.kind === "virtual") return placed(host, m);
     // an address on the air says so (#363): `Wi-Fi home-wifi · ap-hall`
     const wifi = host.interfaces.find((i) => i.ip === a.ip && i.wifi)?.wifi;
     const air = wifi ? i18n.t("infrastructure:sheet.rows.wifi", { conn: wifiConnection(wifi) }) : "";
     return [host.role ? ROLE_META[host.role].label : "", air].filter(Boolean).join(" · ");
   }
   if (a.kind === "vip") return a.cluster?.name ?? "";
-  if (a.kind === "appliance") return a.model ?? "";
+  if (a.kind === "appliance") return [a.model, app?.virtual ? placed(app, m) : null].filter(Boolean).join(" · ");
   return "";
 }
 
@@ -176,11 +179,9 @@ function sheetRows(addresses: NetworkAddress[], m: InfraModel, o: SheetOptions):
             : null
           : a.kind === "reservation"
             ? "RES"
-            : a.kind === "host" && host?.role === "router"
-              ? "RTR"
-              : a.kind === "host" && a.host_kind === "virtual"
-                ? "VM"
-                : null;
+            : a.kind === "host" && a.host_kind === "virtual"
+              ? "VM"
+              : null;
     rows.push({
       ip: a.ip,
       name:
@@ -194,8 +195,8 @@ function sheetRows(addresses: NetworkAddress[], m: InfraModel, o: SheetOptions):
       iface: host && host.interfaces.filter((i) => i.ip).length > 1 ? a.interface : null,
       tag,
       gateway: a.gateway,
-      publicAddress: publicNote(a, host, m),
-      note: a.kind === "reservation" ? (a.label ?? "") : note(a, host, m),
+      publicAddress: publicNote(a, host, app, m),
+      note: a.kind === "reservation" ? (a.label ?? "") : note(a, host, app, m),
       mac: a.mac,
     });
   }
@@ -221,31 +222,22 @@ function wayOut(s: SiteModel, m: InfraModel, nets: SheetNetwork[], wifis: Map<st
   const owner = new Map<string, string>();
   for (const n of nets) for (const r of n.rows) if (r.name && r.tag !== "RES" && r.tag !== "PUB" && !owner.has(r.ip)) owner.set(r.ip, r.name);
   const dns = [...new Set(nets.flatMap((n) => n.network.dhcp_dns ?? []))];
-  const routerHosts = siteRouterHosts(m, s);
   const lines = [
     ...s.appliances.flatMap((a) => wanClouds(a).flatMap((wc) => (wc.uplink ? [wc.uplink] : []))),
-    ...routerHosts.flatMap((h) => routerLines(m, h, s).map((l) => l.uplink)),
+    ...lineHosts(m, s).flatMap((h) => h.lines.map((l) => l.uplink)),
   ];
-  // how a router host is reached here: the gateway it holds, else its address
-  const reach = (h: HostOverview) =>
-    s.networks.find((n) => gatewayHosts(m, n).some((x) => x.id === h.id))?.gateway ??
-    h.interfaces.find((i) => i.ip && i.network?.site_id === site.id)?.ip;
+  // a router of a pair is reached at the gateway they hold together
+  const shared = (a: ApplianceOverview) => s.networks.find((n) => n.gateway && routerOf(m, n).length > 1 && routerOf(m, n).some((x) => x.id === a.id))?.gateway;
   const wifiIds = [...new Set(nets.flatMap((n) => networkWifis(n.network, [...wifis.values()]).map((w) => w.id)))];
   return {
     internet: address ? { address, line: [site.latest_speedtest?.isp, sub].filter(Boolean).join(" · ") } : null,
     uplinks: [...new Map(lines.map((u) => [u.id, u])).values()]
       .sort(byUplinkRole)
       .map((u) => ({ title: uplinkCloud(u).title, address: publicAddressesText(u.public_addresses), line: [u.carrier, uplinkSpeed(u)].filter(Boolean).join(" · ") })),
-    routers: [
-      ...s.appliances.flatMap((a) => {
-        const address = a.kind === "router" ? applianceIp(a) : null;
-        return address ? [{ address, name: a.name }] : [];
-      }),
-      ...routerHosts.flatMap((h) => {
-        const address = reach(h);
-        return address ? [{ address, name: h.hostname }] : [];
-      }),
-    ],
+    routers: s.appliances.flatMap((a) => {
+      const address = a.kind === "router" ? shared(a) ?? applianceIp(a) : null;
+      return address ? [{ address, name: a.name }] : [];
+    }),
     gateways: [...new Set(nets.map((n) => n.network.gateway).filter((g): g is string => !!g))],
     dns: dns.map((address) => ({ address, name: owner.get(address) ?? null })),
     wifis: wifiIds.flatMap((id) => {

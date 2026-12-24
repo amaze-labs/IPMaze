@@ -74,7 +74,7 @@
     "usedByVip": "utilisée par la VIP {{name}}",
     "usedByAppliance": "utilisée par {{name}}",
     "reservation": "réservée : {{note}} — l'enregistrement l'utilise",
-    "gatewayInterface": "la passerelle : seul un hôte ayant le rôle Routeur peut la prendre",
+    "gatewayInterface": "la passerelle : seul un équipement ou une VIP peut la prendre",
     "gateway": "la passerelle",
     "inPool": "dans la plage DHCP ({{start}} – {{end}}) : le serveur DHCP peut l'attribuer",
     "free": "libre",

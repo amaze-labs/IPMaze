@@ -39,8 +39,7 @@ function ipHint(
   net: Network,
   rows: NetworkAddress[],
   role: "interface" | "vip" | "appliance",
-  self: IpHintSelf,
-  routerHost: boolean
+  self: IpHintSelf
 ): { tone: Tone; text: string } | null {
   if (!looksLikeIp(ip)) return null;
   if (!ipInCidr(ip, net.subnet)) return { tone: "error", text: i18n.t("networks:ipHint.outside", { subnet: net.subnet }) };
@@ -80,11 +79,10 @@ function ipHint(
     // An owner taking a reservation uses it up (#246): allowed, but said.
     if (row.kind === "reservation") return { tone: "warning", text: i18n.t("networks:ipHint.reservation", { note: row.label }) };
   }
-  // The gateway, owned by nobody else: a VIP (CARP/VRRP), an appliance's
-  // address or an interface of a router host (#590) can take it,
-  // any other interface can't.
+  // The gateway, owned by nobody else: a VIP (CARP/VRRP) or an appliance's
+  // address can take it, an interface can't.
   if (net.gateway && key(net.gateway) === k) {
-    return role === "interface" && !routerHost
+    return role === "interface"
       ? { tone: "error", text: i18n.t("networks:ipHint.gatewayInterface") }
       : { tone: "muted", text: i18n.t("networks:ipHint.gateway") };
   }
@@ -111,14 +109,11 @@ export function IpHint({
   network,
   role,
   self = {},
-  routerHost = false,
 }: {
   ip: string;
   network: Network | undefined;
   role: "interface" | "vip" | "appliance";
   self?: IpHintSelf;
-  /** An interface's host has the role `router`: it may own the gateway. */
-  routerHost?: boolean;
 }) {
   const value = ip.trim();
   const ready = !!network && looksLikeIp(value);
@@ -128,7 +123,7 @@ export function IpHint({
     enabled: ready,
   });
   if (!ready || !addressesQ.data) return null;
-  const hint = ipHint(value, network, addressesQ.data, role, self, routerHost);
+  const hint = ipHint(value, network, addressesQ.data, role, self);
   if (!hint) return null;
   return (
     <p role="status" className={cn("mt-1 pl-1 text-xs", TONE[hint.tone])}>

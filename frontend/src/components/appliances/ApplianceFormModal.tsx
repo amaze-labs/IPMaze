@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
   LayoutGrid,
@@ -20,6 +20,9 @@ import {
   Wifi,
 } from "@/api/schemas";
 import { createAppliance, updateAppliance } from "@/api/endpoints/appliances";
+import { listClusters } from "@/api/endpoints/clusters";
+import { listHosts } from "@/api/endpoints/hosts";
+import { PlacementFields } from "@/components/common/PlacementFields";
 import {
   ApplianceAddressesField,
   addressesOf,
@@ -66,6 +69,8 @@ interface ApplianceFormModalProps {
   /** Opens the front-panel layout, where ports are added and removed
    *  (#177). Without it the edit-mode hint just names the appliance page. */
   onEditLayout?: () => void;
+  /** A port of the edited appliance has a cable: it can't become virtual. */
+  cabledPorts?: boolean;
 }
 
 const KIND_ICON: Record<ApplianceKind, typeof Router> = {
@@ -98,6 +103,9 @@ const FormSchema = z
       }),
     ),
     managed: z.boolean(),
+    virtual: z.boolean(),
+    parent_host_ids: z.array(z.string()),
+    parent_host_id: z.string(),
     poe_needed: z.enum(["none", "af", "at", "bt3", "bt4", "passive", "unknown"]),
     wifi_ids: z.array(z.string()),
   })
@@ -136,6 +144,9 @@ const emptyForm = (): FormValues => ({
   management_mac: "",
   addresses: [newAddress({ management: true })],
   managed: true,
+  virtual: false,
+  parent_host_ids: [],
+  parent_host_id: "",
   poe_needed: "none",
   wifi_ids: [],
 });
@@ -149,6 +160,9 @@ const fromAppliance = (a: NetworkAppliance): FormValues => ({
   management_mac: a.management_mac ?? "",
   addresses: addressesOf(a),
   managed: a.managed ?? true,
+  virtual: a.virtual ?? false,
+  parent_host_ids: a.parent_host_ids ?? [],
+  parent_host_id: a.parent_host_id ?? "",
   poe_needed: a.poe_needed ?? "none",
   wifi_ids: a.wifi_ids ?? [],
 });
@@ -163,6 +177,7 @@ export function ApplianceFormModal({
   defaultSiteId = null,
   onCreated,
   onEditLayout,
+  cabledPorts = false,
 }: ApplianceFormModalProps) {
   const { t } = useTranslation(["appliances", "common"]);
   const queryClient = useQueryClient();
@@ -185,6 +200,17 @@ export function ApplianceFormModal({
   const watchedKind = watch("kind");
   const watchedSiteId = watch("site_id");
   const watchedManaged = watch("managed");
+  // An access point is a radio, never a VM (#584).
+  const canBeVirtual = watchedKind !== "ap";
+  const isVirtual = watch("virtual") && canBeVirtual;
+  const nodeIds = watch("parent_host_ids");
+  const primaryId = watch("parent_host_id");
+  const hostsQ = useQuery({ queryKey: ["hosts"], queryFn: listHosts, enabled: isOpen && isVirtual });
+  const clustersQ = useQuery({ queryKey: ["clusters"], queryFn: listClusters, enabled: isOpen && isVirtual });
+  // A box turned virtual loses its front panel; with a cable or a bond on a
+  // port it is refused.
+  const wasVirtual = appliance?.virtual ?? false;
+  const cabled = !!appliance?.ports.some((p) => p.bond_id) || cabledPorts;
 
   // Scope the addresses' network pickers to the appliance's site (escape hatch:
   // the "Show all sites" toggle). Wi-Fi is cross-site, so it's never scoped.
@@ -278,6 +304,13 @@ export function ApplianceFormModal({
         ...(furtherChanged ? { addresses: further } : {}),
       };
       // An access point's only (#583).
+      // An access point is never virtual, and only a virtual one runs on nodes.
+      const virtual = values.kind !== "ap" && values.virtual;
+      const placement = {
+        virtual,
+        parent_host_ids: virtual ? values.parent_host_ids : [],
+        parent_host_id: (virtual && values.parent_host_id) || null,
+      };
       const poeNeeded = values.kind === "ap" && values.poe_needed !== "none" ? values.poe_needed : null;
 
       if (isEdit) {
@@ -288,6 +321,7 @@ export function ApplianceFormModal({
           site_id: values.site_id,
           ...addressBody,
           managed,
+          ...placement,
           poe_needed: poeNeeded,
           // Replace semantics — only meaningful for APs.
           ...(values.kind === "ap" ? { wifi_ids: values.wifi_ids } : {}),
@@ -304,6 +338,7 @@ export function ApplianceFormModal({
         site_id: values.site_id,
         ...addressBody,
         managed,
+        ...placement,
         poe_needed: poeNeeded,
         wifi_ids: values.kind === "ap" ? values.wifi_ids : [],
       });
@@ -552,6 +587,44 @@ export function ApplianceFormModal({
                   </div>
                 </ModalSection>
 
+                {canBeVirtual && (
+                  <ModalSection
+                    title={t("form.virtual.title")}
+                    right={
+                      <Controller
+                        control={control}
+                        name="virtual"
+                        render={({ field }) => (
+                          <ToggleSwitch
+                            size="sm"
+                            isSelected={field.value}
+                            onValueChange={field.onChange}
+                            aria-label={t("form.virtual.title")}
+                          />
+                        )}
+                      />
+                    }
+                  >
+                    <p className="text-xs text-default-500">{t("form.virtual.hint")}</p>
+                    {isVirtual && !wasVirtual && isEdit && (
+                      <p className="text-xs text-warning">{t(cabled ? "form.virtual.cabled" : "form.virtual.clears")}</p>
+                    )}
+                    {!isVirtual && wasVirtual && <p className="text-xs text-warning">{t("form.virtual.drops")}</p>}
+                    {isVirtual && (
+                      <PlacementFields
+                        hosts={hostsQ.data ?? []}
+                        clusters={clustersQ.data ?? []}
+                        nodeIds={nodeIds}
+                        primaryId={primaryId}
+                        onChange={(ids, primary) => {
+                          setValue("parent_host_ids", ids, { shouldDirty: true });
+                          setValue("parent_host_id", primary, { shouldDirty: true });
+                        }}
+                      />
+                    )}
+                  </ModalSection>
+                )}
+
                 {/* AP only: powered over its uplink (#583) */}
                 {watchedKind === "ap" && (
                   <Controller
@@ -603,7 +676,7 @@ export function ApplianceFormModal({
                 )}
 
                 {/* Create only: ports come from the layout, next (#177) */}
-                {!isEdit && (
+                {!isEdit && !isVirtual && (
                   <div className="flex items-start gap-3 rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] px-4 py-3">
                     <LayoutGrid
                       size={16}
@@ -621,7 +694,7 @@ export function ApplianceFormModal({
                 )}
 
                 {/* Edit: the board lives on the appliance page (#167) */}
-                {isEdit && (
+                {isEdit && !isVirtual && (
                   <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 pl-1 text-[11px] text-default-500">
                     <LayoutGrid size={12} className="text-default-400" aria-hidden />
                     {t("form.editedOnPage")}

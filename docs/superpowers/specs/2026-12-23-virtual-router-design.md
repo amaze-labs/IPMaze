@@ -1,5 +1,7 @@
 # A router that runs as a VM
 
+> Superseded by [`2026-12-24-virtual-appliance-design.md`](2026-12-24-virtual-appliance-design.md) before it was released: a router that runs as a VM is a virtual appliance, not a host with a role. Kept for its reasons.
+
 Issues: #584 (role), #590 (gateway address), #597 (Internet line), #598 (drawings).
 Status: approved 2026-12-23.
 

@@ -28,7 +28,7 @@ import { locale } from "@/i18n";
 import { Drawing, hostKindLabel, vlanColor } from "@/lib/infra/draw";
 import { drawLogical } from "@/lib/infra/logical";
 import { buildInfraModel } from "@/lib/infra/model";
-import { siteRouterHosts } from "@/lib/infra/routing";
+import { lineHosts } from "@/lib/infra/routing";
 import { drawPath, type PathAnswer } from "@/lib/infra/path";
 import { drawSites } from "@/lib/infra/sites";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
@@ -126,7 +126,7 @@ export function InfrastructurePage() {
   // Meshes (#359) come with the site overview: the Sites pages' cache.
   const overviewQ = useQuery({ queryKey: SITES_OVERVIEW_KEY, queryFn: listSitesOverview });
   const wifisQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis });
-  // A pair of router hosts holds a gateway with a VIP (#598).
+  // A pair of routers holds a gateway with a VIP (#598).
   const vipsQ = useQuery({ queryKey: ["vips"], queryFn: listVips });
   // Same cache entry as the sidebar's tag: immutable for the session.
   const version = useQuery({ queryKey: ["app-version"], queryFn: getAppVersion, staleTime: Infinity, gcTime: Infinity, retry: false }).data?.version ?? null;
@@ -160,8 +160,8 @@ export function InfrastructurePage() {
     const d = new Drawing(view, version);
     let answer: PathAnswer | null = null;
     if (view === "path") {
-      // a router host with networks at two sites has no site of its own
-      const s = pathHost && (model.sites.find((x) => x.site.id === pathHost.site_id) ?? model.sites.find((x) => siteRouterHosts(model, x).includes(pathHost)));
+      // a host with networks at two sites has no site of its own: where its line is
+      const s = pathHost && (model.sites.find((x) => x.site.id === pathHost.site_id) ?? model.sites.find((x) => lineHosts(model, x).some((l) => l.host.id === pathHost.id)));
       if (!pathHost || !s) return { elements: [], answer: null };
       answer = drawPath(d, model, s, pathHost, narrow);
     } else if (view === "logical") {

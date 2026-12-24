@@ -44,14 +44,15 @@ export async function setHostInterfaceOrder(hostId: string, interfaceIds: string
   return z.array(InterfaceSchema).parse(data);
 }
 
-/** Record (or replace) the Internet line of a router host's interface (#597). */
+/** Record (or replace) the Internet line of a host's interface. */
 export async function setInterfaceUplink(id: string, input: UplinkInput): Promise<Uplink> {
   const data = await apiFetch<unknown>(`/api/interfaces/${id}/uplink`, { method: "PUT", json: input });
   return UplinkSchema.parse(data);
 }
 
-export async function deleteInterfaceUplink(id: string): Promise<void> {
-  await apiFetch(`/api/interfaces/${id}/uplink`, { method: "DELETE" });
+export async function deleteInterfaceUplink(id: string, keepAddresses = false): Promise<void> {
+  const query = keepAddresses ? "?keep_addresses=true" : "";
+  await apiFetch(`/api/interfaces/${id}/uplink${query}`, { method: "DELETE" });
 }
 
 export async function deleteInterface(id: string): Promise<void> {

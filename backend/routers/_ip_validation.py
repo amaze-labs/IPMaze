@@ -30,7 +30,6 @@ from sqlmodel import Session, select
 
 from models import (
     ApplianceAddress,
-    HOST_ROLE_ROUTER,
     Host,
     Interface,
     IpReservation,
@@ -430,8 +429,7 @@ def hold_interface(session, ctx, interface, sent: dict, *, with_host: bool = Fal
     Its network comes first, the order whatever deletes or edits a network
     takes the two in. An edit that names a host holds that one and the
     interface's own, and `with_host` the interface's own (#597): an Internet
-    line depends on the host's role, on the interface staying there and on it
-    joining no bond.
+    line depends on the interface staying there and on it joining no bond.
 
     `first(interface)` holds what comes before the network in the one order
     (the site of the public addresses it is given, #610).
@@ -466,8 +464,7 @@ def hold_interface(session, ctx, interface, sent: dict, *, with_host: bool = Fal
 
 def hold_new_interface(session, ctx, host_id, network_id) -> Host:
     """The host an interface (or a bond, which has one) is about to be added
-    to, held and read again, its network first: `hold_interface`'s order. Its
-    role decides whether the interface may take the gateway (#590), and what
+    to, held and read again, its network first: `hold_interface`'s order. What
     gives a bond's member an Internet line (#597) holds the host too."""
     from routers._scope import scoped_get
 
@@ -476,11 +473,6 @@ def hold_new_interface(session, ctx, host_id, network_id) -> Host:
     lock_row(session, Host, host_id, key_share=True)
     session.expire_all()
     return scoped_get(session, Host, host_id, ctx, "host_not_found")
-
-
-def is_router_host(host) -> bool:
-    """A router or firewall recorded as a host (#584), a VM included."""
-    return host is not None and host.role == HOST_ROLE_ROUTER
 
 
 def validate_interface_placement(
@@ -512,8 +504,8 @@ def validate_interface_placement(
         `validate_ip_in_network`) and cross-table uniqueness against
         interfaces, VIPs and appliances (409). Pass
         `exclude_interface_id` on update so the row doesn't collide with
-        itself. The gateway is only for a `host` whose role is `router`
-        (#590): on any other it is a typing mistake. An IP recorded as a
+        itself. The gateway is an appliance's or a VIP's, never an
+        interface's. An IP recorded as a
         public address is for whoever has it (#610); `public_addresses` are
         the ones the same request gives the interface.
 
@@ -547,7 +539,7 @@ def validate_interface_placement(
     network = scoped_get(session, Network, network_id, ctx, "network_not_found")
     if ip is None:
         return
-    validate_ip_in_network(ip, network, allow_gateway=is_router_host(host))
+    validate_ip_in_network(ip, network)
     collision = find_ip_collision_in_network(
         session, network_id, ip, exclude_interface_id=exclude_interface_id,
         taker=Taker(interface_id=exclude_interface_id, host_id=host.id if host is not None else None),

@@ -757,3 +757,75 @@ def test_an_access_point_keeps_everything_around_the_wireless_uplink(tmp_path):
         if step == "upgrade":
             assert con.execute("SELECT wireless_uplink_id FROM network_appliance").fetchall() == [(None,)]
         con.close()
+
+
+def test_a_router_host_keeps_everything_but_its_role(tmp_path):
+    """#584: from a database a preview build already ran. The host role
+    `router` goes; the host, its line and its public addresses stay, and so
+    does every appliance, physical until someone says otherwise."""
+    db = tmp_path / "virtual.db"
+    _alembic(db, "upgrade", "c5d9e3a1f784")
+    con = sqlite3.connect(db)
+    ids = {k: uuid.uuid4().hex for k in (
+        "user", "site", "net", "gw", "port", "fw", "nas", "nic", "vip", "line", "own", "shared", "spare")}
+    user = {"user_id": ids["user"]}
+    _insert(con, "user", id=ids["user"], username="virtual-probe")
+    _insert(con, "site", id=ids["site"], name="site-a", **user)
+    _insert(con, "network", id=ids["net"], site_id=ids["site"], subnet="10.20.0.0/24", **user)
+    _insert(con, "network_appliance", id=ids["gw"], site_id=ids["site"], name="gw-a", kind="router", **user)
+    _insert(con, "appliance_port", id=ids["port"], appliance_id=ids["gw"], number=1, role="wan", label="WAN", **user)
+    _insert(con, "appliance_address", network_id=ids["net"], ip="10.20.0.1", appliance_id=ids["gw"], port_id=ids["port"])
+    _insert(con, "host", id=ids["fw"], hostname="fw-a", role="router", **user)
+    _insert(con, "host", id=ids["nas"], hostname="nas-a", role="storage", **user)
+    _insert(con, "interface", id=ids["nic"], host_id=ids["fw"], name="wan0", addressing="none", **user)
+    _insert(con, "vip", id=ids["vip"], network_id=ids["net"], ip="10.20.0.9", **user)
+    _insert(con, "uplink", id=ids["line"], interface_id=ids["nic"], kind="fiber", role="primary", **user)
+    places = {"own": {"uplink_id": ids["line"], "interface_id": ids["nic"]},
+              "shared": {"uplink_id": ids["line"], "vip_id": ids["vip"]},
+              "spare": {"site_id": ids["site"]}}
+    for n, (name, place) in enumerate(places.items(), start=10):
+        _insert(con, "public_address", id=ids[name], address=f"203.0.113.{n}", **place, **user)
+    con.commit()
+
+    def kept(con):
+        return (
+            con.execute("SELECT id, interface_id, kind FROM uplink").fetchall(),
+            sorted(con.execute("SELECT id, site_id, uplink_id, interface_id, vip_id FROM public_address"),
+                   key=lambda row: row[0]),
+            con.execute("SELECT network_id, ip, appliance_id, port_id FROM appliance_address").fetchall(),
+            con.execute("SELECT id, label, role FROM appliance_port").fetchall(),
+        )
+    before = kept(con)
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+    _alembic(db, "check")
+    con = sqlite3.connect(db)
+    assert kept(con) == before
+    assert dict(con.execute("SELECT hostname, role FROM host")) == {"fw-a": None, "nas-a": "storage"}
+    assert con.execute("SELECT virtual, parent_host_id FROM network_appliance").fetchall() == [(0, None)]
+    assert con.execute("PRAGMA foreign_key_check").fetchall() == []
+    con.execute("PRAGMA foreign_keys = ON")
+    _insert(con, "appliance_parent", appliance_id=ids["gw"], host_id=ids["nas"])
+    _insert(con, "appliance_port_bridge", port_id=ids["port"], bridge_interface_id=ids["nic"])
+    con.execute("UPDATE public_address SET port_id = ? WHERE id = ?", (ids["port"], ids["spare"]))
+    con.commit()
+    # Still one place, and now one holder of three.
+    for broken in ("port_id = '%s'" % ids["port"], "site_id = '%s'" % ids["site"]):
+        for name in ("own", "shared"):
+            with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+                con.execute(f"UPDATE public_address SET {broken} WHERE id = ?", (ids[name],))
+            con.rollback()
+    con.execute("PRAGMA foreign_keys = ON")
+    # What the version before deletes takes the new rows with it.
+    con.execute("DELETE FROM host WHERE id = ?", (ids["nas"],))
+    assert con.execute("SELECT count(*) FROM appliance_parent").fetchone() == (0,)
+    con.commit()
+    con.close()
+
+    _alembic(db, "downgrade", "c5d9e3a1f784")
+    con = sqlite3.connect(db)
+    assert kept(con) == before
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        con.execute("UPDATE public_address SET vip_id = ? WHERE id = ?", (ids["vip"], ids["own"]))
+    con.close()

@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { listSitesOverview, SITES_OVERVIEW_KEY } from "@/api/endpoints/sites";
 import type { PublicAddressRow, SiteOverview } from "@/api/schemas";
 import i18n from "@/i18n";
+import { portName } from "@/lib/ports";
 import { isPrivateAddress, narrowestAround, parsePublicAddress } from "@/lib/publicAddresses";
 import { uplinkName } from "@/lib/uplinks";
 
@@ -41,7 +42,17 @@ const error = (text: string): PublicAddressHintText => ({ tone: "error", text })
 const muted = (text: string): PublicAddressHintText => ({ tone: "muted", text });
 
 /** `vps-01 · eth0`: who has it. */
-export const holderName = (h: NonNullable<PublicAddressRow["holder"]>) => [h.name, h.label].filter(Boolean).join(" · ");
+export function holderName(h: NonNullable<PublicAddressRow["holder"]>): string {
+  if (h.kind !== "port") return [h.name, h.label].filter(Boolean).join(" · ");
+  const port = { number: -1, role: "access" as const, label: h.label, printed_number: h.printed_number ?? null, media: h.media, unnumbered_index: h.unnumbered_index };
+  return `${h.appliance_name ?? h.name} · ${portName(port, undefined)}`;
+}
+
+/** The page of whoever has it. */
+export function holderHref(h: NonNullable<PublicAddressRow["holder"]>): string {
+  if (h.kind === "port") return `/appliances/${h.appliance_id}`;
+  return h.kind === "vip" ? `/vips/${h.id}` : `/hosts/${h.host_id}`;
+}
 
 /** Null = nothing to say. `entered`: Enter or Save, no longer typing — only
  *  then is half an address an error. */

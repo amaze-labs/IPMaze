@@ -1,6 +1,6 @@
-"""An Internet line on an interface of a router host (#597): a router or
-firewall that runs as a VM has no WAN port. One per interface, only while the
-host's role is `router`, never on a bond member, never dropped unasked."""
+"""An Internet line on a host's interface (#597): a rented server, a machine
+on its own line. One per interface, whatever the host's role, never on a bond
+member nor on a mesh, never dropped unasked."""
 
 import pytest
 from sqlmodel import Session, select
@@ -12,7 +12,7 @@ LINE = {"kind": "fiber", "carrier": "ISP One", "public_addresses": ["203.0.113.8
 def fw(api):
     site = api.site("site-a")
     lan = api.network(site["id"])
-    host = api._post("/api/hosts", {"hostname": "fw-a", "kind": "virtual", "role": "router"})
+    host = api._post("/api/hosts", {"hostname": "fw-a", "kind": "virtual"})
     wan = api._post("/api/interfaces", {"host_id": host["id"], "name": "wan0"})
     nic = api._post("/api/interfaces", {"host_id": host["id"], "name": "lan0", "network_id": lan["id"], "ip": "10.0.0.5"})
     return {"site": site, "lan": lan, "host": host, "wan": wan, "nic": nic}
@@ -57,11 +57,34 @@ def test_one_line_per_interface(api, fw):
     assert (r.status_code, r.json()["code"]) == (404, "uplink_not_found")
 
 
-def test_only_on_a_router_host(api, fw):
-    nas = api.host("nas")
+@pytest.mark.parametrize("role", [None, "server", "media"])
+def test_on_any_host(api, fw, role):
+    nas = api.host("nas", role=role)
     nic = api._post("/api/interfaces", {"host_id": nas["id"], "name": "eth0"})
     r = _put(api, nic)
-    assert (r.status_code, r.json()["code"]) == (422, "uplink_needs_router_host")
+    assert r.status_code == 200, r.text
+    # a change of role asks nothing, and the line follows its interface
+    assert api.c.put(f"/api/hosts/{nas['id']}", json={"role": "storage"}).status_code == 200
+    assert api.c.put(f"/api/interfaces/{nic['id']}", json={"host_id": fw["host"]["id"]}).status_code == 200
+    assert _line_of(api, fw["host"], nic) is not None
+
+
+def test_never_on_a_mesh_interface(api, fw):
+    """A mesh is a VPN on top of a line, not where the Internet comes in."""
+    mesh = api._post("/api/overlays", {"name": "mesh-a", "provider": "other", "subnet": "10.99.0.0/24"})
+    wg = api.interface(fw["host"]["id"], "wg0", network_id=mesh["network_id"], ip="10.99.0.2")
+    r = _put(api, wg)
+    assert (r.status_code, r.json()["code"]) == (422, "uplink_on_mesh_interface"), r.text
+    # nor by moving one with a line onto it
+    assert _put(api, fw["wan"]).status_code == 200
+    r = api.c.put(f"/api/interfaces/{fw['wan']['id']}", json={"network_id": mesh["network_id"], "ip": "10.99.0.3"})
+    assert (r.status_code, r.json()["code"]) == (422, "uplink_on_mesh_interface"), r.text
+    # an import neither
+    doc = api.c.get("/api/export").json()
+    doc["uplinks"][0]["interface_ref"] = next(i["_ref"] for i in doc["interfaces"] if i["name"] == "wg0")
+    r = api.c.post("/api/import", json=doc)
+    assert (r.status_code, r.json()["code"]) == (422, "import_row_invalid"), r.text
+    assert "mesh" in r.json()["detail"]
 
 
 def test_the_site_lists_it(api, fw):
@@ -80,40 +103,43 @@ def test_the_site_lists_it(api, fw):
     assert [x["hostname"] for x in _site_lines(api, other)] == ["fw-a"]
 
 
-def test_a_pair_shares_the_line(api, fw):
-    cluster = api._post("/api/clusters", {"name": "fw-pair", "type": "other"})
-    peer = api._post("/api/hosts", {"hostname": "fw-b", "kind": "virtual", "role": "router", "cluster_id": cluster["id"]})
-    assert api.c.put(f"/api/hosts/{fw['host']['id']}", json={"cluster_id": cluster["id"]}).status_code == 200
-    api._post("/api/interfaces", {"host_id": peer["id"], "name": "lan0", "network_id": fw["lan"]["id"], "ip": "10.0.0.6"})
-    assert _put(api, fw["nic"]).status_code == 200
-    (line,) = _site_lines(api, fw["site"])
-    assert line["shared_with"] == [{"host_id": peer["id"], "hostname": "fw-b"}]
+def test_a_routers_line_comes_first(api, fw):
+    """A machine on its own line, primary for it, is never the site's main one
+    where a router has one, a balanced or a spare one included."""
+    _put(api, fw["wan"])
+    gw = api._post("/api/appliances", {"name": "gw-z", "kind": "router", "site_id": fw["site"]["id"]})
+    port = api._post(f"/api/appliances/{gw['id']}/ports", {"number": 1, "role": "wan"})
+    line = {"kind": "dsl", "role": "failover", "public_addresses": ["203.0.113.90"]}
+    assert api.c.put(f"/api/appliances/{gw['id']}/ports/{port['id']}/uplink", json=line).status_code == 200
+    site = api.c.get(f"/api/sites/overview?site_id={fw['site']['id']}").json()[0]
+    assert [u["appliance_name"] or u["hostname"] for u in site["uplinks"]] == ["gw-z", "fw-a"]
+    assert site["main_public_address"] == "203.0.113.90"
 
 
-def test_the_role_goes_only_with_the_line(api, fw):
-    assert _put(api, fw["wan"]).status_code == 200
-    url = f"/api/hosts/{fw['host']['id']}"
-    for role in (None, "server"):
-        r = api.c.put(url, json={"role": role})
-        assert (r.status_code, r.json()["code"]) == (409, "host_has_uplinks"), r.text
-    # the same role, or another field, asks nothing
-    assert api.c.put(url, json={"role": "router", "description": "edge"}).status_code == 200
-    # a save refused for another reason keeps the line
-    assert api.c.put(url, json={"role": "nope", "remove_uplinks": True}).status_code == 422
-    assert api.c.put(url, json={"role": None, "remove_uplinks": True, "cluster_id": fw["wan"]["id"]}).status_code >= 400
-    assert _line_of(api, fw["host"], fw["wan"]) is not None
-    assert api.c.put(url, json={"role": None, "remove_uplinks": True}).status_code == 200
-    assert _line_of(api, fw["host"], fw["wan"]) is None
+def test_removing_it_can_keep_its_addresses(api, fw):
+    """They stay at the site, on no line and on nobody; without asking they go."""
+    web = api.interface(api.host("vm-web")["id"], "eth0", network_id=fw["lan"]["id"], ip="10.0.0.9")
+    url = f"/api/interfaces/{fw['wan']['id']}/uplink"
+    assert _put(api, fw["wan"], kind="fiber", public_addresses=["203.0.113.8", "203.0.113.16/29"]).status_code == 200
+    assert api.c.put(f"/api/interfaces/{web['id']}", json={"public_addresses": ["203.0.113.8"]}).status_code == 200
+    assert api.c.delete(url, params={"keep_addresses": True}).status_code == 200
+    rows = api.c.get("/api/public-addresses").json()
+    assert {(r["address"], r["site_id"], r["uplink_id"], r["interface_id"]) for r in rows} == {
+        ("203.0.113.8", fw["site"]["id"], None, None), ("203.0.113.16/29", fw["site"]["id"], None, None)}
+    # the next line takes them back, and a plain delete drops them
+    assert _put(api, fw["wan"], kind="fiber", public_addresses=["203.0.113.8", "203.0.113.16/29"]).status_code == 200
+    assert api.c.delete(url).status_code == 200
+    assert api.c.get("/api/public-addresses").json() == []
 
 
-def test_it_moves_only_to_another_router(api, fw):
-    assert _put(api, fw["wan"]).status_code == 200
-    url = f"/api/interfaces/{fw['wan']['id']}"
-    r = api.c.put(url, json={"host_id": api.host("nas")["id"]})
-    assert (r.status_code, r.json()["code"]) == (409, "interface_has_uplink")
-    peer = api._post("/api/hosts", {"hostname": "fw-b", "role": "router"})
-    assert api.c.put(url, json={"host_id": peer["id"]}).status_code == 200
-    assert _line_of(api, peer, fw["wan"]) is not None
+def test_addresses_with_no_site_to_stay_at_are_not_kept(api):
+    nic = api.interface(api.host("vps-a")["id"], "eth0")
+    assert _put(api, nic).status_code == 200
+    url = f"/api/interfaces/{nic['id']}/uplink"
+    r = api.c.delete(url, params={"keep_addresses": True})
+    assert (r.status_code, r.json()["code"]) == (422, "public_address_no_site"), r.text
+    assert _stored() == [nic["id"]]
+    assert api.c.delete(url).status_code == 200
 
 
 def test_in_a_bond_the_line_is_the_bonds(api, fw):
@@ -173,8 +199,6 @@ def test_round_trip_and_what_an_import_refuses(api, fw, make_client):
     assert _put(api, fw["wan"]).status_code == 200
     a, b = (api._post("/api/interfaces", {"host_id": fw["host"]["id"], "name": n}) for n in ("eth1", "eth2"))
     api._post("/api/bonds", {"name": "bond0", "mode": "active-backup", "host_id": fw["host"]["id"], "member_ids": [a["id"], b["id"]]})
-    nas = api.host("nas")
-    api._post("/api/interfaces", {"host_id": nas["id"], "name": "nas0"})
     doc = api.c.get("/api/export").json()
     (line,) = doc["uplinks"]
     refs = {i["name"]: i["_ref"] for i in doc["interfaces"]}
@@ -191,7 +215,6 @@ def test_round_trip_and_what_an_import_refuses(api, fw, make_client):
         ([{**line, "interface_ref": None}], "import_uplink_place_ambiguous"),
         ([{**line, "port_ref": "p_0"}], "import_uplink_place_ambiguous"),
         ([{**line, "interface_ref": "i_nope"}], "import_interface_ref_not_found"),
-        ([{**line, "interface_ref": refs["nas0"]}], "import_uplink_host_not_router"),
         ([{**line, "interface_ref": refs["eth1"]}], "import_uplink_on_bond_member"),
         ([line, line], "import_uplink_interface_twice"),
     ):

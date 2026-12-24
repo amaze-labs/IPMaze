@@ -38,18 +38,20 @@
     "delete": "Supprimer {{address}}",
     "network_one": "réseau · {{count}} utilisée",
     "network_other": "réseau · {{count}} utilisées",
-    "network_many": "réseau · {{count}} utilisées"
+    "network_many": "réseau · {{count}} utilisées",
+    "router": "utilisée par le routeur"
   },
   "line": {
-    "none": "Aucune adresse",
-    "add": "ajouter",
-    "noLine": "Sans ligne"
+    "none": "Aucune adresse publique",
+    "add": "Ajouter une adresse",
+    "noLine": "Directement au site, sans ligne"
   },
   "empty": "Non renseigné",
   "detected": {
     "age": "détectée {{ago}}, non renseignée",
     "plain": "détectée, non renseignée",
-    "record": "Renseigner"
+    "record": "Renseigner",
+    "addTo": "Ajouter à {{line}}"
   },
   "delete": {
     "title": "Supprimer cette adresse ?",
@@ -65,15 +67,33 @@
     "addTitle": "Ajouter une adresse publique",
     "address": "Adresse (IP ou sous-réseau)",
     "line": "Arrive par",
-    "noLine": "Aucune ligne",
-    "holder": "Attribuée à",
+    "noLine": "Directement au site, sans ligne",
+    "holder": "Utilisée par",
     "nobody": "Personne en particulier",
     "note": "Note (facultative)",
     "notePlaceholder": "par exemple : courrier sortant",
-    "fromAgent": "L'agent est sorti par cet opérateur.",
     "fromAddress": "Choisie d'après l'adresse : elle est dans son sous-réseau.",
     "otherSite": "La machine est à {{there}}, l'adresse reste à {{here}}.",
     "routers": "Sans machine, elle est au routeur de la ligne, {{name}}.",
-    "stays": "Reste au site, non attribuée."
+    "stays": "Reste au site, non attribuée.",
+    "lineRouter": "Le routeur de la ligne, {{name}}",
+    "showAll": "Afficher aussi les autres appareils du site"
+  },
+  "internet": {
+    "title": "Internet",
+    "noLine": "Aucune ligne enregistrée",
+    "question": "L'agent voit <ip>{{ip}}</ip> : par quel port du routeur arrive-t-elle ?",
+    "recordOnly": "Enregistrer seulement l'adresse"
+  },
+  "setUp": {
+    "title": "Configurer la ligne",
+    "router": "Routeur",
+    "pickRouter": "Choisir un routeur",
+    "port": "Port",
+    "pickPort": "Choisir un port",
+    "becomesWan": "devient WAN",
+    "noPort": "Ce routeur n'a pas de port libre : ajoutez-en un sur sa page.",
+    "noRouter": "Aucun routeur n'est enregistré sur ce site.",
+    "appliances": "Aller aux équipements"
   }
 }

@@ -80,6 +80,8 @@ def test_order_nesting_and_the_sites_address(api, net):
         "kind": "interface", "id": net["nic"]["id"], "name": "vm-web", "label": "eth0",
         "ip": net["nic"]["ip"], "host_id": net["host"]["id"],
         "site_id": site, "site_name": "site-a",
+        "appliance_id": None, "appliance_name": None, "port_id": None,
+        "printed_number": None, "unnumbered_index": None, "media": None,
     }
     # the router's own list, and the machine's, each with its own depths
     assert _tree(_gw(api, net)["public_addresses"]) == _tree(s["public_addresses"])[:5]
@@ -145,8 +147,8 @@ def test_a_private_address_says_so(api, net):
     assert rows == {"100.64.0.7": True, "198.51.100.25": False}  # and the LAN is no row
 
 
-def test_a_router_with_no_site(api, net):
-    fw = api.host("fw-a", role="router")
+def test_a_machine_with_no_site(api, net):
+    fw = api.host("fw-a")
     wan = api.interface(fw["id"], "wan0")
     line = _put(api, f"/api/interfaces/{wan['id']}/uplink", kind="fiber", public_addresses=["198.51.100.25"])
     row = _host(api, fw)["public_addresses"][0]
@@ -156,7 +158,7 @@ def test_a_router_with_no_site(api, net):
     assert _put(
         api, f"/api/interfaces/{wan['id']}/uplink", kind="fiber", public_addresses=["198.51.100.25", "198.51.100.26"]
     )["public_addresses"] == ["198.51.100.25", "198.51.100.26"]
-    # an interface of the LAN places the router, and its addresses with it
+    # an interface of the LAN places the machine, and its addresses with it
     api.interface(fw["id"], "lan0", network_id=net["lan"]["id"])
     assert _tree(_overview(api, net["site"])["public_addresses"]) == [(0, "198.51.100.25"), (0, "198.51.100.26")]
 

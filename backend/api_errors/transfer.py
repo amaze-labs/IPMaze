@@ -98,7 +98,6 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "import_uplink_port_not_wan": (422, "{label}: port_ref '{ref}' is not a WAN port"),
     "import_uplink_port_twice": (422, "{label}: port_ref '{ref}' already has an uplink"),
     "import_uplink_place_ambiguous": (422, "{label}: exactly one of port_ref and interface_ref is required"),
-    "import_uplink_host_not_router": (422, "{label}: interface_ref '{ref}' is not on a host whose role is router"),
     "import_uplink_on_bond_member": (422, "{label}: interface_ref '{ref}' is in a bond — the line goes on the bond's own interface"),
     "import_uplink_interface_twice": (422, "{label}: interface_ref '{ref}' already has an uplink"),
 }

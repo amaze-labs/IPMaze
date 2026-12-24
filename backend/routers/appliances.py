@@ -12,11 +12,14 @@ Cross-resource uniqueness:
   - A management IP, or a further address (#624), may not collide with an
     interface / VIP / other appliance in the same network
     (`_appliance_addresses.py`).
+  - A virtual appliance (#584) runs on nodes, its ports on their bridges
+    (`_appliance_placement.py`); it has no front panel, cable, bond or PoE.
   - A port (or host interface) is cabled at most once. The DB has unique
     backstops on each endpoint column; the broader "a port can't be both
     `port_id` and `peer_port_id` across rows" rule is enforced here.
 """
 
+from itertools import count
 from uuid import UUID
 
 from typing import Optional
@@ -57,7 +60,9 @@ from models import (
     port_combination_invalid,
     Uplink,
     UplinkRead,
-    UplinkWrite,
+    PortBridge,
+    PortUplinkWrite,
+    refuse_empty_panel,
 )
 from routers._iface_wifi import interface_on_wifi, pinned_off_site, wifi_users_pinned
 from routers._appliance_addresses import (
@@ -69,7 +74,15 @@ from routers._appliance_addresses import (
     replace_addresses,
     validate_management_address,
 )
-from routers._public_addresses import hold_line, write_line
+from routers._appliance_placement import (
+    hold_nodes,
+    load_parent_ids,
+    load_port_bridges,
+    nodes_of_bridges,
+    write_placement,
+    write_port_bridges,
+)
+from routers._public_addresses import hold_kept_addresses, hold_line, keep_line_addresses, write_line
 from routers._scope import owner_fields, scope_list, scoped_get
 from routers._wireless_uplink import check_wireless_uplink, hold_access_points, over_air
 
@@ -120,7 +133,7 @@ def _links_for_ports(
 def _serialize_appliances(session: Session, appliances: list[NetworkAppliance]) -> list[dict]:
     """Build the ApplianceRead payloads, attaching ports, links and wifi_ids
     server-side (no ORM relationships — mirrors how sites attach
-    latest_speedtest). Four queries, however many appliances (#564)."""
+    latest_speedtest). A fixed number of queries, however many appliances (#564)."""
     ids = [a.id for a in appliances]
     if not ids:
         return []
@@ -147,16 +160,31 @@ def _serialize_appliances(session: Session, appliances: list[NetworkAppliance]) 
         for appliance_id in {owner.get(ln.port_id), owner.get(ln.peer_port_id)} - {None}:
             links[appliance_id].append(ln)
     addresses = load_appliance_addresses(session, ids)
-    return [_appliance_read(a, ports[a.id], links[a.id], wifis[a.id], addresses[a.id]) for a in appliances]
+    parents = load_parent_ids(session, ids)
+    bridges = load_port_bridges(session, ids)
+    return [
+        _appliance_read(
+            a, [_port_read(p, bridges[p.id]) for p in ports[a.id]], links[a.id], wifis[a.id], addresses[a.id], parents[a.id]
+        )
+        for a in appliances
+    ]
 
 
 def _serialize_appliance(session: Session, a: NetworkAppliance) -> dict:
     return _serialize_appliances(session, [a])[0]
 
 
+def _port_read(port: AppliancePort, bridges: list[PortBridge]) -> AppliancePortRead:
+    return AppliancePortRead.model_validate(port, from_attributes=True, update={"bridges": bridges})
+
+
+def _serialize_port(session: Session, port: AppliancePort) -> AppliancePortRead:
+    return _port_read(port, load_port_bridges(session, [port.appliance_id])[port.id])
+
+
 def _appliance_read(
-    a: NetworkAppliance, ports: list[AppliancePort], links: list[ApplianceLink], wifi_ids: list[UUID],
-    addresses: list[ApplianceAddress],
+    a: NetworkAppliance, ports: list[AppliancePortRead], links: list[ApplianceLink], wifi_ids: list[UUID],
+    addresses: list[ApplianceAddress], parent_host_ids: list[UUID],
 ) -> dict:
     return {
         "id": a.id,
@@ -170,6 +198,9 @@ def _appliance_read(
         "managed": a.managed,
         "poe_needed": a.poe_needed,
         "wireless_uplink_id": a.wireless_uplink_id,
+        "virtual": a.virtual,
+        "parent_host_id": a.parent_host_id,
+        "parent_host_ids": parent_host_ids,
         "panel_layout": a.panel_layout,
         "site_id": a.site_id,
         # An integration finds the rows it mirrored by these (#372).
@@ -182,7 +213,7 @@ def _appliance_read(
         "updated_at": a.updated_at,
         "wifi_ids": wifi_ids,
         "addresses": [ApplianceAddressRead.model_validate(x, from_attributes=True) for x in addresses],
-        "ports": [AppliancePortRead.model_validate(p, from_attributes=True) for p in ports],
+        "ports": ports,
         "links": [ApplianceLinkRead.model_validate(l, from_attributes=True) for l in links],
     }
 
@@ -264,6 +295,16 @@ def _assert_wan_allowed(appliance: NetworkAppliance, role: str | None) -> None:
     """Only routers may have WAN ports."""
     if role == "wan" and appliance.kind != "router":
         raise api_error("wan_port_router_only")
+
+
+def _refuse_on_virtual(appliance: NetworkAppliance, values: dict) -> None:
+    """A virtual appliance's port is a virtual NIC (#584): no speed, media or
+    PoE there, and no MAC or bridge on a front panel's port. Saying none is
+    always fine."""
+    if appliance.virtual and any(values.get(k) for k in ("speed", "media", "poe", "poe_standard")):
+        raise api_error("port_virtual")
+    if not appliance.virtual and any(values.get(k) for k in ("mac", "bridge_interface_ids")):
+        raise api_error("appliance_not_virtual")
 
 
 def _settle_poe(data: dict) -> None:
@@ -359,8 +400,8 @@ def _hold_appliance(
     session: Session, ctx: RequestContext, appliance_id: UUID, payload: ApplianceUpdate, sent: dict
 ) -> NetworkAppliance:
     """The appliance an edit is about, held and read again, after the site it
-    moves to and the networks the addresses it sends are on (the one order): what it has besides what is
-    sent decides too. Its management network changed by another edit
+    moves to, the networks the addresses it sends are on and the nodes it is
+    placed on (the one order): what it has besides what is sent decides too. Its management network changed by another edit
     meanwhile, let go of everything and start again, like `hold_interface`."""
     while True:
         a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
@@ -370,6 +411,7 @@ def _hold_appliance(
         management_id = sent.get("management_network_id", a.management_network_id)
         if _sends_addresses(payload, sent):
             hold_networks(session, ctx, management_id, (x.network_id for x in payload.addresses or ()))
+        hold_nodes(session, ctx, [*(payload.parent_host_ids or ()), payload.parent_host_id])
         if a.kind == "ap" and sent.get("wireless_uplink_id") is not None:
             hold_access_points(session, a)
         else:
@@ -382,8 +424,9 @@ def _hold_appliance(
 
 
 def _held_appliance(session: Session, ctx: RequestContext, appliance_id: UUID) -> NetworkAppliance:
-    """The appliance whose ports are about to go, held before them: an edit of
-    its addresses holds it first too, then the rows that name those ports."""
+    """The appliance whose ports are about to change, held before them: an
+    edit of its addresses holds it first too, then the rows that name those
+    ports, and so does the one that makes it virtual (#584)."""
     scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     lock_row(session, NetworkAppliance, appliance_id, key_share=True)
     session.expire_all()
@@ -398,8 +441,16 @@ def create_appliance(
 ):
     """`addresses` are its addresses besides the management one, each on a
     network. `record_as_gateway` makes an address the gateway of its network,
-    where none is recorded (409 `network_gateway_recorded` otherwise)."""
+    where none is recorded (409 `network_gateway_recorded` otherwise).
+    `virtual` is a router or a switch that runs as a VM, on
+    `parent_host_ids` (physical hosts of one cluster), now on
+    `parent_host_id` when that is known."""
     require_write(ctx)
+    if payload.virtual:
+        if payload.panel_layout is not None:
+            raise api_error("appliance_virtual", name=payload.name)
+        if payload.port_defaults is not None and any(payload.port_defaults.model_dump().values()):
+            raise api_error("port_virtual")
     hold_site(session, ctx, payload.site_id)
 
     if payload.kind != "ap" and payload.wifi_ids:
@@ -415,6 +466,7 @@ def create_appliance(
     hold_networks(session, ctx, management[0], (x.network_id for x in payload.addresses))
     validate_management_address(session, ctx, payload.management_ip, payload.management_network_id)
     refuse_same_address_twice(session, management, ((x.network_id, x.ip) for x in payload.addresses))
+    hold_nodes(session, ctx, [*payload.parent_host_ids, payload.parent_host_id])
     check_wireless_uplink(session, ctx, payload.wireless_uplink_id, kind=payload.kind)
 
     db = NetworkAppliance(
@@ -428,6 +480,7 @@ def create_appliance(
         managed=payload.managed,
         poe_needed=payload.poe_needed,
         wireless_uplink_id=payload.wireless_uplink_id,
+        virtual=payload.virtual,
         site_id=payload.site_id,
         external_source=payload.external_source,
         external_id=payload.external_id,
@@ -461,6 +514,10 @@ def create_appliance(
         session.add(ApplianceWifi(appliance_id=db.id, wifi_id=wid))
     replace_addresses(session, ctx, db.id, payload.addresses)
     _record_gateways(session, ctx, payload, management)
+    if payload.virtual:
+        write_placement(session, ctx, db, payload.model_dump(
+            include={"parent_host_ids", "parent_host_id"}, exclude_unset=True,
+        ))
 
     session.commit()
     session.refresh(db)
@@ -510,14 +567,24 @@ def update_appliance(
     """`addresses` replaces the addresses besides the management one, omitted
     or null keeps them. The addresses the save would leave are judged
     together, so it can swap the management one with another.
-    `record_as_gateway` as on create."""
+    `record_as_gateway` as on create. Making it `virtual` clears its front
+    panel (layout, speed, media, PoE), and is refused while a port has a
+    cable or it has a bond; making it physical clears its placement, and its
+    ports' MACs and bridges."""
     require_write(ctx)
     data = payload.model_dump(exclude_unset=True, exclude={"addresses", "management_record_as_gateway"})
     a = _hold_appliance(session, ctx, appliance_id, payload, data)
     new_wifi_ids = data.pop("wifi_ids", None)
+    placement = {k: data.pop(k) for k in ("virtual", "parent_host_ids", "parent_host_id") if k in data}
     # exclude_unset is recursive: store the layout whole, defaults included,
     # so the row (and the export) never depends on the read model filling in.
     if payload.panel_layout is not None:
+        if placement.get("virtual", a.virtual):
+            raise api_error("appliance_virtual", name=a.name)
+        try:
+            refuse_empty_panel(a.kind, payload.panel_layout)
+        except ValueError as exc:
+            raise from_value_error(exc) from exc
         data["panel_layout"] = payload.panel_layout.model_dump()
 
     if payload.addresses is not None:
@@ -587,6 +654,8 @@ def update_appliance(
 
     for key, value in data.items():
         setattr(a, key, value)
+    if placement:
+        write_placement(session, ctx, a, placement)
 
     session.add(a)
     session.commit()
@@ -624,7 +693,8 @@ def read_ports(
     ctx: RequestContext = Depends(get_context),
 ):
     a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
-    return _ports_for_appliance(session, a.id)
+    bridges = load_port_bridges(session, [a.id])
+    return [_port_read(p, bridges[p.id]) for p in _ports_for_appliance(session, a.id)]
 
 
 @router.post(
@@ -638,32 +708,41 @@ def create_port(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
+    """`number` is the port's place on the front panel. A virtual appliance's
+    port is one of its virtual NICs: its place defaults to the next free one,
+    and it has a `mac` and the bridges of its nodes it is on
+    (`bridge_interface_ids`) instead of a speed, a media and PoE."""
     require_write(ctx)
-    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+    hold_nodes(session, ctx, nodes_of_bridges(session, ctx, payload.bridge_interface_ids))
+    a = _held_appliance(session, ctx, appliance_id)
+    values = payload.model_dump(exclude={"bridge_interface_ids"})
+    _refuse_on_virtual(a, {**values, "bridge_interface_ids": payload.bridge_interface_ids})
+    number = payload.number
+    if number is None:
+        if not a.virtual:
+            raise api_error("port_number_required")
+        number = values["number"] = _next_free_place(session, a.id)
     _assert_wan_allowed(a, payload.role)
     # Only an AP owns port 0: its uplink is intrinsic and lives there. On a
     # switch or a router port 0 is an ordinary port — plenty of vendors number
     # their first port 0 rather than 1, and refusing it made those devices
     # impossible to inventory as labelled (#135).
-    if a.kind == "ap" and payload.number == AP_UPLINK_PORT_NUMBER:
+    if a.kind == "ap" and number == AP_UPLINK_PORT_NUMBER:
         raise api_error("port_zero_reserved")
 
     existing = session.exec(
         select(AppliancePort).where(
             AppliancePort.appliance_id == a.id,
-            AppliancePort.number == payload.number,
+            AppliancePort.number == number,
         )
     ).first()
     if existing is not None:
-        raise api_error("port_number_taken", number=payload.number)
+        raise api_error("port_number_taken", number=number)
 
     # #519: a caller that only knows `number` gets it printed, unless another
     # port already prints it — never a 409 for a field it didn't send.
-    values = payload.model_dump()
     if "printed_number" not in payload.model_fields_set:
-        values["printed_number"] = (
-            None if printed_number_taken(session, a.id, payload.number) else payload.number
-        )
+        values["printed_number"] = None if printed_number_taken(session, a.id, number) else number
     elif payload.printed_number is not None and printed_number_taken(session, a.id, payload.printed_number):
         raise api_error("port_printed_number_taken", printed_number=payload.printed_number)
 
@@ -674,9 +753,16 @@ def create_port(
         **owner_fields(ctx),
     )
     session.add(port)
+    session.flush()
+    write_port_bridges(session, ctx, a, port, payload.bridge_interface_ids)
     session.commit()
     session.refresh(port)
-    return port
+    return _serialize_port(session, port)
+
+
+def _next_free_place(session: Session, appliance_id: UUID) -> int:
+    taken = {p.number for p in _ports_for_appliance(session, appliance_id)}
+    return next(n for n in count(1) if n not in taken)
 
 
 @router.put(
@@ -691,11 +777,16 @@ def update_port(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
+    """`bridge_interface_ids` (a virtual appliance's port) replaces the
+    bridges it is on, omitted or null keeps them."""
     require_write(ctx)
-    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+    hold_nodes(session, ctx, nodes_of_bridges(session, ctx, payload.bridge_interface_ids or ()))
+    a = _held_appliance(session, ctx, appliance_id)
     port = _scoped_port_of_appliance(session, a, port_id)
 
     data = payload.model_dump(exclude_unset=True)
+    _refuse_on_virtual(a, data)
+    bridge_ids = data.pop("bridge_interface_ids", None)
     remove_uplink = data.pop("remove_uplink", False)
     _assert_wan_allowed(a, data.get("role", port.role))
     # The intrinsic uplink keeps its identity (number 0, role uplink, no
@@ -761,9 +852,11 @@ def update_port(
         setattr(port, key, value)
 
     session.add(port)
+    if bridge_ids is not None:
+        write_port_bridges(session, ctx, a, port, bridge_ids)
     session.commit()
     session.refresh(port)
-    return port
+    return _serialize_port(session, port)
 
 
 @router.put(
@@ -781,7 +874,9 @@ def update_ports_poe(
     `poe_standard`. All or nothing: a port of another appliance is a 404 and a
     port that can't have PoE (copper only) a 422, with nothing written."""
     require_write(ctx)
-    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+    a = _held_appliance(session, ctx, appliance_id)
+    if a.virtual:
+        raise api_error("appliance_virtual", name=a.name)
     by_id = {p.id: p for p in _ports_for_appliance(session, a.id)}
     for port_id in set(payload.port_ids):
         port = by_id.get(port_id)
@@ -807,7 +902,7 @@ def update_ports_poe(
 def set_port_uplink(
     appliance_id: UUID,
     port_id: UUID,
-    payload: UplinkWrite,
+    payload: PortUplinkWrite,
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
@@ -817,18 +912,30 @@ def set_port_uplink(
     `public_addresses` that come in on it (IPs and subnets, the ones machines
     have included: one left out is deleted; omitted keeps them) and the
     subscription in Mbit/s.
-    Replaces the port's uplink whole; 422 unless the port is a WAN port."""
+    An address the site already has on no line moves onto this one, with
+    whoever has it.
+    Replaces the port's uplink whole; 422 unless the port is a WAN port, or
+    `make_wan` makes it one in the same save."""
     require_write(ctx)
     a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     port = _scoped_port_of_appliance(session, a, port_id)
+    hold_line(session, payload, a.site_id, _line_on(session, port))
+    a = _held_appliance(session, ctx, appliance_id)
+    port = _scoped_port_of_appliance(session, a, port_id)
     if port.role != "wan":
-        raise api_error("uplink_needs_wan")
+        if not payload.make_wan:
+            raise api_error("uplink_needs_wan")
+        _assert_wan_allowed(a, "wan")
+        error = port_combination_invalid(port.speed, port.media, port.poe, "wan")
+        if error:
+            raise from_value_error(error)
+        port.role = "wan"
+        session.add(port)
+    return write_line(session, ctx, owner_fields(ctx), payload, _line_on(session, port), port_id=port.id)
 
-    def line() -> Optional[Uplink]:
-        return session.exec(select(Uplink).where(Uplink.port_id == port.id)).first()
 
-    hold_line(session, payload, a.site_id, line())
-    return write_line(session, ctx, owner_fields(ctx), payload, line(), port_id=port.id)
+def _line_on(session: Session, port: AppliancePort) -> Optional[Uplink]:
+    return session.exec(select(Uplink).where(Uplink.port_id == port.id)).first()
 
 
 @router.delete(
@@ -838,16 +945,24 @@ def set_port_uplink(
 def delete_port_uplink(
     appliance_id: UUID,
     port_id: UUID,
+    keep_addresses: bool = Query(False),
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    """Forget the Internet line of a WAN port (#361); the port stays."""
+    """Forget the Internet line of a WAN port (#361); the port stays. Its
+    public addresses go with it, unless `keep_addresses`: then they stay
+    recorded at the site, on no line and on nobody."""
     require_write(ctx)
     a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     port = _scoped_port_of_appliance(session, a, port_id)
-    row = session.exec(select(Uplink).where(Uplink.port_id == port.id)).first()
+    if keep_addresses:
+        hold_kept_addresses(session, _line_on(session, port))
+        session.expire_all()
+    row = _line_on(session, port)
     if row is None:
         raise api_error("uplink_not_found")
+    if keep_addresses:
+        keep_line_addresses(session, ctx, row)
     session.delete(row)
     session.commit()
     return {"message": "Uplink deleted"}
@@ -900,7 +1015,13 @@ def update_panel(
     this is the one the SPA uses to add and remove ports."""
     require_write(ctx)
     a = _held_appliance(session, ctx, appliance_id)
+    if a.virtual:
+        raise api_error("appliance_virtual", name=a.name)
     layout = payload.panel_layout
+    try:
+        refuse_empty_panel(a.kind, layout)
+    except ValueError as exc:
+        raise from_value_error(exc) from exc
     ports = _ports_for_appliance(session, a.id)
 
     # Renumbering first (#512): everything after goes by the FINAL numbers.
@@ -1035,10 +1156,21 @@ def create_link(
 ):
     """Cable `port_id` to EITHER another appliance port OR a host interface
     (the model enforces exactly one peer). Each endpoint is cabled at most
-    once."""
+    once, and a virtual appliance's port never is."""
     require_write(ctx)
     a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     port = _scoped_port_of_appliance(session, a, port_id)
+    owners = {a.id}
+    if payload.peer_port_id is not None:
+        owners.add(scoped_get(session, AppliancePort, payload.peer_port_id, ctx, "peer_port_not_found").appliance_id)
+    # Held before the check: one of them may be on its way to virtual (#584).
+    for owner_id in sorted(owners):
+        lock_row(session, NetworkAppliance, owner_id, key_share=True)
+    session.expire_all()
+    if session.exec(
+        select(NetworkAppliance.id).where(NetworkAppliance.id.in_(owners), NetworkAppliance.virtual)
+    ).first() is not None:
+        raise api_error("port_virtual")
 
     if _port_is_linked(session, port.id):
         raise api_error("port_already_connected")

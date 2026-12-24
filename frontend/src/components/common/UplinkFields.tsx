@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 
 import { UPLINK_KINDS, UPLINK_ROLES, type UplinkKind, type UplinkRole } from "@/api/schemas";
@@ -7,15 +7,21 @@ import { ModalSection } from "@/components/ui/Modal";
 import { SelectInput, SelectItem, TextInput, ToggleSwitch, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import type { UplinkDraft } from "@/lib/uplinks";
 
+const NO_LINE = "none";
+
 /**
  * The "Internet line" section of a form (#361): a router's WAN port, or a
- * router host's interface (#597). One set of fields for both, held by the
- * form as an `UplinkDraft`; `none` says what an empty section means there.
+ * host's interface connected directly to the Internet (#597). One set of
+ * fields for both, held by the form as an `UplinkDraft`; `none` says what an
+ * empty section means there.
  */
 export function UplinkFields({
   value,
   onChange,
   none,
+  noLine,
+  children,
+  fixed = false,
   isDisabled = false,
   siteId,
   uplinkId,
@@ -23,7 +29,13 @@ export function UplinkFields({
 }: {
   value: UplinkDraft;
   onChange: (next: UplinkDraft) => void;
-  none: string;
+  none?: string;
+  /** "No line" as a choice of the line type, in place of the header switch;
+   *  `children` is what the section holds then. */
+  noLine?: string;
+  children?: ReactNode;
+  /** There is a line to set up: nothing to switch off. */
+  fixed?: boolean;
   isDisabled?: boolean;
   /** The router's site: what the addresses are checked against. */
   siteId: string | null | undefined;
@@ -37,32 +49,50 @@ export function UplinkFields({
   const optional = <span className={fieldLabelSuffix}>{t("portForm.optional")}</span>;
   const unit = <span className={fieldLabelSuffix}>Mbit/s</span>;
 
+  const kind = (
+    <div>
+      <label className={fieldLabel}>{t("portForm.uplink.kind")}</label>
+      <SelectInput
+        aria-label={t("portForm.uplink.kind")}
+        value={value.recorded ? value.kind : NO_LINE}
+        isDisabled={isDisabled}
+        onChange={(k) => {
+          if (k == null) return;
+          set(k === NO_LINE ? { recorded: false } : { recorded: true, kind: String(k) as UplinkKind });
+        }}
+      >
+        {[
+          ...(noLine ? [<SelectItem key={NO_LINE} id={NO_LINE} textValue={noLine} />] : []),
+          ...UPLINK_KINDS.map((k) => <SelectItem key={k} id={k} textValue={t(`common:uplink.kind.${k}`)} />),
+        ]}
+      </SelectInput>
+    </div>
+  );
+
   return (
     <ModalSection
       title={t("portForm.uplink.title")}
       right={
-        <ToggleSwitch size="sm" isSelected={value.recorded} onValueChange={(recorded) => set({ recorded })} isDisabled={isDisabled}>
-          <span className="text-xs text-default-500">{t("portForm.uplink.record")}</span>
-        </ToggleSwitch>
+        noLine || fixed ? undefined : (
+          <ToggleSwitch size="sm" isSelected={value.recorded} onValueChange={(recorded) => set({ recorded })} isDisabled={isDisabled}>
+            <span className="text-xs text-default-500">{t("portForm.uplink.record")}</span>
+          </ToggleSwitch>
+        )
       }
     >
       {!value.recorded ? (
-        <p className="text-xs text-default-500">{none}</p>
+        noLine ? (
+          <div className="space-y-3">
+            {kind}
+            {children}
+          </div>
+        ) : (
+          <p className="text-xs text-default-500">{none}</p>
+        )
       ) : (
         <div className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className={fieldLabel}>{t("portForm.uplink.kind")}</label>
-              <SelectInput
-                aria-label={t("portForm.uplink.kind")}
-                value={value.kind}
-                onChange={(k) => k != null && set({ kind: String(k) as UplinkKind })}
-              >
-                {UPLINK_KINDS.map((k) => (
-                  <SelectItem key={k} id={k} textValue={t(`common:uplink.kind.${k}`)} />
-                ))}
-              </SelectInput>
-            </div>
+            {kind}
             <div>
               <label className={fieldLabel}>{t("portForm.uplink.role")}</label>
               <SelectInput

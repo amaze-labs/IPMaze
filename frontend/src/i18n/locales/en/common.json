@@ -185,5 +185,9 @@
     "go_one": "{{count}} address of {{names}} goes with it.",
     "go_other": "{{count}} addresses of {{names}} go with it.",
     "goUnknown": "The addresses of appliances on it couldn't be read: any there is goes with it."
+  },
+  "listSearch": {
+    "label": "Search this list",
+    "placeholder": "Name, IP, MAC, site…"
   }
 }

@@ -5,11 +5,6 @@
       "group": "Server",
       "hint": "Betreibt Dienste: ein Hypervisor-Knoten, eine Appliance-Box, ein Utility-Host"
     },
-    "router": {
-      "label": "Router",
-      "group": "Router",
-      "hint": "Ein Router oder eine Firewall, als eigenes Gerät oder als VM"
-    },
     "storage": {
       "label": "Speicher",
       "group": "Speicher",
@@ -469,9 +464,18 @@
     "assignedByDhcp": "Per DHCP vergeben",
     "macAria": "MAC-Adresse",
     "taggedHint": "Verkehr kommt mit VLAN-Tag (802.1Q). Aus lassen für ungetaggten / Access-Verkehr.",
-    "lineNone": "Für diese Schnittstelle ist keine Leitung erfasst.",
     "create": "Schnittstelle erstellen",
-    "poeHint": "Über das Kabel dieser Schnittstelle versorgt, wenn der Port am anderen Ende PoE liefert."
+    "poeHint": "Über das Kabel dieser Schnittstelle versorgt, wenn der Port am anderen Ende PoE liefert.",
+    "direct": {
+      "label": "Direkt mit dem Internet verbunden",
+      "hint": "Ein gemieteter Server oder ein Gerät mit eigener Leitung.",
+      "noLine": "Keine Leitung (gemieteter Server)",
+      "needs": "Wähle einen Leitungstyp oder füge eine öffentliche Adresse hinzu.",
+      "forwarded": "Der Router leitet {{addresses}} an diese Schnittstelle weiter. <anchor>Auf der Standortseite ändern</anchor>",
+      "offTitle": "Direkte Verbindung entfernen?",
+      "offBody": "Die Leitung wird entfernt. Ihre öffentlichen Adressen bleiben am Standort erfasst, ohne Nutzer.",
+      "offConfirm": "Entfernen"
+    }
   },
   "hostForm": {
     "inline": {
@@ -552,9 +556,7 @@
     "removeBondTitle": "Bond \"{{name}}\" entfernen?",
     "removeBondTitleBare": "Bond entfernen?",
     "removeBondBody": "Der Bond wird entfernt und seine Schnittstellen werden entgruppiert. Kabel an diesen Schnittstellen bleiben erhalten.",
-    "leaveRouterTitle": "<mono>{{name}}</mono> die Rolle Router nehmen?",
-    "leaveRouterBody": "Nur die Schnittstelle eines Routers hängt an einer Internetleitung.",
-    "leaveRouterConfirm": "Speichern und entfernen",
-    "removeBond": "Bond entfernen"
+    "removeBond": "Bond entfernen",
+    "placedOnCluster": "„{{cluster}}“ ist ein Cluster physischer Maschinen: Die VM wird als auf einem beliebigen Knoten laufend erfasst, nicht als Mitglied."
   }
 }

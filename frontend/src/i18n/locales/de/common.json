@@ -185,5 +185,9 @@
     "go_one": "{{count}} Adresse von {{names}} geht mit.",
     "go_other": "{{count}} Adressen von {{names}} gehen mit.",
     "goUnknown": "Die Adressen von Netzwerkgeräten darin konnten nicht gelesen werden: Falls es welche gibt, werden sie mit entfernt."
+  },
+  "listSearch": {
+    "label": "Diese Liste durchsuchen",
+    "placeholder": "Name, IP, MAC, Standort…"
   }
 }

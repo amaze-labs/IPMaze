@@ -30,7 +30,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # ---- routers/_ip_validation.py (interfaces, bonds, VIPs, appliances) --
     "ip_is_gateway": (
         422,
-        "IP {ip} is the gateway of network {subnet}: only an interface of a host with the role router can take it",
+        "IP {ip} is the gateway of network {subnet}: only an appliance or a VIP can take it",
     ),
     "ip_is_network_address": (
         422,
