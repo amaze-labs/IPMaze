@@ -5,9 +5,12 @@ The routers (routers/mfa.py and the /api/login branch in routers/users.py)
 call these. `_now()` is the single clock, so tests can freeze it.
 
 Storage contract (columns on `User`, see models.py):
-  - `mfa_secret`          base32 TOTP secret (cleartext: encrypting it
-                          under SECRET_KEY would turn a key rotation into
-                          a lockout of every user).
+  - `mfa_secret`          base32 TOTP secret, encrypted when
+                          MFA_ENCRYPTION_KEYS is set (secret_box.py), in
+                          clear text when no key is set. Not under
+                          SECRET_KEY: replacing that one must cost a
+                          sign-in, not an enrolment. Written with
+                          `seal_secret`, read with `open_secret`.
                           Set with mfa_enabled=False ⇒ enrolment pending.
   - `mfa_recovery_codes`  JSON list of the hashes of the UNUSED recovery
                           codes, each Argon2id with its own salt over the
@@ -22,11 +25,13 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import re
 import secrets
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Optional
+from uuid import UUID
 
 import jwt
 import pyotp
@@ -34,6 +39,11 @@ from fastapi import Response
 from passlib.hash import argon2
 
 from dependencies import ALGORITHM, COOKIE_SECURE, SECRET_KEY, clear_security_cookie, set_security_cookie
+from secret_box import SecretBoxError, is_encrypted, load_key_ring
+
+# After the import of `dependencies`, which reads backend/.env. A key that
+# can't be used stops the start here.
+KEY_RING = load_key_ring(os.getenv("MFA_ENCRYPTION_KEYS", ""))
 
 MFA_ISSUER = "IPMaze"
 TOTP_DIGITS = 6
@@ -68,6 +78,24 @@ def _now() -> float:
 
 def generate_secret() -> str:
     return pyotp.random_base32(length=32)  # 160 bits
+
+
+def _secret_aad(user_id: UUID) -> bytes:
+    return b"ipmaze:user.mfa_secret:" + user_id.bytes
+
+
+def seal_secret(user_id: UUID, secret: str) -> str:
+    """What to store for a TOTP secret: encrypted, or as it is without a key."""
+    return KEY_RING.encrypt(secret, _secret_aad(user_id)) if KEY_RING else secret
+
+
+def open_secret(user_id: UUID, stored: str) -> str:
+    """The TOTP secret of a stored value; SecretBoxError when no key opens it."""
+    if not is_encrypted(stored):
+        return stored
+    if KEY_RING is None:
+        raise SecretBoxError("A two-factor secret is encrypted and MFA_ENCRYPTION_KEYS is empty")
+    return KEY_RING.decrypt(stored, _secret_aad(user_id))
 
 
 def provisioning_uri(secret: str, username: str) -> str:

@@ -239,6 +239,7 @@
   "mfa_managed_by_idp": "L'authentification à deux facteurs est gérée par ton fournisseur d'identité",
   "mfa_not_enabled": "L'authentification à deux facteurs n'est pas activée",
   "mfa_password_incorrect": "Le mot de passe est incorrect",
+  "mfa_secret_unreadable": "Les codes à deux facteurs ne peuvent pas être vérifiés pour le moment. Contacte l'administrateur.",
   "mfa_setup_required": "Commence par /api/users/me/mfa/setup",
   "missing": "Champ obligatoire",
   "model_type": "Doit être un objet valide",

@@ -777,10 +777,11 @@ class User(UserBase, table=True):
         default=0, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
     # ---- Two-factor authentication (local users only; see mfa.py) ----
-    # base32 TOTP secret. Cleartext on purpose: encrypting it under
-    # SECRET_KEY would turn a key rotation into a lockout of every enrolled user. Set with mfa_enabled=False means the
-    # enrolment is pending (QR shown, code not yet confirmed).
-    mfa_secret: Optional[str] = Field(default=None, max_length=64)
+    # TOTP secret, encrypted when MFA_ENCRYPTION_KEYS is set, in clear text
+    # when no key is set: only `seal_secret` / `open_secret` (mfa.py) write
+    # and read it. Set with mfa_enabled=False means the enrolment is pending
+    # (QR shown, code not yet confirmed).
+    mfa_secret: Optional[str] = Field(default=None, max_length=255)
     mfa_enabled: bool = Field(
         default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
     )

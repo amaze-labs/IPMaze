@@ -237,6 +237,7 @@
   "mfa_managed_by_idp": "Die Zwei-Faktor-Authentifizierung wird von deinem Identitätsanbieter verwaltet",
   "mfa_not_enabled": "Die Zwei-Faktor-Authentifizierung ist nicht aktiviert",
   "mfa_password_incorrect": "Das Passwort ist falsch",
+  "mfa_secret_unreadable": "Zwei-Faktor-Codes können gerade nicht geprüft werden. Wende dich an den Administrator.",
   "mfa_setup_required": "Beginne mit /api/users/me/mfa/setup",
   "missing": "Pflichtfeld",
   "model_type": "Muss ein gültiges Objekt sein",

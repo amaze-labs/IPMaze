@@ -239,6 +239,7 @@
   "mfa_managed_by_idp": "L'autenticazione a due fattori è gestita dal tuo identity provider",
   "mfa_not_enabled": "L'autenticazione a due fattori non è attiva",
   "mfa_password_incorrect": "Password errata",
+  "mfa_secret_unreadable": "I codici a due fattori non si possono verificare in questo momento. Contatta l'amministratore.",
   "mfa_setup_required": "Inizia da /api/users/me/mfa/setup",
   "missing": "Campo obbligatorio",
   "model_type": "Deve essere un oggetto valido",

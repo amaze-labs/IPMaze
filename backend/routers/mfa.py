@@ -43,6 +43,7 @@ from dependencies import (
 from logging_config import get_logger
 from mfa import (
     MFA_PENDING_COOKIE,
+    SecretBoxError,
     clear_pending_cookie,
     consume_recovery_code,
     decode_pending_token,
@@ -51,7 +52,9 @@ from mfa import (
     hash_recovery_code,
     load_recovery_hashes,
     looks_like_totp,
+    open_secret,
     provisioning_uri,
+    seal_secret,
     serialize_recovery_hashes,
     verify_totp,
 )
@@ -123,11 +126,22 @@ def _claim(session: Session, user: User, condition, values: dict) -> bool:
     return claimed == 1
 
 
+def _totp_step(user: User, code: str, last_used_step: Optional[int]) -> Optional[int]:
+    """`verify_totp` on the account's stored secret. One no key opens is the
+    installation's problem, not a wrong code: nothing is counted or spent."""
+    try:
+        secret = open_secret(user.id, user.mfa_secret)
+    except SecretBoxError as exc:
+        log.error("Two-factor secret of user_id=%s can't be read: %s", user.id, exc)
+        raise api_error("mfa_secret_unreadable") from None
+    return verify_totp(secret, code, last_used_step)
+
+
 def _claim_totp(session: Session, user: User, code: str) -> bool:
     """Accept a TOTP once: its step must still be newer than the last one
     used when the step is recorded, not only when it was read."""
     for _ in range(_CLAIM_ATTEMPTS):
-        step = verify_totp(user.mfa_secret, code, user.mfa_last_used_step)
+        step = _totp_step(user, code, user.mfa_last_used_step)
         if step is None:
             return False
         newer = or_(User.mfa_last_used_step.is_(None), User.mfa_last_used_step < step)
@@ -212,12 +226,13 @@ def mfa_setup(
     if user.mfa_enabled:
         raise api_error("mfa_already_enabled_turn_off_first")
     _require_password(user, request.password)
-    user.mfa_secret = generate_secret()
+    secret = generate_secret()
+    user.mfa_secret = seal_secret(user.id, secret)
     session.add(user)
     session.commit()
     return {
-        "secret": user.mfa_secret,
-        "otpauth_uri": provisioning_uri(user.mfa_secret, user.username),
+        "secret": secret,
+        "otpauth_uri": provisioning_uri(secret, user.username),
     }
 
 
@@ -237,7 +252,7 @@ def mfa_enable(
         raise api_error("mfa_already_enabled")
     if not user.mfa_secret:
         raise api_error("mfa_setup_required")
-    step = verify_totp(user.mfa_secret, request.code, None)
+    step = _totp_step(user, request.code, None)
     if step is None:
         raise api_error("mfa_invalid_code", status_code=403)
 

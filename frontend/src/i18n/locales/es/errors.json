@@ -239,6 +239,7 @@
   "mfa_managed_by_idp": "La autenticación en dos pasos la gestiona tu proveedor de identidad",
   "mfa_not_enabled": "La autenticación en dos pasos no está activada",
   "mfa_password_incorrect": "La contraseña es incorrecta",
+  "mfa_secret_unreadable": "Los códigos de dos pasos no se pueden comprobar en este momento. Contacta con el administrador.",
   "mfa_setup_required": "Empieza con /api/users/me/mfa/setup",
   "missing": "Campo obligatorio",
   "model_type": "Debe ser un objeto válido",

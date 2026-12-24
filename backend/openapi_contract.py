@@ -130,7 +130,10 @@ _ERRORS: dict[int, str] = {
     422: "A value breaks a rule: FastAPI's validation list, or an ApiError.",
     429: "Too many requests.",
     500: "Internal error (nothing about it is in the body).",
-    503: "The database is busy with another write (SQLite); retry after `Retry-After` seconds.",
+    503: (
+        "The database is busy with another write (SQLite); retry after `Retry-After` "
+        "seconds. Or the two-factor secret can't be read (`mfa_secret_unreadable`)."
+    ),
 }
 
 

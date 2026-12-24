@@ -270,6 +270,7 @@
   "mfa_not_enabled": "Two-factor authentication is not enabled",
   "mfa_password_incorrect": "Password is incorrect",
   "mfa_policy_needs_own_mfa": "Turn on two-factor authentication on your own account before requiring it of the workspace.",
+  "mfa_secret_unreadable": "Two-factor codes can't be checked right now. Contact the administrator.",
   "mfa_setup_required": "Start with /api/users/me/mfa/setup",
   "missing": "Field required",
   "model_type": "Input should be a valid object",
