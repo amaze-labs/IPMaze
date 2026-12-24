@@ -32,19 +32,26 @@ from models import (
     AppliancePort,
     ApplianceWifi,
     Bond,
+    Cluster,
     Host,
     Interface,
     Network,
     NetworkAppliance,
     PanelLayout,
+    PortBridge,
     Uplink,
     UplinkRead,
     Wifi,
 )
+from routers._appliance_addresses import load_appliance_addresses
+from routers._appliance_placement import load_parent_ids, load_port_bridges
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
 from routers._poe import PoeState, poe_state
 from routers._port_name import unnumbered_indexes
+from routers._public_address_rows import PublicAddressLists, PublicAddressRow
+from routers._public_addresses import uplink_reads
+from routers._router_pair import load_router_pairs
 from routers._scope import scope_list
 from routers._wireless_uplink import upstream
 
@@ -61,6 +68,15 @@ class ApplianceNetwork(BaseModel):
     subnet: str
     vlan: Optional[int]
     description: Optional[str]
+
+
+class OverviewAddress(BaseModel):
+    """An address besides the management one (#624)."""
+    network: ApplianceNetwork
+    ip: str
+    port_id: Optional[UUID]
+    # It is the gateway its network records.
+    gateway: bool
 
 
 class PortPeer(BaseModel):
@@ -124,6 +140,9 @@ class OverviewPort(BaseModel):
     poe_out: Optional[PoeState]
     poe_in: Optional[PoeState]
     role: str
+    # A virtual appliance's port (#584): its MAC and the bridges it is on.
+    mac: Optional[str]
+    bridges: list[PortBridge]
     bond_id: Optional[UUID]
     created_at: datetime
     updated_at: datetime
@@ -170,6 +189,11 @@ class OverviewBond(BaseModel):
     member_ids: list[UUID]
 
 
+class NodeRef(BaseModel):
+    id: UUID
+    hostname: str
+
+
 class ApplianceOverview(BaseModel):
     id: UUID
     kind: str
@@ -180,6 +204,18 @@ class ApplianceOverview(BaseModel):
     management_ip: Optional[str]
     management_mac: Optional[str]
     management_network: Optional[ApplianceNetwork]
+    # The management address is the gateway its network records.
+    management_gateway: bool
+    # It runs as a VM (#584) on one of `parents`, `parent_host_id` when it is
+    # known which; `cluster` is theirs.
+    virtual: bool
+    parent_host_id: Optional[UUID]
+    parent_host_ids: list[UUID]
+    parents: list[NodeRef]
+    cluster: Optional[Ref]
+    # The other routers behind the same gateway VIP; none is called active.
+    pair: list[Ref]
+    addresses: list[OverviewAddress]
     # False = unmanaged (#529): no management address is expected.
     managed: bool
     # The PoE an access point takes over its uplink (#583).
@@ -201,6 +237,12 @@ class ApplianceOverview(BaseModel):
     wireless_aps: list[AirChild]
     ports: list[OverviewPort]
     bonds: list[OverviewBond]
+    # What comes in on its lines and what it has (#610).
+    public_addresses: list[PublicAddressRow]
+
+
+def _network(net: Network) -> ApplianceNetwork:
+    return ApplianceNetwork(id=net.id, subnet=net.subnet, vlan=net.vlan, description=net.description)
 
 
 @router.get("/api/appliances/overview", response_model=list[ApplianceOverview], tags=["appliances"])
@@ -211,7 +253,7 @@ def read_appliances_overview(
 ):
     # Every in-scope appliance and port, once: the targets, but also the far
     # end of a cable, which can sit outside an `?appliance_id=` filter.
-    """Every appliance with its management address, ports (and what each is
+    """Every appliance with its management address, its other ones, ports (and what each is
     cabled to), bonds, front panel and Wi-Fis; an AP also lists its Wi-Fi
     clients. `appliance_id` narrows it to one."""
     appliances = {
@@ -234,8 +276,8 @@ def read_appliances_overview(
     }
     rank = unnumbered_indexes(ports.values(), {a.id: a.kind for a in appliances.values()})
     uplink_of = {
-        u.port_id: UplinkRead.model_validate(u, from_attributes=True)
-        for u in session.exec(scope_list(select(Uplink), Uplink, ctx)).all()
+        u.port_id: u
+        for u in uplink_reads(session, session.exec(scope_list(select(Uplink), Uplink, ctx).where(Uplink.port_id.is_not(None))).all())
     }
 
     # A link is stored once, from `port_id`; either side may be ours.
@@ -394,6 +436,8 @@ def read_appliances_overview(
             poe_out=poe_state(peer.poe_needed, p.poe, p.poe_standard) if peer else None,
             poe_in=poe_state(a.poe_needed, bool(peer.port_poe), peer.port_poe_standard) if powered_here else None,
             role=p.role,
+            mac=p.mac,
+            bridges=bridges.get(p.id, []),
             bond_id=p.bond_id,
             created_at=p.created_at,
             updated_at=p.updated_at,
@@ -405,6 +449,42 @@ def read_appliances_overview(
     for p in ports.values():
         if p.appliance_id in target_ids:
             ports_by_appliance[p.appliance_id].append(p)
+
+    parent_ids = load_parent_ids(session, target_ids)
+    bridges = load_port_bridges(session, target_ids)
+    pairs = load_router_pairs(session, ctx)
+    node_ids = {n for ids in parent_ids.values() for n in ids}
+    nodes = (
+        {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx).where(Host.id.in_(node_ids))).all()}
+        if node_ids
+        else {}
+    )
+    cluster_ids = {h.cluster_id for h in nodes.values() if h.cluster_id is not None}
+    clusters = (
+        {c.id: c for c in session.exec(scope_list(select(Cluster), Cluster, ctx).where(Cluster.id.in_(cluster_ids))).all()}
+        if cluster_ids
+        else {}
+    )
+
+    def _placement(a: NetworkAppliance) -> dict:
+        runs_on = [nodes[n] for n in parent_ids.get(a.id, ()) if n in nodes]
+        # The nodes of one placement are all in one cluster, or in none.
+        cluster = clusters.get(runs_on[0].cluster_id) if runs_on else None
+        return {
+            "virtual": a.virtual,
+            "parent_host_id": a.parent_host_id,
+            "parent_host_ids": [h.id for h in runs_on],
+            "parents": [NodeRef(id=h.id, hostname=h.hostname) for h in runs_on],
+            "cluster": Ref(id=cluster.id, name=cluster.name) if cluster else None,
+            "pair": [Ref(id=x.id, name=x.name) for x in pairs.get(a.id, ())],
+        }
+
+    addresses = load_appliance_addresses(session, target_ids)
+    public_addresses = PublicAddressLists(session, ctx)
+    lines_of: dict[UUID, set[UUID]] = {aid: set() for aid in target_ids}
+    for pid, line in uplink_of.items():
+        if pid in ports and ports[pid].appliance_id in lines_of:
+            lines_of[ports[pid].appliance_id].add(line.id)
 
     # Wireless uplinks (#580), read both ways.
     uplink_to = {a.id: a.wireless_uplink_id for a in appliances.values()}
@@ -455,11 +535,17 @@ def read_appliances_overview(
                 site_id=a.site_id,
                 management_ip=a.management_ip,
                 management_mac=a.management_mac,
-                management_network=(
-                    ApplianceNetwork(id=net.id, subnet=net.subnet, vlan=net.vlan, description=net.description)
-                    if net
-                    else None
-                ),
+                management_network=_network(net) if net else None,
+                management_gateway=bool(net and a.management_ip and net.gateway == a.management_ip),
+                addresses=[
+                    OverviewAddress(
+                        network=_network(networks[x.network_id]), ip=x.ip, port_id=x.port_id,
+                        gateway=networks[x.network_id].gateway == x.ip,
+                    )
+                    for x in addresses.get(a.id, ())
+                    if x.network_id in networks
+                ],
+                **_placement(a),
                 managed=a.managed,
                 poe_needed=a.poe_needed,
                 external_source=a.external_source,
@@ -487,6 +573,7 @@ def read_appliances_overview(
                     )
                     for b in own_bonds
                 ],
+                public_addresses=public_addresses.of(lines_of[a.id], a.id),
             )
         )
     return out

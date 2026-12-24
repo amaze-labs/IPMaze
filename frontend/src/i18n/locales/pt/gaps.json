@@ -43,6 +43,10 @@
       "title": "Equipamentos sem IP de gerenciamento",
       "why": "Não publicados, não encontrados pelo endereço."
     },
+    "appliancePlacement": {
+      "title": "Equipamentos virtuais sem nó",
+      "why": "Ninguém registrou onde eles rodam. Um com nós mas sem nó atual não é uma lacuna."
+    },
     "wifiNoSite": {
       "title": "Wi-Fi que não chega a nenhum site",
       "why": "Nenhuma rede o usa e nenhum AP o transmite: não aparece em nenhum site."

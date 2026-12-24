@@ -56,7 +56,7 @@ def test_every_resource_create_has_an_example(app):
                                                                           "/api/interfaces", "/api/wifis", "/api/labels",
                                                                           "/api/clusters", "/api/vips", "/api/reservations",
                                                                           "/api/site-vpns", "/api/appliances", "/api/bonds",
-                                                                          "/api/overlays")):
+                                                                          "/api/overlays", "/api/public-addresses")):
             continue
         if path.endswith(("/link", "/bridge")):
             continue  # a cable or a bridge: two ids, nothing of the demo to show

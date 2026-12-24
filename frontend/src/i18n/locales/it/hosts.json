@@ -304,7 +304,8 @@
     "countVms_one": "VM",
     "countVms_many": "VM",
     "countVms_other": "VM",
-    "noSingleSite": "Le sue reti non lo collocano in un unico sito."
+    "noSingleSite": "Le sue reti non lo collocano in un unico sito.",
+    "publicOnly": "Indirizzo pubblico {{address}}"
   },
   "page": {
     "showAllSites": "Mostra tutti i siti",
@@ -482,7 +483,17 @@
     "macAria": "Indirizzo MAC",
     "taggedHint": "Il traffico arriva con un tag VLAN (802.1Q). Lascia disattivato per traffico untagged / access.",
     "create": "Crea interfaccia",
-    "poeHint": "Alimentato dal cavo di questa interfaccia quando la porta all'altro capo fornisce PoE."
+    "poeHint": "Alimentato dal cavo di questa interfaccia quando la porta all'altro capo fornisce PoE.",
+    "direct": {
+      "label": "Collegata direttamente a Internet",
+      "hint": "Un server a noleggio, o una macchina con la sua linea.",
+      "noLine": "Senza linea (server a noleggio)",
+      "needs": "Scegli un tipo di linea o aggiungi un indirizzo pubblico.",
+      "forwarded": "Il router inoltra {{addresses}} a questa interfaccia. <anchor>Modificalo nella pagina del sito</anchor>",
+      "offTitle": "Rimuovere il collegamento diretto?",
+      "offBody": "La linea viene rimossa. I suoi indirizzi pubblici restano registrati nel sito, senza nessuno che li usi.",
+      "offConfirm": "Rimuovi"
+    }
   },
   "hostForm": {
     "inline": {
@@ -564,6 +575,7 @@
     "removeBondTitle": "Rimuovere il bond \"{{name}}\"?",
     "removeBondTitleBare": "Rimuovere il bond?",
     "removeBondBody": "Il bond viene rimosso e le sue interfacce vengono separate. Gli eventuali cavi su quelle interfacce restano.",
-    "removeBond": "Rimuovi bond"
+    "removeBond": "Rimuovi bond",
+    "placedOnCluster": "\"{{cluster}}\" è un cluster di macchine fisiche: la VM è registrata come in esecuzione su uno qualsiasi dei suoi nodi, non come membro."
   }
 }

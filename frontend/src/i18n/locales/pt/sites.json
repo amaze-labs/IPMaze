@@ -38,11 +38,6 @@
   "card": {
     "subscription": "contratado {{down}}↓ / {{up}}↑",
     "linkTitle": "Último speedtest vs contratado, {{unit}}",
-    "public": {
-      "subscribed": "contratado",
-      "reported": "reportado",
-      "reportedAge": "reportado · {{age}}"
-    },
     "space": {
       "noNetworks": "Nenhuma rede",
       "title": "{{used}} usados, {{free}} livres de {{usable}} utilizáveis em {{networks}}",
@@ -104,8 +99,6 @@
     "downloadAria": "Download Mbps",
     "upload": "Upload (Mbps)",
     "uploadAria": "Upload Mbps",
-    "publicSubnet": "Sub-rede pública (CIDR)",
-    "publicSubnetAria": "Sub-rede pública",
     "saveChanges": "Salvar alterações",
     "create": "Criar site",
     "look": {
@@ -164,7 +157,11 @@
   },
   "header": {
     "latestAt": "Último speedtest: {{date}}",
-    "latestAtStale": "Último speedtest: {{date}} — mais de 2 h atrás, e um agente é esperado aqui"
+    "latestAtStale": "Último speedtest: {{date}} — mais de 2 h atrás, e um agente é esperado aqui",
+    "detected": "detectado",
+    "morePublic_one": "Mais {{count}} endereço público",
+    "morePublic_other": "Mais {{count}} endereços públicos",
+    "morePublic_many": "Mais {{count}} endereços públicos"
   },
   "copyKinds": {
     "coordinates": "coordenadas",
@@ -175,8 +172,6 @@
     "noSubscription": "nenhum plano registrado",
     "pctOf": "{{pct}}% de {{subscribed}}",
     "add": "adicionar",
-    "subscribedSeen": "contratado · {{ip}} visto",
-    "subscribedSeenAge": "contratado · {{ip}} visto {{age}}",
     "subscription": "Plano",
     "subscriptionSub": "contratado down / up, {{unit}}",
     "measuredAgo": "medido {{age}}",
@@ -283,6 +278,7 @@
     "noAppliances": "Nenhum equipamento neste site.",
     "mgmt": " · gerenc. <ip>{{ip}}</ip>",
     "mgmtOn": " · gerenc. <ip>{{ip}}</ip> em <net>{{subnet}}</net>",
+    "ipOn": " · <ip>{{ip}}</ip> em <net>{{subnet}}</net>",
     "noMgmt": " · sem IP de gerenciamento"
   },
   "networks": {
@@ -333,7 +329,11 @@
     "delete": {
       "title": "Excluir {{name}}?",
       "description": "As redes, os equipamentos e as VPNs entre sites dele vão junto, assim como toda interface nessas redes. Os hosts ficam, sem esses endereços. Isto não pode ser desfeito.",
-      "confirm": "Excluir site"
+      "confirm": "Excluir site",
+      "addresses_one": "{{count}} endereço público vai junto.",
+      "addresses_other": "{{count}} endereços públicos vão junto.",
+      "addresses_many": "{{count}} endereços públicos vão junto.",
+      "holders": "Em uso em {{names}}."
     }
   },
   "mesh": {
@@ -406,8 +406,7 @@
     }
   },
   "uplinks": {
-    "title": "Linhas de Internet",
-    "reported": "vista pelo agente"
+    "sharedWith": "compartilhada com {{hosts}}"
   },
   "cloud": {
     "chip": "Cloud",

@@ -122,7 +122,7 @@ function InterfaceRow({
   ctx: IfaceCtx;
   actions?: (iface: HostOverviewInterface) => ReactNode;
 }) {
-  const hasAddress = !!iface.ip || iface.addressing === "dhcp";
+  const hasAddress = !!iface.ip || iface.addressing === "dhcp" || iface.public_addresses.length > 0;
   const lands: ReactNode[] = [];
   if (iface.network) lands.push(<NetworkCell key="n" iface={iface} ctx={ctx} />);
   if (hasBondBridge(iface, ctx)) lands.push(<BondBridgeCell key="b" iface={iface} ctx={ctx} />);

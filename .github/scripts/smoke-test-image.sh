@@ -24,6 +24,15 @@ set -e
 [ "$status" -ne 0 ] && [ "$status" -ne 124 ] || fail "expected a refusal to start, got status $status"
 grep -q "SECRET_KEY environment variable is not set" <<<"$output" || fail "the refusal does not name SECRET_KEY"
 
+echo "   On a data folder it can't write it does too"
+set +e
+output=$(timeout 60 docker run --rm --tmpfs /data:uid=0,gid=0,mode=755 \
+  -e SECRET_KEY="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" "$image" 2>&1)
+status=$?
+set -e
+[ "$status" -ne 0 ] && [ "$status" -ne 124 ] || fail "expected a refusal to start, got status $status"
+grep -q "/data is not writable by uid 1000" <<<"$output" || fail "the refusal does not name the folder"
+
 wait_healthy() {
   for _ in $(seq 60); do
     grep -q '"db":true' <<<"$(get /health 2>/dev/null)" && return 0

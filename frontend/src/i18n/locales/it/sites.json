@@ -38,11 +38,6 @@
   "card": {
     "subscription": "contratto {{down}}↓ / {{up}}↑",
     "linkTitle": "Ultimo speedtest rispetto al contratto, {{unit}}",
-    "public": {
-      "subscribed": "da contratto",
-      "reported": "segnalato",
-      "reportedAge": "segnalato · {{age}}"
-    },
     "space": {
       "noNetworks": "Nessuna rete",
       "title": "{{used}} usati, {{free}} liberi su {{usable}} utilizzabili in {{networks}}",
@@ -104,8 +99,6 @@
     "downloadAria": "Download Mbps",
     "upload": "Upload (Mbps)",
     "uploadAria": "Upload Mbps",
-    "publicSubnet": "Subnet pubblica (CIDR)",
-    "publicSubnetAria": "Subnet pubblica",
     "saveChanges": "Salva modifiche",
     "create": "Crea sito",
     "look": {
@@ -164,7 +157,11 @@
   },
   "header": {
     "latestAt": "Ultimo speedtest: {{date}}",
-    "latestAtStale": "Ultimo speedtest: {{date}} — più vecchio di 2 h, e qui è previsto un agent"
+    "latestAtStale": "Ultimo speedtest: {{date}} — più vecchio di 2 h, e qui è previsto un agent",
+    "detected": "rilevato",
+    "morePublic_one": "Un altro indirizzo pubblico: {{count}}",
+    "morePublic_other": "Altri indirizzi pubblici: {{count}}",
+    "morePublic_many": "Altri indirizzi pubblici: {{count}}"
   },
   "copyKinds": {
     "coordinates": "coordinate",
@@ -175,8 +172,6 @@
     "noSubscription": "nessun contratto registrato",
     "pctOf": "{{pct}}% di {{subscribed}}",
     "add": "aggiungi",
-    "subscribedSeen": "da contratto · {{ip}} visto",
-    "subscribedSeenAge": "da contratto · {{ip}} visto {{age}}",
     "subscription": "Contratto",
     "subscriptionSub": "download / upload da contratto, {{unit}}",
     "measuredAgo": "misurato {{age}}",
@@ -283,6 +278,7 @@
     "noAppliances": "Nessun apparato in questo sito.",
     "mgmt": " · gestione <ip>{{ip}}</ip>",
     "mgmtOn": " · gestione <ip>{{ip}}</ip> su <net>{{subnet}}</net>",
+    "ipOn": " · <ip>{{ip}}</ip> su <net>{{subnet}}</net>",
     "noMgmt": " · nessun IP di gestione"
   },
   "networks": {
@@ -333,7 +329,11 @@
     "delete": {
       "title": "Eliminare {{name}}?",
       "description": "Con il sito se ne vanno le sue reti, gli apparati e le VPN tra siti, e anche ogni interfaccia su quelle reti. Gli host restano, senza quegli indirizzi. L'operazione non può essere annullata.",
-      "confirm": "Elimina sito"
+      "confirm": "Elimina sito",
+      "addresses_one": "Con il sito sparisce {{count}} indirizzo pubblico.",
+      "addresses_other": "Con il sito spariscono {{count}} indirizzi pubblici.",
+      "addresses_many": "Con il sito spariscono {{count}} indirizzi pubblici.",
+      "holders": "In uso su {{names}}."
     }
   },
   "mesh": {
@@ -406,8 +406,7 @@
     }
   },
   "uplinks": {
-    "title": "Linee Internet",
-    "reported": "vista dall'agente"
+    "sharedWith": "condivisa con {{hosts}}"
   },
   "cloud": {
     "chip": "Cloud",

@@ -14,7 +14,10 @@ site-to-site VPNs — in one place, with a web UI and a REST API.
 - **Hosts and VMs** — physical hosts, virtual machines and the nodes they run
   on (HA placement included), interfaces, bonds, bridges, labels and roles.
 - **Switches, routers and access points** — a front panel drawn like the real
-  one, what is plugged into each port, LAGs, PoE, the uplinks between them.
+  one, what is plugged into each port, LAGs, PoE, the uplinks between them; a
+  firewall that runs as a VM is one too, on the node it runs on.
+- **Internet lines and public addresses** — the lines of each site, the public
+  IPs and subnets that come in on them, and which machine has which.
 - **Drawings of the network** — cabling per site, a logical L3 view (routers,
   the networks they route, site VPNs), the path from any host to the Internet, and a printable IP sheet. Export to
   PNG, SVG or Excalidraw.
@@ -61,6 +64,9 @@ Then:
 echo "SECRET_KEY=$(openssl rand -hex 32)" > .env
 docker compose up -d
 ```
+
+To keep the data in a folder of the host instead of the `ipmaze-data` volume,
+make it writable by the app's user first: `sudo chown 1000:1000 ./data`.
 
 Open <http://localhost:8000> and **register the first account** — registration
 is open by default precisely so that this works. Once you are in, set

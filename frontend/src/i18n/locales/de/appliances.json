@@ -132,6 +132,8 @@
   },
   "card": {
     "noManagementIp": "keine Management-IP",
+    "moreAddresses_one": "+{{count}} weitere",
+    "moreAddresses_other": "+{{count}} weitere",
     "unmanaged": "nicht verwaltet",
     "broadcastsNothing": "Sendet nichts Erfasstes",
     "uplinkTo": "Uplink → {{peer}}",
@@ -263,13 +265,12 @@
       "title": "Internetleitung",
       "record": "Leitung erfassen",
       "none": "Für diesen WAN-Port ist keine Leitung erfasst.",
-      "kind": "Leitung",
-      "role": "Rolle",
+      "kind": "Leitungstyp",
+      "role": "Nutzung",
       "carrier": "Anbieter",
-      "address": "Öffentliche Adresse",
       "download": "Download",
       "upload": "Upload",
-      "hint": "Der Anbieter, seine feste öffentliche Adresse (eine IP oder ein Subnetz) und der Vertrag. Die öffentliche Adresse und der Vertrag des Standorts bleiben seine Hauptleitung."
+      "hint": "Der Anbieter, seine öffentlichen Adressen und der Vertrag."
     },
     "poeHint": "Was der Port liefern kann. Ein hier verkabeltes Gerät, das PoE aufnimmt, erscheint als von ihm versorgt."
   },
@@ -294,15 +295,27 @@
     },
     "selectSite": "Standort wählen",
     "noSites": "Noch keine Standorte — erstelle zuerst einen",
-    "management": "Management",
+    "addresses": {
+      "title": "Adressen",
+      "row": "Adresse {{n}}",
+      "management": "Management",
+      "gateway": "Gateway",
+      "add": "Adresse hinzufügen",
+      "remove": "Adresse {{n}} entfernen",
+      "pickNetwork": "Netzwerk wählen",
+      "port": "Port",
+      "noPort": "Kein Port erfasst",
+      "networkRequired": "Das Netzwerk dieser Adresse wählen",
+      "ipRequired": "IP eingeben oder die Zeile entfernen",
+      "twice": "Diese Adresse steht schon in der Liste",
+      "recordGateway": "Als Gateway von {{subnet}} erfassen",
+      "recordGatewayHint": "Für dieses Netzwerk ist kein Gateway erfasst."
+    },
     "managed": {
       "label": "Verwaltet",
       "hint": "Es hat eine Verwaltungsadresse. Aus für ein nicht verwaltetes Gerät ohne erreichbare IP."
     },
-    "managementIp": "Management-IP",
     "managementMac": "Management-MAC",
-    "managementNetwork": "Management-Netzwerk",
-    "noManagementNetwork": "Kein Management-Netzwerk",
     "noNetworks": "Noch keine Netzwerke",
     "networksBroadcast": "Gesendete Netzwerke",
     "optionalMany": "(optional, eins oder mehrere wählen)",
@@ -315,7 +328,14 @@
     "editedOnPage": "Ports, Kabel und Bonds werden auf der Seite des Netzwerkgeräts bearbeitet.",
     "editLayout": "Layout bearbeiten",
     "create": "Netzwerkgerät erstellen",
-    "poeHint": "Über das Uplink-Kabel versorgt, wenn der Port am anderen Ende PoE liefert."
+    "poeHint": "Über das Uplink-Kabel versorgt, wenn der Port am anderen Ende PoE liefert.",
+    "virtual": {
+      "title": "Virtuell",
+      "hint": "Läuft als VM. Ohne Frontblende, Kabel und PoE: Seine Ports sind seine virtuellen Netzwerkschnittstellen.",
+      "clears": "Beim Speichern werden das Frontblenden-Layout sowie Geschwindigkeit, Medium und PoE der Ports entfernt.",
+      "cabled": "Ein Port ist verkabelt oder in einem Bond: zuerst trennen, sonst wird das Speichern abgelehnt.",
+      "drops": "Beim Speichern werden die Knoten und die Bridges der Schnittstellen entfernt."
+    }
   },
   "list": {
     "loadError": "Die Netzwerkgeräte konnten nicht geladen werden",
@@ -366,7 +386,9 @@
       "onlineFailover": "Online über <b>{{main}}</b>, mit <b>{{failover}}</b> als Ausfallreserve.",
       "powers_one": "Versorgt <b>{{count}} Gerät</b> über PoE.",
       "powers_other": "Versorgt <b>{{count}} Geräte</b> über PoE.",
-      "shortDevice": "{{name}} benötigt {{need}}, sein Port liefert nur {{have}}."
+      "shortDevice": "{{name}} benötigt {{need}}, sein Port liefert nur {{have}}.",
+      "virtualManaged": "Eine VM mit <b>{{ip}}</b> als Verwaltungsadresse.",
+      "virtual": "Ein virtuelles Gerät."
     },
     "frontPanel": "Frontansicht",
     "frontPanelHint": "{{ports}} · zeige auf einen, um zu sehen, was angeschlossen ist",
@@ -401,5 +423,25 @@
     "path": "Pfad",
     "airAps": "Access Points über Funk",
     "airThen": "dann <mono>{{names}}</mono>"
+  },
+  "virtual": {
+    "chip": "Virtuell",
+    "interfaces": "Schnittstellen",
+    "addInterface": "Schnittstelle hinzufügen",
+    "editInterface": "Schnittstelle bearbeiten",
+    "noInterfaces": "Keine Schnittstellen erfasst.",
+    "bridges": "Bridges",
+    "bridgesHint": "Bridges und Schnittstellen der Knoten, auf denen es laufen kann.",
+    "noNode": "Zuerst erfassen, wo es läuft: Bearbeiten, dann die Knoten wählen.",
+    "runsOn": "Läuft auf",
+    "current": "aktuell",
+    "currentUnknown": "aktueller Knoten unbekannt",
+    "noParents": "Nicht erfasst. Bearbeiten, um die Knoten zu wählen.",
+    "pair": "Hinter einer virtuellen Adresse mit",
+    "deleteTitle": "<mono>{{name}}</mono> löschen?",
+    "deleteBody": "Ihre Bridges und ihre Internetleitung werden mit entfernt.",
+    "count_one": "Schnittstelle",
+    "count_other": "Schnittstellen",
+    "notRecorded": "Ausführungsort nicht erfasst"
   }
 }

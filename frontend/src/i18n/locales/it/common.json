@@ -142,7 +142,8 @@
     "interface_bridge": "Bridge interfaccia #{{index}}",
     "overlay_route": "Rotta overlay #{{index}} ({{name}})",
     "uplink": "Linea Internet #{{index}}",
-    "unnamed": "senza nome"
+    "unnamed": "senza nome",
+    "public_address": "Indirizzo pubblico #{{index}}"
   },
   "uplink": {
     "kind": {
@@ -158,7 +159,15 @@
       "primary": "Principale",
       "failover": "Backup",
       "balanced": "Bilanciata"
-    }
+    },
+    "goes_one": "Viene rimossa anche questa linea Internet:",
+    "goes_many": "Vengono rimosse anche queste linee Internet:",
+    "goes_other": "Vengono rimosse anche queste linee Internet:",
+    "goesUnknown": "Non è stato possibile leggere le linee Internet collegate: se ce ne sono, vengono rimosse anche loro.",
+    "goesAddresses_one": "Se ne va anche {{count}} indirizzo pubblico.",
+    "goesAddresses_many": "Se ne vanno anche {{count}} indirizzi pubblici.",
+    "goesAddresses_other": "Se ne vanno anche {{count}} indirizzi pubblici.",
+    "goesHolders": "Restano senza: {{names}}."
   },
   "poe": {
     "none": "Nessuno",
@@ -180,5 +189,20 @@
     "uncabled": "Richiede {{need}}, non cablato a una porta.",
     "airUplink": "Richiede {{need}}: il suo uplink è via radio, quindi nessuna porta lo alimenta."
   },
-  "overTheAir": "via radio"
+  "overTheAir": "via radio",
+  "publicAddressNotRecorded": "{{address}} non è stato registrato: {{reason}}",
+  "publicWord": "pubblico",
+  "morePublicAddresses_one": "+{{count}} altro",
+  "morePublicAddresses_many": "+{{count}} altri",
+  "morePublicAddresses_other": "+{{count}} altri",
+  "applianceAddresses": {
+    "go_one": "Se ne va anche {{count}} indirizzo di {{names}}.",
+    "go_many": "Se ne vanno anche {{count}} indirizzi di {{names}}.",
+    "go_other": "Se ne vanno anche {{count}} indirizzi di {{names}}.",
+    "goUnknown": "Non è stato possibile leggere gli indirizzi degli apparati: se ce ne sono, vengono rimossi anche loro."
+  },
+  "listSearch": {
+    "label": "Cerca in questo elenco",
+    "placeholder": "Nome, IP, MAC, sito…"
+  }
 }

@@ -86,6 +86,7 @@ FORMATTED = [
     *[(s, "ip") for s in ("BondCreate", "BondUpdate")],
     *[(s, f) for s in ("NetworkApplianceCreate", "ApplianceUpdate") for f in ("management_ip", "management_mac")],
     ("UplinkWrite", "public_address"),
+    *[(s, "address") for s in ("PublicAddressCreate", "PublicAddressUpdate")],
     *[(s, "band") for s in ("WifiCreate", "WifiUpdate")], ("WifiVaultParams", "verifier"),
     *[(s, "subnet") for s in ("OverlayCreate", "OverlayUpdate", "OverlayRouteCreate", "OverlayRouteUpdate",
                               "MeshEntryIn")],

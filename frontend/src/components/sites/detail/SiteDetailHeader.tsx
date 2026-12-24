@@ -7,7 +7,7 @@ import { Chip } from "@/components/common/Chip";
 import { CopyChip } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
-import { formatCoords, publicAddress, sitePosition, speedtestAge, speedtestChipLabel, speedtestChipTitle } from "@/lib/siteFormat";
+import { formatCoords, sitePosition, speedtestAge, speedtestChipLabel, speedtestChipTitle } from "@/lib/siteFormat";
 import { siteImageSrc } from "@/lib/siteImage";
 import { cn } from "@/lib/utils";
 import { locale } from "@/i18n";
@@ -92,7 +92,9 @@ export function SiteDetailHeader({
 }: SiteDetailHeaderProps) {
   const { t } = useTranslation(["sites", "common"]);
   const age = speedtestAge(site, now);
-  const pub = publicAddress(site, now);
+  const pub = overview?.main_public_address ?? null;
+  // Nothing recorded: what the agent sees stands in, and says it is that.
+  const detectedOnly = !!pub && !overview?.detected?.covered && overview?.detected?.address === pub;
   const position = sitePosition(site);
   const pct = overview && overview.usable > 0 ? Math.round((overview.allocated / overview.usable) * 100) : 0;
 
@@ -146,18 +148,20 @@ export function SiteDetailHeader({
             )}
 
             {pub && (
-              <CopyChip value={pub.value} kind={t("copyKinds.publicAddress")}>
+              <CopyChip value={pub} kind={t("copyKinds.publicAddress")}>
                 <Globe size={11} aria-hidden className="text-default-400" />
-                {pub.value}
-                <span className="font-sans text-default-400">
-                  ·{" "}
-                  {pub.source === "subscribed"
-                    ? t("card.public.subscribed")
-                    : pub.age
-                      ? t("card.public.reportedAge", { age: pub.age })
-                      : t("card.public.reported")}
-                </span>
+                {pub}
+                {detectedOnly && <span className="font-sans text-default-400">· {t("header.detected")}</span>}
               </CopyChip>
+            )}
+            {pub && !!overview?.more_public_addresses && (
+              <a
+                href="#public-addresses"
+                className="inline-flex min-h-6 items-center font-mono text-[11px] text-link hover:underline"
+                aria-label={t("header.morePublic", { count: overview.more_public_addresses })}
+              >
+                +{overview.more_public_addresses}
+              </a>
             )}
 
             {overview && overview.networks > 0 && (

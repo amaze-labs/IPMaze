@@ -132,7 +132,6 @@ interface Ctx {
   parentKey: string | null;
   clusterId: string | null;
   inAnyOf: boolean;
-  inRole: boolean;
 }
 
 /**
@@ -220,7 +219,6 @@ export function HostTree(props: HostTreeProps) {
         parentKey: n.key,
         clusterId: n.type === "cluster" ? n.clusterId : ctx.clusterId,
         inAnyOf: ctx.inAnyOf || n.type === "any-of",
-        inRole: ctx.inRole || n.type === "role",
       };
       const host = n.type === "host" ? n.host : null;
       const label = n.type === "host" ? n.host.hostname : n.type === "any-of" ? n.label : n.name;
@@ -249,7 +247,6 @@ export function HostTree(props: HostTreeProps) {
               hostsById={props.hostsById}
               groupClusterId={ctx.clusterId}
               inAnyOf={ctx.inAnyOf}
-              inRole={ctx.inRole}
               guestCount={host.kind === "physical" ? n.children.length : 0}
               panelOpen={openPanelId === host.id}
               onTogglePanel={() => onTogglePanel(host.id)}
@@ -298,7 +295,7 @@ export function HostTree(props: HostTreeProps) {
         onFocus={onFocus}
         onBlur={onBlur}
       >
-        {render(tree, { depth: 0, lines: [], parentKey: null, clusterId: null, inAnyOf: false, inRole: false })}
+        {render(tree, { depth: 0, lines: [], parentKey: null, clusterId: null, inAnyOf: false })}
       </div>
     </div>
   );

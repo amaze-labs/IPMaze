@@ -5,6 +5,10 @@ import { cabledPortName, isIntrinsicUplink, portName, printedNumber } from "@/li
 /** A port with no media recorded is drawn as copper: it is what most are. */
 export const isCopper = (p: Pick<OverviewPort, "media">) => p.media == null || p.media === "RJ45";
 
+/** The one address to show where there is room for one: the management
+ *  address, else the first of its others (#624). */
+export const applianceIp = (a: { management_ip?: string | null; addresses: { ip: string }[] }): string | null => a.management_ip ?? a.addresses[0]?.ip ?? null;
+
 /** "nas-01 · eth0", "core · port 25", "core · uplink-a" (a named port,
  *  #196), "ap-hq-1 · uplink". */
 export function peerLabel(peer: PortPeer): string {

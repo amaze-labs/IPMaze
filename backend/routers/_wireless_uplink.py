@@ -27,6 +27,17 @@ def upstream(start: Optional[UUID], uplink_of: Mapping[UUID, Optional[UUID]]) ->
     return path
 
 
+def _owner(ap: NetworkAppliance) -> dict:
+    return {"tenant_id": ap.tenant_id} if ap.tenant_id is not None else {"tenant_id": None, "user_id": ap.user_id}
+
+
+def hold_access_points(session: Session, ap: NetworkAppliance) -> None:
+    """Two uplinks saved at once could close a loop neither sees: hold every
+    access point of the scope before reading. An edit does it INSTEAD of
+    holding its own row first, or each of the two waits for the other's."""
+    lock_rows(session, NetworkAppliance, kind="ap", **_owner(ap))
+
+
 def check_wireless_uplink(
     session: Session, ctx: RequestContext, uplink_id: Optional[UUID], *, kind: str, ap_id: Optional[UUID] = None
 ) -> None:
@@ -41,12 +52,11 @@ def check_wireless_uplink(
         raise api_error("wireless_uplink_ap_only")
     if ap_id is None:
         return
-    # Two uplinks saved at once could close a loop neither sees: hold every
-    # access point of the scope, then read.
-    owner = {"tenant_id": up.tenant_id} if up.tenant_id is not None else {"tenant_id": None, "user_id": up.user_id}
-    lock_rows(session, NetworkAppliance, kind="ap", **owner)
+    hold_access_points(session, up)
     uplink_of = dict(
-        session.exec(select(NetworkAppliance.id, NetworkAppliance.wireless_uplink_id).filter_by(kind="ap", **owner)).all()
+        session.exec(
+            select(NetworkAppliance.id, NetworkAppliance.wireless_uplink_id).filter_by(kind="ap", **_owner(up))
+        ).all()
     )
     if ap_id in upstream(uplink_id, uplink_of):
         raise api_error("wireless_uplink_loop", name=up.name)

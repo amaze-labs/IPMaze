@@ -41,6 +41,10 @@
       "title": "Appliances with no management IP",
       "why": "Not published, not found by address."
     },
+    "appliancePlacement": {
+      "title": "Virtual appliances with no node",
+      "why": "Nobody recorded where they run. One with nodes but no current one is not a gap."
+    },
     "wifiNoSite": {
       "title": "Wi-Fi reaching no site",
       "why": "No network uses it and no AP broadcasts it: it shows up on no site."

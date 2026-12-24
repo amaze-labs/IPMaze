@@ -20,6 +20,7 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { RESERVED_SPLIT } from "@/lib/interfaces";
 import { blockCount, blockRange } from "@/lib/ipSearch";
+import { isUnassignedPublic } from "@/lib/publicAddresses";
 import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 
 import {
@@ -182,7 +183,8 @@ const CellGrid = memo(function CellGrid({
 
 function ownerText(row: NetworkAddress | undefined, inPool: boolean): string {
   if (!row) return inPool ? i18n.t("networks:map.dhcpPool") : i18n.t("networks:map.free");
-  return row.hostname ?? row.label ?? kindLabel(row.kind).toLocaleLowerCase(i18n.language);
+  const kind = isUnassignedPublic(row) ? i18n.t("networks:kinds.publicAddress") : kindLabel(row.kind);
+  return row.hostname ?? row.label ?? kind.toLocaleLowerCase(i18n.language);
 }
 
 /** A host's kind as recorded ("physical", "virtual"), worded. */
@@ -570,7 +572,8 @@ function Readout({
   // No row yet only because the rows have not arrived: the owner is unknown,
   // so no "free" and no "Add host here" (a search hit lands here at once).
   const checking = !row && loading;
-  const linkTo = row ? rowLinkTarget(row) : null;
+  const linkTo = row ? rowLinkTarget(row, network.site_id) : null;
+  const publicOnly = !!row && isUnassignedPublic(row);
   // The same owner's other addresses in this network (a host with two
   // interfaces here, a VIP's members are separate rows so they don't count).
   const ownerKey = row ? row.host_id ?? row.vip_id ?? row.appliance_id : null;
@@ -584,6 +587,8 @@ function Readout({
     ? t("map.readout.openHost")
     : row?.vip_id
       ? t("map.readout.openVip")
+      : publicOnly
+        ? t("map.readout.openSite")
       : t("map.readout.openAppliances");
 
   return (
@@ -595,7 +600,7 @@ function Readout({
       </div>
 
       {row && row.kind === "reserved" && <p className="mt-1.5 text-default-400">{row.label ?? t("kinds.reserved")}</p>}
-      {row && row.kind === "reservation" && (
+      {row && row.kind === "reservation" && !publicOnly && (
         <p className="mt-1.5 text-default-400">
           <Trans
             t={t}
@@ -605,6 +610,8 @@ function Readout({
           />
         </p>
       )}
+
+      {publicOnly && row.label && <p className="mt-1.5 text-default-400">{row.label}</p>}
 
       {row && row.kind !== "reserved" && row.kind !== "reservation" && (
         <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
@@ -681,7 +688,7 @@ function Readout({
         {!row && !checking && !inPool && !isMeshNetwork(network) && (
           <ReserveButton network={network} ip={highlightIp} canWrite={canWrite} />
         )}
-        {row?.kind === "reservation" && <ReservationControls network={network} row={row} canWrite={canWrite} />}
+        {row?.kind === "reservation" && !publicOnly && <ReservationControls network={network} row={row} canWrite={canWrite} />}
         {linkTo && (
           <Link
             to={linkTo}

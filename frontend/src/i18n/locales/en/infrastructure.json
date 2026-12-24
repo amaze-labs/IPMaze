@@ -33,7 +33,8 @@
       "address": "address",
       "network": "network",
       "gateway": "gateway",
-      "hops": "hops to the Internet",
+      "hops_one": "hop to the Internet",
+      "hops_other": "hops to the Internet",
       "vmOn": "A VM on {{node}}."
     },
     "loadFailed": "Couldn't load the inventory",
@@ -68,7 +69,8 @@
       "virtual": "virtual"
     },
     "meshes_one": "{{count}} mesh",
-    "meshes_other": "{{count}} meshes"
+    "meshes_other": "{{count}} meshes",
+    "nodeUnknown": "node unknown"
   },
   "cabling": {
     "portPrefix": "p",
@@ -81,7 +83,7 @@
     "onWifi": "on Wi-Fi {{ssid}} · {{ap}}",
     "noApRecorded": "no AP recorded",
     "noCable": "no cable recorded",
-    "vmsNodeNotDrawn": "VMs whose node is not drawn here",
+    "vmsNodeNotDrawn": "VMs and virtual appliances whose node is not drawn here",
     "cables_one": "{{count}} cable",
     "cables_other": "{{count}} cables",
     "summary_one": "{{appliances}} · {{hosts}} — {{count}} cabled with {{cables}}",
@@ -105,9 +107,11 @@
   "logical": {
     "gw": "gw {{gw}}",
     "routedHere": "Networks routed here",
+    "routedByPair": "Networks routed by this pair, which one is active is not recorded",
+    "routedByName": "Networks routed by {{name}}",
     "routerNotRecorded": "Router not recorded",
     "noRouterRecorded": "No router recorded",
-    "notCabledToRouter": "Not cabled to a router"
+    "notCabledToRouter": "No way to a router recorded"
   },
   "path": {
     "noAddress": "no address",
@@ -141,7 +145,19 @@
       "airAny_one": "On Wi-Fi {{ssid}}, through {{aps}}, the one AP broadcasting it here",
       "airAny_other": "On Wi-Fi {{ssid}}, through any of {{aps}}",
       "airNoAp": "On Wi-Fi {{ssid}}, but no AP is recorded broadcasting it here",
-      "meetAt": "they meet at {{name}}"
+      "meetAt": "they meet at {{name}}",
+      "itsWayOut": "It has its own Internet line: this is its way out.",
+      "routedOn": "{{name}}, on {{node}}, routes its network.",
+      "pair": "{{names}} route its network together: which one is active is not recorded.",
+      "staysOnNode": "It reaches {{name}} over {{bridge}}, without leaving {{node}}.",
+      "sameNodeNoBridge": "{{name}} is on {{node}} too, but the bridge between them is not recorded.",
+      "routerNodeUnknown": "The node {{name}} runs on is not known, so the path to it stops there.",
+      "routerNoBridge": "The bridge {{name}} uses on {{node}} is not recorded, so the path to it stops there.",
+      "itsNodeUnknown": "The node it runs on is not known.",
+      "routerNotReached": "No cables are recorded all the way to {{name}}.",
+      "onward": "From there it goes out through {{name}}.",
+      "onwardPair": "From there it goes out through {{names}}: which one is active is not recorded.",
+      "noWayOut": "The way out of {{name}} is not recorded."
     },
     "physicalNode": "physical · the node it runs on",
     "via": "via ",
@@ -162,6 +178,8 @@
     "toProvider": "to the provider",
     "overTheAir": "over the air",
     "wirelessUplink": "wireless uplink",
+    "sameNode": "the same node",
+    "bridgeNotRecorded": "bridge not recorded",
     "title": "path of {{host}}"
   },
   "sheet": {
@@ -204,7 +222,8 @@
       "AP": "AP",
       "VIP": "VIP",
       "VM": "VM",
-      "RES": "RES"
+      "RES": "RES",
+      "PUB": "PUB"
     },
     "legend": {
       "GW": "gateway",
@@ -213,7 +232,8 @@
       "AP": "access point",
       "VIP": "floating",
       "VM": "virtual machine",
-      "RES": "reserved"
+      "RES": "reserved",
+      "PUB": "public address"
     },
     "strip": {
       "routers_one": "Router",
@@ -245,7 +265,8 @@
       "aNode": "a node",
       "anyOf_one": "any of {{count}} node",
       "anyOf_other": "any of {{count}} nodes",
-      "wifi": "Wi-Fi {{conn}}"
+      "wifi": "Wi-Fi {{conn}}",
+      "publicAddress": "public address"
     },
     "onDhcp": "On DHCP · {{n}}"
   },

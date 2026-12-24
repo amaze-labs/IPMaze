@@ -304,7 +304,8 @@
     "countVms_one": "VM",
     "countVms_many": "VM",
     "countVms_other": "VM",
-    "noSingleSite": "Ses réseaux ne le placent pas sur un seul site."
+    "noSingleSite": "Ses réseaux ne le placent pas sur un seul site.",
+    "publicOnly": "Adresse publique {{address}}"
   },
   "page": {
     "showAllSites": "Afficher tous les sites",
@@ -482,7 +483,17 @@
     "macAria": "Adresse MAC",
     "taggedHint": "Le trafic arrive avec un tag VLAN (802.1Q). Laisse désactivé pour du trafic non tagué / access.",
     "create": "Créer l'interface",
-    "poeHint": "Alimenté par le câble de cette interface quand le port à l'autre bout fournit du PoE."
+    "poeHint": "Alimenté par le câble de cette interface quand le port à l'autre bout fournit du PoE.",
+    "direct": {
+      "label": "Connectée directement à Internet",
+      "hint": "Un serveur loué, ou une machine avec sa propre ligne.",
+      "noLine": "Sans ligne (serveur loué)",
+      "needs": "Choisissez un type de ligne ou ajoutez une adresse publique.",
+      "forwarded": "Le routeur redirige {{addresses}} vers cette interface. <anchor>Modifier sur la page du site</anchor>",
+      "offTitle": "Supprimer la connexion directe ?",
+      "offBody": "La ligne est supprimée. Ses adresses publiques restent enregistrées sur le site, sans utilisateur.",
+      "offConfirm": "Supprimer"
+    }
   },
   "hostForm": {
     "inline": {
@@ -564,6 +575,7 @@
     "removeBondTitle": "Retirer le bond « {{name}} » ?",
     "removeBondTitleBare": "Retirer le bond ?",
     "removeBondBody": "Le bond est retiré et ses interfaces sont dégroupées. Les câbles sur ces interfaces sont conservés.",
-    "removeBond": "Retirer le bond"
+    "removeBond": "Retirer le bond",
+    "placedOnCluster": "« {{cluster}} » est un cluster de machines physiques : la VM est enregistrée comme tournant sur l’un de ses nœuds, pas comme membre."
   }
 }

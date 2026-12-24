@@ -1,6 +1,6 @@
 import i18n from "@/i18n";
-import { COL, Drawing, textW, type El } from "@/lib/infra/draw";
-import { drawBuses, meshCard, meshCardSize, meshParts, toneOf } from "@/lib/infra/mesh";
+import { COL, Drawing, textW, type El, type Rect } from "@/lib/infra/draw";
+import { clearCards, drawBuses, meshCard, meshCardSize, meshParts, toneOf, type DrawnCard } from "@/lib/infra/mesh";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
 
 /**
@@ -22,6 +22,11 @@ export function drawSites(
 ) {
   const boxes = new Map<string, { x: number; y: number; w: number; h: number }>();
   const PAD = 120, HEAD = 220, GAP = 700;
+  // a frame's title and subtitle, which a cloud's wire goes round (#368)
+  const headOf = (b: { x: number; y: number }, name: string, sub: string): Rect[] => [
+    { x: b.x + 50, y: b.y + 40, w: textW(name, 64), h: 80 },
+    { x: b.x + 50, y: b.y + 124, w: textW(sub, 24), h: 30 },
+  ];
   // shelf packing in columns: the first (largest) site sets the column height
   const drawn = sites.map((s) => {
     const from = d.els.length;
@@ -32,7 +37,8 @@ export function drawSites(
     const clouds = d.clouds.slice(c0);
     // the meshes the site is on (#359): their cards in a row above the
     // drawing, at its right (the title holds the left), so each bus drops
-    // straight down onto its own card
+    // straight down onto its own card; one in the way of a cloud that goes
+    // out above moves aside
     const meshCards = new Map<string, El>();
     const parts = meshParts(m, s.site.id);
     if (parts.length) {
@@ -41,10 +47,17 @@ export function drawSites(
       const rowW = sizes.reduce((t, z) => t + z.w, 0) + (sizes.length - 1) * 40;
       const rowH = Math.max(...sizes.map((z) => z.h));
       let mx = content.x + Math.max(0, content.w - rowW);
-      parts.forEach((x, i) => {
-        meshCards.set(x.mesh.id, meshCard(d, toneOf(m, x.mesh), x.mesh, x.part, mx, content.y - rowH - 100));
+      const cards = parts.map((x, i): DrawnCard => {
+        const at = d.els.length;
+        const frame = meshCard(d, toneOf(m, x.mesh), x.mesh, x.part, mx, content.y - rowH - 100);
+        meshCards.set(x.mesh.id, frame);
         mx += sizes[i].w + 40;
+        return { frame, from: at, to: d.els.length };
       });
+      const b = d.bbox(from, d.cloudEls(c0)), spots: Rect[] = [];
+      const box = { x: b.x - PAD, y: b.y - PAD - HEAD, w: b.w + PAD * 2, h: b.h + PAD * 2 + HEAD };
+      const ways = clouds.map((c) => d.cloudWay(c, box, spots, undefined, undefined, headOf(box, s.site.name, sub)));
+      clearCards(d, cards, ways.filter((w) => w.side === "top").map((w) => ({ wire: w.path[0][0], spot: w.spot })));
     }
     const bb = d.bbox(from, d.cloudEls(c0));
     d.shift(from, -bb.x, -bb.y); // normalise to (0, 0)
@@ -72,18 +85,19 @@ export function drawSites(
     y += bh + GAP / 2;
   }
   // frames + titles (drawn after: they go under the site drawings)
-  const heads = new Map<string, ReturnType<Drawing["boxOf"]>[]>();
   for (const t of drawn) {
     const b = boxes.get(t.s.site.id)!;
     d.rect({ x: b.x, y: b.y, width: b.w, height: b.h, strokeColor: COL.ink, backgroundColor: "transparent", strokeWidth: 3 });
     d.sendBack(0);
-    const name = d.text({ x: b.x + 50, y: b.y + 40, text: t.s.site.name, size: 64, link: `/sites/${t.s.site.id}` });
-    const sub = d.text({ x: b.x + 50, y: b.y + 124, text: t.sub, size: 24, color: COL.mute });
-    heads.set(t.s.site.id, [d.boxOf(name), d.boxOf(sub)]);
+    d.text({ x: b.x + 50, y: b.y + 40, text: t.s.site.name, size: 64, link: `/sites/${t.s.site.id}` });
+    d.text({ x: b.x + 50, y: b.y + 124, text: t.sub, size: 24, color: COL.mute });
   }
   // each Internet just outside its site's frame, on the side its wire leaves
   // from, its wire round the frame's title (#368)
-  for (const t of drawn) for (const c of t.clouds) d.moveCloudOut(c, boxes.get(t.s.site.id)!, undefined, undefined, undefined, heads.get(t.s.site.id));
+  for (const t of drawn) {
+    const b = boxes.get(t.s.site.id)!;
+    for (const c of t.clouds) d.moveCloudOut(c, b, undefined, undefined, undefined, headOf(b, t.s.site.name, t.sub));
+  }
   // site VPNs, only between sites in this drawing
   m.vpns.forEach((v, k) => {
     const A0 = boxes.get(v.a), B0 = boxes.get(v.b);

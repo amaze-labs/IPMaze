@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CloseButton } from "@heroui/react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { locale } from "@/i18n";
+import { publicAddressesText } from "@/lib/publicAddresses";
 import { Network, NetworkCreate, Site, Wifi } from "@/api/schemas";
 import { createNetwork, updateNetwork } from "@/api/endpoints/networks";
-import { Chip } from "@/components/common/Chip";
+import { ChipInput, chipPreset } from "@/components/common/ChipInput";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
@@ -130,47 +130,21 @@ function DnsChipsField({
 
   return (
     <div className="space-y-2">
-      {value.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {value.map((ip) => (
-            <Chip key={ip} mono className={disabled ? "h-6" : "h-6 gap-0.5 pe-0.5"}>
-              {ip}
-              {!disabled && (
-                <CloseButton
-                  aria-label={t("form.dns.remove", { ip })}
-                  onPress={() => remove(ip)}
-                  className="size-4 bg-transparent text-current opacity-60 hover:opacity-100"
-                />
-              )}
-            </Chip>
-          ))}
-        </div>
-      )}
-
-      <TextInput
-        value={draft}
-        onChange={(e) => {
-          setDraft(e.target.value);
+      <ChipInput
+        values={value}
+        draft={draft}
+        onDraftChange={(text) => {
+          setDraft(text);
           if (error) setError(null);
         }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === ",") {
-            e.preventDefault();
-            add(draft);
-          }
-        }}
-        onBlur={() => {
-          if (draft.trim()) add(draft);
-        }}
-        isDisabled={disabled}
+        onCommit={() => add(draft)}
+        onRemove={remove}
+        removeLabel={(ip) => t("form.dns.remove", { ip })}
+        disabled={disabled}
         placeholder={t("form.dns.placeholder")}
         aria-label={t("form.dns.add")}
-        inputClassName="font-mono"
         isInvalid={!!error}
         errorMessage={error ?? undefined}
-        autoCapitalize="off"
-        autoCorrect="off"
-        spellCheck="false"
       />
 
       {!disabled && presets.length > 0 && (
@@ -180,7 +154,7 @@ function DnsChipsField({
               key={p}
               type="button"
               onClick={() => add(p)}
-              className="inline-flex items-center gap-1 rounded-full border border-foreground/[0.12] px-2.5 py-1 font-mono text-[11px] font-medium text-default-400 hover:text-link hover:border-primary/40 transition-colors"
+              className={chipPreset}
             >
               + {p}
             </button>
@@ -522,7 +496,7 @@ export function NetworkFormModal({
                           }
                           createLabel={t("form.createSite")}
                           getKey={(s) => s.id}
-                          // Kept clean — extra context (public_subnet,
+                          // Kept clean — extra context (public addresses,
                           // coords) lives in the dropdown row's
                           // `description` slot instead. textValue is
                           // also what HeroUI shows in the trigger once
@@ -538,7 +512,7 @@ export function NetworkFormModal({
                           getDescription={(s) => {
                             const p = sitePosition(s);
                             const parts = [
-                              s.public_subnet,
+                              publicAddressesText(s.public_addresses),
                               p && `${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}`,
                             ].filter(Boolean) as string[];
                             return parts.length > 0

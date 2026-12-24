@@ -16,19 +16,22 @@ import { ApplianceCard } from "@/components/appliances/ApplianceCard";
 import { ApplianceFormModal } from "@/components/appliances/ApplianceFormModal";
 import { ApplianceKindIcon, KIND_ORDER, KIND_PLURAL } from "@/components/appliances/parts";
 import { EmptyState, NoMatches } from "@/components/common/EmptyState";
+import { ListSearch } from "@/components/common/ListSearch";
 import { Pill } from "@/components/common/Pill";
 import { eyebrow } from "@/components/common/Section";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
+import { applianceSearchFields, matchesSearch } from "@/lib/inventorySearch";
 import { useSiteScopedFilters } from "@/lib/useSiteScope";
 import { usePageTitle } from "@/lib/pageTitle";
 
 interface Filters {
   siteId: string | null;
+  search: string;
   kind: ApplianceKind | null;
 }
-const EMPTY: Filters = { siteId: null, kind: null };
+const EMPTY: Filters = { siteId: null, search: "", kind: null };
 const ALL_SITES = "__all__";
 const NO_ROWS: ApplianceOverview[] = [];
 
@@ -57,7 +60,11 @@ export function AppliancesPage() {
     [sitesQ.data]
   );
 
-  const scoped = rows.filter((a) => !filters.siteId || a.site_id === filters.siteId);
+  const siteName = new Map(sites.map((s) => [s.id, s.name]));
+  // The kind pills count what the scope and the search leave.
+  const scoped = rows.filter(
+    (a) => (!filters.siteId || a.site_id === filters.siteId) && matchesSearch(filters.search, applianceSearchFields(a, siteName.get(a.site_id)))
+  );
   const shown = scoped.filter((a) => !filters.kind || a.kind === filters.kind);
   const kindCount = (k: ApplianceKind) => scoped.filter((a) => a.kind === k).length;
   const filtered = shown.length !== rows.length;
@@ -116,6 +123,7 @@ export function AppliancesPage() {
       {body ?? (
         <>
           <div className="mb-5 flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
+            <ListSearch value={filters.search} onChange={(search) => patch({ search })} />
             <SelectInput
               aria-label={t("list.filterSite")}
               size="sm"
@@ -186,7 +194,9 @@ export function AppliancesPage() {
         wifis={wifisQ.data ?? []}
         defaultSiteId={filters.siteId}
         // A new appliance starts empty (#177): open its layout editor next.
-        onCreated={(a) => navigate(`/appliances/${a.id}`, { state: { editLayout: true } })}
+        // A box gets its front panel drawn right away; a virtual one has none,
+        // and an access point starts with its uplink, which is enough (#642).
+        onCreated={(a) => navigate(`/appliances/${a.id}`, a.virtual || a.kind === "ap" ? undefined : { state: { editLayout: true } })}
       />
     </div>
   );

@@ -13,6 +13,7 @@ import { listNetworkAddresses } from "@/api/endpoints/networks";
 import type { Network, NetworkAddress } from "@/api/schemas";
 import i18n from "@/i18n";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
+import { isUnassignedPublic } from "@/lib/publicAddresses";
 import { ipToInt, parseSubnet } from "@/lib/subnet";
 import { cn } from "@/lib/utils";
 
@@ -66,13 +67,20 @@ function ipHint(
   if (row && !mine) {
     if (row.kind === "host") return { tone: "error", text: i18n.t("networks:ipHint.usedByHost", { host: row.hostname, iface: row.interface }) };
     if (row.kind === "vip") return { tone: "error", text: i18n.t("networks:ipHint.usedByVip", { name: row.hostname }) };
-    if (row.kind === "appliance") return { tone: "error", text: i18n.t("networks:ipHint.managementOf", { name: row.hostname }) };
+    if (row.kind === "appliance") return { tone: "error", text: i18n.t("networks:ipHint.usedByAppliance", { name: row.hostname }) };
     if (row.kind === "member") return { tone: "error", text: i18n.t("networks:ipHint.usedByMember", { name: row.hostname }) };
+    // A public address of the site on no machine (#610): the interface or the
+    // VIP that takes it gets it, an appliance is refused.
+    if (isUnassignedPublic(row)) {
+      return role === "appliance"
+        ? { tone: "error", text: i18n.t("networks:ipHint.publicAddressMachine") }
+        : { tone: "muted", text: i18n.t("networks:ipHint.publicAddress") };
+    }
     // An owner taking a reservation uses it up (#246): allowed, but said.
     if (row.kind === "reservation") return { tone: "warning", text: i18n.t("networks:ipHint.reservation", { note: row.label }) };
   }
-  // The gateway, owned by nobody else: an interface can't take it, a VIP
-  // (CARP/VRRP) or the router's own management address can.
+  // The gateway, owned by nobody else: a VIP (CARP/VRRP) or an appliance's
+  // address can take it, an interface can't.
   if (net.gateway && key(net.gateway) === k) {
     return role === "interface"
       ? { tone: "error", text: i18n.t("networks:ipHint.gatewayInterface") }

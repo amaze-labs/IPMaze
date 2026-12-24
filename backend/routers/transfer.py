@@ -19,7 +19,7 @@ Design constraints (explicit security goals):
 from __future__ import annotations
 
 import os
-from collections import Counter
+from collections import Counter, defaultdict
 from ipaddress import ip_address, ip_network
 from datetime import datetime, timezone
 from typing import Annotated, List, Optional
@@ -60,6 +60,7 @@ from schema_doc import enum_of
 from models import (
     ALLOWED_BOND_MODES,
     ALLOWED_PORT_ROLES,
+    DESCRIPTION_MAX,
     NAME_MAX,
     NETWORK_KIND_MESH,
     NETWORK_KIND_SITE,
@@ -67,9 +68,15 @@ from models import (
     OWNED_MODELS,
     ROLE_ADMIN,
     SITE_IMAGE_MAX_BASE64_CHARS,
+    SUBNET_MAX,
     normalize_base64_image,
     normalize_site_emoji,
     ApplianceLink,
+    ApplianceAddress,
+    ApplianceParent,
+    AppliancePortBridge,
+    refuse_empty_panel,
+    validate_virtual,
     AppliancePort,
     AppliancePortBase,
     ApplianceWifi,
@@ -100,6 +107,7 @@ from models import (
     NetworkApplianceBase,
     PanelLayout,
     PortNumber,
+    PublicAddress,
     NetworkBase,
     Overlay,
     OverlayBase,
@@ -120,12 +128,18 @@ from models import (
     assert_network_coherent,
     find_ip_collision_in_network,
     next_site_color,
+    normalize_public_address,
+    split_public_address,
+    validate_public_address_links,
 )
 from appliance_maintenance import intrinsic_uplink_values
 from models import AP_UPLINK_PORT_NUMBER
 from routers._import_document import IMPORT_TURN, DocumentReader
 from routers._wifi_vault import get_vault, set_vault
+from routers._appliance_addresses import load_appliance_addresses
+from routers._appliance_placement import load_parent_ids, load_port_bridges
 from routers._iface_wifi import hold_wifi_links, interface_ap_ids, network_wifi_links
+from routers._public_addresses import load_lines, place_of_old_value
 from routers._scope import owner_fields, scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)], tags=["transfer"])
@@ -169,6 +183,10 @@ _Ipv4OrBlank = Annotated[Optional[str], schema_doc.IPV4.but(blank_ok=True)]
 _Ipv4Cidr = Annotated[str, schema_doc.IPV4_CIDR]
 _IpAny = Annotated[str, schema_doc.IP_ANY]
 _Mac = Annotated[str, schema_doc.MAC]
+# A site's or a line's one address before #610, read by the rules of that
+# upgrade (`_insert_public_addresses`). No validator on purpose: what isn't an
+# address is kept with a warning.
+_OldAddress = Annotated[Optional[str], schema_doc.PUBLIC_ADDRESS_IMPORTED]
 
 
 # A reference is a name inside the document: `_ref`, whatever points at one,
@@ -191,7 +209,8 @@ class SiteIn(BaseModel):
     icon_emoji: Optional[str] = None
     download_mbps: Optional[Float] = None
     upload_mbps: Optional[Float] = None
-    public_subnet: Annotated[Optional[str], schema_doc.CIDR_ANY.but(blank_ok="empty")] = None
+    # Before #610, no longer exported: `public_addresses` has them.
+    public_subnet: _OldAddress = Field(default=None, max_length=SUBNET_MAX)
     # Missing in an older backup: assigned on import like a new site (#247).
     color: Optional[Annotated[str, enum_of(_m.SITE_COLORS)]] = None
     # Missing (or null) in an older backup = false: the alert is opt-in
@@ -367,9 +386,8 @@ class InterfaceIn(BaseModel):
 
 class VipIn(BaseModel):
     model_config = _COMMON_CFG
-    # NOT included in any inter-document reference, so no `_ref` needed —
-    # VIPs are always referenced ONLY by their network. If we ever want VIPs
-    # to be the target of a relationship from somewhere else we'll add one.
+    # Named by the public addresses it has (#610); missing in an older document.
+    ref: Optional[_Ref] = Field(default=None, alias="_ref")
     hostname: str
     description: Optional[str] = None
     ip: _Ipv4
@@ -450,6 +468,14 @@ class OverlayRouteIn(BaseModel):
     enabled: bool = True
 
 
+class ApplianceAddressIn(BaseModel):
+    """An appliance's address besides its management one (#624)."""
+    model_config = _COMMON_CFG
+    network_ref: _Ref
+    ip: _IpAny
+    port_ref: Optional[_Ref] = None
+
+
 class ApplianceIn(BaseModel):
     model_config = _COMMON_CFG
     ref: _Ref = Field(alias="_ref")
@@ -461,6 +487,8 @@ class ApplianceIn(BaseModel):
     management_ip: Optional[_IpAny] = None
     management_mac: Optional[_Mac] = None
     management_network_ref: Optional[_Ref] = None
+    # Absent in documents from before #624.
+    addresses: List[ApplianceAddressIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     # Missing (or null) in a document before #529 = managed.
     managed: bool = True
 
@@ -474,6 +502,11 @@ class ApplianceIn(BaseModel):
     # The access point it is uplinked to over the air (#580); absent in older
     # documents.
     wireless_uplink_ref: Optional[_Ref] = None
+    # A router or a switch that runs as a VM (#584), on hosts: its eligible
+    # nodes and the current one, as a VM's. Absent in older documents.
+    virtual: bool = False
+    parent_refs: List[_Ref] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
+    parent_ref: Optional[_Ref] = None
     # AP only — the Wifis it broadcasts.
     wifi_refs: List[_Ref] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     # Generic external-ownership tag (round-tripped verbatim).
@@ -499,6 +532,9 @@ class AppliancePortIn(BaseModel):
     # #583: absent in older documents = the standard is not recorded.
     poe_standard: Optional[Annotated[str, enum_of(_m.ALLOWED_POE_STANDARDS)]] = None
     role: Annotated[str, enum_of(ALLOWED_PORT_ROLES)] = "access"
+    # A virtual appliance's port (#584): its MAC and the bridges it is on.
+    mac: Optional[_Mac] = None
+    bridge_refs: List[_Ref] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
 
     def printed_or_number(self, appliance_kind: Optional[str]) -> Optional[int]:
         if "printed_number" in self.model_fields_set:
@@ -509,23 +545,42 @@ class AppliancePortIn(BaseModel):
 
 
 class UplinkIn(BaseModel):
-    """A WAN port's Internet line (#361); the API's rules, by `UplinkWrite`."""
+    """The Internet line of a WAN port (#361) or of a host's interface
+    (#597), exactly one of the two; the API's rules, by `UplinkWrite`."""
     model_config = _COMMON_CFG
-    # No `_ref` — leaf record, one per port.
-    port_ref: _Ref
+    # Named by its public addresses (#610); missing in an older document.
+    ref: Optional[_Ref] = Field(default=None, alias="_ref")
+    port_ref: Optional[_Ref] = None
+    interface_ref: Optional[_Ref] = None
     kind: Annotated[str, enum_of(_m.ALLOWED_UPLINK_KINDS)]
     role: Annotated[str, enum_of(_m.ALLOWED_UPLINK_ROLES)] = UPLINK_ROLE_DEFAULT
     carrier: Optional[str] = None
-    public_address: Annotated[Optional[str], schema_doc.PUBLIC_ADDRESS] = None
+    # Before #610, no longer exported.
+    public_address: _OldAddress = Field(default=None, max_length=SUBNET_MAX)
     download_mbps: Optional[Float] = None
     upload_mbps: Optional[Float] = None
 
     @model_validator(mode="after")
     def _as_the_api(self):
-        clean = UplinkWrite.model_validate(self.model_dump(exclude={"port_ref"}))
-        for k, v in clean.model_dump().items():
+        own = {"ref", "port_ref", "interface_ref", "public_address"}
+        clean = UplinkWrite.model_validate(self.model_dump(exclude=own))
+        for k, v in clean.model_dump(exclude={"public_address", "public_addresses"}).items():
             object.__setattr__(self, k, v)
         return self
+
+
+class PublicAddressIn(BaseModel):
+    """A public address (#610): at a site or on a line, exactly one of the
+    two, and on an interface, a VIP or an appliance's port, at most one."""
+    model_config = _COMMON_CFG
+    # No `_ref` — leaf record.
+    address: Annotated[str, schema_doc.PUBLIC_ADDRESS_IMPORTED] = Field(max_length=SUBNET_MAX)
+    site_ref: Optional[_Ref] = None
+    uplink_ref: Optional[_Ref] = None
+    interface_ref: Optional[_Ref] = None
+    vip_ref: Optional[_Ref] = None
+    port_ref: Optional[_Ref] = None
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
 
 
 class ApplianceLinkIn(BaseModel):
@@ -590,6 +645,7 @@ class ImportPayload(BaseModel):
     appliance_ports: List[AppliancePortIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     appliance_links: List[ApplianceLinkIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     uplinks: List[UplinkIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
+    public_addresses: List[PublicAddressIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     host_links: List[HostLinkIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     interface_bridges: List[InterfaceBridgeIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     bonds: List[BondIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
@@ -722,6 +778,12 @@ def export_all(
     uplinks = session.exec(
         scope_list(select(Uplink), Uplink, ctx).order_by(Uplink.created_at)
     ).all()
+    # The two an upgrade made of one old value have the same time.
+    public_addresses = session.exec(
+        scope_list(select(PublicAddress), PublicAddress, ctx).order_by(
+            PublicAddress.created_at, PublicAddress.address, PublicAddress.id
+        )
+    ).all()
     links = session.exec(
         scope_list(select(ApplianceLink), ApplianceLink, ctx).order_by(
             ApplianceLink.created_at
@@ -755,6 +817,9 @@ def export_all(
     interface_ref = {iface.id: f"if_{i}" for i, iface in enumerate(interfaces)}
     appliance_ref = {a.id: f"ap_{i}" for i, a in enumerate(appliances)}
     port_ref = {p.id: f"port_{i}" for i, p in enumerate(ports)}
+    # Lines and VIPs gain a ref so public addresses can name them (#610).
+    uplink_ref = {u.id: f"u_{i}" for i, u in enumerate(uplinks)}
+    vip_ref = {v.id: f"v_{i}" for i, v in enumerate(vips)}
     bond_ref = {b.id: f"b_{i}" for i, b in enumerate(bonds)}
 
     # Member refs per bond, in BOND ORDER (bond_order, NULLs — rows bonded
@@ -808,6 +873,10 @@ def export_all(
             if r.appliance_id in appliance_wifi_refs and r.wifi_id in wifi_ref:
                 appliance_wifi_refs[r.appliance_id].append(wifi_ref[r.wifi_id])
 
+    appliance_addresses = load_appliance_addresses(session, [a.id for a in appliances])
+    appliance_nodes = load_parent_ids(session, [a.id for a in appliances])
+    port_bridges = load_port_bridges(session, [a.id for a in appliances])
+
     # Pre-fetch all HostLabel rows in one go.
     host_label_refs: dict[UUID, list[str]] = {h.id: [] for h in hosts}
     if hosts:
@@ -844,7 +913,6 @@ def export_all(
                 "icon_emoji": s.icon_emoji,
                 "download_mbps": s.download_mbps,
                 "upload_mbps": s.upload_mbps,
-                "public_subnet": s.public_subnet,
                 "speedtest_expected": s.speedtest_expected,
                 "cloud": s.cloud,
                 "color": s.color,
@@ -939,6 +1007,7 @@ def export_all(
         ],
         "vips": [
             {
+                "_ref": vip_ref[v.id],
                 "hostname": v.hostname,
                 "description": v.description,
                 "ip": v.ip,
@@ -1023,9 +1092,21 @@ def export_all(
                 "management_network_ref": network_ref.get(a.management_network_id)
                 if a.management_network_id
                 else None,
+                "addresses": [
+                    {
+                        "network_ref": network_ref[x.network_id],
+                        "ip": x.ip,
+                        "port_ref": port_ref.get(x.port_id) if x.port_id else None,
+                    }
+                    for x in appliance_addresses.get(a.id, ())
+                    if x.network_id in network_ref
+                ],
                 "managed": a.managed,
                 "poe_needed": a.poe_needed,
                 "wireless_uplink_ref": appliance_ref.get(a.wireless_uplink_id),
+                "virtual": a.virtual,
+                "parent_refs": [host_ref[n] for n in appliance_nodes.get(a.id, ()) if n in host_ref],
+                "parent_ref": host_ref.get(a.parent_host_id),
                 "wifi_refs": sorted(appliance_wifi_refs.get(a.id, [])),
                 "external_source": a.external_source,
                 "external_id": a.external_id,
@@ -1045,21 +1126,38 @@ def export_all(
                 "poe": bool(p.poe),
                 "poe_standard": p.poe_standard,
                 "role": p.role,
+                "mac": p.mac,
+                "bridge_refs": [
+                    interface_ref[b.interface_id] for b in port_bridges.get(p.id, ()) if b.interface_id in interface_ref
+                ],
             }
             for p in ports
         ],
         "uplinks": [
             {
-                "port_ref": port_ref[u.port_id],
+                "_ref": uplink_ref[u.id],
+                "port_ref": port_ref.get(u.port_id),
+                "interface_ref": interface_ref.get(u.interface_id),
                 "kind": u.kind,
                 "role": u.role,
                 "carrier": u.carrier,
-                "public_address": u.public_address,
                 "download_mbps": u.download_mbps,
                 "upload_mbps": u.upload_mbps,
             }
             for u in uplinks
-            if u.port_id in port_ref
+            if u.port_id in port_ref or u.interface_id in interface_ref
+        ],
+        "public_addresses": [
+            {
+                "address": a.address,
+                "site_ref": site_ref.get(a.site_id),
+                "uplink_ref": uplink_ref.get(a.uplink_id),
+                "interface_ref": interface_ref.get(a.interface_id),
+                "vip_ref": vip_ref.get(a.vip_id),
+                "port_ref": port_ref.get(a.port_id),
+                "description": a.description,
+            }
+            for a in public_addresses
         ],
         "appliance_links": [
             {
@@ -1157,6 +1255,7 @@ def _mesh_blockers(payload: "ImportPayload"):
     overlay_uses = Counter(o.network_ref for o in payload.overlays)
     on_vip = {v.network_ref for v in payload.vips}
     on_management = {a.management_network_ref for a in payload.appliances}
+    on_appliance = {x.network_ref for a in payload.appliances for x in a.addresses}
     on_reservation = {r.network_ref for r in payload.ip_reservations}
     on_dhcp = {i.network_ref for i in payload.interfaces if i.addressing in ("dhcp", "reserved")}
     on_wifi = {i.network_ref for i in payload.interfaces if i.wifi_ref is not None}
@@ -1166,6 +1265,7 @@ def _mesh_blockers(payload: "ImportPayload"):
             ("more than one overlay uses it", overlay_uses[ref] > 1),
             ("a VIP is on it", ref in on_vip),
             ("an appliance's management address is on it", ref in on_management),
+            ("an appliance's address is on it", ref in on_appliance),
             ("an address is reserved on it", ref in on_reservation),
             ("a DHCP interface is on it", ref in on_dhcp),
             ("a Wi-Fi client is on it", ref in on_wifi),
@@ -1242,7 +1342,7 @@ _ROW_NOUNS = {
     "interface": "Interface", "vip": "VIP", "reservation": "Reservation",
     "site_vpn": "SiteVpn", "link": "Link", "host_link": "Host link",
     "interface_bridge": "Interface bridge", "overlay_route": "Overlay route",
-    "uplink": "Uplink",
+    "uplink": "Uplink", "public_address": "Public address",
 }
 
 
@@ -1280,16 +1380,158 @@ class _Warnings:
         return self._first + ([f"… and {self._more} more"] if self._more else [])
 
 
+def _imported_address(value: str, row: dict, warnings: "_Warnings", *, old: bool = False) -> list[str]:
+    """What an address of the document is stored as. Not an address: kept as
+    it was typed, as the upgrade to #610 kept it. Only the `old` single fields
+    could hold a subnet with an IP in it, and are the two values."""
+    values = split_public_address(value)
+    if values is None:
+        if not value.strip():
+            raise api_error("import_row_invalid", **row, message="address: empty")
+        warnings.add(f"{row['label']}: public address '{value.strip()}' is not an IP or a subnet, kept as it is")
+        return [value.strip()]
+    if len(values) > 1 and not old:
+        try:
+            normalize_public_address(value)
+        except ValueError as exc:
+            raise api_error("import_row_invalid", **row, message=f"address: {exc}")
+    return values
+
+
+def _insert_public_addresses(
+    session: Session, ctx: RequestContext, payload: "ImportPayload", warnings: "_Warnings",
+    sites: dict[str, UUID], uplinks: list[UUID], interfaces: dict[str, UUID], vips: dict[str, UUID],
+    ports: dict[str, UUID],
+) -> int:
+    """The document's public addresses, and the single fields of an older one
+    by the rules of the #610 upgrade: a line's on that line, a site's on the
+    one line it touches, else at the site. `uplinks` are the ids of
+    `payload.uplinks`, everything is flushed."""
+    add_row = _batched_add(session)
+    count = 0
+    owner = owner_fields(ctx)
+    # The values on each line and at each site, by its id.
+    there: dict[UUID, set[str]] = defaultdict(set)
+
+    def add(address: str, **links) -> None:
+        nonlocal count
+        add_row(PublicAddress(address=address, tenant_id=ctx.tenant_id, **owner, **links))
+        count += 1
+        there[links.get("uplink_id") or links["site_id"]].add(address)
+
+    uplink_uuid = {u.ref: uplink_id for u, uplink_id in zip(payload.uplinks, uplinks) if u.ref is not None}
+    for idx, a in enumerate(payload.public_addresses):
+        add(
+            *_imported_address(a.address, _row("public_address", index=idx), warnings),
+            description=a.description,
+            site_id=sites[a.site_ref] if a.site_ref is not None else None,
+            uplink_id=uplink_uuid[a.uplink_ref] if a.uplink_ref is not None else None,
+            interface_id=interfaces[a.interface_ref] if a.interface_ref is not None else None,
+            vip_id=vips[a.vip_ref] if a.vip_ref is not None else None,
+            port_id=ports[a.port_ref] if a.port_ref is not None else None,
+        )
+    old_lines = [(i, u) for i, u in enumerate(payload.uplinks) if (u.public_address or "").strip()]
+    old_sites = [s for s in payload.sites if (s.public_subnet or "").strip()]
+    if old_lines or old_sites:
+        for idx, u in old_lines:
+            for address in _imported_address(u.public_address, _row("uplink", index=idx), warnings, old=True):
+                if address not in there[uplinks[idx]]:
+                    add(address, uplink_id=uplinks[idx])
+        site_lines: dict[Optional[UUID], list[UUID]] = defaultdict(list)
+        # The import replaced the scope: its lines are the document's.
+        lines = session.exec(scope_list(select(Uplink), Uplink, ctx)).all()
+        for uplink_id, line in load_lines(session, lines).items():
+            site_lines[line.site_id].append(uplink_id)
+        for s in old_sites:
+            site_id = sites[s.ref]
+            on_lines = [(uplink_id, address) for uplink_id in site_lines[site_id] for address in there[uplink_id]]
+            known = {address for _, address in on_lines} | there[site_id]
+            values = _imported_address(s.public_subnet, _row("site", s.name), warnings, old=True)
+            line = place_of_old_value(values, on_lines)
+            for address in values:
+                if address not in known:
+                    add(address, uplink_id=line, site_id=None if line else site_id)
+    return count
+
+
+def _appliance_ips(payload: "ImportPayload"):
+    """(appliance name, network ref, IP) of every appliance address that is
+    on a network, the management ones included."""
+    for a in payload.appliances:
+        if a.management_ip is not None and a.management_network_ref is not None:
+            yield a.name, a.management_network_ref, a.management_ip
+        for x in a.addresses:
+            yield a.name, x.network_ref, x.ip
+
+
+def _refused(row: dict, code: str, **params):
+    """A row the API refuses with `code`, in that rule's own words."""
+    return api_error("import_row_invalid", **row, message=invalid(code, **params).message())
+
+
+def _check_virtual_appliances(payload: "ImportPayload", warnings: "_Warnings") -> None:
+    """The API's rules for a virtual appliance (#584), document-wide: where it
+    runs, what only a front panel has, its ports' bridges. As for a VM, a
+    placement across clusters and a bridge on no node of it are dropped."""
+    hosts = {h.ref: h for h in payload.hosts}
+    appliances = {a.ref: a for a in payload.appliances}
+    bridges = {i.ref: i for i in payload.interfaces if i.ref is not None}
+    for a in payload.appliances:
+        what = _row("appliance", a.name)
+        a.parent_refs = list(dict.fromkeys(a.parent_refs or ([a.parent_ref] if a.parent_ref else [])))
+        try:
+            validate_virtual(a.kind, a.virtual, bool(a.parent_refs))
+            refuse_empty_panel(a.kind, a.panel_layout)
+        except ValueError as exc:
+            raise api_error("import_row_invalid", **what, message=exc.message()) from exc
+        if a.virtual and a.panel_layout is not None:
+            raise _refused(what, "appliance_virtual", name=a.name)
+        if a.parent_ref is not None and a.parent_ref not in a.parent_refs:
+            raise api_error("import_primary_parent_not_eligible", **what)
+        for ref in a.parent_refs:
+            if ref not in hosts:
+                raise api_error("import_host_ref_not_found", **what, field="parent_refs", ref=ref)
+            if hosts[ref].kind != "physical":
+                raise api_error("import_parent_not_physical", **what)
+        if len({hosts[ref].cluster_ref for ref in a.parent_refs}) > 1:
+            warnings.add(
+                f"Appliance '{a.name}': nodes dropped — they must all belong to the same cluster and these span several"
+            )
+            a.parent_refs, a.parent_ref = [], None
+    for p in payload.appliance_ports:
+        appliance = appliances[p.appliance_ref]
+        what = _row("appliance_port", p.ref)
+        if appliance.virtual and (p.speed or p.media or p.poe or p.poe_standard):
+            raise _refused(what, "port_virtual")
+        if not appliance.virtual and (p.mac or p.bridge_refs):
+            raise _refused(what, "appliance_not_virtual")
+        kept = []
+        for ref in dict.fromkeys(p.bridge_refs):
+            if ref not in bridges:
+                raise api_error("import_interface_ref_not_found", **what, field="bridge_refs", ref=ref)
+            if bridges[ref].host_ref in appliance.parent_refs:
+                kept.append(ref)
+            else:
+                warnings.add(
+                    f"Bridge of a port of '{appliance.name}' dropped — the bridge must be on a node it can run on"
+                )
+        p.bridge_refs = kept
+    virtual_ports = {p.ref for p in payload.appliance_ports if appliances[p.appliance_ref].virtual}
+    for idx, lk in enumerate(payload.appliance_links):
+        if lk.port_ref in virtual_ports or lk.peer_port_ref in virtual_ports:
+            raise _refused(_row("link", index=idx), "port_virtual")
+    for b in payload.bonds:
+        if b.appliance_ref in appliances and appliances[b.appliance_ref].virtual:
+            raise _refused(_row("bond", b.name), "port_virtual")
+
+
 def _check_mesh_networks(payload: "ImportPayload") -> None:
     """The API's rules for a network's kind, document-wide (#343): M1 (a mesh
     network has no site, gateway, DHCP, VLAN or Wi-Fi; a site network has a
     site), a mesh network is owned by exactly one overlay, and no VIP,
-    management address or reservation sits on one. An overlay's subnet
+    appliance's address or reservation sits on one. An overlay's subnet
     follows its mesh network's."""
-
-    def refuse(row: dict, code: str):
-        return api_error("import_row_invalid", **row, message=invalid(code).message())
-
+    refuse = _refused
     mesh_refs = set()
     overlays_by_network: dict[str, list] = {}
     for o in payload.overlays:
@@ -1318,7 +1560,7 @@ def _check_mesh_networks(payload: "ImportPayload") -> None:
         if r.network_ref in mesh_refs:
             raise refuse(_row("reservation", r.ip, idx), "not_on_mesh_network")
     for a in payload.appliances:
-        if a.management_network_ref in mesh_refs:
+        if a.management_network_ref in mesh_refs or any(x.network_ref in mesh_refs for x in a.addresses):
             raise refuse(_row("appliance", a.name), "not_on_mesh_network")
 
 
@@ -1439,7 +1681,6 @@ def import_all(
                 "icon_emoji": s.icon_emoji,
                 "download_mbps": s.download_mbps,
                 "upload_mbps": s.upload_mbps,
-                "public_subnet": s.public_subnet,
                 "speedtest_expected": s.speedtest_expected,
                 "cloud": s.cloud,
                 "color": s.color,
@@ -1578,6 +1819,8 @@ def import_all(
             },
             _row("appliance", a.name),
         )
+        for x in a.addresses:
+            _crud_validate(_m.ApplianceAddressBase, x, {"ip": x.ip}, _row("appliance", a.name))
         # The unmanaged rule (#529) on the network the row names, which the
         # model above only knows as a ref.
         if not a.managed and a.management_network_ref:
@@ -1586,12 +1829,19 @@ def import_all(
                 **_row("appliance", a.name),
                 message="An unmanaged appliance has no management network",
             )
+        if not a.managed and a.addresses:
+            raise api_error(
+                "import_row_invalid",
+                **_row("appliance", a.name),
+                message=invalid("appliance_unmanaged_addresses").message(),
+            )
     for p in payload.appliance_ports:
         _crud_validate(
             AppliancePortBase, p,
             {
                 "number": p.number, "label": p.label, "speed": p.speed,
                 "media": p.media, "poe": p.poe, "poe_standard": p.poe_standard, "role": p.role,
+                "mac": p.mac,
             },
             _row("appliance_port", p.ref),
         )
@@ -1922,6 +2172,7 @@ def import_all(
 
     appliance_refs = {a.ref for a in payload.appliances}
     port_refs = {p.ref for p in payload.appliance_ports}
+    appliance_of_port = {p.ref: p.appliance_ref for p in payload.appliance_ports}
 
     for a in payload.appliances:
         if a.site_ref not in site_refs:
@@ -1941,6 +2192,16 @@ def import_all(
                 field="management_network_ref",
                 ref=a.management_network_ref,
             )
+        for x in a.addresses:
+            if x.network_ref not in network_refs:
+                raise api_error(
+                    "import_network_ref_not_found", **_row("appliance", a.name), field="network_ref", ref=x.network_ref
+                )
+            # Its own port only, like the API.
+            if x.port_ref is not None and appliance_of_port.get(x.port_ref) != a.ref:
+                raise api_error(
+                    "import_port_ref_not_found", **_row("appliance", a.name), field="port_ref", ref=x.port_ref
+                )
         for wref in a.wifi_refs:
             if wref not in wifi_refs:
                 raise api_error("import_wifi_ref_not_found", **_row("appliance", a.name), field="wifi_ref", ref=wref)
@@ -2007,11 +2268,30 @@ def import_all(
             and appliance_kind_by_ref.get(p.appliance_ref) != "router"
         ):
             raise api_error("import_wan_on_non_router", **_row("appliance_port", p.ref))
+    _check_virtual_appliances(payload, warnings)
 
-    # Uplinks (#361): one per WAN port, as the API.
+    # Uplinks: one per WAN port (#361) or host's interface (#597), as the API.
     port_role_by_ref = {p.ref: p.role for p in payload.appliance_ports}
+    mesh_refs = {n.ref for n in payload.networks if n.kind == NETWORK_KIND_MESH}
+    bond_member_refs = {m for b in payload.bonds for m in b.member_refs}
     uplinked: set[str] = set()
+    uplinked_ifaces: set[str] = set()
     for idx, u in enumerate(payload.uplinks):
+        if (u.port_ref is None) == (u.interface_ref is None):
+            raise api_error("import_uplink_place_ambiguous", **_row("uplink", index=idx))
+        if u.interface_ref is not None:
+            what = _row("uplink", index=idx)
+            iface = iface_by_ref.get(u.interface_ref)
+            if iface is None:
+                raise api_error("import_interface_ref_not_found", **what, field="interface_ref", ref=u.interface_ref)
+            if iface.network_ref in mesh_refs:
+                raise _refused(what, "uplink_on_mesh_interface")
+            if u.interface_ref in bond_member_refs:
+                raise api_error("import_uplink_on_bond_member", **what, ref=u.interface_ref)
+            if u.interface_ref in uplinked_ifaces:
+                raise api_error("import_uplink_interface_twice", **what, ref=u.interface_ref)
+            uplinked_ifaces.add(u.interface_ref)
+            continue
         if u.port_ref not in port_refs:
             raise api_error("import_port_ref_not_found", **_row("uplink", index=idx), field="port_ref", ref=u.port_ref)
         if port_role_by_ref.get(u.port_ref) != "wan":
@@ -2019,6 +2299,29 @@ def import_all(
         if u.port_ref in uplinked:
             raise api_error("import_uplink_port_twice", **_row("uplink", index=idx), ref=u.port_ref)
         uplinked.add(u.port_ref)
+
+    # Public addresses (#610). One recorded twice at a site, one another row
+    # has as its IP, or one on a bond's member are taken as they are: an edit
+    # of something else (a router moved, an interface bonded) leaves them.
+    _check_unique([u.ref for u in payload.uplinks if u.ref is not None], "uplink")
+    _check_unique([v.ref for v in payload.vips if v.ref is not None], "vip")
+    address_links = {
+        "site_ref": ("import_site_ref_not_found", {s.ref for s in payload.sites}),
+        "uplink_ref": ("import_uplink_ref_not_found", {u.ref for u in payload.uplinks}),
+        "interface_ref": ("import_interface_ref_not_found", iface_by_ref),
+        "vip_ref": ("import_vip_ref_not_found", {v.ref for v in payload.vips}),
+        "port_ref": ("import_port_ref_not_found", port_refs),
+    }
+    for idx, a in enumerate(payload.public_addresses):
+        what = _row("public_address", index=idx)
+        try:
+            validate_public_address_links(a.site_ref, a.uplink_ref, a.interface_ref, a.vip_ref, a.port_ref)
+        except ValueError as exc:
+            raise api_error("import_row_invalid", **what, message=str(exc))
+        for field, (code, known) in address_links.items():
+            ref = getattr(a, field)
+            if ref is not None and ref not in known:
+                raise api_error(code, **what, field=field, ref=ref)
 
     # The intrinsic uplinks that are over the air (#580): they take no cable.
     air_ports = {
@@ -2248,16 +2551,13 @@ def import_all(
         if v.ip in bucket:
             raise api_error("import_duplicate_ip_vip", ip=v.ip, network_ref=v.network_ref)
         bucket.add(v.ip)
-    # Appliance management IPs participate in the same per-network
-    # uniqueness pool (mirrors find_ip_collision_in_network on the CRUD
-    # path, which checks interfaces + vips + management IPs).
-    for a in payload.appliances:
-        if a.management_ip is None or a.management_network_ref is None:
-            continue
-        bucket = seen_ips_per_net.setdefault(a.management_network_ref, set())
-        if a.management_ip in bucket:
-            raise api_error("import_duplicate_ip_management", ip=a.management_ip, network_ref=a.management_network_ref)
-        bucket.add(a.management_ip)
+    # Appliances' addresses participate in the same per-network uniqueness
+    # pool (mirrors find_ip_collision_in_network on the CRUD path).
+    for _, network_ref_, ip in _appliance_ips(payload):
+        bucket = seen_ips_per_net.setdefault(network_ref_, set())
+        if ip in bucket:
+            raise api_error("import_duplicate_ip_management", ip=ip, network_ref=network_ref_)
+        bucket.add(ip)
 
     # --------------------------------------------------------------
     # 2. Cross-field validation (re-uses the same helpers as the
@@ -2279,15 +2579,11 @@ def import_all(
     for idx, v in enumerate(payload.vips):
         _warn_if_outside(_row("vip", v.hostname, idx), v.ip, v.network_ref)
 
-    # Management IP inside its network's subnet — same rule as the
-    # appliances router (`_validate_mgmt_ip`): only checked when BOTH the
-    # IP and the network are set; gateway/broadcast are NOT rejected (an
-    # appliance often IS the gateway). Collisions were handled above in
-    # the per-network uniqueness pool.
-    for a in payload.appliances:
-        if a.management_ip is None or a.management_network_ref is None:
-            continue
-        _warn_if_outside(_row("appliance", a.name), a.management_ip, a.management_network_ref)
+    # An appliance's address inside its network's subnet; the gateway is
+    # allowed (an appliance often IS the gateway). Collisions were handled
+    # above in the per-network uniqueness pool.
+    for name, network_ref_, ip in _appliance_ips(payload):
+        _warn_if_outside(_row("appliance", name), ip, network_ref_)
 
     # The vault is the admin's, from a browser, as in its own routes (#351): a
     # token may restore the data under it, never switch it on, change it or
@@ -2358,6 +2654,7 @@ def import_all(
     appliance_uuid: dict[str, UUID] = {}
     appliance_rows: dict[str, NetworkAppliance] = {}
     port_uuid: dict[str, UUID] = {}
+    vip_uuid: dict[str, UUID] = {}
 
     # Colours already in the scope (a merge import keeps the existing sites).
     site_colors = Counter(session.exec(scope_list(select(Site.color), Site, ctx)).all())
@@ -2373,7 +2670,6 @@ def import_all(
             icon_emoji=s.icon_emoji,
             download_mbps=s.download_mbps,
             upload_mbps=s.upload_mbps,
-            public_subnet=s.public_subnet,
             speedtest_expected=s.speedtest_expected,
             cloud=s.cloud,
             color=s.color or next_site_color(site_colors),
@@ -2552,6 +2848,8 @@ def import_all(
             cluster_id=cluster_uuid[v.cluster_ref] if v.cluster_ref else None,
         )
         add(row)
+        if v.ref is not None:
+            vip_uuid[v.ref] = row.id
 
     for t in payload.site_vpns:
         row = SiteVpn(
@@ -2586,6 +2884,8 @@ def import_all(
             poe_needed=a.poe_needed,
             external_source=a.external_source,
             external_id=a.external_id,
+            virtual=a.virtual,
+            parent_host_id=host_uuid[a.parent_ref] if a.parent_ref is not None else None,
             panel_layout=a.panel_layout.model_dump() if a.panel_layout else None,
         )
         add(row)
@@ -2597,6 +2897,8 @@ def import_all(
         if a.wireless_uplink_ref is not None:
             appliance_rows[a.ref].wireless_uplink_id = appliance_uuid[a.wireless_uplink_ref]
     for a in payload.appliances:
+        for ref in a.parent_refs:
+            add(ApplianceParent(appliance_id=appliance_uuid[a.ref], host_id=host_uuid[ref]))
         for wref in set(a.wifi_refs):
             add(
                 ApplianceWifi(appliance_id=appliance_uuid[a.ref], wifi_id=wifi_uuid[wref])
@@ -2620,10 +2922,20 @@ def import_all(
             poe=p.poe,
             poe_standard=p.poe_standard,
             role=p.role,
+            mac=p.mac,
         )
         add(row)
         port_uuid[p.ref] = row.id
     session.flush()
+    for p in payload.appliance_ports:
+        for ref in p.bridge_refs:
+            add(AppliancePortBridge(port_id=port_uuid[p.ref], bridge_interface_id=interface_uuid[ref]))
+    for a in payload.appliances:
+        for x in a.addresses:
+            add(ApplianceAddress(
+                network_id=network_uuid[x.network_ref], ip=x.ip, appliance_id=appliance_uuid[a.ref],
+                port_id=port_uuid[x.port_ref] if x.port_ref is not None else None,
+            ))
 
     # Every access point has its intrinsic uplink (port 0). Documents from
     # before it existed carry none — add it, owned like the AP.
@@ -2645,8 +2957,16 @@ def import_all(
             )
     session.flush()
 
+    uplink_ids: list[UUID] = []
     for u in payload.uplinks:
-        add(Uplink(tenant_id=tenant_id, **owner, port_id=port_uuid[u.port_ref], **u.model_dump(exclude={"port_ref"})))
+        row = Uplink(
+            tenant_id=tenant_id, **owner,
+            port_id=port_uuid[u.port_ref] if u.port_ref is not None else None,
+            interface_id=interface_uuid[u.interface_ref] if u.interface_ref is not None else None,
+            **u.model_dump(exclude={"ref", "port_ref", "interface_ref", "public_address"}),
+        )
+        add(row)
+        uplink_ids.append(row.id)
 
     for lk in payload.appliance_links:
         row = ApplianceLink(
@@ -2801,11 +3121,7 @@ def import_all(
     # consumed by it (#246), and is skipped like the API would have.
     owned_by_ref = {(i.network_ref, i.ip) for i in payload.interfaces if i.network_ref and i.ip}
     owned_by_ref |= {(v.network_ref, v.ip) for v in payload.vips}
-    owned_by_ref |= {
-        (a.management_network_ref, a.management_ip)
-        for a in payload.appliances
-        if a.management_network_ref and a.management_ip
-    }
+    owned_by_ref |= {(network_ref_, ip) for _, network_ref_, ip in _appliance_ips(payload)}
     for r in payload.ip_reservations:
         if (r.network_ref, r.ip) in owned_by_ref:
             continue
@@ -2820,6 +3136,12 @@ def import_all(
             )
         )
 
+    # After everything a line's site is derived from.
+    session.flush()
+    address_count = _insert_public_addresses(
+        session, ctx, payload, warnings, site_uuid, uplink_ids, interface_uuid, vip_uuid, port_uuid
+    )
+
     imported = {
         "sites": len(payload.sites),
         "wifis": len(payload.wifis),
@@ -2830,6 +3152,7 @@ def import_all(
         "interfaces": len(payload.interfaces),
         "vips": len(payload.vips),
         "ip_reservations": len(payload.ip_reservations),
+        "public_addresses": address_count,
         "site_vpns": len(payload.site_vpns),
         "appliances": len(payload.appliances),
         "appliance_ports": len(payload.appliance_ports),

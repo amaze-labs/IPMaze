@@ -152,7 +152,7 @@ export function TextInput({
       {grouped ? (
         <InputGroup fullWidth className={cn(size === "sm" && "min-h-8")}>
           {startContent != null && (
-            <InputGroup.Prefix className="border-0 ps-3 text-default-400">
+            <InputGroup.Prefix className="border-0 ps-3 pe-0 text-default-400">
               {startContent}
             </InputGroup.Prefix>
           )}
@@ -476,8 +476,10 @@ export function ToggleSwitch({
       isDisabled={isDisabled}
       size={size}
       className={className}
+      // Here, not on the content: only the field hands it to the input.
+      aria-label={ariaLabel}
     >
-      <Switch.Content aria-label={ariaLabel}>
+      <Switch.Content>
         <Switch.Control>
           <Switch.Thumb>
             {thumbIcon && (

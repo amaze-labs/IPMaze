@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -14,8 +14,6 @@ import {
   PORT_MEDIA,
   PORT_MEDIA_TYPICAL_SPEED,
   PORT_ROLES,
-  UPLINK_KINDS,
-  UPLINK_ROLES,
   Uplink,
   isCellularMedia,
   portPoeAllowed,
@@ -24,20 +22,24 @@ import {
 import { setPortUplink, updateAppliancePort } from "@/api/endpoints/appliances";
 import { PoeSelect } from "@/components/common/Poe";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { UplinkFields } from "@/components/common/UplinkFields";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import {
   SelectInput,
   SelectItem,
   TextInput,
-  ToggleSwitch,
   fieldLabel,
   fieldLabelSuffix,
 } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalFooter, ModalHeader, ModalSection } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import i18n from "@/i18n";
 import { poeFields, poeSupply } from "@/lib/poe";
 import { isIntrinsicUplink, portName, printedNumber } from "@/lib/ports";
+import { LinesGoNote } from "@/components/common/LinesGoNote";
+import type { PublicAddressesHandle } from "@/components/common/PublicAddressesField";
+import { invalidatePublicAddresses } from "@/lib/publicAddresses";
+import { uplinkDraft, uplinkWrite, type UplinkDraft } from "@/lib/uplinks";
 
 interface AppliancePortFormModalProps {
   isOpen: boolean;
@@ -47,6 +49,7 @@ interface AppliancePortFormModalProps {
   applianceName?: string;
   // Parent appliance kind — gates the "WAN" role, which only routers may use.
   applianceKind: ApplianceKind;
+  siteId: string;
   /** The port to edit; null while closed. There is no "new port" here: the
    *  front-panel layout is where ports are added and removed (#177). */
   port: (AppliancePort & { uplink?: Uplink | null }) | null;
@@ -66,26 +69,10 @@ const FormSchema = z.object({
   role: z.enum(PORT_ROLES),
   poe: z.enum(["none", "af", "at", "bt3", "bt4", "passive", "unknown"]),
   // The Internet line of a WAN port (#361).
-  hasUplink: z.boolean(),
-  upKind: z.enum(UPLINK_KINDS),
-  upRole: z.enum(UPLINK_ROLES),
-  upCarrier: z.string().max(120, { error: () => i18n.t("appliances:portForm.max120") }),
-  upAddress: z.string().max(49),
-  upDown: z.string(),
-  upUp: z.string(),
+  uplink: z.custom<UplinkDraft>(),
 });
 
 type FormValues = z.infer<typeof FormSchema>;
-
-const noUplink = {
-  hasUplink: false,
-  upKind: "fiber",
-  upRole: "primary",
-  upCarrier: "",
-  upAddress: "",
-  upDown: "",
-  upUp: "",
-} as const;
 
 const emptyForm = (): FormValues => ({
   printed: "",
@@ -94,35 +81,18 @@ const emptyForm = (): FormValues => ({
   media: "",
   role: "access",
   poe: "none",
-  ...noUplink,
+  uplink: uplinkDraft(null),
 });
 
-const num = (v: number | null) => (v == null ? "" : String(v));
-
 const fromPort = (p: AppliancePort & { uplink?: Uplink | null }): FormValues => ({
-  printed: num(printedNumber(p)),
+  printed: printedNumber(p)?.toString() ?? "",
   label: p.label ?? "",
   speed: p.speed ?? "",
   media: p.media ?? "",
   role: p.role,
   poe: poeSupply(p),
-  ...(p.uplink
-    ? {
-        hasUplink: true,
-        upKind: p.uplink.kind,
-        upRole: p.uplink.role,
-        upCarrier: p.uplink.carrier ?? "",
-        upAddress: p.uplink.public_address ?? "",
-        upDown: num(p.uplink.download_mbps),
-        upUp: num(p.uplink.upload_mbps),
-      }
-    : noUplink),
+  uplink: uplinkDraft(p.uplink),
 });
-
-const mbps = (v: string) => {
-  const n = parseFloat(v);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-};
 
 export function AppliancePortFormModal({
   isOpen,
@@ -130,11 +100,13 @@ export function AppliancePortFormModal({
   applianceId,
   applianceName,
   applianceKind,
+  siteId,
   port,
 }: AppliancePortFormModalProps) {
   const { t } = useTranslation(["appliances", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
+  const addresses = useRef<PublicAddressesHandle>(null);
   // The AP's built-in uplink keeps port 0 / role uplink (the API refuses a
   // change); the rest of the fields stay editable.
   const isIntrinsic = !!port && isIntrinsicUplink(port, applianceKind);
@@ -171,7 +143,7 @@ export function AppliancePortFormModal({
       : speedOptions;
   const poeAllowed = portPoeAllowed(media);
   const role = watch("role");
-  const hasUplink = watch("hasUplink");
+  const uplink = watch("uplink");
   const cellular = isCellularMedia(media);
   // A cellular modem is a WAN port, and WAN is router-only.
   const mediaOptions = PORT_MEDIA.filter((m) => !isCellularMedia(m) || applianceKind === "router" || m === port?.media);
@@ -196,30 +168,21 @@ export function AppliancePortFormModal({
       };
       // The uplink is a WAN port's (#361): dropped with the save that ends it
       // (#567: a refused save keeps it), written after the port when it is one.
-      const keep = values.role === "wan" && values.hasUplink;
+      const keep = values.role === "wan" && values.uplink.recorded;
       const saved = await updateAppliancePort(applianceId, port!.id, {
         ...body,
         ...(port!.uplink && !keep ? { remove_uplink: true } : {}),
       });
       if (keep) {
-        await setPortUplink(applianceId, port!.id, {
-          kind: values.upKind,
-          role: values.upRole,
-          carrier: values.upCarrier.trim() || null,
-          public_address: values.upAddress.trim() || null,
-          download_mbps: mbps(values.upDown),
-          upload_mbps: mbps(values.upUp),
-        });
+        await setPortUplink(applianceId, port!.id, uplinkWrite(values.uplink));
       }
       return saved;
     },
     onSuccess: () => {
-      // a site lists its Internet lines (#361)
-      queryClient.invalidateQueries({ queryKey: ["sites"] });
-      queryClient.invalidateQueries({ queryKey: ["appliances"] });
+      // A site lists its Internet lines (#361) and their public addresses
+      // (#610); a cabled host interface shows the port's number, label and role.
+      invalidatePublicAddresses(queryClient);
       queryClient.invalidateQueries({ queryKey: ["appliance", applianceId] });
-      // A cabled host interface shows the port's number, label and role.
-      queryClient.invalidateQueries({ queryKey: ["hosts"] });
       onClose();
     },
     // Two saves racing for one number reach the unique constraint (#519).
@@ -256,7 +219,12 @@ export function AppliancePortFormModal({
           <ModalBody className="py-5">
             <form
               id="port-form"
-              onSubmit={handleSubmit((values) => mutation.mutate(values))}
+              onSubmit={handleSubmit((values) => {
+                // What is still typed in the address field counts too.
+                const list = addresses.current?.commit();
+                if (list === null) return;
+                mutation.mutate(list ? { ...values, uplink: { ...values.uplink, addresses: list } } : values);
+              })}
               className="space-y-5"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -363,9 +331,8 @@ export function AppliancePortFormModal({
                               // on a cellular line (#361)
                               if (isCellularMedia(next)) {
                                 setValue("role", "wan", { shouldDirty: true });
-                                if (!hasUplink) {
-                                  setValue("hasUplink", true, { shouldDirty: true });
-                                  setValue("upKind", "cellular", { shouldDirty: true });
+                                if (!uplink.recorded) {
+                                  setValue("uplink", { ...uplink, recorded: true, kind: "cellular" }, { shouldDirty: true });
                                 }
                               }
                             }
@@ -430,125 +397,27 @@ export function AppliancePortFormModal({
                 )}
               </div>
 
+              {port?.uplink && !(role === "wan" && uplink.recorded) && (
+                <p className="text-xs">
+                  <LinesGoNote lines={[port.uplink]} />
+                </p>
+              )}
+
               {role === "wan" && (
-                <ModalSection
-                  title={t("portForm.uplink.title")}
-                  right={
-                    <Controller
-                      control={control}
-                      name="hasUplink"
-                      render={({ field }) => (
-                        <ToggleSwitch size="sm" isSelected={field.value} onValueChange={field.onChange}>
-                          <span className="text-xs text-default-500">{t("portForm.uplink.record")}</span>
-                        </ToggleSwitch>
-                      )}
+                <Controller
+                  control={control}
+                  name="uplink"
+                  render={({ field }) => (
+                    <UplinkFields
+                      value={field.value}
+                      onChange={field.onChange}
+                      none={t("portForm.uplink.none")}
+                      siteId={siteId}
+                      uplinkId={port?.uplink?.id}
+                      addressesRef={addresses}
                     />
-                  }
-                >
-                  {!hasUplink ? (
-                    <p className="text-xs text-default-500">{t("portForm.uplink.none")}</p>
-                  ) : (
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className={fieldLabel}>{t("portForm.uplink.kind")}</label>
-                          <Controller
-                            control={control}
-                            name="upKind"
-                            render={({ field }) => (
-                              <SelectInput
-                                aria-label={t("portForm.uplink.kind")}
-                                value={field.value}
-                                onChange={(k) => k != null && field.onChange(String(k))}
-                              >
-                                {UPLINK_KINDS.map((k) => (
-                                  <SelectItem key={k} id={k} textValue={t(`common:uplink.kind.${k}`)} />
-                                ))}
-                              </SelectInput>
-                            )}
-                          />
-                        </div>
-                        <div>
-                          <label className={fieldLabel}>{t("portForm.uplink.role")}</label>
-                          <Controller
-                            control={control}
-                            name="upRole"
-                            render={({ field }) => (
-                              <SelectInput
-                                aria-label={t("portForm.uplink.role")}
-                                value={field.value}
-                                onChange={(k) => k != null && field.onChange(String(k))}
-                              >
-                                {UPLINK_ROLES.map((r) => (
-                                  <SelectItem key={r} id={r} textValue={t(`common:uplink.role.${r}`)} />
-                                ))}
-                              </SelectInput>
-                            )}
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="up-carrier" className={fieldLabel}>
-                            {t("portForm.uplink.carrier")}{" "}
-                            <span className={fieldLabelSuffix}>{t("portForm.optional")}</span>
-                          </label>
-                          <Controller
-                            control={control}
-                            name="upCarrier"
-                            render={({ field }) => (
-                              <TextInput {...field} id="up-carrier" aria-label={t("portForm.uplink.carrier")} />
-                            )}
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="up-address" className={fieldLabel}>
-                            {t("portForm.uplink.address")}{" "}
-                            <span className={fieldLabelSuffix}>{t("portForm.optional")}</span>
-                          </label>
-                          <Controller
-                            control={control}
-                            name="upAddress"
-                            render={({ field }) => (
-                              <TextInput
-                                {...field}
-                                id="up-address"
-                                aria-label={t("portForm.uplink.address")}
-                                inputClassName="font-mono"
-                                placeholder="203.0.113.8"
-                              />
-                            )}
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="up-down" className={fieldLabel}>
-                            {t("portForm.uplink.download")}{" "}
-                            <span className={fieldLabelSuffix}>Mbit/s</span>
-                          </label>
-                          <Controller
-                            control={control}
-                            name="upDown"
-                            render={({ field }) => (
-                              <TextInput {...field} id="up-down" aria-label={t("portForm.uplink.download")} type="number" step="any" inputClassName="font-mono" />
-                            )}
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="up-up" className={fieldLabel}>
-                            {t("portForm.uplink.upload")}{" "}
-                            <span className={fieldLabelSuffix}>Mbit/s</span>
-                          </label>
-                          <Controller
-                            control={control}
-                            name="upUp"
-                            render={({ field }) => (
-                              <TextInput {...field} id="up-up" aria-label={t("portForm.uplink.upload")} type="number" step="any" inputClassName="font-mono" />
-                            )}
-                          />
-                        </div>
-                      </div>
-                      <p className="text-[11px] text-default-500 pl-1">{t("portForm.uplink.hint")}</p>
-                    </div>
                   )}
-                </ModalSection>
+                />
               )}
 
             </form>

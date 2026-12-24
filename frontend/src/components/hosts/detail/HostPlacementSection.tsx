@@ -3,6 +3,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import type { HostOverview } from "@/api/schemas";
+import { ApplianceKindIcon } from "@/components/appliances/parts";
 import { Chip } from "@/components/common/Chip";
 import { eyebrow, Section } from "@/components/common/Section";
 import { currentNodeId } from "@/lib/hostTree";
@@ -67,11 +68,14 @@ function RunsOnThisNode({ row, hostsById }: { row: HostOverview; hostsById: Host
   const { t } = useTranslation("hosts");
   const href = useHostHref();
   const { current, eligible } = guestsOf(row, hostsById);
-  if (current.length === 0 && eligible.length === 0) return null;
+  // The virtual appliances that may run here (#584), with the VMs.
+  if (current.length === 0 && eligible.length === 0 && row.appliances.length === 0) return null;
+  const here = row.appliances.filter((a) => a.current);
+  const elsewhere = row.appliances.filter((a) => !a.current);
 
   return (
-    <Section title={t("detail.placement.runsOnThisNode")} right={current.length}>
-      {current.length === 0 ? (
+    <Section title={t("detail.placement.runsOnThisNode")} right={current.length + here.length}>
+      {current.length === 0 && here.length === 0 ? (
         <p className="text-[13px] text-default-400">{t("detail.placement.noVm")}</p>
       ) : (
         <ul>
@@ -92,13 +96,21 @@ function RunsOnThisNode({ row, hostsById }: { row: HostOverview; hostsById: Host
               <HostAddresses row={vm} compact />
             </li>
           ))}
+          {here.map((a) => (
+            <li key={a.id} className="flex items-center gap-1.5 border-t border-foreground/[0.06] py-2 first:border-t-0 first:pt-0">
+              <ApplianceKindIcon kind={a.kind} size={13} />
+              <Link to={`/appliances/${a.id}`} className={`font-mono text-[13px] font-medium text-foreground ${linkCls}`}>
+                {a.name}
+              </Link>
+            </li>
+          ))}
         </ul>
       )}
-      {eligible.length > 0 && (
+      {(eligible.length > 0 || elsewhere.length > 0) && (
         <div className="mt-3 border-t border-foreground/[0.06] pt-3">
           <div className="mb-2 flex items-center gap-2">
             <h3 className={eyebrow}>{t("detail.placement.canFailOver")}</h3>
-            <span className="ml-auto text-xs text-default-400">{eligible.length}</span>
+            <span className="ml-auto text-xs text-default-400">{eligible.length + elsewhere.length}</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {eligible.map((vm) => (
@@ -116,6 +128,16 @@ function RunsOnThisNode({ row, hostsById }: { row: HostOverview; hostsById: Host
                   </span>
                 }
               />
+            ))}
+            {elsewhere.map((a) => (
+              <Link
+                key={a.id}
+                to={`/appliances/${a.id}`}
+                className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-foreground/[0.08] bg-content1 hover:border-foreground/20 transition-colors"
+              >
+                <ApplianceKindIcon kind={a.kind} size={12} />
+                <span className="font-mono text-xs text-foreground">{a.name}</span>
+              </Link>
             ))}
           </div>
         </div>

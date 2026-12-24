@@ -1,0 +1,99 @@
+{
+  "title": "Indirizzi pubblici",
+  "field": {
+    "placeholder": "IP o subnet",
+    "remove": "Rimuovi {{address}}",
+    "lineHint": "Ogni IP o subnet che arriva con questa linea, compresi quelli delle macchine. Invio ne aggiunge uno.",
+    "machineHint": "Gli indirizzi pubblici che la raggiungono, oltre al suo IP. Invio ne aggiunge uno.",
+    "site": "Sito degli indirizzi pubblici",
+    "siteHint": "Nessuna rete dice in che sito si trova.",
+    "siteMissing": "Scegli il sito per salvare questi indirizzi.",
+    "takeOffTitle": "Togliere {{address}} dalla linea?",
+    "takeOffText": "È di {{name}}, che resta senza.",
+    "takeOffAny": "Se è di una macchina, questa resta senza.",
+    "takeOff": "Togli",
+    "keep": "Tieni"
+  },
+  "hint": {
+    "invalid": "non è un IP né una subnet",
+    "hostBits": "{{ip}} è un indirizzo dentro {{subnet}}: scrivi l'uno o l'altra",
+    "both": "aggiunge entrambi: {{subnet}} e {{ip}}",
+    "listed": "già in questa lista",
+    "onHolder": "già su {{name}}",
+    "onLine": "già sulla linea {{line}}",
+    "recorded": "registrato qui, non assegnato",
+    "movesHere": "registrato nel sito, passa a questa linea",
+    "exists": "già registrato in questo sito",
+    "private": "privato: si registra lo stesso, segnato come privato",
+    "insideLine": "dentro {{subnet}}, linea {{line}}",
+    "inside": "dentro {{subnet}}",
+    "free": "libero: non ancora registrato"
+  },
+  "row": {
+    "unassigned": "non assegnato",
+    "vip": "VIP",
+    "private": "privato",
+    "seen": "visto dall'agente",
+    "edit": "Modifica {{address}}",
+    "delete": "Elimina {{address}}",
+    "network_one": "rete · {{count}} in uso",
+    "network_other": "rete · {{count}} in uso",
+    "network_many": "rete · {{count}} in uso",
+    "router": "usato dal router"
+  },
+  "line": {
+    "none": "Nessun indirizzo pubblico",
+    "add": "Aggiungi indirizzo",
+    "noLine": "Direttamente al sito, senza linea"
+  },
+  "empty": "Non registrato",
+  "detected": {
+    "age": "visto dall'agente {{ago}}, non registrato",
+    "plain": "visto dall'agente, non registrato",
+    "record": "Registra",
+    "addTo": "Aggiungi a {{line}}"
+  },
+  "delete": {
+    "title": "Eliminare questo indirizzo?",
+    "holder": "Lo usa {{name}}, che resta senza questo IP pubblico. La macchina e la sua interfaccia non cambiano.",
+    "own": "{{name}} lo tiene come proprio IP.",
+    "line": "Sparisce dalla linea {{line}}. La linea resta.",
+    "nobody": "Non lo usa nessuno.",
+    "inside": "Gli IP che contiene restano registrati."
+  },
+  "dialog": {
+    "editTitle": "Modifica indirizzo pubblico",
+    "recordTitle": "Registra indirizzo pubblico",
+    "addTitle": "Aggiungi indirizzo pubblico",
+    "address": "Indirizzo (IP o subnet)",
+    "line": "Arriva da",
+    "noLine": "Direttamente al sito, senza linea",
+    "holder": "Usato da",
+    "nobody": "Nessuno in particolare",
+    "note": "Nota (facoltativa)",
+    "notePlaceholder": "per esempio: posta in uscita",
+    "fromAddress": "L'ha trovata l'indirizzo: sta nella sua subnet.",
+    "otherSite": "La macchina sta a {{there}}, l'indirizzo resta di {{here}}.",
+    "routers": "Senza una macchina è del router della linea, {{name}}.",
+    "stays": "Resta al sito, non assegnato.",
+    "lineRouter": "Il router della linea, {{name}}",
+    "showAll": "Mostra anche gli altri dispositivi del sito"
+  },
+  "internet": {
+    "title": "Internet",
+    "noLine": "Nessuna linea registrata",
+    "question": "L'agente vede <ip>{{ip}}</ip>: da quale porta del router arriva?",
+    "recordOnly": "Registra solo l'indirizzo"
+  },
+  "setUp": {
+    "title": "Configura la linea",
+    "router": "Router",
+    "pickRouter": "Scegli un router",
+    "port": "Porta",
+    "pickPort": "Scegli una porta",
+    "becomesWan": "diventa WAN",
+    "noPort": "Questo router non ha porte libere: aggiungine una dalla sua pagina.",
+    "noRouter": "Nel sito non è registrato nessun router.",
+    "appliances": "Vai ad Apparati"
+  }
+}

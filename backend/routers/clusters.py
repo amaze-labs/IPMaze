@@ -17,6 +17,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 from sqlmodel import Session, select
 
+from db_lock import lock_rows
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     Cluster,
@@ -195,6 +196,9 @@ def delete_cluster(
     require_write(ctx)
     cluster_db = scoped_get(session, Cluster, cluster_id, ctx, "cluster_not_found")
 
+    # The members first, by id: the delete itself would take them in any
+    # order, against a save that holds two of them as nodes (#584).
+    lock_rows(session, Host, cluster_id=cluster_id)
     session.delete(cluster_db)
     session.commit()
     return {"message": "Cluster deleted"}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { Cluster, Network, Vip, VipCreate } from "@/api/schemas";
 import { createVip, updateVip } from "@/api/endpoints/vips";
 import { listSites } from "@/api/endpoints/sites";
 import { listWifis } from "@/api/endpoints/wifis";
+import { PublicAddressesField, recordPublicAddresses, splitPublicAddresses, type PublicAddressesHandle } from "@/components/common/PublicAddressesField";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
@@ -25,6 +26,7 @@ import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
 import { IpHint } from "@/components/networks/IpHint";
 import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
+import { extraPublicAddresses, invalidatePublicAddresses } from "@/lib/publicAddresses";
 
 interface VipFormModalProps {
   isOpen: boolean;
@@ -46,6 +48,14 @@ interface FormValues {
   mac: string;
   network_id: string;
   cluster_id: string; // "" = no cluster
+}
+
+interface SaveInput {
+  values: FormValues;
+  /** The VIP's public addresses; absent = left as they are. */
+  list?: string[];
+  /** Or each recorded on its own, at a site only the form could ask for. */
+  record?: { siteId: string; addresses: string[] };
 }
 
 const emptyForm = (): FormValues => ({
@@ -139,8 +149,22 @@ export function VipFormModal({
     return { networkItems: subset, ipOutsideAllNetworks: false };
   }, [ipWatch, allNetworks]);
 
+  // The VIP's public addresses (#610): null until the user touches them, and
+  // then the whole set goes with the VIP.
+  const [publics, setPublics] = useState<string[] | null>(null);
+  const [ownSite, setOwnSite] = useState("");
+  const [siteMissing, setSiteMissing] = useState(false);
+  const publicsRef = useRef<PublicAddressesHandle>(null);
+  const network = allNetworks.find((n) => n.id === networkIdWatch);
+  const shownPublics = publics ?? extraPublicAddresses(vip?.ip, vip?.public_addresses ?? []);
+  // A network on no site can't say where they come in: the field asks.
+  const askSite = !!network && !network.site_id;
+
   useEffect(() => {
     if (isOpen) {
+      setPublics(null);
+      setOwnSite("");
+      setSiteMissing(false);
       reset(vip ? fromVip(vip) : emptyForm());
       setNetworkModalOpen(false);
       setClusterModalOpen(false);
@@ -150,15 +174,15 @@ export function VipFormModal({
   }, [isOpen, vip, reset]);
 
   const mutation = useMutation({
-    mutationFn: async (values: FormValues) => {
-      const payload = buildPayload(values);
-      return isEdit ? updateVip(vip!.id, payload) : createVip(payload);
+    mutationFn: async ({ values, list, record }: SaveInput) => {
+      const payload = { ...buildPayload(values), ...(list && { public_addresses: list }) };
+      const saved = isEdit ? await updateVip(vip!.id, payload) : await createVip(payload);
+      if (record) await recordPublicAddresses(queryClient, record.addresses, record.siteId, { vip_id: saved.id });
+      return saved;
     },
     onSuccess: (saved) => {
-      queryClient.invalidateQueries({ queryKey: ["vips"] });
-      queryClient.invalidateQueries({ queryKey: ["networks"] });
-      // VIP addresses count in the site overview's network allocation.
-      queryClient.invalidateQueries({ queryKey: ["sites"] });
+      // VIP addresses count in the site overview's network allocation too.
+      invalidatePublicAddresses(queryClient);
       if (!isEdit) onCreated?.(saved);
       onClose();
     },
@@ -181,6 +205,18 @@ export function VipFormModal({
     for (const s of sitesQuery.data ?? []) m.set(s.id, s.name);
     return m;
   }, [sitesQuery.data]);
+
+  const save = (values: FormValues) => {
+    // What is still typed in the address field counts too.
+    const typed = publicsRef.current?.commit();
+    if (typed === null) return;
+    if (typed && askSite) {
+      const { added, list } = splitPublicAddresses(typed, vip?.public_addresses ?? [], vip?.ip);
+      if (added.length && !ownSite) return setSiteMissing(true);
+      return mutation.mutate({ values, list, record: added.length ? { siteId: ownSite, addresses: added } : undefined });
+    }
+    mutation.mutate({ values, list: typed && (publics || typed !== shownPublics) ? typed : undefined });
+  };
 
   const searchNetwork = (n: Network) =>
     networkSearchText(n, networkPlace(n, siteNameById));
@@ -212,7 +248,7 @@ export function VipFormModal({
             <ModalBody className="gap-5 py-5">
               <form
                 id="vip-form"
-                onSubmit={handleSubmit((values) => mutation.mutate(values))}
+                onSubmit={handleSubmit(save)}
                 className="flex flex-col gap-5"
               >
                 {/* Hostname */}
@@ -376,6 +412,28 @@ export function VipFormModal({
                       />
                     </div>
                   </div>
+
+                  <PublicAddressesField
+                    ref={publicsRef}
+                    on="machine"
+                    value={shownPublics}
+                    onChange={setPublics}
+                    siteId={network?.site_id ?? (ownSite || null)}
+                    self={{ vipId: vip?.id }}
+                    ownIp={ipWatch.trim() || null}
+                    askSite={
+                      askSite && shownPublics.some((a) => !vip?.public_addresses.includes(a))
+                        ? {
+                            value: ownSite,
+                            onChange: (id) => {
+                              setOwnSite(id);
+                              setSiteMissing(false);
+                            },
+                            missing: siteMissing,
+                          }
+                        : null
+                    }
+                  />
                 </ModalSection>
 
                 {/* Cluster (optional) */}

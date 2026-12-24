@@ -142,7 +142,8 @@
     "interface_bridge": "Puente de interfaz #{{index}}",
     "overlay_route": "Ruta del overlay #{{index}} ({{name}})",
     "uplink": "Línea de Internet #{{index}}",
-    "unnamed": "sin nombre"
+    "unnamed": "sin nombre",
+    "public_address": "Dirección pública #{{index}}"
   },
   "uplink": {
     "kind": {
@@ -158,7 +159,15 @@
       "primary": "Principal",
       "failover": "Respaldo",
       "balanced": "Balanceada"
-    }
+    },
+    "goes_one": "También se elimina esta línea de Internet:",
+    "goes_many": "También se eliminan estas líneas de Internet:",
+    "goes_other": "También se eliminan estas líneas de Internet:",
+    "goesUnknown": "No se han podido leer las líneas de Internet asociadas: si las hay, también se eliminan.",
+    "goesAddresses_one": "También se va {{count}} dirección pública.",
+    "goesAddresses_many": "También se van {{count}} direcciones públicas.",
+    "goesAddresses_other": "También se van {{count}} direcciones públicas.",
+    "goesHolders": "Se quedan sin la suya: {{names}}."
   },
   "poe": {
     "none": "Ninguno",
@@ -180,5 +189,20 @@
     "uncabled": "Necesita {{need}}, sin cable a ningún puerto.",
     "airUplink": "Necesita {{need}}: su uplink es por radio, así que ningún puerto lo alimenta."
   },
-  "overTheAir": "por radio"
+  "overTheAir": "por radio",
+  "publicAddressNotRecorded": "{{address}} no se registró: {{reason}}",
+  "publicWord": "público",
+  "morePublicAddresses_one": "+{{count}} más",
+  "morePublicAddresses_many": "+{{count}} más",
+  "morePublicAddresses_other": "+{{count}} más",
+  "applianceAddresses": {
+    "go_one": "También se va {{count}} dirección de {{names}}.",
+    "go_many": "También se van {{count}} direcciones de {{names}}.",
+    "go_other": "También se van {{count}} direcciones de {{names}}.",
+    "goUnknown": "No se han podido leer las direcciones de los equipos: si las hay, también se eliminan."
+  },
+  "listSearch": {
+    "label": "Buscar en esta lista",
+    "placeholder": "Nombre, IP, MAC, sitio…"
+  }
 }

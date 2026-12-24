@@ -103,7 +103,6 @@ export function SiteFormModal({
               longitude: site.longitude,
               download_mbps: site.download_mbps ?? undefined,
               upload_mbps: site.upload_mbps ?? undefined,
-              public_subnet: site.public_subnet ?? "",
               speedtest_expected: site.speedtest_expected,
               cloud: site.cloud,
               color: site.color ?? undefined,
@@ -111,7 +110,6 @@ export function SiteFormModal({
           : ({
               name: "",
               description: "",
-              public_subnet: "",
               speedtest_expected: false,
               cloud: false,
               // color omitted = Auto: the API picks the least-used one.
@@ -342,35 +340,6 @@ export function SiteFormModal({
                     />
                   </div>
                 </div>
-
-                {/* Public subnet (CIDR) */}
-                <div>
-                  <label htmlFor="site-public-subnet" className={fieldLabel}>
-                    {t("form.publicSubnet")}{" "}
-                    <span className={fieldLabelSuffix}>
-                      {t("form.optional")}
-                    </span>
-                  </label>
-                  <Controller
-                    control={control}
-                    name="public_subnet"
-                    render={({ field }) => (
-                      <TextInput
-                        id="site-public-subnet"
-                        aria-label={t("form.publicSubnetAria")}
-                        value={field.value ?? ""}
-                        onChange={(e) => field.onChange(e.target.value)}
-                        isInvalid={!!errors.public_subnet}
-                        errorMessage={errors.public_subnet?.message}
-                        inputClassName="font-mono"
-                        autoCapitalize="off"
-                        autoCorrect="off"
-                        spellCheck="false"
-                      />
-                    )}
-                  />
-                </div>
-
               </ModalSection>
 
               {/* The agent's set-up and its opt-in alert (#190): edit only,

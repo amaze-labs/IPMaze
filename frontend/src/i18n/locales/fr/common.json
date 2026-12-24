@@ -140,7 +140,8 @@
     "interface_bridge": "Pont d'interface #{{index}}",
     "overlay_route": "Route d'overlay #{{index}} ({{name}})",
     "uplink": "Ligne Internet #{{index}}",
-    "unnamed": "sans nom"
+    "unnamed": "sans nom",
+    "public_address": "Adresse publique #{{index}}"
   },
   "uplink": {
     "kind": {
@@ -156,7 +157,15 @@
       "primary": "Principale",
       "failover": "Secours",
       "balanced": "Équilibrée"
-    }
+    },
+    "goes_one": "Cette ligne Internet est supprimée avec :",
+    "goes_many": "Ces lignes Internet sont supprimées avec :",
+    "goes_other": "Ces lignes Internet sont supprimées avec :",
+    "goesUnknown": "Impossible de lire les lignes Internet associées : s'il y en a, elles sont supprimées avec.",
+    "goesAddresses_one": "{{count}} adresse publique part aussi.",
+    "goesAddresses_many": "{{count}} adresses publiques partent aussi.",
+    "goesAddresses_other": "{{count}} adresses publiques partent aussi.",
+    "goesHolders": "Se retrouvent sans : {{names}}."
   },
   "poe": {
     "none": "Aucun",
@@ -178,5 +187,20 @@
     "uncabled": "Requiert {{need}}, câblé à aucun port.",
     "airUplink": "Requiert {{need}} : son uplink passe par radio, donc aucun port ne l'alimente."
   },
-  "overTheAir": "par radio"
+  "overTheAir": "par radio",
+  "publicAddressNotRecorded": "{{address}} n'a pas été renseigné : {{reason}}",
+  "publicWord": "public",
+  "morePublicAddresses_one": "+{{count}} autre",
+  "morePublicAddresses_many": "+{{count}} autres",
+  "morePublicAddresses_other": "+{{count}} autres",
+  "applianceAddresses": {
+    "go_one": "{{count}} adresse de {{names}} part aussi.",
+    "go_many": "{{count}} adresses de {{names}} partent aussi.",
+    "go_other": "{{count}} adresses de {{names}} partent aussi.",
+    "goUnknown": "Impossible de lire les adresses des équipements : s'il y en a, elles sont supprimées avec."
+  },
+  "listSearch": {
+    "label": "Rechercher dans cette liste",
+    "placeholder": "Nom, IP, MAC, site…"
+  }
 }
