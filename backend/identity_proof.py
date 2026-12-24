@@ -12,12 +12,12 @@ first strong factor and go with its last one.
 from typing import Literal, Optional
 
 from fastapi import Request, Response
-from sqlalchemy import or_, update
+from sqlalchemy import and_, or_, update
 from sqlmodel import Session, select
 
 import passkeys
 from api_errors import api_error
-from db_lock import lock_row
+from db_lock import hold_and_refresh
 from dependencies import verify_password
 from logging_config import get_logger
 from mfa import (
@@ -80,17 +80,23 @@ def totp_step(user: User, code: str, last_used_step: Optional[int]) -> Optional[
 
 
 def _claim_totp(session: Session, user: User, code: str) -> bool:
-    """Accept a TOTP once: its step must still be newer than the last one
-    used when the step is recorded, not only when it was read. Never while the
-    enrolment is pending: whoever started it has that secret, the owner or not."""
+    """Accept a TOTP once: when the step is recorded it must still be newer
+    than the last one used, and TOTP still on with the same secret, not only
+    when they were read. Never while the enrolment is pending: whoever started
+    it has that secret, the owner or not."""
     for _ in range(_CLAIM_ATTEMPTS):
         if not user.mfa_enabled:
             return False
+        secret = user.mfa_secret
         step = totp_step(user, code, user.mfa_last_used_step)
         if step is None:
             return False
-        newer = or_(User.mfa_last_used_step.is_(None), User.mfa_last_used_step < step)
-        if _claim(session, user, newer, {"mfa_last_used_step": step}):
+        still_good = and_(
+            User.mfa_enabled,
+            User.mfa_secret == secret,
+            or_(User.mfa_last_used_step.is_(None), User.mfa_last_used_step < step),
+        )
+        if _claim(session, user, still_good, {"mfa_last_used_step": step}):
             return True
     return False
 
@@ -151,23 +157,38 @@ def require_proof(
     request: Request, response: Response, session: Session, user: User, proof: IdentityProof
 ) -> Literal["passkey", "totp", "recovery_code", "password"]:
     """The proof that was given, or a 403. Call it before changing anything: a
-    passkey COMMITS `session`, a code re-reads `user`. What it spends is
-    written with the caller's commit."""
+    passkey COMMITS `session`, and every path re-reads `user`. What it spends
+    is written with the caller's commit.
+
+    When it returns, this transaction holds the user's row and `user` is what
+    the row says now: the proof was enough for THAT account, and it stays so
+    until the commit. A check made on `user` before the call has to be made
+    again. Whoever adds or removes a factor holds that row first
+    (`hold_and_refresh`)."""
     if proof.passkey is not None:
         _check_passkey(request, response, session, user, proof.passkey)
         return "passkey"
     if proof.password is None:
         raise api_error("identity_proof_required")
     # Before the code, so that a wrong password spends none.
-    if not verify_password(proof.password, user.password_hash):
+    checked = user.password_hash
+    if not verify_password(proof.password, checked):
         raise api_error("mfa_password_incorrect")
-    if not has_strong_factor(session, user):
-        return "password"
-    if proof.code is None:
-        raise api_error("factor_proof_required")
-    method = spend_code(session, user, proof.code)
-    if method is None:
-        raise api_error("mfa_invalid_code", status_code=403)
+    method = "password"
+    # Not held at the first look: a recovery code takes ten slow hashes to
+    # check, and SQLite has one writer. Spending the code holds the row.
+    strong = has_strong_factor(session, user)
+    if not strong:
+        hold_and_refresh(session, user)
+        strong = has_strong_factor(session, user)
+    if strong:
+        if proof.code is None:
+            raise api_error("factor_proof_required")
+        method = spend_code(session, user, proof.code)
+        if method is None:
+            raise api_error("mfa_invalid_code", status_code=403)
+    if user.password_hash != checked:
+        raise api_error("mfa_password_incorrect")
     return method
 
 
@@ -176,7 +197,9 @@ def require_factor_for_new_codes(
 ) -> None:
     """What new recovery codes ask for: a passkey, or a TOTP code alone. Not a
     recovery code, which could make more of itself for ever; the password is
-    not needed. For an account with a strong factor; see `require_proof`."""
+    not needed. For an account with a strong factor, to be checked again
+    after the call: it leaves the user's row held and re-read, like
+    `require_proof`."""
     if proof.passkey is not None:
         _check_passkey(request, response, session, user, proof.passkey)
     elif proof.code is not None:
@@ -192,9 +215,7 @@ def drop_recovery_codes_if_unused(session: Session, user: User) -> None:
     """Call it after TOTP is turned off or a passkey removed, in the same
     transaction. It holds the user's row: of two requests that remove the last
     two factors at once, the second sees what the first did."""
-    session.flush()
-    lock_row(session, User, user.id)
-    session.refresh(user)
+    hold_and_refresh(session, user)
     if not has_strong_factor(session, user):
         user.mfa_recovery_codes = None
         session.add(user)

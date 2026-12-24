@@ -36,6 +36,7 @@ from webauthn.helpers.cose import COSEAlgorithmIdentifier
 import mailer
 from api_errors import api_error
 from audit import record_audit
+from db_lock import lock_row
 from dependencies import (
     ALGORITHM,
     COOKIE_SECURE,
@@ -250,7 +251,9 @@ def check_assertion(
 ) -> tuple[User, UserPasskey]:
     """Whose passkey answered `challenge`, and which. `user` is None at sign-in,
     where the passkey says who it is; otherwise it has to be one of theirs.
-    Raises `PasskeyRefused`. The caller commits."""
+    Raises `PasskeyRefused`. The caller commits, and until then holds the row of
+    the user, read again here. Always the user before the passkey: two requests
+    that took them in different orders would wait for each other."""
     party = required_relying_party()
     credential = _known_fields(credential)
     try:
@@ -258,11 +261,17 @@ def check_assertion(
     except Exception:  # whatever the library makes of a client's bytes
         raise PasskeyRefused("malformed") from None
 
+    same_credential = UserPasskey.credential_id == parsed.raw_id
+    owner_id = session.exec(select(UserPasskey.user_id).where(same_credential)).first()
+    if owner_id is None or (user is not None and user.id != owner_id):
+        raise PasskeyRefused("unknown_credential")
+    lock_row(session, User, owner_id, key_share=True)
+    owner = session.get(User, owner_id, populate_existing=True)
+    # Read only now: it may have been removed while this request waited.
     passkey = session.exec(
-        select(UserPasskey).where(UserPasskey.credential_id == parsed.raw_id)
+        select(UserPasskey).where(same_credential).execution_options(populate_existing=True)
     ).first()
-    owner = session.get(User, passkey.user_id) if passkey else None
-    if passkey is None or owner is None or (user is not None and user.id != owner.id):
+    if owner is None or passkey is None:
         raise PasskeyRefused("unknown_credential")
     # The library doesn't look at it. An authenticator may leave it out only
     # where it was told which passkeys to use, so never at sign-in.

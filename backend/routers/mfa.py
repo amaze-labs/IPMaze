@@ -34,7 +34,7 @@ from sqlmodel import Session
 
 from api_errors import api_error
 from audit import record_account_event
-from db_lock import lock_row
+from db_lock import hold_and_refresh
 from dependencies import (
     auth_config,
     create_access_token,
@@ -152,6 +152,9 @@ def mfa_setup(
     if user.mfa_enabled:
         raise api_error("mfa_already_enabled_turn_off_first")
     require_proof(http_request, response, session, user, request)
+    # Again, on the row it holds: another request may have turned it on.
+    if user.mfa_enabled:
+        raise api_error("mfa_already_enabled_turn_off_first")
     secret = generate_secret()
     user.mfa_secret = seal_secret(user.id, secret)
     session.add(user)
@@ -178,8 +181,7 @@ def mfa_enable(
     throttle_proofs(user)
     # Held: removing the last passkey, at the same time, drops the codes that
     # are found here.
-    lock_row(session, User, user.id)
-    session.refresh(user)
+    hold_and_refresh(session, user)
     if user.mfa_enabled:
         raise api_error("mfa_already_enabled")
     if not user.mfa_secret:
@@ -229,6 +231,9 @@ def mfa_disable(
     if not user.mfa_enabled:
         raise api_error("mfa_not_enabled")
     require_proof(http_request, response, session, user, request)
+    # Again, on the row it holds: another request may have turned it off.
+    if not user.mfa_enabled:
+        raise api_error("mfa_not_enabled")
     user.mfa_enabled = False
     user.mfa_enabled_at = None
     user.mfa_secret = None
@@ -259,6 +264,9 @@ def mfa_regenerate_recovery_codes(
     if not has_strong_factor(session, user):
         raise api_error("mfa_not_enabled")
     require_factor_for_new_codes(http_request, response, session, user, request)
+    # Again, on the row it holds: no codes for an account whose last factor went.
+    if not has_strong_factor(session, user):
+        raise api_error("mfa_not_enabled")
     codes = _issue_recovery_codes(user)
     session.add(user)
     record_account_event(

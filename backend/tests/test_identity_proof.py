@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import threading
 
 import pytest
 from fastapi import Response
@@ -27,7 +28,7 @@ from identity_proof import (
 from models import UsedChallenge, User, UserPasskey
 from tests._soft_authenticator import SoftAuthenticator, add_passkey
 from tests.conftest import PASSWORD, login, register
-from tests.test_mfa import _code_for, _enrol
+from tests.test_mfa import _code_for, _enrol, _race_first_call
 from tests.test_mfa_encryption import KEY_A, KEY_B, use_keys  # noqa: F401
 from tests.test_passkey_login import ES256, RP_ID, URL, _public_url, _user  # noqa: F401
 
@@ -454,3 +455,138 @@ def test_an_account_without_passkeys_sees_no_change(user_client):
     assert _codes_left() is None
     with Session(engine) as s:
         assert s.exec(select(UsedChallenge)).all() == []
+
+
+# --- Two requests at once ---------------------------------------------------------
+# `_race_first_call`: another request changes the account right after this one
+# looked at it. The proof is decided on the account as it is when it is held.
+
+
+def _turn_totp_on(_result, u):
+    u.mfa_enabled, u.mfa_last_used_step = True, 1
+
+
+def _turn_totp_off(_result, u):
+    u.mfa_enabled = False
+    u.mfa_secret = u.mfa_last_used_step = u.mfa_recovery_codes = None
+
+
+def test_totp_turned_on_during_the_password_check(user_client, monkeypatch):
+    user_client.post(f"{MFA}/setup", json={"password": PASSWORD})
+    before = _user("alice").mfa_secret
+    _race_first_call(monkeypatch, "verify_password", _turn_totp_on)
+    r = user_client.post(f"{MFA}/setup", json={"password": PASSWORD})
+    assert _said(r) == FACTOR_MISSING
+    alice = _user("alice")
+    assert alice.mfa_enabled and alice.mfa_secret == before
+
+
+def test_the_first_passkey_added_while_the_password_was_enough(user_client, monkeypatch):
+    _race_first_call(monkeypatch, "has_strong_factor", lambda _result, _u: _authenticator())
+    r = user_client.post(f"{MFA}/setup", json={"password": PASSWORD})
+    assert _said(r) == FACTOR_MISSING
+    assert _user("alice").mfa_secret is None
+
+
+def test_a_code_sent_with_the_password_counts_once_a_factor_appears(user_client, monkeypatch):
+    codes = _give_codes()
+    _race_first_call(monkeypatch, "has_strong_factor", lambda _result, _u: _authenticator())
+    assert _prove(password=PASSWORD, code=codes[0]) == "recovery_code"
+    assert _codes_left() == 9
+
+
+def test_the_password_changed_during_its_check(user_client, monkeypatch):
+    """That change signs every session out, this one too."""
+    def change(_result, u):
+        u.password_hash = "another one"
+
+    _race_first_call(monkeypatch, "verify_password", change)
+    r = user_client.post(f"{MFA}/setup", json={"password": PASSWORD})
+    assert _said(r) == WRONG_PASSWORD
+    assert _user("alice").mfa_secret is None
+
+
+def test_the_password_changed_while_a_code_is_checked_spends_no_code(user_client, monkeypatch):
+    _, codes = _enrol(user_client)
+
+    def change(_result, u):
+        u.password_hash = "another one"
+
+    _race_first_call(monkeypatch, "consume_recovery_code", change)
+    r = user_client.post(f"{MFA}/disable", json={"password": PASSWORD, "code": codes[0]})
+    assert _said(r) == WRONG_PASSWORD
+    assert _user("alice").mfa_enabled and _codes_left() == 10
+
+
+@pytest.mark.parametrize("on, path, refused", [
+    (True, "setup", (409, "mfa_already_enabled_turn_off_first")),
+    (False, "disable", (409, "mfa_not_enabled")),
+])
+def test_totp_turned_on_or_off_during_the_proof(user_client, monkeypatch, on, path, refused):
+    """The proof is good, but there is nothing left to do: no code is spent."""
+    _authenticator()
+    codes = _give_codes()
+    _change("alice", mfa_enabled=not on)
+
+    def change(_result, u):
+        u.mfa_enabled = on
+
+    _race_first_call(monkeypatch, "consume_recovery_code", change)
+    r = user_client.post(f"{MFA}/{path}", json={"password": PASSWORD, "code": codes[0]})
+    assert _said(r) == refused
+    assert _codes_left() == 10
+
+
+def test_a_totp_of_a_secret_replaced_during_its_check(user_client, monkeypatch):
+    secret, _ = _enrol(user_client)
+
+    def replace(_step, u):
+        u.mfa_secret = mfa.seal_secret(u.id, mfa.generate_secret())
+        u.mfa_last_used_step = 1
+
+    _race_first_call(monkeypatch, "verify_totp", replace)
+    assert _prove(password=PASSWORD, code=_code_for(secret, 1)) == WRONG_CODE
+
+
+def test_new_codes_while_totp_is_turned_off(user_client, monkeypatch):
+    secret, _ = _enrol(user_client)
+    with monkeypatch.context() as m:
+        _race_first_call(m, "verify_totp", _turn_totp_off)
+        r = user_client.post(f"{MFA}/recovery-codes", json={"code": _code_for(secret, 1)})
+    assert _codes_left() is None
+    assert _said(r) == WRONG_CODE
+    # Codes left behind would come back here as an empty list: never shown.
+    secret = user_client.post(f"{MFA}/setup", json={"password": PASSWORD}).json()["secret"]
+    r = user_client.post(f"{MFA}/enable", json={"code": _code_for(secret)})
+    assert len(r.json()["recovery_codes"]) == 10
+
+
+def test_new_codes_while_the_last_passkey_goes(user_client, monkeypatch):
+    """The removal waits for this request, then takes the new codes too."""
+    authenticator = _authenticator()
+    _give_codes()
+    answer = _answer(user_client, authenticator)
+
+    def remove_the_passkey():
+        with Session(engine) as s:
+            user = s.exec(select(User)).one()
+            s.exec(delete(UserPasskey))
+            drop_recovery_codes_if_unused(s, user)
+            s.commit()
+
+    removal = threading.Thread(target=remove_the_passkey)
+    verify = passkeys.verify_authentication_response
+    waited = []
+
+    def while_verifying(**kwargs):
+        removal.start()
+        removal.join(1)
+        waited.append(removal.is_alive())
+        return verify(**kwargs)
+
+    monkeypatch.setattr(passkeys, "verify_authentication_response", while_verifying)
+    r = user_client.post(f"{MFA}/recovery-codes", json={"passkey": answer})
+    removal.join(30)
+    assert waited == [True]
+    assert r.status_code == 200, r.text
+    assert _codes_left() is None
