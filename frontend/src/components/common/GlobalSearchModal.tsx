@@ -20,7 +20,7 @@ import i18n from "@/i18n";
 import { listSites, listSitesOverview, SITES_OVERVIEW_KEY } from "@/api/endpoints/sites";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listHostsOverview } from "@/api/endpoints/hosts";
-import { listAppliances } from "@/api/endpoints/appliances";
+import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
 import { listVips } from "@/api/endpoints/vips";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listWifis } from "@/api/endpoints/wifis";
@@ -31,6 +31,7 @@ import { Modal } from "@/components/ui/Modal";
 import { cn } from "@/lib/utils";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
 import { normalizeMac } from "@/lib/hostSearch";
+import { applianceSearchFields, hostSearchFields, matchesSearch } from "@/lib/inventorySearch";
 import { addressContains } from "@/lib/publicAddresses";
 import { findPublicAddress, findSiteForIp } from "@/lib/siteSearch";
 import { uplinkKind } from "@/lib/uplinks";
@@ -174,8 +175,8 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     enabled: isOpen,
   });
   const appliancesQuery = useQuery({
-    queryKey: ["appliances"],
-    queryFn: listAppliances,
+    queryKey: APPLIANCES_OVERVIEW_KEY,
+    queryFn: listAppliancesOverview,
     enabled: isOpen,
   });
   const vipsQuery = useQuery({
@@ -329,14 +330,14 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
         });
       }
     }
-    // A MAC in any notation finds its host too (what the Hosts page's own
-    // field did before #206).
+    // Hosts and appliances match as their list pages' search does.
+    const siteName = new Map(sites.map((s) => [s.id, s.name]));
     const mac = normalizeMac(query);
     for (const h of hostsQuery.data ?? []) {
       if (out.host.some((hit) => hit.id === h.id)) continue;
       const ips = h.interfaces.flatMap((i) => (i.ip ? [i.ip] : []));
       const macHit = mac ? h.interfaces.find((i) => i.mac && normalizeMac(i.mac) === mac) : undefined;
-      if (macHit || matches([h.hostname, h.description, ...ips])) {
+      if (matchesSearch(query, hostSearchFields(h, h.site_id ? siteName.get(h.site_id) : undefined))) {
         // Found by an address: show that one, it is what was asked for.
         const hitIp = q ? ips.find((ip) => ip.toLowerCase().includes(q)) : undefined;
         const shownIp = hitIp ?? (h.description ? undefined : ips[0]);
@@ -361,7 +362,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     for (const a of appliancesQuery.data ?? []) {
       const kindLabel = APPLIANCE_LABEL[a.kind];
       const ips = [a.management_ip, ...a.addresses.map((x) => x.ip)].filter((ip): ip is string => !!ip);
-      if (matches([a.name, a.model, ...ips, kindLabel])) {
+      if (matches([kindLabel]) || matchesSearch(query, applianceSearchFields(a, siteName.get(a.site_id)))) {
         // Found by an address (#624): show that one, as for a host.
         const shownIp = (q ? ips.find((ip) => ip.toLowerCase().includes(q)) : undefined) ?? ips[0];
         out.appliance.push({

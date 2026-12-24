@@ -84,7 +84,7 @@ export function HostsPage() {
   const sitesMap = useMemo(() => new Map(sites.map((s) => [s.id, { name: s.name, color: s.color }])), [sites]);
   const siteNameById = useCallback((id: string) => sitesMap.get(id)?.name, [sitesMap]);
 
-  const f = useHostsFilters(rows);
+  const f = useHostsFilters(rows, siteNameById);
   const { filters, patch } = f;
 
   const [view, setView] = usePersistedChoice<HostsView>("ipmaze.hosts.view", VIEWS, "tree");
@@ -123,7 +123,7 @@ export function HostsPage() {
   // A new filter opens the paths to what it found.
   const toOpen = useRef<string[]>([]);
   toOpen.current = [...shown.expand];
-  const matchSignature = [filters.kind, filters.labelIds.join(), filters.mirrored].join("|");
+  const matchSignature = [filters.search.trim(), filters.kind, filters.labelIds.join(), filters.mirrored].join("|");
   useEffect(() => {
     const keys = toOpen.current;
     if (keys.length === 0) return;
@@ -176,18 +176,29 @@ export function HostsPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const splitRows = useMemo(() => rows.filter(f.match), [rows, f.match]);
-  const splitTree = useMemo(() => buildHostTree(splitRows, sitesMap, hostsById), [splitRows, sitesMap, hostsById]);
+  // Placed over every row, so a node the filters leave out still holds its VM
+  // where it runs, as in the Tree; counts and lists are of the matches only.
+  const placedTree = useMemo(() => buildHostTree(rows, sitesMap, hostsById), [rows, sitesMap, hostsById]);
+  const splitTree = useMemo(
+    () =>
+      placedTree.flatMap((n) => {
+        if (n.type !== "site") return [];
+        const hosts = hostsUnder(n).filter(f.match).length;
+        return hosts > 0 ? [{ ...n, hosts }] : [];
+      }),
+    [placedTree, f.match]
+  );
   // Each site's networks (#524) and its hosts on none, for the navigator.
   const splitNetworks = useMemo(() => networksBySite(splitRows), [splitRows]);
   const splitNoNetwork = useMemo(() => {
     const m = new Map<string, number>();
     for (const n of splitTree) {
       if (n.type !== "site" || !n.siteId) continue;
-      const c = hostsUnder(n).filter(onNoNetwork).length;
+      const c = hostsUnder(n).filter((r) => f.match(r) && onNoNetwork(r)).length;
       if (c > 0) m.set(n.siteId, c);
     }
     return m;
-  }, [splitTree]);
+  }, [splitTree, f.match]);
   // A `?group=` left behind by the Tree (it changes `?site=` only) counts
   // only while it sits in the current site.
   const groupParam = params.get(GROUP_PARAM);
@@ -354,10 +365,10 @@ export function HostsPage() {
           title={node.name}
           context={node.siteId ? undefined : t("tree.noDerivedSite")}
           open={node.siteId ? { to: `/sites/${node.siteId}`, label: t("page.openSite") } : undefined}
-          rows={hostsUnder(node)}
+          rows={hostsUnder(node).filter(f.match)}
           onBack={closePick}
         >
-          {table(hostsUnder(node), SPLIT_HIDE)}
+          {table(hostsUnder(node).filter(f.match), SPLIT_HIDE)}
         </HostSplitDetail>
       ) : (
         nothing
@@ -385,7 +396,7 @@ export function HostsPage() {
         );
     } else {
       const node = siteNode(pick.siteId);
-      const shown = node ? hostsUnder(node).filter(onNoNetwork) : [];
+      const shown = node ? hostsUnder(node).filter((r) => f.match(r) && onNoNetwork(r)) : [];
       splitDetail =
         node && shown.length > 0 ? (
           <HostSplitDetail title={t("split.nav.noNetwork")} context={node.name} rows={shown} onBack={closePick}>

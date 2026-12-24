@@ -1,7 +1,6 @@
 /**
  * The hosts list's filters (spec §3.2 / §3.3): the `?site=` scope and the
- * kind / label / integration-owned pills. No text search of its own
- * (#206): the global search finds a host, by name, IP or MAC.
+ * search field and the kind / label / integration-owned pills.
  *
  * Integration-owned rows (`external_source`) exist only when a sync runs, so
  * the integration-owned pill exists only while some host — any row, not just
@@ -10,17 +9,19 @@
  * list to nothing behind a pill that is gone.
  *
  * The scope is structural (it decides which rows the tree is built from);
- * the pills are a *match* the tree applies with `visibleWithContext`, so a
+ * the search and the pills are a *match* the tree applies with `visibleWithContext`, so a
  * non-matching node above a match stays as context.
  */
 import { useCallback, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import type { HostKind, HostOverview } from "@/api/schemas";
+import { hostSearchFields, matchesSearch } from "@/lib/inventorySearch";
 import { useSiteScopedFilters } from "@/lib/useSiteScope";
 
 export interface HostsFilters {
   siteId: string | null;
+  search: string;
   kind: HostKind | null;
   /** AND: a host must carry every one. */
   labelIds: string[];
@@ -31,12 +32,13 @@ export interface HostsFilters {
 
 const EMPTY_HOSTS_FILTERS: HostsFilters = {
   siteId: null,
+  search: "",
   kind: null,
   labelIds: [],
   mirrored: false,
 };
 
-export function useHostsFilters(rows: HostOverview[]) {
+export function useHostsFilters(rows: HostOverview[], siteNameById: (id: string) => string | undefined) {
   // `?label=<id>` (the Labels page's "Open in Hosts") seeds the label pills.
   const [params] = useSearchParams();
   const urlLabel = params.get("label");
@@ -53,9 +55,9 @@ export function useHostsFilters(rows: HostOverview[]) {
     if (filters.mirrored && !anyMirrored) setFilters({ ...filters, mirrored: false });
   }, [anyMirrored, filters, setFilters]);
 
-  const { siteId, kind, labelIds } = filters;
+  const { siteId, search, kind, labelIds } = filters;
   const mirrored = filters.mirrored && anyMirrored;
-  const pillsActive = kind !== null || labelIds.length > 0 || mirrored;
+  const filtersActive = search.trim() !== "" || kind !== null || labelIds.length > 0 || mirrored;
 
   /** Rows the list is built from: the scope keeps the site's hosts plus the
    *  Unplaced ones (no derived site), which show in every scope. */
@@ -64,15 +66,15 @@ export function useHostsFilters(rows: HostOverview[]) {
     [rows, siteId]
   );
 
-  const pillMatch = useCallback(
+  const match = useCallback(
     (r: HostOverview) =>
+      matchesSearch(search, hostSearchFields(r, r.site_id ? siteNameById(r.site_id) : undefined)) &&
       (kind === null || r.kind === kind) &&
       (!mirrored || r.external_source !== null) &&
       labelIds.every((id) => r.labels.some((l) => l.id === id)),
-    [kind, mirrored, labelIds]
+    [search, siteNameById, kind, mirrored, labelIds]
   );
 
-  const match = pillMatch;
   const matched = useMemo(() => scopedRows.filter(match), [scopedRows, match]);
 
   return {
@@ -81,13 +83,13 @@ export function useHostsFilters(rows: HostOverview[]) {
     patch,
     clear,
     scopedRows,
-    /** Scoped rows that satisfy the pills (no context rows). */
+    /** Scoped rows that satisfy the search and the pills (no context rows). */
     matched,
     match,
     /** A match that narrows anything. */
-    matchActive: pillsActive,
+    matchActive: filtersActive,
     /** Something beyond the scope narrows the list (for "Clear filters"). */
-    hasFilters: pillsActive,
+    hasFilters: filtersActive,
     /** Some host is integration-owned: the toolbar offers that pill. */
     anyMirrored,
   };
