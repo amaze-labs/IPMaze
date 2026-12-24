@@ -5,6 +5,9 @@ version: 2
 # Not one pull request for everything (`multi-ecosystem-groups`): limited to
 # minor and patch updates, such a group leaves the majors without any pull
 # request, silently (dependabot/dependabot-core issue 17013).
+#
+# `labels` replaces the default, which adds one label per ecosystem and creates
+# it when it is missing (#658).
 updates:
   # "/" is .github/workflows; the repository's own actions are listed apart.
   - package-ecosystem: "github-actions"
@@ -19,6 +22,7 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    labels: ["dependencies"]
     commit-message:
       prefix: "ci"
       include: "scope"
@@ -41,6 +45,7 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    labels: ["dependencies"]
     commit-message:
       prefix: "ci"
       include: "scope"
@@ -68,6 +73,7 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    labels: ["dependencies"]
     commit-message:
       prefix: "ci"
       include: "scope"
@@ -87,6 +93,7 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    labels: ["dependencies"]
     commit-message:
       prefix: "ci"
       include: "scope"
@@ -109,6 +116,7 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    labels: ["dependencies"]
     commit-message:
       prefix: "ci"
       include: "scope"
