@@ -57,7 +57,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "import_duplicate_ip_vip": (422, "Duplicate IP '{ip}' in network '{network_ref}' (vip vs interface or other vip)"),
     "import_duplicate_ip_management": (
         422,
-        "Duplicate IP '{ip}' in network '{network_ref}' (appliance management IP)",
+        "Duplicate IP '{ip}' in network '{network_ref}' (an appliance's address)",
     ),
     # ---- routers/transfer.py: site VPNs ------------------------------------
     "import_vpn_same_site": (422, "{label}: site_a and site_b must differ"),

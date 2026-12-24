@@ -43,6 +43,18 @@ def unnumbered_indexes(
     return out
 
 
+def port_name(port: AppliancePort, appliance_kind: str, index: int | None) -> str:
+    """The port's name in one flat field; `index` is its `unnumbered_indexes`
+    rank, if it has one."""
+    if port.label:
+        return port.label
+    if appliance_kind == "ap" and port.number == AP_UPLINK_PORT_NUMBER:
+        return "Uplink"
+    if port.printed_number is not None:
+        return f"Port {port.printed_number}"
+    return " ".join(str(x) for x in (port.media or "Unnumbered port", index) if x is not None)
+
+
 def load_unnumbered_indexes(session: Session, appliance_ids: Iterable[UUID]) -> dict[UUID, int]:
     """`unnumbered_indexes` over the given appliances, in one query: for read
     models that hold only the far port of a cable."""

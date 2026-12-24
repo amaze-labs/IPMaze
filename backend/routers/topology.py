@@ -57,6 +57,7 @@ from models import (
     SiteVpn,
     Vip,
 )
+from routers._appliance_addresses import load_appliance_addresses
 from routers._iface_label import interface_label
 from routers._port_name import unnumbered_indexes
 from routers._scope import scope_list, scoped_get
@@ -143,6 +144,7 @@ def get_topology(
     sites = _all(session, Site, ctx)
     networks = _all(session, Network, ctx)
     appliances = _all(session, NetworkAppliance, ctx)
+    appliance_addresses = load_appliance_addresses(session, [a.id for a in appliances])
     hosts = _all(session, Host, ctx)
     vips = _all(session, Vip, ctx)
     interfaces = _all(session, Interface, ctx)
@@ -267,12 +269,13 @@ def get_topology(
             for i in inc_interfaces
             if ifaces_by_id[i].host_id in hosts_by_id
         }
-        # Appliances either managed on this network OR cabled to one of its
+        # Appliances with an address on this network OR cabled to one of its
         # interfaces.
         inc_appliances = {
             a.id
             for a in appliances
             if a.management_network_id == focus_net.id
+            or any(x.network_id == focus_net.id for x in appliance_addresses.get(a.id, ()))
         }
         for ln in links:
             if (
@@ -394,6 +397,10 @@ def get_topology(
             data={
                 "kind": a.kind,
                 "management_ip": a.management_ip,
+                "addresses": [
+                    {"network_id": str(x.network_id), "ip": x.ip, "port_id": str(x.port_id) if x.port_id else None}
+                    for x in appliance_addresses.get(a.id, ())
+                ],
                 "ports": [
                     {
                         "id": str(p.id),
@@ -515,21 +522,22 @@ def get_topology(
             )
         )
 
-    # Logical: appliance ↔ network (management network).
+    # Logical: appliance ↔ every network it has an address on (or is managed
+    # on), one edge each.
     for aid in inc_appliances:
         a = appliances_by_id[aid]
-        if a.management_network_id is None:
-            continue
+        on = {a.management_network_id, *(x.network_id for x in appliance_addresses.get(a.id, ()))}
         src = _nid("appliance", a.id)
-        tgt = _nid("network", a.management_network_id)
-        _add_edge(
-            TopoEdge(
-                id=f"member:{src}-{tgt}",
-                source=src, target=tgt,
-                layer="logical", kind="membership",
-                data={"network_id": str(a.management_network_id)},
+        for network_id in sorted(on - {None}):
+            tgt = _nid("network", network_id)
+            _add_edge(
+                TopoEdge(
+                    id=f"member:{src}-{tgt}",
+                    source=src, target=tgt,
+                    layer="logical", kind="membership",
+                    data={"network_id": str(network_id)},
+                )
             )
-        )
 
     # Physical: one cable per appliance_link.
     for ln in inc_links:

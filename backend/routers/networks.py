@@ -8,6 +8,8 @@ from sqlmodel import Session, or_, select
 
 from api_errors import api_error, from_value_error
 from models import (
+    ApplianceAddress,
+    AppliancePort,
     Cluster,
     Host,
     Interface,
@@ -34,6 +36,7 @@ from routers._iface_label import interface_label
 from routers._iface_wifi import network_wifi_ids, network_wifi_links, pinned_off_site, set_network_wifis
 from routers._ip_validation import load_addresses_in_use, load_used_ips, network_allocation
 from routers._public_addresses import Recorded, load_recorded, owner_kind, used_public_ips
+from routers._port_name import load_unnumbered_indexes, port_name
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -400,6 +403,19 @@ def read_network_addresses(
         rows.setdefault(ip, AddressRow(
             ip=ip, kind="appliance", hostname=app.name, appliance_id=app.id,
             interface="mgmt", mac=app.management_mac, model=app.model,
+        ))
+    further = session.exec(
+        select(ApplianceAddress, NetworkAppliance, AppliancePort)
+        .join(NetworkAppliance, NetworkAppliance.id == ApplianceAddress.appliance_id)
+        .join(AppliancePort, AppliancePort.id == ApplianceAddress.port_id, isouter=True)
+        .where(ApplianceAddress.network_id == net.id)
+    ).all()
+    ranks = load_unnumbered_indexes(session, {app.id for _, app, port in further if port is not None})
+    for address, app, port in further:
+        ip = str(ip_address(address.ip))
+        rows.setdefault(ip, AddressRow(
+            ip=ip, kind="appliance", hostname=app.name, appliance_id=app.id, model=app.model,
+            interface=port_name(port, app.kind, ranks.get(port.id)) if port is not None else None,
         ))
 
     for m in session.exec(

@@ -41,6 +41,7 @@ from models import (
     UplinkRead,
     Wifi,
 )
+from routers._appliance_addresses import load_appliance_addresses
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
 from routers._poe import PoeState, poe_state
@@ -62,6 +63,15 @@ class ApplianceNetwork(BaseModel):
     subnet: str
     vlan: Optional[int]
     description: Optional[str]
+
+
+class OverviewAddress(BaseModel):
+    """An address besides the management one (#624)."""
+    network: ApplianceNetwork
+    ip: str
+    port_id: Optional[UUID]
+    # It is the gateway its network records.
+    gateway: bool
 
 
 class PortPeer(BaseModel):
@@ -167,6 +177,9 @@ class ApplianceOverview(BaseModel):
     management_ip: Optional[str]
     management_mac: Optional[str]
     management_network: Optional[ApplianceNetwork]
+    # The management address is the gateway its network records.
+    management_gateway: bool
+    addresses: list[OverviewAddress]
     # False = unmanaged (#529): no management address is expected.
     managed: bool
     # The PoE an access point takes over its uplink (#583).
@@ -186,6 +199,10 @@ class ApplianceOverview(BaseModel):
     public_addresses: list[PublicAddressRow]
 
 
+def _network(net: Network) -> ApplianceNetwork:
+    return ApplianceNetwork(id=net.id, subnet=net.subnet, vlan=net.vlan, description=net.description)
+
+
 @router.get("/api/appliances/overview", response_model=list[ApplianceOverview], tags=["appliances"])
 def read_appliances_overview(
     appliance_id: Optional[UUID] = Query(None),
@@ -194,7 +211,7 @@ def read_appliances_overview(
 ):
     # Every in-scope appliance and port, once: the targets, but also the far
     # end of a cable, which can sit outside an `?appliance_id=` filter.
-    """Every appliance with its management address, ports (and what each is
+    """Every appliance with its management address, its other ones, ports (and what each is
     cabled to), bonds, front panel and Wi-Fis; an AP also lists its Wi-Fi
     clients. `appliance_id` narrows it to one."""
     appliances = {
@@ -389,7 +406,8 @@ def read_appliances_overview(
         if p.appliance_id in target_ids:
             ports_by_appliance[p.appliance_id].append(p)
 
-    addresses = PublicAddressLists(session, ctx)
+    addresses = load_appliance_addresses(session, target_ids)
+    public_addresses = PublicAddressLists(session, ctx)
     lines_of: dict[UUID, set[UUID]] = {aid: set() for aid in target_ids}
     for pid, line in uplink_of.items():
         if pid in ports and ports[pid].appliance_id in lines_of:
@@ -412,11 +430,16 @@ def read_appliances_overview(
                 site_id=a.site_id,
                 management_ip=a.management_ip,
                 management_mac=a.management_mac,
-                management_network=(
-                    ApplianceNetwork(id=net.id, subnet=net.subnet, vlan=net.vlan, description=net.description)
-                    if net
-                    else None
-                ),
+                management_network=_network(net) if net else None,
+                management_gateway=bool(net and a.management_ip and net.gateway == a.management_ip),
+                addresses=[
+                    OverviewAddress(
+                        network=_network(networks[x.network_id]), ip=x.ip, port_id=x.port_id,
+                        gateway=networks[x.network_id].gateway == x.ip,
+                    )
+                    for x in addresses.get(a.id, ())
+                    if x.network_id in networks
+                ],
                 managed=a.managed,
                 poe_needed=a.poe_needed,
                 external_source=a.external_source,
@@ -443,7 +466,7 @@ def read_appliances_overview(
                     )
                     for b in own_bonds
                 ],
-                public_addresses=addresses.of(lines_of[a.id]),
+                public_addresses=public_addresses.of(lines_of[a.id]),
             )
         )
     return out

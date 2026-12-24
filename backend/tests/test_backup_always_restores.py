@@ -112,13 +112,17 @@ def _owner(api, kind: str, net: dict, site: dict) -> None:
         api._post("/api/vips", {"hostname": "vip-a", "network_id": net["id"], "ip": ip})
     elif kind == "reservation":
         api._post("/api/reservations", {"network_id": net["id"], "ip": ip, "note": "printer"})
+    elif kind == "address":
+        ap = api.appliance(site["id"])
+        r = api.c.put(f"/api/appliances/{ap['id']}", json={"addresses": [{"network_id": net["id"], "ip": ip}]})
+        assert r.status_code == 200, r.text
     else:
         ap = api.appliance(site["id"])
         r = api.c.put(f"/api/appliances/{ap['id']}", json={"management_network_id": net["id"], "management_ip": ip})
         assert r.status_code == 200, r.text
 
 
-@pytest.mark.parametrize("kind", ["interface", "vip", "reservation", "management"])
+@pytest.mark.parametrize("kind", ["interface", "vip", "reservation", "management", "address"])
 def test_a_subnet_cannot_leave_its_addresses_outside(api, kind):
     site = api.site()
     net = api.network(site["id"])
@@ -179,7 +183,7 @@ def test_an_old_backup_with_a_vm_on_a_wifi_restores_without_it(api):
     assert len(out["warnings"]) == 1 and "laptop-01" in out["warnings"][0]
 
 
-@pytest.mark.parametrize("kind", ["interface", "vip", "reservation", "management"])
+@pytest.mark.parametrize("kind", ["interface", "vip", "reservation", "management", "address"])
 def test_an_old_backup_with_an_address_outside_keeps_it(api, kind):
     """The address is the user's data: restored as it was, and said."""
     site = api.site()

@@ -29,6 +29,7 @@ from db_lock import lock_row
 from sqlmodel import Session, select
 
 from models import (
+    ApplianceAddress,
     HOST_ROLE_ROUTER,
     Host,
     Interface,
@@ -204,8 +205,8 @@ class NetworkAllocation:
 
 def load_used_ips(session: Session, network_id: UUID) -> set[str]:
     """Every address claimed on this network by an interface, a VIP, an
-    appliance management IP, a reservation (#246) or a hostless mesh
-    member (#401). Keyed on network_id,
+    appliance (its management IP or a further one, #624), a reservation
+    (#246) or a hostless mesh member (#401). Keyed on network_id,
     which the caller has already scope-checked (mirrors
     find_ip_collision_in_network)."""
     used: set[str] = {
@@ -227,6 +228,8 @@ def load_used_ips(session: Session, network_id: UUID) -> set[str]:
     ).all():
         if ip:
             used.add(str(ip_address(ip)))
+    for ip in session.exec(select(ApplianceAddress.ip).where(ApplianceAddress.network_id == network_id)).all():
+        used.add(str(ip_address(ip)))
     # A hostless mesh member's address (#401): an appliance or a roaming
     # device on the overlay that owns this network.
     for ip in session.exec(
@@ -282,6 +285,10 @@ def load_addresses_in_use(session: Session, networks: list[Network], recorded: l
         if ip:
             out[nid].appliances.add(str(ip_address(ip)))
     for nid, ip in session.exec(
+        select(ApplianceAddress.network_id, ApplianceAddress.ip).where(ApplianceAddress.network_id.in_(ids))
+    ).all():
+        out[nid].appliances.add(str(ip_address(ip)))
+    for nid, ip in session.exec(
         select(IpReservation.network_id, IpReservation.ip).where(IpReservation.network_id.in_(ids))
     ).all():
         out[nid].reservations.add(str(ip_address(ip)))
@@ -310,7 +317,7 @@ def load_addresses_in_use(session: Session, networks: list[Network], recorded: l
 
 
 def consume_reservation(session: Session, network_id: Optional[UUID], ip: Optional[str]) -> None:
-    """An owner (interface, bond device, VIP, appliance management IP) taking
+    """An owner (interface, bond device, VIP, appliance) taking
     a reserved address uses the reservation up (#246): it is deleted in the
     owner's own transaction, so a failed save keeps it. Called where each
     owner kind is validated, after its own checks passed."""
@@ -496,7 +503,7 @@ def validate_interface_placement(
       - the network must exist in the caller's scope (404 otherwise);
       - with an IP: subnet / gateway / reserved-address checks (422, see
         `validate_ip_in_network`) and cross-table uniqueness against
-        interfaces, VIPs and appliance management IPs (409). Pass
+        interfaces, VIPs and appliances (409). Pass
         `exclude_interface_id` on update so the row doesn't collide with
         itself. The gateway is only for a `host` whose role is `router`
         (#590): on any other it is a typing mistake. An IP recorded as a

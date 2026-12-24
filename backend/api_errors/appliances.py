@@ -21,6 +21,10 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         409,
         "{count} interfaces are pinned to this access point on a Wi-Fi it would stop broadcasting: move them first",
     ),
+    # ---- routers/_appliance_addresses.py (#624) ---------------------------
+    "appliance_address_twice": (422, "IP {ip} is on this appliance twice in network {subnet}"),
+    "appliance_gateway_needs_address": (422, "To record the gateway, give the appliance an IP and its network"),
+    "network_gateway_recorded": (409, "Network {subnet} already has gateway {gateway}"),
     "port_zero_reserved": (422, "Port 0 is reserved for an access point's intrinsic uplink"),
     "port_number_taken": (409, "Port number {number} already exists on this appliance"),
     "port_printed_number_taken": (409, "Another port of this appliance is already number {printed_number}"),

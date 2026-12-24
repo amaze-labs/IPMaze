@@ -41,8 +41,8 @@ def mesh_network_of(session: Session, overlay: Overlay) -> Optional[Network]:
 
 
 def refuse_mesh_network(network: Network) -> None:
-    """422 `not_on_mesh_network`: a VIP, a management IP or a reservation
-    belongs to a site network, never to a mesh's range."""
+    """422 `not_on_mesh_network`: a VIP, an appliance's address or a
+    reservation belongs to a site network, never to a mesh's range."""
     if network.kind == NETWORK_KIND_MESH:
         raise api_error("not_on_mesh_network")
 

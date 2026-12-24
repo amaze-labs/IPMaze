@@ -72,6 +72,7 @@ from models import (
     normalize_base64_image,
     normalize_site_emoji,
     ApplianceLink,
+    ApplianceAddress,
     AppliancePort,
     AppliancePortBase,
     ApplianceWifi,
@@ -131,6 +132,7 @@ from appliance_maintenance import intrinsic_uplink_values
 from models import AP_UPLINK_PORT_NUMBER
 from routers._import_document import IMPORT_TURN, DocumentReader
 from routers._wifi_vault import get_vault, set_vault
+from routers._appliance_addresses import load_appliance_addresses
 from routers._iface_wifi import hold_wifi_links, interface_ap_ids, network_wifi_links
 from routers._public_addresses import load_lines, place_of_old_value
 from routers._scope import owner_fields, scope_list
@@ -461,6 +463,14 @@ class OverlayRouteIn(BaseModel):
     enabled: bool = True
 
 
+class ApplianceAddressIn(BaseModel):
+    """An appliance's address besides its management one (#624)."""
+    model_config = _COMMON_CFG
+    network_ref: _Ref
+    ip: _IpAny
+    port_ref: Optional[_Ref] = None
+
+
 class ApplianceIn(BaseModel):
     model_config = _COMMON_CFG
     ref: _Ref = Field(alias="_ref")
@@ -472,6 +482,8 @@ class ApplianceIn(BaseModel):
     management_ip: Optional[_IpAny] = None
     management_mac: Optional[_Mac] = None
     management_network_ref: Optional[_Ref] = None
+    # Absent in documents from before #624.
+    addresses: List[ApplianceAddressIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     # Missing (or null) in a document before #529 = managed.
     managed: bool = True
 
@@ -844,6 +856,8 @@ def export_all(
             if r.appliance_id in appliance_wifi_refs and r.wifi_id in wifi_ref:
                 appliance_wifi_refs[r.appliance_id].append(wifi_ref[r.wifi_id])
 
+    appliance_addresses = load_appliance_addresses(session, [a.id for a in appliances])
+
     # Pre-fetch all HostLabel rows in one go.
     host_label_refs: dict[UUID, list[str]] = {h.id: [] for h in hosts}
     if hosts:
@@ -1059,6 +1073,15 @@ def export_all(
                 "management_network_ref": network_ref.get(a.management_network_id)
                 if a.management_network_id
                 else None,
+                "addresses": [
+                    {
+                        "network_ref": network_ref[x.network_id],
+                        "ip": x.ip,
+                        "port_ref": port_ref.get(x.port_id) if x.port_id else None,
+                    }
+                    for x in appliance_addresses.get(a.id, ())
+                    if x.network_id in network_ref
+                ],
                 "managed": a.managed,
                 "poe_needed": a.poe_needed,
                 "wifi_refs": sorted(appliance_wifi_refs.get(a.id, [])),
@@ -1204,6 +1227,7 @@ def _mesh_blockers(payload: "ImportPayload"):
     overlay_uses = Counter(o.network_ref for o in payload.overlays)
     on_vip = {v.network_ref for v in payload.vips}
     on_management = {a.management_network_ref for a in payload.appliances}
+    on_appliance = {x.network_ref for a in payload.appliances for x in a.addresses}
     on_reservation = {r.network_ref for r in payload.ip_reservations}
     on_dhcp = {i.network_ref for i in payload.interfaces if i.addressing == "dhcp"}
     on_wifi = {i.network_ref for i in payload.interfaces if i.wifi_ref is not None}
@@ -1213,6 +1237,7 @@ def _mesh_blockers(payload: "ImportPayload"):
             ("more than one overlay uses it", overlay_uses[ref] > 1),
             ("a VIP is on it", ref in on_vip),
             ("an appliance's management address is on it", ref in on_management),
+            ("an appliance's address is on it", ref in on_appliance),
             ("an address is reserved on it", ref in on_reservation),
             ("a DHCP interface is on it", ref in on_dhcp),
             ("a Wi-Fi client is on it", ref in on_wifi),
@@ -1399,11 +1424,21 @@ def _insert_public_addresses(
     return count
 
 
+def _appliance_ips(payload: "ImportPayload"):
+    """(appliance name, network ref, IP) of every appliance address that is
+    on a network, the management ones included."""
+    for a in payload.appliances:
+        if a.management_ip is not None and a.management_network_ref is not None:
+            yield a.name, a.management_network_ref, a.management_ip
+        for x in a.addresses:
+            yield a.name, x.network_ref, x.ip
+
+
 def _check_mesh_networks(payload: "ImportPayload") -> None:
     """The API's rules for a network's kind, document-wide (#343): M1 (a mesh
     network has no site, gateway, DHCP, VLAN or Wi-Fi; a site network has a
     site), a mesh network is owned by exactly one overlay, and no VIP,
-    management address or reservation sits on one. An overlay's subnet
+    appliance's address or reservation sits on one. An overlay's subnet
     follows its mesh network's."""
 
     def refuse(row: dict, code: str):
@@ -1437,7 +1472,7 @@ def _check_mesh_networks(payload: "ImportPayload") -> None:
         if r.network_ref in mesh_refs:
             raise refuse(_row("reservation", r.ip, idx), "not_on_mesh_network")
     for a in payload.appliances:
-        if a.management_network_ref in mesh_refs:
+        if a.management_network_ref in mesh_refs or any(x.network_ref in mesh_refs for x in a.addresses):
             raise refuse(_row("appliance", a.name), "not_on_mesh_network")
 
 
@@ -1696,6 +1731,8 @@ def import_all(
             },
             _row("appliance", a.name),
         )
+        for x in a.addresses:
+            _crud_validate(_m.ApplianceAddressBase, x, {"ip": x.ip}, _row("appliance", a.name))
         # The unmanaged rule (#529) on the network the row names, which the
         # model above only knows as a ref.
         if not a.managed and a.management_network_ref:
@@ -1703,6 +1740,12 @@ def import_all(
                 "import_row_invalid",
                 **_row("appliance", a.name),
                 message="An unmanaged appliance has no management network",
+            )
+        if not a.managed and a.addresses:
+            raise api_error(
+                "import_row_invalid",
+                **_row("appliance", a.name),
+                message=invalid("appliance_unmanaged_addresses").message(),
             )
     for p in payload.appliance_ports:
         _crud_validate(
@@ -2035,6 +2078,7 @@ def import_all(
 
     appliance_refs = {a.ref for a in payload.appliances}
     port_refs = {p.ref for p in payload.appliance_ports}
+    appliance_of_port = {p.ref: p.appliance_ref for p in payload.appliance_ports}
 
     for a in payload.appliances:
         if a.site_ref not in site_refs:
@@ -2054,6 +2098,16 @@ def import_all(
                 field="management_network_ref",
                 ref=a.management_network_ref,
             )
+        for x in a.addresses:
+            if x.network_ref not in network_refs:
+                raise api_error(
+                    "import_network_ref_not_found", **_row("appliance", a.name), field="network_ref", ref=x.network_ref
+                )
+            # Its own port only, like the API.
+            if x.port_ref is not None and appliance_of_port.get(x.port_ref) != a.ref:
+                raise api_error(
+                    "import_port_ref_not_found", **_row("appliance", a.name), field="port_ref", ref=x.port_ref
+                )
         for wref in a.wifi_refs:
             if wref not in wifi_refs:
                 raise api_error("import_wifi_ref_not_found", **_row("appliance", a.name), field="wifi_ref", ref=wref)
@@ -2365,16 +2419,13 @@ def import_all(
         if v.ip in bucket:
             raise api_error("import_duplicate_ip_vip", ip=v.ip, network_ref=v.network_ref)
         bucket.add(v.ip)
-    # Appliance management IPs participate in the same per-network
-    # uniqueness pool (mirrors find_ip_collision_in_network on the CRUD
-    # path, which checks interfaces + vips + management IPs).
-    for a in payload.appliances:
-        if a.management_ip is None or a.management_network_ref is None:
-            continue
-        bucket = seen_ips_per_net.setdefault(a.management_network_ref, set())
-        if a.management_ip in bucket:
-            raise api_error("import_duplicate_ip_management", ip=a.management_ip, network_ref=a.management_network_ref)
-        bucket.add(a.management_ip)
+    # Appliances' addresses participate in the same per-network uniqueness
+    # pool (mirrors find_ip_collision_in_network on the CRUD path).
+    for _, network_ref_, ip in _appliance_ips(payload):
+        bucket = seen_ips_per_net.setdefault(network_ref_, set())
+        if ip in bucket:
+            raise api_error("import_duplicate_ip_management", ip=ip, network_ref=network_ref_)
+        bucket.add(ip)
 
     # --------------------------------------------------------------
     # 2. Cross-field validation (re-uses the same helpers as the
@@ -2396,15 +2447,11 @@ def import_all(
     for idx, v in enumerate(payload.vips):
         _warn_if_outside(_row("vip", v.hostname, idx), v.ip, v.network_ref)
 
-    # Management IP inside its network's subnet — same rule as the
-    # appliances router (`_validate_mgmt_ip`): only checked when BOTH the
-    # IP and the network are set; gateway/broadcast are NOT rejected (an
-    # appliance often IS the gateway). Collisions were handled above in
-    # the per-network uniqueness pool.
-    for a in payload.appliances:
-        if a.management_ip is None or a.management_network_ref is None:
-            continue
-        _warn_if_outside(_row("appliance", a.name), a.management_ip, a.management_network_ref)
+    # An appliance's address inside its network's subnet; the gateway is
+    # allowed (an appliance often IS the gateway). Collisions were handled
+    # above in the per-network uniqueness pool.
+    for name, network_ref_, ip in _appliance_ips(payload):
+        _warn_if_outside(_row("appliance", name), ip, network_ref_)
 
     # The vault is the admin's, from a browser, as in its own routes (#351): a
     # token may restore the data under it, never switch it on, change it or
@@ -2737,6 +2784,12 @@ def import_all(
         add(row)
         port_uuid[p.ref] = row.id
     session.flush()
+    for a in payload.appliances:
+        for x in a.addresses:
+            add(ApplianceAddress(
+                network_id=network_uuid[x.network_ref], ip=x.ip, appliance_id=appliance_uuid[a.ref],
+                port_id=port_uuid[x.port_ref] if x.port_ref is not None else None,
+            ))
 
     # Every access point has its intrinsic uplink (port 0). Documents from
     # before it existed carry none — add it, owned like the AP.
@@ -2922,11 +2975,7 @@ def import_all(
     # consumed by it (#246), and is skipped like the API would have.
     owned_by_ref = {(i.network_ref, i.ip) for i in payload.interfaces if i.network_ref and i.ip}
     owned_by_ref |= {(v.network_ref, v.ip) for v in payload.vips}
-    owned_by_ref |= {
-        (a.management_network_ref, a.management_ip)
-        for a in payload.appliances
-        if a.management_network_ref and a.management_ip
-    }
+    owned_by_ref |= {(network_ref_, ip) for _, network_ref_, ip in _appliance_ips(payload)}
     for r in payload.ip_reservations:
         if (r.network_ref, r.ip) in owned_by_ref:
             continue

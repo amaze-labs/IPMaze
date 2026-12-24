@@ -22,6 +22,7 @@ from api_errors import ApiError, api_error
 from db_lock import lock_row
 from models import (
     NETWORK_KIND_MESH,
+    ApplianceAddress,
     AppliancePort,
     Host,
     Interface,
@@ -41,7 +42,7 @@ from models import (
 )
 from routers._host_site import load_host_sites, load_router_line_sites
 from routers._iface_label import interface_label
-from routers._port_name import load_unnumbered_indexes
+from routers._port_name import load_unnumbered_indexes, port_name
 
 # The lines of a site, the main one first.
 UPLINK_ROLE_ORDER = {"primary": 0, "balanced": 1, "failover": 2}
@@ -318,14 +319,8 @@ def _line_name(session: Session, line: Line) -> str:
     if line.host is not None:
         return f"{line.host.hostname} {_interface_name(session, line.interface)}"
     port = line.port
-    if port.label:
-        name = port.label
-    elif port.printed_number is not None:
-        name = f"Port {port.printed_number}"
-    else:
-        index = load_unnumbered_indexes(session, [port.appliance_id]).get(port.id)
-        name = " ".join(str(x) for x in (port.media or "Unnumbered port", index) if x is not None)
-    return f"{line.appliance.name} {name}"
+    index = load_unnumbered_indexes(session, [port.appliance_id]).get(port.id)
+    return f"{line.appliance.name} {port_name(port, line.appliance.kind, index)}"
 
 
 def _on_other_line(session: Session, r: Recorded) -> ApiError:
@@ -380,6 +375,9 @@ def _own_ip_owner(session: Session, r: Recorded, networks: Subnets[Network]) -> 
         )).all():
             if not _owns(r, Taker(appliance_id=a.id)):
                 return api_error("ip_used_by_appliance", ip=ip)
+        further = session.get(ApplianceAddress, (network.id, ip))
+        if further is not None and not _owns(r, Taker(appliance_id=further.appliance_id)):
+            return api_error("ip_used_by_appliance", ip=ip)
         if session.exec(
             select(OverlayMember.id).join(Overlay, Overlay.id == OverlayMember.overlay_id).where(
                 Overlay.network_id == network.id, OverlayMember.host_id.is_(None), OverlayMember.overlay_ip == ip,

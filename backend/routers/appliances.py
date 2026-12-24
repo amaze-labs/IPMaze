@@ -9,8 +9,9 @@ Scope & ownership follow the same rules as every other resource router
 ownership via `owner_fields(ctx)` + `tenant_id`.
 
 Cross-resource uniqueness:
-  - A management IP may not collide with an interface / VIP / other appliance
-    in the same network (`find_ip_collision_in_network`).
+  - A management IP, or a further address (#624), may not collide with an
+    interface / VIP / other appliance in the same network
+    (`_appliance_addresses.py`).
   - A port (or host interface) is cabled at most once. The DB has unique
     backstops on each endpoint column; the broader "a port can't be both
     `port_id` and `peer_port_id` across rows" rule is enforced here.
@@ -25,9 +26,12 @@ from api_errors import api_error, from_value_error
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
+from db_lock import lock_row
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     validate_unmanaged,
+    ApplianceAddress,
+    ApplianceAddressRead,
     ApplianceLink,
     ApplianceLinkCreate,
     ApplianceLinkRead,
@@ -49,8 +53,6 @@ from models import (
     PANEL_PORTS_MAX,
     Site,
     Wifi,
-    assert_ip_in_subnet,
-    find_ip_collision_in_network,
     poe_with_standard,
     port_combination_invalid,
     Uplink,
@@ -58,9 +60,15 @@ from models import (
     UplinkWrite,
 )
 from routers._iface_wifi import interface_on_wifi, pinned_off_site, wifi_users_pinned
-from routers._mesh import refuse_mesh_network
-from routers._ip_validation import consume_reservation
-from routers._public_addresses import Taker, hold_line, write_line
+from routers._appliance_addresses import (
+    hold_networks,
+    load_appliance_addresses,
+    record_gateway,
+    refuse_same_address_twice,
+    replace_addresses,
+    validate_management_address,
+)
+from routers._public_addresses import hold_line, write_line
 from routers._scope import owner_fields, scope_list, scoped_get
 
 from appliance_maintenance import intrinsic_uplink_values
@@ -72,41 +80,6 @@ router = APIRouter(dependencies=[Depends(get_context)])
 # ---------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------
-
-def _assert_mgmt_ip_in_subnet(ip: str, subnet: str) -> None:
-    """A management IP only has to fall inside its network. Unlike host
-    interfaces / VIPs we do NOT reject the gateway / network / broadcast
-    address — an appliance often IS the gateway."""
-    try:
-        assert_ip_in_subnet(ip, subnet)
-    except ValueError as exc:
-        raise from_value_error(exc) from exc
-
-
-def _validate_mgmt_ip(
-    session: Session,
-    ctx: RequestContext,
-    ip,
-    network_id,
-    exclude_appliance_id=None,
-) -> None:
-    """When BOTH a management IP and network are set, ensure the IP is inside
-    the network's subnet (in scope) and free of collisions."""
-    if network_id is None:
-        return
-    net = scoped_get(session, Network, network_id, ctx, "management_network_not_found")
-    refuse_mesh_network(net)
-    if ip is None:
-        return
-    _assert_mgmt_ip_in_subnet(ip, net.subnet)
-    collision = find_ip_collision_in_network(
-        session, network_id, ip, exclude_appliance_id=exclude_appliance_id,
-        taker=Taker(appliance_id=exclude_appliance_id),
-    )
-    if collision:
-        raise collision
-    consume_reservation(session, network_id, ip)
-
 
 def _ports_for_appliance(session: Session, appliance_id: UUID) -> list[AppliancePort]:
     return session.exec(
@@ -145,7 +118,7 @@ def _links_for_ports(
 def _serialize_appliances(session: Session, appliances: list[NetworkAppliance]) -> list[dict]:
     """Build the ApplianceRead payloads, attaching ports, links and wifi_ids
     server-side (no ORM relationships — mirrors how sites attach
-    latest_speedtest). Three queries, however many appliances (#564)."""
+    latest_speedtest). Four queries, however many appliances (#564)."""
     ids = [a.id for a in appliances]
     if not ids:
         return []
@@ -171,7 +144,8 @@ def _serialize_appliances(session: Session, appliances: list[NetworkAppliance]) 
     ).all():
         for appliance_id in {owner.get(ln.port_id), owner.get(ln.peer_port_id)} - {None}:
             links[appliance_id].append(ln)
-    return [_appliance_read(a, ports[a.id], links[a.id], wifis[a.id]) for a in appliances]
+    addresses = load_appliance_addresses(session, ids)
+    return [_appliance_read(a, ports[a.id], links[a.id], wifis[a.id], addresses[a.id]) for a in appliances]
 
 
 def _serialize_appliance(session: Session, a: NetworkAppliance) -> dict:
@@ -179,7 +153,8 @@ def _serialize_appliance(session: Session, a: NetworkAppliance) -> dict:
 
 
 def _appliance_read(
-    a: NetworkAppliance, ports: list[AppliancePort], links: list[ApplianceLink], wifi_ids: list[UUID]
+    a: NetworkAppliance, ports: list[AppliancePort], links: list[ApplianceLink], wifi_ids: list[UUID],
+    addresses: list[ApplianceAddress],
 ) -> dict:
     return {
         "id": a.id,
@@ -203,6 +178,7 @@ def _appliance_read(
         "created_at": a.created_at,
         "updated_at": a.updated_at,
         "wifi_ids": wifi_ids,
+        "addresses": [ApplianceAddressRead.model_validate(x, from_attributes=True) for x in addresses],
         "ports": [AppliancePortRead.model_validate(p, from_attributes=True) for p in ports],
         "links": [ApplianceLinkRead.model_validate(l, from_attributes=True) for l in links],
     }
@@ -357,12 +333,54 @@ def _interface_is_linked(session: Session, interface_id: UUID) -> bool:
 # Appliance CRUD
 # ---------------------------------------------------------------------
 
+def _record_gateways(
+    session: Session, ctx: RequestContext, payload: NetworkApplianceCreate | ApplianceUpdate,
+    management: tuple[UUID | None, str | None],
+) -> None:
+    """The addresses the save asks to record as their network's gateway."""
+    if payload.management_record_as_gateway:
+        record_gateway(session, ctx, *management)
+    for address in payload.addresses or ():
+        if address.record_as_gateway:
+            record_gateway(session, ctx, address.network_id, address.ip)
+
+
+def _sends_addresses(payload: ApplianceUpdate, sent: dict) -> bool:
+    return (
+        payload.addresses is not None or payload.management_record_as_gateway
+        or "management_ip" in sent or "management_network_id" in sent
+    )
+
+
+def _hold_appliance(
+    session: Session, ctx: RequestContext, appliance_id: UUID, payload: ApplianceUpdate, sent: dict
+) -> NetworkAppliance:
+    """The appliance an edit is about, held and read again, after the networks
+    the addresses it sends are on (the one order): what it has besides what is
+    sent decides too. Its management network changed by another edit
+    meanwhile, let go of everything and start again, like `hold_interface`."""
+    while True:
+        a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+        management_id = sent.get("management_network_id", a.management_network_id)
+        if _sends_addresses(payload, sent):
+            hold_networks(session, ctx, management_id, (x.network_id for x in payload.addresses or ()))
+        lock_row(session, NetworkAppliance, appliance_id, key_share=True)
+        session.expire_all()
+        a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+        if sent.get("management_network_id", a.management_network_id) == management_id:
+            return a
+        session.rollback()
+
+
 @router.post("/api/appliances", status_code=201, response_model=ApplianceRead, tags=["appliances"])
 def create_appliance(
     payload: NetworkApplianceCreate,
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
+    """`addresses` are its addresses besides the management one, each on a
+    network. `record_as_gateway` makes an address the gateway of its network,
+    where none is recorded (409 `network_gateway_recorded` otherwise)."""
     require_write(ctx)
     scoped_get(session, Site, payload.site_id, ctx, "site_not_found")
 
@@ -371,9 +389,14 @@ def create_appliance(
     for wid in set(payload.wifi_ids):
         scoped_get(session, Wifi, wid, ctx, "wifi_ref_not_found", wifi_id=wid)
 
-    _validate_mgmt_ip(
-        session, ctx, payload.management_ip, payload.management_network_id
-    )
+    management = (payload.management_network_id, payload.management_ip)
+    try:
+        validate_unmanaged(payload.managed, None, None, None, bool(payload.addresses))
+    except ValueError as exc:
+        raise from_value_error(exc) from exc
+    hold_networks(session, ctx, management[0], (x.network_id for x in payload.addresses))
+    validate_management_address(session, ctx, payload.management_ip, payload.management_network_id)
+    refuse_same_address_twice(session, management, ((x.network_id, x.ip) for x in payload.addresses))
 
     db = NetworkAppliance(
         kind=payload.kind,
@@ -416,6 +439,8 @@ def create_appliance(
 
     for wid in set(payload.wifi_ids):
         session.add(ApplianceWifi(appliance_id=db.id, wifi_id=wid))
+    replace_addresses(session, ctx, db.id, payload.addresses)
+    _record_gateways(session, ctx, payload, management)
 
     session.commit()
     session.refresh(db)
@@ -462,15 +487,23 @@ def update_appliance(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
+    """`addresses` replaces the addresses besides the management one, omitted
+    or null keeps them. The addresses the save would leave are judged
+    together, so it can swap the management one with another.
+    `record_as_gateway` as on create."""
     require_write(ctx)
-    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
-
-    data = payload.model_dump(exclude_unset=True)
+    data = payload.model_dump(exclude_unset=True, exclude={"addresses", "management_record_as_gateway"})
+    a = _hold_appliance(session, ctx, appliance_id, payload, data)
     new_wifi_ids = data.pop("wifi_ids", None)
     # exclude_unset is recursive: store the layout whole, defaults included,
     # so the row (and the export) never depends on the read model filling in.
     if payload.panel_layout is not None:
         data["panel_layout"] = payload.panel_layout.model_dump()
+
+    if payload.addresses is not None:
+        further = [(x.network_id, x.ip) for x in payload.addresses]
+    else:
+        further = [(x.network_id, x.ip) for x in load_appliance_addresses(session, [a.id])[a.id]]
 
     # Unmanaged (#529) = no management address, on the merged row: the
     # update is partial, so turning it off alone must find the stored IP.
@@ -480,6 +513,7 @@ def update_appliance(
             data.get("management_ip", a.management_ip),
             data.get("management_mac", a.management_mac),
             data.get("management_network_id", a.management_network_id),
+            bool(further),
         )
     except ValueError as exc:
         raise from_value_error(exc) from exc
@@ -501,12 +535,16 @@ def update_appliance(
 
     # Re-validate the management IP whenever the IP or its network changes,
     # using the merged (effective) values.
+    management = (
+        data.get("management_network_id", a.management_network_id), data.get("management_ip", a.management_ip)
+    )
     if "management_ip" in data or "management_network_id" in data:
-        eff_ip = data.get("management_ip", a.management_ip)
-        eff_net = data.get("management_network_id", a.management_network_id)
-        _validate_mgmt_ip(
-            session, ctx, eff_ip, eff_net, exclude_appliance_id=a.id
-        )
+        validate_management_address(session, ctx, management[1], management[0], a.id)
+    if _sends_addresses(payload, data):
+        refuse_same_address_twice(session, management, further)
+    if payload.addresses is not None:
+        replace_addresses(session, ctx, a.id, payload.addresses)
+    _record_gateways(session, ctx, payload, management)
 
     # Replace the AP's Wifi set (kind is immutable, so check the row's kind).
     if new_wifi_ids is not None:
@@ -540,8 +578,8 @@ def delete_appliance(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    """DB cascade removes the appliance's ports (and their links) plus its
-    appliance_wifi rows."""
+    """DB cascade removes the appliance's ports (and their links), its
+    addresses and its appliance_wifi rows."""
     require_write(ctx)
     a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     session.delete(a)

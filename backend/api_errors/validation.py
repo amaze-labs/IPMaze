@@ -88,6 +88,9 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         422,
         "An unmanaged appliance has no management address: clear its management IP, MAC and network, or mark it managed",
     ),
+    "appliance_unmanaged_addresses": (
+        422, "An unmanaged appliance has no addresses: remove them, or mark it managed",
+    ),
     "port_speed_invalid": (422, "speed must be one of {allowed}"),
     "port_media_invalid": (422, "media must be one of {allowed}"),
     "port_role_invalid": (422, "role must be one of {allowed}"),

@@ -573,3 +573,27 @@ def test_a_public_address_and_an_interface_never_both_get_an_ip(api, first):
             "address": "198.51.100.26", "site_id": site["id"], "interface_id": held["id"]})))
     code = "ip_used_by_public_address" if first == "record" else "ip_used_by_interface"
     assert (r.status_code, r.json()["code"]) == (409, code), r.text
+
+
+@pytest.mark.parametrize("first", ["vip", "address"])
+def test_an_appliance_address_and_a_vip_never_both_get_an_ip(api, first):
+    """A further address (#624) is checked under the network's lock, like
+    every other owner of one, whichever of the two is written second."""
+    from models import ApplianceAddress, Vip
+
+    site = api.site()
+    net, router = api.network(site["id"]), api.appliance(site["id"], "fw-1", kind="router")
+    user_id, ip = _user_id(api), "10.0.0.9"
+    if first == "vip":
+        r = _while_another_writes(
+            lambda s: s.add(Vip(hostname="vip-a", ip=ip, network_id=UUID(net["id"]), user_id=user_id)),
+            lambda: api.c.put(f"/api/appliances/{router['id']}", json={"addresses": [{"network_id": net["id"], "ip": ip}]}),
+        )
+    else:
+        r = _while_another_writes(
+            lambda s: s.add(ApplianceAddress(appliance_id=UUID(router["id"]), network_id=UUID(net["id"]), ip=ip)),
+            lambda: api.c.post("/api/vips", json={"hostname": "vip-a", "network_id": net["id"], "ip": ip}),
+        )
+    assert r.status_code == 409, r.text
+    assert r.json()["code"] == ("ip_used_by_vip" if first == "vip" else "ip_used_by_appliance")
+    assert len(_rows(ApplianceAddress)) + len(_rows(Vip)) == 1

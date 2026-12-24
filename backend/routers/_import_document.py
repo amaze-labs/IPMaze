@@ -29,8 +29,8 @@ _BOM = b"\xef\xbb\xbf"
 IMPORT_TURN = "ipmaze.import_turn"
 
 # The marks a row may take, on average over MAX_IMPORT_ROWS rows. Written in
-# full, the largest rows (a network, an appliance) take about 30.
-MARKS_PER_ROW = 40
+# full, the largest rows (a network, an appliance) take about 40.
+MARKS_PER_ROW = 44
 
 
 def is_json(content_type: str | None) -> bool:

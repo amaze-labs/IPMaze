@@ -3090,12 +3090,17 @@ class NetworkApplianceBase(SQLModel):
         return self
 
 
-def validate_unmanaged(managed: bool, ip: Optional[str], mac: Optional[str], network_id: Optional[UUID]) -> None:
+def validate_unmanaged(
+    managed: bool, ip: Optional[str], mac: Optional[str], network_id: Optional[UUID], further: bool = False
+) -> None:
     """An unmanaged appliance (#529) has no management interface: nothing to
-    address it by. Raises ValueError (a 422 in a validator, `from_value_error`
-    in the update route, which checks the MERGED row)."""
+    address it by, and no `further` address either (#624). Raises ValueError
+    (a 422 in a validator, `from_value_error` in the update route, which
+    checks the MERGED row)."""
     if not managed and (ip or mac or network_id):
         raise invalid("appliance_unmanaged_mgmt")
+    if not managed and further:
+        raise invalid("appliance_unmanaged_addresses")
 
 
 class NetworkAppliance(NetworkApplianceBase, table=True):
@@ -3384,6 +3389,21 @@ class InterfaceWifiAp(SQLModel, table=True):
     )
 
 
+class ApplianceAddress(SQLModel, table=True):
+    """An address an appliance has besides its management one (#624): a router
+    is `.1` in each network it routes. No owner columns: it is its
+    appliance's, scope included. Whether it is the network's gateway is
+    derived. The rules: `routers/_appliance_addresses.py`."""
+    __tablename__ = "appliance_address"
+    network_id: UUID = Field(foreign_key="network.id", primary_key=True, ondelete="CASCADE")
+    ip: str = Field(max_length=IP_MAX, primary_key=True)
+    appliance_id: UUID = Field(foreign_key="network_appliance.id", index=True, ondelete="CASCADE")
+    # The port it is on, when recorded; a port removed leaves the address.
+    port_id: Optional[UUID] = Field(
+        default=None, foreign_key="appliance_port.id", index=True, ondelete="SET NULL"
+    )
+
+
 class ApplianceWifi(SQLModel, table=True):
     """Many-to-many between an (AP) appliance and the Wifis it broadcasts."""
     __tablename__ = "appliance_wifi"
@@ -3598,10 +3618,40 @@ class InterfaceBridgeRead(BaseModel):
 
 # ---- Appliance create / read / update -------------------------------
 
+class ApplianceAddressRead(BaseModel):
+    """An address besides the management one, always on a network."""
+    network_id: UUID
+    ip: str
+    port_id: Optional[UUID] = None
+
+
+class ApplianceAddressBase(BaseModel):
+    ip: ManagementIp = PydanticField(max_length=IP_MAX)
+
+
+class ApplianceAddressWrite(ApplianceAddressBase):
+    network_id: UUID
+    # One of the appliance's own ports.
+    port_id: Optional[UUID] = None
+    # Records this address as the network's gateway in the same save. Only on
+    # a network that has none: one already recorded is never rewritten (409).
+    record_as_gateway: bool = False
+
+
+# Each new one is checked against every kind of owner: fewer than LIST_MAX.
+APPLIANCE_ADDRESS_LIST_MAX = 1000
+ApplianceAddressList = Annotated[List[ApplianceAddressWrite], MaxLen(APPLIANCE_ADDRESS_LIST_MAX), FailFast()]
+
+
 class NetworkApplianceCreate(NetworkApplianceBase):
     site_id: UUID
     # AP only — Wifis the appliance broadcasts. Ignored for router/switch.
     wifi_ids: IdList = []
+    # Its addresses besides the management one (#624), one row per network
+    # and IP. Whether one is the network's gateway is derived.
+    addresses: ApplianceAddressList = []
+    # Like `addresses[].record_as_gateway`, for the management address.
+    management_record_as_gateway: bool = False
     # Optional bulk port generation: create ports numbered 1..port_count with
     # `port_defaults` applied to each. Omit to create an appliance with no
     # ports (add them individually later).
@@ -3621,6 +3671,8 @@ class ApplianceRead(NetworkApplianceBase):
     panel_layout: Optional[PanelLayout] = None
     # Populated by the router (not ORM relationships).
     wifi_ids: List[UUID] = []
+    # Besides the management one, by address.
+    addresses: List[ApplianceAddressRead] = []
     ports: List[AppliancePortRead] = []
     links: List[ApplianceLinkRead] = []
 
@@ -3643,6 +3695,10 @@ class ApplianceUpdate(RefusesNull, SQLModel):
     # Replace semantics (like HostUpdate.label_ids): None = leave untouched,
     # [] = clear all, [...] = set exactly these.
     wifi_ids: Optional[IdList] = None
+    # The same for its addresses besides the management one (#624).
+    addresses: Optional[ApplianceAddressList] = None
+    # Like `addresses[].record_as_gateway`, for the management address.
+    management_record_as_gateway: bool = False
     # External-ownership tag (see NetworkApplianceBase). exclude_unset
     # semantics: omit to leave untouched, send null to clear.
     external_source: Optional[str] = Field(default=None, max_length=32)
@@ -3756,8 +3812,9 @@ def find_ip_collision_in_network(
     taker=None,
     public_addresses=(),
 ) -> "Optional[ApiError]":
-    """Check the (network_id, ip) pair across the `interface`, `vip` and
-    `network_appliance` (management IP) tables, and the `overlay_ip` of a
+    """Check the (network_id, ip) pair across the `interface`, `vip`,
+    `network_appliance` (management IP) and `appliance_address` (its further
+    ones, #624) tables, and the `overlay_ip` of a
     hostless member of the overlay that owns the network (#401), and the
     public addresses recorded at the network's site (#610). Returns the
     409 to raise (`ip_used_by_*`, #332), or None if the IP is free.
@@ -3799,10 +3856,11 @@ def find_ip_collision_in_network(
         NetworkAppliance.management_network_id == network_id,
         NetworkAppliance.management_ip == ip,
     )
+    further = select(ApplianceAddress).where(ApplianceAddress.network_id == network_id, ApplianceAddress.ip == ip)
     if exclude_appliance_id is not None:
         stmt = stmt.where(NetworkAppliance.id != exclude_appliance_id)
-    appliance = session.exec(stmt).first()
-    if appliance:
+        further = further.where(ApplianceAddress.appliance_id != exclude_appliance_id)
+    if session.exec(stmt).first() or session.exec(further).first():
         return api_error("ip_used_by_appliance", ip=ip)
 
     stmt = (
