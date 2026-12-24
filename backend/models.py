@@ -924,8 +924,9 @@ class Tenant(TenantBase, table=True):
     )
     # Two-factor policy (#414): when true, a LOCAL account without MFA is
     # refused this workspace (data and administration alike) until it turns
-    # MFA on — `workspace_mfa_gap` in dependencies.py. Set with
-    # `PUT /api/tenants/{id}/mfa-policy`, never through the tenant update.
+    # MFA on or signs in with a passkey — `workspace_mfa_gap` in
+    # dependencies.py. Set with `PUT /api/tenants/{id}/mfa-policy`, never
+    # through the tenant update.
     require_mfa: bool = Field(
         default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
@@ -993,8 +994,9 @@ class TenantWithRoleRead(TenantRead):
     """A tenant the caller belongs to, annotated with the caller's role.
     Used by the "list my tenants" endpoint."""
     role: str
-    # True when the workspace requires MFA and the caller hasn't turned it
-    # on (#414): listed, so the switcher can say why, but closed to them.
+    # True when the workspace requires MFA and the caller doesn't meet it
+    # (#414; a session opened with a passkey does): listed, so the switcher
+    # can say why, but closed to them.
     mfa_blocked: bool = False
 
 

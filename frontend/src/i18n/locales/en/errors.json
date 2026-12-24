@@ -271,7 +271,7 @@
   "mfa_managed_by_idp": "Two-factor authentication is managed by your identity provider",
   "mfa_not_enabled": "Two-factor authentication is not enabled",
   "mfa_password_incorrect": "Password is incorrect",
-  "mfa_policy_needs_own_mfa": "Turn on two-factor authentication on your own account before requiring it of the workspace.",
+  "mfa_policy_needs_own_mfa": "Sign in with a passkey, or turn on two-factor authentication on your own account, before requiring it of the workspace.",
   "mfa_secret_unreadable": "Two-factor codes can't be checked right now. Contact the administrator.",
   "mfa_setup_required": "Start with /api/users/me/mfa/setup",
   "missing": "Field required",
@@ -493,5 +493,5 @@
   "wireless_uplink_not_found": "The access point to uplink to was not found",
   "wireless_uplink_to_self": "An access point can't be uplinked to itself",
   "workspace_admin_browser_only": "Workspace administration requires a browser session, not an API token",
-  "workspace_mfa_required": "This workspace requires two-factor authentication. Turn it on in Settings → Security."
+  "workspace_mfa_required": "This workspace requires two factors: sign in with a passkey, or turn on two-factor authentication in Settings."
 }

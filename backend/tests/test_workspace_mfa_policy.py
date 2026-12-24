@@ -1,8 +1,9 @@
 """A workspace can require two-factor authentication (#414): a LOCAL account
 without MFA is refused the workspace — its data and its administration —
-until it turns MFA on, whatever it signs in with (a personal API token is
-the same account). Leaving stays open. Accounts an identity provider signs
-in are trusted to it; the workspace's own service tokens are not accounts."""
+until it turns MFA on or signs in with a passkey (#663; that session only: a
+personal API token carries no passkey). Leaving stays open. Accounts an
+identity provider signs in are trusted to it; the workspace's own service
+tokens are not accounts."""
 
 from __future__ import annotations
 
@@ -10,8 +11,12 @@ from dataclasses import replace
 
 import pytest
 
-from tests.conftest import PASSWORD, join, login, register
+from tests._soft_authenticator import SoftAuthenticator, add_passkey
+from tests.conftest import PASSWORD, invite, join, login, register
+from tests.test_authorization_matrix import _tenant_operations
+from tests.test_import_body_ceiling import BIG, JSON
 from tests.test_mfa import _code_for, _enrol
+from tests.test_passkey_login import ES256, RP_ID, URL, _sign_in
 
 SITE = {"name": "site-a", "latitude": 45.0, "longitude": 9.0}
 
@@ -173,6 +178,18 @@ def test_accounts_an_identity_provider_signs_in_are_trusted_to_it(monkeypatch):
     assert dependencies.lacks_required_mfa(None) is False
 
 
+def test_only_the_exact_value_passkey_meets_the_policy():
+    import dependencies
+
+    class Account:
+        password_hash = "x"
+        mfa_enabled = False
+
+    assert dependencies.lacks_required_mfa(Account(), signed_in_with="passkey") is False
+    for how in (None, "", "Passkey", "password", True, ["passkey"]):
+        assert dependencies.lacks_required_mfa(Account(), signed_in_with=how) is True, how
+
+
 # ---- #451: the site agent routes find a workspace site without X-Tenant-ID,
 # by membership — the policy holds there too.
 def _agent_calls(c, site_id, **headers):
@@ -222,3 +239,154 @@ def test_the_site_agent_routes_let_the_admin_with_mfa_and_service_tokens_in(work
         for k, r in _agent_calls(alice, site["id"], Authorization=f"Bearer {token}").items()
     }
     assert got == expected
+
+
+# ---- #663: a session opened with a passkey meets the policy, on its own.
+# One call per place that runs the gate. A path with a `{…}` names what it is
+# about; the others work in the workspace `X-Tenant-ID` names.
+AGENT = "/api/sites/{site_id}"
+WORKSPACE = "/api/tenants/{tenant_id}"
+PROTECTED = [
+    ("GET", "/api/sites", None),
+    ("POST", "/api/sites", SITE | {"name": "site-b"}),
+    ("GET", f"{AGENT}/speedtests", None),
+    ("POST", f"{AGENT}/agent/report", {"download_mbps": 900.0, "upload_mbps": 90.0}),
+    ("PUT", f"{AGENT}/public-ip", {"public_ip": "198.51.100.7"}),
+    ("GET", WORKSPACE, None),
+    ("PUT", WORKSPACE, {"name": "acme-2"}),
+    ("DELETE", WORKSPACE, None),
+    ("PUT", f"{WORKSPACE}/mfa-policy", {"require_mfa": False}),
+    ("GET", f"{WORKSPACE}/members", None),
+    ("PATCH", f"{WORKSPACE}/members/{{member_user_id}}", {"role": "manager"}),
+    ("DELETE", f"{WORKSPACE}/members/{{member_user_id}}", None),
+    ("GET", f"{WORKSPACE}/invitations", None),
+    ("POST", f"{WORKSPACE}/invitations", {"identifier": "erin", "role": "viewer"}),
+    ("DELETE", f"{WORKSPACE}/invitations/{{invitation_id}}", None),
+    ("GET", f"{WORKSPACE}/tokens", None),
+    ("POST", f"{WORKSPACE}/tokens", {"name": "ci", "role": "viewer"}),
+    ("PATCH", f"{WORKSPACE}/tokens/{{token_id}}", {"name": "ci-2"}),
+    ("DELETE", f"{WORKSPACE}/tokens/{{token_id}}", None),
+    ("GET", f"{WORKSPACE}/audit", None),
+    ("GET", f"{WORKSPACE}/audit/actions", None),
+    ("POST", f"{WORKSPACE}/convert-to-personal", None),
+]
+every_place = pytest.mark.parametrize("call", PROTECTED, ids=lambda c: f"{c[0]} {c[1]}")
+
+
+@pytest.fixture
+def passkey_admin(user_client, make_client, monkeypatch):
+    """bob, an admin with a passkey and no TOTP, in a workspace whose policy
+    alice turned on: his authenticator, and the ids the calls name."""
+    monkeypatch.setenv("PUBLIC_BASE_URL", URL)
+    alice, bob, carol = user_client, _bob(make_client), make_client()
+    register(carol, "carol")
+    login(carol, "carol")
+    t = _tenant(alice)
+    join(alice, bob, t, "bob", "admin")
+    join(alice, carol, t, "carol", "viewer")
+    ids = {
+        "tenant_id": t,
+        "member_user_id": carol.get("/api/users/me").json()["id"],
+        "invitation_id": invite(alice, t, "dave", "viewer")["id"],
+        "token_id": alice.post(
+            f"/api/tenants/{t}/tokens", json={"name": "prom", "role": "viewer"}
+        ).json()["id"],
+        "site_id": alice.post("/api/sites", json=SITE, headers={"X-Tenant-ID": t}).json()["id"],
+    }
+    _enrol(alice)
+    assert _policy(alice, t, True).status_code == 200
+    authenticator = SoftAuthenticator(ES256, rp_id=RP_ID, origin=URL)
+    add_passkey("bob", authenticator)
+    return authenticator, ids
+
+
+def _with_passkey(make_client, authenticator):
+    c = make_client()
+    assert _sign_in(c, authenticator).status_code == 200
+    return c
+
+
+def _with_password(make_client):
+    c = make_client()
+    login(c, "bob")
+    return c
+
+
+def _do(c, call, ids, **headers):
+    method, path, body = call
+    if "{" not in path:
+        headers["X-Tenant-ID"] = ids["tenant_id"]
+    return c.request(method, path.format(**ids), json=body, headers=headers)
+
+
+def test_every_route_of_a_workspace_is_in_the_list(app):
+    listed = {(method, path) for method, path, _ in PROTECTED if path.startswith(WORKSPACE)}
+    assert listed == set(_tenant_operations(app))
+
+
+@every_place
+def test_a_passkey_session_gets_in_everywhere(passkey_admin, make_client, call):
+    authenticator, ids = passkey_admin
+    r = _do(_with_passkey(make_client, authenticator), call, ids)
+    assert r.is_success, r.text
+
+
+@every_place
+def test_a_password_session_of_the_same_account_does_not(passkey_admin, make_client, call):
+    _, ids = passkey_admin
+    r = _do(_with_password(make_client), call, ids)
+    assert (r.status_code, r.json()["code"]) == (403, "workspace_mfa_required")
+
+
+def test_the_site_agent_routes_let_it_in_with_the_workspace_header_too(passkey_admin, make_client):
+    authenticator, ids = passkey_admin
+    bob = _with_passkey(make_client, authenticator)
+    for name, r in _agent_calls(bob, ids["site_id"], **{"X-Tenant-ID": ids["tenant_id"]}).items():
+        assert r.is_success, (name, r.text)
+
+
+def test_a_personal_token_of_a_passkey_only_account_stays_out(passkey_admin, make_client):
+    """Even sent next to the cookie of the passkey session that made it."""
+    authenticator, ids = passkey_admin
+    bob = _with_passkey(make_client, authenticator)
+    token = bob.post(
+        "/api/users/me/api-tokens", json={"name": "ci", "scope": "read-write"}
+    ).json()["token"]
+    for call in PROTECTED:
+        refusals = {"workspace_mfa_required"}
+        if call[1].startswith(WORKSPACE):  # some of these are closed to any token
+            refusals.add("workspace_admin_browser_only")
+        r = _do(bob, call, ids, Authorization=f"Bearer {token}")
+        assert r.status_code == 403 and r.json()["code"] in refusals, (call, r.text)
+    rows = bob.get("/api/tenants", headers={"Authorization": f"Bearer {token}"}).json()
+    assert [row["mfa_blocked"] for row in rows] == [True]
+
+
+def test_mfa_blocked_in_the_list_follows_the_session(passkey_admin, make_client):
+    authenticator, _ = passkey_admin
+    for c, blocked in (
+        (_with_passkey(make_client, authenticator), False), (_with_password(make_client), True),
+    ):
+        (row,) = c.get("/api/tenants").json()
+        assert (row["require_mfa"], row["mfa_blocked"]) == (True, blocked)
+
+
+def test_an_admin_with_a_passkey_session_can_turn_the_policy_on(passkey_admin, make_client):
+    authenticator, ids = passkey_admin
+    bob, t = _with_passkey(make_client, authenticator), ids["tenant_id"]
+    assert _policy(bob, t, False).status_code == 200
+    r = _policy(_with_password(make_client), t, True)
+    assert (r.status_code, r.json()["code"]) == (409, "mfa_policy_needs_own_mfa")
+    r = _policy(bob, t, True)
+    assert (r.status_code, r.json()["require_mfa"]) == (200, True)
+    assert _sites(bob, t).status_code == 200
+
+
+def test_the_import_ceiling_follows_the_session(passkey_admin, make_client):
+    """`main._importer` resolves the caller before the route does (#444)."""
+    authenticator, ids = passkey_admin
+    headers = {**JSON, "X-Tenant-ID": ids["tenant_id"]}
+    r = _with_passkey(make_client, authenticator).post("/api/import", content=BIG, headers=headers)
+    assert r.status_code == 422, r.text
+    r = _with_password(make_client).post("/api/import", content=BIG, headers=headers)
+    assert r.status_code == 413, r.text

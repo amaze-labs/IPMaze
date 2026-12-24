@@ -757,37 +757,47 @@ def verify_jwt(
     return result
 
 
-def workspace_mfa_gap(session: Session, tenant_id: UUID, user_id: UUID) -> bool:
+def workspace_mfa_gap(
+    session: Session, tenant_id: UUID, user_id: UUID, *, signed_in_with: str | None = None
+) -> bool:
     """True when the workspace requires two-factor authentication (#414)
-    and this account doesn't meet it: a LOCAL account (it signs in with a
-    password here) without MFA on. Accounts whose sign-in an identity
-    provider owns are trusted to it — AUTH_MODE=oidc, or an account with no
-    password. A personal `ipmz_` token is no way around it (it is the same
-    account); a workspace's own `ipmzt_` service tokens are not accounts and
-    never reach this."""
+    and this caller doesn't meet it: a LOCAL account (it signs in with a
+    password here) without MFA on, in a session not opened with a passkey
+    (#663). Accounts whose sign-in an identity provider owns are trusted to
+    it — AUTH_MODE=oidc, or an account with no password. A personal `ipmz_`
+    token is no way around it (it is the same account, and carries no
+    passkey); a workspace's own `ipmzt_` service tokens are not accounts and
+    never reach this.
+
+    `signed_in_with` is what `verify_jwt` found for THIS request, never
+    whether the account has a passkey. Left out, the caller is refused."""
     from models import Tenant, User
 
     tenant = session.get(Tenant, tenant_id)
     if tenant is None or not tenant.require_mfa:
         return False
-    return lacks_required_mfa(session.get(User, user_id))
+    return lacks_required_mfa(session.get(User, user_id), signed_in_with=signed_in_with)
 
 
-def lacks_required_mfa(user) -> bool:
-    """Would a workspace that requires MFA refuse this account (#414)? Only
-    a local account (a password here, AUTH_MODE=local) with MFA off."""
+def lacks_required_mfa(user, *, signed_in_with: str | None = None) -> bool:
+    """Would a workspace that requires MFA refuse this caller (#414)? Only
+    a local account (a password here, AUTH_MODE=local) with MFA off, in a
+    session not opened with a passkey."""
     return (
         user is not None
         and auth_config.mode != "oidc"
         and bool(user.password_hash)
         and not user.mfa_enabled
+        and signed_in_with != "passkey"
     )
 
 
-def require_workspace_mfa(session: Session, tenant_id: UUID, user_id: UUID) -> None:
+def require_workspace_mfa(
+    session: Session, tenant_id: UUID, user_id: UUID, *, signed_in_with: str | None = None
+) -> None:
     """403 `workspace_mfa_required` when `workspace_mfa_gap` — shared by the
     data routes (`get_context`) and the workspace's own routes."""
-    if workspace_mfa_gap(session, tenant_id, user_id):
+    if workspace_mfa_gap(session, tenant_id, user_id, signed_in_with=signed_in_with):
         raise api_error("workspace_mfa_required")
 
 
@@ -861,6 +871,9 @@ class RequestContext:
     # The scope of the `ipmz_` token the user authenticated with (#319),
     # None for a cookie session or a service account.
     token_scope: Optional[str] = None
+    # "passkey" when that opened this session (#663), else None: see
+    # `verify_jwt`.
+    signed_in_with: Optional[str] = None
 
 
 def get_context(
@@ -941,11 +954,12 @@ def get_context(
         )
         user_id = user_data["user_id"]
         username = user_data["username"]
+    signed_in_with = request.state.signed_in_with
 
     if x_tenant_id is None:
         ctx = RequestContext(
             user_id=user_id, username=username, tenant_id=None, role=None,
-            token_scope=token_scope,
+            token_scope=token_scope, signed_in_with=signed_in_with,
         )
         request.state.audit_ctx = ctx
         return ctx
@@ -967,7 +981,7 @@ def get_context(
     ).first()
     if membership is None:
         raise api_error("not_a_member")
-    require_workspace_mfa(session, tenant_id, user_id)
+    require_workspace_mfa(session, tenant_id, user_id, signed_in_with=signed_in_with)
 
     ctx = RequestContext(
         user_id=user_id,
@@ -975,6 +989,7 @@ def get_context(
         tenant_id=tenant_id,
         role=membership.role,
         token_scope=token_scope,
+        signed_in_with=signed_in_with,
     )
     request.state.audit_ctx = ctx
     return ctx
