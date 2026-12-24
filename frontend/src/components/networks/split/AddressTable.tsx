@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Bookmark, Cable, Cpu, HardDrive, Router, Smartphone, Waypoints, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -8,9 +8,11 @@ import i18n from "@/i18n";
 import { ClusterChip } from "@/components/common/ClusterChip";
 import { Chip } from "@/components/common/Chip";
 import { CopyableValue } from "@/components/common/CopyableValue";
+import { TableGap } from "@/components/common/WindowGap";
 import { ToggleSwitch } from "@/components/ui/fields";
 import { blockCount, blockRange } from "@/lib/ipSearch";
 import { intToIp, ipToInt } from "@/lib/subnet";
+import { useRowWindow } from "@/lib/useRowWindow";
 
 /**
  * Where a row leads: hosts win over VIPs, VIPs over appliances. Appliances
@@ -118,6 +120,35 @@ type Row =
 
 const dash = <span className="text-default-400/60 text-xs">—</span>;
 
+/** From this pane width (Tailwind's `@xl`) the addresses are a table, below
+ *  it compact rows. */
+const TABLE_FROM_REM = 36;
+/** A row's height before it is measured. */
+const TABLE_ROW_HEIGHT = 34;
+const LIST_ROW_HEIGHT = 62;
+
+/** Whether the PANE is wide enough for the table (not the viewport: at 1280px
+ *  the pane is ~640px). Read here and not with a container query, because
+ *  the one not shown must not be drawn at all: hidden, it still cost every
+ *  row twice (#615). Null until measured, before the first paint. */
+function useWidePane() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState<boolean | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      setWide(el.clientWidth >= TABLE_FROM_REM * rem);
+    };
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, wide] as const;
+}
+
 export interface AddressTableProps {
   network: Network;
   addresses: NetworkAddress[];
@@ -140,6 +171,7 @@ export default function AddressTable({
   loading = false,
 }: AddressTableProps) {
   const { t } = useTranslation("networks");
+  const [paneRef, wide] = useWidePane();
   const allocated = useMemo(() => addresses.filter((a) => a.kind !== "reserved"), [addresses]);
   // IPv6 has no blocks, so there is nothing to enumerate for Show free.
   const canShowFree = blockCount(network.subnet) > 0;
@@ -165,8 +197,8 @@ export default function AddressTable({
   // table on every click pulled the map itself out of view (#162).
 
   return (
-    // The query container for the table/list switch below.
-    <div className="@container">
+    // The query container for the columns the table drops as it narrows.
+    <div ref={paneRef} className="@container">
       <div className="flex items-center gap-3 px-4 md:px-6 pt-5 pb-3">
         <h3 className="text-sm font-medium">{t("table.title")}</h3>
         <span className="text-xs text-default-400 font-mono tabular-nums">
@@ -191,51 +223,9 @@ export default function AddressTable({
             <div key={i} className="h-8 rounded-medium bg-content2/60 animate-pulse" />
           ))}
         </div>
-      ) : (
-        <>
-          {/* Narrow PANE (phones, and laptops once the sidebar and the list
-              pane have taken their share): compact rows. A container query,
-              not a viewport one: at 1280px the pane is ~640px. */}
-          <ul className="@xl:hidden divide-y divide-foreground/[0.05] border-t border-foreground/[0.06]">
-            {rows.length === 0 && (
-              <li className="py-10 text-center text-sm text-default-500">{t("table.empty")}</li>
-            )}
-            {rows.map((r) => (
-              <MobileRow key={r.ip} r={r} highlighted={r.ip === highlightIp} />
-            ))}
-          </ul>
-
-          {/* The table drops MAC, then Notes, as the pane narrows, so Host
-              (the flexible column) keeps its room. */}
-          <table aria-label={t("table.title")} className="hidden @xl:table w-full table-fixed text-[13px] border-collapse">
-            <thead>
-              <tr>
-                {COLUMNS.map((c) => (
-                  <th
-                    key={c.id}
-                    // Sticks under the pane's own sticky header strip, whose
-                    // height the pane publishes as --detail-head.
-                    className={`sticky top-[var(--detail-head,0px)] z-[5] bg-background text-left text-[11px] font-medium text-default-400 py-2 border-b border-foreground/[0.08] whitespace-nowrap ${c.th} ${c.cell}`}
-                  >
-                    {t(`table.columns.${c.id}`)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 && (
-                <tr>
-                  <td colSpan={COLUMNS.length} className="py-10 text-center text-sm text-default-500">
-                    {t("table.empty")}
-                  </td>
-                </tr>
-              )}
-              {rows.map((r) => (
-                <TableRow key={r.ip} r={r} highlighted={r.ip === highlightIp} />
-              ))}
-            </tbody>
-          </table>
-        </>
+      ) : wide === null ? null : (
+        // Keyed: the two have rows of different heights.
+        <AddressRows key={wide ? "table" : "list"} wide={wide} rows={rows} highlightIp={highlightIp} />
       )}
 
       {network.dhcp_start && (
@@ -245,6 +235,100 @@ export default function AddressTable({
       )}
     </div>
   );
+}
+
+/** The rows, as a table or, in a narrow pane (phones, and laptops once the
+ *  sidebar and the list pane have taken their share), as compact rows. A
+ *  /20's thousands are drawn a screenful at a time (#615). */
+function AddressRows({ wide, rows, highlightIp }: { wide: boolean; rows: Row[]; highlightIp: string | null }) {
+  const { t } = useTranslation("networks");
+  const listRef = useRef<HTMLElement>(null);
+  const keys = useMemo(() => rows.map((r) => r.ip), [rows]);
+  const estimate = useCallback(() => (wide ? TABLE_ROW_HEIGHT : LIST_ROW_HEIGHT), [wide]);
+  const { rows: drawn, after, windowed, rowRef, onFocus } = useRowWindow({ keys, estimate, listRef });
+  const anchor = windowed ? "[overflow-anchor:none]" : "";
+
+  if (!wide) {
+    return (
+      <ul
+        ref={listRef as Ref<HTMLUListElement>}
+        onFocus={onFocus}
+        className={`divide-y divide-foreground/[0.05] border-t border-foreground/[0.06] ${anchor}`}
+      >
+        {rows.length === 0 && <li className="py-10 text-center text-sm text-default-500">{t("table.empty")}</li>}
+        {drawn.map(({ index, gap }) => (
+          <Fragment key={keys[index]}>
+            {gap > 0 && <li aria-hidden style={{ height: gap }} />}
+            <MobileRow
+              r={rows[index]}
+              highlighted={rows[index].ip === highlightIp}
+              index={index}
+              total={windowed ? rows.length : undefined}
+              rowRef={rowRef}
+            />
+          </Fragment>
+        ))}
+        {after > 0 && <li aria-hidden style={{ height: after }} />}
+      </ul>
+    );
+  }
+
+  return (
+    // The table drops MAC, then Notes, as the pane narrows, so Host (the
+    // flexible column) keeps its room.
+    <table
+      aria-label={t("table.title")}
+      aria-rowcount={windowed ? rows.length + 1 : undefined}
+      className={`table w-full table-fixed text-[13px] border-collapse ${anchor}`}
+    >
+      <thead>
+        <tr aria-rowindex={windowed ? 1 : undefined}>
+          {COLUMNS.map((c) => (
+            <th
+              key={c.id}
+              // Sticks under the pane's own sticky header strip, whose
+              // height the pane publishes as --detail-head.
+              className={`sticky top-[var(--detail-head,0px)] z-[5] bg-background text-left text-[11px] font-medium text-default-400 py-2 border-b border-foreground/[0.08] whitespace-nowrap ${c.th} ${c.cell}`}
+            >
+              {t(`table.columns.${c.id}`)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody ref={listRef as Ref<HTMLTableSectionElement>} onFocus={onFocus}>
+        {rows.length === 0 && (
+          <tr>
+            <td colSpan={COLUMNS.length} className="py-10 text-center text-sm text-default-500">
+              {t("table.empty")}
+            </td>
+          </tr>
+        )}
+        {drawn.map(({ index, gap }) => (
+          <Fragment key={keys[index]}>
+            {gap > 0 && <TableGap height={gap} colSpan={COLUMNS.length} />}
+            <TableRow
+              r={rows[index]}
+              highlighted={rows[index].ip === highlightIp}
+              index={index}
+              total={windowed ? rows.length : undefined}
+              rowRef={rowRef}
+            />
+          </Fragment>
+        ))}
+        {after > 0 && <TableGap height={after} colSpan={COLUMNS.length} />}
+      </tbody>
+    </table>
+  );
+}
+
+/** What `useRowWindow` asks of a row; `total` only while some are left out,
+ *  so a screen reader still hears which one of how many it is on. */
+interface RowProps {
+  r: Row;
+  highlighted: boolean;
+  index: number;
+  total: number | undefined;
+  rowRef: ((el: Element | null) => void) | undefined;
 }
 
 /**
@@ -282,14 +366,16 @@ export function FreeChip({ inPool }: { inPool: boolean }) {
   );
 }
 
-function TableRow({ r, highlighted }: { r: Row; highlighted: boolean }) {
+function TableRow({ r, highlighted, index, total, rowRef }: RowProps) {
   const { t } = useTranslation("common");
   const navigate = useNavigate();
   const hl = highlighted ? " bg-primary/[0.08]" : "";
+  // 1 is the header's.
+  const at = { ref: rowRef, "data-index": index, "aria-rowindex": total === undefined ? undefined : index + 2 };
 
   if (r.type === "free") {
     return (
-      <tr id={`addr-${r.ip}`} className={`${SCROLL_MARGIN} border-b border-foreground/[0.04] text-default-400${hl}`}>
+      <tr {...at} id={`addr-${r.ip}`} className={`${SCROLL_MARGIN} border-b border-foreground/[0.04] text-default-400${hl}`}>
         <td className={C_IP}>
           <CopyableValue value={r.ip} kind="IP" className="font-mono tabular-nums" />
         </td>
@@ -333,6 +419,7 @@ function TableRow({ r, highlighted }: { r: Row; highlighted: boolean }) {
 
   return (
     <tr
+      {...at}
       id={`addr-${row.ip}`}
       className={
         `${SCROLL_MARGIN} border-b border-foreground/[0.04]` +
@@ -416,12 +503,18 @@ function TableRow({ r, highlighted }: { r: Row; highlighted: boolean }) {
   );
 }
 
-function MobileRow({ r, highlighted }: { r: Row; highlighted: boolean }) {
+function MobileRow({ r, highlighted, index, total, rowRef }: RowProps) {
   const hl = highlighted ? " bg-primary/[0.08]" : "";
+  const at = {
+    ref: rowRef,
+    "data-index": index,
+    "aria-setsize": total,
+    "aria-posinset": total === undefined ? undefined : index + 1,
+  };
 
   if (r.type === "free") {
     return (
-      <li id={`addr-m-${r.ip}`} className={`${SCROLL_MARGIN} px-4 py-2.5 flex items-center justify-between gap-2${hl}`}>
+      <li {...at} id={`addr-m-${r.ip}`} className={`${SCROLL_MARGIN} px-4 py-2.5 flex items-center justify-between gap-2${hl}`}>
         <CopyableValue value={r.ip} kind="IP" className="font-mono tabular-nums text-sm text-default-400" />
         <FreeChip inPool={r.inPool} />
       </li>
@@ -459,7 +552,7 @@ function MobileRow({ r, highlighted }: { r: Row; highlighted: boolean }) {
   );
 
   return (
-    <li id={`addr-m-${row.ip}`} className={`${SCROLL_MARGIN}${hl}`}>
+    <li {...at} id={`addr-m-${row.ip}`} className={`${SCROLL_MARGIN}${hl}`}>
       {linkTo ? (
         <Link to={linkTo} className="block hover:bg-foreground/[0.04] transition-colors">
           {body}
