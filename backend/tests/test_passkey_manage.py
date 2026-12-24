@@ -994,18 +994,18 @@ def test_the_emails_have_a_budget(user_client, smtp, monkeypatch):
     assert len(smtp) == 1 and len(_names()) == 2
 
 
+def _reset_text(c, smtp) -> str:
+    assert c.post(RESET, json={"identifier": "alice"}).status_code == 200
+    return smtp[-1].get_content()
+
+
 def test_a_password_reset_keeps_the_passkeys_and_its_email_counts_them(user_client, smtp):
     give_email("alice", "alice@example.com")
-
-    def text() -> str:
-        assert user_client.post(RESET, json={"identifier": "alice"}).status_code == 200
-        return smtp[-1].get_content()
-
-    assert "passkey" not in text()
+    assert "passkey" not in _reset_text(user_client, smtp)
     authenticator = _authenticator()
-    assert "1 passkey " in text()
-    _authenticator(rp_id="old.example.com")
-    body = text()
+    assert "Your account has 1 passkey that" in _reset_text(user_client, smtp)
+    _authenticator()
+    body = _reset_text(user_client, smtp)
     assert "2 passkeys " in body
 
     token = body.split("token=")[1].split()[0]
@@ -1017,3 +1017,13 @@ def test_a_password_reset_keeps_the_passkeys_and_its_email_counts_them(user_clie
     options = user_client.post("/api/login/passkey/options").json()
     r = user_client.post("/api/login/passkey", json={"credential": authenticator.get(options)})
     assert r.status_code == 200, r.text
+
+
+def test_the_reset_email_counts_only_the_passkeys_that_sign_in(user_client, smtp, monkeypatch):
+    give_email("alice", "alice@example.com")
+    _authenticator(rp_id="old.example.com")
+    assert "passkey" not in _reset_text(user_client, smtp)
+    _authenticator()
+    assert "Your account has 1 passkey that" in _reset_text(user_client, smtp)
+    monkeypatch.setenv("PASSKEY_DISABLED_ALGORITHMS", "ES256")
+    assert "passkey" not in _reset_text(user_client, smtp)

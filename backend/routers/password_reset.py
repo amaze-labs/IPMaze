@@ -11,10 +11,10 @@ import datetime as dt
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func
 from sqlmodel import Session, select
 
 import mailer
+import passkeys
 import password_reset as pr
 from api_errors import api_error
 from audit import record_account_event
@@ -73,10 +73,9 @@ def request_password_reset(
     allowed = user is not None and rate_limit.mail_allowed("reset", user.email)
     token = pr.issue(session, user, now) if allowed else None
     # Counted for nobody too: the same work, whether an account matched or not.
-    kept = session.exec(
-        select(func.count()).select_from(UserPasskey)
-        .where(UserPasskey.user_id == (user.id if user else None))
-    ).one()
+    kept = sum(map(passkeys.is_usable, session.exec(
+        select(UserPasskey).where(UserPasskey.user_id == (user.id if user else None))
+    )))
     if token:
         # After the response — the caller can't time the SMTP round-trip.
         background.add_task(
