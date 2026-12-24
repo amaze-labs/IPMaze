@@ -79,7 +79,8 @@
     "inPool": "dentro del pool DHCP ({{start}} – {{end}}): el servidor DHCP puede concederla",
     "free": "libre",
     "usedByMember": "usada por el miembro de la malla {{name}}",
-    "publicAddress": "registrada como dirección pública de este sitio: es para quien la tome"
+    "publicAddress": "registrada como dirección pública de este sitio: es para quien la tome",
+    "publicAddressMachine": "registrada como dirección pública de este sitio: solo puede tomarla una interfaz o una VIP"
   },
   "detail": {
     "select": "Selecciona una red",

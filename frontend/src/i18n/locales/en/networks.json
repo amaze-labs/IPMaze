@@ -79,7 +79,8 @@
     "inPool": "inside the DHCP pool ({{start}} – {{end}}): the DHCP server may lease it",
     "free": "free",
     "usedByMember": "used by mesh member {{name}}",
-    "publicAddress": "recorded as a public address of this site: what takes it gets it"
+    "publicAddress": "recorded as a public address of this site: what takes it gets it",
+    "publicAddressMachine": "recorded as a public address of this site: only an interface or a VIP can take it"
   },
   "detail": {
     "select": "Select a network",

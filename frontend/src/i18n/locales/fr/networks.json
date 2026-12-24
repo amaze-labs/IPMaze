@@ -79,7 +79,8 @@
     "inPool": "dans la plage DHCP ({{start}} – {{end}}) : le serveur DHCP peut l'attribuer",
     "free": "libre",
     "usedByMember": "utilisée par le membre du mesh {{name}}",
-    "publicAddress": "renseignée comme adresse publique de ce site : elle revient à qui la prend"
+    "publicAddress": "renseignée comme adresse publique de ce site : elle revient à qui la prend",
+    "publicAddressMachine": "renseignée comme adresse publique de ce site : seule une interface ou une VIP peut la prendre"
   },
   "detail": {
     "select": "Sélectionne un réseau",

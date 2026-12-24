@@ -79,7 +79,8 @@
     "inPool": "dentro il pool DHCP ({{start}} – {{end}}): il server DHCP potrebbe assegnarlo",
     "free": "libero",
     "usedByMember": "usato dal membro della mesh {{name}}",
-    "publicAddress": "registrato come indirizzo pubblico di questo sito: va a chi lo prende"
+    "publicAddress": "registrato come indirizzo pubblico di questo sito: va a chi lo prende",
+    "publicAddressMachine": "registrato come indirizzo pubblico di questo sito: possono prenderlo solo un'interfaccia o un VIP"
   },
   "detail": {
     "select": "Seleziona una rete",

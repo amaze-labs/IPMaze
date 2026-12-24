@@ -79,7 +79,8 @@
     "inPool": "im DHCP-Pool ({{start}} – {{end}}): der DHCP-Server kann sie vergeben",
     "free": "frei",
     "usedByMember": "belegt von Mesh-Mitglied {{name}}",
-    "publicAddress": "als öffentliche Adresse dieses Standorts erfasst: Wer sie nimmt, bekommt sie"
+    "publicAddress": "als öffentliche Adresse dieses Standorts erfasst: Wer sie nimmt, bekommt sie",
+    "publicAddressMachine": "als öffentliche Adresse dieses Standorts erfasst: Nur eine Schnittstelle oder eine VIP kann sie nehmen"
   },
   "detail": {
     "select": "Wähle ein Netzwerk",

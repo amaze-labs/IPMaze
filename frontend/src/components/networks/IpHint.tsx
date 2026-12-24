@@ -67,9 +67,12 @@ function ipHint(
     if (row.kind === "vip") return { tone: "error", text: i18n.t("networks:ipHint.usedByVip", { name: row.hostname }) };
     if (row.kind === "appliance") return { tone: "error", text: i18n.t("networks:ipHint.usedByAppliance", { name: row.hostname }) };
     if (row.kind === "member") return { tone: "error", text: i18n.t("networks:ipHint.usedByMember", { name: row.hostname }) };
-    // A public address of the site on no machine (#610): whoever takes it gets it.
+    // A public address of the site on no machine (#610): the interface or the
+    // VIP that takes it gets it, an appliance is refused.
     if (isUnassignedPublic(row)) {
-      return { tone: "muted", text: i18n.t("networks:ipHint.publicAddress") };
+      return role === "appliance"
+        ? { tone: "error", text: i18n.t("networks:ipHint.publicAddressMachine") }
+        : { tone: "muted", text: i18n.t("networks:ipHint.publicAddress") };
     }
     // An owner taking a reservation uses it up (#246): allowed, but said.
     if (row.kind === "reservation") return { tone: "warning", text: i18n.t("networks:ipHint.reservation", { note: row.label }) };
