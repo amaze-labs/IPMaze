@@ -958,6 +958,18 @@ def test_adding_and_removing_send_an_email_when_smtp_is_on(user_client, smtp):
         assert "://" not in text and RP_ID not in text
     when = second["passkey"]["created_at"]
     assert f"{when[:10]} {when[11:16]} UTC" in smtp[0].get_content()
+    # What to do about it, and who can help when Settings wants a code they
+    # don't have.
+    added, removed = (" ".join(m.get_content().split()) for m in smtp)
+    assert (
+        "If it wasn't you, change your password and remove the passkey in Settings. If Settings "
+        "asks for something you don't have, whoever runs the installation can remove it for you."
+    ) in added
+    assert (
+        "If it wasn't you, change your password and check your passkeys in Settings: remove any "
+        "you don't recognise. If Settings asks for something you don't have, whoever runs the "
+        "installation can remove it for you."
+    ) in removed
 
 
 def test_a_mail_that_cannot_go_out_fails_nothing(user_client, smtp, monkeypatch):
@@ -1003,7 +1015,11 @@ def test_a_password_reset_keeps_the_passkeys_and_its_email_counts_them(user_clie
     give_email("alice", "alice@example.com")
     assert "passkey" not in _reset_text(user_client, smtp)
     authenticator = _authenticator()
-    assert "Your account has 1 passkey that" in _reset_text(user_client, smtp)
+    assert (
+        "Your account has 1 passkey that will still sign in after the reset. If there is one you "
+        "don't recognise, remove it in Settings. If Settings asks for something you don't have, "
+        "whoever runs the installation can remove it for you."
+    ) in " ".join(_reset_text(user_client, smtp).split())
     _authenticator()
     body = _reset_text(user_client, smtp)
     assert "2 passkeys " in body

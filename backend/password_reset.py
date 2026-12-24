@@ -159,7 +159,8 @@ def email_text(username: str, link: str, passkeys: int) -> str:
     minutes = int(TOKEN_TTL.total_seconds() // 60)
     kept = passkeys and (
         f"Your account has {passkeys} passkey{'s' if passkeys > 1 else ''} that will still sign in "
-        "after the reset. If you don't recognise all of them, remove them in Settings.\n\n"
+        "after the reset. If there is one you don't recognise, remove it in Settings. If Settings "
+        "asks for something you don't have, whoever runs the installation can remove it for you.\n\n"
     )
     return (
         f"Hi {username},\n\n"

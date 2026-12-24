@@ -409,16 +409,18 @@ def email_text(username: str, name: str, *, added: bool, when: datetime) -> str:
     """What the account's owner is told, in case it wasn't them. No link, and
     nothing of the passkey but the name they gave it."""
     change, advice = (
-        ("added to", "change your password and remove the passkey")
+        ("added to", "remove the passkey in Settings")
         if added
-        else ("removed from", "change your password and check your passkeys")
+        else ("removed from", "check your passkeys in Settings: remove any you don't recognise")
     )
     return (
         f"Hi {username},\n\n"
         f"A passkey was {change} your IPMaze account.\n\n"
         f"Name: {name}\n"
         f"Time: {when:%Y-%m-%d %H:%M} UTC\n\n"
-        f"If it wasn't you, {advice} in Settings.\n"
+        f"If it wasn't you, change your password and {advice}. "
+        "If Settings asks for something you don't have, whoever runs the installation can remove "
+        "it for you.\n"
     )
 
 
