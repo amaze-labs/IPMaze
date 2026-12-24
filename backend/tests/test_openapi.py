@@ -101,6 +101,8 @@ def test_an_api_error_body_matches_the_declared_schema(user_client):
         ("PUT", "/api/appliances/overview"),
         ("DELETE", "/api/wifis/overview"),
         ("PUT", "/api/users/me"),
+        ("PATCH", "/api/users/me/passkeys/options"),
+        ("PATCH", "/api/users/me/passkeys/proof-options"),
     ],
 )
 def test_a_method_a_literal_path_lacks_is_405_not_a_bad_id(user_client, method, path):

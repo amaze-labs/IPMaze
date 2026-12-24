@@ -376,7 +376,7 @@ def add_passkey(
     return added
 
 
-@router.patch("/api/users/me/passkeys/{passkey_id}", response_model=PasskeyRead, tags=["users"])
+@router.patch("/api/users/me/passkeys/{passkey_id:uuid}", response_model=PasskeyRead, tags=["users"])
 def rename_passkey(
     passkey_id: UUID,
     request: PasskeyUpdate,
