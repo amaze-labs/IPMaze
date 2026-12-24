@@ -1,5 +1,7 @@
 """MFA: helper unit tests + enrolment / login flow."""
 from dependencies import ACCESS_TOKEN_COOKIE
+import hashlib
+import json
 import time as _time
 
 import pyotp
@@ -38,7 +40,7 @@ def test_recovery_codes_shape_and_single_use():
     codes = mfa.generate_recovery_codes()
     assert len(codes) == 10 and len(set(codes)) == 10
     for c in codes:
-        assert len(c) == 11 and c[5] == "-"
+        assert [len(group) for group in c.split("-")] == [5, 5, 5]
         assert set(c.replace("-", "")) <= set("abcdefghjkmnpqrstuvwxyz23456789")
     raw = mfa.serialize_recovery_hashes([mfa.hash_recovery_code(c) for c in codes])
     # Accepted in any casing / separator the user types it with.
@@ -46,7 +48,27 @@ def test_recovery_codes_shape_and_single_use():
     assert remaining is not None
     assert len(mfa.load_recovery_hashes(remaining)) == 9
     assert mfa.consume_recovery_code(remaining, codes[3]) is None   # used once
-    assert mfa.consume_recovery_code(raw, "zzzzz-zzzzz") is None
+    assert mfa.consume_recovery_code(raw, "zzzzz-zzzzz-zzzzz") is None
+
+
+def _sha256(code):
+    return hashlib.sha256(code.replace("-", "").encode()).hexdigest()
+
+
+def test_recovery_codes_are_stored_salted_and_slow():
+    code = mfa.generate_recovery_codes()[0]
+    first, second = mfa.hash_recovery_code(code), mfa.hash_recovery_code(code)
+    assert first.startswith("$argon2id$") and first != second
+    assert _sha256(code) not in first
+
+
+def test_a_digest_written_by_the_version_before_still_works_once():
+    """A rolling update: the version before can write one after the upgrade."""
+    raw = json.dumps([_sha256("abcde-fghjk"), mfa.hash_recovery_code("mnpqr-stuvw")])
+    remaining = mfa.consume_recovery_code(raw, "ABCDE fghjk")
+    assert len(mfa.load_recovery_hashes(remaining)) == 1
+    assert mfa.consume_recovery_code(remaining, "abcde-fghjk") is None
+    assert mfa.consume_recovery_code(remaining, "mnpqr-stuvw") == "[]"
 
 
 def test_pending_token_round_trip_and_purpose():
@@ -358,10 +380,7 @@ def _race_first_call(monkeypatch, name, change):
 
 def _remove_code(code):
     def change(_result, u):
-        digest = mfa.hash_recovery_code(code)
-        u.mfa_recovery_codes = mfa.serialize_recovery_hashes(
-            [h for h in mfa.load_recovery_hashes(u.mfa_recovery_codes) if h != digest]
-        )
+        u.mfa_recovery_codes = mfa.consume_recovery_code(u.mfa_recovery_codes, code)
     return change
 
 

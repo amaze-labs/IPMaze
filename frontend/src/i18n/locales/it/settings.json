@@ -202,7 +202,7 @@
       "codeOrRecovery": "Codice dell'app o di recupero",
       "code": "Codice dell'app",
       "codeAria": "Codice",
-      "placeholderOrRecovery": "123456 o xxxxx-xxxxx"
+      "placeholderOrRecovery": "123456 o xxxxx-xxxxx-xxxxx"
     },
     "setup": {
       "title": "Attiva l'autenticazione a due fattori",

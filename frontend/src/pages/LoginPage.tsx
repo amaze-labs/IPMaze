@@ -284,7 +284,7 @@ window.location.replace(OIDC_LOGIN_URL);
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck="false"
-                placeholder={useRecovery ? "xxxxx-xxxxx" : "123456"}
+                placeholder={useRecovery ? "xxxxx-xxxxx-xxxxx" : "123456"}
                 inputClassName="font-mono tracking-[0.3em]"
               />
             </div>

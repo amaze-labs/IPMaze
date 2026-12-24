@@ -202,7 +202,7 @@
       "codeOrRecovery": "Código de autenticación o de recuperación",
       "code": "Código de autenticación",
       "codeAria": "Código",
-      "placeholderOrRecovery": "123456 o xxxxx-xxxxx"
+      "placeholderOrRecovery": "123456 o xxxxx-xxxxx-xxxxx"
     },
     "setup": {
       "title": "Activar la autenticación en dos pasos",

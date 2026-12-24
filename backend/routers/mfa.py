@@ -344,7 +344,7 @@ def login_mfa(
     enforce(mfa_login_user_limiter, f"mfa:user:{payload['user_id']}")
     # Ten wrong one-time codes in a row close the step for a while, longer
     # each time (#473); checked before the code, so the right one waits too.
-    # A recovery code still goes through: at ~50 bits it can't be guessed
+    # A recovery code still goes through: at 50 bits or more it can't be guessed
     # at 5 a minute, and it is the owner's way in while someone who has
     # the password keeps the account locked.
     totp = looks_like_totp(request.code)

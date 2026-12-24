@@ -202,7 +202,7 @@
       "codeOrRecovery": "Code d'authentification ou de récupération",
       "code": "Code d'authentification",
       "codeAria": "Code",
-      "placeholderOrRecovery": "123456 ou xxxxx-xxxxx"
+      "placeholderOrRecovery": "123456 ou xxxxx-xxxxx-xxxxx"
     },
     "setup": {
       "title": "Activer l'authentification à deux facteurs",

@@ -785,7 +785,7 @@ class User(UserBase, table=True):
         default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
     mfa_enabled_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
-    # JSON list of SHA-256 hex digests of the UNUSED recovery codes.
+    # JSON list of the hashes of the UNUSED recovery codes (mfa.py).
     mfa_recovery_codes: Optional[str] = Field(default=None)
     # TOTP time-step of the last accepted code — replay guard.
     mfa_last_used_step: Optional[int] = Field(default=None)
@@ -4083,7 +4083,7 @@ class MfaSetupRequest(BaseModel):
 
 
 class MfaCodeRequest(BaseModel):
-    # A 6-digit TOTP or a recovery code (xxxxx-xxxxx); the router tells
+    # A 6-digit TOTP or a recovery code (xxxxx-xxxxx-xxxxx); the router tells
     # them apart by shape.
     code: str = Field(min_length=1, max_length=32)
 

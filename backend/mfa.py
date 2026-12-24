@@ -9,10 +9,10 @@ Storage contract (columns on `User`, see models.py):
                           under SECRET_KEY would turn a key rotation into
                           a lockout of every user).
                           Set with mfa_enabled=False ⇒ enrolment pending.
-  - `mfa_recovery_codes`  JSON list of SHA-256 hex digests of the UNUSED
-                          recovery codes. Codes are 50 bits of entropy, so
-                          a fast hash is fine (argon2 would make each login
-                          attempt hash up to ten candidates).
+  - `mfa_recovery_codes`  JSON list of the hashes of the UNUSED recovery
+                          codes, each Argon2id with its own salt over the
+                          code's SHA-256: that is what let the upgrade
+                          convert the codes already issued.
   - `mfa_last_used_step`  the TOTP time-step of the last accepted code —
                           a code at or before it is refused (replay guard).
 """
@@ -31,6 +31,7 @@ from typing import Optional
 import jwt
 import pyotp
 from fastapi import Response
+from passlib.hash import argon2
 
 from dependencies import ALGORITHM, COOKIE_SECURE, SECRET_KEY, clear_security_cookie, set_security_cookie
 
@@ -40,8 +41,12 @@ TOTP_STEP_SECONDS = 30
 # Accept the previous and the next 30 s step as well (phone clock skew).
 TOTP_VALID_WINDOW = 1
 RECOVERY_CODE_COUNT = 10
+RECOVERY_CODE_GROUPS = 3  # of 5 characters: about 74 bits
 # No 0/O/1/I/L — recovery codes get read off paper.
 _RECOVERY_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
+# OWASP's minimum, not the password's 64 MiB: a wrong code is checked against
+# all ten. Stored with each hash, so it can change without touching the old.
+_recovery_hasher = argon2.using(type="ID", memory_cost=19456, time_cost=2, parallelism=1)
 _TOTP_RE = re.compile(r"^\d{6}$")
 
 # The challenge between the password step and the code step. Over HTTPS a
@@ -106,15 +111,30 @@ def generate_recovery_codes() -> list[str]:
     def chunk() -> str:
         return "".join(secrets.choice(_RECOVERY_ALPHABET) for _ in range(5))
 
-    return [f"{chunk()}-{chunk()}" for _ in range(RECOVERY_CODE_COUNT)]
+    return [
+        "-".join(chunk() for _ in range(RECOVERY_CODE_GROUPS))
+        for _ in range(RECOVERY_CODE_COUNT)
+    ]
 
 
 def _normalize_recovery_code(code: str) -> str:
     return code.strip().lower().replace("-", "").replace(" ", "")
 
 
-def hash_recovery_code(code: str) -> str:
+def _recovery_digest(code: str) -> str:
     return hashlib.sha256(_normalize_recovery_code(code).encode()).hexdigest()
+
+
+def hash_recovery_code(code: str) -> str:
+    return _recovery_hasher.hash(_recovery_digest(code))
+
+
+def _recovery_hash_matches(stored: str, digest: str) -> bool:
+    # A bare digest: written by the version before, still serving next to
+    # this one after the upgrade converted the rest.
+    if not stored.startswith("$argon2"):
+        return hmac.compare_digest(stored, digest)
+    return _recovery_hasher.verify(digest, stored)
 
 
 def serialize_recovery_hashes(hashes: list[str]) -> str:
@@ -126,12 +146,12 @@ def load_recovery_hashes(raw: Optional[str]) -> list[str]:
 
 
 def consume_recovery_code(raw_hashes: Optional[str], code: str) -> Optional[str]:
-    """If `code` matches one of the stored digests, return the serialized
+    """If `code` matches one of the stored hashes, return the serialized
     list WITHOUT it (the caller stores that back); otherwise None."""
-    digest = hash_recovery_code(code)
+    digest = _recovery_digest(code)
     hashes = load_recovery_hashes(raw_hashes)
     for i, h in enumerate(hashes):
-        if hmac.compare_digest(h, digest):
+        if _recovery_hash_matches(h, digest):
             return serialize_recovery_hashes(hashes[:i] + hashes[i + 1:])
     return None
 

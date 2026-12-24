@@ -15,6 +15,8 @@ session's test database.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import pathlib
 import sqlite3
@@ -24,6 +26,7 @@ import uuid
 
 import pytest
 
+import mfa
 from models import split_public_address
 
 BACKEND = pathlib.Path(__file__).resolve().parent.parent
@@ -854,3 +857,90 @@ def test_a_vip_from_before_the_external_tag_belongs_to_nobody(tmp_path):
         if step == "upgrade":
             assert con.execute("SELECT external_source, external_id FROM vip").fetchall() == [(None, None)]
         con.close()
+
+
+def _everything(db: pathlib.Path) -> dict[str, list]:
+    con = sqlite3.connect(db)
+    tables = [name for (name,) in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    rows = {t: sorted(con.execute(f'SELECT * FROM "{t}"').fetchall(), key=repr) for t in tables}
+    con.close()
+    return rows
+
+
+def test_issued_recovery_codes_keep_working(tmp_path):
+    """The stored hash changes, the printed codes don't: each still works,
+    once, and nothing else in the database moves."""
+    db = tmp_path / "recovery.db"
+    _alembic(db, "upgrade", "a33387aa9302")
+    codes = ["abcde-fghjk", "mnpqr-stuvw", "xyz23-45678"]
+    old = [hashlib.sha256(c.replace("-", "").encode()).hexdigest() for c in codes]
+    con = sqlite3.connect(db)
+    enrolled, spent, without = (uuid.uuid4().hex for _ in range(3))
+    _insert(con, "user", id=enrolled, username="a", mfa_enabled=1, mfa_secret="S", mfa_recovery_codes=json.dumps(old))
+    _insert(con, "user", id=spent, username="b", mfa_enabled=1, mfa_secret="T", mfa_recovery_codes="[]")
+    _insert(con, "user", id=without, username="c")
+    _insert(con, "site", name="A", user_id=enrolled)
+    con.commit()
+    con.close()
+    before = _everything(db)
+
+    _alembic(db, "upgrade", "head")
+    con = sqlite3.connect(db)
+    stored = dict(con.execute("SELECT id, mfa_recovery_codes FROM user"))
+    assert (stored[spent], stored[without]) == ("[]", None)
+    raw = stored[enrolled]
+    assert not any(digest in raw for digest in old)
+    left = raw
+    for code in codes:
+        left = mfa.consume_recovery_code(left, code)
+        assert left is not None
+        assert mfa.consume_recovery_code(left, code) is None
+    assert left == "[]"
+
+    # Everything but that one value and the version is as it was.
+    con.execute("UPDATE user SET mfa_recovery_codes = ? WHERE id = ?", (json.dumps(old), enrolled))
+    con.commit()
+    con.close()
+    after = _everything(db)
+    assert {t for t in before if before[t] != after[t]} == {"alembic_version"}
+
+
+def test_going_back_and_forth_keeps_the_recovery_codes(tmp_path):
+    """A hash can't be turned back, so a downgrade leaves the list alone and
+    the next upgrade finds it as it was."""
+    db = tmp_path / "recovery-back.db"
+    _alembic(db, "upgrade", "a33387aa9302")
+    con = sqlite3.connect(db)
+    digest = hashlib.sha256(b"abcdefghjk").hexdigest()
+    _insert(con, "user", username="a", mfa_recovery_codes=json.dumps([digest]))
+    con.commit()
+    con.close()
+    _alembic(db, "upgrade", "head")
+    converted = _everything(db)
+    _alembic(db, "downgrade", "a33387aa9302")
+    _alembic(db, "upgrade", "head")
+    assert _everything(db) == converted
+
+
+def test_a_conversion_of_recovery_codes_killed_halfway_changes_nothing(tmp_path):
+    db = tmp_path / "recovery-killed.db"
+    _alembic(db, "upgrade", "a33387aa9302")
+    con = sqlite3.connect(db)
+    for name in ("a", "b"):
+        digest = hashlib.sha256(name.encode()).hexdigest()
+        _insert(con, "user", username=name, mfa_recovery_codes=json.dumps([digest]))
+    con.commit()
+    con.close()
+    before = _everything(db)
+    env = {**os.environ, "DATABASE_FILE": str(db)}
+    env.pop("DATABASE_URL", None)
+    killed = subprocess.run(
+        [sys.executable, "-c", _KILLED_UPGRADE, "1"], cwd=BACKEND, env=env, capture_output=True
+    )
+    assert killed.returncode == 9, killed.stderr.decode()
+    assert _everything(db) == before
+    _alembic(db, "upgrade", "head")
+    con = sqlite3.connect(db)
+    stored = dict(con.execute("SELECT username, mfa_recovery_codes FROM user"))
+    con.close()
+    assert [mfa.consume_recovery_code(stored[name], name) for name in ("a", "b")] == ["[]", "[]"]

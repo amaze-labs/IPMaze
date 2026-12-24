@@ -202,7 +202,7 @@
       "codeOrRecovery": "Authenticator or recovery code",
       "code": "Authenticator code",
       "codeAria": "Code",
-      "placeholderOrRecovery": "123456 or xxxxx-xxxxx"
+      "placeholderOrRecovery": "123456 or xxxxx-xxxxx-xxxxx"
     },
     "setup": {
       "title": "Turn on two-factor authentication",
