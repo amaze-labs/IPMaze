@@ -1,9 +1,9 @@
 /**
  * Excalidraw element factory for the Infrastructure views. Every view builds
  * a read-only scene from the inventory with these helpers, in the sketch
- * style (roughness 1, Excalifont), authored in LIGHT colours: Excalidraw's
- * dark theme inverts the canvas, so light tones render dark there — the same
- * scene serves both themes and both exports.
+ * style (roughness 1, Excalifont), authored in LIGHT colours, as `#rrggbb`:
+ * the dark canvas and the dark exports invert them (`dark.ts`), so light tones
+ * render dark there — the same scene serves both themes and both exports.
  */
 
 import type { ApplianceKind, HostKind } from "@/api/schemas";

@@ -292,7 +292,7 @@
   --color-link: var(--link-color);
 
   /* The Infrastructure canvas's own ground, light and dark: Excalidraw's white
-     paper and the same white through its dark theme's invert(93%), so the
+     paper and the same white through `darkColor` (`lib/infra/dark.ts`), so the
      frame around a scene matches the canvas whatever the app theme is. */
   --color-infra-paper: #ffffff;
   --color-infra-paper-dark: #121212;
@@ -560,6 +560,12 @@ body {
 ::selection {
   background: color-mix(in srgb, var(--accent, #8b5cf6) 35%, transparent);
   color: #fafafa;
+}
+
+/* Excalidraw's dark filter over its canvases, off (#619): the scene comes
+   already in its dark colours (`lib/infra/dark.ts`). */
+.infra-canvas .excalidraw.theme--dark canvas {
+  filter: none;
 }
 
 /* Leaflet — hide attribution, contain z-index. The container background

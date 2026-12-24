@@ -90,6 +90,9 @@ pull request's description closes it (`Closes #12`), so the merge does. A fix
 to an open pull request is a new commit on its branch that references the pull
 request instead (`Refs #34`).
 
+Push the new branch before its first commit, still empty: GitHub doesn't show in
+the issue the commits that arrive in the push that creates the branch.
+
 ## Licensing
 
 The project is under the [GNU Affero General Public License v3.0 or later](LICENSE).
