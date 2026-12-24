@@ -97,7 +97,7 @@ with an API token. None is needed: the app is complete without them.
 | --- | --- |
 | [Installation](docs/installation.md) | Docker, reverse proxy, hardening, PostgreSQL, upgrades, backups |
 | [Configuration](docs/configuration.md) | Every environment variable, grouped, with its default |
-| [Authentication & access](docs/authentication.md) | Local accounts, two-factor, password recovery, OIDC, API tokens, shared workspaces |
+| [Authentication & access](docs/authentication.md) | Local accounts, two-factor, passkeys, password recovery, OIDC, API tokens, shared workspaces |
 | [API & automation](docs/api.md) | OpenAPI, tokens in scripts, export / import, Ansible and SSH inventories |
 | [Development](docs/development.md) | Running from source, tests, migrations, releases |
 

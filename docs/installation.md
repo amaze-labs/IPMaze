@@ -145,9 +145,10 @@ settings matter:
    log (`docker compose logs ipmaze`): it must show your browser's address,
    not the proxy's.
 3. **`PUBLIC_BASE_URL`** (`https://ipmaze.example.com`) if you turn on
-   email (password recovery, address confirmation): it is the address used in the emailed links, and email
-   stays off without it. [Passkeys](authentication.md#passkeys) need it too, on
-   https with a domain name; without it they are not offered.
+   email (password recovery, address confirmation): it is the address used in
+   the emailed links, and email stays off without it.
+   [Passkeys](authentication.md#passkeys) need it too, on https with a domain
+   name; without it they are not offered.
 
 The web app and the API share one origin, so no CORS setting is needed.
 `CORS_ALLOWED_ORIGINS` is only for a web app served from another origin.
@@ -267,7 +268,7 @@ on a database a newer one has upgraded, so going back means restoring that copy.
 [Passkeys](authentication.md#passkeys) only add tables to the database: there
 is nothing to do, and everybody signs in as before. They are offered once
 [`PUBLIC_BASE_URL`](configuration.md#network-and-proxy) is the https address of
-the app.
+the app, with a domain name.
 
 Release versions follow the commits: a feature bumps the minor number, a fix
 the patch, a breaking change the major one.

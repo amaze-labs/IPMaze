@@ -90,19 +90,32 @@ neither.
 - With single sign-on the provider handles two-factor; IPMaze's own is
   disabled.
 - A user who lost both the authenticator and the recovery codes, and has no
-  passkey to sign in with, can only be helped from the database: clear the
-  `mfa_*` columns of their row in the `user` table.
+  passkey to sign in with, can only be helped
+  [from the database](#turning-two-factor-off-in-the-database).
 - The secret behind the codes can be
   [encrypted in the database](installation.md#encrypting-the-two-factor-secrets)
   with a key of your own. Users notice nothing.
+
+#### Turning two-factor off in the database
+
+For whoever runs the installation, when a user can't get past the code any
+more. In their row of the `user` table set `mfa_enabled` to false, and
+`mfa_enabled_at`, `mfa_secret` and `mfa_last_used_step` to NULL. The password
+alone then signs them in.
+
+Look at `mfa_recovery_codes` too. If the user has a passkey, even a lost one,
+leave it as it is: a code they still have is what lets them
+[add a new passkey](#losing-a-passkey). If the account has no passkey, set it to
+NULL, so that turning two-factor on again shows new codes.
 
 ## Passkeys
 
 A passkey signs you in with your fingerprint, your face, a device's screen lock
 or a security key. It takes the place of the password **and** of the two-factor
-code: there is nothing to type, not even the username. It is one more way in,
-not a replacement on the account: the password and the authenticator app stay
-as they are and keep working.
+code: there is nothing to type, not even the username, except the PIN if your
+device or security key asks for one. It is one more way in, not a replacement
+on the account: the password and the authenticator app stay as they are and
+keep working.
 
 Passkeys are for local accounts; with single sign-on, signing in is the
 provider's business. They also need the address of the installation in
@@ -117,17 +130,17 @@ They are in *Settings → Security → Passkeys*:
 - **Rename** changes only the name, at any time.
 - **Remove** asks you to confirm it's you, and signs out every other session.
   Delete the passkey from the device or the password manager too: IPMaze can't
-  do that.
+  do that. If you confirm with the password, the session you are in counts as
+  opened with the password from then on, which matters in a workspace that
+  [requires two-factor](#requiring-two-factor-in-a-workspace).
 
 *Synced* marks a passkey that its password manager keeps a copy of, so it can
 be on more than one device. One marked *Not usable at this address* or
-*Algorithm turned off* can't sign in: the installation
-[has moved](configuration.md#network-and-proxy), or its operator
-[turned that kind off](configuration.md#passkey-algorithms). You can still
-rename and remove it.
+*Algorithm turned off* [has stopped working](#when-passkeys-stop-working).
 
 Where the server sends [email](configuration.md#email-smtp), the owner of an
-account with an address is told of every passkey added or removed. Without SMTP
+account with an address is told when a passkey is added or removed, up to an
+[hourly limit](installation.md#hardening-a-public-instance). Without SMTP
 nobody is: look at the list now and then, it shows when each one was added and
 last used.
 
@@ -152,21 +165,50 @@ the authenticator app: a recovery code can't make new ones.
 
 #### Losing a passkey
 
-- **You have another passkey, or the password and the authenticator app**: sign in
-  with that, add a new passkey and remove the lost one.
-- **You have a recovery code**: sign in with the password (with two-factor on,
-  that takes a recovery code too), add a new passkey with the password and a
-  recovery code, then remove the lost one with the new passkey and regenerate
-  the codes.
-- **You have none of these**: with two-factor off, the password still signs you
-  in and your data is there, but you can no longer add or remove a passkey, turn
-  two-factor on or get new recovery codes. There is no command that undoes it,
-  so save the codes when they are shown. With two-factor on you can't sign in
-  either, until it is turned off [in the database](#two-factor-authentication);
-  the rest stays as just said.
+- **You have another passkey, or the password and the authenticator app**: sign
+  in with that, add a new passkey and remove the lost one.
+- **You have the password and a recovery code, and two-factor is off**: sign in
+  with the password and add a new passkey with the password and the code. Then
+  remove the lost one with the new passkey, and regenerate the codes.
+- **The same, but two-factor is on and the authenticator app is lost too**: it
+  takes two codes, one to sign in and one to add the passkey. If you have only
+  one left, don't sign in with it: there would be none to add the passkey with.
+  Add it where you are still signed in. If that is nowhere, ask whoever runs the
+  installation to
+  [turn two-factor off](#turning-two-factor-off-in-the-database): the password
+  then signs you in, and the code adds the passkey.
+- **You have the password and nothing else**: with two-factor off you can still
+  sign in, and your data is there, except in a workspace that
+  [requires two-factor](#requiring-two-factor-in-a-workspace). But you can no
+  longer add or remove a passkey, turn two-factor on or get new recovery codes.
+  There is no command that undoes it, so save the codes when they are shown.
+  With two-factor on you can't sign in either, until it is turned off in the
+  database; the rest stays as just said.
 
-A [password reset](#password-recovery) is no way around this: it keeps the
-passkeys and the two-factor.
+If you forgot the password too, a [password reset](#password-recovery) by email
+gives you a new one, and nothing more: it keeps the passkeys and the two-factor.
+Where the server sends no email there is no reset.
+
+#### When passkeys stop working
+
+A passkey works only at the host name it was made at. It stops signing in when
+the installation [changes that name](configuration.md#network-and-proxy), which
+stops every passkey at once, or when its operator
+[turns its algorithm off](configuration.md#passkey-algorithms). It stays in the
+list, and works again if the change is undone. You can still rename it. Removing
+it asks you to confirm it's you, with a recovery code if you have nothing else.
+
+For you it is then a [lost passkey](#losing-a-passkey). With two-factor off and
+no other passkey, the password signs you in, but adding or removing a passkey,
+or turning two-factor on, takes a recovery code: without one you can't, unless
+the change is undone. A workspace that requires two-factor stays closed until
+you add a new passkey or turn two-factor on.
+
+So if you run the installation, tell people before you make a change like that,
+while their passkeys still work: with one they can turn two-factor on, or
+regenerate the recovery codes if they no longer have them. Where the change
+leaves passkeys not offered at all, nobody can add a new one: the old one is
+removed with the password and a code.
 
 ## Password recovery
 
@@ -283,12 +325,12 @@ curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
   write it attempts is refused from then on. The scope never goes back up.
   A token that needs to write again is a new token, so a read-only one
   handed to a script you trust less can't quietly gain write access. It
-  works in both authentication modes. It
-  reaches your data, not your account: creating, listing or revoking tokens,
-  changing the email, username or password, the two-factor settings, the passkeys,
-  signing out everywhere or deleting the account need a browser session, and so does administering a workspace
-  (members and roles, service tokens, deleting or converting it). A token
-  that leaks with a script can't take the account or a workspace over.
+  works in both authentication modes. It reaches your data, not your account:
+  creating, listing or revoking tokens, changing the email, username or
+  password, the two-factor settings, the passkeys, signing out everywhere or
+  deleting the account need a browser session, and so does administering a
+  workspace (members and roles, service tokens, deleting or converting it). A
+  token that leaks with a script can't take the account or a workspace over.
 - **Service token** (`ipmzt_…`) — created in a shared workspace's settings
   under *Service accounts & API tokens*, with the role `manager` (read and
   write) or `viewer` (read only). It belongs to the workspace, not to a

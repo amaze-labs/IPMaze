@@ -46,7 +46,8 @@ These are deliberate and documented, not vulnerabilities:
   removed: there is no other channel. The list in *Settings → Security* shows the
   ones there are.
 - `ES256` (P-256) passkeys are accepted, for now: most password managers create
-  nothing else. When that is reviewed, and how to turn it off before, is in [the configuration](docs/configuration.md#passkey-algorithms).
+  nothing else. When that is reviewed, and how to turn it off before, is in
+  [the configuration](docs/configuration.md#passkey-algorithms).
 - IPMaze doesn't ask what made a passkey (no attestation), and one whose
   signature counter doesn't grow is recorded in the audit log, not refused:
   synced passkeys often don't count.

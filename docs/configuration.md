@@ -32,7 +32,7 @@ Booleans are `true` / `false`.
 | Variable | Default | |
 | --- | --- | --- |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Addresses or CIDRs trusted to set `X-Forwarded-For` / `-Proto`: your reverse proxy as the container sees it. See [Behind a reverse proxy](installation.md#behind-a-reverse-proxy). Never `*` on a reachable instance. |
-| `PUBLIC_BASE_URL` | empty | Public address of the app (`https://ipmaze.example.com`), used in emailed links and for [passkeys](authentication.md#passkeys). **Required with `SMTP_HOST`**: links are never built from the request's address, which a caller can forge. **Required for passkeys**, which need https and a domain name here, the ones people open the app at (or `http://localhost`, with its port, on your own machine); with an IP address or plain http they are not offered. A passkey belongs to the host name: change it and the existing ones stop signing in. They stay listed and can be removed, and work again if the old name comes back. Also a trusted origin for the cross-site check on cookie sessions (behind a proxy that rewrites `Host`, an older browser's `Origin` is this one). |
+| `PUBLIC_BASE_URL` | empty | Public address of the app (`https://ipmaze.example.com`), used in emailed links and for [passkeys](authentication.md#passkeys). **Required with `SMTP_HOST`**: links are never built from the request's address, which a caller can forge. **Required for passkeys**, which need https and a domain name here, the ones people open the app at (or `http://localhost`, with its port, on your own machine); with an IP address or plain http they are not offered. A passkey belongs to the host name: change it and every existing one stops signing in. Read [When passkeys stop working](authentication.md#when-passkeys-stop-working) first: people can be left unable to change how they sign in. Also a trusted origin for the cross-site check on cookie sessions (behind a proxy that rewrites `Host`, an older browser's `Origin` is this one). |
 | `CORS_ALLOWED_ORIGINS` | empty in the image | Comma-separated origins allowed to call the API from a browser. Only for a web app served from a different origin; leave empty otherwise. These origins are also trusted by the cross-site check: a browser request that changes something with the session cookie passes only from this app's own origin, `PUBLIC_BASE_URL` or one listed here (API tokens are never checked). |
 
 ## Sessions and cookies
@@ -68,13 +68,11 @@ dates are set to review that: 2027-06-30 to stop offering it to new passkeys,
 
 `PASSKEY_DISABLED_ALGORITHMS=ES256` does both today, without waiting for a
 release. An algorithm in the list is neither offered nor accepted: a passkey
-already made with it stops signing in at the next start. It stays in its owner's
-list, marked *Algorithm turned off*, and works again if you take the algorithm
-out of the variable. Before you turn one off, tell the people who use it: whoever
-has two-factor off and no other passkey then signs in with the password, needs a
-[recovery code](authentication.md#recovery-codes) to change their passkeys, and
-is locked out of a workspace that
-[requires two-factor](authentication.md#requiring-two-factor-in-a-workspace).
+already made with it stops signing in at the next start, and works again if you
+take the algorithm out of the variable. Before you turn one off, tell the people
+who use it, and read
+[When passkeys stop working](authentication.md#when-passkeys-stop-working): it
+says what they need ready.
 
 Capitals don't matter. A name that isn't one of the five stops the app at
 startup, and the log lists the accepted ones. Turning all of them off turns
