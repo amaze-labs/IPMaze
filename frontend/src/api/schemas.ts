@@ -1150,6 +1150,10 @@ export const AppliancePortSchema = z.object({
   poe: z.boolean().default(false),
   // Null with `poe` = not recorded (#583); optional for an offline copy.
   poe_standard: z.enum(POE_STANDARDS).nullable().optional(),
+  // The PoE the appliance takes through this port (#634), never with `poe`.
+  // An access point records its own on the appliance: a CRUD row has null
+  // there, the overview puts it on its uplink.
+  poe_needed: PoeNeedSchema.nullable().optional(),
   role: z.enum(PORT_ROLES).default("access"),
   // Link-aggregation membership — null = not in a bond.
   bond_id: z.string().uuid().nullable().optional(),
@@ -1333,8 +1337,8 @@ export type Uplink = z.infer<typeof UplinkSchema>;
 // A superset of AppliancePort, so a row goes straight to the port modals.
 export const OverviewPortSchema = AppliancePortSchema.extend({
   peer: PortPeerSchema.nullable(),
-  // This port powering the far device; the far port powering this access
-  // point over its uplink (#583). Null = no PoE device there.
+  // This port powering the far device; the far port powering this appliance
+  // through a port that takes PoE (#583). Null = no PoE device there.
   poe_out: PoeStateSchema.nullable().optional(),
   poe_in: PoeStateSchema.nullable().optional(),
   uplink: UplinkSchema.nullable().optional(),

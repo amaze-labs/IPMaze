@@ -66,12 +66,15 @@ export function PoeSelect({
   value,
   onChange,
   need = false,
+  standardOnly = false,
   short = false,
   ...rest
 }: {
   value: PoeSupply | null;
   onChange: (value: PoeSupply) => void;
   need?: boolean;
+  /** That there is PoE is said beside it: only which standard. */
+  standardOnly?: boolean;
   /** The trigger says only the name, for a narrow row. */
   short?: boolean;
   "aria-label": string;
@@ -91,8 +94,8 @@ export function PoeSelect({
       placeholder="—"
       renderValue={short && value ? () => (value === "none" ? t("poe.noPoe") : poeName(value)) : undefined}
     >
-      {(["none", ...STANDARDS] as const).map((v) => (
-        <SelectItem key={v} id={v} textValue={poeLine(v, !need)} />
+      {(standardOnly ? STANDARDS : (["none", ...STANDARDS] as const)).map((v) => (
+        <SelectItem key={v} id={v} textValue={standardOnly && v === "unknown" ? t("poe.unrecorded") : poeLine(v, !need)} />
       ))}
     </SelectInput>
   );

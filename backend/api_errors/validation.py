@@ -103,7 +103,12 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "port_poe_standard_off": (422, "A port with a PoE standard supplies PoE: poe can't be false"),
     "poe_needed_invalid": (422, "poe_needed must be one of {allowed}"),
     "wireless_uplink_ap_only": (422, "Only an access point has a wireless uplink, and only to another access point"),
-    "poe_needed_ap_only": (422, "Only an access point records the PoE it needs"),
+    "poe_needed_ap_only": (
+        422,
+        "Only an access point records the PoE it needs on itself: on a switch or a router it goes on the port that takes it",
+    ),
+    "port_poe_needed_ap": (422, "An access point records the PoE it needs on itself, not on a port"),
+    "port_poe_both_ways": (422, "A port supplies PoE or takes it, never both"),
     "port_cellular_wan_only": (422, "A {media} port is a cellular modem: its role is wan"),
     "uplink_kind_invalid": (422, "kind must be one of {allowed}"),
     "uplink_role_invalid": (422, "role must be one of {allowed}"),

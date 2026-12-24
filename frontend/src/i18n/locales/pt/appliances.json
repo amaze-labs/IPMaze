@@ -205,6 +205,7 @@
     "bond_many": "Fazer bond de {{count}} portas",
     "bond_other": "Fazer bond de {{count}} portas",
     "poe": "PoE destas portas",
+    "poeTakes": "Uma destas portas recebe PoE, então não pode fornecê-lo.",
     "apply": "Aplicar"
   },
   "preview": {
@@ -266,6 +267,13 @@
     "optional": "(opcional)",
     "speed": "Velocidade",
     "poeCopperOnly": "PoE · só cobre",
+    "poeWay": {
+      "none": "Nenhum",
+      "supplies": "Fornece PoE",
+      "takes": "Recebe PoE"
+    },
+    "poeStandard": "Padrão PoE",
+    "poeTakesHint": "Alimentado pelo cabo desta porta quando a porta na outra ponta fornece PoE.",
     "saveChanges": "Salvar alterações",
     "uplink": {
       "title": "Linha de Internet",

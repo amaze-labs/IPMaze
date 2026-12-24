@@ -12,6 +12,7 @@ import {
   ApplianceLinkSchema,
   ApplianceOverview,
   ApplianceOverviewSchema,
+  PoeNeed,
   PoeStandard,
   PortMedia,
   PortRole,
@@ -101,6 +102,9 @@ export interface AppliancePortInput {
   poe?: boolean;
   /** Null = not recorded (#583). */
   poe_standard?: PoeStandard | null;
+  /** The PoE the appliance takes through it; null = none. Never on an access
+   *  point's port (#634). */
+  poe_needed?: PoeNeed | null;
   role?: PortRole;
   /** A virtual appliance's port only. */
   mac?: string | null;

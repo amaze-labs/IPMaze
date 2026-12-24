@@ -162,6 +162,7 @@
     "passive": "Passive",
     "passiveName": "passive PoE",
     "unknown": "Yes, standard not recorded",
+    "unrecorded": "Standard not recorded",
     "power": "Power",
     "needed": "PoE it needs",
     "optional": "(optional)",

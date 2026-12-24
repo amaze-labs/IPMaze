@@ -201,6 +201,7 @@
     "bond_one": "{{count}} Port bonden",
     "bond_other": "{{count}} Ports bonden",
     "poe": "PoE dieser Ports",
+    "poeTakes": "Einer dieser Ports nimmt PoE auf, kann es also nicht liefern.",
     "apply": "Anwenden"
   },
   "preview": {
@@ -260,6 +261,13 @@
     "optional": "(optional)",
     "speed": "Geschwindigkeit",
     "poeCopperOnly": "PoE · nur Kupfer",
+    "poeWay": {
+      "none": "Keines",
+      "supplies": "Liefert PoE",
+      "takes": "Nimmt PoE auf"
+    },
+    "poeStandard": "PoE-Standard",
+    "poeTakesHint": "Über das Kabel dieses Ports versorgt, wenn der Port am anderen Ende PoE liefert.",
     "saveChanges": "Änderungen speichern",
     "uplink": {
       "title": "Internetleitung",

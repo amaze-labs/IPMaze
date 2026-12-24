@@ -1,6 +1,6 @@
 """PoE standards (#583): what a port supplies (`poe` + `poe_standard`), what
-an access point or a physical host's interface needs (`poe_needed`), and how
-the two meet over a cable (`poe_out` / `poe_in`, derived, never stored)."""
+an access point, a switch's or a router's port (#634) or a physical host's
+interface needs (`poe_needed`), and how the two meet over a cable (`poe_out` / `poe_in`, derived, never stored)."""
 
 import pytest
 
@@ -154,6 +154,66 @@ def test_only_an_access_point_records_what_it_needs(api, site, sw):
     assert r.status_code == 422
 
 
+@pytest.mark.parametrize("kind", ["switch", "router"])
+def test_a_port_of_a_switch_or_a_router_takes_poe(api, site, kind):
+    """#634: a switch powered over its uplink, on the port that takes it."""
+    device = api.appliance(site, name="dev", kind=kind, ports=None)
+    port = _port(api, device, media="RJ45", poe_needed="bt4")
+    assert (port["poe"], port["poe_needed"]) == (False, "bt4")
+    # Another field leaves it alone; null clears it.
+    assert _put_port(api, device, port, label="Uplink").json()["poe_needed"] == "bt4"
+    assert _put_port(api, device, port, poe_needed="unknown").json()["poe_needed"] == "unknown"
+    assert _put_port(api, device, port, poe_needed=None).json()["poe_needed"] is None
+    assert _put_port(api, device, port, poe_needed="poe+").status_code == 422
+
+
+def test_a_port_supplies_poe_or_takes_it(api, sw):
+    url = f"/api/appliances/{sw['id']}/ports"
+    r = api.c.post(url, json={"number": 9, "poe": True, "poe_needed": "at"})
+    assert r.status_code == 422 and r.json()["detail"][0]["type"] == "port_poe_both_ways"
+
+    takes = _port(api, sw, 1, media="RJ45", poe_needed="at")
+    gives = _port(api, sw, 2, media="RJ45", poe_standard="at")
+    for port, change in ((takes, {"poe": True}), (takes, {"poe_standard": "af"}), (gives, {"poe_needed": "af"})):
+        r = _put_port(api, sw, port, **change)
+        assert r.status_code == 422 and r.json()["code"] == "port_poe_both_ways"
+    # Both fields in one save turn it round.
+    r = _put_port(api, sw, gives, poe=False, poe_needed="af").json()
+    assert (r["poe"], r["poe_standard"], r["poe_needed"]) == (False, None, "af")
+    r = _put_port(api, sw, takes, poe_needed=None, poe_standard="at").json()
+    assert (r["poe"], r["poe_standard"], r["poe_needed"]) == (True, "at", None)
+
+
+def test_a_group_of_ports_never_makes_one_that_takes_poe_supply_it(api, sw):
+    takes = _port(api, sw, 1, media="RJ45", poe_needed="at")
+    other = _port(api, sw, 2, media="RJ45")
+    url = f"/api/appliances/{sw['id']}/ports-poe"
+    ids = [other["id"], takes["id"]]
+    r = api.c.put(url, json={"port_ids": ids, "poe": True})
+    assert r.status_code == 422 and r.json()["code"] == "port_poe_both_ways"
+    assert [p["poe"] for p in _overview(api, sw["id"])["ports"]] == [False, False]
+    # Supplying none leaves what it takes alone.
+    r = api.c.put(url, json={"port_ids": ids, "poe": False})
+    assert [p["poe_needed"] for p in r.json()["ports"]] == ["at", None]
+
+
+def test_only_a_copper_port_takes_poe(api, sw):
+    r = api.c.post(f"/api/appliances/{sw['id']}/ports", json={"number": 9, "media": "SFP+", "poe_needed": "at"})
+    assert r.status_code == 422 and r.json()["detail"][0]["type"] == "port_poe_copper_only"
+    port = _port(api, sw, media="RJ45", poe_needed="at")
+    r = _put_port(api, sw, port, media="SFP+", speed=None)
+    assert r.status_code == 422 and r.json()["code"] == "port_poe_copper_only"
+    assert _put_port(api, sw, port, media="SFP+", poe_needed=None).status_code == 200
+
+
+def test_an_access_point_never_takes_poe_on_a_port_of_its_own(api, site):
+    ap = api.c.post("/api/appliances", json={"kind": "ap", "name": "ap1", "site_id": site}).json()
+    r = _put_port(api, ap, ap["ports"][0], poe_needed="at")
+    assert r.status_code == 422 and r.json()["code"] == "port_poe_needed_ap"
+    r = api.c.post(f"/api/appliances/{ap['id']}/ports", json={"number": 1, "poe_needed": "at"})
+    assert r.status_code == 422 and r.json()["code"] == "port_poe_needed_ap"
+
+
 def test_only_a_physical_hosts_port_needs_poe(api):
     cam, r = _host(api, "cam-1", poe_needed="af")
     assert r.status_code == 201 and r.json()["poe_needed"] == "af"
@@ -222,6 +282,34 @@ def test_an_access_point_is_powered_over_its_uplink_only(api, site, sw):
     up, down = row["ports"]
     assert (up["poe_in"], up["poe_out"], up["peer"]["port_poe_standard"]) == ("powered", None, "at")
     assert (down["poe_in"], down["poe_out"]) == (None, None)
+    assert (up["poe_needed"], down["poe_needed"]) == ("at", None)
+
+
+def test_a_switch_powered_over_its_uplink_powers_what_is_behind_it(api, site, sw):
+    """#634: takes PoE on one port, supplies it on the others."""
+    supply = _port(api, sw, media="RJ45", poe_standard="bt3")
+    flex = api.appliance(site, name="sw-flex", ports=None)
+    down = _port(api, flex, 1, media="RJ45", poe_standard="at")
+    up = _port(api, flex, 2, media="RJ45", poe_needed="bt4")
+    _cable(api, sw, supply, peer_port_id=up["id"])
+    _, cam = _host(api, "cam-1", poe_needed="af")
+    _cable(api, flex, down, peer_interface_id=cam.json()["id"])
+
+    def ends():
+        far = _overview(api, sw["id"])["ports"][0]
+        row = _overview(api, flex["id"])
+        d, u = row["ports"]
+        assert row["poe_needed"] is None
+        assert (d["poe_needed"], d["poe_in"], d["poe_out"]) == (None, None, "powered")
+        assert far["peer"]["poe_needed"] == u["poe_needed"] == "bt4"
+        assert (far["poe_in"], u["poe_out"], far["poe_out"]) == (None, None, u["poe_in"])
+        return u["poe_in"]
+
+    assert ends() == "short"
+    _put_port(api, sw, supply, poe_standard="bt4")
+    assert ends() == "powered"
+    _put_port(api, sw, supply, poe=False)
+    assert ends() == "none"
 
 
 def test_a_port_with_nothing_that_needs_poe_powers_nothing(api, sw):
@@ -237,6 +325,7 @@ def test_a_port_with_nothing_that_needs_poe_powers_nothing(api, sw):
 def _doc(api, site, sw):
     _port(api, sw, 1, media="RJ45", poe_standard="bt3")
     _port(api, sw, 2, media="RJ45", poe=True)
+    _port(api, sw, 3, media="RJ45", poe_needed="bt4")
     api.c.post("/api/appliances", json={"kind": "ap", "name": "ap1", "site_id": site, "poe_needed": "unknown"})
     _host(api, "cam-1", poe_needed="af")
     return api.c.get("/api/export").json()
@@ -254,13 +343,13 @@ def test_export_and_import_keep_it(api, site, sw):
 def test_a_document_from_before_the_standards_imports(api, site, sw):
     doc = _doc(api, site, sw)
     for p in doc["appliance_ports"]:
-        del p["poe_standard"]
+        del p["poe_standard"], p["poe_needed"]
     for row in doc["appliances"] + doc["interfaces"]:
         del row["poe_needed"]
     assert api.c.post("/api/import", json=doc).status_code == 200
     again = api.c.get("/api/export").json()
     assert sorted((p["number"], p["poe"], p["poe_standard"]) for p in again["appliance_ports"]) == [
-        (0, False, None), (1, True, None), (2, True, None),
+        (0, False, None), (1, True, None), (2, True, None), (3, False, None),
     ]
 
 
@@ -275,5 +364,7 @@ def test_an_import_refuses_what_the_api_refuses(api, site, sw):
         return api.c.post("/api/import", json=bad).status_code == 422
 
     assert refused(lambda d: next(p for p in d["appliance_ports"] if p["poe_standard"]).update(poe=False))
+    assert refused(lambda d: next(p for p in d["appliance_ports"] if p["poe_needed"]).update(poe=True))
+    assert refused(lambda d: next(p for p in d["appliance_ports"] if p["number"] == 0).update(poe_needed="at"))
     assert refused(lambda d: next(a for a in d["appliances"] if a["kind"] == "switch").update(poe_needed="af"))
     assert refused(lambda d: d["hosts"][0].update(kind="virtual"))

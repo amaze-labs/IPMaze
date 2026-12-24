@@ -211,7 +211,7 @@ def test_no_cable_no_bond_no_panel_no_poe(api, lab):
     r = api.c.post("/api/bonds", json={
         "name": "lag1", "mode": "lacp", "appliance_id": fw["id"], "member_ids": [p["id"] for p in ports]})
     _refused(r, 409, "port_virtual")
-    for body in ({"speed": "1G"}, {"media": "RJ45"}, {"poe": True}):
+    for body in ({"speed": "1G"}, {"media": "RJ45"}, {"poe": True}, {"poe_needed": "at"}):
         _refused(_edit_port(api, fw, ports[0], **body), 409, "port_virtual")
         _refused(api.c.post(f"/api/appliances/{fw['id']}/ports", json=body), 409, "port_virtual")
     poe = {"port_ids": [ports[0]["id"]], "poe": True}
@@ -238,6 +238,7 @@ def test_what_only_a_virtual_one_has(api, lab):
 def test_becoming_virtual_clears_the_front_panel(api, lab):
     gw = api.appliance(lab["site"]["id"], "gw-a", kind="router", ports=None)
     port = _port(api, gw, number=1, label="lan", speed="1G", media="RJ45", poe=True, poe_standard="at")
+    powered = _port(api, gw, number=3, media="RJ45", poe_needed="at")
     cabled = _port(api, gw, number=2)
     link = api._post(f"/api/appliances/{gw['id']}/ports/{cabled['id']}/link", {"peer_interface_id": lab["br_a"]["id"]})
     assert link
@@ -249,8 +250,9 @@ def test_becoming_virtual_clears_the_front_panel(api, lab):
     assert _edit(api, gw, **place).status_code == 200
     row = _ov(api, gw)
     one = next(p for p in row["ports"] if p["id"] == port["id"])
-    assert (row["virtual"], row["panel_layout"], len(row["ports"])) == (True, None, 2)
+    assert (row["virtual"], row["panel_layout"], len(row["ports"])) == (True, None, 3)
     assert (one["label"], one["speed"], one["media"], one["poe"], one["poe_standard"]) == ("lan", None, None, False, None)
+    assert next(p for p in row["ports"] if p["id"] == powered["id"])["poe_needed"] is None
 
 
 def test_a_bond_keeps_it_physical(api, lab):
@@ -418,6 +420,7 @@ def test_what_the_import_refuses(api, doc):
         ("import_row_invalid", lambda d: _of(d, "sw-core").update(panel_layout={"blocks": []})),
         ("import_row_invalid", lambda d: _of(d, "fw-a").update(panel_layout={"blocks": [{"first": 1, "last": 2}]})),
         ("import_row_invalid", lambda d: _ports_of(d, "fw-a")[0].update(media="RJ45")),
+        ("import_row_invalid", lambda d: _ports_of(d, "fw-a")[0].update(poe_needed="at")),
         ("import_row_invalid", lambda d: _ports_of(d, "sw-core")[0].update(mac=MAC)),
         ("import_row_invalid", lambda d: _ports_of(d, "fw-a")[0].update(mac="not-a-mac")),
         ("import_interface_ref_not_found", lambda d: _ports_of(d, "fw-a")[0].update(bridge_refs=["i_nope"])),

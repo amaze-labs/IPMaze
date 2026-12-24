@@ -47,7 +47,7 @@ from routers._appliance_addresses import load_appliance_addresses
 from routers._appliance_placement import load_parent_ids, load_port_bridges
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
-from routers._poe import PoeState, poe_state
+from routers._poe import PoeState, poe_state, port_poe_needed
 from routers._port_name import unnumbered_indexes
 from routers._public_address_rows import PublicAddressLists, PublicAddressRow
 from routers._public_addresses import uplink_reads
@@ -102,7 +102,8 @@ class PortPeer(BaseModel):
     port_poe: Optional[bool]
     port_poe_standard: Optional[str]
     # The PoE the device at the far end takes over this cable: a host
-    # interface's, or an access point's when the cable is in its uplink.
+    # interface's, an access point's when the cable is in its uplink, or the
+    # one a switch or a router takes through that port (#634).
     poe_needed: Optional[str]
     host_id: Optional[UUID]
     hostname: Optional[str]
@@ -134,9 +135,12 @@ class OverviewPort(BaseModel):
     poe: bool
     # Null with `poe` = the standard is not recorded.
     poe_standard: Optional[str]
+    # The PoE the appliance takes through this port (#634): the port's own on
+    # a switch or a router, the appliance's on an access point's uplink.
+    poe_needed: Optional[str]
     # #583, both derived from the cable: how this port powers the device at
-    # the far end, and — on an access point's uplink — how that end powers
-    # the access point. Null = no PoE device there.
+    # the far end, and — on a port that takes PoE — how that end powers this
+    # appliance. Null = no PoE device there.
     poe_out: Optional[PoeState]
     poe_in: Optional[PoeState]
     role: str
@@ -366,10 +370,6 @@ def read_appliances_overview(
                     )
                 )
 
-    def _takes_poe(a: NetworkAppliance, p: AppliancePort) -> bool:
-        """An access point is powered over its intrinsic uplink only."""
-        return a.kind == "ap" and p.number == AP_UPLINK_PORT_NUMBER
-
     def _peer(port_id: UUID) -> Optional[PortPeer]:
         kind, far = port_link.get(port_id, (None, None))
         empty = dict.fromkeys(PortPeer.model_fields, None)
@@ -392,7 +392,7 @@ def read_appliances_overview(
                     "port_unnumbered_index": rank.get(fp.id),
                     "port_poe": fp.poe,
                     "port_poe_standard": fp.poe_standard,
-                    "poe_needed": fa.poe_needed if _takes_poe(fa, fp) else None,
+                    "poe_needed": port_poe_needed(fa, fp),
                 }
             )
         if kind == "iface" and far in ifaces and ifaces[far].host_id in hosts:
@@ -421,7 +421,8 @@ def read_appliances_overview(
 
     def _port(a: NetworkAppliance, p: AppliancePort) -> OverviewPort:
         peer = _peer(p.id)
-        powered_here = _takes_poe(a, p) and peer is not None and peer.kind == "appliance"
+        needed = port_poe_needed(a, p)
+        powered_here = peer is not None and peer.kind == "appliance"
         return OverviewPort(
             id=p.id,
             appliance_id=p.appliance_id,
@@ -434,7 +435,8 @@ def read_appliances_overview(
             poe=p.poe,
             poe_standard=p.poe_standard,
             poe_out=poe_state(peer.poe_needed, p.poe, p.poe_standard) if peer else None,
-            poe_in=poe_state(a.poe_needed, bool(peer.port_poe), peer.port_poe_standard) if powered_here else None,
+            poe_needed=needed,
+            poe_in=poe_state(needed, bool(peer.port_poe), peer.port_poe_standard) if powered_here else None,
             role=p.role,
             mac=p.mac,
             bridges=bridges.get(p.id, []),
@@ -492,7 +494,10 @@ def read_appliances_overview(
     for x in sorted(appliances.values(), key=lambda x: (x.name, str(x.id))):
         if x.wireless_uplink_id in appliances:
             behind.setdefault(x.wireless_uplink_id, []).append(x)
-    ap_uplink_port = {p.appliance_id: p for p in ports.values() if _takes_poe(appliances[p.appliance_id], p)}
+    ap_uplink_port = {
+        p.appliance_id: p for p in ports.values()
+        if appliances[p.appliance_id].kind == "ap" and p.number == AP_UPLINK_PORT_NUMBER
+    }
 
     def _all_behind(aid: UUID) -> list[NetworkAppliance]:
         """Every access point that goes through `aid`, the nearest first."""
