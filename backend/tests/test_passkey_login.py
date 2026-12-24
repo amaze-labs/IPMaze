@@ -83,7 +83,11 @@ def _all(model) -> list:
 
 
 def _audit(action: str) -> list[AuditEvent]:
-    return [e for e in _all(AuditEvent) if e.action == action]
+    """The events of that action, the oldest first."""
+    with Session(engine) as s:
+        return list(s.exec(
+            select(AuditEvent).where(AuditEvent.action == action).order_by(AuditEvent.created_at)
+        ).all())
 
 
 def _user(username: str) -> User:
