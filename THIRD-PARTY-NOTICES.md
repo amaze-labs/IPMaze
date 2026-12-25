@@ -49,6 +49,7 @@ The direct dependencies of `frontend/package.json`:
 | `zod` | MIT | © 2025 Colin McDonnell |
 | `i18next`, `react-i18next` | MIT | © 2011 – present i18next |
 | `@excalidraw/excalidraw` | MIT | © 2020 Excalidraw |
+| `react-markdown`, `remark-gfm` | MIT | © Espen Hovlandsdal, © Titus Wormer |
 | `leaflet` | BSD-2-Clause | © 2010 – 2023 Volodymyr Agafonkin, © 2010 – 2011 CloudMade |
 | `maplibre-gl` | BSD-3-Clause | © 2023 MapLibre contributors (and Mapbox for the code it forked) |
 | `@maplibre/maplibre-gl-leaflet` | ISC | © 2021 MapLibre contributors |

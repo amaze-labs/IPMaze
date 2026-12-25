@@ -30,6 +30,10 @@ const InfrastructurePage = lazy(() =>
     default: m.InfrastructurePage,
   }))
 );
+// Code-split: the Markdown parser is only for whoever reads the documentation.
+const DocumentationPage = lazy(() =>
+  import("@/pages/DocumentationPage").then((m) => ({ default: m.DocumentationPage }))
+);
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { AppShell } from "@/components/layout/AppShell";
 
@@ -61,6 +65,23 @@ export default function App() {
         <Route path="/wifis/:wifiId" element={<WifiDetailsPage />} />
         <Route path="/labels" element={<LabelsPage />} />
         <Route path="/labels/:labelId" element={<LabelsPage />} />
+        {["/pages", "/pages/:pageId"].map((path) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <Suspense
+                fallback={
+                  <div className="flex items-center justify-center py-24">
+                    <Spinner color="accent" size="lg" />
+                  </div>
+                }
+              >
+                <DocumentationPage />
+              </Suspense>
+            }
+          />
+        ))}
         <Route path="/gaps" element={<GapsPage />} />
         <Route path="/workspaces/:tenantId" element={<WorkspaceSettingsPage />} />
         <Route

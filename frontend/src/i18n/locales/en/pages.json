@@ -1,0 +1,20 @@
+{
+  "list": {
+    "label": "Pages",
+    "outline": "Headings of this page",
+    "empty": "No pages yet.",
+    "updated": "Updated {{ago}}",
+    "loadError": "Couldn't load the pages"
+  },
+  "link": {
+    "deleted": "deleted",
+    "deletedHint": "This record was deleted"
+  },
+  "detail": {
+    "notFound": "Page",
+    "selectTitle": "Pick a page",
+    "selectDescription": "What the records don't say: how the network is meant to work, why a rule is there, what to do when something breaks.",
+    "empty": "This page has no text yet.",
+    "savedBy": "by {{user}}"
+  }
+}

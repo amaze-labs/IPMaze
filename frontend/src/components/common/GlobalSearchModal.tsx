@@ -6,6 +6,7 @@ import {
   CornerDownLeft,
   MapPin,
   Network as NetworkIcon,
+  NotebookText,
   Router,
   Search,
   Server,
@@ -25,6 +26,7 @@ import { listVips } from "@/api/endpoints/vips";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listWifis } from "@/api/endpoints/wifis";
 import { listLabels } from "@/api/endpoints/labels";
+import { listPages, PAGES_KEY } from "@/api/endpoints/pages";
 import { KIND_ICON as APPLIANCE_ICON, KIND_LABEL as APPLIANCE_LABEL } from "@/components/appliances/parts";
 import { eyebrow } from "@/components/common/Section";
 import { Modal } from "@/components/ui/Modal";
@@ -35,6 +37,7 @@ import { applianceSearchFields, hostSearchFields, matchesSearch } from "@/lib/in
 import { addressContains } from "@/lib/publicAddresses";
 import { findPublicAddress, findSiteForIp } from "@/lib/siteSearch";
 import { uplinkKind } from "@/lib/uplinks";
+import { lineWith } from "@/lib/pageText";
 import { siteLabel } from "@/lib/siteEmoji";
 
 /**
@@ -67,7 +70,8 @@ type Kind =
   | "vip"
   | "cluster"
   | "wifi"
-  | "label";
+  | "label"
+  | "page";
 
 interface SearchHit {
   kind: Kind;
@@ -100,6 +104,7 @@ const KIND_META: Record<
   cluster: { label: () => i18n.t("common:entities.clusters"), icon: Boxes },
   wifi: { label: () => i18n.t("layout:search.wifis"), icon: WifiIcon },
   label: { label: () => i18n.t("common:entities.labels"), icon: Tag },
+  page: { label: () => i18n.t("common:entities.documentation"), icon: NotebookText },
 };
 
 const Mono = ({ children }: { children: ReactNode }) => <span className="font-mono">{children}</span>;
@@ -115,6 +120,7 @@ const ROUTE_KIND: Record<string, Kind> = {
   clusters: "cluster",
   wifis: "wifi",
   labels: "label",
+  pages: "page",
 };
 
 /** The usual order, with the current page's category first (#206). */
@@ -133,6 +139,7 @@ const KIND_ORDER: Kind[] = [
   "cluster",
   "wifi",
   "label",
+  "page",
 ];
 
 /** Hard cap on rows per category to keep the palette scannable; the
@@ -199,6 +206,11 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     queryFn: listLabels,
     enabled: isOpen,
   });
+  const pagesQuery = useQuery({
+    queryKey: PAGES_KEY,
+    queryFn: listPages,
+    enabled: isOpen,
+  });
 
   // Reset query state every time the palette opens — old queries
   // shouldn't linger after Esc-then-/.
@@ -229,6 +241,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
       cluster: [],
       wifi: [],
       label: [],
+      page: [],
     };
 
     // An address: the network holding it, and the site that owns it
@@ -435,6 +448,15 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
       }
     }
 
+    // By title, or by a line of the text: that line says why it is here (#639).
+    for (const p of pagesQuery.data ?? []) {
+      if (out.page.length >= PER_GROUP_LIMIT) break;
+      const line = q ? lineWith(p, q) : null;
+      if (matches([p.title]) || line) {
+        out.page.push({ kind: "page", id: p.id, primary: p.title, mono: false, secondary: line ?? undefined, to: `/pages/${p.id}` });
+      }
+    }
+
     // Cap each group to keep the palette tidy.
     for (const k of KIND_ORDER) {
       out[k] = out[k].slice(0, PER_GROUP_LIMIT);
@@ -451,6 +473,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     clustersQuery.data,
     wifisQuery.data,
     labelsQuery.data,
+    pagesQuery.data,
     t,
   ]);
 

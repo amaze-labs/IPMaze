@@ -15,6 +15,7 @@ import infrastructure from "./locales/en/infrastructure.json";
 import labels from "./locales/en/labels.json";
 import layout from "./locales/en/layout.json";
 import networks from "./locales/en/networks.json";
+import pages from "./locales/en/pages.json";
 import publicAddresses from "./locales/en/publicAddresses.json";
 import settings from "./locales/en/settings.json";
 import sites from "./locales/en/sites.json";
@@ -36,6 +37,7 @@ export const en = {
   labels,
   layout,
   networks,
+  pages,
   publicAddresses,
   settings,
   sites,
