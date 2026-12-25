@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-25T17:58:05.667059Z",
+  "exported_at": "2026-12-25T20:11:41.352673Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -115,6 +115,14 @@
       "password": null,
       "band": "5 Ghz, 6 Ghz",
       "security": "WPA2/WPA3-Enterprise"
+    },
+    {
+      "_ref": "w_5",
+      "ssid": "field-wifi",
+      "description": "Travels with the case",
+      "password": "pack-light-travel-far-3",
+      "band": "5 Ghz",
+      "security": "WPA3"
     }
   ],
   "labels": [
@@ -373,6 +381,25 @@
       "kind": "site",
       "site_ref": "s_2",
       "wifi_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_13",
+      "subnet": "10.40.0.0/24",
+      "description": "Field LAN",
+      "gateway": "10.40.0.1",
+      "dhcp_start": "10.40.0.100",
+      "dhcp_end": "10.40.0.199",
+      "dhcp_dns": [
+        "10.40.0.1"
+      ],
+      "vlan": null,
+      "kind": "site",
+      "site_ref": "s_4",
+      "wifi_refs": [
+        "w_5"
+      ],
       "external_source": null,
       "external_id": null
     }
@@ -2629,6 +2656,32 @@
       "description": "Replica of nas-01, on a direct cable",
       "kind": "physical",
       "role": "storage",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_147",
+      "hostname": "field-tablet",
+      "description": null,
+      "kind": "physical",
+      "role": "workstation",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_148",
+      "hostname": "field-laptop",
+      "description": null,
+      "kind": "physical",
+      "role": "workstation",
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -5226,6 +5279,38 @@
       "position": null,
       "wifi_ref": null,
       "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_172",
+      "name": null,
+      "ip": null,
+      "mac": "02:00:5E:40:00:10",
+      "tagged": false,
+      "addressing": "dhcp",
+      "poe_needed": null,
+      "host_ref": "h_147",
+      "network_ref": "n_13",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": "w_5",
+      "wifi_ap_refs": [
+        "ap_18"
+      ]
+    },
+    {
+      "_ref": "if_173",
+      "name": null,
+      "ip": null,
+      "mac": "02:00:5E:40:00:11",
+      "tagged": false,
+      "addressing": "dhcp",
+      "poe_needed": null,
+      "host_ref": "h_148",
+      "network_ref": "n_13",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": "w_5",
+      "wifi_ap_refs": []
     }
   ],
   "vips": [
@@ -5606,6 +5691,7 @@
       "virtual": false,
       "parent_refs": [],
       "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5658,6 +5744,7 @@
       "virtual": false,
       "parent_refs": [],
       "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5701,6 +5788,7 @@
       "virtual": false,
       "parent_refs": [],
       "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [
         "w_0",
         "w_1"
@@ -5726,6 +5814,7 @@
       "virtual": false,
       "parent_refs": [],
       "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [
         "w_0",
         "w_1"
@@ -5769,6 +5858,7 @@
       "virtual": false,
       "parent_refs": [],
       "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5818,6 +5908,7 @@
       "virtual": false,
       "parent_refs": [],
       "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5852,6 +5943,7 @@
       "virtual": false,
       "parent_refs": [],
       "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [
         "w_2",
         "w_3",
@@ -5878,6 +5970,7 @@
       "virtual": false,
       "parent_refs": [],
       "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5941,6 +6034,7 @@
       "virtual": false,
       "parent_refs": [],
       "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5984,6 +6078,7 @@
       "virtual": false,
       "parent_refs": [],
       "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -6054,6 +6149,7 @@
       "virtual": false,
       "parent_refs": [],
       "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [
         "w_2",
         "w_3",
@@ -6080,6 +6176,7 @@
       "virtual": false,
       "parent_refs": [],
       "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -6102,6 +6199,7 @@
       "virtual": false,
       "parent_refs": [],
       "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [
         "w_0",
         "w_1"
@@ -6129,6 +6227,7 @@
       "virtual": false,
       "parent_refs": [],
       "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [
         "w_1"
       ],
@@ -6166,6 +6265,7 @@
         "h_0"
       ],
       "parent_ref": "h_0",
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -6201,6 +6301,7 @@
         "h_133"
       ],
       "parent_ref": "h_133",
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -6236,6 +6337,7 @@
         "h_134"
       ],
       "parent_ref": "h_134",
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -6261,7 +6363,70 @@
         "h_1"
       ],
       "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_18",
+      "kind": "router",
+      "name": "gw-field",
+      "model": "Travel router, Wi-Fi 6, 3 × 1G RJ45",
+      "description": null,
+      "site_ref": "s_4",
+      "management_ip": "10.40.0.1",
+      "management_mac": null,
+      "management_network_ref": "n_13",
+      "addresses": [],
+      "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": true,
+      "wifi_refs": [
+        "w_5"
+      ],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": {
+        "blocks": [
+          {
+            "first": 1,
+            "last": 3,
+            "rows": 1,
+            "order": "columns",
+            "align": null,
+            "gap_after": false,
+            "holes": []
+          }
+        ]
+      }
+    },
+    {
+      "_ref": "ap_19",
+      "kind": "ap",
+      "name": "ap-field",
+      "model": "Wi-Fi 6 portable AP",
+      "description": null,
+      "site_ref": "s_4",
+      "management_ip": "10.40.0.2",
+      "management_mac": null,
+      "management_network_ref": "n_13",
+      "addresses": [],
+      "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": "ap_18",
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
+      "wifi_refs": [
+        "w_5"
+      ],
       "external_source": null,
       "external_id": null,
       "panel_layout": null
@@ -7887,6 +8052,66 @@
         "if_1",
         "if_4"
       ]
+    },
+    {
+      "_ref": "port_107",
+      "appliance_ref": "ap_18",
+      "number": 1,
+      "printed_number": 1,
+      "label": "WAN",
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "wan",
+      "mac": null,
+      "bridge_refs": []
+    },
+    {
+      "_ref": "port_108",
+      "appliance_ref": "ap_18",
+      "number": 2,
+      "printed_number": 2,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
+    },
+    {
+      "_ref": "port_109",
+      "appliance_ref": "ap_18",
+      "number": 3,
+      "printed_number": 3,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
+    },
+    {
+      "_ref": "port_110",
+      "appliance_ref": "ap_19",
+      "number": 0,
+      "printed_number": null,
+      "label": "Uplink",
+      "speed": null,
+      "media": null,
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "uplink",
+      "mac": null,
+      "bridge_refs": []
     }
   ],
   "uplinks": [
