@@ -392,7 +392,7 @@ def read_hosts_overview(
             )
         )
     for lst in bridges_by_iface.values():
-        lst.sort(key=lambda x: (x.hostname, x.interface))
+        lst.sort(key=lambda x: (x.hostname, x.interface, str(x.bridge_interface_id)))
 
     uplink_of = {
         u.interface_id: u

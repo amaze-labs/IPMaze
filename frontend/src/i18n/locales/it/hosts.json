@@ -520,7 +520,6 @@
     "unnamed": "senza nome",
     "partlySaved": "{{host}} è salvato, ma non tutte le sue interfacce. Correggi quella rifiutata e salva di nuovo.",
     "reservedNeedsIp": "Interfaccia {{n}}: una prenotazione DHCP richiede una rete e un indirizzo.",
-    "conflict": "Esiste già un host con questo hostname.",
     "editTitle": "Modifica host",
     "newTitle": "Nuovo host",
     "openPage": "Apri pagina",

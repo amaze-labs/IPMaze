@@ -2280,16 +2280,7 @@ class IpReservationUpdate(SQLModel):
 
 class Host(HostBase, table=True):
     __table_args__ = (
-        Index(
-            "uq_host_personal_hostname", "user_id", "hostname",
-            unique=True, sqlite_where=text("tenant_id IS NULL"),
-            postgresql_where=text("tenant_id IS NULL"),
-        ),
-        Index(
-            "uq_host_tenant_hostname", "tenant_id", "hostname",
-            unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
-            postgresql_where=text("tenant_id IS NOT NULL"),
-        ),
+        # No unique hostname (#656): two machines may well have the same one.
         Index("ix_host_external", "external_source", "external_id"),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)

@@ -478,6 +478,41 @@ def test_a_networks_wifi_becomes_a_set_and_back(tmp_path):
     con.close()
 
 
+def test_two_hosts_may_share_a_hostname_after_the_upgrade(tmp_path):
+    """#656: only the two unique indexes on the hostname go; the hosts, what
+    hangs on them and the other indexes stay. The way back works as long as
+    no hostname is there twice."""
+    db = tmp_path / "hostnames.db"
+    _alembic(db, "upgrade", "0006aa76b710")
+    con = sqlite3.connect(db)
+    user, host = uuid.uuid4().hex, uuid.uuid4().hex
+    _insert(con, "user", id=user, username="hostname-probe")
+    _insert(con, "host", id=host, hostname="web", user_id=user)
+    _insert(con, "interface", host_id=host, name="eth0", addressing="none", user_id=user)
+
+    def indexes():
+        return dict(con.execute("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'host'"
+                                " AND sql IS NOT NULL").fetchall())
+
+    con.commit()
+    before = indexes()
+    unique = {"uq_host_personal_hostname", "uq_host_tenant_hostname"}
+    assert unique <= set(before)
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+    con = sqlite3.connect(db)
+    assert indexes() == {name: sql for name, sql in before.items() if name not in unique}
+    assert con.execute("SELECT count(*) FROM interface WHERE host_id = ?", [host]).fetchone() == (1,)
+    con.close()
+
+    _alembic(db, "downgrade", "0006aa76b710")
+    con = sqlite3.connect(db)
+    assert indexes() == before
+    assert con.execute("SELECT hostname FROM host").fetchall() == [("web",)]
+    con.close()
+
+
 def test_a_shared_email_goes_to_the_oldest_account(tmp_path):
     """#612: nobody loses the address they typed; one account holds the key."""
     db = tmp_path / "ipmaze.db"
