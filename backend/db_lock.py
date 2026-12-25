@@ -43,14 +43,14 @@ def hold_and_refresh(session: Session, row: Any) -> None:
     session.refresh(row)
 
 
-def lock_rows(session: Session, model: Any, **where: Any) -> None:
+def lock_rows(session: Session, model: Any, *conditions: Any, **where: Any) -> None:
     """`lock_row(key_share=True)` on every row with these column values, by
     id: two requests that need several of them take them in one order, so
     neither can hold what the other waits for."""
     if session.get_bind().dialect.name == "sqlite":
         lock_row(session, model, None)
     else:
-        session.exec(select(model.id).filter_by(**where).order_by(model.id).with_for_update(key_share=True)).all()
+        session.exec(select(model.id).filter_by(**where).where(*conditions).order_by(model.id).with_for_update(key_share=True)).all()
 
 
 def read_snapshot(session: Session) -> None:

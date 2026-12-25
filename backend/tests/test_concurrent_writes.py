@@ -760,3 +760,132 @@ def test_an_access_point_is_never_uplinked_to_a_router_with_no_radio(api, monkey
         )
         assert (r.status_code, r.json()["code"]) == (422, "wireless_uplink_ap_only")
         assert held == [gw["id"]]
+
+
+def _joins(api, lan, wifi, ap_id, new):
+    """The request of a client joining `ap_id` by name: a new interface, or
+    one that is there."""
+    body = {"wifi_id": wifi["id"], "wifi_ap_ids": [ap_id]}
+    host = api.host("tablet-01")["id"]
+    if new:
+        return lambda: api.c.post("/api/interfaces", json={
+            "host_id": host, "name": "wlan0", "network_id": lan["id"], "addressing": "dhcp", **body})
+    nic = api.interface(host, "wlan0", network_id=lan["id"], addressing="dhcp")
+    return lambda: api.c.put(f"/api/interfaces/{nic['id']}", json=body)
+
+
+@pytest.mark.parametrize("what", ["wifi", "radio", "site"])
+@pytest.mark.parametrize("first", ["client", "access point"])
+@pytest.mark.parametrize("new", [False, True])
+def test_a_client_never_joins_an_access_point_that_stops_carrying_it(api, lan, on_air, what, first, new):
+    """#630: the access point drops the Wi-Fi, the router its radio, or it
+    moves to another site, while a client joins it by name."""
+    from models import ApplianceWifi, Interface, InterfaceWifiAp, NetworkAppliance
+
+    wifi, nic = on_air
+    office = api.site("Office")["id"]
+    kind = {"kind": "router", "integrated_ap": True} if what == "radio" else {"kind": "ap"}
+    ap = api._post("/api/appliances", {"name": "ap-hall", "site_id": lan["site_id"], "wifi_ids": [wifi["id"]], **kind})
+    join = _joins(api, lan, wifi, ap["id"], new)
+
+    def client_joins(s):
+        s.get(Interface, UUID(nic["id"])).wifi_id = UUID(wifi["id"])
+        s.add(InterfaceWifiAp(interface_id=UUID(nic["id"]), appliance_id=UUID(ap["id"])))
+
+    def stops(s):
+        row = s.get(NetworkAppliance, UUID(ap["id"]))
+        if what == "site":
+            row.site_id = UUID(office)
+            return
+        row.integrated_ap = False
+        s.delete(s.get(ApplianceWifi, (UUID(ap["id"]), UUID(wifi["id"]))))
+
+    if first == "client":
+        body = {"wifi": {"wifi_ids": []}, "radio": {"integrated_ap": False}, "site": {"site_id": office}}[what]
+        r = _while_another_writes(client_joins, lambda: api.c.put(f"/api/appliances/{ap['id']}", json=body))
+        code = "ap_clients_pinned_off_site" if what == "site" else "ap_clients_pinned_wifi"
+        assert (r.status_code, r.json()["code"]) == (409, code)
+    else:
+        r = _while_another_writes(stops, join)
+        code = {"wifi": "wifi_ap_not_broadcasting", "radio": "wifi_ap_not_ap", "site": "wifi_ap_other_site"}[what]
+        assert (r.status_code, r.json()["code"]) == (422, code)
+        assert _rows(InterfaceWifiAp) == []
+
+
+def _spy_on_locks(monkeypatch) -> list:
+    """The locks `hold_interface` / `hold_new_interface` take, in order."""
+    from routers import _ip_validation
+
+    held, lock_row = [], _ip_validation.lock_row
+    monkeypatch.setattr(_ip_validation, "lock_row",
+                        lambda s, model, row_id, **kw: (held.append((model.__name__, str(row_id))), lock_row(s, model, row_id, **kw)))
+    return held
+
+
+@pytest.mark.parametrize("new", [False, True])
+def test_the_access_points_a_client_joins_are_held_before_it(api, lan, on_air, monkeypatch, new):
+    """SQLite waits either way (above): here it is the locks that are checked.
+    The access points come by id and before the interface, or deleting the
+    network they are managed on, which holds them and then its interfaces,
+    could deadlock with a client leaving it (#630)."""
+    wifi, _ = on_air
+    aps = sorted(
+        api._post("/api/appliances", {"name": n, "kind": "ap", "site_id": lan["site_id"], "wifi_ids": [wifi["id"]]})["id"]
+        for n in ("ap-1", "ap-2")
+    )
+    host = api.host("tablet-01")["id"]
+    body = {"wifi_id": wifi["id"], "wifi_ap_ids": aps[::-1]}
+    if new:
+        held = _spy_on_locks(monkeypatch)
+        r = api.c.post("/api/interfaces", json={
+            "host_id": host, "name": "wlan0", "network_id": lan["id"], "addressing": "dhcp", **body})
+        assert r.status_code == 201, r.text
+        assert held[:4] == [("Network", lan["id"]), ("Host", host), *(("NetworkAppliance", a) for a in aps)]
+        return
+    nic = api.interface(host, "wlan0", network_id=lan["id"], addressing="dhcp")["id"]
+    held = _spy_on_locks(monkeypatch)
+    in_order = [("Network", lan["id"]), *(("NetworkAppliance", a) for a in aps), ("Interface", nic)]
+    # The ones it is given, then, in an edit that doesn't name them, its own.
+    for sent in (body, {"name": "wlan1"}):
+        held.clear()
+        r = api.c.put(f"/api/interfaces/{nic}", json=sent)
+        assert r.status_code == 200, r.text
+        assert held[:4] == in_order
+
+
+def test_a_client_that_joined_another_access_point_meanwhile_is_held_from_the_start(api, lan, on_air, monkeypatch):
+    from models import Interface, InterfaceWifiAp
+
+    wifi, nic = on_air
+    ap = api._post("/api/appliances", {"name": "ap-hall", "kind": "ap", "site_id": lan["site_id"], "wifi_ids": [wifi["id"]]})
+
+    def join_it(s):
+        s.get(Interface, UUID(nic["id"])).wifi_id = UUID(wifi["id"])
+        s.add(InterfaceWifiAp(interface_id=UUID(nic["id"]), appliance_id=UUID(ap["id"])))
+
+    calls = _before_the_first_lock(monkeypatch, join_it)
+    r = api.c.put(f"/api/interfaces/{nic['id']}", json={"name": "wlan1"})
+    assert r.status_code == 200, r.text
+    assert r.json()["wifi_ap_ids"] == [ap["id"]]
+    assert calls[:6] == ["Network", "Interface", "let go", "Network", "NetworkAppliance", "Interface"]
+
+
+def test_the_router_an_access_point_goes_through_is_held_among_them(api, monkeypatch):
+    """By id with the access points, not after them: whatever else holds
+    several appliances takes them by id (#630)."""
+    from routers import _wireless_uplink
+
+    held, lock_rows = [], _wireless_uplink.lock_rows
+
+    def spy(session, model, *conditions, **where):
+        held.append(set(session.exec(select(model.id).filter_by(**where).where(*conditions)).all()))
+        lock_rows(session, model, *conditions, **where)
+
+    monkeypatch.setattr(_wireless_uplink, "lock_rows", spy)
+    site = api.site()["id"]
+    gw = api._post("/api/appliances", {"site_id": site, "name": "gw", "kind": "router", "integrated_ap": True})
+    api._post("/api/appliances", {"site_id": site, "name": "gw-2", "kind": "router", "integrated_ap": True})
+    ap = api.appliance(site, name="ap-1", kind="ap", ports=None)
+    r = api.c.put(f"/api/appliances/{ap['id']}", json={"wireless_uplink_id": gw["id"]})
+    assert r.status_code == 200, r.text
+    assert held[0] == {UUID(gw["id"]), UUID(ap["id"])}

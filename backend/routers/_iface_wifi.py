@@ -23,7 +23,8 @@ while an interface is on that Wi-Fi through that network, whichever of the
 two is edited (`set_network_wifis` / `set_wifi_networks`), an AP can't stop
 broadcasting a Wi-Fi a client is pinned to it on, and neither an AP nor a
 network can change site under a pinned client (409, `wifi_users_*` /
-`pinned_off_site`).
+`pinned_off_site`). An interface being saved holds the APs it joins, and an
+AP's edit holds that AP, so of the two the second sees the first (#630).
 """
 
 from collections import defaultdict
@@ -216,7 +217,8 @@ def validate_interface_wifi(
     represents_bond_id: Optional[UUID] = None,
 ) -> None:
     """Refuse a wireless connection the rules above don't allow. Called with
-    the interface's FINAL values (create, or update merged over the row)."""
+    the interface's FINAL values (create, or update merged over the row), and
+    with its APs held (`hold_interface`, `hold_new_interface`)."""
     wifi_ap_ids = list(wifi_ap_ids)
     if wifi_id is None:
         if wifi_ap_ids:

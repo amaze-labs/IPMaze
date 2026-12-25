@@ -423,7 +423,7 @@ def _hold_appliance(
             hold_networks(session, ctx, management_id, (x.network_id for x in payload.addresses or ()))
         hold_nodes(session, ctx, [*(payload.parent_host_ids or ()), payload.parent_host_id])
         if a.kind == "ap" and sent.get("wireless_uplink_id") is not None:
-            hold_access_points(session, a)
+            hold_access_points(session, a, sent["wireless_uplink_id"])
         else:
             lock_row(session, NetworkAppliance, appliance_id, key_share=True)
         session.expire_all()

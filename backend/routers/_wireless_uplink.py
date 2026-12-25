@@ -32,11 +32,16 @@ def _owner(ap: NetworkAppliance) -> dict:
     return {"tenant_id": ap.tenant_id} if ap.tenant_id is not None else {"tenant_id": None, "user_id": ap.user_id}
 
 
-def hold_access_points(session: Session, ap: NetworkAppliance) -> None:
+def hold_access_points(session: Session, ap: NetworkAppliance, uplink_id: UUID) -> None:
     """Two uplinks saved at once could close a loop neither sees: hold every
     access point of the scope before reading. An edit does it INSTEAD of
-    holding its own row first, or each of the two waits for the other's."""
-    lock_rows(session, NetworkAppliance, kind="ap", **_owner(ap))
+    holding its own row first, or each of the two waits for the other's.
+    `uplink_id`, which may be a router with a radio (#630), is held among
+    them: after them it would break the order, by id, that whatever else
+    holds several appliances takes them in."""
+    lock_rows(
+        session, NetworkAppliance, or_(NetworkAppliance.kind == "ap", NetworkAppliance.id == uplink_id), **_owner(ap)
+    )
 
 
 def check_wireless_uplink(
@@ -44,7 +49,7 @@ def check_wireless_uplink(
 ) -> None:
     """Refuse a wireless uplink that can't be. `ap_id` is the access point it
     is for; None = one being created, with no cable and nothing behind it.
-    What it goes through is held, after the access points, and read again: a
+    What it goes through is held, among the access points, and read again: a
     router's radio may be on its way off."""
     if uplink_id is None:
         return
@@ -52,7 +57,7 @@ def check_wireless_uplink(
         raise api_error("wireless_uplink_to_self")
     up = scoped_get(session, NetworkAppliance, uplink_id, ctx, "wireless_uplink_not_found")
     if ap_id is not None:
-        hold_access_points(session, up)
+        hold_access_points(session, up, uplink_id)
     hold_and_refresh(session, up)
     if kind != "ap" or not broadcasts(up):
         raise api_error("wireless_uplink_ap_only")

@@ -421,7 +421,15 @@ def validate_ip_in_network(
         raise api_error("ip_is_broadcast_address", ip=ip, subnet=network.subnet)
 
 
-def hold_interface(session, ctx, interface, sent: dict, *, with_host: bool = False, first=None):
+def _hold_joined_aps(session, ap_ids) -> None:
+    """The access points a client is about to join, or stays on (#630): one
+    may be dropping the Wi-Fi, its radio or the site meanwhile. The caller
+    reads them again after this."""
+    for aid in sorted(ap_ids):
+        lock_row(session, NetworkAppliance, aid, key_share=True)
+
+
+def hold_interface(session, ctx, interface, sent: dict, *, with_host: bool = False, with_aps: bool = False, first=None):
     """An interface about to be edited with the fields `sent`, held and read
     again (#588): its rules are judged on the whole row, so of two edits at
     once the second is checked against what the first stored.
@@ -430,19 +438,33 @@ def hold_interface(session, ctx, interface, sent: dict, *, with_host: bool = Fal
     takes the two in. An edit that names a host holds that one and the
     interface's own, and `with_host` the interface's own (#597): an Internet
     line depends on the interface staying there and on it joining no bond.
+    `with_aps` holds the access points it joins, the ones sent or else its
+    own (#630), before the interface: deleting a network holds the appliances
+    managed on it, then its interfaces.
 
     `first(interface)` holds what comes before the network in the one order
     (the site of the public addresses it is given, #610).
 
-    Moved by another edit meanwhile, it would need a network or a host held
-    after it, and two edits would wait for each other. Nothing is written
-    yet: let go of everything and start again from where it is now."""
+    Moved by another edit meanwhile, it would need a network, a host or an
+    access point held after it, and two edits would wait for each other.
+    Nothing is written yet: let go of everything and start again from where
+    it is now."""
+    from routers._iface_wifi import interface_ap_ids
     from routers._scope import scoped_get
 
     interface_id = interface.id
+
+    def joined() -> set[UUID]:
+        if not with_aps:
+            return set()
+        if sent.get("wifi_ap_ids") is not None:
+            return set(sent["wifi_ap_ids"])
+        return set(interface_ap_ids(session, [interface_id])[interface_id])
+
     while True:
         host_id = interface.host_id
         network_id = sent.get("network_id", interface.network_id)
+        aps = joined()
         if first is not None:
             first(interface)
         if network_id is not None:
@@ -452,25 +474,28 @@ def hold_interface(session, ctx, interface, sent: dict, *, with_host: bool = Fal
         hosts = {host_id, sent.get("host_id", host_id)} if with_host or "host_id" in sent else set()
         for hid in sorted(hosts):
             lock_row(session, Host, hid, key_share=True)
+        _hold_joined_aps(session, aps)
         lock_row(session, Interface, interface_id, key_share=True)
-        session.expire(interface)
+        session.expire_all()
         interface = scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
         same_network = sent.get("network_id", interface.network_id) == network_id
-        if same_network and (not hosts or interface.host_id in hosts):
+        if same_network and (not hosts or interface.host_id in hosts) and joined() <= aps:
             return interface
         session.rollback()
         interface = scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
 
 
-def hold_new_interface(session, ctx, host_id, network_id) -> Host:
+def hold_new_interface(session, ctx, host_id, network_id, ap_ids=()) -> Host:
     """The host an interface (or a bond, which has one) is about to be added
-    to, held and read again, its network first: `hold_interface`'s order. What
-    gives a bond's member an Internet line (#597) holds the host too."""
+    to, held and read again, its network first, then the access points it
+    joins: `hold_interface`'s order. What gives a bond's member an Internet
+    line (#597) holds the host too."""
     from routers._scope import scoped_get
 
     if network_id is not None:
         lock_row(session, Network, network_id)
     lock_row(session, Host, host_id, key_share=True)
+    _hold_joined_aps(session, ap_ids)
     session.expire_all()
     return scoped_get(session, Host, host_id, ctx, "host_not_found")
 
