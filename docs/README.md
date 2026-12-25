@@ -28,6 +28,7 @@ The integrations each have their own guide:
 - [Share a workspace with other people](authentication.md#shared-workspaces)
 - [Get an API token for a script](authentication.md#api-tokens)
 - [Encrypt the Wi-Fi passwords so the server can't read them](authentication.md#encrypted-wi-fi-passwords)
+- [Record several VLANs on one cable](api.md#vlans-and-bridges-on-one-cable)
 - [Generate an Ansible inventory or an `ssh_config` from a label](api.md#ansible-inventory-and-ssh_config)
 - [Try IPMaze with demo data](#also-in-this-folder)
 

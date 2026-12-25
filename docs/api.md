@@ -348,6 +348,24 @@ curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: appl
 - Any appliance can have them, a switch that routes included. An unmanaged one
   has no address at all.
 
+## VLANs and bridges on one cable
+
+A cable belongs to one interface, the physical one. What shares it sits on that
+interface: a VLAN interface (`eth0.20` on `eth0`) or a bridge (`vmbr0` on
+`eth0`), with an address of its own or without. In the app that is *Connect* →
+*Virtual — on another interface*; in the API, `bridged_to_interface_id`:
+
+```bash
+curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"bridged_to_interface_id\":\"$ETH0_ID\"}" \
+  "$IPMAZE_URL/api/interfaces/$ETH0_20_ID"
+```
+
+- It is one link for both cases. `tagged` says the traffic carries a VLAN tag;
+  which VLAN, the interface's network says.
+- Both interfaces are on the same host, and they can't sit on each other in a
+  loop. `null` removes the link and leaves both interfaces.
+
 ## A router that runs as a VM
 
 A firewall or a switch that is a VM is an appliance with `virtual` set, not a

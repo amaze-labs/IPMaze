@@ -362,3 +362,9 @@ def test_a_router_with_an_integrated_access_point(doc):
     assert any(set(i["wifi_ap_refs"]) & set(routers) for i in clients), "no client joining the router by name"
     assert any(not i["wifi_ap_refs"] for i in clients), "no client roaming on its Wi-Fi"
     assert any(a.get("wireless_uplink_ref") in routers for a in doc["appliances"]), "no access point uplinked to it"
+
+
+def test_a_bridge_and_a_vlan_on_another_interface(doc):
+    """One link says both (#649); the VLAN is the tagged one."""
+    on_another = {bool(i["tagged"]) for i in doc["interfaces"] if i["bridged_to_ref"]}
+    assert on_another == {True, False}
