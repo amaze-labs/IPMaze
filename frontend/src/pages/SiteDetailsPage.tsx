@@ -32,6 +32,7 @@ import { useNow } from "@/lib/useNow";
 import { holderName } from "@/lib/publicAddressHint";
 import { invalidatePublicAddresses } from "@/lib/publicAddresses";
 import { Timestamps } from "@/components/common/Timestamps";
+import { MentionsSection } from "@/components/pages/MentionsSection";
 import { usePageTitle } from "@/lib/pageTitle";
 import { locale } from "@/i18n";
 
@@ -240,6 +241,8 @@ export function SiteDetailsPage() {
       <SiteBandwidthSection site={site} />
 
       <SiteLocationSection site={site} />
+
+      <MentionsSection link={{ kind: "site", id: site.id }} />
 
       <Timestamps id={site.id} created={site.created_at} updated={site.updated_at} className="px-1" />
 

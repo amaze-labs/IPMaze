@@ -9,6 +9,7 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Timestamps } from "@/components/common/Timestamps";
 import { Button } from "@/components/ui/Button";
 import { useHasPageDraft } from "@/lib/pageDrafts";
+import { MentionsSection } from "./MentionsSection";
 import PageMarkdown from "./PageMarkdown";
 import type { PageRecords } from "./useRecords";
 
@@ -79,6 +80,7 @@ export function PageDetailPane({
           {page.body.trim() ? <PageMarkdown body={page.body} records={records} /> : <p className="text-sm text-default-400">{t("detail.empty")}</p>}
         </div>
       </div>
+      <MentionsSection plain link={{ kind: "page", id: page.id }} className="mx-4 mb-6 max-w-[860px] border-t border-foreground/[0.06] pt-5 sm:mx-8" />
       <Timestamps id={page.id} created={page.created_at} updated={page.updated_at} className="px-4 pb-8 sm:px-8">
         {page.updated_by && <span>{t("detail.savedBy", { user: page.updated_by })}</span>}
       </Timestamps>

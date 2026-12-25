@@ -46,6 +46,7 @@ import { PoeChip } from "@/components/common/Poe";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { detailTitle, section, Section } from "@/components/common/Section";
 import { Timestamps } from "@/components/common/Timestamps";
+import { MentionsSection } from "@/components/pages/MentionsSection";
 import { ApplianceAddressesSection } from "@/components/appliances/ApplianceAddressesSection";
 import { PublicAddressesSection } from "@/components/common/PublicAddressesSection";
 import { Button } from "@/components/ui/Button";
@@ -731,6 +732,8 @@ export function ApplianceDetailsPage() {
           </Section>
         </div>
       )}
+
+      <MentionsSection link={{ kind: "appliance", id: a.id }} />
 
       <Timestamps id={a.id} created={a.created_at} updated={a.updated_at} className="py-2" />
 

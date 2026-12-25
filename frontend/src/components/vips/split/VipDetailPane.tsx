@@ -12,6 +12,7 @@ import { NotFound } from "@/components/common/NotFound";
 import { FactTile } from "@/components/common/FactTile";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Timestamps } from "@/components/common/Timestamps";
+import { MentionsSection } from "@/components/pages/MentionsSection";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
 import { intToIp, ipToInt } from "@/lib/subnet";
@@ -257,6 +258,8 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
           <AddressStrip vip={vip} network={p.network} holders={holders.map((h) => h.ip)} vips={p.vips} />
         </section>
       )}
+
+      <MentionsSection plain link={{ kind: "vip", id: vip.id }} className="border-b border-foreground/[0.06] px-4 py-5 sm:px-6" />
 
       <Timestamps id={vip.id} created={vip.created_at} updated={vip.updated_at} className="px-4 py-4 sm:px-6" />
     </div>

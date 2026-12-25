@@ -47,5 +47,12 @@
     "seeSaved": "See the saved page",
     "overwrite": "Save mine over it",
     "deleted": "This page was deleted while you were writing. Saving creates it again."
+  },
+  "mentions": {
+    "linkedFrom": "Linked from",
+    "pages_one": "{{count}} page",
+    "pages_other": "{{count}} pages",
+    "more_one": "and {{count}} more line",
+    "more_other": "and {{count}} more lines"
   }
 }
