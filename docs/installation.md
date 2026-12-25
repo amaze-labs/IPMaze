@@ -49,7 +49,8 @@ docker compose up -d
 
 `SECRET_KEY` is the only required variable: it signs the session cookies, and
 the app refuses to start without it. Keep it stable — changing it logs
-everybody out. Any other variable from [Configuration](configuration.md) goes
+everybody out, unless `SESSION_SIGNING_PRIVATE_KEY` is set and signs the
+sessions instead. Any other variable from [Configuration](configuration.md) goes
 in the same `.env`; a change takes `docker compose up -d`, no rebuild.
 
 The port is published on `127.0.0.1` only, so the app is reachable from the

@@ -51,7 +51,7 @@ attestation, passkey autofill in the username field, HSM / KMS, post-quantum ses
   password-only session doesn't meet it, even if the account has a passkey. Personal API tokens: as today, only with TOTP on.
 - Adding a passkey re-issues the caller's session as a passkey session, and drops a TOTP enrolment started but not confirmed. Removing one ends every other session.
 - Adding and removing send an email when SMTP is configured, and always write an audit row.
-- A password reset keeps the passkeys (it must not get around a second factor); its email says how many there are.
+- A password reset keeps the passkeys (it must not get around a second factor); its email says how many of them can sign in.
 
 ## Standards checked (2026-12-24, primary text)
 

@@ -115,8 +115,8 @@ WHERE user_id = (SELECT id FROM "user" WHERE username = 'alice');
   two-factor on again shows new codes.
 - **It lists some**: leave `mfa_recovery_codes` as it is. A code the user still
   has is what lets them [add a new passkey](#losing-a-passkey), and set to NULL
-  by mistake the codes are lost for good. If the user has no code left, go on
-  with the next section.
+  by mistake the codes are lost for good. If the user has no code left, or
+  doesn't recognise one of the passkeys, go on with the next section too.
 
 #### Removing an account's passkeys in the database
 
@@ -126,14 +126,23 @@ there is no recovery code left.
 
 1. If somebody else added a passkey, the user first changes the password, in
    *Settings* or [by email](#password-recovery): whoever knows the old one could
-   add a passkey again.
+   add a passkey again. If a two-factor they didn't turn on keeps them out,
+   [turn it off](#turning-two-factor-off-in-the-database) before that.
 2. If two-factor is on and the user has the authenticator app, stop here: with
    the password and a code from the app they can remove the passkey in
    *Settings*, and then regenerate the recovery codes. If they don't have the
    app, [turn two-factor off](#turning-two-factor-off-in-the-database).
-3. [Copy the database](installation.md#backup-and-restore) first. Then run these
-   lines with `sqlite3` or `psql`, with the username in place of `alice` in all
-   three:
+3. [Copy the database](installation.md#backup-and-restore) first. Then check
+   that `mfa_enabled` is still false (`0` in SQLite) in the user's row, because
+   somebody can have turned two-factor on meanwhile. If it is true, go back to
+   step 2:
+
+   ```sql
+   SELECT mfa_enabled FROM "user" WHERE username = 'alice';
+   ```
+
+   Then run these lines with `sqlite3` or `psql`, with the username in place of
+   `alice` in all three:
 
    ```sql
    DELETE FROM user_passkey WHERE user_id = (SELECT id FROM "user" WHERE username = 'alice');
