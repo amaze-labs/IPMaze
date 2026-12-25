@@ -1,0 +1,60 @@
+{
+  "list": {
+    "label": "Páginas",
+    "outline": "Títulos de esta página",
+    "empty": "Todavía no hay páginas.",
+    "updated": "Actualizada {{ago}}",
+    "loadError": "No se han podido cargar las páginas",
+    "add": "Página"
+  },
+  "link": {
+    "deleted": "eliminado",
+    "deletedHint": "Esta ficha se ha eliminado"
+  },
+  "detail": {
+    "notFound": "Página",
+    "selectTitle": "Elige una página",
+    "selectDescription": "Lo que las fichas no dicen: cómo debe funcionar la red, por qué existe una regla, qué hacer cuando algo falla.",
+    "empty": "Esta página todavía no tiene texto.",
+    "savedBy": "por {{user}}",
+    "deleteTitle": "¿Eliminar {{title}}?",
+    "deleteDescription": "El texto se elimina con ella. Los enlaces desde otras páginas se quedan, marcados como eliminados."
+  },
+  "draft": {
+    "chip": "Sin guardar",
+    "notice": "Tienes cambios sin guardar en esta página.",
+    "resume": "Seguir escribiendo",
+    "discard": "Descartar",
+    "discardTitle": "¿Descartar lo que has escrito?",
+    "discardDescription": "Los cambios sin guardar se perderán."
+  },
+  "editor": {
+    "newPage": "Nueva página",
+    "title": "Título",
+    "titlePlaceholder": "Reglas del firewall, Cómo restaurar una VM…",
+    "body": "Texto",
+    "bodyPlaceholder": "Escribe en Markdown. Escribe @ para enlazar un host, una red o cualquier otra ficha.",
+    "heading": "Título de sección",
+    "bold": "Negrita",
+    "list": "Lista",
+    "table": "Tabla",
+    "linkRecord": "Enlazar una ficha",
+    "hint": "Markdown · escribe <key>@</key> para enlazar una ficha",
+    "noPasswords": "No es lugar para contraseñas: quien pueda abrir este espacio de trabajo puede leerla, y no está cifrada.",
+    "length": "{{n}} / {{max}} caracteres",
+    "changed": "Otra persona ha guardado esta página mientras escribías. Tu texto sigue aquí.",
+    "changedBy": "{{user}} ha guardado esta página mientras escribías. Tu texto sigue aquí.",
+    "seeSaved": "Ver la página guardada",
+    "overwrite": "Sobrescribir con la mía",
+    "deleted": "Esta página se ha eliminado mientras escribías. Al guardarla se crea de nuevo."
+  },
+  "mentions": {
+    "linkedFrom": "Enlazada desde",
+    "pages_one": "{{count}} página",
+    "pages_many": "{{count}} páginas",
+    "pages_other": "{{count}} páginas",
+    "more_one": "y {{count}} línea más",
+    "more_many": "y {{count}} líneas más",
+    "more_other": "y {{count}} líneas más"
+  }
+}

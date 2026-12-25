@@ -1,0 +1,60 @@
+{
+  "list": {
+    "label": "Pages",
+    "outline": "Titres de cette page",
+    "empty": "Pas encore de page.",
+    "updated": "Mise à jour {{ago}}",
+    "loadError": "Impossible de charger les pages",
+    "add": "Page"
+  },
+  "link": {
+    "deleted": "supprimé",
+    "deletedHint": "Cette fiche a été supprimée"
+  },
+  "detail": {
+    "notFound": "Page",
+    "selectTitle": "Choisis une page",
+    "selectDescription": "Ce que les fiches ne disent pas : comment le réseau doit fonctionner, pourquoi une règle existe, que faire quand quelque chose tombe en panne.",
+    "empty": "Cette page n'a pas encore de texte.",
+    "savedBy": "par {{user}}",
+    "deleteTitle": "Supprimer {{title}} ?",
+    "deleteDescription": "Le texte est supprimé avec elle. Les liens vers elle dans les autres pages restent, marqués comme supprimés."
+  },
+  "draft": {
+    "chip": "Non enregistrée",
+    "notice": "Tu as des modifications non enregistrées sur cette page.",
+    "resume": "Continuer à écrire",
+    "discard": "Abandonner",
+    "discardTitle": "Abandonner ce que tu as écrit ?",
+    "discardDescription": "Les modifications non enregistrées seront perdues."
+  },
+  "editor": {
+    "newPage": "Nouvelle page",
+    "title": "Titre",
+    "titlePlaceholder": "Règles du pare-feu, Restaurer une VM…",
+    "body": "Texte",
+    "bodyPlaceholder": "Écris en Markdown. Tape @ pour lier un hôte, un réseau ou toute autre fiche.",
+    "heading": "Titre de section",
+    "bold": "Gras",
+    "list": "Liste",
+    "table": "Tableau",
+    "linkRecord": "Lier une fiche",
+    "hint": "Markdown · tape <key>@</key> pour lier une fiche",
+    "noPasswords": "Pas d'endroit pour des mots de passe : toute personne qui peut ouvrir cet espace de travail peut la lire, et elle n'est pas chiffrée.",
+    "length": "{{n}} / {{max}} caractères",
+    "changed": "Quelqu'un d'autre a enregistré cette page pendant que tu écrivais. Ton texte est toujours là.",
+    "changedBy": "{{user}} a enregistré cette page pendant que tu écrivais. Ton texte est toujours là.",
+    "seeSaved": "Voir la page enregistrée",
+    "overwrite": "Remplacer par la mienne",
+    "deleted": "Cette page a été supprimée pendant que tu écrivais. L'enregistrer la crée à nouveau."
+  },
+  "mentions": {
+    "linkedFrom": "Liée depuis",
+    "pages_one": "{{count}} page",
+    "pages_many": "{{count}} pages",
+    "pages_other": "{{count}} pages",
+    "more_one": "et {{count}} autre ligne",
+    "more_many": "et {{count}} autres lignes",
+    "more_other": "et {{count}} autres lignes"
+  }
+}

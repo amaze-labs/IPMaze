@@ -1,0 +1,60 @@
+{
+  "list": {
+    "label": "Páginas",
+    "outline": "Títulos desta página",
+    "empty": "Nenhuma página ainda.",
+    "updated": "Atualizada {{ago}}",
+    "loadError": "Não foi possível carregar as páginas",
+    "add": "Página"
+  },
+  "link": {
+    "deleted": "excluído",
+    "deletedHint": "Este registro foi excluído"
+  },
+  "detail": {
+    "notFound": "Página",
+    "selectTitle": "Escolha uma página",
+    "selectDescription": "O que os registros não dizem: como a rede deve funcionar, por que uma regra existe, o que fazer quando algo quebra.",
+    "empty": "Esta página ainda não tem texto.",
+    "savedBy": "por {{user}}",
+    "deleteTitle": "Excluir {{title}}?",
+    "deleteDescription": "O texto é excluído com ela. Os links para ela em outras páginas ficam, marcados como excluídos."
+  },
+  "draft": {
+    "chip": "Não salva",
+    "notice": "Você tem alterações não salvas nesta página.",
+    "resume": "Continuar escrevendo",
+    "discard": "Descartar",
+    "discardTitle": "Descartar o que você escreveu?",
+    "discardDescription": "As alterações não salvas serão perdidas."
+  },
+  "editor": {
+    "newPage": "Nova página",
+    "title": "Título",
+    "titlePlaceholder": "Regras do firewall, Como restaurar uma VM…",
+    "body": "Texto",
+    "bodyPlaceholder": "Escreva em Markdown. Digite @ para vincular um host, uma rede ou qualquer outro registro.",
+    "heading": "Título de seção",
+    "bold": "Negrito",
+    "list": "Lista",
+    "table": "Tabela",
+    "linkRecord": "Vincular um registro",
+    "hint": "Markdown · digite <key>@</key> para vincular um registro",
+    "noPasswords": "Não é lugar para senhas: quem pode abrir este espaço de trabalho pode lê-la, e ela não é criptografada.",
+    "length": "{{n}} / {{max}} caracteres",
+    "changed": "Outra pessoa salvou esta página enquanto você escrevia. Seu texto continua aqui.",
+    "changedBy": "{{user}} salvou esta página enquanto você escrevia. Seu texto continua aqui.",
+    "seeSaved": "Ver a página salva",
+    "overwrite": "Sobrescrever com a minha",
+    "deleted": "Esta página foi excluída enquanto você escrevia. Ao salvar, ela é criada de novo."
+  },
+  "mentions": {
+    "linkedFrom": "Vinculada em",
+    "pages_one": "{{count}} página",
+    "pages_many": "{{count}} páginas",
+    "pages_other": "{{count}} páginas",
+    "more_one": "e mais {{count}} linha",
+    "more_many": "e mais {{count}} linhas",
+    "more_other": "e mais {{count}} linhas"
+  }
+}

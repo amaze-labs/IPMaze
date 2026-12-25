@@ -1,0 +1,60 @@
+{
+  "list": {
+    "label": "Pagine",
+    "outline": "Titoli di questa pagina",
+    "empty": "Ancora nessuna pagina.",
+    "updated": "Aggiornata {{ago}}",
+    "loadError": "Impossibile caricare le pagine",
+    "add": "Pagina"
+  },
+  "link": {
+    "deleted": "eliminato",
+    "deletedHint": "Questa scheda è stata eliminata"
+  },
+  "detail": {
+    "notFound": "Pagina",
+    "selectTitle": "Scegli una pagina",
+    "selectDescription": "Quello che le schede non dicono: come deve funzionare la rete, perché esiste una regola, cosa fare quando qualcosa si rompe.",
+    "empty": "Questa pagina non ha ancora testo.",
+    "savedBy": "da {{user}}",
+    "deleteTitle": "Eliminare {{title}}?",
+    "deleteDescription": "Il testo viene eliminato con la pagina. I collegamenti nelle altre pagine restano, segnati come eliminati."
+  },
+  "draft": {
+    "chip": "Non salvata",
+    "notice": "Hai modifiche a questa pagina non ancora salvate.",
+    "resume": "Continua a scrivere",
+    "discard": "Scarta",
+    "discardTitle": "Scartare quello che hai scritto?",
+    "discardDescription": "Le modifiche non salvate andranno perse."
+  },
+  "editor": {
+    "newPage": "Nuova pagina",
+    "title": "Titolo",
+    "titlePlaceholder": "Regole del firewall, Come ripristinare una VM…",
+    "body": "Testo",
+    "bodyPlaceholder": "Scrivi in Markdown. Digita @ per collegare un host, una rete o qualsiasi altra scheda.",
+    "heading": "Titolo di sezione",
+    "bold": "Grassetto",
+    "list": "Elenco",
+    "table": "Tabella",
+    "linkRecord": "Collega una scheda",
+    "hint": "Markdown · digita <key>@</key> per collegare una scheda",
+    "noPasswords": "Non è il posto per le password: chi può aprire questo workspace può leggerla, e non è cifrata.",
+    "length": "{{n}} / {{max}} caratteri",
+    "changed": "Qualcun altro ha salvato questa pagina mentre scrivevi. Il tuo testo è ancora qui.",
+    "changedBy": "{{user}} ha salvato questa pagina mentre scrivevi. Il tuo testo è ancora qui.",
+    "seeSaved": "Vedi la pagina salvata",
+    "overwrite": "Sovrascrivi con la mia",
+    "deleted": "Questa pagina è stata eliminata mentre scrivevi. Salvando la crei di nuovo."
+  },
+  "mentions": {
+    "linkedFrom": "Collegata da",
+    "pages_one": "{{count}} pagina",
+    "pages_many": "{{count}} pagine",
+    "pages_other": "{{count}} pagine",
+    "more_one": "e un'altra riga",
+    "more_many": "e altre {{count}} righe",
+    "more_other": "e altre {{count}} righe"
+  }
+}
