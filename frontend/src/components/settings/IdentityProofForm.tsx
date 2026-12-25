@@ -44,6 +44,8 @@ interface IdentityProofFormProps {
  * the account signs in asks through this one form. The passkey comes first when
  * the account has one usable here; the password, with a code when the account
  * has a strong factor, is one click away, because this device may not have it.
+ * Password and code are two steps, as at sign-in: a password manager fills in
+ * one field at a time.
  */
 export function IdentityProofForm({
   description,
@@ -70,6 +72,8 @@ export function IdentityProofForm({
   } = useSignInMethods();
   const [withPasskey, setWithPasskey] = useState(canUsePasskey);
   const [password, setPassword] = useState("");
+  // The API took the password, and wants a code with it.
+  const [passwordAccepted, setPasswordAccepted] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState(initialError);
   const [unused, setUnused] = useState(false);
@@ -79,10 +83,11 @@ export function IdentityProofForm({
   const prompt = useRef<AbortController>(null);
   useEffect(() => () => prompt.current?.abort(), []);
 
-  const needsCode = factorOnly || hasStrongFactor;
+  const asksCode = factorOnly || passwordAccepted;
   const allowsRecoveryCode = !factorOnly;
-  const canSubmit =
-    withPasskey || ((factorOnly || password.length > 0) && (!needsCode || code.trim().length > 0));
+  const canSubmit = withPasskey || (asksCode ? code.trim().length > 0 : password.length > 0);
+  // What the button does is what was asked for, not the next step.
+  const isLastStep = withPasskey || asksCode || !hasStrongFactor;
   // With no authenticator app and no password to ask for, the passkey is alone.
   const hasOtherWay = canUsePasskey && (!factorOnly || hasTotp);
   // Only a passkey would do, and none can be used here: there is nothing to
@@ -110,14 +115,20 @@ export function IdentityProofForm({
       } else {
         await onProof({
           ...(!factorOnly && { password }),
-          ...(needsCode && { code: code.trim() }),
+          ...(asksCode && { code: code.trim() }),
         });
       }
     } catch (err) {
-      if (err instanceof PasskeyCancelled) setUnused(true);
-      else setError(proofErrorText(err));
-      // The account got a strong factor elsewhere: read it, and ask for the code.
-      if (err instanceof ApiError && err.code === "factor_proof_required") void refreshAll();
+      if (err instanceof PasskeyCancelled) {
+        setUnused(true);
+      } else if (err instanceof ApiError && err.code === "factor_proof_required") {
+        // The password is right: on to the code.
+        setPasswordAccepted(true);
+        // The account got its strong factor elsewhere: read which one.
+        if (!hasStrongFactor) void refreshAll();
+      } else {
+        setError(proofErrorText(err));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -154,7 +165,7 @@ export function IdentityProofForm({
           }}
         >
           <p className="text-xs text-default-500 leading-relaxed">{description}</p>
-          {!withPasskey && !factorOnly && (
+          {!withPasskey && !asksCode && (
             <div>
               <label htmlFor={`${id}-password`} className={fieldLabel}>
                 {t("mfa.challenge.password")}
@@ -170,7 +181,7 @@ export function IdentityProofForm({
               />
             </div>
           )}
-          {!withPasskey && needsCode && (
+          {!withPasskey && asksCode && (
             <div>
               <label htmlFor={`${id}-code`} className={fieldLabel}>
                 {codeLabel}
@@ -185,7 +196,7 @@ export function IdentityProofForm({
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck="false"
-                autoFocus={factorOnly}
+                autoFocus
                 placeholder={
                   !allowsRecoveryCode
                     ? "123456"
@@ -205,6 +216,7 @@ export function IdentityProofForm({
                   disabled={submitting}
                   onClick={() => {
                     setWithPasskey((v) => !v);
+                    setPasswordAccepted(false);
                     setError(null);
                     setUnused(false);
                   }}
@@ -233,12 +245,16 @@ export function IdentityProofForm({
         <Button
           type="submit"
           form={id}
-          variant={submitVariant}
+          variant={isLastStep ? submitVariant : "primary"}
           startContent={withPasskey ? <KeyRound size={16} /> : undefined}
           isLoading={submitting}
           isDisabled={!canSubmit}
         >
-          {withPasskey ? t("proof.passkeyButton") : submitLabel}
+          {withPasskey
+            ? t("proof.passkeyButton")
+            : isLastStep
+              ? submitLabel
+              : t("mfa.setup.continue")}
         </Button>
       </ModalFooter>
     </>
