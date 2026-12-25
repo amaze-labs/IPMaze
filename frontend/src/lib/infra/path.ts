@@ -366,6 +366,9 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
   const names = via?.names.join(" → ") ?? "";
   const chain = via && carried.length ? (bond ? say("chainBond", { chain: names, members: cables.map((c) => c.ifName).join(" + ") }) : names) : null;
   const airNote = (aps: string) => say(air!.joined ? "airJoins" : "airAny", { ssid: air!.ssid, aps, count: air!.aps.length });
+  // cabled to other hosts alone (#667): nothing records that one of them
+  // passes its traffic on, so the path stops here
+  const toHosts = start.interfaces.flatMap((i) => (i.cabled_to?.kind === "host" ? [`${i.cabled_to.hostname} · ${i.cabled_to.interface}`] : []));
   const cabled = links.some((l) => l.from === "host" && l.wires.some((w) => w.nic));
   const base = direct || (holders.length && !air && cables.length && !cabled)
     ? null
@@ -384,7 +387,9 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
           ? null
           : h.kind === "virtual" && !node
             ? say("nodeUnknown")
-            : say("noCable")
+            : toHosts.length
+              ? say("hostCable", { to: toHosts.join(", ") })
+              : say("noCable")
         : firsts.length > 1
           ? meet
             ? say("independentMeet", { count: firsts.length, name: meet })

@@ -94,9 +94,39 @@ function cloudOutline(x: number, y: number, w: number, h: number): [number, numb
   return pts;
 }
 
+/**
+ * The small text of a cloud, from `top` down: wrapped, and set smaller when
+ * that isn't enough, until every line is inside the outline `pts`, centred on
+ * `cx`. Never cut. It breaks after a "·", inside a part only when the part is
+ * too long for a line; a count (`+1`) stays with its address.
+ */
+function cloudText(pts: [number, number][], cx: number, top: number, text: string): { text: string; size: number } {
+  const parts = text.replace(/ · /g, " ·\n").split("\n");
+  const bottom = Math.max(...pts.map((p) => p[1]));
+  for (let size = 14; ; size -= 0.5) {
+    const h = size * 1.25, lines: string[] = [];
+    const fits = (line: string, n: number) => {
+      const y = top + n * h;
+      const beside = pts.filter((p) => p[1] >= y - 4 && p[1] <= y + h + 4).map((p) => Math.abs(p[0] - cx));
+      return y + h < bottom && textW(line, size) <= 2 * Math.min(...beside);
+    };
+    const add = (piece: string) => {
+      const longer = `${lines[lines.length - 1]} ${piece}`;
+      if (lines.length && fits(longer, lines.length - 1)) lines[lines.length - 1] = longer;
+      else lines.push(piece);
+    };
+    for (const part of parts) {
+      if (fits(part, lines.length)) add(part);
+      else part.split(/ (?!·|\+\d+(?: |$))/).forEach(add);
+    }
+    const shown = lines.map((l) => l.replace(/ ·$/, ""));
+    if (size <= 1 || shown.every(fits)) return { text: shown.join("\n"), size };
+  }
+}
+
 type Side = "left" | "right" | "top" | "bottom";
 export type Rect = { x: number; y: number; w: number; h: number };
-type Cloud = { els: El[]; attach: [number, number]; wired: boolean; toward?: Side; wire?: Partial<El> };
+type Cloud = { els: El[]; attach: [number, number]; wired: boolean; toward?: Side; exit?: Side; wire?: Partial<El> };
 
 export class Drawing {
   els: El[] = [];
@@ -228,20 +258,23 @@ export class Drawing {
    * The Internet, a cloud `w` × `h` centred on `cx` with its top at `y`.
    * `attach` is where its wire reaches it (default: the middle of its
    * bottom edge), in scene coordinates; `toward` the way the wire is heading
-   * there, which `moveCloudOut` keeps (#368); `wire` how that wire is drawn,
-   * so the piece `moveCloudOut` adds is drawn like it.
+   * there, which `moveCloudOut` keeps (#368); `exit` the side of the frame it
+   * must leave by, when the layout keeps the way clear on that one only;
+   * `wire` how that wire is drawn, so the piece `moveCloudOut` adds is drawn
+   * like it.
    */
   cloud(
     cx: number,
     y: number,
     sub?: string,
-    o: { w?: number; h?: number; size?: number; attach?: [number, number]; wired?: boolean; toward?: Side; title?: string; faint?: boolean; wire?: Partial<El> } = {},
+    o: { w?: number; h?: number; size?: number; attach?: [number, number]; wired?: boolean; toward?: Side; exit?: Side; title?: string; faint?: boolean; wire?: Partial<El> } = {},
   ): El {
     const w = o.w ?? 280, h = o.h ?? 104;
     // A recorded line (#361) reads its own name (`Fibre`, `Cellular ·
     // failover`) instead of "Internet"; a failover one is drawn faint.
     const opacity = o.faint ? 55 : 100;
-    const e = this.line(cloudOutline(cx - w / 2, y, w, h), {
+    const outline = cloudOutline(cx - w / 2, y, w, h);
+    const e = this.line(outline, {
       strokeColor: COL.mute,
       backgroundColor: "#f4f4f5",
       fillStyle: "hachure",
@@ -252,12 +285,17 @@ export class Drawing {
     } as Partial<El>);
     const size = o.size ?? 26;
     const title = o.title ?? i18n.t("infrastructure:scene.internet");
-    const tsize = Math.min(size, Math.max(16, ((w - 24) / Math.max(1, title.length)) * 1.7));
+    // a long name set smaller, clear of the outline and of a wire at the side
+    const tsize = Math.min(size, Math.max(14, (size * (w - 40)) / textW(title, size)));
     const els = [e, this.label(cx, y + h / 2 - (sub ? tsize * 0.95 : tsize * 0.65), title, { size: tsize, color: COL.mute })];
-    if (sub) els.push(this.label(cx, y + h / 2 + 6, sub, { size: 14 }));
-    for (const x of els) x.opacity = opacity;
+    if (sub) {
+      const small = cloudText(outline, cx, y + h / 2 + 6, sub);
+      els.push(this.label(cx, y + h / 2 + 6, small.text, { size: small.size }));
+    }
+    // `textW` is generous: from the left, a text would sit off the middle
+    for (const x of els) Object.assign(x, { opacity }, x.type === "text" && { textAlign: "center" });
     const [ax, ay] = o.attach ?? [cx, y + h];
-    this.clouds.push({ els, attach: [ax - (cx - w / 2), ay - y], wired: o.wired ?? true, toward: o.toward, wire: o.wire });
+    this.clouds.push({ els, attach: [ax - (cx - w / 2), ay - y], wired: o.wired ?? true, toward: o.toward, exit: o.exit, wire: o.wire });
     return e;
   }
 
@@ -275,7 +313,8 @@ export class Drawing {
    * The wire never turns back on itself (#368): one heading up or down goes
    * on out of that side — a turn sideways would cross the neighbouring
    * columns —, one heading left or right goes out of the nearest side but
-   * the one behind it. Without a heading, the nearest side. A wire leaving
+   * the one behind it. Without a heading, the nearest side. A cloud with an
+   * `exit` leaves by that one. A wire leaving
    * through the top or the bottom steps aside, past their right end, round
    * what it would cross in `avoid` (the frame's title and subtitle).
    *
@@ -304,6 +343,7 @@ export class Drawing {
     const back = { left: "right", right: "left", top: "bottom", bottom: "top" } as const;
     const s: Side =
       side ??
+      c.exit ??
       (c.toward === "top" || c.toward === "bottom"
         ? c.toward
         : (Object.entries(dist) as [Side, number][]).filter(([k]) => !c.toward || k !== back[c.toward]).sort((a, b) => a[1] - b[1])[0][0]);

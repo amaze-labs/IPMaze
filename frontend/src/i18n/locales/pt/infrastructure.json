@@ -85,6 +85,7 @@
     "onWifi": "no Wi-Fi {{ssid}} · {{ap}}",
     "noApRecorded": "nenhum AP registrado",
     "noCable": "nenhum cabo registrado",
+    "hostsOnly": "cabeados só a outros hosts",
     "vmsNodeNotDrawn": "VMs e equipamentos virtuais cujo nó não está desenhado aqui",
     "cables_one": "{{count}} cabo",
     "cables_many": "{{count}} cabos",
@@ -124,6 +125,7 @@
     "note": {
       "nodeUnknown": "O nó atual é desconhecido, então não há cabo para seguir.",
       "noCable": "Nenhum cabo registrado, então não há caminho para desenhar.",
+      "hostCable": "Cabeado só a {{to}}. O que há além não está registrado, então não há caminho para desenhar.",
       "independent_one": "{{count}} caminho independente.",
       "independent_many": "{{count}} caminhos independentes.",
       "independent_other": "{{count}} caminhos independentes.",
