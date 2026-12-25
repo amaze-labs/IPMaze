@@ -28,7 +28,7 @@ dependencies = [
     # pyjwt[crypto]; named because we import it.
     "cryptography>=49",
     # Passkeys: checks what the browser sends back (passkeys.py).
-    "webauthn>=3.0.1",
+    "webauthn>=3.1.0",
     "prometheus-client>=0.21",
 ]
 

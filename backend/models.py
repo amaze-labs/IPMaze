@@ -4165,7 +4165,8 @@ class PasskeyRead(BaseModel):
     """Never the credential id or the key: `id` is the row's."""
     id: UUID
     name: str
-    # COSE number: -49, -50 and -48 are ML-DSA-65, -87 and -44, -257 RS256, -7 ES256.
+    # COSE number: -49, -50 and -48 are ML-DSA-65, -87 and -44, -35 ES384,
+    # -257 RS256, -7 ES256.
     algorithm: int
     created_at: datetime
     last_used_at: Optional[datetime] = None
