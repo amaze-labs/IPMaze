@@ -49,6 +49,7 @@ export async function enableMfa(code: string): Promise<string[]> {
     await apiFetch<unknown>("/api/users/me/mfa/enable", {
       method: "POST",
       json: { code },
+      replacesSession: true,
     }),
   ).recovery_codes;
 }

@@ -232,6 +232,7 @@ function readOwner(): string | null {
 
 // The signed-in account, as AuthContext last saw it.
 let account: string | null = null;
+export const signedInAccount = () => account;
 
 const copyOn = () => available() && account !== null && readOwner() === account;
 

@@ -63,7 +63,11 @@ export async function getNewPasskeyOptions(proof: IdentityProof): Promise<unknow
 /** Adds the passkey the browser made; returns the recovery codes, if any. */
 export async function addPasskey(name: string, credential: unknown): Promise<string[]> {
   return PasskeyAddedSchema.parse(
-    await apiFetch<unknown>("/api/users/me/passkeys", { method: "POST", json: { name, credential } }),
+    await apiFetch<unknown>("/api/users/me/passkeys", {
+      method: "POST",
+      json: { name, credential },
+      replacesSession: true,
+    }),
   ).recovery_codes;
 }
 
@@ -72,5 +76,5 @@ export async function renamePasskey(id: string, name: string): Promise<void> {
 }
 
 export async function removePasskey(id: string, proof: IdentityProof): Promise<void> {
-  await apiFetch(`/api/users/me/passkeys/${id}/remove`, { method: "POST", json: proof });
+  await apiFetch(`/api/users/me/passkeys/${id}/remove`, { method: "POST", json: proof, replacesSession: true });
 }
