@@ -21,6 +21,9 @@ site-to-site VPNs — in one place, with a web UI and a REST API.
 - **Drawings of the network** — cabling per site, a logical L3 view (routers,
   the networks they route, site VPNs), the path from any host to the Internet, and a printable IP sheet. Export to
   PNG, SVG or Excalidraw.
+- **Documentation** — Markdown pages next to the inventory: firewall rules,
+  procedures, why things are the way they are. `@` links a host, a network or
+  any other record, and each record shows the pages that mention it.
 - **Automation** — a REST API with OpenAPI docs, static API tokens, an
   Ansible inventory and an `ssh_config` generated from a label, JSON export
   and import of the whole workspace.
@@ -38,6 +41,8 @@ site-to-site VPNs — in one place, with a web UI and a REST API.
 | **Appliances**: the front panel and what each port reaches | **Infrastructure**: the cabling of a site, drawn from the inventory |
 | ![Hypervisor nodes with their VMs](docs/images/clusters.png) | ![Site cards](docs/images/sites.png) |
 | **Clusters**: hypervisor nodes and the VMs on them | **Sites** with their networks, hosts and VPNs |
+| ![A documentation page: firewall rules in a table, with links to networks and hosts](docs/images/documentation.png) | |
+| **Documentation**: pages in Markdown, linked to the records they talk about | |
 
 ## Quick start
 
