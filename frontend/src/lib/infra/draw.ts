@@ -96,7 +96,7 @@ function cloudOutline(x: number, y: number, w: number, h: number): [number, numb
 
 type Side = "left" | "right" | "top" | "bottom";
 export type Rect = { x: number; y: number; w: number; h: number };
-type Cloud = { els: El[]; attach: [number, number]; wired: boolean; toward?: Side; wire?: Partial<El> };
+type Cloud = { els: El[]; attach: [number, number]; wired: boolean; toward?: Side; exit?: Side; wire?: Partial<El> };
 
 export class Drawing {
   els: El[] = [];
@@ -228,14 +228,16 @@ export class Drawing {
    * The Internet, a cloud `w` × `h` centred on `cx` with its top at `y`.
    * `attach` is where its wire reaches it (default: the middle of its
    * bottom edge), in scene coordinates; `toward` the way the wire is heading
-   * there, which `moveCloudOut` keeps (#368); `wire` how that wire is drawn,
-   * so the piece `moveCloudOut` adds is drawn like it.
+   * there, which `moveCloudOut` keeps (#368); `exit` the side of the frame it
+   * must leave by, when the layout keeps the way clear on that one only;
+   * `wire` how that wire is drawn, so the piece `moveCloudOut` adds is drawn
+   * like it.
    */
   cloud(
     cx: number,
     y: number,
     sub?: string,
-    o: { w?: number; h?: number; size?: number; attach?: [number, number]; wired?: boolean; toward?: Side; title?: string; faint?: boolean; wire?: Partial<El> } = {},
+    o: { w?: number; h?: number; size?: number; attach?: [number, number]; wired?: boolean; toward?: Side; exit?: Side; title?: string; faint?: boolean; wire?: Partial<El> } = {},
   ): El {
     const w = o.w ?? 280, h = o.h ?? 104;
     // A recorded line (#361) reads its own name (`Fibre`, `Cellular ·
@@ -257,7 +259,7 @@ export class Drawing {
     if (sub) els.push(this.label(cx, y + h / 2 + 6, sub, { size: 14 }));
     for (const x of els) x.opacity = opacity;
     const [ax, ay] = o.attach ?? [cx, y + h];
-    this.clouds.push({ els, attach: [ax - (cx - w / 2), ay - y], wired: o.wired ?? true, toward: o.toward, wire: o.wire });
+    this.clouds.push({ els, attach: [ax - (cx - w / 2), ay - y], wired: o.wired ?? true, toward: o.toward, exit: o.exit, wire: o.wire });
     return e;
   }
 
@@ -275,7 +277,8 @@ export class Drawing {
    * The wire never turns back on itself (#368): one heading up or down goes
    * on out of that side — a turn sideways would cross the neighbouring
    * columns —, one heading left or right goes out of the nearest side but
-   * the one behind it. Without a heading, the nearest side. A wire leaving
+   * the one behind it. Without a heading, the nearest side. A cloud with an
+   * `exit` leaves by that one. A wire leaving
    * through the top or the bottom steps aside, past their right end, round
    * what it would cross in `avoid` (the frame's title and subtitle).
    *
@@ -304,6 +307,7 @@ export class Drawing {
     const back = { left: "right", right: "left", top: "bottom", bottom: "top" } as const;
     const s: Side =
       side ??
+      c.exit ??
       (c.toward === "top" || c.toward === "bottom"
         ? c.toward
         : (Object.entries(dist) as [Side, number][]).filter(([k]) => !c.toward || k !== back[c.toward]).sort((a, b) => a[1] - b[1])[0][0]);

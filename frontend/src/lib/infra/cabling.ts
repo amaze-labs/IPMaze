@@ -44,6 +44,11 @@ import { uplinkCloud, type WanCloud } from "@/lib/uplinks";
  * each other and to no appliance are a group of their own under the columns,
  * in the last row, which goes past the Internet wires that run down through it.
  *
+ * A router's Internet wires leave on the side of its WAN ports when no box
+ * hangs there, else beside the panel. From there the first column's go out of
+ * the site on the left, another's go up, never down onto the groups under the
+ * columns.
+ *
  * A virtual appliance (#584) has no panel and no cable of its own: it sits
  * in its node's box like a VM, in the appliance's colour, with the way out of
  * each of its ports, `LAN → vmbr0 → eth0`, or that no bridge is recorded.
@@ -105,6 +110,8 @@ interface Column {
   slots: { up: Slot[]; down: Slot[] };
   depth: { up: number; down: number };
   wan: "up" | "down" | "left" | null;
+  /** Where the wires of a "left" WAN reach their clouds, from its left edge. */
+  exitX: number;
 }
 /** One end of a channel cable: a port, the panel-facing edge of a box, or
  *  (over the air) the panel's own edge. */
@@ -120,9 +127,9 @@ const wanTags = (wans: OverviewPort[]) => wans.map((w) => portTag(w, "WAN ")).jo
 const CLOUD_GAP = 40;
 const cloudsW = (n: number) => n * CLOUD.w + Math.max(0, n - 1) * CLOUD_GAP;
 /** Draws one of them: its line's name and carrier, or plain Internet. */
-function wanCloud(d: Drawing, wc: Pick<WanCloud, "uplink">, cx: number, y: number, attach: [number, number], toward: "left" | "top" | "bottom") {
+function wanCloud(d: Drawing, wc: Pick<WanCloud, "uplink">, cx: number, y: number, attach: [number, number], toward: "left" | "top" | "bottom", exit?: "left" | "top") {
   const look = wc.uplink ? uplinkCloud(wc.uplink) : null;
-  d.cloud(cx, y, look?.sub, { attach, toward, title: look?.title, faint: look?.faint });
+  d.cloud(cx, y, look?.sub, { attach, toward, exit, title: look?.title, faint: look?.faint });
 }
 const vlanSub = (vlan: number | null) => (vlan != null ? ` · VLAN ${vlan}` : "");
 const cableSub = (c: HostCable) => `${c.port.role === "mgmt" && !c.port.label ? "MGMT" : portTag(c.port, i18n.t("infrastructure:cabling.portPrefix"))} · ${c.ifName}${vlanSub(c.vlan)}`;
@@ -449,7 +456,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
   // where a line over the air leaves a panel: along its text, never a port
   const airX = (i: number) => 40 + (i * 24) % (HEAD - 60);
   const airN = new Map<string, number>(); // column → how many leave it
-  const cols: Column[] = order.map((a) => {
+  const cols: Column[] = order.map((a, i) => {
     const panel = resolvePanel(a.ports, a.panel_layout);
     const here = occ.get(a.id)!;
     // the panel starts past the column's own texts (drawn 18 in), never on them
@@ -526,8 +533,17 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     const fanSpan = (l: Slot[], cloud: boolean): Span | null =>
       l.length ? [mid - fanW(l) / 2, mid + fanW(l) / 2] : cloud ? [wx - cloudsW(nClouds) / 2, wx + cloudsW(nClouds) / 2] : null;
     const layers = { panel: [panelX - left, panelX + swW] as Span, up: fanSpan(slots.up, wan === "up"), down: fanSpan(slots.down, wan === "down") };
+    // Beside the panel, the first column's Internet wires go out left, where
+    // nothing stands; another's go up, past its own fan and in a place no
+    // neighbour's takes. Never down, onto the groups under the columns.
+    let exitX = panelX - 80;
+    if (wan === "left" && i > 0) {
+      exitX = Math.min(panelX, layers.up?.[0] ?? panelX) - 80;
+      layers.panel[0] = Math.min(layers.panel[0], exitX);
+      layers.up = [exitX, layers.up?.[1] ?? exitX];
+    }
     airN.set(a.id, airSlots.length);
-    return { a, layers, x: 0, panelX, swW, ports, slots, depth: { up: depth(slots.up), down: depth(slots.down) }, wan };
+    return { a, layers, x: 0, panelX, swW, ports, slots, depth: { up: depth(slots.up), down: depth(slots.down) }, wan, exitX };
   });
   const colOf = new Map(cols.map((c, i) => [c.a.id, i]));
   const slotOf = new Map<string, { col: number; slot: Slot }>(); // host / appliance id → its box
@@ -774,10 +790,12 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
       if (c.wan === "left") {
         // each port out of its own row to the stub level, along it to the
         // gap left of the panel, down (or up) to its cloud's middle; the
-        // clouds stacked, the primary on top
-        const ex = x0 - 80;
+        // clouds stacked, the primary on top, past three closer together:
+        // the wires stay short of the fans' boxes
+        const ex = c.x + c.exitX;
+        const step = Math.min(1, 2 / (wcs.length - 1)) * (CLOUD.h + 30);
         wcs.forEach((wc, k) => {
-          const cy = SWH / 2 + (k - (wcs.length - 1) / 2) * (CLOUD.h + 30);
+          const cy = SWH / 2 + (k - (wcs.length - 1) / 2) * step;
           const bus = x0 - 40 + k * 10;
           const gs = geo(wc);
           if (!gs.length) dash([[ex, cy], [x0, cy]]);
@@ -785,7 +803,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
             const sy = g.up ? -WAN_STUB : SWH + WAN_STUB;
             dash([[c.x + g.x, g.y], [c.x + g.x, sy], [bus, sy], [bus, cy], [ex, cy]]);
           }
-          wanCloud(d, wc, ex - CLOUD.w / 2, cy - CLOUD.h / 2, [ex, cy], "left");
+          wanCloud(d, wc, ex - CLOUD.w / 2, cy - CLOUD.h / 2, [ex, cy], "left", c === cols[0] ? "left" : "top");
           d.withCloud(d.text({ x: ex - 70, y: cy - CLOUD.h / 2 - 24, text: wanTags(wc.ports), size: 15, color: COL.mute }));
         });
       } else {
