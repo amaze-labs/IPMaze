@@ -34,10 +34,11 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # else's (a parent-domain cookie) and nothing says which.
     "session_cookie_ambiguous": (401, "Two session cookies were sent; sign in again"),
     "read_only_token": (403, "This API token is read-only"),
-    # The workspace requires MFA and this account hasn't turned it on (#414).
+    # The workspace requires MFA (#414): this account hasn't turned it on, and
+    # no passkey opened this session.
     "workspace_mfa_required": (
         403,
-        "This workspace requires two-factor authentication. Turn it on in Settings → Security.",
+        "This workspace requires two factors: sign in with a passkey, or turn on two-factor authentication in Settings.",
     ),
     # A cookie-session request a page of another origin may have started (#412).
     "csrf_rejected": (403, "Cross-site request refused. Reload IPMaze and try again."),
@@ -54,6 +55,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     ),
     "invitation_browser_only": (403, "Accepting an invitation requires a browser session, not an API token"),
     "mfa_browser_only": (403, "Two-factor settings require a browser session, not an API token"),
+    "passkey_browser_only": (403, "Passkeys are managed from a browser session, not with an API token"),
     "account_identity_browser_only": (
         403,
         "Changing the email or username requires a browser session, not an API token",

@@ -238,7 +238,9 @@ def convert_tenant_to_personal(
     tenant = session.get(Tenant, tenant_id)
     if tenant is None:  # deleted since
         raise api_error("tenant_not_found")
-    require_workspace_mfa(session, tenant_id, user_id)  # #414
+    require_workspace_mfa(  # #414
+        session, tenant_id, user_id, signed_in_with=request.state.signed_in_with
+    )
 
     # Personal workspace must be empty — the tenant's rows are about to occupy
     # it, and mixing would risk silent unique-constraint collisions.

@@ -41,8 +41,8 @@
     "pendingItem_one": "Invitation en attente · {{count}}",
     "pendingItem_many": "Invitations en attente · {{count}}",
     "pendingItem_other": "Invitations en attente · {{count}}",
-    "mfaLocked": "Deux facteurs requis",
-    "mfaLockedHint": "Cet espace exige l'authentification à deux facteurs. Activez-la dans Paramètres → Sécurité pour l'ouvrir."
+    "mfaLocked": "Deux facteurs ou passkey requis",
+    "mfaLockedHint": "Cet espace exige deux facteurs. Pour l'ouvrir, connecte-toi avec une passkey ou active l'authentification à deux facteurs dans Paramètres → Sécurité."
   },
   "form": {
     "optional": "(facultatif)"

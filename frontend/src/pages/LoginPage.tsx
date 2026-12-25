@@ -8,12 +8,15 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+import { Separator } from "@heroui/react";
+
 import { useAuth, OIDC_AUTOLOGIN_FLAG } from "@/auth/AuthContext";
 import { ApiError } from "@/api/client";
 import {
   AuthConnecting,
   AuthShell,
   authButton,
+  authButtonPlain,
   authCard,
 } from "@/components/auth/AuthShell";
 import { RevealPasswordButton } from "@/components/auth/PasswordFields";
@@ -21,6 +24,7 @@ import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel } from "@/components/ui/fields";
 import { usePageTitle } from "@/lib/pageTitle";
 import { inviteReturnPath } from "@/lib/inviteResume";
+import { PasskeyCancelled, PasskeyRefused, passkeysSupported } from "@/lib/webauthn";
 
 export const OIDC_LOGIN_URL = "/api/auth/oidc/login";
 
@@ -64,7 +68,7 @@ function describeError(code: string | null) {
 export function LoginPage() {
   const { t } = useTranslation(["auth", "common"]);
   usePageTitle(t("login.pageTitle"));
-  const { user, login, verifyMfa, isLoading: authLoading, config } = useAuth();
+  const { user, login, verifyMfa, loginWithPasskey, isLoading: authLoading, config } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [username, setUsername] = useState("");
@@ -72,6 +76,11 @@ export function LoginPage() {
   const [showPw, setShowPw] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [passkeyPending, setPasskeyPending] = useState(false);
+  const [passkeyUnused, setPasskeyUnused] = useState(false);
+  const passkeyPrompt = useRef<AbortController>(null);
+  // A passkey used after the page is gone must not sign anyone in.
+  useEffect(() => () => passkeyPrompt.current?.abort(), []);
   // Two-factor step: shown after the password was accepted for an account
   // with MFA on. The backend holds the challenge in a 5-minute cookie.
   const [step, setStep] = useState<"credentials" | "mfa">("credentials");
@@ -147,6 +156,7 @@ window.location.replace(OIDC_LOGIN_URL);
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setPasskeyUnused(false);
     setSubmitting(true);
     try {
       const { mfaRequired } = await login(username, password);
@@ -166,6 +176,23 @@ window.location.replace(OIDC_LOGIN_URL);
       }
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function onPasskey() {
+    setError(null);
+    setPasskeyUnused(false);
+    setPasskeyPending(true);
+    passkeyPrompt.current = new AbortController();
+    try {
+      await loginWithPasskey(passkeyPrompt.current.signal);
+      enterApp();
+    } catch (err) {
+      if (err instanceof PasskeyCancelled) setPasskeyUnused(true);
+      // Any other message is the browser's, in English.
+      else setError(err instanceof ApiError || err instanceof PasskeyRefused ? err.message : t("login.failed"));
+    } finally {
+      setPasskeyPending(false);
     }
   }
 
@@ -336,7 +363,9 @@ window.location.replace(OIDC_LOGIN_URL);
 
   return (
     <AuthShell title={title} subtitle={subtitle}>
-      <form onSubmit={onSubmit} className={authCard}>
+      {/* No update reloads the page under the browser's passkey prompt
+          (lib/updateGate.ts). */}
+      <form onSubmit={onSubmit} className={authCard} data-keep-page={passkeyPending || undefined}>
         <div className="space-y-5">
           <div>
             <label htmlFor="login-username" className={fieldLabel}>
@@ -372,7 +401,7 @@ window.location.replace(OIDC_LOGIN_URL);
           </div>
 
           {(error || oidcError) && (
-            <div className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger animate-fade-in">
+            <div role="alert" className="rounded-lg bg-danger/10 border border-danger/20 px-3 py-2 text-xs text-danger animate-fade-in">
               {error ?? oidcError}
             </div>
           )}
@@ -384,10 +413,38 @@ window.location.replace(OIDC_LOGIN_URL);
             fullWidth
             className={authButton}
             isLoading={submitting}
+            isDisabled={passkeyPending}
             endContent={!submitting && <ArrowRight size={16} />}
           >
             {t("signIn")}
           </Button>
+
+          {config.passkeys_enabled && passkeysSupported() && (
+            <>
+              <Separator />
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  fullWidth
+                  className={authButtonPlain}
+                  startContent={<KeyRound size={16} />}
+                  isLoading={passkeyPending}
+                  isDisabled={submitting}
+                  onPress={onPasskey}
+                >
+                  {t("login.passkeyButton")}
+                </Button>
+                {/* Always there: a status added with its text may not be read out. */}
+                <div role="status">
+                  {passkeyUnused && (
+                    <p className="mt-3 text-center text-xs text-default-500">{t("login.passkeyUnused")}</p>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </form>
 

@@ -1,9 +1,8 @@
-from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, Response
-from sqlalchemy import delete as sql_delete, update as sql_update
+from sqlalchemy import update as sql_update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
@@ -12,7 +11,6 @@ from account_email import claim_own_email, email_shared, email_taken
 from usernames import username_taken
 from models import (
     check_username,
-    RevokedSession,
     API_TOKEN_SCOPE_READ,
     OWNED_MODELS,
     ROLE_ADMIN,
@@ -40,7 +38,7 @@ from dependencies import (
     set_access_token_cookie,
     mark_signed_in,
     verify_jwt,
-    decode_access_token,
+    revoke_session,
     auth_config,
     password_policy,
     assert_password_compliant,
@@ -54,10 +52,14 @@ from dependencies import (
 )
 import email_confirm
 import mailer
+import passkeys
 import password_reset
 from audit import record_audit, request_fields
+from db_lock import hold_and_refresh
+from identity_proof import hold_while_signed_in
 from logging_config import get_logger
 from mfa import create_pending_token, set_pending_cookie
+from passkeys import session_claims
 from routers._iface_wifi import hold_wifi_links
 from routers._personal import personal_workspace_is_empty
 from routers.tenants import count_admins
@@ -219,6 +221,7 @@ def auth_config_endpoint() -> dict:
             "password_reset_enabled": False,
             "email_confirmation_enabled": False,
             "email_required": False,
+            "passkeys_enabled": False,
             "oidc": {
                 "button_label": auth_config.oidc.button_label,
                 "profile_editing_enabled": (
@@ -234,6 +237,8 @@ def auth_config_endpoint() -> dict:
         # A new address waits for the link sent to it (#614).
         "email_confirmation_enabled": email_confirm.enabled(),
         "email_required": EMAIL_REQUIRED,
+        # Needs PUBLIC_BASE_URL on https with a domain name (#663).
+        "passkeys_enabled": passkeys.relying_party() is not None,
     }
 
 
@@ -344,8 +349,11 @@ def login(
             actor_user_id=user.id,
             actor_label=user.username,
         )
+        # Signed before the commit, with the version read next to the password
+        # that was checked: `user` is read again after it.
+        pending = create_pending_token(user)
         session.commit()
-        set_pending_cookie(response, create_pending_token(user))
+        set_pending_cookie(response, pending)
         log.info("MFA challenge issued for user %s (id=%s)", user.username, user.id)
         return {
             "detail": "MFA required",
@@ -353,13 +361,7 @@ def login(
             "username": user.username,
         }
 
-    access_token = create_access_token(
-        {
-            "user_id": user.id,
-            "username": user.username,
-            "sv": user.session_version,
-        }
-    )
+    access_token = create_access_token(session_claims(user, passkey=False))
     _audit_account(
         http_request, session,
         action="auth.login.success",
@@ -407,15 +409,7 @@ def logout(
         )
     except ApiError:
         return {"detail": "Logged out"}
-    # verify_jwt has just accepted this token, so it decodes.
-    claims = decode_access_token(token)
-    now = datetime.now(timezone.utc)
-    session.exec(sql_delete(RevokedSession).where(RevokedSession.expires_at < now))
-    if isinstance(claims.get("jti"), str):
-        session.add(RevokedSession(
-            jti=claims["jti"],
-            expires_at=datetime.fromtimestamp(claims["exp"], tz=timezone.utc),
-        ))
+    revoke_session(session, http_request.state.session_token)
     _audit_account(
         http_request, session,
         action="auth.logout",
@@ -619,7 +613,11 @@ def change_my_password(
     # so a wrong old-password attempt can't be used to enumerate the rules.
     assert_password_compliant(request.new_password)
 
-    user_db.password_hash = get_password_hash(request.new_password)
+    new_hash = get_password_hash(request.new_password)
+    # Only now, after both slow hashes. The session may have ended meanwhile: a
+    # change begun before a password reset must not undo it.
+    hold_while_signed_in(http_request, session, user_db)
+    user_db.password_hash = new_hash
     # A link sent before must not undo this (#543), nor an address entered
     # with the old password become where recovery goes (#614).
     password_reset.clear(session, user_db)
@@ -658,6 +656,10 @@ def logout_all_sessions(
     user_db = session.get(User, user_data["user_id"])
     if not user_db:
         raise api_error("user_not_found")
+    # Counted from what the row says now, or a session issued since it was read
+    # would carry the version written here. Never refused, not even when this
+    # session has ended meanwhile.
+    hold_and_refresh(session, user_db)
     user_db.session_version += 1
     session.add(user_db)
     _audit_account(

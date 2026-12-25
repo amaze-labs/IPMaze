@@ -2,7 +2,7 @@ import base64 as _base64
 import binascii
 import hashlib
 import os
-from typing import Annotated, Any, ClassVar, Optional, List
+from typing import Annotated, Any, ClassVar, Literal, Optional, List
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 from ipaddress import IPv4Address, IPv4Network, ip_address, ip_network
@@ -13,7 +13,9 @@ from collections import Counter
 import email_validator as _email_validator
 import idna  # a hard dependency of email-validator
 
-from sqlalchemy import CheckConstraint, Column, Index, JSON, UniqueConstraint, event, text
+from sqlalchemy import (
+    BigInteger, CheckConstraint, Column, Index, JSON, LargeBinary, UniqueConstraint, event, text,
+)
 from sqlalchemy.orm import Session as _SASession
 from annotated_types import MaxLen
 from sqlmodel import Field, SQLModel
@@ -21,9 +23,11 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     BeforeValidator,
+    ConfigDict,
     EmailStr,
     FailFast,
     Field as PydanticField,
+    StringConstraints,
     TypeAdapter,
     ValidationInfo,
     field_validator,
@@ -777,10 +781,11 @@ class User(UserBase, table=True):
         default=0, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
     # ---- Two-factor authentication (local users only; see mfa.py) ----
-    # base32 TOTP secret. Cleartext on purpose: encrypting it under
-    # SECRET_KEY would turn a key rotation into a lockout of every enrolled user. Set with mfa_enabled=False means the
-    # enrolment is pending (QR shown, code not yet confirmed).
-    mfa_secret: Optional[str] = Field(default=None, max_length=64)
+    # TOTP secret, encrypted when MFA_ENCRYPTION_KEYS is set, in clear text
+    # when no key is set: only `seal_secret` / `open_secret` (mfa.py) write
+    # and read it. Set with mfa_enabled=False means the enrolment is pending
+    # (QR shown, code not yet confirmed).
+    mfa_secret: Optional[str] = Field(default=None, max_length=255)
     mfa_enabled: bool = Field(
         default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
@@ -919,8 +924,9 @@ class Tenant(TenantBase, table=True):
     )
     # Two-factor policy (#414): when true, a LOCAL account without MFA is
     # refused this workspace (data and administration alike) until it turns
-    # MFA on — `workspace_mfa_gap` in dependencies.py. Set with
-    # `PUT /api/tenants/{id}/mfa-policy`, never through the tenant update.
+    # MFA on or signs in with a passkey — `workspace_mfa_gap` in
+    # dependencies.py. Set with `PUT /api/tenants/{id}/mfa-policy`, never
+    # through the tenant update.
     require_mfa: bool = Field(
         default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
@@ -988,8 +994,9 @@ class TenantWithRoleRead(TenantRead):
     """A tenant the caller belongs to, annotated with the caller's role.
     Used by the "list my tenants" endpoint."""
     role: str
-    # True when the workspace requires MFA and the caller hasn't turned it
-    # on (#414): listed, so the switcher can say why, but closed to them.
+    # True when the workspace requires MFA and the caller doesn't meet it
+    # (#414; a session opened with a passkey does): listed, so the switcher
+    # can say why, but closed to them.
     mfa_blocked: bool = False
 
 
@@ -4076,21 +4083,83 @@ class PasswordChangeRequest(BaseModel):
     new_password: str = Field(min_length=1, max_length=PASSWORD_MAX)
 
 
-class MfaSetupRequest(BaseModel):
-    # Password re-auth: a hijacked session must not be able to enrol its
-    # own authenticator.
-    password: str = Field(min_length=1, max_length=PASSWORD_MAX)
-
-
 class MfaCodeRequest(BaseModel):
     # A 6-digit TOTP or a recovery code (xxxxx-xxxxx-xxxxx); the router tells
     # them apart by shape.
     code: str = Field(min_length=1, max_length=32)
 
 
-class MfaDisableRequest(BaseModel):
-    password: str = Field(min_length=1, max_length=PASSWORD_MAX)
-    code: str = Field(min_length=1, max_length=32)
+class PasskeyCredential(BaseModel):
+    """What `PublicKeyCredential.toJSON()` gives. No fields here: `passkeys.py`
+    reads the ones it needs, bounds them, and refuses the rest as a wrong
+    passkey. Only a body of the wrong shape gets FastAPI's 422, which repeats
+    it to its own sender."""
+    model_config = ConfigDict(extra="allow")
+
+
+class PasskeyLoginRequest(BaseModel):
+    credential: PasskeyCredential
+
+
+def _check_passkey_name(name: str) -> str:
+    """It ends up in an email and in the audit log: one line of text."""
+    if any(unicodedata.category(ch) in {"Cc", "Zl", "Zp"} for ch in name):
+        raise invalid("passkey_name_invalid")
+    return name
+
+
+# Trimmed first: the bounds measure the name that is stored.
+PasskeyName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX),
+    AfterValidator(_check_passkey_name),
+    SchemaDoc(description="Surrounding spaces are trimmed; no control characters."),
+]
+
+
+class PasskeyCreate(BaseModel):
+    name: PasskeyName
+    credential: PasskeyCredential
+
+
+class PasskeyUpdate(BaseModel):
+    name: PasskeyName
+
+
+PasskeyUnusableReason = Literal["address", "algorithm"]
+
+
+class PasskeyRead(BaseModel):
+    """Never the credential id or the key: `id` is the row's."""
+    id: UUID
+    name: str
+    # COSE number: -49, -50 and -48 are ML-DSA-65, -87 and -44, -257 RS256, -7 ES256.
+    algorithm: int
+    created_at: datetime
+    last_used_at: Optional[datetime] = None
+    # Synced by a password manager, so not lost with one device.
+    backed_up: bool
+    # False when it was made for another address of this installation, or with
+    # an algorithm that has been turned off: `unusable_reason` says which, the
+    # address when it is both.
+    usable: bool
+    unusable_reason: Optional[PasskeyUnusableReason] = None
+
+
+class PasskeyAdded(BaseModel):
+    passkey: PasskeyRead
+    # In this response only, and only for the account's first strong factor.
+    recovery_codes: List[str]
+
+
+class IdentityProof(BaseModel):
+    """Who is asking, before a way to sign in changes (#663): a hijacked
+    session must not be enough. The password, with a code when the account has
+    a second factor, or a passkey's answer to
+    `POST /api/users/me/passkeys/proof-options`. Checked in identity_proof.py."""
+    password: Optional[str] = Field(default=None, min_length=1, max_length=PASSWORD_MAX)
+    # A 6-digit TOTP or a recovery code, as in `MfaCodeRequest`.
+    code: Optional[str] = Field(default=None, min_length=1, max_length=32)
+    passkey: Optional[PasskeyCredential] = None
 
 
 # =====================================================================
@@ -4119,12 +4188,49 @@ ApiTokenScope = Annotated[str, _one_of(API_TOKEN_SCOPES, "api_token_scope_invali
 
 
 class RevokedSession(SQLModel, table=True):
-    """A browser session ended by `POST /api/logout` before its `exp` (#463).
+    """A browser session ended before its `exp` (#463): by `POST /api/logout`,
+    or by adding a passkey, which opens another in its place.
     Each session JWT carries its own id (`jti`); `verify_jwt` refuses one
     listed here. Only that session ends — "Sign out everywhere" and a
     password change still go through `User.session_version`. A row is
-    useless once the JWT would have expired anyway: logout prunes those."""
+    useless once the JWT would have expired anyway: `revoke_session` prunes
+    those."""
     __tablename__ = "revoked_session"
+    jti: str = Field(primary_key=True, max_length=64)
+    expires_at: datetime = Field(index=True, nullable=False, sa_type=UtcDateTime)
+
+
+class UserPasskey(SQLModel, table=True):
+    """A passkey of a local account (#663): the public half only, the private
+    one never leaves the person's device or password manager. It belongs to
+    the account, so it is in no export."""
+    __tablename__ = "user_passkey"
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID = Field(foreign_key="user.id", index=True, ondelete="CASCADE")
+    name: str = Field(max_length=NAME_MAX)
+    # The lookup key: a passkey sign-in names no account.
+    credential_id: bytes = Field(index=True, unique=True, sa_type=LargeBinary)
+    # COSE key. No length: an ML-DSA-87 one is over 2592 bytes.
+    public_key: bytes = Field(sa_type=LargeBinary)
+    # COSE number, so that one algorithm can be refused later.
+    algorithm: int
+    # 32 bits without a sign: more than an INTEGER holds on PostgreSQL.
+    sign_count: int = Field(default=0, sa_type=BigInteger)
+    # JSON list, as the browser said it: where to look for the passkey.
+    transports: Optional[str] = Field(default=None)
+    # The address it was made for: it opens no other one.
+    rp_id: str = Field(max_length=253)
+    backup_eligible: bool
+    backed_up: bool
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    last_used_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+
+
+class UsedChallenge(SQLModel, table=True):
+    """A passkey challenge already answered, right or wrong (#663): it works
+    once. The challenge itself is in a signed cookie, only its id is here, and
+    a row is useless once that cookie has expired."""
+    __tablename__ = "used_challenge"
     jti: str = Field(primary_key=True, max_length=64)
     expires_at: datetime = Field(index=True, nullable=False, sa_type=UtcDateTime)
 

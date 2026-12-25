@@ -187,36 +187,34 @@
     "codesLeftLow": "{{remaining}} of 10 recovery codes left — generate a new set soon.",
     "regenerate": "Regenerate recovery codes",
     "turnOff": "Turn off",
-    "offHint": "Add a second step to sign-in: a 6-digit code from an authenticator app, plus recovery codes in case you lose it.",
+    "offHint": "Add a second step to signing in with your password: a 6-digit code from an authenticator app. Recovery codes help you if you lose it.",
     "setUp": "Set up",
     "disableTitle": "Turn off two-factor authentication?",
-    "disableBody": "Your account will be protected by the password alone. Confirm with your password and a current code (a recovery code works too).",
+    "disableBody": "Your account will be protected by the password alone, and your recovery codes stop working.",
+    "disableBodyPasskeys": "Signing in with your password will no longer ask for a code. Your passkeys and your recovery codes keep working.",
+    "disableBodyUnknown": "Signing in with your password will no longer ask for a code. Your recovery codes keep working only if your account has a passkey.",
     "regenTitle": "Generate new recovery codes?",
-    "regenBody": "The 10 codes you have now stop working and a fresh set is shown once. Confirm with a code from your authenticator app.",
+    "regenBody": "The codes you have now stop working and a fresh set is shown once.",
     "generate": "Generate",
     "newCodesTitle": "Your new recovery codes",
     "tooManyAttempts": "Too many attempts. Wait a minute and try again.",
     "challenge": {
-      "invalidCode": "Invalid code.",
       "password": "Password",
       "codeOrRecovery": "Authenticator or recovery code",
+      "recoveryCode": "Recovery code",
       "code": "Authenticator code",
-      "codeAria": "Code",
       "placeholderOrRecovery": "123456 or xxxxx-xxxxx-xxxxx"
     },
     "setup": {
       "title": "Turn on two-factor authentication",
       "steps": {
-        "password": "Step 1 of 3 · Confirm it's you",
-        "scan": "Step 2 of 3 · Scan the code",
-        "codes": "Step 3 of 3 · Save your recovery codes"
+        "proof": "Step 1 of {{steps}} · Confirm it's you",
+        "scan": "Step 2 of {{steps}} · Scan the code",
+        "codes": "Step 3 of {{steps}} · Save your recovery codes"
       },
-      "passwordIncorrect": "Password is incorrect.",
-      "startFailed": "Could not start setup.",
       "invalidCode": "That code isn't valid. Codes change every 30 seconds — try the current one.",
       "enableFailed": "Could not enable two-factor authentication.",
       "intro": "You'll need an authenticator app (Google Authenticator, Authy, 1Password, Bitwarden…). After setup, signing in asks for a 6-digit code from the app on top of your password.",
-      "currentPassword": "Current password",
       "qrLabel": "Authenticator enrolment QR code",
       "scanHint": "Scan with your authenticator app, then enter the code it shows.",
       "hideKey": "Hide setup key",
@@ -226,12 +224,55 @@
       "turnOn": "Turn on"
     }
   },
+  "proof": {
+    "passkeyButton": "Use a passkey",
+    "passkeyInstead": "Use a passkey instead",
+    "passwordInstead": "Use your password instead",
+    "codeInstead": "Use a code from your authenticator app instead",
+    "passkeyUnused": "No passkey was used. You can try again.",
+    "otherBrowser": "Only a passkey can confirm it's you now, and this browser can't use yours. Open IPMaze over https in a browser that supports passkeys.",
+    "noWay": "None of your account's sign-in methods can confirm it's you here. Signing in with your password keeps working."
+  },
+  "passkeys": {
+    "title": "Passkeys",
+    "intro": "Sign in with your fingerprint, your face, a screen lock or a security key: no password and no code.",
+    "loadFailed": "Could not load your passkeys.",
+    "synced": "Synced",
+    "otherAddress": "Not usable at this address",
+    "algorithmOff": "Algorithm turned off",
+    "usage": "Added {{added}} · Last used {{lastUsed}}",
+    "never": "never",
+    "newName": "New name for {{name}}",
+    "saveName": "Save name",
+    "cancelRename": "Cancel rename",
+    "rename": "Rename {{name}}",
+    "remove": "Remove {{name}}",
+    "unavailable": "Passkeys aren't available on this installation: they need https and a domain name in <code>PUBLIC_BASE_URL</code>.",
+    "availabilityUnknown": "Could not check whether passkeys can be added here. Reload IPMaze to try again.",
+    "unsupported": "This browser can't use passkeys, or this page isn't open over https.",
+    "add": "Add passkey",
+    "addTitle": "Add a passkey",
+    "steps": {
+      "proof": "Step 1 of 2 · Confirm it's you",
+      "name": "Step 2 of 2 · Name it"
+    },
+    "addBody": "A passkey signs you in on its own, so first confirm it's you.",
+    "nameBody": "Pick a name that tells you where this passkey is kept. Your browser then asks you to create it.",
+    "nameLabel": "Name",
+    "namePlaceholder": "e.g. Work laptop",
+    "create": "Create passkey",
+    "notCreated": "No passkey was created. You can try again.",
+    "codesTitle": "Save your recovery codes",
+    "removeTitle": "Remove this passkey?",
+    "removeBody": "It will no longer sign you in, and your other sessions are signed out.",
+    "removeLastBody": "Your account will be protected by the password alone, and your recovery codes stop working. Your other sessions are signed out."
+  },
   "recoveryCodes": {
-    "warning": "Save these somewhere safe — they are shown <b>only once</b>. Each code signs you in once if you lose access to your authenticator app.",
+    "warning": "Save these somewhere safe — they are shown <b>only once</b>. Each code works once, in place of your authenticator app or your passkey if you lose it.",
     "copyKind": "recovery codes",
     "download": "Download .txt",
     "saved": "I've saved my recovery codes",
     "fileTitle": "IPMaze recovery codes",
-    "fileHint": "Each code signs you in once if you lose your authenticator."
+    "fileHint": "Each code works once, in place of your authenticator app or your passkey if you lose it."
   }
 }

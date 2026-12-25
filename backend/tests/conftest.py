@@ -42,6 +42,8 @@ os.environ["PASSWORD_POLICY_ENABLED"] = "true"
 os.environ["PASSWORD_BREACH_CHECK_ENABLED"] = "false"
 # Tests log in many times per second; per-test opt-in via monkeypatch.
 os.environ["RATE_LIMIT_ENABLED"] = "false"
+os.environ["MFA_ENCRYPTION_KEYS"] = ""
+os.environ["PASSKEY_DISABLED_ALGORITHMS"] = ""
 os.environ["LOG_ACCESS_ENABLED"] = "false"
 os.environ["LOG_LEVEL"] = "WARNING"
 

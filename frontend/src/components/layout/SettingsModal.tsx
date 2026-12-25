@@ -38,6 +38,7 @@ import { ApiTokensSection } from "@/components/settings/ApiTokensSection";
 import { LanguageSection } from "@/components/settings/LanguageSection";
 import { OfflineCopySection } from "@/components/settings/OfflineCopySection";
 import { MfaSection } from "@/components/settings/MfaSection";
+import { PasskeysSection } from "@/components/settings/PasskeysSection";
 import {
   type SettingsTab,
   SettingsPanel,
@@ -1035,6 +1036,8 @@ export function SettingsModal({
                     </ModalSection>
 
                     <MfaSection />
+
+                    <PasskeysSection />
                   </SettingsPanel>
                 )}
 

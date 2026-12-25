@@ -47,6 +47,37 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # it as 403 (`status_code=403`), like the password above (#455).
     "mfa_invalid_code": (401, "Invalid code"),
     "mfa_challenge_expired": (401, "MFA challenge expired — sign in again"),
+    "mfa_secret_unreadable": (
+        503,
+        "Two-factor codes can't be checked right now. Contact the administrator.",
+    ),
+    # ---- routers/passkeys.py ----------------------------------------------
+    "passkey_managed_by_idp": (403, "Passkeys are managed by your identity provider"),
+    "passkey_unavailable": (
+        403,
+        "Passkeys need the public address of this installation: https with a domain name",
+    ),
+    # One answer whatever was wrong: the reason is in the audit log.
+    "passkey_login_failed": (401, "This passkey can't be used to sign in"),
+    # 401 at sign-in, 403 on the signed-in routes (`take_challenge`), as for
+    # `mfa_invalid_code`.
+    "passkey_challenge_expired": (401, "The passkey request has expired — try again"),
+    "passkey_not_found": (404, "Passkey not found"),
+    "passkey_local_only": (403, "Passkeys are only available for local accounts"),
+    "passkey_name_invalid": (422, "The name can't contain control characters"),
+    # One answer whatever was wrong: the reason is in the log.
+    "passkey_registration_failed": (422, "This passkey can't be added"),
+    # Whoever has it: whose it is stays unsaid.
+    "passkey_already_registered": (409, "This passkey is already registered"),
+    "passkey_limit_reached": (409, "An account can have {limit} passkeys at most: remove one first"),
+    # ---- identity_proof.py ------------------------------------------------
+    "identity_proof_required": (403, "Confirm it is you first: with your password or a passkey"),
+    "factor_proof_required": (
+        403,
+        "The password is not enough for this account: add a two-factor or recovery code, or use a passkey",
+    ),
+    # One answer whatever was wrong: the reason is in the log.
+    "passkey_proof_failed": (403, "This passkey can't be used to confirm it is you"),
     # ---- routers/email_confirm.py, routers/password_reset.py -------------
     "email_link_invalid": (400, "This confirmation link is invalid or has expired. Request a new one."),
     "email_nothing_to_confirm": (409, "There is no email address to confirm"),

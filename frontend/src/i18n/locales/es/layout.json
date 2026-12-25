@@ -41,8 +41,8 @@
     "pendingItem_one": "Invitación pendiente · {{count}}",
     "pendingItem_many": "Invitaciones pendientes · {{count}}",
     "pendingItem_other": "Invitaciones pendientes · {{count}}",
-    "mfaLocked": "Se requieren dos pasos",
-    "mfaLockedHint": "Este espacio de trabajo exige la autenticación en dos pasos. Actívala en Ajustes → Seguridad para abrirlo."
+    "mfaLocked": "Se requieren dos pasos o una passkey",
+    "mfaLockedHint": "Este espacio de trabajo exige dos factores. Para abrirlo, inicia sesión con una passkey o activa la autenticación en dos pasos en Ajustes → Seguridad."
   },
   "form": {
     "optional": "(opcional)"

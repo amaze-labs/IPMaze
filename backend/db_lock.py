@@ -34,6 +34,15 @@ def lock_row(session: Session, model: Any, row_id: Any, *, key_share: bool = Fal
         session.exec(select(model.id).where(model.id == row_id).with_for_update(key_share=key_share))
 
 
+def hold_and_refresh(session: Session, row: Any) -> None:
+    """`lock_row(key_share=True)` on a row the session loaded before, then read
+    again: what is decided on it from here on stays true until the commit.
+    Pending changes are flushed first, or the new read would lose them."""
+    session.flush()
+    lock_row(session, type(row), row.id, key_share=True)
+    session.refresh(row)
+
+
 def lock_rows(session: Session, model: Any, **where: Any) -> None:
     """`lock_row(key_share=True)` on every row with these column values, by
     id: two requests that need several of them take them in one order, so

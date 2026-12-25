@@ -187,36 +187,34 @@
     "codesLeftLow": "{{remaining}} von 10 Wiederherstellungscodes übrig — erzeuge bald einen neuen Satz.",
     "regenerate": "Wiederherstellungscodes neu erzeugen",
     "turnOff": "Ausschalten",
-    "offHint": "Füge der Anmeldung einen zweiten Schritt hinzu: einen 6-stelligen Code aus einer Authenticator-App, plus Wiederherstellungscodes, falls du sie verlierst.",
+    "offHint": "Füge der Anmeldung mit Passwort einen zweiten Schritt hinzu: einen 6-stelligen Code aus einer Authenticator-App. Wiederherstellungscodes helfen dir, falls du sie verlierst.",
     "setUp": "Einrichten",
     "disableTitle": "Zwei-Faktor-Authentifizierung ausschalten?",
-    "disableBody": "Dein Konto ist dann nur noch durch das Passwort geschützt. Bestätige mit deinem Passwort und einem aktuellen Code (ein Wiederherstellungscode geht auch).",
+    "disableBody": "Dein Konto ist dann nur noch durch das Passwort geschützt, und deine Wiederherstellungscodes funktionieren nicht mehr.",
+    "disableBodyPasskeys": "Beim Anmelden mit dem Passwort wird kein Code mehr abgefragt. Deine Passkeys und deine Wiederherstellungscodes funktionieren weiter.",
+    "disableBodyUnknown": "Beim Anmelden mit dem Passwort wird kein Code mehr abgefragt. Deine Wiederherstellungscodes funktionieren nur weiter, wenn dein Konto einen Passkey hat.",
     "regenTitle": "Neue Wiederherstellungscodes erzeugen?",
-    "regenBody": "Deine 10 jetzigen Codes funktionieren nicht mehr, und ein neuer Satz wird einmal angezeigt. Bestätige mit einem Code aus deiner Authenticator-App.",
+    "regenBody": "Deine jetzigen Codes funktionieren nicht mehr, und ein neuer Satz wird einmal angezeigt.",
     "generate": "Erzeugen",
     "newCodesTitle": "Deine neuen Wiederherstellungscodes",
     "tooManyAttempts": "Zu viele Versuche. Warte eine Minute und versuch es erneut.",
     "challenge": {
-      "invalidCode": "Ungültiger Code.",
       "password": "Passwort",
       "codeOrRecovery": "Authenticator- oder Wiederherstellungscode",
+      "recoveryCode": "Wiederherstellungscode",
       "code": "Authenticator-Code",
-      "codeAria": "Code",
       "placeholderOrRecovery": "123456 oder xxxxx-xxxxx-xxxxx"
     },
     "setup": {
       "title": "Zwei-Faktor-Authentifizierung einschalten",
       "steps": {
-        "password": "Schritt 1 von 3 · Bestätige, dass du es bist",
-        "scan": "Schritt 2 von 3 · Scanne den Code",
-        "codes": "Schritt 3 von 3 · Speichere deine Wiederherstellungscodes"
+        "proof": "Schritt 1 von {{steps}} · Bestätige, dass du es bist",
+        "scan": "Schritt 2 von {{steps}} · Scanne den Code",
+        "codes": "Schritt 3 von {{steps}} · Speichere deine Wiederherstellungscodes"
       },
-      "passwordIncorrect": "Passwort ist falsch.",
-      "startFailed": "Die Einrichtung konnte nicht gestartet werden.",
       "invalidCode": "Dieser Code ist ungültig. Codes wechseln alle 30 Sekunden — nimm den aktuellen.",
       "enableFailed": "Zwei-Faktor-Authentifizierung konnte nicht eingeschaltet werden.",
       "intro": "Du brauchst eine Authenticator-App (Google Authenticator, Authy, 1Password, Bitwarden…). Nach der Einrichtung fragt die Anmeldung zusätzlich zum Passwort einen 6-stelligen Code aus der App ab.",
-      "currentPassword": "Aktuelles Passwort",
       "qrLabel": "QR-Code zur Authenticator-Einrichtung",
       "scanHint": "Scanne ihn mit deiner Authenticator-App und gib dann den angezeigten Code ein.",
       "hideKey": "Einrichtungsschlüssel ausblenden",
@@ -226,12 +224,55 @@
       "turnOn": "Einschalten"
     }
   },
+  "proof": {
+    "passkeyButton": "Passkey verwenden",
+    "passkeyInstead": "Stattdessen einen Passkey verwenden",
+    "passwordInstead": "Stattdessen das Passwort verwenden",
+    "codeInstead": "Stattdessen einen Code aus der Authenticator-App verwenden",
+    "passkeyUnused": "Es wurde kein Passkey verwendet. Du kannst es erneut versuchen.",
+    "otherBrowser": "Nur noch ein Passkey kann bestätigen, dass du es bist, und dieser Browser kann deine nicht verwenden. Öffne IPMaze über https in einem Browser, der Passkeys unterstützt.",
+    "noWay": "Keine der Anmeldemethoden deines Kontos kann hier bestätigen, dass du es bist. Die Anmeldung mit deinem Passwort funktioniert weiterhin."
+  },
+  "passkeys": {
+    "title": "Passkeys",
+    "intro": "Melde dich mit Fingerabdruck, Gesicht, Bildschirmsperre oder Sicherheitsschlüssel an: ohne Passwort und ohne Code.",
+    "loadFailed": "Deine Passkeys konnten nicht geladen werden.",
+    "synced": "Synchronisiert",
+    "otherAddress": "Unter dieser Adresse nicht nutzbar",
+    "algorithmOff": "Algorithmus ausgeschaltet",
+    "usage": "Hinzugefügt {{added}} · Zuletzt genutzt {{lastUsed}}",
+    "never": "nie",
+    "newName": "Neuer Name für {{name}}",
+    "saveName": "Name speichern",
+    "cancelRename": "Umbenennen abbrechen",
+    "rename": "{{name}} umbenennen",
+    "remove": "{{name}} entfernen",
+    "unavailable": "Passkeys sind in dieser Installation nicht verfügbar: Sie brauchen https und einen Domainnamen in <code>PUBLIC_BASE_URL</code>.",
+    "availabilityUnknown": "Es konnte nicht geprüft werden, ob hier Passkeys hinzugefügt werden können. Lade IPMaze neu, um es noch einmal zu versuchen.",
+    "unsupported": "Dieser Browser kann keine Passkeys verwenden, oder die Seite ist nicht über https geöffnet.",
+    "add": "Passkey hinzufügen",
+    "addTitle": "Passkey hinzufügen",
+    "steps": {
+      "proof": "Schritt 1 von 2 · Bestätige, dass du es bist",
+      "name": "Schritt 2 von 2 · Gib ihm einen Namen"
+    },
+    "addBody": "Ein Passkey reicht allein zum Anmelden. Bestätige deshalb zuerst, dass du es bist.",
+    "nameBody": "Wähle einen Namen, der dir sagt, wo dieser Passkey liegt. Danach fordert dich dein Browser auf, ihn zu erstellen.",
+    "nameLabel": "Name",
+    "namePlaceholder": "z. B. Arbeitslaptop",
+    "create": "Passkey erstellen",
+    "notCreated": "Es wurde kein Passkey erstellt. Du kannst es erneut versuchen.",
+    "codesTitle": "Speichere deine Wiederherstellungscodes",
+    "removeTitle": "Diesen Passkey entfernen?",
+    "removeBody": "Du kannst dich damit nicht mehr anmelden, und deine anderen Sitzungen werden abgemeldet.",
+    "removeLastBody": "Dein Konto ist dann nur noch durch das Passwort geschützt, und deine Wiederherstellungscodes funktionieren nicht mehr. Deine anderen Sitzungen werden abgemeldet."
+  },
   "recoveryCodes": {
-    "warning": "Bewahre sie sicher auf — sie werden <b>nur einmal</b> angezeigt. Jeder Code meldet dich einmal an, falls du den Zugang zu deiner Authenticator-App verlierst.",
+    "warning": "Bewahre sie sicher auf — sie werden <b>nur einmal</b> angezeigt. Jeder Code gilt einmal, anstelle deiner Authenticator-App oder deines Passkeys, falls du sie verlierst.",
     "copyKind": "Wiederherstellungscodes",
     "download": ".txt herunterladen",
     "saved": "Ich habe meine Wiederherstellungscodes gespeichert",
     "fileTitle": "IPMaze-Wiederherstellungscodes",
-    "fileHint": "Jeder Code meldet dich einmal an, falls du deinen Authenticator verlierst."
+    "fileHint": "Jeder Code gilt einmal, anstelle deiner Authenticator-App oder deines Passkeys, falls du sie verlierst."
   }
 }

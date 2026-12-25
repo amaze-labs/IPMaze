@@ -16,6 +16,8 @@ const AuthConfigSchema = z.object({
   email_confirmation_enabled: z.boolean().catch(false),
   // Every local account must carry an email (#585); false with OIDC.
   email_required: z.boolean().catch(false),
+  // Passkeys (#663) need a usable PUBLIC_BASE_URL; false with OIDC.
+  passkeys_enabled: z.boolean().catch(false),
   oidc: z
     .object({
       button_label: z.string(),

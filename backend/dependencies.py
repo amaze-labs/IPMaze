@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Optional, Tuple
 from uuid import UUID
 
-from sqlalchemy import event, inspect
+from sqlalchemy import delete, event, inspect
 from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm.exc import ObjectDeletedError
 from sqlmodel import Session, SQLModel, create_engine, select
@@ -81,12 +81,16 @@ else:
 
 # Enforce foreign-key constraints on SQLite (off by default).
 # This is what makes `ondelete="CASCADE"` and `ondelete="SET NULL"` work.
+# `secure_delete`: what an update or a delete removes is overwritten in the
+# file, or a secret would stay readable there after it is encrypted (#657).
+# Whether it is on by default depends on how SQLite was built.
 if engine.dialect.name == "sqlite":
 
     @event.listens_for(engine, "connect")
     def _enable_sqlite_fk(dbapi_connection, _connection_record):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA secure_delete=ON")
         cursor.close()
 
 
@@ -540,8 +544,8 @@ def set_access_token_cookie(response: Response, token: str) -> None:
 def mark_signed_in(session: Session, user) -> None:
     """Record that `user` just signed in (#380): `User.last_login_at`.
     Called where a sign-in completes and a NEW session is issued — password
-    login without a second factor, the MFA step, the OIDC callback, the
-    invitation-link sign-up — and nowhere else: the other callers of
+    login without a second factor, the MFA step, a passkey, the OIDC callback,
+    the invitation-link sign-up — and nowhere else: the other callers of
     `set_access_token_cookie` re-issue an existing session
     (`tests/test_last_login.py` pins the list). The caller commits."""
     user.last_login_at = datetime.now(timezone.utc)
@@ -622,6 +626,36 @@ def resolve_api_token(request: Request, session: Session, token: str):
     return user, tok
 
 
+def session_is_over(session: Session, user, claims: dict) -> bool:
+    """Was the session these claims come from ended before its `exp`?"""
+    from models import RevokedSession
+
+    # Session revocation epoch: the cookie's "sv" claim must match the
+    # user row. A missing claim counts as 0 so sessions minted before the
+    # claim existed stay valid until the user's first revocation.
+    if claims.get("sv", 0) != user.session_version:
+        return True
+    # A session signed out on its own (#463). A token without a `jti` was
+    # minted before it existed and simply runs to its `exp`.
+    jti = claims.get("jti")
+    return isinstance(jti, str) and session.get(RevokedSession, jti) is not None
+
+
+def revoke_session(session: Session, claims: dict) -> None:
+    """End the one session these claims come from (#463), with the caller's
+    commit. An IntegrityError when it is written means that another request
+    has just ended it."""
+    from models import RevokedSession
+
+    now = datetime.now(timezone.utc)
+    session.exec(delete(RevokedSession).where(RevokedSession.expires_at < now))
+    if isinstance(claims.get("jti"), str):
+        session.add(RevokedSession(
+            jti=claims["jti"],
+            expires_at=datetime.fromtimestamp(claims["exp"], tz=timezone.utc),
+        ))
+
+
 def verify_jwt(
     request: Request,
     cookie_token: Optional[str] = Depends(cookie_scheme),
@@ -649,9 +683,17 @@ def verify_jwt(
     Returns 401 for ANY of: missing token, malformed, bad signature,
     expired, missing user_id claim, or user_id pointing to a
     non-existent user (e.g. after the user was deleted or the DB was
-    dropped)."""
+    dropped).
+
+    `request.state.signed_in_with` says how the session was opened:
+    "passkey", or None for any other way, an API token included.
+    `request.state.session_token` is what the accepted session cookie says, or
+    None for an API token: `session_is_over` and `revoke_session` take it."""
     # Lazy import to keep dependencies importable before models is fully loaded.
-    from models import RevokedSession, User
+    from models import User
+
+    request.state.signed_in_with = None
+    request.state.session_token = None
 
     if header_creds is not None:
         token = header_creds.credentials
@@ -701,17 +743,12 @@ def verify_jwt(
     if not user:
         raise api_error("invalid_token")
 
-    # Session revocation epoch: the cookie's "sv" claim must match the
-    # user row. A missing claim counts as 0 so sessions minted before the
-    # claim existed stay valid until the user's first revocation.
-    if payload.get("sv", 0) != user.session_version:
-        raise api_error("session_revoked")
-    # A session signed out on its own (#463). A token without a `jti` was
-    # minted before it existed and simply runs to its `exp`.
-    jti = payload.get("jti")
-    if isinstance(jti, str) and session.get(RevokedSession, jti) is not None:
+    if session_is_over(session, user, payload):
         raise api_error("session_revoked")
 
+    request.state.session_token = payload
+    if payload.get("how") == "passkey":
+        request.state.signed_in_with = "passkey"
     result = {"user_id": user_id, "username": username}
     assert set(result.keys()) == {"user_id", "username"}, (
         "verify_jwt return shape changed — downstream code depends on "
@@ -720,37 +757,47 @@ def verify_jwt(
     return result
 
 
-def workspace_mfa_gap(session: Session, tenant_id: UUID, user_id: UUID) -> bool:
+def workspace_mfa_gap(
+    session: Session, tenant_id: UUID, user_id: UUID, *, signed_in_with: str | None = None
+) -> bool:
     """True when the workspace requires two-factor authentication (#414)
-    and this account doesn't meet it: a LOCAL account (it signs in with a
-    password here) without MFA on. Accounts whose sign-in an identity
-    provider owns are trusted to it — AUTH_MODE=oidc, or an account with no
-    password. A personal `ipmz_` token is no way around it (it is the same
-    account); a workspace's own `ipmzt_` service tokens are not accounts and
-    never reach this."""
+    and this caller doesn't meet it: a LOCAL account (it signs in with a
+    password here) without MFA on, in a session not opened with a passkey
+    (#663). Accounts whose sign-in an identity provider owns are trusted to
+    it — AUTH_MODE=oidc, or an account with no password. A personal `ipmz_`
+    token is no way around it (it is the same account, and carries no
+    passkey); a workspace's own `ipmzt_` service tokens are not accounts and
+    never reach this.
+
+    `signed_in_with` is what `verify_jwt` found for THIS request, never
+    whether the account has a passkey. Left out, the caller is refused."""
     from models import Tenant, User
 
     tenant = session.get(Tenant, tenant_id)
     if tenant is None or not tenant.require_mfa:
         return False
-    return lacks_required_mfa(session.get(User, user_id))
+    return lacks_required_mfa(session.get(User, user_id), signed_in_with=signed_in_with)
 
 
-def lacks_required_mfa(user) -> bool:
-    """Would a workspace that requires MFA refuse this account (#414)? Only
-    a local account (a password here, AUTH_MODE=local) with MFA off."""
+def lacks_required_mfa(user, *, signed_in_with: str | None = None) -> bool:
+    """Would a workspace that requires MFA refuse this caller (#414)? Only
+    a local account (a password here, AUTH_MODE=local) with MFA off, in a
+    session not opened with a passkey."""
     return (
         user is not None
         and auth_config.mode != "oidc"
         and bool(user.password_hash)
         and not user.mfa_enabled
+        and signed_in_with != "passkey"
     )
 
 
-def require_workspace_mfa(session: Session, tenant_id: UUID, user_id: UUID) -> None:
+def require_workspace_mfa(
+    session: Session, tenant_id: UUID, user_id: UUID, *, signed_in_with: str | None = None
+) -> None:
     """403 `workspace_mfa_required` when `workspace_mfa_gap` — shared by the
     data routes (`get_context`) and the workspace's own routes."""
-    if workspace_mfa_gap(session, tenant_id, user_id):
+    if workspace_mfa_gap(session, tenant_id, user_id, signed_in_with=signed_in_with):
         raise api_error("workspace_mfa_required")
 
 
@@ -824,6 +871,9 @@ class RequestContext:
     # The scope of the `ipmz_` token the user authenticated with (#319),
     # None for a cookie session or a service account.
     token_scope: Optional[str] = None
+    # "passkey" when that opened this session (#663), else None: see
+    # `verify_jwt`.
+    signed_in_with: Optional[str] = None
 
 
 def get_context(
@@ -855,6 +905,7 @@ def get_context(
     Both user paths then apply the `X-Tenant-ID` membership logic: no
     header = personal scope; a header must be a UUID (400) naming a tenant
     the caller belongs to (403 otherwise)."""
+    request.state.signed_in_with = None  # `verify_jwt` sets it for a session
     # ---- Tenant service-account token path (ipmzt_) ----
     if header_creds is not None and header_creds.credentials.startswith(
         TENANT_TOKEN_PREFIX
@@ -903,11 +954,12 @@ def get_context(
         )
         user_id = user_data["user_id"]
         username = user_data["username"]
+    signed_in_with = request.state.signed_in_with
 
     if x_tenant_id is None:
         ctx = RequestContext(
             user_id=user_id, username=username, tenant_id=None, role=None,
-            token_scope=token_scope,
+            token_scope=token_scope, signed_in_with=signed_in_with,
         )
         request.state.audit_ctx = ctx
         return ctx
@@ -929,7 +981,7 @@ def get_context(
     ).first()
     if membership is None:
         raise api_error("not_a_member")
-    require_workspace_mfa(session, tenant_id, user_id)
+    require_workspace_mfa(session, tenant_id, user_id, signed_in_with=signed_in_with)
 
     ctx = RequestContext(
         user_id=user_id,
@@ -937,6 +989,7 @@ def get_context(
         tenant_id=tenant_id,
         role=membership.role,
         token_scope=token_scope,
+        signed_in_with=signed_in_with,
     )
     request.state.audit_ctx = ctx
     return ctx

@@ -1,6 +1,6 @@
 import i18n, { locale } from "@/i18n";
 
-import { isCacheable, isUpstreamDown, markLive, markServedFromCopy, recall, remember, wifiSwaps } from "./offlineCache";
+import { isCacheable, isUpstreamDown, markLive, markServedFromCopy, recall, remember, signedInAccount, wifiSwaps } from "./offlineCache";
 
 // Active tenant scope for the whole SPA. `null` means "Personal" scope
 // (no header sent — the backend falls back to personal, tenant_id IS NULL).
@@ -124,6 +124,9 @@ type FetchOpts = Omit<RequestInit, "body"> & {
   // not what we want when the SPA is just probing public metadata
   // before the user has even logged in.
   skipAuthEvent?: boolean;
+  // `true` when the answer carries a new session cookie for a session that
+  // goes on (adding a passkey, turning two-factor on), not for a sign-in.
+  replacesSession?: boolean;
   // Per-call scope override. When the property is PRESENT it wins over the
   // module-level activeTenantId: a string sets `X-Tenant-ID`, `null` omits
   // the header (forces Personal scope). When ABSENT, the active tenant
@@ -133,6 +136,27 @@ type FetchOpts = Omit<RequestInit, "body"> & {
   // The body as text instead of JSON (a generated file, e.g. an inventory).
   text?: boolean;
 };
+
+// Held by the tab that is replacing the session, until the new cookie is here.
+const SESSION_LOCK = "ipmaze.session-replacement";
+
+/** Takes the lock and returns what releases it. Goes on without it after 10 s,
+ *  and at once over plain http, where the browser has no locks. */
+function takeSessionLock(mode: LockMode): Promise<() => void> {
+  return new Promise((taken) => {
+    const without = () => taken(() => {});
+    if (!navigator.locks) return without();
+    const held = () => new Promise<void>((release) => taken(release));
+    navigator.locks
+      .request(SESSION_LOCK, { mode, signal: AbortSignal.timeout(10_000) }, held)
+      .catch(without);
+  });
+}
+
+async function isSessionRevoked(res: Response): Promise<boolean> {
+  if (res.status !== 401) return false;
+  return asRecord(await res.clone().json().catch(() => null)).code === "session_revoked";
+}
 
 export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T> {
   const url = new URL(path, window.location.origin);
@@ -164,14 +188,26 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     if (saved) markServedFromCopy(saved);
     return saved;
   };
+  const send = async () => {
+    const release = opts.replacesSession ? await takeSessionLock("exclusive") : undefined;
+    try {
+      return await fetch(url, { ...opts, headers, body, credentials: "include" });
+    } finally {
+      release?.();
+    }
+  };
+  const account = signedInAccount();
   let res: Response;
   try {
-    res = await fetch(url, {
-      ...opts,
-      headers,
-      body,
-      credentials: "include",
-    });
+    res = await send();
+    // The session may have been replaced while this was on its way with the old
+    // cookie. The API refuses it before it does what it asks, so it is sent
+    // again, once, unless this tab signed out or changed account meanwhile.
+    if (!opts.skipAuthEvent && (await isSessionRevoked(res))) {
+      // Released at once: a slow second answer must not hold up a replacement.
+      (await takeSessionLock("shared"))();
+      if (signedInAccount() === account) res = await send();
+    }
   } catch (err) {
     const saved = await fromCopy();
     if (!saved) {

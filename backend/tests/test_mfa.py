@@ -238,11 +238,11 @@ def test_api_token_cannot_manage_mfa(user_client, make_client):
 def test_mfa_routes_are_403_in_oidc_mode(user_client, monkeypatch):
     from types import SimpleNamespace
 
-    import routers.mfa as m
+    import passkeys
 
     # auth_config is a frozen dataclass materialised at import — swap the
-    # router's reference for a stub rather than mutating it.
-    monkeypatch.setattr(m, "auth_config", SimpleNamespace(mode="oidc"))
+    # reference `local_account` reads for a stub rather than mutating it.
+    monkeypatch.setattr(passkeys, "auth_config", SimpleNamespace(mode="oidc"))
     assert user_client.get("/api/users/me/mfa").status_code == 403
 
 # ---------------------------------------------------------------------
@@ -360,11 +360,11 @@ def _commit_on_alice(change):
 
 
 def _race_first_call(monkeypatch, name, change):
-    """Wrap `routers.mfa.<name>`: its FIRST call returns what it would, then
+    """Wrap `identity_proof.<name>`: its FIRST call returns what it would, then
     `change(result, user_row)` is committed by a side session."""
-    from routers import mfa as router
+    import identity_proof
 
-    original = getattr(router, name)
+    original = getattr(identity_proof, name)
     calls = []
 
     def wrapper(*args, **kwargs):
@@ -374,7 +374,7 @@ def _race_first_call(monkeypatch, name, change):
         calls.append(result)
         return result
 
-    monkeypatch.setattr(router, name, wrapper)
+    monkeypatch.setattr(identity_proof, name, wrapper)
     return calls
 
 

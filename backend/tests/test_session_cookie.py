@@ -105,12 +105,13 @@ def test_signing_out_expires_the_session_cookie(user_client, path):
 _SECURE_PROBE = r"""
 from fastapi import Response
 
-import dependencies, mfa
+import dependencies, mfa, passkeys
 from routers import auth_oidc
 
 print(dependencies.ACCESS_TOKEN_COOKIE)
 print(auth_oidc.OIDC_STATE_COOKIE)
 print(mfa.MFA_PENDING_COOKIE)
+print(passkeys.CHALLENGE_COOKIE)
 r = Response()
 dependencies.set_access_token_cookie(r, "tok")
 print(r.headers["set-cookie"])
@@ -135,11 +136,12 @@ def test_over_https_the_names_carry_browser_enforced_prefixes(tmp_path):
         [sys.executable, "-c", _SECURE_PROBE],
         cwd=BACKEND, env=env, capture_output=True, text=True, check=True,
     ).stdout.splitlines()
-    session, oidc_state, mfa_pending, set_session, clear_session, clear_mfa = out
+    session, oidc_state, mfa_pending, passkey, set_session, clear_session, clear_mfa = out
     assert session == "__Host-ipmaze_session"
     assert oidc_state == "__Host-ipmaze_oidc_state"
-    # Its path is /api/login: `__Host-` needs Path=/, `__Secure-` doesn't.
+    # Their paths are narrower: `__Host-` needs Path=/, `__Secure-` doesn't.
     assert mfa_pending == "__Secure-ipmaze_mfa_pending"
+    assert passkey == "__Secure-ipmaze_passkey"
     # What a browser needs to accept a `__Host-` cookie at all.
     for header in (set_session, clear_session):
         assert header.startswith("__Host-ipmaze_session=")

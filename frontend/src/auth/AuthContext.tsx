@@ -15,7 +15,9 @@ import i18n, { applyAccountLanguage } from "@/i18n";
 import { User, UserSchema } from "@/api/schemas";
 import { AuthConfig, getAuthConfig } from "@/api/endpoints/auth";
 import { verifyMfaLogin } from "@/api/endpoints/mfa";
+import { getPasskeyLoginOptions, verifyPasskeyLogin } from "@/api/endpoints/passkeys";
 import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
+import { getPasskey } from "@/lib/webauthn";
 
 type AuthState = {
   user: User | null;
@@ -36,6 +38,9 @@ type AuthState = {
   // Step 2 of a two-factor login: completes the pending challenge and
   // establishes the session.
   verifyMfa: (code: string) => Promise<void>;
+  /** Signs in with a passkey alone, no second step. Throws `PasskeyCancelled`
+   *  when none was used, or `signal` was aborted. */
+  loginWithPasskey: (signal: AbortSignal) => Promise<void>;
   /** False when the server didn't sign out (said in a toast): the session is
    *  still valid, and so is everything on screen. */
   logout: () => Promise<boolean>;
@@ -227,6 +232,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
 
+  const loginWithPasskey = useCallback(async (signal: AbortSignal) => {
+    await verifyPasskeyLogin(await getPasskey(await getPasskeyLoginOptions(), signal));
+    await refresh();
+  }, [refresh]);
+
   const register = useCallback(
     async (
       username: string,
@@ -283,6 +293,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         refresh,
         login,
         verifyMfa,
+        loginWithPasskey,
         logout,
         register,
       }}

@@ -53,6 +53,7 @@ from routers import (
     networks,
     overlay_sites,
     overlays,
+    passkeys,
     email_confirm,
     password_reset,
     public_addresses,
@@ -86,6 +87,7 @@ from dependencies import (
     static_token_scheme,
 )
 from api_errors import TEXT_MAX, ApiError, api_error, cut
+from mfa import reseal_secrets
 from models import ROLE_ADMIN
 from rate_limit import import_turn, import_upload
 from routers._import_document import IMPORT_TURN, check_marks, is_json
@@ -269,6 +271,9 @@ async def lifespan(app: FastAPI):
     # here, so they're bridge targets right away). Idempotent + cheap.
     with Session(engine) as session:
         created = bonds.backfill_bond_devices(session)
+        # Not caught: starting without a key the stored secrets need would
+        # refuse every code of the accounts they belong to.
+        reseal_secrets(session)
     if created:
         log.info("Backfilled device interfaces for %d host bond(s)", created)
     yield
@@ -1151,6 +1156,7 @@ app.include_router(transfer.router)
 app.include_router(ui.router)
 app.include_router(users.router)
 app.include_router(mfa.router)
+app.include_router(passkeys.router)
 # Prometheus scrape endpoint (#318), scoped like the API. Default on, like
 # the docs; METRICS_ENABLED=false removes the route.
 if os.getenv("METRICS_ENABLED", "true").lower() == "true":

@@ -34,7 +34,7 @@ Use these renderings everywhere. "as is" = never translated.
 
 | English | it | de | fr | es | pt (Brasil) |
 |---|---|---|---|---|---|
-| VLAN, DHCP, VIP, SSID, LAG, MAC, IP, CIDR, PoE, SFP, RJ45, VM, API, MFA, TOTP, OIDC, Wi-Fi, uplink, overlay, speedtest, token | as is | as is | as is | as is | as is |
+| VLAN, DHCP, VIP, SSID, LAG, MAC, IP, CIDR, PoE, SFP, RJ45, VM, API, MFA, TOTP, OIDC, Wi-Fi, uplink, overlay, speedtest, token, passkey | as is | as is | as is | as is | as is |
 | admin / manager / viewer (roles) | as is | as is | as is | as is | as is |
 | workspace (also "tenant") | workspace | Arbeitsbereich | espace de travail | espacio de trabajo | espaço de trabalho |
 | Personal (workspace) | Personale | Persönlich | Personnel | Personal | Pessoal |

@@ -14,7 +14,8 @@ Threat model, in one place:
   concurrent confirms can't both succeed. A password change or a new
   email voids it too (``clear``).
 - **A reset is a credential change**: ``session_version`` is bumped so
-  every existing session is logged out; MFA enrolment is left untouched.
+  every existing session is logged out; MFA enrolment and passkeys are left
+  untouched, and the email says how many passkeys will go on signing in.
 """
 
 from __future__ import annotations
@@ -154,12 +155,18 @@ def reset_link(base_url: str, token: str) -> str:
     return f"{base_url}/reset-password?token={token}"
 
 
-def email_text(username: str, link: str) -> str:
+def email_text(username: str, link: str, passkeys: int) -> str:
     minutes = int(TOKEN_TTL.total_seconds() // 60)
+    kept = passkeys and (
+        f"Your account has {passkeys} passkey{'s' if passkeys > 1 else ''} that will still sign in "
+        "after the reset. If there is one you don't recognise, remove it in Settings. If Settings "
+        "asks for something you don't have, whoever runs the installation can remove it for you.\n\n"
+    )
     return (
         f"Hi {username},\n\n"
         f"Someone asked to reset the password of your IPMaze account. If it was you, open this link "
         f"within {minutes} minutes:\n\n{link}\n\n"
+        f"{kept or ''}"
         "If you didn't ask for this, ignore this email — your password stays as it is and the link "
         "expires on its own.\n"
     )

@@ -71,7 +71,9 @@ def site_accessible(session: Session, site: Site, ctx: RequestContext) -> bool:
         return False
     # Found by membership, not through get_context's X-Tenant-ID branch:
     # the workspace's MFA policy has to be held here too (#451).
-    require_workspace_mfa(session, site.tenant_id, ctx.user_id)
+    require_workspace_mfa(
+        session, site.tenant_id, ctx.user_id, signed_in_with=ctx.signed_in_with
+    )
     return True
 
 
@@ -110,7 +112,9 @@ def require_site_writable(
     ).first()
     if membership is None:
         raise not_found
-    require_workspace_mfa(session, site.tenant_id, ctx.user_id)  # (#451)
+    require_workspace_mfa(  # (#451)
+        session, site.tenant_id, ctx.user_id, signed_in_with=ctx.signed_in_with
+    )
     if membership.role == ROLE_VIEWER:
         raise read_only
 

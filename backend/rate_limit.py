@@ -130,12 +130,18 @@ invalid_token_limiter = RateLimiter(capacity=20, window_seconds=60.0)
 
 # MFA. The code step: 5/min per client IP and 5/min per pending user — a
 # 6-digit TOTP has a million combinations, so the limiter is what makes it a
-# real second factor. The Settings routes (setup / enable / disable /
-# regenerate): 10/min per user, against wrong-code guessing from a live
-# session.
+# real second factor. The Settings routes that ask for a proof
+# (identity_proof.py), asking a passkey for one included: 10/min per user,
+# against wrong-code guessing from a live session.
 mfa_login_ip_limiter = RateLimiter(capacity=5, window_seconds=60.0)
 mfa_login_user_limiter = RateLimiter(capacity=5, window_seconds=60.0)
 mfa_manage_limiter = RateLimiter(capacity=10, window_seconds=60.0)
+
+# Signing in with a passkey: 10/min per client IP, the options and the answer
+# counted apart. Nothing to guess there: it bounds the signature checks and the
+# rows an answer writes.
+passkey_options_limiter = RateLimiter(capacity=10, window_seconds=60.0)
+passkey_login_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 
 # Password recovery. Request: 3/min per IP — each one may send an email.
 # Confirm: 10/min per IP against token guessing (256-bit tokens, but a
@@ -226,7 +232,9 @@ def import_turn(user_id: object) -> Iterator[None]:
 #               again or a change of address: these can't stop the sign-ups;
 #   invitation: 3 an hour from one workspace to one address, 10 an hour to
 #               one address from every workspace together, 20 an hour from
-#               one inviter, 100 an hour for the instance.
+#               one inviter, 100 an hour for the instance;
+#   passkey:    the notice that one was added or removed: 10 an hour to one
+#               address, 100 an hour for the instance.
 _MAIL_LIMITS = {
     "reset": {
         "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
@@ -249,6 +257,10 @@ _MAIL_LIMITS = {
         "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
         "address": RateLimiter(capacity=10, window_seconds=3600.0),
         "sender": RateLimiter(capacity=20, window_seconds=3600.0),
+        "instance": RateLimiter(capacity=100, window_seconds=3600.0),
+    },
+    "passkey": {
+        "recipient": RateLimiter(capacity=10, window_seconds=3600.0),
         "instance": RateLimiter(capacity=100, window_seconds=3600.0),
     },
 }

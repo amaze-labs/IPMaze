@@ -944,3 +944,91 @@ def test_a_conversion_of_recovery_codes_killed_halfway_changes_nothing(tmp_path)
     stored = dict(con.execute("SELECT username, mfa_recovery_codes FROM user"))
     con.close()
     assert [mfa.consume_recovery_code(stored[name], name) for name in ("a", "b")] == ["[]", "[]"]
+
+
+BEFORE_MFA_ENCRYPTION = "9487c80cd054"
+
+
+def _populated_account(db: pathlib.Path) -> str:
+    """An account with two-factor on and a row in what points at it."""
+    _alembic(db, "upgrade", BEFORE_MFA_ENCRYPTION)
+    con = sqlite3.connect(db)
+    user, idle, tenant, site = (uuid.uuid4().hex for _ in range(4))
+    _insert(con, "user", id=user, username="a", mfa_enabled=1, mfa_secret="S" * 32, mfa_recovery_codes="[]", mfa_last_used_step=7)
+    _insert(con, "user", id=idle, username="b")
+    _insert(con, "tenant", id=tenant, name="acme")
+    _insert(con, "tenant_membership", tenant_id=tenant, user_id=user, role="admin")
+    _insert(con, "user_api_token", user_id=user, name="ci", scope="read", token_hash="h" * 64, hint="a3f9")
+    _insert(con, "site", id=site, name="A", user_id=user)
+    _insert(con, "site", name="B", tenant_id=tenant)
+    _insert(con, "host", hostname="h", user_id=user)
+    con.commit()
+    con.close()
+    return user
+
+
+def _schema(db: pathlib.Path) -> dict:
+    """What `user` is made of, however the CREATE TABLE is written."""
+    con = sqlite3.connect(db)
+    found = {
+        "columns": sorted(c[1:] for c in con.execute("PRAGMA table_info(user)")),
+        "indexes": sorted(s for (s,) in con.execute(
+            "SELECT sql FROM sqlite_master WHERE tbl_name = 'user' AND type != 'table' AND sql IS NOT NULL")),
+        "unique": sorted(
+            [tuple(c[2] for c in con.execute(f'PRAGMA index_info("{i[1]}")')) for i in con.execute("PRAGMA index_list(user)") if i[2]]),
+        "references": sorted(k[2:] for k in con.execute("PRAGMA foreign_key_list(user)")),
+        "checks": con.execute("SELECT sql FROM sqlite_master WHERE name = 'user'").fetchone()[0].upper().count("CHECK"),
+        "broken": con.execute("PRAGMA foreign_key_check").fetchall(),
+    }
+    con.close()
+    return found
+
+
+def test_room_for_an_encrypted_secret_changes_no_row(tmp_path):
+    """#657: `user` is rebuilt to widen one column, and most tables point at it."""
+    db = tmp_path / "mfa-width.db"
+    _populated_account(db)
+    rows, schema = _everything(db), _schema(db)
+    _alembic(db, "upgrade", "head")
+    after = _schema(db)
+    assert {t for t in rows if rows[t] != _everything(db)[t]} == {"alembic_version"}
+    wider = [c[:1] + ("VARCHAR(255)",) + c[2:] if c[0] == "mfa_secret" else c for c in schema["columns"]]
+    assert after == {**schema, "columns": wider}
+
+
+def test_an_upgrade_that_fails_after_the_rebuild_changes_nothing(tmp_path):
+    db = tmp_path / "mfa-width-fails.db"
+    _populated_account(db)
+    con = sqlite3.connect(db)
+    # The version is the last thing written, once the table is rebuilt.
+    con.execute("CREATE TRIGGER stop BEFORE UPDATE ON alembic_version BEGIN SELECT RAISE(ABORT, 'stop'); END")
+    con.commit()
+    con.close()
+    rows, schema = _everything(db), _schema(db)
+    with pytest.raises(subprocess.CalledProcessError) as e:
+        _alembic(db, "upgrade", "head")
+    assert b"stop" in e.value.stderr
+    assert (_everything(db), _schema(db)) == (rows, schema)
+
+
+def test_going_back_is_refused_while_a_secret_is_encrypted(tmp_path):
+    db = tmp_path / "mfa-width-back.db"
+    user = _populated_account(db)
+    before = _everything(db)
+    _alembic(db, "upgrade", "head")
+    con = sqlite3.connect(db)
+    con.execute("UPDATE user SET mfa_secret = ? WHERE id = ?", ("v1:" + "x" * 89, user))
+    con.commit()
+    con.close()
+    encrypted = _everything(db)
+    with pytest.raises(subprocess.CalledProcessError) as e:
+        _alembic(db, "downgrade", BEFORE_MFA_ENCRYPTION)
+    assert b"encrypted" in e.value.stderr
+    assert _everything(db) == encrypted
+
+    con = sqlite3.connect(db)
+    con.execute("UPDATE user SET mfa_secret = ? WHERE id = ?", ("S" * 32, user))
+    con.commit()
+    con.close()
+    _alembic(db, "downgrade", BEFORE_MFA_ENCRYPTION)
+    assert _everything(db) == before

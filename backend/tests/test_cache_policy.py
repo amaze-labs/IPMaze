@@ -37,6 +37,8 @@ def test_authenticated_reads(user_client):
         ("get", "/api/users/me", None, 401),                       # no session
         ("post", "/api/login", {"username": "x", "password": "y"}, 401),
         ("post", "/api/login/mfa", {"code": "123456"}, 401),       # no challenge
+        ("post", "/api/login/passkey/options", {}, 403),           # no public address
+        ("post", "/api/login/passkey", {"credential": {}}, 403),
         ("post", "/api/invitations/link/lookup", {"token": "x"}, 400),
         ("post", "/api/auth/password-reset/confirm", {"token": "x", "new_password": "y"}, 404),
         ("post", "/api/register", {"username": ""}, 422),          # validation
