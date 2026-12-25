@@ -56,21 +56,16 @@ const linkCls =
   "hover:text-link transition-colors underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 rounded-sm";
 const sub = "text-[11px] text-default-400";
 
-function Tag({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "secondary" }) {
-  const cls = {
-    default: "border-foreground/[0.10] text-default-500",
-    secondary: "border-secondary/30 text-secondary",
-  }[tone];
+function Tag({ children }: { children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center h-4 px-1.5 rounded-full border text-[9px] uppercase tracking-wider font-medium ${cls}`}>
+    <span className="inline-flex items-center h-4 px-1.5 rounded-full border border-foreground/[0.10] text-default-500 text-[9px] uppercase tracking-wider font-medium">
       {children}
     </span>
   );
 }
 
 /** Name + Bond (the bond's device row, in the LAG colour as on the
- *  appliance page) / Bridge (stacked on another interface of this host) /
- *  Tagged chips. */
+ *  appliance page) / Tagged chips. */
 export function NameCell({ iface }: { iface: HostOverviewInterface }) {
   const { t } = useTranslation("hosts");
   return (
@@ -88,7 +83,6 @@ export function NameCell({ iface }: { iface: HostOverviewInterface }) {
           {t("ifaceCells.bond")}
         </Chip>
       )}
-      {iface.bridged_to_interface_id && <Tag tone="secondary">{t("ifaceCells.bridge")}</Tag>}
       {iface.tagged && <Tag>{t("ifaceCells.tagged")}</Tag>}
     </span>
   );
@@ -173,8 +167,9 @@ export function AddressingCell({ iface }: { iface: HostOverviewInterface }) {
 }
 
 /** Bond members (on the bond's device row, in bond order — first = primary),
- *  the bond a member is in, what this interface is bridged onto, and what on
- *  this host is bridged onto it. Names resolved inside the row. */
+ *  the bond a member is in, the interface this one sits on, and what on this
+ *  host sits on it. Said as "on eth0", never "bridge" (#649): the same link
+ *  records a bridge (vmbr0) and a VLAN (eth0.20). */
 function bondBridgeParts(iface: HostOverviewInterface, ctx: IfaceCtx): ReactNode[] {
   const parts: ReactNode[] = [];
   const mono = "font-mono text-xs text-foreground";

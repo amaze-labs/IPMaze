@@ -1685,7 +1685,7 @@ export function HostFormModal({
                                           className="text-secondary shrink-0"
                                         />
                                         <span className="truncate font-mono">
-                                          {t("hostForm.bridgedToName", { name: bridgedToIface.name })}
+                                          {t("hostForm.bridgedToName", { name: labelOf(bridgedToIface) })}
                                         </span>
                                         {canWrite && (
                                           <button
@@ -1698,8 +1698,8 @@ export function HostFormModal({
                                               })
                                             }
                                             className="shrink-0 text-default-400 hover:text-danger transition-colors"
-                                            aria-label={t("hostForm.removeBridge")}
-                                            title={t("hostForm.removeBridge")}
+                                            aria-label={t("hostForm.removeBridge", { name: labelOf(bridgedToIface) })}
+                                            title={t("hostForm.removeBridge", { name: labelOf(bridgedToIface) })}
                                           >
                                             <Unplug size={11} />
                                           </button>
@@ -1735,7 +1735,7 @@ export function HostFormModal({
                                                 ? ` (${node.hostname})`
                                                 : ""}
                                               {chainEnd
-                                                ? ` → ${t("hostForm.bridgedToName", { name: chainEnd.name })}`
+                                                ? ` → ${t("hostForm.bridgedToName", { name: labelOf(chainEnd) })}`
                                                 : ""}
                                             </span>
                                             {canWrite && (
@@ -2155,7 +2155,9 @@ export function HostFormModal({
                   ? "detailPage.unplugWifi"
                   : unplugging.what === "cable" || unplugging.what === "hostlink"
                     ? "detailPage.unplugCable"
-                    : "detailPage.unplugBridge"
+                    : unplugging.what === "unbridge"
+                      ? "detailPage.unplugOn"
+                      : "detailPage.unplugBridge"
               }
               values={{ target: unplugging.target }}
               components={{ mono: <span className="font-mono text-foreground" /> }}

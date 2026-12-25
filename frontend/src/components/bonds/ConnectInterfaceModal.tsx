@@ -301,7 +301,7 @@ export function ConnectInterfaceModal({
 
           <ModalBody className="py-5">
             <div className="flex flex-col gap-4">
-              {/* Connection type — physical (cable) vs virtual (bridge). */}
+              {/* Connection type — physical (cable) vs virtual (on another interface). */}
               <div>
                 <label htmlFor="ci-mode" className={fieldLabel}>
                   {t("connectIface.type")}
@@ -448,7 +448,7 @@ export function ConnectInterfaceModal({
                 </div>
               )}
 
-              {/* --- Virtual · bridge --- */}
+              {/* --- Virtual · on another interface, a VM's node bridge included --- */}
               {mode === "bridge" && (
                 <div>
                   <label htmlFor="ci-bridge" className={fieldLabel}>

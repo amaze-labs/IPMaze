@@ -151,7 +151,7 @@
       "noMembers": "aucun membre",
       "primary": "principal",
       "noAddress": "pas d'adresse",
-      "bridgedBy": "ponté par {{names}}"
+      "bridgedBy": "sous {{names}}"
     },
     "actions": {
       "connectAria": "Connecter {{name}}",
@@ -198,7 +198,7 @@
   "ifaceTable": {
     "empty": "Aucune interface enregistrée pour cet hôte.",
     "addressing": "Adressage",
-    "bondBridge": "Bond / pont",
+    "bondBridge": "Liée à",
     "connectedTo": "Connecté à",
     "cabledTo": "Câblé à",
     "vmBridges": "Ponts de VM",
@@ -207,7 +207,6 @@
   "ifaceCells": {
     "noName": "Aucun nom d'interface enregistré",
     "bond": "bond",
-    "bridge": "Pont",
     "tagged": "Taguée",
     "addressing": {
       "static": "statique",
@@ -217,9 +216,9 @@
     },
     "activeBackupTitle": "active-backup — le premier est le principal",
     "memberOfBond": "Membre de ce bond",
-    "bridgeOn": "<sub>pont sur </sub><mono>{{name}}</mono>",
+    "bridgeOn": "<sub>sur </sub><mono>{{name}}</mono>",
     "anotherInterface": "une autre interface",
-    "bridgedBy": "pontée par"
+    "bridgedBy": "sous"
   },
   "treeView": {
     "collapse": "Replier {{name}}",
@@ -339,6 +338,7 @@
     "detachTitle": "Détacher <mono>{{name}}</mono> ?",
     "disconnectTitle": "Déconnecter <mono>{{name}}</mono> ?",
     "unplugBridge": "Le pont vers <mono>{{target}}</mono> est retiré. Les deux extrémités restent ; seul le rattachement disparaît.",
+    "unplugOn": "Elle ne repose plus sur <mono>{{target}}</mono>. Les deux interfaces restent ; seul le lien entre elles disparaît.",
     "unplugWifi": "La connexion à <mono>{{target}}</mono> est retirée. Les deux extrémités restent ; seule la connexion disparaît.",
     "unplugCable": "Le câble vers <mono>{{target}}</mono> est retiré. Les deux extrémités restent ; seul le lien disparaît.",
     "detach": "Détacher",
@@ -401,10 +401,10 @@
     "mode": {
       "appliance": "Physique — port d'équipement",
       "host": "Physique — interface d'hôte",
-      "bridge": "Virtuel — pont",
+      "bridge": "Virtuel — sur une autre interface",
       "wifi": "Sans fil — Wi-Fi"
     },
-    "bridgedThisHost": "ponté à · cet hôte",
+    "bridgedThisHost": "cet hôte",
     "bridgeParentNode": "pont virtuel · nœud parent",
     "noInterface": "Aucune interface",
     "title": "Connecter l'interface",
@@ -420,12 +420,12 @@
     "hostHint": "Un câble physique direct vers l'interface d'un autre hôte. Les interfaces déjà câblées sont masquées.",
     "onlySite": "Seul {{site}} est listé : un câble relie deux choses sur un même site.",
     "everySite": "Son site n'est pas encore enregistré, donc tous les sites sont listés.",
-    "bridgeIface": "Interface de pont",
-    "bridgePlaceholder": "Ponter vers une interface d'hôte",
+    "bridgeIface": "Interface sur laquelle elle repose",
+    "bridgePlaceholder": "Sélectionne une interface",
     "noBridgeVm": "Aucune interface sur cet hôte ou ses nœuds parents",
     "noBridge": "Aucune autre interface sur cet hôte",
-    "bridgeHintVm": "Un rattachement logique — pont vers cet hôte ou un nœud parent (ex. device → vmbr0 → vlan69).",
-    "bridgeHint": "Un rattachement logique à une autre interface de cet hôte (ex. vmbr0 → vlan69).",
+    "bridgeHintVm": "Elle repose sur une autre interface de cette VM (ex. un VLAN, eth0.20 sur eth0) ou est rattachée à un pont d'un nœud parent (ex. vmbr0).",
+    "bridgeHint": "Elle repose sur une autre interface de cet hôte et partage son câble : un VLAN (eth0.20 sur eth0) ou un pont (vmbr0 sur eth0).",
     "wifiOf": "le Wi-Fi de <mono>{{subnet}}</mono>",
     "pickWifi": "Choisis un Wi-Fi",
     "severalWifis": "<mono>{{subnet}}</mono> a plusieurs Wi-Fi : choisis celui que cette interface rejoint.",
@@ -515,7 +515,7 @@
     "siteMoveLost_many": "{{count}} autres interfaces seront détachées de leur réseau",
     "siteMoveLost_other": "{{count}} autres interfaces seront détachées de leur réseau",
     "anAp": "un AP",
-    "bridgedTo": "pontée à",
+    "bridgedTo": "sur",
     "node": "nœud",
     "unnamed": "sans nom",
     "partlySaved": "{{host}} est enregistré, mais pas toutes ses interfaces. Corrige celle qui a été refusée et enregistre à nouveau.",
@@ -556,8 +556,8 @@
     "selectIface": "Sélectionner {{name}}",
     "tagged": "taguée",
     "bondDeviceTitle": "Cette interface est le bond lui-même — son IP se définit sur le bond ; retire le bond pour la retirer.",
-    "bridgedToName": "pontée à {{name}}",
-    "removeBridge": "Retirer le pont",
+    "bridgedToName": "sur {{name}}",
+    "removeBridge": "Retirer de {{name}}",
     "virtuallyConnected": "connectée virtuellement à {{name}}",
     "detachBridge": "Détacher le pont",
     "notConnected": "Non connectée",
