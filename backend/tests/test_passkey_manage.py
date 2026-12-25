@@ -694,16 +694,16 @@ def test_the_last_two_factors_removed_at_once_leave_no_codes(user_client, make_c
     # wouldn't, and the second request would be refused.
     import routers.mfa as routes
 
-    answers, waited, drop = [], [], routes.drop_recovery_codes_if_unused
+    answers, waited, turn_off = [], [], routes.turn_totp_off
     thread = threading.Thread(target=lambda: answers.append(_remove(second, row.id, proof)))
 
-    def while_it_drops(session, user):
-        drop(session, user)
+    def while_it_turns_off(session, user):
+        turn_off(session, user)
         thread.start()
         thread.join(1)
         waited.append(thread.is_alive())
 
-    monkeypatch.setattr(routes, "drop_recovery_codes_if_unused", while_it_drops)
+    monkeypatch.setattr(routes, "turn_totp_off", while_it_turns_off)
     r = user_client.post(f"{MFA}/disable", json=WITH_PASSWORD | {"code": code})
     thread.join(30)
     assert waited == [True]

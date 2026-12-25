@@ -43,7 +43,6 @@ from dependencies import (
     verify_jwt,
 )
 from identity_proof import (
-    drop_recovery_codes_if_unused,
     has_strong_factor,
     hold_while_signed_in,
     issue_first_recovery_codes,
@@ -54,6 +53,7 @@ from identity_proof import (
     spend_code,
     throttle_proofs,
     totp_step,
+    turn_totp_off,
 )
 from logging_config import get_logger
 from mfa import (
@@ -217,12 +217,7 @@ def mfa_disable(
     # Again, on the row it holds: another request may have turned it off.
     if not user.mfa_enabled:
         raise api_error("mfa_not_enabled")
-    user.mfa_enabled = False
-    user.mfa_enabled_at = None
-    user.mfa_secret = None
-    user.mfa_last_used_step = None
-    session.add(user)
-    drop_recovery_codes_if_unused(session, user)
+    turn_totp_off(session, user)
     record_account_event(
         http_request, session, action="auth.mfa.disabled",
         actor_user_id=user.id, actor_label=user.username,

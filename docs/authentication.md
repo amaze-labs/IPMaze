@@ -90,73 +90,55 @@ neither.
 - With single sign-on the provider handles two-factor; IPMaze's own is
   disabled.
 - A user who lost both the authenticator and the recovery codes, and has no
-  passkey to sign in with, can only be helped
-  [from the database](#turning-two-factor-off-in-the-database).
+  passkey to sign in with, needs
+  [whoever runs the installation](#letting-a-user-back-in).
 - The secret behind the codes can be
   [encrypted in the database](installation.md#encrypting-the-two-factor-secrets)
   with a key of your own. Users notice nothing.
 
-#### Turning two-factor off in the database
+#### Letting a user back in
 
-For whoever runs the installation, when a user can't get past the code any
-more. In their row of the `user` table set `mfa_enabled` to false, and
-`mfa_enabled_at`, `mfa_secret` and `mfa_last_used_step` to NULL. The password
-alone then signs them in.
+For whoever runs the installation, when a user can't sign in any more, or can't
+manage their passkeys in *Settings*. **Check who is asking first**, in a way
+that doesn't go through the account: "I lost my phone" is also a common way to
+steal one.
 
-Then look at whether the account has a passkey. This lists the ones it has, lost
-ones too; write the username in place of `alice`:
+With the app running; write the username, capitals included, in place of
+`alice`:
 
-```sql
-SELECT name, created_at, last_used_at FROM user_passkey
-WHERE user_id = (SELECT id FROM "user" WHERE username = 'alice');
+```bash
+docker compose exec ipmaze python -m account_recovery disable-mfa alice
+docker compose exec ipmaze python -m account_recovery remove-passkeys alice
 ```
 
-- **It lists none**: set `mfa_recovery_codes` to NULL too, so that turning
-  two-factor on again shows new codes.
-- **It lists some**: leave `mfa_recovery_codes` as it is. A code the user still
-  has is what lets them [add a new passkey](#losing-a-passkey), and set to NULL
-  by mistake the codes are lost for good. If the user has no code left, or
-  doesn't recognise one of the passkeys, go on with the next section too.
+Without Compose, run the same `python -m account_recovery …` in the app's
+container: `docker exec -it ipmaze …`, or the console of your container manager.
 
-#### Removing an account's passkeys in the database
+- **`disable-mfa`**, when the user lost the authenticator app and the recovery
+  codes: it turns two-factor off, as in *Settings*, and the password alone
+  signs in. If the account has passkeys it leaves them there, with the recovery
+  codes: a code the user still has is what lets them
+  [add a new passkey](#losing-a-passkey).
+- **`remove-passkeys`**, when somebody else added a passkey, or the only one is
+  lost and there is no recovery code left: it removes all the passkeys of the
+  account and its recovery codes. While two-factor is on it refuses: with the
+  authenticator app the user can remove a passkey in *Settings*, and then
+  regenerate the recovery codes. Without the app, run `disable-mfa` first.
 
-For whoever runs the installation, when a user can't do it in *Settings*:
-somebody else added a passkey to the account, or its only passkey is lost and
-there is no recovery code left.
+If somebody else added a passkey, the user changes the password before you
+remove it, in *Settings* or [by email](#password-recovery): whoever knows the
+old one could add a passkey again.
 
-1. If somebody else added a passkey, the user first changes the password, in
-   *Settings* or [by email](#password-recovery): whoever knows the old one could
-   add a passkey again. If a two-factor they didn't turn on keeps them out,
-   [turn it off](#turning-two-factor-off-in-the-database) before that.
-2. If two-factor is on and the user has the authenticator app, stop here: with
-   the password and a code from the app they can remove the passkey in
-   *Settings*, and then regenerate the recovery codes. If they don't have the
-   app, [turn two-factor off](#turning-two-factor-off-in-the-database).
-3. [Copy the database](installation.md#backup-and-restore) first. The lines
-   below are for `sqlite3` or `psql`; write the username in place of `alice` in
-   all four. The first one checks that two-factor is still off, because somebody
-   can have turned it on meanwhile:
+Each command shows the account it found and asks before it changes anything;
+`--yes` skips the question. Both sign the account out everywhere, and leave a
+row in the database's `audit_event` table. The password and the data stay as
+they are, and so do the [API tokens](#api-tokens): the user revokes the ones
+they don't recognise.
 
-   ```sql
-   SELECT mfa_enabled FROM "user" WHERE username = 'alice';
-   ```
-
-   If it answers `1` (`t` in `psql`), go back to step 2. If it finds no row, no
-   account has that username: check how it is written, capitals included, and
-   run it again. Only if it answers `0` (`f` in `psql`), run these three:
-
-   ```sql
-   DELETE FROM user_passkey WHERE user_id = (SELECT id FROM "user" WHERE username = 'alice');
-   UPDATE "user" SET mfa_recovery_codes = NULL WHERE username = 'alice' AND NOT mfa_enabled;
-   UPDATE "user" SET session_version = session_version + 1 WHERE username = 'alice';
-   ```
-
-4. The user signs in with the password, adds a passkey or turns two-factor on,
-   and saves the ten recovery codes shown.
-
-This removes all the passkeys of the account and its recovery codes, and signs
-it out everywhere. The password and the data stay as they are, and so do the
-[API tokens](#api-tokens): the user revokes the ones they don't recognise.
+The user then signs in with the password, turns two-factor on or adds a passkey,
+and saves the ten recovery codes shown. A workspace that
+[requires two-factor](#requiring-two-factor-in-a-workspace) stays closed to them
+until then.
 
 ## Passkeys
 
@@ -194,7 +176,7 @@ account with an address is told when a passkey is added or removed, up to an
 nobody is: look at the list now and then, it shows when each one was added and
 last used. If there is one you didn't add, change your password and remove it.
 If that asks for a code you don't have, whoever runs the installation can
-[remove it in the database](#removing-an-accounts-passkeys-in-the-database).
+[remove it for you](#letting-a-user-back-in).
 
 #### Confirming it's you
 
@@ -227,16 +209,15 @@ the authenticator app: a recovery code can't make new ones.
   one left, don't sign in with it: there would be none to add the passkey with.
   Add it where you are still signed in. If that is nowhere, ask whoever runs the
   installation to
-  [turn two-factor off](#turning-two-factor-off-in-the-database): the password
+  [turn two-factor off](#letting-a-user-back-in): the password
   then signs you in, and the code adds the passkey.
 - **You have the password and nothing else**: with two-factor off you can still
   sign in, and your data is there, except in a workspace that
   [requires two-factor](#requiring-two-factor-in-a-workspace). But you can no
   longer add or remove a passkey, turn two-factor on or get new recovery codes.
   With two-factor on you can't sign in either. Only whoever runs the
-  installation can undo it,
-  [in the database](#removing-an-accounts-passkeys-in-the-database): save the
-  codes when they are shown.
+  installation [can undo it](#letting-a-user-back-in): save the codes when they
+  are shown.
 
 If you forgot the password too, a [password reset](#password-recovery) by email
 gives you a new one, and nothing more: it keeps the passkeys and the two-factor.
@@ -255,7 +236,7 @@ For you it is then a [lost passkey](#losing-a-passkey). With two-factor off and
 no other passkey, the password signs you in, but adding or removing a passkey,
 or turning two-factor on, takes a recovery code. Without one you can't, unless
 the change is undone or whoever runs the installation
-[removes the passkey](#removing-an-accounts-passkeys-in-the-database). A
+[removes the passkey](#letting-a-user-back-in). A
 workspace that requires two-factor stays closed until you add a new passkey or
 turn two-factor on.
 

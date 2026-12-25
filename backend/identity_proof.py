@@ -269,3 +269,14 @@ def drop_recovery_codes_if_unused(session: Session, user: User) -> None:
     if not has_strong_factor(session, user):
         user.mfa_recovery_codes = None
         session.add(user)
+
+
+def turn_totp_off(session: Session, user: User) -> None:
+    """The authenticator app no longer signs this account in: in Settings and
+    from the command line, on a row the caller holds."""
+    user.mfa_enabled = False
+    user.mfa_enabled_at = None
+    user.mfa_secret = None
+    user.mfa_last_used_step = None
+    session.add(user)
+    drop_recovery_codes_if_unused(session, user)
