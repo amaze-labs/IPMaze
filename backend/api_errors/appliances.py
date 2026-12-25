@@ -9,7 +9,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "uplink_needs_wan": (422, "Only a WAN port is on an Internet uplink"),
     "uplink_not_found": (404, "There is no Internet uplink here"),
     "port_has_uplink": (409, "This port is on an Internet uplink: remove the uplink before it stops being a WAN port"),
-    "wifi_ap_only": (422, "Only access points can broadcast Wi-Fi"),
+    "wifi_ap_only": (422, "Only an access point, or a router with an integrated one, can broadcast Wi-Fi"),
     "wifi_ref_not_found": (404, "Wifi {wifi_id} not found"),
     # The template is the plural; for count == 1 the detail reads
     # "1 interface is pinned ... move it first".
@@ -20,6 +20,10 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "ap_clients_pinned_wifi": (
         409,
         "{count} interfaces are pinned to this access point on a Wi-Fi it would stop broadcasting: move them first",
+    ),
+    "integrated_ap_has_uplinks": (
+        409,
+        "{count} access points are uplinked to this router over the air: move them first",
     ),
     # ---- routers/_appliance_addresses.py (#624) ---------------------------
     "appliance_address_twice": (422, "IP {ip} is on this appliance twice in network {subnet}"),

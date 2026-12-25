@@ -32,6 +32,8 @@ from sqlmodel import Session, select
 from db_lock import lock_row
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
+    broadcasts,
+    validate_integrated_ap,
     validate_unmanaged,
     ApplianceAddress,
     ApplianceAddressRead,
@@ -84,7 +86,7 @@ from routers._appliance_placement import (
 )
 from routers._public_addresses import hold_kept_addresses, hold_line, keep_line_addresses, write_line
 from routers._scope import owner_fields, scope_list, scoped_get
-from routers._wireless_uplink import check_wireless_uplink, hold_access_points, over_air
+from routers._wireless_uplink import check_wireless_uplink, hold_access_points, over_air, uplinked_to
 
 from appliance_maintenance import intrinsic_uplink_values
 from models import AP_UPLINK_PORT_NUMBER
@@ -199,6 +201,7 @@ def _appliance_read(
         "poe_needed": a.poe_needed,
         "wireless_uplink_id": a.wireless_uplink_id,
         "virtual": a.virtual,
+        "integrated_ap": a.integrated_ap,
         "parent_host_id": a.parent_host_id,
         "parent_host_ids": parent_host_ids,
         "panel_layout": a.panel_layout,
@@ -420,7 +423,7 @@ def _hold_appliance(
             hold_networks(session, ctx, management_id, (x.network_id for x in payload.addresses or ()))
         hold_nodes(session, ctx, [*(payload.parent_host_ids or ()), payload.parent_host_id])
         if a.kind == "ap" and sent.get("wireless_uplink_id") is not None:
-            hold_access_points(session, a)
+            hold_access_points(session, a, sent["wireless_uplink_id"])
         else:
             lock_row(session, NetworkAppliance, appliance_id, key_share=True)
         session.expire_all()
@@ -451,7 +454,8 @@ def create_appliance(
     where none is recorded (409 `network_gateway_recorded` otherwise).
     `virtual` is a router or a switch that runs as a VM, on
     `parent_host_ids` (physical hosts of one cluster), now on
-    `parent_host_id` when that is known."""
+    `parent_host_id` when that is known. `integrated_ap` is a router that is
+    an access point too: it broadcasts `wifi_ids` and takes clients."""
     require_write(ctx)
     if payload.virtual:
         if payload.panel_layout is not None:
@@ -460,7 +464,7 @@ def create_appliance(
             raise api_error("port_virtual")
     hold_site(session, ctx, payload.site_id)
 
-    if payload.kind != "ap" and payload.wifi_ids:
+    if payload.wifi_ids and not broadcasts(payload):
         raise api_error("wifi_ap_only")
     for wid in set(payload.wifi_ids):
         scoped_get(session, Wifi, wid, ctx, "wifi_ref_not_found", wifi_id=wid)
@@ -488,6 +492,7 @@ def create_appliance(
         poe_needed=payload.poe_needed,
         wireless_uplink_id=payload.wireless_uplink_id,
         virtual=payload.virtual,
+        integrated_ap=payload.integrated_ap,
         site_id=payload.site_id,
         external_source=payload.external_source,
         external_id=payload.external_id,
@@ -577,12 +582,29 @@ def update_appliance(
     `record_as_gateway` as on create. Making it `virtual` clears its front
     panel (layout, speed, media, PoE), and is refused while a port has a
     cable or it has a bond; making it physical clears its placement, and its
-    ports' MACs and bridges."""
+    ports' MACs and bridges. Turning a router's `integrated_ap` off removes
+    the Wi-Fis it broadcasts, and is refused while an interface joins it by
+    name or an access point is uplinked to it over the air."""
     require_write(ctx)
     data = payload.model_dump(exclude_unset=True, exclude={"addresses", "management_record_as_gateway"})
     a = _hold_appliance(session, ctx, appliance_id, payload, data)
     new_wifi_ids = data.pop("wifi_ids", None)
     placement = {k: data.pop(k) for k in ("virtual", "parent_host_ids", "parent_host_id") if k in data}
+    integrated_ap = data.get("integrated_ap", a.integrated_ap)
+    try:
+        validate_integrated_ap(a.kind, integrated_ap, placement.get("virtual", a.virtual))
+    except ValueError as exc:
+        raise from_value_error(exc) from exc
+    if a.integrated_ap and not integrated_ap:
+        n = uplinked_to(session, a.id)
+        if n:
+            raise api_error(
+                "integrated_ap_has_uplinks",
+                count=n,
+                detail=f"{n} access point{'s are' if n > 1 else ' is'} uplinked to this router over the air: move {'them' if n > 1 else 'it'} first",
+            )
+        if new_wifi_ids is None:
+            new_wifi_ids = []  # without its radio it broadcasts nothing
     # exclude_unset is recursive: store the layout whole, defaults included,
     # so the row (and the export) never depends on the read model filling in.
     if payload.panel_layout is not None:
@@ -640,9 +662,10 @@ def update_appliance(
         replace_addresses(session, ctx, a.id, payload.addresses)
     _record_gateways(session, ctx, payload, management)
 
-    # Replace the AP's Wifi set (kind is immutable, so check the row's kind).
+    # Replace the set of Wi-Fis it broadcasts (kind is immutable, so check the
+    # row's kind).
     if new_wifi_ids is not None:
-        if a.kind != "ap" and new_wifi_ids:
+        if new_wifi_ids and a.kind != "ap" and not integrated_ap:
             raise api_error("wifi_ap_only")
         for wid in set(new_wifi_ids):
             scoped_get(session, Wifi, wid, ctx, "wifi_ref_not_found", wifi_id=wid)

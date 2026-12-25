@@ -4,12 +4,13 @@ import { useTranslation } from "react-i18next";
 
 import type { ApplianceOverview, OverviewPort, PanelLayout } from "@/api/schemas";
 import { Tooltip } from "@/components/ui/Tooltip";
-import { airUplink, isAirPort, isCopper, onLine, peerAddress, peerAddressText, peerLabel, portSpec } from "@/lib/appliances";
+import { airUplink, broadcasts, isAirPort, isCopper, onLine, peerAddress, peerAddressText, peerLabel, portSpec } from "@/lib/appliances";
 import { uplinkKind } from "@/lib/uplinks";
 import { portShape, resolvePanel, type Cell, type HoleCell } from "@/lib/panelLayout";
 import { cellMark, portName, printedNumber } from "@/lib/ports";
 import { poeName, poeShort, poeSupply, suppliesPoe, takesPoe } from "@/lib/poe";
 import { PoeStrip } from "@/components/common/Poe";
+import { RadioBadge } from "@/components/appliances/RadioBadge";
 import { cn } from "@/lib/utils";
 
 type GridTrack = { kind: "copper" | "cage" | "cell" | "gap" } | { kind: "handle"; block: number; after: number };
@@ -41,6 +42,10 @@ const sameDrop = (a: PanelDrop | null, b: PanelDrop | null) => JSON.stringify(a)
  * standard it supplies, solid while it powers a device, red when that device
  * needs more.
  *
+ * One that broadcasts Wi-Fi (#630) has its `RadioBadge` on the top right
+ * corner: the frame is then outside the scroller, with a wider right side, so
+ * the badge is neither clipped nor scrolled away and no port goes under it.
+ *
  * A block's holes (#511) are drawn as empty places, so the ports around them
  * keep theirs; in the editor `onSelectHole` makes them clickable and
  * `holeLabel` says the number the place stands for (#519: a place is not a
@@ -64,8 +69,10 @@ export function FrontPanel({
   canDropOn,
   holeLabel,
   holeAriaLabel,
+  radioSelected,
+  onSelectRadio,
 }: {
-  appliance: Pick<ApplianceOverview, "kind" | "ports" | "bonds" | "panel_layout" | "wireless_path">;
+  appliance: Pick<ApplianceOverview, "kind" | "ports" | "bonds" | "panel_layout" | "wireless_path" | "integrated_ap" | "wifis" | "wifi_clients">;
   /** A draft to draw instead of the saved layout (the editor's preview). */
   layout?: PanelLayout | null;
   size?: "sm" | "lg";
@@ -86,6 +93,9 @@ export function FrontPanel({
   /** The editor: what an empty place shows (null = nothing), by its place. */
   holeLabel?: (place: number) => string | null;
   holeAriaLabel?: (place: number) => string;
+  radioSelected?: boolean;
+  /** `lg`: makes the radio's badge a button. */
+  onSelectRadio?: () => void;
 }) {
   const { t } = useTranslation(["appliances", "common"]);
   const lg = size === "lg";
@@ -358,15 +368,20 @@ export function FrontPanel({
   if (appliance.ports.length === 0) {
     return lg ? <p className="text-sm text-default-400">{t("panel.noPorts")}</p> : null;
   }
-  return (
+  const radio = broadcasts(appliance);
+  const frame = cn("border border-foreground/[0.08] bg-gradient-to-b from-content2 to-content1", lg ? "rounded-2xl" : "rounded-[9px]");
+  const scroller = (
     <div className="max-w-full overflow-x-auto [scrollbar-width:thin]">
       <div
         className={cn(
           // select-none: a shift-click picks a port, not the text of its number.
-          "inline-grid select-none border border-foreground/[0.08] bg-gradient-to-b from-content2 to-content1",
+          "select-none",
           // min-w-min: past the floor the box grows with its tracks, so the
           // panel scrolls whole instead of ports spilling out of it.
-          lg ? "w-full min-w-min gap-x-1 gap-y-2 rounded-2xl p-3 pb-4" : "gap-[2px] rounded-[9px] p-1.5"
+          lg ? "w-full min-w-min gap-x-1 gap-y-2" : "gap-[2px]",
+          radio
+            ? cn("grid min-w-min", lg ? "p-3 pb-4 pr-1" : "p-1.5 pr-1")
+            : cn("inline-grid", frame, lg ? "p-3 pb-4" : "p-1.5")
         )}
         style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${panel.rows}, auto)`, justifyContent: "start" }}
         {...(onDrop && {
@@ -408,12 +423,19 @@ export function FrontPanel({
       </div>
     </div>
   );
+  if (!radio) return scroller;
+  return (
+    <div className={cn("relative max-w-full", frame, lg ? "pr-[22px]" : "w-fit pr-3")}>
+      {scroller}
+      <RadioBadge appliance={appliance} size={size} selected={radioSelected} onSelect={onSelectRadio} />
+    </div>
+  );
 }
 
 /** What the drawing of THIS appliance shows: the "to the Internet" swatch
  *  only with a recorded Internet line (#522), the PoE marks only for what its
- *  ports supply (#583). */
-export function FrontPanelLegend({ appliance }: { appliance: Pick<ApplianceOverview, "kind" | "ports" | "wireless_path"> }) {
+ *  ports supply (#583), "radio" only when it broadcasts (#630). */
+export function FrontPanelLegend({ appliance }: { appliance: Pick<ApplianceOverview, "kind" | "ports" | "wireless_path" | "integrated_ap"> }) {
   const { t } = useTranslation(["appliances", "common"]);
   const lines = appliance.ports.some(onLine);
   const poe = appliance.ports.filter((p) => suppliesPoe(p, appliance.kind));
@@ -435,6 +457,7 @@ export function FrontPanelLegend({ appliance }: { appliance: Pick<ApplianceOverv
       {item("h-0.5 w-3 rounded-full bg-lag", "LAG")}
       {item("h-2.5 w-2.5 rounded-[3px] ring-[1.5px] ring-inset ring-danger", "WAN")}
       {lines && item("h-2.5 w-2.5 rounded-[3px] bg-danger/20 ring-[1.5px] ring-inset ring-danger dark:bg-danger/30", t("legend.toInternet"))}
+      {broadcasts(appliance) && item("h-[11px] w-[11px] rounded-full border-[1.5px] border-appliance bg-appliance/15", t("legend.radio"))}
       {marks.map((s) => (
         <span key={s} className="inline-flex items-center gap-1">
           <PoeStrip supply={s} className="" />

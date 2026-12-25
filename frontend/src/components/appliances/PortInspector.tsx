@@ -12,7 +12,7 @@ import { ApplianceKindIcon, PeerAddressView } from "@/components/appliances/part
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
-import { airUplink, isAirPort, peerAddress, peerLabel } from "@/lib/appliances";
+import { airUplink, isAirPort, peerAddress, peerLabel, radioWifis } from "@/lib/appliances";
 import { poeFields, poeLine, poeName, poeShort, poeSupply, suppliesPoe, takesPoe, type PoeSupply } from "@/lib/poe";
 import { portName } from "@/lib/ports";
 import { uplinkLine, uplinkRole } from "@/lib/uplinks";
@@ -130,6 +130,53 @@ export function AirLink({ ap, className }: { ap: { id: string; name: string }; c
       <Wifi size={13} aria-hidden className="shrink-0 text-appliance" />
       <span className="truncate">{ap.name}</span>
     </Link>
+  );
+}
+
+/** The radio, opened from its badge on the front panel (#630): what it
+ *  broadcasts, and how many recorded clients are on each. */
+export function RadioInspector({
+  a,
+  canWrite,
+  onClose,
+  onEdit,
+}: {
+  a: ApplianceOverview;
+  canWrite: boolean;
+  onClose: () => void;
+  onEdit?: () => void;
+}) {
+  const { t } = useTranslation(["appliances", "common"]);
+  const wifis = radioWifis(a);
+  return (
+    <div className="flex min-w-0 flex-col gap-3 rounded-[18px] border border-foreground/[0.08] bg-content1 p-3.5">
+      <div className="flex items-center gap-2">
+        <Wifi size={18} aria-hidden className="shrink-0 text-appliance" />
+        <h3 className="min-w-0 font-semibold">{t(a.kind === "ap" ? "radio.title" : "form.integratedAp.title")}</h3>
+        <Button size="sm" variant="ghost" isIconOnly aria-label={t("radio.close")} className="ml-auto shrink-0 text-default-400" onPress={onClose}>
+          <X size={14} />
+        </Button>
+      </div>
+      {wifis.length > 0 ? (
+        <ul className="flex flex-col gap-1.5 text-[12.5px]">
+          {wifis.map((w) => (
+            <li key={w.id} className="flex min-w-0 items-baseline gap-2.5">
+              <Link to={`/wifis/${w.id}`} className="min-w-0 truncate font-mono hover:underline" title={w.name}>
+                {w.name}
+              </Link>
+              <span className="ml-auto shrink-0 tabular-nums text-default-400">{t("radio.clients", { count: w.clients })}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-[12.5px] text-default-400">{t("radio.none")}</p>
+      )}
+      {canWrite && (
+        <Button variant="outline" size="sm" className="self-start" startContent={<Pencil size={13} />} isDisabled={!onEdit} onPress={onEdit}>
+          {t("radio.edit")}
+        </Button>
+      )}
+    </div>
   );
 }
 

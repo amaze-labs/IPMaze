@@ -2,11 +2,14 @@
  * Device icons of the logical view (#301), as Excalidraw image files: a
  * router (a disc with four arrows), a switch (a box with arrows both ways)
  * and an access point (a disc with Wi-Fi arcs), in the blue of the classic
- * network-diagram symbols. InfraCanvas adds them to the scene's files next
+ * network-diagram symbols; and the radio of a router with an integrated
+ * access point (#630), a small orange disc that sits on the router's. InfraCanvas adds them to the scene's files next
  * to the logo, so every export carries them.
  */
 
-export const ICON = { router: "ipmaze-icon-router", switch: "ipmaze-icon-switch", ap: "ipmaze-icon-ap" } as const;
+import { COL } from "@/lib/infra/draw";
+
+export const ICON = { router: "ipmaze-icon-router", switch: "ipmaze-icon-switch", ap: "ipmaze-icon-ap", radio: "ipmaze-icon-radio" } as const;
 export type IconKind = keyof typeof ICON;
 
 const FILL = "#2f6db5", EDGE = "#1e3a6e";
@@ -22,6 +25,9 @@ const BODY: Record<IconKind, string> = {
   ap: `<circle cx="32" cy="32" r="29" fill="${FILL}" stroke="${EDGE}" stroke-width="2"/>
     <g fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round">
     <path d="M15 29a24 24 0 0 1 34 0"/><path d="M21 36a15 15 0 0 1 22 0"/></g><circle cx="32" cy="44" r="4" fill="#fff"/>`,
+  radio: `<circle cx="32" cy="32" r="29" fill="${COL.appl}" stroke="#fff" stroke-width="6"/>
+    <g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round">
+    <path d="M16 28a23 23 0 0 1 32 0"/><path d="M23 37a13 13 0 0 1 18 0"/></g><circle cx="32" cy="46" r="4" fill="#fff"/>`,
 };
 
 /** The icons as SVG sources, keyed by file id. */

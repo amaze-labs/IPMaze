@@ -75,7 +75,9 @@ from models import (
     ApplianceAddress,
     ApplianceParent,
     AppliancePortBridge,
+    broadcasts,
     refuse_empty_panel,
+    validate_integrated_ap,
     validate_virtual,
     AppliancePort,
     AppliancePortBase,
@@ -510,7 +512,10 @@ class ApplianceIn(BaseModel):
     virtual: bool = False
     parent_refs: List[_Ref] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     parent_ref: Optional[_Ref] = None
-    # AP only — the Wifis it broadcasts.
+    # A router that is an access point too (#630); absent in older documents.
+    integrated_ap: bool = False
+    # The Wifis it broadcasts: an access point, or a router with
+    # `integrated_ap`.
     wifi_refs: List[_Ref] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     # Generic external-ownership tag (round-tripped verbatim).
     external_source: Optional[str] = None
@@ -1114,6 +1119,7 @@ def export_all(
                 "virtual": a.virtual,
                 "parent_refs": [host_ref[n] for n in appliance_nodes.get(a.id, ()) if n in host_ref],
                 "parent_ref": host_ref.get(a.parent_host_id),
+                "integrated_ap": a.integrated_ap,
                 "wifi_refs": sorted(appliance_wifi_refs.get(a.id, [])),
                 "external_source": a.external_source,
                 "external_id": a.external_id,
@@ -1489,6 +1495,7 @@ def _check_virtual_appliances(payload: "ImportPayload", warnings: "_Warnings") -
         a.parent_refs = list(dict.fromkeys(a.parent_refs or ([a.parent_ref] if a.parent_ref else [])))
         try:
             validate_virtual(a.kind, a.virtual, bool(a.parent_refs))
+            validate_integrated_ap(a.kind, a.integrated_ap, a.virtual)
             refuse_empty_panel(a.kind, a.panel_layout)
         except ValueError as exc:
             raise api_error("import_row_invalid", **what, message=exc.message()) from exc
@@ -2221,12 +2228,13 @@ def import_all(
         for wref in a.wifi_refs:
             if wref not in wifi_refs:
                 raise api_error("import_wifi_ref_not_found", **_row("appliance", a.name), field="wifi_ref", ref=wref)
-        if a.wifi_refs and a.kind != "ap":
+        if a.wifi_refs and not broadcasts(a):
             raise api_error("import_wifi_on_non_ap", **_row("appliance", a.name))
 
     appliance_kind_by_ref = {a.ref: a.kind for a in payload.appliances}
-    # Wireless uplinks (#580), as the API: access points only, never a loop
-    # (nor a cable too, below with the cables).
+    appliance_by_ref = {a.ref: a for a in payload.appliances}
+    # Wireless uplinks (#580), as the API: only an access point has one, to
+    # what broadcasts, never a loop (nor a cable too, below with the cables).
     air_uplink = {a.ref: a.wireless_uplink_ref for a in payload.appliances}
     # A chain already walked to its end is not walked again: the work is the
     # number of access points, not its square.
@@ -2239,11 +2247,8 @@ def import_all(
             raise api_error(
                 "import_appliance_ref_not_found", **what, field="wireless_uplink_ref", ref=a.wireless_uplink_ref
             )
-        if a.kind != "ap" or appliance_kind_by_ref[a.wireless_uplink_ref] != "ap":
-            raise api_error(
-                "import_row_invalid", **what,
-                message="Only an access point has a wireless uplink, and only to another access point",
-            )
+        if a.kind != "ap" or not broadcasts(appliance_by_ref[a.wireless_uplink_ref]):
+            raise _refused(what, "wireless_uplink_ap_only")
         walked: set[str] = set()
         ref: Optional[str] = a.ref
         while ref is not None and ref not in air_checked:
@@ -2516,7 +2521,6 @@ def import_all(
     net_wifi_refs = {n.ref: set(n.wifi_refs) for n in payload.networks}
     net_site_ref = {n.ref: n.site_ref for n in payload.networks}
     host_kind_ref = {h.ref: h.kind for h in payload.hosts}
-    appliance_by_ref = {a.ref: a for a in payload.appliances}
     ap_wifi_refs = {a.ref: set(a.wifi_refs) for a in payload.appliances}
     bond_device_refs = set(device_refs)
     bonded_refs = member_refs_all | bond_device_refs
@@ -2548,7 +2552,7 @@ def import_all(
             raise api_error("import_wifi_on_cabled", **what)
         for ap_ref in iface.wifi_ap_refs:
             ap = appliance_by_ref.get(ap_ref)
-            if ap is None or ap.kind != "ap":
+            if ap is None or not broadcasts(ap):
                 raise api_error("import_wifi_ap_not_ap", **what, ref=ap_ref)
             if iface.wifi_ref not in ap_wifi_refs[ap_ref]:
                 raise api_error("import_wifi_ap_not_broadcasting", **what)
@@ -2910,6 +2914,7 @@ def import_all(
             external_source=a.external_source,
             external_id=a.external_id,
             virtual=a.virtual,
+            integrated_ap=a.integrated_ap,
             parent_host_id=host_uuid[a.parent_ref] if a.parent_ref is not None else None,
             panel_layout=a.panel_layout.model_dump() if a.panel_layout else None,
         )

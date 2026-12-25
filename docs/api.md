@@ -271,7 +271,7 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   sends another one unless told.
 - A document holds at most 50,000 rows, every list added up, the lists inside a
   row (links, DNS servers, a front panel's blocks) included (`413`, `import_too_many_rows`, with `count`
-  and `limit`), and at most 53 keys, values and lists per allowed row, 2,650,000
+  and `limit`), and at most 55 keys, values and lists per allowed row, 2,750,000
   in all (`413`, `import_too_many_values`): more than full rows take, and text
   doesn't count. Keys the import doesn't know do. The server's administrator can
   raise both: [`MAX_IMPORT_ROWS`](configuration.md).
@@ -371,6 +371,27 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
 - Two routers behind a floating gateway (CARP, VRRP) are recognised from the
   VIP that holds it: each one names the other in `pair`. Record the Internet
   line they share once, on one of them.
+
+## Routers with an integrated access point
+
+A router with its own Wi-Fi is one appliance, a router with `integrated_ap`:
+
+```bash
+curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"name\":\"gw-field\",\"kind\":\"router\",\"integrated_ap\":true,\"site_id\":\"$SITE_ID\",\"wifi_ids\":[\"$WIFI_ID\"]}" \
+  "$IPMAZE_URL/api/appliances"
+```
+
+- It does what an access point does over the air: it broadcasts `wifi_ids`, an
+  interface can join it by name (`wifi_ap_ids`), and an access point can be
+  uplinked to it (`wireless_uplink_id`). In everything else it is a router: its
+  ports, its addresses and its own uplink, which is never over the air.
+- Only a router has one, and never a virtual one: `422`
+  `integrated_ap_router_only`, `integrated_ap_virtual`.
+- Left out on a `PUT` it stays as it is. Set to `false`, the Wi-Fis it
+  broadcasts are removed with it; it is a `409` while an interface joins it by
+  name (`ap_clients_pinned_wifi`) or an access point is uplinked to it
+  (`integrated_ap_has_uplinks`).
 
 ## Public addresses
 

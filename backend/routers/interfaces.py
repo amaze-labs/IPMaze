@@ -88,7 +88,7 @@ def create_interface(
     scoped_get(session, Host, interface.host_id, ctx, "host_not_found")
     if interface.public_addresses:
         _hold_addresses(session, interface.network_id, interface.host_id, interface.public_addresses)
-    host = hold_new_interface(session, ctx, interface.host_id, interface.network_id)
+    host = hold_new_interface(session, ctx, interface.host_id, interface.network_id, set(interface.wifi_ap_ids))
     assert_interface_poe(host, interface.poe_needed)
 
     # Network optional; no network ⇒ no IP; with an IP: subnet + reserved
@@ -156,7 +156,7 @@ def update_interface(
     # Its public addresses (#610): replaced when given, null keeps them too.
     addresses = update_data.pop("public_addresses", None)
     interface_db = hold_interface(
-        session, ctx, interface_db, update_data, with_host=addresses is not None,
+        session, ctx, interface_db, update_data, with_host=addresses is not None, with_aps=True,
         first=None if addresses is None else lambda i: _hold_addresses(
             session, update_data.get("network_id", i.network_id), update_data.get("host_id", i.host_id), addresses,
         ),

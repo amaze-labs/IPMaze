@@ -1,6 +1,6 @@
 import type { ApplianceOverview, Network, SiteColor, Uplink } from "@/api/schemas";
 import i18n, { locale } from "@/i18n";
-import { airUplink, applianceIp } from "@/lib/appliances";
+import { airUplink, applianceIp, broadcasts } from "@/lib/appliances";
 import { COL, Drawing, hostKindLabel, textW, vlanColor, type El, type Rect } from "@/lib/infra/draw";
 import { clearCards, drawBuses, meshCard, meshCardSize, meshParts, toneOf, type DrawnCard, type MeshTone } from "@/lib/infra/mesh";
 import { ICON, type IconKind } from "@/lib/infra/icons";
@@ -13,7 +13,9 @@ import { uplinkCloud, uplinkDashed, wanClouds } from "@/lib/uplinks";
  * washed in the site's colour, its name on the top edge. In a site:
  *
  * - each router is a node on one common line (y = 0), the networks it
- *   routes in a card on its left (VLAN, name, Wi-Fi, subnet, gateway);
+ *   routes in a card on its left (VLAN, name, Wi-Fi, subnet, gateway); one
+ *   with an integrated access point (#630) carries the radio's mark on its
+ *   disc and its SSIDs under its address, and pushes its tree down by them;
  * - a virtual router (#584) names the node it runs on; a pair behind a VIP
  *   stands side by side over one card, as which one is active is not
  *   recorded; the networks only one of the two routes are in that card under
@@ -28,9 +30,9 @@ import { uplinkCloud, uplinkDashed, wanClouds } from "@/lib/uplinks";
  * - the switches and APs cabled to a router (recorded appliance links,
  *   same site) hang below it as a tree, each drawn once; a virtual one's
  *   are the ones its node's cables reach through its bridges, and one already
- *   drawn is joined to it by a line; an access point uplinked to another one over the air
- *   (#580) hangs off that one, by a dashed line; the ones that reach no
- *   router stand in a row underneath;
+ *   drawn is joined to it by a line; an access point uplinked over the air
+ *   (#580) to another one, or to a router's integrated one, hangs off it by
+ *   a dashed line; the ones that reach no router stand in a row underneath;
  * - a host with an Internet line of its own (#597) is a box beside the
  *   routers, under its cloud: it routes nothing;
  * - a site VPN is the ONLY line between two boxes: router to router over
@@ -44,6 +46,9 @@ import { uplinkCloud, uplinkDashed, wanClouds } from "@/lib/uplinks";
  */
 
 const R = 56; // router icon half-size
+// the radio's mark on a router's disc: top right, or bottom right under a
+// site VPN that comes down on that side
+const RADIO = { size: 52, x: 47, top: -47, bottom: 38 };
 const LANE0 = -180; // the lowest VPN lane, above the routers
 const LANE = 60;
 const PAD = 80;
@@ -163,10 +168,13 @@ interface TNode { a: ApplianceOverview; air: boolean; kids: TNode[] }
 const NODE = 250; // a tree node's least width
 const SUB_W = NODE - 30; // an AP's SSIDs wrap past this
 
-/** A node's line under its name: an AP's SSIDs (wrapped, so a long list
- *  doesn't run into the next node), else the address it is reached at. */
-function subLines(m: InfraModel, a: ApplianceOverview): string[] {
-  if (a.kind !== "ap") return [applianceSub(m, a) || []].flat();
+/** A node's line under its name: an AP's SSIDs, else the address it is
+ *  reached at. */
+const subLines = (m: InfraModel, a: ApplianceOverview): string[] => (a.kind === "ap" ? ssidLines(a) : [applianceSub(m, a) || []].flat());
+
+/** What an appliance broadcasts, wrapped, so a long list doesn't run into
+ *  the next node. */
+function ssidLines(a: ApplianceOverview): string[] {
   const lines: string[] = [];
   for (const w of a.wifis) {
     const last = lines.length - 1;
@@ -236,12 +244,16 @@ function drawSite(d: Drawing, m: InfraModel, s: SiteModel, cloudY: number, meshe
   let fresh: string[] = [];
   const place = (nodes: TNode[], px: number, lineFrom: number, y: number) => {
     let x = px - treeW(nodes) / 2;
+    const both = nodes.some((n) => n.air) && nodes.some((n) => !n.air);
     for (const n of nodes) {
       const w = width(n), cx = x + w / 2;
       const kind: IconKind = n.a.kind === "ap" ? "ap" : "switch";
       const r = kind === "ap" ? 38 : 46;
-      const mid = (lineFrom + y - r) / 2;
-      d.line([[px, lineFrom], [px, mid], [cx, mid], [cx, y - r]], n.air ? { strokeColor: COL.appl, strokeWidth: 2, strokeStyle: "dashed" } : { strokeColor: COL.ink, strokeWidth: 2 });
+      // beside a cable a line over the air leaves on its own, never on top of it
+      const apart = both && n.air;
+      const from = apart ? px + (cx < px ? -14 : 14) : px;
+      const mid = (lineFrom + y - r) / 2 - (apart ? 16 : 0);
+      d.line([[from, lineFrom], [from, mid], [cx, mid], [cx, y - r]], n.air ? { strokeColor: COL.appl, strokeWidth: 2, strokeStyle: "dashed" } : { strokeColor: COL.ink, strokeWidth: 2 });
       icon(d, kind, cx, y, r * 2);
       at.set(n.a.id, { x: cx, y, r });
       fresh.push(n.a.id);
@@ -254,6 +266,8 @@ function drawSite(d: Drawing, m: InfraModel, s: SiteModel, cloudY: number, meshe
   // routers side by side, each with its card on the left and its tree below;
   // a pair side by side over one card
   const routerX = new Map<string, number>();
+  const foot = new Map<string, number>(); // router → under its labels
+  const radios = new Map<string, El>();
   let cursor = 0;
   let cardsBottom = 0;
   const column = (draw: () => void) => {
@@ -282,15 +296,22 @@ function drawSite(d: Drawing, m: InfraModel, s: SiteModel, cloudY: number, meshe
         if (g.length > 1 || r.virtual) for (const a of adj.get(r.id) ?? []) if (seen.has(a.id) && !g.includes(a)) joins.push({ from: r.id, to: a });
         const kids = grow(r);
         const sub = applianceSub(m, r);
-        const w = Math.max(NODE + 50, textW(r.name, 24) + 60, textW(sub, 16) + 60, treeW(kids));
+        const ssids = broadcasts(r) ? ssidLines(r) : [];
+        const w = Math.max(NODE + 50, textW(r.name, 24) + 60, textW(sub, 16) + 60, ...ssids.map((l) => textW(l, 14) + 60), treeW(kids));
         const cx = xs.length ? x + w / 2 : 0;
         x = cx + w / 2;
         if (xs.length) d.line([[xs[xs.length - 1] + R, 0], [cx - R, 0]], { strokeColor: COL.net, strokeWidth: 2 });
         xs.push(cx);
         icon(d, "router", cx, 0, R * 2);
+        if (broadcasts(r)) radios.set(r.id, icon(d, "radio", cx + RADIO.x, RADIO.top, RADIO.size));
         centred(d, cx, R + 10, r.name, 24, COL.ink, `/appliances/${r.id}`);
         if (sub) centred(d, cx, R + 44, sub, 16, COL.mute);
-        place(kids, cx, R + 70, R + 280);
+        // the SSIDs under the address, or in its place
+        const lines = sub ? ssids.length : Math.max(0, ssids.length - 1);
+        ssids.forEach((l, i) => centred(d, cx, R + (sub ? 68 : 46) + i * 20, l, 14, COL.mute));
+        const under = R + 70 + lines * 20;
+        foot.set(r.id, under);
+        place(kids, cx, under, under + 210);
       }
       // the networks the whole group routes, then the ones only some of it do
       const by = (n: Network) => g.filter((r) => byRouter.get(r.id)?.includes(n));
@@ -316,10 +337,10 @@ function drawSite(d: Drawing, m: InfraModel, s: SiteModel, cloudY: number, meshe
     const look = { strokeColor: COL.ink, strokeWidth: 2 } as const;
     if (sw) {
       const y = sw.y - sw.r - 20 - (k % 3) * 8, x = sw.x + 18 + (k % 3) * 8;
-      d.line([[hx, R + 70], [hx, y], [x, y], [x, sw.y - sw.r + 6]], look);
+      d.line([[hx, foot.get(from)!], [hx, y], [x, y], [x, sw.y - sw.r + 6]], look);
     } else if (rx != null) {
-      const y = Math.max(R + 100, cardsBottom + 20) + (k % 3) * 8, x = rx + 18 + (k % 3) * 8;
-      d.line([[hx, R + 70], [hx, y], [x, y], [x, R + 70]], look);
+      const y = Math.max(foot.get(from)! + 30, foot.get(to.id)! + 30, cardsBottom + 20) + (k % 3) * 8, x = rx + 18 + (k % 3) * 8;
+      d.line([[hx, foot.get(from)!], [hx, y], [x, y], [x, foot.get(to.id)!]], look);
     }
   });
   // the hosts with an Internet line of their own
@@ -425,7 +446,7 @@ function drawSite(d: Drawing, m: InfraModel, s: SiteModel, cloudY: number, meshe
 
   const lead = routers[0];
   const first = lead ? routerX.get(lead.id)! : core ? core.x + core.w / 2 : null;
-  return { routerX, anchor: first, meshCards };
+  return { routerX, anchor: first, radio: lead && radios.get(lead.id), meshCards };
 }
 
 /** The whole logical drawing of `sites`. */
@@ -452,7 +473,7 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
   const cloudY = topLane - 100 - 104;
 
   // sites in one row, routers on one line
-  const frames = new Map<string, { x: number; y: number; w: number; h: number; routerX: Map<string, number>; anchor: number }>();
+  const frames = new Map<string, { x: number; y: number; w: number; h: number; routerX: Map<string, number>; anchor: number; radio?: El }>();
   let cursor = 0;
   const c0 = d.clouds.length;
   const meshCards = new Map<string, Map<string, El>>();
@@ -466,7 +487,7 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
     const dx = cursor + (w - b.w) / 2 - b.x;
     d.shift(from, dx, 0);
     const routerX = new Map([...got.routerX].map(([id, x]) => [id, x + dx]));
-    frames.set(s.site.id, { x: cursor, y: b.y - PAD - 30, w, h: b.h + PAD * 2 + 30, routerX, anchor: (got.anchor ?? b.x + b.w / 2) + dx });
+    frames.set(s.site.id, { x: cursor, y: b.y - PAD - 30, w, h: b.h + PAD * 2 + 30, routerX, anchor: (got.anchor ?? b.x + b.w / 2) + dx, radio: got.radio });
     cursor += w + GAP;
   }
   const all = [...frames.values()];
@@ -516,6 +537,8 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
     const key = `${site}:${side}`;
     const k = drops.get(key) ?? 0;
     drops.set(key, k + 1);
+    const radio = frames.get(site)!.radio;
+    if (radio && side === 1) radio.y = RADIO.bottom - RADIO.size / 2;
     return frames.get(site)!.anchor + side * (30 + 18 * k);
   };
   // highest lane first, so it takes the drop nearest the router

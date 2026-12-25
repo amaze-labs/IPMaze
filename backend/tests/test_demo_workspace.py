@@ -350,3 +350,15 @@ def test_a_host_whose_site_comes_from_where_it_runs(demo_client, doc):
     assert demo_client.post("/api/import", json=doc).status_code == 200
     sited = {h["hostname"] for h in demo_client.get("/api/hosts/overview").json() if h["site_id"]}
     assert names[0] & sited and names[1] & sited
+
+
+def test_a_router_with_an_integrated_access_point(doc):
+    """#630: a client joins it by name, one roams on its Wi-Fi, and an access
+    point is uplinked to it over the air."""
+    routers = {a["_ref"]: a for a in doc["appliances"] if a.get("integrated_ap")}
+    assert routers, "no router with an integrated access point"
+    ssids = {w for a in routers.values() for w in a["wifi_refs"]}
+    clients = [i for i in doc["interfaces"] if i.get("wifi_ref") in ssids]
+    assert any(set(i["wifi_ap_refs"]) & set(routers) for i in clients), "no client joining the router by name"
+    assert any(not i["wifi_ap_refs"] for i in clients), "no client roaming on its Wi-Fi"
+    assert any(a.get("wireless_uplink_ref") in routers for a in doc["appliances"]), "no access point uplinked to it"

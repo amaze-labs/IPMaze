@@ -224,6 +224,7 @@ class ApplianceOverview(BaseModel):
     managed: bool
     # The PoE an access point takes over its uplink (#583).
     poe_needed: Optional[str]
+    integrated_ap: bool
     external_source: Optional[str]
     external_id: Optional[str]
     # NULL = the default drawing (see models.PanelLayout).
@@ -231,7 +232,8 @@ class ApplianceOverview(BaseModel):
     created_at: datetime
     updated_at: datetime
     wifis: list[Ref]
-    # An AP's recorded Wi-Fi clients; empty for every other kind.
+    # The recorded Wi-Fi clients of an AP, or of a router with an integrated
+    # one (`integrated_ap`, #630); empty for every other appliance.
     wifi_clients: list[WifiClient]
     # Over the air (#580), all derived from the recorded uplinks: the access
     # points this one goes through, the nearest first (its own uplink), what
@@ -553,6 +555,7 @@ def read_appliances_overview(
                 **_placement(a),
                 managed=a.managed,
                 poe_needed=a.poe_needed,
+                integrated_ap=a.integrated_ap,
                 external_source=a.external_source,
                 external_id=a.external_id,
                 panel_layout=a.panel_layout,

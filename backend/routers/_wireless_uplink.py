@@ -1,18 +1,19 @@
-"""An access point uplinked to another one over the air (#580):
-`NetworkAppliance.wireless_uplink_id`, instead of a cable in its intrinsic
-uplink (port 0). The rules, once: access points only, never both a cable and
-the air, never a loop."""
+"""An access point uplinked to another one over the air (#580), or to a
+router with an integrated one (#630): `NetworkAppliance.wireless_uplink_id`,
+instead of a cable in its intrinsic uplink (port 0). The rules, once: only an
+access point has one, never both a cable and the air, never a loop. A router
+has none of its own, so it ends the chain."""
 
 from typing import Mapping, Optional
 from uuid import UUID
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlmodel import Session, select
 
 from api_errors import api_error
-from db_lock import lock_row, lock_rows
+from db_lock import hold_and_refresh, lock_row, lock_rows
 from dependencies import RequestContext
-from models import AP_UPLINK_PORT_NUMBER, ApplianceLink, AppliancePort, NetworkAppliance
+from models import AP_UPLINK_PORT_NUMBER, ApplianceLink, AppliancePort, NetworkAppliance, broadcasts
 from routers._scope import scoped_get
 
 
@@ -31,28 +32,37 @@ def _owner(ap: NetworkAppliance) -> dict:
     return {"tenant_id": ap.tenant_id} if ap.tenant_id is not None else {"tenant_id": None, "user_id": ap.user_id}
 
 
-def hold_access_points(session: Session, ap: NetworkAppliance) -> None:
+def hold_access_points(session: Session, ap: NetworkAppliance, uplink_id: UUID) -> None:
     """Two uplinks saved at once could close a loop neither sees: hold every
     access point of the scope before reading. An edit does it INSTEAD of
-    holding its own row first, or each of the two waits for the other's."""
-    lock_rows(session, NetworkAppliance, kind="ap", **_owner(ap))
+    holding its own row first, or each of the two waits for the other's.
+    `uplink_id`, which may be a router with a radio (#630), is held among
+    them: after them it would break the order, by id, that whatever else
+    holds several appliances takes them in."""
+    lock_rows(
+        session, NetworkAppliance, or_(NetworkAppliance.kind == "ap", NetworkAppliance.id == uplink_id), **_owner(ap)
+    )
 
 
 def check_wireless_uplink(
     session: Session, ctx: RequestContext, uplink_id: Optional[UUID], *, kind: str, ap_id: Optional[UUID] = None
 ) -> None:
     """Refuse a wireless uplink that can't be. `ap_id` is the access point it
-    is for; None = one being created, with no cable and nothing behind it."""
+    is for; None = one being created, with no cable and nothing behind it.
+    What it goes through is held, among the access points, and read again: a
+    router's radio may be on its way off."""
     if uplink_id is None:
         return
     if uplink_id == ap_id:
         raise api_error("wireless_uplink_to_self")
     up = scoped_get(session, NetworkAppliance, uplink_id, ctx, "wireless_uplink_not_found")
-    if kind != "ap" or up.kind != "ap":
+    if ap_id is not None:
+        hold_access_points(session, up, uplink_id)
+    hold_and_refresh(session, up)
+    if kind != "ap" or not broadcasts(up):
         raise api_error("wireless_uplink_ap_only")
     if ap_id is None:
         return
-    hold_access_points(session, up)
     uplink_of = dict(
         session.exec(
             select(NetworkAppliance.id, NetworkAppliance.wireless_uplink_id).filter_by(kind="ap", **_owner(up))
@@ -62,6 +72,13 @@ def check_wireless_uplink(
         raise api_error("wireless_uplink_loop", name=up.name)
     if _uplink_cabled(session, ap_id):
         raise api_error("uplink_cabled")
+
+
+def uplinked_to(session: Session, appliance_id: UUID) -> int:
+    """How many access points are uplinked to this appliance over the air."""
+    return session.exec(
+        select(func.count()).select_from(NetworkAppliance).where(NetworkAppliance.wireless_uplink_id == appliance_id)
+    ).one()
 
 
 def _uplink_cabled(session: Session, ap_id: UUID) -> bool:

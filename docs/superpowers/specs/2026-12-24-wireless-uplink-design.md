@@ -19,7 +19,8 @@ path of its clients stops there.
 - Signal, channel, backhaul speed, or which link is up right now: not
   recorded facts.
 - A router with built-in Wi-Fi as the upstream: in IPMaze only an access point
-  broadcasts.
+  broadcasts. No longer so since #630: a router with an integrated access
+  point can be one, see `2026-12-25-integrated-access-point-design.md`.
 
 ## Approaches
 
@@ -35,7 +36,8 @@ front panel, which it isn't. Rejected.
 
 ## Rules
 
-- Only an access point has one, and only to an access point (422).
+- Only an access point has one, and only to an access point (422), or since
+  #630 to a router with an integrated one.
 - Never to itself (422), and never a loop, however long (409).
 - The intrinsic uplink (port 0) takes a cable or this: whichever comes second
   is refused (409, nothing dropped behind the user). The access point's other

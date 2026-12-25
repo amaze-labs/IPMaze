@@ -45,6 +45,7 @@ from models import (
     Uplink,
     UplinkRead,
     Wifi,
+    broadcasting,
 )
 from routers._host_site import derive_host_sites, public_address_sites, settle_host_sites
 from routers._mesh import site_excluded_network_ids
@@ -222,7 +223,7 @@ def read_hosts_overview(
     wifis_by_id = {w.id: w for w in session.exec(scope_list(select(Wifi), Wifi, ctx)).all()}
     ap_names = {
         a.id: a.name
-        for a in session.exec(scope_list(select(NetworkAppliance), NetworkAppliance, ctx).where(NetworkAppliance.kind == "ap")).all()
+        for a in session.exec(scope_list(select(NetworkAppliance), NetworkAppliance, ctx).where(broadcasting())).all()
     }
 
     def _wifi(i: Interface) -> Optional[OverviewWifi]:

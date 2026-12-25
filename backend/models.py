@@ -14,7 +14,7 @@ import email_validator as _email_validator
 import idna  # a hard dependency of email-validator
 
 from sqlalchemy import (
-    BigInteger, CheckConstraint, Column, Index, JSON, LargeBinary, UniqueConstraint, event, text,
+    BigInteger, CheckConstraint, Column, ColumnElement, Index, JSON, LargeBinary, UniqueConstraint, event, or_, text,
 )
 from sqlalchemy.orm import Session as _SASession
 from annotated_types import MaxLen
@@ -3104,6 +3104,9 @@ class NetworkApplianceBase(SQLModel):
     parent_host_id: Optional[UUID] = Field(
         default=None, foreign_key="host.id", index=True, ondelete="SET NULL"
     )
+    # A router that is an access point too (#630): it broadcasts Wi-Fis and
+    # takes clients (`broadcasts`), and stays a router in everything else.
+    integrated_ap: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
     # Generic external-ownership tag. Lets an external integration (e.g.
     # "omada") mirror this resource idempotently: it claims the rows it
     # created via (external_source, external_id) and never touches
@@ -3142,6 +3145,20 @@ class NetworkApplianceBase(SQLModel):
     def _validate_virtual(self):
         validate_virtual(self.kind, self.virtual, self.parent_host_id is not None)
         return self
+
+    @model_validator(mode="after")
+    def _validate_integrated_ap(self):
+        validate_integrated_ap(self.kind, self.integrated_ap, self.virtual)
+        return self
+
+
+def validate_integrated_ap(kind: str, integrated_ap: bool, virtual: bool) -> None:
+    """Only a router has an integrated access point (#630), and never one
+    that runs as a VM. Raises ValueError, like `validate_unmanaged`."""
+    if integrated_ap and kind != "router":
+        raise invalid("integrated_ap_router_only")
+    if integrated_ap and virtual:
+        raise invalid("integrated_ap_virtual")
 
 
 def validate_virtual(kind: str, virtual: bool, placed: bool) -> None:
@@ -3206,6 +3223,18 @@ class NetworkAppliance(NetworkApplianceBase, table=True):
     )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+def broadcasts(appliance: NetworkApplianceBase) -> bool:
+    """It has a radio (#630): an access point, or a router with an integrated
+    one. For what is about the BOX (port 0, its own PoE, the empty panel,
+    having a wireless uplink) the question stays `kind == "ap"`."""
+    return appliance.kind == "ap" or appliance.integrated_ap
+
+
+def broadcasting() -> ColumnElement[bool]:
+    """`broadcasts`, as a condition on `NetworkAppliance`."""
+    return or_(NetworkAppliance.kind == "ap", NetworkAppliance.integrated_ap)
 
 
 # ---- Appliance ports -------------------------------------------------
@@ -3756,7 +3785,8 @@ ApplianceAddressList = Annotated[List[ApplianceAddressWrite], MaxLen(APPLIANCE_A
 
 class NetworkApplianceCreate(NetworkApplianceBase):
     site_id: UUID
-    # AP only — Wifis the appliance broadcasts. Ignored for router/switch.
+    # The Wi-Fis it broadcasts: an access point, or a router with
+    # `integrated_ap`.
     wifi_ids: IdList = []
     # Its addresses besides the management one (#624), one row per network
     # and IP. Whether one is the network's gateway is derived.
@@ -3798,7 +3828,7 @@ class ApplianceRead(NetworkApplianceBase):
 
 
 class ApplianceUpdate(RefusesNull, SQLModel):
-    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "site_id", "managed", "virtual"})
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "site_id", "managed", "virtual", "integrated_ap"})
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     model: Optional[str] = Field(default=None, max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
@@ -3822,6 +3852,9 @@ class ApplianceUpdate(RefusesNull, SQLModel):
     parent_host_id: Optional[UUID] = None
     # None = leave untouched, [] = clear.
     parent_host_ids: Optional[IdList] = None
+    # Routers only, never a virtual one (#630). Turning it off removes the
+    # Wi-Fis it broadcasts: a 409 while a client joins it by name.
+    integrated_ap: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
     # Replace semantics (like HostUpdate.label_ids): None = leave untouched,
     # [] = clear all, [...] = set exactly these.
     wifi_ids: Optional[IdList] = None

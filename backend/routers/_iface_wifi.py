@@ -11,10 +11,10 @@ the guards elsewhere:
 - the interface's network must be one of the Wi-Fi's networks
   (`NetworkWifi` rows, #576: a network may have several): enforced, so the
   network decides which Wi-Fis there are to pick from;
-- each AP it joins is an access point that broadcasts that Wi-Fi ON the
-  network's site (#207): one SSID is usually broadcast at several
-  sites, each delivering it on its own network, so an AP carries a
-  client's subnet only where it stands;
+- each AP it joins is an access point (or a router with an integrated one,
+  #630) that broadcasts that Wi-Fi ON the network's site (#207): one SSID is
+  usually broadcast at several sites, each delivering it on its own network,
+  so an AP carries a client's subnet only where it stands;
 - a VM (bridged, not on the air), a bond member and a bond's device row
   are never on a Wi-Fi.
 
@@ -23,7 +23,8 @@ while an interface is on that Wi-Fi through that network, whichever of the
 two is edited (`set_network_wifis` / `set_wifi_networks`), an AP can't stop
 broadcasting a Wi-Fi a client is pinned to it on, and neither an AP nor a
 network can change site under a pinned client (409, `wifi_users_*` /
-`pinned_off_site`).
+`pinned_off_site`). An interface being saved holds the APs it joins, and an
+AP's edit holds that AP, so of the two the second sees the first (#630).
 """
 
 from collections import defaultdict
@@ -50,6 +51,7 @@ from models import (
     Site,
     Tenant,
     Wifi,
+    broadcasts,
 )
 from routers._scope import scope_list, scoped_get
 
@@ -215,7 +217,8 @@ def validate_interface_wifi(
     represents_bond_id: Optional[UUID] = None,
 ) -> None:
     """Refuse a wireless connection the rules above don't allow. Called with
-    the interface's FINAL values (create, or update merged over the row)."""
+    the interface's FINAL values (create, or update merged over the row), and
+    with its APs held (`hold_interface`, `hold_new_interface`)."""
     wifi_ap_ids = list(wifi_ap_ids)
     if wifi_id is None:
         if wifi_ap_ids:
@@ -235,7 +238,7 @@ def validate_interface_wifi(
         raise api_error("wifi_network_mismatch")
     for ap_id in set(wifi_ap_ids):
         ap = scoped_get(session, NetworkAppliance, ap_id, ctx, "access_point_not_found")
-        if ap.kind != "ap":
+        if not broadcasts(ap):
             raise api_error("wifi_ap_not_ap")
         if session.get(ApplianceWifi, (ap.id, wifi_id)) is None:
             raise api_error("wifi_ap_not_broadcasting")

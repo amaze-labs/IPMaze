@@ -30,7 +30,7 @@ import { FrontPanel, FrontPanelLegend } from "@/components/appliances/FrontPanel
 import { ApplianceKindIcon, KIND_LABEL, KindChip, PeerAddressView, SyncedChip } from "@/components/appliances/parts";
 import { PanelLayoutModal } from "@/components/appliances/PanelLayoutModal";
 import { VirtualSections } from "@/components/appliances/VirtualSections";
-import { AirLink, PeerLink, PortInspector, SelectionInspector } from "@/components/appliances/PortInspector";
+import { AirLink, PeerLink, PortInspector, RadioInspector, SelectionInspector } from "@/components/appliances/PortInspector";
 import { BondFormModal } from "@/components/bonds/BondFormModal";
 import { ConnectBondModal } from "@/components/bonds/ConnectBondModal";
 import { invalidateWiring } from "@/components/bonds/wiring";
@@ -49,7 +49,7 @@ import { Timestamps } from "@/components/common/Timestamps";
 import { ApplianceAddressesSection } from "@/components/appliances/ApplianceAddressesSection";
 import { PublicAddressesSection } from "@/components/common/PublicAddressesSection";
 import { Button } from "@/components/ui/Button";
-import { airPortIds, airUplink, applianceIp, isAirPort, numberRanges, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort } from "@/lib/appliances";
+import { airPortIds, airUplink, applianceIp, broadcasts, isAirPort, numberRanges, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort } from "@/lib/appliances";
 import { poeLine, poeName, poeShort, takesPoe } from "@/lib/poe";
 import { portName, portTag, printedNumber } from "@/lib/ports";
 import { byUplinkRole, uplinkKind } from "@/lib/uplinks";
@@ -158,8 +158,11 @@ export function ApplianceDetailsPage() {
   // picks is the bond's member order.
   const [pickedIds, setPickedIds] = useState<string[]>([]);
   const [selectMode, setSelectMode] = useState(false);
+  // Its radio open there instead (#630): any port picked takes its place.
+  const [radioPicked, setRadioPicked] = useState(false);
   useEffect(() => {
     setPickedIds([]);
+    setRadioPicked(false);
     setSelectMode(false);
   }, [applianceId]);
   // A port deleted elsewhere (a layout save) drops out of the selection.
@@ -274,6 +277,8 @@ export function ApplianceDetailsPage() {
 
   const site = sitesQ.data?.find((s) => s.id === a.site_id);
   const isAp = a.kind === "ap";
+  const hasRadio = broadcasts(a);
+  const radioOpen = hasRadio && radioPicked && picked.length === 0;
   // A VM (#584): no box, so no front panel, cable, PoE or label to print.
   const isVirtual = a.virtual;
   const cabledPorts = a.ports.filter((p) => p.peer);
@@ -320,13 +325,22 @@ export function ApplianceDetailsPage() {
   });
   const poweredBy = [...new Set(takes.filter(({ p }) => p.poe_in === "powered").map(({ p }) => p.peer!.appliance_name!))];
   const unpowered = takes.length > 0 && !takes.some(({ p }) => p.poe_in === "powered" || p.poe_in === "short");
-  const select = (p: OverviewPort, additive: boolean) =>
+  const select = (p: OverviewPort, additive: boolean) => {
+    setRadioPicked(false);
     setPickedIds((cur) => {
       const live = cur.filter((id) => pickedSet.has(id));
       if (selectMode || additive) return live.includes(p.id) ? live.filter((id) => id !== p.id) : [...live, p.id];
       return live.length === 1 && live[0] === p.id ? [] : [p.id];
     });
-  const open = (portId: string) => setPickedIds([portId]);
+  };
+  const open = (portId: string) => {
+    setRadioPicked(false);
+    setPickedIds([portId]);
+  };
+  const selectRadio = () => {
+    setPickedIds([]);
+    setRadioPicked(!radioOpen);
+  };
   const memberLabel = (id: string) => {
     const p = a.ports.find((x) => x.id === id);
     return p ? portName(p, a.kind) : id;
@@ -389,6 +403,7 @@ export function ApplianceDetailsPage() {
           </h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13.5px] text-default-600">
             <KindChip kind={a.kind} />
+            {a.integrated_ap && <KindChip kind="ap" />}
             {isVirtual && <Chip>{t("virtual.chip")}</Chip>}
             {a.external_source && <SyncedChip source={a.external_source} />}
             {a.model && <span>{a.model}</span>}
@@ -438,6 +453,7 @@ export function ApplianceDetailsPage() {
             />
             <Count n={toHosts.length} label={t("detail.count.toHosts")} />
             <Count n={toAppliances.length} label={t("detail.count.toAppliances")} />
+            {hasRadio && <Count n={a.wifi_clients.length} label={t("detail.count.wifiClients", { count: a.wifi_clients.length })} />}
             {uplinks.length > 0 && <Count n={uplinks.length} label={t("detail.count.internetLines", { count: uplinks.length })} />}
           </>
         )}
@@ -460,6 +476,17 @@ export function ApplianceDetailsPage() {
         </div>
         <p className="basis-full text-[13.5px] text-default-600">
           <Trans t={t} i18nKey={answerKey} values={answerParts.values} components={answerParts.components} />
+          {a.integrated_ap && a.wifis.length > 0 && (
+            <>
+              {" "}
+              <Trans
+                t={t}
+                i18nKey={a.wifi_clients.length > 0 ? "detail.answer.radioClients" : "detail.answer.radio"}
+                values={{ ...answerParts.values, names: new Intl.ListFormat(locale(), { type: "conjunction" }).format(a.wifis.map((w) => w.name)) }}
+                components={answerParts.components}
+              />
+            </>
+          )}
           {uplinks.length > 0 && (
             <>
               {" "}
@@ -520,7 +547,7 @@ export function ApplianceDetailsPage() {
             <span className="flex items-center gap-3">
               {a.ports.length > 0 && (
                 <span className="max-sm:hidden">
-                  {t("detail.frontPanelHint", { ports: t("common:counts.ports", { count: a.ports.length }) })}
+                  {t(hasRadio ? "detail.frontPanelHintRadio" : "detail.frontPanelHint", { ports: t("common:counts.ports", { count: a.ports.length }) })}
                 </span>
               )}
               {canWrite && a.ports.length > 1 && (
@@ -564,7 +591,7 @@ export function ApplianceDetailsPage() {
           ) : (
             <div className="grid gap-[18px] @4xl:grid-cols-[minmax(0,1fr)_300px] @4xl:items-start">
               <div className="flex min-w-0 flex-col gap-3.5">
-                <FrontPanel appliance={a} selectedIds={pickedSet} onSelect={select} />
+                <FrontPanel appliance={a} selectedIds={pickedSet} onSelect={select} radioSelected={radioOpen} onSelectRadio={selectRadio} />
                 <FrontPanelLegend appliance={a} />
                 {free.length > 0 && (
                   <p className="text-xs text-default-400">
@@ -586,6 +613,8 @@ export function ApplianceDetailsPage() {
                   onRemove={(id) => setPickedIds((cur) => cur.filter((x) => x !== id))}
                   onBond={() => setBondCreateOpen(true)}
                 />
+              ) : radioOpen ? (
+                <RadioInspector a={a} canWrite={canWrite} onClose={() => setRadioPicked(false)} onEdit={plain ? () => setEditing(plain) : undefined} />
               ) : (
                 <PortInspector
                   a={a}
@@ -646,7 +675,7 @@ export function ApplianceDetailsPage() {
         </Section>
       </div>}
 
-      {isAp && (
+      {hasRadio && (
         <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-[18px]">
             <Section title={t("detail.broadcasts")} right={a.wifis.length}>

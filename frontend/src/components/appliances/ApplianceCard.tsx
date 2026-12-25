@@ -7,12 +7,13 @@ import { FrontPanel } from "@/components/appliances/FrontPanel";
 import { ApplianceKindIcon, KindChip, SyncedChip } from "@/components/appliances/parts";
 import { Chip } from "@/components/common/Chip";
 import { card } from "@/components/common/Section";
-import { airUplink, applianceIp, peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
+import { airUplink, applianceIp, broadcasts, peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
 import { isIntrinsicUplink } from "@/lib/ports";
 
 /** One appliance: what it is, where it is managed, its front panel and what it
- *  is uplinked to. An AP says what it broadcasts, and draws its panel only when
- *  it has ports besides its own uplink (#609): the footer names that one. */
+ *  is uplinked to. An AP, or a router with one (#630), says what it broadcasts. An AP
+ *  draws its panel only when it has ports besides its own uplink (#609): the
+ *  footer names that one. */
 export function ApplianceCard({ a }: { a: ApplianceOverview }) {
   const { t } = useTranslation("appliances");
   const used = portsInUse(a);
@@ -36,6 +37,7 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
         <span className="ml-auto flex shrink-0 items-center gap-1.5">
           {a.external_source && <SyncedChip source={a.external_source} />}
           <KindChip kind={a.kind} />
+          {a.integrated_ap && <KindChip kind="ap" />}
           {a.virtual && <Chip>{t("virtual.chip")}</Chip>}
         </span>
       </div>
@@ -55,7 +57,7 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
         )}
       </p>
 
-      {isAp && (
+      {broadcasts(a) && (
         <div className="flex flex-wrap gap-1.5">
           {a.wifis.map((w) => (
             <Chip key={w.id} mono>
