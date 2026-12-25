@@ -166,10 +166,22 @@
     "toAppliance": "zu einem Netzwerkgerät",
     "overAir": "über Funk",
     "free": "frei",
+    "radio": "Funk",
     "toInternet": "ins Internet",
     "poeUnknown": "PoE, Standard nicht erfasst",
     "powers": "versorgt ein Gerät",
     "notEnough": "reicht nicht"
+  },
+  "radio": {
+    "title": "Funk",
+    "label": "Wi-Fi: {{list}}",
+    "labelNone": "Wi-Fi: noch keines gesendet",
+    "wifi": "{{ssid}} ({{clients}})",
+    "clients_one": "{{count}} Client",
+    "clients_other": "{{count}} Clients",
+    "none": "Noch kein Wi-Fi gesendet.",
+    "edit": "Wi-Fis bearbeiten",
+    "close": "Funk schließen"
   },
   "inspector": {
     "free": "frei",
@@ -337,9 +349,17 @@
     "editLayout": "Layout bearbeiten",
     "create": "Netzwerkgerät erstellen",
     "poeHint": "Über das Uplink-Kabel versorgt, wenn der Port am anderen Ende PoE liefert.",
+    "integratedAp": {
+      "title": "Integrierter Access Point",
+      "off": "Dieser Router sendet auch Wi-Fi: ein Gerät, ein Eintrag.",
+      "on": "Geräte können sich mit seinen Wi-Fis verbinden, wie bei einem eigenständigen Access Point.",
+      "virtual": "Ein virtueller Router hat keine Funkeinheit. Schalte Virtuell aus, um einen Access Point hinzuzufügen.",
+      "drops": "Beim Speichern werden die Wi-Fis entfernt, die er sendet."
+    },
     "virtual": {
       "title": "Virtuell",
       "hint": "Läuft als VM. Ohne Frontblende, Kabel und PoE: Seine Ports sind seine virtuellen Netzwerkschnittstellen.",
+      "radio": "Ein Router mit integriertem Access Point kann nicht als VM laufen.",
       "clears": "Beim Speichern werden das Frontblenden-Layout sowie Geschwindigkeit, Medium und PoE der Ports entfernt.",
       "cabled": "Ein Port ist verkabelt oder in einem Bond: zuerst trennen, sonst wird das Speichern abgelehnt.",
       "drops": "Beim Speichern werden die Knoten und die Bridges der Schnittstellen entfernt."
@@ -391,6 +411,8 @@
       "portsManaged": "{{used}} von {{ports}} belegt, verwaltet unter <mono>{{ip}}</mono>.",
       "portsUplinkedManaged": "{{used}} von {{ports}} belegt, Uplink zu <b>{{peer}}</b>, verwaltet unter <mono>{{ip}}</mono>.",
       "online": "Online über <b>{{main}}</b>.",
+      "radio": "Sendet <b>{{names}}</b>.",
+      "radioClients": "Sendet <b>{{names}}</b> an {{clients}}.",
       "onlineFailover": "Online über <b>{{main}}</b>, mit <b>{{failover}}</b> als Ausfallreserve.",
       "powers_one": "Versorgt <b>{{count}} Gerät</b> über PoE.",
       "powers_other": "Versorgt <b>{{count}} Geräte</b> über PoE.",
@@ -400,6 +422,7 @@
     },
     "frontPanel": "Frontansicht",
     "frontPanelHint": "{{ports}} · zeige auf einen, um zu sehen, was angeschlossen ist",
+    "frontPanelHintRadio": "{{ports}} und Funk · zeige auf einen Port, um zu sehen, was angeschlossen ist",
     "selectPorts": "Ports wählen",
     "noPorts": "Noch keine Ports. Zeichne die Frontansicht: ihre Blöcke sind die Ports, erstellt beim Speichern.",
     "free": "Frei: <mono>{{ranges}}</mono>",
@@ -419,7 +442,7 @@
     "disconnect": {
       "title": "{{port}} trennen?",
       "body": "Das Kabel zu <mono>{{peer}}</mono> wird entfernt. Beide Enden bleiben; nur die Verbindung verschwindet.",
-      "bodyAir": "Der Funk-Uplink zu <mono>{{peer}}</mono> wird entfernt. Beide Access Points bleiben; nur die Verbindung verschwindet."
+      "bodyAir": "Der Funk-Uplink zu <mono>{{peer}}</mono> wird entfernt. Beide Enden bleiben; nur die Verbindung verschwindet."
     },
     "delete": {
       "title": "<mono>{{name}}</mono> löschen?",

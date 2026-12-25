@@ -168,10 +168,23 @@
     "toAppliance": "vers un équipement",
     "overAir": "par radio",
     "free": "libre",
+    "radio": "radio",
     "toInternet": "vers Internet",
     "poeUnknown": "PoE, norme non renseignée",
     "powers": "alimente un appareil",
     "notEnough": "insuffisant"
+  },
+  "radio": {
+    "title": "Radio",
+    "label": "Wi-Fi : {{list}}",
+    "labelNone": "Wi-Fi : aucun diffusé pour l'instant",
+    "wifi": "{{ssid}} ({{clients}})",
+    "clients_one": "{{count}} client",
+    "clients_many": "{{count}} clients",
+    "clients_other": "{{count}} clients",
+    "none": "Aucun Wi-Fi diffusé pour l'instant.",
+    "edit": "Modifier les Wi-Fi",
+    "close": "Fermer la radio"
   },
   "inspector": {
     "free": "libre",
@@ -343,9 +356,17 @@
     "editLayout": "Modifier la disposition",
     "create": "Créer l'équipement",
     "poeHint": "Alimenté par son câble d'uplink quand le port à l'autre bout fournit du PoE.",
+    "integratedAp": {
+      "title": "Point d'accès intégré",
+      "off": "Ce routeur diffuse aussi du Wi-Fi : un seul équipement, une seule fiche.",
+      "on": "Les appareils peuvent rejoindre ses Wi-Fi, comme sur un point d'accès séparé.",
+      "virtual": "Un routeur virtuel n'a pas de radio. Désactive Virtuel pour ajouter un point d'accès.",
+      "drops": "L'enregistrement supprime les Wi-Fi qu'il diffuse."
+    },
     "virtual": {
       "title": "Virtuel",
       "hint": "Fonctionne en VM. Ni face avant, ni câbles, ni PoE : ses ports sont ses interfaces réseau virtuelles.",
+      "radio": "Un routeur avec point d'accès intégré ne peut pas fonctionner en VM.",
       "clears": "L'enregistrement supprime la disposition de la face avant ainsi que la vitesse, le média et le PoE de ses ports.",
       "cabled": "Un port est câblé ou dans un bond : déconnectez-les d'abord, sinon l'enregistrement est refusé.",
       "drops": "L'enregistrement supprime ses nœuds d'exécution et les bridges de ses interfaces."
@@ -401,6 +422,8 @@
       "portsManaged": "{{used}} sur {{ports}} utilisés, administré sur <mono>{{ip}}</mono>.",
       "portsUplinkedManaged": "{{used}} sur {{ports}} utilisés, uplink vers <b>{{peer}}</b>, administré sur <mono>{{ip}}</mono>.",
       "online": "En ligne via <b>{{main}}</b>.",
+      "radio": "Diffuse <b>{{names}}</b>.",
+      "radioClients": "Diffuse <b>{{names}}</b> à {{clients}}.",
       "onlineFailover": "En ligne via <b>{{main}}</b>, avec <b>{{failover}}</b> en secours.",
       "powers_one": "Alimente <b>{{count}} appareil</b> en PoE.",
       "powers_other": "Alimente <b>{{count}} appareils</b> en PoE.",
@@ -410,6 +433,7 @@
     },
     "frontPanel": "Face avant",
     "frontPanelHint": "{{ports}} · pointe-en un pour voir ce qui y est branché",
+    "frontPanelHintRadio": "{{ports}} et une radio · pointe un port pour voir ce qui y est branché",
     "selectPorts": "Sélectionner des ports",
     "noPorts": "Aucun port pour l'instant. Dessine la face avant : ses blocs sont les ports, créés quand tu l'enregistres.",
     "free": "Libres : <mono>{{ranges}}</mono>",
@@ -429,7 +453,7 @@
     "disconnect": {
       "title": "Déconnecter {{port}} ?",
       "body": "Le câble vers <mono>{{peer}}</mono> est retiré. Les deux extrémités restent ; seul le lien disparaît.",
-      "bodyAir": "L'uplink radio vers <mono>{{peer}}</mono> est retiré. Les deux points d'accès restent ; seul le lien disparaît."
+      "bodyAir": "L'uplink radio vers <mono>{{peer}}</mono> est retiré. Les deux extrémités restent ; seul le lien disparaît."
     },
     "delete": {
       "title": "Supprimer <mono>{{name}}</mono> ?",

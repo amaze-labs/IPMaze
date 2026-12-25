@@ -168,10 +168,23 @@
     "toAppliance": "verso un apparato",
     "overAir": "via radio",
     "free": "libera",
+    "radio": "radio",
     "toInternet": "verso Internet",
     "poeUnknown": "PoE, standard non registrato",
     "powers": "alimenta un dispositivo",
     "notEnough": "non basta"
+  },
+  "radio": {
+    "title": "Radio",
+    "label": "Wi-Fi: {{list}}",
+    "labelNone": "Wi-Fi: nessuno trasmesso",
+    "wifi": "{{ssid}} ({{clients}})",
+    "clients_one": "{{count}} client",
+    "clients_many": "{{count}} client",
+    "clients_other": "{{count}} client",
+    "none": "Nessun Wi-Fi trasmesso.",
+    "edit": "Modifica Wi-Fi",
+    "close": "Chiudi radio"
   },
   "inspector": {
     "free": "libera",
@@ -343,9 +356,17 @@
     "editLayout": "Modifica layout",
     "create": "Crea apparato",
     "poeHint": "Alimentato dal cavo di uplink quando la porta all'altro capo fornisce PoE.",
+    "integratedAp": {
+      "title": "Access point integrato",
+      "off": "Questo router trasmette anche il Wi-Fi: un solo apparato, una sola scheda.",
+      "on": "I dispositivi possono collegarsi ai suoi Wi-Fi, come su un access point a sé.",
+      "virtual": "Un router virtuale non ha radio. Disattiva Virtuale per aggiungere un access point.",
+      "drops": "Salvando si rimuovono i Wi-Fi che trasmette."
+    },
     "virtual": {
       "title": "Virtuale",
       "hint": "Gira come VM. Non ha pannello frontale, cavi o PoE: le sue porte sono le sue interfacce di rete virtuali.",
+      "radio": "Un router con access point integrato non può girare come VM.",
       "clears": "Salvando si rimuovono la disposizione del pannello frontale e velocità, mezzo e PoE delle porte.",
       "cabled": "Una porta ha un cavo o è in un bond: scollegali prima, altrimenti il salvataggio viene rifiutato.",
       "drops": "Salvando si rimuovono i nodi su cui gira e i bridge delle interfacce."
@@ -401,6 +422,8 @@
       "portsManaged": "{{used}} di {{ports}} in uso, gestito su <mono>{{ip}}</mono>.",
       "portsUplinkedManaged": "{{used}} di {{ports}} in uso, uplink verso <b>{{peer}}</b>, gestito su <mono>{{ip}}</mono>.",
       "online": "Online tramite <b>{{main}}</b>.",
+      "radio": "Trasmette <b>{{names}}</b>.",
+      "radioClients": "Trasmette <b>{{names}}</b> a {{clients}}.",
       "onlineFailover": "Online tramite <b>{{main}}</b>, con <b>{{failover}}</b> di riserva.",
       "powers_one": "Alimenta <b>{{count}} dispositivo</b> in PoE.",
       "powers_other": "Alimenta <b>{{count}} dispositivi</b> in PoE.",
@@ -410,6 +433,7 @@
     },
     "frontPanel": "Pannello frontale",
     "frontPanelHint": "{{ports}} · punta una porta per vedere cosa c'è collegato",
+    "frontPanelHintRadio": "{{ports}} e una radio · punta una porta per vedere cosa c'è collegato",
     "selectPorts": "Seleziona porte",
     "noPorts": "Ancora nessuna porta. Disegna il pannello frontale: i suoi blocchi sono le porte, create al salvataggio.",
     "free": "Libere: <mono>{{ranges}}</mono>",
@@ -429,7 +453,7 @@
     "disconnect": {
       "title": "Scollegare {{port}}?",
       "body": "Il cavo verso <mono>{{peer}}</mono> viene rimosso. Entrambi i capi restano; sparisce solo il collegamento.",
-      "bodyAir": "L'uplink via radio verso <mono>{{peer}}</mono> viene rimosso. Entrambi gli access point restano; sparisce solo il collegamento."
+      "bodyAir": "L'uplink via radio verso <mono>{{peer}}</mono> viene rimosso. Entrambi i capi restano; sparisce solo il collegamento."
     },
     "delete": {
       "title": "Eliminare <mono>{{name}}</mono>?",

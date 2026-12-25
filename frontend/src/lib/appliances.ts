@@ -10,6 +10,15 @@ export const isCopper = (p: Pick<OverviewPort, "media">) => p.media == null || p
  *  address, else the first of its others (#624). */
 export const applianceIp = (a: { management_ip?: string | null; addresses: { ip: string }[] }): string | null => a.management_ip ?? a.addresses[0]?.ip ?? null;
 
+/** Does it broadcast Wi-Fi: an access point, or a router with an integrated
+ *  one (#630). The ONE rule for every question about the radio; `kind ===
+ *  "ap"` is for the box (its uplink port, the PoE it takes). */
+export const broadcasts = (a: Pick<ApplianceOverview, "kind" | "integrated_ap">) => a.kind === "ap" || a.integrated_ap;
+
+/** What it broadcasts, each with how many recorded clients are on it. */
+export const radioWifis = (a: Pick<ApplianceOverview, "wifis" | "wifi_clients">) =>
+  a.wifis.map((w) => ({ ...w, clients: a.wifi_clients.filter((c) => c.wifi_id === w.id).length }));
+
 /** "nas-01 · eth0", "core · port 25", "core · uplink-a" (a named port,
  *  #196), "ap-hq-1 · uplink". */
 export function peerLabel(peer: PortPeer): string {

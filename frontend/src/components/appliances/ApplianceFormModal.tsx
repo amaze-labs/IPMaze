@@ -104,6 +104,7 @@ const FormSchema = z
     ),
     managed: z.boolean(),
     virtual: z.boolean(),
+    integrated_ap: z.boolean(),
     parent_host_ids: z.array(z.string()),
     parent_host_id: z.string(),
     poe_needed: z.enum(["none", "af", "at", "bt3", "bt4", "passive", "unknown"]),
@@ -145,6 +146,7 @@ const emptyForm = (): FormValues => ({
   addresses: [newAddress({ management: true })],
   managed: true,
   virtual: false,
+  integrated_ap: false,
   parent_host_ids: [],
   parent_host_id: "",
   poe_needed: "none",
@@ -161,6 +163,7 @@ const fromAppliance = (a: NetworkAppliance): FormValues => ({
   addresses: addressesOf(a),
   managed: a.managed ?? true,
   virtual: a.virtual ?? false,
+  integrated_ap: a.integrated_ap ?? false,
   parent_host_ids: a.parent_host_ids ?? [],
   parent_host_id: a.parent_host_id ?? "",
   poe_needed: a.poe_needed ?? "none",
@@ -203,6 +206,9 @@ export function ApplianceFormModal({
   // An access point is a radio, never a VM (#584).
   const canBeVirtual = watchedKind !== "ap";
   const isVirtual = watch("virtual") && canBeVirtual;
+  // A router that broadcasts Wi-Fi itself (#630): a box, so never virtual.
+  // Each of the two switches is off limits while the other is on.
+  const hasRadio = watch("integrated_ap") && watchedKind === "router";
   const nodeIds = watch("parent_host_ids");
   const primaryId = watch("parent_host_id");
   const hostsQ = useQuery({ queryKey: ["hosts"], queryFn: listHosts, enabled: isOpen && isVirtual });
@@ -311,6 +317,8 @@ export function ApplianceFormModal({
         parent_host_ids: virtual ? values.parent_host_ids : [],
         parent_host_id: (virtual && values.parent_host_id) || null,
       };
+      const integratedAp = values.kind === "router" && values.integrated_ap && !virtual;
+      const wifiIds = values.kind === "ap" || integratedAp ? values.wifi_ids : null;
       const poeNeeded = values.kind === "ap" && values.poe_needed !== "none" ? values.poe_needed : null;
 
       if (isEdit) {
@@ -323,8 +331,9 @@ export function ApplianceFormModal({
           managed,
           ...placement,
           poe_needed: poeNeeded,
-          // Replace semantics — only meaningful for APs.
-          ...(values.kind === "ap" ? { wifi_ids: values.wifi_ids } : {}),
+          ...(values.kind === "router" ? { integrated_ap: integratedAp } : {}),
+          // Replace semantics — only for one that broadcasts.
+          ...(wifiIds ? { wifi_ids: wifiIds } : {}),
         });
       }
 
@@ -340,7 +349,8 @@ export function ApplianceFormModal({
         managed,
         ...placement,
         poe_needed: poeNeeded,
-        wifi_ids: values.kind === "ap" ? values.wifi_ids : [],
+        integrated_ap: integratedAp,
+        wifi_ids: wifiIds ?? [],
       });
     },
     onSuccess: (saved) => {
@@ -354,6 +364,43 @@ export function ApplianceFormModal({
       if (!isEdit) onCreated?.(saved);
     },
   });
+
+  // What it broadcasts: an access point's, and an integrated one's (#630).
+  const wifiPicker = (
+    <div>
+      <label htmlFor="appliance-wifis" className={fieldLabel}>
+        {t("form.networksBroadcast")}{" "}
+        <span className={fieldLabelSuffix}>
+          {t("form.optionalMany")}
+        </span>
+      </label>
+      <Controller
+        control={control}
+        name="wifi_ids"
+        render={({ field }) => (
+          <EntityMultiPicker<Wifi>
+            id="appliance-wifis"
+            ariaLabel={t("form.wifiNetworks")}
+            items={wifis}
+            selectedIds={field.value}
+            onChange={field.onChange}
+            getKey={(w) => w.id}
+            searchText={(w) => w.ssid}
+            sortBy={(a, b) =>
+              a.ssid.localeCompare(b.ssid, undefined, {
+                sensitivity: "base",
+              })
+            }
+            getTitle={(w) => w.ssid}
+            getDescription={(w) => w.band ?? undefined}
+            renderChip={(w) => w.ssid}
+            placeholder={t("form.addWifi")}
+            emptyPlaceholder={t("form.noWifis")}
+          />
+        )}
+      />
+    </div>
+  );
 
   return (
     <>
@@ -400,7 +447,11 @@ export function ApplianceFormModal({
                           <Segmented<ApplianceKind>
                             label={t("form.applianceType")}
                             value={field.value}
-                            onChange={field.onChange}
+                            onChange={(kind) => {
+                              field.onChange(kind);
+                              // Another type starts without the radio (#630).
+                              setValue("integrated_ap", false);
+                            }}
                             size="sm"
                             options={APPLIANCE_KINDS.map((k) => {
                               const Icon = KIND_ICON[k];
@@ -587,6 +638,35 @@ export function ApplianceFormModal({
                   </div>
                 </ModalSection>
 
+                {watchedKind === "router" && (
+                  <ModalSection
+                    title={t("form.integratedAp.title")}
+                    right={
+                      <Controller
+                        control={control}
+                        name="integrated_ap"
+                        render={({ field }) => (
+                          <ToggleSwitch
+                            size="sm"
+                            isSelected={field.value}
+                            onValueChange={field.onChange}
+                            isDisabled={isVirtual}
+                            aria-label={t("form.integratedAp.title")}
+                          />
+                        )}
+                      />
+                    }
+                  >
+                    <p className="text-xs text-default-500">
+                      {t(isVirtual ? "form.integratedAp.virtual" : hasRadio ? "form.integratedAp.on" : "form.integratedAp.off")}
+                    </p>
+                    {!hasRadio && !!appliance?.integrated_ap && appliance.wifi_ids.length > 0 && (
+                      <p className="text-xs text-warning">{t("form.integratedAp.drops")}</p>
+                    )}
+                    {hasRadio && wifiPicker}
+                  </ModalSection>
+                )}
+
                 {canBeVirtual && (
                   <ModalSection
                     title={t("form.virtual.title")}
@@ -599,13 +679,14 @@ export function ApplianceFormModal({
                             size="sm"
                             isSelected={field.value}
                             onValueChange={field.onChange}
+                            isDisabled={hasRadio}
                             aria-label={t("form.virtual.title")}
                           />
                         )}
                       />
                     }
                   >
-                    <p className="text-xs text-default-500">{t("form.virtual.hint")}</p>
+                    <p className="text-xs text-default-500">{t(hasRadio ? "form.virtual.radio" : "form.virtual.hint")}</p>
                     {isVirtual && !wasVirtual && isEdit && (
                       <p className="text-xs text-warning">{t(cabled ? "form.virtual.cabled" : "form.virtual.clears")}</p>
                     )}
@@ -639,39 +720,7 @@ export function ApplianceFormModal({
                 {/* AP only: Wi-Fi multi-select */}
                 {watchedKind === "ap" && (
                   <ModalSection title={t("common:entities.wifi")}>
-                    <div>
-                      <label htmlFor="appliance-wifis" className={fieldLabel}>
-                        {t("form.networksBroadcast")}{" "}
-                        <span className={fieldLabelSuffix}>
-                          {t("form.optionalMany")}
-                        </span>
-                      </label>
-                      <Controller
-                        control={control}
-                        name="wifi_ids"
-                        render={({ field }) => (
-                          <EntityMultiPicker<Wifi>
-                            id="appliance-wifis"
-                            ariaLabel={t("form.wifiNetworks")}
-                            items={wifis}
-                            selectedIds={field.value}
-                            onChange={field.onChange}
-                            getKey={(w) => w.id}
-                            searchText={(w) => w.ssid}
-                            sortBy={(a, b) =>
-                              a.ssid.localeCompare(b.ssid, undefined, {
-                                sensitivity: "base",
-                              })
-                            }
-                            getTitle={(w) => w.ssid}
-                            getDescription={(w) => w.band ?? undefined}
-                            renderChip={(w) => w.ssid}
-                            placeholder={t("form.addWifi")}
-                            emptyPlaceholder={t("form.noWifis")}
-                          />
-                        )}
-                      />
-                    </div>
+                    {wifiPicker}
                   </ModalSection>
                 )}
 

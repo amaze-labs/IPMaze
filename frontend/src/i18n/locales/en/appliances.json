@@ -166,10 +166,22 @@
     "toAppliance": "to an appliance",
     "overAir": "over the air",
     "free": "free",
+    "radio": "radio",
     "toInternet": "to the Internet",
     "poeUnknown": "PoE, standard not recorded",
     "powers": "powers a device",
     "notEnough": "not enough"
+  },
+  "radio": {
+    "title": "Radio",
+    "label": "Wi-Fi: {{list}}",
+    "labelNone": "Wi-Fi: nothing broadcast yet",
+    "wifi": "{{ssid}} ({{clients}})",
+    "clients_one": "{{count}} client",
+    "clients_other": "{{count}} clients",
+    "none": "No Wi-Fi broadcast yet.",
+    "edit": "Edit Wi-Fis",
+    "close": "Close radio"
   },
   "inspector": {
     "free": "free",
@@ -337,9 +349,17 @@
     "editLayout": "Edit layout",
     "create": "Create appliance",
     "poeHint": "Powered over its uplink cable when the port at the other end supplies PoE.",
+    "integratedAp": {
+      "title": "Integrated access point",
+      "off": "This router also broadcasts Wi-Fi: one device, one record.",
+      "on": "Devices can join its Wi-Fis, as on a standalone access point.",
+      "virtual": "A virtual router has no radio. Turn Virtual off to add an access point.",
+      "drops": "Saving removes the Wi-Fis it broadcasts."
+    },
     "virtual": {
       "title": "Virtual",
       "hint": "Runs as a VM. It has no front panel, cables or PoE: its ports are its virtual network interfaces.",
+      "radio": "A router with an integrated access point can't run as a VM.",
       "clears": "Saving removes its front panel layout and the speed, media and PoE of its ports.",
       "cabled": "A port has a cable or is in a bond: disconnect them first, or the save is refused.",
       "drops": "Saving removes where it runs and the bridges of its interfaces."
@@ -391,6 +411,8 @@
       "portsManaged": "{{used}} of {{ports}} in use, managed at <mono>{{ip}}</mono>.",
       "portsUplinkedManaged": "{{used}} of {{ports}} in use, uplinked to <b>{{peer}}</b>, managed at <mono>{{ip}}</mono>.",
       "online": "Online through <b>{{main}}</b>.",
+      "radio": "Broadcasts <b>{{names}}</b>.",
+      "radioClients": "Broadcasts <b>{{names}}</b> to {{clients}}.",
       "onlineFailover": "Online through <b>{{main}}</b>, with <b>{{failover}}</b> as failover.",
       "powers_one": "Powers <b>{{count}} device</b> over PoE.",
       "powers_other": "Powers <b>{{count}} devices</b> over PoE.",
@@ -400,6 +422,7 @@
     },
     "frontPanel": "Front panel",
     "frontPanelHint": "{{ports}} · point at one for what is plugged in",
+    "frontPanelHintRadio": "{{ports}} and a radio · point at one for what is plugged in",
     "selectPorts": "Select ports",
     "noPorts": "No ports yet. Draw the front panel: its blocks are the ports, created when you save it.",
     "free": "Free: <mono>{{ranges}}</mono>",
@@ -419,7 +442,7 @@
     "disconnect": {
       "title": "Disconnect {{port}}?",
       "body": "The cable to <mono>{{peer}}</mono> is removed. Both ends stay; only the link is gone.",
-      "bodyAir": "The wireless uplink to <mono>{{peer}}</mono> is removed. Both access points stay; only the link goes away."
+      "bodyAir": "The wireless uplink to <mono>{{peer}}</mono> is removed. Both ends stay; only the link goes away."
     },
     "delete": {
       "title": "Delete <mono>{{name}}</mono>?",

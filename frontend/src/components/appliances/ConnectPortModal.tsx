@@ -18,7 +18,7 @@ import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/common/Segmented";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
-import { airUplink, peerLabel, uplinkPort } from "@/lib/appliances";
+import { airUplink, broadcasts, peerLabel, uplinkPort } from "@/lib/appliances";
 import { isIntrinsicUplink, portName, printedNumber, rankUnnumbered } from "@/lib/ports";
 import { interfaceLabel } from "@/lib/interfaces";
 import { sameSiteOrUnknown, useCableSites } from "@/lib/cableSites";
@@ -125,7 +125,8 @@ export function ConnectPortModal({
   }, [appliances, peerApplianceId, connectedPortIds, port?.id]);
 
   // An access point's own uplink can also go over the air (#580): to another
-  // access point of its site that doesn't itself go through this one.
+  // access point of its site that doesn't itself go through this one, or to a
+  // router with an integrated one (#630).
   const canAir = !!port && !!source && isIntrinsicUplink(port, source.kind);
   const overviewQ = useQuery({
     queryKey: APPLIANCES_OVERVIEW_KEY,
@@ -137,7 +138,7 @@ export function ConnectPortModal({
     () =>
       (overviewQ.data ?? []).filter(
         (a) =>
-          a.kind === "ap" &&
+          broadcasts(a) &&
           a.id !== applianceId &&
           sameSiteOrUnknown(site, a.site_id) &&
           !a.wireless_path.some((h) => h.id === applianceId),
@@ -146,6 +147,7 @@ export function ConnectPortModal({
   );
   /** How an access point offered is uplinked itself. */
   const airApDesc = (a: ApplianceOverview) => {
+    if (a.kind === "router") return t("form.kind.router");
     if (airUplink(a)) {
       const way = [...a.wireless_path.map((h) => h.name), a.wireless_path_peer?.appliance_name].filter(Boolean);
       return t("connect.apWireless", { path: way.join(" → ") });

@@ -168,10 +168,23 @@
     "toAppliance": "a un equipo",
     "overAir": "por radio",
     "free": "libre",
+    "radio": "radio",
     "toInternet": "a Internet",
     "poeUnknown": "PoE, estándar sin registrar",
     "powers": "alimenta un dispositivo",
     "notEnough": "insuficiente"
+  },
+  "radio": {
+    "title": "Radio",
+    "label": "Wi-Fi: {{list}}",
+    "labelNone": "Wi-Fi: aún no emite ninguna",
+    "wifi": "{{ssid}} ({{clients}})",
+    "clients_one": "{{count}} cliente",
+    "clients_many": "{{count}} clientes",
+    "clients_other": "{{count}} clientes",
+    "none": "Aún no emite ninguna Wi-Fi.",
+    "edit": "Editar las Wi-Fi",
+    "close": "Cerrar radio"
   },
   "inspector": {
     "free": "libre",
@@ -343,9 +356,17 @@
     "editLayout": "Editar disposición",
     "create": "Crear equipo",
     "poeHint": "Alimentado por su cable de uplink cuando el puerto del otro extremo suministra PoE.",
+    "integratedAp": {
+      "title": "Punto de acceso integrado",
+      "off": "Este router también emite Wi-Fi: un solo equipo, una sola ficha.",
+      "on": "Los dispositivos pueden unirse a sus Wi-Fi, como en un punto de acceso independiente.",
+      "virtual": "Un router virtual no tiene radio. Desactiva Virtual para añadir un punto de acceso.",
+      "drops": "Al guardar se eliminan las Wi-Fi que emite."
+    },
     "virtual": {
       "title": "Virtual",
       "hint": "Funciona como VM. No tiene panel frontal, cables ni PoE: sus puertos son sus interfaces de red virtuales.",
+      "radio": "Un router con punto de acceso integrado no puede funcionar como VM.",
       "clears": "Al guardar se eliminan la distribución del panel frontal y la velocidad, el medio y el PoE de sus puertos.",
       "cabled": "Un puerto tiene un cable o está en un bond: desconéctalos primero o el guardado se rechaza.",
       "drops": "Al guardar se eliminan los nodos donde se ejecuta y los bridges de sus interfaces."
@@ -401,6 +422,8 @@
       "portsManaged": "{{used}} de {{ports}} en uso, gestionado en <mono>{{ip}}</mono>.",
       "portsUplinkedManaged": "{{used}} de {{ports}} en uso, con uplink a <b>{{peer}}</b>, gestionado en <mono>{{ip}}</mono>.",
       "online": "En línea a través de <b>{{main}}</b>.",
+      "radio": "Emite <b>{{names}}</b>.",
+      "radioClients": "Emite <b>{{names}}</b> a {{clients}}.",
       "onlineFailover": "En línea a través de <b>{{main}}</b>, con <b>{{failover}}</b> de respaldo.",
       "powers_one": "Alimenta <b>{{count}} dispositivo</b> por PoE.",
       "powers_other": "Alimenta <b>{{count}} dispositivos</b> por PoE.",
@@ -410,6 +433,7 @@
     },
     "frontPanel": "Panel frontal",
     "frontPanelHint": "{{ports}} · apunta a uno para ver qué está conectado",
+    "frontPanelHintRadio": "{{ports}} y una radio · apunta a un puerto para ver qué está conectado",
     "selectPorts": "Seleccionar puertos",
     "noPorts": "Aún no hay puertos. Dibuja el panel frontal: sus bloques son los puertos, que se crean al guardarlo.",
     "free": "Libres: <mono>{{ranges}}</mono>",
@@ -429,7 +453,7 @@
     "disconnect": {
       "title": "¿Desconectar {{port}}?",
       "body": "Se quita el cable a <mono>{{peer}}</mono>. Ambos extremos se mantienen; solo desaparece el enlace.",
-      "bodyAir": "Se quita el uplink por radio a <mono>{{peer}}</mono>. Ambos puntos de acceso se mantienen; solo desaparece el enlace."
+      "bodyAir": "Se quita el uplink por radio a <mono>{{peer}}</mono>. Ambos extremos se mantienen; solo desaparece el enlace."
     },
     "delete": {
       "title": "¿Eliminar <mono>{{name}}</mono>?",

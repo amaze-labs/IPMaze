@@ -1386,6 +1386,8 @@ export const ApplianceOverviewSchema = z.object({
   // (null = unknown), their cluster, and the other router appliances behind
   // the same gateway VIP. Defaults: an offline copy from before them.
   virtual: z.boolean().default(false),
+  // A router that broadcasts Wi-Fi itself (#630).
+  integrated_ap: z.boolean().default(false),
   parent_host_ids: z.array(z.string().uuid()).default([]),
   parent_host_id: z.string().uuid().nullable().default(null),
   parents: z.array(z.object({ id: z.string().uuid(), hostname: z.string() })).default([]),
@@ -1399,8 +1401,9 @@ export const ApplianceOverviewSchema = z.object({
   created_at: z.string(),
   updated_at: z.string(),
   wifis: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
-  // An AP's recorded Wi-Fi clients (#204): pinned to it, or roaming on a
-  // Wi-Fi it broadcasts. Empty for every other kind.
+  // The recorded Wi-Fi clients (#204) of an AP, or of a router with an
+  // integrated one (#630): pinned to it, or roaming on a Wi-Fi it broadcasts.
+  // Empty for every other.
   wifi_clients: z.array(
     z.object({
       wifi_id: z.string().uuid(),
@@ -1477,6 +1480,7 @@ export const NetworkApplianceSchema = z.object({
     .default([]),
   managed: z.boolean().catch(true),
   virtual: z.boolean().default(false),
+  integrated_ap: z.boolean().default(false),
   parent_host_ids: z.array(z.string().uuid()).default([]),
   parent_host_id: z.string().uuid().nullable().default(null),
   poe_needed: PoeNeedSchema.nullable().optional(),
@@ -1531,6 +1535,8 @@ export const ApplianceCreateSchema = z.object({
   addresses: z.array(ApplianceAddressWriteSchema).optional(),
   managed: z.boolean().optional(),
   virtual: z.boolean().optional(),
+  // Routers only, never a virtual one (#630); omitted on an update = as it is.
+  integrated_ap: z.boolean().optional(),
   parent_host_ids: z.array(z.string().uuid()).optional(),
   parent_host_id: z.string().uuid().optional().nullable(),
   poe_needed: PoeNeedSchema.optional().nullable(),
@@ -1558,6 +1564,8 @@ export const ApplianceUpdateSchema = z.object({
   addresses: z.array(ApplianceAddressWriteSchema).optional(),
   managed: z.boolean().optional(),
   virtual: z.boolean().optional(),
+  // Routers only, never a virtual one (#630); omitted on an update = as it is.
+  integrated_ap: z.boolean().optional(),
   parent_host_ids: z.array(z.string().uuid()).optional(),
   parent_host_id: z.string().uuid().optional().nullable(),
   poe_needed: PoeNeedSchema.optional().nullable(),

@@ -22,6 +22,7 @@ import { eyebrow } from "@/components/common/Section";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
+import { broadcasts } from "@/lib/appliances";
 import { applianceSearchFields, matchesSearch } from "@/lib/inventorySearch";
 import { useSiteScopedFilters } from "@/lib/useSiteScope";
 import { usePageTitle } from "@/lib/pageTitle";
@@ -65,8 +66,10 @@ export function AppliancesPage() {
   const scoped = rows.filter(
     (a) => (!filters.siteId || a.site_id === filters.siteId) && matchesSearch(filters.search, applianceSearchFields(a, siteName.get(a.site_id)))
   );
-  const shown = scoped.filter((a) => !filters.kind || a.kind === filters.kind);
-  const kindCount = (k: ApplianceKind) => scoped.filter((a) => a.kind === k).length;
+  // A router with an integrated access point (#630) is found as both.
+  const isKind = (a: ApplianceOverview, k: ApplianceKind) => a.kind === k || (k === "ap" && broadcasts(a));
+  const shown = scoped.filter((a) => !filters.kind || isKind(a, filters.kind));
+  const kindCount = (k: ApplianceKind) => scoped.filter((a) => isKind(a, k)).length;
   const filtered = shown.length !== rows.length;
 
   const groups = sites

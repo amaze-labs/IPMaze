@@ -28,6 +28,7 @@ import {
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { locale } from "@/i18n";
 import { sameSiteOrUnknown, useCableSites } from "@/lib/cableSites";
+import { broadcasts } from "@/lib/appliances";
 import { networkWifis } from "@/lib/networks";
 import { portName, printedNumber, rankUnnumbered } from "@/lib/ports";
 
@@ -140,7 +141,7 @@ export function ConnectInterfaceModal({
     () =>
       wifi && ifaceNetwork
         ? appliances
-            .filter((a) => a.kind === "ap" && a.wifi_ids.includes(wifi.id) && a.site_id === ifaceNetwork.site_id)
+            .filter((a) => broadcasts(a) && a.wifi_ids.includes(wifi.id) && a.site_id === ifaceNetwork.site_id)
             .sort((a, b) => a.name.localeCompare(b.name, locale(), { sensitivity: "base" }))
         : [],
     [appliances, wifi, ifaceNetwork],
