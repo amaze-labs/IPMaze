@@ -64,7 +64,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # ---- routers/transfer.py: site VPNs ------------------------------------
     "import_vpn_same_site": (422, "{label}: site_a and site_b must differ"),
     # ---- routers/transfer.py: appliances, ports, links ---------------------
-    "import_wifi_on_non_ap": (422, "{label}: only access points (kind=ap) can broadcast Wi-Fi"),
+    "import_wifi_on_non_ap": (422, "{label}: only an access point, or a router with an integrated one, can broadcast Wi-Fi"),
     "import_port_role_invalid": (422, "{label}: invalid role '{role}'"),
     "import_port_printed_number_duplicate": (422, "{label}: another port of its appliance is already number {printed_number}"),
     "import_wan_on_non_router": (422, "{label}: only routers can have WAN ports"),
@@ -92,7 +92,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "import_wifi_network_mismatch": (422, "{label}: its network must be one of the Wi-Fi's networks"),
     "import_wifi_on_bond": (422, "{label}: a bond and its members are cabled, not on a Wi-Fi"),
     "import_wifi_on_cabled": (422, "{label}: a cabled interface is not on a Wi-Fi"),
-    "import_wifi_ap_not_ap": (422, "{label}: wifi_ap_ref '{ref}' is not an access point"),
+    "import_wifi_ap_not_ap": (422, "{label}: wifi_ap_ref '{ref}' is not an access point, nor a router with an integrated one"),
     "import_wifi_ap_not_broadcasting": (422, "{label}: that access point does not broadcast this Wi-Fi"),
     "import_wifi_ap_other_site": (422, "{label}: that access point is on another site than its network"),
     "import_uplink_port_not_wan": (422, "{label}: port_ref '{ref}' is not a WAN port"),

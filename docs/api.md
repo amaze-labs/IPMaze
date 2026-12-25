@@ -271,7 +271,7 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   sends another one unless told.
 - A document holds at most 50,000 rows, every list added up, the lists inside a
   row (links, DNS servers, a front panel's blocks) included (`413`, `import_too_many_rows`, with `count`
-  and `limit`), and at most 53 keys, values and lists per allowed row, 2,650,000
+  and `limit`), and at most 55 keys, values and lists per allowed row, 2,750,000
   in all (`413`, `import_too_many_values`): more than full rows take, and text
   doesn't count. Keys the import doesn't know do. The server's administrator can
   raise both: [`MAX_IMPORT_ROWS`](configuration.md).

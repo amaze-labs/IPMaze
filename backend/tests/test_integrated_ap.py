@@ -139,3 +139,124 @@ def test_it_keeps_the_rules_of_a_router(api, lan, router):
     assert api.c.put(port, json={"role": "wan"}).status_code == 200
     r = api.c.put(f"{port}/uplink", json={"kind": "fiber", "role": "primary"})
     assert r.status_code == 200, r.text
+
+
+# ---- an access point uplinked to it over the air ------------------------
+
+
+@pytest.fixture
+def chain(api, lan, router):
+    """gw ~ ap-1 ~ ap-2."""
+    gw = router()
+    one = _create(api, lan, name="ap-1", kind="ap", wireless_uplink_id=gw["id"]).json()
+    return gw, one, _create(api, lan, name="ap-2", kind="ap", wireless_uplink_id=one["id"]).json()
+
+
+def test_an_access_point_goes_through_the_router(api, chain):
+    gw, one, two = chain
+    rows = {a["name"]: a for a in api.c.get("/api/appliances/overview").json()}
+    assert [h["name"] for h in rows["ap-2"]["wireless_path"]] == ["ap-1", "gw"]
+    assert rows["ap-2"]["wireless_path_peer"] is None
+    assert [(a["name"], [x["name"] for x in a["then"]]) for a in rows["gw"]["wireless_aps"]] == [("ap-1", ["ap-2"])]
+    edges = [e for e in api.c.get("/api/topology").json()["edges"] if e["kind"] == "wireless"]
+    assert {(e["source"], e["target"]) for e in edges} == {
+        (f"appliance:{one['id']}", f"appliance:{gw['id']}"),
+        (f"appliance:{two['id']}", f"appliance:{one['id']}"),
+    }
+
+
+def test_an_uplink_moves_to_the_router(api, chain):
+    gw, _, two = chain
+    r = _put(api, two, wireless_uplink_id=gw["id"])
+    assert (r.status_code, r.json()["wireless_uplink_id"]) == (200, gw["id"])
+
+
+def test_not_to_a_router_without_it(api, lan, router):
+    plain, ap = router(integrated_ap=False, wifi_ids=[]), api.appliance(lan["site"], "ap-1", kind="ap", ports=None)
+    _refused(_put(api, ap, wireless_uplink_id=plain["id"]), 422, "wireless_uplink_ap_only")
+    r = _create(api, lan, name="ap-2", kind="ap", wireless_uplink_id=plain["id"])
+    _refused(r, 422, "wireless_uplink_ap_only")
+
+
+def test_not_turned_off_under_an_uplink(api, lan, chain):
+    gw, one, two = chain
+    r = _put(api, gw, integrated_ap=False)
+    _refused(r, 409, "integrated_ap_has_uplinks")
+    assert r.json()["detail"].startswith("1 access point is ")
+    assert (_read(api, gw)["integrated_ap"], _read(api, gw)["wifi_ids"]) == (True, [lan["wifi"]])
+    _put(api, two, wireless_uplink_id=gw["id"])
+    assert _put(api, gw, integrated_ap=False).json()["detail"].startswith("2 access points are ")
+    for ap in (one, two):
+        _put(api, ap, wireless_uplink_id=None)
+    assert _put(api, gw, integrated_ap=False).status_code == 200
+
+
+# ---- backup -------------------------------------------------------------
+
+
+def _import(api, doc):
+    return api.c.post("/api/import", json=doc)
+
+
+def test_a_backup_brings_it_back(api, lan, chain):
+    _client(api, lan, "laptop-01", chain[0])
+    doc = api.c.get("/api/export").json()
+    assert {a["name"]: a["integrated_ap"] for a in doc["appliances"]} == {"gw": True, "ap-1": False, "ap-2": False}
+    r = _import(api, doc)
+    assert (r.status_code, r.json()["warnings"]) == (200, []), r.text
+    again = api.c.get("/api/export").json()
+    for key in ("appliances", "interfaces", "wifis"):
+        assert again[key] == doc[key]
+
+
+def test_a_document_without_the_field_still_imports(api, lan, router):
+    router(integrated_ap=False, wifi_ids=[])
+    doc = api.c.get("/api/export").json()
+    del doc["appliances"][0]["integrated_ap"]
+    assert _import(api, doc).status_code == 200
+    assert api.c.get("/api/appliances/overview").json()[0]["integrated_ap"] is False
+
+
+def _named(doc, name):
+    return next(a for a in doc["appliances"] if a["name"] == name)
+
+
+def _on_a_switch(doc):
+    _named(doc, "gw").update(kind="switch")
+
+
+def _on_a_virtual_router(doc):
+    _named(doc, "gw").update(virtual=True)
+
+
+def _wifis_on_a_plain_router(doc):
+    _named(doc, "ap-1")["wireless_uplink_ref"] = None
+    doc["interfaces"][0]["wifi_ap_refs"] = []
+    _named(doc, "gw").update(integrated_ap=False)
+
+
+def _a_client_on_a_plain_router(doc):
+    _named(doc, "ap-1")["wireless_uplink_ref"] = None
+    _named(doc, "gw").update(integrated_ap=False, wifi_refs=[])
+
+
+def _an_uplink_to_a_plain_router(doc):
+    doc["interfaces"][0]["wifi_ap_refs"] = []
+    _named(doc, "gw").update(integrated_ap=False, wifi_refs=[])
+
+
+@pytest.mark.parametrize("spoil, says", [
+    (_on_a_switch, "Only a router can have an integrated access point"),
+    (_on_a_virtual_router, "A virtual router has no integrated access point"),
+    (_wifis_on_a_plain_router, "can broadcast Wi-Fi"),
+    (_a_client_on_a_plain_router, "is not an access point"),
+    (_an_uplink_to_a_plain_router, "has a wireless uplink"),
+])
+def test_an_import_refuses_what_the_api_refuses(api, lan, chain, spoil, says):
+    _client(api, lan, "laptop-01", chain[0])
+    doc = api.c.get("/api/export").json()
+    spoil(doc)
+    r = _import(api, doc)
+    assert r.status_code == 422 and says in r.json()["detail"], r.text
+    # Refused whole: the workspace is as it was.
+    assert (_read(api, chain[0])["integrated_ap"], _read(api, chain[1])["wireless_uplink_id"]) == (True, chain[0]["id"])

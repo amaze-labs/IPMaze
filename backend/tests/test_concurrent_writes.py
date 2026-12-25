@@ -714,3 +714,49 @@ def test_a_port_never_ends_up_supplying_and_taking_poe(api, group):
         if group else api.c.put(f"{url}/{port}", json={"poe": True}),
     )
     assert (r.status_code, r.json()["code"]) == (422, "port_poe_both_ways")
+
+
+@pytest.mark.parametrize("first", ["radio off", "uplink"])
+@pytest.mark.parametrize("new", [False, True])
+def test_an_access_point_is_never_uplinked_to_a_router_with_no_radio(api, monkeypatch, first, new):
+    """#630: the uplink saved while the router's radio is turned off, on an
+    access point that is there or on a new one. SQLite has one writer and
+    waits either way: that the router is held is checked by itself."""
+    from db_lock import lock_row
+    from models import NetworkAppliance
+    from routers import _wireless_uplink
+
+    held, hold = [], _wireless_uplink.hold_and_refresh
+    monkeypatch.setattr(_wireless_uplink, "hold_and_refresh", lambda s, row: (held.append(str(row.id)), hold(s, row)))
+
+    site = api.site()["id"]
+    gw = api._post("/api/appliances", {"site_id": site, "name": "gw", "kind": "router", "integrated_ap": True})
+    ap = api.appliance(site, name="ap-1", kind="ap", ports=None)
+    user_id = _user_id(api)
+
+    def uplink(s):
+        lock_row(s, NetworkAppliance, UUID(gw["id"]), key_share=True)
+        if new:
+            s.add(NetworkAppliance(
+                kind="ap", name="ap-2", site_id=UUID(site), user_id=user_id, wireless_uplink_id=UUID(gw["id"])
+            ))
+        else:
+            s.get(NetworkAppliance, UUID(ap["id"])).wireless_uplink_id = UUID(gw["id"])
+
+    def radio_off(s):
+        s.get(NetworkAppliance, UUID(gw["id"])).integrated_ap = False
+
+    if first == "uplink":
+        r = _while_another_writes(
+            uplink, lambda: api.c.put(f"/api/appliances/{gw['id']}", json={"integrated_ap": False})
+        )
+        assert (r.status_code, r.json()["code"]) == (409, "integrated_ap_has_uplinks")
+    else:
+        body = {"wireless_uplink_id": gw["id"]}
+        r = _while_another_writes(
+            radio_off,
+            lambda: api.c.post("/api/appliances", json={"site_id": site, "name": "ap-2", "kind": "ap", **body})
+            if new else api.c.put(f"/api/appliances/{ap['id']}", json=body),
+        )
+        assert (r.status_code, r.json()["code"]) == (422, "wireless_uplink_ap_only")
+        assert held == [gw["id"]]

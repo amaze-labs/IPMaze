@@ -21,6 +21,10 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         409,
         "{count} interfaces are pinned to this access point on a Wi-Fi it would stop broadcasting: move them first",
     ),
+    "integrated_ap_has_uplinks": (
+        409,
+        "{count} access points are uplinked to this router over the air: move them first",
+    ),
     # ---- routers/_appliance_addresses.py (#624) ---------------------------
     "appliance_address_twice": (422, "IP {ip} is on this appliance twice in network {subnet}"),
     "appliance_gateway_needs_address": (422, "To record the gateway, give the appliance an IP and its network"),

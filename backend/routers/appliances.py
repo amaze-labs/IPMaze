@@ -86,7 +86,7 @@ from routers._appliance_placement import (
 )
 from routers._public_addresses import hold_kept_addresses, hold_line, keep_line_addresses, write_line
 from routers._scope import owner_fields, scope_list, scoped_get
-from routers._wireless_uplink import check_wireless_uplink, hold_access_points, over_air
+from routers._wireless_uplink import check_wireless_uplink, hold_access_points, over_air, uplinked_to
 
 from appliance_maintenance import intrinsic_uplink_values
 from models import AP_UPLINK_PORT_NUMBER
@@ -584,7 +584,7 @@ def update_appliance(
     cable or it has a bond; making it physical clears its placement, and its
     ports' MACs and bridges. Turning a router's `integrated_ap` off removes
     the Wi-Fis it broadcasts, and is refused while an interface joins it by
-    name."""
+    name or an access point is uplinked to it over the air."""
     require_write(ctx)
     data = payload.model_dump(exclude_unset=True, exclude={"addresses", "management_record_as_gateway"})
     a = _hold_appliance(session, ctx, appliance_id, payload, data)
@@ -595,8 +595,16 @@ def update_appliance(
         validate_integrated_ap(a.kind, integrated_ap, placement.get("virtual", a.virtual))
     except ValueError as exc:
         raise from_value_error(exc) from exc
-    if a.integrated_ap and not integrated_ap and new_wifi_ids is None:
-        new_wifi_ids = []  # without its radio it broadcasts nothing
+    if a.integrated_ap and not integrated_ap:
+        n = uplinked_to(session, a.id)
+        if n:
+            raise api_error(
+                "integrated_ap_has_uplinks",
+                count=n,
+                detail=f"{n} access point{'s are' if n > 1 else ' is'} uplinked to this router over the air: move {'them' if n > 1 else 'it'} first",
+            )
+        if new_wifi_ids is None:
+            new_wifi_ids = []  # without its radio it broadcasts nothing
     # exclude_unset is recursive: store the layout whole, defaults included,
     # so the row (and the export) never depends on the read model filling in.
     if payload.panel_layout is not None:
