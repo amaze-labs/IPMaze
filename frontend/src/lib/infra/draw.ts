@@ -254,7 +254,8 @@ export class Drawing {
     } as Partial<El>);
     const size = o.size ?? 26;
     const title = o.title ?? i18n.t("infrastructure:scene.internet");
-    const tsize = Math.min(size, Math.max(16, ((w - 24) / Math.max(1, title.length)) * 1.7));
+    // a long name set smaller, clear of the outline and of a wire at the side
+    const tsize = Math.min(size, Math.max(14, (size * (w - 40)) / textW(title, size)));
     const els = [e, this.label(cx, y + h / 2 - (sub ? tsize * 0.95 : tsize * 0.65), title, { size: tsize, color: COL.mute })];
     if (sub) els.push(this.label(cx, y + h / 2 + 6, sub, { size: 14 }));
     for (const x of els) x.opacity = opacity;

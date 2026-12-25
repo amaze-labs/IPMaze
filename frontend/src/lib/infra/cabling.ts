@@ -785,7 +785,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     // WAN port (#215): one cloud per recorded line, one for the rest (#361)
     const wcs = routerClouds(m, c.a);
     if (c.wan && wcs.length) {
-      const dash = (pts: [number, number][]) => d.line(pts, { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 });
+      const dash = (pts: [number, number][]) => line(pts, { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 });
       const geo = (wc: WanCloud) => wc.ports.map((w) => c.ports.get(w.id)).filter((g) => !!g);
       if (c.wan === "left") {
         // each port out of its own row to the stub level, along it to the
@@ -803,7 +803,10 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
             const sy = g.up ? -WAN_STUB : SWH + WAN_STUB;
             dash([[c.x + g.x, g.y], [c.x + g.x, sy], [bus, sy], [bus, cy], [ex, cy]]);
           }
-          wanCloud(d, wc, ex - CLOUD.w / 2, cy - CLOUD.h / 2, [ex, cy], "left", c === cols[0] ? "left" : "top");
+          const exit = c === cols[0] ? "left" : "top";
+          // on up out of the site, drawn once its frame is known
+          if (exit === "top") verticals.push({ x: ex, y1: -Infinity, y2: cy });
+          wanCloud(d, wc, ex - CLOUD.w / 2, cy - CLOUD.h / 2, [ex, cy], "left", exit);
           d.withCloud(d.text({ x: ex - 70, y: cy - CLOUD.h / 2 - 24, text: wanTags(wc.ports), size: 15, color: COL.mute }));
         });
       } else {
@@ -1078,6 +1081,6 @@ function internet(d: Drawing, cx: number, edge: number, up: boolean, clouds: Hun
     // branches outside the site's frame (`moveCloudOut`)
     const x = cx + (k - (clouds.length - 1) / 2) * (CLOUD.w + CLOUD_GAP);
     wanCloud(d, wc, x, up ? far - CLOUD.h : far, [cx, far], up ? "top" : "bottom");
-    d.withCloud(d.text({ x: x + 10, y: up ? far + 4 : edge + 4, text: wc.tag, size: 15, color: COL.mute }));
+    d.withCloud(d.text({ x: x + 10, y: up ? far + 4 : far - 22, text: wc.tag, size: 15, color: COL.mute }));
   });
 }
