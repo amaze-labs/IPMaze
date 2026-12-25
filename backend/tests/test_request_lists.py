@@ -5,7 +5,7 @@ maximum bounds them for a list; for a set or a dict it does not.
 """
 from math import inf
 from typing import Annotated, Dict, List, Optional, Set, Union
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 from annotated_types import MaxLen
@@ -110,13 +110,17 @@ def test_the_count_itself(annotation, most):
     assert most_errors(_schema(annotation)) == most
 
 
+# No row has it. Fixed: it is in the tests' names (tests/conftest.py).
+NOBODY = "00000000-0000-4000-8000-000000000000"
+
+
 @pytest.mark.parametrize("method, path, body, name, item", [
-    ("POST", "/api/hosts", {"hostname": "a"}, "label_ids", str(uuid4())),
-    ("POST", "/api/hosts", {"hostname": "a"}, "parent_host_ids", str(uuid4())),
-    ("POST", "/api/wifis", {"ssid": "a"}, "network_ids", str(uuid4())),
+    ("POST", "/api/hosts", {"hostname": "a"}, "label_ids", NOBODY),
+    ("POST", "/api/hosts", {"hostname": "a"}, "parent_host_ids", NOBODY),
+    ("POST", "/api/wifis", {"ssid": "a"}, "network_ids", NOBODY),
     ("POST", "/api/networks", {"subnet": "10.20.0.0/24"}, "dhcp_dns", "10.20.0.53"),
-    ("POST", "/api/clusters", {"name": "a"}, "host_ids", str(uuid4())),
-    ("PUT", f"/api/overlays/{uuid4()}/sites/{uuid4()}", {}, "entries", {"subnet": "10.20.0.0/24"}),
+    ("POST", "/api/clusters", {"name": "a"}, "host_ids", NOBODY),
+    ("PUT", f"/api/overlays/{NOBODY}/sites/{NOBODY}", {}, "entries", {"subnet": "10.20.0.0/24"}),
 ])
 def test_a_list_too_long_or_wrong_is_one_error(user_client, method, path, body, name, item):
     def errors(items):

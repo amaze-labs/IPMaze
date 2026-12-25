@@ -60,8 +60,10 @@ jobs:
 
       - name: Run tests
         # The harness migrates a temp SQLite through the REAL Alembic chain
-        # once per session, so this exercises every migration too.
-        run: uv run pytest -q
+        # once per process, so this exercises every migration too. One process
+        # per core (#673), not one job per part: the organization's plan runs
+        # 20 jobs at once. Arm runners take as long (measured in #673).
+        run: uv run pytest -n auto
 
       - name: Check for migration drift
         # Fails when models.py has changed without a matching revision — the

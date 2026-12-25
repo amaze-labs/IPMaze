@@ -42,6 +42,7 @@ schema is recreated by the migrations. To have something to look at, import
 cd backend
 uv sync --group dev
 uv run pytest                 # runs the real migration chain on a temporary SQLite
+uv run pytest -n auto         # the same, one process per CPU core
 uv run alembic check          # models.py and the migrations agree
 
 cd frontend
