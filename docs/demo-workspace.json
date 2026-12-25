@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-25T20:11:41.352673Z",
+  "exported_at": "2026-12-25T22:00:51.183086Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -4894,7 +4894,7 @@
       "poe_needed": null,
       "host_ref": "h_0",
       "network_ref": "n_2",
-      "bridged_to_ref": null,
+      "bridged_to_ref": "if_1",
       "position": 1,
       "wifi_ref": null,
       "wifi_ap_refs": []

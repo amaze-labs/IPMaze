@@ -19,6 +19,9 @@ export interface InterfaceActionsProps {
 }
 
 const actionCls = "text-default-400 hover:text-danger";
+// In the table the word shows only where there is room for it: the icon alone
+// (named by its tooltip) leaves the width to what the interface records.
+const wordCls = "@2xl:hidden @6xl:inline";
 
 /**
  * The detail page's wiring actions for one interface — the same set as the
@@ -36,18 +39,21 @@ export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisco
   const { t } = useTranslation(["hosts", "common"]);
   if (iface.represents_bond_id) return null;
 
+  const connectLabel = t("detail.actions.connectAria", { name: iface.label });
   const connect = (
     <ReadOnlyTooltip show={!canWrite}>
-      <Button
-        size="sm"
-        variant="outline"
-        isDisabled={!canWrite}
-        startContent={<Plug size={12} />}
-        onPress={() => onConnect(iface)}
-        aria-label={t("detail.actions.connectAria", { name: iface.label })}
-      >
-        {t("common:actions.connect")}
-      </Button>
+      <span title={connectLabel} className="inline-flex">
+        <Button
+          size="sm"
+          variant="outline"
+          isDisabled={!canWrite}
+          startContent={<Plug size={12} />}
+          onPress={() => onConnect(iface)}
+          aria-label={connectLabel}
+        >
+          <span className={wordCls}>{t("common:actions.connect")}</span>
+        </Button>
+      </span>
     </ReadOnlyTooltip>
   );
 
@@ -71,7 +77,7 @@ export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisco
             onPress={() => onDisconnect(iface)}
             startContent={<Unplug size={13} />}
           >
-            {t("common:actions.disconnect")}
+            <span className={wordCls}>{t("common:actions.disconnect")}</span>
           </Button>
         </span>
       </ReadOnlyTooltip>

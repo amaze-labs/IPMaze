@@ -50,6 +50,7 @@ Use these renderings everywhere. "as is" = never translated.
 | cable / cabled | cavo / cablato | Kabel / verkabelt | câble / câblé | cable / cableado | cabo / cabeado |
 | bond | bond | Bond | bond | bond | bond |
 | bridge | bridge | Bridge | pont | puente | bridge |
+| on (an interface on another: a VLAN or a bridge, never "bridged", #649) | su | auf | sur | sobre | em |
 | gateway | gateway | Gateway | passerelle | puerta de enlace | gateway |
 | address | indirizzo | Adresse | adresse | dirección | endereço |
 | reservation / reserved | prenotazione / prenotato | Reservierung / reserviert | réservation / réservé | reserva / reservado | reserva / reservado |
