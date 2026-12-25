@@ -7,14 +7,21 @@ document `openapi_contract` builds. An undeclared status fails the run and is
 listed — fix the rule in `openapi_contract.statuses`, not the test. Requests
 to no route (a 404 / 405 / 307 the router answers by itself) and to routes
 outside the schema are not operations and are skipped.
+
+In several processes (`pytest -n`, #673) each worker checks what it saw and
+sends the problems to the main process, which fails the run: the exit status
+a worker sets is not the run's.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
 
+import pytest
+
 _seen: dict[tuple[str, str], set[int]] = defaultdict(set)
 _apps: list = []
+_from_workers: set[str] = set()
 
 
 def pytest_configure(config):
@@ -52,14 +59,24 @@ def undeclared(app, seen) -> list[str]:
     return sorted(set(problems))
 
 
+@pytest.hookimpl(optionalhook=True)
+def pytest_testnodedown(node, error):
+    """pytest-xdist, in the main process: a worker is done."""
+    _from_workers.update(getattr(node, "workeroutput", {}).get("undeclared", []))
+
+
 def pytest_sessionfinish(session, exitstatus):
-    if not _apps or exitstatus != 0:
+    if exitstatus != 0:
         return
-    problems = undeclared(_apps[0], _seen)
+    problems = set(undeclared(_apps[0], _seen)) if _apps else set()
+    if hasattr(session.config, "workeroutput"):
+        session.config.workeroutput["undeclared"] = sorted(problems)
+        return
+    problems |= _from_workers
     if problems:
         reporter = session.config.pluginmanager.get_plugin("terminalreporter")
         lines = ["", "Statuses answered but not declared in /openapi.json (#419):"]
-        lines += [f"  {p}" for p in problems]
+        lines += [f"  {p}" for p in sorted(problems)]
         lines += ["Declare them in openapi_contract.statuses."]
         if reporter is not None:
             reporter.write_line("\n".join(lines), red=True)

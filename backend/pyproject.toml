@@ -38,6 +38,8 @@ dependencies = [
 # httpx (used by FastAPI's TestClient) is already provided by fastapi[standard].
 dev = [
     "pytest>=8.0",
+    # The suite in several processes: `uv run pytest -n auto` (#673).
+    "pytest-xdist>=3.8",
 ]
 
 [tool.uv]
