@@ -132,17 +132,18 @@ there is no recovery code left.
    the password and a code from the app they can remove the passkey in
    *Settings*, and then regenerate the recovery codes. If they don't have the
    app, [turn two-factor off](#turning-two-factor-off-in-the-database).
-3. [Copy the database](installation.md#backup-and-restore) first. Then check
-   that `mfa_enabled` is still false (`0` in SQLite) in the user's row, because
-   somebody can have turned two-factor on meanwhile. If it is true, go back to
-   step 2:
+3. [Copy the database](installation.md#backup-and-restore) first. The lines
+   below are for `sqlite3` or `psql`; write the username in place of `alice` in
+   all four. The first one checks that two-factor is still off, because somebody
+   can have turned it on meanwhile:
 
    ```sql
    SELECT mfa_enabled FROM "user" WHERE username = 'alice';
    ```
 
-   Then run these lines with `sqlite3` or `psql`, with the username in place of
-   `alice` in all three:
+   If it answers `1` (`t` in `psql`), go back to step 2. If it finds no row, no
+   account has that username: check how it is written, capitals included, and
+   run it again. Only if it answers `0` (`f` in `psql`), run these three:
 
    ```sql
    DELETE FROM user_passkey WHERE user_id = (SELECT id FROM "user" WHERE username = 'alice');

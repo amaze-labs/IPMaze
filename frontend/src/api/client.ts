@@ -202,7 +202,7 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     res = await send();
     // The session may have been replaced while this was on its way with the old
     // cookie. The API refuses it before it does what it asks, so it is sent
-    // again, once, unless somebody else signed in meanwhile: it isn't theirs.
+    // again, once, unless this tab signed out or changed account meanwhile.
     if (!opts.skipAuthEvent && (await isSessionRevoked(res))) {
       // Released at once: a slow second answer must not hold up a replacement.
       (await takeSessionLock("shared"))();
