@@ -4,7 +4,8 @@
     "outline": "Headings of this page",
     "empty": "No pages yet.",
     "updated": "Updated {{ago}}",
-    "loadError": "Couldn't load the pages"
+    "loadError": "Couldn't load the pages",
+    "add": "Page"
   },
   "link": {
     "deleted": "deleted",
@@ -15,6 +16,36 @@
     "selectTitle": "Pick a page",
     "selectDescription": "What the records don't say: how the network is meant to work, why a rule is there, what to do when something breaks.",
     "empty": "This page has no text yet.",
-    "savedBy": "by {{user}}"
+    "savedBy": "by {{user}}",
+    "deleteTitle": "Delete {{title}}?",
+    "deleteDescription": "The text goes with it. Links to it in other pages stay, marked as deleted."
+  },
+  "draft": {
+    "chip": "Not saved",
+    "notice": "You have changes to this page that aren't saved.",
+    "resume": "Keep writing",
+    "discard": "Discard",
+    "discardTitle": "Discard what you wrote?",
+    "discardDescription": "The changes you haven't saved are lost."
+  },
+  "editor": {
+    "newPage": "New page",
+    "title": "Title",
+    "titlePlaceholder": "Firewall rules, How to restore a VM…",
+    "body": "Text",
+    "bodyPlaceholder": "Write in Markdown. Type @ to link a host, a network or any other record.",
+    "heading": "Heading",
+    "bold": "Bold",
+    "list": "List",
+    "table": "Table",
+    "linkRecord": "Link a record",
+    "hint": "Markdown · type <key>@</key> to link a record",
+    "noPasswords": "Not the place for passwords: whoever can open this workspace can read it, and it isn't encrypted.",
+    "length": "{{n}} / {{max}} characters",
+    "changed": "This page was saved by someone else while you were writing. Your text is still here.",
+    "changedBy": "This page was saved by {{user}} while you were writing. Your text is still here.",
+    "seeSaved": "See the saved page",
+    "overwrite": "Save mine over it",
+    "deleted": "This page was deleted while you were writing. Saving creates it again."
   }
 }

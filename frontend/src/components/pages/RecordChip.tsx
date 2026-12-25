@@ -38,6 +38,7 @@ export function RecordChip({
   const colour = r && typeof r.tone === "object" ? { borderColor: r.tone.borderColor, color: r.tone.color } : undefined;
   const className = cn(
     chipClass({ mono: r?.mono, tone: r && typeof r.tone === "string" ? r.tone : "neutral", className: shape }),
+    !r?.mono && "font-sans",
     (!r || r.tone === "neutral") && "bg-foreground/[0.03] text-foreground",
     isLink && "transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60",
   );
