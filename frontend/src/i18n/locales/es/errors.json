@@ -408,9 +408,9 @@
   "vpn_same_site": "Una VPN debe conectar dos sitios distintos",
   "wan_port_router_only": "Solo los routers pueden tener puertos WAN",
   "wifi_ap_needs_wifi": "Un punto de acceso necesita una Wi-Fi",
-  "wifi_ap_not_ap": "Solo un punto de acceso lleva una Wi-Fi",
+  "wifi_ap_not_ap": "Solo un punto de acceso, o un router que tenga uno integrado, lleva una Wi-Fi",
   "wifi_ap_not_broadcasting": "Ese punto de acceso no emite esta Wi-Fi",
-  "wifi_ap_only": "Solo los puntos de acceso pueden emitir Wi-Fi",
+  "wifi_ap_only": "Solo un punto de acceso, o un router que tenga uno integrado, puede emitir Wi-Fi",
   "wifi_ap_other_site": "Ese punto de acceso está en otro sitio: no lleva esta red",
   "wifi_band_invalid": "Cada banda debe ser {{allowed}}",
   "wifi_bond_interface": "Un bond y sus miembros van cableados, no en una Wi-Fi",
@@ -497,5 +497,7 @@
   "uplink_on_mesh_interface": "Una interfaz en una red mesh no está en una línea de Internet",
   "panel_layout_empty": "Un panel frontal tiene al menos un puerto",
   "appliance_virtual_ap": "Un punto de acceso no puede ser virtual",
+  "integrated_ap_virtual": "Un router virtual no tiene un punto de acceso integrado",
+  "integrated_ap_router_only": "Solo un router puede tener un punto de acceso integrado",
   "appliance_not_virtual": "Solo un equipo virtual tiene nodos, puentes y direcciones MAC en sus puertos"
 }

@@ -64,7 +64,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         409,
         "{count} interfaces are on this Wi-Fi through a network you are removing from it: disconnect them first",
     ),
-    "wifi_ap_not_ap": (422, "Only an access point carries a Wi-Fi"),
+    "wifi_ap_not_ap": (422, "Only an access point, or a router with an integrated one, carries a Wi-Fi"),
     "wifi_ap_not_broadcasting": (422, "That access point does not broadcast this Wi-Fi"),
     "wifi_ap_other_site": (422, "That access point is on another site: it does not carry this network"),
     "wifi_interface_cabled": (409, "This interface is cabled: disconnect it before putting it on a Wi-Fi"),
