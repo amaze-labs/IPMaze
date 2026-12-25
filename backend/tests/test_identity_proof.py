@@ -29,9 +29,16 @@ from identity_proof import (
 from models import UsedChallenge, User, UserPasskey
 from tests._soft_authenticator import SoftAuthenticator, add_passkey
 from tests.conftest import PASSWORD, login, register
-from tests.test_mfa import _code_for, _enrol, _race_first_call
+from tests.test_mfa import _code_for, _enrol, _password_step, _race_first_call
 from tests.test_mfa_encryption import KEY_A, KEY_B, use_keys  # noqa: F401
-from tests.test_passkey_login import ES256, RP_ID, URL, _public_url, _user  # noqa: F401
+from tests.test_passkey_login import (  # noqa: F401
+    ES256,
+    RP_ID,
+    URL,
+    _audit,
+    _public_url,
+    _user,
+)
 
 PROOF_OPTIONS = "/api/users/me/passkeys/proof-options"
 MFA = "/api/users/me/mfa"
@@ -70,6 +77,7 @@ def _give_codes(username: str = "alice") -> list[str]:
 
 
 SESSION_OVER = (401, "session_revoked")
+CHALLENGE_OVER = (401, "mfa_challenge_expired")
 SIGN_OUT_EVERYWHERE = "/api/users/me/logout-all"
 RESET_PASSWORD = "a different long password"
 
@@ -694,3 +702,55 @@ def test_nothing_changes_once_the_session_is_over(
     assert ACCESS_TOKEN_COOKIE not in r.headers.get("set-cookie", "")
     assert _user("alice").model_dump(exclude=own) == before
     assert _said(user_client.get("/api/users/me")) == SESSION_OVER
+
+
+# --- The challenge ends in the middle of the two-factor step ------------------------
+
+
+@pytest.mark.parametrize("given", ["recovery code", "totp"])
+def test_the_challenge_is_judged_again_once_the_code_is_spent(
+    user_client, make_client, monkeypatch, given
+):
+    """The version is the one on the row held. A refusal leaves nothing
+    written: the same code still signs in."""
+    import identity_proof
+
+    secret, codes = _enrol(user_client)
+    check, code = (
+        ("verify_totp", _code_for(secret, 1)) if given == "totp"
+        else ("consume_recovery_code", codes[0])
+    )
+    c = make_client()
+    _password_step(c)
+    own = {"password_hash", "session_version", "updated_at"}  # what the reset writes
+    before = _user("alice").model_dump(exclude=own)
+    signed_in, forgotten = len(_audit("auth.login.success")), []
+    with monkeypatch.context() as m:
+        m.setattr(rate_limit.mfa_lockout, "succeeded", forgotten.append)
+        _right_after(m, identity_proof, check, _ending("reset", make_client, c))
+        r = c.post("/api/login/mfa", json={"code": code})
+    assert _said(r) == CHALLENGE_OVER
+    assert ACCESS_TOKEN_COOKIE not in c.cookies
+    assert _user("alice").model_dump(exclude=own) == before
+    assert len(_audit("auth.login.success")) == signed_in and forgotten == []
+
+    login(c, "alice", RESET_PASSWORD)
+    assert c.post("/api/login/mfa", json={"code": code}).status_code == 200
+
+
+def test_totp_turned_off_during_the_two_factor_step(user_client, make_client, monkeypatch):
+    """The account has a passkey, so its recovery codes stay and this one is
+    good: the challenge isn't."""
+    import identity_proof
+
+    _, codes = _enrol(user_client)
+    proof = {"passkey": _answer(user_client, _authenticator())}
+    c, off = make_client(), []
+    _password_step(c)
+    _right_after(monkeypatch, identity_proof, "consume_recovery_code", lambda: off.append(
+        user_client.post(f"{MFA}/disable", json=proof).status_code
+    ))
+    r = c.post("/api/login/mfa", json={"code": codes[0]})
+    assert off == [200] and _said(r) == CHALLENGE_OVER
+    assert ACCESS_TOKEN_COOKIE not in c.cookies
+    assert _codes_left() == 10

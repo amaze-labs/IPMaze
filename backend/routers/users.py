@@ -349,8 +349,11 @@ def login(
             actor_user_id=user.id,
             actor_label=user.username,
         )
+        # Signed before the commit, with the version read next to the password
+        # that was checked: `user` is read again after it.
+        pending = create_pending_token(user)
         session.commit()
-        set_pending_cookie(response, create_pending_token(user))
+        set_pending_cookie(response, pending)
         log.info("MFA challenge issued for user %s (id=%s)", user.username, user.id)
         return {
             "detail": "MFA required",

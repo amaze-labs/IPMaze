@@ -264,6 +264,17 @@ def mfa_regenerate_recovery_codes(
 # Login, step 2
 # ---------------------------------------------------------------------
 
+def _check_challenge(payload: dict, user: User | None) -> None:
+    """A challenge outlives its usefulness when MFA was turned off or every
+    session was revoked (sv changed) in the meantime."""
+    if (
+        user is None
+        or not user.mfa_enabled
+        or payload.get("sv") != user.session_version
+    ):
+        raise api_error("mfa_challenge_expired")
+
+
 @router.post("/api/login/mfa", tags=["users"])
 def login_mfa(
     request: MfaCodeRequest,
@@ -297,14 +308,7 @@ def login_mfa(
         user = session.get(User, UUID(payload["user_id"]))
     except ValueError:
         user = None
-    # A challenge outlives its usefulness when MFA was turned off or every
-    # session was revoked (sv changed) in the meantime.
-    if (
-        user is None
-        or not user.mfa_enabled
-        or payload.get("sv") != user.session_version
-    ):
-        raise api_error("mfa_challenge_expired")
+    _check_challenge(payload, user)
 
     method = spend_code(session, user, request.code)
     if method is None:
@@ -321,6 +325,9 @@ def login_mfa(
             )
         session.commit()
         raise api_error("mfa_invalid_code")
+    # Again, on the row `spend_code` holds. Refused here, nothing is committed:
+    # the code isn't spent.
+    _check_challenge(payload, user)
 
     rate_limit.mfa_lockout.succeeded(str(user.id))
     mark_signed_in(session, user)
@@ -329,12 +336,11 @@ def login_mfa(
         actor_user_id=user.id, actor_label=user.username,
         metadata={"mfa": method},
     )
+    # Before the commit, which lets the row go, like every other sign-in.
+    session_token = create_access_token(session_claims(user, passkey=False))
     session.commit()
 
-    set_access_token_cookie(
-        response,
-        create_access_token(session_claims(user, passkey=False)),
-    )
+    set_access_token_cookie(response, session_token)
     clear_pending_cookie(response)
     log.info("User logged in (mfa=%s): %s (id=%s)", method, user.username, user.id)
     return {

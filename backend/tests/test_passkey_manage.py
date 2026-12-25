@@ -22,6 +22,7 @@ from models import NAME_MAX, RevokedSession, UserPasskey
 from tests._soft_authenticator import EDDSA, RS256, SoftAuthenticator
 from tests.conftest import PASSWORD, give_email, invite, login, register
 from tests.test_identity_proof import (
+    CHALLENGE_OVER,
     FACTOR_MISSING,
     MFA,
     NOTHING_SENT,
@@ -41,7 +42,7 @@ from tests.test_identity_proof import (
     _same_session,
 )
 from tests.test_invitations_register import _capture, _signup, _tenant, _token
-from tests.test_mfa import _code_for, _enrol, _race_first_call
+from tests.test_mfa import _code_for, _enrol, _password_step, _race_first_call
 from tests.test_passkey_login import (  # noqa: F401
     ES256,
     RP_ID,
@@ -399,7 +400,9 @@ def _once_committed(monkeypatch, action: str, then) -> list:
     return ran
 
 
-@pytest.mark.parametrize("route", ["add", "remove", "enable", "disable", "sign in", "sign up"])
+@pytest.mark.parametrize("route", [
+    "add", "remove", "enable", "disable", "sign in", "two-factor step", "sign up",
+])
 def test_a_reset_right_after_the_commit_ends_the_session_handed_out(
     user_client, make_client, monkeypatch, route
 ):
@@ -425,6 +428,10 @@ def test_a_reset_right_after_the_commit_ends_the_session_handed_out(
     elif route == "sign in":
         authenticator, c = _authenticator(), make_client()
         action, request = "auth.login.success", lambda: _sign_in(c, authenticator)
+    elif route == "two-factor step":
+        code, c = {"code": _enrol(c)[1][0]}, make_client()
+        _password_step(c)
+        action, request = "auth.login.success", lambda: c.post("/api/login/mfa", json=code)
     else:
         sent = _capture(monkeypatch)
         invite(user_client, _tenant(user_client), "new@example.com", "manager")
@@ -440,6 +447,22 @@ def test_a_reset_right_after_the_commit_ends_the_session_handed_out(
     assert ran and _user(username).session_version == wrote + 1
     assert (ACCESS_TOKEN_COOKIE in r.headers.get("set-cookie", "")) == (route != "disable")
     assert _said(c.get("/api/users/me")) == SESSION_OVER
+
+
+def test_a_reset_right_after_the_password_step_ends_its_challenge(
+    user_client, make_client, monkeypatch
+):
+    """The challenge carries the version read with the password that was
+    checked."""
+    _, codes = _enrol(user_client)
+    c = make_client()
+    ran = _once_committed(
+        monkeypatch, "auth.login.mfa_pending", _ending("reset", make_client, c)
+    )
+    _password_step(c)
+    r = c.post("/api/login/mfa", json={"code": codes[0]})
+    assert ran and _said(r) == CHALLENGE_OVER
+    assert ACCESS_TOKEN_COOKIE not in c.cookies and _codes_left() == 10
 
 
 def _enabling(c):
