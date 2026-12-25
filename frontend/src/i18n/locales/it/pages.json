@@ -53,7 +53,7 @@
     "pages_one": "{{count}} pagina",
     "pages_many": "{{count}} pagine",
     "pages_other": "{{count}} pagine",
-    "more_one": "e un'altra riga",
+    "more_one": "e {{count}} altra riga",
     "more_many": "e altre {{count}} righe",
     "more_other": "e altre {{count}} righe"
   }
