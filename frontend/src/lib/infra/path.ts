@@ -1,5 +1,5 @@
 import type { ApplianceOverview, HostOverview, Network, OverviewPort, Uplink } from "@/api/schemas";
-import { airUplink } from "@/lib/appliances";
+import { airUplink, broadcasts } from "@/lib/appliances";
 import { publicAddressesText } from "@/lib/publicAddresses";
 import i18n from "@/i18n";
 import { applianceKindLabel, cableColor, COL, Drawing, hostKindLabel, textW, vlanColor } from "@/lib/infra/draw";
@@ -23,7 +23,8 @@ import { uplinkCloud, uplinkSpeed } from "@/lib/uplinks";
  * air: a dashed hop labelled with the SSID to the APs it joins, or — joining
  * none in particular — to every AP broadcasting the Wi-Fi on its network's
  * site, then from each AP along its recorded cables as from a switch. No AP
- * is ever picked for it: several are drawn as independent paths. An AP
+ * is ever picked for it: several are drawn as independent paths. A router
+ * with an integrated AP (#630) is one of them, and the end of its way. An AP
  * uplinked to another one over the air (#580) goes on through that one, by a
  * dashed hop; only upwards, since nothing reaches the Internet through what
  * hangs off it — a virtual router's node may, so the way to one goes down too.
@@ -104,7 +105,7 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
         joined: airIface.wifi.aps.length > 0,
         aps: (airIface.wifi.aps.length
           ? airIface.wifi.aps.map((a) => m.applianceById.get(a.id)).filter((a): a is ApplianceOverview => !!a)
-          : s.appliances.filter((a) => a.kind === "ap" && a.site_id === airIface.network?.site_id && a.wifis.some((w) => w.id === airIface.wifi!.wifi_id))
+          : s.appliances.filter((a) => broadcasts(a) && a.site_id === airIface.network?.site_id && a.wifis.some((w) => w.id === airIface.wifi!.wifi_id))
         ).sort((x, y) => x.name.localeCompare(y.name)),
       }
     : null;
@@ -560,7 +561,8 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
       else d.rect({ ...look, width: 14 });
     }
     const on = a.ports.filter((p) => lit.has(p.id) || wanIds.has(p.id));
-    run(x + 22, y + 66, [[i18n.t("infrastructure:path.portsOnPath"), COL.mute], ...on.flatMap((p, i): [string, string][] => [
+    // a router's own radio (#630) reaches it through no port
+    if (on.length || !a.integrated_ap) run(x + 22, y + 66, [[i18n.t("infrastructure:path.portsOnPath"), COL.mute], ...on.flatMap((p, i): [string, string][] => [
       ...(i ? [[", ", COL.mute] as [string, string]] : []),
       [p.role === "mgmt" ? "MGMT" : cellMark(p), colorAt(p.id) ?? COL.mute],
     ])], 17);

@@ -1,5 +1,5 @@
 import { isCellularMedia, type ApplianceOverview, type HostOverview, type OverviewPort, type PortPeer } from "@/api/schemas";
-import { airUplink, isAirPort, isCopper, peerLabel, portsInUse } from "@/lib/appliances";
+import { airUplink, broadcasts, isAirPort, isCopper, peerLabel, portsInUse } from "@/lib/appliances";
 import i18n from "@/i18n";
 import { applianceKindLabel, COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
 import { ICON } from "@/lib/infra/icons";
@@ -33,7 +33,9 @@ import { uplinkCloud, type WanCloud } from "@/lib/uplinks";
  * a SET of APs (#363) sits once, in the first one's box, its chip saying
  * "also via" the others; when it roams across any AP of several, in a block
  * that joins them (their names, then the clients), since a frame around APs
- * cabled to different ports would cut through the drawing.
+ * cabled to different ports would cut through the drawing. A router with an
+ * integrated access point (#630) is one of the site's APs in all of this. An
+ * appliance that is a column has its Wi-Fi box in its panel, past the ports.
  *
  * A cable between two hosts (#667): a host that only another one is cabled
  * to hangs beyond that one's box, and so on down the chain, each cable a line
@@ -60,11 +62,12 @@ import { uplinkCloud, type WanCloud } from "@/lib/uplinks";
  * runs both, else one at each. With a line and no drawn box to hang it from,
  * it has a box of its own under the columns that says why.
  *
- * An access point uplinked to another one over the air (#580) hangs off it
- * by a dashed line: beyond its box, or from its panel's edge when that one is
- * a column (never from a port: there is none). With something cabled to its
- * own ports it is a column itself, and so is every access point it goes
- * through; the dashed line then runs in the channel like a cable.
+ * An access point uplinked over the air (#580) to another one, or to a
+ * router's integrated one, hangs off it by a dashed line: beyond its box, or
+ * from its panel's edge when that one is a column (never from a port: there
+ * is none). With something cabled to its own ports it is a column itself, and
+ * so is everything it goes through; the dashed line then runs in the channel
+ * like a cable.
  */
 const HEAD = 300, PCOL = 54, GAPW = 30, PW = 44, PH = 32, SWH = 150, STUB = 22;
 // channels: an empty one is just the ports' stubs; a track leaves room for its label
@@ -106,6 +109,8 @@ interface Column {
   x: number;
   panelX: number;
   swW: number;
+  /** Its Wi-Fi box: x from the panel's left edge. */
+  wifi: { x: number; size: WifiSize; clients: AirChip[] } | null;
   ports: Map<string, PortGeo>;
   slots: { up: Slot[]; down: Slot[] };
   depth: { up: number; down: number };
@@ -189,21 +194,31 @@ const chipTextW = (c: AirChip) => textW(c.host.hostname, 11) + (c.also.length ? 
 const wifiHead = (clients: WifiClient[]) =>
   i18n.t("infrastructure:cabling.wifiHead", { ssids: [...new Set(clients.map((c) => c.ssid))].join(" · "), n: clients.length });
 
+/** A Wi-Fi box and its chips, `perRow` in a row. */
+interface WifiSize { w: number; h: number; chipW: number; perRow: number }
+const wifiChipW = (clients: AirChip[]) => Math.max(60, ...clients.map((c) => chipTextW(c) + 16));
+const wifiH = (n: number, perRow: number) => 30 + Math.ceil(n / perRow) * 24 + 4;
+/** The one in a column's panel: as wide as it takes to stay in its height. */
+function panelWifiSize(clients: AirChip[]): WifiSize {
+  const rows = Math.floor((SWH - 20 - 34) / 24);
+  const perRow = Math.max(Math.min(clients.length, 2), Math.ceil(clients.length / rows)), chipW = wifiChipW(clients);
+  return { w: Math.max(textW(wifiHead(clients), 12) + 16, perRow * (chipW + 6) + 10), h: wifiH(clients.length, perRow), chipW, perRow };
+}
+
 /** An appliance box; an AP also holds a Wi-Fi box with the clients that
  *  reach the site through it alone. */
 function applSize(a: ApplianceOverview, where: string, clients: AirChip[] = []): BoxSize {
   const perRow = clients.length > 1 ? 2 : 1;
-  const chip = Math.max(60, ...clients.map((c) => chipTextW(c) + 16));
+  const chip = wifiChipW(clients);
   const head = clients.length ? textW(wifiHead(clients), 12) + 36 : 0;
   const w = Math.min(720, Math.max(150, textW(a.name, 26) + 32, textW(a.model ?? applianceKindLabel(a.kind), 15) + 32, textW(where, 14) + 32, head, clients.length ? perRow * (chip + 6) + 38 : 0));
-  const inner = 30 + Math.ceil(clients.length / perRow) * 24 + 4;
-  return { w, h: clients.length ? 102 + inner + 12 : 110, chipW: Math.min(chip, (w - 38) / perRow - 6), perRow };
+  return { w, h: clients.length ? 102 + wifiH(clients.length, perRow) + 12 : 110, chipW: Math.min(chip, (w - 38) / perRow - 6), perRow };
 }
 
 export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string {
   const c0 = d.clouds.length;
   // ---- Wi-Fi clients (#210): the APs each one reaches the site through --
-  const siteAps = s.appliances.filter((a) => a.kind === "ap");
+  const siteAps = s.appliances.filter(broadcasts);
   const joined = (c: WifiClient) => new Set(c.aps.map((a) => a.id));
   const apsOf = (c: WifiClient) =>
     c.aps.length
@@ -466,7 +481,9 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
       x += t === "gap" ? GAPW : PCOL;
       return at;
     });
-    const swW = x + 20;
+    const clients = pinnedTo(a);
+    const wifi = clients.length ? { x: x + 8, size: panelWifiSize(clients), clients } : null;
+    const swW = wifi ? wifi.x + wifi.size.w + 12 : x + 20;
     const ports = new Map<string, PortGeo>();
     for (const c of panel.cells) {
       const rx = xs[c.col - 1] + (PCOL - PW) / 2, ry = c.span ? 59 : c.row === 1 ? 34 : 84;
@@ -543,7 +560,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
       layers.up = [exitX, layers.up?.[1] ?? exitX];
     }
     airN.set(a.id, airSlots.length);
-    return { a, layers, x: 0, panelX, swW, ports, slots, depth: { up: depth(slots.up), down: depth(slots.down) }, wan, exitX };
+    return { a, layers, x: 0, panelX, swW, wifi, ports, slots, depth: { up: depth(slots.up), down: depth(slots.down) }, wan, exitX };
   });
   const colOf = new Map(cols.map((c, i) => [c.a.id, i]));
   const slotOf = new Map<string, { col: number; slot: Slot }>(); // host / appliance id → its box
@@ -757,6 +774,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel): string
     d.text({ x: x0 + 18, y: 54, text: c.a.model ?? applianceKindLabel(c.a.kind), size: 17, color: COL.mute });
     d.text({ x: x0 + 18, y: 96, text: inUse(c.a), size: 15, color: COL.appl });
     d.text({ x: x0 + 18, y: 118, text: panelNote, size: 13, color: COL.mute });
+    if (c.wifi) wifiBox(d, x0 + c.wifi.x, 10, c.wifi.size, c.wifi.clients);
     for (const st of stubs) {
       if (st.x > x0 && st.x < x0 + c.swW) d.line([[st.x, st.y1], [st.x, st.y2]], { strokeColor: st.color, strokeWidth: st.width, strokeStyle: st.dashed ? "dashed" : "solid" });
     }
@@ -1058,13 +1076,16 @@ function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: O
   d.text({ x: x + 16, y: y + 12, text: a.name, size: 26, link: `/appliances/${a.id}` });
   d.text({ x: x + 16, y: y + 48, text: a.model ?? applianceKindLabel(a.kind), size: 15, color: COL.mute });
   d.text({ x: x + 16, y: y + 76, text: applWhere(port, a, far), size: 14, color: COL.appl });
-  // The clients that reach the site through this AP alone, in its Wi-Fi
-  // box: dashed, they hang on no cable.
-  if (!clients.length) return;
-  d.rect({ x: x + 10, y: y + 100, width: size.w - 20, height: size.h - 112, strokeColor: COL.appl, backgroundColor: COL.white, strokeStyle: "dashed" });
-  d.text({ x: x + 18, y: y + 106, text: wifiHead(clients), size: 12, color: COL.mute });
+  if (clients.length) wifiBox(d, x + 10, y + 100, { ...size, w: size.w - 20, h: size.h - 112 }, clients);
+}
+
+/** The clients that reach the site through this AP alone, in its Wi-Fi box:
+ *  dashed, they hang on no cable. */
+function wifiBox(d: Drawing, x: number, y: number, size: WifiSize, clients: AirChip[]) {
+  d.rect({ x, y, width: size.w, height: size.h, strokeColor: COL.appl, backgroundColor: COL.white, strokeStyle: "dashed" });
+  d.text({ x: x + 8, y: y + 6, text: wifiHead(clients), size: 12, color: COL.mute });
   clients.forEach((c, k) => {
-    const cx = x + 18 + (k % size.perRow) * (size.chipW + 6), cy = y + 130 + Math.floor(k / size.perRow) * 24;
+    const cx = x + 8 + (k % size.perRow) * (size.chipW + 6), cy = y + 30 + Math.floor(k / size.perRow) * 24;
     d.rect({ x: cx, y: cy, width: size.chipW, height: 20, strokeColor: vlanColor(c.vlan), backgroundColor: COL.white, strokeStyle: "dashed" });
     d.text({ x: cx + 6, y: cy + 3, text: c.host.hostname, size: 11, link: `/hosts/${c.host.id}` });
     if (c.also.length) d.text({ x: cx + 10 + textW(c.host.hostname, 11), y: cy + 4, text: alsoVia(c), size: 10, color: COL.mute });
