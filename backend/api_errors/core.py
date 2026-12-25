@@ -83,6 +83,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "member_not_found": (404, "Member not found"),
     "network_not_found": (404, "Network not found"),
     "overlay_not_found": (404, "Overlay not found"),
+    "page_not_found": (404, "Page not found"),
     "peer_bond_not_found": (404, "Peer bond not found"),
     "reservation_not_found": (404, "Reservation not found"),
     "route_not_found": (404, "Route not found"),

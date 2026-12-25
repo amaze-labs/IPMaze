@@ -53,6 +53,7 @@ from routers import (
     networks,
     overlay_sites,
     overlays,
+    pages,
     passkeys,
     email_confirm,
     password_reset,
@@ -318,6 +319,7 @@ _OPENAPI_TAGS = [
     {"name": "wifis", "description": "SSIDs, the networks they carry and the APs that broadcast them."},
     {"name": "site-vpns", "description": "Site-to-site tunnels."},
     {"name": "overlays", "description": "Mesh / hub-and-spoke overlay networks (filled by integrations): members and routes."},
+    {"name": "pages", "description": "The workspace's documentation: Markdown pages that link records by id."},
     {"name": "topology", "description": "The graph of the workspace as nodes and edges."},
     {"name": "inventory", "description": "Ansible inventory and ssh_config generated from labelled hosts."},
     {"name": "transfer", "description": "Export and import of a whole workspace as one JSON document."},
@@ -1145,6 +1147,7 @@ app.include_router(networks.router)
 app.include_router(public_addresses.router)
 app.include_router(overlay_sites.router)
 app.include_router(overlays.router)
+app.include_router(pages.router)
 app.include_router(site_vpns.router)
 # Before sites.router: /api/sites/{site_id} is UUID-typed (see host_overview).
 app.include_router(site_overview.router)

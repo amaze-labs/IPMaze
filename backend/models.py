@@ -14,7 +14,7 @@ import email_validator as _email_validator
 import idna  # a hard dependency of email-validator
 
 from sqlalchemy import (
-    BigInteger, CheckConstraint, Column, ColumnElement, Index, JSON, LargeBinary, UniqueConstraint, event, or_, text,
+    BigInteger, CheckConstraint, Column, ColumnElement, Index, JSON, LargeBinary, Text, UniqueConstraint, event, or_, text,
 )
 from sqlalchemy.orm import Session as _SASession
 from annotated_types import MaxLen
@@ -37,6 +37,7 @@ from pydantic_core import PydanticKnownError
 
 from api_errors import ApiError, api_error, cut, invalid
 from db_types import UtcDateTime
+from page_links import PAGE_LINK_KINDS, bad_link
 import schema_doc
 from schema_doc import SchemaDoc, enum_of
 
@@ -280,6 +281,10 @@ SITE_EMOJI_MAX = 16
 NAME_MAX = 120
 HOSTNAME_MAX = 64
 DESCRIPTION_MAX = 500
+PAGE_BODY_MAX = 100_000
+# Every page's text of one workspace, added up: the web app reads them all in
+# one call, and their export has to fit `MAX_IMPORT_BYTES` to be restored.
+PAGES_TOTAL_MAX = 2_000_000
 USERNAME_MAX = 64
 PASSWORD_MAX = 128
 # A Wi-Fi password encrypted in the browser (#351) is stored as an envelope
@@ -4605,6 +4610,94 @@ class PublicAddressRead(SQLModel):
     updated_at: datetime
 
 
+# =====================================================================
+# PAGE — the workspace's documentation (#639)
+# =====================================================================
+
+def _check_page_title(v):
+    v = v.strip()
+    if not v:
+        raise invalid("page_title_required")
+    return v
+
+
+def _check_page_body(v):
+    # SQLite would keep it, and count the text only up to there.
+    if "\0" in v:
+        raise invalid("value_not_storable")
+    v = v.replace("\r\n", "\n")
+    link = bad_link(v)
+    if link is not None:
+        raise invalid("page_link_invalid", link=cut(link, NAME_MAX))
+    return v
+
+
+PageTitle = Annotated[str, AfterValidator(_check_page_title)]
+PageBody = Annotated[
+    str, AfterValidator(_check_page_body),
+    SchemaDoc(description=(
+        "Markdown (GitHub's: tables, task lists). HTML is shown as text. A link to a record is "
+        "`[name](ipmaze:<kind>/<id>)`, `kind` one of " + ", ".join(f"`{k}`" for k in PAGE_LINK_KINDS)
+        + ": the web app shows the record's current name, and `name` only once it is deleted."
+    )),
+]
+
+
+class PageBase(SQLModel):
+    # Not unique: a link names a page by its id.
+    title: PageTitle = Field(min_length=1, max_length=NAME_MAX)
+    body: PageBody = Field(default="", max_length=PAGE_BODY_MAX)
+
+
+class Page(PageBase, table=True):
+    body: str = Field(sa_column=Column(Text(), nullable=False))
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    # One more at every change. A save says which one it was written on, so
+    # it can't undo a change its author never saw.
+    revision: int = Field(default=1, nullable=False)
+    # Who saved it last; NULL = a service token, or an account since deleted.
+    updated_by_user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="SET NULL"
+    )
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+class PageCreate(PageBase):
+    pass
+
+
+class PageRead(SQLModel):
+    id: UUID
+    title: str
+    body: str
+    revision: int
+    # The username of who saved it last, when it was a person.
+    updated_by: Optional[str] = None
+    user_id: Optional[UUID] = None
+    tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class PageUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"title", "body"})
+    # The `revision` that was read: another one in place is a 409.
+    revision: Int
+    title: Optional[PageTitle] = Field(default=None, min_length=1, max_length=NAME_MAX)
+    body: Optional[PageBody] = Field(default=None, max_length=PAGE_BODY_MAX)
+
+
 OWNED_MODELS = (
     Site,
     Wifi,
@@ -4629,6 +4722,7 @@ OWNED_MODELS = (
     OverlayRoute,
     Uplink,
     PublicAddress,
+    Page,
 )
 
 
