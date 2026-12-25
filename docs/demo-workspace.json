@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-24T14:08:40.170015Z",
+  "exported_at": "2026-12-25T17:58:05.667059Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -2622,6 +2622,19 @@
       "parent_host_refs": [],
       "external_source": null,
       "external_id": null
+    },
+    {
+      "_ref": "h_146",
+      "hostname": "nas-02",
+      "description": "Replica of nas-01, on a direct cable",
+      "kind": "physical",
+      "role": "storage",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
     }
   ],
   "interfaces": [
@@ -5118,6 +5131,96 @@
       "addressing": "none",
       "poe_needed": null,
       "host_ref": "h_143",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_166",
+      "name": "enp6s0",
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "none",
+      "poe_needed": null,
+      "host_ref": "h_14",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_167",
+      "name": "eth0",
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "none",
+      "poe_needed": null,
+      "host_ref": "h_109",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_168",
+      "name": "eth0",
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "none",
+      "poe_needed": null,
+      "host_ref": "h_17",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_169",
+      "name": "eth0",
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "none",
+      "poe_needed": null,
+      "host_ref": "h_101",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_170",
+      "name": "eno1",
+      "ip": "10.10.10.51",
+      "mac": null,
+      "tagged": false,
+      "addressing": "static",
+      "poe_needed": null,
+      "host_ref": "h_146",
+      "network_ref": "n_0",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_171",
+      "name": "eno3",
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "none",
+      "poe_needed": null,
+      "host_ref": "h_3",
       "network_ref": null,
       "bridged_to_ref": null,
       "position": null,
@@ -8295,8 +8398,20 @@
   ],
   "host_links": [
     {
-      "interface_a_ref": "if_144",
-      "interface_b_ref": "if_145"
+      "interface_a_ref": "if_145",
+      "interface_b_ref": "if_144"
+    },
+    {
+      "interface_a_ref": "if_166",
+      "interface_b_ref": "if_167"
+    },
+    {
+      "interface_a_ref": "if_169",
+      "interface_b_ref": "if_168"
+    },
+    {
+      "interface_a_ref": "if_171",
+      "interface_b_ref": "if_170"
     }
   ],
   "interface_bridges": [

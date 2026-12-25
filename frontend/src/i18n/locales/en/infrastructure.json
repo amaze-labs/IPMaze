@@ -83,6 +83,7 @@
     "onWifi": "on Wi-Fi {{ssid}} · {{ap}}",
     "noApRecorded": "no AP recorded",
     "noCable": "no cable recorded",
+    "hostsOnly": "cabled only to other hosts",
     "vmsNodeNotDrawn": "VMs and virtual appliances whose node is not drawn here",
     "cables_one": "{{count}} cable",
     "cables_other": "{{count}} cables",
@@ -119,6 +120,7 @@
     "note": {
       "nodeUnknown": "Its current node is unknown, so there is no cable to follow.",
       "noCable": "No cable recorded for it, so there is no path to draw.",
+      "hostCable": "Cabled only to {{to}}. What is beyond is not recorded, so there is no path to draw.",
       "independent_one": "{{count}} independent path.",
       "independent_other": "{{count}} independent paths.",
       "independentMeet_one": "{{count}} independent paths, they meet at {{name}}.",

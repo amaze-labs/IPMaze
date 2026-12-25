@@ -85,6 +85,7 @@
     "onWifi": "sur le Wi-Fi {{ssid}} · {{ap}}",
     "noApRecorded": "aucun AP enregistré",
     "noCable": "aucun câble enregistré",
+    "hostsOnly": "câblés seulement à d'autres hôtes",
     "vmsNodeNotDrawn": "VM et équipements virtuels dont le nœud n'est pas dessiné ici",
     "cables_one": "{{count}} câble",
     "cables_many": "{{count}} câbles",
@@ -124,6 +125,7 @@
     "note": {
       "nodeUnknown": "Son nœud actuel est inconnu, donc il n'y a aucun câble à suivre.",
       "noCable": "Aucun câble enregistré pour lui, donc aucun chemin à dessiner.",
+      "hostCable": "Câblé seulement à {{to}}. Ce qu'il y a au-delà n'est pas enregistré, donc aucun chemin à dessiner.",
       "independent_one": "{{count}} chemin indépendant.",
       "independent_many": "{{count}} chemins indépendants.",
       "independent_other": "{{count}} chemins indépendants.",

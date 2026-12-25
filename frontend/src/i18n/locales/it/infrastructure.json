@@ -85,6 +85,7 @@
     "onWifi": "sul Wi-Fi {{ssid}} · {{ap}}",
     "noApRecorded": "nessun AP registrato",
     "noCable": "nessun cavo registrato",
+    "hostsOnly": "cablati solo ad altri host",
     "vmsNodeNotDrawn": "VM e apparati virtuali il cui nodo non è disegnato qui",
     "cables_one": "{{count}} cavo",
     "cables_many": "{{count}} cavi",
@@ -124,6 +125,7 @@
     "note": {
       "nodeUnknown": "Il suo nodo corrente è sconosciuto, quindi non c'è un cavo da seguire.",
       "noCable": "Nessun cavo registrato, quindi non c'è un percorso da disegnare.",
+      "hostCable": "Cablato solo a {{to}}. Quello che c'è oltre non è registrato, quindi non c'è un percorso da disegnare.",
       "independent_one": "{{count}} percorso indipendente.",
       "independent_many": "{{count}} percorsi indipendenti.",
       "independent_other": "{{count}} percorsi indipendenti.",
