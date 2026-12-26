@@ -9,6 +9,7 @@ import { join } from "node:path";
 
 const SRC = new URL("../src/", import.meta.url).pathname;
 const NOT_FILLED = {
+  getAccountDeletion: "deleting the account needs a connection, never saved (offlineCache.ts)",
   getHost: "read when the host editor opens, and a change needs a connection",
   getMfaStatus: "account security, never saved (offlineCache.ts)",
   getPasswordPolicy: "changing a password needs a connection",

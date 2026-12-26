@@ -12,7 +12,7 @@ from sqlmodel import Session, select
 from dependencies import engine
 from account_email import claim_own_email
 from models import User, email_key
-from tests.conftest import PASSWORD, give_email, login
+from tests.conftest import PASSWORD, delete_account, give_email, login
 from tests.test_password_reset import REQUEST, smtp  # noqa: F401
 
 TEAM = "team@example.com"
@@ -95,7 +95,7 @@ def test_the_database_refuses_it_too(client):
 
 def test_deleting_the_account_frees_the_address(make_client):
     alice, _ = _signed_in(make_client, "alice", TEAM)
-    r = alice.request("DELETE", "/api/users/me", json={"password": PASSWORD})
+    r = delete_account(alice)
     assert r.status_code in (200, 204), r.text
     assert _signup(make_client(), "bob", TEAM).status_code == 200
 

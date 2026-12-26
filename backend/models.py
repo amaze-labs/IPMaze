@@ -4101,10 +4101,27 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=PASSWORD_MAX)
 
 
-class AccountDeleteRequest(BaseModel):
-    """`DELETE /api/users/me` (#306): a local account confirms with its
-    current password; an OIDC one has none to give."""
-    password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX)
+class AccountDeletionRequest(BaseModel):
+    """The shared workspaces the person was told go with the account."""
+    workspace_ids: IdList = []
+
+
+# The confirmations an account deletion can ask for (#681).
+DeletionStep = Literal["password", "username", "code", "passkey", "email"]
+
+
+class AccountDeletionWorkspace(BaseModel):
+    id: UUID
+    name: str
+    outcome: Literal["deleted", "kept"]
+    other_members: int
+
+
+class AccountDeletionPreview(BaseModel):
+    """`GET /api/users/me/deletion`: every shared workspace of the caller, by
+    name, and the confirmations in the order they are asked."""
+    workspaces: List[AccountDeletionWorkspace]
+    steps: List[DeletionStep]
 
 
 class PasswordChangeRequest(BaseModel):
@@ -4263,6 +4280,49 @@ class UsedChallenge(SQLModel, table=True):
     __tablename__ = "used_challenge"
     jti: str = Field(primary_key=True, max_length=64)
     expires_at: datetime = Field(index=True, nullable=False, sa_type=UtcDateTime)
+
+
+class AccountDeletionProof(SQLModel, table=True):
+    """The confirmations passed to delete an account (#681), one row per user.
+    That it exists means the first one is: the password, or the username. It
+    counts for the session that passed them (`jti`), until `expires_at`."""
+    __tablename__ = "account_deletion_proof"
+    user_id: UUID = Field(foreign_key="user.id", primary_key=True, ondelete="CASCADE")
+    jti: str = Field(max_length=64)
+    factor_passed: bool = False
+    email_passed: bool = False
+    # Keyed hash of the emailed code: NULL when none is waiting.
+    email_code_hash: Optional[str] = Field(default=None, max_length=64)
+    # Where it went: another address on the account voids it.
+    email_address: Optional[str] = Field(default=None, max_length=EMAIL_MAX)
+    email_tries: int = 0
+    expires_at: datetime = Field(nullable=False, sa_type=UtcDateTime)
+
+
+class AccountDeletionStep(BaseModel):
+    """One confirmation, or `send_email` for another code by email. Checked in
+    account_deletion.py."""
+    password: Optional[str] = Field(default=None, min_length=1, max_length=PASSWORD_MAX)
+    username: Optional[str] = Field(default=None, min_length=1, max_length=USERNAME_MAX)
+    # A 6-digit TOTP or a recovery code, as in `MfaCodeRequest`.
+    code: Optional[str] = Field(default=None, min_length=1, max_length=32)
+    passkey: Optional[PasskeyCredential] = None
+    email_code: Optional[str] = PydanticField(default=None, pattern=r"^[0-9]{6}$")
+    send_email: bool = False
+
+    @model_validator(mode="after")
+    def _one_step(self):
+        given = (self.password, self.username, self.code, self.passkey, self.email_code)
+        if sum(value is not None for value in given) + self.send_email != 1:
+            raise invalid("account_deletion_one_step")
+        return self
+
+
+class AccountDeletionProgress(BaseModel):
+    # None: everything is confirmed.
+    next: Optional[DeletionStep]
+    # Whether the code could be sent; None when there was none to send.
+    email_sent: Optional[bool]
 
 
 class UserApiTokenCreate(BaseModel):

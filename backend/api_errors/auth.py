@@ -14,7 +14,6 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "not_your_account": (403, "Forbidden"),
     "profile_managed_by_org": (403, "Profile changes are disabled (managed by your organization)"),
     "current_password_required_email": (403, "Enter your current password to change the email"),
-    "current_password_required_delete": (403, "Enter your current password to delete the account"),
     "current_password_incorrect": (403, "Current password is incorrect"),
     "default_tenant_not_member": (422, "Not a member of that tenant"),
     "hide_personal_needs_default": (422, "Pick a workspace as the default before hiding Personal"),
@@ -78,6 +77,16 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     ),
     # One answer whatever was wrong: the reason is in the log.
     "passkey_proof_failed": (403, "This passkey can't be used to confirm it is you"),
+    # ---- account_deletion.py ----------------------------------------------
+    "account_deletion_changed": (409, "Your workspaces changed meanwhile. Check the list again."),
+    "account_deletion_one_step": (422, "Send exactly one confirmation"),
+    "account_deletion_proof_required": (
+        403,
+        "Confirm it's you before deleting the account (missing: {step})",
+    ),
+    "account_deletion_username_mismatch": (403, "That isn't your username"),
+    "account_deletion_email_code_invalid": (403, "Wrong code"),
+    "account_deletion_email_code_spent": (403, "That code is no longer valid. Send a new one."),
     # ---- routers/email_confirm.py, routers/password_reset.py -------------
     "email_link_invalid": (400, "This confirmation link is invalid or has expired. Request a new one."),
     "email_nothing_to_confirm": (409, "There is no email address to confirm"),

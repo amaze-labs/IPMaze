@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
+import { getAppVersion } from "@/api/endpoints/auth";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
 
 /** The glass card every auth form and message sits in. */
@@ -16,6 +18,11 @@ export const authButton =
 /** `authButton` without the glow, for the outline secondary action. */
 export const authButtonPlain = "!rounded-2xl !h-[52px] font-semibold text-[15px]";
 
+const ABOUT_LINKS = [
+  { label: "GitHub", href: "https://github.com/amaze-labs/IPMaze" },
+  { label: "ipmaze.net", href: "https://ipmaze.net" },
+];
+
 interface AuthShellProps {
   /** The gradient heading under the logo. Omit it (with `subtitle`) for a
    *  bare column, as the connecting states use. */
@@ -23,6 +30,8 @@ interface AuthShellProps {
   subtitle?: ReactNode;
   /** `slide-up` for a page, `fade-in` for a transient state. */
   animation?: "slide-up" | "fade-in";
+  /** The version and the project's links under the content: login and register. */
+  showAbout?: boolean;
   children: ReactNode;
 }
 
@@ -36,6 +45,7 @@ export function AuthShell({
   title,
   subtitle,
   animation = "slide-up",
+  showAbout = false,
   children,
 }: AuthShellProps) {
   const { t } = useTranslation("auth");
@@ -68,8 +78,32 @@ export function AuthShell({
           </div>
         )}
         {children}
+        {showAbout && <About />}
       </div>
     </div>
+  );
+}
+
+/** One quiet line: which IPMaze this is, and where it comes from. */
+function About() {
+  // Never changes while the page is open; null in dev, and then not shown.
+  const version = useQuery({ queryKey: ["app-version"], queryFn: getAppVersion, staleTime: Infinity, gcTime: Infinity, retry: false }).data?.version;
+  return (
+    <ul className="mt-8 flex flex-wrap items-center justify-center text-xs text-default-500 [&>li+li]:before:mx-2 [&>li+li]:before:content-['·']">
+      {version && <li>{version}</li>}
+      {ABOUT_LINKS.map(({ label, href }) => (
+        <li key={href}>
+          <a
+            href={href}
+            target="_blank"
+            rel="noreferrer"
+            className="underline-offset-2 transition-colors hover:text-foreground hover:underline"
+          >
+            {label}
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -1,0 +1,313 @@
+"""Deleting your own account (#681): what goes with it, and which
+confirmations it takes. The routes are in `routers/account_deletion.py`."""
+
+import hashlib
+import hmac
+import secrets
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from uuid import UUID
+
+from fastapi import BackgroundTasks, Request, Response
+from sqlalchemy import update as sql_update
+from sqlmodel import Session, select
+
+import mailer
+import rate_limit
+from api_errors import api_error
+from db_lock import lock_row, lock_rows
+from dependencies import SECRET_KEY, verify_password
+from identity_proof import check_passkey, hold_while_signed_in, spend_code, throttle_proofs
+from logging_config import get_logger
+from models import DeletionStep as Step
+from models import (
+    OWNED_MODELS,
+    ROLE_ADMIN,
+    AccountDeletionProgress,
+    AccountDeletionProof,
+    AccountDeletionStep,
+    Tenant,
+    TenantMembership,
+    User,
+    UserPasskey,
+)
+from routers._iface_wifi import hold_wifi_links
+
+log = get_logger("account_deletion")
+
+# How long a confirmation, and an emailed code, is good for.
+PROOF_TTL = timedelta(minutes=15)
+EMAIL_CODE_TRIES = 5
+
+
+@dataclass(frozen=True)
+class WorkspaceFate:
+    tenant: Tenant
+    # Nobody else is an admin of it: it goes with the account.
+    deleted: bool
+    other_members: int
+
+
+def workspaces_of(session: Session, user_id: UUID) -> list[WorkspaceFate]:
+    """The shared workspaces the user is in, by name."""
+    mine = select(TenantMembership.tenant_id).where(TenantMembership.user_id == user_id)
+    members: dict[UUID, list[TenantMembership]] = {}
+    for row in session.exec(
+        select(TenantMembership).where(TenantMembership.tenant_id.in_(mine))
+    ):
+        members.setdefault(row.tenant_id, []).append(row)
+    tenants = session.exec(select(Tenant).where(Tenant.id.in_(mine))).all()
+    return [
+        WorkspaceFate(
+            tenant=tenant,
+            deleted=[m.user_id for m in members[tenant.id] if m.role == ROLE_ADMIN] == [user_id],
+            other_members=len(members[tenant.id]) - 1,
+        )
+        for tenant in sorted(tenants, key=lambda t: (t.name.casefold(), t.name))
+    ]
+
+
+def required_steps(session: Session, user: User) -> list[Step]:
+    """The confirmations, in the order they are asked: only what the account
+    has. One without a password (an identity provider's) types its username,
+    and has no second factor here: the provider checks it."""
+    steps: list[Step] = ["password" if user.password_hash else "username"]
+    if user.password_hash:
+        if user.mfa_enabled:
+            steps.append("code")
+        elif session.exec(select(UserPasskey.id).where(UserPasskey.user_id == user.id)).first():
+            steps.append("passkey")
+    # An address nobody proved could be anybody's; the provider vouches for its own.
+    if mailer.configured() and user.email and (user.email_verified_at or not user.password_hash):
+        steps.append("email")
+    return steps
+
+
+# ---------------------------------------------------------------------
+# The confirmations. What was passed is kept in `account_deletion_proof`: a
+# two-factor code works once, so they can't all be sent again at the end.
+# ---------------------------------------------------------------------
+
+def _session_id(request: Request) -> str:
+    return request.state.session_token.get("jti") or ""
+
+
+def _proof(request: Request, session: Session, user: User) -> AccountDeletionProof | None:
+    """What this session confirmed and still counts, as the database has it."""
+    proof = session.get(AccountDeletionProof, user.id, populate_existing=True)
+    if (
+        proof is None
+        or proof.jti != _session_id(request)
+        or proof.expires_at <= datetime.now(timezone.utc)
+    ):
+        return None
+    return proof
+
+
+def missing_step(request: Request, session: Session, user: User) -> Step | None:
+    """The first confirmation the account asks for NOW that this session
+    hasn't passed, or None. What was asked before doesn't matter: a second
+    factor added meanwhile is missing."""
+    steps = required_steps(session, user)
+    proof = _proof(request, session, user)
+    if proof is None:
+        return steps[0]
+    passed = {
+        "password": True,
+        "username": True,
+        "code": proof.factor_passed,
+        "passkey": proof.factor_passed,
+        "email": proof.email_passed and proof.email_address == user.email,
+    }
+    return next((step for step in steps if not passed[step]), None)
+
+
+def _code_hash(user: User, jti: str, code: str) -> str:
+    """Keyed: six digits are found in no time from a plain hash of them."""
+    message = f"account-deletion:{user.id}:{jti}:{code}"
+    return hmac.new(SECRET_KEY.encode(), message.encode(), hashlib.sha256).hexdigest()
+
+
+def _email_text(user: User, code: str) -> str:
+    advice = "don't share it and change your password" if user.password_hash else "don't share it"
+    return (
+        f"Hi {user.username},\n\n"
+        f"{code} is the code to delete your IPMaze account. It works for 15 minutes.\n\n"
+        f"If it wasn't you, {advice}: somebody is\n"
+        "signed in to your account.\n"
+    )
+
+
+def _send_code(background: BackgroundTasks, user: User, proof: AccountDeletionProof) -> bool:
+    """A new code in place of the one before, or False when the address has
+    had too many: the one before, if any, stays as it is."""
+    if not rate_limit.mail_allowed("deletion", user.email):
+        log.warning("Deletion code not sent to user_id=%s: over the mail limit", user.id)
+        return False
+    code = f"{secrets.randbelow(10**6):06d}"
+    proof.email_code_hash = _code_hash(user, proof.jti, code)
+    proof.email_address = user.email
+    proof.email_passed = False
+    proof.email_tries = 0
+    proof.expires_at = datetime.now(timezone.utc) + PROOF_TTL
+    background.add_task(
+        mailer.send, user.email, "Your code to delete your IPMaze account", _email_text(user, code)
+    )
+    return True
+
+
+def _check_email_code(
+    session: Session, user: User, proof: AccountDeletionProof, code: str
+) -> None:
+    """The caller holds the user's row, so two tries at once count as two."""
+    if (
+        proof.email_code_hash is None
+        or proof.email_address != user.email
+        or proof.email_tries >= EMAIL_CODE_TRIES
+    ):
+        raise api_error("account_deletion_email_code_spent")
+    if not hmac.compare_digest(proof.email_code_hash, _code_hash(user, proof.jti, code)):
+        proof.email_tries += 1
+        session.add(proof)
+        # Before the refusal, which would undo it.
+        session.commit()
+        raise api_error("account_deletion_email_code_invalid")
+    proof.email_passed = True
+
+
+def _start(request: Request, session: Session, user: User, body: AccountDeletionStep) -> None:
+    """The first confirmation. It starts over whatever was passed before."""
+    given: Step = "password" if body.password is not None else "username"
+    first: Step = "password" if user.password_hash else "username"
+    if given != first:
+        raise api_error("account_deletion_proof_required", step=first)
+    checked = user.password_hash
+    if given == "password":
+        rate_limit.enforce(rate_limit.account_reauth_limiter, f"reauth:{user.id}")
+        if not verify_password(body.password, checked):
+            raise api_error("current_password_incorrect")
+    else:
+        throttle_proofs(user)
+        if body.username != user.username:
+            raise api_error("account_deletion_username_mismatch")
+    hold_while_signed_in(request, session, user)
+    if user.password_hash != checked:
+        raise api_error("current_password_incorrect")
+    before = session.get(AccountDeletionProof, user.id, populate_existing=True)
+    if before is not None:
+        session.delete(before)
+        session.flush()
+    session.add(AccountDeletionProof(
+        user_id=user.id, jti=_session_id(request), expires_at=datetime.now(timezone.utc) + PROOF_TTL,
+    ))
+    session.flush()
+
+
+def _require_due(
+    request: Request, session: Session, user: User, body: AccountDeletionStep
+) -> Step | None:
+    """The step that is due, when `body` is an answer to it; None when none is.
+    A recovery code does in place of a passkey, never the other way round."""
+    due = missing_step(request, session, user)
+    if body.code is not None:
+        answers = ("code", "passkey")
+    elif body.passkey is not None:
+        answers = ("passkey",)
+    else:
+        answers = ("email",)
+    if due is not None and due not in answers:
+        raise api_error("account_deletion_proof_required", step=due)
+    return due
+
+
+def take_step(
+    request: Request, response: Response, background: BackgroundTasks,
+    session: Session, user: User, body: AccountDeletionStep,
+) -> AccountDeletionProgress:
+    """Check one confirmation and say which comes next; when that is the email
+    code, send it. A password or a username starts over, anything else must be
+    what is due: a code sent too early is refused, not spent. The caller
+    commits."""
+    if body.password is not None or body.username is not None:
+        _start(request, session, user, body)
+    else:
+        throttle_proofs(user)
+        if _require_due(request, session, user, body) is None:
+            return AccountDeletionProgress(next=None, email_sent=None)
+        if body.passkey is not None:
+            check_passkey(request, response, session, user, body.passkey)
+        elif body.code is not None and spend_code(session, user, body.code) is None:
+            raise api_error("mfa_invalid_code", status_code=403)
+        hold_while_signed_in(request, session, user)
+        # Again, on what is held: another request may have started over.
+        if _require_due(request, session, user, body) is None:
+            return AccountDeletionProgress(next=None, email_sent=None)
+        proof = _proof(request, session, user)
+        if body.email_code is not None:
+            _check_email_code(session, user, proof, body.email_code)
+        elif not body.send_email:
+            proof.factor_passed = True
+        if not body.send_email:
+            proof.email_code_hash = None
+            proof.expires_at = datetime.now(timezone.utc) + PROOF_TTL
+        session.add(proof)
+        session.flush()
+
+    due = missing_step(request, session, user)
+    sent = None
+    if due == "email":
+        proof = _proof(request, session, user)
+        sent = _send_code(background, user, proof)
+        session.add(proof)
+    return AccountDeletionProgress(next=due, email_sent=sent)
+
+
+# ---------------------------------------------------------------------
+# The deletion
+# ---------------------------------------------------------------------
+
+def _admin_of(session: Session, user_id: UUID) -> set[UUID]:
+    return set(session.exec(
+        select(TenantMembership.tenant_id).where(
+            TenantMembership.user_id == user_id, TenantMembership.role == ROLE_ADMIN
+        )
+    ))
+
+
+def hold_account(request: Request, session: Session, user: User) -> list[WorkspaceFate]:
+    """Hold the account and every workspace it is an admin of until the
+    commit, and say what goes with it. Of the last two admins of a workspace
+    deleting their accounts at once, the second waits here and finds itself
+    the only one (#452)."""
+    held = _admin_of(session, user.id)
+    lock_rows(session, Tenant, Tenant.id.in_(held))
+    # A full lock, unlike everywhere else: a membership being added references
+    # this row, and has to wait too.
+    lock_row(session, User, user.id)
+    hold_while_signed_in(request, session, user)
+    if _admin_of(session, user.id) != held:
+        raise api_error("account_deletion_changed")
+    return workspaces_of(session, user.id)
+
+
+def delete_user(session: Session, user: User, fates: list[WorkspaceFate]) -> None:
+    """Delete the account, its Personal workspace and the shared ones in
+    `fates` that go with it. What it made in the others stays there (#443).
+    The caller holds them all (`hold_account`), and commits."""
+    for fate in fates:
+        if fate.deleted:
+            hold_wifi_links(session, tenant_id=fate.tenant.id)
+            session.delete(fate.tenant)
+    session.flush()
+    hold_wifi_links(session, user_id=user.id)
+    # A workspace row keeps its creator's `user_id`, and that foreign key
+    # cascades: it is what removes the Personal rows below. Detach the
+    # workspace ones first: they belong to the workspace, and other members'
+    # rows may hang under them. NULL is what a service token's rows carry.
+    for model in OWNED_MODELS:
+        session.exec(
+            sql_update(model)
+            .where(model.user_id == user.id, model.tenant_id.is_not(None))
+            .values(user_id=None)
+        )
+    session.delete(user)

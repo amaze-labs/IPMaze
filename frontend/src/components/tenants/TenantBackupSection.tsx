@@ -3,11 +3,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Download, Upload } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
-import { exportAll, importAll } from "@/api/endpoints/transfer";
+import { importAll } from "@/api/endpoints/transfer";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ModalSection } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { downloadExport } from "@/lib/downloadExport";
 
 interface TenantBackupSectionProps {
   tenantId: string;
@@ -51,25 +52,7 @@ export function TenantBackupSection({
     setImportResult(null);
     setIsExporting(true);
     try {
-      const doc = await exportAll({ tenant: tenantId });
-      const date = new Date().toISOString().slice(0, 10);
-      // Slugify the tenant name for a friendly filename.
-      const slug =
-        tenantName
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-+|-+$/g, "") || "tenant";
-      const blob = new Blob([JSON.stringify(doc, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `ipmaze-${slug}-export-${date}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 0);
+      await downloadExport(tenantId, tenantName);
     } catch (err) {
       onError(err);
     } finally {

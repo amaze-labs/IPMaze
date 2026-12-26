@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 
-from tests.conftest import PASSWORD, join, login, register
+from tests.conftest import delete_account, join, login, register
 
 GONE = "00000000-0000-4000-8000-000000000000"
 
@@ -249,7 +249,7 @@ def test_a_shared_page_outlives_its_author(make_client):
     join(admin, manager, tenant, "max", "manager")
     manager.headers["X-Tenant-ID"] = admin.headers["X-Tenant-ID"] = tenant
     page = _page(manager, body="kept")
-    r = manager.request("DELETE", "/api/users/me", json={"password": PASSWORD})
+    r = delete_account(manager)
     assert r.status_code == 200, r.text
     left = admin.get(f"/api/pages/{page['id']}").json()
     assert (left["body"], left["updated_by"], left["user_id"]) == ("kept", None, None)

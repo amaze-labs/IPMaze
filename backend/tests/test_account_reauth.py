@@ -3,7 +3,7 @@
 password recovery elsewhere, or to wipe the account. A wrong or missing
 password is a 403 — a 401 would read as "signed out" in the SPA."""
 
-from tests.conftest import PASSWORD
+from tests.conftest import PASSWORD, delete_account
 
 
 def _me(c):
@@ -40,12 +40,13 @@ def test_the_password_is_never_stored_or_echoed(user_client):
 
 
 def test_deleting_the_account_needs_the_current_password(user_client):
-    for body in (None, {}, {"password": "not-the-password"}):
-        r = user_client.request("DELETE", "/api/users/me", json=body)
-        assert r.status_code == 403, (body, r.text)
+    r = user_client.post("/api/users/me/deletion/proof", json={"password": "not-the-password"})
+    assert r.status_code == 403, r.text
+    r = user_client.request("DELETE", "/api/users/me", json={"workspace_ids": []})
+    assert r.status_code == 403, r.text
     assert user_client.get("/api/users/me").status_code == 200
 
-    r = user_client.request("DELETE", "/api/users/me", json={"password": PASSWORD})
+    r = delete_account(user_client)
     assert r.status_code == 200, r.text
     assert user_client.get("/api/users/me").status_code == 401
 
