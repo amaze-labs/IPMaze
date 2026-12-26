@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useMatch } from "react-router-dom";
 import { useForm, Controller } from "react-hook-form";
@@ -33,11 +34,13 @@ import {
   InterfaceCreate,
   Label,
   Network,
+  hasOwnIp,
 } from "@/api/schemas";
 import {
   createHost,
-  updateHost,
+  getHostOverview,
   listHosts,
+  updateHost,
 } from "@/api/endpoints/hosts";
 import {
   createInterface,
@@ -63,10 +66,12 @@ import { listWifis } from "@/api/endpoints/wifis";
 import { listSites } from "@/api/endpoints/sites";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { LinesGoNote } from "@/components/common/LinesGoNote";
 import { IpHint } from "@/components/networks/IpHint";
 import { Chip } from "@/components/common/Chip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { ReorderControls, moveItem, useDragReorder } from "@/components/common/Reorder";
+import { airPortIds } from "@/lib/appliances";
 import { interfaceLabel, wifiConnection } from "@/lib/interfaces";
 import { Segmented } from "@/components/common/Segmented";
 import { useTenant } from "@/auth/TenantContext";
@@ -104,6 +109,8 @@ import { isMeshNetwork, networkDetail, networkLabel, networkOrder, networkSearch
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
+import { PlacementFields } from "@/components/common/PlacementFields";
+import { clusterNodes } from "@/lib/placement";
 import { labelColor } from "@/lib/labelColor";
 import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
 import { LabelFormModal } from "@/components/labels/LabelFormModal";
@@ -161,8 +168,10 @@ type StagedIface = {
   addressing: Addressing;
 };
 
-/** Same three modes as the full interface modal, compact labels. */
-const STAGED_ADDRESSING: Addressing[] = ["static", "dhcp", "none"];
+/** Same modes as the full interface modal, and the same second choice on
+ *  DHCP (#607), compact labels. */
+const STAGED_ADDRESSING = ["static", "dhcp", "none"] as const;
+const STAGED_LEASES = ["dhcp", "reserved"] as const;
 
 
 /** A connection the editor is about to remove, once confirmed. `target`
@@ -206,8 +215,6 @@ function buildPayload(values: FormValues): HostCreate {
     description: values.description.trim() || null,
     label_ids: values.label_ids,
     kind: values.kind,
-    // Sent as is, a VM's included: the picker is shown for physical hosts
-    // only, but a role set through the API is not dropped by an edit.
     role: values.role,
     cluster_id: values.cluster_id || null,
     parent_host_ids: isVm ? values.parent_host_ids : [],
@@ -233,9 +240,9 @@ function blankStaged(): StagedIface {
 
 const stagedPayload = (s: StagedIface, hostId: string): InterfaceCreate => ({
   name: s.name.trim() || null,
-  // No network ⇒ no IP, and only a static interface has one at all (mirrors
-  // the staging contract).
-  ip: s.addressing === "static" && s.network_id ? s.ip?.trim() || null : null,
+  // No network ⇒ no IP, and only a static or reserved interface has one at all
+  // (mirrors the staging contract).
+  ip: hasOwnIp(s.addressing) && s.network_id ? s.ip?.trim() || null : null,
   mac: s.mac?.trim() || null,
   network_id: s.network_id,
   tagged: s.tagged,
@@ -247,6 +254,48 @@ const stagedPayload = (s: StagedIface, hostId: string): InterfaceCreate => ({
 // content. Pre-added blank rows the user never touched are dropped on save.
 const stagedHasContent = (s: StagedIface) =>
   !!(s.name.trim() || s.network_id || s.ip || s.mac);
+
+/** A DHCP reservation is its address (#607): the API refuses one without. */
+const stagedLacksIp = (s: StagedIface) =>
+  s.addressing === "reserved" && !(s.network_id && s.ip?.trim());
+
+/** One choice out of a few as a row of equal buttons. */
+function InlineChoice<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  isDisabled,
+}: {
+  label: string;
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (id: T) => void;
+  isDisabled: boolean;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1.5">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role="radio"
+          aria-checked={o.id === value}
+          disabled={isDisabled}
+          onClick={() => onChange(o.id)}
+          className={
+            "rounded-lg border px-2 py-1.5 text-center text-[11px] transition-colors " +
+            (o.id === value
+              ? "border-primary/50 bg-primary/10 text-foreground"
+              : "border-foreground/[0.08] bg-foreground/[0.02] text-default-500 hover:text-foreground hover:bg-foreground/[0.04]")
+          }
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /**
  * Inline editor for ONE staged interface during host creation. Replaces the
@@ -279,21 +328,43 @@ function InlineInterfaceRow({
   const [networkFull, setNetworkFull] = useState(false);
   const n = index + 1;
 
+  // As in the interface form: the last address typed on this network comes
+  // back for a reservation, one the form filled in doesn't (#607).
+  const typedIp = useRef<string | null>(null);
+  const suggested = useRef(new Set<string>());
+
   const nextIp = useMutation({
     meta: { errorToast: false }, // its 409 IS the "network full" hint (#287)
     mutationFn: (networkId: string) => getNextIp(networkId),
     onSuccess: (res) => {
+      // Switched to another mode while it was asked: not its address.
+      if (row.addressing !== "static") return;
       setNetworkFull(false);
       setSuggestedIp(res.ip);
+      suggested.current.add(res.ip);
       if (!row.ip) onChange({ ip: res.ip });
     },
     onError: (err) => {
+      if (row.addressing !== "static") return;
       if (err instanceof ApiError && err.status === 409) {
         setNetworkFull(true);
         setSuggestedIp(null);
       }
     },
   });
+
+  const changeAddressing = (next: Addressing) => {
+    const ip = row.ip?.trim() || null;
+    if (hasOwnIp(row.addressing) && ip && !suggested.current.has(ip)) typedIp.current = ip;
+    if (next === "static") {
+      onChange({ addressing: next });
+      if (row.network_id) nextIp.mutate(row.network_id);
+      return;
+    }
+    onChange({ addressing: next, ip: next === "reserved" ? typedIp.current : null });
+    setNetworkFull(false);
+    setSuggestedIp(null);
+  };
 
   return (
     <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-3 space-y-3">
@@ -329,9 +400,11 @@ function InlineInterfaceRow({
         value={row.network_id}
         onChange={(id) => {
           const nid = id ?? "";
-          onChange({ network_id: nid || null, ip: nid ? row.ip : null });
+          // A reservation's address belongs to the network it was made on.
+          onChange({ network_id: nid || null, ip: nid && row.addressing !== "reserved" ? row.ip : null });
           setNetworkFull(false);
           setSuggestedIp(null);
+          typedIp.current = null;
           if (nid && row.addressing === "static") nextIp.mutate(nid);
         }}
         getKey={(n) => n.id}
@@ -346,44 +419,31 @@ function InlineInterfaceRow({
         isDisabled={!canWrite}
       />
 
-      <div
-        role="radiogroup"
-        aria-label={t("hostForm.inline.addressingAria", { n })}
-        className="grid grid-cols-3 gap-1.5"
-      >
-        {STAGED_ADDRESSING.map((m) => {
-          const active = row.addressing === m;
-          return (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              disabled={!canWrite}
-              onClick={() => {
-                onChange({
-                  addressing: m,
-                  ip: m === "static" ? row.ip : null,
-                });
-                if (m === "static") {
-                  if (row.network_id) nextIp.mutate(row.network_id);
-                } else {
-                  setNetworkFull(false);
-                  setSuggestedIp(null);
-                }
-              }}
-              className={
-                "rounded-lg border px-2 py-1.5 text-center text-[11px] transition-colors " +
-                (active
-                  ? "border-primary/50 bg-primary/10 text-foreground"
-                  : "border-foreground/[0.08] bg-foreground/[0.02] text-default-500 hover:text-foreground hover:bg-foreground/[0.04]")
-              }
-            >
-              {t(`ifaceForm.addressing.${m}.label`)}
-            </button>
-          );
-        })}
-      </div>
+      <InlineChoice
+        label={t("hostForm.inline.addressingAria", { n })}
+        options={STAGED_ADDRESSING.map((m) => ({ id: m, label: t(`ifaceForm.addressing.${m}.label`) }))}
+        value={row.addressing === "reserved" ? "dhcp" : row.addressing}
+        onChange={(m) => {
+          if (m === "dhcp" && row.addressing === "reserved") return;
+          changeAddressing(m);
+        }}
+        isDisabled={!canWrite}
+      />
+
+      {(row.addressing === "dhcp" || row.addressing === "reserved") && (
+        <div>
+          <InlineChoice
+            label={t("hostForm.inline.leaseAria", { n })}
+            options={STAGED_LEASES.map((l) => ({ id: l, label: t(`ifaceForm.lease.${l}.label`) }))}
+            value={row.addressing}
+            onChange={changeAddressing}
+            isDisabled={!canWrite}
+          />
+          <p className="text-[11px] text-default-500 mt-1.5 pl-1">
+            {t(`ifaceForm.lease.${row.addressing}.hint`)}
+          </p>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div>
@@ -391,7 +451,7 @@ function InlineInterfaceRow({
             value={row.ip ?? ""}
             onChange={(e) => onChange({ ip: e.target.value || null })}
             isDisabled={
-              !canWrite || !row.network_id || row.addressing !== "static"
+              !canWrite || !row.network_id || !hasOwnIp(row.addressing)
             }
             placeholder={
               row.addressing === "dhcp"
@@ -414,11 +474,12 @@ function InlineInterfaceRow({
             </p>
           )}
           {/* A new host's rows: nothing of theirs is saved yet, no `self`. */}
-          {row.addressing === "static" && row.ip && (
+          {hasOwnIp(row.addressing) && row.ip && (
             <IpHint
               ip={row.ip}
               network={networkItems.find((n) => n.id === row.network_id)}
               role="interface"
+              self={{ reserved: row.addressing === "reserved" }}
             />
           )}
           {!networkFull &&
@@ -500,6 +561,9 @@ export function HostFormModal({
   // created entity is selectable immediately (before the refetch propagates a
   // new prop from the parent page).
   const [clusterModalOpen, setClusterModalOpen] = useState(false);
+  // The cluster of physical nodes just picked for a VM, recorded as where it
+  // runs instead: said under the field.
+  const [placedOn, setPlacedOn] = useState<string | null>(null);
   const [labelModalOpen, setLabelModalOpen] = useState(false);
   const [localClusters, setLocalClusters] = useState<Cluster[]>([]);
   const [localLabels, setLocalLabels] = useState<Label[]>([]);
@@ -576,6 +640,17 @@ export function HostFormModal({
     queryFn: listNetworks,
     enabled: isOpen,
   });
+  // The Internet lines on the interfaces (#597), for the dialogs that take one
+  // away: only the host overview carries them. Read again each time one opens,
+  // never a copy from before: it names what is about to go.
+  const linesQuery = useQuery({
+    queryKey: ["hosts", "overview", host?.id],
+    queryFn: () => getHostOverview(host!.id),
+    enabled: isEdit && isOpen && (!!confirmDeleteIface || !!confirmDeleteBond),
+    staleTime: 0,
+  });
+  const lineOf = (ifaceId: string | null | undefined) =>
+    linesQuery.data?.interfaces.find((i) => i.id === ifaceId)?.uplink ?? null;
   // Site names enrich the inline interface network picker's option rows.
   const sitesQuery = useQuery({
     queryKey: ["sites"],
@@ -592,29 +667,6 @@ export function HostFormModal({
     enabled: isOpen,
   });
 
-  // Placement candidates are PHYSICAL hosts, whatever cluster the VM itself
-  // is in — the two planes are independent (#133). The backend's one rule is
-  // that the chosen nodes all share a cluster, so as soon as the first node
-  // is picked the list narrows to its cluster: the invalid combination is
-  // simply not offered instead of coming back as a 422.
-  const physicalHosts = useMemo(
-    () =>
-      (hostsQuery.data ?? []).filter(
-        (h) => h.kind === "physical" && (!host || h.id !== host.id)
-      ),
-    [hostsQuery.data, host]
-  );
-  const pinnedClusterId = useMemo(() => {
-    const first = physicalHosts.find((h) => watchedParentIds.includes(h.id));
-    return first ? first.cluster_id ?? null : undefined;
-  }, [physicalHosts, watchedParentIds]);
-  const parentCandidates = useMemo(
-    () =>
-      pinnedClusterId === undefined
-        ? physicalHosts
-        : physicalHosts.filter((h) => (h.cluster_id ?? null) === pinnedClusterId),
-    [physicalHosts, pinnedClusterId]
-  );
 
   // Wiring data (edit mode only): appliances + links to resolve/disconnect
   // an interface's cable, and bonds to group interfaces host-side.
@@ -667,6 +719,19 @@ export function HostFormModal({
   const allBonds = bondsQuery.data ?? [];
   const bondById = new Map(allBonds.map((b) => [b.id, b]));
   const allHosts = hostsQuery.data ?? [];
+  // A VM is not a member of a cluster of physical machines: picking one says
+  // it runs on any of them, the current one unknown unless it was one (#133).
+  function placeOnNodes(kind: HostKind, clusterId: string, keep: string) {
+    // Not itself: a physical member just switched to a VM.
+    const others = allHosts.filter((h) => h.id !== host?.id);
+    const nodes = kind === "virtual" && clusterId ? clusterNodes(clusterId, others) : null;
+    if (!nodes) return;
+    const primary = getValues("parent_host_id");
+    setValue("cluster_id", keep, { shouldDirty: true });
+    setValue("parent_host_ids", nodes, { shouldDirty: true });
+    setValue("parent_host_id", nodes.includes(primary) ? primary : "", { shouldDirty: true });
+    setPlacedOn(allClusters.find((c) => c.id === clusterId)?.name ?? null);
+  }
   const hostsById = new Map(allHosts.map((h) => [h.id, h]));
   const ifaceById = new Map(allInterfaces.map((i) => [i.id, i]));
   // vm interface id -> its bridge attachments (one per parent node).
@@ -771,7 +836,7 @@ export function HostFormModal({
       });
     }
   }
-  const connectedPortIds = new Set<string>();
+  const connectedPortIds = new Set<string>(airPortIds(appliances));
   for (const l of allLinks) {
     connectedPortIds.add(l.port_id);
     if (l.peer_port_id) connectedPortIds.add(l.peer_port_id);
@@ -833,7 +898,7 @@ export function HostFormModal({
       label: labelOf(iface),
       bondId: iface.bond_id,
       peer: info
-        ? { deviceName: info.applianceName, portLabel: info.portName }
+        ? { deviceId: info.applianceId, deviceName: info.applianceName, portLabel: info.portName }
         : null,
     });
     // Intra-host bridge pointer: vmbr0 → vlan69.
@@ -846,6 +911,7 @@ export function HostFormModal({
         label: labelOf(iface),
         bondId: null,
         peer: {
+          deviceId: bridgedTo.id,
           deviceName: labelOf(bridgedTo),
           portLabel: t("hostForm.bridgedTo"),
           virtual: true,
@@ -865,6 +931,7 @@ export function HostFormModal({
         label: labelOf(iface),
         bondId: null,
         peer: {
+          deviceId: bridgeIface.host_id,
           deviceName: node?.hostname ?? t("hostForm.node"),
           portLabel: `${labelOf(bridgeIface)}${chainEnd ? ` → ${labelOf(chainEnd)}` : ""}`,
           virtual: true,
@@ -873,11 +940,11 @@ export function HostFormModal({
     }
   }
   const previewBonds: PreviewBond[] = myBonds.map((b) => {
-    let peerDeviceName: string | null = null;
+    let peerDevice: PreviewBond["peerDevice"] = null;
     for (const mid of b.member_ids) {
       const m = previewMembers.find((x) => x.id === mid);
       if (m?.peer) {
-        peerDeviceName = m.peer.deviceName;
+        peerDevice = { id: m.peer.deviceId, name: m.peer.deviceName };
         break;
       }
     }
@@ -886,7 +953,7 @@ export function HostFormModal({
       name: b.name,
       mode: b.mode,
       memberIds: b.member_ids,
-      peerDeviceName,
+      peerDevice,
     };
   });
 
@@ -961,6 +1028,7 @@ export function HostFormModal({
       created.current = null;
       setStagedError(null);
       setClusterModalOpen(false);
+      setPlacedOn(null);
       setLabelModalOpen(false);
       setLocalClusters([]);
       setLocalLabels([]);
@@ -1000,7 +1068,6 @@ export function HostFormModal({
     : [];
 
   const mutation = useMutation({
-    meta: { conflict: t("hostForm.conflict") },
     mutationFn: async (values: FormValues) => {
       const payload = buildPayload(values);
       if (isEdit) {
@@ -1095,8 +1162,13 @@ export function HostFormModal({
                 id="host-form"
                 onSubmit={handleSubmit((values) => {
                   // An interface needs no name (#201).
-                  if (!isEdit) setStagedError(null);
-                  mutation.mutate(values);
+                  if (!isEdit) {
+                    // Before the host is created, not after (#607).
+                    const n = staged.findIndex((s) => stagedHasContent(s) && stagedLacksIp(s)) + 1;
+                    setStagedError(n ? t("hostForm.reservedNeedsIp", { n }) : null);
+                    if (n) return;
+                  }
+                  return mutation.mutate(values);
                 })}
                 className="space-y-5"
               >
@@ -1211,7 +1283,14 @@ export function HostFormModal({
                         ariaLabel={t("common:fields.cluster")}
                         items={allClusters}
                         value={field.value}
-                        onChange={(id) => field.onChange(id ?? "")}
+                        onChange={(id) => {
+                          const before = field.value;
+                          // Rendered first: the list closes on the pick, which
+                          // `placeOnNodes` may take back.
+                          flushSync(() => field.onChange(id ?? ""));
+                          setPlacedOn(null);
+                          placeOnNodes(watchedKind, id ?? "", before);
+                        }}
                         onCreateNew={
                           canWrite ? () => setClusterModalOpen(true) : undefined
                         }
@@ -1230,6 +1309,9 @@ export function HostFormModal({
                       />
                     )}
                   />
+                  {placedOn && watchedKind === "virtual" && (
+                    <p className="text-[11px] text-default-500 mt-1.5 pl-1">{t("hostForm.placedOnCluster", { cluster: placedOn })}</p>
+                  )}
                 </div>
 
                 {/* Type: the string enum `kind`, as a Segmented like the
@@ -1244,7 +1326,10 @@ export function HostFormModal({
                         <Segmented<HostKind>
                           label={t("hostForm.type")}
                           value={field.value}
-                          onChange={field.onChange}
+                          onChange={(kind) => {
+                            field.onChange(kind);
+                            placeOnNodes(kind, getValues("cluster_id"), "");
+                          }}
                           options={[
                             {
                               id: "physical",
@@ -1268,221 +1353,67 @@ export function HostFormModal({
                   />
                 </div>
 
-                {/* Role (#211): what the machine is. Drawn by the Hosts
-                    tree for the hosts with no cluster; never guessed from
-                    the hostname, so "Not set" is a real answer. */}
-                {watchedKind === "physical" && (
-                  <div>
-                    <label htmlFor="host-role" className={fieldLabel}>
-                      {t("common:fields.role")}{" "}
-                      <span className={fieldLabelSuffix}>
-                        {t("form.optional")}
-                      </span>
-                    </label>
-                    <Controller
-                      control={control}
-                      name="role"
-                      render={({ field }) => (
-                        <>
-                          <SelectInput
-                            id="host-role"
-                            aria-label={t("common:fields.role")}
-                            placeholder={t("tree.roleNotSet")}
-                            isClearable
-                            value={field.value}
-                            onChange={(k) => field.onChange((k as HostRole | null) ?? null)}
-                          >
-                            {HOST_ROLES.map((r) => {
-                              const RoleIcon = ROLE_META[r].icon;
-                              return (
-                                <SelectItem
-                                  key={r}
-                                  id={r}
-                                  textValue={ROLE_META[r].label}
-                                  description={roleHint(r)}
-                                  startContent={<RoleIcon size={14} strokeWidth={1.75} className="shrink-0 text-default-400" aria-hidden />}
-                                />
-                              );
-                            })}
-                          </SelectInput>
-                          {field.value && (
-                            <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
-                              {roleHint(field.value)}
-                            </p>
-                          )}
-                        </>
-                      )}
-                    />
-                  </div>
-                )}
+                {/* Role (#211): what the machine is, a VM too (#584: a
+                    firewall that runs as one). Never guessed from the
+                    hostname, so "Not set" is a real answer. */}
+                <div>
+                  <label htmlFor="host-role" className={fieldLabel}>
+                    {t("common:fields.role")}{" "}
+                    <span className={fieldLabelSuffix}>
+                      {t("form.optional")}
+                    </span>
+                  </label>
+                  <Controller
+                    control={control}
+                    name="role"
+                    render={({ field }) => (
+                      <>
+                        <SelectInput
+                          id="host-role"
+                          aria-label={t("common:fields.role")}
+                          placeholder={t("tree.roleNotSet")}
+                          isClearable
+                          value={field.value}
+                          onChange={(k) => field.onChange((k as HostRole | null) ?? null)}
+                        >
+                          {HOST_ROLES.map((r) => {
+                            const RoleIcon = ROLE_META[r].icon;
+                            return (
+                              <SelectItem
+                                key={r}
+                                id={r}
+                                textValue={ROLE_META[r].label}
+                                description={roleHint(r)}
+                                startContent={<RoleIcon size={14} strokeWidth={1.75} className="shrink-0 text-default-400" aria-hidden />}
+                              />
+                            );
+                          })}
+                        </SelectInput>
+                        {field.value && (
+                          <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
+                            {roleHint(field.value)}
+                          </p>
+                        )}
+                      </>
+                    )}
+                  />
+                </div>
 
                 {/* Eligible HA placement nodes (#133) — for every VM, no
                     matter which cluster the VM itself belongs to: the
-                    cluster says what it runs, this says what it runs on.
-                    The VM may have several eligible physical nodes; the
-                    current one is optional, because under HA "I don't know
-                    where it is right now" is the honest answer. */}
+                    cluster says what it runs, this says what it runs on. */}
                 {watchedKind === "virtual" && (
-                  <div>
-                    <label htmlFor="host-parents" className={fieldLabel}>
-                      {t("hostForm.placementNodes")}{" "}
-                      <span className={fieldLabelSuffix}>
-                        {t("hostForm.placementSuffix")}
-                      </span>
-                    </label>
-                    {physicalHosts.length === 0 ? (
-                      <p className="text-xs text-default-500/80 italic pl-1 py-2">
-                        {t("hostForm.noPhysical")}
-                      </p>
-                    ) : (
-                      <Controller
-                        control={control}
-                        name="parent_host_ids"
-                        render={({ field }) => (
-                          <>
-                            <EntityMultiPicker<Host>
-                              id="host-parents"
-                              ariaLabel={t("hostForm.placementNodes")}
-                              items={parentCandidates}
-                              selectedIds={field.value}
-                              onChange={(ids) => {
-                                field.onChange(ids);
-                                // Never pick a current node on the user's
-                                // behalf: an unlisted primary falls back to
-                                // "unknown", not to ids[0].
-                                if (
-                                  watchedPrimary &&
-                                  !ids.includes(watchedPrimary)
-                                ) {
-                                  setValue("parent_host_id", "", {
-                                    shouldDirty: true,
-                                  });
-                                }
-                              }}
-                              getKey={(h) => h.id}
-                              searchText={(h) => h.hostname}
-                              sortBy={(a, b) =>
-                                a.hostname.localeCompare(
-                                  b.hostname,
-                                  locale(),
-                                  { sensitivity: "base" }
-                                )
-                              }
-                              getTitle={(h) => h.hostname}
-                              getDescription={(h) => {
-                                const c = h.cluster_id
-                                  ? allClusters.find(
-                                      (x) => x.id === h.cluster_id
-                                    )
-                                  : undefined;
-                                return (
-                                  [c?.name, h.description]
-                                    .filter(Boolean)
-                                    .join(" · ") || undefined
-                                );
-                              }}
-                              renderChip={(h) => h.hostname}
-                              placeholder={t("hostForm.addPlacement")}
-                              emptyPlaceholder={t("hostForm.noPhysicalAvailable")}
-                            />
-                            {field.value.length > 0 && (
-                              <div
-                                className="mt-3 flex flex-col gap-1.5"
-                                role="radiogroup"
-                                aria-label={t("hostForm.primaryNode")}
-                              >
-                                <span className="text-[10px] uppercase tracking-[0.18em] text-default-500 pl-1">
-                                  {t("hostForm.primaryNode")}
-                                </span>
-                                <p className="text-[11px] text-default-500/80 pl-1 -mt-0.5">
-                                  {t("hostForm.primaryHint")}
-                                </p>
-                                {field.value.map((pid) => {
-                                  const h = parentCandidates.find(
-                                    (x) => x.id === pid
-                                  );
-                                  const isPrimary = watchedPrimary === pid;
-                                  return (
-                                    <button
-                                      key={pid}
-                                      type="button"
-                                      role="radio"
-                                      aria-checked={isPrimary}
-                                      onClick={() =>
-                                        setValue("parent_host_id", pid, {
-                                          shouldDirty: true,
-                                        })
-                                      }
-                                      className={
-                                        "flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-sm transition-colors " +
-                                        (isPrimary
-                                          ? "border-primary/50 bg-primary/10 text-foreground"
-                                          : "border-foreground/[0.08] bg-foreground/[0.02] text-default-500 hover:text-foreground hover:bg-foreground/[0.04]")
-                                      }
-                                    >
-                                      <span
-                                        className={
-                                          "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors " +
-                                          (isPrimary
-                                            ? "border-primary"
-                                            : "border-default-400")
-                                        }
-                                      >
-                                        {isPrimary && (
-                                          <span className="h-2 w-2 rounded-full bg-primary" />
-                                        )}
-                                      </span>
-                                      <span className="font-mono">
-                                        {h?.hostname ?? pid}
-                                      </span>
-                                      {isPrimary && (
-                                        <span className="ml-auto text-[10px] uppercase tracking-wider text-primary">
-                                          {t("bondForm.primary")}
-                                        </span>
-                                      )}
-                                    </button>
-                                  );
-                                })}
-                                {/* "Unknown" is a real answer, not an empty
-                                    field: under HA the current node changes
-                                    without anyone editing this form. */}
-                                <button
-                                  type="button"
-                                  role="radio"
-                                  aria-checked={!watchedPrimary}
-                                  onClick={() =>
-                                    setValue("parent_host_id", "", {
-                                      shouldDirty: true,
-                                    })
-                                  }
-                                  className={
-                                    "flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-sm transition-colors " +
-                                    (!watchedPrimary
-                                      ? "border-primary/50 bg-primary/10 text-foreground"
-                                      : "border-foreground/[0.08] bg-foreground/[0.02] text-default-500 hover:text-foreground hover:bg-foreground/[0.04]")
-                                  }
-                                >
-                                  <span
-                                    className={
-                                      "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors " +
-                                      (!watchedPrimary
-                                        ? "border-primary"
-                                        : "border-default-400")
-                                    }
-                                  >
-                                    {!watchedPrimary && (
-                                      <span className="h-2 w-2 rounded-full bg-primary" />
-                                    )}
-                                  </span>
-                                  <span>{t("hostForm.unknownHa")}</span>
-                                </button>
-                              </div>
-                            )}
-                          </>
-                        )}
-                      />
-                    )}
-                  </div>
+                  <PlacementFields
+                    hosts={allHosts}
+                    clusters={allClusters}
+                    selfId={host?.id}
+                    nodeIds={watchedParentIds}
+                    primaryId={watchedPrimary}
+                    onChange={(ids, primary) => {
+                      setValue("parent_host_ids", ids, { shouldDirty: true });
+                      setValue("parent_host_id", primary, { shouldDirty: true });
+                    }}
+                  />
                 )}
 
                 {/* Interfaces — managed in BOTH modes. In edit mode these
@@ -1755,7 +1686,7 @@ export function HostFormModal({
                                           className="text-secondary shrink-0"
                                         />
                                         <span className="truncate font-mono">
-                                          {t("hostForm.bridgedToName", { name: bridgedToIface.name })}
+                                          {t("hostForm.bridgedToName", { name: labelOf(bridgedToIface) })}
                                         </span>
                                         {canWrite && (
                                           <button
@@ -1768,8 +1699,8 @@ export function HostFormModal({
                                               })
                                             }
                                             className="shrink-0 text-default-400 hover:text-danger transition-colors"
-                                            aria-label={t("hostForm.removeBridge")}
-                                            title={t("hostForm.removeBridge")}
+                                            aria-label={t("hostForm.removeBridge", { name: labelOf(bridgedToIface) })}
+                                            title={t("hostForm.removeBridge", { name: labelOf(bridgedToIface) })}
                                           >
                                             <Unplug size={11} />
                                           </button>
@@ -1805,7 +1736,7 @@ export function HostFormModal({
                                                 ? ` (${node.hostname})`
                                                 : ""}
                                               {chainEnd
-                                                ? ` → ${t("hostForm.bridgedToName", { name: chainEnd.name })}`
+                                                ? ` → ${t("hostForm.bridgedToName", { name: labelOf(chainEnd) })}`
                                                 : ""}
                                             </span>
                                             {canWrite && (
@@ -2116,22 +2047,26 @@ export function HostFormModal({
             : t("hostForm.deleteIfaceTitleBare")
         }
         description={
-          confirmDeleteIface?.ip ? (
-            <Trans
-              t={t}
-              i18nKey="hostForm.deleteIfaceBodyIp"
-              values={{ ip: confirmDeleteIface.ip }}
-              components={{ mono: <span className="text-foreground font-mono font-medium" /> }}
-            />
-          ) : (
-            t("hostForm.deleteIfaceBody")
-          )
+          <>
+            {confirmDeleteIface?.ip ? (
+              <Trans
+                t={t}
+                i18nKey="hostForm.deleteIfaceBodyIp"
+                values={{ ip: confirmDeleteIface.ip }}
+                components={{ mono: <span className="text-foreground font-mono font-medium" /> }}
+              />
+            ) : (
+              t("hostForm.deleteIfaceBody")
+            )}
+            <LinesGoNote lines={[lineOf(confirmDeleteIface?.id)].filter((u) => u !== null)} unknown={linesQuery.isError} />
+          </>
         }
         confirmLabel={t("hostForm.deleteIface")}
         cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={ifaceDeleteMutation.isPending}
+        isChecking={linesQuery.isFetching}
       />
 
       {/* Connect a single interface: appliance port (cable) and/or a
@@ -2184,6 +2119,7 @@ export function HostFormModal({
           label: ifaceById.get(id)?.name ?? id,
         }))}
         networks={networks}
+        addressing={editingBond?.interface_id ? ifaceById.get(editingBond.interface_id)?.addressing : undefined}
       />
 
       {/* Connect a host bond to an appliance bond */}
@@ -2220,7 +2156,9 @@ export function HostFormModal({
                   ? "detailPage.unplugWifi"
                   : unplugging.what === "cable" || unplugging.what === "hostlink"
                     ? "detailPage.unplugCable"
-                    : "detailPage.unplugBridge"
+                    : unplugging.what === "unbridge"
+                      ? "detailPage.unplugOn"
+                      : "detailPage.unplugBridge"
               }
               values={{ target: unplugging.target }}
               components={{ mono: <span className="font-mono text-foreground" /> }}
@@ -2250,13 +2188,18 @@ export function HostFormModal({
             : t("hostForm.removeBondTitleBare")
         }
         description={
-          t("hostForm.removeBondBody")
+          <>
+            {t("hostForm.removeBondBody")}
+            {/* The bond's own interface goes with it, and its line too. */}
+            <LinesGoNote lines={[lineOf(confirmDeleteBond?.interface_id)].filter((u) => u !== null)} unknown={linesQuery.isError} />
+          </>
         }
         confirmLabel={t("hostForm.removeBond")}
         cancelLabel={t("common:actions.cancel")}
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={bondDeleteMutation.isPending}
+        isChecking={linesQuery.isFetching}
       />
 
       {/* Inline create: cluster + label, mirroring the network form's site

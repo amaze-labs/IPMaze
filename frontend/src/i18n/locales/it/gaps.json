@@ -43,6 +43,10 @@
       "title": "Apparati senza IP di gestione",
       "why": "Non pubblicati, non trovati per indirizzo."
     },
+    "appliancePlacement": {
+      "title": "Apparati virtuali senza nodo",
+      "why": "Nessuno ha registrato dove girano. Uno con nodi ma senza nodo corrente non è una lacuna."
+    },
     "wifiNoSite": {
       "title": "Wi-Fi che non raggiungono nessun sito",
       "why": "Nessuna rete lo usa e nessun AP lo trasmette: non compare in nessun sito."

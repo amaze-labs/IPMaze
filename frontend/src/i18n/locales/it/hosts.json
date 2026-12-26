@@ -151,7 +151,7 @@
       "noMembers": "nessun membro",
       "primary": "primaria",
       "noAddress": "nessun indirizzo",
-      "bridgedBy": "nel bridge {{names}}"
+      "bridgedBy": "sotto a {{names}}"
     },
     "actions": {
       "connectAria": "Collega {{name}}",
@@ -198,7 +198,7 @@
   "ifaceTable": {
     "empty": "Nessuna interfaccia registrata per questo host.",
     "addressing": "Indirizzamento",
-    "bondBridge": "Bond / bridge",
+    "bondBridge": "Legata a",
     "connectedTo": "Collegata a",
     "cabledTo": "Cablata a",
     "vmBridges": "Bridge delle VM",
@@ -207,18 +207,18 @@
   "ifaceCells": {
     "noName": "Nessun nome di interfaccia registrato",
     "bond": "bond",
-    "bridge": "Bridge",
     "tagged": "Tagged",
     "addressing": {
       "static": "statico",
       "dhcp": "dhcp",
+      "reserved": "prenotazione DHCP",
       "none": "nessuno"
     },
     "activeBackupTitle": "active-backup — la prima è la primaria",
     "memberOfBond": "Membro di questo bond",
-    "bridgeOn": "<sub>bridge su </sub><mono>{{name}}</mono>",
+    "bridgeOn": "<sub>su </sub><mono>{{name}}</mono>",
     "anotherInterface": "un'altra interfaccia",
-    "bridgedBy": "nel bridge"
+    "bridgedBy": "sotto a"
   },
   "treeView": {
     "collapse": "Comprimi {{name}}",
@@ -303,7 +303,8 @@
     "countVms_one": "VM",
     "countVms_many": "VM",
     "countVms_other": "VM",
-    "noSingleSite": "Le sue reti non lo collocano in un unico sito."
+    "noSingleSite": "Le sue reti non lo collocano in un unico sito.",
+    "publicOnly": "Indirizzo pubblico {{address}}"
   },
   "page": {
     "showAllSites": "Mostra tutti i siti",
@@ -337,6 +338,7 @@
     "detachTitle": "Staccare <mono>{{name}}</mono>?",
     "disconnectTitle": "Scollegare <mono>{{name}}</mono>?",
     "unplugBridge": "Il bridge verso <mono>{{target}}</mono> viene rimosso. Entrambi i capi restano; sparisce solo l'aggancio.",
+    "unplugOn": "Non sta più su <mono>{{target}}</mono>. Entrambe le interfacce restano; sparisce solo il legame tra loro.",
     "unplugWifi": "La connessione a <mono>{{target}}</mono> viene rimossa. Entrambi i capi restano; sparisce solo la connessione.",
     "unplugCable": "Il cavo verso <mono>{{target}}</mono> viene rimosso. Entrambi i capi restano; sparisce solo il collegamento.",
     "detach": "Stacca",
@@ -376,6 +378,7 @@
     "modeAria": "Modalità del bond",
     "networkAria": "Rete del bond",
     "ipAria": "Indirizzo IP del bond",
+    "reservedHint": "Con prenotazione DHCP: scrivi l'indirizzo che il server gli dà sempre",
     "failoverOrder": "Ordine di failover",
     "members": "Membri",
     "membersAria": "Membri del bond in ordine",
@@ -398,10 +401,10 @@
     "mode": {
       "appliance": "Fisico — porta di un apparato",
       "host": "Fisico — interfaccia di un host",
-      "bridge": "Virtuale — bridge",
+      "bridge": "Virtuale — su un'altra interfaccia",
       "wifi": "Wireless — Wi-Fi"
     },
-    "bridgedThisHost": "in bridge su · questo host",
+    "bridgedThisHost": "questo host",
     "bridgeParentNode": "bridge virtuale · nodo padre",
     "noInterface": "Nessuna interfaccia",
     "title": "Collega interfaccia",
@@ -417,12 +420,12 @@
     "hostHint": "Un cavo fisico diretto verso l'interfaccia di un altro host. Le interfacce già cablate sono nascoste.",
     "onlySite": "Solo {{site}} è elencato: un cavo unisce due cose nello stesso sito.",
     "everySite": "Il suo sito non è ancora registrato, quindi sono elencati tutti i siti.",
-    "bridgeIface": "Interfaccia bridge",
-    "bridgePlaceholder": "Bridge verso un'interfaccia host",
+    "bridgeIface": "Interfaccia su cui sta",
+    "bridgePlaceholder": "Seleziona un'interfaccia",
     "noBridgeVm": "Nessuna interfaccia su questo host o sui suoi nodi padre",
     "noBridge": "Nessun'altra interfaccia su questo host",
-    "bridgeHintVm": "Un aggancio logico — bridge verso questo host o un nodo padre (es. device → vmbr0 → vlan69).",
-    "bridgeHint": "Un aggancio logico a un'altra interfaccia di questo host (es. vmbr0 → vlan69).",
+    "bridgeHintVm": "Sta su un'altra interfaccia di questa VM (es. una VLAN, eth0.20 su eth0) o è agganciata a un bridge di un nodo padre (es. vmbr0).",
+    "bridgeHint": "Sta su un'altra interfaccia di questo host e ne condivide il cavo: una VLAN (eth0.20 su eth0) o un bridge (vmbr0 su eth0).",
     "wifiOf": "il Wi-Fi di <mono>{{subnet}}</mono>",
     "pickWifi": "Scegli un Wi-Fi",
     "severalWifis": "<mono>{{subnet}}</mono> ha più Wi-Fi: scegli quello a cui si collega questa interfaccia.",
@@ -451,14 +454,25 @@
         "hint": "L'indirizzo lo assegni tu"
       },
       "dhcp": {
-        "label": "DHCP",
-        "hint": "Lo assegna un server sulla rete"
+        "label": "DHCP"
       },
       "none": {
         "label": "Nessun indirizzo",
         "hint": "Membro di bridge, uplink, trunk"
       }
     },
+    "lease": {
+      "label": "Lease",
+      "dhcp": {
+        "label": "Dinamico",
+        "hint": "L'indirizzo lo sceglie il server, e può cambiare"
+      },
+      "reserved": {
+        "label": "Prenotato",
+        "hint": "Il server dà sempre lo stesso indirizzo a questo dispositivo"
+      }
+    },
+    "reservedNeedsIp": "Scrivi l'indirizzo prenotato sul server",
     "conflict": "In questa rete esiste già un'interfaccia con questo IP.",
     "context": "Un'interfaccia di rete",
     "editTitle": "Modifica interfaccia",
@@ -468,7 +482,18 @@
     "assignedByDhcp": "Assegnato dal DHCP",
     "macAria": "Indirizzo MAC",
     "taggedHint": "Il traffico arriva con un tag VLAN (802.1Q). Lascia disattivato per traffico untagged / access.",
-    "create": "Crea interfaccia"
+    "create": "Crea interfaccia",
+    "poeHint": "Alimentato dal cavo di questa interfaccia quando la porta all'altro capo fornisce PoE.",
+    "direct": {
+      "label": "Collegata direttamente a Internet",
+      "hint": "Un server a noleggio, o una macchina con la sua linea.",
+      "noLine": "Senza linea (server a noleggio)",
+      "needs": "Scegli un tipo di linea o aggiungi un indirizzo pubblico.",
+      "forwarded": "Il router inoltra {{addresses}} a questa interfaccia. <anchor>Modificalo nella pagina del sito</anchor>",
+      "offTitle": "Rimuovere il collegamento diretto?",
+      "offBody": "La linea viene rimossa. I suoi indirizzi pubblici restano registrati nel sito, senza nessuno che li usi.",
+      "offConfirm": "Rimuovi"
+    }
   },
   "hostForm": {
     "inline": {
@@ -478,6 +503,7 @@
       "networkAria": "Rete dell'interfaccia {{n}}",
       "noNetworks": "Ancora nessuna rete",
       "addressingAria": "Indirizzamento dell'interfaccia {{n}}",
+      "leaseAria": "Lease DHCP dell'interfaccia {{n}}",
       "ipAria": "IP dell'interfaccia {{n}}",
       "nextFree": "prossimo libero: {{ip}}",
       "macPlaceholder": "MAC (facoltativo)",
@@ -489,11 +515,11 @@
     "siteMoveLost_many": "{{count}} altre interfacce verranno staccate dalla loro rete",
     "siteMoveLost_other": "{{count}} altre interfacce verranno staccate dalla loro rete",
     "anAp": "un AP",
-    "bridgedTo": "in bridge su",
+    "bridgedTo": "su",
     "node": "nodo",
     "unnamed": "senza nome",
     "partlySaved": "{{host}} è salvato, ma non tutte le sue interfacce. Correggi quella rifiutata e salva di nuovo.",
-    "conflict": "Esiste già un host con questo hostname.",
+    "reservedNeedsIp": "Interfaccia {{n}}: una prenotazione DHCP richiede una rete e un indirizzo.",
     "editTitle": "Modifica host",
     "newTitle": "Nuovo host",
     "openPage": "Apri pagina",
@@ -529,8 +555,8 @@
     "selectIface": "Seleziona {{name}}",
     "tagged": "tagged",
     "bondDeviceTitle": "Questa interfaccia è il bond stesso — il suo IP si imposta sul bond; rimuovi il bond per rimuoverla.",
-    "bridgedToName": "in bridge su {{name}}",
-    "removeBridge": "Rimuovi bridge",
+    "bridgedToName": "su {{name}}",
+    "removeBridge": "Togli da {{name}}",
     "virtuallyConnected": "collegata virtualmente a {{name}}",
     "detachBridge": "Stacca bridge",
     "notConnected": "Non collegata",
@@ -548,6 +574,7 @@
     "removeBondTitle": "Rimuovere il bond \"{{name}}\"?",
     "removeBondTitleBare": "Rimuovere il bond?",
     "removeBondBody": "Il bond viene rimosso e le sue interfacce vengono separate. Gli eventuali cavi su quelle interfacce restano.",
-    "removeBond": "Rimuovi bond"
+    "removeBond": "Rimuovi bond",
+    "placedOnCluster": "\"{{cluster}}\" è un cluster di macchine fisiche: la VM è registrata come in esecuzione su uno qualsiasi dei suoi nodi, non come membro."
   }
 }

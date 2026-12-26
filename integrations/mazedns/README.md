@@ -100,12 +100,12 @@ python -m unittest discover -s tests -t .
 At most **one record per object**, scoped to every MazeDNS node (`all`).
 MazeDNS answers the reverse lookup (PTR) of every A / AAAA record by itself.
 
-**Hosts** carrying the label `MAZEDNS_LABEL`, by their **first static
+**Hosts** carrying the label `MAZEDNS_LABEL`, by their **first fixed
 address**: the first interface, in the host's own order (the one set in Edit
-host), whose addressing is `static` and whose network is not an overlay's.
+host), whose addressing is `static` or `reserved` (a DHCP reservation: the
+server always gives the same address) and whose network is not an overlay's.
 
-- `dhcp` interfaces are passed over: IPMaze doesn't own the address, the
-  lease moves.
+- `dhcp` interfaces are passed over: the lease is dynamic, the address moves.
 - `none` interfaces have no address.
 - An address on an overlay network (a VPN address) is passed over, as it is
   for a host's Site.

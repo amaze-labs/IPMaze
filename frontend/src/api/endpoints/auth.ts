@@ -12,8 +12,12 @@ const AuthConfigSchema = z.object({
   registration_enabled: z.boolean().catch(true),
   // "Forgot password?" is shown only when the backend can send email.
   password_reset_enabled: z.boolean().catch(false),
+  // A new address waits for the link sent to it (#614).
+  email_confirmation_enabled: z.boolean().catch(false),
   // Every local account must carry an email (#585); false with OIDC.
   email_required: z.boolean().catch(false),
+  // Passkeys (#663) need a usable PUBLIC_BASE_URL; false with OIDC.
+  passkeys_enabled: z.boolean().catch(false),
   oidc: z
     .object({
       button_label: z.string(),
@@ -83,6 +87,31 @@ export async function confirmPasswordReset(
   await apiFetch("/api/auth/password-reset/confirm", {
     method: "POST",
     json: { token, new_password: newPassword },
+    skipAuthEvent: true,
+  });
+}
+
+// An emailed confirmation link (#614), public: the link is the credential.
+// Reading it confirms nothing, so a mail scanner that opens it doesn't either.
+export interface EmailLink {
+  username: string;
+  email: string;
+  /** Another account has this address, never confirmed: it loses it. */
+  moves: boolean;
+}
+
+export async function lookupEmailLink(token: string): Promise<EmailLink> {
+  return apiFetch<EmailLink>("/api/auth/email-confirmation/lookup", {
+    method: "POST",
+    json: { token },
+    skipAuthEvent: true,
+  });
+}
+
+export async function confirmEmail(token: string): Promise<void> {
+  await apiFetch("/api/auth/email-confirmation/confirm", {
+    method: "POST",
+    json: { token },
     skipAuthEvent: true,
   });
 }

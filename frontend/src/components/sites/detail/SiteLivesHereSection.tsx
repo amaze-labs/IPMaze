@@ -7,6 +7,7 @@ import type { ApplianceKind, Network, NetworkAppliance, SiteOverview } from "@/a
 import { ClusterChip } from "@/components/common/ClusterChip";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { OpenInLink } from "./parts";
+import { applianceIp } from "@/lib/appliances";
 import { cn } from "@/lib/utils";
 import { locale } from "@/i18n";
 import { eyebrow, Section } from "@/components/common/Section";
@@ -79,7 +80,7 @@ export function SiteLivesHereSection({
   networks = [],
   hasOverlays = false,
 }: SiteLivesHereSectionProps) {
-  const { t } = useTranslation(["sites", "common"]);
+  const { t } = useTranslation(["sites", "common", "appliances"]);
   const here = useMemo(
     () =>
       appliances
@@ -178,7 +179,12 @@ export function SiteLivesHereSection({
         <div>
           {here.map((app) => {
             const Icon = KIND_ICON[app.kind];
-            const net = app.management_network_id ? netById.get(app.management_network_id) : undefined;
+            // the address it is reached at: the management one, else the first
+            // of its others (#624), which are counted after it
+            const ip = applianceIp(app);
+            const netId = app.management_ip ? app.management_network_id : app.addresses[0]?.network_id;
+            const net = netId ? netById.get(netId) : undefined;
+            const more = app.addresses.slice(app.management_ip ? 0 : 1);
             return (
               <div key={app.id} className={LROW}>
                 <span className="flex min-w-0 items-center gap-2">
@@ -188,17 +194,17 @@ export function SiteLivesHereSection({
                 <span className="min-w-0 text-default-400 @3xl:truncate">
                   <span className="font-medium text-default-500">{t(`livesHere.kind.${app.kind}`)}</span>
                   {app.model && <> · {app.model}</>}
-                  {app.management_ip ? (
+                  {ip ? (
                     // The address copies itself, glyph after it (#205).
                     <Trans
                       t={t}
-                      i18nKey={net ? "livesHere.mgmtOn" : "livesHere.mgmt"}
-                      values={{ ip: app.management_ip, subnet: net?.subnet }}
+                      i18nKey={app.management_ip ? (net ? "livesHere.mgmtOn" : "livesHere.mgmt") : "livesHere.ipOn"}
+                      values={{ ip, subnet: net?.subnet }}
                       components={{
                         ip: (
                           <CopyableValue
-                            value={app.management_ip}
-                            kind={t("copyKinds.managementIp")}
+                            value={ip}
+                            kind={app.management_ip ? t("copyKinds.managementIp") : "IP"}
                             className="font-mono tabular-nums align-bottom"
                           />
                         ),
@@ -212,6 +218,9 @@ export function SiteLivesHereSection({
                     />
                   ) : (
                     t("livesHere.noMgmt")
+                  )}
+                  {more.length > 0 && (
+                    <span title={more.map((x) => x.ip).join(", ")}> · {t("appliances:card.moreAddresses", { count: more.length })}</span>
                   )}
                 </span>
               </div>

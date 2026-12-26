@@ -15,6 +15,7 @@ import {
   Link as LinkIcon,
   MapPin,
   Network,
+  NotebookText,
   Router,
   Server,
   Settings,
@@ -351,6 +352,15 @@ export function Sidebar({
               isActive={isActive}
               icon={LayoutDashboard}
               label={t("sidebar.dashboard")}
+            />
+          )}
+        </NavLink>
+        <NavLink to="/pages" onClick={handleNavClick} className={navRowClass}>
+          {({ isActive }) => (
+            <NavRowContent
+              isActive={isActive}
+              icon={NotebookText}
+              label={t("common:entities.documentation")}
             />
           )}
         </NavLink>

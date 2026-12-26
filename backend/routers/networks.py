@@ -8,6 +8,8 @@ from sqlmodel import Session, or_, select
 
 from api_errors import api_error, from_value_error
 from models import (
+    ApplianceAddress,
+    AppliancePort,
     Cluster,
     Host,
     Interface,
@@ -27,12 +29,14 @@ from models import (
     Vip,
     assert_network_coherent,
 )
-from db_lock import lock_row
+from db_lock import lock_row, lock_rows
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._bond_device import keep_bond_devices
 from routers._iface_label import interface_label
 from routers._iface_wifi import network_wifi_ids, network_wifi_links, pinned_off_site, set_network_wifis
-from routers._ip_validation import load_used_ips, network_allocation
+from routers._ip_validation import load_addresses_in_use, load_used_ips, network_allocation
+from routers._public_addresses import Recorded, load_recorded, owner_kind, used_public_ips
+from routers._port_name import load_unnumbered_indexes, port_name
 from routers._scope import owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -92,7 +96,7 @@ def create_network(
     # covered by the uq_network_personal_subnet partial index.
     if ctx.tenant_id is not None:
         # Held while the subnet is checked and written (#466, #542).
-        lock_row(session, Tenant, ctx.tenant_id)
+        lock_row(session, Tenant, ctx.tenant_id, key_share=True)
         dup = session.exec(
             scope_list(select(Network), Network, ctx).where(
                 Network.subnet == network.subnet,
@@ -154,7 +158,7 @@ def update_network(
         and update_data["subnet"] != network_db.subnet
     ):
         # Held while the subnet is checked and written (#466, #542).
-        lock_row(session, Tenant, ctx.tenant_id)
+        lock_row(session, Tenant, ctx.tenant_id, key_share=True)
         dup = session.exec(
             scope_list(select(Network), Network, ctx).where(
                 Network.subnet == update_data["subnet"],
@@ -211,6 +215,9 @@ class NetworkUsage(BaseModel):
     network_id: UUID
     usable: int
     hosts: int
+    # The part of `hosts` whose address is a DHCP reservation (#607): on DHCP,
+    # but always the same address, so it is allocated and not a client.
+    dhcp_reserved: int
     vips: int
     appliances: int
     gateway: int
@@ -245,79 +252,33 @@ def read_networks_usage(
     never promise an address `next-ip` would refuse; `used`, `dhcp_free` and
     `full` apply its DHCP rule (#163), so no client re-derives fullness."""
     networks = session.exec(scope_list(select(Network), Network, ctx)).all()
-    ids = [n.id for n in networks]
-    if not ids:
+    if not networks:
         return []
-
-    # Three bulk queries instead of three per network. The rows are scoped
-    # by their network's scope (network_id is a CASCADE FK into a scoped row).
-    host_ips: dict[UUID, set[str]] = {i: set() for i in ids}
-    dhcp_clients: dict[UUID, int] = {i: 0 for i in ids}
-    for nid, ip, addressing in session.exec(
-        select(Interface.network_id, Interface.ip, Interface.addressing).where(
-            Interface.network_id.in_(ids)
-        )
-    ).all():
-        if addressing == "dhcp":
-            dhcp_clients[nid] += 1
-        elif ip:
-            host_ips[nid].add(str(ip_address(ip)))
-    vip_ips: dict[UUID, set[str]] = {i: set() for i in ids}
-    for nid, ip in session.exec(
-        select(Vip.network_id, Vip.ip).where(Vip.network_id.in_(ids))
-    ).all():
-        if ip:
-            vip_ips[nid].add(str(ip_address(ip)))
-    appliance_ips: dict[UUID, set[str]] = {i: set() for i in ids}
-    for nid, ip in session.exec(
-        select(NetworkAppliance.management_network_id, NetworkAppliance.management_ip).where(
-            NetworkAppliance.management_network_id.in_(ids),
-            NetworkAppliance.management_ip.is_not(None),
-        )
-    ).all():
-        if ip:
-            appliance_ips[nid].add(str(ip_address(ip)))
-
-    reserved_ips: dict[UUID, set[str]] = {i: set() for i in ids}
-    for nid, ip in session.exec(
-        select(IpReservation.network_id, IpReservation.ip).where(IpReservation.network_id.in_(ids))
-    ).all():
-        reserved_ips[nid].add(str(ip_address(ip)))
-    # A hostless mesh member's address (#401) is a node on the mesh, like a
-    # host's interface: it counts with the hosts.
-    for nid, ip in session.exec(
-        select(Overlay.network_id, OverlayMember.overlay_ip)
-        .join(Overlay, Overlay.id == OverlayMember.overlay_id)
-        .where(
-            Overlay.network_id.in_(ids),
-            OverlayMember.host_id.is_(None),
-            OverlayMember.overlay_ip.is_not(None),
-        )
-    ).all():
-        host_ips[nid].add(str(ip_address(ip)))
+    in_use = load_addresses_in_use(session, networks, load_recorded(session, ctx))
 
     out: list[NetworkUsage] = []
     for net in networks:
-        used = host_ips[net.id] | vip_ips[net.id] | appliance_ips[net.id] | reserved_ips[net.id]
-        alloc = network_allocation(net, used)
+        use = in_use[net.id]
+        alloc = network_allocation(net, use.ips)
         out.append(
             NetworkUsage(
                 network_id=net.id,
                 usable=alloc.usable(),
-                hosts=len(host_ips[net.id]),
-                vips=len(vip_ips[net.id]),
-                appliances=len(appliance_ips[net.id]),
+                hosts=len(use.hosts),
+                dhcp_reserved=use.dhcp_reserved,
+                vips=len(use.vips),
+                appliances=len(use.appliances),
                 gateway=1 if alloc.gateway_is_free() else 0,
                 reserved=len(alloc.endpoints),
-                reservations=len(reserved_ips[net.id]),
+                reservations=len(use.reservations),
                 dhcp_pool=alloc.pool_size(),
-                dhcp_clients=dhcp_clients[net.id],
-                dhcp_leased=alloc.dhcp_leased(dhcp_clients[net.id]),
-                dhcp_free=alloc.dhcp_free(dhcp_clients[net.id]),
-                used=alloc.used(dhcp_clients[net.id]),
+                dhcp_clients=use.dhcp_clients,
+                dhcp_leased=alloc.dhcp_leased(use.dhcp_clients),
+                dhcp_free=alloc.dhcp_free(use.dhcp_clients),
+                used=alloc.used(use.dhcp_clients),
                 free=alloc.free(),
                 next_ip=alloc.first_free(),
-                full=alloc.is_full(dhcp_clients[net.id]),
+                full=alloc.is_full(use.dhcp_clients),
             )
         )
     return out
@@ -349,7 +310,8 @@ def next_ip(
     audit. 409 when no static address is free outside the DHCP pool (the
     network may still have leases — see /usage `full`)."""
     net = scoped_get(session, Network, network_id, ctx, "network_not_found")
-    alloc = network_allocation(net, load_used_ips(session, net.id))
+    public = used_public_ips(load_recorded(session, ctx), net)
+    alloc = network_allocation(net, load_used_ips(session, net.id) | set(public))
     ip = alloc.first_free()
     if ip is None:
         raise api_error("network_full")
@@ -380,9 +342,15 @@ class AddressRow(BaseModel):
     reservation_id: Optional[UUID] = None
     interface_id: Optional[UUID] = None
     interface: Optional[str] = None
+    # A `host` row's `Interface.addressing`: `static`, or `reserved` = a DHCP
+    # reservation (#607).
+    addressing: Optional[str] = None
     mac: Optional[str] = None
     model: Optional[str] = None
     cluster: Optional[ClusterRef] = None
+    # Recorded as a public address (#610), whoever has it: the row keeps the
+    # kind of its owner, `reservation` when nobody has it.
+    public_address_id: Optional[UUID] = None
 
 
 @router.get(
@@ -396,8 +364,8 @@ def read_network_addresses(
     ctx: RequestContext = Depends(get_context),
 ):
     """The allocated addresses of one network, joined to their owner, sorted
-    by integer IP. DHCP interfaces have no address and are not rows; the pool
-    is a range the client draws from the network itself. Bounded by
+    by integer IP. DHCP clients have no address and are not rows (a DHCP
+    reservation has one: a host row, `addressing: reserved`); the pool is a range the client draws from the network itself. Bounded by
     inventory, not by prefix length.
 
     Kind priority per address: network/broadcast > interface > VIP >
@@ -422,7 +390,7 @@ def read_network_addresses(
         rows[ip] = AddressRow(
             ip=ip, kind="host", hostname=host.hostname, host_id=host.id,
             host_kind=host.kind, interface_id=iface.id, interface=interface_label(iface, net),
-            mac=iface.mac, cluster=cluster_ref(host.cluster_id),
+            addressing=iface.addressing, mac=iface.mac, cluster=cluster_ref(host.cluster_id),
         )
     for vip in session.exec(select(Vip).where(Vip.network_id == net.id)).all():
         if not vip.ip:
@@ -442,6 +410,19 @@ def read_network_addresses(
         rows.setdefault(ip, AddressRow(
             ip=ip, kind="appliance", hostname=app.name, appliance_id=app.id,
             interface="mgmt", mac=app.management_mac, model=app.model,
+        ))
+    further = session.exec(
+        select(ApplianceAddress, NetworkAppliance, AppliancePort)
+        .join(NetworkAppliance, NetworkAppliance.id == ApplianceAddress.appliance_id)
+        .join(AppliancePort, AppliancePort.id == ApplianceAddress.port_id, isouter=True)
+        .where(ApplianceAddress.network_id == net.id)
+    ).all()
+    ranks = load_unnumbered_indexes(session, {app.id for _, app, port in further if port is not None})
+    for address, app, port in further:
+        ip = str(ip_address(address.ip))
+        rows.setdefault(ip, AddressRow(
+            ip=ip, kind="appliance", hostname=app.name, appliance_id=app.id, model=app.model,
+            interface=port_name(port, app.kind, ranks.get(port.id)) if port is not None else None,
         ))
 
     for m in session.exec(
@@ -465,6 +446,12 @@ def read_network_addresses(
         ip = str(ip_address(r.ip))
         rows.setdefault(ip, AddressRow(ip=ip, kind="reservation", label=r.note, reservation_id=r.id))
 
+    public = used_public_ips(load_recorded(session, ctx), net)
+    for ip, r in public.items():
+        if ip in rows or ip == net.gateway:
+            continue
+        rows[ip] = _public_address_row(session, net, ip, r, cluster_ref)
+
     alloc = network_allocation(net, set(rows))
     # Network/broadcast win over any owner (an appliance management IP is
     # only containment-checked, so it can sit on one).
@@ -480,7 +467,37 @@ def read_network_addresses(
                 ip=alloc.gateway, kind="gateway", gateway=True, label="Gateway"
             )
 
+    for ip, r in public.items():
+        rows[ip].public_address_id = r.row.id
+
     return sorted(rows.values(), key=lambda r: int(ip_address(r.ip)))
+
+
+def _public_address_row(session: Session, net: Network, ip: str, r: Recorded, cluster_ref) -> AddressRow:
+    """A recorded public address that is nobody's own IP, by who has it: a
+    machine, a VIP or an appliance's port, else the line's router, else nobody."""
+    kind = owner_kind(r)
+    if kind == "vip":
+        vip = session.get(Vip, r.row.vip_id)
+        return AddressRow(
+            ip=ip, kind="vip", hostname=vip.hostname, vip_id=vip.id, mac=vip.mac, cluster=cluster_ref(vip.cluster_id),
+        )
+    if kind == "host":
+        iface = session.get(Interface, r.row.interface_id) if r.row.interface_id else r.line.interface
+        host = session.get(Host, iface.host_id)
+        own = session.get(Network, iface.network_id) if iface.network_id else None
+        return AddressRow(
+            ip=ip, kind="host", hostname=host.hostname, host_id=host.id, host_kind=host.kind,
+            interface_id=iface.id, interface=interface_label(iface, own), mac=iface.mac,
+            cluster=cluster_ref(host.cluster_id),
+        )
+    if kind == "appliance":
+        if r.row.port_id is not None:  # a port has it, on its own line, another's or none
+            app = session.get(NetworkAppliance, session.get(AppliancePort, r.row.port_id).appliance_id)
+        else:
+            app = r.line.appliance
+        return AddressRow(ip=ip, kind="appliance", hostname=app.name, appliance_id=app.id, model=app.model)
+    return AddressRow(ip=ip, kind="reservation", label=r.row.description)
 
 
 @router.delete("/api/networks/{network_id:uuid}", tags=["networks"])
@@ -496,6 +513,8 @@ def delete_network(
     if network_db.kind == NETWORK_KIND_MESH:
         raise api_error("mesh_network_delete_via_overlay")
 
+    lock_row(session, Network, network_db.id)  # a bond's device may be moving onto it
+    lock_rows(session, NetworkAppliance, management_network_id=network_db.id)  # then the appliances, like deleting a site (#624)
     keep_bond_devices(session, [network_db.id])
     session.delete(network_db)
     session.commit()

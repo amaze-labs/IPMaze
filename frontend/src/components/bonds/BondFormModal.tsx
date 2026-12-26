@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trans, useTranslation } from "react-i18next";
 import { ChevronDown, ChevronUp } from "lucide-react";
 
-import { Bond, BOND_MODES, BondMode, Network } from "@/api/schemas";
+import { Addressing, Bond, BOND_MODES, BondMode, Network } from "@/api/schemas";
 import { createBond, updateBond } from "@/api/endpoints/bonds";
 import { getNextIp } from "@/api/endpoints/networks";
 import { listHosts } from "@/api/endpoints/hosts";
@@ -13,6 +13,7 @@ import { locale } from "@/i18n";
 import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
+import { IpHint } from "@/components/networks/IpHint";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Chip } from "@/components/common/Chip";
 import { useTenant } from "@/auth/TenantContext";
@@ -56,6 +57,8 @@ interface BondFormModalProps {
   networks?: Network[];
   /** Host bonds: the host's site (from its networked interfaces). When set
    *  the picker is filtered to that site; null/undefined = all networks. */
+  /** Edit, host bonds: its device's addressing. */
+  addressing?: Addressing;
   /** Called after a successful create/edit (e.g. to clear a selection). */
   onDone?: () => void;
 }
@@ -80,6 +83,7 @@ export function BondFormModal({
   members,
   bond,
   networks,
+  addressing,
   onDone,
 }: BondFormModalProps) {
   const { t } = useTranslation(["hosts", "common"]);
@@ -97,6 +101,9 @@ export function BondFormModal({
   // the inputs stay controlled; "" = none.
   const [networkId, setNetworkId] = useState("");
   const [ip, setIp] = useState("");
+  // Its device is on a DHCP reservation (#607), and stays so while the bond
+  // has an address: only the server knows which, so none is filled in.
+  const reserved = addressing === "reserved";
   // The picked network is full (next-ip 409): leave the IP for manual entry.
   const [networkFull, setNetworkFull] = useState(false);
 
@@ -193,8 +200,9 @@ export function BondFormModal({
     queryFn: listAppliances,
     enabled: isOpen && !hostId && !!applianceId,
   });
+  const owner = hostsQuery.data?.find((h) => h.id === hostId);
   const ownerName = hostId
-    ? hostsQuery.data?.find((h) => h.id === hostId)?.hostname
+    ? owner?.hostname
     : appliancesQuery.data?.find((a) => a.id === applianceId)?.name;
 
   const memberCount = ordered.length || bond?.member_ids.length || 0;
@@ -291,7 +299,7 @@ export function BondFormModal({
                         const nid = id ?? "";
                         setNetworkId(nid);
                         setNetworkFull(false);
-                        if (nid) nextIpMutation.mutate(nid);
+                        if (nid && !reserved) nextIpMutation.mutate(nid);
                         else setIp("");
                       }}
                       getKey={(n) => n.id}
@@ -335,10 +343,23 @@ export function BondFormModal({
                       autoCorrect="off"
                       spellCheck="false"
                     />
+                    {reserved && !ipInvalid && (
+                      <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
+                        {t("bondForm.reservedHint")}
+                      </p>
+                    )}
                     {networkFull && (
                       <p className="text-xs text-warning mt-1 pl-1">
                         {t("form.networkFull")}
                       </p>
+                    )}
+                    {!ipInvalid && ip && (
+                      <IpHint
+                        ip={ip}
+                        network={networkItems.find((n) => n.id === networkId)}
+                        role="interface"
+                        self={{ interfaceId: bond?.interface_id }}
+                      />
                     )}
                   </div>
                 </ModalSection>

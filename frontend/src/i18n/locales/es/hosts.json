@@ -151,7 +151,7 @@
       "noMembers": "sin miembros",
       "primary": "primario",
       "noAddress": "sin dirección",
-      "bridgedBy": "en puente con {{names}}"
+      "bridgedBy": "debajo de {{names}}"
     },
     "actions": {
       "connectAria": "Conectar {{name}}",
@@ -198,7 +198,7 @@
   "ifaceTable": {
     "empty": "No hay interfaces registradas para este host.",
     "addressing": "Direccionamiento",
-    "bondBridge": "Bond / puente",
+    "bondBridge": "Vinculada a",
     "connectedTo": "Conectado a",
     "cabledTo": "Cableado a",
     "vmBridges": "Puentes de VM",
@@ -207,18 +207,18 @@
   "ifaceCells": {
     "noName": "No hay nombre de interfaz registrado",
     "bond": "bond",
-    "bridge": "Puente",
     "tagged": "Etiquetada",
     "addressing": {
       "static": "estática",
       "dhcp": "dhcp",
+      "reserved": "reserva DHCP",
       "none": "ninguna"
     },
     "activeBackupTitle": "active-backup — el primero es el primario",
     "memberOfBond": "Miembro de este bond",
-    "bridgeOn": "<sub>puente sobre </sub><mono>{{name}}</mono>",
+    "bridgeOn": "<sub>sobre </sub><mono>{{name}}</mono>",
     "anotherInterface": "otra interfaz",
-    "bridgedBy": "en puente con"
+    "bridgedBy": "debajo de"
   },
   "treeView": {
     "collapse": "Contraer {{name}}",
@@ -303,7 +303,8 @@
     "countVms_one": "VM",
     "countVms_other": "VMs",
     "countVms_many": "VMs",
-    "noSingleSite": "Sus redes no lo sitúan en un único sitio."
+    "noSingleSite": "Sus redes no lo sitúan en un único sitio.",
+    "publicOnly": "Dirección pública {{address}}"
   },
   "page": {
     "showAllSites": "Mostrar todos los sitios",
@@ -337,6 +338,7 @@
     "detachTitle": "¿Desvincular <mono>{{name}}</mono>?",
     "disconnectTitle": "¿Desconectar <mono>{{name}}</mono>?",
     "unplugBridge": "Se quita el puente a <mono>{{target}}</mono>. Ambos extremos se mantienen; solo desaparece la vinculación.",
+    "unplugOn": "Ya no está sobre <mono>{{target}}</mono>. Ambas interfaces se mantienen; solo desaparece el vínculo entre ellas.",
     "unplugWifi": "Se quita la conexión a <mono>{{target}}</mono>. Ambos extremos se mantienen; solo desaparece la conexión.",
     "unplugCable": "Se quita el cable a <mono>{{target}}</mono>. Ambos extremos se mantienen; solo desaparece el enlace.",
     "detach": "Desvincular",
@@ -376,6 +378,7 @@
     "modeAria": "Modo del bond",
     "networkAria": "Red del bond",
     "ipAria": "Dirección IP del bond",
+    "reservedHint": "Con reserva DHCP: escribe la dirección que el servidor siempre le da",
     "failoverOrder": "Orden de conmutación",
     "members": "Miembros",
     "membersAria": "Miembros del bond en orden",
@@ -398,10 +401,10 @@
     "mode": {
       "appliance": "Físico — puerto de equipo",
       "host": "Físico — interfaz de host",
-      "bridge": "Virtual — puente",
+      "bridge": "Virtual — sobre otra interfaz",
       "wifi": "Inalámbrico — Wi-Fi"
     },
-    "bridgedThisHost": "en puente con · este host",
+    "bridgedThisHost": "este host",
     "bridgeParentNode": "puente virtual · nodo padre",
     "noInterface": "Sin interfaz",
     "title": "Conectar interfaz",
@@ -417,12 +420,12 @@
     "hostHint": "Un cable físico directo a la interfaz de otro host. Las interfaces ya cableadas están ocultas.",
     "onlySite": "Solo se lista {{site}}: un cable une dos cosas en un mismo sitio.",
     "everySite": "Su sitio aún no está registrado, así que se listan todos los sitios.",
-    "bridgeIface": "Interfaz de puente",
-    "bridgePlaceholder": "Puente a una interfaz de host",
+    "bridgeIface": "Interfaz sobre la que está",
+    "bridgePlaceholder": "Selecciona una interfaz",
     "noBridgeVm": "No hay interfaces en este host ni en sus nodos padre",
     "noBridge": "No hay otras interfaces en este host",
-    "bridgeHintVm": "Una vinculación lógica — puente a este host o a un nodo padre (p. ej. device → vmbr0 → vlan69).",
-    "bridgeHint": "Una vinculación lógica a otra interfaz de este host (p. ej. vmbr0 → vlan69).",
+    "bridgeHintVm": "Está sobre otra interfaz de esta VM (p. ej. una VLAN, eth0.20 sobre eth0) o vinculada a un puente de un nodo padre (p. ej. vmbr0).",
+    "bridgeHint": "Está sobre otra interfaz de este host y comparte su cable: una VLAN (eth0.20 sobre eth0) o un puente (vmbr0 sobre eth0).",
     "wifiOf": "la Wi-Fi de <mono>{{subnet}}</mono>",
     "pickWifi": "Elige una Wi-Fi",
     "severalWifis": "<mono>{{subnet}}</mono> tiene varias Wi-Fi: elige a cuál se conecta esta interfaz.",
@@ -451,14 +454,25 @@
         "hint": "Tú asignas la dirección"
       },
       "dhcp": {
-        "label": "DHCP",
-        "hint": "La asigna un servidor de la red"
+        "label": "DHCP"
       },
       "none": {
         "label": "Sin dirección",
         "hint": "Miembro de puente, uplink, trunk"
       }
     },
+    "lease": {
+      "label": "Concesión",
+      "dhcp": {
+        "label": "Dinámica",
+        "hint": "El servidor elige la dirección, y puede cambiar"
+      },
+      "reserved": {
+        "label": "Reservada",
+        "hint": "El servidor siempre da la misma dirección a este dispositivo"
+      }
+    },
+    "reservedNeedsIp": "Escribe la dirección que el servidor le reserva",
     "conflict": "Ya existe una interfaz con esta IP en esta red.",
     "context": "Una interfaz de red",
     "editTitle": "Editar interfaz",
@@ -468,7 +482,18 @@
     "assignedByDhcp": "Asignada por DHCP",
     "macAria": "Dirección MAC",
     "taggedHint": "El tráfico llega con una etiqueta VLAN (802.1Q). Déjalo desactivado para tráfico sin etiquetar / de acceso.",
-    "create": "Crear interfaz"
+    "create": "Crear interfaz",
+    "poeHint": "Alimentado por el cable de esta interfaz cuando el puerto del otro extremo suministra PoE.",
+    "direct": {
+      "label": "Conectada directamente a Internet",
+      "hint": "Un servidor alquilado, o una máquina con su propia línea.",
+      "noLine": "Sin línea (servidor alquilado)",
+      "needs": "Elige un tipo de línea o añade una dirección pública.",
+      "forwarded": "El router reenvía {{addresses}} a esta interfaz. <anchor>Cámbialo en la página del sitio</anchor>",
+      "offTitle": "¿Quitar la conexión directa?",
+      "offBody": "Se quita la línea. Sus direcciones públicas quedan registradas en el sitio, sin nadie que las use.",
+      "offConfirm": "Quitar"
+    }
   },
   "hostForm": {
     "inline": {
@@ -478,6 +503,7 @@
       "networkAria": "Red de la interfaz {{n}}",
       "noNetworks": "Aún no hay redes",
       "addressingAria": "Direccionamiento de la interfaz {{n}}",
+      "leaseAria": "Concesión DHCP de la interfaz {{n}}",
       "ipAria": "IP de la interfaz {{n}}",
       "nextFree": "siguiente libre: {{ip}}",
       "macPlaceholder": "MAC (opcional)",
@@ -489,11 +515,11 @@
     "siteMoveLost_other": "{{count}} interfaces más se desvincularán de su red",
     "siteMoveLost_many": "{{count}} interfaces más se desvincularán de su red",
     "anAp": "un AP",
-    "bridgedTo": "en puente con",
+    "bridgedTo": "sobre",
     "node": "nodo",
     "unnamed": "sin nombre",
     "partlySaved": "{{host}} está guardado, pero no todas sus interfaces. Corrige la que se rechazó y guarda de nuevo.",
-    "conflict": "Ya existe un host con este hostname.",
+    "reservedNeedsIp": "Interfaz {{n}}: una reserva DHCP necesita una red y una dirección.",
     "editTitle": "Editar host",
     "newTitle": "Nuevo host",
     "openPage": "Abrir página",
@@ -529,8 +555,8 @@
     "selectIface": "Seleccionar {{name}}",
     "tagged": "etiquetada",
     "bondDeviceTitle": "Esta interfaz es el propio bond — su IP se define en el bond; quita el bond para quitarla.",
-    "bridgedToName": "en puente con {{name}}",
-    "removeBridge": "Quitar puente",
+    "bridgedToName": "sobre {{name}}",
+    "removeBridge": "Quitar de {{name}}",
     "virtuallyConnected": "conectada virtualmente a {{name}}",
     "detachBridge": "Desvincular puente",
     "notConnected": "No conectada",
@@ -548,6 +574,7 @@
     "removeBondTitle": "¿Quitar el bond \"{{name}}\"?",
     "removeBondTitleBare": "¿Quitar el bond?",
     "removeBondBody": "Se quita el bond y sus interfaces se desagrupan. Los cables de esas interfaces se mantienen.",
-    "removeBond": "Quitar bond"
+    "removeBond": "Quitar bond",
+    "placedOnCluster": "«{{cluster}}» es un clúster de máquinas físicas: la VM se registra como ejecutándose en cualquiera de sus nodos, no como miembro."
   }
 }

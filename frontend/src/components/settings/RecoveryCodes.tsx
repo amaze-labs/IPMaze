@@ -1,8 +1,10 @@
+import type { ReactNode } from "react";
 import { Download } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { CopyableBlock } from "@/components/common/CopyableValue";
 import { Button } from "@/components/ui/Button";
+import { Modal, ModalBody, ModalHeader } from "@/components/ui/Modal";
 
 interface RecoveryCodesProps {
   codes: string[];
@@ -49,7 +51,7 @@ export function RecoveryCodes({
       <CopyableBlock
         value={text}
         kind={t("recoveryCodes.copyKind")}
-        className="grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06] px-5 py-4 font-mono text-sm tracking-wider hover:bg-foreground/[0.05]"
+        className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 rounded-2xl bg-foreground/[0.03] border border-foreground/[0.06] px-5 py-4 font-mono text-sm tracking-wider hover:bg-foreground/[0.05]"
       >
         {codes.map((c) => (
           <span key={c} className="text-foreground/90">
@@ -79,5 +81,36 @@ export function RecoveryCodes({
         </Button>
       </div>
     </div>
+  );
+}
+
+/** The same reveal in a dialog of its own, open while there are `codes`. They
+ *  are shown once: no click-away, no Esc. */
+export function RecoveryCodesModal({
+  codes,
+  title,
+  context,
+  onDone,
+}: {
+  codes: string[] | null;
+  title: string;
+  context?: ReactNode;
+  onDone: () => void;
+}) {
+  return (
+    <Modal
+      isOpen={codes !== null}
+      onOpenChange={(open) => {
+        if (!open) onDone();
+      }}
+      size="md"
+      fit
+      isDismissable={false}
+      isKeyboardDismissDisabled
+      hideCloseButton
+    >
+      <ModalHeader title={title} context={context} />
+      <ModalBody className="py-5">{codes && <RecoveryCodes codes={codes} onDone={onDone} />}</ModalBody>
+    </Modal>
   );
 }

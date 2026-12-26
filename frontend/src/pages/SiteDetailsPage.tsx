@@ -13,6 +13,7 @@ import { listAppliances } from "@/api/endpoints/appliances";
 import { listOverlays } from "@/api/endpoints/overlays";
 import { useTenant } from "@/auth/TenantContext";
 import { BackLink } from "@/components/common/BackLink";
+import { ApplianceAddressesGoNote } from "@/components/common/ApplianceAddressesGoNote";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
@@ -23,13 +24,17 @@ import { SiteFactTiles } from "@/components/sites/detail/SiteFactTiles";
 import { SiteNetworksSection } from "@/components/sites/detail/SiteNetworksSection";
 import { SiteLivesHereSection } from "@/components/sites/detail/SiteLivesHereSection";
 import { SiteLinksSection } from "@/components/sites/detail/SiteLinksSection";
-import { UplinksSection } from "@/components/common/UplinksSection";
+import { PublicAddressesSection } from "@/components/common/PublicAddressesSection";
 import { SiteBandwidthSection } from "@/components/sites/detail/SiteBandwidthSection";
 import { SiteLocationSection } from "@/components/sites/detail/SiteLocationSection";
 import { RetryNote } from "@/components/sites/detail/parts";
 import { useNow } from "@/lib/useNow";
+import { holderName } from "@/lib/publicAddressHint";
+import { invalidatePublicAddresses } from "@/lib/publicAddresses";
 import { Timestamps } from "@/components/common/Timestamps";
+import { MentionsSection } from "@/components/pages/MentionsSection";
 import { usePageTitle } from "@/lib/pageTitle";
+import { locale } from "@/i18n";
 
 const NO_SITES: Site[] = [];
 
@@ -102,12 +107,11 @@ export function SiteDetailsPage() {
   const deleteMutation = useMutation({
     mutationFn: async () => deleteSite(siteId as string),
     onSuccess: () => {
-      // The cascade takes the site's networks and their interfaces with it.
-      queryClient.invalidateQueries({ queryKey: ["sites"] });
-      queryClient.invalidateQueries({ queryKey: ["networks"] });
-      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
-      queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      // The cascade takes the site's networks and their interfaces with it,
+      // and its public addresses.
+      invalidatePublicAddresses(queryClient);
       queryClient.invalidateQueries({ queryKey: ["wifis"] });
+      queryClient.invalidateQueries({ queryKey: ["appliances"] });
       queryClient.invalidateQueries({ queryKey: ["topology"] });
       navigate("/sites");
     },
@@ -153,6 +157,16 @@ export function SiteDetailsPage() {
   }
 
   const networks = networksQuery.data ?? [];
+  // What the site takes with it (#610): its records, not its networks' subnets.
+  const recorded = overview?.public_addresses.filter((r) => r.id) ?? [];
+  const holders = [...new Map(recorded.flatMap((r) => (r.holder ? [[r.holder.id, holderName(r.holder)] as const] : []))).values()];
+  const deleteText = [
+    t("detail.delete.description"),
+    recorded.length > 0 && t("detail.delete.addresses", { count: recorded.length }),
+    holders.length > 0 && t("detail.delete.holders", { names: new Intl.ListFormat(locale(), { type: "conjunction" }).format(holders) }),
+  ]
+    .filter(Boolean)
+    .join(" ");
   const openEdit = () => setEditingSite(site);
   const networksError = networksQuery.isError
     ? { what: t("detail.what.networks"), error: networksQuery.error, onRetry: () => void networksQuery.refetch() }
@@ -179,7 +193,15 @@ export function SiteDetailsPage() {
         now={now}
       />
 
-      {overview && <UplinksSection uplinks={overview.uplinks} />}
+      {overview && (
+        <PublicAddressesSection
+          uplinks={overview.uplinks}
+          rows={overview.public_addresses}
+          detected={overview.detected}
+          subscription={site}
+          siteId={site.id}
+        />
+      )}
 
       <SiteNetworksSection
         siteId={site.id}
@@ -220,6 +242,8 @@ export function SiteDetailsPage() {
 
       <SiteLocationSection site={site} />
 
+      <MentionsSection link={{ kind: "site", id: site.id }} />
+
       <Timestamps id={site.id} created={site.created_at} updated={site.updated_at} className="px-1" />
 
       <SiteFormModal
@@ -234,7 +258,17 @@ export function SiteDetailsPage() {
         onClose={() => setConfirmDeleteOpen(false)}
         onConfirm={() => deleteMutation.mutate()}
         title={t("detail.delete.title", { name: site.name })}
-        description={t("detail.delete.description")}
+        description={
+          <>
+            {deleteText}
+            {/* Its own appliances go whole: only another site's lose one (#624). */}
+            <ApplianceAddressesGoNote
+              appliances={(appliancesQuery.data ?? []).filter((a) => a.site_id !== site.id)}
+              networkIds={new Set(networks.filter((n) => n.site_id === site.id).map((n) => n.id))}
+              unknown={appliancesQuery.isError}
+            />
+          </>
+        }
         confirmLabel={t("detail.delete.confirm")}
         cancelLabel={t("common:actions.cancel")}
         variant="danger"

@@ -38,8 +38,8 @@ export function useHostHref(): (hostId: string) => string {
 }
 
 /** Kind glyph, as the old hosts table drew it: physical = grey HardDrive,
- *  virtual = secondary Cpu. A physical host drawn with its `role` (#211)
- *  gets the role's glyph instead, in the same grey. */
+ *  virtual = secondary Cpu. A host drawn with its `role` (#211, a VM too
+ *  since #584) gets the role's glyph instead, in its kind's colour. */
 export function KindIcon({
   kind,
   role = null,
@@ -52,7 +52,8 @@ export function KindIcon({
   className?: string;
 }) {
   const { t } = useTranslation("hosts");
-  const asRole = kind === "physical" && role ? ROLE_META[role] : null;
+  const asRole = role ? ROLE_META[role] : null;
+  const kindLabel = kind === "virtual" ? t("bits.kind.virtual") : t("bits.kind.physical");
   const Icon = asRole ? asRole.icon : kind === "virtual" ? Cpu : HardDrive;
   const tone = kind === "virtual" ? "text-secondary" : "text-default-400";
   return (
@@ -60,7 +61,7 @@ export function KindIcon({
       size={size}
       strokeWidth={1.75}
       className={`shrink-0 ${tone} ${className}`}
-      aria-label={asRole ? asRole.label : kind === "virtual" ? t("bits.kind.virtual") : t("bits.kind.physical")}
+      aria-label={asRole ? `${asRole.label} · ${kindLabel}` : kindLabel}
       role="img"
     />
   );

@@ -1,6 +1,6 @@
 """A router's Internet lines (#361): a cellular modem is a WAN port of media
 LTE / 5G, and each WAN port can record the line it is on — kind, role,
-carrier, public address, subscription — one per port."""
+carrier, public addresses, subscription — one per port."""
 
 import pytest
 
@@ -35,11 +35,11 @@ def test_a_cellular_port_is_a_wan_port_with_no_speed(api, gw):
 
 
 def test_one_uplink_per_wan_port(api, gw):
-    r = _uplink(api, gw, gw["fiber"], kind="fiber", carrier="ISP One", public_address="203.0.113.8",
+    r = _uplink(api, gw, gw["fiber"], kind="fiber", carrier="ISP One", public_addresses=["203.0.113.8"],
                 download_mbps=1000, upload_mbps=300)
     assert r.status_code == 200, r.text
-    assert (r.json()["role"], r.json()["public_address"]) == ("primary", "203.0.113.8")
-    r = _uplink(api, gw, gw["lte"], kind="cellular", role="failover", carrier="Mobile Co", public_address="198.51.100.0/29")
+    assert (r.json()["role"], r.json()["public_addresses"]) == ("primary", ["203.0.113.8"])
+    r = _uplink(api, gw, gw["lte"], kind="cellular", role="failover", carrier="Mobile Co", public_addresses=["198.51.100.0/29"])
     assert r.status_code == 200, r.text
     # a PUT replaces the whole uplink
     r = _uplink(api, gw, gw["fiber"], kind="fiber", role="balanced")
@@ -48,12 +48,12 @@ def test_one_uplink_per_wan_port(api, gw):
     assert _uplink(api, gw, gw["lan"], kind="fiber").status_code == 422
     assert _uplink(api, gw, gw["fiber"], kind="carrier-pigeon").status_code == 422
     assert _uplink(api, gw, gw["fiber"], kind="fiber", role="main").status_code == 422
-    assert _uplink(api, gw, gw["fiber"], kind="fiber", public_address="not-an-ip").status_code == 422
+    assert _uplink(api, gw, gw["fiber"], kind="fiber", public_addresses=["not-an-ip"]).status_code == 422
 
 
 def test_overviews_list_the_lines(api, gw):
-    assert _uplink(api, gw, gw["fiber"], kind="fiber", public_address="203.0.113.8").status_code == 200
-    assert _uplink(api, gw, gw["lte"], kind="cellular", role="failover", public_address="198.51.100.0/29").status_code == 200
+    assert _uplink(api, gw, gw["fiber"], kind="fiber", public_addresses=["203.0.113.8"]).status_code == 200
+    assert _uplink(api, gw, gw["lte"], kind="cellular", role="failover", public_addresses=["198.51.100.0/29"]).status_code == 200
     gw_row = next(a for a in api.c.get("/api/appliances/overview").json() if a["name"] == "gw-a")
     ports = {p["number"]: p for p in gw_row["ports"]}
     assert ports[1]["uplink"]["kind"] == "fiber" and ports[3]["uplink"] is None

@@ -34,7 +34,7 @@ Use these renderings everywhere. "as is" = never translated.
 
 | English | it | de | fr | es | pt (Brasil) |
 |---|---|---|---|---|---|
-| VLAN, DHCP, VIP, SSID, LAG, MAC, IP, CIDR, PoE, SFP, RJ45, VM, API, MFA, TOTP, OIDC, Wi-Fi, uplink, overlay, speedtest, token | as is | as is | as is | as is | as is |
+| VLAN, DHCP, VIP, SSID, LAG, MAC, IP, CIDR, PoE, SFP, RJ45, VM, API, MFA, TOTP, OIDC, Wi-Fi, uplink, overlay, speedtest, token, passkey | as is | as is | as is | as is | as is |
 | admin / manager / viewer (roles) | as is | as is | as is | as is | as is |
 | workspace (also "tenant") | workspace | Arbeitsbereich | espace de travail | espacio de trabajo | espaço de trabalho |
 | Personal (workspace) | Personale | Persönlich | Personnel | Personal | Pessoal |
@@ -50,6 +50,7 @@ Use these renderings everywhere. "as is" = never translated.
 | cable / cabled | cavo / cablato | Kabel / verkabelt | câble / câblé | cable / cableado | cabo / cabeado |
 | bond | bond | Bond | bond | bond | bond |
 | bridge | bridge | Bridge | pont | puente | bridge |
+| on (an interface on another: a VLAN or a bridge, never "bridged", #649) | su | auf | sur | sobre | em |
 | gateway | gateway | Gateway | passerelle | puerta de enlace | gateway |
 | address | indirizzo | Adresse | adresse | dirección | endereço |
 | reservation / reserved | prenotazione / prenotato | Reservierung / reserviert | réservation / réservé | reserva / reservado | reserva / reservado |
@@ -75,3 +76,5 @@ Use these renderings everywhere. "as is" = never translated.
 | backup / restore | backup / ripristino | Backup / Wiederherstellung | sauvegarde / restauration | copia de seguridad / restauración | backup / restauração |
 | member | membro | Mitglied | membre | miembro | membro |
 | audit log | registro attività | Audit-Log | journal d'audit | registro de auditoría | log de auditoria |
+| documentation / page (#639) | documentazione / pagina | Dokumentation / Seite | documentation / page | documentación / página | documentação / página |
+| record (what a page links to) | scheda | Eintrag | fiche | ficha | registro |

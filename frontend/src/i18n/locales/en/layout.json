@@ -39,8 +39,8 @@
     "pendingBadge_other": "{{count}} pending invitations",
     "pendingItem_one": "Pending invitation · {{count}}",
     "pendingItem_other": "Pending invitations · {{count}}",
-    "mfaLocked": "Two-factor required",
-    "mfaLockedHint": "This workspace requires two-factor authentication. Turn it on in Settings → Security to open it."
+    "mfaLocked": "Two-factor or passkey required",
+    "mfaLockedHint": "This workspace requires two factors. To open it, sign in with a passkey, or turn on two-factor authentication in Settings → Security."
   },
   "form": {
     "optional": "(optional)"
@@ -94,8 +94,10 @@
     "results_other": "{{count}} results",
     "wifis": "Wi-Fis",
     "ownsIn": "owns <mono>{{ip}}</mono> · in <mono>{{subnet}}</mono>",
-    "ownsPublicSubnet": "owns <mono>{{ip}}</mono> · its public subnet",
-    "ownsPublicIp": "owns <mono>{{ip}}</mono> · its public IP",
+    "publicOf": "<mono>{{ip}}</mono> public · {{site}}",
+    "publicLine": "<mono>{{ip}}</mono> · {{line}}",
+    "publicFree": "<mono>{{ip}}</mono> not assigned",
+    "publicSeen": "<mono>{{ip}}</mono> seen by the agent",
     "holds": "holds <mono>{{ip}}</mono>",
     "holdsVlan": "holds <mono>{{ip}}</mono> · VLAN {{vlan}}",
     "vlan": "VLAN {{vlan}}",

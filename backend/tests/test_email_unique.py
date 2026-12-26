@@ -12,7 +12,7 @@ from sqlmodel import Session, select
 from dependencies import engine
 from account_email import claim_own_email
 from models import User, email_key
-from tests.conftest import PASSWORD, login
+from tests.conftest import PASSWORD, give_email, login
 from tests.test_password_reset import REQUEST, smtp  # noqa: F401
 
 TEAM = "team@example.com"
@@ -26,7 +26,9 @@ def _signup(client, username, email=None):
 
 def _signed_in(make_client, username, email=None):
     c = make_client()
-    assert _signup(c, username, email).status_code == 200
+    assert _signup(c, username).status_code == 200
+    if email:
+        give_email(username, email)
     login(c, username)
     return c, c.get("/api/users/me").json()["id"]
 
@@ -155,12 +157,14 @@ def test_a_sharing_account_takes_another_address(make_client):
     (" Pad@example.com ", "pad@example.com"),                 # from before the validation
 ])
 @pytest.mark.parametrize("holds_key", [True, False])
-def test_an_old_spelling_is_the_same_address(make_client, smtp, stored, typed, holds_key):  # noqa: F811
+def test_an_old_spelling_is_the_same_address(make_client, smtp, monkeypatch, stored, typed, holds_key):  # noqa: F811
     _signed_in(make_client, "alice", None)
     with engine.begin() as conn:
         conn.execute(text("UPDATE user SET email = :e, email_key = :k WHERE username = 'alice'"),
                      {"e": stored, "k": email_key(stored) if holds_key else None})
-    r = _signup(make_client(), "bob", typed)
+    with monkeypatch.context() as no_mail:
+        no_mail.delenv("SMTP_HOST")
+        r = _signup(make_client(), "bob", typed)
     assert r.status_code == 409 and r.json()["code"] == "email_taken", r.text
     make_client().post(REQUEST, json={"identifier": typed})
     assert _asked_for() == {"alice"}

@@ -2,7 +2,7 @@ import base64 as _base64
 import binascii
 import hashlib
 import os
-from typing import Annotated, Any, ClassVar, Optional, List
+from typing import Annotated, Any, ClassVar, Literal, Optional, List
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 from ipaddress import IPv4Address, IPv4Network, ip_address, ip_network
@@ -13,15 +13,21 @@ from collections import Counter
 import email_validator as _email_validator
 import idna  # a hard dependency of email-validator
 
-from sqlalchemy import Column, Index, JSON, UniqueConstraint, event, text
+from sqlalchemy import (
+    BigInteger, CheckConstraint, Column, ColumnElement, Index, JSON, LargeBinary, Text, UniqueConstraint, event, or_, text,
+)
 from sqlalchemy.orm import Session as _SASession
+from annotated_types import MaxLen
 from sqlmodel import Field, SQLModel
 from pydantic import (
     AfterValidator,
     BaseModel,
     BeforeValidator,
+    ConfigDict,
     EmailStr,
+    FailFast,
     Field as PydanticField,
+    StringConstraints,
     TypeAdapter,
     ValidationInfo,
     field_validator,
@@ -29,8 +35,9 @@ from pydantic import (
 )
 from pydantic_core import PydanticKnownError
 
-from api_errors import ApiError, api_error, invalid
+from api_errors import ApiError, api_error, cut, invalid
 from db_types import UtcDateTime
+from page_links import PAGE_LINK_KINDS, bad_link
 import schema_doc
 from schema_doc import SchemaDoc, enum_of
 
@@ -143,10 +150,12 @@ ALLOWED_APPLIANCE_KINDS = {"router", "switch", "ap"}
 # How an interface gets its address. A CLOSED set, like `Host.kind`: the
 # validation branches on it. `static` = we own the address (it may still be
 # absent on legacy rows); `dhcp` = a server on the network hands it out, so the
-# row carries a network and no IP; `none` = this NIC has no address at all
-# (#67: a bridge member, a VM uplink, a trunk port). `dhcp` and `none` are what
-# finally tells those two apart — before this they were the same NULL.
-ALLOWED_INTERFACE_ADDRESSING = {"static", "dhcp", "none"}
+# row carries a network and no IP; `reserved` = a server hands it out too, but
+# always the same one (a DHCP reservation, #607), so the row carries both;
+# `none` = this NIC has no address at all (#67: a bridge member, a VM uplink, a
+# trunk port). `dhcp` and `none` are what finally tells those two apart —
+# before this they were the same NULL.
+ALLOWED_INTERFACE_ADDRESSING = {"static", "dhcp", "reserved", "none"}
 INTERFACE_ADDRESSING_DEFAULT = "static"
 
 ALLOWED_PORT_SPEEDS = {
@@ -176,12 +185,38 @@ PORT_MEDIA_SPEEDS: dict[str, tuple[str, ...]] = {
     "USB": (),
 }
 PORT_POE_MEDIA = {"RJ45"}
+# What a PoE port supplies (#583): the standard, never watts — 802.3af
+# (PoE, 15.4 W at the port), 802.3at (PoE+, 30 W), 802.3bt type 3 and type 4
+# (PoE++, 60 and 90 W), or a passive supply. `poe` true with a NULL standard
+# is "supplies PoE, standard not recorded". Twin: `POE_STANDARDS` in
+# frontend/src/api/schemas.ts.
+ALLOWED_POE_STANDARDS = {"af", "at", "bt3", "bt4", "passive"}
+# What a device takes: the same standards, plus `unknown` = it takes PoE, the
+# standard is not recorded. NULL = it takes none, or nobody said.
+ALLOWED_POE_NEEDS = ALLOWED_POE_STANDARDS | {"unknown"}
+# The standards that compare; `passive` and `unknown` don't.
+POE_STANDARD_RANK = {"af": 1, "at": 2, "bt3": 3, "bt4": 4}
 
 
-def port_combination_invalid(speed: Optional[str], media: Optional[str], poe: Optional[bool], role: Optional[str] = None):
+def poe_with_standard(poe: Optional[bool], standard: Optional[str]) -> Optional[bool]:
+    """The `poe` a write means (`None` = the caller didn't say): a standard
+    says the port supplies PoE, so it can't come with `poe: false`."""
+    if standard is None:
+        return poe
+    if poe is False:
+        raise invalid("port_poe_standard_off")
+    return True
+
+
+def port_combination_invalid(
+    speed: Optional[str], media: Optional[str], poe: Optional[bool], role: Optional[str] = None,
+    poe_needed: Optional[str] = None,
+):
     """Why a port's speed / media / PoE (and role, for a cellular one) can't
     go together, as the `invalid()` error to raise, or None. ONE rule, shared
-    by port create, the panel save's defaults and port update."""
+    by port create, the panel save's defaults, port update and `ports-poe`."""
+    if poe and poe_needed is not None:
+        return invalid("port_poe_both_ways")
     if media is None:
         return None
     if media in PORT_CELLULAR_MEDIA and role is not None and role != "wan":
@@ -190,7 +225,7 @@ def port_combination_invalid(speed: Optional[str], media: Optional[str], poe: Op
         return invalid(
             "port_speed_media_mismatch", media=media, speed=speed, speeds=", ".join(PORT_MEDIA_SPEEDS[media])
         )
-    if poe and media not in PORT_POE_MEDIA:
+    if (poe or poe_needed is not None) and media not in PORT_POE_MEDIA:
         return invalid("port_poe_copper_only", media=media)
     return None
 
@@ -246,6 +281,10 @@ SITE_EMOJI_MAX = 16
 NAME_MAX = 120
 HOSTNAME_MAX = 64
 DESCRIPTION_MAX = 500
+PAGE_BODY_MAX = 100_000
+# Every page's text of one workspace, added up: the web app reads them all in
+# one call, and their export has to fit `MAX_IMPORT_BYTES` to be restored.
+PAGES_TOTAL_MAX = 2_000_000
 USERNAME_MAX = 64
 PASSWORD_MAX = 128
 # A Wi-Fi password encrypted in the browser (#351) is stored as an envelope
@@ -274,6 +313,8 @@ def _now_utc() -> datetime:
 
 def _normalize_ip(v: str) -> str:
     """Return the canonical string form of an IP address (raises ValueError)."""
+    if len(v) > IP_MAX:  # the parser copies it, more than once
+        raise invalid("ip_format_invalid")
     return str(ip_address(v))
 
 
@@ -298,6 +339,15 @@ def _normalize_ipv4_subnet(v: str) -> str:
 # into None is `Annotated[Optional[str], ...]` and used bare instead: inside
 # `Optional[...]`, the field's `max_length` would run after it, on a None.
 # ---------------------------------------------------------------------
+
+# A list in a request (never in a read model: a stored row must stay
+# readable): refused at its first wrong item, or when it is longer than this,
+# so with one error either way.
+# `tests/test_request_lists.py` checks every request body.
+LIST_MAX = 10_000  # more rows of one kind than any workspace links to one
+_BOUNDED = (MaxLen(LIST_MAX), FailFast())
+IdList = Annotated[List[UUID], *_BOUNDED]
+
 
 def _refuse_bool(v):
     if isinstance(v, bool):
@@ -367,6 +417,8 @@ def _normalized(normalize, code: str) -> AfterValidator:
 
 def _normalize_mac(v: str) -> str:
     """Return MAC in canonical AA:BB:CC:DD:EE:FF form (raises ValueError)."""
+    if len(v) > 4 * MAC_MAX:  # room for any separators; each step copies it
+        raise invalid("mac_invalid")
     cleaned = v.replace("-", "").replace(":", "").replace(" ", "").upper()
     if not _MAC_HEX.fullmatch(cleaned):
         raise invalid("mac_invalid")
@@ -734,15 +786,16 @@ class User(UserBase, table=True):
         default=0, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
     # ---- Two-factor authentication (local users only; see mfa.py) ----
-    # base32 TOTP secret. Cleartext on purpose: encrypting it under
-    # SECRET_KEY would turn a key rotation into a lockout of every enrolled user. Set with mfa_enabled=False means the
-    # enrolment is pending (QR shown, code not yet confirmed).
-    mfa_secret: Optional[str] = Field(default=None, max_length=64)
+    # TOTP secret, encrypted when MFA_ENCRYPTION_KEYS is set, in clear text
+    # when no key is set: only `seal_secret` / `open_secret` (mfa.py) write
+    # and read it. Set with mfa_enabled=False means the enrolment is pending
+    # (QR shown, code not yet confirmed).
+    mfa_secret: Optional[str] = Field(default=None, max_length=255)
     mfa_enabled: bool = Field(
         default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
     mfa_enabled_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
-    # JSON list of SHA-256 hex digests of the UNUSED recovery codes.
+    # JSON list of the hashes of the UNUSED recovery codes (mfa.py).
     mfa_recovery_codes: Optional[str] = Field(default=None)
     # TOTP time-step of the last accepted code — replay guard.
     mfa_last_used_step: Optional[int] = Field(default=None)
@@ -751,6 +804,15 @@ class User(UserBase, table=True):
     # Single-use, replaced by every new request, cleared on success.
     password_reset_token_hash: Optional[str] = Field(default=None, index=True, max_length=64)
     password_reset_expires_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # ---- Email confirmation (local users only; see email_confirm.py, #614) ----
+    # When a link sent to `email` was last opened; NULL = never confirmed.
+    # Cleared by the mapper event below when the address changes.
+    email_verified_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # The address waiting for its link, not yet the account's: nothing but the
+    # confirmation is ever sent to it. The token at rest is its SHA-256.
+    pending_email: Optional[str] = Field(default=None, max_length=EMAIL_MAX)
+    email_token_hash: Optional[str] = Field(default=None, index=True, max_length=64)
+    email_token_expires_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     # When a sign-in last completed (#380), written by `mark_signed_in`
@@ -774,6 +836,10 @@ class UserRead(UserBase):
     # An older account holds this address (#612): recovery by email goes to
     # that one, and with EMAIL_REQUIRED the web app asks for another.
     email_shared: bool = False
+    # A new address waiting for its link to be opened, and whether `email`
+    # was ever confirmed that way (#614).
+    pending_email: Optional[str] = None
+    email_verified: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -805,8 +871,12 @@ def _email_key_on_insert(_mapper, _conn, user: "User") -> None:
 def _email_key_on_change(_mapper, _conn, user: "User") -> None:
     # Only when the address changes, like the username's key above.
     from sqlalchemy import inspect as _inspect
-    if _inspect(user).attrs.email.history.has_changes():
+    attrs = _inspect(user).attrs
+    if attrs.email.history.has_changes():
         user.email_key = _email_key_of(user)
+        # A new address is unconfirmed unless the same write says otherwise.
+        if not attrs.email_verified_at.history.has_changes():
+            user.email_verified_at = None
 
 
 class UserUpdate(RefusesNull, SQLModel):
@@ -859,8 +929,9 @@ class Tenant(TenantBase, table=True):
     )
     # Two-factor policy (#414): when true, a LOCAL account without MFA is
     # refused this workspace (data and administration alike) until it turns
-    # MFA on — `workspace_mfa_gap` in dependencies.py. Set with
-    # `PUT /api/tenants/{id}/mfa-policy`, never through the tenant update.
+    # MFA on or signs in with a passkey — `workspace_mfa_gap` in
+    # dependencies.py. Set with `PUT /api/tenants/{id}/mfa-policy`, never
+    # through the tenant update.
     require_mfa: bool = Field(
         default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
@@ -928,8 +999,9 @@ class TenantWithRoleRead(TenantRead):
     """A tenant the caller belongs to, annotated with the caller's role.
     Used by the "list my tenants" endpoint."""
     role: str
-    # True when the workspace requires MFA and the caller hasn't turned it
-    # on (#414): listed, so the switcher can say why, but closed to them.
+    # True when the workspace requires MFA and the caller doesn't meet it
+    # (#414; a session opened with a passkey does): listed, so the switcher
+    # can say why, but closed to them.
     mfa_blocked: bool = False
 
 
@@ -1139,6 +1211,61 @@ def _check_public_subnet(v):
     return v
 
 
+# Public addresses (#610): the IPs and subnets a provider gives a site. The
+# rules of a value live here, once, for the table, the lists and the importer.
+PUBLIC_ADDRESS_LIST_MAX = 256
+
+
+def parse_public_address(v: str):
+    """The IP or the subnet a stored value is, None when it is neither (an
+    upgrade keeps what an older version stored, whatever it was)."""
+    try:
+        return ip_network(v, strict=True) if "/" in v else ip_address(v)
+    except ValueError:
+        return None
+
+
+def split_public_address(v: str) -> Optional[List[str]]:
+    """The values `v` stands for: itself, normalised, or with host bits
+    (`198.51.100.25/30`) the subnet and the IP. None when it is no address.
+    A /32 and a /128 are the IP."""
+    if len(v) > SUBNET_MAX:  # the parser copies it, more than once
+        return None
+    v = v.strip()
+    try:
+        if "/" not in v:
+            return [str(ip_address(v))]
+        net = ip_network(v, strict=False)
+        ip = ip_address(v.split("/", 1)[0])
+    except ValueError:
+        return None
+    if net.prefixlen == net.max_prefixlen:
+        return [str(ip)]
+    return [str(net)] if ip == net.network_address else [str(net), str(ip)]
+
+
+def normalize_public_address(v: str) -> str:
+    """One value, as it is stored. Host bits are refused rather than guessed
+    at: the subnet and the IP in it are two addresses."""
+    values = split_public_address(v)
+    if values is None or "%" in v:
+        raise invalid("public_address_invalid")
+    if len(values) == 2:
+        raise invalid("public_address_host_bits", address=v.strip(), subnet=values[0], ip=values[1])
+    return values[0]
+
+
+def _check_public_addresses(v):
+    # The same one twice is the same address: a set, in the order sent.
+    return None if v is None else list(dict.fromkeys(v))
+
+
+PublicAddressValue = Annotated[str, AfterValidator(normalize_public_address), schema_doc.PUBLIC_ADDRESS_VALUE]
+PublicAddressList = Annotated[
+    List[PublicAddressValue], MaxLen(PUBLIC_ADDRESS_LIST_MAX), AfterValidator(_check_public_addresses)
+]
+
+
 # Finite (#548): `1e999` in JSON is Infinity, which no export can write.
 Rate = Annotated[float, PydanticField(ge=0, allow_inf_nan=False), NOT_BOOL]
 Bandwidth = Annotated[float, PydanticField(allow_inf_nan=False), NOT_BOOL, AfterValidator(_check_bandwidth)]
@@ -1177,10 +1304,6 @@ class SiteBase(SQLModel):
     icon_emoji: SiteEmoji = Field(default=None, max_length=SITE_EMOJI_MAX)
     download_mbps: Optional[Bandwidth] = None
     upload_mbps: Optional[Bandwidth] = None
-    # Public IPv4 range assigned to this site (e.g. "198.51.100.0/29" or
-    # "203.0.113.42/32" for a single IP). Optional — many homelabs have
-    # only a dynamic CGNAT address and no public range.
-    public_subnet: PublicSubnet = Field(default=None, max_length=SUBNET_MAX)
     # Opt-in alert (#190): true = "a speedtest agent should be reporting
     # here", and only then does a missing or stale speedtest raise a
     # warning in the SPA. Off (the default) the site simply shows its
@@ -1248,6 +1371,10 @@ class Site(SiteBase, table=True):
 
 
 class SiteCreate(SiteBase):
+    # Before #610: the site's one public range, now a record (PublicAddress).
+    # Still accepted, blank or null changing nothing.
+    public_subnet: PublicSubnet = Field(default=None, max_length=SUBNET_MAX)
+
     # Not on SiteBase: SiteRead inherits it, and a row written around the API
     # must still be readable.
     @model_validator(mode="after")
@@ -1267,6 +1394,8 @@ class SiteRead(SiteBase):
     # rewrite them.
     current_public_ip: Optional[str] = None
     public_ip_updated_at: Optional[datetime] = None
+    # Every public address that comes in here, on a line or not (#610).
+    public_addresses: List[str] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
     # Latest speedtest, attached server-side by /api/sites list+detail
@@ -1288,6 +1417,7 @@ class SiteUpdate(RefusesNull, SQLModel):
     icon_emoji: SiteEmoji = Field(default=None, max_length=SITE_EMOJI_MAX)
     download_mbps: Optional[Bandwidth] = None
     upload_mbps: Optional[Bandwidth] = None
+    # Before #610, like SiteCreate's: null and blank change nothing.
     public_subnet: PublicSubnet = Field(default=None, max_length=SUBNET_MAX)
     # Omitted = unchanged; null is refused, so the schema doesn't offer it.
     speedtest_expected: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
@@ -1488,7 +1618,7 @@ class Wifi(WifiBase, table=True):
 
 class WifiCreate(WifiBase):
     # The networks it is on (#576), saved with it. Never a mesh network.
-    network_ids: List[UUID] = Field(default_factory=list)
+    network_ids: IdList = Field(default_factory=list)
 
 
 class WifiRead(WifiBase):
@@ -1509,7 +1639,7 @@ class WifiUpdate(RefusesNull, SQLModel):
     band: Optional[WifiBand] = Field(default=None, max_length=BAND_MAX)
     security: Optional[WifiSecurity] = Field(default=None, max_length=SECURITY_MAX)
     # Replaces the set (#576); omitted (or null) keeps it, [] empties it.
-    network_ids: Optional[List[UUID]] = None
+    network_ids: Optional[IdList] = None
 
 
 # =====================================================================
@@ -1530,11 +1660,13 @@ def _check_dhcp_dns(v):
         try:
             out.append(_normalize_ip(x))
         except ValueError:
-            raise invalid("dhcp_dns_invalid", value=repr(x))
+            raise invalid("dhcp_dns_invalid", value=repr(cut(x, IP_MAX)))
     return out
 
 
 DhcpDns = Annotated[List[Annotated[str, schema_doc.IP_ANY]], AfterValidator(_check_dhcp_dns)]
+# The bounds go before the validator: after it they'd run on its result.
+DhcpDnsIn = Annotated[List[Annotated[str, schema_doc.IP_ANY]], *_BOUNDED, AfterValidator(_check_dhcp_dns)]
 Ipv4Subnet = Annotated[str, _normalized(_normalize_ipv4_subnet, "cidr_invalid"), schema_doc.IPV4_CIDR]
 NetworkAddress = Annotated[str, _normalized(_normalize_ip, "ip_format_invalid"), schema_doc.IP_ANY]
 # 4095 is reserved by 802.1Q and 4096 doesn't fit the 12-bit VID.
@@ -1639,8 +1771,9 @@ class NetworkWifi(SQLModel, table=True):
 
 
 class NetworkCreate(NetworkBase):
+    dhcp_dns: Optional[DhcpDnsIn] = None
     site_id: Optional[UUID] = None
-    wifi_ids: List[UUID] = Field(default_factory=list)
+    wifi_ids: IdList = Field(default_factory=list)
     # Before #576 a network had one Wi-Fi: still accepted, as a set of one.
     wifi_id: Optional[UUID] = None
 
@@ -1686,11 +1819,11 @@ class NetworkUpdate(RefusesNull, SQLModel):
     gateway: Optional[NetworkAddress] = Field(default=None, max_length=IP_MAX)
     dhcp_start: Optional[NetworkAddress] = Field(default=None, max_length=IP_MAX)
     dhcp_end: Optional[NetworkAddress] = Field(default=None, max_length=IP_MAX)
-    dhcp_dns: Optional[DhcpDns] = None
+    dhcp_dns: Optional[DhcpDnsIn] = None
     vlan: Optional[Vlan] = None
     site_id: Optional[UUID] = None
     # Replaces the set; omitted (or null) keeps it, [] empties it.
-    wifi_ids: Optional[List[UUID]] = None
+    wifi_ids: Optional[IdList] = None
     # The single Wi-Fi of before #576: a set of one, null = none.
     wifi_id: Optional[UUID] = None
     # External-ownership tag (see NetworkBase). exclude_unset semantics: omit
@@ -1727,6 +1860,11 @@ def _ipv4_or_blank(v):
         raise invalid("ipv4_invalid")
 
 
+PoeNeed = Annotated[
+    str, _one_of(ALLOWED_POE_NEEDS, "poe_needed_invalid"),
+    SchemaDoc(description="The PoE the device needs: a standard (see a port's `poe_standard`), or `unknown` = "
+              "it takes PoE, the standard is not recorded. Null = none."),
+]
 InterfaceAddressing = Annotated[str, _one_of(ALLOWED_INTERFACE_ADDRESSING, "interface_addressing_invalid")]
 Ipv4OrBlank = Annotated[Optional[str], AfterValidator(_ipv4_or_blank), schema_doc.IPV4.but(blank_ok=True)]
 Mac = Annotated[str, AfterValidator(_normalize_mac), schema_doc.MAC]
@@ -1748,6 +1886,10 @@ class InterfaceBase(SQLModel):
     addressing: InterfaceAddressing = Field(
         default=INTERFACE_ADDRESSING_DEFAULT, max_length=8
     )
+    # The PoE this network port takes (#583), on a physical host only
+    # (`assert_interface_poe` in routers/interfaces.py). Whether it is powered
+    # is derived from the port it is cabled to (`routers/_poe.py`).
+    poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
 
 
 class Interface(InterfaceBase, table=True):
@@ -1841,6 +1983,8 @@ class InterfaceCreate(InterfaceBase):
     wifi_ap_ids: List[UUID] = Field(default_factory=list, max_length=64)
     # Before #363: the one AP it was pinned to. Still accepted, as [id].
     wifi_ap_id: Optional[UUID] = None
+    # The public addresses this machine has (#610).
+    public_addresses: PublicAddressList = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _legacy_ap(self):
@@ -1882,6 +2026,7 @@ class InterfaceRead(InterfaceBase):
     wifi_id: Optional[UUID] = None
     # The APs it joins (#363); empty = any AP broadcasting it.
     wifi_ap_ids: List[UUID] = []
+    public_addresses: List[str] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 
@@ -1899,6 +2044,8 @@ class InterfaceUpdate(RefusesNull, SQLModel):
     name: OptionalName = Field(default=None, max_length=NAME_MAX)
     tagged: Optional[bool] = None
     addressing: Optional[InterfaceAddressing] = Field(default=None, max_length=8)
+    # Omit to leave as is, null = takes no PoE (#583).
+    poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
     network_id: Optional[UUID] = None
     host_id: Optional[UUID] = None
     # Intra-host bridge pointer. exclude_unset semantics: omit to leave
@@ -1911,6 +2058,9 @@ class InterfaceUpdate(RefusesNull, SQLModel):
     wifi_ap_ids: Optional[List[UUID]] = Field(default=None, max_length=64)
     # Before #363: one AP, or null for any. Still accepted, as [id] / [].
     wifi_ap_id: Optional[UUID] = None
+    # Replaces the set (#610); omitted (or null) keeps it. One taken off stays
+    # recorded at the site, on nobody.
+    public_addresses: Optional[PublicAddressList] = Field(default=None)
 
     @model_validator(mode="after")
     def _legacy_ap(self):
@@ -1942,6 +2092,12 @@ class VipBase(SQLModel):
         index=True,
         ondelete="SET NULL",
     )
+    # External-ownership tag (see HostBase): a script finds the VIPs it
+    # manages by it (#650).
+    external_source: Optional[str] = Field(
+        default=None, max_length=32, index=True
+    )
+    external_id: Optional[str] = Field(default=None, max_length=128)
 
 
 class Vip(VipBase, table=True):
@@ -1957,6 +2113,7 @@ class Vip(VipBase, table=True):
             postgresql_where=text("tenant_id IS NOT NULL"),
         ),
         UniqueConstraint("network_id", "ip", name="uq_vip_network_ip"),
+        Index("ix_vip_external", "external_source", "external_id"),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     network_id: UUID = Field(
@@ -1984,11 +2141,14 @@ class Vip(VipBase, table=True):
 
 class VipCreate(VipBase):
     network_id: UUID
+    # The public addresses this VIP has (#610).
+    public_addresses: PublicAddressList = Field(default_factory=list)
 
 
 class VipRead(VipBase):
     id: UUID
     network_id: UUID
+    public_addresses: List[str] = Field(default_factory=list)
     user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
     created_by_token_id: Optional[UUID] = None
@@ -2006,6 +2166,11 @@ class VipUpdate(RefusesNull, SQLModel):
     # Send `null` to detach from any cluster; omit the field to leave it
     # untouched (Pydantic exclude_unset distinguishes the two).
     cluster_id: Optional[UUID] = None
+    # Replaces the set (#610), like InterfaceUpdate's.
+    public_addresses: Optional[PublicAddressList] = Field(default=None)
+    # Omit to leave untouched, send null to clear, as on a host.
+    external_source: Optional[str] = Field(default=None, max_length=32)
+    external_id: Optional[str] = Field(default=None, max_length=128)
 
 
 # =====================================================================
@@ -2120,16 +2285,7 @@ class IpReservationUpdate(SQLModel):
 
 class Host(HostBase, table=True):
     __table_args__ = (
-        Index(
-            "uq_host_personal_hostname", "user_id", "hostname",
-            unique=True, sqlite_where=text("tenant_id IS NULL"),
-            postgresql_where=text("tenant_id IS NULL"),
-        ),
-        Index(
-            "uq_host_tenant_hostname", "tenant_id", "hostname",
-            unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
-            postgresql_where=text("tenant_id IS NOT NULL"),
-        ),
+        # No unique hostname (#656): two machines may well have the same one.
         Index("ix_host_external", "external_source", "external_id"),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -2180,10 +2336,10 @@ class HostParent(SQLModel, table=True):
 
 
 class HostCreate(HostBase):
-    label_ids: List[UUID] = []
+    label_ids: IdList = []
     # The full eligible HA placement set (including the primary). When omitted
     # but `parent_host_id` is set, the set defaults to [parent_host_id].
-    parent_host_ids: List[UUID] = []
+    parent_host_ids: IdList = []
 
 
 class HostRead(HostBase):
@@ -2204,14 +2360,14 @@ class HostUpdate(RefusesNull, SQLModel):
     kind: Optional[HostKind] = Field(default=None, max_length=10)
     # exclude_unset semantics: omit to leave untouched, send null to clear.
     role: Optional[HostRole] = Field(default=None, max_length=16)
-    label_ids: Optional[List[UUID]] = None
+    label_ids: Optional[IdList] = None
     # Send `null` to detach from any cluster; omit the field to leave it
     # untouched (Pydantic exclude_unset distinguishes the two).
     cluster_id: Optional[UUID] = None
     # Same exclude_unset semantics for the hypervisor pointer.
     parent_host_id: Optional[UUID] = None
     # The eligible HA placement set. None = leave untouched; [] = clear.
-    parent_host_ids: Optional[List[UUID]] = None
+    parent_host_ids: Optional[IdList] = None
     # External-ownership tag (see HostBase). exclude_unset semantics: omit to
     # leave untouched, send null to clear.
     external_source: Optional[str] = Field(default=None, max_length=32)
@@ -2332,8 +2488,8 @@ class Cluster(ClusterBase, table=True):
 class ClusterCreate(ClusterBase):
     # Optional initial membership — if provided, these hosts/vips have
     # their `cluster_id` set to the new cluster's id right after creation.
-    host_ids: Optional[List[UUID]] = None
-    vip_ids: Optional[List[UUID]] = None
+    host_ids: Optional[IdList] = None
+    vip_ids: Optional[IdList] = None
 
 
 class ClusterRead(ClusterBase):
@@ -2354,8 +2510,8 @@ class ClusterUpdate(RefusesNull, SQLModel):
     #   []    → clear all current members
     #   [...] → REPLACE membership (entities in list join, entities currently
     #           in the cluster but not in the list are detached)
-    host_ids: Optional[List[UUID]] = None
-    vip_ids: Optional[List[UUID]] = None
+    host_ids: Optional[IdList] = None
+    vip_ids: Optional[IdList] = None
 
 
 # =====================================================================
@@ -2806,7 +2962,8 @@ class PanelBlock(BaseModel):
     # on the panel, so the ports around it don't move. The panel save
     # deletes the port at a hole (never a connected one, 409) and never
     # creates one there. Stored sorted, each once.
-    holes: List[Int] = Field(default_factory=list, max_length=1024)
+    # First wrong one only: a layout has a list of these per block.
+    holes: Annotated[List[Int], FailFast()] = Field(default_factory=list, max_length=1024)
 
     @model_validator(mode="after")
     def _check(self):
@@ -2829,7 +2986,9 @@ class PanelBlock(BaseModel):
 
 
 class PanelLayout(BaseModel):
-    blocks: List[PanelBlock] = Field(min_length=1, max_length=PANEL_BLOCKS_MAX)
+    # Empty only on an access point, which has no port but its own uplink
+    # (#642): `refuse_empty_panel`.
+    blocks: List[PanelBlock] = Field(max_length=PANEL_BLOCKS_MAX)
 
     @model_validator(mode="after")
     def _no_overlap(self):
@@ -2838,6 +2997,14 @@ class PanelLayout(BaseModel):
             if first <= prev_last:
                 raise invalid("panel_blocks_overlap")
         return self
+
+
+def refuse_empty_panel(kind: str, layout: Optional["PanelLayout"]) -> None:
+    """A layout with no block says "no ports": true of an access point (its
+    intrinsic uplink is in none), never of a router or a switch. Raises
+    ValueError, like `validate_unmanaged`."""
+    if layout is not None and not layout.blocks and kind != "ap":
+        raise invalid("panel_layout_empty")
 
 
 # What a media runs at is a cross-field rule (`port_combination_invalid`, a
@@ -2854,6 +3021,12 @@ PortSpeed = Annotated[
     str, _one_of(ALLOWED_PORT_SPEEDS, "port_speed_invalid"),
     SchemaDoc(description="The port's speed; with a `media`, one that media runs at (see `media`)."),
 ]
+PoeStandard = Annotated[
+    str, _one_of(ALLOWED_POE_STANDARDS, "port_poe_standard_invalid"),
+    SchemaDoc(description="The PoE a port supplies: `af` (802.3af, PoE, 15.4 W), `at` (802.3at, PoE+, 30 W), "
+              "`bt3` / `bt4` (802.3bt type 3 / 4, PoE++, 60 / 90 W) or `passive`. Null with `poe: true` = not "
+              "recorded. Setting one means `poe: true`; `poe: false` clears it."),
+]
 
 
 class AppliancePortDefaults(BaseModel):
@@ -2863,9 +3036,11 @@ class AppliancePortDefaults(BaseModel):
     speed: Optional[PortSpeed] = None
     media: Optional[PortMedia] = None
     poe: Optional[bool] = None
+    poe_standard: Optional[PoeStandard] = None
 
     @model_validator(mode="after")
     def _check_combination(self):
+        self.poe = poe_with_standard(self.poe, self.poe_standard)
         # the ports a panel save creates are access ports
         error = port_combination_invalid(self.speed, self.media, self.poe, PORT_ROLE_DEFAULT)
         if error:
@@ -2907,6 +3082,27 @@ class NetworkApplianceBase(SQLModel):
     # no management IP, MAC or network — `validate_unmanaged`, also checked
     # on the merged row on update and on import.
     managed: bool = Field(default=True, nullable=False, sa_column_kwargs={"server_default": "1"})
+    # The PoE an access point takes over its uplink (#583). A switch or a
+    # router records it on the port that takes it (`AppliancePort.poe_needed`,
+    # #634). Whether it is powered is derived (`routers/_poe.py`).
+    poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
+    # The access point this one is uplinked to over the air (#580), instead of
+    # a cable in its port 0: never both, never a loop
+    # (`routers/_wireless_uplink.py`). NULL = none recorded.
+    wireless_uplink_id: Optional[UUID] = Field(
+        default=None, foreign_key="network_appliance.id", index=True, ondelete="SET NULL"
+    )
+    # A router or a switch that runs as a VM (#584): no front panel, cable,
+    # bond or PoE. The nodes it may run on are `ApplianceParent` rows, with
+    # the rules of a VM's placement (`routers/_appliance_placement.py`).
+    virtual: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+    # The node it runs on now; NULL with a non-empty set = not known.
+    parent_host_id: Optional[UUID] = Field(
+        default=None, foreign_key="host.id", index=True, ondelete="SET NULL"
+    )
+    # A router that is an access point too (#630): it broadcasts Wi-Fis and
+    # takes clients (`broadcasts`), and stays a router in everything else.
+    integrated_ap: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
     # Generic external-ownership tag. Lets an external integration (e.g.
     # "omada") mirror this resource idempotently: it claims the rows it
     # created via (external_source, external_id) and never touches
@@ -2929,13 +3125,58 @@ class NetworkApplianceBase(SQLModel):
         validate_unmanaged(self.managed, self.management_ip, self.management_mac, self.management_network_id)
         return self
 
+    @model_validator(mode="after")
+    def _validate_poe_needed(self):
+        if self.poe_needed is not None and self.kind != "ap":
+            raise invalid("poe_needed_ap_only")
+        return self
 
-def validate_unmanaged(managed: bool, ip: Optional[str], mac: Optional[str], network_id: Optional[UUID]) -> None:
+    @model_validator(mode="after")
+    def _validate_wireless_uplink(self):
+        if self.wireless_uplink_id is not None and self.kind != "ap":
+            raise invalid("wireless_uplink_ap_only")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_virtual(self):
+        validate_virtual(self.kind, self.virtual, self.parent_host_id is not None)
+        return self
+
+    @model_validator(mode="after")
+    def _validate_integrated_ap(self):
+        validate_integrated_ap(self.kind, self.integrated_ap, self.virtual)
+        return self
+
+
+def validate_integrated_ap(kind: str, integrated_ap: bool, virtual: bool) -> None:
+    """Only a router has an integrated access point (#630), and never one
+    that runs as a VM. Raises ValueError, like `validate_unmanaged`."""
+    if integrated_ap and kind != "router":
+        raise invalid("integrated_ap_router_only")
+    if integrated_ap and virtual:
+        raise invalid("integrated_ap_virtual")
+
+
+def validate_virtual(kind: str, virtual: bool, placed: bool) -> None:
+    """An access point is a radio, never a VM; and only a virtual appliance
+    runs on nodes (#584). Raises ValueError, like `validate_unmanaged`."""
+    if virtual and kind == "ap":
+        raise invalid("appliance_virtual_ap")
+    if placed and not virtual:
+        raise invalid("appliance_not_virtual")
+
+
+def validate_unmanaged(
+    managed: bool, ip: Optional[str], mac: Optional[str], network_id: Optional[UUID], further: bool = False
+) -> None:
     """An unmanaged appliance (#529) has no management interface: nothing to
-    address it by. Raises ValueError (a 422 in a validator, `from_value_error`
-    in the update route, which checks the MERGED row)."""
+    address it by, and no `further` address either (#624). Raises ValueError
+    (a 422 in a validator, `from_value_error` in the update route, which
+    checks the MERGED row)."""
     if not managed and (ip or mac or network_id):
         raise invalid("appliance_unmanaged_mgmt")
+    if not managed and further:
+        raise invalid("appliance_unmanaged_addresses")
 
 
 class NetworkAppliance(NetworkApplianceBase, table=True):
@@ -2980,6 +3221,18 @@ class NetworkAppliance(NetworkApplianceBase, table=True):
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
+def broadcasts(appliance: NetworkApplianceBase) -> bool:
+    """It has a radio (#630): an access point, or a router with an integrated
+    one. For what is about the BOX (port 0, its own PoE, the empty panel,
+    having a wireless uplink) the question stays `kind == "ap"`."""
+    return appliance.kind == "ap" or appliance.integrated_ap
+
+
+def broadcasting() -> ColumnElement[bool]:
+    """`broadcasts`, as a condition on `NetworkAppliance`."""
+    return or_(NetworkAppliance.kind == "ap", NetworkAppliance.integrated_ap)
+
+
 # ---- Appliance ports -------------------------------------------------
 
 PortRole = Annotated[str, _one_of(ALLOWED_PORT_ROLES, "port_role_invalid")]
@@ -3009,7 +3262,16 @@ class AppliancePortBase(SQLModel):
     speed: Optional[PortSpeed] = Field(default=None, max_length=10)
     media: Optional[PortMedia] = Field(default=None, max_length=10)
     poe: bool = False
+    # NULL with `poe` = the standard is not recorded (#583); always NULL
+    # without it.
+    poe_standard: Optional[PoeStandard] = Field(default=None, max_length=8)
+    # The PoE a switch or a router takes through this port (#634). A port
+    # supplies or takes, never both; an access point's is on the appliance.
+    poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
     role: PortRole = Field(default=PORT_ROLE_DEFAULT, max_length=10)
+    # A virtual appliance's port is one of its virtual NICs (#584); a front
+    # panel's port has none here.
+    mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
 
 
 class AppliancePort(AppliancePortBase, table=True):
@@ -3052,14 +3314,32 @@ class AppliancePort(AppliancePortBase, table=True):
 
 
 class AppliancePortCreate(AppliancePortBase):
+    number: Optional[PortNumber] = Field(
+        default=None,
+        description="The port's place (see the read model). Required, except on a virtual appliance: there it "
+        "defaults to the next free one.",
+    )
+    # A virtual appliance's: interfaces of its nodes, as for a VM's interface.
+    bridge_interface_ids: IdList = []
+
     # Here and not on the base: AppliancePortRead shares it, and a row stored
     # before #295 (or imported) with an impossible combination must still read.
     @model_validator(mode="after")
     def _check_combination(self):
-        error = port_combination_invalid(self.speed, self.media, self.poe, self.role)
+        said = self.poe if "poe" in self.model_fields_set else None
+        self.poe = bool(poe_with_standard(said, self.poe_standard))
+        error = port_combination_invalid(self.speed, self.media, self.poe, self.role, self.poe_needed)
         if error:
             raise error
         return self
+
+
+class PortBridge(BaseModel):
+    """A bridge of a node a virtual appliance's port is attached to."""
+    interface_id: UUID
+    label: str
+    host_id: UUID
+    hostname: str
 
 
 class AppliancePortRead(AppliancePortBase):
@@ -3069,6 +3349,7 @@ class AppliancePortRead(AppliancePortBase):
     tenant_id: Optional[UUID] = None
     created_by_token_id: Optional[UUID] = None
     bond_id: Optional[UUID] = None
+    bridges: List[PortBridge] = []
     created_at: datetime
     updated_at: datetime
 
@@ -3085,7 +3366,14 @@ class AppliancePortUpdate(RefusesNull, SQLModel):
     speed: Optional[PortSpeed] = Field(default=None, max_length=10)
     media: Optional[PortMedia] = Field(default=None, max_length=10)
     poe: Optional[bool] = None
+    poe_standard: Optional[PoeStandard] = Field(default=None, max_length=8)
+    # Omit to leave as is, null = the port takes no PoE (#634).
+    poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
     role: Optional[PortRole] = Field(default=None, max_length=10)
+    # A virtual appliance's port only.
+    mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
+    # Replaces the set; omitted or null keeps it.
+    bridge_interface_ids: Optional[IdList] = None
     remove_uplink: Optional[bool] = Field(
         default=None,
         description="`true` removes the port's Internet line in the same save, so a port that has one can stop "
@@ -3152,7 +3440,7 @@ class BondCreate(BaseModel):
     host_id: Optional[UUID] = None
     # Initial members — appliance ports OR host interfaces, matching the
     # bond's parent. Validated/applied by the router.
-    member_ids: List[UUID] = []
+    member_ids: IdList = []
     # Host bonds only: network + IP of the bond's own device interface
     # (`Interface.represents_bond_id`). 422 on an appliance bond. Same
     # rules as an interface: an IP needs a network, must fall inside it
@@ -3195,7 +3483,7 @@ class BondUpdate(RefusesNull, BaseModel):
     mode: Optional[BondMode] = None
     # Replace semantics (like HostUpdate.label_ids): None = leave untouched,
     # [] = clear all members, [...] = set exactly these.
-    member_ids: Optional[List[UUID]] = None
+    member_ids: Optional[IdList] = None
     # Host bonds only — see BondCreate. exclude_unset semantics: omit to
     # leave the device's network/IP untouched, send null to clear.
     network_id: Optional[UUID] = None
@@ -3215,6 +3503,40 @@ class InterfaceWifiAp(SQLModel, table=True):
     )
     appliance_id: UUID = Field(
         foreign_key="network_appliance.id", primary_key=True, index=True, ondelete="CASCADE"
+    )
+
+
+class ApplianceAddress(SQLModel, table=True):
+    """An address an appliance has besides its management one (#624): a router
+    is `.1` in each network it routes. No owner columns: it is its
+    appliance's, scope included. Whether it is the network's gateway is
+    derived. The rules: `routers/_appliance_addresses.py`."""
+    __tablename__ = "appliance_address"
+    network_id: UUID = Field(foreign_key="network.id", primary_key=True, ondelete="CASCADE")
+    ip: str = Field(max_length=IP_MAX, primary_key=True)
+    appliance_id: UUID = Field(foreign_key="network_appliance.id", index=True, ondelete="CASCADE")
+    # The port it is on, when recorded; a port removed leaves the address.
+    port_id: Optional[UUID] = Field(
+        default=None, foreign_key="appliance_port.id", index=True, ondelete="SET NULL"
+    )
+
+
+class ApplianceParent(SQLModel, table=True):
+    """A node a virtual appliance may run on (#584): what `HostParent` is for
+    a VM, the current node (`parent_host_id`) included. No owner columns: it
+    is its appliance's, scope included."""
+    __tablename__ = "appliance_parent"
+    appliance_id: UUID = Field(foreign_key="network_appliance.id", primary_key=True, ondelete="CASCADE")
+    host_id: UUID = Field(foreign_key="host.id", primary_key=True, index=True, ondelete="CASCADE")
+
+
+class AppliancePortBridge(SQLModel, table=True):
+    """A virtual appliance's port on a bridge of one of its nodes (#584): what
+    `InterfaceBridge` is for a VM's interface. It is its port's."""
+    __tablename__ = "appliance_port_bridge"
+    port_id: UUID = Field(foreign_key="appliance_port.id", primary_key=True, ondelete="CASCADE")
+    bridge_interface_id: UUID = Field(
+        foreign_key="interface.id", primary_key=True, index=True, ondelete="CASCADE"
     )
 
 
@@ -3432,16 +3754,55 @@ class InterfaceBridgeRead(BaseModel):
 
 # ---- Appliance create / read / update -------------------------------
 
+class ApplianceAddressRead(BaseModel):
+    """An address besides the management one, always on a network."""
+    network_id: UUID
+    ip: str
+    port_id: Optional[UUID] = None
+
+
+class ApplianceAddressBase(BaseModel):
+    ip: ManagementIp = PydanticField(max_length=IP_MAX)
+
+
+class ApplianceAddressWrite(ApplianceAddressBase):
+    network_id: UUID
+    # One of the appliance's own ports.
+    port_id: Optional[UUID] = None
+    # Records this address as the network's gateway in the same save. Only on
+    # a network that has none: one already recorded is never rewritten (409).
+    record_as_gateway: bool = False
+
+
+# Each new one is checked against every kind of owner: fewer than LIST_MAX.
+APPLIANCE_ADDRESS_LIST_MAX = 1000
+ApplianceAddressList = Annotated[List[ApplianceAddressWrite], MaxLen(APPLIANCE_ADDRESS_LIST_MAX), FailFast()]
+
+
 class NetworkApplianceCreate(NetworkApplianceBase):
     site_id: UUID
-    # AP only — Wifis the appliance broadcasts. Ignored for router/switch.
-    wifi_ids: List[UUID] = []
+    # The Wi-Fis it broadcasts: an access point, or a router with
+    # `integrated_ap`.
+    wifi_ids: IdList = []
+    # Its addresses besides the management one (#624), one row per network
+    # and IP. Whether one is the network's gateway is derived.
+    addresses: ApplianceAddressList = []
+    # Like `addresses[].record_as_gateway`, for the management address.
+    management_record_as_gateway: bool = False
     # Optional bulk port generation: create ports numbered 1..port_count with
     # `port_defaults` applied to each. Omit to create an appliance with no
     # ports (add them individually later).
     port_count: Optional[Annotated[int, PydanticField(ge=1, le=1024), NOT_BOOL]] = None
     port_defaults: Optional[AppliancePortDefaults] = None
     panel_layout: Optional[PanelLayout] = None
+    # The nodes a virtual one may run on; `parent_host_id` is one of them.
+    parent_host_ids: IdList = []
+
+    @model_validator(mode="after")
+    def _validate_placement(self):
+        validate_virtual(self.kind, self.virtual, bool(self.parent_host_ids))
+        refuse_empty_panel(self.kind, self.panel_layout)
+        return self
 
 
 class ApplianceRead(NetworkApplianceBase):
@@ -3455,12 +3816,15 @@ class ApplianceRead(NetworkApplianceBase):
     panel_layout: Optional[PanelLayout] = None
     # Populated by the router (not ORM relationships).
     wifi_ids: List[UUID] = []
+    parent_host_ids: List[UUID] = []
+    # Besides the management one, by address.
+    addresses: List[ApplianceAddressRead] = []
     ports: List[AppliancePortRead] = []
     links: List[ApplianceLinkRead] = []
 
 
 class ApplianceUpdate(RefusesNull, SQLModel):
-    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "site_id", "managed"})
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "site_id", "managed", "virtual", "integrated_ap"})
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     model: Optional[str] = Field(default=None, max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
@@ -3472,9 +3836,28 @@ class ApplianceUpdate(RefusesNull, SQLModel):
     # Omitted = unchanged; null is refused (NOT NULL). False needs no
     # management IP / MAC / network on the merged row (#529).
     managed: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
+    # Access points only (#583): omit to leave as is, null = takes no PoE.
+    poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
+    # Access points only (#580): omit to leave as is, null = no wireless uplink.
+    wireless_uplink_id: Optional[UUID] = None
+    # A switch to virtual needs no cable and no bond on its ports (409), and
+    # clears what only a front panel has; back to physical, the placement and
+    # the bridges go (#584).
+    virtual: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
+    # Omit to leave as is, null = the current node is not known.
+    parent_host_id: Optional[UUID] = None
+    # None = leave untouched, [] = clear.
+    parent_host_ids: Optional[IdList] = None
+    # Routers only, never a virtual one (#630). Turning it off removes the
+    # Wi-Fis it broadcasts: a 409 while a client joins it by name.
+    integrated_ap: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
     # Replace semantics (like HostUpdate.label_ids): None = leave untouched,
     # [] = clear all, [...] = set exactly these.
-    wifi_ids: Optional[List[UUID]] = None
+    wifi_ids: Optional[IdList] = None
+    # The same for its addresses besides the management one (#624).
+    addresses: Optional[ApplianceAddressList] = None
+    # Like `addresses[].record_as_gateway`, for the management address.
+    management_record_as_gateway: bool = False
     # External-ownership tag (see NetworkApplianceBase). exclude_unset
     # semantics: omit to leave untouched, send null to clear.
     external_source: Optional[str] = Field(default=None, max_length=32)
@@ -3487,6 +3870,19 @@ class ApplianceUpdate(RefusesNull, SQLModel):
 # (same ceiling as `port_count` on create): a range is two numbers, and
 # 1..65535 would otherwise be a click away.
 PANEL_PORTS_MAX = 1024
+
+
+class AppliancePortsPoe(BaseModel):
+    """PUT /api/appliances/{id}/ports-poe (#583): the same PoE for a group of
+    ports, all or none."""
+    port_ids: List[UUID] = Field(min_length=1, max_length=PANEL_PORTS_MAX)
+    poe: bool
+    poe_standard: Optional[PoeStandard] = None
+
+    @model_validator(mode="after")
+    def _check_standard(self):
+        poe_with_standard(self.poe, self.poe_standard)
+        return self
 
 
 class PanelPortNumber(BaseModel):
@@ -3572,11 +3968,19 @@ def find_ip_collision_in_network(
     exclude_vip_id=None,
     exclude_appliance_id=None,
     exclude_member_id=None,
+    taker=None,
+    public_addresses=(),
 ) -> "Optional[ApiError]":
-    """Check the (network_id, ip) pair across the `interface`, `vip` and
-    `network_appliance` (management IP) tables, and the `overlay_ip` of a
-    hostless member of the overlay that owns the network (#401). Returns the
+    """Check the (network_id, ip) pair across the `interface`, `vip`,
+    `network_appliance` (management IP) and `appliance_address` (its further
+    ones, #624) tables, and the `overlay_ip` of a
+    hostless member of the overlay that owns the network (#401), and the
+    public addresses recorded at the network's site (#610). Returns the
     409 to raise (`ip_used_by_*`, #332), or None if the IP is free.
+
+    `taker` (`routers/_public_addresses.py`) says who takes the IP: a public
+    address is free to whoever has it. `public_addresses` are the ones the
+    same request gives it.
 
     `interface` and `vip` each have a DB-level UniqueConstraint("network_id",
     "ip"), so collisions WITHIN those tables are caught for free; this helper
@@ -3611,10 +4015,11 @@ def find_ip_collision_in_network(
         NetworkAppliance.management_network_id == network_id,
         NetworkAppliance.management_ip == ip,
     )
+    further = select(ApplianceAddress).where(ApplianceAddress.network_id == network_id, ApplianceAddress.ip == ip)
     if exclude_appliance_id is not None:
         stmt = stmt.where(NetworkAppliance.id != exclude_appliance_id)
-    appliance = session.exec(stmt).first()
-    if appliance:
+        further = further.where(ApplianceAddress.appliance_id != exclude_appliance_id)
+    if session.exec(stmt).first() or session.exec(further).first():
         return api_error("ip_used_by_appliance", ip=ip)
 
     stmt = (
@@ -3631,7 +4036,9 @@ def find_ip_collision_in_network(
     if session.exec(stmt).first() is not None:
         return api_error("ip_used_by_overlay_member", ip=ip)
 
-    return None
+    from routers._public_addresses import Taker, public_address_conflict  # it imports this module
+
+    return public_address_conflict(session, network_id, ip, taker or Taker(), public_addresses)
 
 
 def assert_network_coherent(
@@ -3705,21 +4112,84 @@ class PasswordChangeRequest(BaseModel):
     new_password: str = Field(min_length=1, max_length=PASSWORD_MAX)
 
 
-class MfaSetupRequest(BaseModel):
-    # Password re-auth: a hijacked session must not be able to enrol its
-    # own authenticator.
-    password: str = Field(min_length=1, max_length=PASSWORD_MAX)
-
-
 class MfaCodeRequest(BaseModel):
-    # A 6-digit TOTP or a recovery code (xxxxx-xxxxx); the router tells
+    # A 6-digit TOTP or a recovery code (xxxxx-xxxxx-xxxxx); the router tells
     # them apart by shape.
     code: str = Field(min_length=1, max_length=32)
 
 
-class MfaDisableRequest(BaseModel):
-    password: str = Field(min_length=1, max_length=PASSWORD_MAX)
-    code: str = Field(min_length=1, max_length=32)
+class PasskeyCredential(BaseModel):
+    """What `PublicKeyCredential.toJSON()` gives. No fields here: `passkeys.py`
+    reads the ones it needs, bounds them, and refuses the rest as a wrong
+    passkey. Only a body of the wrong shape gets FastAPI's 422, which repeats
+    it to its own sender."""
+    model_config = ConfigDict(extra="allow")
+
+
+class PasskeyLoginRequest(BaseModel):
+    credential: PasskeyCredential
+
+
+def _check_passkey_name(name: str) -> str:
+    """It ends up in an email and in the audit log: one line of text."""
+    if any(unicodedata.category(ch) in {"Cc", "Zl", "Zp"} for ch in name):
+        raise invalid("passkey_name_invalid")
+    return name
+
+
+# Trimmed first: the bounds measure the name that is stored.
+PasskeyName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX),
+    AfterValidator(_check_passkey_name),
+    SchemaDoc(description="Surrounding spaces are trimmed; no control characters."),
+]
+
+
+class PasskeyCreate(BaseModel):
+    name: PasskeyName
+    credential: PasskeyCredential
+
+
+class PasskeyUpdate(BaseModel):
+    name: PasskeyName
+
+
+PasskeyUnusableReason = Literal["address", "algorithm"]
+
+
+class PasskeyRead(BaseModel):
+    """Never the credential id or the key: `id` is the row's."""
+    id: UUID
+    name: str
+    # COSE number: -49, -50 and -48 are ML-DSA-65, -87 and -44, -35 ES384,
+    # -257 RS256, -7 ES256.
+    algorithm: int
+    created_at: datetime
+    last_used_at: Optional[datetime] = None
+    # Synced by a password manager, so not lost with one device.
+    backed_up: bool
+    # False when it was made for another address of this installation, or with
+    # an algorithm that has been turned off: `unusable_reason` says which, the
+    # address when it is both.
+    usable: bool
+    unusable_reason: Optional[PasskeyUnusableReason] = None
+
+
+class PasskeyAdded(BaseModel):
+    passkey: PasskeyRead
+    # In this response only, and only for the account's first strong factor.
+    recovery_codes: List[str]
+
+
+class IdentityProof(BaseModel):
+    """Who is asking, before a way to sign in changes (#663): a hijacked
+    session must not be enough. The password, with a code when the account has
+    a second factor, or a passkey's answer to
+    `POST /api/users/me/passkeys/proof-options`. Checked in identity_proof.py."""
+    password: Optional[str] = Field(default=None, min_length=1, max_length=PASSWORD_MAX)
+    # A 6-digit TOTP or a recovery code, as in `MfaCodeRequest`.
+    code: Optional[str] = Field(default=None, min_length=1, max_length=32)
+    passkey: Optional[PasskeyCredential] = None
 
 
 # =====================================================================
@@ -3748,12 +4218,49 @@ ApiTokenScope = Annotated[str, _one_of(API_TOKEN_SCOPES, "api_token_scope_invali
 
 
 class RevokedSession(SQLModel, table=True):
-    """A browser session ended by `POST /api/logout` before its `exp` (#463).
+    """A browser session ended before its `exp` (#463): by `POST /api/logout`,
+    or by adding a passkey, which opens another in its place.
     Each session JWT carries its own id (`jti`); `verify_jwt` refuses one
     listed here. Only that session ends — "Sign out everywhere" and a
     password change still go through `User.session_version`. A row is
-    useless once the JWT would have expired anyway: logout prunes those."""
+    useless once the JWT would have expired anyway: `revoke_session` prunes
+    those."""
     __tablename__ = "revoked_session"
+    jti: str = Field(primary_key=True, max_length=64)
+    expires_at: datetime = Field(index=True, nullable=False, sa_type=UtcDateTime)
+
+
+class UserPasskey(SQLModel, table=True):
+    """A passkey of a local account (#663): the public half only, the private
+    one never leaves the person's device or password manager. It belongs to
+    the account, so it is in no export."""
+    __tablename__ = "user_passkey"
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID = Field(foreign_key="user.id", index=True, ondelete="CASCADE")
+    name: str = Field(max_length=NAME_MAX)
+    # The lookup key: a passkey sign-in names no account.
+    credential_id: bytes = Field(index=True, unique=True, sa_type=LargeBinary)
+    # COSE key. No length: an ML-DSA-87 one is over 2592 bytes.
+    public_key: bytes = Field(sa_type=LargeBinary)
+    # COSE number, so that one algorithm can be refused later.
+    algorithm: int
+    # 32 bits without a sign: more than an INTEGER holds on PostgreSQL.
+    sign_count: int = Field(default=0, sa_type=BigInteger)
+    # JSON list, as the browser said it: where to look for the passkey.
+    transports: Optional[str] = Field(default=None)
+    # The address it was made for: it opens no other one.
+    rp_id: str = Field(max_length=253)
+    backup_eligible: bool
+    backed_up: bool
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    last_used_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+
+
+class UsedChallenge(SQLModel, table=True):
+    """A passkey challenge already answered, right or wrong (#663): it works
+    once. The challenge itself is in a signed cookie, only its id is here, and
+    a row is useless once that cookie has expired."""
+    __tablename__ = "used_challenge"
     jti: str = Field(primary_key=True, max_length=64)
     expires_at: datetime = Field(index=True, nullable=False, sa_type=UtcDateTime)
 
@@ -3877,13 +4384,15 @@ SiteRead.model_rebuild()
 # tenant_id of the tenant being dissolved). Update this tuple whenever a
 # new owned table is added.
 # =====================================================================
-# UPLINK (#361) — the Internet line a router's WAN port is on. A site with a
+# UPLINK (#361) — the Internet line a router's WAN port is on, or an
+# interface of a host whose role is `router` (#597: a firewall that runs as a
+# VM has no port of its own) — exactly one of the two. A site with a
 # fibre line and an LTE backup has two WAN ports, each with its own uplink:
 # what kind of line, whose, the public address, the subscription and its
-# part (primary / failover / balanced). One per WAN port at most; it dies
-# with the port. The site's own `public_subnet` and subscription stay the
-# site's main line; the agent's reported address is matched against the
-# uplinks at read time, never stored on one.
+# part (primary / failover / balanced). One per WAN port or interface at
+# most; it dies with it, and its public addresses (PublicAddress, #610) with it.
+# The site's own subscription stays the site's main line; the agent's reported
+# address is matched against the recorded ones at read time, never stored.
 # =====================================================================
 
 # CLOSED sets: the drawings tell a cellular line and a failover apart.
@@ -3893,16 +4402,14 @@ UPLINK_ROLE_DEFAULT = "primary"
 
 
 def _validate_public_address(v: Optional[str]) -> Optional[str]:
-    """An IP or a CIDR, normalised (`203.0.113.8`, `198.51.100.0/29`)."""
+    """The old single field (#610): checked here, split into the records it
+    stands for by `split_public_address`."""
     if v is None or not v.strip():
         return None
     v = v.strip()
-    try:
-        if "/" in v:
-            return str(ip_network(v, strict=False))
-        return str(ip_address(v))
-    except ValueError:
+    if split_public_address(v) is None:
         raise invalid("uplink_address_invalid")
+    return v
 
 
 class UplinkBase(SQLModel):
@@ -3910,8 +4417,6 @@ class UplinkBase(SQLModel):
     role: Annotated[str, enum_of(ALLOWED_UPLINK_ROLES)] = Field(default=UPLINK_ROLE_DEFAULT, max_length=16)
     # The ISP or mobile carrier, as the user calls it.
     carrier: Optional[str] = Field(default=None, max_length=NAME_MAX)
-    # The line's public IP or subnet, when it has a fixed one.
-    public_address: Annotated[Optional[str], schema_doc.PUBLIC_ADDRESS] = Field(default=None, max_length=SUBNET_MAX)
     # The subscription, in Mbit/s.
     download_mbps: Optional[Rate] = None
     upload_mbps: Optional[Rate] = None
@@ -3935,16 +4440,19 @@ class UplinkBase(SQLModel):
     def _carrier(cls, v):
         return v.strip() or None if isinstance(v, str) else v
 
-    @field_validator("public_address")
-    @classmethod
-    def _address(cls, v):
-        return _validate_public_address(v)
-
 
 class Uplink(UplinkBase, table=True):
     __tablename__ = "uplink"
+    __table_args__ = (
+        CheckConstraint("(port_id IS NULL) <> (interface_id IS NULL)", name="ck_uplink_port_or_interface"),
+    )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
-    port_id: UUID = Field(foreign_key="appliance_port.id", unique=True, index=True, ondelete="CASCADE")
+    port_id: Optional[UUID] = Field(
+        default=None, foreign_key="appliance_port.id", unique=True, index=True, ondelete="CASCADE"
+    )
+    interface_id: Optional[UUID] = Field(
+        default=None, foreign_key="interface.id", unique=True, index=True, ondelete="CASCADE"
+    )
     user_id: Optional[UUID] = Field(default=None, foreign_key="user.id", index=True, ondelete="CASCADE")
     tenant_id: Optional[UUID] = Field(default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE")
     created_by_token_id: Optional[UUID] = Field(
@@ -3955,14 +4463,231 @@ class Uplink(UplinkBase, table=True):
 
 
 class UplinkWrite(UplinkBase):
-    """PUT …/ports/{port_id}/uplink: the whole uplink, replacing any."""
+    """PUT …/ports/{port_id}/uplink or /interfaces/{interface_id}/uplink: the
+    whole uplink, replacing any."""
+
+    # Replaces the line's set (#610), the machines' addresses included: one
+    # taken off is deleted. Omitted (or null) keeps it.
+    public_addresses: Optional[PublicAddressList] = Field(default=None)
+    # Before #610: the line's one address. Ignored next to the list; blank or
+    # null changes nothing.
+    public_address: Annotated[Optional[str], schema_doc.PUBLIC_ADDRESS] = Field(default=None, max_length=SUBNET_MAX)
+
+    @field_validator("public_address")
+    @classmethod
+    def _address(cls, v):
+        return _validate_public_address(v)
+
+
+class PortUplinkWrite(UplinkWrite):
+    """The same on an appliance's port."""
+    make_wan: bool = PydanticField(
+        default=False,
+        description="`true` makes the port WAN in the same save, with the rules of a port update; without it a port "
+        "that isn't is a 422 `uplink_needs_wan`.",
+    )
 
 
 class UplinkRead(UplinkBase):
+    """Exactly one of `port_id` and `interface_id` is set."""
+
+    public_addresses: List[str] = Field(default_factory=list)
+    # Deprecated (#610): the first of `public_addresses`.
+    public_address: Optional[str] = None
+
     id: UUID
-    port_id: UUID
+    port_id: Optional[UUID]
+    interface_id: Optional[UUID]
     created_at: datetime
     updated_at: datetime
+
+
+# =====================================================================
+# PUBLIC ADDRESSES (#610) — an IP or a subnet a provider gives a site: it
+# comes in on one of the site's lines, or just at the site, and one interface,
+# VIP or appliance port may have it. Written once per site: nothing here is unique in the
+# database, because a line's site is derived (`routers/_public_addresses.py`
+# checks it under the site's lock).
+# =====================================================================
+
+class PublicAddressBase(SQLModel):
+    address: PublicAddressValue = Field(max_length=SUBNET_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+
+
+class PublicAddress(SQLModel, table=True):
+    __tablename__ = "public_address"
+    __table_args__ = (
+        CheckConstraint("(site_id IS NULL) <> (uplink_id IS NULL)", name="ck_public_address_site_or_uplink"),
+        CheckConstraint(
+            "(interface_id IS NULL AND vip_id IS NULL) OR (interface_id IS NULL AND port_id IS NULL) "
+            "OR (vip_id IS NULL AND port_id IS NULL)",
+            name="ck_public_address_one_holder",
+        ),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    address: str = Field(max_length=SUBNET_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    # Where it comes in: exactly one of the two.
+    site_id: Optional[UUID] = Field(default=None, foreign_key="site.id", index=True, ondelete="CASCADE")
+    uplink_id: Optional[UUID] = Field(default=None, foreign_key="uplink.id", index=True, ondelete="CASCADE")
+    # Who has it: at most one, none = the line's router, or nobody.
+    interface_id: Optional[UUID] = Field(
+        default=None, foreign_key="interface.id", index=True, ondelete="SET NULL"
+    )
+    vip_id: Optional[UUID] = Field(default=None, foreign_key="vip.id", index=True, ondelete="SET NULL")
+    port_id: Optional[UUID] = Field(
+        default=None, foreign_key="appliance_port.id", index=True, ondelete="SET NULL"
+    )
+    user_id: Optional[UUID] = Field(default=None, foreign_key="user.id", index=True, ondelete="CASCADE")
+    tenant_id: Optional[UUID] = Field(default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE")
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+def validate_public_address_links(site_id, uplink_id, interface_id, vip_id, port_id) -> None:
+    """A record comes in at one place and is on one machine at most, ONE
+    copy: the create model, the update route on the row it would store, and
+    the importer's references."""
+    if (site_id is None) == (uplink_id is None):
+        raise invalid("public_address_place_required")
+    if sum(holder is not None for holder in (interface_id, vip_id, port_id)) > 1:
+        raise invalid("public_address_one_holder")
+
+
+class PublicAddressCreate(PublicAddressBase):
+    site_id: Optional[UUID] = None
+    uplink_id: Optional[UUID] = None
+    interface_id: Optional[UUID] = None
+    vip_id: Optional[UUID] = None
+    port_id: Optional[UUID] = None
+
+    @model_validator(mode="after")
+    def _links(self):
+        validate_public_address_links(self.site_id, self.uplink_id, self.interface_id, self.vip_id, self.port_id)
+        return self
+
+
+class PublicAddressUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"address"})
+    address: Optional[PublicAddressValue] = Field(default=None, max_length=SUBNET_MAX)
+    description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
+    # One replaces the other: a site takes the address off its line.
+    site_id: Optional[UUID] = None
+    uplink_id: Optional[UUID] = None
+    # Null = nobody; a holder set here is a move.
+    interface_id: Optional[UUID] = None
+    vip_id: Optional[UUID] = None
+    port_id: Optional[UUID] = None
+
+
+class PublicAddressRead(SQLModel):
+    id: UUID
+    address: str
+    description: Optional[str] = None
+    site_id: Optional[UUID] = None
+    uplink_id: Optional[UUID] = None
+    interface_id: Optional[UUID] = None
+    vip_id: Optional[UUID] = None
+    port_id: Optional[UUID] = None
+    # The site it comes in at: `site_id`, or its line's.
+    derived_site_id: Optional[UUID] = None
+    user_id: Optional[UUID] = None
+    tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
+    created_at: datetime
+    updated_at: datetime
+
+
+# =====================================================================
+# PAGE — the workspace's documentation (#639)
+# =====================================================================
+
+def _check_page_title(v):
+    v = v.strip()
+    if not v:
+        raise invalid("page_title_required")
+    return v
+
+
+def _check_page_body(v):
+    # SQLite would keep it, and count the text only up to there.
+    if "\0" in v:
+        raise invalid("value_not_storable")
+    v = v.replace("\r\n", "\n")
+    link = bad_link(v)
+    if link is not None:
+        raise invalid("page_link_invalid", link=cut(link, NAME_MAX))
+    return v
+
+
+PageTitle = Annotated[str, AfterValidator(_check_page_title)]
+PageBody = Annotated[
+    str, AfterValidator(_check_page_body),
+    SchemaDoc(description=(
+        "Markdown (GitHub's: tables, task lists). HTML is shown as text. A link to a record is "
+        "`[name](ipmaze:<kind>/<id>)`, `kind` one of " + ", ".join(f"`{k}`" for k in PAGE_LINK_KINDS)
+        + ": the web app shows the record's current name, and `name` only once it is deleted."
+    )),
+]
+
+
+class PageBase(SQLModel):
+    # Not unique: a link names a page by its id.
+    title: PageTitle = Field(min_length=1, max_length=NAME_MAX)
+    body: PageBody = Field(default="", max_length=PAGE_BODY_MAX)
+
+
+class Page(PageBase, table=True):
+    body: str = Field(sa_column=Column(Text(), nullable=False))
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    # One more at every change. A save says which one it was written on, so
+    # it can't undo a change its author never saw.
+    revision: int = Field(default=1, nullable=False)
+    # Who saved it last; NULL = a service token, or an account since deleted.
+    updated_by_user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="SET NULL"
+    )
+    user_id: Optional[UUID] = Field(
+        default=None, foreign_key="user.id", index=True, ondelete="CASCADE"
+    )
+    tenant_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE"
+    )
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
+    )
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+class PageCreate(PageBase):
+    pass
+
+
+class PageRead(SQLModel):
+    id: UUID
+    title: str
+    body: str
+    revision: int
+    # The username of who saved it last, when it was a person.
+    updated_by: Optional[str] = None
+    user_id: Optional[UUID] = None
+    tenant_id: Optional[UUID] = None
+    created_by_token_id: Optional[UUID] = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class PageUpdate(RefusesNull, SQLModel):
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"title", "body"})
+    # The `revision` that was read: another one in place is a 409.
+    revision: Int
+    title: Optional[PageTitle] = Field(default=None, min_length=1, max_length=NAME_MAX)
+    body: Optional[PageBody] = Field(default=None, max_length=PAGE_BODY_MAX)
 
 
 OWNED_MODELS = (
@@ -3988,6 +4713,8 @@ OWNED_MODELS = (
     OverlayMember,
     OverlayRoute,
     Uplink,
+    PublicAddress,
+    Page,
 )
 
 

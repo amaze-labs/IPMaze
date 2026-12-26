@@ -144,6 +144,18 @@ PUBLIC_ADDRESS = SchemaDoc(
     pattern=CIDR_ANY_TRIMMED_PATTERN, blank_ok=True,
     description="The line's fixed public address or subnet, IPv4 or IPv6 (`203.0.113.8`, `198.51.100.0/29`). Blank = none.",
 )
+PUBLIC_ADDRESS_VALUE = SchemaDoc(
+    pattern=CIDR_ANY_TRIMMED_PATTERN,
+    description=(
+        "A public IP or subnet, IPv4 or IPv6 (`203.0.113.8`, `198.51.100.24/30`). "
+        "A `/32` or a `/128` is stored as the IP; a subnet with host bits set is refused."
+    ),
+)
+PUBLIC_ADDRESS_IMPORTED = SchemaDoc(
+    # Anything is taken, so the pattern is one of two: a backup restores.
+    anyOf=[{"pattern": CIDR_ANY_TRIMMED_PATTERN}, {"description": "What an older version stored."}],
+    description="A public IP or subnet, IPv4 or IPv6. What is neither is kept as it is, with a warning.",
+)
 IPV4_TRIMMED = SchemaDoc(pattern=IPV4_TRIMMED_PATTERN, description="An IPv4 address.")
 IPV4_CIDR = SchemaDoc(pattern=IPV4_CIDR_PATTERN, description=IPV4_CIDR_DESCRIPTION)
 MAC = SchemaDoc(pattern=MAC_PATTERN, description=MAC_DESCRIPTION)

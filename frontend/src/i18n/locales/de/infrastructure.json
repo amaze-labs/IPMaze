@@ -33,7 +33,8 @@
       "address": "Adresse",
       "network": "Netzwerk",
       "gateway": "Gateway",
-      "hops": "Hops ins Internet",
+      "hops_one": "Hop ins Internet",
+      "hops_other": "Hops ins Internet",
       "vmOn": "Eine VM auf {{node}}."
     },
     "loadFailed": "Das Inventar konnte nicht geladen werden",
@@ -68,7 +69,8 @@
       "virtual": "virtuell"
     },
     "meshes_one": "{{count}} Mesh",
-    "meshes_other": "{{count}} Meshes"
+    "meshes_other": "{{count}} Meshes",
+    "nodeUnknown": "Knoten unbekannt"
   },
   "cabling": {
     "portPrefix": "p",
@@ -81,7 +83,8 @@
     "onWifi": "im Wi-Fi {{ssid}} · {{ap}}",
     "noApRecorded": "kein AP erfasst",
     "noCable": "kein Kabel erfasst",
-    "vmsNodeNotDrawn": "VMs, deren Knoten hier nicht gezeichnet ist",
+    "hostsOnly": "nur mit anderen Hosts verkabelt",
+    "vmsNodeNotDrawn": "VMs und virtuelle Netzwerkgeräte, deren Knoten hier nicht gezeichnet ist",
     "cables_one": "{{count}} Kabel",
     "cables_other": "{{count}} Kabeln",
     "summary_one": "{{appliances}} · {{hosts}} — {{count}} verkabelt mit {{cables}}",
@@ -96,15 +99,20 @@
       "lag": "LAG",
       "wan": "WAN",
       "link": "Gerät ⇄ Gerät",
+      "air": "Access Point über Funk",
       "linkLag": "Gerät ⇄ Gerät, LAG"
-    }
+    },
+    "airUplink": "Uplink über Funk → {{name}}",
+    "airLabel": "{{a}} → {{b}}, über Funk"
   },
   "logical": {
     "gw": "GW {{gw}}",
     "routedHere": "Hierher geroutete Netzwerke",
+    "routedByPair": "Von diesem Paar geroutete Netzwerke, welcher aktiv ist, ist nicht erfasst",
+    "routedByName": "Von {{name}} geroutete Netzwerke",
     "routerNotRecorded": "Router nicht erfasst",
     "noRouterRecorded": "Kein Router erfasst",
-    "notCabledToRouter": "Nicht mit einem Router verkabelt"
+    "notCabledToRouter": "Keine Verbindung zu einem Router erfasst"
   },
   "path": {
     "noAddress": "keine Adresse",
@@ -112,6 +120,7 @@
     "note": {
       "nodeUnknown": "Sein aktueller Knoten ist unbekannt, es gibt also kein Kabel zu verfolgen.",
       "noCable": "Für ihn ist kein Kabel erfasst, es gibt also keinen Pfad zu zeichnen.",
+      "hostCable": "Nur mit {{to}} verkabelt. Was dahinter liegt, ist nicht erfasst, es gibt also keinen Pfad zu zeichnen.",
       "independent_one": "{{count}} unabhängiger Pfad.",
       "independent_other": "{{count}} unabhängige Pfade.",
       "independentMeet_one": "{{count}} unabhängige Pfade, sie treffen sich an {{name}}.",
@@ -138,7 +147,19 @@
       "airAny_one": "Im WLAN {{ssid}}, über {{aps}}, den einzigen AP, der es hier sendet",
       "airAny_other": "Im WLAN {{ssid}}, über einen beliebigen von {{aps}}",
       "airNoAp": "Im WLAN {{ssid}}, aber kein AP ist hier als Sender erfasst",
-      "meetAt": "sie treffen sich bei {{name}}"
+      "meetAt": "sie treffen sich bei {{name}}",
+      "itsWayOut": "Er hat eine eigene Internetleitung: Das ist sein Weg nach außen.",
+      "routedOn": "{{name}}, auf {{node}}, routet sein Netzwerk.",
+      "pair": "{{names}} routen sein Netzwerk gemeinsam: Welcher aktiv ist, ist nicht erfasst.",
+      "staysOnNode": "Er erreicht {{name}} über {{bridge}}, ohne {{node}} zu verlassen.",
+      "sameNodeNoBridge": "{{name}} läuft auch auf {{node}}, aber die Bridge zwischen beiden ist nicht erfasst.",
+      "routerNodeUnknown": "Der Knoten, auf dem {{name}} läuft, ist nicht bekannt, der Pfad endet also dort.",
+      "routerNoBridge": "Die Bridge, die {{name}} auf {{node}} nutzt, ist nicht erfasst, der Pfad endet also dort.",
+      "itsNodeUnknown": "Der Knoten, auf dem er läuft, ist nicht bekannt.",
+      "routerNotReached": "Bis zu {{name}} sind nicht alle Kabel erfasst.",
+      "onward": "Von dort geht es über {{name}} nach außen.",
+      "onwardPair": "Von dort geht es über {{names}} nach außen: Welcher aktiv ist, ist nicht erfasst.",
+      "noWayOut": "Der Weg nach außen von {{name}} ist nicht erfasst."
     },
     "physicalNode": "physisch · der Knoten, auf dem sie läuft",
     "via": "über ",
@@ -158,6 +179,9 @@
     "links_other": "{{count}} Verbindungen",
     "toProvider": "zum Provider",
     "overTheAir": "über Funk",
+    "wirelessUplink": "Funk-Uplink",
+    "sameNode": "derselbe Knoten",
+    "bridgeNotRecorded": "Bridge nicht erfasst",
     "title": "Pfad von {{host}}"
   },
   "sheet": {
@@ -200,7 +224,8 @@
       "AP": "AP",
       "VIP": "VIP",
       "VM": "VM",
-      "RES": "RES"
+      "RES": "RES",
+      "PUB": "PUB"
     },
     "legend": {
       "GW": "Gateway",
@@ -209,7 +234,8 @@
       "AP": "Access Point",
       "VIP": "Floating",
       "VM": "virtuelle Maschine",
-      "RES": "reserviert"
+      "RES": "reserviert",
+      "PUB": "öffentliche Adresse"
     },
     "strip": {
       "routers_one": "Router",
@@ -241,7 +267,8 @@
       "aNode": "einem Knoten",
       "anyOf_one": "einer von {{count}} Knoten",
       "anyOf_other": "einer von {{count}} Knoten",
-      "wifi": "WLAN {{conn}}"
+      "wifi": "WLAN {{conn}}",
+      "publicAddress": "öffentliche Adresse"
     },
     "onDhcp": "Per DHCP · {{n}}"
   },

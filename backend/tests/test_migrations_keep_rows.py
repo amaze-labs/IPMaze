@@ -15,12 +15,19 @@ session's test database.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import pathlib
 import sqlite3
 import subprocess
 import sys
 import uuid
+
+import pytest
+
+import mfa
+from models import split_public_address
 
 BACKEND = pathlib.Path(__file__).resolve().parent.parent
 BEFORE = "ef615e72d86d"  # the revision before the `site` rebuild
@@ -471,6 +478,41 @@ def test_a_networks_wifi_becomes_a_set_and_back(tmp_path):
     con.close()
 
 
+def test_two_hosts_may_share_a_hostname_after_the_upgrade(tmp_path):
+    """#656: only the two unique indexes on the hostname go; the hosts, what
+    hangs on them and the other indexes stay. The way back works as long as
+    no hostname is there twice."""
+    db = tmp_path / "hostnames.db"
+    _alembic(db, "upgrade", "0006aa76b710")
+    con = sqlite3.connect(db)
+    user, host = uuid.uuid4().hex, uuid.uuid4().hex
+    _insert(con, "user", id=user, username="hostname-probe")
+    _insert(con, "host", id=host, hostname="web", user_id=user)
+    _insert(con, "interface", host_id=host, name="eth0", addressing="none", user_id=user)
+
+    def indexes():
+        return dict(con.execute("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'host'"
+                                " AND sql IS NOT NULL").fetchall())
+
+    con.commit()
+    before = indexes()
+    unique = {"uq_host_personal_hostname", "uq_host_tenant_hostname"}
+    assert unique <= set(before)
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+    con = sqlite3.connect(db)
+    assert indexes() == {name: sql for name, sql in before.items() if name not in unique}
+    assert con.execute("SELECT count(*) FROM interface WHERE host_id = ?", [host]).fetchone() == (1,)
+    con.close()
+
+    _alembic(db, "downgrade", "0006aa76b710")
+    con = sqlite3.connect(db)
+    assert indexes() == before
+    assert con.execute("SELECT hostname FROM host").fetchall() == [("web",)]
+    con.close()
+
+
 def test_a_shared_email_goes_to_the_oldest_account(tmp_path):
     """#612: nobody loses the address they typed; one account holds the key."""
     db = tmp_path / "ipmaze.db"
@@ -502,3 +544,526 @@ def test_a_shared_email_goes_to_the_oldest_account(tmp_path):
         "none": (None, None),
     }
     _alembic(db, "downgrade", "d4a6f2b81e73")
+def test_a_poe_port_keeps_poe_with_no_standard(tmp_path):
+    """#583: what a port supplies was a yes / no; the yes stays, its standard
+    not recorded, and going back loses only the standard."""
+    db = tmp_path / "poe.db"
+    _alembic(db, "upgrade", "684b393df751")
+    con = sqlite3.connect(db)
+    user, site, sw = (uuid.uuid4().hex for _ in range(3))
+    _insert(con, "user", id=user, username="migration-probe")
+    _insert(con, "site", id=site, name="A", user_id=user)
+    _insert(con, "network_appliance", id=sw, site_id=site, user_id=user, name="sw-probe", kind="switch")
+    _insert(con, "appliance_port", appliance_id=sw, number=1, poe=1)
+    _insert(con, "appliance_port", appliance_id=sw, number=2, poe=0)
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "1299909385ef")
+    con = sqlite3.connect(db)
+    rows = con.execute("SELECT number, poe, poe_standard FROM appliance_port ORDER BY number").fetchall()
+    con.execute("UPDATE appliance_port SET poe_standard = 'at' WHERE number = 1")
+    con.commit()
+    con.close()
+    assert rows == [(1, 1, None), (2, 0, None)]
+
+    _alembic(db, "downgrade", "684b393df751")
+    con = sqlite3.connect(db)
+    rows = con.execute("SELECT number, poe FROM appliance_port ORDER BY number").fetchall()
+    con.close()
+    assert rows == [(1, 1), (2, 0)]
+
+
+def test_an_internet_line_on_an_interface_and_back(tmp_path):
+    """#597: a port's line survives both ways; a line has exactly one of the
+    port and the interface; the downgrade drops only the interface's."""
+    db = tmp_path / "uplink-interface.db"
+    _alembic(db, "upgrade", "a74ac0de9d32")
+    con = sqlite3.connect(db)
+    user, site, gw, port, host, nic, line, vm_line = (uuid.uuid4().hex for _ in range(8))
+    _insert(con, "user", id=user, username="uplink-probe")
+    _insert(con, "site", id=site, name="site-a", user_id=user)
+    _insert(con, "network_appliance", id=gw, site_id=site, user_id=user, name="gw-a", kind="router")
+    _insert(con, "appliance_port", id=port, appliance_id=gw, number=1, role="wan", user_id=user)
+    _insert(con, "uplink", id=line, port_id=port, kind="fiber", role="primary", carrier="ISP One", user_id=user)
+    _insert(con, "host", id=host, hostname="fw-a", user_id=user)
+    _insert(con, "interface", id=nic, host_id=host, name="wan0", addressing="none", user_id=user)
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+    con = sqlite3.connect(db)
+    assert con.execute("SELECT id, port_id, interface_id, carrier FROM uplink").fetchall() == [(line, port, None, "ISP One")]
+    _insert(con, "uplink", id=vm_line, interface_id=nic, kind="dsl", role="failover", user_id=user)
+    con.commit()
+    for both_or_neither in ({"port_id": port, "interface_id": nic}, {}):
+        with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+            _insert(con, "uplink", kind="dsl", role="primary", user_id=user, **both_or_neither)
+    con.rollback()
+    con.close()
+
+    _alembic(db, "downgrade", "a74ac0de9d32")
+    con = sqlite3.connect(db)
+    assert con.execute("SELECT id, port_id, carrier FROM uplink").fetchall() == [(line, port, "ISP One")]
+    assert "interface_id" not in {c[1] for c in con.execute("PRAGMA table_info(uplink)")}
+    con.close()
+
+
+BEFORE_PUBLIC_ADDRESSES = "e7c1b4d95a20"
+
+
+def _old_addresses(con) -> dict:
+    """One site per case, each `site value + the values of its lines`. Returns
+    the rows by name."""
+    rows = {"user": uuid.uuid4().hex}
+    _insert(con, "user", id=rows["user"], username="address-probe")
+    cases = {
+        "host-bits": ("198.51.100.25/30", []),
+        "ipv6": ("2001:DB8:0::/48", []),
+        "private": ("10.0.0.1", []),
+        "words": ("not-an-address", ["ask the carrier"]),
+        "equal": ("198.51.100.25", ["198.51.100.25"]),
+        "holding": ("198.51.100.24/29", ["198.51.100.25"]),
+        "inside": ("198.51.100.26", ["198.51.100.24/29"]),
+        "two-lines": ("198.51.100.24/29", ["198.51.100.25", "198.51.100.26"]),
+        "nested": ("198.51.100.0/24", ["198.51.100.0/25"]),
+        "beside": ("192.0.2.25/30", ["192.0.2.26"]),
+        "both": ("198.51.100.25/30", ["198.51.100.30/29"]),
+        "none": (None, [None]),
+    }
+    for name, (value, lines) in cases.items():
+        site = rows[name] = uuid.uuid4().hex
+        _insert(con, "site", id=site, name=name, public_subnet=value, user_id=rows["user"])
+        gw = uuid.uuid4().hex
+        _insert(con, "network_appliance", id=gw, site_id=site, user_id=rows["user"], name=f"gw-{name}", kind="router")
+        for n, address in enumerate(lines, 1):
+            port, line = uuid.uuid4().hex, uuid.uuid4().hex
+            rows[f"{name}/{n}"] = line
+            _insert(con, "appliance_port", id=port, appliance_id=gw, number=n, role="wan", user_id=rows["user"])
+            _insert(con, "uplink", id=line, port_id=port, kind="fiber", role="primary", public_address=address, user_id=rows["user"])
+    # a router that runs as a VM: its line is at the site of its networks
+    site, net, host, wan, lan, line = (uuid.uuid4().hex for _ in range(6))
+    rows |= {"vm": site, "vm/1": line}
+    _insert(con, "site", id=site, name="vm", public_subnet="203.0.113.8/29", user_id=rows["user"])
+    _insert(con, "network", id=net, site_id=site, subnet="10.20.0.0/24", kind="site", user_id=rows["user"])
+    _insert(con, "host", id=host, hostname="fw-a", role="router", user_id=rows["user"])
+    _insert(con, "interface", id=wan, host_id=host, name="wan0", addressing="none", user_id=rows["user"])
+    _insert(con, "interface", id=lan, host_id=host, name="lan0", addressing="none", network_id=net, user_id=rows["user"])
+    _insert(con, "uplink", id=line, interface_id=wan, kind="fiber", role="primary", public_address="203.0.113.10", user_id=rows["user"])
+    con.commit()
+    return rows
+
+
+def _moved(con, rows) -> dict[str, list[str]]:
+    """What each site and line of `rows` has now, by its name there."""
+    name_of, out = {v: k for k, v in rows.items()}, {}
+    for site, line, address in con.execute("SELECT site_id, uplink_id, address FROM public_address ORDER BY address"):
+        out.setdefault(name_of[site or line], []).append(address)
+    return out
+
+
+def _old_values(con) -> tuple[dict, dict]:
+    return (dict(con.execute("SELECT id, public_subnet FROM site")), dict(con.execute("SELECT id, public_address FROM uplink")))
+
+
+def _said(con, rows) -> dict[str, set[str]]:
+    """What the old columns of each site and its lines say, subnet by subnet
+    and IP by IP."""
+    values, out = {k: v for part in _old_values(con) for k, v in part.items()}, {}
+    for name, row in rows.items():
+        if value := values.get(row):
+            out.setdefault(name.split("/")[0], set()).update(split_public_address(value) or [value])
+    return out
+
+
+def test_public_addresses_are_all_carried_over(tmp_path):
+    """#610: each old value is on its line or its site afterwards, the version
+    still running reads the old ones and can't change them, and back."""
+    db = tmp_path / "public-address.db"
+    _alembic(db, "upgrade", BEFORE_PUBLIC_ADDRESSES)
+    con = sqlite3.connect(db)
+    rows = _old_addresses(con)
+    before, said = _old_values(con), _said(con, rows)
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+    con = sqlite3.connect(db)
+    moved = {
+        "host-bits": ["198.51.100.24/30", "198.51.100.25"],
+        "ipv6": ["2001:db8::/48"],
+        "private": ["10.0.0.1"],
+        "words": ["not-an-address"], "words/1": ["ask the carrier"],
+        "equal/1": ["198.51.100.25"],
+        "holding/1": ["198.51.100.24/29", "198.51.100.25"],
+        "inside/1": ["198.51.100.24/29", "198.51.100.26"],
+        "two-lines": ["198.51.100.24/29"], "two-lines/1": ["198.51.100.25"], "two-lines/2": ["198.51.100.26"],
+        "nested/1": ["198.51.100.0/24", "198.51.100.0/25"],
+        "beside/1": ["192.0.2.24/30", "192.0.2.25", "192.0.2.26"],
+        "both/1": ["198.51.100.24/29", "198.51.100.24/30", "198.51.100.25", "198.51.100.30"],
+        "vm": ["203.0.113.8/29"], "vm/1": ["203.0.113.10"],
+    }
+    # the line of the VM holds the site's subnet around its address
+    moved["vm/1"] = ["203.0.113.10", *moved.pop("vm")]
+    assert _moved(con, rows) == moved
+    assert con.execute("SELECT DISTINCT user_id, tenant_id, interface_id, vip_id FROM public_address").fetchall() == [
+        (rows["user"], None, None, None)]
+    # the version before reads and exports what it did; a save that leaves an
+    # address alone passes, one that changes, removes or adds one is refused
+    assert _old_values(con) == before
+    for table, column in (("site", "public_subnet"), ("uplink", "public_address")):
+        con.execute(f"UPDATE {table} SET updated_at = updated_at, {column} = {column}")
+        for value in ("'198.51.100.99'", "NULL"):
+            with pytest.raises(sqlite3.IntegrityError, match="retired"):
+                con.execute(f"UPDATE {table} SET {column} = {value} WHERE {column} IS NOT NULL")
+    _insert(con, "site", id=uuid.uuid4().hex, name="new", user_id=rows["user"])
+    with pytest.raises(sqlite3.IntegrityError, match="retired"):
+        _insert(con, "site", id=uuid.uuid4().hex, name="new-too", public_subnet="198.51.100.99", user_id=rows["user"])
+    con.rollback()
+    con.close()
+    _alembic(db, "check")
+
+    _alembic(db, "downgrade", BEFORE_PUBLIC_ADDRESSES)
+    con = sqlite3.connect(db)
+    sites, lines = _old_values(con)
+    assert (sites[rows["host-bits"]], sites[rows["words"]], sites[rows["none"]]) == ("198.51.100.25/30", "not-an-address", None)
+    assert (lines[rows["equal/1"]], lines[rows["words/1"]]) == ("198.51.100.25", "ask the carrier")
+    # the site's subnet and the IP of its line are two values again
+    assert (sites[rows["holding"]], lines[rows["holding/1"]]) == ("198.51.100.24/29", "198.51.100.25")
+    assert (sites[rows["vm"]], lines[rows["vm/1"]]) == ("203.0.113.8/29", "203.0.113.10")
+    assert (sites[rows["nested"]], lines[rows["nested/1"]]) == ("198.51.100.0/24", "198.51.100.0/25")
+    assert (sites[rows["beside"]], lines[rows["beside/1"]]) == ("192.0.2.25/30", "192.0.2.26")
+    # nothing the old columns could say is missing, and no copy is left
+    assert _said(con, rows) == said
+    assert not con.execute("SELECT 1 FROM sqlite_master WHERE name IN ('site', 'uplink') AND sql LIKE '%_was%'").fetchall()
+    con.close()
+    # and up again: nothing the upgrade had moved is missing
+    _alembic(db, "upgrade", "head")
+    con = sqlite3.connect(db)
+    assert {k: sorted(v) for k, v in _moved(con, rows).items()} == {k: sorted(v) for k, v in moved.items()}
+    con.close()
+
+
+def test_a_public_address_that_would_be_lost_stops_the_upgrade(tmp_path):
+    """#610: the values are read back before the upgrade is done."""
+    db = tmp_path / "public-address-lost.db"
+    _alembic(db, "upgrade", BEFORE_PUBLIC_ADDRESSES)
+    con = sqlite3.connect(db)
+    _old_addresses(con)
+    before = _old_values(con)
+    con.close()
+
+    # an upgrade that writes one row less than it read
+    script = (
+        "import sqlalchemy as sa\n"
+        "from alembic import command, op\n"
+        "from alembic.config import Config\n"
+        "write = op.bulk_insert\n"
+        "op.bulk_insert = lambda table, rows, **kw: write(table, rows[1:] if table.name == 'public_address' else rows, **kw)\n"
+        "command.upgrade(Config('alembic.ini'), 'head')\n"
+    )
+    env = {**os.environ, "DATABASE_FILE": str(db)}
+    env.pop("DATABASE_URL", None)
+    r = subprocess.run([sys.executable, "-c", script], cwd=BACKEND, env=env, capture_output=True, text=True)
+    assert r.returncode != 0
+    assert "1 public addresses were not carried over" in r.stderr, r.stderr[-2000:]
+    con = sqlite3.connect(db)
+    assert _old_values(con) == before
+    assert con.execute("SELECT version_num FROM alembic_version").fetchall() == [(BEFORE_PUBLIC_ADDRESSES,)]
+    assert con.execute("SELECT count(*) FROM sqlite_master WHERE name = 'public_address'").fetchone() == (0,)
+    con.close()
+
+
+def test_an_access_point_keeps_everything_around_the_wireless_uplink(tmp_path):
+    """#580: the new self-reference rebuilds `network_appliance`; its ports
+    stay, and nothing is uplinked over the air until someone says so."""
+    db = tmp_path / "air.db"
+    _alembic(db, "upgrade", "1299909385ef")
+    con = sqlite3.connect(db)
+    user, site, ap = (uuid.uuid4().hex for _ in range(3))
+    _insert(con, "user", id=user, username="migration-probe")
+    _insert(con, "site", id=site, name="A", user_id=user)
+    _insert(con, "network_appliance", id=ap, site_id=site, user_id=user, name="ap-probe", kind="ap")
+    _insert(con, "appliance_port", appliance_id=ap, number=0)
+    con.commit()
+    con.close()
+
+    for step, target in (("upgrade", "a74ac0de9d32"), ("downgrade", "1299909385ef")):
+        _alembic(db, step, target)
+        con = sqlite3.connect(db)
+        assert con.execute("SELECT name FROM network_appliance").fetchall() == [("ap-probe",)]
+        assert con.execute("SELECT number FROM appliance_port").fetchall() == [(0,)]
+        if step == "upgrade":
+            assert con.execute("SELECT wireless_uplink_id FROM network_appliance").fetchall() == [(None,)]
+        con.close()
+
+
+def test_a_router_host_keeps_everything_but_its_role(tmp_path):
+    """#584: from a database a preview build already ran. The host role
+    `router` goes; the host, its line and its public addresses stay, and so
+    does every appliance, physical until someone says otherwise."""
+    db = tmp_path / "virtual.db"
+    _alembic(db, "upgrade", "c5d9e3a1f784")
+    con = sqlite3.connect(db)
+    ids = {k: uuid.uuid4().hex for k in (
+        "user", "site", "net", "gw", "port", "fw", "nas", "nic", "vip", "line", "own", "shared", "spare")}
+    user = {"user_id": ids["user"]}
+    _insert(con, "user", id=ids["user"], username="virtual-probe")
+    _insert(con, "site", id=ids["site"], name="site-a", **user)
+    _insert(con, "network", id=ids["net"], site_id=ids["site"], subnet="10.20.0.0/24", **user)
+    _insert(con, "network_appliance", id=ids["gw"], site_id=ids["site"], name="gw-a", kind="router", **user)
+    _insert(con, "appliance_port", id=ids["port"], appliance_id=ids["gw"], number=1, role="wan", label="WAN", **user)
+    _insert(con, "appliance_address", network_id=ids["net"], ip="10.20.0.1", appliance_id=ids["gw"], port_id=ids["port"])
+    _insert(con, "host", id=ids["fw"], hostname="fw-a", role="router", **user)
+    _insert(con, "host", id=ids["nas"], hostname="nas-a", role="storage", **user)
+    _insert(con, "interface", id=ids["nic"], host_id=ids["fw"], name="wan0", addressing="none", **user)
+    _insert(con, "vip", id=ids["vip"], network_id=ids["net"], ip="10.20.0.9", **user)
+    _insert(con, "uplink", id=ids["line"], interface_id=ids["nic"], kind="fiber", role="primary", **user)
+    places = {"own": {"uplink_id": ids["line"], "interface_id": ids["nic"]},
+              "shared": {"uplink_id": ids["line"], "vip_id": ids["vip"]},
+              "spare": {"site_id": ids["site"]}}
+    for n, (name, place) in enumerate(places.items(), start=10):
+        _insert(con, "public_address", id=ids[name], address=f"203.0.113.{n}", **place, **user)
+    con.commit()
+
+    def kept(con):
+        return (
+            con.execute("SELECT id, interface_id, kind FROM uplink").fetchall(),
+            sorted(con.execute("SELECT id, site_id, uplink_id, interface_id, vip_id FROM public_address"),
+                   key=lambda row: row[0]),
+            con.execute("SELECT network_id, ip, appliance_id, port_id FROM appliance_address").fetchall(),
+            con.execute("SELECT id, label, role FROM appliance_port").fetchall(),
+        )
+    before = kept(con)
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+    _alembic(db, "check")
+    con = sqlite3.connect(db)
+    assert kept(con) == before
+    assert dict(con.execute("SELECT hostname, role FROM host")) == {"fw-a": None, "nas-a": "storage"}
+    assert con.execute("SELECT virtual, parent_host_id FROM network_appliance").fetchall() == [(0, None)]
+    assert con.execute("PRAGMA foreign_key_check").fetchall() == []
+    con.execute("PRAGMA foreign_keys = ON")
+    _insert(con, "appliance_parent", appliance_id=ids["gw"], host_id=ids["nas"])
+    _insert(con, "appliance_port_bridge", port_id=ids["port"], bridge_interface_id=ids["nic"])
+    con.execute("UPDATE public_address SET port_id = ? WHERE id = ?", (ids["port"], ids["spare"]))
+    con.commit()
+    # Still one place, and now one holder of three.
+    for broken in ("port_id = '%s'" % ids["port"], "site_id = '%s'" % ids["site"]):
+        for name in ("own", "shared"):
+            with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+                con.execute(f"UPDATE public_address SET {broken} WHERE id = ?", (ids[name],))
+            con.rollback()
+    con.execute("PRAGMA foreign_keys = ON")
+    # What the version before deletes takes the new rows with it.
+    con.execute("DELETE FROM host WHERE id = ?", (ids["nas"],))
+    assert con.execute("SELECT count(*) FROM appliance_parent").fetchone() == (0,)
+    con.commit()
+    con.close()
+
+    _alembic(db, "downgrade", "c5d9e3a1f784")
+    con = sqlite3.connect(db)
+    assert kept(con) == before
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        con.execute("UPDATE public_address SET vip_id = ? WHERE id = ?", (ids["vip"], ids["own"]))
+    con.close()
+
+
+def test_a_vip_from_before_the_external_tag_belongs_to_nobody(tmp_path):
+    """#650: the VIPs already there carry no tag, so no script takes one
+    typed by a person for its own; their public address stays on them."""
+    db = tmp_path / "vip-tag.db"
+    _alembic(db, "upgrade", "a1faca1ccde3")
+    con = sqlite3.connect(db)
+    user, site, net, vip = (uuid.uuid4().hex for _ in range(4))
+    _insert(con, "user", id=user, username="migration-probe")
+    _insert(con, "site", id=site, name="A", user_id=user)
+    _insert(con, "network", id=net, site_id=site, user_id=user, subnet="10.20.0.0/24")
+    _insert(con, "vip", id=vip, network_id=net, user_id=user, hostname="vip-a", ip="10.20.0.9")
+    _insert(con, "public_address", site_id=site, vip_id=vip, user_id=user, address="203.0.113.9")
+    con.commit()
+    con.close()
+
+    for step, target in (("upgrade", "a33387aa9302"), ("downgrade", "a1faca1ccde3")):
+        _alembic(db, step, target)
+        con = sqlite3.connect(db)
+        assert con.execute("SELECT id, network_id, hostname, ip FROM vip").fetchall() == [(vip, net, "vip-a", "10.20.0.9")]
+        assert con.execute("SELECT vip_id, address FROM public_address").fetchall() == [(vip, "203.0.113.9")]
+        if step == "upgrade":
+            assert con.execute("SELECT external_source, external_id FROM vip").fetchall() == [(None, None)]
+        con.close()
+
+
+def _everything(db: pathlib.Path) -> dict[str, list]:
+    con = sqlite3.connect(db)
+    tables = [name for (name,) in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    rows = {t: sorted(con.execute(f'SELECT * FROM "{t}"').fetchall(), key=repr) for t in tables}
+    con.close()
+    return rows
+
+
+def test_issued_recovery_codes_keep_working(tmp_path):
+    """The stored hash changes, the printed codes don't: each still works,
+    once, and nothing else in the database moves."""
+    db = tmp_path / "recovery.db"
+    _alembic(db, "upgrade", "a33387aa9302")
+    codes = ["abcde-fghjk", "mnpqr-stuvw", "xyz23-45678"]
+    old = [hashlib.sha256(c.replace("-", "").encode()).hexdigest() for c in codes]
+    con = sqlite3.connect(db)
+    enrolled, spent, without = (uuid.uuid4().hex for _ in range(3))
+    _insert(con, "user", id=enrolled, username="a", mfa_enabled=1, mfa_secret="S", mfa_recovery_codes=json.dumps(old))
+    _insert(con, "user", id=spent, username="b", mfa_enabled=1, mfa_secret="T", mfa_recovery_codes="[]")
+    _insert(con, "user", id=without, username="c")
+    _insert(con, "site", name="A", user_id=enrolled)
+    con.commit()
+    con.close()
+    before = _everything(db)
+
+    _alembic(db, "upgrade", "head")
+    con = sqlite3.connect(db)
+    stored = dict(con.execute("SELECT id, mfa_recovery_codes FROM user"))
+    assert (stored[spent], stored[without]) == ("[]", None)
+    raw = stored[enrolled]
+    assert not any(digest in raw for digest in old)
+    left = raw
+    for code in codes:
+        left = mfa.consume_recovery_code(left, code)
+        assert left is not None
+        assert mfa.consume_recovery_code(left, code) is None
+    assert left == "[]"
+
+    # Everything but that one value and the version is as it was.
+    con.execute("UPDATE user SET mfa_recovery_codes = ? WHERE id = ?", (json.dumps(old), enrolled))
+    con.commit()
+    con.close()
+    after = _everything(db)
+    assert {t for t in before if before[t] != after[t]} == {"alembic_version"}
+
+
+def test_going_back_and_forth_keeps_the_recovery_codes(tmp_path):
+    """A hash can't be turned back, so a downgrade leaves the list alone and
+    the next upgrade finds it as it was."""
+    db = tmp_path / "recovery-back.db"
+    _alembic(db, "upgrade", "a33387aa9302")
+    con = sqlite3.connect(db)
+    digest = hashlib.sha256(b"abcdefghjk").hexdigest()
+    _insert(con, "user", username="a", mfa_recovery_codes=json.dumps([digest]))
+    con.commit()
+    con.close()
+    _alembic(db, "upgrade", "head")
+    converted = _everything(db)
+    _alembic(db, "downgrade", "a33387aa9302")
+    _alembic(db, "upgrade", "head")
+    assert _everything(db) == converted
+
+
+def test_a_conversion_of_recovery_codes_killed_halfway_changes_nothing(tmp_path):
+    db = tmp_path / "recovery-killed.db"
+    _alembic(db, "upgrade", "a33387aa9302")
+    con = sqlite3.connect(db)
+    for name in ("a", "b"):
+        digest = hashlib.sha256(name.encode()).hexdigest()
+        _insert(con, "user", username=name, mfa_recovery_codes=json.dumps([digest]))
+    con.commit()
+    con.close()
+    before = _everything(db)
+    env = {**os.environ, "DATABASE_FILE": str(db)}
+    env.pop("DATABASE_URL", None)
+    killed = subprocess.run(
+        [sys.executable, "-c", _KILLED_UPGRADE, "1"], cwd=BACKEND, env=env, capture_output=True
+    )
+    assert killed.returncode == 9, killed.stderr.decode()
+    assert _everything(db) == before
+    _alembic(db, "upgrade", "head")
+    con = sqlite3.connect(db)
+    stored = dict(con.execute("SELECT username, mfa_recovery_codes FROM user"))
+    con.close()
+    assert [mfa.consume_recovery_code(stored[name], name) for name in ("a", "b")] == ["[]", "[]"]
+
+
+BEFORE_MFA_ENCRYPTION = "9487c80cd054"
+
+
+def _populated_account(db: pathlib.Path) -> str:
+    """An account with two-factor on and a row in what points at it."""
+    _alembic(db, "upgrade", BEFORE_MFA_ENCRYPTION)
+    con = sqlite3.connect(db)
+    user, idle, tenant, site = (uuid.uuid4().hex for _ in range(4))
+    _insert(con, "user", id=user, username="a", mfa_enabled=1, mfa_secret="S" * 32, mfa_recovery_codes="[]", mfa_last_used_step=7)
+    _insert(con, "user", id=idle, username="b")
+    _insert(con, "tenant", id=tenant, name="acme")
+    _insert(con, "tenant_membership", tenant_id=tenant, user_id=user, role="admin")
+    _insert(con, "user_api_token", user_id=user, name="ci", scope="read", token_hash="h" * 64, hint="a3f9")
+    _insert(con, "site", id=site, name="A", user_id=user)
+    _insert(con, "site", name="B", tenant_id=tenant)
+    _insert(con, "host", hostname="h", user_id=user)
+    con.commit()
+    con.close()
+    return user
+
+
+def _schema(db: pathlib.Path) -> dict:
+    """What `user` is made of, however the CREATE TABLE is written."""
+    con = sqlite3.connect(db)
+    found = {
+        "columns": sorted(c[1:] for c in con.execute("PRAGMA table_info(user)")),
+        "indexes": sorted(s for (s,) in con.execute(
+            "SELECT sql FROM sqlite_master WHERE tbl_name = 'user' AND type != 'table' AND sql IS NOT NULL")),
+        "unique": sorted(
+            [tuple(c[2] for c in con.execute(f'PRAGMA index_info("{i[1]}")')) for i in con.execute("PRAGMA index_list(user)") if i[2]]),
+        "references": sorted(k[2:] for k in con.execute("PRAGMA foreign_key_list(user)")),
+        "checks": con.execute("SELECT sql FROM sqlite_master WHERE name = 'user'").fetchone()[0].upper().count("CHECK"),
+        "broken": con.execute("PRAGMA foreign_key_check").fetchall(),
+    }
+    con.close()
+    return found
+
+
+def test_room_for_an_encrypted_secret_changes_no_row(tmp_path):
+    """#657: `user` is rebuilt to widen one column, and most tables point at it."""
+    db = tmp_path / "mfa-width.db"
+    _populated_account(db)
+    rows, schema = _everything(db), _schema(db)
+    _alembic(db, "upgrade", "head")
+    after = _schema(db)
+    assert {t for t in rows if rows[t] != _everything(db)[t]} == {"alembic_version"}
+    wider = [c[:1] + ("VARCHAR(255)",) + c[2:] if c[0] == "mfa_secret" else c for c in schema["columns"]]
+    assert after == {**schema, "columns": wider}
+
+
+def test_an_upgrade_that_fails_after_the_rebuild_changes_nothing(tmp_path):
+    db = tmp_path / "mfa-width-fails.db"
+    _populated_account(db)
+    con = sqlite3.connect(db)
+    # The version is the last thing written, once the table is rebuilt.
+    con.execute("CREATE TRIGGER stop BEFORE UPDATE ON alembic_version BEGIN SELECT RAISE(ABORT, 'stop'); END")
+    con.commit()
+    con.close()
+    rows, schema = _everything(db), _schema(db)
+    with pytest.raises(subprocess.CalledProcessError) as e:
+        _alembic(db, "upgrade", "head")
+    assert b"stop" in e.value.stderr
+    assert (_everything(db), _schema(db)) == (rows, schema)
+
+
+def test_going_back_is_refused_while_a_secret_is_encrypted(tmp_path):
+    db = tmp_path / "mfa-width-back.db"
+    user = _populated_account(db)
+    before = _everything(db)
+    _alembic(db, "upgrade", "head")
+    con = sqlite3.connect(db)
+    con.execute("UPDATE user SET mfa_secret = ? WHERE id = ?", ("v1:" + "x" * 89, user))
+    con.commit()
+    con.close()
+    encrypted = _everything(db)
+    with pytest.raises(subprocess.CalledProcessError) as e:
+        _alembic(db, "downgrade", BEFORE_MFA_ENCRYPTION)
+    assert b"encrypted" in e.value.stderr
+    assert _everything(db) == encrypted
+
+    con = sqlite3.connect(db)
+    con.execute("UPDATE user SET mfa_secret = ? WHERE id = ?", ("S" * 32, user))
+    con.commit()
+    con.close()
+    _alembic(db, "downgrade", BEFORE_MFA_ENCRYPTION)
+    assert _everything(db) == before

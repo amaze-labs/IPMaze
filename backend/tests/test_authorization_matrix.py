@@ -40,7 +40,7 @@ def _models():
         "interface_id": m.Interface, "vip_id": m.Vip, "cluster_id": m.Cluster,
         "label_id": m.Label, "wifi_id": m.Wifi, "appliance_id": m.NetworkAppliance,
         "bond_id": m.Bond, "reservation_id": m.IpReservation, "vpn_id": m.SiteVpn,
-        "overlay_id": m.Overlay,
+        "overlay_id": m.Overlay, "address_id": m.PublicAddress, "page_id": m.Page,
     }
     pairs = {
         ("appliance_id", "port_id"): (m.AppliancePort, "appliance_id", "id"),
@@ -245,3 +245,26 @@ def test_the_workspace_administration_is_its_admins(app, shared):
                 leaks.append(f"viewer {method} {path} -> {r.status_code}")
     assert leaks == []
     assert alice.get(f"/api/tenants/{t}").status_code == 200
+
+
+def test_a_workspace_that_exists_answers_an_outsider_like_one_that_does_not(app, shared):
+    _alice, bob, carol, t = shared
+    body = {"name": "x", "role": "viewer", "identifier": "bob", "require_mfa": True}
+    for method, path in _tenant_operations(app):
+        answers = []
+        for tenant_id in (t, "00000000-0000-0000-0000-000000000000"):
+            url = path.format(
+                tenant_id=tenant_id, invitation_id="00000000-0000-0000-0000-000000000000",
+                token_id="00000000-0000-0000-0000-000000000000", member_user_id=_me(bob),
+            )
+            r = carol.request(method, url, json=body if method in UNSAFE else None)
+            answers.append((r.status_code, r.json().get("code")))
+        assert answers == [(403, "not_a_member")] * 2, f"{method} {path}"
+
+
+def test_another_account_id_answers_like_one_that_does_not_exist(user_client, make_client):
+    bob = _user(make_client, "bob")
+    for user_id in (_me(user_client), "00000000-0000-0000-0000-000000000000"):
+        r = bob.put(f"/api/users/{user_id}", json={"full_name": "x"})
+        assert (r.status_code, r.json()["code"]) == (403, "not_your_account")
+    assert bob.put(f"/api/users/{_me(bob)}", json={"full_name": "x"}).status_code == 200

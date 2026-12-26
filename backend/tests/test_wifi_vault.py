@@ -221,6 +221,92 @@ def test_export_import_round_trip_keeps_the_vault(user_client):
     assert user_client.get("/api/wifi-vault").json()["enabled"] is False
 
 
+@pytest.fixture
+def token_client(user_client, make_client):
+    """A script: another client, signed in only with alice's read-write token."""
+    r = user_client.post("/api/users/me/api-tokens", json={"name": "ci", "scope": "read-write"})
+    c = make_client()
+    c.headers["Authorization"] = f"Bearer {r.json()['token']}"
+    return c
+
+
+OTHER_VAULT = {**VAULT, "salt": "bmV3c2FsdG5ld3NhbHRuZXc", "verifier": env("w")}
+
+
+def _refused(r) -> bool:
+    return r.status_code == 403 and r.json()["code"] == "workspace_admin_browser_only"
+
+
+@pytest.mark.parametrize("scope", ["personal", "workspace"])
+def test_a_token_import_cannot_switch_the_vault_on(scope, request, user_client, token_client):
+    if scope == "workspace":
+        tenant_id, _ = request.getfixturevalue("workspace")
+        token_client.headers["X-Tenant-ID"] = tenant_id
+    wifi(user_client, "a", "pw-a")
+    doc = token_client.get("/api/export").json()
+    doc["wifi_vault"] = VAULT
+    doc["wifis"][0]["password"] = env("a")
+    for replace in ("true", "false"):
+        assert _refused(token_client.post(f"/api/import?replace={replace}", json=doc))
+    assert user_client.get("/api/wifi-vault").json() == {"enabled": False, "vault": None}
+    assert user_client.get("/api/wifis").json()[0]["password"] == "pw-a"
+    # The same document from the browser goes in.
+    assert user_client.post("/api/import", json=doc).status_code == 200
+    assert user_client.get("/api/wifi-vault").json()["vault"] == VAULT
+
+
+def test_a_token_import_cannot_change_the_vault_or_switch_it_off(user_client, token_client):
+    wifi(user_client, "a")
+    assert enable(user_client, []).status_code == 200
+    doc = token_client.get("/api/export").json()
+    without = {k: v for k, v in doc.items() if k != "wifi_vault"}
+    changes = [{**doc, "wifi_vault": {**VAULT, k: OTHER_VAULT[k]}} for k in ("salt", "verifier")]
+    changes += [{**doc, "wifi_vault": {**VAULT, k: VAULT[k] + 1}}
+                for k in ("memory_kib", "iterations", "parallelism")]
+    for changed in (*changes, {**doc, "wifi_vault": None}, without):
+        assert _refused(token_client.post("/api/import", json=changed)), changed.get("wifi_vault")
+    assert user_client.get("/api/wifi-vault").json()["vault"] == VAULT
+    assert [w["ssid"] for w in user_client.get("/api/wifis").json()] == ["a"]
+
+
+def test_a_token_import_that_keeps_the_vault_still_works(user_client, token_client):
+    # No vault on either side.
+    wifi(user_client, "a", "pw-a")
+    plain = token_client.get("/api/export").json()
+    assert token_client.post("/api/import", json=plain).status_code == 200
+    # The same vault on both.
+    a = user_client.get("/api/wifis").json()[0]
+    enable(user_client, [{"wifi_id": a["id"], "old": "pw-a", "new": env("a")}])
+    doc = token_client.get("/api/export").json()
+    user_client.delete(f"/api/wifis/{a['id']}")
+    assert token_client.post("/api/import", json=doc).status_code == 200
+    assert user_client.get("/api/wifi-vault").json()["vault"] == VAULT
+    assert user_client.get("/api/wifis").json()[0]["password"] == env("a")
+
+
+def test_an_invalid_document_is_a_422_before_the_vault_is_looked_at(user_client, token_client):
+    wifi(user_client, "a", "pw-a")
+    doc = token_client.get("/api/export").json()
+    # A vault, but a plain password under it.
+    r = token_client.post("/api/import", json={**doc, "wifi_vault": VAULT})
+    assert r.status_code == 422 and r.json()["code"] == "import_wifi_password_not_encrypted"
+    # A reference to nothing, checked later than the passwords.
+    doc["wifis"][0]["password"] = env("a")
+    broken = {**doc, "wifi_vault": VAULT, "hosts": [{"ref": "h_0", "hostname": "h", "label_refs": ["l_9"]}]}
+    r = token_client.post("/api/import", json=broken)
+    assert r.status_code == 422 and r.json()["code"] == "import_label_ref_not_found"
+
+
+def test_a_service_token_still_cannot_import(workspace, user_client, make_client):
+    t, _ = workspace
+    doc = user_client.get("/api/export").json()
+    svc = user_client.post(f"/api/tenants/{t}/tokens", json={"name": "svc", "role": "manager"}).json()["token"]
+    robot = make_client()
+    robot.headers["Authorization"] = f"Bearer {svc}"
+    r = robot.post("/api/import", json={**doc, "wifi_vault": VAULT})
+    assert r.status_code == 403 and r.json()["code"] == "transfer_admin_only"
+
+
 def test_csp_lets_the_argon2_wasm_run(client):
     csp = client.get("/health").headers["Content-Security-Policy"]
     assert "'wasm-unsafe-eval'" in csp and "'unsafe-eval'" not in csp.replace("'wasm-unsafe-eval'", "")

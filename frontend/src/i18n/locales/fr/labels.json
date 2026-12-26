@@ -50,7 +50,7 @@
   },
   "export": {
     "title": "Exporter",
-    "hint": "hôtes avec une adresse statique, par la première",
+    "hint": "hôtes avec une adresse statique ou réservée en DHCP, par la première",
     "ansible": "Inventaire Ansible"
   }
 }

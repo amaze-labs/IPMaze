@@ -5,18 +5,20 @@
  * collapsed groups, the open panel — so switching Tree ↔ Split never loses
  * it.
  */
-import { useMemo, type CSSProperties } from "react";
+import { Fragment, useCallback, useMemo, useRef, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUp, ChevronDown, Cpu, HardDrive, RefreshCw } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
 import { eyebrow, section } from "@/components/common/Section";
+import { TableGap } from "@/components/common/WindowGap";
 import { groupHosts, type GroupBy, type HostGroup, type HostNames } from "@/lib/hostTree";
 import { ipToInt } from "@/lib/subnet";
+import { isPhone, useRowWindow } from "@/lib/useRowWindow";
 import { ClusterRefChip, type HostsById } from "../parts/HostBits";
 import type { SiteNameOf } from "../parts/HostInterfacesTable";
-import { addressLines } from "../parts/HostAddresses";
-import { HostFlatRow, type FlatColumns, type FlatDensity } from "./HostFlatRow";
+import { addressLineCount, addressLines } from "../parts/HostAddresses";
+import { HostFlatPanelRow, HostFlatRow, type FlatColumns, type FlatDensity } from "./HostFlatRow";
 import { locale } from "@/i18n";
 
 export type { FlatDensity } from "./HostFlatRow";
@@ -124,6 +126,25 @@ function groupCounts(g: HostGroup) {
 const HOSTNAME_MIN = 180;
 const NO_HIDE: readonly (keyof FlatColumns)[] = [];
 
+/** One `<tr>` of the table, in display order. */
+type Item = { key: string } & (
+  | { type: "group"; group: HostGroup; open: boolean }
+  | { type: "row"; host: HostOverview; tree: "mid" | "last" | null; isNode: boolean }
+  | { type: "panel"; host: HostOverview }
+);
+
+/** A row's height before it is measured: one 20px line per address from `md`
+ *  up, `HostFlatCard` on phones. */
+const ROW_HEIGHT = { compact: 30, comfortable: 38 };
+const CARD_HEIGHT = 82;
+const PANEL_HEIGHT = 240;
+function rowHeight(it: Item | undefined, density: FlatDensity, phone: boolean): number {
+  if (it?.type === "panel") return PANEL_HEIGHT;
+  const base = phone ? CARD_HEIGHT : ROW_HEIGHT[density];
+  if (it?.type !== "row" || density === "compact") return base;
+  return base + (addressLineCount(it.host) - 1) * 20;
+}
+
 const COLUMNS: { id: keyof FlatColumns | "hostname"; sort?: HostSortKey; width?: number }[] = [
   { id: "hostname", sort: "hostname" },
   { id: "site", sort: "site", width: 100 },
@@ -142,12 +163,18 @@ function GroupHeader({
   open,
   colSpan,
   onToggle,
+  index,
+  rowRef,
+  ariaRowIndex,
 }: {
   group: HostGroup;
   groupBy: GroupBy;
   open: boolean;
   colSpan: number;
   onToggle: (key: string) => void;
+  index: number | undefined;
+  rowRef: ((el: Element | null) => void) | undefined;
+  ariaRowIndex: number | undefined;
 }) {
   const { t } = useTranslation(["hosts", "common"]);
   const { hosts, vms } = groupCounts(group);
@@ -163,7 +190,7 @@ function GroupHeader({
       : `${t("common:counts.hosts", { count: hosts })}${vms ? ` · ${vmCount}` : ""}`;
   const mono = groupBy === "node" || groupBy === "cluster";
   return (
-    <tr className="max-md:block">
+    <tr ref={rowRef} data-index={index} aria-rowindex={ariaRowIndex} className="max-md:block">
       <td colSpan={colSpan} className="max-md:block bg-content2 px-3 py-1 max-md:px-4 border-b border-foreground/[0.08]">
         <button
           type="button"
@@ -258,6 +285,37 @@ export function HostFlatTable({
     }));
   }, [rows, groupBy, sort, siteNameById, hostsById, leadNetworkId]);
 
+  // Every `<tr>` in order, so a long list draws only the ones around the
+  // screen (#615).
+  const items = useMemo(() => {
+    const out: Item[] = [];
+    const add = (host: HostOverview, tree: "mid" | "last" | null, isNode = false) => {
+      out.push({ key: host.id, type: "row", host, tree, isNode });
+      if (openPanelId === host.id) out.push({ key: `panel:${host.id}`, type: "panel", host });
+    };
+    for (const g of groups) {
+      const open = !collapsed.has(g.key);
+      if (groupBy !== "none") out.push({ key: `group:${g.key}`, type: "group", group: g, open });
+      if (!open) continue;
+      // An "any of" group has no node row: its header is the pseudo-node, so
+      // its VMs hang from it with the line.
+      const anyOf = g.key.startsWith("anyof:");
+      g.rows.forEach((row, idx) => {
+        // The node a node group is about, even with no current guests (it
+        // can still take failovers).
+        add(row, anyOf ? (idx === g.rows.length - 1 ? "last" : "mid") : null, g.nested !== undefined);
+        const guests = g.nested?.get(row.id) ?? [];
+        guests.forEach((vm, i) => add(vm, i === guests.length - 1 ? "last" : "mid"));
+      });
+    }
+    return out;
+  }, [groups, groupBy, collapsed, openPanelId]);
+  const keys = useMemo(() => items.map((it) => it.key), [items]);
+  const phone = isPhone();
+  const estimate = useCallback((i: number) => rowHeight(items[i], density, phone), [items, density, phone]);
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const { rows: drawn, after, windowed, rowRef, onFocus } = useRowWindow({ keys, estimate, listRef: bodyRef });
+
   const toggleSort = (key: HostSortKey) =>
     onSortChange(
       sort.key === key
@@ -266,7 +324,7 @@ export function HostFlatTable({
           { key, dir: key === "updated" ? "desc" : "asc" }
     );
 
-  const rowProps = { cols, colSpan, hostsById, siteName: siteNameById, density, canWrite, onEdit, onTogglePanel, leadNetworkId };
+  const shared = { hostsById, siteName: siteNameById, canWrite, onEdit, rowRef };
   // The legend explains only the glyphs on screen: "mirrored" exists only
   // when an integration fills some row (#190).
   const anyMirrored = useMemo(() => rows.some((r) => r.external_source != null), [rows]);
@@ -275,6 +333,7 @@ export function HostFlatTable({
     <div className={`${section} overflow-hidden`}>
       <div className="md:overflow-x-auto">
         <table
+          aria-rowcount={windowed ? items.length + 1 : undefined}
           className="max-md:block w-full md:min-w-(--flat-min) table-fixed border-separate border-spacing-0 text-sm"
           style={{ "--flat-min": `${minWidth}px` } as CSSProperties}
         >
@@ -284,7 +343,7 @@ export function HostFlatTable({
             ))}
           </colgroup>
           <thead className="max-md:hidden">
-            <tr>
+            <tr aria-rowindex={windowed ? 1 : undefined}>
               {visible.map((c) => {
                 const active = c.sort !== undefined && sort.key === c.sort;
                 return (
@@ -324,40 +383,57 @@ export function HostFlatTable({
               </tr>
             </tbody>
           )}
-          {groups.map((g) => {
-            const open = !collapsed.has(g.key);
-            return (
-              <tbody key={g.key} className="max-md:block">
-                {groupBy !== "none" && (
-                  <GroupHeader group={g} groupBy={groupBy} open={open} colSpan={colSpan} onToggle={onToggleGroup} />
-                )}
-                {open &&
-                  g.rows.flatMap((row, idx) => {
-                    const guests = g.nested?.get(row.id) ?? [];
-                    const own = (h: HostOverview, tree: "mid" | "last" | null, isNode = false) => (
-                      <HostFlatRow
-                        key={h.id}
-                        {...rowProps}
-                        row={h}
-                        tree={tree}
-                        isNode={isNode}
-                        open={openPanelId === h.id}
-                        editPending={editPendingId === h.id}
-                      />
-                    );
-                    // An "any of" group has no node row: its header is the
-                    // pseudo-node, so its VMs hang from it with the line.
-                    const line = g.key.startsWith("anyof:") ? (idx === g.rows.length - 1 ? "last" : "mid") : null;
-                    return [
-                      // The node a node group is about, even with no
-                      // current guests (it can still take failovers).
-                      own(row, line, g.nested !== undefined),
-                      ...guests.map((vm, i) => own(vm, i === guests.length - 1 ? "last" : "mid")),
-                    ];
-                  })}
-              </tbody>
-            );
-          })}
+          <tbody ref={bodyRef} onFocus={onFocus} className={`max-md:block ${windowed ? "[overflow-anchor:none]" : ""}`}>
+            {drawn.map(({ index, gap }) => {
+              const it = items[index];
+              // Only while some rows are left out: otherwise a panel opening
+              // would re-render every memoised row under it. 1 is the header's.
+              const at = windowed ? index : undefined;
+              const ariaRowIndex = windowed ? index + 2 : undefined;
+              return (
+                <Fragment key={it.key}>
+                  {gap > 0 && <TableGap height={gap} colSpan={colSpan} />}
+                  {it.type === "group" ? (
+                    <GroupHeader
+                      group={it.group}
+                      groupBy={groupBy}
+                      open={it.open}
+                      colSpan={colSpan}
+                      onToggle={onToggleGroup}
+                      index={at}
+                      rowRef={rowRef}
+                      ariaRowIndex={ariaRowIndex}
+                    />
+                  ) : it.type === "row" ? (
+                    <HostFlatRow
+                      {...shared}
+                      row={it.host}
+                      cols={cols}
+                      density={density}
+                      onTogglePanel={onTogglePanel}
+                      leadNetworkId={leadNetworkId}
+                      tree={it.tree}
+                      isNode={it.isNode}
+                      open={openPanelId === it.host.id}
+                      editPending={editPendingId === it.host.id}
+                      index={at}
+                      ariaRowIndex={ariaRowIndex}
+                    />
+                  ) : (
+                    <HostFlatPanelRow
+                      {...shared}
+                      row={it.host}
+                      colSpan={colSpan}
+                      editPending={editPendingId === it.host.id}
+                      index={at}
+                      ariaRowIndex={ariaRowIndex}
+                    />
+                  )}
+                </Fragment>
+              );
+            })}
+            {after > 0 && <TableGap height={after} colSpan={colSpan} />}
+          </tbody>
         </table>
       </div>
       <div className="max-md:hidden flex flex-wrap items-center gap-4 px-4 py-2.5 border-t border-foreground/[0.08] text-[11px] text-default-400">

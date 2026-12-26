@@ -123,12 +123,17 @@ _ERRORS: dict[int, str] = {
         "workspace that requires two-factor, or a cross-site request."
     ),
     404: "Not found in this workspace (or the feature is off).",
+    408: "The request body took too long to arrive.",
     409: "A conflict: the name or address is taken, the record is in use.",
     413: "The request body is too large.",
+    415: "The request body is not JSON.",
     422: "A value breaks a rule: FastAPI's validation list, or an ApiError.",
     429: "Too many requests.",
     500: "Internal error (nothing about it is in the body).",
-    503: "The database is busy with another write (SQLite); retry after `Retry-After` seconds.",
+    503: (
+        "The database is busy with another write (SQLite); retry after `Retry-After` "
+        "seconds. Or the two-factor secret can't be read (`mfa_secret_unreadable`)."
+    ),
 }
 
 
@@ -213,13 +218,16 @@ def enrich(app: FastAPI, schema: dict) -> dict:
             responses = op.setdefault("responses", {})
             # A status the route declares itself (`responses=` on the
             # decorator) keeps its description and gets the ApiError body.
-            for key, declared in list(responses.items()):
-                if key.isdigit() and int(key) >= 400 and int(key) != 422 and int(key) in _ERRORS:
-                    response = _error_response(int(key))
-                    response["description"] = declared.get("description") or response["description"]
-                    responses[key] = response
-            for status in sorted(statuses(method=method, auth=auth, has_params=has_params)):
-                responses[str(status)] = _error_response(status)
+            declared = {
+                int(key): response.get("description")
+                for key, response in route.responses.items()
+                if str(key).isdigit() and int(key) in _ERRORS
+            }
+            found = statuses(method=method, auth=auth, has_params=has_params)
+            for status in sorted(found | declared.keys()):
+                response = _error_response(status)
+                response["description"] = declared.get(status) or response["description"]
+                responses[str(status)] = response
     _no_null_parameters(schema)
     add_links(schema)
     openapi_examples.apply(schema)

@@ -58,6 +58,7 @@ from models import (
     normalize_email_address,
 )
 from account_email import email_taken
+from passkeys import session_claims
 from usernames import username_taken
 
 log = get_logger("auth_oidc")
@@ -729,6 +730,10 @@ async def _oidc_callback_impl(
     session.refresh(user)
     log.info("OIDC login: user=%s id=%s", user.username, user.id)
 
+    # Before the commit below, after which `user` is read again: a
+    # `session_version` written meanwhile must end this session too.
+    access_token = create_access_token(session_claims(user, passkey=False))
+
     # Account-level (tenant_id NULL, category "security") audit — surfaces to
     # admins of every tenant the user belongs to — and the sign-in time.
     # Best-effort: record_audit never raises, but guard the commit so a
@@ -754,13 +759,6 @@ async def _oidc_callback_impl(
             exc_info=True,
         )
 
-    access_token = create_access_token(
-        {
-            "user_id": user.id,
-            "username": user.username,
-            "sv": user.session_version,
-        }
-    )
     redirect = RedirectResponse("/", status_code=302)
     set_access_token_cookie(redirect, access_token)
     clear_security_cookie(redirect, OIDC_STATE_COOKIE, samesite="lax")

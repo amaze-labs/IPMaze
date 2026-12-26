@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query
 from api_errors import api_error
 from sqlmodel import Session, select
 
+from db_lock import lock_row
 from models import (
     Cluster,
     Host,
@@ -17,7 +18,15 @@ from models import (
     Label,
 )
 from dependencies import get_session, get_context, require_write, RequestContext
-from routers._ha import clear_ha_placement, drop_stale_bridges, prune_inconsistent_parents
+from routers._ha import (
+    clear_ha_placement,
+    drop_stale_bridges,
+    eligible_node,
+    placement_to_store,
+    prune_inconsistent_parents,
+    refuse_mixed_clusters,
+    runs_something,
+)
 from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -48,12 +57,7 @@ def _validate_parent_host(
         raise api_error("parent_requires_vm")
     if self_id is not None and parent_host_id == self_id:
         raise api_error("host_own_parent")
-    parent_db = scoped_get(
-        session, Host, parent_host_id, ctx,
-        "parent_host_ref_not_found", host_id=parent_host_id,
-    )
-    if parent_db.kind != "physical":
-        raise api_error("parent_not_physical")
+    parent_db = eligible_node(session, parent_host_id, ctx)
     # Defensive cycle detection. Today's invariants (parents must be
     # physical; physical hosts cannot themselves have a parent) already
     # rule out cycles, but a future rule relaxation could re-introduce
@@ -148,8 +152,7 @@ def _replace_host_parents(
         _validate_parent_host(session, pid, effective_kind, self_id, ctx)
         for pid in deduped
     ]
-    if len({p.cluster_id for p in parents if p is not None}) > 1:
-        raise api_error("placement_mixed_clusters")
+    refuse_mixed_clusters([p for p in parents if p is not None])
     existing = session.exec(
         select(HostParent).where(HostParent.vm_host_id == vm_host_id)
     ).all()
@@ -233,26 +236,11 @@ def create_host(
     if host.cluster_id is not None:
         scoped_get(session, Cluster, host.cluster_id, ctx, "cluster_ref_not_found", cluster_id=host.cluster_id)
 
-    # Resolve the eligible HA placement set and the primary among it. An
-    # explicit set wins; otherwise a lone parent_host_id is the single-parent
-    # backward-compat path (set = [parent_host_id]).
-    if host.parent_host_ids:
-        eff_set = list(dict.fromkeys(host.parent_host_ids))
-    elif host.parent_host_id is not None:
-        eff_set = [host.parent_host_id]
-    else:
-        eff_set = []
-    if not eff_set:
-        primary = None
-    elif host.parent_host_id is not None:
-        if host.parent_host_id not in eff_set:
-            raise api_error("primary_parent_not_eligible")
-        primary = host.parent_host_id
-    else:
-        # No primary given: the current node is UNKNOWN, and that is a real
-        # answer for a VM under HA (#133). Never guess `eff_set[0]` — a
-        # failover would make the guess a lie the API then presents as fact.
-        primary = None
+    # The eligible HA placement set and the primary among it. An explicit set
+    # wins; otherwise a lone parent_host_id is the whole set.
+    eff_set, primary = placement_to_store(
+        {"parent_host_ids": host.parent_host_ids or None, "parent_host_id": host.parent_host_id}, None
+    )
 
     db_host = Host(
         hostname=host.hostname,
@@ -274,7 +262,7 @@ def create_host(
 
     # Validates each parent (kind/scope/cluster/cycle) and writes the set.
     _replace_host_parents(
-        session, db_host.id, ctx, eff_set, host.kind, db_host.id
+        session, db_host.id, ctx, eff_set or [], host.kind, db_host.id
     )
 
     session.commit()
@@ -293,6 +281,12 @@ def update_host(
     host_db = scoped_get(session, Host, host_id, ctx, "host_not_found")
 
     update_data = host.model_dump(exclude_unset=True)
+    if {"kind", "cluster_id"} & update_data.keys():
+        # Held before the checks below: something may be placed on this node
+        # meanwhile, by a request that holds it too (#584).
+        lock_row(session, Host, host_id, key_share=True)
+        session.expire(host_db)
+        host_db = scoped_get(session, Host, host_id, ctx, "host_not_found")
     new_label_ids = update_data.pop("label_ids", None)
     # `parent_host_ids` isn't a Host column — pull it out. None = not sent.
     new_parent_ids = update_data.pop("parent_host_ids", None)
@@ -315,39 +309,14 @@ def update_host(
     # and gain parents at once. The cluster no longer takes part (#133).
     effective_kind = update_data.get("kind", host_db.kind)
 
-    if new_parent_ids is not None:
-        # Explicit set replaces the eligible nodes; resolve the primary.
-        eff_set = list(dict.fromkeys(new_parent_ids))
-        if not eff_set:
-            primary = None
-        elif "parent_host_id" in update_data:
-            # Sent explicitly, `null` included: `null` means "eligible on
-            # these nodes, current one unknown" and is preserved as such.
-            explicit_primary = update_data["parent_host_id"]
-            if explicit_primary is not None and explicit_primary not in eff_set:
-                raise api_error("primary_parent_not_eligible")
-            primary = explicit_primary
-        elif host_db.parent_host_id in eff_set:
-            primary = host_db.parent_host_id
-        else:
-            # The old primary is no longer eligible and no new one was named:
-            # unknown, not the first node of the set.
-            primary = None
+    placement, primary = placement_to_store(
+        {**update_data, "parent_host_ids": new_parent_ids}, host_db.parent_host_id
+    )
+    if placement is not None:
         _replace_host_parents(
-            session, host_db.id, ctx, eff_set, effective_kind, host_db.id,
+            session, host_db.id, ctx, placement, effective_kind, host_db.id,
         )
         update_data["parent_host_id"] = primary  # applied by the setattr loop
-    elif "parent_host_id" in update_data:
-        # Single-parent backward-compat: naming a primary alone makes it the
-        # whole eligible set. Clearing it alone only forgets WHERE the VM is
-        # running — the eligible set survives, because "I lost track of the
-        # node" is not "this VM may no longer run anywhere" (#133). Send
-        # `parent_host_ids: []` to drop the placement itself.
-        p = update_data["parent_host_id"]
-        if p is not None:
-            _replace_host_parents(
-                session, host_db.id, ctx, [p], effective_kind, host_db.id,
-            )
 
     # A VM changing cluster keeps its placement: the two are independent
     # (#133). A physical NODE changing cluster can break the set-level rule
@@ -371,18 +340,13 @@ def update_host(
     if flipped_to_physical:
         clear_ha_placement(session, host_db)
 
-    # The other way round, a node that VMs run on can't stop being physical:
-    # only a physical host is a parent, and dropping their placement here
-    # would rewrite those VMs behind the user (#394). Move them first.
+    # The other way round, a node that VMs (or virtual appliances) run on can't
+    # stop being physical: only a physical host is a parent, and dropping their
+    # placement here would rewrite them behind the user (#394). Move them first.
     if (
         update_data.get("kind") == "virtual"
         and host_db.kind == "physical"
-        and session.exec(
-            select(HostParent.vm_host_id)
-            .where(HostParent.parent_host_id == host_db.id)
-            .limit(1)
-        ).first()
-        is not None
+        and runs_something(session, host_db)
     ):
         raise api_error("host_runs_vms", hostname=host_db.hostname)
     # Nor can a host on the air: a VM is bridged, never on a Wi-Fi (#204,
@@ -396,6 +360,16 @@ def update_host(
         is not None
     ):
         raise api_error("host_on_wifi", hostname=host_db.hostname)
+    # Nor one powered over a cable (#583): a VM has no port to take PoE from.
+    if (
+        update_data.get("kind") == "virtual"
+        and host_db.kind == "physical"
+        and session.exec(
+            select(Interface.id).where(Interface.host_id == host_db.id, Interface.poe_needed.is_not(None)).limit(1)
+        ).first()
+        is not None
+    ):
+        raise api_error("host_takes_poe", hostname=host_db.hostname)
 
     for key, value in update_data.items():
         setattr(host_db, key, value)
@@ -447,8 +421,8 @@ def delete_host(
     ctx: RequestContext = Depends(get_context),
 ):
     """DB-level cascade removes all child Interfaces, HostLabel and HostParent
-    rows (as the VM or as a parent); a deleted parent also SET NULLs any VM's
-    primary parent_host_id."""
+    rows (as the VM or as a parent), a virtual appliance's too; a deleted parent
+    also SET NULLs the primary parent_host_id of any of them."""
     require_write(ctx)
     host_db = scoped_get(session, Host, host_id, ctx, "host_not_found")
 

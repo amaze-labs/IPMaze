@@ -124,3 +124,116 @@ jobs:
             exit 1
           fi
           echo "Every check this change needs has passed."
+
+  # The app's image of this pull request, for a test deployment. The
+  # `preview` environment makes it start only when one of its reviewers
+  # approves it (Review deployments, on the run), once every check has passed;
+  # never required, so a pull request merges without it. Not on a fork: its
+  # code would be published under our name, and its token can't push anyway.
+  # The conditions name `ready`: GitHub's implicit success() would skip these
+  # jobs whenever a verify-* had nothing to check (#480).
+  preview:
+    name: Preview image
+    needs: [changes, ready]
+    if: >-
+      !cancelled() && needs.ready.result == 'success' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON(needs.changes.outputs.verify || '[]'), 'image')
+    runs-on: ubuntu-latest
+    environment: preview
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      # The commit is in the tag, so a tag never moves to another image.
+      - name: Name the tag
+        id: tag
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: echo "tag=pr-${NUMBER}-${HEAD_SHA::7}" | tee -a "$GITHUB_OUTPUT"
+
+  preview-build:
+    name: Build the preview (${{ matrix.arch }})
+    needs: preview
+    if: "!cancelled() && needs.preview.result == 'success'"
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/amaze-labs/ipmaze
+    steps:
+      # The merge of the pull request into `main`: what a release would build.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push by digest
+        uses: ./.github/actions/build-by-digest
+        with:
+          image: ${{ env.IMAGE }}
+          context: .
+          platform: linux/${{ matrix.arch }}
+          version: ${{ needs.preview.outputs.tag }}
+
+      - name: Upload digest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-digests-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  preview-publish:
+    name: Publish the preview
+    needs: [preview, preview-build]
+    if: "!cancelled() && needs.preview-build.result == 'success'"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/amaze-labs/ipmaze
+      VERSION: ${{ needs.preview.outputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download digests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: preview-digests-*
+          merge-multiple: true
+
+      - name: Tag it
+        env:
+          REBUILT: "true"
+          LATEST: "false"
+        run: .github/scripts/publish-image.sh
+
+      - name: Say where it is
+        run: echo "Published \`${IMAGE}:${VERSION}\`" >> "$GITHUB_STEP_SUMMARY"

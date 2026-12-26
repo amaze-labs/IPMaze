@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
+import { toast } from "@heroui/react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
 import { useAuth } from "@/auth/AuthContext";
@@ -47,6 +48,10 @@ export function RegisterPage() {
         fullName || undefined,
         email.trim() || undefined,
       );
+      // Where an email is required the app says it in its place (RequireEmail).
+      if (email.trim() && config?.email_confirmation_enabled && !config.email_required) {
+        toast.info(t("register.confirmEmail", { email: email.trim() }));
+      }
       navigate("/", { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.status === 400) {

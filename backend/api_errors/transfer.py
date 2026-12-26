@@ -12,6 +12,12 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "transfer_admin_only": (403, "Only tenant admins can export/import the tenant dataset"),
     "import_schema_unsupported": (422, "Unsupported $schema '{schema}', expected '{expected}'"),
     "import_workspace_not_empty": (409, "Workspace not empty. Pass replace=true to overwrite existing data."),
+    # ---- limits, before anything is written (main.py, rate_limit.py too) ---
+    "import_not_json": (415, "Send the document as JSON, with the header Content-Type: application/json."),
+    "import_busy": (429, "Another import is running, or still arriving. Try again in a moment."),
+    "import_upload_timeout": (408, "The document did not arrive within {seconds} seconds. Try again on a faster connection."),
+    "import_too_many_rows": (413, "The document has {count} rows, the limit is {limit}. The server's administrator can raise it (MAX_IMPORT_ROWS)."),
+    "import_too_many_values": (413, "The document has {count} keys, values and lists, the limit is {limit}. The server's administrator can raise it (MAX_IMPORT_ROWS)."),
     # A row the CRUD schema or a shared validator refuses; `message` is its text.
     "import_row_invalid": (422, "{label}: {message}"),
     "import_ref_duplicate": (422, "Duplicate {kind} _ref '{ref}' in payload"),
@@ -27,6 +33,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # The API's route_member_not_in_overlay, for a document (#460).
     "import_route_member_other_overlay": (422, "{label}: router member '{ref}' belongs to another overlay"),
     "import_port_ref_not_found": (422, "{label}: {field} '{ref}' does not match any port"),
+    "import_uplink_ref_not_found": (422, "{label}: {field} '{ref}' does not match any uplink"),
+    "import_vip_ref_not_found": (422, "{label}: {field} '{ref}' does not match any VIP"),
     "import_site_ref_not_found": (422, "{label}: {field} '{ref}' does not match any site"),
     "import_wifi_ref_not_found": (422, "{label}: {field} '{ref}' does not match any wifi"),
     # The interface's Wi-Fi connection (#204) says "Wi-Fi", the network's and AP's "wifi".
@@ -39,6 +47,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "import_ip_requires_network": (422, "{label}: an IP requires a network"),
     "import_dhcp_requires_network": (422, "{label}: a DHCP interface must be on a network"),
     "import_dhcp_with_ip": (422, "{label}: a DHCP interface cannot carry a static IP"),
+    "import_reserved_requires_network": (422, "{label}: a DHCP reservation must be on a network"),
+    "import_reserved_requires_ip": (422, "{label}: a DHCP reservation needs its IP"),
     "import_no_addressing_with_ip": (422, "{label}: an interface with no addressing cannot carry an IP"),
     "import_bridged_to_self": (422, "{label}: an interface cannot be bridged to itself"),
     "import_bridged_to_other_host": (422, "{label}: bridged_to interface must be on the same host"),
@@ -49,12 +59,12 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "import_duplicate_ip_vip": (422, "Duplicate IP '{ip}' in network '{network_ref}' (vip vs interface or other vip)"),
     "import_duplicate_ip_management": (
         422,
-        "Duplicate IP '{ip}' in network '{network_ref}' (appliance management IP)",
+        "Duplicate IP '{ip}' in network '{network_ref}' (an appliance's address)",
     ),
     # ---- routers/transfer.py: site VPNs ------------------------------------
     "import_vpn_same_site": (422, "{label}: site_a and site_b must differ"),
     # ---- routers/transfer.py: appliances, ports, links ---------------------
-    "import_wifi_on_non_ap": (422, "{label}: only access points (kind=ap) can broadcast Wi-Fi"),
+    "import_wifi_on_non_ap": (422, "{label}: only an access point, or a router with an integrated one, can broadcast Wi-Fi"),
     "import_port_role_invalid": (422, "{label}: invalid role '{role}'"),
     "import_port_printed_number_duplicate": (422, "{label}: another port of its appliance is already number {printed_number}"),
     "import_wan_on_non_router": (422, "{label}: only routers can have WAN ports"),
@@ -82,9 +92,12 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "import_wifi_network_mismatch": (422, "{label}: its network must be one of the Wi-Fi's networks"),
     "import_wifi_on_bond": (422, "{label}: a bond and its members are cabled, not on a Wi-Fi"),
     "import_wifi_on_cabled": (422, "{label}: a cabled interface is not on a Wi-Fi"),
-    "import_wifi_ap_not_ap": (422, "{label}: wifi_ap_ref '{ref}' is not an access point"),
+    "import_wifi_ap_not_ap": (422, "{label}: wifi_ap_ref '{ref}' is not an access point, nor a router with an integrated one"),
     "import_wifi_ap_not_broadcasting": (422, "{label}: that access point does not broadcast this Wi-Fi"),
     "import_wifi_ap_other_site": (422, "{label}: that access point is on another site than its network"),
     "import_uplink_port_not_wan": (422, "{label}: port_ref '{ref}' is not a WAN port"),
     "import_uplink_port_twice": (422, "{label}: port_ref '{ref}' already has an uplink"),
+    "import_uplink_place_ambiguous": (422, "{label}: exactly one of port_ref and interface_ref is required"),
+    "import_uplink_on_bond_member": (422, "{label}: interface_ref '{ref}' is in a bond — the line goes on the bond's own interface"),
+    "import_uplink_interface_twice": (422, "{label}: interface_ref '{ref}' already has an uplink"),
 }

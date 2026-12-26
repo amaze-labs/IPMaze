@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Timestamps } from "@/components/common/Timestamps";
+import { MentionsSection } from "@/components/pages/MentionsSection";
 import { Button } from "@/components/ui/Button";
 import { useTranslation } from "react-i18next";
 
@@ -245,7 +246,10 @@ function NetworkDetail({
         />
       </section>
 
-      {/* 6. Metadata */}
+      {/* 6. Where the documentation talks about it */}
+      <MentionsSection plain link={{ kind: "network", id: network.id }} className="border-b border-foreground/[0.06] px-4 py-5 md:px-6" />
+
+      {/* 7. Metadata */}
       <Timestamps id={network.id} created={network.created_at} updated={network.updated_at} className="px-4 pb-8 pt-5 md:px-6" />
     </div>
   );

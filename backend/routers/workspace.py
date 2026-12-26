@@ -22,6 +22,7 @@ from models import (
     Label,
     Network,
     Overlay,
+    Page,
     Site,
     Tenant,
     TenantCreate,
@@ -69,6 +70,7 @@ def delete_personal_workspace(
       Cluster → sets Host/Vip.cluster_id NULL (moot — already deleted)
       Overlay → OverlayMember, OverlayRoute; its mesh Network (#343) has no
                 Site to cascade from, so mesh networks are deleted after
+      Page → nothing
 
     Everything runs in one transaction, so a failure leaves the DB untouched.
     """
@@ -77,7 +79,7 @@ def delete_personal_workspace(
     # Each query is pinned to (user_id == caller AND tenant_id IS NULL) so a
     # stray X-Tenant-ID header can never widen the blast radius to tenant rows.
     hold_wifi_links(session, user_id=user_id, tenant_id=None)
-    for model in (Host, Site, Label, Wifi, Cluster, Overlay):
+    for model in (Host, Site, Label, Wifi, Cluster, Overlay, Page):
         rows = session.exec(
             select(model).where(
                 model.user_id == user_id,
@@ -214,7 +216,7 @@ def convert_tenant_to_personal(
     NULL), then delete all the tenant's tokens, all its memberships, and the
     tenant itself.
 
-    Name/hostname/label collisions can no longer occur: per-scope uniqueness
+    Name/label collisions can no longer occur: per-scope uniqueness
     guarantees the tenant has no internal duplicates, and the empty-personal
     guard means nothing is there to clash with. The one case the DB can't
     rename is subnets (a CIDR isn't auto-renamable and has no tenant index),
@@ -223,19 +225,24 @@ def convert_tenant_to_personal(
     """
     user_id: UUID = user_data["user_id"]
 
-    tenant = session.get(Tenant, tenant_id)
-    if tenant is None:
-        raise api_error("tenant_not_found")
-
+    # The membership first: a workspace the caller isn't in and one that
+    # doesn't exist get the same answer.
     membership = session.exec(
         select(TenantMembership).where(
             TenantMembership.tenant_id == tenant_id,
             TenantMembership.user_id == user_id,
         )
     ).first()
-    if membership is None or membership.role != ROLE_ADMIN:
+    if membership is None:
+        raise api_error("not_a_member")
+    if membership.role != ROLE_ADMIN:
         raise api_error("admin_required")
-    require_workspace_mfa(session, tenant_id, user_id)  # #414
+    tenant = session.get(Tenant, tenant_id)
+    if tenant is None:  # deleted since
+        raise api_error("tenant_not_found")
+    require_workspace_mfa(  # #414
+        session, tenant_id, user_id, signed_in_with=request.state.signed_in_with
+    )
 
     # Personal workspace must be empty — the tenant's rows are about to occupy
     # it, and mixing would risk silent unique-constraint collisions.

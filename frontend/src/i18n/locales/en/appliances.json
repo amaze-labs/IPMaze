@@ -132,10 +132,14 @@
   },
   "card": {
     "noManagementIp": "no management IP",
+    "moreAddresses_one": "+{{count}} more",
+    "moreAddresses_other": "+{{count}} more",
     "unmanaged": "unmanaged",
     "broadcastsNothing": "Broadcasts nothing recorded",
     "uplinkTo": "uplink → {{peer}}",
     "uplinkToMarkup": "uplink → <mono>{{peer}}</mono>",
+    "uplinkToAir": "Uplink over the air to {{peer}}",
+    "uplinkToAirMarkup": "uplink <air></air> <mono>{{peer}}</mono>",
     "uplinkNotConnected": "uplink not connected",
     "portsInUse": "<mono>{{used}}/{{total}}</mono> ports in use"
   },
@@ -147,6 +151,7 @@
       "new": "{{spec}}: new, created on save",
       "connected": "{{spec}}: connected to {{peer}}",
       "connectedAddr": "{{spec}}: connected to {{peer}}, {{addr}}",
+      "connectedAir": "{{spec}}: connected over the air to {{peer}}",
       "free": "{{spec}}: free",
       "line": "{{spec}}: Internet line, {{line}}",
       "hole": "Empty place {{n}}",
@@ -159,8 +164,24 @@
   "legend": {
     "toHost": "to a host",
     "toAppliance": "to an appliance",
+    "overAir": "over the air",
     "free": "free",
-    "toInternet": "to the Internet"
+    "radio": "radio",
+    "toInternet": "to the Internet",
+    "poeUnknown": "PoE, standard not recorded",
+    "powers": "powers a device",
+    "notEnough": "not enough"
+  },
+  "radio": {
+    "title": "Radio",
+    "label": "Wi-Fi: {{list}}",
+    "labelNone": "Wi-Fi: nothing broadcast yet",
+    "wifi": "{{ssid}} ({{clients}})",
+    "clients_one": "{{count}} client",
+    "clients_other": "{{count}} clients",
+    "none": "No Wi-Fi broadcast yet.",
+    "edit": "Edit Wi-Fis",
+    "close": "Close radio"
   },
   "inspector": {
     "free": "free",
@@ -172,9 +193,9 @@
     "emptyHint": "Click it to open it here; shift-click more to bond them.",
     "closePort": "Close port",
     "media": "Media",
-    "yes": "yes",
     "no": "no",
     "connectedTo": "Connected to",
+    "connectedAirTo": "Connected over the air to",
     "freeLine": "Free.",
     "onLineNoCable": "On its Internet line: no cable to the modem recorded.",
     "editPort": "Edit port",
@@ -190,7 +211,10 @@
     "oneBond": "{{list}}. A port is in one bond at most.",
     "order": "In this order: the first is the primary of an active-backup bond.",
     "bond_one": "Bond {{count}} port",
-    "bond_other": "Bond {{count}} ports"
+    "bond_other": "Bond {{count}} ports",
+    "poe": "PoE of these ports",
+    "poeTakes": "One of these ports takes PoE, so it can't supply it.",
+    "apply": "Apply"
   },
   "preview": {
     "emptyHost": "No connections yet. Cable an interface or create a bond to see the preview.",
@@ -223,7 +247,15 @@
     "selectPort": "Select a port",
     "noFreePorts": "No free ports on this appliance",
     "hiddenNote": "Already-connected ports and interfaces are hidden.",
-    "onlySite": "Only {{site}} is listed: a cable joins two things at one site."
+    "onlySite": "Only {{site}} is listed: a cable joins two things at one site.",
+    "apAir": "Access point, wireless",
+    "ap": "Access point",
+    "selectAp": "Select an access point",
+    "noOtherAps": "No other access points",
+    "apWireless": "wireless → {{path}}",
+    "apCabled": "cabled → {{peer}}",
+    "airNote": "The uplink takes a cable or a wireless link, never both.",
+    "onlySiteAir": "Only {{site}} is listed."
   },
   "role": {
     "access": "Access",
@@ -241,19 +273,26 @@
     "optional": "(optional)",
     "speed": "Speed",
     "poeCopperOnly": "PoE · copper only",
+    "poeWay": {
+      "none": "None",
+      "supplies": "Supplies PoE",
+      "takes": "Takes PoE"
+    },
+    "poeStandard": "PoE standard",
+    "poeTakesHint": "Powered over this port's cable when the port at the other end supplies PoE.",
     "saveChanges": "Save changes",
     "uplink": {
       "title": "Internet line",
       "record": "Record its line",
       "none": "No line recorded for this WAN port.",
-      "kind": "Line",
-      "role": "Part",
+      "kind": "Line type",
+      "role": "Use",
       "carrier": "Carrier",
-      "address": "Public address",
       "download": "Download",
       "upload": "Upload",
-      "hint": "The provider, its fixed public address (an IP or a subnet) and the subscription. The site's own public address and subscription stay its main line."
-    }
+      "hint": "The provider, its public addresses and the subscription."
+    },
+    "poeHint": "What the port can supply. A device cabled here that takes PoE shows as powered by it."
   },
   "form": {
     "nameRequired": "Name is required",
@@ -276,15 +315,27 @@
     },
     "selectSite": "Select a site",
     "noSites": "No sites yet — create one first",
-    "management": "Management",
+    "addresses": {
+      "title": "Addresses",
+      "row": "Address {{n}}",
+      "management": "Management",
+      "gateway": "gateway",
+      "add": "Add address",
+      "remove": "Remove address {{n}}",
+      "pickNetwork": "Pick a network",
+      "port": "Port",
+      "noPort": "No port recorded",
+      "networkRequired": "Pick the network this address is in",
+      "ipRequired": "Enter the IP, or remove the row",
+      "twice": "This address is already in the list",
+      "recordGateway": "Record it as the gateway of {{subnet}}",
+      "recordGatewayHint": "That network has no gateway recorded."
+    },
     "managed": {
       "label": "Managed",
       "hint": "It has a management address. Off for an unmanaged device, with no IP to reach it by."
     },
-    "managementIp": "Management IP",
     "managementMac": "Management MAC",
-    "managementNetwork": "Management network",
-    "noManagementNetwork": "No management network",
     "noNetworks": "No networks yet",
     "networksBroadcast": "Networks broadcast",
     "optionalMany": "(optional, select one or more)",
@@ -296,7 +347,23 @@
     "apUplinkBuiltIn": "An access point's uplink is built in.",
     "editedOnPage": "Ports, cables and bonds are edited on the appliance page.",
     "editLayout": "Edit layout",
-    "create": "Create appliance"
+    "create": "Create appliance",
+    "poeHint": "Powered over its uplink cable when the port at the other end supplies PoE.",
+    "integratedAp": {
+      "title": "Integrated access point",
+      "off": "This router also broadcasts Wi-Fi: one device, one record.",
+      "on": "Devices can join its Wi-Fis, as on a standalone access point.",
+      "virtual": "A virtual router has no radio. Turn Virtual off to add an access point.",
+      "drops": "Saving removes the Wi-Fis it broadcasts."
+    },
+    "virtual": {
+      "title": "Virtual",
+      "hint": "Runs as a VM. It has no front panel, cables or PoE: its ports are its virtual network interfaces.",
+      "radio": "A router with an integrated access point can't run as a VM.",
+      "clears": "Saving removes its front panel layout and the speed, media and PoE of its ports.",
+      "cabled": "A port has a cable or is in a bond: disconnect them first, or the save is refused.",
+      "drops": "Saving removes where it runs and the bridges of its interfaces."
+    }
   },
   "list": {
     "loadError": "Couldn't load the appliances",
@@ -325,7 +392,8 @@
       "toHosts": "to hosts",
       "toAppliances": "to appliances",
       "internetLines_one": "Internet line",
-      "internetLines_other": "Internet lines"
+      "internetLines_other": "Internet lines",
+      "overPoe": "over PoE"
     },
     "answer": {
       "ssidCount_one": "{{count}} SSID",
@@ -333,18 +401,28 @@
       "clientCount_one": "{{count}} recorded client",
       "clientCount_other": "{{count}} recorded clients",
       "apUplinked": "Broadcasts {{ssids}}, uplinked to <b>{{peer}}</b>.",
+      "apUplinkedAir": "Broadcasts {{ssids}}, uplinked over the air to <b>{{peer}}</b>.",
       "apNoUplink": "Broadcasts {{ssids}}, uplink not connected.",
       "apClientsUplinked": "Broadcasts {{ssids}} to {{clients}}, uplinked to <b>{{peer}}</b>.",
+      "apClientsUplinkedAir": "Broadcasts {{ssids}} to {{clients}}, uplinked over the air to <b>{{peer}}</b>.",
       "apClientsNoUplink": "Broadcasts {{ssids}} to {{clients}}, uplink not connected.",
       "ports": "{{used}} of {{ports}} in use.",
       "portsUplinked": "{{used}} of {{ports}} in use, uplinked to <b>{{peer}}</b>.",
       "portsManaged": "{{used}} of {{ports}} in use, managed at <mono>{{ip}}</mono>.",
       "portsUplinkedManaged": "{{used}} of {{ports}} in use, uplinked to <b>{{peer}}</b>, managed at <mono>{{ip}}</mono>.",
       "online": "Online through <b>{{main}}</b>.",
-      "onlineFailover": "Online through <b>{{main}}</b>, with <b>{{failover}}</b> as failover."
+      "radio": "Broadcasts <b>{{names}}</b>.",
+      "radioClients": "Broadcasts <b>{{names}}</b> to {{clients}}.",
+      "onlineFailover": "Online through <b>{{main}}</b>, with <b>{{failover}}</b> as failover.",
+      "powers_one": "Powers <b>{{count}} device</b> over PoE.",
+      "powers_other": "Powers <b>{{count}} devices</b> over PoE.",
+      "shortDevice": "{{name}} needs {{need}}, its port only gives {{have}}.",
+      "virtualManaged": "A VM with <b>{{ip}}</b> as its management address.",
+      "virtual": "A virtual appliance."
     },
     "frontPanel": "Front panel",
     "frontPanelHint": "{{ports}} · point at one for what is plugged in",
+    "frontPanelHintRadio": "{{ports}} and a radio · point at one for what is plugged in",
     "selectPorts": "Select ports",
     "noPorts": "No ports yet. Draw the front panel: its blocks are the ports, created when you save it.",
     "free": "Free: <mono>{{ranges}}</mono>",
@@ -363,12 +441,38 @@
     },
     "disconnect": {
       "title": "Disconnect {{port}}?",
-      "body": "The cable to <mono>{{peer}}</mono> is removed. Both ends stay; only the link is gone."
+      "body": "The cable to <mono>{{peer}}</mono> is removed. Both ends stay; only the link is gone.",
+      "bodyAir": "The wireless uplink to <mono>{{peer}}</mono> is removed. Both ends stay; only the link goes away."
     },
     "delete": {
       "title": "Delete <mono>{{name}}</mono>?",
       "body": "Its ports and every cable plugged into them are removed; the hosts on the other end stay. This action cannot be undone.",
+      "airBehind_one": "{{names}} is uplinked to it over the air and is left without an uplink.",
+      "airBehind_other": "{{names}} are uplinked to it over the air and are left without an uplink.",
       "ok": "Delete appliance"
-    }
+    },
+    "path": "Path",
+    "airAps": "Access points over the air",
+    "airThen": "then <mono>{{names}}</mono>"
+  },
+  "virtual": {
+    "chip": "Virtual",
+    "interfaces": "Interfaces",
+    "addInterface": "Add interface",
+    "editInterface": "Edit interface",
+    "noInterfaces": "No interfaces recorded.",
+    "bridges": "Bridges",
+    "bridgesHint": "Bridges and interfaces of the nodes it may run on.",
+    "noNode": "First record where it runs: Edit, then pick its nodes.",
+    "runsOn": "Runs on",
+    "current": "current",
+    "currentUnknown": "current node unknown",
+    "noParents": "Not recorded. Edit to pick its nodes.",
+    "pair": "Behind one virtual address with",
+    "deleteTitle": "Delete <mono>{{name}}</mono>?",
+    "deleteBody": "Its bridges and its Internet line go with it.",
+    "count_one": "interface",
+    "count_other": "interfaces",
+    "notRecorded": "Where it runs is not recorded"
   }
 }

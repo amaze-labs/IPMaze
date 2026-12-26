@@ -147,7 +147,7 @@
       "noMembers": "no members",
       "primary": "primary",
       "noAddress": "no address",
-      "bridgedBy": "bridged by {{names}}"
+      "bridgedBy": "under {{names}}"
     },
     "actions": {
       "connectAria": "Connect {{name}}",
@@ -192,7 +192,7 @@
   "ifaceTable": {
     "empty": "No interfaces recorded for this host.",
     "addressing": "Addressing",
-    "bondBridge": "Bond / bridge",
+    "bondBridge": "Linked to",
     "connectedTo": "Connected to",
     "cabledTo": "Cabled to",
     "vmBridges": "VM bridges",
@@ -201,18 +201,18 @@
   "ifaceCells": {
     "noName": "No interface name recorded",
     "bond": "bond",
-    "bridge": "Bridge",
     "tagged": "Tagged",
     "addressing": {
       "static": "static",
       "dhcp": "dhcp",
+      "reserved": "DHCP reservation",
       "none": "none"
     },
     "activeBackupTitle": "active-backup — first is primary",
     "memberOfBond": "Member of this bond",
-    "bridgeOn": "<sub>bridge on </sub><mono>{{name}}</mono>",
+    "bridgeOn": "<sub>on </sub><mono>{{name}}</mono>",
     "anotherInterface": "another interface",
-    "bridgedBy": "bridged by"
+    "bridgedBy": "under"
   },
   "treeView": {
     "collapse": "Collapse {{name}}",
@@ -290,7 +290,8 @@
     "onWifi": "on Wi-Fi",
     "countVms_one": "VM",
     "countVms_other": "VMs",
-    "noSingleSite": "Its networks don't put it on a single site."
+    "noSingleSite": "Its networks don't put it on a single site.",
+    "publicOnly": "Public address {{address}}"
   },
   "page": {
     "showAllSites": "Show all sites",
@@ -324,6 +325,7 @@
     "detachTitle": "Detach <mono>{{name}}</mono>?",
     "disconnectTitle": "Disconnect <mono>{{name}}</mono>?",
     "unplugBridge": "The bridge to <mono>{{target}}</mono> is removed. Both ends stay; only the attachment is gone.",
+    "unplugOn": "It no longer sits on <mono>{{target}}</mono>. Both interfaces stay; only the link between them is gone.",
     "unplugWifi": "The connection to <mono>{{target}}</mono> is removed. Both ends stay; only the connection is gone.",
     "unplugCable": "The cable to <mono>{{target}}</mono> is removed. Both ends stay; only the link is gone.",
     "detach": "Detach",
@@ -360,6 +362,7 @@
     "modeAria": "Bond mode",
     "networkAria": "Bond network",
     "ipAria": "Bond IP address",
+    "reservedHint": "On a DHCP reservation: enter the address the server always gives it",
     "failoverOrder": "Failover order",
     "members": "Members",
     "membersAria": "Bond members in order",
@@ -380,10 +383,10 @@
     "mode": {
       "appliance": "Physical — appliance port",
       "host": "Physical — host interface",
-      "bridge": "Virtual — bridge",
+      "bridge": "Virtual — on another interface",
       "wifi": "Wireless — Wi-Fi"
     },
-    "bridgedThisHost": "bridged to · this host",
+    "bridgedThisHost": "this host",
     "bridgeParentNode": "virtual bridge · parent node",
     "noInterface": "No interface",
     "title": "Connect interface",
@@ -399,12 +402,12 @@
     "hostHint": "A direct physical cable to another host's interface. Already-cabled interfaces are hidden.",
     "onlySite": "Only {{site}} is listed: a cable joins two things at one site.",
     "everySite": "Its site is not recorded yet, so every site is listed.",
-    "bridgeIface": "Bridge interface",
-    "bridgePlaceholder": "Bridge to a host interface",
+    "bridgeIface": "Interface it sits on",
+    "bridgePlaceholder": "Select an interface",
     "noBridgeVm": "No interfaces on this host or its parent nodes",
     "noBridge": "No other interfaces on this host",
-    "bridgeHintVm": "A logical attachment — bridge to this host or a parent node (e.g. device → vmbr0 → vlan69).",
-    "bridgeHint": "A logical attachment to another interface on this host (e.g. vmbr0 → vlan69).",
+    "bridgeHintVm": "It sits on another interface of this VM (e.g. a VLAN, eth0.20 on eth0), or is attached to a bridge of a parent node (e.g. vmbr0).",
+    "bridgeHint": "It sits on another interface of this host and shares its cable: a VLAN (eth0.20 on eth0) or a bridge (vmbr0 on eth0).",
     "wifiOf": "the Wi-Fi of <mono>{{subnet}}</mono>",
     "pickWifi": "Choose a Wi-Fi",
     "severalWifis": "<mono>{{subnet}}</mono> has several Wi-Fis: choose the one this interface joins.",
@@ -433,14 +436,25 @@
         "hint": "You assign the address"
       },
       "dhcp": {
-        "label": "DHCP",
-        "hint": "A server on the network assigns it"
+        "label": "DHCP"
       },
       "none": {
         "label": "No address",
         "hint": "Bridge member, uplink, trunk"
       }
     },
+    "lease": {
+      "label": "Lease",
+      "dhcp": {
+        "label": "Dynamic",
+        "hint": "The server picks the address, and it can change"
+      },
+      "reserved": {
+        "label": "Reserved",
+        "hint": "The server always gives this device the same address"
+      }
+    },
+    "reservedNeedsIp": "Enter the address the server reserves for it",
     "conflict": "An interface with this IP already exists in this network.",
     "context": "A network interface",
     "editTitle": "Edit interface",
@@ -450,7 +464,18 @@
     "assignedByDhcp": "Assigned by DHCP",
     "macAria": "MAC address",
     "taggedHint": "Traffic arrives with a VLAN tag (802.1Q). Leave off for untagged / access traffic.",
-    "create": "Create interface"
+    "create": "Create interface",
+    "poeHint": "Powered over this interface's cable when the port at the other end supplies PoE.",
+    "direct": {
+      "label": "Connected directly to the Internet",
+      "hint": "A rented server, or a machine on its own line.",
+      "noLine": "No line (rented server)",
+      "needs": "Choose a line type or add a public address.",
+      "forwarded": "The router forwards {{addresses}} to this interface. <anchor>Change it on the site page</anchor>",
+      "offTitle": "Remove the direct connection?",
+      "offBody": "The line is removed. Its public addresses stay recorded at the site, on nobody.",
+      "offConfirm": "Remove"
+    }
   },
   "hostForm": {
     "inline": {
@@ -460,6 +485,7 @@
       "networkAria": "Interface {{n}} network",
       "noNetworks": "No networks yet",
       "addressingAria": "Interface {{n}} addressing",
+      "leaseAria": "Interface {{n}} DHCP lease",
       "ipAria": "Interface {{n}} IP",
       "nextFree": "next free: {{ip}}",
       "macPlaceholder": "MAC (optional)",
@@ -470,11 +496,11 @@
     "siteMoveLost_one": "{{count}} other interface will be detached from their network",
     "siteMoveLost_other": "{{count}} other interfaces will be detached from their network",
     "anAp": "an AP",
-    "bridgedTo": "bridged to",
+    "bridgedTo": "on",
     "node": "node",
     "unnamed": "unnamed",
     "partlySaved": "{{host}} is saved, but not all of its interfaces. Fix the one that was refused and save again.",
-    "conflict": "A host with this hostname already exists.",
+    "reservedNeedsIp": "Interface {{n}}: a DHCP reservation needs a network and an address.",
     "editTitle": "Edit host",
     "newTitle": "New host",
     "openPage": "Open page",
@@ -510,8 +536,8 @@
     "selectIface": "Select {{name}}",
     "tagged": "tagged",
     "bondDeviceTitle": "This interface is the bond itself — its IP is set on the bond; remove the bond to remove it.",
-    "bridgedToName": "bridged to {{name}}",
-    "removeBridge": "Remove bridge",
+    "bridgedToName": "on {{name}}",
+    "removeBridge": "Remove from {{name}}",
     "virtuallyConnected": "virtually connected to {{name}}",
     "detachBridge": "Detach bridge",
     "notConnected": "Not connected",
@@ -529,6 +555,7 @@
     "removeBondTitle": "Remove bond \"{{name}}\"?",
     "removeBondTitleBare": "Remove bond?",
     "removeBondBody": "The bond is removed and its interfaces are ungrouped. Any cables on those interfaces are kept.",
-    "removeBond": "Remove bond"
+    "removeBond": "Remove bond",
+    "placedOnCluster": "\"{{cluster}}\" is a cluster of physical machines: this VM is recorded as running on any of its nodes, not as a member."
   }
 }

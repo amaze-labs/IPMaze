@@ -48,7 +48,7 @@
   },
   "export": {
     "title": "Export",
-    "hint": "Hosts mit statischer Adresse, nach ihrer ersten",
+    "hint": "Hosts mit statischer oder per DHCP reservierter Adresse, nach ihrer ersten",
     "ansible": "Ansible-Inventar"
   }
 }

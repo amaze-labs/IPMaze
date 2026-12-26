@@ -41,6 +41,10 @@
       "title": "Netzwerkgeräte ohne Management-IP",
       "why": "Nicht veröffentlicht, nicht per Adresse auffindbar."
     },
+    "appliancePlacement": {
+      "title": "Virtuelle Netzwerkgeräte ohne Knoten",
+      "why": "Niemand hat erfasst, wo sie laufen. Eines mit Knoten, aber ohne aktuellen, ist keine Lücke."
+    },
     "wifiNoSite": {
       "title": "Wi-Fi ohne Standort",
       "why": "Kein Netzwerk nutzt es und kein AP sendet es: es erscheint an keinem Standort."

@@ -4,8 +4,8 @@ an Ansible YAML inventory and an `ssh_config` include.
 - The label is REQUIRED (exact name, like MAZEDNS_LABEL) and an unknown one
   is a 404, never an empty file: a cron `curl -f … > file` must not wipe a
   working config on a typo.
-- A host is written by its FIRST static address on a non-overlay network,
-  in its own interface order — the rule MazeDNS publishes by, so a name
+- A host is written by its FIRST static or DHCP-reserved (#607) address on a
+  non-overlay network, in its own interface order — the rule MazeDNS publishes by, so a name
   resolves to the address SSH gets. No such address: the host is left out.
 - Its name is `dns_label` (MazeDNS's rule): a name that does not survive,
   or two hosts giving the same one, is listed in a `#` comment, never
@@ -24,7 +24,7 @@ from sqlmodel import Session, select
 from api_errors import api_error
 from dependencies import RequestContext, get_context, get_session
 from models import Cluster, Host, HostLabel, Interface, Label, Network, Overlay, Site
-from routers._host_site import derive_host_sites
+from routers._host_site import derive_host_sites, public_address_sites, settle_host_sites
 from routers._mesh import site_excluded_network_ids
 from routers._iface_order import interface_sort_key
 from routers._scope import scope_list
@@ -62,8 +62,8 @@ def group_name(prefix: str, name: str) -> Optional[str]:
 
 def _one_line(s: str) -> str:
     # A recorded name ends up in a `#` comment: a newline in it must not
-    # break out of it.
-    return " ".join(s.split())
+    # break out of it, and YAML refuses a control character even there (#638).
+    return " ".join("".join(c if c.isprintable() else " " for c in s).split())
 
 
 def _collect(session: Session, ctx: RequestContext, label: str):
@@ -84,7 +84,11 @@ def _collect(session: Session, ctx: RequestContext, label: str):
     overlay_nets = site_excluded_network_ids(
         networks.values(), session.exec(scope_list(select(Overlay), Overlay, ctx)).all()
     )
-    site_of = derive_host_sites(ifaces, networks, overlay_nets)
+    site_of = settle_host_sites(
+        session,
+        derive_host_sites(ifaces, networks, overlay_nets, public_address_sites(session, ifaces)),
+        [h.id for h in hosts],
+    )
 
     ifaces_by_host = defaultdict(list)
     for i in ifaces:
@@ -92,7 +96,7 @@ def _collect(session: Session, ctx: RequestContext, label: str):
 
     def address(h: Host) -> Optional[str]:
         for i in sorted(ifaces_by_host[h.id], key=interface_sort_key):
-            if i.addressing == "static" and i.ip and i.network_id not in overlay_nets:
+            if i.addressing in ("static", "reserved") and i.ip and i.network_id not in overlay_nets:
                 return i.ip
         return None
 
@@ -101,7 +105,7 @@ def _collect(session: Session, ctx: RequestContext, label: str):
     for h in hosts:
         ip = address(h)
         if ip is None:
-            continue  # no static address: not reachable by one, not listed
+            continue  # no fixed address: not reachable by one, not listed
         name = dns_label(h.hostname)
         if name is None:
             skipped.append(f'"{_one_line(h.hostname)}" (not a usable name)')
@@ -128,7 +132,7 @@ def ssh_config(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    """`Host` / `HostName` per host carrying `label` with a static address.
+    """`Host` / `HostName` per host carrying `label` with a static or DHCP-reserved address.
     Nothing unrecorded: `User`, `Port` go in your own `Host *` after the
     `Include`."""
     _, rows, skipped, _ = _collect(session, ctx, label)
@@ -149,7 +153,7 @@ def ansible_inventory(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    """YAML inventory of the hosts carrying `label` with a static address,
+    """YAML inventory of the hosts carrying `label` with a static or DHCP-reserved address,
     `ansible_host` set, grouped by site, cluster, the hosts' other labels,
     role and kind."""
     lbl, rows, skipped, site_of = _collect(session, ctx, label)

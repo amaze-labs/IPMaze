@@ -94,6 +94,7 @@ def test_overview_empty_site_carries_every_key(api):
         "overlay_routes": [],
         "meshes": [],
         "uplinks": [],
+        "main_public_address": None, "more_public_addresses": 0, "public_addresses": [], "detected": None,
     }
 
 

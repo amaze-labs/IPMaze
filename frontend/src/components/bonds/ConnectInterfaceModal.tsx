@@ -28,6 +28,7 @@ import {
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { locale } from "@/i18n";
 import { sameSiteOrUnknown, useCableSites } from "@/lib/cableSites";
+import { broadcasts } from "@/lib/appliances";
 import { networkWifis } from "@/lib/networks";
 import { portName, printedNumber, rankUnnumbered } from "@/lib/ports";
 
@@ -113,7 +114,8 @@ export function ConnectInterfaceModal({
   const sites = useCableSites(isOpen);
   const srcSite = sourceInterface ? sites.siteOf(sourceInterface) : null;
   const siteAppliances = useMemo(
-    () => appliances.filter((a) => sameSiteOrUnknown(srcSite, a.site_id)),
+    // A virtual appliance (#584) takes no cable.
+    () => appliances.filter((a) => !a.virtual && sameSiteOrUnknown(srcSite, a.site_id)),
     [appliances, srcSite],
   );
   const siteNote = srcSite
@@ -139,7 +141,7 @@ export function ConnectInterfaceModal({
     () =>
       wifi && ifaceNetwork
         ? appliances
-            .filter((a) => a.kind === "ap" && a.wifi_ids.includes(wifi.id) && a.site_id === ifaceNetwork.site_id)
+            .filter((a) => broadcasts(a) && a.wifi_ids.includes(wifi.id) && a.site_id === ifaceNetwork.site_id)
             .sort((a, b) => a.name.localeCompare(b.name, locale(), { sensitivity: "base" }))
         : [],
     [appliances, wifi, ifaceNetwork],
@@ -299,7 +301,7 @@ export function ConnectInterfaceModal({
 
           <ModalBody className="py-5">
             <div className="flex flex-col gap-4">
-              {/* Connection type — physical (cable) vs virtual (bridge). */}
+              {/* Connection type — physical (cable) vs virtual (on another interface). */}
               <div>
                 <label htmlFor="ci-mode" className={fieldLabel}>
                   {t("connectIface.type")}
@@ -446,7 +448,7 @@ export function ConnectInterfaceModal({
                 </div>
               )}
 
-              {/* --- Virtual · bridge --- */}
+              {/* --- Virtual · on another interface, a VM's node bridge included --- */}
               {mode === "bridge" && (
                 <div>
                   <label htmlFor="ci-bridge" className={fieldLabel}>

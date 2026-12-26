@@ -206,8 +206,9 @@ export function presetBlocks(ports: Port[], id: PresetId): PanelBlock[] {
 export const PANEL_PORTS_MAX = 1024;
 
 /** What is wrong with a draft, in the server's terms (null = savable). */
-export function layoutProblem(blocks: PanelBlock[]): string | null {
-  if (blocks.length === 0) return i18n.t("appliances:layout.problem.empty");
+export function layoutProblem(blocks: PanelBlock[], kind?: string): string | null {
+  // An access point's own uplink is in no block: it may have none (#642).
+  if (blocks.length === 0) return kind === "ap" ? null : i18n.t("appliances:layout.problem.empty");
   for (const [i, b] of blocks.entries()) {
     // Only an appliance whose ports sit near the top of the range, through
     // the API, leaves a block no room below it.

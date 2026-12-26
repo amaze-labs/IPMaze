@@ -39,8 +39,8 @@
     "pendingBadge_other": "{{count}} ausstehende Einladungen",
     "pendingItem_one": "Ausstehende Einladung · {{count}}",
     "pendingItem_other": "Ausstehende Einladungen · {{count}}",
-    "mfaLocked": "Zwei-Faktor erforderlich",
-    "mfaLockedHint": "Dieser Arbeitsbereich verlangt Zwei-Faktor-Authentifizierung. Aktiviere sie unter Einstellungen → Sicherheit, um ihn zu öffnen."
+    "mfaLocked": "Zwei-Faktor oder Passkey erforderlich",
+    "mfaLockedHint": "Dieser Arbeitsbereich verlangt zwei Faktoren. Um ihn zu öffnen, melde dich mit einem Passkey an oder aktiviere die Zwei-Faktor-Authentifizierung unter Einstellungen → Sicherheit."
   },
   "form": {
     "optional": "(optional)"
@@ -94,8 +94,10 @@
     "results_other": "{{count}} Treffer",
     "wifis": "Wi-Fis",
     "ownsIn": "hat <mono>{{ip}}</mono> · in <mono>{{subnet}}</mono>",
-    "ownsPublicSubnet": "hat <mono>{{ip}}</mono> · sein öffentliches Subnetz",
-    "ownsPublicIp": "hat <mono>{{ip}}</mono> · seine öffentliche IP",
+    "publicOf": "<mono>{{ip}}</mono> öffentlich · {{site}}",
+    "publicLine": "<mono>{{ip}}</mono> · {{line}}",
+    "publicFree": "<mono>{{ip}}</mono> nicht zugewiesen",
+    "publicSeen": "<mono>{{ip}}</mono> vom Agent gesehen",
     "holds": "enthält <mono>{{ip}}</mono>",
     "holdsVlan": "enthält <mono>{{ip}}</mono> · VLAN {{vlan}}",
     "vlan": "VLAN {{vlan}}",

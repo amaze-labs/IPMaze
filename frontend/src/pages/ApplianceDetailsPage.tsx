@@ -3,7 +3,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { Layers, LayoutGrid, MousePointerClick, Pencil, Printer, RefreshCw, Router, Trash2, Unplug, Wifi } from "lucide-react";
+import { Layers, LayoutGrid, MousePointerClick, Pencil, Printer, RefreshCw, Router, Trash2, Unplug, Wifi, Zap } from "lucide-react";
 
 import {
   applianceOverviewKey,
@@ -12,6 +12,7 @@ import {
   listApplianceLinks,
   listAppliances,
   unlinkPort,
+  updateAppliance,
 } from "@/api/endpoints/appliances";
 import { deleteBond, listBonds } from "@/api/endpoints/bonds";
 import { listHostLinks } from "@/api/endpoints/hostLinks";
@@ -28,7 +29,8 @@ import { ConnectPortModal } from "@/components/appliances/ConnectPortModal";
 import { FrontPanel, FrontPanelLegend } from "@/components/appliances/FrontPanel";
 import { ApplianceKindIcon, KIND_LABEL, KindChip, PeerAddressView, SyncedChip } from "@/components/appliances/parts";
 import { PanelLayoutModal } from "@/components/appliances/PanelLayoutModal";
-import { PeerLink, PortInspector, SelectionInspector } from "@/components/appliances/PortInspector";
+import { VirtualSections } from "@/components/appliances/VirtualSections";
+import { AirLink, PeerLink, PortInspector, RadioInspector, SelectionInspector } from "@/components/appliances/PortInspector";
 import { BondFormModal } from "@/components/bonds/BondFormModal";
 import { ConnectBondModal } from "@/components/bonds/ConnectBondModal";
 import { invalidateWiring } from "@/components/bonds/wiring";
@@ -36,15 +38,20 @@ import { BackLink } from "@/components/common/BackLink";
 import { Chip } from "@/components/common/Chip";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
+import { LinesGoNote } from "@/components/common/LinesGoNote";
 import { NotFound } from "@/components/common/NotFound";
 import { PrintLabelModal } from "@/components/common/PrintLabelModal";
 import { Pill } from "@/components/common/Pill";
+import { PoeChip } from "@/components/common/Poe";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { detailTitle, section, Section } from "@/components/common/Section";
 import { Timestamps } from "@/components/common/Timestamps";
-import { UplinksSection } from "@/components/common/UplinksSection";
+import { MentionsSection } from "@/components/pages/MentionsSection";
+import { ApplianceAddressesSection } from "@/components/appliances/ApplianceAddressesSection";
+import { PublicAddressesSection } from "@/components/common/PublicAddressesSection";
 import { Button } from "@/components/ui/Button";
-import { numberRanges, onLine, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort } from "@/lib/appliances";
+import { airPortIds, airUplink, applianceIp, broadcasts, isAirPort, numberRanges, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort } from "@/lib/appliances";
+import { poeLine, poeName, poeShort, takesPoe } from "@/lib/poe";
 import { portName, portTag, printedNumber } from "@/lib/ports";
 import { byUplinkRole, uplinkKind } from "@/lib/uplinks";
 import { locale } from "@/i18n";
@@ -74,6 +81,7 @@ function ConnectionRow({ a, p, onSelect }: { a: ApplianceOverview; p: OverviewPo
         {portName(p, a.kind)}
       </button>
       <PeerLink peer={peer} />
+      {peer.poe_needed && <PoeChip need={peer.poe_needed} state={p.poe_out} />}
       {p.bond_id && (
         <Chip mono tone="lag">
           {a.bonds.find((b) => b.id === p.bond_id)?.name ?? "LAG"}
@@ -105,6 +113,29 @@ function WifiClientRow({ c }: { c: ApplianceOverview["wifi_clients"][number] }) 
   );
 }
 
+/** An access point's wireless uplink (#580), then the whole way to the
+ *  cable: the access points it goes through and the port the last one is in. */
+function AirUplinkRows({ a }: { a: ApplianceOverview }) {
+  const { t } = useTranslation(["appliances", "common"]);
+  const up = airUplink(a)!;
+  const way = [...a.wireless_path.map((h) => h.name), ...(a.wireless_path_peer ? [peerLabel(a.wireless_path_peer)] : [])];
+  return (
+    <>
+      <div className="flex items-center gap-2.5 py-2 text-[13px]">
+        <span className="min-w-[60px] shrink-0 font-mono text-[11.5px] text-default-400">Uplink</span>
+        <AirLink ap={up} />
+        <span className="ml-auto shrink-0 text-xs text-default-400">{t("common:overTheAir")}</span>
+      </div>
+      {way.length > 1 && (
+        <div className="flex items-baseline gap-2.5 border-t border-foreground/[0.06] py-2 text-[13px]">
+          <span className="min-w-[60px] shrink-0 font-mono text-[11.5px] text-default-400">{t("detail.path")}</span>
+          <span className="min-w-0 font-mono text-default-600">{way.join(" → ")}</span>
+        </div>
+      )}
+    </>
+  );
+}
+
 /** One appliance, answer-first: how much of it is used and where it hangs,
  *  then its front panel with a port inspector, then everything cabled to it. */
 export function ApplianceDetailsPage() {
@@ -128,8 +159,11 @@ export function ApplianceDetailsPage() {
   // picks is the bond's member order.
   const [pickedIds, setPickedIds] = useState<string[]>([]);
   const [selectMode, setSelectMode] = useState(false);
+  // Its radio open there instead (#630): any port picked takes its place.
+  const [radioPicked, setRadioPicked] = useState(false);
   useEffect(() => {
     setPickedIds([]);
+    setRadioPicked(false);
     setSelectMode(false);
   }, [applianceId]);
   // A port deleted elsewhere (a layout save) drops out of the selection.
@@ -173,7 +207,7 @@ export function ApplianceDetailsPage() {
   // Same rule as the editor: anything cabled anywhere is out of the picker.
   const cabled = useMemo(() => {
     const ifaces = new Set<string>();
-    const ports = new Set<string>();
+    const ports = new Set<string>(airPortIds(appliancesQ.data ?? []));
     for (const l of linksQ.data ?? []) {
       if (l.peer_interface_id) ifaces.add(l.peer_interface_id);
       ports.add(l.port_id);
@@ -184,10 +218,12 @@ export function ApplianceDetailsPage() {
       ifaces.add(hl.interface_b_id);
     }
     return { ifaces, ports };
-  }, [linksQ.data, hostLinksQ.data]);
+  }, [appliancesQ.data, linksQ.data, hostLinksQ.data]);
 
   const unlink = useMutation({
-    mutationFn: async (portId: string) => unlinkPort(applianceId, portId),
+    // Over the air (#580) there is no cable to pull: the uplink is the access point's.
+    mutationFn: async (port: OverviewPort): Promise<unknown> =>
+      a && isAirPort(a, port) ? updateAppliance(applianceId, { wireless_uplink_id: null }) : unlinkPort(applianceId, port.id),
     onSuccess: () => {
       invalidateWiring(queryClient);
       setDisconnecting(null);
@@ -242,13 +278,15 @@ export function ApplianceDetailsPage() {
 
   const site = sitesQ.data?.find((s) => s.id === a.site_id);
   const isAp = a.kind === "ap";
+  const hasRadio = broadcasts(a);
+  const radioOpen = hasRadio && radioPicked && picked.length === 0;
+  // A VM (#584): no box, so no front panel, cable, PoE or label to print.
+  const isVirtual = a.virtual;
   const cabledPorts = a.ports.filter((p) => p.peer);
   const toHosts = cabledPorts.filter((p) => p.peer!.kind === "host");
   const toAppliances = cabledPorts.filter((p) => p.peer!.kind === "appliance");
-  // WAN ports on their recorded Internet line (#522): in use, never free.
-  const lines = a.ports.filter(onLine);
   // By the printed numbers (#519); a port with none is named ("SFP+ 2").
-  const freePorts = a.ports.filter((p) => !portInUse(p));
+  const freePorts = a.ports.filter((p) => !portInUse(p) && !isAirPort(a, p));
   const freeNumbers = freePorts.map(printedNumber).filter((n): n is number => n !== null);
   const freeNamed = freePorts.filter((p) => printedNumber(p) === null).map((p) => portTag(p));
   const free = [...(freeNumbers.length ? [numberRanges(freeNumbers)] : []), ...freeNamed];
@@ -264,6 +302,10 @@ export function ApplianceDetailsPage() {
       port_media: p.media ?? null,
       printed_number: printedNumber(p),
       unnumbered_index: p.unnumbered_index ?? null,
+      host_id: null,
+      hostname: null,
+      interface_label: null,
+      shared_with: [],
       reported: null,
     }))
     .sort((x, y) => byUplinkRole(x, y) || x.port_number - y.port_number);
@@ -273,13 +315,33 @@ export function ApplianceDetailsPage() {
   const failoverLines = mainLines === uplinks ? [] : uplinks.filter((u) => u.role === "failover");
   const listOf = (us: typeof uplinks) => new Intl.ListFormat(locale(), { type: "conjunction" }).format(us.map(uplinkKind));
   const up = uplinkPort(a);
-  const select = (p: OverviewPort, additive: boolean) =>
+  const air = airUplink(a);
+  // PoE (#583): the devices this appliance powers, and what powers it, over
+  // each port that takes PoE (an access point's uplink, #634 any other's).
+  const powers = a.ports.filter((p) => p.poe_out === "powered" || p.poe_out === "short");
+  const tooWeak = powers.filter((p) => p.poe_out === "short");
+  const takes = a.ports.flatMap((p) => {
+    const need = takesPoe(a, p);
+    return need ? [{ p, need }] : [];
+  });
+  const poweredBy = [...new Set(takes.filter(({ p }) => p.poe_in === "powered").map(({ p }) => p.peer!.appliance_name!))];
+  const unpowered = takes.length > 0 && !takes.some(({ p }) => p.poe_in === "powered" || p.poe_in === "short");
+  const select = (p: OverviewPort, additive: boolean) => {
+    setRadioPicked(false);
     setPickedIds((cur) => {
       const live = cur.filter((id) => pickedSet.has(id));
       if (selectMode || additive) return live.includes(p.id) ? live.filter((id) => id !== p.id) : [...live, p.id];
       return live.length === 1 && live[0] === p.id ? [] : [p.id];
     });
-  const open = (portId: string) => setPickedIds([portId]);
+  };
+  const open = (portId: string) => {
+    setRadioPicked(false);
+    setPickedIds([portId]);
+  };
+  const selectRadio = () => {
+    setPickedIds([]);
+    setRadioPicked(!radioOpen);
+  };
   const memberLabel = (id: string) => {
     const p = a.ports.find((x) => x.id === id);
     return p ? portName(p, a.kind) : id;
@@ -293,9 +355,11 @@ export function ApplianceDetailsPage() {
   };
   const plain = appliancesQ.data?.find((x) => x.id === a.id) ?? null;
 
+  const ip = applianceIp(a);
+  const ipNetwork = a.management_ip ? a.management_network : a.addresses[0]?.network ?? a.management_network;
   const answerParts = {
     values: {
-      peer: up?.peer ? peerLabel(up.peer) : "",
+      peer: air ? air.name : up?.peer ? peerLabel(up.peer) : "",
       ssids: t("detail.answer.ssidCount", { count: a.wifis.length }),
       clients: t("detail.answer.clientCount", { count: a.wifi_clients.length }),
       used: portsInUse(a),
@@ -304,8 +368,16 @@ export function ApplianceDetailsPage() {
     },
     components: { b: <b className="font-semibold text-foreground" />, mono: <span className="font-mono" /> },
   };
-  const answerKey = isAp
-    ? a.wifi_clients.length > 0
+  const answerKey = isVirtual
+    ? a.management_ip
+      ? "detail.answer.virtualManaged"
+      : "detail.answer.virtual"
+    : isAp
+    ? air
+      ? a.wifi_clients.length > 0
+        ? "detail.answer.apClientsUplinkedAir"
+        : "detail.answer.apUplinkedAir"
+      : a.wifi_clients.length > 0
       ? up?.peer
         ? "detail.answer.apClientsUplinked"
         : "detail.answer.apClientsNoUplink"
@@ -332,6 +404,8 @@ export function ApplianceDetailsPage() {
           </h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13.5px] text-default-600">
             <KindChip kind={a.kind} />
+            {a.integrated_ap && <KindChip kind="ap" />}
+            {isVirtual && <Chip>{t("virtual.chip")}</Chip>}
             {a.external_source && <SyncedChip source={a.external_source} />}
             {a.model && <span>{a.model}</span>}
             {a.description && <span className="text-default-400">· {a.description}</span>}
@@ -343,9 +417,11 @@ export function ApplianceDetailsPage() {
               {t("common:actions.edit")}
             </Button>
           </ReadOnlyTooltip>
-          <Button variant="outline" size="sm" startContent={<Printer size={13} />} onPress={() => setPrintOpen(true)}>
-            {t("detail.printLabel")}
-          </Button>
+          {!isVirtual && (
+            <Button variant="outline" size="sm" startContent={<Printer size={13} />} onPress={() => setPrintOpen(true)}>
+              {t("detail.printLabel")}
+            </Button>
+          )}
           <ReadOnlyTooltip show={!canWrite}>
             <Button variant="danger-soft" size="sm" startContent={<Trash2 size={13} />} isDisabled={!canWrite} onPress={() => setDeleteOpen(true)}>
               {t("common:actions.delete")}
@@ -355,7 +431,12 @@ export function ApplianceDetailsPage() {
       </header>
 
       <div className={`${section} mb-[18px] flex min-w-0 flex-wrap items-baseline gap-x-7 gap-y-3 px-[22px] py-[18px]`}>
-        {isAp ? (
+        {isVirtual ? (
+          <>
+            <Count n={a.ports.length} label={t("virtual.count", { count: a.ports.length })} />
+            {uplinks.length > 0 && <Count n={uplinks.length} label={t("detail.count.internetLines", { count: uplinks.length })} />}
+          </>
+        ) : isAp ? (
           <>
             <Count n={a.wifis.length} label={t("detail.count.ssids", { count: a.wifis.length })} />
             <Count n={a.wifi_clients.length} label={t("detail.count.wifiClients", { count: a.wifi_clients.length })} />
@@ -373,27 +454,40 @@ export function ApplianceDetailsPage() {
             />
             <Count n={toHosts.length} label={t("detail.count.toHosts")} />
             <Count n={toAppliances.length} label={t("detail.count.toAppliances")} />
+            {hasRadio && <Count n={a.wifi_clients.length} label={t("detail.count.wifiClients", { count: a.wifi_clients.length })} />}
             {uplinks.length > 0 && <Count n={uplinks.length} label={t("detail.count.internetLines", { count: uplinks.length })} />}
           </>
         )}
+        {powers.length > 0 && <Count n={powers.length} label={t("detail.count.overPoe")} />}
         <div>
           {/* Unmanaged (#529): no address, so no "—" standing for a missing one. */}
-          {(a.management_ip || a.managed !== false) && (
-            <b className="mr-1.5 font-mono text-xl font-semibold text-appliance-fg">{a.management_ip ?? "—"}</b>
+          {(ip || a.managed !== false) && (
+            <b className="mr-1.5 font-mono text-xl font-semibold text-appliance-fg">{ip ?? "—"}</b>
           )}
           <span className="text-[13px] text-default-400">
-            {a.management_network?.subnet ?? (a.management_ip ? "" : t(a.managed === false ? "card.unmanaged" : "card.noManagementIp"))}
+            {ipNetwork?.subnet ?? (ip ? "" : t(a.managed === false ? "card.unmanaged" : "card.noManagementIp"))}
           </span>
           {/* Only when recorded (#195): no MAC, no placeholder. */}
           {a.management_mac && (
             <span className="text-[13px] text-default-400">
-              {(a.management_network || !a.management_ip) && " · "}
+              {(ipNetwork || !ip) && " · "}
               <span className="font-mono">{a.management_mac}</span>
             </span>
           )}
         </div>
         <p className="basis-full text-[13.5px] text-default-600">
           <Trans t={t} i18nKey={answerKey} values={answerParts.values} components={answerParts.components} />
+          {a.integrated_ap && a.wifis.length > 0 && (
+            <>
+              {" "}
+              <Trans
+                t={t}
+                i18nKey={a.wifi_clients.length > 0 ? "detail.answer.radioClients" : "detail.answer.radio"}
+                values={{ ...answerParts.values, names: new Intl.ListFormat(locale(), { type: "conjunction" }).format(a.wifis.map((w) => w.name)) }}
+                components={answerParts.components}
+              />
+            </>
+          )}
           {uplinks.length > 0 && (
             <>
               {" "}
@@ -405,19 +499,56 @@ export function ApplianceDetailsPage() {
               />
             </>
           )}
+          {powers.length > 0 && (
+            <>
+              {" "}
+              <Trans t={t} i18nKey="detail.answer.powers" count={powers.length} components={answerParts.components} />
+            </>
+          )}
+          {tooWeak.map((p) => (
+            <span key={p.id} className="text-danger">
+              {" "}
+              {t("detail.answer.shortDevice", {
+                name: p.peer!.hostname ?? p.peer!.appliance_name,
+                ...poeShort(p.peer!.poe_needed!, p.poe_standard ?? "unknown"),
+              })}
+            </span>
+          ))}
+          {poweredBy.length > 0 && (
+            <>
+              {" "}
+              <Trans t={t} i18nKey="common:poe.poweredBy" values={{ name: new Intl.ListFormat(locale(), { type: "conjunction" }).format(poweredBy) }} components={answerParts.components} />
+            </>
+          )}
+          {takes
+            .filter(({ p }) => p.poe_in === "short")
+            .map(({ p, need }) => (
+              <span key={p.id} className="text-danger">
+                {" "}
+                {t("common:poe.shortThere", poeShort(need, p.peer!.port_poe_standard ?? "unknown"))}
+              </span>
+            ))}
+          {unpowered &&
+            ` ${
+              takes.some(({ p }) => p.poe_in === "none")
+                ? t("common:poe.noneThere")
+                : t(air ? "common:poe.airUplink" : "common:poe.uncabled", { need: poeName(takes[0].need) })
+            }`}
         </p>
       </div>
 
       {/* Every kind, an access point too: the layout is where ports are added
           and removed (#177). */}
-      <div className="mb-[18px]">
+      {isVirtual && <VirtualSections a={a} canWrite={canWrite} />}
+
+      {!isVirtual && <div className="mb-[18px]">
         <Section
           title={t("detail.frontPanel")}
           right={
             <span className="flex items-center gap-3">
               {a.ports.length > 0 && (
                 <span className="max-sm:hidden">
-                  {t("detail.frontPanelHint", { ports: t("common:counts.ports", { count: a.ports.length }) })}
+                  {t(hasRadio ? "detail.frontPanelHintRadio" : "detail.frontPanelHint", { ports: t("common:counts.ports", { count: a.ports.length }) })}
                 </span>
               )}
               {canWrite && a.ports.length > 1 && (
@@ -461,8 +592,8 @@ export function ApplianceDetailsPage() {
           ) : (
             <div className="grid gap-[18px] @4xl:grid-cols-[minmax(0,1fr)_300px] @4xl:items-start">
               <div className="flex min-w-0 flex-col gap-3.5">
-                <FrontPanel appliance={a} selectedIds={pickedSet} onSelect={select} />
-                <FrontPanelLegend lines={lines.length > 0} />
+                <FrontPanel appliance={a} selectedIds={pickedSet} onSelect={select} radioSelected={radioOpen} onSelectRadio={selectRadio} />
+                <FrontPanelLegend appliance={a} />
                 {free.length > 0 && (
                   <p className="text-xs text-default-400">
                     <Trans
@@ -483,6 +614,8 @@ export function ApplianceDetailsPage() {
                   onRemove={(id) => setPickedIds((cur) => cur.filter((x) => x !== id))}
                   onBond={() => setBondCreateOpen(true)}
                 />
+              ) : radioOpen ? (
+                <RadioInspector a={a} canWrite={canWrite} onClose={() => setRadioPicked(false)} onEdit={plain ? () => setEditing(plain) : undefined} />
               ) : (
                 <PortInspector
                   a={a}
@@ -501,11 +634,13 @@ export function ApplianceDetailsPage() {
             </div>
           )}
         </Section>
-      </div>
+      </div>}
 
-      <UplinksSection uplinks={uplinks} onSelectPort={open} />
+      <ApplianceAddressesSection a={a} onSelectPort={open} />
 
-      <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
+      <PublicAddressesSection uplinks={uplinks} rows={a.public_addresses} siteId={a.site_id} onSelectPort={open} />
+
+      {!isVirtual && <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
         <Section title={t("common:entities.hosts")} right={toHosts.length}>
           {/* Wrapped, so the first row is :first-child and drops its rule. */}
           <div>
@@ -515,34 +650,73 @@ export function ApplianceDetailsPage() {
           </div>
           {toHosts.length === 0 && <p className="text-[13px] text-default-400">{t("detail.noHost")}</p>}
         </Section>
-        <Section title={isAp ? "Uplink" : t("common:entities.appliances")} right={toAppliances.length}>
+        <Section title={isAp ? "Uplink" : t("common:entities.appliances")} right={toAppliances.length + (air ? 1 : 0)}>
           {/* Wrapped, so the first row is :first-child and drops its rule. */}
           <div>
+            {air && <AirUplinkRows a={a} />}
             {toAppliances.map((p) => (
               <ConnectionRow key={p.id} a={a} p={p} onSelect={() => open(p.id)} />
             ))}
+            {takes.map(
+              ({ p, need }) =>
+                p.poe_in &&
+                p.peer?.port_poe && (
+                  <div key={`poe-${p.id}`} className="flex items-center gap-2.5 border-t border-foreground/[0.06] py-2 text-[13px]">
+                    <span className="min-w-[60px] shrink-0 font-mono text-[11.5px] text-default-400">{t("common:poe.power")}</span>
+                    <Zap size={13} className="shrink-0 text-warning" fill="currentColor" aria-hidden />
+                    <span className="min-w-0 truncate font-mono">{poeLine(p.peer.port_poe_standard ?? "unknown", true)}</span>
+                    <span className="ml-auto shrink-0 font-mono text-xs text-default-400">
+                      {t("common:poe.needs", { need: poeName(need) })}
+                    </span>
+                  </div>
+                )
+            )}
           </div>
-          {toAppliances.length === 0 && <p className="text-[13px] text-default-400">{isAp ? t("detail.notConnected") : t("detail.none")}</p>}
+          {!air && toAppliances.length === 0 && <p className="text-[13px] text-default-400">{isAp ? t("detail.notConnected") : t("detail.none")}</p>}
         </Section>
-      </div>
+      </div>}
 
-      {isAp && (
+      {hasRadio && (
         <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
-          <Section title={t("detail.broadcasts")} right={a.wifis.length}>
-            <div className="flex flex-wrap gap-2">
-              {a.wifis.map((w) => (
-                <Link
-                  key={w.id}
-                  to={`/wifis/${w.id}`}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-foreground/[0.08] px-3 font-mono text-xs hover:border-foreground/20"
-                >
-                  <Wifi size={13} aria-hidden className="text-default-400" />
-                  {w.name}
-                </Link>
-              ))}
-              {a.wifis.length === 0 && <p className="text-[13px] text-default-400">{t("detail.noWifi")}</p>}
-            </div>
-          </Section>
+          <div className="flex min-w-0 flex-col gap-[18px]">
+            <Section title={t("detail.broadcasts")} right={a.wifis.length}>
+              <div className="flex flex-wrap gap-2">
+                {a.wifis.map((w) => (
+                  <Link
+                    key={w.id}
+                    to={`/wifis/${w.id}`}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-foreground/[0.08] px-3 font-mono text-xs hover:border-foreground/20"
+                  >
+                    <Wifi size={13} aria-hidden className="text-default-400" />
+                    {w.name}
+                  </Link>
+                ))}
+                {a.wifis.length === 0 && <p className="text-[13px] text-default-400">{t("detail.noWifi")}</p>}
+              </div>
+            </Section>
+            {a.wireless_aps.length > 0 && (
+              <Section title={t("detail.airAps")} right={a.wireless_aps.length}>
+                <div>
+                  {a.wireless_aps.map((c) => (
+                    <div key={c.id} className="flex items-center gap-2.5 border-t border-foreground/[0.06] py-2 text-[13px] first:border-t-0">
+                      <AirLink ap={c} />
+                      {c.model && <span className="truncate text-xs text-default-400">{c.model}</span>}
+                      {c.then.length > 0 && (
+                        <span className="ml-auto truncate text-xs text-default-400">
+                          <Trans
+                            t={t}
+                            i18nKey="detail.airThen"
+                            values={{ names: c.then.map((x) => x.name).join(", ") }}
+                            components={{ mono: <span className="font-mono text-default-600" /> }}
+                          />
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </Section>
+            )}
+          </div>
           <Section title={t("detail.wifiClients")} right={a.wifi_clients.length}>
             {/* Wrapped, so the first row is :first-child and drops its rule. */}
             <div>
@@ -559,6 +733,8 @@ export function ApplianceDetailsPage() {
         </div>
       )}
 
+      <MentionsSection link={{ kind: "appliance", id: a.id }} />
+
       <Timestamps id={a.id} created={a.created_at} updated={a.updated_at} className="py-2" />
 
       <ApplianceFormModal
@@ -568,6 +744,7 @@ export function ApplianceDetailsPage() {
         sites={sitesQ.data ?? []}
         networks={networksQ.data ?? []}
         wifis={wifisQ.data ?? []}
+        cabledPorts={cabledPorts.length > 0}
         onEditLayout={() => {
           setEditing(null);
           setLayoutOpen(true);
@@ -580,6 +757,7 @@ export function ApplianceDetailsPage() {
         applianceId={a.id}
         applianceName={a.name}
         applianceKind={a.kind}
+        siteId={a.site_id}
         port={portEditing}
       />
       <ConnectPortModal
@@ -624,7 +802,7 @@ export function ApplianceDetailsPage() {
             ? {
                 name: a.name,
                 path: `/appliances/${a.id}`,
-                address: a.management_ip,
+                address: ip,
                 site: site?.name ?? null,
                 extra: [a.model, a.description].filter(Boolean).join(" · ") || null,
                 kind: KIND_LABEL[a.kind],
@@ -666,7 +844,7 @@ export function ApplianceDetailsPage() {
       <ConfirmDialog
         isOpen={!!disconnecting}
         onClose={() => setDisconnecting(null)}
-        onConfirm={() => disconnecting && unlink.mutate(disconnecting.id)}
+        onConfirm={() => disconnecting && unlink.mutate(disconnecting)}
         title={t("detail.disconnect.title", { port: disconnecting ? portName(disconnecting, a.kind) : "" })}
         description={
           disconnecting?.peer ? (
@@ -674,6 +852,13 @@ export function ApplianceDetailsPage() {
               t={t}
               i18nKey="detail.disconnect.body"
               values={{ peer: peerLabel(disconnecting.peer) }}
+              components={{ mono: <span className="font-mono text-foreground" /> }}
+            />
+          ) : air ? (
+            <Trans
+              t={t}
+              i18nKey="detail.disconnect.bodyAir"
+              values={{ peer: air.name }}
               components={{ mono: <span className="font-mono text-foreground" /> }}
             />
           ) : null
@@ -691,7 +876,13 @@ export function ApplianceDetailsPage() {
         title={
           <Trans t={t} i18nKey="detail.delete.title" values={{ name: a.name }} components={{ mono: <span className="font-mono" /> }} />
         }
-        description={t("detail.delete.body")}
+        description={
+          <>
+            {t("detail.delete.body")}
+            {a.wireless_aps.length > 0 && ` ${t("detail.delete.airBehind", { count: a.wireless_aps.length, names: a.wireless_aps.map((x) => x.name).join(", ") })}`}
+            <LinesGoNote lines={uplinks} />
+          </>
+        }
         confirmLabel={t("detail.delete.ok")}
         cancelLabel={t("common:actions.cancel")}
         variant="danger"

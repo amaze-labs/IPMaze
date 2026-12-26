@@ -76,28 +76,30 @@ def _load_membership(
 
 
 def _require_member(
-    session: Session, tenant_id: UUID, user_id: UUID, *, mfa_gap_ok: bool = False
+    request: Request, session: Session, tenant_id: UUID, user_id: UUID, *,
+    mfa_gap_ok: bool = False,
 ) -> TenantMembership:
-    """Resolve the tenant (404 if missing) and the caller's membership
-    (403 if not a member), and hold the workspace's MFA policy (#414: 403
+    """Resolve the caller's membership (403 if not a member — of a workspace
+    that doesn't exist too, as `get_context` answers: the two must not be
+    told apart), and hold the workspace's MFA policy (#414: 403
     `workspace_mfa_required`) unless `mfa_gap_ok` — only leaving the
     workspace is open to a member who doesn't meet it. Returns the
     membership."""
-    if not session.get(Tenant, tenant_id):
-        raise api_error("tenant_not_found")
     membership = _load_membership(session, tenant_id, user_id)
     if membership is None:
         raise api_error("not_a_member")
     if not mfa_gap_ok:
-        require_workspace_mfa(session, tenant_id, user_id)
+        require_workspace_mfa(
+            session, tenant_id, user_id, signed_in_with=request.state.signed_in_with
+        )
     return membership
 
 
 def _require_admin(
-    session: Session, tenant_id: UUID, user_id: UUID
+    request: Request, session: Session, tenant_id: UUID, user_id: UUID
 ) -> TenantMembership:
     """Like `_require_member`, but additionally require the admin role."""
-    membership = _require_member(session, tenant_id, user_id)
+    membership = _require_member(request, session, tenant_id, user_id)
     if membership.role != ROLE_ADMIN:
         raise api_error("admin_required")
     return membership
@@ -110,7 +112,7 @@ def count_admins(session: Session, tenant_id: UUID) -> int:
     The tenant row is locked first (`db_lock.lock_row`), so two admins
     leaving at once can't both count two and leave none (#452, #542): the
     second waits, then counts one."""
-    lock_row(session, Tenant, tenant_id)
+    lock_row(session, Tenant, tenant_id, key_share=True)
     return session.exec(
         select(func.count())
         .select_from(TenantMembership)
@@ -185,6 +187,7 @@ def create_tenant(
     tags=["tenants"],
 )
 def list_my_tenants(
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
@@ -195,7 +198,9 @@ def list_my_tenants(
         .join(TenantMembership, TenantMembership.tenant_id == Tenant.id)
         .where(TenantMembership.user_id == user_data["user_id"])
     ).all()
-    lacks_mfa = lacks_required_mfa(session.get(User, user_data["user_id"]))
+    lacks_mfa = lacks_required_mfa(
+        session.get(User, user_data["user_id"]), signed_in_with=request.state.signed_in_with
+    )
     return [
         TenantWithRoleRead(
             **tenant.model_dump(), role=role,
@@ -210,10 +215,11 @@ def list_my_tenants(
 )
 def read_tenant(
     tenant_id: UUID,
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    _require_member(session, tenant_id, user_data["user_id"])
+    _require_member(request, session, tenant_id, user_data["user_id"])
     return session.get(Tenant, tenant_id)
 
 
@@ -228,7 +234,7 @@ def update_tenant(
     user_data: dict = Depends(verify_jwt),
 ):
     """Admin-only for this tenant. Update name/description."""
-    _require_admin(session, tenant_id, user_data["user_id"])
+    _require_admin(request, session, tenant_id, user_data["user_id"])
     tenant = session.get(Tenant, tenant_id)
     changes = update.model_dump(exclude_unset=True)
     for key, value in changes.items():
@@ -258,7 +264,7 @@ def delete_tenant(
 ):
     """Admin-only. The DB-level `ondelete=CASCADE` on tenant_id removes
     every membership and every resource owned by this tenant."""
-    _require_admin(session, tenant_id, user_data["user_id"])
+    _require_admin(request, session, tenant_id, user_data["user_id"])
     tenant = session.get(Tenant, tenant_id)
     hold_wifi_links(session, tenant_id=tenant_id)
     _audit_tenant_event(
@@ -287,12 +293,15 @@ def set_tenant_mfa_policy(
     """Admin-only, browser session. Require two-factor authentication of
     every member (#414): from then on a local account without MFA is
     refused this workspace — its data and its administration — until it
-    turns MFA on; leaving stays possible. Accounts an identity provider
-    signs in (OIDC) are trusted to it. Turning it on needs MFA on the
-    caller's own account (409), so no admin can lock themselves out."""
-    _require_admin(session, tenant_id, user_data["user_id"])
+    turns MFA on or signs in with a passkey; leaving stays possible.
+    Accounts an identity provider signs in (OIDC) are trusted to it. Turning
+    it on needs the caller to meet it (409): MFA on their own account, or a
+    session opened with a passkey, so no admin can lock themselves out."""
+    _require_admin(request, session, tenant_id, user_data["user_id"])
     tenant = session.get(Tenant, tenant_id)
-    if policy.require_mfa and lacks_required_mfa(session.get(User, user_data["user_id"])):
+    if policy.require_mfa and lacks_required_mfa(
+        session.get(User, user_data["user_id"]), signed_in_with=request.state.signed_in_with
+    ):
         raise api_error("mfa_policy_needs_own_mfa")
     if tenant.require_mfa != policy.require_mfa:
         tenant.require_mfa = policy.require_mfa
@@ -318,11 +327,12 @@ def set_tenant_mfa_policy(
 )
 def list_members(
     tenant_id: UUID,
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
     """Any member can list the tenant's members."""
-    _require_member(session, tenant_id, user_data["user_id"])
+    _require_member(request, session, tenant_id, user_data["user_id"])
     rows = session.exec(
         select(User, TenantMembership.role)
         .join(TenantMembership, TenantMembership.user_id == User.id)
@@ -359,7 +369,7 @@ def create_invitation(
     """Admin-only. Invite by username or email (#304). What the identifier
     matched is never reported: the answer is the same for an existing
     account, an unknown one and a bare address."""
-    _require_admin(session, tenant_id, user_data["user_id"])
+    _require_admin(request, session, tenant_id, user_data["user_id"])
     enforce(invitation_create_limiter, f"invite:user:{user_data['user_id']}")
     now = datetime.now(timezone.utc)
     identifier = payload.identifier.strip()
@@ -438,11 +448,12 @@ def _invitation_read(inv: TenantInvitation, inviter: Optional[str]) -> TenantInv
 )
 def list_invitations(
     tenant_id: UUID,
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
     """Admin-only. The live invitations of this workspace, newest first."""
-    _require_admin(session, tenant_id, user_data["user_id"])
+    _require_admin(request, session, tenant_id, user_data["user_id"])
     now = datetime.now(timezone.utc)
     rows = session.exec(
         select(TenantInvitation, User.username)
@@ -468,7 +479,7 @@ def cancel_invitation(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    _require_admin(session, tenant_id, user_data["user_id"])
+    _require_admin(request, session, tenant_id, user_data["user_id"])
     inv = session.get(TenantInvitation, invitation_id)
     if inv is None or inv.tenant_id != tenant_id:
         raise api_error("invitation_not_found")
@@ -499,7 +510,7 @@ def update_member_role(
 ):
     """Admin-only. Change a member's role. Refuses to demote the last
     admin so a tenant always keeps at least one."""
-    _require_admin(session, tenant_id, user_data["user_id"])
+    _require_admin(request, session, tenant_id, user_data["user_id"])
 
     membership = _load_membership(session, tenant_id, member_user_id)
     if membership is None:
@@ -556,9 +567,9 @@ def remove_member(
     if is_self:
         # Self-removal: the caller only needs to be a member — even one the
         # MFA policy keeps out (#414): leaving is always possible.
-        _require_member(session, tenant_id, caller_id, mfa_gap_ok=True)
+        _require_member(request, session, tenant_id, caller_id, mfa_gap_ok=True)
     else:
-        _require_admin(session, tenant_id, caller_id)
+        _require_admin(request, session, tenant_id, caller_id)
 
     membership = _load_membership(session, tenant_id, member_user_id)
     if membership is None:
@@ -616,7 +627,7 @@ def create_token(
     """Admin-only. Mint a new service-account token for this tenant. The
     role is manager|viewer (model-validated; admin is rejected). The token
     is returned here ONCE: only its hash is stored (#323)."""
-    _require_admin(session, tenant_id, user_data["user_id"])
+    _require_admin(request, session, tenant_id, user_data["user_id"])
 
     value = generate_tenant_token()
     token = TenantToken(
@@ -651,13 +662,14 @@ def create_token(
 )
 def list_tokens(
     tenant_id: UUID,
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
     """Admin-only. List this tenant's service-account tokens: name, role,
     hint and last use — never the token, which only the create response
     carries (#323)."""
-    _require_admin(session, tenant_id, user_data["user_id"])
+    _require_admin(request, session, tenant_id, user_data["user_id"])
     return session.exec(
         select(TenantToken)
         .where(TenantToken.tenant_id == tenant_id)
@@ -682,7 +694,7 @@ def update_token(
     """Admin-only. Rename and/or switch the role (manager<->viewer). The
     token value itself is immutable. 404 if the token is missing or belongs
     to another tenant."""
-    _require_admin(session, tenant_id, user_data["user_id"])
+    _require_admin(request, session, tenant_id, user_data["user_id"])
 
     token = _load_token(session, tenant_id, token_id)
     if token is None:
@@ -722,7 +734,7 @@ def revoke_token(
     created survive — the DB-level `ondelete=SET NULL` on
     `created_by_token_id` just clears the audit pointer. 404 if the token is
     missing or belongs to another tenant."""
-    _require_admin(session, tenant_id, user_data["user_id"])
+    _require_admin(request, session, tenant_id, user_data["user_id"])
 
     token = _load_token(session, tenant_id, token_id)
     if token is None:
@@ -761,6 +773,7 @@ def _audit_scope(tenant_id: UUID, caller_id: UUID):
 @router.get("/api/tenants/{tenant_id}/audit", tags=["tenants"])
 def list_audit(
     tenant_id: UUID,
+    request: Request,
     category: Optional[str] = Query(default=None),
     action: Optional[str] = Query(default=None),
     actor_user_id: Optional[UUID] = Query(default=None),
@@ -773,7 +786,7 @@ def list_audit(
     user_data: dict = Depends(verify_jwt),
 ) -> dict:
     """Admin-only audit log for this tenant. Newest-first, paginated."""
-    _require_admin(session, tenant_id, user_data["user_id"])
+    _require_admin(request, session, tenant_id, user_data["user_id"])
 
     conds = [_audit_scope(tenant_id, user_data["user_id"])]
     if category is not None:
@@ -808,12 +821,13 @@ def list_audit(
 @router.get("/api/tenants/{tenant_id}/audit/actions", tags=["tenants"])
 def list_audit_actions(
     tenant_id: UUID,
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ) -> list[str]:
     """Distinct `action` values in this tenant's audit scope — feeds the
     filter dropdown."""
-    _require_admin(session, tenant_id, user_data["user_id"])
+    _require_admin(request, session, tenant_id, user_data["user_id"])
     rows = session.exec(
         select(AuditEvent.action)
         .where(_audit_scope(tenant_id, user_data["user_id"]))

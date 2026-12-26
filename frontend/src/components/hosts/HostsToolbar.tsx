@@ -1,9 +1,9 @@
 /**
  * The hosts list's toolbar (spec §3.2): Tree | Split (Flat is gone, #524),
- * Expand / Collapse all (tree), density at the far right; then the site scope and the kind / label /
- * integration-owned pills — the last only when some host is mirrored by an
- * integration (`withMirrored`, #190). No search of its own (#206): the
- * global search finds a host. Stateless: the page owns every value.
+ * Expand / Collapse all (tree), density at the far right; then the search, the site scope and the kind /
+ * label / integration-owned pills — the last only when some host is mirrored
+ * by an integration (`withMirrored`, #190). Stateless: the page owns every
+ * value.
  *
  * Both rows keep their shape in every view (#261): only what follows the view
  * switch changes, so switching never moves the pills. The site picker stays
@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronsDownUp, ChevronsUpDown, Cpu, HardDrive, ListTree, MapPin, PanelLeft, RefreshCw, Rows3, Rows4 } from "lucide-react";
 
 import type { HostKind, Ref, Site } from "@/api/schemas";
+import { ListSearch } from "@/components/common/ListSearch";
 import { Segmented } from "@/components/common/Segmented";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
@@ -100,6 +101,7 @@ export function HostsToolbar(p: HostsToolbarProps) {
 
 
       <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
+        <ListSearch value={filters.search} onChange={(search) => onPatch({ search })} />
         {/* The ?site= scope, visible and clearable; "All sites" is an item
             too, so clearing works from a phone. */}
         <SelectInput
@@ -125,15 +127,16 @@ export function HostsToolbar(p: HostsToolbarProps) {
           ]}
         </SelectInput>
         {/* On a phone the pills scroll sideways: fade the right edge while
-            there are more (#328). */}
+            there are more (#328). Wider, they wrap in one flow with the
+            search and the site. */}
         <div
           ref={setPillsHost}
           className={cn(
-            "-mx-4 min-w-0 md:mx-0 md:flex-1",
+            "-mx-4 min-w-0 md:contents",
             morePills && "max-md:[mask-image:linear-gradient(to_right,black_calc(100%_-_40px),transparent)]"
           )}
         >
-        <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 pb-0.5 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
+        <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 pb-0.5 md:contents">
           <span className={`shrink-0 ${eyebrow}`}>{t("toolbar.kind")}</span>
           <Pill on={filters.kind === "physical"} onToggle={() => toggleKind("physical")}>
             <HardDrive size={13} aria-hidden /> {t("bits.kind.physical")}

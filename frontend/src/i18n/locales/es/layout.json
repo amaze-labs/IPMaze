@@ -41,8 +41,8 @@
     "pendingItem_one": "Invitación pendiente · {{count}}",
     "pendingItem_many": "Invitaciones pendientes · {{count}}",
     "pendingItem_other": "Invitaciones pendientes · {{count}}",
-    "mfaLocked": "Se requieren dos pasos",
-    "mfaLockedHint": "Este espacio de trabajo exige la autenticación en dos pasos. Actívala en Ajustes → Seguridad para abrirlo."
+    "mfaLocked": "Se requieren dos pasos o una passkey",
+    "mfaLockedHint": "Este espacio de trabajo exige dos factores. Para abrirlo, inicia sesión con una passkey o activa la autenticación en dos pasos en Ajustes → Seguridad."
   },
   "form": {
     "optional": "(opcional)"
@@ -97,8 +97,10 @@
     "results_many": "{{count}} resultados",
     "wifis": "Wi-Fi",
     "ownsIn": "tiene <mono>{{ip}}</mono> · en <mono>{{subnet}}</mono>",
-    "ownsPublicSubnet": "tiene <mono>{{ip}}</mono> · su subred pública",
-    "ownsPublicIp": "tiene <mono>{{ip}}</mono> · su IP pública",
+    "publicOf": "<mono>{{ip}}</mono> pública · {{site}}",
+    "publicLine": "<mono>{{ip}}</mono> · {{line}}",
+    "publicFree": "<mono>{{ip}}</mono> sin asignar",
+    "publicSeen": "<mono>{{ip}}</mono> vista por el agente",
     "holds": "tiene <mono>{{ip}}</mono>",
     "holdsVlan": "tiene <mono>{{ip}}</mono> · VLAN {{vlan}}",
     "vlan": "VLAN {{vlan}}",

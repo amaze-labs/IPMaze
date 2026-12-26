@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Excalidraw, exportToSvg, serializeAsJSON, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
@@ -6,29 +6,41 @@ import "@excalidraw/excalidraw/index.css";
 
 import i18n from "@/i18n";
 import { LOGO_FILE_ID, type El } from "@/lib/infra/draw";
-import { iconFiles } from "@/lib/infra/icons";
+import { darkColor, darkElements, darkFile, lightElements } from "@/lib/infra/dark";
+import { iconSvgs } from "@/lib/infra/icons";
 
 // Fonts are self-hosted under /excalidraw/ (scripts/copy-excalidraw-fonts.mjs).
 (window as unknown as { EXCALIDRAW_ASSET_PATH: string }).EXCALIDRAW_ASSET_PATH = "/excalidraw/";
+// One redraw per frame, however many wheel events land in it (#619).
+(window as unknown as { EXCALIDRAW_THROTTLE_RENDER: boolean }).EXCALIDRAW_THROTTLE_RENDER = true;
+
+const PAPER = "#ffffff";
 
 export type ExportKind = "png-light" | "png-dark" | "svg-light" | "svg-dark" | "excalidraw";
 
+const svgFile = (id: string, svg: string) => ({
+  id,
+  mimeType: "image/svg+xml",
+  dataURL: `data:image/svg+xml;base64,${btoa(String.fromCharCode(...new TextEncoder().encode(svg)))}`,
+  created: 1,
+});
+
 let sceneFiles: Promise<Record<string, unknown>> | null = null;
-/** The scene's image files: the IPMaze logo (read once from /logo.svg) and
- *  the device icons of the logical view. */
+/** The scene's image files, each with its dark twin (`dark.ts`): the IPMaze
+ *  logo (read once from /logo.svg) and the device icons of the logical view. */
 function loadFiles() {
   sceneFiles ??= fetch("/logo.svg")
-    .then((r) => r.blob())
-    .then(
-      (b) =>
-        new Promise<Record<string, unknown>>((resolve) => {
-          const fr = new FileReader();
-          fr.onload = () => resolve({ [LOGO_FILE_ID]: { id: LOGO_FILE_ID, mimeType: "image/svg+xml", dataURL: fr.result, created: 1 } });
-          fr.readAsDataURL(b);
-        })
-    )
+    .then((r) => r.text())
+    .then((svg): Record<string, string> => ({ [LOGO_FILE_ID]: svg }))
     .catch(() => ({}))
-    .then((logo) => ({ ...logo, ...iconFiles() }));
+    .then((logo) =>
+      Object.fromEntries(
+        Object.entries({ ...logo, ...iconSvgs() }).flatMap(([id, svg]) => {
+          const dark = darkFile(id, svg);
+          return [[id, svgFile(id, svg)], [dark.id, svgFile(dark.id, dark.svg)]];
+        })
+      )
+    );
   return sceneFiles;
 }
 
@@ -126,16 +138,23 @@ export default function InfraCanvas({
     api.scrollToContent(shown, { fitToViewport: true, viewportZoomFactor: 0.95, animate: false });
   }, [api, ready]);
 
-  // a new scene: replace it, then fit it
+  // The scene in the colours of the canvas's theme: Excalidraw's own dark
+  // filter is off (`dark.ts`).
+  const drawn = useMemo(() => (dark ? darkElements(elements) : elements), [dark, elements]);
+
+  // a new scene: replace it, then fit it; a new theme only recolours it
   useEffect(() => {
     if (!api || !ready || !files) return;
     api.addFiles(Object.values(files) as never);
-    api.updateScene({ elements: elements as never });
+    api.updateScene({
+      elements: drawn as never,
+      appState: { viewBackgroundColor: dark ? darkColor(PAPER) : PAPER },
+    });
     if (fitted.current !== elements) {
       fitted.current = elements;
       requestAnimationFrame(fit);
     }
-  }, [api, ready, files, elements, fit]);
+  }, [api, ready, files, elements, drawn, dark, fit]);
 
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -162,9 +181,9 @@ export default function InfraCanvas({
   const exporter = useCallback(
     async (kind: ExportKind) => {
       if (!api) return;
-      const els = api.getSceneElements();
+      const els = lightElements(api.getSceneElements(), elements);
       const fs = api.getFiles();
-      const appState = { exportBackground: true, viewBackgroundColor: "#ffffff", exportWithDarkMode: kind.endsWith("dark"), exportScale: 2 };
+      const appState = { exportBackground: true, viewBackgroundColor: PAPER, exportWithDarkMode: kind.endsWith("dark"), exportScale: 2 };
       let blob: Blob, ext: string;
       if (kind === "excalidraw") {
         blob = new Blob([serializeAsJSON(els, { ...api.getAppState(), ...appState }, fs, "local")], { type: "application/json" });
@@ -182,7 +201,7 @@ export default function InfraCanvas({
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     },
-    [api, fileName]
+    [api, elements, fileName]
   );
   useEffect(() => onReady(exporter), [exporter, onReady]);
 
@@ -191,7 +210,7 @@ export default function InfraCanvas({
       ref={box}
       // The ground follows the CANVAS theme, not the app's: a light drawing
       // in a dark app must not sit in a dark frame.
-      className={dark ? "h-full w-full bg-infra-paper-dark" : "h-full w-full bg-infra-paper"}
+      className={dark ? "infra-canvas h-full w-full bg-infra-paper-dark" : "infra-canvas h-full w-full bg-infra-paper"}
       onPointerDownCapture={(e) => (down.current = [e.clientX, e.clientY])}
       onPointerUpCapture={(e) => {
         const d0 = down.current;
@@ -212,7 +231,7 @@ export default function InfraCanvas({
       theme={dark ? "dark" : "light"}
       viewModeEnabled
       zenModeEnabled
-      initialData={{ elements: [], appState: { viewBackgroundColor: "#ffffff", theme: dark ? "dark" : "light" } }}
+      initialData={{ elements: [], appState: { viewBackgroundColor: dark ? darkColor(PAPER) : PAPER, theme: dark ? "dark" : "light" } }}
       UIOptions={{
         canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false, changeViewBackgroundColor: false, clearCanvas: false, toggleTheme: false },
       }}

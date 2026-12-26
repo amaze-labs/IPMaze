@@ -132,10 +132,14 @@
   },
   "card": {
     "noManagementIp": "keine Management-IP",
+    "moreAddresses_one": "+{{count}} weitere",
+    "moreAddresses_other": "+{{count}} weitere",
     "unmanaged": "nicht verwaltet",
     "broadcastsNothing": "Sendet nichts Erfasstes",
     "uplinkTo": "Uplink → {{peer}}",
     "uplinkToMarkup": "Uplink → <mono>{{peer}}</mono>",
+    "uplinkToAir": "Uplink über Funk zu {{peer}}",
+    "uplinkToAirMarkup": "Uplink <air></air> <mono>{{peer}}</mono>",
     "uplinkNotConnected": "Uplink nicht verbunden",
     "portsInUse": "<mono>{{used}}/{{total}}</mono> Ports belegt"
   },
@@ -147,6 +151,7 @@
       "new": "{{spec}}: neu, wird beim Speichern erstellt",
       "connected": "{{spec}}: verbunden mit {{peer}}",
       "connectedAddr": "{{spec}}: verbunden mit {{peer}}, {{addr}}",
+      "connectedAir": "{{spec}}: über Funk verbunden mit {{peer}}",
       "free": "{{spec}}: frei",
       "line": "{{spec}}: Internetleitung, {{line}}",
       "hole": "Leerer Platz {{n}}",
@@ -159,8 +164,24 @@
   "legend": {
     "toHost": "zu einem Host",
     "toAppliance": "zu einem Netzwerkgerät",
+    "overAir": "über Funk",
     "free": "frei",
-    "toInternet": "ins Internet"
+    "radio": "Funk",
+    "toInternet": "ins Internet",
+    "poeUnknown": "PoE, Standard nicht erfasst",
+    "powers": "versorgt ein Gerät",
+    "notEnough": "reicht nicht"
+  },
+  "radio": {
+    "title": "Funk",
+    "label": "Wi-Fi: {{list}}",
+    "labelNone": "Wi-Fi: noch keines gesendet",
+    "wifi": "{{ssid}} ({{clients}})",
+    "clients_one": "{{count}} Client",
+    "clients_other": "{{count}} Clients",
+    "none": "Noch kein Wi-Fi gesendet.",
+    "edit": "Wi-Fis bearbeiten",
+    "close": "Funk schließen"
   },
   "inspector": {
     "free": "frei",
@@ -172,9 +193,9 @@
     "emptyHint": "Klicke ihn, um ihn hier zu öffnen; Shift-Klick auf weitere, um sie zu bonden.",
     "closePort": "Port schließen",
     "media": "Medium",
-    "yes": "ja",
     "no": "nein",
     "connectedTo": "Verbunden mit",
+    "connectedAirTo": "Über Funk verbunden mit",
     "freeLine": "Frei.",
     "onLineNoCable": "An seiner Internetleitung: kein Kabel zum Modem erfasst.",
     "editPort": "Port bearbeiten",
@@ -190,7 +211,10 @@
     "oneBond": "{{list}}. Ein Port ist in höchstens einem Bond.",
     "order": "In dieser Reihenfolge: der erste ist der primäre eines Active-Backup-Bonds.",
     "bond_one": "{{count}} Port bonden",
-    "bond_other": "{{count}} Ports bonden"
+    "bond_other": "{{count}} Ports bonden",
+    "poe": "PoE dieser Ports",
+    "poeTakes": "Einer dieser Ports nimmt PoE auf, kann es also nicht liefern.",
+    "apply": "Anwenden"
   },
   "preview": {
     "emptyHost": "Noch keine Verbindungen. Verkable eine Schnittstelle oder erstelle einen Bond, um die Vorschau zu sehen.",
@@ -223,7 +247,15 @@
     "selectPort": "Port wählen",
     "noFreePorts": "Keine freien Ports an diesem Netzwerkgerät",
     "hiddenNote": "Bereits verbundene Ports und Schnittstellen sind ausgeblendet.",
-    "onlySite": "Nur {{site}} wird aufgeführt: ein Kabel verbindet zwei Dinge am selben Standort."
+    "onlySite": "Nur {{site}} wird aufgeführt: ein Kabel verbindet zwei Dinge am selben Standort.",
+    "apAir": "Access Point, über Funk",
+    "ap": "Access Point",
+    "selectAp": "Access Point wählen",
+    "noOtherAps": "Keine anderen Access Points",
+    "apWireless": "über Funk → {{path}}",
+    "apCabled": "verkabelt → {{peer}}",
+    "airNote": "Der Uplink ist ein Kabel oder eine Funkverbindung, nie beides.",
+    "onlySiteAir": "Nur {{site}} wird aufgeführt."
   },
   "role": {
     "access": "Access",
@@ -241,19 +273,26 @@
     "optional": "(optional)",
     "speed": "Geschwindigkeit",
     "poeCopperOnly": "PoE · nur Kupfer",
+    "poeWay": {
+      "none": "Keines",
+      "supplies": "Liefert PoE",
+      "takes": "Nimmt PoE auf"
+    },
+    "poeStandard": "PoE-Standard",
+    "poeTakesHint": "Über das Kabel dieses Ports versorgt, wenn der Port am anderen Ende PoE liefert.",
     "saveChanges": "Änderungen speichern",
     "uplink": {
       "title": "Internetleitung",
       "record": "Leitung erfassen",
       "none": "Für diesen WAN-Port ist keine Leitung erfasst.",
-      "kind": "Leitung",
-      "role": "Rolle",
+      "kind": "Leitungstyp",
+      "role": "Nutzung",
       "carrier": "Anbieter",
-      "address": "Öffentliche Adresse",
       "download": "Download",
       "upload": "Upload",
-      "hint": "Der Anbieter, seine feste öffentliche Adresse (eine IP oder ein Subnetz) und der Vertrag. Die öffentliche Adresse und der Vertrag des Standorts bleiben seine Hauptleitung."
-    }
+      "hint": "Der Anbieter, seine öffentlichen Adressen und der Vertrag."
+    },
+    "poeHint": "Was der Port liefern kann. Ein hier verkabeltes Gerät, das PoE aufnimmt, erscheint als von ihm versorgt."
   },
   "form": {
     "nameRequired": "Name ist erforderlich",
@@ -276,15 +315,27 @@
     },
     "selectSite": "Standort wählen",
     "noSites": "Noch keine Standorte — erstelle zuerst einen",
-    "management": "Management",
+    "addresses": {
+      "title": "Adressen",
+      "row": "Adresse {{n}}",
+      "management": "Management",
+      "gateway": "Gateway",
+      "add": "Adresse hinzufügen",
+      "remove": "Adresse {{n}} entfernen",
+      "pickNetwork": "Netzwerk wählen",
+      "port": "Port",
+      "noPort": "Kein Port erfasst",
+      "networkRequired": "Das Netzwerk dieser Adresse wählen",
+      "ipRequired": "IP eingeben oder die Zeile entfernen",
+      "twice": "Diese Adresse steht schon in der Liste",
+      "recordGateway": "Als Gateway von {{subnet}} erfassen",
+      "recordGatewayHint": "Für dieses Netzwerk ist kein Gateway erfasst."
+    },
     "managed": {
       "label": "Verwaltet",
       "hint": "Es hat eine Verwaltungsadresse. Aus für ein nicht verwaltetes Gerät ohne erreichbare IP."
     },
-    "managementIp": "Management-IP",
     "managementMac": "Management-MAC",
-    "managementNetwork": "Management-Netzwerk",
-    "noManagementNetwork": "Kein Management-Netzwerk",
     "noNetworks": "Noch keine Netzwerke",
     "networksBroadcast": "Gesendete Netzwerke",
     "optionalMany": "(optional, eins oder mehrere wählen)",
@@ -296,7 +347,23 @@
     "apUplinkBuiltIn": "Der Uplink eines Access Points ist eingebaut.",
     "editedOnPage": "Ports, Kabel und Bonds werden auf der Seite des Netzwerkgeräts bearbeitet.",
     "editLayout": "Layout bearbeiten",
-    "create": "Netzwerkgerät erstellen"
+    "create": "Netzwerkgerät erstellen",
+    "poeHint": "Über das Uplink-Kabel versorgt, wenn der Port am anderen Ende PoE liefert.",
+    "integratedAp": {
+      "title": "Integrierter Access Point",
+      "off": "Dieser Router sendet auch Wi-Fi: ein Gerät, ein Eintrag.",
+      "on": "Geräte können sich mit seinen Wi-Fis verbinden, wie bei einem eigenständigen Access Point.",
+      "virtual": "Ein virtueller Router hat keine Funkeinheit. Schalte Virtuell aus, um einen Access Point hinzuzufügen.",
+      "drops": "Beim Speichern werden die Wi-Fis entfernt, die er sendet."
+    },
+    "virtual": {
+      "title": "Virtuell",
+      "hint": "Läuft als VM. Ohne Frontblende, Kabel und PoE: Seine Ports sind seine virtuellen Netzwerkschnittstellen.",
+      "radio": "Ein Router mit integriertem Access Point kann nicht als VM laufen.",
+      "clears": "Beim Speichern werden das Frontblenden-Layout sowie Geschwindigkeit, Medium und PoE der Ports entfernt.",
+      "cabled": "Ein Port ist verkabelt oder in einem Bond: zuerst trennen, sonst wird das Speichern abgelehnt.",
+      "drops": "Beim Speichern werden die Knoten und die Bridges der Schnittstellen entfernt."
+    }
   },
   "list": {
     "loadError": "Die Netzwerkgeräte konnten nicht geladen werden",
@@ -325,7 +392,8 @@
       "toHosts": "zu Hosts",
       "toAppliances": "zu Geräten",
       "internetLines_one": "Internetleitung",
-      "internetLines_other": "Internetleitungen"
+      "internetLines_other": "Internetleitungen",
+      "overPoe": "über PoE"
     },
     "answer": {
       "ssidCount_one": "{{count}} SSID",
@@ -333,18 +401,28 @@
       "clientCount_one": "{{count}} erfassten Client",
       "clientCount_other": "{{count}} erfasste Clients",
       "apUplinked": "Sendet {{ssids}}, Uplink zu <b>{{peer}}</b>.",
+      "apUplinkedAir": "Sendet {{ssids}}, Uplink über Funk zu <b>{{peer}}</b>.",
       "apNoUplink": "Sendet {{ssids}}, Uplink nicht verbunden.",
       "apClientsUplinked": "Sendet {{ssids}} an {{clients}}, Uplink zu <b>{{peer}}</b>.",
+      "apClientsUplinkedAir": "Sendet {{ssids}} an {{clients}}, Uplink über Funk zu <b>{{peer}}</b>.",
       "apClientsNoUplink": "Sendet {{ssids}} an {{clients}}, Uplink nicht verbunden.",
       "ports": "{{used}} von {{ports}} belegt.",
       "portsUplinked": "{{used}} von {{ports}} belegt, Uplink zu <b>{{peer}}</b>.",
       "portsManaged": "{{used}} von {{ports}} belegt, verwaltet unter <mono>{{ip}}</mono>.",
       "portsUplinkedManaged": "{{used}} von {{ports}} belegt, Uplink zu <b>{{peer}}</b>, verwaltet unter <mono>{{ip}}</mono>.",
       "online": "Online über <b>{{main}}</b>.",
-      "onlineFailover": "Online über <b>{{main}}</b>, mit <b>{{failover}}</b> als Ausfallreserve."
+      "radio": "Sendet <b>{{names}}</b>.",
+      "radioClients": "Sendet <b>{{names}}</b> an {{clients}}.",
+      "onlineFailover": "Online über <b>{{main}}</b>, mit <b>{{failover}}</b> als Ausfallreserve.",
+      "powers_one": "Versorgt <b>{{count}} Gerät</b> über PoE.",
+      "powers_other": "Versorgt <b>{{count}} Geräte</b> über PoE.",
+      "shortDevice": "{{name}} benötigt {{need}}, sein Port liefert nur {{have}}.",
+      "virtualManaged": "Eine VM mit <b>{{ip}}</b> als Verwaltungsadresse.",
+      "virtual": "Ein virtuelles Gerät."
     },
     "frontPanel": "Frontansicht",
     "frontPanelHint": "{{ports}} · zeige auf einen, um zu sehen, was angeschlossen ist",
+    "frontPanelHintRadio": "{{ports}} und Funk · zeige auf einen Port, um zu sehen, was angeschlossen ist",
     "selectPorts": "Ports wählen",
     "noPorts": "Noch keine Ports. Zeichne die Frontansicht: ihre Blöcke sind die Ports, erstellt beim Speichern.",
     "free": "Frei: <mono>{{ranges}}</mono>",
@@ -363,12 +441,38 @@
     },
     "disconnect": {
       "title": "{{port}} trennen?",
-      "body": "Das Kabel zu <mono>{{peer}}</mono> wird entfernt. Beide Enden bleiben; nur die Verbindung verschwindet."
+      "body": "Das Kabel zu <mono>{{peer}}</mono> wird entfernt. Beide Enden bleiben; nur die Verbindung verschwindet.",
+      "bodyAir": "Der Funk-Uplink zu <mono>{{peer}}</mono> wird entfernt. Beide Enden bleiben; nur die Verbindung verschwindet."
     },
     "delete": {
       "title": "<mono>{{name}}</mono> löschen?",
       "body": "Seine Ports und jedes daran gesteckte Kabel werden entfernt; die Hosts am anderen Ende bleiben. Das kann nicht rückgängig gemacht werden.",
+      "airBehind_one": "{{names}} hat den Uplink über Funk zu ihm und bleibt ohne Uplink.",
+      "airBehind_other": "{{names}} haben den Uplink über Funk zu ihm und bleiben ohne Uplink.",
       "ok": "Netzwerkgerät löschen"
-    }
+    },
+    "path": "Pfad",
+    "airAps": "Access Points über Funk",
+    "airThen": "dann <mono>{{names}}</mono>"
+  },
+  "virtual": {
+    "chip": "Virtuell",
+    "interfaces": "Schnittstellen",
+    "addInterface": "Schnittstelle hinzufügen",
+    "editInterface": "Schnittstelle bearbeiten",
+    "noInterfaces": "Keine Schnittstellen erfasst.",
+    "bridges": "Bridges",
+    "bridgesHint": "Bridges und Schnittstellen der Knoten, auf denen es laufen kann.",
+    "noNode": "Zuerst erfassen, wo es läuft: Bearbeiten, dann die Knoten wählen.",
+    "runsOn": "Läuft auf",
+    "current": "aktuell",
+    "currentUnknown": "aktueller Knoten unbekannt",
+    "noParents": "Nicht erfasst. Bearbeiten, um die Knoten zu wählen.",
+    "pair": "Hinter einer virtuellen Adresse mit",
+    "deleteTitle": "<mono>{{name}}</mono> löschen?",
+    "deleteBody": "Ihre Bridges und ihre Internetleitung werden mit entfernt.",
+    "count_one": "Schnittstelle",
+    "count_other": "Schnittstellen",
+    "notRecorded": "Ausführungsort nicht erfasst"
   }
 }

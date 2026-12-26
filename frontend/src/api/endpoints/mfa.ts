@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiFetch } from "@/api/client";
+import type { IdentityProof } from "@/api/endpoints/passkeys";
 
 // Two-factor authentication (TOTP + recovery codes) for local users.
 // Management routes need a cookie session; `verifyMfaLogin` completes a
@@ -8,7 +9,7 @@ import { apiFetch } from "@/api/client";
 const MfaStatusSchema = z.object({
   enabled: z.boolean(),
   enabled_at: z.string().nullable(),
-  // null while disabled.
+  // null while the account has no strong factor: neither this nor a passkey.
   recovery_codes_remaining: z.number().nullable(),
 });
 export type MfaStatus = z.infer<typeof MfaStatusSchema>;
@@ -33,36 +34,39 @@ export async function getMfaStatus(): Promise<MfaStatus> {
   return MfaStatusSchema.parse(await apiFetch<unknown>("/api/users/me/mfa"));
 }
 
-export async function setupMfa(password: string): Promise<MfaSetup> {
+export async function setupMfa(proof: IdentityProof): Promise<MfaSetup> {
   return MfaSetupSchema.parse(
     await apiFetch<unknown>("/api/users/me/mfa/setup", {
       method: "POST",
-      json: { password },
+      json: proof,
     }),
   );
 }
 
+/** The recovery codes; none when the account has some already. */
 export async function enableMfa(code: string): Promise<string[]> {
   return RecoveryCodesSchema.parse(
     await apiFetch<unknown>("/api/users/me/mfa/enable", {
       method: "POST",
       json: { code },
+      replacesSession: true,
     }),
   ).recovery_codes;
 }
 
-export async function disableMfa(password: string, code: string): Promise<void> {
+export async function disableMfa(proof: IdentityProof): Promise<void> {
   await apiFetch("/api/users/me/mfa/disable", {
     method: "POST",
-    json: { password, code },
+    json: proof,
   });
 }
 
-export async function regenerateRecoveryCodes(code: string): Promise<string[]> {
+/** Takes a code of the authenticator app or a passkey, nothing else. */
+export async function regenerateRecoveryCodes(proof: IdentityProof): Promise<string[]> {
   return RecoveryCodesSchema.parse(
     await apiFetch<unknown>("/api/users/me/mfa/recovery-codes", {
       method: "POST",
-      json: { code },
+      json: proof,
     }),
   ).recovery_codes;
 }

@@ -15,7 +15,10 @@ import i18n, { applyAccountLanguage } from "@/i18n";
 import { User, UserSchema } from "@/api/schemas";
 import { AuthConfig, getAuthConfig } from "@/api/endpoints/auth";
 import { verifyMfaLogin } from "@/api/endpoints/mfa";
+import { getPasskeyLoginOptions, verifyPasskeyLogin } from "@/api/endpoints/passkeys";
 import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
+import { claimPageDrafts, clearPageDrafts } from "@/lib/pageDrafts";
+import { getPasskey } from "@/lib/webauthn";
 
 type AuthState = {
   user: User | null;
@@ -36,6 +39,9 @@ type AuthState = {
   // Step 2 of a two-factor login: completes the pending challenge and
   // establishes the session.
   verifyMfa: (code: string) => Promise<void>;
+  /** Signs in with a passkey alone, no second step. Throws `PasskeyCancelled`
+   *  when none was used, or `signal` was aborted. */
+  loginWithPasskey: (signal: AbortSignal) => Promise<void>;
   /** False when the server didn't sign out (said in a toast): the session is
    *  still valid, and so is everything on screen. */
   logout: () => Promise<boolean>;
@@ -62,7 +68,7 @@ export const OIDC_AUTOLOGIN_FLAG = "ipmaze.oidc.autologin_attempted";
 // their session or re-read who they are. A tab that comes back to the
 // foreground re-reads it too (a browser without BroadcastChannel).
 const SESSION_CHANNEL = "ipmaze.session";
-type SessionMessage = { type: "signed-out" } | { type: "signed-in"; userId: string };
+type SessionMessage = { type: "signed-out"; expired: boolean } | { type: "signed-in"; userId: string };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -85,13 +91,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // The session is over (sign-out, a 401): nothing of the account stays in
   // the browser — neither the queries in memory nor the offline copy (#331).
   // `tellOthers` is false when another tab said so: it already told them.
+  // Only the pages being written outlive a session that expired (#639).
   const endSession = useCallback(
-    async (tellOthers: boolean = true) => {
+    async ({ tellOthers = true, expired = false }: { tellOthers?: boolean; expired?: boolean } = {}) => {
+      if (!expired) clearPageDrafts();
       const wasShown = shownUserId.current !== null;
       shownUserId.current = null;
       queryClient.clear();
       setUser(null);
-      if (tellOthers && wasShown) tell({ type: "signed-out" });
+      if (tellOthers && wasShown) tell({ type: "signed-out", expired });
       await adoptCopy(null);
       await forgetAll();
     },
@@ -110,6 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (shownUserId.current !== null && shownUserId.current !== me.id) queryClient.clear();
       const changed = shownUserId.current !== me.id;
       shownUserId.current = me.id;
+      claimPageDrafts(me.id);
       await adoptCopy(me.id);
       setUser(me);
       if (changed) tell({ type: "signed-in", userId: me.id });
@@ -161,7 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refresh();
-    const onUnauthorized = () => void endSession();
+    const onUnauthorized = () => void endSession({ expired: true });
     window.addEventListener("ipmaze:unauthorized", onUnauthorized);
     return () => window.removeEventListener("ipmaze:unauthorized", onUnauthorized);
   }, [refresh, endSession]);
@@ -173,7 +182,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     channel.current = ch;
     ch.onmessage = (e: MessageEvent<SessionMessage>) => {
       const msg = e.data;
-      if (msg?.type === "signed-out" && shownUserId.current !== null) void endSession(false);
+      if (msg?.type === "signed-out" && shownUserId.current !== null) void endSession({ tellOthers: false, expired: msg.expired });
       else if (msg?.type === "signed-in" && msg.userId !== shownUserId.current) void readAccount(false);
     };
     return () => {
@@ -226,6 +235,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [refresh],
   );
+
+  const loginWithPasskey = useCallback(async (signal: AbortSignal) => {
+    await verifyPasskeyLogin(await getPasskey(await getPasskeyLoginOptions(), signal));
+    await refresh();
+  }, [refresh]);
 
   const register = useCallback(
     async (
@@ -283,6 +297,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         refresh,
         login,
         verifyMfa,
+        loginWithPasskey,
         logout,
         register,
       }}

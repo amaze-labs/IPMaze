@@ -29,6 +29,7 @@ import { detailTitle, eyebrow, section, Section } from "@/components/common/Sect
 import { BackLink } from "@/components/common/BackLink";
 import { Chip } from "@/components/common/Chip";
 import { Timestamps } from "@/components/common/Timestamps";
+import { MentionsSection } from "@/components/pages/MentionsSection";
 import { usePageTitle } from "@/lib/pageTitle";
 
 /** A missing, foreign (404) or malformed (422) id: nothing to show. */
@@ -479,6 +480,8 @@ export function WifiDetailsPage() {
           )}
         </Section>
       )}
+
+      <MentionsSection link={{ kind: "wifi", id: wifi.id }} />
 
       <Timestamps id={wifi.id} created={wifi.created_at} updated={wifi.updated_at} className="px-1" />
 

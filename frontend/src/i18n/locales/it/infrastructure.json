@@ -33,7 +33,9 @@
       "address": "indirizzo",
       "network": "rete",
       "gateway": "gateway",
-      "hops": "hop verso Internet",
+      "hops_one": "hop verso Internet",
+      "hops_many": "hop verso Internet",
+      "hops_other": "hop verso Internet",
       "vmOn": "Una VM su {{node}}."
     },
     "loadFailed": "Impossibile caricare l'inventario",
@@ -69,7 +71,8 @@
       "virtual": "virtuale"
     },
     "meshes_one": "{{count}} mesh",
-    "meshes_other": "{{count}} mesh"
+    "meshes_other": "{{count}} mesh",
+    "nodeUnknown": "nodo sconosciuto"
   },
   "cabling": {
     "portPrefix": "p",
@@ -82,7 +85,8 @@
     "onWifi": "sul Wi-Fi {{ssid}} · {{ap}}",
     "noApRecorded": "nessun AP registrato",
     "noCable": "nessun cavo registrato",
-    "vmsNodeNotDrawn": "VM il cui nodo non è disegnato qui",
+    "hostsOnly": "cablati solo ad altri host",
+    "vmsNodeNotDrawn": "VM e apparati virtuali il cui nodo non è disegnato qui",
     "cables_one": "{{count}} cavo",
     "cables_many": "{{count}} cavi",
     "cables_other": "{{count}} cavi",
@@ -100,15 +104,20 @@
       "lag": "LAG",
       "wan": "WAN",
       "link": "apparato ⇄ apparato",
+      "air": "access point via radio",
       "linkLag": "apparato ⇄ apparato, LAG"
-    }
+    },
+    "airUplink": "uplink via radio → {{name}}",
+    "airLabel": "{{a}} → {{b}}, via radio"
   },
   "logical": {
     "gw": "gw {{gw}}",
     "routedHere": "Reti instradate qui",
+    "routedByPair": "Reti instradate da questa coppia, quale sia attivo non è registrato",
+    "routedByName": "Reti instradate da {{name}}",
     "routerNotRecorded": "Router non registrato",
     "noRouterRecorded": "Nessun router registrato",
-    "notCabledToRouter": "Non cablato a un router"
+    "notCabledToRouter": "Nessun collegamento a un router registrato"
   },
   "path": {
     "noAddress": "nessun indirizzo",
@@ -116,6 +125,7 @@
     "note": {
       "nodeUnknown": "Il suo nodo corrente è sconosciuto, quindi non c'è un cavo da seguire.",
       "noCable": "Nessun cavo registrato, quindi non c'è un percorso da disegnare.",
+      "hostCable": "Cablato solo a {{to}}. Quello che c'è oltre non è registrato, quindi non c'è un percorso da disegnare.",
       "independent_one": "{{count}} percorso indipendente.",
       "independent_many": "{{count}} percorsi indipendenti.",
       "independent_other": "{{count}} percorsi indipendenti.",
@@ -150,7 +160,19 @@
       "airAny_one": "Sulla Wi-Fi {{ssid}}, tramite {{aps}}, l'unico AP che la trasmette qui",
       "airAny_other": "Sulla Wi-Fi {{ssid}}, tramite uno qualsiasi tra {{aps}}",
       "airNoAp": "Sulla Wi-Fi {{ssid}}, ma nessun AP registrato la trasmette qui",
-      "meetAt": "si incontrano in {{name}}"
+      "meetAt": "si incontrano in {{name}}",
+      "itsWayOut": "Ha una propria linea Internet: questa è la sua via d'uscita.",
+      "routedOn": "{{name}}, su {{node}}, instrada la sua rete.",
+      "pair": "{{names}} instradano insieme la sua rete: quale sia attivo non è registrato.",
+      "staysOnNode": "Raggiunge {{name}} attraverso {{bridge}}, senza uscire da {{node}}.",
+      "sameNodeNoBridge": "Anche {{name}} è su {{node}}, ma il bridge tra i due non è registrato.",
+      "routerNodeUnknown": "Il nodo su cui gira {{name}} non è noto, quindi il percorso si ferma lì.",
+      "routerNoBridge": "Il bridge che {{name}} usa su {{node}} non è registrato, quindi il percorso si ferma lì.",
+      "itsNodeUnknown": "Il nodo su cui gira non è noto.",
+      "routerNotReached": "I cavi registrati non arrivano fino a {{name}}.",
+      "onward": "Da lì esce attraverso {{name}}.",
+      "onwardPair": "Da lì esce attraverso {{names}}: quale sia attivo non è registrato.",
+      "noWayOut": "La via d'uscita di {{name}} non è registrata."
     },
     "physicalNode": "fisico · il nodo su cui gira",
     "via": "tramite ",
@@ -174,6 +196,9 @@
     "links_other": "{{count}} link",
     "toProvider": "verso il provider",
     "overTheAir": "via radio",
+    "wirelessUplink": "uplink via radio",
+    "sameNode": "lo stesso nodo",
+    "bridgeNotRecorded": "bridge non registrato",
     "title": "percorso di {{host}}"
   },
   "sheet": {
@@ -219,7 +244,8 @@
       "AP": "AP",
       "VIP": "VIP",
       "VM": "VM",
-      "RES": "RES"
+      "RES": "RES",
+      "PUB": "PUB"
     },
     "legend": {
       "GW": "gateway",
@@ -228,7 +254,8 @@
       "AP": "access point",
       "VIP": "flottante",
       "VM": "macchina virtuale",
-      "RES": "prenotato"
+      "RES": "prenotato",
+      "PUB": "indirizzo pubblico"
     },
     "strip": {
       "routers_one": "Router",
@@ -263,7 +290,8 @@
       "anyOf_one": "uno qualsiasi di {{count}} nodo",
       "anyOf_many": "uno qualsiasi di {{count}} nodi",
       "anyOf_other": "uno qualsiasi di {{count}} nodi",
-      "wifi": "Wi-Fi {{conn}}"
+      "wifi": "Wi-Fi {{conn}}",
+      "publicAddress": "indirizzo pubblico"
     },
     "onDhcp": "In DHCP · {{n}}"
   },

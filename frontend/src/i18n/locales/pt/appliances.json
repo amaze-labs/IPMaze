@@ -133,10 +133,15 @@
   },
   "card": {
     "noManagementIp": "sem IP de gerenciamento",
+    "moreAddresses_one": "+{{count}} outro",
+    "moreAddresses_many": "+{{count}} outros",
+    "moreAddresses_other": "+{{count}} outros",
     "unmanaged": "não gerenciado",
     "broadcastsNothing": "Nenhuma transmissão registrada",
     "uplinkTo": "uplink → {{peer}}",
     "uplinkToMarkup": "uplink → <mono>{{peer}}</mono>",
+    "uplinkToAir": "Uplink por rádio para {{peer}}",
+    "uplinkToAirMarkup": "uplink <air></air> <mono>{{peer}}</mono>",
     "uplinkNotConnected": "uplink não conectado",
     "portsInUse": "<mono>{{used}}/{{total}}</mono> portas em uso"
   },
@@ -148,6 +153,7 @@
       "new": "{{spec}}: nova, criada ao salvar",
       "connected": "{{spec}}: conectada a {{peer}}",
       "connectedAddr": "{{spec}}: conectada a {{peer}}, {{addr}}",
+      "connectedAir": "{{spec}}: conectada por rádio a {{peer}}",
       "free": "{{spec}}: livre",
       "line": "{{spec}}: linha de Internet, {{line}}",
       "hole": "Lugar vazio {{n}}",
@@ -160,8 +166,25 @@
   "legend": {
     "toHost": "para um host",
     "toAppliance": "para um equipamento",
+    "overAir": "por rádio",
     "free": "livre",
-    "toInternet": "para a Internet"
+    "radio": "rádio",
+    "toInternet": "para a Internet",
+    "poeUnknown": "PoE, padrão não registrado",
+    "powers": "alimenta um dispositivo",
+    "notEnough": "insuficiente"
+  },
+  "radio": {
+    "title": "Rádio",
+    "label": "Wi-Fi: {{list}}",
+    "labelNone": "Wi-Fi: nenhum transmitido ainda",
+    "wifi": "{{ssid}} ({{clients}})",
+    "clients_one": "{{count}} cliente",
+    "clients_many": "{{count}} clientes",
+    "clients_other": "{{count}} clientes",
+    "none": "Nenhum Wi-Fi transmitido ainda.",
+    "edit": "Editar os Wi-Fi",
+    "close": "Fechar rádio"
   },
   "inspector": {
     "free": "livre",
@@ -173,9 +196,9 @@
     "emptyHint": "Clique nela para abri-la aqui; shift-clique em outras para fazer um bond.",
     "closePort": "Fechar porta",
     "media": "Mídia",
-    "yes": "sim",
     "no": "não",
     "connectedTo": "Conectada a",
+    "connectedAirTo": "Conectada por rádio a",
     "freeLine": "Livre.",
     "onLineNoCable": "Na sua linha de Internet: nenhum cabo para o modem registrado.",
     "editPort": "Editar porta",
@@ -193,7 +216,10 @@
     "order": "Nesta ordem: a primeira é a primária de um bond active-backup.",
     "bond_one": "Fazer bond de {{count}} porta",
     "bond_many": "Fazer bond de {{count}} portas",
-    "bond_other": "Fazer bond de {{count}} portas"
+    "bond_other": "Fazer bond de {{count}} portas",
+    "poe": "PoE destas portas",
+    "poeTakes": "Uma destas portas recebe PoE, então não pode fornecê-lo.",
+    "apply": "Aplicar"
   },
   "preview": {
     "emptyHost": "Nenhuma conexão ainda. Cabeie uma interface ou crie um bond para ver a prévia.",
@@ -228,7 +254,15 @@
     "selectPort": "Selecione uma porta",
     "noFreePorts": "Nenhuma porta livre neste equipamento",
     "hiddenNote": "Portas e interfaces já conectadas ficam ocultas.",
-    "onlySite": "Só {{site}} é listado: um cabo liga duas coisas no mesmo site."
+    "onlySite": "Só {{site}} é listado: um cabo liga duas coisas no mesmo site.",
+    "apAir": "Access point, por rádio",
+    "ap": "Access point",
+    "selectAp": "Selecione um access point",
+    "noOtherAps": "Nenhum outro access point",
+    "apWireless": "por rádio → {{path}}",
+    "apCabled": "cabeado → {{peer}}",
+    "airNote": "O uplink é um cabo ou um link por rádio, nunca os dois.",
+    "onlySiteAir": "Só {{site}} é listado."
   },
   "role": {
     "access": "Acesso",
@@ -246,19 +280,26 @@
     "optional": "(opcional)",
     "speed": "Velocidade",
     "poeCopperOnly": "PoE · só cobre",
+    "poeWay": {
+      "none": "Nenhum",
+      "supplies": "Fornece PoE",
+      "takes": "Recebe PoE"
+    },
+    "poeStandard": "Padrão PoE",
+    "poeTakesHint": "Alimentado pelo cabo desta porta quando a porta na outra ponta fornece PoE.",
     "saveChanges": "Salvar alterações",
     "uplink": {
       "title": "Linha de Internet",
       "record": "Registar a linha",
       "none": "Nenhuma linha registada para esta porta WAN.",
-      "kind": "Linha",
-      "role": "Papel",
+      "kind": "Tipo de link",
+      "role": "Uso",
       "carrier": "Operador",
-      "address": "Endereço público",
       "download": "Download",
       "upload": "Upload",
-      "hint": "O operador, o seu endereço público fixo (um IP ou uma sub-rede) e a subscrição. O endereço público e a subscrição do site continuam a ser a sua linha principal."
-    }
+      "hint": "O provedor, seus endereços públicos e a assinatura."
+    },
+    "poeHint": "O que a porta pode fornecer. Um dispositivo cabeado aqui que usa PoE aparece como alimentado por ela."
   },
   "form": {
     "nameRequired": "O nome é obrigatório",
@@ -281,15 +322,27 @@
     },
     "selectSite": "Selecione um site",
     "noSites": "Nenhum site ainda — crie um primeiro",
-    "management": "Gerenciamento",
+    "addresses": {
+      "title": "Endereços",
+      "row": "Endereço {{n}}",
+      "management": "Gerenciamento",
+      "gateway": "gateway",
+      "add": "Adicionar endereço",
+      "remove": "Remover o endereço {{n}}",
+      "pickNetwork": "Escolha uma rede",
+      "port": "Porta",
+      "noPort": "Nenhuma porta registrada",
+      "networkRequired": "Escolha a rede deste endereço",
+      "ipRequired": "Informe o IP ou remova a linha",
+      "twice": "Este endereço já está na lista",
+      "recordGateway": "Registrar como gateway de {{subnet}}",
+      "recordGatewayHint": "Essa rede não tem gateway registrado."
+    },
     "managed": {
       "label": "Gerenciado",
       "hint": "Tem um endereço de gerência. Desligado para um dispositivo não gerenciado, sem IP para alcançá-lo."
     },
-    "managementIp": "IP de gerenciamento",
     "managementMac": "MAC de gerenciamento",
-    "managementNetwork": "Rede de gerenciamento",
-    "noManagementNetwork": "Sem rede de gerenciamento",
     "noNetworks": "Nenhuma rede ainda",
     "networksBroadcast": "Redes transmitidas",
     "optionalMany": "(opcional, selecione uma ou mais)",
@@ -301,7 +354,23 @@
     "apUplinkBuiltIn": "O uplink de um access point é embutido.",
     "editedOnPage": "Portas, cabos e bonds são editados na página do equipamento.",
     "editLayout": "Editar layout",
-    "create": "Criar equipamento"
+    "create": "Criar equipamento",
+    "poeHint": "Alimentado pelo cabo de uplink quando a porta na outra ponta fornece PoE.",
+    "integratedAp": {
+      "title": "Access point integrado",
+      "off": "Este roteador também transmite Wi-Fi: um só equipamento, um só registro.",
+      "on": "Os dispositivos podem entrar nos Wi-Fi dele, como em um access point separado.",
+      "virtual": "Um roteador virtual não tem rádio. Desative Virtual para adicionar um access point.",
+      "drops": "Ao salvar, são removidos os Wi-Fi que ele transmite."
+    },
+    "virtual": {
+      "title": "Virtual",
+      "hint": "Roda como VM. Não tem painel frontal, cabos nem PoE: suas portas são suas interfaces de rede virtuais.",
+      "radio": "Um roteador com access point integrado não pode rodar como VM.",
+      "clears": "Ao salvar, o layout do painel frontal e a velocidade, a mídia e o PoE das portas são removidos.",
+      "cabled": "Uma porta tem cabo ou está em um bond: desconecte antes, ou o salvamento será recusado.",
+      "drops": "Ao salvar, são removidos os nós onde roda e as bridges das interfaces."
+    }
   },
   "list": {
     "loadError": "Não foi possível carregar os equipamentos",
@@ -332,7 +401,8 @@
       "toHosts": "para hosts",
       "toAppliances": "para equipamentos",
       "internetLines_one": "linha de Internet",
-      "internetLines_other": "linhas de Internet"
+      "internetLines_other": "linhas de Internet",
+      "overPoe": "via PoE"
     },
     "answer": {
       "ssidCount_one": "{{count}} SSID",
@@ -342,18 +412,28 @@
       "clientCount_many": "{{count}} clientes registrados",
       "clientCount_other": "{{count}} clientes registrados",
       "apUplinked": "Transmite {{ssids}}, com uplink para <b>{{peer}}</b>.",
+      "apUplinkedAir": "Transmite {{ssids}}, com uplink por rádio para <b>{{peer}}</b>.",
       "apNoUplink": "Transmite {{ssids}}, uplink não conectado.",
       "apClientsUplinked": "Transmite {{ssids}} para {{clients}}, com uplink para <b>{{peer}}</b>.",
+      "apClientsUplinkedAir": "Transmite {{ssids}} para {{clients}}, com uplink por rádio para <b>{{peer}}</b>.",
       "apClientsNoUplink": "Transmite {{ssids}} para {{clients}}, uplink não conectado.",
       "ports": "{{used}} de {{ports}} em uso.",
       "portsUplinked": "{{used}} de {{ports}} em uso, com uplink para <b>{{peer}}</b>.",
       "portsManaged": "{{used}} de {{ports}} em uso, gerenciado em <mono>{{ip}}</mono>.",
       "portsUplinkedManaged": "{{used}} de {{ports}} em uso, com uplink para <b>{{peer}}</b>, gerenciado em <mono>{{ip}}</mono>.",
       "online": "On-line via <b>{{main}}</b>.",
-      "onlineFailover": "On-line via <b>{{main}}</b>, com <b>{{failover}}</b> como reserva."
+      "radio": "Transmite <b>{{names}}</b>.",
+      "radioClients": "Transmite <b>{{names}}</b> para {{clients}}.",
+      "onlineFailover": "On-line via <b>{{main}}</b>, com <b>{{failover}}</b> como reserva.",
+      "powers_one": "Alimenta <b>{{count}} dispositivo</b> via PoE.",
+      "powers_other": "Alimenta <b>{{count}} dispositivos</b> via PoE.",
+      "shortDevice": "{{name}} precisa de {{need}}, a porta dele só fornece {{have}}.",
+      "virtualManaged": "Uma VM com <b>{{ip}}</b> como endereço de gerenciamento.",
+      "virtual": "Um equipamento virtual."
     },
     "frontPanel": "Painel frontal",
     "frontPanelHint": "{{ports}} · aponte para uma para ver o que está conectado",
+    "frontPanelHintRadio": "{{ports}} e um rádio · aponte para uma porta para ver o que está conectado",
     "selectPorts": "Selecionar portas",
     "noPorts": "Nenhuma porta ainda. Desenhe o painel frontal: os blocos dele são as portas, criadas quando você salvar.",
     "free": "Livres: <mono>{{ranges}}</mono>",
@@ -372,12 +452,38 @@
     },
     "disconnect": {
       "title": "Desconectar {{port}}?",
-      "body": "O cabo para <mono>{{peer}}</mono> é removido. As duas pontas continuam; só o link some."
+      "body": "O cabo para <mono>{{peer}}</mono> é removido. As duas pontas continuam; só o link some.",
+      "bodyAir": "O uplink por rádio para <mono>{{peer}}</mono> é removido. As duas pontas continuam; só o link some."
     },
     "delete": {
       "title": "Excluir <mono>{{name}}</mono>?",
       "body": "As portas dele e todos os cabos conectados a elas são removidos; os hosts na outra ponta continuam. Esta ação não pode ser desfeita.",
+      "airBehind_one": "{{names}} tem o uplink por rádio com ele e fica sem uplink.",
+      "airBehind_other": "{{names}} têm o uplink por rádio com ele e ficam sem uplink.",
       "ok": "Excluir equipamento"
-    }
+    },
+    "path": "Caminho",
+    "airAps": "Access points por rádio",
+    "airThen": "depois <mono>{{names}}</mono>"
+  },
+  "virtual": {
+    "chip": "Virtual",
+    "interfaces": "Interfaces",
+    "addInterface": "Adicionar interface",
+    "editInterface": "Editar interface",
+    "noInterfaces": "Nenhuma interface registrada.",
+    "bridges": "Bridges",
+    "bridgesHint": "Bridges e interfaces dos nós em que pode rodar.",
+    "noNode": "Primeiro registre onde roda: Editar e escolha os nós.",
+    "runsOn": "Roda em",
+    "current": "atual",
+    "currentUnknown": "nó atual desconhecido",
+    "noParents": "Não registrado. Edite para escolher os nós.",
+    "pair": "Atrás de um mesmo endereço virtual com",
+    "deleteTitle": "Excluir <mono>{{name}}</mono>?",
+    "deleteBody": "As bridges e a linha de Internet dela vão junto.",
+    "count_one": "interface",
+    "count_other": "interfaces",
+    "notRecorded": "Onde roda não foi registrado"
   }
 }

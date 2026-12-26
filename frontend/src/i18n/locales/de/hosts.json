@@ -147,7 +147,7 @@
       "noMembers": "keine Mitglieder",
       "primary": "primär",
       "noAddress": "keine Adresse",
-      "bridgedBy": "gebridgt von {{names}}"
+      "bridgedBy": "unter {{names}}"
     },
     "actions": {
       "connectAria": "{{name}} verbinden",
@@ -192,7 +192,7 @@
   "ifaceTable": {
     "empty": "Für diesen Host sind keine Schnittstellen erfasst.",
     "addressing": "Adressierung",
-    "bondBridge": "Bond / Bridge",
+    "bondBridge": "Verknüpft mit",
     "connectedTo": "Verbunden mit",
     "cabledTo": "Verkabelt mit",
     "vmBridges": "VM-Bridges",
@@ -201,18 +201,18 @@
   "ifaceCells": {
     "noName": "Kein Schnittstellenname erfasst",
     "bond": "Bond",
-    "bridge": "Bridge",
     "tagged": "Getaggt",
     "addressing": {
       "static": "statisch",
       "dhcp": "dhcp",
+      "reserved": "DHCP-Reservierung",
       "none": "keine"
     },
     "activeBackupTitle": "Active-Backup — der erste ist primär",
     "memberOfBond": "Mitglied dieses Bonds",
-    "bridgeOn": "<sub>Bridge auf </sub><mono>{{name}}</mono>",
+    "bridgeOn": "<sub>auf </sub><mono>{{name}}</mono>",
     "anotherInterface": "eine andere Schnittstelle",
-    "bridgedBy": "gebridgt von"
+    "bridgedBy": "unter"
   },
   "treeView": {
     "collapse": "{{name}} einklappen",
@@ -290,7 +290,8 @@
     "onWifi": "im Wi-Fi",
     "countVms_one": "VM",
     "countVms_other": "VMs",
-    "noSingleSite": "Seine Netzwerke ordnen ihn keinem einzelnen Standort zu."
+    "noSingleSite": "Seine Netzwerke ordnen ihn keinem einzelnen Standort zu.",
+    "publicOnly": "Öffentliche Adresse {{address}}"
   },
   "page": {
     "showAllSites": "Alle Standorte anzeigen",
@@ -324,6 +325,7 @@
     "detachTitle": "<mono>{{name}}</mono> lösen?",
     "disconnectTitle": "<mono>{{name}}</mono> trennen?",
     "unplugBridge": "Die Bridge zu <mono>{{target}}</mono> wird entfernt. Beide Enden bleiben; nur die Zuordnung verschwindet.",
+    "unplugOn": "Sie liegt nicht mehr auf <mono>{{target}}</mono>. Beide Schnittstellen bleiben; nur die Verbindung zwischen ihnen verschwindet.",
     "unplugWifi": "Die Verbindung zu <mono>{{target}}</mono> wird entfernt. Beide Enden bleiben; nur die Verbindung verschwindet.",
     "unplugCable": "Das Kabel zu <mono>{{target}}</mono> wird entfernt. Beide Enden bleiben; nur die Verbindung verschwindet.",
     "detach": "Lösen",
@@ -360,6 +362,7 @@
     "modeAria": "Bond-Modus",
     "networkAria": "Bond-Netzwerk",
     "ipAria": "Bond-IP-Adresse",
+    "reservedHint": "Mit DHCP-Reservierung: gib die Adresse ein, die der Server ihm immer gibt",
     "failoverOrder": "Failover-Reihenfolge",
     "members": "Mitglieder",
     "membersAria": "Bond-Mitglieder in Reihenfolge",
@@ -380,10 +383,10 @@
     "mode": {
       "appliance": "Physisch — Geräte-Port",
       "host": "Physisch — Host-Schnittstelle",
-      "bridge": "Virtuell — Bridge",
+      "bridge": "Virtuell — auf einer anderen Schnittstelle",
       "wifi": "Drahtlos — Wi-Fi"
     },
-    "bridgedThisHost": "gebridgt zu · diesem Host",
+    "bridgedThisHost": "dieser Host",
     "bridgeParentNode": "virtuelle Bridge · Elternknoten",
     "noInterface": "Keine Schnittstelle",
     "title": "Schnittstelle verbinden",
@@ -399,12 +402,12 @@
     "hostHint": "Ein direktes physisches Kabel zur Schnittstelle eines anderen Hosts. Bereits verkabelte Schnittstellen sind ausgeblendet.",
     "onlySite": "Nur {{site}} wird aufgeführt: ein Kabel verbindet zwei Dinge am selben Standort.",
     "everySite": "Sein Standort ist noch nicht erfasst, daher werden alle Standorte aufgeführt.",
-    "bridgeIface": "Bridge-Schnittstelle",
-    "bridgePlaceholder": "Zu einer Host-Schnittstelle bridgen",
+    "bridgeIface": "Schnittstelle, auf der sie liegt",
+    "bridgePlaceholder": "Schnittstelle wählen",
     "noBridgeVm": "Keine Schnittstellen auf diesem Host oder seinen Elternknoten",
     "noBridge": "Keine anderen Schnittstellen auf diesem Host",
-    "bridgeHintVm": "Eine logische Zuordnung — Bridge zu diesem Host oder einem Elternknoten (z. B. Gerät → vmbr0 → vlan69).",
-    "bridgeHint": "Eine logische Zuordnung zu einer anderen Schnittstelle dieses Hosts (z. B. vmbr0 → vlan69).",
+    "bridgeHintVm": "Sie liegt auf einer anderen Schnittstelle dieser VM (z. B. ein VLAN, eth0.20 auf eth0) oder hängt an einer Bridge eines Elternknotens (z. B. vmbr0).",
+    "bridgeHint": "Sie liegt auf einer anderen Schnittstelle dieses Hosts und teilt deren Kabel: ein VLAN (eth0.20 auf eth0) oder eine Bridge (vmbr0 auf eth0).",
     "wifiOf": "das Wi-Fi von <mono>{{subnet}}</mono>",
     "pickWifi": "Wi-Fi wählen",
     "severalWifis": "<mono>{{subnet}}</mono> hat mehrere Wi-Fis: wähle das, dem diese Schnittstelle beitritt.",
@@ -433,14 +436,25 @@
         "hint": "Du vergibst die Adresse"
       },
       "dhcp": {
-        "label": "DHCP",
-        "hint": "Ein Server im Netzwerk vergibt sie"
+        "label": "DHCP"
       },
       "none": {
         "label": "Keine Adresse",
         "hint": "Bridge-Mitglied, Uplink, Trunk"
       }
     },
+    "lease": {
+      "label": "Lease",
+      "dhcp": {
+        "label": "Dynamisch",
+        "hint": "Der Server wählt die Adresse, sie kann sich ändern"
+      },
+      "reserved": {
+        "label": "Reserviert",
+        "hint": "Der Server gibt diesem Gerät immer dieselbe Adresse"
+      }
+    },
+    "reservedNeedsIp": "Gib die Adresse ein, die der Server dafür reserviert",
     "conflict": "In diesem Netzwerk existiert bereits eine Schnittstelle mit dieser IP.",
     "context": "Eine Netzwerkschnittstelle",
     "editTitle": "Schnittstelle bearbeiten",
@@ -450,7 +464,18 @@
     "assignedByDhcp": "Per DHCP vergeben",
     "macAria": "MAC-Adresse",
     "taggedHint": "Verkehr kommt mit VLAN-Tag (802.1Q). Aus lassen für ungetaggten / Access-Verkehr.",
-    "create": "Schnittstelle erstellen"
+    "create": "Schnittstelle erstellen",
+    "poeHint": "Über das Kabel dieser Schnittstelle versorgt, wenn der Port am anderen Ende PoE liefert.",
+    "direct": {
+      "label": "Direkt mit dem Internet verbunden",
+      "hint": "Ein gemieteter Server oder ein Gerät mit eigener Leitung.",
+      "noLine": "Keine Leitung (gemieteter Server)",
+      "needs": "Wähle einen Leitungstyp oder füge eine öffentliche Adresse hinzu.",
+      "forwarded": "Der Router leitet {{addresses}} an diese Schnittstelle weiter. <anchor>Auf der Standortseite ändern</anchor>",
+      "offTitle": "Direkte Verbindung entfernen?",
+      "offBody": "Die Leitung wird entfernt. Ihre öffentlichen Adressen bleiben am Standort erfasst, ohne Nutzer.",
+      "offConfirm": "Entfernen"
+    }
   },
   "hostForm": {
     "inline": {
@@ -460,6 +485,7 @@
       "networkAria": "Netzwerk von Schnittstelle {{n}}",
       "noNetworks": "Noch keine Netzwerke",
       "addressingAria": "Adressierung von Schnittstelle {{n}}",
+      "leaseAria": "DHCP-Lease von Schnittstelle {{n}}",
       "ipAria": "IP von Schnittstelle {{n}}",
       "nextFree": "nächste freie: {{ip}}",
       "macPlaceholder": "MAC (optional)",
@@ -470,11 +496,11 @@
     "siteMoveLost_one": "{{count}} weitere Schnittstelle wird von ihrem Netzwerk gelöst",
     "siteMoveLost_other": "{{count}} weitere Schnittstellen werden von ihrem Netzwerk gelöst",
     "anAp": "ein AP",
-    "bridgedTo": "gebridgt zu",
+    "bridgedTo": "auf",
     "node": "Knoten",
     "unnamed": "unbenannt",
     "partlySaved": "{{host}} ist gespeichert, aber nicht alle Schnittstellen. Korrigiere die abgelehnte und speichere erneut.",
-    "conflict": "Ein Host mit diesem Hostnamen existiert bereits.",
+    "reservedNeedsIp": "Schnittstelle {{n}}: eine DHCP-Reservierung braucht ein Netzwerk und eine Adresse.",
     "editTitle": "Host bearbeiten",
     "newTitle": "Neuer Host",
     "openPage": "Seite öffnen",
@@ -510,8 +536,8 @@
     "selectIface": "{{name}} auswählen",
     "tagged": "getaggt",
     "bondDeviceTitle": "Diese Schnittstelle ist der Bond selbst — ihre IP wird am Bond gesetzt; entferne den Bond, um sie zu entfernen.",
-    "bridgedToName": "gebridgt zu {{name}}",
-    "removeBridge": "Bridge entfernen",
+    "bridgedToName": "auf {{name}}",
+    "removeBridge": "Von {{name}} lösen",
     "virtuallyConnected": "virtuell verbunden mit {{name}}",
     "detachBridge": "Bridge lösen",
     "notConnected": "Nicht verbunden",
@@ -529,6 +555,7 @@
     "removeBondTitle": "Bond \"{{name}}\" entfernen?",
     "removeBondTitleBare": "Bond entfernen?",
     "removeBondBody": "Der Bond wird entfernt und seine Schnittstellen werden entgruppiert. Kabel an diesen Schnittstellen bleiben erhalten.",
-    "removeBond": "Bond entfernen"
+    "removeBond": "Bond entfernen",
+    "placedOnCluster": "„{{cluster}}“ ist ein Cluster physischer Maschinen: Die VM wird als auf einem beliebigen Knoten laufend erfasst, nicht als Mitglied."
   }
 }

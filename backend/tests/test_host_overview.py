@@ -8,7 +8,7 @@ from routers._host_site import derive_host_sites
 
 
 def _iface(host_id, network_id):
-    return SimpleNamespace(host_id=host_id, network_id=network_id)
+    return SimpleNamespace(id=uuid4(), host_id=host_id, network_id=network_id)
 
 
 def _net(site_id):
@@ -31,6 +31,12 @@ def test_derive_host_sites_single_many_overlay_and_none():
     assert got[h2] is None
     assert got[h3] == a
     assert got.get(h4) is None
+    # #610: with no network, the site its public addresses come in at; an
+    # interface that has a network votes with that alone
+    h1_nic, h4_nic = ifaces[0], ifaces[-1]
+    got = derive_host_sites(ifaces, nets, {nov.id}, {h4_nic.id: {b}, h1_nic.id: {b}})
+    assert (got[h4], got[h1]) == (b, a)
+    assert derive_host_sites(ifaces, nets, {nov.id}, {h4_nic.id: {a, b}})[h4] is None
 
 
 def test_host_reads_carry_external_source(api):
@@ -154,6 +160,7 @@ def test_overview_cabling_to_appliance_port_and_host(api):
     assert set(c) == set(h) == {"kind", "appliance_id", "appliance_name", "appliance_kind",
                                 "port_number", "port_label", "port_role",
                                 "port_printed_number", "port_media", "port_unnumbered_index",
+                                "port_poe", "port_poe_standard",
                                 "host_id", "hostname", "interface_id", "interface"}
     assert {i["name"]: i for i in rows["b"]["interfaces"]}["eth0"]["cabled_to"]["hostname"] == "a"
 
@@ -259,10 +266,11 @@ def test_overview_row_carries_every_key(api):
     row = _ov(api)["keys"]
     assert set(row) == {"id", "hostname", "description", "kind", "role", "external_source", "external_id",
                         "created_at", "updated_at", "site_id", "cluster", "derived_cluster", "labels",
-                        "parent_host_id", "parent_host_ids", "guest_ids", "interfaces", "bonds"}
+                        "parent_host_id", "parent_host_ids", "guest_ids", "interfaces", "bonds",
+                        "public_addresses", "appliances"}
     assert set(row["interfaces"][0]) == {"id", "name", "label", "ip", "mac", "addressing", "tagged", "network",
                                           "bond_id", "represents_bond_id", "bridged_to_interface_id",
-                                          "cabled_to", "wifi", "bridges"}
+                                          "cabled_to", "wifi", "bridges", "poe_needed", "poe_in", "uplink", "public_addresses"}
 
 
 def _count_overview_queries(api) -> int:

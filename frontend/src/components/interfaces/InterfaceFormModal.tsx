@@ -1,29 +1,40 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 
-import { Addressing, Interface, InterfaceCreate, Network } from "@/api/schemas";
+import { Addressing, Interface, InterfaceCreate, Network, hasOwnIp, isOnDhcp } from "@/api/schemas";
 import {
   createInterface,
+  deleteInterfaceUplink,
+  setInterfaceUplink,
   updateInterface,
 } from "@/api/endpoints/interfaces";
-import { listHosts } from "@/api/endpoints/hosts";
+import { getHostOverview, listHosts } from "@/api/endpoints/hosts";
 import { getNextIp } from "@/api/endpoints/networks";
 import { ApiError } from "@/api/client";
 import { locale } from "@/i18n";
-import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
+import { isMeshNetwork, networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
+import { extraPublicAddresses, invalidatePublicAddresses } from "@/lib/publicAddresses";
+import { uplinkDraft, uplinkWrite, type UplinkDraft } from "@/lib/uplinks";
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
+import { PublicAddressesField, recordPublicAddresses, splitPublicAddresses, type PublicAddressesHandle } from "@/components/common/PublicAddressesField";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { UplinkFields } from "@/components/common/UplinkFields";
 import { IpHint } from "@/components/networks/IpHint";
 import { Segmented } from "@/components/common/Segmented";
+import { PoeNeedSection } from "@/components/common/Poe";
 import { useTenant } from "@/auth/TenantContext";
+import type { PoeSupply } from "@/lib/poe";
 import { Button } from "@/components/ui/Button";
 import { TextInput, ToggleSwitch, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import {
   Modal,
   ModalBody,
+  ModalError,
   ModalFooter,
   ModalHeader,
   ModalSection,
@@ -44,10 +55,25 @@ interface FormValues {
   network_id: string;
   tagged: boolean;
   addressing: Addressing;
+  poe_needed: PoeSupply;
 }
 
-/** The three addressing modes, in the order they appear in the picker. */
-const ADDRESSING_MODES: Addressing[] = ["static", "dhcp", "none"];
+/** The modes of the picker, in order. A DHCP reservation is not one of them:
+ *  the device is on DHCP, and what it gets is the Lease choice (#607). */
+const ADDRESSING_MODES = ["static", "dhcp", "none"] as const;
+const LEASES = ["dhcp", "reserved"] as const;
+
+interface SaveInput {
+  values: FormValues;
+  /** The line to record; null = left as it is. */
+  uplink: UplinkDraft | null;
+  /** The recorded line goes; its addresses stay at the site. */
+  removeLine: boolean;
+  /** The machine's public addresses; absent = left as they are. */
+  list?: string[];
+  /** Or each recorded on its own, at a site only the form could ask for. */
+  record?: { siteId: string; addresses: string[] };
+}
 
 const emptyForm = (): FormValues => ({
   name: "",
@@ -56,6 +82,7 @@ const emptyForm = (): FormValues => ({
   network_id: "",
   tagged: false,
   addressing: "static",
+  poe_needed: "none",
 });
 
 const fromInterface = (i: Interface): FormValues => ({
@@ -65,13 +92,14 @@ const fromInterface = (i: Interface): FormValues => ({
   network_id: i.network_id ?? "",
   tagged: !!i.tagged,
   addressing: i.addressing ?? "static",
+  poe_needed: i.poe_needed ?? "none",
 });
 
-// No network ⇒ no IP, and only a `static` interface carries one at all: the
+// No network ⇒ no IP, and only a static or reserved one carries one at all: the
 // form keeps network_id/ip as strings, and the outbound value is where "" → null
 // and the addressing rules are applied, so the API never sees a contradiction.
 const outboundIp = (values: FormValues): string | null =>
-  values.addressing === "static" && values.network_id
+  hasOwnIp(values.addressing) && values.network_id
     ? values.ip.trim() || null
     : null;
 
@@ -85,6 +113,7 @@ function buildPayload(values: FormValues, hostId: string): InterfaceCreate {
     host_id: hostId,
     tagged: values.tagged,
     addressing: values.addressing,
+    poe_needed: values.poe_needed === "none" ? null : values.poe_needed,
   };
 }
 
@@ -108,6 +137,8 @@ export function InterfaceFormModal({
     handleSubmit,
     reset,
     setValue,
+    getValues,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ defaultValues: emptyForm() });
 
@@ -115,26 +146,33 @@ export function InterfaceFormModal({
   // only visible trace was an escape hatch made the list look arbitrary.
   const networkItems = networks;
 
-  // The IP field is only meaningful with a network selected AND a static
-  // assignment — a DHCP lease is not ours to write down.
+  // The IP field is only meaningful with a network selected AND an address
+  // that stays — a dynamic lease is not ours to write down.
   const networkWatch = useWatch({ control, name: "network_id" }) ?? "";
   const addressingWatch =
     (useWatch({ control, name: "addressing" }) as Addressing | undefined) ??
     "static";
-  const ipEditable = addressingWatch === "static" && !!networkWatch;
+  const reserved = addressingWatch === "reserved";
+  const onDhcp = isOnDhcp(addressingWatch);
+  const ipEditable = hasOwnIp(addressingWatch) && !!networkWatch;
   const ipWatch = useWatch({ control, name: "ip" }) ?? "";
 
   // Authoritative "next free IP" — auto-fills (overwriting) the IP on every
   // network selection change. 409 ⇒ network full, leave IP blank for manual
   // entry.
+  const suggested = useRef(new Set<string>());
   const nextIpMutation = useMutation({
     meta: { errorToast: false }, // its 409 IS the "network full" hint (#287)
     mutationFn: (networkId: string) => getNextIp(networkId),
     onSuccess: (res) => {
+      // Switched to another mode while it was asked: not its address.
+      if (getValues("addressing") !== "static") return;
       setNetworkFull(false);
+      suggested.current.add(res.ip);
       setValue("ip", res.ip, { shouldValidate: true });
     },
     onError: (err) => {
+      if (getValues("addressing") !== "static") return;
       if (err instanceof ApiError && err.status === 409) {
         setNetworkFull(true);
         setValue("ip", "", { shouldValidate: true });
@@ -142,31 +180,136 @@ export function InterfaceFormModal({
     },
   });
 
+  // Connected directly to the Internet (#597): a line, public addresses, or
+  // both. The interface row doesn't carry the line, the host overview does:
+  // `line` and `direct` are null until the user touches them, so the saved
+  // one arriving late never lands on top of an edit.
+  const [direct, setDirect] = useState<boolean | null>(null);
+  const [askOff, setAskOff] = useState(false);
+  const [directEmpty, setDirectEmpty] = useState(false);
+  const [line, setLine] = useState<UplinkDraft | null>(null);
+  // It also says the host's site, where a public address is recorded when the
+  // interface's network has none.
+  const overview = useQuery({
+    queryKey: ["hosts", "overview", hostId],
+    queryFn: () => getHostOverview(hostId),
+    enabled: isOpen,
+  });
+  const savedLine = overview.data?.interfaces.find((i) => i.id === iface?.id)?.uplink ?? null;
+  // A create that got as far as the interface and failed on its line: the
+  // next save goes on from there, never creates it twice.
+  const createdId = useRef<string | null>(null);
+
+  // The machine's public addresses (#610): none on a bond's member, on a mesh
+  // interface, or where an Internet line carries them. `publics` is null until
+  // the user touches it, and then the whole set goes with the interface.
+  const [publics, setPublics] = useState<string[] | null>(null);
+  const [ownSite, setOwnSite] = useState("");
+  const [siteMissing, setSiteMissing] = useState(false);
+  const publicsRef = useRef<PublicAddressesHandle>(null);
+  const lineRef = useRef<PublicAddressesHandle>(null);
+  const lineDraft = line ?? uplinkDraft(savedLine);
+  const network = networks.find((n) => n.id === networkWatch);
+  const shownPublics = publics ?? extraPublicAddresses(iface?.ip, iface?.public_addresses ?? []);
+  const knownSite = network?.site_id ?? overview.data?.site_id;
+  // Nothing says the site (a machine on no network): the form asks for it.
+  const askSite = !knownSite && !!overview.data;
+  // A bond's member has none (the bond's own interface does), a mesh
+  // interface neither.
+  const canBeDirect = !iface?.bond_id && !(network && isMeshNetwork(network));
+  const recordedPublics = extraPublicAddresses(iface?.ip, iface?.public_addresses ?? []);
+  const wasDirect = !!savedLine || (!iface?.network_id && recordedPublics.length > 0);
+  const isDirect = canBeDirect && (direct ?? wasDirect);
+
+  // The last address typed (or saved) on this network, so a static one can
+  // become a reservation without typing it again (#607). One the form filled
+  // in (`suggested`) doesn't count: only the server knows which address it
+  // reserves.
+  const typedIp = useRef("");
+
+  const changeAddressing = (next: Addressing) => {
+    // A click on the mode it is in: the typed IP stays.
+    if (next === addressingWatch) return;
+    const ip = getValues("ip").trim();
+    if (hasOwnIp(addressingWatch) && ip && !suggested.current.has(ip)) typedIp.current = ip;
+    setValue("addressing", next);
+    setNetworkFull(false);
+    clearErrors("ip");
+    if (next === "reserved") {
+      setValue("ip", typedIp.current);
+    } else if (next !== "static") {
+      setValue("ip", "");
+    } else if (networkWatch && !(reserved && ip)) {
+      // Coming back to static with a network chosen: offer the next free
+      // address again, unless a reservation's is there to keep.
+      nextIpMutation.mutate(networkWatch);
+    }
+  };
+
   useEffect(() => {
     if (isOpen) {
+      typedIp.current = "";
+      suggested.current.clear();
       setNetworkFull(false);
+      setLine(null);
+      setDirect(null);
+      setAskOff(false);
+      setDirectEmpty(false);
+      createdId.current = null;
+      setPublics(null);
+      setOwnSite("");
+      setSiteMissing(false);
       reset(iface ? fromInterface(iface) : emptyForm());
     }
   }, [isOpen, iface, reset]);
 
   const mutation = useMutation({
     meta: { conflict: t("ifaceForm.conflict") },
-    mutationFn: async (values: FormValues) => {
-      const payload = buildPayload(values, hostId);
-      return isEdit
-        ? updateInterface(iface!.id, payload)
-        : createInterface(payload);
+    mutationFn: async ({ values, uplink, removeLine, list, record }: SaveInput) => {
+      const payload = { ...buildPayload(values, hostId), ...(list && { public_addresses: list }) };
+      const id = iface?.id ?? createdId.current;
+      // Before the interface takes its addresses: the line lets them go.
+      if (removeLine && id) await deleteInterfaceUplink(id, true);
+      const saved = id ? await updateInterface(id, payload) : await createInterface(payload);
+      if (!isEdit) createdId.current = saved.id;
+      if (uplink) await setInterfaceUplink(saved.id, uplinkWrite(uplink));
+      if (record) await recordPublicAddresses(queryClient, record.addresses, record.siteId, { interface_id: saved.id });
+      return saved;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
-      queryClient.invalidateQueries({ queryKey: ["networks"] });
-      // The site overview aggregates this (allocation, hosts, appliances).
-      queryClient.invalidateQueries({ queryKey: ["sites"] });
-      // The hosts overview rows (list, tree, detail) carry every interface.
-      queryClient.invalidateQueries({ queryKey: ["hosts"] });
-      onClose();
-    },
+    onSuccess: () => onClose(),
+    // Also after a failure: the interface may be saved and its line not.
+    onSettled: () => invalidatePublicAddresses(queryClient),
   });
+
+  const save = (values: FormValues) => {
+    let uplink = isDirect && lineDraft.recorded ? line : null;
+    if (isDirect && lineDraft.recorded) {
+      // What is still typed in an address field counts too.
+      const addresses = lineRef.current?.commit();
+      if (addresses === null) return;
+      if (addresses && addresses !== lineDraft.addresses) uplink = { ...lineDraft, addresses };
+    }
+    const removeLine = canBeDirect && !!savedLine && !(isDirect && lineDraft.recorded);
+    let list: string[] | undefined;
+    let record: SaveInput["record"];
+    if (isDirect && !lineDraft.recorded) {
+      const typed = publicsRef.current?.commit();
+      if (typed === null) return;
+      if (!(typed ?? shownPublics).length) return setDirectEmpty(true);
+      if (typed && askSite) {
+        const split = splitPublicAddresses(typed, iface?.public_addresses ?? [], iface?.ip);
+        if (split.added.length && !ownSite) return setSiteMissing(true);
+        list = split.list;
+        if (split.added.length) record = { siteId: ownSite, addresses: split.added };
+      } else if (typed && (publics || typed !== shownPublics)) {
+        list = typed;
+      }
+    } else if (canBeDirect && !isDirect && wasDirect && !savedLine) {
+      // Switched off: they stay recorded at the site, on nobody.
+      list = [];
+    }
+    mutation.mutate({ values, uplink, removeLine, list, record });
+  };
 
   // Where each network row is: its site's name, or `mesh · <overlay>` for a
   // mesh VPN's range (#343). Cached across the app via React Query.
@@ -182,7 +325,8 @@ export function InterfaceFormModal({
     queryFn: listHosts,
     enabled: isOpen,
   });
-  const hostName = hostsQuery.data?.find((h) => h.id === hostId)?.hostname;
+  const host = hostsQuery.data?.find((h) => h.id === hostId);
+  const hostName = host?.hostname;
   const ifaceName = iface?.name;
   const context =
     isEdit && ifaceName ? (
@@ -218,7 +362,7 @@ export function InterfaceFormModal({
           <ModalBody className="py-5">
             <form
               id="interface-form"
-              onSubmit={handleSubmit((values) => mutation.mutate(values))}
+              onSubmit={handleSubmit(save)}
               className="flex flex-col gap-5"
             >
               {/* Name */}
@@ -259,9 +403,11 @@ export function InterfaceFormModal({
                 <div>
                   <label htmlFor="iface-network" className={fieldLabel}>
                     {t("common:fields.network")}{" "}
-                    <span className={fieldLabelSuffix}>
-                      {t("form.optional")}
-                    </span>
+                    {!onDhcp && (
+                      <span className={fieldLabelSuffix}>
+                        {t("form.optional")}
+                      </span>
+                    )}
                   </label>
                   <Controller
                     control={control}
@@ -276,6 +422,7 @@ export function InterfaceFormModal({
                           const nid = id ?? "";
                           field.onChange(nid);
                           setNetworkFull(false);
+                          typedIp.current = "";
                           if (nid && addressingWatch === "static") {
                             // Auto-fill (overwrite) the IP with the next free
                             // address for the chosen network. Suppressed for
@@ -285,7 +432,9 @@ export function InterfaceFormModal({
                             nextIpMutation.mutate(nid);
                           } else {
                             // No network, or no address of our own ⇒ no IP.
-                            setValue("ip", "", { shouldValidate: true });
+                            // A reservation's is the server's to say.
+                            clearErrors("ip");
+                            setValue("ip", "", { shouldValidate: !reserved });
                           }
                         }}
                         getKey={(n) => n.id}
@@ -315,23 +464,12 @@ export function InterfaceFormModal({
                     control={control}
                     name="addressing"
                     render={({ field }) => (
-                      <Segmented<Addressing>
+                      <Segmented<(typeof ADDRESSING_MODES)[number]>
                         label={t("ifaceTable.addressing")}
-                        value={field.value}
+                        value={field.value === "reserved" ? "dhcp" : field.value}
                         onChange={(v) => {
-                          // A click on the mode it is in: the typed IP stays.
-                          if (v === field.value) return;
-                          field.onChange(v);
-                          if (v === "static") {
-                            // Coming back to static with a network
-                            // chosen: offer the next free address again.
-                            if (networkWatch) {
-                              nextIpMutation.mutate(networkWatch);
-                            }
-                          } else {
-                            setValue("ip", "", { shouldValidate: true });
-                            setNetworkFull(false);
-                          }
+                          if (v === "dhcp" && onDhcp) return;
+                          changeAddressing(v);
                         }}
                         options={ADDRESSING_MODES.map((m) => ({
                           id: m,
@@ -340,19 +478,41 @@ export function InterfaceFormModal({
                       />
                     )}
                   />
-                  <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
-                    {t(`ifaceForm.addressing.${addressingWatch}.hint`)}
-                  </p>
+                  {/* On DHCP the line under Lease says it. */}
+                  {(addressingWatch === "static" || addressingWatch === "none") && (
+                    <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
+                      {t(`ifaceForm.addressing.${addressingWatch}.hint`)}
+                    </p>
+                  )}
                 </div>
+
+                {/* On DHCP: an address that can change, or always the same
+                    one, a DHCP reservation (#607). */}
+                {(addressingWatch === "dhcp" || addressingWatch === "reserved") && (
+                  <div>
+                    <label className={fieldLabel}>{t("ifaceForm.lease.label")}</label>
+                    <Segmented<(typeof LEASES)[number]>
+                      label={t("ifaceForm.lease.label")}
+                      value={addressingWatch}
+                      onChange={changeAddressing}
+                      options={LEASES.map((l) => ({ id: l, label: t(`ifaceForm.lease.${l}.label`) }))}
+                    />
+                    <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
+                      {t(`ifaceForm.lease.${addressingWatch}.hint`)}
+                    </p>
+                  </div>
+                )}
 
                 {/* IP + MAC */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="iface-ip" className={fieldLabel}>
                       {t("form.ipLabel")}{" "}
-                      <span className={fieldLabelSuffix}>
-                        {t("form.optional")}
-                      </span>
+                      {!reserved && (
+                        <span className={fieldLabelSuffix}>
+                          {t("form.optional")}
+                        </span>
+                      )}
                     </label>
                     <Controller
                       control={control}
@@ -364,6 +524,9 @@ export function InterfaceFormModal({
                           value: /^(?:\d{1,3}(?:\.\d{1,3}){3})?$/,
                           message: t("form.ipInvalid"),
                         },
+                        validate: (v) =>
+                          !reserved || !!v.trim() ||
+                          (networkWatch ? t("ifaceForm.reservedNeedsIp") : t("form.selectNetworkFirst")),
                       }}
                       render={({ field }) => (
                         <TextInput
@@ -401,7 +564,7 @@ export function InterfaceFormModal({
                         ip={ipWatch}
                         network={networks.find((n) => n.id === networkWatch)}
                         role="interface"
-                        self={{ interfaceId: iface?.id }}
+                        self={{ interfaceId: iface?.id, reserved }}
                       />
                     )}
                   </div>
@@ -457,6 +620,110 @@ export function InterfaceFormModal({
                 </div>
               </ModalSection>
 
+              {/* PoE comes down a cable (#583): not a VM's, nor a bond's
+                  device — its members are the ports. */}
+              {host?.kind === "physical" && !iface?.represents_bond_id && (
+                <Controller
+                  control={control}
+                  name="poe_needed"
+                  render={({ field }) => (
+                    <PoeNeedSection value={field.value} onChange={field.onChange} hint={t("ifaceForm.poeHint")} />
+                  )}
+                />
+              )}
+
+              {canBeDirect && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="leading-tight">
+                      <p className="text-sm font-medium">{t("ifaceForm.direct.label")}</p>
+                      <p className="text-xs text-default-500 mt-0.5">{t("ifaceForm.direct.hint")}</p>
+                    </div>
+                    <ToggleSwitch
+                      size="md"
+                      isSelected={isDirect}
+                      isDisabled={isEdit && !overview.data}
+                      onValueChange={(on) => {
+                        setDirectEmpty(false);
+                        if (!on && wasDirect) setAskOff(true);
+                        else setDirect(on);
+                      }}
+                      aria-label={t("ifaceForm.direct.label")}
+                    />
+                  </div>
+                  {!isDirect && !!network && recordedPublics.length > 0 && (
+                    <p className="text-xs text-default-500">
+                      <Trans
+                        t={t}
+                        i18nKey="ifaceForm.direct.forwarded"
+                        values={{ addresses: recordedPublics.join(", ") }}
+                        components={{
+                          anchor: <Link to={`/sites/${knownSite}`} onClick={onClose} className="text-link hover:underline" />,
+                        }}
+                      />
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {isDirect && (
+                <UplinkFields
+                  siteId={knownSite}
+                  uplinkId={savedLine?.id}
+                  addressesRef={lineRef}
+                  value={lineDraft}
+                  onChange={(next) => {
+                    setDirectEmpty(false);
+                    // The addresses go with the choice, from the machine to the line and back.
+                    if (!next.recorded && lineDraft.recorded) setPublics(extraPublicAddresses(ipWatch.trim(), next.addresses));
+                    setLine(next.recorded && !lineDraft.recorded && !next.addresses.length ? { ...next, addresses: shownPublics } : next);
+                  }}
+                  noLine={t("ifaceForm.direct.noLine")}
+                  isDisabled={isEdit && !overview.data}
+                >
+                  <PublicAddressesField
+                    ref={publicsRef}
+                    on="machine"
+                    value={shownPublics}
+                    onChange={(list) => {
+                      setDirectEmpty(false);
+                      setPublics(list);
+                    }}
+                    siteId={knownSite ?? (ownSite || null)}
+                    self={{ interfaceId: iface?.id }}
+                    ownIp={ipWatch.trim() || null}
+                    askSite={
+                      askSite && shownPublics.some((a) => !iface?.public_addresses.includes(a))
+                        ? {
+                            value: ownSite,
+                            onChange: (id) => {
+                              setOwnSite(id);
+                              setSiteMissing(false);
+                            },
+                            missing: siteMissing,
+                          }
+                        : null
+                    }
+                  />
+                  {directEmpty && <ModalError>{t("ifaceForm.direct.needs")}</ModalError>}
+                </UplinkFields>
+              )}
+
+              <ConfirmDialog
+                isOpen={askOff}
+                onClose={() => setAskOff(false)}
+                onConfirm={() => {
+                  setDirect(false);
+                  setLine(null);
+                  setPublics(null);
+                  setAskOff(false);
+                }}
+                title={t("ifaceForm.direct.offTitle")}
+                description={t("ifaceForm.direct.offBody")}
+                confirmLabel={t("ifaceForm.direct.offConfirm")}
+                cancelLabel={t("common:actions.cancel")}
+                variant="danger"
+              />
             </form>
           </ModalBody>
 

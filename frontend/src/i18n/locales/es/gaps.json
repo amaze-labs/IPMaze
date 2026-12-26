@@ -43,6 +43,10 @@
       "title": "Equipos sin IP de gestión",
       "why": "No se publican ni se encuentran por dirección."
     },
+    "appliancePlacement": {
+      "title": "Equipos virtuales sin nodo",
+      "why": "Nadie registró dónde se ejecutan. Uno con nodos pero sin nodo actual no es una laguna."
+    },
     "wifiNoSite": {
       "title": "Wi-Fi que no llega a ningún sitio",
       "why": "Ninguna red la usa y ningún AP la emite: no aparece en ningún sitio."

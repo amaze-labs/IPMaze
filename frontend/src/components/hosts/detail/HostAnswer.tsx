@@ -2,12 +2,15 @@ import type { ReactElement, ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import type { CabledTo, HostOverview, HostOverviewInterface } from "@/api/schemas";
+import { PublicOf } from "@/components/common/PublicAddressesField";
 import { section } from "@/components/common/Section";
 import { guestsOf, type HostsById } from "@/components/hosts/parts/HostBits";
-import i18n from "@/i18n";
+import i18n, { locale } from "@/i18n";
 import { currentNodeId } from "@/lib/hostTree";
 import { wifiConnection } from "@/lib/interfaces";
+import { poeName, poeShort } from "@/lib/poe";
 import { cabledPortName, cabledPrintedNumber } from "@/lib/ports";
+import { extraPublicAddresses, publicAddressesText } from "@/lib/publicAddresses";
 
 /** One figure of the box: a big mono number and what it counts, as on the
  *  appliance page. */
@@ -198,12 +201,18 @@ export function HostAnswer({
   hostsById: HostsById;
   peersKnown: boolean;
 }) {
-  const { t } = useTranslation("hosts");
+  const { t } = useTranslation(["hosts", "common"]);
   const isVm = row.kind === "virtual";
   const byId = new Map(row.interfaces.map((i) => [i.id, i]));
   // The address the host is known by: its first IP (the overview lists them
   // IP-sorted), or a DHCP lease when that is all it has.
   const primary = row.interfaces.find((i) => i.ip) ?? row.interfaces.find((i) => i.addressing === "dhcp");
+  // Its public addresses (#610), the leading interface's first; a machine may
+  // have nothing else.
+  const publics = [primary, ...row.interfaces.filter((i) => i !== primary)].flatMap((i) =>
+    i ? extraPublicAddresses(i.ip, i.public_addresses) : []
+  );
+  const onlyPublic = !primary && publics.length > 0;
   const moreIps = row.interfaces.filter((i) => i.ip && i.id !== primary?.id).length;
   const wired = isVm
     ? row.interfaces.filter((i) => i.bridges.length > 0).length
@@ -211,6 +220,11 @@ export function HostAnswer({
   // On the air (#204): counted apart, and only when there is any.
   const wireless = isVm ? 0 : row.interfaces.filter((i) => i.wifi).length;
   const guests = !isVm && row.guest_ids.length > 0 && peersKnown ? guestsOf(row, hostsById) : null;
+
+  // Over PoE (#583): who powers it, or why nobody does. One sentence each.
+  const takes = row.interfaces.filter((i) => i.poe_needed);
+  const poweredBy = [...new Set(takes.filter((i) => i.poe_in === "powered").map((i) => i.cabled_to?.appliance_name ?? ""))].filter(Boolean);
+  const unpowered = poweredBy.length === 0 && takes.length > 0 && !takes.some((i) => i.poe_in === "short");
 
   const parts: ReactNode[] = [];
   if (primary) {
@@ -225,6 +239,8 @@ export function HostAnswer({
         {moreIps > 0 && t("answer.plusMore", { count: moreIps })}
       </>
     );
+  } else if (onlyPublic) {
+    parts.push(t("answer.publicOnly", { address: publicAddressesText(publics) }));
   } else {
     parts.push(row.interfaces.length === 0 ? t("answer.noInterfaces") : t("answer.interfacesNoAddress", { count: row.interfaces.length }));
   }
@@ -241,9 +257,12 @@ export function HostAnswer({
     <div className={`${section} mb-[18px] flex min-w-0 flex-wrap items-baseline gap-x-7 gap-y-3 px-[22px] py-[18px]`}>
       <div className="min-w-0">
         <b className="mr-1.5 break-all font-mono text-2xl font-semibold tabular-nums">
-          {primary?.ip ?? (primary ? "DHCP" : "—")}
+          {primary?.ip ?? (primary ? "DHCP" : (publicAddressesText(publics) ?? "—"))}
         </b>
-        <span className="text-[13px] text-default-400">{primary?.network?.subnet ?? (primary ? "" : t("answer.noAddress"))}</span>
+        <span className="text-[13px] text-default-400">
+          {primary?.network?.subnet ?? (primary ? "" : onlyPublic ? t("common:publicWord") : t("answer.noAddress"))}
+        </span>
+        {!onlyPublic && <PublicOf ip={primary?.ip} addresses={publics} copy className="ml-2 text-[15px]" />}
       </div>
       {(wired > 0 || wireless === 0) && <Count n={wired} label={isVm ? t("answer.bridged") : t("answer.cabled")} />}
       {wireless > 0 && <Count n={wireless} label={t("answer.onWifi")} />}
@@ -257,7 +276,29 @@ export function HostAnswer({
             {p}
           </span>
         ))}
-        .{row.interfaces.length > 0 && row.site_id === null && ` ${t("answer.noSingleSite")}`}
+        .
+        {poweredBy.length > 0 && (
+          <>
+            {" "}
+            <Trans
+              t={t}
+              i18nKey="common:poe.poweredBy"
+              values={{ name: new Intl.ListFormat(locale(), { type: "conjunction" }).format(poweredBy) }}
+              components={{ b: <b className="font-semibold text-foreground" /> }}
+            />
+          </>
+        )}
+        {takes
+          .filter((i) => i.poe_in === "short")
+          .map((i) => (
+            <span key={i.id} className="text-danger">
+              {" "}
+              {t("common:poe.shortThere", poeShort(i.poe_needed!, i.cabled_to?.port_poe_standard ?? "unknown"))}
+            </span>
+          ))}
+        {unpowered &&
+          ` ${takes.some((i) => i.poe_in === "none") ? t("common:poe.noneThere") : t("common:poe.uncabled", { need: poeName(takes[0].poe_needed!) })}`}
+        {row.interfaces.length > 0 && row.site_id === null && ` ${t("answer.noSingleSite")}`}
       </p>
     </div>
   );

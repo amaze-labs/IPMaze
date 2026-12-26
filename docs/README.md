@@ -9,7 +9,7 @@ gets it running in two commands. These guides cover the rest.
 | --- | --- | --- |
 | [Installation](installation.md) | whoever runs it | Docker Compose, the first account, reverse proxy, hardening, PostgreSQL, upgrades, backup and restore |
 | [Configuration](configuration.md) | whoever runs it | Every environment variable, grouped, with its default |
-| [Authentication & access](authentication.md) | admins | Local accounts, two-factor, password recovery, single sign-on, API tokens, shared workspaces and roles, encrypted Wi-Fi passwords |
+| [Authentication & access](authentication.md) | admins | Local accounts, two-factor, passkeys, password recovery, single sign-on, API tokens, shared workspaces and roles, encrypted Wi-Fi passwords |
 | [API & automation](api.md) | scripts and integrations | The API reference, tokens, export / import, Ansible inventory and `ssh_config`, a site's public IP, Prometheus metrics |
 | [Development](development.md) | contributors | Running from source, tests, migrations, project layout, releases |
 
@@ -28,6 +28,7 @@ The integrations each have their own guide:
 - [Share a workspace with other people](authentication.md#shared-workspaces)
 - [Get an API token for a script](authentication.md#api-tokens)
 - [Encrypt the Wi-Fi passwords so the server can't read them](authentication.md#encrypted-wi-fi-passwords)
+- [Record several VLANs on one cable](api.md#vlans-and-bridges-on-one-cable)
 - [Generate an Ansible inventory or an `ssh_config` from a label](api.md#ansible-inventory-and-ssh_config)
 - [Try IPMaze with demo data](#also-in-this-folder)
 

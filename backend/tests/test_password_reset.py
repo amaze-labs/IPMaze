@@ -12,6 +12,8 @@ import re
 import pytest
 from sqlmodel import Session, select
 
+from tests.conftest import give_email
+
 PASSWORD = "correct horse battery staple"
 NEW_PASSWORD = "a brand new passphrase for me"
 REQUEST = "/api/auth/password-reset/request"
@@ -32,8 +34,10 @@ def smtp(monkeypatch):
 
 
 def _register(client, username, email=None):
-    r = client.post("/api/register", json={"username": username, "password": PASSWORD, "email": email})
+    r = client.post("/api/register", json={"username": username, "password": PASSWORD})
     assert r.status_code == 200, r.text
+    if email:
+        give_email(username, email)
 
 
 def _login(client, username, password=PASSWORD):
@@ -115,7 +119,7 @@ def test_endpoints_are_404_without_smtp(client, monkeypatch):
 
 
 def test_request_never_reveals_whether_an_account_exists(client, smtp):
-    _register(client, "alice", "Alice@Example.com")
+    _register(client, "alice", "alice@example.com")
     _register(client, "bob")                      # local user without an email
     answers = set()
     for ident in ("alice@example.com", "ALICE@example.com ", "alice", "bob", "nobody",
@@ -217,8 +221,8 @@ def test_confirm_raced_by_another_confirm_is_400(client, smtp, monkeypatch):
                 u = s.get(User, user.id)
                 u.password_hash = get_password_hash(other)
                 u.session_version += 1
-                pr.clear(u)
                 s.add(u)
+                pr.clear(s, u)
                 s.commit()
         return user
 
@@ -254,6 +258,10 @@ def test_an_email_change_voids_a_pending_link(client, smtp):
     token = _pending_link(client, smtp)
     me = client.get("/api/users/me").json()
     r = client.put(f"/api/users/{me['id']}", json={"email": "dave@example.org", "current_password": PASSWORD})
+    assert r.status_code == 200, r.text
+    # The account moves when the new address is confirmed (#614).
+    link = smtp[-1].get_content().split("/confirm-email?token=")[1].split()[0]
+    r = client.post("/api/auth/email-confirmation/confirm", json={"token": link})
     assert r.status_code == 200, r.text
     r = client.post(CONFIRM, json={"token": token, "new_password": NEW_PASSWORD})
     assert r.status_code == 400, r.text

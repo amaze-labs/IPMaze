@@ -12,12 +12,14 @@ import {
   ApplianceLinkSchema,
   ApplianceOverview,
   ApplianceOverviewSchema,
+  PoeNeed,
+  PoeStandard,
   PortMedia,
   PortRole,
   PortSpeed,
   Uplink,
   UplinkSchema,
-  UplinkWrite,
+  UplinkInput,
 } from "@/api/schemas";
 
 // ---- Overview (read model) -------------------------------------------
@@ -88,8 +90,9 @@ export async function deleteAppliance(id: string): Promise<void> {
 // ---- Ports (nested) --------------------------------------------------
 
 export interface AppliancePortInput {
-  /** The place on the front panel (#519). */
-  number: number;
+  /** The place on the front panel (#519). A virtual appliance's port can be
+   *  created without it: the next free one. */
+  number?: number;
   /** The number printed on the device; null = none. Omitted on create: the
    *  place, when no other port prints it. */
   printed_number?: number | null;
@@ -97,13 +100,32 @@ export interface AppliancePortInput {
   speed?: PortSpeed | null;
   media?: PortMedia | null;
   poe?: boolean;
+  /** Null = not recorded (#583). */
+  poe_standard?: PoeStandard | null;
+  /** The PoE the appliance takes through it; null = none. Never on an access
+   *  point's port (#634). */
+  poe_needed?: PoeNeed | null;
   role?: PortRole;
+  /** A virtual appliance's port only. */
+  mac?: string | null;
+  /** Replaces the set of bridges; omitted keeps it. */
+  bridge_interface_ids?: string[];
 }
 
 export type AppliancePortPatch = Partial<AppliancePortInput> & {
   /** Drop the port's Internet line in the same save (#567). */
   remove_uplink?: boolean;
 };
+
+/** Add a port to a virtual appliance: its NICs have no front panel. */
+export async function createAppliancePort(applianceId: string, input: AppliancePortInput): Promise<AppliancePort> {
+  const data = await apiFetch<unknown>(`/api/appliances/${applianceId}/ports`, { method: "POST", json: input });
+  return AppliancePortSchema.parse(data);
+}
+
+export async function deleteAppliancePort(applianceId: string, portId: string): Promise<void> {
+  await apiFetch(`/api/appliances/${applianceId}/ports/${portId}`, { method: "DELETE" });
+}
 
 export async function updateAppliancePort(
   applianceId: string,
@@ -117,12 +139,31 @@ export async function updateAppliancePort(
   return AppliancePortSchema.parse(data);
 }
 
+/** Give a group of ports the same PoE, all or none (#583). */
+export async function updatePortsPoe(
+  applianceId: string,
+  input: { port_ids: string[]; poe: boolean; poe_standard: PoeStandard | null },
+): Promise<NetworkAppliance> {
+  const data = await apiFetch<unknown>(`/api/appliances/${applianceId}/ports-poe`, { method: "PUT", json: input });
+  return NetworkApplianceSchema.parse(data);
+}
+
 /** Record (or replace) the Internet line of a WAN port (#361). */
-export async function setPortUplink(applianceId: string, portId: string, input: UplinkWrite): Promise<Uplink> {
+export async function setPortUplink(
+  applianceId: string,
+  portId: string,
+  input: UplinkInput & { make_wan?: boolean },
+): Promise<Uplink> {
   const data = await apiFetch<unknown>(`/api/appliances/${applianceId}/ports/${portId}/uplink`, { method: "PUT", json: input });
   return UplinkSchema.parse(data);
 }
 
+/** Remove a port's line; its public addresses go with it, unless kept at the
+ *  site, on no line and on nobody. */
+export async function deletePortUplink(applianceId: string, portId: string, keepAddresses = false): Promise<void> {
+  const query = keepAddresses ? "?keep_addresses=true" : "";
+  await apiFetch(`/api/appliances/${applianceId}/ports/${portId}/uplink${query}`, { method: "DELETE" });
+}
 
 // ---- Links / connections --------------------------------------------
 

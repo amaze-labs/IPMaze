@@ -21,7 +21,8 @@
     "vip": "VIP",
     "appliance": "Appliance",
     "reservation": "Reservation",
-    "member": "Mesh member"
+    "member": "Mesh member",
+    "publicAddress": "Public address"
   },
   "page": {
     "loadError": "Couldn't load networks",
@@ -71,13 +72,15 @@
     "reservedAddress": "reserved address",
     "usedByHost": "used by {{host}} · {{iface}}",
     "usedByVip": "used by VIP {{name}}",
-    "managementOf": "management IP of {{name}}",
+    "usedByAppliance": "used by {{name}}",
     "reservation": "reserved: {{note}} — saving uses it",
-    "gatewayInterface": "the gateway — an interface can't take it",
+    "gatewayInterface": "the gateway — only an appliance or a VIP can take it",
     "gateway": "the gateway",
     "inPool": "inside the DHCP pool ({{start}} – {{end}}): the DHCP server may lease it",
     "free": "free",
-    "usedByMember": "used by mesh member {{name}}"
+    "usedByMember": "used by mesh member {{name}}",
+    "publicAddress": "recorded as a public address of this site: what takes it gets it",
+    "publicAddressMachine": "recorded as a public address of this site: only an interface or a VIP can take it"
   },
   "detail": {
     "select": "Select a network",
@@ -91,6 +94,8 @@
     "segmentTitle": "{{n}} {{label}}",
     "hosts_one": "host",
     "hosts_other": "hosts",
+    "hostsReserved_one": "host on a DHCP reservation",
+    "hostsReserved_other": "hosts on a DHCP reservation",
     "vips_one": "VIP",
     "vips_other": "VIPs",
     "appliances_one": "appliance",
@@ -116,6 +121,7 @@
     "noOwner": "no owner recorded",
     "notSet": "not set",
     "allStatic": "all static",
+    "noPool": "no pool recorded",
     "pool": "<mono>{{pool}}</mono> in pool · <mono>{{leased}}</mono> leased",
     "dns": "DNS",
     "resolvers_one": "{{count}} resolver",
@@ -136,6 +142,7 @@
     "gridLabel": "Address map of {{subnet}}",
     "checking": "checking…",
     "dhcpPool": "DHCP pool",
+    "hostReserved": "Host, DHCP reservation",
     "free": "free",
     "readout": {
       "hint": "Hover a cell for its address, click it for the details of whoever owns it. Type an address in the search box to jump straight to it.",
@@ -148,7 +155,8 @@
       "free": "free — nobody owns this address",
       "openHost": "Open host",
       "openVip": "Open VIP",
-      "openAppliances": "Open appliances"
+      "openAppliances": "Open appliances",
+      "openSite": "Open site"
     }
   },
   "table": {
@@ -159,8 +167,10 @@
     "showFree": "Show free",
     "loading": "Loading addresses",
     "empty": "No allocated addresses.",
-    "dhcpNote": "DHCP leases are not listed: a DHCP interface has no address in IPMaze.",
+    "dhcpNote": "Dynamic DHCP leases are not listed: only a DHCP reservation has an address in IPMaze.",
     "gw": "+ GW",
+    "dhcp": "+ DHCP",
+    "dhcpReservation": "DHCP reservation",
     "columns": {
       "ip": "IP",
       "status": "Status",

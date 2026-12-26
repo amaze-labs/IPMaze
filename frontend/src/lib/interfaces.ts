@@ -25,3 +25,7 @@ export function interfaceLabel(
 export function wifiConnection(w: { ssid: string; aps: { name: string }[] }): string {
   return `${w.ssid} · ${w.aps.length ? w.aps.map((a) => a.name).join(", ") : i18n.t("hosts:iface.anyAp")}`;
 }
+
+/** The mark of a DHCP reservation (#607): a triangle of host green over the
+ *  element's own background, what the address would be without the host. */
+export const RESERVED_SPLIT = "bg-[linear-gradient(135deg,var(--color-success)_50%,transparent_50%)]";

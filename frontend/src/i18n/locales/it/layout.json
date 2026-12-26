@@ -41,8 +41,8 @@
     "pendingItem_one": "Invito in sospeso · {{count}}",
     "pendingItem_many": "Inviti in sospeso · {{count}}",
     "pendingItem_other": "Inviti in sospeso · {{count}}",
-    "mfaLocked": "Serve l'autenticazione a due fattori",
-    "mfaLockedHint": "Questo workspace richiede l'autenticazione a due fattori. Attivala in Impostazioni → Sicurezza per aprirlo."
+    "mfaLocked": "Servono due fattori o una passkey",
+    "mfaLockedHint": "Questo workspace richiede due fattori. Per aprirlo accedi con una passkey, oppure attiva l'autenticazione a due fattori in Impostazioni → Sicurezza."
   },
   "form": {
     "optional": "(facoltativo)"
@@ -97,8 +97,10 @@
     "results_other": "{{count}} risultati",
     "wifis": "Wi-Fi",
     "ownsIn": "ha <mono>{{ip}}</mono> · in <mono>{{subnet}}</mono>",
-    "ownsPublicSubnet": "ha <mono>{{ip}}</mono> · la sua subnet pubblica",
-    "ownsPublicIp": "ha <mono>{{ip}}</mono> · il suo IP pubblico",
+    "publicOf": "<mono>{{ip}}</mono> pubblico · {{site}}",
+    "publicLine": "<mono>{{ip}}</mono> · {{line}}",
+    "publicFree": "<mono>{{ip}}</mono> non assegnato",
+    "publicSeen": "<mono>{{ip}}</mono> visto dall'agente",
     "holds": "ha <mono>{{ip}}</mono>",
     "holdsVlan": "ha <mono>{{ip}}</mono> · VLAN {{vlan}}",
     "vlan": "VLAN {{vlan}}",

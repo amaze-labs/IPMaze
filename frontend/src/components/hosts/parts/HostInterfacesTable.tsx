@@ -46,11 +46,17 @@ function columnsFor(row: HostOverview, ctx: IfaceCtx) {
 const th = `text-left px-2.5 pb-2 whitespace-nowrap ${tableHead}`;
 const td = "px-2.5 py-2 align-middle whitespace-nowrap border-t border-foreground/[0.06]";
 
+// Short of room, the MAC goes under the name and the addressing under the IP:
+// two columns less, and no text cut.
+const wide = "hidden @5xl:table-cell";
+const under = "mt-0.5 @5xl:hidden";
+
 /**
  * A host's interfaces (§3.5 / §3.6 item 3), as hairline rows straight in the
  * surrounding section — no frame of their own. Container-query driven: a
  * table from `@2xl` of the SURROUNDING pane (an inline panel under a tree row
  * is narrower than the viewport), one compact row per interface below it.
+ * Between `@2xl` and `@5xl` the table folds two columns under others.
  */
 export function HostInterfacesTable({ row, siteName, actions }: HostInterfacesTableProps) {
   const { t } = useTranslation(["hosts", "common"]);
@@ -71,8 +77,8 @@ export function HostInterfacesTable({ row, siteName, actions }: HostInterfacesTa
               <th className={th}>{t("common:fields.name")}</th>
               <th className={th}>IP</th>
               <th className={th}>{t("common:fields.network")}</th>
-              <th className={th}>MAC</th>
-              <th className={th}>{t("ifaceTable.addressing")}</th>
+              <th className={`${th} ${wide}`}>MAC</th>
+              <th className={`${th} ${wide}`}>{t("ifaceTable.addressing")}</th>
               {cols.bond && <th className={th}>{t("ifaceTable.bondBridge")}</th>}
               {cols.cabled && <th className={th}>{cols.wireless ? t("ifaceTable.connectedTo") : t("ifaceTable.cabledTo")}</th>}
               {cols.bridges && <th className={th}>{t("ifaceTable.vmBridges")}</th>}
@@ -86,11 +92,21 @@ export function HostInterfacesTable({ row, siteName, actions }: HostInterfacesTa
           <tbody>
             {row.interfaces.map((iface) => (
               <tr key={iface.id}>
-                <td className={td}><NameCell iface={iface} /></td>
-                <td className={td}><IpCell iface={iface} /></td>
+                <td className={td}>
+                  <NameCell iface={iface} />
+                  {iface.mac && <div className={under}><MacCell iface={iface} /></div>}
+                </td>
+                <td className={td}>
+                  {/* Folded, neither "none" nor DHCP is said twice; a static one
+                      with no IP keeps its dash: that one is missing. */}
+                  <div className={iface.addressing === "none" && !iface.public_addresses.length ? "hidden @5xl:block" : undefined}>
+                    <IpCell iface={iface} />
+                  </div>
+                  {iface.addressing !== "dhcp" && <div className={under}><AddressingCell iface={iface} /></div>}
+                </td>
                 <td className={td}><NetworkCell iface={iface} ctx={ctx} /></td>
-                <td className={td}><MacCell iface={iface} /></td>
-                <td className={td}><AddressingCell iface={iface} /></td>
+                <td className={`${td} ${wide}`}><MacCell iface={iface} /></td>
+                <td className={`${td} ${wide}`}><AddressingCell iface={iface} /></td>
                 {cols.bond && <td className={td}><BondBridgeCell iface={iface} ctx={ctx} /></td>}
                 {cols.cabled && <td className={td}><CabledToCell iface={iface} ctx={ctx} /></td>}
                 {cols.bridges && <td className={td}><VmBridgesCell iface={iface} ctx={ctx} /></td>}
@@ -122,7 +138,7 @@ function InterfaceRow({
   ctx: IfaceCtx;
   actions?: (iface: HostOverviewInterface) => ReactNode;
 }) {
-  const hasAddress = !!iface.ip || iface.addressing === "dhcp";
+  const hasAddress = !!iface.ip || iface.addressing === "dhcp" || iface.public_addresses.length > 0;
   const lands: ReactNode[] = [];
   if (iface.network) lands.push(<NetworkCell key="n" iface={iface} ctx={ctx} />);
   if (hasBondBridge(iface, ctx)) lands.push(<BondBridgeCell key="b" iface={iface} ctx={ctx} />);

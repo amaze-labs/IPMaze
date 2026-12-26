@@ -18,10 +18,21 @@ import i18n from "@/i18n";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
+import { RESERVED_SPLIT } from "@/lib/interfaces";
 import { blockCount, blockRange } from "@/lib/ipSearch";
+import { isUnassignedPublic } from "@/lib/publicAddresses";
 import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 
-import { ClusterChip, FreeChip, KIND_FILL, KindChips, kindLabel, ownerIcon, rowLinkTarget } from "./AddressTable";
+import {
+  ClusterChip,
+  FreeChip,
+  KIND_FILL,
+  KindChips,
+  isDhcpReserved,
+  kindLabel,
+  ownerIcon,
+  rowLinkTarget,
+} from "./AddressTable";
 import { ReservationControls, ReserveButton } from "./ReservationActions";
 import { tableHead } from "@/components/common/Section";
 import { isMeshNetwork } from "@/lib/networks";
@@ -58,9 +69,11 @@ function Note({ children }: { children: ReactNode }) {
   );
 }
 
-/** Fill of one cell: owned kinds are solid, the unowned pool is a tint, a
- *  bare gateway is hollow (its ring and dot are drawn by the caller). */
+/** Fill of one cell: owned kinds are solid (a DHCP reservation covers half of
+ *  what is under it), the unowned pool is a tint, a bare gateway is hollow
+ *  (its ring and dot are drawn by the caller). */
 function cellFill(row: NetworkAddress | undefined, isGateway: boolean, inPool: boolean): string {
+  if (row && isDhcpReserved(row)) return `${RESERVED_SPLIT} ${inPool ? KIND_FILL.pool : KIND_FILL.free}`;
   if (row) return row.kind === "gateway" ? "bg-transparent" : KIND_FILL[row.kind];
   if (isGateway) return "bg-transparent";
   return inPool ? KIND_FILL.pool : KIND_FILL.free;
@@ -170,7 +183,8 @@ const CellGrid = memo(function CellGrid({
 
 function ownerText(row: NetworkAddress | undefined, inPool: boolean): string {
   if (!row) return inPool ? i18n.t("networks:map.dhcpPool") : i18n.t("networks:map.free");
-  return row.hostname ?? row.label ?? kindLabel(row.kind).toLocaleLowerCase(i18n.language);
+  const kind = isUnassignedPublic(row) ? i18n.t("networks:kinds.publicAddress") : kindLabel(row.kind);
+  return row.hostname ?? row.label ?? kind.toLocaleLowerCase(i18n.language);
 }
 
 /** A host's kind as recorded ("physical", "virtual"), worded. */
@@ -471,6 +485,9 @@ export default function AddressMap({
 
           <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 mt-3 text-[11px] text-default-400">
             <LegendDot className={KIND_FILL.host} label={t("kinds.host")} />
+            {addresses.some(isDhcpReserved) && (
+              <LegendDot className={`${RESERVED_SPLIT} ${KIND_FILL.free}`} label={t("map.hostReserved")} large />
+            )}
             <LegendDot className={KIND_FILL.vip} label={t("kinds.vip")} />
             <LegendDot className={KIND_FILL.appliance} label={t("kinds.appliance")} />
             <span className="inline-flex items-center gap-1.5">
@@ -504,10 +521,11 @@ export default function AddressMap({
   );
 }
 
-function LegendDot({ className, label }: { className: string; label: string }) {
+/** `large`: a swatch whose two halves must read. */
+function LegendDot({ className, label, large }: { className: string; label: string; large?: boolean }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <i aria-hidden className={`inline-block w-2 h-2 rounded-[2px] ${className}`} />
+      <i aria-hidden className={`inline-block ${large ? "w-2.5 h-2.5" : "w-2 h-2"} rounded-[2px] ${className}`} />
       {label}
     </span>
   );
@@ -554,7 +572,8 @@ function Readout({
   // No row yet only because the rows have not arrived: the owner is unknown,
   // so no "free" and no "Add host here" (a search hit lands here at once).
   const checking = !row && loading;
-  const linkTo = row ? rowLinkTarget(row) : null;
+  const linkTo = row ? rowLinkTarget(row, network.site_id) : null;
+  const publicOnly = !!row && isUnassignedPublic(row);
   // The same owner's other addresses in this network (a host with two
   // interfaces here, a VIP's members are separate rows so they don't count).
   const ownerKey = row ? row.host_id ?? row.vip_id ?? row.appliance_id : null;
@@ -568,6 +587,8 @@ function Readout({
     ? t("map.readout.openHost")
     : row?.vip_id
       ? t("map.readout.openVip")
+      : publicOnly
+        ? t("map.readout.openSite")
       : t("map.readout.openAppliances");
 
   return (
@@ -579,7 +600,7 @@ function Readout({
       </div>
 
       {row && row.kind === "reserved" && <p className="mt-1.5 text-default-400">{row.label ?? t("kinds.reserved")}</p>}
-      {row && row.kind === "reservation" && (
+      {row && row.kind === "reservation" && !publicOnly && (
         <p className="mt-1.5 text-default-400">
           <Trans
             t={t}
@@ -589,6 +610,8 @@ function Readout({
           />
         </p>
       )}
+
+      {publicOnly && row.label && <p className="mt-1.5 text-default-400">{row.label}</p>}
 
       {row && row.kind !== "reserved" && row.kind !== "reservation" && (
         <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
@@ -609,6 +632,7 @@ function Readout({
               </span>
             </Fact>
           )}
+          {isDhcpReserved(row) && <Fact label={t("common:fields.address")}>{t("table.dhcpReservation")}</Fact>}
           {row.mac && (
             <Fact label={t("common:fields.mac")}>
               <CopyableValue value={row.mac} kind="MAC" className="font-mono" />
@@ -664,7 +688,7 @@ function Readout({
         {!row && !checking && !inPool && !isMeshNetwork(network) && (
           <ReserveButton network={network} ip={highlightIp} canWrite={canWrite} />
         )}
-        {row?.kind === "reservation" && <ReservationControls network={network} row={row} canWrite={canWrite} />}
+        {row?.kind === "reservation" && !publicOnly && <ReservationControls network={network} row={row} canWrite={canWrite} />}
         {linkTo && (
           <Link
             to={linkTo}

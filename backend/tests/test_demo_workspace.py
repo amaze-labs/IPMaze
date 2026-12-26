@@ -25,6 +25,8 @@ FIELD_EXEMPT: dict[tuple[str, str], str] = {
     ("overlays", "network_ref"): "legacy link to a site network, replaced by `subnet` (#343)",
     ("interfaces", "wifi_ap_ref"): "the one pinned AP of documents before #363, replaced by `wifi_ap_refs`",
     ("networks", "wifi_ref"): "the one Wi-Fi of documents before #576, replaced by `wifi_refs`",
+    ("sites", "public_subnet"): "an older document's: an export writes `public_addresses` (#610)",
+    ("uplinks", "public_address"): "an older document's: an export writes `public_addresses` (#610)",
 }
 
 # Top-level keys that are not a list of rows.
@@ -43,6 +45,7 @@ CLOSED_SETS: dict[str, tuple[str, str]] = {
     "ALLOWED_APPLIANCE_KINDS": ("appliances", "kind"),
     "ALLOWED_PORT_MEDIA": ("appliance_ports", "media"),
     "ALLOWED_PORT_ROLES": ("appliance_ports", "role"),
+    "ALLOWED_POE_STANDARDS": ("appliance_ports", "poe_standard"),
     "ALLOWED_BOND_MODES": ("bonds", "mode"),
     "ALLOWED_PANEL_ORDERS": ("panel_blocks", "order"),
     "ALLOWED_PANEL_ALIGNS": ("panel_blocks", "align"),
@@ -53,6 +56,7 @@ CLOSED_SETS_EXEMPT: dict[str, str] = {
     "ALLOWED_BANDS": "a label: nothing behaves differently per band",
     "ALLOWED_SECURITY": "a label within each shape; the shapes are `test_every_wifi_security_shape`",
     "ALLOWED_PORT_SPEEDS": "a label; what a media allows is the media's case",
+    "ALLOWED_POE_NEEDS": "the standards plus `unknown`; what behaves differently is `test_every_case_of_poe`",
     "SITE_COLORS": "a colour, picked automatically when unset",
     "ALLOWED_TENANT_ROLES": "workspace membership, not in an export",
     "ALLOWED_TOKEN_ROLES": "service tokens, not in an export",
@@ -218,6 +222,23 @@ def test_ports_numbered_unnumbered_and_off_their_place(doc):
     assert any(p.get("printed_number") not in (None, p["number"]) for p in ports)
 
 
+def test_every_case_of_poe(demo_client, doc):
+    """#583: a device its port powers, one whose port is not enough, one whose
+    port gives nothing; a need and a supply with no standard recorded; every
+    kind of device, an access point, a host and a switch (#634), which
+    supplies PoE on its other ports."""
+    ports = doc["appliance_ports"]
+    assert any(p.get("poe") and not p.get("poe_standard") for p in ports), "no PoE port without a standard"
+    needs = [a["poe_needed"] for a in doc["appliances"] if a.get("poe_needed")]
+    assert "unknown" in needs and any(n != "unknown" for n in needs)
+    assert any(i.get("poe_needed") for i in doc["interfaces"]), "no host powered over PoE"
+    takes = {p["appliance_ref"] for p in ports if p.get("poe_needed")}
+    assert takes & {p["appliance_ref"] for p in ports if p.get("poe")}, "no switch that takes PoE and supplies it"
+    assert demo_client.post("/api/import", json=doc).status_code == 200
+    overview = demo_client.get("/api/appliances/overview").json()
+    assert {p["poe_in"] for a in overview for p in a["ports"]} == {"powered", "short", "none", None}
+
+
 def test_ports_named_by_media_alone_and_unnumbered(doc):
     """#519, the names past "Port N": an unnumbered port alone of its media
     on its appliance is named by the media ("USB"), one with no media is an
@@ -272,3 +293,78 @@ def test_a_site_with_a_position_and_one_without(doc):
 def test_an_unmanaged_appliance(doc):
     """#529: an unmanaged switch has no management address, and that is not a gap."""
     assert any(not a.get("managed", True) and not a.get("management_ip") for a in doc["appliances"]), "no unmanaged appliance"
+
+
+def test_virtual_appliances_with_and_without_a_known_node(demo_client, doc):
+    """#584: a router and a switch that run as a VM, one whose current node is
+    known and one that may run on several; and a pair behind the gateway's VIP
+    (#598), which nothing records: the overview derives it."""
+    virtual = [a for a in doc["appliances"] if a.get("virtual")]
+    assert {a["kind"] for a in virtual} == {"router", "switch"}
+    assert any(a.get("parent_ref") for a in virtual), "no virtual appliance with a known current node"
+    assert any(len(a["parent_refs"]) > 1 and not a.get("parent_ref") for a in virtual), "none whose node is unknown"
+    ports = [p for p in doc["appliance_ports"] if p["appliance_ref"] in {a["_ref"] for a in virtual}]
+    assert any(p.get("mac") for p in ports) and any(p.get("bridge_refs") for p in ports)
+    assert demo_client.post("/api/import", json=doc).status_code == 200
+    overview = demo_client.get("/api/appliances/overview").json()
+    assert any(a["pair"] for a in overview), "no pair behind a virtual address"
+
+
+def test_internet_lines_on_a_port_and_on_a_host(doc):
+    """#597: a line comes in at a router's WAN port, a virtual one's included,
+    or straight at a host's interface."""
+    lines = doc["uplinks"]
+    assert any(u.get("interface_ref") for u in lines), "no host connected directly to the Internet"
+    virtual = {a["_ref"] for a in doc["appliances"] if a.get("virtual")}
+    on = {p["appliance_ref"] for p in doc["appliance_ports"] if p["_ref"] in {u.get("port_ref") for u in lines}}
+    assert on & virtual and on - virtual, "no line on a virtual router, or none on a physical one"
+
+
+def test_public_addresses_at_every_place_and_on_every_holder(doc):
+    """#610: an address comes in on a line or at the site itself, and is on an
+    interface, a VIP, an appliance's port or nobody; a subnet as well as an IP."""
+    rows = doc["public_addresses"]
+    for key in ("site_ref", "uplink_ref", "interface_ref", "vip_ref", "port_ref"):
+        assert any(r.get(key) for r in rows), f"no public address with {key}"
+    assert any(not (r.get("interface_ref") or r.get("vip_ref") or r.get("port_ref")) for r in rows)
+    assert any("/" in r["address"] for r in rows) and any("/" not in r["address"] for r in rows)
+
+
+def test_an_access_point_with_no_ports_but_its_uplink(doc):
+    """#642: its panel is recorded and empty, unlike one never laid out."""
+    aps = [a for a in doc["appliances"] if a["kind"] == "ap"]
+    empty = [a for a in aps if a.get("panel_layout") == {"blocks": []}]
+    assert empty, "no access point with an empty panel"
+    for a in empty:
+        assert [p["number"] for p in doc["appliance_ports"] if p["appliance_ref"] == a["_ref"]] == [0]
+
+
+def test_a_host_whose_site_comes_from_where_it_runs(demo_client, doc):
+    """A VM with no address stands at the site of the node it runs on, one on
+    no node yet at the site of its cluster's other members."""
+    addressed = {i["host_ref"] for i in doc["interfaces"] if i.get("network_ref")}
+    bare = [h for h in doc["hosts"] if h["_ref"] not in addressed]
+    names = {h["hostname"] for h in bare if h.get("parent_host_refs")}, {
+        h["hostname"] for h in bare if h.get("cluster_ref") and not h.get("parent_host_refs")}
+    assert all(names), "no host without an address on a node, or in a cluster"
+    assert demo_client.post("/api/import", json=doc).status_code == 200
+    sited = {h["hostname"] for h in demo_client.get("/api/hosts/overview").json() if h["site_id"]}
+    assert names[0] & sited and names[1] & sited
+
+
+def test_a_router_with_an_integrated_access_point(doc):
+    """#630: a client joins it by name, one roams on its Wi-Fi, and an access
+    point is uplinked to it over the air."""
+    routers = {a["_ref"]: a for a in doc["appliances"] if a.get("integrated_ap")}
+    assert routers, "no router with an integrated access point"
+    ssids = {w for a in routers.values() for w in a["wifi_refs"]}
+    clients = [i for i in doc["interfaces"] if i.get("wifi_ref") in ssids]
+    assert any(set(i["wifi_ap_refs"]) & set(routers) for i in clients), "no client joining the router by name"
+    assert any(not i["wifi_ap_refs"] for i in clients), "no client roaming on its Wi-Fi"
+    assert any(a.get("wireless_uplink_ref") in routers for a in doc["appliances"]), "no access point uplinked to it"
+
+
+def test_a_bridge_and_a_vlan_on_another_interface(doc):
+    """One link says both (#649); the VLAN is the tagged one."""
+    on_another = {bool(i["tagged"]) for i in doc["interfaces"] if i["bridged_to_ref"]}
+    assert on_another == {True, False}

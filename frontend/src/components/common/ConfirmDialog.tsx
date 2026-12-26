@@ -22,6 +22,9 @@ interface ConfirmDialogProps {
   variant?: Variant;
   icon?: ReactNode;
   isLoading?: boolean;
+  /** Still finding out what the action takes with it: it can't be confirmed
+   *  yet, but it can be left. */
+  isChecking?: boolean;
 }
 
 const VARIANT_STYLES: Record<Variant, { iconBox: string; defaultIcon: ReactNode }> = {
@@ -50,6 +53,7 @@ export function ConfirmDialog({
   variant = "danger",
   icon,
   isLoading = false,
+  isChecking = false,
 }: ConfirmDialogProps) {
   const { t } = useTranslation("common");
   const styles = VARIANT_STYLES[variant];
@@ -109,7 +113,7 @@ export function ConfirmDialog({
               : undefined
           }
           onPress={onConfirm}
-          isLoading={isLoading}
+          isLoading={isLoading || isChecking}
         >
           {confirmLabel ?? t("actions.confirm")}
         </Button>

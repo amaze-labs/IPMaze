@@ -4,10 +4,13 @@ import { useTranslation } from "react-i18next";
 
 import type { ApplianceOverview, OverviewPort, PanelLayout } from "@/api/schemas";
 import { Tooltip } from "@/components/ui/Tooltip";
-import { isCopper, onLine, peerAddress, peerAddressText, peerLabel, portSpec } from "@/lib/appliances";
+import { airUplink, broadcasts, isAirPort, isCopper, onLine, peerAddress, peerAddressText, peerLabel, portSpec } from "@/lib/appliances";
 import { uplinkKind } from "@/lib/uplinks";
 import { portShape, resolvePanel, type Cell, type HoleCell } from "@/lib/panelLayout";
 import { cellMark, portName, printedNumber } from "@/lib/ports";
+import { poeName, poeShort, poeSupply, suppliesPoe, takesPoe } from "@/lib/poe";
+import { PoeStrip } from "@/components/common/Poe";
+import { RadioBadge } from "@/components/appliances/RadioBadge";
 import { cn } from "@/lib/utils";
 
 type GridTrack = { kind: "copper" | "cage" | "cell" | "gap" } | { kind: "handle"; block: number; after: number };
@@ -34,6 +37,15 @@ const sameDrop = (a: PanelDrop | null, b: PanelDrop | null) => JSON.stringify(a)
  * `onSplit` (the layout editor) puts a "+" between the columns of a block
  * that splits it there.
  *
+ * With any PoE port (#583) the `lg` cells are taller, all of them so the rows
+ * stay aligned, and a PoE port carries a `PoeStrip` under its number: the
+ * standard it supplies, solid while it powers a device, red when that device
+ * needs more.
+ *
+ * One that broadcasts Wi-Fi (#630) has its `RadioBadge` on the top right
+ * corner: the frame is then outside the scroller, with a wider right side, so
+ * the badge is neither clipped nor scrolled away and no port goes under it.
+ *
  * A block's holes (#511) are drawn as empty places, so the ports around them
  * keep theirs; in the editor `onSelectHole` makes them clickable and
  * `holeLabel` says the number the place stands for (#519: a place is not a
@@ -57,8 +69,10 @@ export function FrontPanel({
   canDropOn,
   holeLabel,
   holeAriaLabel,
+  radioSelected,
+  onSelectRadio,
 }: {
-  appliance: Pick<ApplianceOverview, "kind" | "ports" | "bonds" | "panel_layout">;
+  appliance: Pick<ApplianceOverview, "kind" | "ports" | "bonds" | "panel_layout" | "wireless_path" | "integrated_ap" | "wifis" | "wifi_clients">;
   /** A draft to draw instead of the saved layout (the editor's preview). */
   layout?: PanelLayout | null;
   size?: "sm" | "lg";
@@ -79,9 +93,13 @@ export function FrontPanel({
   /** The editor: what an empty place shows (null = nothing), by its place. */
   holeLabel?: (place: number) => string | null;
   holeAriaLabel?: (place: number) => string;
+  radioSelected?: boolean;
+  /** `lg`: makes the radio's badge a button. */
+  onSelectRadio?: () => void;
 }) {
   const { t } = useTranslation(["appliances", "common"]);
   const lg = size === "lg";
+  const tall = appliance.ports.some((p) => suppliesPoe(p, appliance.kind));
   const panel = resolvePanel(appliance.ports, layout !== undefined ? layout : appliance.panel_layout);
   const bondName = new Map(appliance.bonds.map((b) => [b.id, b.name]));
   const [dragId, setDragId] = useState<string | null>(null);
@@ -126,7 +144,7 @@ export function FrontPanel({
   // ceiling, shrinks to the floor, and the wrapper scrolls past that.
   // In the editor a gap is wider than a handle, or the blocks would not read.
   const width = {
-    copper: lg ? "minmax(18px,38px)" : "minmax(6px,14px)",
+    copper: lg ? (tall ? "minmax(23px,38px)" : "minmax(18px,38px)") : "minmax(6px,14px)",
     cage: lg ? "minmax(26px,48px)" : "minmax(9px,19px)",
     cell: lg ? "minmax(54px,64px)" : "minmax(14px,24px)",
     gap: lg ? (onSplit ? "22px" : "10px") : "4px",
@@ -143,20 +161,25 @@ export function FrontPanel({
   const cell = (c: Cell<OverviewPort>) => {
     const p = c.port;
     const cage = !isCopper(p);
+    const supply = suppliesPoe(p, appliance.kind) ? (p.poe_standard ?? "unknown") : null;
     // a cellular modem (#361): a pill with an antenna and its media
     const cell = portShape(p) === "cell";
     const fresh = !!newIds?.has(p.id);
     // A WAN port on its recorded Internet line is in use (#522), a cable or not.
-    const state = fresh ? "new" : onLine(p) ? "line" : !p.peer ? "free" : p.peer.kind === "host" ? "host" : "appliance";
+    // An access point's uplink over the air (#580): in use, by no cable.
+    const air = isAirPort(appliance, p) ? airUplink(appliance) : null;
+    const state = air ? "air" : fresh ? "new" : onLine(p) ? "line" : !p.peer ? "free" : p.peer.kind === "host" ? "host" : "appliance";
     const cls = cn(
       "relative flex items-center justify-center font-mono font-semibold tabular-nums",
-      lg ? "h-7 rounded-[6px] text-[10.5px]" : "h-3 rounded-[3px]",
+      lg ? cn(tall ? "h-10" : "h-7", "rounded-[6px] text-[10.5px]") : "h-3 rounded-[3px]",
+      lg && supply && "pb-[14px]",
       cage && !cell && (lg ? "rounded-[3px]" : "rounded-[2px]"),
       cell && "rounded-full gap-0.5",
       state === "free" && "bg-background text-default-500 dark:text-default-400",
       state === "host" && "bg-success/85 text-black/70",
       state === "appliance" && "bg-appliance/90 text-black/70",
       state === "line" && "bg-danger/20 text-danger-700 dark:bg-danger/30 dark:text-danger-200",
+      state === "air" && "border-[1.5px] border-dashed border-appliance bg-appliance/15 text-appliance-fg",
       state === "new" && "bg-primary/10 text-link outline-1 outline-dashed -outline-offset-1 outline-link",
       // One ring per port: `cn` is plain clsx, so two ring colours on the
       // same cell would leave the winner to stylesheet order.
@@ -188,7 +211,7 @@ export function FrontPanel({
           ) : (
             <span>{cellMark(p)}</span>
           ))}
-        {lg && p.poe && <span aria-hidden className="absolute right-0.5 top-0.5 h-1 w-1 rounded-full bg-warning" />}
+        {lg && supply && <PoeStrip supply={supply} state={p.poe_out} onCable={state === "host" || state === "appliance"} />}
         {p.bond_id && (
           <span aria-hidden className={cn("absolute inset-x-0 rounded-full bg-lag", lg ? "-bottom-[5px] h-0.5" : "-bottom-[3px] h-px")} />
         )}
@@ -211,6 +234,11 @@ export function FrontPanel({
         <span className="font-medium">{spec}</span>
         {fresh ? (
           <span className="text-link">{t("panel.tipNew")}</span>
+        ) : air ? (
+          <span className="font-mono text-default-600">
+            → {air.name}
+            <span className="font-sans text-default-400"> · {t("common:overTheAir")}</span>
+          </span>
         ) : p.peer ? (
           <span className="font-mono text-default-600">
             → {peerLabel(p.peer)}
@@ -223,10 +251,25 @@ export function FrontPanel({
           <span className="text-default-400">{t("common:states.free")}</span>
         )}
         {lag && <span className="font-mono text-lag-fg">{t("panel.lag", { name: lag })}</span>}
+        {(p.poe_out === "powered" || p.poe_out === "short") && p.peer?.poe_needed && (
+          <span className={p.poe_out === "short" ? "text-danger" : "text-warning"}>
+            {p.poe_out === "short"
+              ? t("common:poe.shortHere", poeShort(p.peer.poe_needed, p.poe_standard ?? "unknown"))
+              : t("common:poe.poweredByPort")}
+          </span>
+        )}
+        {p.poe_in === "powered" && <span className="text-warning">{t("common:poe.poweredByCable")}</span>}
+        {p.poe_in === "short" && (
+          <span className="text-danger">
+            {t("common:poe.shortThere", poeShort(takesPoe(appliance, p) ?? "unknown", p.peer?.port_poe_standard ?? "unknown"))}
+          </span>
+        )}
       </div>
     );
     const label = fresh
       ? t("panel.aria.new", { spec })
+      : air
+        ? t("panel.aria.connectedAir", { spec, peer: air.name })
       : p.peer
         ? addr
           ? t("panel.aria.connectedAddr", { spec, peer: peerLabel(p.peer), addr })
@@ -295,7 +338,7 @@ export function FrontPanel({
     const style: CSSProperties = { gridColumn: gridCol[h.col], gridRow: h.row };
     const cls = cn(
       "flex items-center justify-center border border-dashed border-foreground/15 font-mono tabular-nums text-default-300",
-      lg ? "h-7 rounded-[6px] text-[10.5px]" : "h-3 rounded-[3px]"
+      lg ? cn(tall ? "h-10" : "h-7", "rounded-[6px] text-[10.5px]") : "h-3 rounded-[3px]"
     );
     if (!lg || !onSelectHole) return <span key={`hole-${h.number}`} aria-hidden className={cls} style={style} />;
     const aria = holeAriaLabel?.(h.number) ?? t("panel.aria.holeUnnumbered");
@@ -325,15 +368,20 @@ export function FrontPanel({
   if (appliance.ports.length === 0) {
     return lg ? <p className="text-sm text-default-400">{t("panel.noPorts")}</p> : null;
   }
-  return (
+  const radio = broadcasts(appliance);
+  const frame = cn("border border-foreground/[0.08] bg-gradient-to-b from-content2 to-content1", lg ? "rounded-2xl" : "rounded-[9px]");
+  const scroller = (
     <div className="max-w-full overflow-x-auto [scrollbar-width:thin]">
       <div
         className={cn(
           // select-none: a shift-click picks a port, not the text of its number.
-          "inline-grid select-none border border-foreground/[0.08] bg-gradient-to-b from-content2 to-content1",
+          "select-none",
           // min-w-min: past the floor the box grows with its tracks, so the
           // panel scrolls whole instead of ports spilling out of it.
-          lg ? "w-full min-w-min gap-x-1 gap-y-2 rounded-2xl p-3 pb-4" : "gap-[2px] rounded-[9px] p-1.5"
+          lg ? "w-full min-w-min gap-x-1 gap-y-2" : "gap-[2px]",
+          radio
+            ? cn("grid min-w-min", lg ? "p-3 pb-4 pr-1" : "p-1.5 pr-1")
+            : cn("inline-grid", frame, lg ? "p-3 pb-4" : "p-1.5")
         )}
         style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${panel.rows}, auto)`, justifyContent: "start" }}
         {...(onDrop && {
@@ -375,12 +423,25 @@ export function FrontPanel({
       </div>
     </div>
   );
+  if (!radio) return scroller;
+  return (
+    <div className={cn("relative max-w-full", frame, lg ? "pr-[22px]" : "w-fit pr-3")}>
+      {scroller}
+      <RadioBadge appliance={appliance} size={size} selected={radioSelected} onSelect={onSelectRadio} />
+    </div>
+  );
 }
 
-/** `lines`: draw the "to the Internet" swatch — only an appliance with a
- *  recorded Internet line has such a port (#522). */
-export function FrontPanelLegend({ lines = false }: { lines?: boolean }) {
+/** What the drawing of THIS appliance shows: the "to the Internet" swatch
+ *  only with a recorded Internet line (#522), the PoE marks only for what its
+ *  ports supply (#583), "radio" only when it broadcasts (#630). */
+export function FrontPanelLegend({ appliance }: { appliance: Pick<ApplianceOverview, "kind" | "ports" | "wireless_path" | "integrated_ap"> }) {
   const { t } = useTranslation(["appliances", "common"]);
+  const lines = appliance.ports.some(onLine);
+  const poe = appliance.ports.filter((p) => suppliesPoe(p, appliance.kind));
+  const supplies = new Set(poe.map(poeSupply));
+  // Both bt types are drawn, and called, PoE++: one entry.
+  const marks = (["af", "at", supplies.has("bt3") ? "bt3" : "bt4", "passive", "unknown"] as const).filter((s) => supplies.has(s));
   const item = (swatch: string, label: string) => (
     <span className="inline-flex items-center gap-1.5">
       <span aria-hidden className={cn("inline-block", swatch)} />
@@ -391,11 +452,30 @@ export function FrontPanelLegend({ lines = false }: { lines?: boolean }) {
     <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[11px] text-default-400">
       {item("h-2.5 w-2.5 rounded-[3px] bg-success", t("legend.toHost"))}
       {item("h-2.5 w-2.5 rounded-[3px] bg-appliance", t("legend.toAppliance"))}
+      {airUplink(appliance) && item("h-2.5 w-2.5 rounded-[3px] border border-dashed border-appliance", t("legend.overAir"))}
       {item("h-2.5 w-2.5 rounded-[3px] ring-1 ring-inset ring-foreground/25", t("legend.free"))}
-      {item("h-1.5 w-1.5 rounded-full bg-warning", "PoE")}
       {item("h-0.5 w-3 rounded-full bg-lag", "LAG")}
       {item("h-2.5 w-2.5 rounded-[3px] ring-[1.5px] ring-inset ring-danger", "WAN")}
       {lines && item("h-2.5 w-2.5 rounded-[3px] bg-danger/20 ring-[1.5px] ring-inset ring-danger dark:bg-danger/30", t("legend.toInternet"))}
+      {broadcasts(appliance) && item("h-[11px] w-[11px] rounded-full border-[1.5px] border-appliance bg-appliance/15", t("legend.radio"))}
+      {marks.map((s) => (
+        <span key={s} className="inline-flex items-center gap-1">
+          <PoeStrip supply={s} className="" />
+          {s === "unknown" ? t("legend.poeUnknown") : poeName(s)}
+        </span>
+      ))}
+      {poe.some((p) => p.poe_out === "powered") && (
+        <span className="inline-flex items-center gap-1.5">
+          <PoeStrip supply="af" state="powered" className="w-5 rounded-[3px]" />
+          {t("legend.powers")}
+        </span>
+      )}
+      {poe.some((p) => p.poe_out === "short") && (
+        <span className="inline-flex items-center gap-1.5">
+          <PoeStrip supply="af" state="short" className="w-5 rounded-[3px]" />
+          {t("legend.notEnough")}
+        </span>
+      )}
     </div>
   );
 }

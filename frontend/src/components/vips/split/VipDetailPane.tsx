@@ -3,13 +3,16 @@ import { ArrowLeft, ArrowRight, Pencil, Trash2, Waypoints } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import type { Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
+import { SyncedChip } from "@/components/appliances/parts";
 import { ClusterChip } from "@/components/common/ClusterChip";
 import { CopyableValue } from "@/components/common/CopyableValue";
+import { PublicOf } from "@/components/common/PublicAddressesField";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { FactTile } from "@/components/common/FactTile";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Timestamps } from "@/components/common/Timestamps";
+import { MentionsSection } from "@/components/pages/MentionsSection";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
 import { intToIp, ipToInt } from "@/lib/subnet";
@@ -136,9 +139,13 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
               <ArrowLeft size={20} />
             </button>
             {/* The address copies itself, glyph after it (#205). */}
-            <h2 className={detailTitle}>
-              <CopyableValue value={vip.ip} kind="IP" glyphSize={15} wrap className="text-vip hover:text-vip" />
-            </h2>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+              <h2 className={detailTitle}>
+                <CopyableValue value={vip.ip} kind="IP" glyphSize={15} wrap className="text-vip hover:text-vip" />
+              </h2>
+              <PublicOf ip={vip.ip} addresses={vip.public_addresses} copy className="text-sm" />
+              {vip.external_source && <SyncedChip source={vip.external_source} />}
+            </div>
           </div>
           <p className="mt-1.5 text-sm text-default-500">
             <span className="font-mono text-foreground">{vip.hostname}</span>
@@ -251,6 +258,8 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
           <AddressStrip vip={vip} network={p.network} holders={holders.map((h) => h.ip)} vips={p.vips} />
         </section>
       )}
+
+      <MentionsSection plain link={{ kind: "vip", id: vip.id }} className="border-b border-foreground/[0.06] px-4 py-5 sm:px-6" />
 
       <Timestamps id={vip.id} created={vip.created_at} updated={vip.updated_at} className="px-4 py-4 sm:px-6" />
     </div>

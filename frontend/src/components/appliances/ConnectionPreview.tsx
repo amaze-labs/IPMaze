@@ -17,6 +17,11 @@
 
 import { useTranslation } from "react-i18next";
 
+interface Neighbor {
+  id: string;
+  name: string;
+}
+
 export interface PreviewMember {
   id: string;
   /** e.g. "Port 5" or "eth0". */
@@ -27,6 +32,8 @@ export interface PreviewMember {
    *  a dashed edge instead of a solid cable. `kind` says what the neighbor
    *  is; when omitted it is inferred (see `peerKindOf`). */
   peer?: {
+    /** Two devices may have the same name (#656). */
+    deviceId: string;
     deviceName: string;
     portLabel: string;
     virtual?: boolean;
@@ -42,7 +49,7 @@ export interface PreviewBond {
   mode: string;
   memberIds: string[];
   /** Set when the whole bond is cabled to one peer device (aggregate edge). */
-  peerDeviceName?: string | null;
+  peerDevice?: Neighbor | null;
 }
 
 export interface ConnectionPreviewProps {
@@ -58,7 +65,7 @@ interface Row {
   label: string;
   indent: boolean;
   muted: boolean;
-  edgeTo?: string; // neighbor device name
+  edgeTo?: Neighbor;
   edgeLabel?: string; // remote port/interface, or "LAG"
   edgeVirtual?: boolean; // logical (bridge) connection → dashed edge
   edgeKind?: PeerKind; // what the neighbor is → the wire's colour
@@ -72,6 +79,10 @@ interface Row {
 function peerKindOf(peer: NonNullable<PreviewMember["peer"]>): PeerKind {
   if (peer.kind) return peer.kind;
   return peer.virtual ? "host" : "appliance";
+}
+
+function neighborOf(peer: PreviewMember["peer"]): Neighbor | undefined {
+  return peer ? { id: peer.deviceId, name: peer.deviceName } : undefined;
 }
 
 const EDGE_CLASS: Record<PeerKind | "lag", string> = {
@@ -105,13 +116,13 @@ export function ConnectionPreview({
   const rows: Row[] = [];
 
   for (const bond of bonds) {
-    const aggregate = !!bond.peerDeviceName;
+    const aggregate = !!bond.peerDevice;
     rows.push({
       key: `bond-${bond.id}`,
       label: `${bond.name} · ${bond.mode}`,
       indent: false,
       muted: false,
-      edgeTo: bond.peerDeviceName ?? undefined,
+      edgeTo: bond.peerDevice ?? undefined,
       edgeLabel: aggregate ? "LAG" : undefined,
     });
     for (const mid of bond.memberIds) {
@@ -123,7 +134,7 @@ export function ConnectionPreview({
         indent: true,
         muted: true,
         // If the bond isn't aggregate-connected, surface any individual cable.
-        edgeTo: aggregate ? undefined : m.peer?.deviceName,
+        edgeTo: aggregate ? undefined : neighborOf(m.peer),
         edgeLabel: aggregate ? undefined : m.peer?.portLabel,
         edgeVirtual: aggregate ? undefined : m.peer?.virtual,
         edgeKind:
@@ -141,7 +152,7 @@ export function ConnectionPreview({
       label: m.label,
       indent: false,
       muted: false,
-      edgeTo: m.peer.deviceName,
+      edgeTo: neighborOf(m.peer),
       edgeLabel: m.peer.portLabel,
       edgeVirtual: m.peer.virtual,
       edgeKind: peerKindOf(m.peer),
@@ -149,9 +160,10 @@ export function ConnectionPreview({
   }
 
   // Distinct neighbor devices, in first-seen order.
-  const neighbors: string[] = [];
+  const neighbors: Neighbor[] = [];
+  const neighborIndex = (of: Neighbor) => neighbors.findIndex((n) => n.id === of.id);
   for (const r of rows) {
-    if (r.edgeTo && !neighbors.includes(r.edgeTo)) neighbors.push(r.edgeTo);
+    if (r.edgeTo && neighborIndex(r.edgeTo) < 0) neighbors.push(r.edgeTo);
   }
 
   const connectedMemberCount = members.filter(
@@ -177,7 +189,6 @@ export function ConnectionPreview({
   const rowY = (i: number) => TOP + HEADER_H + i * ROW_H + ROW_H / 2;
   const neighborY = (j: number) =>
     TOP + j * (NEIGH_H + NEIGH_GAP) + NEIGH_H / 2;
-  const neighborIndex = (name: string) => neighbors.indexOf(name);
 
   return (
     <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-2">
@@ -287,10 +298,10 @@ export function ConnectionPreview({
           </g>
 
           {/* Neighbor nodes */}
-          {neighbors.map((name, j) => {
+          {neighbors.map(({ id, name }, j) => {
             const y = TOP + j * (NEIGH_H + NEIGH_GAP);
             return (
-              <g key={`n-${name}`} className="text-foreground">
+              <g key={`n-${id}`} className="text-foreground">
                 <rect
                   x={NEIGH_X}
                   y={y}

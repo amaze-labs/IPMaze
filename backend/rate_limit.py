@@ -18,6 +18,8 @@ import math
 import os
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from fastapi import Request
@@ -71,6 +73,13 @@ class RateLimiter:
                 return None
             return (1.0 - bucket.tokens) / self.refill_rate
 
+    def give_back(self, key: str) -> None:
+        """Undo one `hit` on ``key``: what it paid for didn't happen."""
+        with self._lock:
+            bucket = self._buckets.get(key)
+            if bucket is not None:
+                bucket.tokens = min(self.capacity, bucket.tokens + 1.0)
+
     def has_token(self, key: str) -> bool:
         """True when a `hit` on ``key`` would be allowed now. Consumes nothing."""
         now = time.monotonic()
@@ -121,18 +130,27 @@ invalid_token_limiter = RateLimiter(capacity=20, window_seconds=60.0)
 
 # MFA. The code step: 5/min per client IP and 5/min per pending user — a
 # 6-digit TOTP has a million combinations, so the limiter is what makes it a
-# real second factor. The Settings routes (setup / enable / disable /
-# regenerate): 10/min per user, against wrong-code guessing from a live
-# session.
+# real second factor. The Settings routes that ask for a proof
+# (identity_proof.py), asking a passkey for one included: 10/min per user,
+# against wrong-code guessing from a live session.
 mfa_login_ip_limiter = RateLimiter(capacity=5, window_seconds=60.0)
 mfa_login_user_limiter = RateLimiter(capacity=5, window_seconds=60.0)
 mfa_manage_limiter = RateLimiter(capacity=10, window_seconds=60.0)
+
+# Signing in with a passkey: 10/min per client IP, the options and the answer
+# counted apart. Nothing to guess there: it bounds the signature checks and the
+# rows an answer writes.
+passkey_options_limiter = RateLimiter(capacity=10, window_seconds=60.0)
+passkey_login_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 
 # Password recovery. Request: 3/min per IP — each one may send an email.
 # Confirm: 10/min per IP against token guessing (256-bit tokens, but a
 # limiter costs nothing).
 password_reset_request_limiter = RateLimiter(capacity=3, window_seconds=60.0)
 password_reset_confirm_limiter = RateLimiter(capacity=10, window_seconds=60.0)
+
+# Email confirmation links, lookup and confirm (#614): 10/min per IP, as above.
+email_confirm_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 
 # Re-authentication on an email change or an account delete (#306): 10/min
 # per user, against guessing the current password from a live session.
@@ -143,24 +161,106 @@ invitation_create_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 # Link lookup / accept / decline: 10/min per client IP, against token guessing.
 invitation_token_limiter = RateLimiter(capacity=10, window_seconds=60.0)
 
+# Import: 10 an hour per user, all their workspaces together. Someone
+# restoring a backup needs a handful, a wrong file or two included; each one
+# rewrites a whole workspace, so a loop of them keeps the process busy.
+import_limiter = RateLimiter(capacity=10, window_seconds=3600.0)
+
+# One import at a time in the process, whoever asks: an import holds its
+# document and its rows in memory, and SQLite has one writer anyway.
+_import_slot = threading.Lock()
+_IMPORT_BUSY_RETRY_SECONDS = 10
+
+# The users whose document is on its way: one each. An upload holds no more
+# than a file, so different users' arrive side by side.
+_import_uploads: set[object] = set()
+_import_uploads_lock = threading.Lock()
+
+
+def _import_busy() -> Exception:
+    # 429 and not 503: the web app reads a 503 as "server unreachable".
+    return api_error("import_busy", headers={"Retry-After": str(_IMPORT_BUSY_RETRY_SECONDS)})
+
+
+@contextmanager
+def import_upload(user_id: object) -> Iterator[None]:
+    """Hold the user's one upload for the block, and spend one of their
+    imports. Refused at once, and free, while an import runs or another of
+    their documents is arriving.
+
+    The import is spent here, before the body, and not when it runs: a
+    document that never completes, or is refused once read, is counted too.
+    Only `import_turn` gives it back."""
+    with _import_uploads_lock:
+        if _import_slot.locked() or user_id in _import_uploads:
+            raise _import_busy()
+        _import_uploads.add(user_id)
+    try:
+        enforce(import_limiter, f"import:user:{user_id}")
+        yield
+    finally:
+        with _import_uploads_lock:
+            _import_uploads.discard(user_id)
+
+
+@contextmanager
+def import_turn(user_id: object) -> Iterator[None]:
+    """Hold the one import slot for the block, once the document is here. A
+    second import is refused at once, never queued, and its user gets back
+    what `import_upload` spent. The slot is no rate limit, so it holds with
+    RATE_LIMIT_ENABLED=false too."""
+    if not _import_slot.acquire(blocking=False):
+        import_limiter.give_back(f"import:user:{user_id}")
+        raise _import_busy()
+    try:
+        yield
+    finally:
+        _import_slot.release()
+
+
 # Mail (#458): what goes OUT is capped, per purpose, so the per-route limits
 # (which count the caller) can't be multiplied into a spam relay — and one
 # purpose can't use up another's budget (a flood of invitations must never
 # stop a password reset). Each caller checks BEFORE it changes anything:
 # a reset over its budget keeps the link already sent valid.
 #   reset:      3 an hour to one address, 100 an hour for the instance;
+#   signup:     the link of a new account: 3 an hour from one client IP to
+#               one address, 10 an hour to one address from every client
+#               together, 20 an hour from one client IP, 100 an hour for the
+#               instance;
+#   confirm:    the same, and 10 an hour from one account, for a link sent
+#               again or a change of address: these can't stop the sign-ups;
 #   invitation: 3 an hour from one workspace to one address, 10 an hour to
 #               one address from every workspace together, 20 an hour from
-#               one inviter, 100 an hour for the instance.
+#               one inviter, 100 an hour for the instance;
+#   passkey:    the notice that one was added or removed: 10 an hour to one
+#               address, 100 an hour for the instance.
 _MAIL_LIMITS = {
     "reset": {
         "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
+        "instance": RateLimiter(capacity=100, window_seconds=3600.0),
+    },
+    "signup": {
+        "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
+        "address": RateLimiter(capacity=10, window_seconds=3600.0),
+        "client": RateLimiter(capacity=20, window_seconds=3600.0),
+        "instance": RateLimiter(capacity=100, window_seconds=3600.0),
+    },
+    "confirm": {
+        "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
+        "address": RateLimiter(capacity=10, window_seconds=3600.0),
+        "sender": RateLimiter(capacity=10, window_seconds=3600.0),
+        "client": RateLimiter(capacity=20, window_seconds=3600.0),
         "instance": RateLimiter(capacity=100, window_seconds=3600.0),
     },
     "invitation": {
         "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
         "address": RateLimiter(capacity=10, window_seconds=3600.0),
         "sender": RateLimiter(capacity=20, window_seconds=3600.0),
+        "instance": RateLimiter(capacity=100, window_seconds=3600.0),
+    },
+    "passkey": {
+        "recipient": RateLimiter(capacity=10, window_seconds=3600.0),
         "instance": RateLimiter(capacity=100, window_seconds=3600.0),
     },
 }
@@ -170,10 +270,15 @@ _mail_lock = threading.Lock()
 
 
 def mail_allowed(
-    purpose: str, recipient: str, sender: str | None = None, address: str | None = None
+    purpose: str,
+    recipient: str,
+    sender: str | None = None,
+    address: str | None = None,
+    client: str | None = None,
 ) -> bool:
     """Spend one mail of `purpose` for `recipient` (and the bare `address`
-    across every recipient key, and `sender`, and the instance); False when
+    across every recipient key, `sender`, the `client` IP and the instance,
+    where the purpose has such a budget); False when
     any budget is over. Always True with RATE_LIMIT_ENABLED=false."""
     if not RATE_LIMIT_ENABLED:
         return True
@@ -181,8 +286,10 @@ def mail_allowed(
     spends = [(limits["recipient"], f"mail:{purpose}:to:{recipient.strip().lower()}")]
     if address is not None:
         spends.append((limits["address"], f"mail:{purpose}:addr:{address.strip().lower()}"))
-    if sender is not None:
+    if sender is not None and "sender" in limits:
         spends.append((limits["sender"], f"mail:{purpose}:from:{sender}"))
+    if client is not None and "client" in limits:
+        spends.append((limits["client"], f"mail:{purpose}:ip:{client}"))
     spends.append((limits["instance"], f"mail:{purpose}:instance"))
     # Every budget is checked before any is spent: a mail one of them
     # refuses must not use up the others (a sender over its cap spending

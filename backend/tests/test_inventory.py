@@ -1,6 +1,7 @@
 """Ansible inventory and ssh_config derived from a label (#240)."""
 
 import pytest
+import yaml
 
 from tests.conftest import login, register
 
@@ -54,6 +55,30 @@ def test_two_hosts_with_the_same_name_are_both_left_out(api):
     text = api.c.get("/api/inventory/ssh-config", params={"label": "ssh"}).text
     assert "# skipped: web-1 (2 hosts give this name)" in text
     assert "Host " not in text
+
+
+@pytest.mark.parametrize("char", ["\x8f", "\x01", "\x1b", "\x7f", "\ufffe", "\n"])
+def test_an_unprintable_character_in_a_name_leaves_the_files_readable(api, char):
+    """#638: the names go in `#` comments, and YAML refuses a control character there too."""
+    site = api.site("Site A")
+    lan = api.network(site["id"], "10.20.0.0/24")
+    label = f"team{char}a"
+    lb = api._post("/api/labels", {"name": label})
+    good = api.host("srv-01", label_ids=[lb["id"]])
+    api.interface(good["id"], "eth0", network_id=lan["id"], ip="10.20.0.51")
+    dotted = api.host(f"nas{char}.lab", label_ids=[lb["id"]])
+    api.interface(dotted["id"], "eth0", network_id=lan["id"], ip="10.20.0.52")
+
+    r = api.c.get("/api/inventory/ansible", params={"label": label})
+    assert r.status_code == 200, r.text
+    assert yaml.safe_load(r.text)["all"]["hosts"] == {"srv-01": {"ansible_host": "10.20.0.51"}}
+    ssh = api.c.get("/api/inventory/ssh-config", params={"label": label})
+    assert ssh.status_code == 200, ssh.text
+    for kind, text in (("Ansible inventory", r.text), ("ssh_config", ssh.text)):
+        assert text.split("\n")[:2] == [
+            f'# {kind} from IPMaze, label "team a" · 1 host',
+            '# skipped: "nas .lab" (not a usable name)',
+        ]
 
 
 def test_ansible_groups(api):
@@ -149,3 +174,16 @@ def test_an_interface_still_cannot_move_onto_the_gateway(api, on_gateway):
     api.c.put(f"/api/interfaces/{on_gateway['iface']['id']}", json={"ip": "10.0.0.7"})
     r = api.c.put(f"/api/interfaces/{other['id']}", json={"ip": "10.0.0.1"})
     assert r.status_code == 422 and r.json()["code"] == "ip_is_gateway"
+
+
+def test_a_dhcp_reservation_is_an_address_to_reach_a_host_by(api):
+    """#607: it doesn't move, so it counts like a static one, in the host's
+    own order."""
+    _, lan, _, ssh, _, _ = _setup(api)
+    a = api.host("ws-01", label_ids=[ssh["id"]])
+    api.interface(a["id"], "wlan0", network_id=lan["id"], addressing="dhcp")
+    api.interface(a["id"], "eth0", network_id=lan["id"], ip="10.20.0.21", addressing="reserved")
+    api.interface(a["id"], "eth1", network_id=lan["id"], ip="10.20.0.22")
+    r = api.c.get("/api/inventory/ssh-config", params={"label": "ssh"})
+    assert r.status_code == 200, r.text
+    assert r.text.endswith("Host ws-01\n    HostName 10.20.0.21\n")

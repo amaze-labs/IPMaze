@@ -24,6 +24,11 @@ dependencies = [
     "psycopg[binary]>=3.1",
     # TOTP (RFC 6238) for local-user two-factor authentication.
     "pyotp>=2.9",
+    # AES-256-GCM for the TOTP secrets (secret_box.py). Already there through
+    # pyjwt[crypto]; named because we import it.
+    "cryptography>=49",
+    # Passkeys: checks what the browser sends back (passkeys.py).
+    "webauthn>=3.1.0",
     "prometheus-client>=0.21",
 ]
 
@@ -33,6 +38,8 @@ dependencies = [
 # httpx (used by FastAPI's TestClient) is already provided by fastapi[standard].
 dev = [
     "pytest>=8.0",
+    # The suite in several processes: `uv run pytest -n auto` (#673).
+    "pytest-xdist>=3.8",
 ]
 
 [tool.uv]

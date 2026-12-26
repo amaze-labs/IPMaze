@@ -11,9 +11,12 @@ import { Wifi } from "lucide-react";
 import type { HostOverview, HostOverviewBond, HostOverviewInterface } from "@/api/schemas";
 import { ApplianceKindIcon } from "@/components/appliances/parts";
 import { Chip } from "@/components/common/Chip";
+import { PoeChip } from "@/components/common/Poe";
 import { CopyableValue } from "@/components/common/CopyableValue";
+import { PublicOf } from "@/components/common/PublicAddressesField";
+import { extraPublicAddresses } from "@/lib/publicAddresses";
 import i18n from "@/i18n";
-import { wifiConnection } from "@/lib/interfaces";
+import { RESERVED_SPLIT, wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
 import { useHostHref } from "./HostBits";
 
@@ -53,21 +56,16 @@ const linkCls =
   "hover:text-link transition-colors underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 rounded-sm";
 const sub = "text-[11px] text-default-400";
 
-function Tag({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "secondary" }) {
-  const cls = {
-    default: "border-foreground/[0.10] text-default-500",
-    secondary: "border-secondary/30 text-secondary",
-  }[tone];
+function Tag({ children }: { children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center h-4 px-1.5 rounded-full border text-[9px] uppercase tracking-wider font-medium ${cls}`}>
+    <span className="inline-flex items-center h-4 px-1.5 rounded-full border border-foreground/[0.10] text-default-500 text-[9px] uppercase tracking-wider font-medium">
       {children}
     </span>
   );
 }
 
 /** Name + Bond (the bond's device row, in the LAG colour as on the
- *  appliance page) / Bridge (stacked on another interface of this host) /
- *  Tagged chips. */
+ *  appliance page) / Tagged chips. */
 export function NameCell({ iface }: { iface: HostOverviewInterface }) {
   const { t } = useTranslation("hosts");
   return (
@@ -85,13 +83,24 @@ export function NameCell({ iface }: { iface: HostOverviewInterface }) {
           {t("ifaceCells.bond")}
         </Chip>
       )}
-      {iface.bridged_to_interface_id && <Tag tone="secondary">{t("ifaceCells.bridge")}</Tag>}
       {iface.tagged && <Tag>{t("ifaceCells.tagged")}</Tag>}
     </span>
   );
 }
 
+/** The interface's address, and its public one under it (#610). */
 export function IpCell({ iface }: { iface: HostOverviewInterface }) {
+  if (!extraPublicAddresses(iface.ip, iface.public_addresses).length) return <OwnIp iface={iface} />;
+  if (!iface.ip && iface.addressing !== "dhcp") return <PublicOf ip={null} addresses={iface.public_addresses} copy alone />;
+  return (
+    <span className="flex min-w-0 flex-col">
+      <OwnIp iface={iface} />
+      <PublicOf ip={iface.ip} addresses={iface.public_addresses} copy className="text-xs" />
+    </span>
+  );
+}
+
+function OwnIp({ iface }: { iface: HostOverviewInterface }) {
   if (iface.ip) {
     return <CopyableValue value={iface.ip} kind="IP" className="font-mono tabular-nums text-xs text-foreground" />;
   }
@@ -139,21 +148,28 @@ export function MacCell({ iface }: { iface: HostOverviewInterface }) {
   return <CopyableValue value={iface.mac} kind="MAC" className="font-mono tabular-nums text-xs text-default-500" />;
 }
 
-const ADDRESSING_DOT = { static: "bg-success", dhcp: "bg-secondary", none: "bg-default-300" } as const;
+const ADDRESSING_DOT = {
+  static: "w-1.5 h-1.5 bg-success",
+  dhcp: "w-1.5 h-1.5 bg-secondary",
+  // Larger, so its two halves read.
+  reserved: `w-2 h-2 bg-content3 ${RESERVED_SPLIT}`,
+  none: "w-1.5 h-1.5 bg-default-300",
+} as const;
 
 export function AddressingCell({ iface }: { iface: HostOverviewInterface }) {
   const { t } = useTranslation("hosts");
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-default-500">
-      <span className={`w-1.5 h-1.5 rounded-full ${ADDRESSING_DOT[iface.addressing]}`} aria-hidden />
+      <span className={`rounded-full ${ADDRESSING_DOT[iface.addressing]}`} aria-hidden />
       {t(`ifaceCells.addressing.${iface.addressing}`)}
     </span>
   );
 }
 
 /** Bond members (on the bond's device row, in bond order — first = primary),
- *  the bond a member is in, what this interface is bridged onto, and what on
- *  this host is bridged onto it. Names resolved inside the row. */
+ *  the bond a member is in, the interface this one sits on, and what on this
+ *  host sits on it. Said as "on eth0", never "bridge" (#649): the same link
+ *  records a bridge (vmbr0) and a VLAN (eth0.20). */
 function bondBridgeParts(iface: HostOverviewInterface, ctx: IfaceCtx): ReactNode[] {
   const parts: ReactNode[] = [];
   const mono = "font-mono text-xs text-foreground";
@@ -220,6 +236,17 @@ export function BondBridgeCell({ iface, ctx }: { iface: HostOverviewInterface; c
  *  to the appliance, or `nas-01 · eth1` linking to that host — in the
  *  front-panel colours (appliance orange, host green), as `PeerLink`. */
 export function CabledToCell({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
+  const end = <ConnectionEnd iface={iface} ctx={ctx} />;
+  if (!iface.poe_needed) return end;
+  return (
+    <span className="inline-flex min-w-0 max-w-full items-center gap-2">
+      {end}
+      <PoeChip need={iface.poe_needed} state={iface.poe_in} />
+    </span>
+  );
+}
+
+function ConnectionEnd({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
   const { t } = useTranslation("hosts");
   const c = iface.cabled_to;
   // On the air instead of a cable (#204): the Wi-Fi, and the AP it is pinned to.

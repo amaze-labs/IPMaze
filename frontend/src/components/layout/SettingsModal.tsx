@@ -33,10 +33,12 @@ import { usePasswordPolicy, type PolicyCheck } from "@/auth/passwordPolicy";
 import { exportAll, importAll } from "@/api/endpoints/transfer";
 import { deletePersonalWorkspace } from "@/api/endpoints/workspace";
 import { ConvertToTenantModal } from "@/components/layout/ConvertToTenantModal";
+import { EmailConfirmation } from "@/components/settings/EmailConfirmation";
 import { ApiTokensSection } from "@/components/settings/ApiTokensSection";
 import { LanguageSection } from "@/components/settings/LanguageSection";
 import { OfflineCopySection } from "@/components/settings/OfflineCopySection";
 import { MfaSection } from "@/components/settings/MfaSection";
+import { PasskeysSection } from "@/components/settings/PasskeysSection";
 import {
   type SettingsTab,
   SettingsPanel,
@@ -265,10 +267,12 @@ export function SettingsModal({
       if (Object.keys(updates).length === 0) {
         return;
       }
-      await updateUser(user.id, updates);
+      return updateUser(user.id, updates);
     },
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       await refresh();
+      // A new address waits for its link (#614): the field shows the one in use.
+      if (saved) setEmail(saved.email ?? "");
       setAccountError(null);
       setEmailPassword("");
       setAccountSaved(true);
@@ -799,6 +803,7 @@ export function SettingsModal({
                               )}
                             />,
                           )}
+                          {showPasswordSection && <EmailConfirmation />}
                         </div>
                         {emailNeedsPassword && !emailRemoved && (
                           <div className="sm:col-span-2">
@@ -1031,6 +1036,8 @@ export function SettingsModal({
                     </ModalSection>
 
                     <MfaSection />
+
+                    <PasskeysSection />
                   </SettingsPanel>
                 )}
 

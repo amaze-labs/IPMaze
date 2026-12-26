@@ -1,9 +1,8 @@
-from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, Request, Response
-from sqlalchemy import delete as sql_delete, update as sql_update
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, Response
+from sqlalchemy import update as sql_update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
@@ -12,7 +11,6 @@ from account_email import claim_own_email, email_shared, email_taken
 from usernames import username_taken
 from models import (
     check_username,
-    RevokedSession,
     API_TOKEN_SCOPE_READ,
     OWNED_MODELS,
     ROLE_ADMIN,
@@ -40,7 +38,7 @@ from dependencies import (
     set_access_token_cookie,
     mark_signed_in,
     verify_jwt,
-    decode_access_token,
+    revoke_session,
     auth_config,
     password_policy,
     assert_password_compliant,
@@ -52,11 +50,16 @@ from dependencies import (
     REGISTRATION_ENABLED,
     EMAIL_REQUIRED,
 )
+import email_confirm
 import mailer
+import passkeys
 import password_reset
 from audit import record_audit, request_fields
+from db_lock import hold_and_refresh
+from identity_proof import hold_while_signed_in
 from logging_config import get_logger
 from mfa import create_pending_token, set_pending_cookie
+from passkeys import session_claims
 from routers._iface_wifi import hold_wifi_links
 from routers._personal import personal_workspace_is_empty
 from routers.tenants import count_admins
@@ -148,6 +151,8 @@ def _to_user_read(session: Session, user: User) -> UserRead:
         mfa_enabled=user.mfa_enabled,
         language=user.language,
         email_shared=email_shared(user),
+        pending_email=user.pending_email,
+        email_verified=user.email_verified_at is not None,
         created_at=user.created_at,
         updated_at=user.updated_at,
     )
@@ -214,7 +219,9 @@ def auth_config_endpoint() -> dict:
             # provisioning — so the flag is hard false regardless of env.
             "registration_enabled": False,
             "password_reset_enabled": False,
+            "email_confirmation_enabled": False,
             "email_required": False,
+            "passkeys_enabled": False,
             "oidc": {
                 "button_label": auth_config.oidc.button_label,
                 "profile_editing_enabled": (
@@ -227,7 +234,11 @@ def auth_config_endpoint() -> dict:
         "registration_enabled": REGISTRATION_ENABLED,
         # "Forgot password?" needs somewhere to send the link.
         "password_reset_enabled": mailer.configured(),
+        # A new address waits for the link sent to it (#614).
+        "email_confirmation_enabled": email_confirm.enabled(),
         "email_required": EMAIL_REQUIRED,
+        # Needs PUBLIC_BASE_URL on https with a domain name (#663).
+        "passkeys_enabled": passkeys.relying_party() is not None,
     }
 
 
@@ -235,10 +246,13 @@ def auth_config_endpoint() -> dict:
 def register(
     request: RegisterRequest,
     http_request: Request,
+    background: BackgroundTasks,
     session: Session = Depends(get_session),
 ) -> dict:
     """Create a local account (403 when registration is disabled or in OIDC
-    mode). It does not sign in: `POST /api/login` follows."""
+    mode). It does not sign in: `POST /api/login` follows. Where the server
+    sends email, the address waits as `pending_email` until its link is
+    opened."""
     _reject_in_oidc_mode("registration_managed_by_idp")
     if not REGISTRATION_ENABLED:
         raise api_error("registration_disabled")
@@ -248,16 +262,25 @@ def register(
     assert_password_compliant(request.password)
     if username_taken(session, request.username):
         raise api_error("username_exists")
-    if request.email and email_taken(session, request.email):
+    # With a link to open, the answer doesn't say that an address is taken:
+    # the mailbox is told (#614).
+    confirming = bool(request.email) and email_confirm.enabled()
+    if request.email and not confirming and email_taken(session, request.email):
         raise api_error("email_taken")
 
     user = User(
         username=request.username,
         password_hash=get_password_hash(request.password),
         full_name=request.full_name,
-        email=request.email,
+        email=None if confirming else request.email,
     )
     session.add(user)
+    if confirming:
+        session.flush()
+        email_confirm.start(
+            session, user, request.email, background,
+            client=rate_key(http_request), purpose="signup",
+        )
     session.commit()
     session.refresh(user)
     log.info("User registered: %s (id=%s)", user.username, user.id)
@@ -326,8 +349,11 @@ def login(
             actor_user_id=user.id,
             actor_label=user.username,
         )
+        # Signed before the commit, with the version read next to the password
+        # that was checked: `user` is read again after it.
+        pending = create_pending_token(user)
         session.commit()
-        set_pending_cookie(response, create_pending_token(user))
+        set_pending_cookie(response, pending)
         log.info("MFA challenge issued for user %s (id=%s)", user.username, user.id)
         return {
             "detail": "MFA required",
@@ -335,13 +361,7 @@ def login(
             "username": user.username,
         }
 
-    access_token = create_access_token(
-        {
-            "user_id": user.id,
-            "username": user.username,
-            "sv": user.session_version,
-        }
-    )
+    access_token = create_access_token(session_claims(user, passkey=False))
     _audit_account(
         http_request, session,
         action="auth.login.success",
@@ -389,15 +409,7 @@ def logout(
         )
     except ApiError:
         return {"detail": "Logged out"}
-    # verify_jwt has just accepted this token, so it decodes.
-    claims = decode_access_token(token)
-    now = datetime.now(timezone.utc)
-    session.exec(sql_delete(RevokedSession).where(RevokedSession.expires_at < now))
-    if isinstance(claims.get("jti"), str):
-        session.add(RevokedSession(
-            jti=claims["jti"],
-            expires_at=datetime.fromtimestamp(claims["exp"], tz=timezone.utc),
-        ))
+    revoke_session(session, http_request.state.session_token)
     _audit_account(
         http_request, session,
         action="auth.logout",
@@ -418,14 +430,19 @@ def update_user(
     user_id: UUID,
     user: UserUpdate,
     http_request: Request,
+    background: BackgroundTasks,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
+    """Update your own profile. Where the server sends email, a new address
+    comes back as `pending_email` and replaces `email` once the link sent to
+    it is opened."""
+    # Before the lookup: any other id gets one answer, an account's or not.
+    if user_id != user_data["user_id"]:
+        raise api_error("not_your_account")
     user_db = session.get(User, user_id)
     if not user_db:
         raise api_error("user_not_found")
-    if user_db.id != user_data["user_id"]:
-        raise api_error("not_your_account")
 
     update_data = user.model_dump(exclude_unset=True)
     current_password = update_data.pop("current_password", None)
@@ -448,9 +465,12 @@ def update_user(
         and not update_data["email"]
     ):
         raise api_error("email_required")
+    confirming = None  # an address that waits for its link (#614)
     if "email" in update_data and update_data["email"] != user_db.email:
         _require_current_password(user_db, current_password, "current_password_required_email")
-        if (
+        if user_db.password_hash and update_data["email"] and email_confirm.enabled():
+            confirming = update_data.pop("email")
+        elif (
             user_db.password_hash
             and update_data["email"]
             and email_taken(session, update_data["email"], except_user_id=user_db.id)
@@ -462,7 +482,9 @@ def update_user(
         # profile save resending what is there, and changes nothing.
         require_browser_session(http_request, "account_identity_browser_only")
         _require_current_password(user_db, current_password, "current_password_required_email")
-        if not claim_own_email(session, user_db):
+        if email_confirm.enabled():
+            confirming = update_data["email"]
+        elif not claim_own_email(session, user_db):
             raise api_error("email_taken")
 
     # Default workspace: None clears it (Personal); a non-null id must name a
@@ -515,7 +537,8 @@ def update_user(
 
     if email_changed:
         # A link already sent sits in the mailbox the account just left (#543).
-        password_reset.clear(user_db)
+        password_reset.clear(session, user_db)
+        email_confirm.clear(session, user_db)
         _audit_account(
             http_request, session, action="user.email.change",
             actor_user_id=user_db.id, actor_label=user_db.username,
@@ -525,6 +548,14 @@ def update_user(
             http_request, session, action="user.username.change",
             actor_user_id=user_db.id, actor_label=user_db.username,
             metadata={"previous_username": previous_username, "username": user_db.username},
+        )
+    if confirming:
+        email_confirm.start(
+            session, user_db, confirming, background, client=rate_key(http_request)
+        )
+        _audit_account(
+            http_request, session, action="user.email.change_requested",
+            actor_user_id=user_db.id, actor_label=user_db.username,
         )
     session.add(user_db)
     session.commit()
@@ -582,9 +613,15 @@ def change_my_password(
     # so a wrong old-password attempt can't be used to enumerate the rules.
     assert_password_compliant(request.new_password)
 
-    user_db.password_hash = get_password_hash(request.new_password)
-    # A link sent before must not undo this (#543).
-    password_reset.clear(user_db)
+    new_hash = get_password_hash(request.new_password)
+    # Only now, after both slow hashes. The session may have ended meanwhile: a
+    # change begun before a password reset must not undo it.
+    hold_while_signed_in(http_request, session, user_db)
+    user_db.password_hash = new_hash
+    # A link sent before must not undo this (#543), nor an address entered
+    # with the old password become where recovery goes (#614).
+    password_reset.clear(session, user_db)
+    email_confirm.clear(session, user_db)
     # Revoke every session cookie, this one included (#415): a password
     # change is the canonical "someone else may have my credentials"
     # moment, and the browser it is made from may be the stolen one. The
@@ -619,6 +656,10 @@ def logout_all_sessions(
     user_db = session.get(User, user_data["user_id"])
     if not user_db:
         raise api_error("user_not_found")
+    # Counted from what the row says now, or a session issued since it was read
+    # would carry the version written here. Never refused, not even when this
+    # session has ended meanwhile.
+    hold_and_refresh(session, user_db)
     user_db.session_version += 1
     session.add(user_db)
     _audit_account(

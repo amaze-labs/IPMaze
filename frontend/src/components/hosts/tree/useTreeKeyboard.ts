@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent, RefObject } from "react";
 
 /** One VISIBLE treeitem, in display order. */
@@ -11,6 +11,9 @@ export interface TreeItemInfo {
 
 /** Attribute every treeitem carries so focus can be moved to it by key. */
 export const TREE_KEY_ATTR = "data-tree-key";
+
+/** Frames a row just drawn and focused is kept in view for. */
+const SETTLE_FRAMES = 4;
 
 /**
  * Roving tabindex + the WAI-ARIA tree keys, over the visible items in
@@ -27,6 +30,10 @@ export const TREE_KEY_ATTR = "data-tree-key";
  * in the tree. `parents` is every node's parent in the whole tree, collapsed
  * branches included; it is remembered across renders, so a node a filter
  * removed still finds its way up.
+ *
+ * In a long tree only the rows around the screen are drawn (`useRowWindow`,
+ * #615), plus the tab stop: a move to a row that is not makes it the tab
+ * stop first, and focuses it once it is there.
  */
 export function useTreeKeyboard({
   items,
@@ -47,7 +54,11 @@ export function useTreeKeyboard({
   // Keys are stable (`host:<id>`, `cluster:<site>:<cluster>`, …): merging
   // every tree seen keeps the path of a node that is gone now.
   const known = useRef(new Map<string, string | null>());
-  for (const [k, p] of parents) known.current.set(k, p);
+  const merged = useRef<ReadonlyMap<string, string | null> | null>(null);
+  if (merged.current !== parents) {
+    merged.current = parents;
+    for (const [k, p] of parents) known.current.set(k, p);
+  }
 
   const resolved = useMemo(() => {
     let k = focusKey;
@@ -57,23 +68,49 @@ export function useTreeKeyboard({
       k = known.current.get(k) ?? null;
     }
     return k !== null && index.has(k) ? k : null;
-    // `known` is a ref merged above on every render; `parents` stands for it.
+    // `known` is a ref merged above; `parents` stands for it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey, index, parents]);
   const tabbableKey = resolved ?? items[0]?.key ?? null;
 
-  const focusItem = useCallback(
+  /** Focuses a row and scrolls to it; false when it is not drawn. */
+  const focusRow = useCallback(
     (key: string) => {
-      setFocusKey(key);
       const el = containerRef.current?.querySelector<HTMLElement>(`[${TREE_KEY_ATTR}="${CSS.escape(key)}"]`);
-      if (!el) return;
-      // The treeitem wraps its whole subtree: let the browser scroll to the
-      // row, not to the top of a tall group.
+      if (!el) return false;
+      // The treeitem holds its inline panel too: let the browser scroll to
+      // the row, not to the top of a tall panel.
       el.focus({ preventScroll: true });
-      (el.firstElementChild as HTMLElement | null)?.scrollIntoView({ block: "nearest" });
+      el.querySelector("[data-row]")?.scrollIntoView({ block: "nearest" });
+      return true;
     },
     [containerRef]
   );
+  const waiting = useRef<string | null>(null);
+  const focusItem = useCallback(
+    (key: string) => {
+      setFocusKey(key);
+      waiting.current = focusRow(key) ? null : key;
+    },
+    [focusRow]
+  );
+  // The render that made it the tab stop drew it.
+  useLayoutEffect(() => {
+    const key = waiting.current;
+    if (key === null) return;
+    waiting.current = null;
+    if (!focusRow(key)) return;
+    // The rows around it are drawn after the scroll, and their real heights
+    // can push it off the screen again: follow it while they settle.
+    const el = document.activeElement;
+    let left = SETTLE_FRAMES;
+    const follow = () => {
+      if (document.activeElement !== el) return;
+      el?.querySelector("[data-row]")?.scrollIntoView({ block: "nearest" });
+      if (--left > 0) requestAnimationFrame(follow);
+    };
+    requestAnimationFrame(follow);
+  }, [focusKey, focusRow]);
 
   const onKeyDown = useCallback(
     (e: KeyboardEvent<HTMLElement>) => {

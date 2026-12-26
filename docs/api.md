@@ -10,6 +10,10 @@ scripted.
 - [Mesh VPNs](#mesh-vpns)
 - [Export and import](#export-and-import)
 - [Ansible inventory and ssh_config](#ansible-inventory-and-ssh_config)
+- [Addresses of a router](#addresses-of-a-router)
+- [A router that runs as a VM](#a-router-that-runs-as-a-vm)
+- [Public addresses](#public-addresses)
+- [Documentation pages](#documentation-pages)
 - [Public IP of a site](#public-ip-of-a-site)
 - [Prometheus metrics](#prometheus-metrics)
 
@@ -67,14 +71,29 @@ message:
   generated from the registry in `backend/api_errors/`.
 - `params` holds the values the sentence names, so a client can word it its
   own way (the web app does, in the user's language). An import error
-  (`import_*`) names the offending row as `label`, in English, and also in
-  parts as `row`: `{kind, name, index}` — `kind` is a closed set (`site`,
-  `network`, `host`, `interface`, …), `index` the row's 0-based position in
-  its list of the document.
+  about one row (most `import_*` codes) names it as `label`, in English, and
+  also in parts as `row`: `{kind, name, index}` — `kind` is a closed set
+  (`site`, `network`, `host`, `interface`, …), `index` the row's 0-based
+  position in its list of the document. The others have neither, only the
+  values of their own sentence: those about the request or the whole document
+  (`import_not_json`, `import_busy`, `import_upload_timeout`,
+  `import_too_many_rows`, `import_too_many_values`,
+  `import_schema_unsupported`), a `422` about the format, and a few that name
+  a reference, an address or a bond instead (`import_ref_duplicate`,
+  `import_duplicate_ip_*`, some `import_bond_*`).
 
 A `422` from request validation keeps FastAPI's shape — `detail` is a list
 of `{loc, msg, type, ctx}` — and an entry raised by IPMaze's own rules
-carries its code as `type`, with the values in `ctx`.
+carries its code as `type`, with the values in `ctx`. It lists the first 100
+errors.
+
+A list in a request (`label_ids`, `network_ids`, `dhcp_dns`, …) holds at most
+10,000 items, some fewer: the `maxItems` of each is in `/openapi.json`. A longer
+one is a `422` (`too_long`). In a list that takes 10,000, only the first wrong
+item is named. The lists of an import have
+[their own limits](#export-and-import).
+
+An error repeats at most the start of a long value it was sent, ending in `…`.
 
 ## Authenticating a script
 
@@ -158,11 +177,23 @@ Every address of a network, with who holds it:
 `GET /api/networks/usage`. Every host with its interfaces, site and cluster
 in one call: `GET /api/hosts/overview`.
 
+A script that keeps rows in step with another system marks the ones it
+creates with `external_source` (its own name) and `external_id` (their id over
+there), and finds them again by the first. Hosts, networks, appliances and
+VIPs have both:
+
+```bash
+curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" \
+  "$IPMAZE_URL/api/vips?external_source=k8s-lb"
+```
+
+A row with no `external_source` was typed by a person: leave it alone.
+
 ## Mesh VPNs
 
 A mesh VPN (WireGuard, NetBird, Tailscale, ZeroTier, …) is an overlay. Its
 address range is a network of `kind` `mesh`: it belongs to no site and has no
-gateway, DHCP range, VLAN or Wi-Fi, and a VIP, an appliance's management
+gateway, DHCP range, VLAN or Wi-Fi, and a VIP, an appliance's
 address or a reservation can't use it. The overlay owns it:
 
 - `POST /api/overlays` with `{"name", "provider", "subnet"}` creates the
@@ -224,17 +255,52 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
 - The answer counts what was loaded (`imported`) and lists `warnings`: things an
   earlier version let a workspace keep and that no longer hold together, such as
   a bridge on a node the VM has left. The link is dropped, an address outside
-  its subnet is kept as it was, and the rest is loaded.
+  its subnet is kept as it was, and the rest is loaded. The first 500 are
+  listed, then how many more there were.
 - In a shared workspace, export and import are for admins.
+- With a token, the document must keep the
+  [encryption of the Wi-Fi passwords](authentication.md#encrypted-wi-fi-passwords) as it is in the
+  workspace: one that switches it on or off, or carries another passphrase's, is
+  a `403` (`workspace_admin_browser_only`). Import it from the web app.
+- One import runs at a time on the server, and a user sends one document at a
+  time: a second one is refused at once with `429` (`import_busy`) and a
+  `Retry-After`, and isn't counted. A user may send 10 an hour (`rate_limited`
+  above), the ones that are refused or never complete included. The document
+  has two minutes to arrive (`408`).
+- The document is UTF-8, sent with `Content-Type: application/json`: any other
+  type, or none, is a `415` (`import_not_json`) before the upload starts. `curl`
+  sends another one unless told.
+- A document holds at most 50,000 rows, every list added up, the lists inside a
+  row (links, DNS servers, a front panel's blocks) included (`413`, `import_too_many_rows`, with `count`
+  and `limit`), and at most 55 keys, values and lists per allowed row, 2,750,000
+  in all (`413`, `import_too_many_values`): more than full rows take, and text
+  doesn't count. Keys the import doesn't know do. The server's administrator can
+  raise both: [`MAX_IMPORT_ROWS`](configuration.md).
+- A reference (`_ref`, and whatever points at one) is at most 200 characters.
+- A `422` never lists everything that is wrong. The format is checked first
+  (types, missing keys), and that answer names the first wrong row of each list.
+  Then the values and the references are, and those checks stop at the first
+  error of the whole document: fix it and send the document again.
 - Networks carry their `kind`. In a file written before mesh networks, an
   overlay's network becomes its mesh network on import when nothing else
   uses it (no VIP, management address, reservation, DHCP interface or Wi-Fi
   client, no second overlay), as the upgrade does; otherwise it stays a site
   network.
+- An appliance carries its further addresses as `addresses`. A file without
+  them imports as before; an older IPMaze that loads a newer file leaves them
+  out.
+- A virtual appliance carries `virtual`, the nodes it may run on
+  (`parent_refs`, `parent_ref`) and, on its ports, `mac` and `bridge_refs`. An
+  older IPMaze that loads such a file makes it a physical one.
+- Public addresses are a list of their own, `public_addresses`. In a file
+  written before it, a site's `public_subnet` and a line's `public_address`
+  become records on import, as the upgrade does: `203.0.113.18/28` is the
+  subnet and the IP in it. An older IPMaze that loads a newer file leaves the
+  list out.
 - [`docs/demo-workspace.json`](demo-workspace.json) is an example: five
-  sites with networks, hosts, VMs, switches, cabling, VIPs, clusters, Wi-Fi,
-  bonds and mesh VPNs, all invented — every list of the format, and every
-  case it records, appears in it at least once.
+  sites with networks, hosts, VMs, switches, cabling, Internet lines, public
+  addresses, VIPs, clusters, Wi-Fi, bonds and mesh VPNs, all invented — every
+  list of the format, and every case it records, appears in it at least once.
 
 ## Ansible inventory and ssh_config
 
@@ -252,8 +318,8 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -G \
   --data-urlencode label=ansible "$IPMAZE_URL/api/inventory/ansible" -o inventory.yml
 ```
 
-- A host is listed by its first static address (overlay networks skipped);
-  hosts without one are left out.
+- A host is listed by its first static or DHCP-reserved address (overlay
+  networks skipped); hosts without one are left out.
 - Names are the hostnames made DNS-safe. A host whose name can't be used, or
   two hosts with the same name, are listed in a `#` comment instead.
 - The Ansible inventory sets `ansible_host` and groups the hosts by
@@ -262,9 +328,152 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -G \
 - An unknown label is a `404`, so `curl -f` never overwrites a working file
   with an empty one.
 
+## Addresses of a router
+
+A router has an address in every network it routes. Its management address is
+`management_ip` and `management_network_id`; the others are `addresses`, with
+the port each is on if you want to record it:
+
+```bash
+curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"addresses\":[{\"network_id\":\"$NETWORK_ID\",\"ip\":\"10.20.0.1\",\"record_as_gateway\":true}]}" \
+  "$IPMAZE_URL/api/appliances/$APPLIANCE_ID"
+```
+
+- The list replaces the one recorded; a save that leaves it out changes nothing.
+  To add one, send the ones already there too.
+- `record_as_gateway` also writes the address as the network's gateway. It works
+  only on a network that has none: a gateway already recorded is a `409`, change
+  it on the network. For the management address the same key is
+  `management_record_as_gateway`, next to `management_ip`.
+- Any appliance can have them, a switch that routes included. An unmanaged one
+  has no address at all.
+
+## VLANs and bridges on one cable
+
+A cable belongs to one interface, the physical one. What shares it sits on that
+interface: a VLAN interface (`eth0.20` on `eth0`) or a bridge (`vmbr0` on
+`eth0`), with an address of its own or without. In the app that is *Connect* →
+*Virtual — on another interface*; in the API, `bridged_to_interface_id`:
+
+```bash
+curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"bridged_to_interface_id\":\"$ETH0_ID\"}" \
+  "$IPMAZE_URL/api/interfaces/$ETH0_20_ID"
+```
+
+- It is one link for both cases. `tagged` says the traffic carries a VLAN tag;
+  which VLAN, the interface's network says.
+- Both interfaces are on the same host, and they can't sit on each other in a
+  loop. `null` removes the link and leaves both interfaces.
+
+## A router that runs as a VM
+
+A firewall or a switch that is a VM is an appliance with `virtual` set, not a
+host. It says which nodes it may run on, and which one it is on now if that is
+known:
+
+```bash
+curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"name\":\"fw-lab\",\"kind\":\"router\",\"virtual\":true,\"site_id\":\"$SITE_ID\",\"parent_host_ids\":[\"$NODE_ID\"],\"parent_host_id\":\"$NODE_ID\"}" \
+  "$IPMAZE_URL/api/appliances"
+```
+
+- Its ports are its virtual NICs. `POST /api/appliances/{appliance_id}/ports`
+  takes a `label`, a `role`, a `mac` and `bridge_interface_ids`, the bridges of
+  its nodes the NIC is on; `number` can be left out.
+- It has no front panel, no cables, no bonds and no PoE: those calls are a
+  `409`. Addresses, the gateway and the Internet line on a `wan` port work as on
+  any router.
+- An access point can't be virtual, and an appliance with a cable or a bond
+  can't become it until they are removed.
+- Two routers behind a floating gateway (CARP, VRRP) are recognised from the
+  VIP that holds it: each one names the other in `pair`. Record the Internet
+  line they share once, on one of them.
+
+## Routers with an integrated access point
+
+A router with its own Wi-Fi is one appliance, a router with `integrated_ap`:
+
+```bash
+curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"name\":\"gw-field\",\"kind\":\"router\",\"integrated_ap\":true,\"site_id\":\"$SITE_ID\",\"wifi_ids\":[\"$WIFI_ID\"]}" \
+  "$IPMAZE_URL/api/appliances"
+```
+
+- It does what an access point does over the air: it broadcasts `wifi_ids`, an
+  interface can join it by name (`wifi_ap_ids`), and an access point can be
+  uplinked to it (`wireless_uplink_id`). In everything else it is a router: its
+  ports, its addresses and its own uplink, which is never over the air.
+- Only a router has one, and never a virtual one: `422`
+  `integrated_ap_router_only`, `integrated_ap_virtual`.
+- Left out on a `PUT` it stays as it is. Set to `false`, the Wi-Fis it
+  broadcasts are removed with it; it is a `409` while an interface joins it by
+  name (`ap_clients_pinned_wifi`) or an access point is uplinked to it
+  (`integrated_ap_has_uplinks`).
+
+## Public addresses
+
+An address a provider gives a site, one IP or a whole subnet, is recorded once,
+where it comes in: on one of the site's Internet lines (`uplink_id`) or on the
+site itself (`site_id`). When a machine, a VIP or a port of an appliance has it,
+the record names that too (`interface_id`, `vip_id` or `port_id`):
+
+```bash
+curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"address\":\"203.0.113.50\",\"site_id\":\"$SITE_ID\",\"interface_id\":\"$INTERFACE_ID\"}" \
+  "$IPMAZE_URL/api/public-addresses"
+```
+
+`GET /api/public-addresses?site_id=…` lists a site's. An Internet line, an
+interface and a VIP show their own as `public_addresses`: a save that sends the
+list replaces it, one that leaves it out changes nothing. An address taken off a
+line is deleted, one taken off a machine stays recorded at the site. The one
+exception is a machine whose own IP is itself a recorded public address: it keeps
+that record even when the list leaves it out.
+
+`PUT /api/appliances/{appliance_id}/ports/{port_id}/uplink` with
+`"make_wan": true` sets up a line in one call: the port becomes `wan`, and an
+address the site already has on no line moves onto it. Deleting a line deletes
+its public addresses; add `?keep_addresses=true` to leave them at the site.
+
+## Documentation pages
+
+The workspace's documentation is a set of Markdown pages, under *Documentation*
+in the app and `/api/pages` in the API. A page has a `title` and a `body`.
+
+A link to a record holds its id, so it follows a rename:
+
+```markdown
+Backups go to [nas-01](ipmaze:host/6f1c1e0e-5b0f-4c55-9f3a-0d0f3c1f7a11).
+```
+
+What comes after `ipmaze:` is `site`, `network`, `host`, `appliance`, `vip`,
+`cluster`, `wifi` or `page`, then the record's id. The app shows the record's
+current name; the text between the brackets is what is left once the record is
+deleted.
+
+A change sends the `revision` it was made on, so two people never overwrite
+each other: when the page was saved in between, the answer is a `409`
+`page_changed` and nothing is written.
+
+```bash
+page=$(curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" "$IPMAZE_URL/api/pages/$PAGE_ID")
+jq '{revision, body: (.body + "\n- Checked today\n")}' <<<"$page" |
+  curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+    --data-binary @- "$IPMAZE_URL/api/pages/$PAGE_ID"
+```
+
+A page holds 100,000 characters, the pages of one workspace 2,000,000 together.
+No earlier version is kept: a page overwritten or deleted comes back only from
+an [export](#export-and-import), which carries the pages and their links.
+Everybody in the workspace can read them and they are not encrypted, so they
+are no place for passwords.
+
 ## Public IP of a site
 
-A site can show its current public address. The
+A site can show its current public address, next to the
+[ones recorded](#public-addresses), which it never changes. The
 [speedtest agent](../integrations/speedtest/README.md) reports it along with
 the bandwidth. To update only the address, call
 `PUT /api/sites/{site_id}/public-ip` with `{"public_ip": "…"}`, for example
@@ -316,7 +525,7 @@ VLAN, a host without a site) is empty.
 | Metric | Labels | |
 | --- | --- | --- |
 | `ipmaze_info` | `version` | Always 1. |
-| `ipmaze_network_usable_addresses`, `_used_addresses`, `_free_addresses`, `_dhcp_pool_addresses`, `_dhcp_free_addresses` | `network_id`, `subnet`, `vlan`, `site`, `site_id` | `used` is static addresses plus DHCP leases; `free` is what *Next free* can still hand out. |
+| `ipmaze_network_usable_addresses`, `_used_addresses`, `_free_addresses`, `_dhcp_pool_addresses`, `_dhcp_free_addresses` | `network_id`, `subnet`, `vlan`, `site`, `site_id` | `used` is static and DHCP-reserved addresses plus dynamic DHCP leases; `free` is what *Next free* can still hand out. |
 | `ipmaze_network_full` | same | 1 when no static address and no lease is left. |
 | `ipmaze_hosts` | `site`, `site_id`, `kind` | Physical or virtual. |
 | `ipmaze_appliances`, `ipmaze_vips` | `site`, `site_id` | |

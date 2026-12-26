@@ -21,7 +21,8 @@
     "vip": "VIP",
     "appliance": "Equipamento",
     "reservation": "Reserva",
-    "member": "Membro da mesh"
+    "member": "Membro da mesh",
+    "publicAddress": "Endereço público"
   },
   "page": {
     "loadError": "Não foi possível carregar as redes",
@@ -71,13 +72,15 @@
     "reservedAddress": "endereço reservado",
     "usedByHost": "usado por {{host}} · {{iface}}",
     "usedByVip": "usado pelo VIP {{name}}",
-    "managementOf": "IP de gerenciamento de {{name}}",
+    "usedByAppliance": "usado por {{name}}",
     "reservation": "reservado: {{note}} — salvar o usa",
-    "gatewayInterface": "o gateway — uma interface não pode usá-lo",
+    "gatewayInterface": "o gateway: só um equipamento ou um VIP pode usá-lo",
     "gateway": "o gateway",
     "inPool": "dentro do pool DHCP ({{start}} – {{end}}): o servidor DHCP pode concedê-lo",
     "free": "livre",
-    "usedByMember": "usado pelo membro da mesh {{name}}"
+    "usedByMember": "usado pelo membro da mesh {{name}}",
+    "publicAddress": "registrado como endereço público deste site: fica com quem o usar",
+    "publicAddressMachine": "registrado como endereço público deste site: só uma interface ou um VIP pode usá-lo"
   },
   "detail": {
     "select": "Selecione uma rede",
@@ -92,6 +95,9 @@
     "hosts_one": "host",
     "hosts_many": "hosts",
     "hosts_other": "hosts",
+    "hostsReserved_one": "host com reserva DHCP",
+    "hostsReserved_many": "hosts com reserva DHCP",
+    "hostsReserved_other": "hosts com reserva DHCP",
     "vips_one": "VIP",
     "vips_many": "VIPs",
     "vips_other": "VIPs",
@@ -122,6 +128,7 @@
     "noOwner": "nenhum dono registrado",
     "notSet": "não definido",
     "allStatic": "tudo estático",
+    "noPool": "nenhum pool registrado",
     "pool": "<mono>{{pool}}</mono> no pool · <mono>{{leased}}</mono> concedidos",
     "dns": "DNS",
     "resolvers_one": "{{count}} resolvedor",
@@ -143,6 +150,7 @@
     "gridLabel": "Mapa de endereços de {{subnet}}",
     "checking": "verificando…",
     "dhcpPool": "Pool DHCP",
+    "hostReserved": "Host, reserva DHCP",
     "free": "livre",
     "readout": {
       "hint": "Passe o mouse sobre uma célula para ver o endereço, clique nela para ver os detalhes de quem a possui. Digite um endereço na caixa de pesquisa para ir direto a ele.",
@@ -155,7 +163,8 @@
       "free": "livre — ninguém possui este endereço",
       "openHost": "Abrir host",
       "openVip": "Abrir VIP",
-      "openAppliances": "Abrir equipamentos"
+      "openAppliances": "Abrir equipamentos",
+      "openSite": "Abrir o site"
     }
   },
   "table": {
@@ -167,8 +176,10 @@
     "showFree": "Mostrar livres",
     "loading": "Carregando endereços",
     "empty": "Nenhum endereço alocado.",
-    "dhcpNote": "As concessões DHCP não são listadas: uma interface DHCP não tem endereço no IPMaze.",
+    "dhcpNote": "As concessões DHCP dinâmicas não são listadas: só uma reserva DHCP tem endereço no IPMaze.",
     "gw": "+ GW",
+    "dhcp": "+ DHCP",
+    "dhcpReservation": "Reserva DHCP",
     "columns": {
       "ip": "IP",
       "status": "Status",

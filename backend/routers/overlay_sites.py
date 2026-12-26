@@ -23,6 +23,7 @@ import schema_doc
 from dependencies import RequestContext, get_context, get_session, require_write
 from models import (
     IP_MAX,
+    LIST_MAX,
     NAME_MAX,
     NETWORK_KIND_SITE,
     OVERLAY_MEMBER_KIND_SERVER,
@@ -125,8 +126,8 @@ class MeshEntryIn(BaseModel):
 
 
 class MeshSiteIn(BaseModel):
-    routers: list[MeshRouterIn] = []
-    entries: list[MeshEntryIn] = []
+    routers: list[MeshRouterIn] = Field(default=[], max_length=LIST_MAX, fail_fast=True)
+    entries: list[MeshEntryIn] = Field(default=[], max_length=LIST_MAX, fail_fast=True)
 
 
 def _writable_overlay(session: Session, overlay_id: UUID, ctx: RequestContext) -> Overlay:

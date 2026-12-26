@@ -11,10 +11,10 @@ the guards elsewhere:
 - the interface's network must be one of the Wi-Fi's networks
   (`NetworkWifi` rows, #576: a network may have several): enforced, so the
   network decides which Wi-Fis there are to pick from;
-- each AP it joins is an access point that broadcasts that Wi-Fi ON the
-  network's site (#207): one SSID is usually broadcast at several
-  sites, each delivering it on its own network, so an AP carries a
-  client's subnet only where it stands;
+- each AP it joins is an access point (or a router with an integrated one,
+  #630) that broadcasts that Wi-Fi ON the network's site (#207): one SSID is
+  usually broadcast at several sites, each delivering it on its own network,
+  so an AP carries a client's subnet only where it stands;
 - a VM (bridged, not on the air), a bond member and a bond's device row
   are never on a Wi-Fi.
 
@@ -23,7 +23,8 @@ while an interface is on that Wi-Fi through that network, whichever of the
 two is edited (`set_network_wifis` / `set_wifi_networks`), an AP can't stop
 broadcasting a Wi-Fi a client is pinned to it on, and neither an AP nor a
 network can change site under a pinned client (409, `wifi_users_*` /
-`pinned_off_site`).
+`pinned_off_site`). An interface being saved holds the APs it joins, and an
+AP's edit holds that AP, so of the two the second sees the first (#630).
 """
 
 from collections import defaultdict
@@ -47,8 +48,10 @@ from models import (
     Network,
     NetworkAppliance,
     NetworkWifi,
+    Site,
     Tenant,
     Wifi,
+    broadcasts,
 )
 from routers._scope import scope_list, scoped_get
 
@@ -136,12 +139,18 @@ def set_network_wifis(session: Session, ctx: RequestContext, network: Network, w
 def hold_wifi_links(session: Session, **owner: Any) -> None:
     """Before a request deletes or moves a scope's Wi-Fis and networks
     together: hold them all in the order every edit does, the workspace, the
-    Wi-Fis, the networks, or the two could deadlock. Mesh networks have no
-    Wi-Fi, and an overlay's edit holds them its own way."""
+    Wi-Fis, the sites (a public address holds its site, then the network its
+    IP is in, #610), the networks, the hosts (a virtual appliance's save holds
+    its nodes, then the appliance, #584), the appliances (an edit holds one
+    before its addresses, #624), or the two could deadlock. Mesh networks
+    have no Wi-Fi, and an overlay's edit holds them its own way."""
     if owner.get("tenant_id") is not None:
         lock_row(session, Tenant, owner["tenant_id"], key_share=True)
     lock_rows(session, Wifi, **owner)
+    lock_rows(session, Site, **owner)
     lock_rows(session, Network, kind=NETWORK_KIND_SITE, **owner)
+    lock_rows(session, Host, **owner)
+    lock_rows(session, NetworkAppliance, **owner)
 
 
 def set_wifi_networks(session: Session, ctx: RequestContext, wifi: Wifi, network_ids: Iterable[UUID]) -> None:
@@ -208,7 +217,8 @@ def validate_interface_wifi(
     represents_bond_id: Optional[UUID] = None,
 ) -> None:
     """Refuse a wireless connection the rules above don't allow. Called with
-    the interface's FINAL values (create, or update merged over the row)."""
+    the interface's FINAL values (create, or update merged over the row), and
+    with its APs held (`hold_interface`, `hold_new_interface`)."""
     wifi_ap_ids = list(wifi_ap_ids)
     if wifi_id is None:
         if wifi_ap_ids:
@@ -228,7 +238,7 @@ def validate_interface_wifi(
         raise api_error("wifi_network_mismatch")
     for ap_id in set(wifi_ap_ids):
         ap = scoped_get(session, NetworkAppliance, ap_id, ctx, "access_point_not_found")
-        if ap.kind != "ap":
+        if not broadcasts(ap):
             raise api_error("wifi_ap_not_ap")
         if session.get(ApplianceWifi, (ap.id, wifi_id)) is None:
             raise api_error("wifi_ap_not_broadcasting")

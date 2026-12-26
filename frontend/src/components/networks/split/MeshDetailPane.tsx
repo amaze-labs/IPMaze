@@ -10,6 +10,7 @@ import { Chip } from "@/components/common/Chip";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Timestamps } from "@/components/common/Timestamps";
+import { MentionsSection } from "@/components/pages/MentionsSection";
 import { detailTitle, eyebrow, tableHead } from "@/components/common/Section";
 import { SyncGlyph } from "@/components/hosts/parts/HostBits";
 import { MeshEntries, MeshRouters } from "@/components/sites/detail/SiteLinksSection";
@@ -226,6 +227,8 @@ function MeshDetail({
           loading={addressesLoading}
         />
       </section>
+
+      <MentionsSection plain link={{ kind: "network", id: network.id }} className="border-b border-foreground/[0.06] px-4 py-5 md:px-6" />
 
       <Timestamps id={network.id} created={network.created_at} updated={network.updated_at} className="px-4 pb-8 pt-5 md:px-6" />
     </div>

@@ -1,0 +1,58 @@
+{
+  "list": {
+    "label": "Seiten",
+    "outline": "Überschriften dieser Seite",
+    "empty": "Noch keine Seiten.",
+    "updated": "Aktualisiert {{ago}}",
+    "loadError": "Die Seiten konnten nicht geladen werden",
+    "add": "Seite"
+  },
+  "link": {
+    "deleted": "gelöscht",
+    "deletedHint": "Dieser Eintrag wurde gelöscht"
+  },
+  "detail": {
+    "notFound": "Seite",
+    "selectTitle": "Wähle eine Seite",
+    "selectDescription": "Was die Einträge nicht sagen: wie das Netzwerk funktionieren soll, warum es eine Regel gibt, was zu tun ist, wenn etwas ausfällt.",
+    "empty": "Diese Seite hat noch keinen Text.",
+    "savedBy": "von {{user}}",
+    "deleteTitle": "{{title}} löschen?",
+    "deleteDescription": "Der Text wird mit gelöscht. Links darauf in anderen Seiten bleiben, als gelöscht markiert."
+  },
+  "draft": {
+    "chip": "Nicht gespeichert",
+    "notice": "Du hast Änderungen an dieser Seite, die nicht gespeichert sind.",
+    "resume": "Weiterschreiben",
+    "discard": "Verwerfen",
+    "discardTitle": "Deinen Text verwerfen?",
+    "discardDescription": "Die nicht gespeicherten Änderungen gehen verloren."
+  },
+  "editor": {
+    "newPage": "Neue Seite",
+    "title": "Titel",
+    "titlePlaceholder": "Firewall-Regeln, Eine VM wiederherstellen…",
+    "body": "Text",
+    "bodyPlaceholder": "Schreibe in Markdown. Tippe @, um einen Host, ein Netzwerk oder einen anderen Eintrag zu verlinken.",
+    "heading": "Überschrift",
+    "bold": "Fett",
+    "list": "Liste",
+    "table": "Tabelle",
+    "linkRecord": "Eintrag verlinken",
+    "hint": "Markdown · <key>@</key> tippen, um einen Eintrag zu verlinken",
+    "noPasswords": "Kein Ort für Passwörter: Wer diesen Arbeitsbereich öffnen kann, kann die Seite lesen, und sie ist nicht verschlüsselt.",
+    "length": "{{n}} / {{max}} Zeichen",
+    "changed": "Jemand anderes hat diese Seite gespeichert, während du geschrieben hast. Dein Text ist noch da.",
+    "changedBy": "{{user}} hat diese Seite gespeichert, während du geschrieben hast. Dein Text ist noch da.",
+    "seeSaved": "Gespeicherte Seite ansehen",
+    "overwrite": "Mit meiner überschreiben",
+    "deleted": "Diese Seite wurde gelöscht, während du geschrieben hast. Beim Speichern wird sie neu angelegt."
+  },
+  "mentions": {
+    "linkedFrom": "Verlinkt von",
+    "pages_one": "{{count}} Seite",
+    "pages_other": "{{count}} Seiten",
+    "more_one": "und {{count}} weitere Zeile",
+    "more_other": "und {{count}} weitere Zeilen"
+  }
+}

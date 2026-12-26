@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-23T07:14:11.738661Z",
+  "exported_at": "2026-12-25T22:51:07.680440Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -13,7 +13,6 @@
       "icon_emoji": null,
       "download_mbps": 1000.0,
       "upload_mbps": 500.0,
-      "public_subnet": "198.51.100.24/30",
       "speedtest_expected": false,
       "cloud": false,
       "color": "blue"
@@ -28,7 +27,6 @@
       "icon_emoji": "🏢",
       "download_mbps": 500.0,
       "upload_mbps": 100.0,
-      "public_subnet": null,
       "speedtest_expected": false,
       "cloud": false,
       "color": "lime"
@@ -43,7 +41,6 @@
       "icon_emoji": null,
       "download_mbps": 10000.0,
       "upload_mbps": 10000.0,
-      "public_subnet": "203.0.113.0/29",
       "speedtest_expected": true,
       "cloud": false,
       "color": "yellow"
@@ -58,7 +55,6 @@
       "icon_emoji": "☁️",
       "download_mbps": null,
       "upload_mbps": null,
-      "public_subnet": null,
       "speedtest_expected": false,
       "cloud": true,
       "color": "red"
@@ -73,7 +69,6 @@
       "icon_emoji": "🧳",
       "download_mbps": null,
       "upload_mbps": null,
-      "public_subnet": null,
       "speedtest_expected": false,
       "cloud": false,
       "color": "stone"
@@ -120,6 +115,14 @@
       "password": null,
       "band": "5 Ghz, 6 Ghz",
       "security": "WPA2/WPA3-Enterprise"
+    },
+    {
+      "_ref": "w_5",
+      "ssid": "field-wifi",
+      "description": "Travels with the case",
+      "password": "pack-light-travel-far-3",
+      "band": "5 Ghz",
+      "security": "WPA3"
     }
   ],
   "labels": [
@@ -333,6 +336,70 @@
       "kind": "site",
       "site_ref": "s_3",
       "wifi_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_10",
+      "subnet": "10.10.50.0/24",
+      "description": "Lab, behind its own firewall",
+      "gateway": "10.10.50.1",
+      "dhcp_start": null,
+      "dhcp_end": null,
+      "dhcp_dns": null,
+      "vlan": 50,
+      "kind": "site",
+      "site_ref": "s_0",
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_11",
+      "subnet": "192.0.2.96/29",
+      "description": "Second transit",
+      "gateway": "192.0.2.97",
+      "dhcp_start": null,
+      "dhcp_end": null,
+      "dhcp_dns": null,
+      "vlan": null,
+      "kind": "site",
+      "site_ref": "s_2",
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_12",
+      "subnet": "10.30.40.0/24",
+      "description": "DMZ",
+      "gateway": "10.30.40.1",
+      "dhcp_start": null,
+      "dhcp_end": null,
+      "dhcp_dns": null,
+      "vlan": 140,
+      "kind": "site",
+      "site_ref": "s_2",
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_13",
+      "subnet": "10.40.0.0/24",
+      "description": "Field LAN",
+      "gateway": "10.40.0.1",
+      "dhcp_start": "10.40.0.100",
+      "dhcp_end": "10.40.0.199",
+      "dhcp_dns": [
+        "10.40.0.1"
+      ],
+      "vlan": null,
+      "kind": "site",
+      "site_ref": "s_4",
+      "wifi_refs": [
+        "w_5"
+      ],
       "external_source": null,
       "external_id": null
     }
@@ -2472,6 +2539,155 @@
       "parent_host_refs": [],
       "external_source": null,
       "external_id": null
+    },
+    {
+      "_ref": "h_138",
+      "hostname": "lab-web",
+      "description": "Test web server",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": "h_0",
+      "parent_host_refs": [
+        "h_0"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_139",
+      "hostname": "shop-01",
+      "description": "Online shop",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": "h_131",
+      "parent_host_refs": [
+        "h_131"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_140",
+      "hostname": "vps-02",
+      "description": "Rented server, reached at its public address",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_141",
+      "hostname": "soil-garden",
+      "description": "Soil moisture sensor",
+      "kind": "physical",
+      "role": null,
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_142",
+      "hostname": "door-shed",
+      "description": "Shed door sensor",
+      "kind": "physical",
+      "role": null,
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_143",
+      "hostname": "backup-office",
+      "description": "Takes the nightly copies in over a line of its own",
+      "kind": "physical",
+      "role": "storage",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_144",
+      "hostname": "vm-template",
+      "description": "Template, never started",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": "h_1",
+      "parent_host_refs": [
+        "h_1"
+      ],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_145",
+      "hostname": "k8s-spare",
+      "description": "Spare worker, not started yet",
+      "kind": "virtual",
+      "role": null,
+      "label_refs": [],
+      "cluster_ref": "c_1",
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_146",
+      "hostname": "nas-02",
+      "description": "Replica of nas-01, on a direct cable",
+      "kind": "physical",
+      "role": "storage",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_147",
+      "hostname": "field-tablet",
+      "description": null,
+      "kind": "physical",
+      "role": "workstation",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_148",
+      "hostname": "field-laptop",
+      "description": null,
+      "kind": "physical",
+      "role": "workstation",
+      "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
     }
   ],
   "interfaces": [
@@ -2482,6 +2698,7 @@
       "mac": "02:00:5E:10:00:01",
       "tagged": false,
       "addressing": "none",
+      "poe_needed": null,
       "host_ref": "h_0",
       "network_ref": null,
       "bridged_to_ref": null,
@@ -2496,6 +2713,7 @@
       "mac": null,
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_0",
       "network_ref": "n_0",
       "bridged_to_ref": "if_0",
@@ -2510,6 +2728,7 @@
       "mac": "02:00:5E:10:00:02",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_0",
       "network_ref": "n_3",
       "bridged_to_ref": null,
@@ -2524,6 +2743,7 @@
       "mac": "02:00:5E:10:00:03",
       "tagged": false,
       "addressing": "none",
+      "poe_needed": null,
       "host_ref": "h_1",
       "network_ref": null,
       "bridged_to_ref": null,
@@ -2538,6 +2758,7 @@
       "mac": null,
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_1",
       "network_ref": "n_0",
       "bridged_to_ref": "if_3",
@@ -2552,6 +2773,7 @@
       "mac": "02:00:5E:10:00:04",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_1",
       "network_ref": "n_3",
       "bridged_to_ref": null,
@@ -2566,6 +2788,7 @@
       "mac": "02:00:5E:10:00:05",
       "tagged": false,
       "addressing": "none",
+      "poe_needed": null,
       "host_ref": "h_2",
       "network_ref": null,
       "bridged_to_ref": null,
@@ -2580,6 +2803,7 @@
       "mac": null,
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_2",
       "network_ref": "n_0",
       "bridged_to_ref": "if_6",
@@ -2594,6 +2818,7 @@
       "mac": "02:00:5E:10:00:06",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_2",
       "network_ref": "n_3",
       "bridged_to_ref": null,
@@ -2608,6 +2833,7 @@
       "mac": "02:00:5E:10:00:07",
       "tagged": false,
       "addressing": "none",
+      "poe_needed": null,
       "host_ref": "h_3",
       "network_ref": null,
       "bridged_to_ref": null,
@@ -2622,6 +2848,7 @@
       "mac": "02:00:5E:10:00:08",
       "tagged": false,
       "addressing": "none",
+      "poe_needed": null,
       "host_ref": "h_3",
       "network_ref": null,
       "bridged_to_ref": null,
@@ -2636,6 +2863,7 @@
       "mac": null,
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_3",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -2650,6 +2878,7 @@
       "mac": "02:00:5E:10:00:09",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_4",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -2664,6 +2893,7 @@
       "mac": "02:00:5E:10:00:0A",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_5",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -2678,6 +2908,7 @@
       "mac": "02:00:5E:10:00:0B",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_6",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -2692,6 +2923,7 @@
       "mac": "02:00:5E:10:00:0C",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_7",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -2706,6 +2938,7 @@
       "mac": "02:00:5E:10:00:0D",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_8",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -2720,6 +2953,7 @@
       "mac": "02:00:5E:10:00:0E",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_9",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -2734,6 +2968,7 @@
       "mac": "02:00:5E:10:00:0F",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_10",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -2748,6 +2983,7 @@
       "mac": "02:00:5E:10:00:10",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_11",
       "network_ref": "n_3",
       "bridged_to_ref": null,
@@ -2762,6 +2998,7 @@
       "mac": "02:00:5E:10:00:11",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": "at",
       "host_ref": "h_12",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -2776,6 +3013,7 @@
       "mac": "02:00:5E:10:00:12",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": "af",
       "host_ref": "h_13",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -2790,6 +3028,7 @@
       "mac": "02:00:5E:10:00:13",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_14",
       "network_ref": "n_1",
       "bridged_to_ref": null,
@@ -2804,6 +3043,7 @@
       "mac": "02:00:5E:10:00:14",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_15",
       "network_ref": "n_1",
       "bridged_to_ref": null,
@@ -2818,6 +3058,7 @@
       "mac": "02:00:5E:10:00:15",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_16",
       "network_ref": "n_1",
       "bridged_to_ref": null,
@@ -2832,6 +3073,7 @@
       "mac": "02:00:5E:10:00:16",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_17",
       "network_ref": "n_1",
       "bridged_to_ref": null,
@@ -2846,6 +3088,7 @@
       "mac": "02:00:5E:10:00:17",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_18",
       "network_ref": "n_1",
       "bridged_to_ref": null,
@@ -2860,6 +3103,7 @@
       "mac": "02:00:5E:10:00:18",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_19",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -2874,6 +3118,7 @@
       "mac": "02:00:5E:10:00:19",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_20",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -2888,6 +3133,7 @@
       "mac": "02:00:5E:10:00:1A",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_21",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -2902,6 +3148,7 @@
       "mac": "02:00:5E:10:00:1B",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_22",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -2912,10 +3159,11 @@
     {
       "_ref": "if_31",
       "name": "eth0",
-      "ip": null,
+      "ip": "10.20.0.110",
       "mac": "02:00:5E:10:00:1C",
       "tagged": false,
-      "addressing": "dhcp",
+      "addressing": "reserved",
+      "poe_needed": null,
       "host_ref": "h_23",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -2930,6 +3178,7 @@
       "mac": "02:00:5E:10:00:1D",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_24",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -2944,6 +3193,7 @@
       "mac": "02:00:5E:10:00:1E",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_25",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -2958,6 +3208,7 @@
       "mac": "02:00:5E:10:00:1F",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_26",
       "network_ref": "n_6",
       "bridged_to_ref": null,
@@ -2972,6 +3223,7 @@
       "mac": "02:00:5E:10:00:20",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_27",
       "network_ref": "n_6",
       "bridged_to_ref": null,
@@ -2986,6 +3238,7 @@
       "mac": "02:00:5E:10:00:21",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_28",
       "network_ref": "n_6",
       "bridged_to_ref": null,
@@ -3000,6 +3253,7 @@
       "mac": "02:00:5E:10:00:22",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_29",
       "network_ref": "n_6",
       "bridged_to_ref": null,
@@ -3014,6 +3268,7 @@
       "mac": "02:00:5E:10:00:23",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_30",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3028,6 +3283,7 @@
       "mac": "02:00:5E:10:00:24",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_31",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3042,6 +3298,7 @@
       "mac": "02:00:5E:10:00:25",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_32",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3056,6 +3313,7 @@
       "mac": "02:00:5E:10:00:26",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_33",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3070,6 +3328,7 @@
       "mac": "02:00:5E:10:00:27",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_34",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3084,6 +3343,7 @@
       "mac": "02:00:5E:10:00:28",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_35",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3098,6 +3358,7 @@
       "mac": "02:00:5E:10:00:29",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_36",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3112,6 +3373,7 @@
       "mac": "02:00:5E:10:00:2A",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_37",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3126,6 +3388,7 @@
       "mac": "02:00:5E:10:00:2B",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_38",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3140,6 +3403,7 @@
       "mac": "02:00:5E:10:00:2C",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_39",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3154,6 +3418,7 @@
       "mac": "02:00:5E:10:00:2D",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_40",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3168,6 +3433,7 @@
       "mac": "02:00:5E:10:00:2E",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_41",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3182,6 +3448,7 @@
       "mac": "02:00:5E:10:00:2F",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_42",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3196,6 +3463,7 @@
       "mac": "02:00:5E:10:00:30",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_43",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3210,6 +3478,7 @@
       "mac": "02:00:5E:10:00:31",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_44",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3224,6 +3493,7 @@
       "mac": "02:00:5E:10:00:32",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_45",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3238,6 +3508,7 @@
       "mac": "02:00:5E:10:00:33",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_46",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3252,6 +3523,7 @@
       "mac": "02:00:5E:10:00:34",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_47",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3266,6 +3538,7 @@
       "mac": "02:00:5E:10:00:35",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_48",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3280,6 +3553,7 @@
       "mac": "02:00:5E:10:00:36",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_49",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3294,6 +3568,7 @@
       "mac": "02:00:5E:10:00:37",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_50",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3308,6 +3583,7 @@
       "mac": "02:00:5E:10:00:38",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_51",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3322,6 +3598,7 @@
       "mac": "02:00:5E:10:00:39",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_52",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3336,6 +3613,7 @@
       "mac": "02:00:5E:10:00:3A",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_53",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3350,6 +3628,7 @@
       "mac": "02:00:5E:10:00:3B",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_54",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3364,6 +3643,7 @@
       "mac": "02:00:5E:10:00:3C",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_55",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3378,6 +3658,7 @@
       "mac": "02:00:5E:10:00:3D",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_56",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3392,6 +3673,7 @@
       "mac": "02:00:5E:10:00:3E",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_57",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3406,6 +3688,7 @@
       "mac": "02:00:5E:10:00:3F",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_58",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3420,6 +3703,7 @@
       "mac": "02:00:5E:10:00:40",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_59",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3434,6 +3718,7 @@
       "mac": "02:00:5E:10:00:41",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_60",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3448,6 +3733,7 @@
       "mac": "02:00:5E:10:00:42",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_61",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3462,6 +3748,7 @@
       "mac": "02:00:5E:10:00:43",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_62",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3476,6 +3763,7 @@
       "mac": "02:00:5E:10:00:44",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_63",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3490,6 +3778,7 @@
       "mac": "02:00:5E:10:00:45",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_64",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3504,6 +3793,7 @@
       "mac": "02:00:5E:10:00:46",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_65",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3518,6 +3808,7 @@
       "mac": "02:00:5E:10:00:47",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_66",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3532,6 +3823,7 @@
       "mac": "02:00:5E:10:00:48",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_67",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3546,6 +3838,7 @@
       "mac": "02:00:5E:10:00:49",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_68",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3560,6 +3853,7 @@
       "mac": "02:00:5E:10:00:4A",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_69",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3574,6 +3868,7 @@
       "mac": "02:00:5E:10:00:4B",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_70",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3588,6 +3883,7 @@
       "mac": "02:00:5E:10:00:4C",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_71",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3602,6 +3898,7 @@
       "mac": "02:00:5E:10:00:4D",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_72",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3616,6 +3913,7 @@
       "mac": "02:00:5E:10:00:4E",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_73",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3630,6 +3928,7 @@
       "mac": "02:00:5E:10:00:4F",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_74",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3644,6 +3943,7 @@
       "mac": "02:00:5E:10:00:50",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_75",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3658,6 +3958,7 @@
       "mac": "02:00:5E:10:00:51",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_76",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3672,6 +3973,7 @@
       "mac": "02:00:5E:10:00:52",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_77",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3686,6 +3988,7 @@
       "mac": "02:00:5E:10:00:53",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_78",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3700,6 +4003,7 @@
       "mac": "02:00:5E:10:00:54",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_79",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3714,6 +4018,7 @@
       "mac": "02:00:5E:10:00:55",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_80",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3728,6 +4033,7 @@
       "mac": "02:00:5E:10:00:56",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_81",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3742,6 +4048,7 @@
       "mac": "02:00:5E:10:00:57",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_82",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3756,6 +4063,7 @@
       "mac": "02:00:5E:10:00:58",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_83",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3770,6 +4078,7 @@
       "mac": "02:00:5E:10:00:59",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_84",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3784,6 +4093,7 @@
       "mac": "02:00:5E:10:00:5A",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_85",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3798,6 +4108,7 @@
       "mac": "02:00:5E:10:00:5B",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_86",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3812,6 +4123,7 @@
       "mac": "02:00:5E:10:00:5C",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_87",
       "network_ref": "n_0",
       "bridged_to_ref": null,
@@ -3826,6 +4138,7 @@
       "mac": "02:00:5E:10:00:5D",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": "af",
       "host_ref": "h_88",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -3840,6 +4153,7 @@
       "mac": "02:00:5E:10:00:5E",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": "af",
       "host_ref": "h_89",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -3854,6 +4168,7 @@
       "mac": "02:00:5E:10:00:5F",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": "af",
       "host_ref": "h_90",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -3868,6 +4183,7 @@
       "mac": "02:00:5E:10:00:60",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": "af",
       "host_ref": "h_91",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -3882,6 +4198,7 @@
       "mac": "02:00:5E:10:00:61",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": "af",
       "host_ref": "h_92",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -3896,6 +4213,7 @@
       "mac": "02:00:5E:10:00:62",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": "af",
       "host_ref": "h_93",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -3910,6 +4228,7 @@
       "mac": "02:00:5E:10:00:63",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_94",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -3927,6 +4246,7 @@
       "mac": "02:00:5E:10:00:64",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_95",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -3941,6 +4261,7 @@
       "mac": "02:00:5E:10:00:65",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_96",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -3955,6 +4276,7 @@
       "mac": "02:00:5E:10:00:66",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_97",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -3969,6 +4291,7 @@
       "mac": "02:00:5E:10:00:67",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_98",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -3983,6 +4306,7 @@
       "mac": "02:00:5E:10:00:68",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_99",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -3997,6 +4321,7 @@
       "mac": "02:00:5E:10:00:69",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_100",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -4011,6 +4336,7 @@
       "mac": "02:00:5E:10:00:6A",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_101",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -4025,6 +4351,7 @@
       "mac": "02:00:5E:10:00:6B",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_102",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -4039,6 +4366,7 @@
       "mac": "02:00:5E:10:00:6C",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_103",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -4053,6 +4381,7 @@
       "mac": "02:00:5E:10:00:6D",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_104",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -4067,6 +4396,7 @@
       "mac": "02:00:5E:10:00:6E",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_105",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -4081,6 +4411,7 @@
       "mac": "02:00:5E:10:00:6F",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_106",
       "network_ref": "n_1",
       "bridged_to_ref": null,
@@ -4095,6 +4426,7 @@
       "mac": "02:00:5E:10:00:70",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_107",
       "network_ref": "n_1",
       "bridged_to_ref": null,
@@ -4109,6 +4441,7 @@
       "mac": "02:00:5E:10:00:71",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_108",
       "network_ref": "n_1",
       "bridged_to_ref": null,
@@ -4123,6 +4456,7 @@
       "mac": "02:00:5E:10:00:72",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_109",
       "network_ref": "n_1",
       "bridged_to_ref": null,
@@ -4137,6 +4471,7 @@
       "mac": "02:00:5E:10:00:73",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_110",
       "network_ref": "n_1",
       "bridged_to_ref": null,
@@ -4151,6 +4486,7 @@
       "mac": "02:00:5E:10:00:74",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_111",
       "network_ref": "n_1",
       "bridged_to_ref": null,
@@ -4165,6 +4501,7 @@
       "mac": "02:00:5E:10:00:75",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_112",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4179,6 +4516,7 @@
       "mac": "02:00:5E:10:00:76",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_113",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4193,6 +4531,7 @@
       "mac": "02:00:5E:10:00:77",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_114",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4207,6 +4546,7 @@
       "mac": "02:00:5E:10:00:78",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_115",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4221,6 +4561,7 @@
       "mac": "02:00:5E:10:00:79",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_116",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4235,6 +4576,7 @@
       "mac": "02:00:5E:10:00:7A",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_117",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4249,6 +4591,7 @@
       "mac": "02:00:5E:10:00:7B",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_118",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4263,6 +4606,7 @@
       "mac": "02:00:5E:10:00:7C",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_119",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4277,6 +4621,7 @@
       "mac": "02:00:5E:10:00:7D",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_120",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4291,6 +4636,7 @@
       "mac": "02:00:5E:10:00:7E",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_121",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4305,6 +4651,7 @@
       "mac": "02:00:5E:10:00:7F",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_122",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4319,6 +4666,7 @@
       "mac": "02:00:5E:10:00:80",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_123",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4333,6 +4681,7 @@
       "mac": "02:00:5E:10:00:81",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_124",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4347,6 +4696,7 @@
       "mac": "02:00:5E:10:00:82",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_125",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4361,6 +4711,7 @@
       "mac": "02:00:5E:20:01:18",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_126",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4374,7 +4725,8 @@
       "ip": "10.20.0.21",
       "mac": "02:00:5E:10:00:84",
       "tagged": false,
-      "addressing": "static",
+      "addressing": "reserved",
+      "poe_needed": null,
       "host_ref": "h_127",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4389,6 +4741,7 @@
       "mac": "02:00:5E:10:00:85",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_128",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4403,6 +4756,7 @@
       "mac": "02:00:5E:10:00:86",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_129",
       "network_ref": "n_4",
       "bridged_to_ref": null,
@@ -4417,6 +4771,7 @@
       "mac": "02:00:5E:10:00:87",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_130",
       "network_ref": "n_6",
       "bridged_to_ref": null,
@@ -4431,6 +4786,7 @@
       "mac": "02:00:5E:10:00:88",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_131",
       "network_ref": "n_6",
       "bridged_to_ref": null,
@@ -4445,6 +4801,7 @@
       "mac": "02:00:5E:10:00:89",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_132",
       "network_ref": "n_6",
       "bridged_to_ref": null,
@@ -4459,6 +4816,7 @@
       "mac": "02:00:5E:10:00:8A",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_133",
       "network_ref": "n_6",
       "bridged_to_ref": null,
@@ -4473,6 +4831,7 @@
       "mac": "02:00:5E:10:00:8B",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_134",
       "network_ref": "n_6",
       "bridged_to_ref": null,
@@ -4487,6 +4846,7 @@
       "mac": "02:00:5E:10:00:8C",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_135",
       "network_ref": "n_6",
       "bridged_to_ref": null,
@@ -4501,6 +4861,7 @@
       "mac": null,
       "tagged": false,
       "addressing": "none",
+      "poe_needed": null,
       "host_ref": "h_0",
       "network_ref": null,
       "bridged_to_ref": null,
@@ -4515,6 +4876,7 @@
       "mac": null,
       "tagged": false,
       "addressing": "none",
+      "poe_needed": null,
       "host_ref": "h_1",
       "network_ref": null,
       "bridged_to_ref": null,
@@ -4529,9 +4891,10 @@
       "mac": null,
       "tagged": true,
       "addressing": "none",
+      "poe_needed": null,
       "host_ref": "h_0",
       "network_ref": "n_2",
-      "bridged_to_ref": null,
+      "bridged_to_ref": "if_1",
       "position": 1,
       "wifi_ref": null,
       "wifi_ap_refs": []
@@ -4543,6 +4906,7 @@
       "mac": "02:00:5E:10:30:77",
       "tagged": false,
       "addressing": "dhcp",
+      "poe_needed": null,
       "host_ref": "h_136",
       "network_ref": "n_2",
       "bridged_to_ref": null,
@@ -4559,6 +4923,7 @@
       "mac": null,
       "tagged": false,
       "addressing": "none",
+      "poe_needed": null,
       "host_ref": "h_29",
       "network_ref": null,
       "bridged_to_ref": null,
@@ -4573,6 +4938,7 @@
       "mac": null,
       "tagged": false,
       "addressing": "none",
+      "poe_needed": null,
       "host_ref": "h_29",
       "network_ref": null,
       "bridged_to_ref": null,
@@ -4587,6 +4953,7 @@
       "mac": null,
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_29",
       "network_ref": "n_6",
       "bridged_to_ref": null,
@@ -4601,6 +4968,7 @@
       "mac": null,
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_0",
       "network_ref": "n_7",
       "bridged_to_ref": null,
@@ -4615,6 +4983,7 @@
       "mac": null,
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_1",
       "network_ref": "n_7",
       "bridged_to_ref": null,
@@ -4629,6 +4998,7 @@
       "mac": null,
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_21",
       "network_ref": "n_7",
       "bridged_to_ref": null,
@@ -4643,6 +5013,7 @@
       "mac": null,
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_28",
       "network_ref": "n_7",
       "bridged_to_ref": null,
@@ -4657,6 +5028,7 @@
       "mac": null,
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_15",
       "network_ref": "n_7",
       "bridged_to_ref": null,
@@ -4671,6 +5043,7 @@
       "mac": null,
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_18",
       "network_ref": "n_7",
       "bridged_to_ref": null,
@@ -4685,46 +5058,316 @@
       "mac": "02:00:5E:60:00:0A",
       "tagged": false,
       "addressing": "static",
+      "poe_needed": null,
       "host_ref": "h_137",
       "network_ref": "n_9",
       "bridged_to_ref": null,
       "position": null,
       "wifi_ref": null,
       "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_158",
+      "name": "vmbr50",
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "none",
+      "poe_needed": null,
+      "host_ref": "h_0",
+      "network_ref": "n_10",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_159",
+      "name": "eth0",
+      "ip": "10.10.50.10",
+      "mac": "02:00:5E:10:50:0A",
+      "tagged": false,
+      "addressing": "static",
+      "poe_needed": null,
+      "host_ref": "h_138",
+      "network_ref": "n_10",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_160",
+      "name": "eth0",
+      "ip": "10.30.40.10",
+      "mac": "02:00:5E:30:40:0A",
+      "tagged": false,
+      "addressing": "static",
+      "poe_needed": null,
+      "host_ref": "h_139",
+      "network_ref": "n_12",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_161",
+      "name": "eth0",
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "none",
+      "poe_needed": null,
+      "host_ref": "h_140",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_162",
+      "name": null,
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "dhcp",
+      "poe_needed": null,
+      "host_ref": "h_141",
+      "network_ref": "n_2",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": "w_1",
+      "wifi_ap_refs": [
+        "ap_12"
+      ]
+    },
+    {
+      "_ref": "if_163",
+      "name": null,
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "dhcp",
+      "poe_needed": null,
+      "host_ref": "h_142",
+      "network_ref": "n_2",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": "w_1",
+      "wifi_ap_refs": [
+        "ap_13"
+      ]
+    },
+    {
+      "_ref": "if_164",
+      "name": "lan0",
+      "ip": "10.20.0.60",
+      "mac": "02:00:5E:20:00:60",
+      "tagged": false,
+      "addressing": "static",
+      "poe_needed": null,
+      "host_ref": "h_143",
+      "network_ref": "n_4",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_165",
+      "name": "wan0",
+      "ip": null,
+      "mac": "02:00:5E:20:00:61",
+      "tagged": false,
+      "addressing": "none",
+      "poe_needed": null,
+      "host_ref": "h_143",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_166",
+      "name": "enp6s0",
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "none",
+      "poe_needed": null,
+      "host_ref": "h_14",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_167",
+      "name": "eth0",
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "none",
+      "poe_needed": null,
+      "host_ref": "h_109",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_168",
+      "name": "eth0",
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "none",
+      "poe_needed": null,
+      "host_ref": "h_17",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_169",
+      "name": "eth0",
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "none",
+      "poe_needed": null,
+      "host_ref": "h_101",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_170",
+      "name": "eno1",
+      "ip": "10.10.10.51",
+      "mac": null,
+      "tagged": false,
+      "addressing": "static",
+      "poe_needed": null,
+      "host_ref": "h_146",
+      "network_ref": "n_0",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_171",
+      "name": "eno3",
+      "ip": null,
+      "mac": null,
+      "tagged": false,
+      "addressing": "none",
+      "poe_needed": null,
+      "host_ref": "h_3",
+      "network_ref": null,
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_172",
+      "name": null,
+      "ip": null,
+      "mac": "02:00:5E:40:00:10",
+      "tagged": false,
+      "addressing": "dhcp",
+      "poe_needed": null,
+      "host_ref": "h_147",
+      "network_ref": "n_13",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": "w_5",
+      "wifi_ap_refs": [
+        "ap_18"
+      ]
+    },
+    {
+      "_ref": "if_173",
+      "name": null,
+      "ip": null,
+      "mac": "02:00:5E:40:00:11",
+      "tagged": false,
+      "addressing": "dhcp",
+      "poe_needed": null,
+      "host_ref": "h_148",
+      "network_ref": "n_13",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": "w_5",
+      "wifi_ap_refs": []
     }
   ],
   "vips": [
     {
+      "_ref": "v_0",
       "hostname": "k8s-api",
       "description": "kube-vip, API server",
       "ip": "10.10.10.20",
       "mac": null,
       "network_ref": "n_0",
-      "cluster_ref": "c_1"
+      "cluster_ref": "c_1",
+      "external_source": null,
+      "external_id": null
     },
     {
+      "_ref": "v_1",
       "hostname": "ingress",
       "description": "MetalLB, ingress controller",
       "ip": "10.10.10.25",
       "mac": null,
       "network_ref": "n_0",
-      "cluster_ref": "c_1"
+      "cluster_ref": "c_1",
+      "external_source": "k8s-lb",
+      "external_id": "ingress/ingress-nginx"
     },
     {
+      "_ref": "v_2",
       "hostname": "www",
       "description": "keepalived floating address",
       "ip": "10.30.0.10",
       "mac": null,
       "network_ref": "n_6",
-      "cluster_ref": "c_2"
+      "cluster_ref": "c_2",
+      "external_source": null,
+      "external_id": null
     },
     {
+      "_ref": "v_3",
       "hostname": "office-dns",
       "description": "VRRP address of the office DNS pair, no cluster recorded",
       "ip": "10.20.0.53",
       "mac": "00:00:5E:00:01:35",
       "network_ref": "n_4",
-      "cluster_ref": null
+      "cluster_ref": null,
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "v_4",
+      "hostname": "dmz-gw",
+      "description": "CARP address of the firewall pair, the DMZ's gateway",
+      "ip": "10.30.40.1",
+      "mac": "00:00:5E:00:01:28",
+      "network_ref": "n_12",
+      "cluster_ref": null,
+      "external_source": null,
+      "external_id": null
     }
   ],
   "ip_reservations": [
@@ -5025,7 +5668,30 @@
       "management_ip": "10.10.10.1",
       "management_mac": null,
       "management_network_ref": "n_0",
+      "addresses": [
+        {
+          "network_ref": "n_1",
+          "ip": "10.10.20.1",
+          "port_ref": null
+        },
+        {
+          "network_ref": "n_2",
+          "ip": "10.10.30.1",
+          "port_ref": null
+        },
+        {
+          "network_ref": "n_3",
+          "ip": "10.10.99.1",
+          "port_ref": "port_4"
+        }
+      ],
       "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5071,7 +5737,14 @@
       "management_ip": "10.10.99.2",
       "management_mac": null,
       "management_network_ref": "n_3",
+      "addresses": [],
       "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5108,7 +5781,14 @@
       "management_ip": "10.10.99.10",
       "management_mac": null,
       "management_network_ref": "n_3",
+      "addresses": [],
       "managed": true,
+      "poe_needed": "at",
+      "wireless_uplink_ref": null,
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [
         "w_0",
         "w_1"
@@ -5127,14 +5807,33 @@
       "management_ip": "10.10.99.11",
       "management_mac": null,
       "management_network_ref": "n_3",
+      "addresses": [],
       "managed": true,
+      "poe_needed": "unknown",
+      "wireless_uplink_ref": null,
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [
         "w_0",
         "w_1"
       ],
       "external_source": null,
       "external_id": null,
-      "panel_layout": null
+      "panel_layout": {
+        "blocks": [
+          {
+            "first": 1,
+            "last": 4,
+            "rows": 1,
+            "order": "columns",
+            "align": null,
+            "gap_after": false,
+            "holes": []
+          }
+        ]
+      }
     },
     {
       "_ref": "ap_4",
@@ -5146,7 +5845,20 @@
       "management_ip": "10.20.0.1",
       "management_mac": null,
       "management_network_ref": "n_4",
+      "addresses": [
+        {
+          "network_ref": "n_5",
+          "ip": "10.20.50.1",
+          "port_ref": null
+        }
+      ],
       "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5183,7 +5895,20 @@
       "management_ip": "10.20.0.2",
       "management_mac": null,
       "management_network_ref": "n_4",
+      "addresses": [
+        {
+          "network_ref": "n_5",
+          "ip": "10.20.50.2",
+          "port_ref": null
+        }
+      ],
       "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5211,7 +5936,14 @@
       "management_ip": "10.20.0.3",
       "management_mac": null,
       "management_network_ref": "n_4",
+      "addresses": [],
       "managed": true,
+      "poe_needed": "at",
+      "wireless_uplink_ref": null,
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [
         "w_2",
         "w_3",
@@ -5231,7 +5963,14 @@
       "management_ip": "10.30.0.1",
       "management_mac": null,
       "management_network_ref": "n_6",
+      "addresses": [],
       "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5288,7 +6027,14 @@
       "management_ip": "10.30.0.2",
       "management_mac": null,
       "management_network_ref": "n_6",
+      "addresses": [],
       "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5325,7 +6071,14 @@
       "management_ip": "10.30.0.3",
       "management_mac": "02:00:5E:10:30:03",
       "management_network_ref": "n_6",
+      "addresses": [],
       "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5389,7 +6142,14 @@
       "management_ip": "10.20.0.4",
       "management_mac": "02:00:5E:20:00:04",
       "management_network_ref": "n_4",
+      "addresses": [],
       "managed": true,
+      "poe_needed": "at",
+      "wireless_uplink_ref": null,
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [
         "w_2",
         "w_3",
@@ -5409,8 +6169,264 @@
       "management_ip": null,
       "management_mac": null,
       "management_network_ref": null,
+      "addresses": [],
       "managed": false,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
       "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_12",
+      "kind": "ap",
+      "name": "ap-garden",
+      "model": "Wi-Fi 6 outdoor AP",
+      "description": null,
+      "site_ref": "s_0",
+      "management_ip": "10.10.99.12",
+      "management_mac": null,
+      "management_network_ref": "n_3",
+      "addresses": [],
+      "managed": true,
+      "poe_needed": "at",
+      "wireless_uplink_ref": "ap_2",
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
+      "wifi_refs": [
+        "w_0",
+        "w_1"
+      ],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": {
+        "blocks": []
+      }
+    },
+    {
+      "_ref": "ap_13",
+      "kind": "ap",
+      "name": "ap-shed",
+      "model": "Wi-Fi 6 outdoor AP",
+      "description": null,
+      "site_ref": "s_0",
+      "management_ip": "10.10.99.13",
+      "management_mac": null,
+      "management_network_ref": "n_3",
+      "addresses": [],
+      "managed": true,
+      "poe_needed": "at",
+      "wireless_uplink_ref": "ap_12",
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
+      "wifi_refs": [
+        "w_1"
+      ],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_14",
+      "kind": "router",
+      "name": "fw-lab",
+      "model": "OPNsense VM",
+      "description": "Firewall of the lab network, a VM behind the home router",
+      "site_ref": "s_0",
+      "management_ip": null,
+      "management_mac": null,
+      "management_network_ref": null,
+      "addresses": [
+        {
+          "network_ref": "n_0",
+          "ip": "10.10.10.2",
+          "port_ref": "port_100"
+        },
+        {
+          "network_ref": "n_10",
+          "ip": "10.10.50.1",
+          "port_ref": "port_101"
+        }
+      ],
+      "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": true,
+      "parent_refs": [
+        "h_0"
+      ],
+      "parent_ref": "h_0",
+      "integrated_ap": false,
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_15",
+      "kind": "router",
+      "name": "fw-dmz-01",
+      "model": null,
+      "description": "Firewall of the DMZ, one of a CARP pair",
+      "site_ref": "s_2",
+      "management_ip": null,
+      "management_mac": null,
+      "management_network_ref": null,
+      "addresses": [
+        {
+          "network_ref": "n_12",
+          "ip": "10.30.40.2",
+          "port_ref": "port_103"
+        },
+        {
+          "network_ref": "n_11",
+          "ip": "192.0.2.98",
+          "port_ref": "port_102"
+        }
+      ],
+      "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": true,
+      "parent_refs": [
+        "h_133"
+      ],
+      "parent_ref": "h_133",
+      "integrated_ap": false,
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_16",
+      "kind": "router",
+      "name": "fw-dmz-02",
+      "model": null,
+      "description": "Firewall of the DMZ, one of a CARP pair",
+      "site_ref": "s_2",
+      "management_ip": null,
+      "management_mac": null,
+      "management_network_ref": null,
+      "addresses": [
+        {
+          "network_ref": "n_12",
+          "ip": "10.30.40.3",
+          "port_ref": "port_105"
+        },
+        {
+          "network_ref": "n_11",
+          "ip": "192.0.2.99",
+          "port_ref": "port_104"
+        }
+      ],
+      "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": true,
+      "parent_refs": [
+        "h_134"
+      ],
+      "parent_ref": "h_134",
+      "integrated_ap": false,
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_17",
+      "kind": "switch",
+      "name": "vsw-lab",
+      "model": null,
+      "description": "Virtual switch of the test VMs, it runs on either node",
+      "site_ref": "s_0",
+      "management_ip": "10.10.99.40",
+      "management_mac": "02:00:5E:10:60:01",
+      "management_network_ref": "n_3",
+      "addresses": [],
+      "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": true,
+      "parent_refs": [
+        "h_0",
+        "h_1"
+      ],
+      "parent_ref": null,
+      "integrated_ap": false,
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_18",
+      "kind": "router",
+      "name": "gw-field",
+      "model": "Travel router, Wi-Fi 6, 3 × 1G RJ45",
+      "description": null,
+      "site_ref": "s_4",
+      "management_ip": "10.40.0.1",
+      "management_mac": null,
+      "management_network_ref": "n_13",
+      "addresses": [],
+      "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": true,
+      "wifi_refs": [
+        "w_5"
+      ],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": {
+        "blocks": [
+          {
+            "first": 1,
+            "last": 3,
+            "rows": 1,
+            "order": "columns",
+            "align": null,
+            "gap_after": false,
+            "holes": []
+          }
+        ]
+      }
+    },
+    {
+      "_ref": "ap_19",
+      "kind": "ap",
+      "name": "ap-field",
+      "model": "Wi-Fi 6 portable AP",
+      "description": null,
+      "site_ref": "s_4",
+      "management_ip": "10.40.0.2",
+      "management_mac": null,
+      "management_network_ref": "n_13",
+      "addresses": [],
+      "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": "ap_18",
+      "virtual": false,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
+      "wifi_refs": [
+        "w_5"
+      ],
       "external_source": null,
       "external_id": null,
       "panel_layout": null
@@ -5426,7 +6442,11 @@
       "speed": "2.5G",
       "media": "RJ45",
       "poe": false,
-      "role": "wan"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "wan",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_1",
@@ -5437,7 +6457,11 @@
       "speed": "2.5G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_2",
@@ -5448,7 +6472,11 @@
       "speed": "2.5G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_3",
@@ -5458,8 +6486,12 @@
       "label": null,
       "speed": "2.5G",
       "media": "RJ45",
-      "poe": false,
-      "role": "access"
+      "poe": true,
+      "poe_standard": "passive",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_4",
@@ -5470,7 +6502,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_5",
@@ -5481,7 +6517,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_6",
@@ -5492,7 +6532,11 @@
       "speed": null,
       "media": "LTE",
       "poe": false,
-      "role": "wan"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "wan",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_7",
@@ -5503,7 +6547,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "wan"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "wan",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_8",
@@ -5514,7 +6562,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "af",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_9",
@@ -5525,7 +6577,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "af",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_10",
@@ -5536,7 +6592,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "af",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_11",
@@ -5547,7 +6607,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "af",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_12",
@@ -5558,7 +6622,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "af",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_13",
@@ -5569,7 +6637,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "af",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_14",
@@ -5580,7 +6652,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "af",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_15",
@@ -5591,7 +6667,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "af",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_16",
@@ -5602,7 +6682,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "at",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_17",
@@ -5613,7 +6697,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "at",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_18",
@@ -5624,7 +6712,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "at",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_19",
@@ -5635,7 +6727,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "at",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_20",
@@ -5646,7 +6742,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "at",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_21",
@@ -5657,7 +6757,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "at",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_22",
@@ -5668,7 +6772,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "at",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_23",
@@ -5679,7 +6787,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "at",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_24",
@@ -5690,7 +6802,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "at",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_25",
@@ -5701,7 +6817,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "at",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_26",
@@ -5712,7 +6832,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "at",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_27",
@@ -5723,7 +6847,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "at",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_28",
@@ -5734,7 +6862,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "bt4",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_29",
@@ -5745,7 +6877,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "bt4",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_30",
@@ -5756,7 +6892,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "bt3",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_31",
@@ -5767,7 +6907,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "bt3",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_32",
@@ -5778,7 +6922,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "uplink"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "uplink",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_33",
@@ -5789,7 +6937,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_34",
@@ -5800,7 +6952,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_35",
@@ -5811,7 +6967,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_36",
@@ -5822,7 +6982,11 @@
       "speed": null,
       "media": null,
       "poe": false,
-      "role": "uplink"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "uplink",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_37",
@@ -5833,7 +6997,11 @@
       "speed": null,
       "media": null,
       "poe": false,
-      "role": "uplink"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "uplink",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_38",
@@ -5844,7 +7012,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "wan"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "wan",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_39",
@@ -5855,7 +7027,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_40",
@@ -5866,7 +7042,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_41",
@@ -5876,8 +7056,12 @@
       "label": null,
       "speed": "1G",
       "media": "RJ45",
-      "poe": false,
-      "role": "access"
+      "poe": true,
+      "poe_standard": "at",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_42",
@@ -5888,7 +7072,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_43",
@@ -5899,7 +7087,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "wan"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "wan",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_44",
@@ -5910,7 +7102,11 @@
       "speed": null,
       "media": "5G",
       "poe": false,
-      "role": "wan"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "wan",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_45",
@@ -5921,7 +7117,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_46",
@@ -5932,7 +7132,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_47",
@@ -5943,7 +7147,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_48",
@@ -5954,7 +7162,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_49",
@@ -5965,7 +7177,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_50",
@@ -5976,7 +7192,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_51",
@@ -5987,7 +7207,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_52",
@@ -5998,7 +7222,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": true,
-      "role": "access"
+      "poe_standard": "af",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_53",
@@ -6009,7 +7237,11 @@
       "speed": null,
       "media": null,
       "poe": false,
-      "role": "uplink"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "uplink",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_54",
@@ -6020,7 +7252,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "wan"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "wan",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_55",
@@ -6031,7 +7267,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_56",
@@ -6042,7 +7282,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_57",
@@ -6053,7 +7297,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_58",
@@ -6064,7 +7312,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_59",
@@ -6075,7 +7327,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "wan"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "wan",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_60",
@@ -6086,7 +7342,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_61",
@@ -6097,7 +7357,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_62",
@@ -6108,7 +7372,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_63",
@@ -6119,7 +7387,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_64",
@@ -6130,7 +7402,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_65",
@@ -6141,7 +7417,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_66",
@@ -6152,7 +7432,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_67",
@@ -6163,7 +7447,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_68",
@@ -6174,7 +7462,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_69",
@@ -6185,7 +7477,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_70",
@@ -6196,7 +7492,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_71",
@@ -6207,7 +7507,11 @@
       "speed": "10G",
       "media": "SFP+",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_72",
@@ -6218,7 +7522,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "mgmt"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "mgmt",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_73",
@@ -6229,7 +7537,11 @@
       "speed": "1G",
       "media": "SFP",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_74",
@@ -6240,7 +7552,11 @@
       "speed": "1G",
       "media": "SFP",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_75",
@@ -6251,7 +7567,11 @@
       "speed": "1G",
       "media": "SFP",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_76",
@@ -6262,7 +7582,11 @@
       "speed": "100M",
       "media": "SFP",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_77",
@@ -6273,7 +7597,11 @@
       "speed": "25G",
       "media": "SFP28",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_78",
@@ -6284,7 +7612,11 @@
       "speed": "25G",
       "media": "SFP28",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_79",
@@ -6295,7 +7627,11 @@
       "speed": "25G",
       "media": "SFP28",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_80",
@@ -6306,7 +7642,11 @@
       "speed": "25G",
       "media": "SFP28",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_81",
@@ -6317,7 +7657,11 @@
       "speed": "40G",
       "media": "QSFP",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_82",
@@ -6328,7 +7672,11 @@
       "speed": "40G",
       "media": "QSFP",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_83",
@@ -6339,7 +7687,11 @@
       "speed": "100G",
       "media": "QSFP28",
       "poe": false,
-      "role": "uplink"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "uplink",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_84",
@@ -6350,7 +7702,11 @@
       "speed": "100G",
       "media": "QSFP28",
       "poe": false,
-      "role": "uplink"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "uplink",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_85",
@@ -6361,7 +7717,11 @@
       "speed": null,
       "media": null,
       "poe": false,
-      "role": "uplink"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "uplink",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_86",
@@ -6372,7 +7732,11 @@
       "speed": null,
       "media": "USB",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_87",
@@ -6382,8 +7746,12 @@
       "label": null,
       "speed": "1G",
       "media": "RJ45",
-      "poe": false,
-      "role": "access"
+      "poe": true,
+      "poe_standard": "af",
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_88",
@@ -6394,7 +7762,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_89",
@@ -6405,7 +7777,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_90",
@@ -6416,7 +7792,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_91",
@@ -6427,7 +7807,11 @@
       "speed": "1G",
       "media": "RJ45",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": "at",
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_92",
@@ -6438,7 +7822,11 @@
       "speed": null,
       "media": "USB",
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
     },
     {
       "_ref": "port_93",
@@ -6449,81 +7837,556 @@
       "speed": null,
       "media": null,
       "poe": false,
-      "role": "access"
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
+    },
+    {
+      "_ref": "port_94",
+      "appliance_ref": "ap_3",
+      "number": 1,
+      "printed_number": 1,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
+    },
+    {
+      "_ref": "port_95",
+      "appliance_ref": "ap_3",
+      "number": 2,
+      "printed_number": 2,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
+    },
+    {
+      "_ref": "port_96",
+      "appliance_ref": "ap_3",
+      "number": 3,
+      "printed_number": 3,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
+    },
+    {
+      "_ref": "port_97",
+      "appliance_ref": "ap_3",
+      "number": 4,
+      "printed_number": 4,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
+    },
+    {
+      "_ref": "port_98",
+      "appliance_ref": "ap_12",
+      "number": 0,
+      "printed_number": null,
+      "label": "Uplink",
+      "speed": null,
+      "media": null,
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "uplink",
+      "mac": null,
+      "bridge_refs": []
+    },
+    {
+      "_ref": "port_99",
+      "appliance_ref": "ap_13",
+      "number": 0,
+      "printed_number": null,
+      "label": "Uplink",
+      "speed": null,
+      "media": null,
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "uplink",
+      "mac": null,
+      "bridge_refs": []
+    },
+    {
+      "_ref": "port_100",
+      "appliance_ref": "ap_14",
+      "number": 1,
+      "printed_number": 1,
+      "label": "wan",
+      "speed": null,
+      "media": null,
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "wan",
+      "mac": "02:00:5E:10:50:01",
+      "bridge_refs": [
+        "if_1"
+      ]
+    },
+    {
+      "_ref": "port_101",
+      "appliance_ref": "ap_14",
+      "number": 2,
+      "printed_number": 2,
+      "label": "lan",
+      "speed": null,
+      "media": null,
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": "02:00:5E:10:50:02",
+      "bridge_refs": [
+        "if_158"
+      ]
+    },
+    {
+      "_ref": "port_102",
+      "appliance_ref": "ap_15",
+      "number": 1,
+      "printed_number": 1,
+      "label": "wan",
+      "speed": null,
+      "media": null,
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "wan",
+      "mac": "02:00:5E:30:40:01",
+      "bridge_refs": [
+        "if_141"
+      ]
+    },
+    {
+      "_ref": "port_103",
+      "appliance_ref": "ap_15",
+      "number": 2,
+      "printed_number": 2,
+      "label": "dmz",
+      "speed": null,
+      "media": null,
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": "02:00:5E:30:40:11",
+      "bridge_refs": [
+        "if_141"
+      ]
+    },
+    {
+      "_ref": "port_104",
+      "appliance_ref": "ap_16",
+      "number": 1,
+      "printed_number": 1,
+      "label": "wan",
+      "speed": null,
+      "media": null,
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "wan",
+      "mac": "02:00:5E:30:40:02",
+      "bridge_refs": [
+        "if_142"
+      ]
+    },
+    {
+      "_ref": "port_105",
+      "appliance_ref": "ap_16",
+      "number": 2,
+      "printed_number": 2,
+      "label": "dmz",
+      "speed": null,
+      "media": null,
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": "02:00:5E:30:40:12",
+      "bridge_refs": [
+        "if_142"
+      ]
+    },
+    {
+      "_ref": "port_106",
+      "appliance_ref": "ap_17",
+      "number": 1,
+      "printed_number": 1,
+      "label": "uplink",
+      "speed": null,
+      "media": null,
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "uplink",
+      "mac": "02:00:5E:10:60:02",
+      "bridge_refs": [
+        "if_1",
+        "if_4"
+      ]
+    },
+    {
+      "_ref": "port_107",
+      "appliance_ref": "ap_18",
+      "number": 1,
+      "printed_number": 1,
+      "label": "WAN",
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "wan",
+      "mac": null,
+      "bridge_refs": []
+    },
+    {
+      "_ref": "port_108",
+      "appliance_ref": "ap_18",
+      "number": 2,
+      "printed_number": 2,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
+    },
+    {
+      "_ref": "port_109",
+      "appliance_ref": "ap_18",
+      "number": 3,
+      "printed_number": 3,
+      "label": null,
+      "speed": "1G",
+      "media": "RJ45",
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "access",
+      "mac": null,
+      "bridge_refs": []
+    },
+    {
+      "_ref": "port_110",
+      "appliance_ref": "ap_19",
+      "number": 0,
+      "printed_number": null,
+      "label": "Uplink",
+      "speed": null,
+      "media": null,
+      "poe": false,
+      "poe_standard": null,
+      "poe_needed": null,
+      "role": "uplink",
+      "mac": null,
+      "bridge_refs": []
     }
   ],
   "uplinks": [
     {
+      "_ref": "u_0",
       "port_ref": "port_0",
+      "interface_ref": null,
       "kind": "fiber",
       "role": "primary",
       "carrier": "Fibra Uno",
-      "public_address": "198.51.100.25",
       "download_mbps": 1000.0,
       "upload_mbps": 300.0
     },
     {
+      "_ref": "u_1",
       "port_ref": "port_6",
+      "interface_ref": null,
       "kind": "cellular",
       "role": "failover",
       "carrier": "Mobile Co",
-      "public_address": null,
       "download_mbps": 150.0,
       "upload_mbps": 50.0
     },
     {
+      "_ref": "u_2",
       "port_ref": "port_7",
+      "interface_ref": null,
       "kind": "satellite",
       "role": "failover",
       "carrier": "Sky Link",
-      "public_address": null,
       "download_mbps": 220.0,
       "upload_mbps": 25.0
     },
     {
+      "_ref": "u_3",
       "port_ref": "port_38",
+      "interface_ref": null,
       "kind": "cable",
       "role": "balanced",
       "carrier": "Cable Net",
-      "public_address": "192.0.2.40",
       "download_mbps": 500.0,
       "upload_mbps": 50.0
     },
     {
+      "_ref": "u_4",
       "port_ref": "port_43",
+      "interface_ref": null,
       "kind": "dsl",
       "role": "balanced",
       "carrier": "Copper Tel",
-      "public_address": "192.0.2.77",
       "download_mbps": 100.0,
       "upload_mbps": 20.0
     },
     {
+      "_ref": "u_5",
       "port_ref": "port_44",
+      "interface_ref": null,
       "kind": "cellular",
       "role": "failover",
       "carrier": "Mobile Co",
-      "public_address": null,
       "download_mbps": null,
       "upload_mbps": null
     },
     {
+      "_ref": "u_6",
       "port_ref": "port_54",
+      "interface_ref": null,
       "kind": "other",
       "role": "primary",
       "carrier": "Transit AS64500",
-      "public_address": "203.0.113.0/29",
       "download_mbps": 10000.0,
       "upload_mbps": 10000.0
     },
     {
+      "_ref": "u_7",
       "port_ref": "port_59",
+      "interface_ref": null,
       "kind": "wireless",
       "role": "failover",
       "carrier": "Air Link",
-      "public_address": "203.0.113.130",
       "download_mbps": 300.0,
       "upload_mbps": 300.0
+    },
+    {
+      "_ref": "u_8",
+      "port_ref": "port_102",
+      "interface_ref": null,
+      "kind": "fiber",
+      "role": "primary",
+      "carrier": "Metronet",
+      "download_mbps": 1000.0,
+      "upload_mbps": 1000.0
+    },
+    {
+      "_ref": "u_9",
+      "port_ref": null,
+      "interface_ref": "if_165",
+      "kind": "dsl",
+      "role": "primary",
+      "carrier": "Copper Tel",
+      "download_mbps": 200.0,
+      "upload_mbps": 40.0
+    }
+  ],
+  "public_addresses": [
+    {
+      "address": "198.51.100.25",
+      "site_ref": null,
+      "uplink_ref": "u_0",
+      "interface_ref": null,
+      "vip_ref": null,
+      "port_ref": null,
+      "description": null
+    },
+    {
+      "address": "192.0.2.40",
+      "site_ref": null,
+      "uplink_ref": "u_3",
+      "interface_ref": null,
+      "vip_ref": null,
+      "port_ref": null,
+      "description": null
+    },
+    {
+      "address": "192.0.2.77",
+      "site_ref": null,
+      "uplink_ref": "u_4",
+      "interface_ref": null,
+      "vip_ref": null,
+      "port_ref": null,
+      "description": null
+    },
+    {
+      "address": "203.0.113.0/29",
+      "site_ref": null,
+      "uplink_ref": "u_6",
+      "interface_ref": null,
+      "vip_ref": null,
+      "port_ref": null,
+      "description": null
+    },
+    {
+      "address": "203.0.113.130",
+      "site_ref": null,
+      "uplink_ref": "u_7",
+      "interface_ref": null,
+      "vip_ref": null,
+      "port_ref": null,
+      "description": null
+    },
+    {
+      "address": "198.51.100.24/30",
+      "site_ref": null,
+      "uplink_ref": "u_0",
+      "interface_ref": null,
+      "vip_ref": null,
+      "port_ref": null,
+      "description": null
+    },
+    {
+      "address": "198.51.100.26",
+      "site_ref": null,
+      "uplink_ref": "u_0",
+      "interface_ref": null,
+      "vip_ref": "v_1",
+      "port_ref": null,
+      "description": null
+    },
+    {
+      "address": "2001:db8:a100::/56",
+      "site_ref": null,
+      "uplink_ref": "u_0",
+      "interface_ref": null,
+      "vip_ref": null,
+      "port_ref": null,
+      "description": "IPv6 prefix of the line"
+    },
+    {
+      "address": "203.0.113.2",
+      "site_ref": null,
+      "uplink_ref": "u_6",
+      "interface_ref": null,
+      "vip_ref": "v_2",
+      "port_ref": null,
+      "description": null
+    },
+    {
+      "address": "203.0.113.3",
+      "site_ref": null,
+      "uplink_ref": "u_6",
+      "interface_ref": null,
+      "vip_ref": null,
+      "port_ref": null,
+      "description": "Kept for the new mail server"
+    },
+    {
+      "address": "198.51.100.64/29",
+      "site_ref": "s_1",
+      "uplink_ref": null,
+      "interface_ref": null,
+      "vip_ref": null,
+      "port_ref": null,
+      "description": "From the previous provider, on no line yet"
+    },
+    {
+      "address": "203.0.113.50",
+      "site_ref": "s_3",
+      "uplink_ref": null,
+      "interface_ref": "if_157",
+      "vip_ref": null,
+      "port_ref": null,
+      "description": null
+    },
+    {
+      "address": "203.0.113.61",
+      "site_ref": "s_3",
+      "uplink_ref": null,
+      "interface_ref": "if_161",
+      "vip_ref": null,
+      "port_ref": null,
+      "description": null
+    },
+    {
+      "address": "203.0.113.62",
+      "site_ref": "s_3",
+      "uplink_ref": null,
+      "interface_ref": null,
+      "vip_ref": null,
+      "port_ref": null,
+      "description": "Kept for the next server"
+    },
+    {
+      "address": "192.0.2.96/29",
+      "site_ref": null,
+      "uplink_ref": "u_8",
+      "interface_ref": null,
+      "vip_ref": null,
+      "port_ref": null,
+      "description": null
+    },
+    {
+      "address": "192.0.2.100",
+      "site_ref": null,
+      "uplink_ref": "u_8",
+      "interface_ref": "if_160",
+      "vip_ref": null,
+      "port_ref": null,
+      "description": null
+    },
+    {
+      "address": "192.0.2.101",
+      "site_ref": null,
+      "uplink_ref": "u_8",
+      "interface_ref": null,
+      "vip_ref": null,
+      "port_ref": null,
+      "description": "Kept for the staging shop"
+    },
+    {
+      "address": "192.0.2.99",
+      "site_ref": null,
+      "uplink_ref": "u_8",
+      "interface_ref": null,
+      "vip_ref": null,
+      "port_ref": "port_104",
+      "description": null
+    },
+    {
+      "address": "192.0.2.150",
+      "site_ref": null,
+      "uplink_ref": "u_9",
+      "interface_ref": null,
+      "vip_ref": null,
+      "port_ref": null,
+      "description": null
     }
   ],
   "appliance_links": [
@@ -6751,12 +8614,29 @@
       "port_ref": "port_91",
       "peer_port_ref": "port_41",
       "peer_interface_ref": null
+    },
+    {
+      "port_ref": "port_88",
+      "peer_port_ref": null,
+      "peer_interface_ref": "if_164"
     }
   ],
   "host_links": [
     {
-      "interface_a_ref": "if_144",
-      "interface_b_ref": "if_145"
+      "interface_a_ref": "if_145",
+      "interface_b_ref": "if_144"
+    },
+    {
+      "interface_a_ref": "if_166",
+      "interface_b_ref": "if_167"
+    },
+    {
+      "interface_a_ref": "if_169",
+      "interface_b_ref": "if_168"
+    },
+    {
+      "interface_a_ref": "if_171",
+      "interface_b_ref": "if_170"
     }
   ],
   "interface_bridges": [
@@ -7019,6 +8899,14 @@
     {
       "vm_interface_ref": "if_95",
       "bridge_interface_ref": "if_1"
+    },
+    {
+      "vm_interface_ref": "if_159",
+      "bridge_interface_ref": "if_158"
+    },
+    {
+      "vm_interface_ref": "if_160",
+      "bridge_interface_ref": "if_139"
     }
   ],
   "bonds": [
@@ -7069,6 +8957,23 @@
         "if_148"
       ],
       "interface_ref": "if_150"
+    }
+  ],
+  "pages": [
+    {
+      "_ref": "pg_0",
+      "title": "Home lab network",
+      "body": "How the network at [Home lab](ipmaze:site/s_0) is laid out, and why. The rack is in the basement.\n\n## Networks\n\n| Network | What is on it | Notes |\n| --- | --- | --- |\n| [10.10.10.0/24](ipmaze:network/n_0) | Servers and VMs | Static addresses, DNS from [dns-01](ipmaze:host/h_7) |\n| [10.10.20.0/24](ipmaze:network/n_1) | Laptops, phones, the TV | On [home-wifi](ipmaze:wifi/w_0) and the living room sockets |\n| [10.10.30.0/24](ipmaze:network/n_2) | Cameras, sensors, plugs | On [home-iot](ipmaze:wifi/w_1), no Internet access |\n| [10.10.99.0/24](ipmaze:network/n_3) | Switches, access points, IPMI | Reached from [desktop](ipmaze:host/h_14) only |\n\n## Compute\n\nThe three nodes of [pve](ipmaze:cluster/c_0) run everything: [pve-01](ipmaze:host/h_0), [pve-02](ipmaze:host/h_1) and [pve-03](ipmaze:host/h_2). The Kubernetes API answers on [k8s-api](ipmaze:vip/v_0), never on a single node.\n\nBackups go to [nas-01](ipmaze:host/h_3) every night at 02:00, from [backup-vm](ipmaze:host/h_10).\n\n## Decisions\n\n- **No VLAN 1.** Everything untagged on [sw-core](ipmaze:appliance/ap_1) lands on Clients.\n- **One router.** [gw-home](ipmaze:appliance/ap_0) routes every VLAN, so all the rules are in one place: see [Firewall rules](ipmaze:page/pg_1).\n\n## Open points\n\n- [x] Move the cameras to their own VLAN\n- [ ] Second DNS resolver on another node\n- [ ] Replace [nas-old](ipmaze:host/deleted) in the backup job\n"
+    },
+    {
+      "_ref": "pg_1",
+      "title": "Firewall rules",
+      "body": "The rules on [gw-home](ipmaze:appliance/ap_0), in the order it reads them. Anything not listed here is dropped.\n\n## Between networks\n\n| From | To | Port | Action | Why |\n| --- | --- | --- | --- | --- |\n| [10.10.20.0/24](ipmaze:network/n_1) | [10.10.10.0/24](ipmaze:network/n_0) | 443/tcp | Allow | Apps, through [ingress](ipmaze:vip/v_1) |\n| [10.10.20.0/24](ipmaze:network/n_1) | [nas-01](ipmaze:host/h_3) | 445/tcp | Allow | File shares |\n| [10.10.30.0/24](ipmaze:network/n_2) | [mqtt](ipmaze:host/h_39) | 1883/tcp | Allow | Sensors |\n| [home-assistant](ipmaze:host/h_9) | [10.10.10.0/24](ipmaze:network/n_0) | any | Allow | Integrations |\n| [10.10.30.0/24](ipmaze:network/n_2) | any | any | Drop | IoT stays inside |\n| [desktop](ipmaze:host/h_14) | [10.10.99.0/24](ipmaze:network/n_3) | 22, 443/tcp | Allow | Admin access |\n\n## From the Internet\n\n| From | To | Port | Action | Why |\n| --- | --- | --- | --- | --- |\n| any | [gw-home](ipmaze:appliance/ap_0) | 51820/udp | Allow | WireGuard |\n| any | any | any | Drop | |\n"
+    },
+    {
+      "_ref": "pg_2",
+      "title": "Restore a VM from backup",
+      "body": "Restore from [backup-vm](ipmaze:host/h_10) to any node of [pve](ipmaze:cluster/c_0).\n\n## Steps\n\n1. Check that [nas-01](ipmaze:host/h_3) is reachable.\n2. Pick the snapshot.\n3. Start it on [pve-02](ipmaze:host/h_1), the node with the most free memory.\n"
     }
   ]
 }

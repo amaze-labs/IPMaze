@@ -29,12 +29,28 @@ The web app and API (`ghcr.io/amaze-labs/ipmaze`) and the integration images
 
 These are deliberate and documented, not vulnerabilities:
 
-- Two-factor (TOTP) secrets are stored in clear text in the database,
-  because encrypting them with `SECRET_KEY` would lock every enrolled user
-  out when the key rotates. API tokens (`ipmz_…`, `ipmzt_…`) and recovery
-  codes are hashed. Whoever can read the database can read the TOTP
-  secrets: protect it like a password store.
+- Two-factor (TOTP) secrets are stored in clear text in the database when no
+  key is set. `MFA_ENCRYPTION_KEYS` encrypts them
+  ([how](docs/installation.md#encrypting-the-two-factor-secrets)); without it
+  the app logs a warning at startup, and whoever can read the database can
+  read them: protect it like a password store. The key protects a copy of the
+  database, not a server somebody else controls. API tokens (`ipmz_…`,
+  `ipmzt_…`) and recovery codes are hashed.
 - API tokens skip two-factor authentication: they are for scripts.
+- A [passkey](docs/authentication.md#passkeys) is one more way to sign in, it
+  doesn't switch the password off: an account with a passkey and no two-factor
+  still opens with the password alone (a workspace that requires two-factor
+  stays closed to that session). A password reset keeps the passkeys, and its
+  email says how many can sign in.
+- Without SMTP nobody is told that a passkey was added to their account or
+  removed: there is no other channel. The list in *Settings → Security* shows the
+  ones there are.
+- `ES256` (P-256) passkeys are accepted, for now: most password managers create
+  nothing else. When that is reviewed, and how to turn it off before, is in
+  [the configuration](docs/configuration.md#passkey-algorithms).
+- IPMaze doesn't ask what made a passkey (no attestation), and one whose
+  signature counter doesn't grow is recorded in the audit log, not refused:
+  synced passkeys often don't count.
 - Where an account switches it on (Settings → Offline, per device, off by
   default), the browser keeps a copy of the active workspace for reading it
   offline (Cache Storage, what the pages show, Wi-Fi passwords included).

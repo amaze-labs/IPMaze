@@ -55,6 +55,7 @@
     "clusters": "Clusters",
     "wifi": "Wi-Fi",
     "labels": "Etiquetas",
+    "documentation": "Documentação",
     "infrastructure": "Infraestrutura",
     "gaps": "Lacunas",
     "settings": "Configurações",
@@ -125,6 +126,7 @@
     "site": "Site '{{name}}'",
     "wifi": "Wi-Fi '{{name}}'",
     "label": "Etiqueta '{{name}}'",
+    "page": "Página '{{name}}'",
     "cluster": "Cluster '{{name}}'",
     "network": "Rede '{{name}}'",
     "host": "Host '{{name}}'",
@@ -142,7 +144,8 @@
     "interface_bridge": "Bridge de interface #{{index}}",
     "overlay_route": "Rota do overlay #{{index}} ({{name}})",
     "uplink": "Linha de Internet #{{index}}",
-    "unnamed": "sem nome"
+    "unnamed": "sem nome",
+    "public_address": "Endereço público #{{index}}"
   },
   "uplink": {
     "kind": {
@@ -158,6 +161,51 @@
       "primary": "Principal",
       "failover": "Reserva",
       "balanced": "Balanceada"
-    }
+    },
+    "goes_one": "Esta linha de Internet também é removida:",
+    "goes_many": "Estas linhas de Internet também são removidas:",
+    "goes_other": "Estas linhas de Internet também são removidas:",
+    "goesUnknown": "Não foi possível ler as linhas de Internet associadas: se houver alguma, também é removida.",
+    "goesAddresses_one": "{{count}} endereço público vai junto.",
+    "goesAddresses_many": "{{count}} endereços públicos vão junto.",
+    "goesAddresses_other": "{{count}} endereços públicos vão junto.",
+    "goesHolders": "Ficam sem: {{names}}."
+  },
+  "poe": {
+    "none": "Nenhum",
+    "noPoe": "Sem PoE",
+    "passive": "Passivo",
+    "passiveName": "PoE passivo",
+    "unknown": "Sim, padrão não registrado",
+    "unrecorded": "Padrão não registrado",
+    "power": "Alimentação",
+    "needed": "PoE necessário",
+    "optional": "(opcional)",
+    "needs": "precisa de {{need}}",
+    "poweredByPort": "Alimentado por esta porta",
+    "poweredByCable": "Alimentado por este cabo",
+    "poweredBy": "Alimentado via PoE por <b>{{name}}</b>.",
+    "shortHere": "Precisa de {{need}}: esta porta só fornece {{have}}.",
+    "shortThere": "Precisa de {{need}}: a porta à qual está cabeado só fornece {{have}}.",
+    "noneHere": "Usa PoE, mas esta porta não fornece.",
+    "noneThere": "Usa PoE, mas a porta à qual está cabeado não fornece.",
+    "uncabled": "Precisa de {{need}}, sem cabo até uma porta.",
+    "airUplink": "Precisa de {{need}}: o uplink é por rádio, então nenhuma porta o alimenta."
+  },
+  "overTheAir": "por rádio",
+  "publicAddressNotRecorded": "{{address}} não foi registrado: {{reason}}",
+  "publicWord": "público",
+  "morePublicAddresses_one": "+{{count}} outro",
+  "morePublicAddresses_many": "+{{count}} outros",
+  "morePublicAddresses_other": "+{{count}} outros",
+  "applianceAddresses": {
+    "go_one": "{{count}} endereço de {{names}} vai junto.",
+    "go_many": "{{count}} endereços de {{names}} vão junto.",
+    "go_other": "{{count}} endereços de {{names}} vão junto.",
+    "goUnknown": "Não foi possível ler os endereços dos equipamentos: se houver algum, também é removido."
+  },
+  "listSearch": {
+    "label": "Pesquisar nesta lista",
+    "placeholder": "Nome, IP, MAC, site…"
   }
 }

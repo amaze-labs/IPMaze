@@ -1,0 +1,98 @@
+{
+  "title": "Public addresses",
+  "field": {
+    "placeholder": "IP or subnet",
+    "remove": "Remove {{address}}",
+    "lineHint": "Every IP or subnet that comes in on this line, the machines' included. Enter adds one.",
+    "machineHint": "The public addresses that reach it, besides its own IP. Enter adds one.",
+    "site": "Site of the public addresses",
+    "siteHint": "No network says which site this is at.",
+    "siteMissing": "Choose the site to save these addresses.",
+    "takeOffTitle": "Take {{address}} off the line?",
+    "takeOffText": "{{name}} has it, and is left without it.",
+    "takeOffAny": "The machine that has it, if any, is left without it.",
+    "takeOff": "Take off",
+    "keep": "Keep"
+  },
+  "hint": {
+    "invalid": "not an IP or a subnet",
+    "hostBits": "{{ip}} is an address inside {{subnet}}: enter one or the other",
+    "both": "adds both: {{subnet}} and {{ip}}",
+    "listed": "already in this list",
+    "onHolder": "already on {{name}}",
+    "onLine": "already on the line {{line}}",
+    "recorded": "recorded here, not assigned",
+    "movesHere": "recorded at the site, moves to this line",
+    "exists": "already recorded at this site",
+    "private": "private: recorded anyway, marked as private",
+    "insideLine": "in {{subnet}}, line {{line}}",
+    "inside": "in {{subnet}}",
+    "free": "free: not recorded yet"
+  },
+  "row": {
+    "unassigned": "not assigned",
+    "vip": "VIP",
+    "private": "private",
+    "seen": "seen by the agent",
+    "edit": "Edit {{address}}",
+    "delete": "Delete {{address}}",
+    "network_one": "network · {{count}} in use",
+    "network_other": "network · {{count}} in use",
+    "router": "used by the router"
+  },
+  "line": {
+    "none": "No public address",
+    "add": "Add address",
+    "noLine": "Directly at the site, no line"
+  },
+  "empty": "Not recorded",
+  "detected": {
+    "age": "detected {{ago}}, not recorded",
+    "plain": "detected, not recorded",
+    "record": "Record",
+    "addTo": "Add to {{line}}"
+  },
+  "delete": {
+    "title": "Delete this address?",
+    "holder": "{{name}} has it, and is left without this public IP. The machine and its interface don't change.",
+    "own": "{{name}} keeps it as its own IP.",
+    "line": "It goes off the line {{line}}. The line stays.",
+    "nobody": "Nothing has it.",
+    "inside": "The IPs inside it stay recorded."
+  },
+  "dialog": {
+    "editTitle": "Edit public address",
+    "recordTitle": "Record public address",
+    "addTitle": "Add public address",
+    "address": "Address (IP or subnet)",
+    "line": "Comes in on",
+    "noLine": "Directly at the site, no line",
+    "holder": "Used by",
+    "nobody": "Nobody in particular",
+    "note": "Note (optional)",
+    "notePlaceholder": "for example: outgoing mail",
+    "fromAddress": "Picked from the address: it's inside the line's subnet.",
+    "otherSite": "The machine is at {{there}}, the address stays with {{here}}.",
+    "routers": "Without a machine it belongs to the line's router, {{name}}.",
+    "stays": "Stays with the site, not assigned.",
+    "lineRouter": "The line's router, {{name}}",
+    "showAll": "Show the site's other devices too"
+  },
+  "internet": {
+    "title": "Internet",
+    "noLine": "No line recorded",
+    "question": "The agent sees <ip>{{ip}}</ip>: which port of the router does it come in on?",
+    "recordOnly": "Record the address only"
+  },
+  "setUp": {
+    "title": "Set up the line",
+    "router": "Router",
+    "pickRouter": "Choose a router",
+    "port": "Port",
+    "pickPort": "Choose a port",
+    "becomesWan": "becomes WAN",
+    "noPort": "This router has no free port: add one on its page.",
+    "noRouter": "No router is recorded at this site.",
+    "appliances": "Go to Appliances"
+  }
+}

@@ -10,6 +10,9 @@ Design:
     every test therefore also exercises the migrations.
   * Isolation is by truncation: an autouse fixture empties every SQLModel
     table after each test (reverse dependency order, FK pragma on).
+  * Every process has its own database, so the suite also runs in several
+    (`pytest -n auto`, pytest-xdist): a test's name must be the same in each
+    of them — nothing random in a `parametrize`.
   * `TestClient(app)` WITHOUT the context manager gives a fresh cookie jar
     per test (no lifespan re-run).
 """
@@ -42,10 +45,21 @@ os.environ["PASSWORD_POLICY_ENABLED"] = "true"
 os.environ["PASSWORD_BREACH_CHECK_ENABLED"] = "false"
 # Tests log in many times per second; per-test opt-in via monkeypatch.
 os.environ["RATE_LIMIT_ENABLED"] = "false"
+os.environ["MFA_ENCRYPTION_KEYS"] = ""
+os.environ["PASSKEY_DISABLED_ALGORITHMS"] = ""
 os.environ["LOG_ACCESS_ENABLED"] = "false"
 os.environ["LOG_LEVEL"] = "WARNING"
 
 from fastapi.testclient import TestClient  # noqa: E402
+
+from dependencies import pwd_context  # noqa: E402
+
+# Nearly every test signs in, and a hash at the real cost takes about 0.1 s
+# (#673). Same algorithm, the least work; set before `routers.users` hashes
+# its dummy password.
+pwd_context.update(
+    argon2__memory_cost=1024, argon2__time_cost=1, argon2__parallelism=1
+)
 
 # 28 chars — clears the NIST length-only policy (15) with room to spare.
 PASSWORD = "correct horse battery staple"
@@ -98,6 +112,23 @@ def register(client: TestClient, username: str, password: str = PASSWORD) -> Non
         "/api/register", json={"username": username, "password": password}
     )
     assert r.status_code == 200, r.text
+
+
+def give_email(username: str, email: str, confirmed: bool = True) -> None:
+    """Put an address on an account without the mail that confirms it (#614)."""
+    from datetime import datetime, timezone
+
+    from sqlmodel import Session, select
+
+    from dependencies import engine
+    from models import User
+
+    with Session(engine) as s:
+        user = s.exec(select(User).where(User.username == username)).one()
+        user.email = email
+        user.email_verified_at = datetime.now(timezone.utc) if confirmed else None
+        s.add(user)
+        s.commit()
 
 
 def login(client: TestClient, username: str, password: str = PASSWORD) -> dict:

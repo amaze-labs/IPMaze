@@ -7,12 +7,14 @@
 // Pure functions that never mutate their input. Type-only imports and no
 // runtime `@/` import, so the module also loads under Node's type
 // stripping for the scratch checks (the repo has no frontend test runner).
-import type { ApplianceKind, OverviewPort, PanelBlock, PortMedia, PortSpeed } from "@/api/schemas";
+import type { ApplianceKind, OverviewPort, PanelBlock, PoeStandard, PortMedia, PortSpeed } from "@/api/schemas";
 
 export interface Defaults {
   speed: string;
   media: string;
   poe: boolean;
+  /** Null with `poe` = not recorded (#583). */
+  poe_standard: PoeStandard | null;
 }
 
 export type FilledSlot =
@@ -358,7 +360,7 @@ export interface DraftPlan {
   /** first / last / holes in places, the settings copied. */
   layout: PanelBlock[];
   port_numbers: { port_id: string; number: number }[];
-  range_defaults: { first: number; last: number; speed: PortSpeed | null; media: PortMedia | null; poe: boolean }[];
+  range_defaults: { first: number; last: number; speed: PortSpeed | null; media: PortMedia | null; poe: boolean; poe_standard: PoeStandard | null }[];
   printed_numbers: { number: number; printed_number: number | null }[];
   /** Draft block → the place its first slot takes. */
   bases: number[];
@@ -481,6 +483,7 @@ export function planDraft(blocks: DraftBlock[], ports: DraftPort[], kind: Applia
       speed: (b.defaults.speed || null) as PortSpeed | null,
       media: (b.defaults.media || null) as PortMedia | null,
       poe: b.defaults.poe,
+      poe_standard: b.defaults.poe_standard,
     });
   });
   if (!uplinkDrawn && blocks.length) {

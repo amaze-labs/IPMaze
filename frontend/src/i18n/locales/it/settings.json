@@ -35,6 +35,12 @@
     "emailRequiredHint": "Questo server richiede un'email per ogni account: puoi cambiarla, non rimuoverla.",
     "currentPassword": "Password attuale",
     "emailPasswordHint": "Il recupero password arriva a questa email, quindi per cambiarla serve la password.",
+    "emailPending": "In attesa che tu apra il link inviato a <b>{{email}}</b>.",
+    "emailUnconfirmed": "Non hai ancora confermato questa email.",
+    "emailSendLink": "Invia link",
+    "emailSendAgain": "Invia di nuovo",
+    "emailCancel": "Annulla",
+    "emailSent": "Inviato. Controlla la posta in arrivo e lo spam.",
     "saved": "Salvato",
     "saveChanges": "Salva modifiche",
     "usernameTaken": "Nome utente già in uso.",
@@ -181,36 +187,34 @@
     "codesLeftLow": "Restano {{remaining}} codici di recupero su 10 — generane presto un nuovo set.",
     "regenerate": "Rigenera i codici di recupero",
     "turnOff": "Disattiva",
-    "offHint": "Aggiungi un secondo passaggio all'accesso: un codice a 6 cifre da un'app di autenticazione, più i codici di recupero nel caso tu la perda.",
+    "offHint": "Aggiungi un secondo passaggio all'accesso con la password: un codice a 6 cifre da un'app di autenticazione. I codici di recupero ti aiutano se la perdi.",
     "setUp": "Configura",
     "disableTitle": "Disattivare l'autenticazione a due fattori?",
-    "disableBody": "Il tuo account sarà protetto solo dalla password. Conferma con la password e un codice attuale (va bene anche un codice di recupero).",
+    "disableBody": "Il tuo account sarà protetto solo dalla password e i codici di recupero smettono di funzionare.",
+    "disableBodyPasskeys": "All'accesso con la password non verrà più chiesto un codice. Le tue passkey e i codici di recupero continuano a funzionare.",
+    "disableBodyUnknown": "All'accesso con la password non verrà più chiesto un codice. I codici di recupero continuano a funzionare solo se il tuo account ha una passkey.",
     "regenTitle": "Generare nuovi codici di recupero?",
-    "regenBody": "I 10 codici che hai ora smettono di funzionare e un nuovo set viene mostrato una sola volta. Conferma con un codice dell'app di autenticazione.",
+    "regenBody": "I codici che hai ora smettono di funzionare e un nuovo set viene mostrato una sola volta.",
     "generate": "Genera",
     "newCodesTitle": "I tuoi nuovi codici di recupero",
     "tooManyAttempts": "Troppi tentativi. Aspetta un minuto e riprova.",
     "challenge": {
-      "invalidCode": "Codice non valido.",
       "password": "Password",
       "codeOrRecovery": "Codice dell'app o di recupero",
+      "recoveryCode": "Codice di recupero",
       "code": "Codice dell'app",
-      "codeAria": "Codice",
-      "placeholderOrRecovery": "123456 o xxxxx-xxxxx"
+      "placeholderOrRecovery": "123456 o xxxxx-xxxxx-xxxxx"
     },
     "setup": {
       "title": "Attiva l'autenticazione a due fattori",
       "steps": {
-        "password": "Passo 1 di 3 · Conferma la tua identità",
-        "scan": "Passo 2 di 3 · Scansiona il codice",
-        "codes": "Passo 3 di 3 · Salva i codici di recupero"
+        "proof": "Passo 1 di {{steps}} · Conferma la tua identità",
+        "scan": "Passo 2 di {{steps}} · Scansiona il codice",
+        "codes": "Passo 3 di {{steps}} · Salva i codici di recupero"
       },
-      "passwordIncorrect": "Password non corretta.",
-      "startFailed": "Impossibile avviare la configurazione.",
       "invalidCode": "Codice non valido. I codici cambiano ogni 30 secondi — prova quello attuale.",
       "enableFailed": "Impossibile attivare l'autenticazione a due fattori.",
       "intro": "Ti serve un'app di autenticazione (Google Authenticator, Authy, 1Password, Bitwarden…). Dopo la configurazione, all'accesso ti verrà chiesto anche un codice a 6 cifre dell'app, oltre alla password.",
-      "currentPassword": "Password attuale",
       "qrLabel": "QR code di registrazione per l'app di autenticazione",
       "scanHint": "Scansiona con l'app di autenticazione, poi inserisci il codice che mostra.",
       "hideKey": "Nascondi la chiave di configurazione",
@@ -220,12 +224,55 @@
       "turnOn": "Attiva"
     }
   },
+  "proof": {
+    "passkeyButton": "Usa una passkey",
+    "passkeyInstead": "Usa invece una passkey",
+    "passwordInstead": "Usa invece la password",
+    "codeInstead": "Usa invece un codice dell'app di autenticazione",
+    "passkeyUnused": "Nessuna passkey è stata usata. Puoi riprovare.",
+    "otherBrowser": "Ora solo una passkey può confermare la tua identità, e questo browser non può usare le tue. Apri IPMaze in https con un browser che supporta le passkey.",
+    "noWay": "Nessuno dei metodi di accesso del tuo account può confermare la tua identità qui. L'accesso con la password continua a funzionare."
+  },
+  "passkeys": {
+    "title": "Passkey",
+    "intro": "Accedi con l'impronta, il volto, il blocco schermo o una chiave di sicurezza: senza password e senza codici.",
+    "loadFailed": "Impossibile caricare le tue passkey.",
+    "synced": "Sincronizzata",
+    "otherAddress": "Non utilizzabile a questo indirizzo",
+    "algorithmOff": "Algoritmo disattivato",
+    "usage": "Aggiunta: {{added}} · Ultimo uso: {{lastUsed}}",
+    "never": "mai",
+    "newName": "Nuovo nome per {{name}}",
+    "saveName": "Salva nome",
+    "cancelRename": "Annulla rinomina",
+    "rename": "Rinomina {{name}}",
+    "remove": "Rimuovi {{name}}",
+    "unavailable": "Le passkey non sono disponibili su questa installazione: servono https e un nome di dominio in <code>PUBLIC_BASE_URL</code>.",
+    "availabilityUnknown": "Impossibile verificare se qui si possono aggiungere passkey. Ricarica IPMaze per riprovare.",
+    "unsupported": "Questo browser non può usare le passkey, oppure la pagina non è aperta in https.",
+    "add": "Aggiungi passkey",
+    "addTitle": "Aggiungi una passkey",
+    "steps": {
+      "proof": "Passo 1 di 2 · Conferma la tua identità",
+      "name": "Passo 2 di 2 · Dalle un nome"
+    },
+    "addBody": "Una passkey basta da sola per accedere, quindi prima conferma la tua identità.",
+    "nameBody": "Scegli un nome che ti dica dove si trova questa passkey. Poi il browser ti chiederà di crearla.",
+    "nameLabel": "Nome",
+    "namePlaceholder": "es. Portatile di lavoro",
+    "create": "Crea passkey",
+    "notCreated": "Nessuna passkey è stata creata. Puoi riprovare.",
+    "codesTitle": "Salva i codici di recupero",
+    "removeTitle": "Rimuovere questa passkey?",
+    "removeBody": "Non potrai più usarla per accedere, e le tue altre sessioni vengono disconnesse.",
+    "removeLastBody": "Il tuo account sarà protetto solo dalla password e i codici di recupero smettono di funzionare. Le tue altre sessioni vengono disconnesse."
+  },
   "recoveryCodes": {
-    "warning": "Conservali in un posto sicuro — vengono mostrati <b>una sola volta</b>. Ogni codice ti fa accedere una volta se perdi l'accesso all'app di autenticazione.",
+    "warning": "Conservali in un posto sicuro — vengono mostrati <b>una sola volta</b>. Ogni codice vale una volta, al posto dell'app di autenticazione o della passkey se la perdi.",
     "copyKind": "codici di recupero",
     "download": "Scarica .txt",
     "saved": "Ho salvato i codici di recupero",
     "fileTitle": "Codici di recupero di IPMaze",
-    "fileHint": "Ogni codice ti fa accedere una volta se perdi l'app di autenticazione."
+    "fileHint": "Ogni codice vale una volta, al posto dell'app di autenticazione o della passkey se la perdi."
   }
 }

@@ -44,11 +44,13 @@ The direct dependencies of `frontend/package.json`:
 | `react-router-dom` | MIT | © React Training LLC, © Remix Software Inc. |
 | `@heroui/react` | Apache-2.0 | © 2025 NextUI Inc. |
 | `react-aria-components` (bundled through `@heroui/react`) | Apache-2.0 | © 2019 Adobe |
-| `@tanstack/react-query` | MIT | © 2021 – present Tanner Linsley |
+| `@tanstack/react-query`, `@tanstack/react-virtual` | MIT | © 2021 – present Tanner Linsley |
 | `react-hook-form`, `@hookform/resolvers` | MIT | © 2019 – present Beier (Bill) Luo |
 | `zod` | MIT | © 2025 Colin McDonnell |
 | `i18next`, `react-i18next` | MIT | © 2011 – present i18next |
 | `@excalidraw/excalidraw` | MIT | © 2020 Excalidraw |
+| `react-markdown`, `remark-gfm` | MIT | © Espen Hovlandsdal, © Titus Wormer |
+| `@codemirror/*`, `@lezer/highlight` | MIT | © 2018 – 2021 Marijn Haverbeke and others |
 | `leaflet` | BSD-2-Clause | © 2010 – 2023 Volodymyr Agafonkin, © 2010 – 2011 CloudMade |
 | `maplibre-gl` | BSD-3-Clause | © 2023 MapLibre contributors (and Mapbox for the code it forked) |
 | `@maplibre/maplibre-gl-leaflet` | ISC | © 2021 MapLibre contributors |
@@ -99,14 +101,17 @@ direct dependencies of `backend/pyproject.toml`:
 | `python-dotenv` | BSD-3-Clause | © 2014 Saurabh Kumar, © 2013 Ted Tieken, © 2013 Jacob Kaplan-Moss |
 | `joserfc` | BSD-3-Clause | © 2023 Hsiaoming Yang |
 | `psycopg`, `psycopg-binary` | LGPL-3.0 | © 2020 The Psycopg Team |
+| `cryptography` | Apache-2.0 or BSD-3-Clause | © The Python Cryptographic Authority and individual contributors |
 | `pyotp` | MIT | © 2011 – 2021 Mark Percival, Nathan Reynolds, Andrey Kislyuk |
+| `webauthn` | BSD-3-Clause | © 2017 – 2021 Duo Security, Inc. |
 | `prometheus-client` | Apache-2.0 and BSD-2-Clause | © 2015 The Prometheus Authors |
 
-Among their dependencies: `starlette` and `uvicorn` (BSD-3-Clause),
-`cryptography` (Apache-2.0 or BSD-3-Clause), `certifi` (MPL-2.0, the Mozilla
-CA bundle), `typing-extensions` (PSF-2.0), `email-validator` (Unlicense),
-`dnspython` (ISC). Each installed package's licence is in its `*.dist-info`
-folder under `/opt/venv` in the image.
+Among their dependencies: `starlette` and `uvicorn` (BSD-3-Clause), `certifi`
+(MPL-2.0, the Mozilla CA bundle), `typing-extensions` (PSF-2.0),
+`email-validator` (Unlicense), `dnspython` (ISC), and, with `webauthn`,
+`pyopenssl` (Apache-2.0), `cbor2` (MIT), `pyasn1` and `pyasn1-modules`
+(BSD-2-Clause). Each installed package's licence is in its `*.dist-info` folder
+under `/opt/venv` in the image.
 
 `psycopg` and `psycopg-binary` are LGPL-3.0: they are used unmodified, as
 separate packages the Python interpreter loads, and can be replaced by any
