@@ -889,3 +889,23 @@ def test_the_router_an_access_point_goes_through_is_held_among_them(api, monkeyp
     r = api.c.put(f"/api/appliances/{ap['id']}", json={"wireless_uplink_id": gw["id"]})
     assert r.status_code == 200, r.text
     assert held[0] == {UUID(gw["id"]), UUID(ap["id"])}
+
+
+def test_two_saves_of_a_page_at_once_keep_the_first(api):
+    """#639: both were written on revision 1; the second is told, not kept."""
+    from db_lock import lock_row
+    from models import Page, User
+
+    page = api._post("/api/pages", {"title": "Rules", "body": "one"})
+
+    def first(s):
+        lock_row(s, User, _user_id(api), key_share=True)
+        row = s.get(Page, UUID(page["id"]))
+        row.body, row.revision = "first", 2
+        s.add(row)
+
+    r = _while_another_writes(
+        first, lambda: api.c.put(f"/api/pages/{page['id']}", json={"revision": 1, "body": "second"})
+    )
+    assert (r.status_code, r.json()["code"]) == (409, "page_changed")
+    assert api.c.get(f"/api/pages/{page['id']}").json()["body"] == "first"

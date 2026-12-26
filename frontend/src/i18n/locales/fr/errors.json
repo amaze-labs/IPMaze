@@ -502,5 +502,10 @@
   "appliance_virtual_ap": "Un point d'accès ne peut pas être virtuel",
   "integrated_ap_virtual": "Un routeur virtuel n'a pas de point d'accès intégré",
   "integrated_ap_router_only": "Seul un routeur peut avoir un point d'accès intégré",
-  "appliance_not_virtual": "Seul un équipement virtuel a des nœuds, des ponts et des adresses MAC sur ses ports"
+  "appliance_not_virtual": "Seul un équipement virtuel a des nœuds, des ponts et des adresses MAC sur ses ports",
+  "page_changed": "La page a été modifiée depuis que tu l'as ouverte",
+  "page_link_invalid": "'{{link}}' n'est pas un lien vers une fiche : il s'écrit ipmaze:<kind>/<id>, avec l'id de la fiche",
+  "page_not_found": "Page introuvable",
+  "page_title_required": "Une page a besoin d'un titre",
+  "pages_full": "Les pages d'un espace de travail contiennent au plus {{max}} caractères au total"
 }

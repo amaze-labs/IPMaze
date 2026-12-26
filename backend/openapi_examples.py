@@ -88,6 +88,9 @@ EXAMPLES: dict[str, tuple[str, dict, dict]] = {
         "name": "bond0", "mode": "lacp",
         "host_id": placeholder_id("host"), "member_ids": [placeholder_id("interface"), placeholder_id("other interface")],
     }),
+    "PageCreate": ("pages", {"_ref": "pg_2"}, {
+        "title": "Restore a VM from backup",
+    }),
     "OverlayCreate": ("overlays", {"_ref": "o_0"}, {
         "name": "mesh", "provider": "netbird", "topology": "mesh",
         "description": "Mesh VPN between the three sites and the laptops", "subnet": "100.92.0.0/16",

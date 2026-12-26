@@ -296,6 +296,26 @@ export const UserSchema = z.object({
 export type User = z.infer<typeof UserSchema>;
 
 // =====================================================================
+// Documentation pages (#639)
+// =====================================================================
+
+export const PAGE_TITLE_MAX = 120;
+export const PAGE_BODY_MAX = 100_000;
+
+export const PageSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string(),
+  body: z.string(),
+  revision: z.number().int(),
+  /** Who saved it last; null for a service token or a deleted account. */
+  updated_by: z.string().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type Page = z.infer<typeof PageSchema>;
+export type PageWrite = Pick<Page, "title" | "body">;
+
+// =====================================================================
 // LABEL
 // =====================================================================
 

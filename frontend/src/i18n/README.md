@@ -76,3 +76,5 @@ Use these renderings everywhere. "as is" = never translated.
 | backup / restore | backup / ripristino | Backup / Wiederherstellung | sauvegarde / restauration | copia de seguridad / restauración | backup / restauração |
 | member | membro | Mitglied | membre | miembro | membro |
 | audit log | registro attività | Audit-Log | journal d'audit | registro de auditoría | log de auditoria |
+| documentation / page (#639) | documentazione / pagina | Dokumentation / Seite | documentation / page | documentación / página | documentação / página |
+| record (what a page links to) | scheda | Eintrag | fiche | ficha | registro |

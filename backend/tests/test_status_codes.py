@@ -14,6 +14,7 @@ CREATES = {
     ("post", "/api/reservations"),
     ("post", "/api/clusters"),
     ("post", "/api/labels"),
+    ("post", "/api/pages"),
     ("post", "/api/bonds"),
     ("post", "/api/appliances"),
     ("post", "/api/appliances/{appliance_id}/ports"),

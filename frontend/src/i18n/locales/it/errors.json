@@ -502,5 +502,10 @@
   "appliance_virtual_ap": "Un access point non può essere virtuale",
   "integrated_ap_virtual": "Un router virtuale non ha un access point integrato",
   "integrated_ap_router_only": "Solo un router può avere un access point integrato",
-  "appliance_not_virtual": "Solo un apparato virtuale ha nodi, bridge e indirizzi MAC sulle porte"
+  "appliance_not_virtual": "Solo un apparato virtuale ha nodi, bridge e indirizzi MAC sulle porte",
+  "page_changed": "Qualcuno ha modificato la pagina dopo che l'hai aperta",
+  "page_link_invalid": "'{{link}}' non è un collegamento a una scheda: si scrive ipmaze:<kind>/<id>, con l'id della scheda",
+  "page_not_found": "Pagina non trovata",
+  "page_title_required": "Una pagina ha bisogno di un titolo",
+  "pages_full": "Le pagine di un workspace contengono al massimo {{max}} caratteri in tutto"
 }

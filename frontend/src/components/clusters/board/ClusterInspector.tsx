@@ -7,6 +7,7 @@ import { ClusterChip } from "@/components/common/ClusterChip";
 import { eyebrow, section } from "@/components/common/Section";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
+import { MentionsSection } from "@/components/pages/MentionsSection";
 import { Button } from "@/components/ui/Button";
 import type { ClusterFacts } from "@/lib/clusterBoard";
 import { currentNodeId } from "@/lib/hostTree";
@@ -144,6 +145,8 @@ export function ClusterInspector({
         ))}
         {f.vips.length === 0 && <p className="py-2 text-[12.5px] text-default-400">{t("inspector.noVips")}</p>}
       </section>
+
+      <MentionsSection plain link={{ kind: "cluster", id: f.cluster.id }} />
 
       <div className="flex gap-2">
         <ReadOnlyTooltip show={!canWrite}>

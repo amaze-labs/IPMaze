@@ -20,6 +20,7 @@ import { NotFound } from "@/components/common/NotFound";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Section } from "@/components/common/Section";
 import { Timestamps } from "@/components/common/Timestamps";
+import { MentionsSection } from "@/components/pages/MentionsSection";
 import { LinesGoNote } from "@/components/common/LinesGoNote";
 import { PublicAddressesSection } from "@/components/common/PublicAddressesSection";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
@@ -363,6 +364,8 @@ export function HostDetailsPage() {
         <HostBondsSection row={row} siteName={siteName} />
         <HostNeighboursSection row={row} rows={rows} siteName={siteName} />
       </div>
+
+      <MentionsSection link={{ kind: "host", id: row.id }} />
 
       <Timestamps id={row.id} created={row.created_at} updated={row.updated_at} className="py-2" />
 

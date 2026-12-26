@@ -499,5 +499,10 @@
   "appliance_virtual_ap": "Ein Access Point kann nicht virtuell sein",
   "integrated_ap_virtual": "Ein virtueller Router hat keinen integrierten Access Point",
   "integrated_ap_router_only": "Nur ein Router kann einen integrierten Access Point haben",
-  "appliance_not_virtual": "Nur ein virtuelles Gerät hat Knoten, Bridges und MAC-Adressen an seinen Ports"
+  "appliance_not_virtual": "Nur ein virtuelles Gerät hat Knoten, Bridges und MAC-Adressen an seinen Ports",
+  "page_changed": "Die Seite wurde geändert, seit du sie geöffnet hast",
+  "page_link_invalid": "'{{link}}' ist kein Link auf einen Eintrag: Er lautet ipmaze:<kind>/<id>, mit der ID des Eintrags",
+  "page_not_found": "Seite nicht gefunden",
+  "page_title_required": "Eine Seite braucht einen Titel",
+  "pages_full": "Die Seiten eines Arbeitsbereichs fassen zusammen höchstens {{max}} Zeichen"
 }

@@ -13,6 +13,7 @@ scripted.
 - [Addresses of a router](#addresses-of-a-router)
 - [A router that runs as a VM](#a-router-that-runs-as-a-vm)
 - [Public addresses](#public-addresses)
+- [Documentation pages](#documentation-pages)
 - [Public IP of a site](#public-ip-of-a-site)
 - [Prometheus metrics](#prometheus-metrics)
 
@@ -435,6 +436,39 @@ that record even when the list leaves it out.
 `"make_wan": true` sets up a line in one call: the port becomes `wan`, and an
 address the site already has on no line moves onto it. Deleting a line deletes
 its public addresses; add `?keep_addresses=true` to leave them at the site.
+
+## Documentation pages
+
+The workspace's documentation is a set of Markdown pages, under *Documentation*
+in the app and `/api/pages` in the API. A page has a `title` and a `body`.
+
+A link to a record holds its id, so it follows a rename:
+
+```markdown
+Backups go to [nas-01](ipmaze:host/6f1c1e0e-5b0f-4c55-9f3a-0d0f3c1f7a11).
+```
+
+What comes after `ipmaze:` is `site`, `network`, `host`, `appliance`, `vip`,
+`cluster`, `wifi` or `page`, then the record's id. The app shows the record's
+current name; the text between the brackets is what is left once the record is
+deleted.
+
+A change sends the `revision` it was made on, so two people never overwrite
+each other: when the page was saved in between, the answer is a `409`
+`page_changed` and nothing is written.
+
+```bash
+page=$(curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" "$IPMAZE_URL/api/pages/$PAGE_ID")
+jq '{revision, body: (.body + "\n- Checked today\n")}' <<<"$page" |
+  curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+    --data-binary @- "$IPMAZE_URL/api/pages/$PAGE_ID"
+```
+
+A page holds 100,000 characters, the pages of one workspace 2,000,000 together.
+No earlier version is kept: a page overwritten or deleted comes back only from
+an [export](#export-and-import), which carries the pages and their links.
+Everybody in the workspace can read them and they are not encrypted, so they
+are no place for passwords.
 
 ## Public IP of a site
 

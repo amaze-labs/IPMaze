@@ -23,7 +23,7 @@ from collections import Counter, defaultdict
 from ipaddress import ip_address, ip_network
 from datetime import datetime, timezone
 from typing import Annotated, List, Optional
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from annotated_types import MaxLen
 from fastapi import APIRouter, Depends, Query, Request
@@ -66,6 +66,7 @@ from models import (
     NETWORK_KIND_SITE,
     NOT_BOOL,
     OWNED_MODELS,
+    PAGES_TOTAL_MAX,
     ROLE_ADMIN,
     SITE_IMAGE_MAX_BASE64_CHARS,
     SUBNET_MAX,
@@ -117,6 +118,8 @@ from models import (
     OverlayMemberBase,
     OverlayRoute,
     OverlayRouteBase,
+    Page,
+    PageBase,
     Site,
     SiteCreate,
     SiteVpn,
@@ -134,6 +137,7 @@ from models import (
     split_public_address,
     validate_public_address_links,
 )
+from page_links import to_ids, to_refs
 from appliance_maintenance import intrinsic_uplink_values
 from models import AP_UPLINK_PORT_NUMBER
 from routers._import_document import IMPORT_TURN, DocumentReader
@@ -633,6 +637,15 @@ class BondIn(BaseModel):
     interface_ref: Optional[_Ref] = None
 
 
+class PageIn(BaseModel):
+    model_config = _COMMON_CFG
+    # What a link in another page's body names (`ipmaze:page/pg_0`).
+    ref: _Ref = Field(alias="_ref")
+    title: str
+    # Its links to records name refs of this document (`page_links.py`).
+    body: str = ""
+
+
 class ImportPayload(BaseModel):
     model_config = _COMMON_CFG
     schema_id: _Ref = Field(alias="$schema")
@@ -662,6 +675,7 @@ class ImportPayload(BaseModel):
     overlays: List[OverlayIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     overlay_members: List[OverlayMemberIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     overlay_routes: List[OverlayRouteIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
+    pages: List[PageIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
 
 
 _reader = DocumentReader(ImportPayload)
@@ -794,6 +808,9 @@ def export_all(
             PublicAddress.created_at, PublicAddress.address, PublicAddress.id
         )
     ).all()
+    pages = session.exec(
+        scope_list(select(Page), Page, ctx).order_by(Page.created_at, Page.id)
+    ).all()
     links = session.exec(
         scope_list(select(ApplianceLink), ApplianceLink, ctx).order_by(
             ApplianceLink.created_at
@@ -831,6 +848,11 @@ def export_all(
     uplink_ref = {u.id: f"u_{i}" for i, u in enumerate(uplinks)}
     vip_ref = {v.id: f"v_{i}" for i, v in enumerate(vips)}
     bond_ref = {b.id: f"b_{i}" for i, b in enumerate(bonds)}
+    page_ref = {p.id: f"pg_{i}" for i, p in enumerate(pages)}
+    linked = {
+        "site": site_ref, "network": network_ref, "host": host_ref, "appliance": appliance_ref,
+        "vip": vip_ref, "cluster": cluster_ref, "wifi": wifi_ref, "page": page_ref,
+    }
 
     # Member refs per bond, in BOND ORDER (bond_order, NULLs — rows bonded
     # before the column existed — last, then port number / name, ip), so the
@@ -1219,6 +1241,10 @@ def export_all(
             }
             for b in bonds
         ],
+        "pages": [
+            {"_ref": page_ref[p.id], "title": p.title, "body": to_refs(p.body, linked)}
+            for p in pages
+        ],
     }
 
     # The snapshot ends here, not when the client has downloaded the answer:
@@ -1357,6 +1383,7 @@ _ROW_NOUNS = {
     "site_vpn": "SiteVpn", "link": "Link", "host_link": "Host link",
     "interface_bridge": "Interface bridge", "overlay_route": "Overlay route",
     "uplink": "Uplink", "public_address": "Public address",
+    "page": "Page",
 }
 
 
@@ -1476,6 +1503,31 @@ def _appliance_ips(payload: "ImportPayload"):
             yield a.name, a.management_network_ref, a.management_ip
         for x in a.addresses:
             yield a.name, x.network_ref, x.ip
+
+
+def _insert_pages(session: Session, ctx: RequestContext, pages: List[PageIn], ids: dict, warnings: "_Warnings") -> None:
+    """The pages, their links turned into ids: `ids` is, per kind of link, ref
+    -> new id. A link to nothing never fails a backup."""
+    add_row = _batched_add(session)
+    ids = {**ids, "page": {p.ref: uuid4() for p in pages}}
+    owner, total = owner_fields(ctx), 0
+    for p in pages:
+        what = _row("page", p.title)
+        body = to_ids(p.body, ids, lambda link: warnings.add(
+            f"{what['label']}: link '{cut(link, NAME_MAX)}' does not match any record, kept as a link to a deleted one"
+        ))
+        try:
+            page = PageBase.model_validate({"title": p.title, "body": body})
+        except ValidationError as e:
+            err = e.errors()[0]
+            raise api_error("import_row_invalid", **what, message=f"{err['loc'][0]}: {err['msg']}")
+        total += len(page.body)
+        if total > PAGES_TOTAL_MAX:
+            raise api_error("pages_full", max=PAGES_TOTAL_MAX)
+        add_row(Page(
+            id=ids["page"][p.ref], tenant_id=ctx.tenant_id, **owner, updated_by_user_id=owner["user_id"],
+            title=page.title, body=page.body,
+        ))
 
 
 def _refused(row: dict, code: str, **params):
@@ -1924,6 +1976,7 @@ def import_all(
     network_refs = {n.ref for n in payload.networks}
     host_refs = {h.ref for h in payload.hosts}
 
+    _check_unique([p.ref for p in payload.pages], "page")
     _check_unique([o.ref for o in payload.overlays], "overlay")
     _check_unique([m.ref for m in payload.overlay_members], "overlay member")
     overlay_refs = {o.ref for o in payload.overlays}
@@ -2646,7 +2699,7 @@ def import_all(
         # they owned: a mesh network has no Site to go with (#343).
         session.exec(scope_list(delete(Overlay), Overlay, ctx))
         session.exec(scope_list(delete(Network), Network, ctx).where(Network.kind == NETWORK_KIND_MESH))
-        for model in (Bond, NetworkAppliance, Host, Site, Label, Wifi, Cluster):
+        for model in (Bond, NetworkAppliance, Host, Site, Label, Wifi, Cluster, Page):
             session.exec(scope_list(delete(model), model, ctx))
     else:
         # Non-destructive mode: only allow import on an empty workspace.
@@ -3167,6 +3220,11 @@ def import_all(
             )
         )
 
+    _insert_pages(session, ctx, payload.pages, {
+        "site": site_uuid, "network": network_uuid, "host": host_uuid, "appliance": appliance_uuid,
+        "vip": vip_uuid, "cluster": cluster_uuid, "wifi": wifi_uuid,
+    }, warnings)
+
     # After everything a line's site is derived from.
     session.flush()
     address_count = _insert_public_addresses(
@@ -3195,6 +3253,7 @@ def import_all(
         "overlays": len(payload.overlays),
         "overlay_members": len(payload.overlay_members),
         "overlay_routes": len(payload.overlay_routes),
+        "pages": len(payload.pages),
     }
 
     # Tenant-scope imports are audited (security event; counts + replace in

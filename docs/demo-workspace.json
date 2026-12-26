@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-25T22:00:51.183086Z",
+  "exported_at": "2026-12-25T22:51:07.680440Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -8957,6 +8957,23 @@
         "if_148"
       ],
       "interface_ref": "if_150"
+    }
+  ],
+  "pages": [
+    {
+      "_ref": "pg_0",
+      "title": "Home lab network",
+      "body": "How the network at [Home lab](ipmaze:site/s_0) is laid out, and why. The rack is in the basement.\n\n## Networks\n\n| Network | What is on it | Notes |\n| --- | --- | --- |\n| [10.10.10.0/24](ipmaze:network/n_0) | Servers and VMs | Static addresses, DNS from [dns-01](ipmaze:host/h_7) |\n| [10.10.20.0/24](ipmaze:network/n_1) | Laptops, phones, the TV | On [home-wifi](ipmaze:wifi/w_0) and the living room sockets |\n| [10.10.30.0/24](ipmaze:network/n_2) | Cameras, sensors, plugs | On [home-iot](ipmaze:wifi/w_1), no Internet access |\n| [10.10.99.0/24](ipmaze:network/n_3) | Switches, access points, IPMI | Reached from [desktop](ipmaze:host/h_14) only |\n\n## Compute\n\nThe three nodes of [pve](ipmaze:cluster/c_0) run everything: [pve-01](ipmaze:host/h_0), [pve-02](ipmaze:host/h_1) and [pve-03](ipmaze:host/h_2). The Kubernetes API answers on [k8s-api](ipmaze:vip/v_0), never on a single node.\n\nBackups go to [nas-01](ipmaze:host/h_3) every night at 02:00, from [backup-vm](ipmaze:host/h_10).\n\n## Decisions\n\n- **No VLAN 1.** Everything untagged on [sw-core](ipmaze:appliance/ap_1) lands on Clients.\n- **One router.** [gw-home](ipmaze:appliance/ap_0) routes every VLAN, so all the rules are in one place: see [Firewall rules](ipmaze:page/pg_1).\n\n## Open points\n\n- [x] Move the cameras to their own VLAN\n- [ ] Second DNS resolver on another node\n- [ ] Replace [nas-old](ipmaze:host/deleted) in the backup job\n"
+    },
+    {
+      "_ref": "pg_1",
+      "title": "Firewall rules",
+      "body": "The rules on [gw-home](ipmaze:appliance/ap_0), in the order it reads them. Anything not listed here is dropped.\n\n## Between networks\n\n| From | To | Port | Action | Why |\n| --- | --- | --- | --- | --- |\n| [10.10.20.0/24](ipmaze:network/n_1) | [10.10.10.0/24](ipmaze:network/n_0) | 443/tcp | Allow | Apps, through [ingress](ipmaze:vip/v_1) |\n| [10.10.20.0/24](ipmaze:network/n_1) | [nas-01](ipmaze:host/h_3) | 445/tcp | Allow | File shares |\n| [10.10.30.0/24](ipmaze:network/n_2) | [mqtt](ipmaze:host/h_39) | 1883/tcp | Allow | Sensors |\n| [home-assistant](ipmaze:host/h_9) | [10.10.10.0/24](ipmaze:network/n_0) | any | Allow | Integrations |\n| [10.10.30.0/24](ipmaze:network/n_2) | any | any | Drop | IoT stays inside |\n| [desktop](ipmaze:host/h_14) | [10.10.99.0/24](ipmaze:network/n_3) | 22, 443/tcp | Allow | Admin access |\n\n## From the Internet\n\n| From | To | Port | Action | Why |\n| --- | --- | --- | --- | --- |\n| any | [gw-home](ipmaze:appliance/ap_0) | 51820/udp | Allow | WireGuard |\n| any | any | any | Drop | |\n"
+    },
+    {
+      "_ref": "pg_2",
+      "title": "Restore a VM from backup",
+      "body": "Restore from [backup-vm](ipmaze:host/h_10) to any node of [pve](ipmaze:cluster/c_0).\n\n## Steps\n\n1. Check that [nas-01](ipmaze:host/h_3) is reachable.\n2. Pick the snapshot.\n3. Start it on [pve-02](ipmaze:host/h_1), the node with the most free memory.\n"
     }
   ]
 }
