@@ -37,6 +37,7 @@ from sqlalchemy.orm.exc import ObjectDeletedError, StaleDataError
 from sqlmodel import Session
 
 from routers import (
+    account_deletion,
     appliance_overview,
     appliances,
     auth_oidc,
@@ -1158,6 +1159,7 @@ app.include_router(topology.router)
 app.include_router(transfer.router)
 app.include_router(ui.router)
 app.include_router(users.router)
+app.include_router(account_deletion.router)
 app.include_router(mfa.router)
 app.include_router(passkeys.router)
 # Prometheus scrape endpoint (#318), scoped like the API. Default on, like

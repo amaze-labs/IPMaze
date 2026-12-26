@@ -4107,6 +4107,24 @@ class AccountDeleteRequest(BaseModel):
     password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX)
 
 
+# The confirmations an account deletion can ask for (#681).
+DeletionStep = Literal["password", "username", "code", "passkey", "email"]
+
+
+class AccountDeletionWorkspace(BaseModel):
+    id: UUID
+    name: str
+    outcome: Literal["deleted", "kept"]
+    other_members: int
+
+
+class AccountDeletionPreview(BaseModel):
+    """`GET /api/users/me/deletion`: every shared workspace of the caller, by
+    name, and the confirmations in the order they are asked."""
+    workspaces: List[AccountDeletionWorkspace]
+    steps: List[DeletionStep]
+
+
 class PasswordChangeRequest(BaseModel):
     old_password: str = Field(min_length=1, max_length=PASSWORD_MAX)
     new_password: str = Field(min_length=1, max_length=PASSWORD_MAX)

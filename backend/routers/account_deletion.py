@@ -1,0 +1,43 @@
+"""Deleting your own account (#681). The rules are in `account_deletion.py`."""
+
+from fastapi import APIRouter, Depends, Request
+from sqlmodel import Session
+
+from account_deletion import required_steps, workspaces_of
+from api_errors import api_error
+from dependencies import get_session, require_browser_session, verify_jwt
+from models import AccountDeletionPreview, AccountDeletionWorkspace, User
+
+router = APIRouter()
+
+
+def _caller(request: Request, session: Session, user_data: dict) -> User:
+    require_browser_session(request, "account_delete_browser_only")
+    user = session.get(User, user_data["user_id"])
+    if user is None:
+        raise api_error("user_not_found")
+    return user
+
+
+@router.get("/api/users/me/deletion", response_model=AccountDeletionPreview, tags=["users"])
+def preview_account_deletion(
+    request: Request,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """What deleting the caller's account would take with it, and the
+    confirmations it asks for, in order. A shared workspace goes with the
+    account when nobody else is an admin of it. Browser session only."""
+    user = _caller(request, session, user_data)
+    return AccountDeletionPreview(
+        workspaces=[
+            AccountDeletionWorkspace(
+                id=fate.tenant.id,
+                name=fate.tenant.name,
+                outcome="deleted" if fate.deleted else "kept",
+                other_members=fate.other_members,
+            )
+            for fate in workspaces_of(session, user.id)
+        ],
+        steps=required_steps(session, user),
+    )
