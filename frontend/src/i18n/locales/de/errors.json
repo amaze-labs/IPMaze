@@ -1,6 +1,11 @@
 {
   "access_point_not_found": "Access Point nicht gefunden",
   "account_delete_browser_only": "Das Konto lässt sich nur in einer Browser-Sitzung löschen, nicht mit einem API-Token",
+  "account_deletion_email_code_invalid": "Falscher Code",
+  "account_deletion_email_code_spent": "Dieser Code ist nicht mehr gültig. Sende einen neuen.",
+  "account_deletion_one_step": "Sende genau eine Bestätigung",
+  "account_deletion_proof_required": "Bestätige, dass du es bist, bevor du das Konto löschst (es fehlt: {{step}})",
+  "account_deletion_username_mismatch": "Das ist nicht dein Benutzername",
   "account_identity_browser_only": "E-Mail oder Benutzername lassen sich nur in einer Browser-Sitzung ändern, nicht mit einem API-Token",
   "admin_required": "Diese Aktion erfordert die Rolle admin im Arbeitsbereich",
   "already_a_member": "Der Benutzer ist bereits Mitglied dieses Arbeitsbereichs",

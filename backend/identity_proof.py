@@ -174,9 +174,11 @@ def has_strong_factor(session: Session, user: User) -> bool:
     ).first() is not None
 
 
-def _check_passkey(
+def check_passkey(
     request: Request, response: Response, session: Session, user: User, passkey: PasskeyCredential
 ) -> None:
+    """One of the account's own passkeys, or a 403. COMMITS `session`: hold the
+    user's row after it, never before."""
     try:
         challenge = passkeys.take_challenge(request, response, session, "proof", user)
         passkeys.check_assertion(session, passkey.model_extra, challenge, user=user)
@@ -199,7 +201,7 @@ def require_proof(
     made again. Whoever adds or removes a factor holds that row first
     (`hold_and_refresh`)."""
     if proof.passkey is not None:
-        _check_passkey(request, response, session, user, proof.passkey)
+        check_passkey(request, response, session, user, proof.passkey)
         hold_while_signed_in(request, session, user)
         return "passkey"
     if proof.password is None:
@@ -236,7 +238,7 @@ def require_factor_for_new_codes(
     after the call: it leaves the user's row held and re-read, like
     `require_proof`."""
     if proof.passkey is not None:
-        _check_passkey(request, response, session, user, proof.passkey)
+        check_passkey(request, response, session, user, proof.passkey)
     elif proof.code is not None:
         if not _claim_totp(session, user, proof.code):
             raise api_error("mfa_invalid_code", status_code=403)

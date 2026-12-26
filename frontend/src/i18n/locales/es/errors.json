@@ -1,6 +1,11 @@
 {
   "access_point_not_found": "Punto de acceso no encontrado",
   "account_delete_browser_only": "Eliminar la cuenta requiere una sesión del navegador, no un token de API",
+  "account_deletion_email_code_invalid": "Código incorrecto",
+  "account_deletion_email_code_spent": "Ese código ya no es válido. Envía uno nuevo.",
+  "account_deletion_one_step": "Envía una sola confirmación a la vez",
+  "account_deletion_proof_required": "Confirma que eres tú antes de eliminar la cuenta (falta: {{step}})",
+  "account_deletion_username_mismatch": "Ese no es tu nombre de usuario",
   "account_identity_browser_only": "Cambiar el correo o el nombre de usuario requiere una sesión del navegador, no un token de API",
   "admin_required": "Esta acción requiere el rol admin del espacio de trabajo",
   "already_a_member": "El usuario ya es miembro de este espacio de trabajo",
