@@ -168,11 +168,19 @@ jobs:
       contents: read
     uses: ./.github/workflows/verify-mazedns.yml
 
+  verify-ansible:
+    name: Verify ansible
+    needs: version
+    if: needs.version.outputs.skip != 'true' && contains(fromJSON(needs.version.outputs.verify || '[]'), 'ansible')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify-ansible.yml
+
   # One gate for build AND publish: a retag-only release (nothing rebuilt)
   # still waits for the tests, e.g. of a demo-workspace change.
   verified:
     name: Tests passed
-    needs: [version, verify-backend, verify-frontend, verify-image, verify-speedtest, verify-position, verify-mazedns]
+    needs: [version, verify-backend, verify-frontend, verify-image, verify-speedtest, verify-position, verify-mazedns, verify-ansible]
     if: ${{ !cancelled() && needs.version.result == 'success' && needs.version.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     steps:

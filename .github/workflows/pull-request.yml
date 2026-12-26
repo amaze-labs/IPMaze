@@ -89,6 +89,12 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.verify || '[]'), 'mazedns')
     uses: ./.github/workflows/verify-mazedns.yml
 
+  ansible:
+    name: Ansible
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.verify || '[]'), 'ansible')
+    uses: ./.github/workflows/verify-ansible.yml
+
   rehearsal:
     name: Release rehearsal
     needs: changes
@@ -97,7 +103,7 @@ jobs:
 
   ready:
     name: Ready to merge
-    needs: [changes, secrets, backend, frontend, image, speedtest, position, mazedns, rehearsal]
+    needs: [changes, secrets, backend, frontend, image, speedtest, position, mazedns, ansible, rehearsal]
     # always(), not !cancelled(): GitHub counts a skipped required check as
     # passed, so a cancelled run would open the way to `main`.
     if: always()
