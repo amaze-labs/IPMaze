@@ -82,6 +82,10 @@ Want to look around first? *Settings → Data → Backup & restore → Import* t
 [demo workspace](docs/demo-workspace.json) — the data in the screenshots above.
 Importing **replaces** the current workspace, so do it on an empty one.
 
+Without installing anything: create an account on <https://app.ipmaze.net> and
+import the [small demo workspace](docs/demo-workspace-small.json) the same way.
+It is one site of the full one, and fits the free plan.
+
 Putting it on a server, behind a reverse proxy or on PostgreSQL:
 see [Installation](docs/installation.md).
 

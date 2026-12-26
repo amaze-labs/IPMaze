@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 import models
 from routers.transfer import ImportPayload
+from tests import small_demo
 from tests.conftest import login, register
 
 DEMO = pathlib.Path(__file__).resolve().parents[2] / "docs" / "demo-workspace.json"
@@ -96,11 +97,11 @@ def _rows(doc: dict, key: str) -> list[dict]:
     return doc[key]
 
 
-def test_the_demo_imports_cleanly_and_is_a_current_export(demo_client, doc):
-    r = demo_client.post("/api/import", json=doc)
+def _assert_imports_cleanly_and_is_a_current_export(client, doc):
+    r = client.post("/api/import", json=doc)
     assert r.status_code == 200, r.text
     assert r.json()["warnings"] == []
-    exported = demo_client.get("/api/export").json()
+    exported = client.get("/api/export").json()
     assert doc["exported_by"] == "demo", (
         "export the demo from an account named `demo`, not your own (rule 5)"
     )
@@ -119,6 +120,10 @@ def test_the_demo_imports_cleanly_and_is_a_current_export(demo_client, doc):
         assert exported[key] == expected[key], (
             f"`{key}` is not what an export writes: re-export the demo (rule 5)"
         )
+
+
+def test_the_demo_imports_cleanly_and_is_a_current_export(demo_client, doc):
+    _assert_imports_cleanly_and_is_a_current_export(demo_client, doc)
 
 
 @pytest.mark.parametrize("key", sorted(_row_lists()))
@@ -368,3 +373,41 @@ def test_a_bridge_and_a_vlan_on_another_interface(doc):
     """One link says both (#649); the VLAN is the tagged one."""
     on_another = {bool(i["tagged"]) for i in doc["interfaces"] if i["bridged_to_ref"]}
     assert on_another == {True, False}
+
+
+# The small demo (#683): the part of the demo that fits the free plan of the
+# hosted IPMaze, cut from it by `small_demo.py`.
+
+# The free plan's limits, by list of the document, as published at
+# https://app.ipmaze.net/plan/plans.json. Copied: a change there comes here.
+FREE_PLAN = {
+    "sites": 1, "networks": 8, "hosts": 64, "vips": 32,
+    "clusters": 4, "labels": 32, "wifis": 2, "appliances": 8,
+}
+
+
+@pytest.fixture(scope="module")
+def small_doc() -> dict:
+    return json.loads(small_demo.SMALL.read_text())
+
+
+def test_the_small_demo_is_cut_from_the_demo():
+    assert small_demo.SMALL.read_text() == small_demo.render(), (
+        "the demo changed: run `uv run python -m tests.small_demo` in backend/ (rule 5)"
+    )
+
+
+def test_the_small_demo_imports_cleanly_and_is_a_current_export(demo_client, small_doc):
+    _assert_imports_cleanly_and_is_a_current_export(demo_client, small_doc)
+
+
+def test_the_small_demo_fits_the_free_plan(small_doc):
+    over = {k: f"{len(small_doc[k])}/{limit}" for k, limit in FREE_PLAN.items() if len(small_doc[k]) > limit}
+    assert not over, f"over the free plan: {over}; drop some rows in small_demo.py"
+
+
+def test_the_small_demo_leaves_room_to_add_to_it(small_doc):
+    """Whoever tries IPMaze with it wants to add a host or a network too."""
+    full = [k for k in ("networks", "hosts", "vips", "clusters", "labels", "appliances")
+            if len(small_doc[k]) >= FREE_PLAN[k]]
+    assert not full, f"no room left for: {full}; drop some rows in small_demo.py"

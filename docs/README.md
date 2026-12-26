@@ -39,6 +39,9 @@ The integrations each have their own guide:
   mesh VPNs) with an example of everything IPMaze records. Import it
   from *Settings → Data → Backup & restore* into an **empty** workspace:
   import replaces what is there.
+- [`demo-workspace-small.json`](demo-workspace-small.json) — one site of that
+  workspace, small enough for the free plan of <https://app.ipmaze.net>, where
+  the full one does not fit. Import it the same way.
 - [`images/`](images) — the screenshots of the README, taken from that
   workspace.
 - [`superpowers/`](superpowers) — design notes and implementation plans
