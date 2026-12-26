@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation } from "react-router-dom";
 import { Menu, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { DeletionBanner } from "./DeletionBanner";
 import { OfflineBanner } from "./OfflineBanner";
 import { Sidebar } from "./Sidebar";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
@@ -104,6 +105,7 @@ function AppShellInner() {
           </button>
         </header>
         <OfflineBanner />
+        <DeletionBanner />
 
         <div
           className={

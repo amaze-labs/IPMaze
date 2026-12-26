@@ -66,6 +66,7 @@
   "backup": {
     "title": "Backup e ripristino",
     "intro": "Esporta uno snapshot JSON di tutti i siti, reti, Wi-Fi, host, interfacce ed etichette di <name>{{name}}</name>. L'importazione <danger>sostituisce tutto</danger> in questo workspace — il file non contiene ID reali, quindi puoi condividerlo o spostarlo tra workspace senza rischi.",
+    "introExport": "Esporta uno snapshot JSON di tutto ciò che c'è in <name>{{name}}</name>. Il file non contiene ID reali, quindi puoi condividerlo o spostarlo tra workspace senza rischi.",
     "imported": "Importati {{sites}} siti, {{wifis}} Wi-Fi, {{labels}} etichette, {{clusters}} cluster, {{networks}} reti, {{hosts}} host, {{interfaces}} interfacce, {{vips}} VIP.",
     "export": "Esporta in JSON",
     "import": "Importa da JSON…",

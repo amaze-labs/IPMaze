@@ -1,27 +1,30 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Spinner, toast } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, KeyRound } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
-import { ApiError, formatApiError } from "@/api/client";
+import { ApiError } from "@/api/client";
 import {
   deleteAccount,
+  deletedOn,
   getAccountDeletion,
   proveAccountDeletion,
   type AccountDeletionPreview,
   type DeletionAnswer,
+  type DeletionDates,
   type DeletionStep,
 } from "@/api/endpoints/accountDeletion";
 import { getPasskeyProofOptions } from "@/api/endpoints/passkeys";
 import { allowAutoLogin, suppressAutoLogin, useAuth } from "@/auth/AuthContext";
+import { useTenant } from "@/auth/TenantContext";
+import { ExportButton } from "@/components/common/ExportButton";
 import { proofErrorText } from "@/components/settings/IdentityProofForm";
 import { codeInputClassName, fieldLabel } from "@/components/settings/mfaStyles";
 import { Button } from "@/components/ui/Button";
 import { TextInput } from "@/components/ui/fields";
 import { ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
-import { downloadExport } from "@/lib/downloadExport";
-import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
+import { formatDate } from "@/lib/formatDate";
 import { useSignInMethods } from "@/lib/useSignInMethods";
 import { getPasskey, PasskeyCancelled } from "@/lib/webauthn";
 
@@ -39,6 +42,7 @@ interface DeleteAccountDialogProps {
 export function DeleteAccountDialog({ onClose, onBusyChange }: DeleteAccountDialogProps) {
   const { t } = useTranslation(["settings", "common"]);
   const { accountDeleted, refresh } = useAuth();
+  const { refreshTenants } = useTenant();
   // Read each time the dialog opens, and never behind the person's back.
   const preview = useQuery({
     queryKey: ["account-deletion"],
@@ -51,7 +55,9 @@ export function DeleteAccountDialog({ onClose, onBusyChange }: DeleteAccountDial
   // Null: the list.
   const [step, setStep] = useState<DeletionStep | null>(null);
   // The workspaces they agreed to lose: what the API compares with its own.
-  const [agreed, setAgreed] = useState<string[]>([]);
+  const [agreed, setAgreed] = useState<Agreed>({ workspaceIds: [] });
+  // Offered only when the account may be used until a day (`if_until`).
+  const [untilThen, setUntilThen] = useState(true);
   // Every confirmation is given, only the list is to be agreed to.
   const [isProved, setIsProved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,16 +85,25 @@ export function DeleteAccountDialog({ onClose, onBusyChange }: DeleteAccountDial
     void preview.refetch();
   };
 
-  const remove = async (workspaceIds: string[]) => {
+  const remove = async ({ workspaceIds, activeUntil }: Agreed) => {
     // Before the request, like a sign-out: any other one answered 401 once the
     // account is gone opens the login page, which must not sign in by itself.
     suppressAutoLogin();
+    let dates: DeletionDates | null;
     try {
-      await deleteAccount(workspaceIds);
+      dates = await deleteAccount(workspaceIds, activeUntil);
     } catch (err) {
       // Refused, so the account is still there. With no answer, nobody knows.
       if (err instanceof ApiError && [403, 409, 422, 429].includes(err.status)) allowAutoLogin();
       throw err;
+    }
+    if (dates) {
+      // Not yet: the account says from here on what is left to it.
+      allowAutoLogin();
+      await refresh();
+      if (Date.parse(dates.suspended_from) > Date.now()) await refreshTenants();
+      onClose();
+      return;
     }
     await accountDeleted();
     toast.success(t("deleteAccount.deleted"));
@@ -186,11 +201,13 @@ export function DeleteAccountDialog({ onClose, onBusyChange }: DeleteAccountDial
             isFinal={isProved}
             isBusy={isBusy}
             error={error}
+            untilThen={untilThen}
+            onUntilThenChange={setUntilThen}
             onCancel={onClose}
-            onAgree={(workspaceIds) => {
-              setAgreed(workspaceIds);
+            onAgree={(what) => {
+              setAgreed(what);
               if (isProved) {
-                void run(() => remove(workspaceIds));
+                void run(() => remove(what));
               } else {
                 setError(null);
                 setStep(preview.data.steps[0]);
@@ -263,12 +280,20 @@ export function DeleteAccountDialog({ onClose, onBusyChange }: DeleteAccountDial
   );
 }
 
+/** What was agreed to on the first screen, sent after the confirmations. */
+interface Agreed {
+  workspaceIds: string[];
+  activeUntil?: string;
+}
+
 function WhatGoes({
   preview,
   submitLabel,
   isFinal,
   isBusy,
   error,
+  untilThen,
+  onUntilThenChange,
   onCancel,
   onAgree,
 }: {
@@ -278,15 +303,22 @@ function WhatGoes({
   isFinal: boolean;
   isBusy: boolean;
   error: string | null;
+  untilThen: boolean;
+  onUntilThenChange: (untilThen: boolean) => void;
   onCancel: () => void;
-  onAgree: (workspaceIds: string[]) => void;
+  onAgree: (agreed: Agreed) => void;
 }) {
   const { t } = useTranslation(["settings", "common"]);
   const { config } = useAuth();
   const [understood, setUnderstood] = useState(false);
   const deleted = preview.workspaces.filter((w) => w.outcome === "deleted");
   const kept = preview.workspaces.filter((w) => w.outcome === "kept");
-  const othersLoseAccess = deleted.some((w) => w.other_members > 0);
+  const until = untilThen ? preview.if_until : null;
+  // Null: with no wait, the account is gone at once.
+  const dates = until ?? preview.if_now;
+  const shared = deleted.filter((w) => w.other_members > 0);
+  // Not the same for all when another admin is about to be deleted too.
+  const sharedDays = [...new Set(shared.map((w) => deletedOn(w, dates)))];
 
   return (
     <>
@@ -297,7 +329,8 @@ function WhatGoes({
             <DeletedRow
               name={t("common:entities.personal")}
               detail={t("deleteAccount.personalHint")}
-              onExport={() => downloadExport(null)}
+              tenant={null}
+              day={dates?.delete_after ?? null}
             />
             {deleted.map((w) => (
               <DeletedRow
@@ -308,13 +341,20 @@ function WhatGoes({
                     ? t("deleteAccount.othersLoseAccess", { count: w.other_members })
                     : undefined
                 }
-                onExport={() => downloadExport(w.id, w.name)}
+                tenant={w.id}
+                day={deletedOn(w, dates)}
               />
             ))}
           </ul>
-          {othersLoseAccess && (
+          {shared.length > 0 && (
             <div className="mt-2 space-y-1 pl-1 text-xs text-default-500 leading-relaxed">
-              <p>{t("deleteAccount.atOnce")}</p>
+              <p>
+                {sharedDays.length > 1
+                  ? t("deleteAccount.readUntilEach")
+                  : sharedDays[0]
+                    ? t("deleteAccount.readUntil", { date: formatDate(sharedDays[0]) })
+                    : t("deleteAccount.atOnce")}
+              </p>
               <p>{t("deleteAccount.keepHint")}</p>
             </div>
           )}
@@ -333,8 +373,38 @@ function WhatGoes({
           </section>
         )}
 
+        {preview.if_until && (
+          <fieldset className="space-y-2 text-sm">
+            <legend className={fieldLabel}>{t("deleteAccount.when")}</legend>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="radio"
+                name="delete-account-when"
+                className="accent-primary"
+                checked={untilThen}
+                onChange={() => onUntilThenChange(true)}
+              />
+              {t("deleteAccount.useUntil", { date: formatDate(preview.if_until.suspended_from) })}
+            </label>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="radio"
+                name="delete-account-when"
+                className="accent-primary"
+                checked={!untilThen}
+                onChange={() => onUntilThenChange(false)}
+              />
+              {t(preview.if_now ? "deleteAccount.suspendNow" : "deleteAccount.deleteNow")}
+            </label>
+          </fieldset>
+        )}
+
         <div className="space-y-1 text-sm leading-relaxed">
-          <p className="font-medium">{t("deleteAccount.noUndo")}</p>
+          <p className="font-medium">
+            {dates
+              ? t("deleteAccount.cancelUntil", { date: formatDate(dates.delete_after) })
+              : t("deleteAccount.noUndo")}
+          </p>
           {config?.mode === "local" && !config.registration_enabled && (
             <p>{t("deleteAccount.registrationClosed")}</p>
           )}
@@ -360,7 +430,12 @@ function WhatGoes({
           variant={isFinal ? "danger" : "primary"}
           isDisabled={!understood}
           isLoading={isBusy}
-          onPress={() => onAgree(deleted.map((w) => w.id))}
+          onPress={() =>
+            onAgree({
+              workspaceIds: deleted.map((w) => w.id),
+              activeUntil: until?.suspended_from,
+            })
+          }
         >
           {submitLabel}
         </Button>
@@ -372,47 +447,28 @@ function WhatGoes({
 function DeletedRow({
   name,
   detail,
-  onExport,
+  day,
+  tenant,
 }: {
   name: string;
   detail?: string;
-  onExport: () => Promise<void>;
+  /** Null: at once. */
+  day: string | null;
+  tenant: string | null;
 }) {
   const { t } = useTranslation("settings");
-  const [isExporting, setIsExporting] = useState(false);
-
-  const save = async () => {
-    setIsExporting(true);
-    try {
-      await onExport();
-    } catch (err) {
-      // A 401 already logs the user out.
-      if (!(err instanceof ApiError && err.status === 401)) {
-        toast.danger(formatApiError(err), { timeout: ERROR_TOAST_MS });
-      }
-    } finally {
-      setIsExporting(false);
-    }
-  };
-
   return (
     <li className="flex items-center justify-between gap-3 px-3 py-2">
       <div className="min-w-0">
         <p className="break-words text-sm font-medium">{name}</p>
         {detail && <p className="text-xs text-default-500">{detail}</p>}
+        {day && (
+          <p className="text-xs text-default-500">
+            {t("deleteAccount.deletedOn", { date: formatDate(day) })}
+          </p>
+        )}
       </div>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="shrink-0"
-        startContent={<Download size={14} />}
-        aria-label={t("deleteAccount.exportOf", { name })}
-        isLoading={isExporting}
-        onPress={() => void save()}
-      >
-        {t("deleteAccount.export")}
-      </Button>
+      <ExportButton tenant={tenant} name={name} />
     </li>
   );
 }

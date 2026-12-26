@@ -266,6 +266,14 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     if (body.code === "workspace_mfa_required") {
       window.dispatchEvent(new CustomEvent("ipmaze:workspace-mfa-required"));
     }
+    // The day came with the app open (#681): AuthContext reads the account
+    // again, TenantContext the workspaces.
+    if (body.code === "account_suspended") {
+      window.dispatchEvent(new CustomEvent("ipmaze:account-suspended"));
+    }
+    if (body.code === "workspace_closing") {
+      window.dispatchEvent(new CustomEvent("ipmaze:workspace-closing"));
+    }
     const detailMsg =
       translateErrorCode(body.code, body.params) ??
       extractDetailString(detail) ??

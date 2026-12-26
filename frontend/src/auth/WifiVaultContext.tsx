@@ -54,7 +54,7 @@ export function WifiVaultProvider({ children }: { children: ReactNode }) {
   const { data: state } = useQuery({
     queryKey: wifiVaultKey(activeTenantId),
     queryFn: () => getWifiVault(),
-    enabled: !!user,
+    enabled: !!user && !user.suspended,
   });
 
   const setKeyFor = useCallback((scope: string | null, unlocked: Unlocked | undefined) => {
