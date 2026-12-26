@@ -15,7 +15,7 @@ import pytest
 from sqlalchemy import event
 from sqlmodel import Session, select
 
-from tests.conftest import Api, join, login, register
+from tests.conftest import Api, invite, join, login, register
 
 
 def _while_another_writes(write, request):
@@ -113,6 +113,68 @@ def test_the_last_two_admins_cannot_both_go(two_admins, how):
     assert r.status_code == 409, r.text
     members = alice.get(f"/api/tenants/{tenant_id}/members").json()
     assert [m["role"] for m in members] == ["admin"]
+
+
+@pytest.fixture
+def alice_and_bob(make_client):
+    """Alice is the only admin of a workspace, Bob isn't in it yet."""
+    alice, bob = make_client(), make_client()
+    for c, name in ((alice, "alice"), (bob, "bob")):
+        register(c, name)
+        login(c, name)
+    return alice, bob, alice.post("/api/tenants", json={"name": "team"}).json()["id"]
+
+
+@pytest.mark.parametrize("how", ["promoted", "invited"])
+def test_nobody_becomes_an_admin_of_a_workspace_that_is_going(alice_and_bob, monkeypatch, how):
+    """It went with the account of its only admin (#681) while the request
+    waited for it: the answer is that there is nothing to join."""
+    from dependencies import engine
+    from models import Tenant
+    from routers import invitations, tenants
+
+    alice, bob, tenant_id = alice_and_bob
+    if how == "promoted":
+        join(alice, bob, tenant_id, "bob", "viewer")
+        bob_id = bob.get("/api/users/me").json()["id"]
+    else:
+        invite(alice, tenant_id, "bob", "admin")
+        invitation = bob.get("/api/invitations").json()[0]["id"]
+    module = tenants if how == "promoted" else invitations
+    lock_row = module.lock_row
+
+    def gone_meanwhile(session, model, row_id, **kw):
+        assert (model, str(row_id)) == (Tenant, tenant_id)
+        with Session(engine) as other:
+            other.delete(other.get(Tenant, UUID(tenant_id)))
+            other.commit()
+        lock_row(session, model, row_id, **kw)
+
+    monkeypatch.setattr(module, "lock_row", gone_meanwhile)
+    if how == "promoted":
+        r = alice.patch(f"/api/tenants/{tenant_id}/members/{bob_id}", json={"role": "admin"})
+    else:
+        r = bob.post(f"/api/invitations/{invitation}/accept")
+    assert r.status_code == 404, r.text
+    assert r.json()["code"] == ("member_not_found" if how == "promoted" else "invitation_not_found")
+
+
+def test_a_workspace_with_a_new_admin_does_not_go_with_the_account(alice_and_bob):
+    from models import TenantMembership
+    from tests.conftest import prove_deletion
+
+    alice, bob, tenant_id = alice_and_bob
+    join(alice, bob, tenant_id, "bob", "viewer")
+    bob_id = UUID(bob.get("/api/users/me").json()["id"])
+    prove_deletion(alice)
+
+    def promoted(s):
+        s.exec(select(TenantMembership).where(TenantMembership.user_id == bob_id)).one().role = "admin"
+
+    r = _while_another_writes(
+        promoted, lambda: alice.request("DELETE", "/api/users/me", json={"workspace_ids": [tenant_id]}))
+    assert (r.status_code, r.json()["code"]) == (409, "account_deletion_changed"), r.text
+    assert len(alice.get(f"/api/tenants/{tenant_id}/members").json()) == 2
 
 
 def test_a_workspace_subnet_is_never_stored_twice(make_client):

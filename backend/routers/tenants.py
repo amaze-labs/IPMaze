@@ -512,6 +512,9 @@ def update_member_role(
     admin so a tenant always keeps at least one."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
 
+    # A new admin counts too: the workspace may be going with the account of
+    # the only one it has (#681).
+    lock_row(session, Tenant, tenant_id, key_share=True)
     membership = _load_membership(session, tenant_id, member_user_id)
     if membership is None:
         raise api_error("member_not_found")
