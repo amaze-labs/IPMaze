@@ -249,7 +249,7 @@ window.location.replace(OIDC_LOGIN_URL);
     // Silent re-auth in flight — show a connecting state, not the button.
     if (autoRedirecting) return <AuthConnecting label={t("login.signingIn")} />;
     return (
-      <AuthShell title={title} subtitle={subtitle}>
+      <AuthShell title={title} subtitle={subtitle} showAbout>
         <div className={`${authCard} space-y-5`}>
           <p className="text-xs text-default-400 leading-relaxed text-center">
             {t("login.managedByIdp")}
@@ -276,7 +276,7 @@ window.location.replace(OIDC_LOGIN_URL);
 
   if (step === "mfa") {
     return (
-      <AuthShell title={title} subtitle={subtitle}>
+      <AuthShell title={title} subtitle={subtitle} showAbout>
         {/* An update never reloads this step away while the user is off
             reading the code (lib/updateGate.ts). */}
         <form onSubmit={onMfaSubmit} className={authCard} data-keep-page>
@@ -362,7 +362,7 @@ window.location.replace(OIDC_LOGIN_URL);
   }
 
   return (
-    <AuthShell title={title} subtitle={subtitle}>
+    <AuthShell title={title} subtitle={subtitle} showAbout>
       {/* No update reloads the page under the browser's passkey prompt
           (lib/updateGate.ts). */}
       <form onSubmit={onSubmit} className={authCard} data-keep-page={passkeyPending || undefined}>

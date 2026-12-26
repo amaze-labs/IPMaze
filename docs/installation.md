@@ -211,9 +211,9 @@ What IPMaze already does, and what is left to you.
   `https://api.pwnedpasswords.com` to `connect-src` with
   `PASSWORD_BREACH_CHECK_ENABLED=true`.
 - **Things to switch off** on an instance reachable from the Internet:
-  `REGISTRATION_ENABLED=false` once the accounts exist, and
+  `REGISTRATION_ENABLED=false` once the accounts exist,
   `DOCS_ENABLED=false` to remove `/docs`, `/redoc`, `/openapi.json` and
-  `/llms.txt`.
+  `/llms.txt`, and `SHOW_VERSION=false` to hide which version it runs.
 - **Request size** is capped at 2 MB (`MAX_BODY_BYTES`), and at 32 MB for an
   import by someone who may run it (`MAX_IMPORT_BYTES`: a backup carries every
   site photo). An import is also capped at 50,000 rows (`MAX_IMPORT_ROWS`),

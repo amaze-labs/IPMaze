@@ -9,11 +9,6 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from tempfile import SpooledTemporaryFile
 
-# Image version baked in at build time via the Dockerfile `ARG APP_VERSION`.
-# Empty in dev (no Docker build → no ARG) → the SPA hides the version
-# tag in the sidebar.
-APP_VERSION = os.getenv("APP_VERSION", "").strip()
-
 from alembic import command
 from alembic.config import Config
 from anyio import CancelScope
@@ -97,6 +92,7 @@ import api_docs
 import csrf
 import openapi_contract
 import mailer
+from app_version import app_version
 from audit import record_audit, actor_from_ctx
 from logging_config import (
     configure_logging,
@@ -335,7 +331,7 @@ _OPENAPI_TAGS = [
 
 app = FastAPI(
     title="IPMaze API",
-    version=APP_VERSION or "dev",
+    version=app_version() or "dev",
     description=_API_DESCRIPTION,
     openapi_tags=_OPENAPI_TAGS,
     # operationId = the route function's name (`read_hosts_overview`), not
@@ -1111,11 +1107,9 @@ def health_check(session: Session = Depends(get_session)):
 
 @app.get("/api/version", tags=["health"])
 def get_version() -> dict:
-    """Public — returns the image version baked in at build time
-    (empty string in dev → null in the response, populated in prod
-    images). The SPA reads this to render the version tag in the
-    sidebar; null means "hide the tag entirely"."""
-    return {"version": APP_VERSION or None}
+    """Public: the version this instance runs, shown by the web app. Null
+    on a development build, or when the operator hides it."""
+    return {"version": app_version() or None}
 
 
 # The primer for agents and newcomers (#338, the llms.txt convention): what
