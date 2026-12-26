@@ -72,6 +72,11 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "invalid_tenant_header": (400, "X-Tenant-ID must be a valid UUID"),
     "not_a_member": (403, "You are not a member of this tenant"),
     "read_only_role": (403, "Your role in this tenant is read-only"),
+    # All its admins are suspended, and it goes with the last of them (#681).
+    "workspace_closing": (
+        403,
+        "This workspace is read-only: it is about to be deleted with the accounts of its admins",
+    ),
     "admin_required": (403, "This action requires the tenant admin role"),
     # ---- not found (scoped_get and friends) -------------------------------
     "access_point_not_found": (404, "Access point not found"),

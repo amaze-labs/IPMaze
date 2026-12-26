@@ -9,6 +9,7 @@
   "account_deletion_scheduled": "Dieses Konto ist zur Löschung vorgemerkt. Brich das zuerst ab.",
   "active_until_invalid": "Wähle einen Zeitpunkt in der Zukunft, höchstens {{days}} Tage von jetzt an",
   "account_suspended": "Dieses Konto wartet auf seine Löschung. Brich die Löschung in der App ab, um es wieder zu nutzen.",
+  "workspace_closing": "Dieser Arbeitsbereich ist schreibgeschützt: Er wird bald mit den Konten seiner Admins gelöscht.",
   "account_deletion_username_mismatch": "Das ist nicht dein Benutzername",
   "account_identity_browser_only": "E-Mail oder Benutzername lassen sich nur in einer Browser-Sitzung ändern, nicht mit einem API-Token",
   "admin_required": "Diese Aktion erfordert die Rolle admin im Arbeitsbereich",

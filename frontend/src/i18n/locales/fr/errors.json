@@ -9,6 +9,7 @@
   "account_deletion_scheduled": "La suppression de ce compte est programmée. Annule-la d'abord.",
   "active_until_invalid": "Choisis un moment dans le futur, au plus dans {{days}} jours",
   "account_suspended": "Ce compte est en attente de suppression. Annule la suppression dans l'application pour l'utiliser à nouveau.",
+  "workspace_closing": "Cet espace de travail est en lecture seule : il va être supprimé avec les comptes de ses admins.",
   "account_deletion_username_mismatch": "Ce n'est pas ton nom d'utilisateur",
   "account_identity_browser_only": "Changer l'e-mail ou le nom d'utilisateur demande une session de navigateur, pas un token API",
   "admin_required": "Cette action demande le rôle admin de l'espace de travail",

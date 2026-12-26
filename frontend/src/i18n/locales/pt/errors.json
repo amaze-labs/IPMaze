@@ -9,6 +9,7 @@
   "account_deletion_scheduled": "A exclusão desta conta está programada. Cancele-a primeiro.",
   "active_until_invalid": "Escolha um momento no futuro, no máximo daqui a {{days}} dias",
   "account_suspended": "Esta conta está aguardando a exclusão. Cancele a exclusão no app para usá-la novamente.",
+  "workspace_closing": "Este espaço de trabalho é somente leitura: será excluído com as contas dos seus admins.",
   "account_deletion_username_mismatch": "Esse não é o seu nome de usuário",
   "account_identity_browser_only": "Alterar o e-mail ou o nome de usuário exige uma sessão do navegador, não um token de API",
   "admin_required": "Esta ação exige a função admin no espaço de trabalho",

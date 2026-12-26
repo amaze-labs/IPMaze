@@ -91,6 +91,12 @@ def _fate(
     )
 
 
+def _has_proven_address(user: User) -> bool:
+    """An address nobody proved could be anybody's; the provider vouches for
+    its own."""
+    return bool(user.email and (user.email_verified_at or not user.password_hash))
+
+
 def required_steps(session: Session, user: User) -> list[Step]:
     """The confirmations, in the order they are asked: only what the account
     has. One without a password (an identity provider's) types its username,
@@ -101,8 +107,7 @@ def required_steps(session: Session, user: User) -> list[Step]:
             steps.append("code")
         elif session.exec(select(UserPasskey.id).where(UserPasskey.user_id == user.id)).first():
             steps.append("passkey")
-    # An address nobody proved could be anybody's; the provider vouches for its own.
-    if mailer.configured() and user.email and (user.email_verified_at or not user.password_hash):
+    if mailer.configured() and _has_proven_address(user):
         steps.append("email")
     return steps
 
@@ -381,6 +386,52 @@ def cancel(session: Session, user: User) -> bool:
     user.suspended_from = user.delete_after = None
     session.add(user)
     return True
+
+
+def _closing_text(name: str, closing: account_schedule.Closing) -> str:
+    def day(moment: datetime) -> str:
+        moment = moment.astimezone(timezone.utc)
+        return f"{moment.day} {moment:%B %Y}"
+
+    read_only = (
+        "It is read-only from now on" if closing.read_only
+        else f"It becomes read-only on {day(closing.read_only_from)}"
+    )
+    return (
+        f'The workspace "{name}" on IPMaze is going to be deleted, because nobody stays to\n'
+        "administer it.\n\n"
+        f"{read_only}, and it is deleted for good on {day(closing.delete_after)}.\n\n"
+        "Until then you can download everything in it: open the workspace, then\n"
+        f"Settings > Data > Backup & restore.\n{mailer.public_base_url()}\n"
+    )
+
+
+def tell_members(
+    background: BackgroundTasks, session: Session, user_id: UUID, tenant_ids: list[UUID]
+) -> None:
+    """An email to the other members of those of `tenant_ids` that are closing
+    now, sent once the request has committed. Over the mail limit it is left
+    out: the app says it as well, and the deletion doesn't depend on it."""
+    if not mailer.configured():
+        return
+    for tenant_id, closing in account_schedule.closing_workspaces(session, tenant_ids).items():
+        name = session.get(Tenant, tenant_id).name
+        for member in session.exec(
+            select(User)
+            .join(TenantMembership, TenantMembership.user_id == User.id)
+            .where(TenantMembership.tenant_id == tenant_id, User.id != user_id)
+        ):
+            if not _has_proven_address(member):
+                continue
+            if not rate_limit.mail_allowed("closing", member.email):
+                log.warning(
+                    "Closing notice not sent to user_id=%s: over the mail limit", member.id
+                )
+                continue
+            background.add_task(
+                mailer.send, member.email, f'The workspace "{name}" is going to be deleted',
+                _closing_text(name, closing),
+            )
 
 
 def delete_user(session: Session, user: User, fates: list[WorkspaceFate]) -> None:

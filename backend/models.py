@@ -962,6 +962,12 @@ class TenantCreate(TenantBase):
 class TenantRead(TenantBase):
     id: UUID
     require_mfa: bool = False
+    # Set when every admin's account is scheduled for deletion (#681), and
+    # worked out on every read: nothing is stored on the workspace.
+    # `read_only`: it has begun, by the server's clock.
+    read_only_from: Optional[datetime] = None
+    delete_after: Optional[datetime] = None
+    read_only: bool = False
     created_at: datetime
     updated_at: datetime
 

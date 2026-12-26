@@ -46,7 +46,7 @@ from dependencies import (
 from account_deletion import refuse_if_scheduled
 from api_errors import api_error
 import rate_limit
-from account_schedule import other_admins
+from account_schedule import closing_fields, closing_workspaces, other_admins, tenant_read
 from logging_config import get_logger
 from rate_limit import enforce, invitation_create_limiter
 from audit import record_audit, request_fields
@@ -163,7 +163,7 @@ def create_tenant(
     )
     session.commit()
     session.refresh(db_tenant)
-    return db_tenant
+    return tenant_read(session, db_tenant)
 
 
 @router.get(
@@ -186,9 +186,10 @@ def list_my_tenants(
     lacks_mfa = lacks_required_mfa(
         session.get(User, user_data["user_id"]), signed_in_with=request.state.signed_in_with
     )
+    closing = closing_workspaces(session, [tenant.id for tenant, _ in rows])
     return [
         TenantWithRoleRead(
-            **tenant.model_dump(), role=role,
+            **tenant.model_dump(), **closing_fields(closing.get(tenant.id)), role=role,
             mfa_blocked=tenant.require_mfa and lacks_mfa,
         )
         for tenant, role in rows
@@ -205,7 +206,7 @@ def read_tenant(
     user_data: dict = Depends(verify_jwt),
 ):
     _require_member(request, session, tenant_id, user_data["user_id"])
-    return session.get(Tenant, tenant_id)
+    return tenant_read(session, session.get(Tenant, tenant_id))
 
 
 @router.put(
@@ -233,7 +234,7 @@ def update_tenant(
     )
     session.commit()
     session.refresh(tenant)
-    return tenant
+    return tenant_read(session, tenant)
 
 
 @router.delete(
@@ -299,7 +300,7 @@ def set_tenant_mfa_policy(
         )
         session.commit()
         session.refresh(tenant)
-    return tenant
+    return tenant_read(session, tenant)
 
 
 # ---------------------------------------------------------------------

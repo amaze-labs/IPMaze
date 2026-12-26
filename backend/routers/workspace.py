@@ -34,6 +34,7 @@ from models import (
 )
 from dependencies import get_session, require_workspace_mfa, verify_jwt, workspace_admin_session
 from account_deletion import refuse_if_scheduled
+from account_schedule import tenant_read
 from api_errors import api_error
 from audit import record_audit, request_fields
 from logging_config import get_logger
@@ -193,7 +194,7 @@ def convert_personal_to_tenant(
         tenant.id,
         user_id,
     )
-    return tenant
+    return tenant_read(session, tenant)
 
 
 @router.post(

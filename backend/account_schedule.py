@@ -15,10 +15,11 @@ from uuid import UUID
 from sqlmodel import Session, func, select
 
 import dependencies  # noqa: F401 — loads .env, where the setting below may be
+from api_errors import api_error
 from db_lock import lock_row
 
 if TYPE_CHECKING:
-    from models import User
+    from models import Tenant, TenantRead, User
 
 _GRACE_DAYS_MAX = 365
 
@@ -75,6 +76,33 @@ def closing_workspaces(session: Session, tenant_ids: Collection[UUID]) -> dict[U
         .having(func.count() == func.count(User.delete_after))
     )
     return {tenant_id: Closing(read_only, gone) for tenant_id, read_only, gone in rows}
+
+
+def closing_fields(closing: Closing | None) -> dict:
+    """The fields of `TenantRead` that say it."""
+    if closing is None:
+        return {}
+    return {
+        "read_only_from": closing.read_only_from,
+        "delete_after": closing.delete_after,
+        "read_only": closing.read_only,
+    }
+
+
+def tenant_read(session: Session, tenant: "Tenant") -> "TenantRead":
+    """A workspace as every route answers with it."""
+    from models import TenantRead
+
+    closing = closing_workspaces(session, [tenant.id]).get(tenant.id)
+    return TenantRead.model_validate(tenant, update=closing_fields(closing))
+
+
+def refuse_if_read_only(session: Session, tenant_id: UUID) -> None:
+    """Before a write in a workspace: nobody is left to administer it, and what
+    is written would go with it."""
+    closing = closing_workspaces(session, [tenant_id]).get(tenant_id)
+    if closing is not None and closing.read_only:
+        raise api_error("workspace_closing")
 
 
 def other_admins(session: Session, tenant_id: UUID, user_id: UUID) -> int:

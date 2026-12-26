@@ -18,6 +18,7 @@ from account_deletion import (
     schedule,
     scheduled_dates,
     take_step,
+    tell_members,
     workspaces_of,
 )
 from api_errors import api_error
@@ -125,6 +126,7 @@ def _named(fates: list[WorkspaceFate]) -> list[dict]:
 def delete_me(
     request: Request,
     response: Response,
+    background: BackgroundTasks,
     body: Optional[AccountDeletionRequest] = Body(default=None),
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
@@ -155,6 +157,8 @@ def delete_me(
             metadata={**dates.model_dump(mode="json"), "workspaces": _named(going)},
         )
         schedule(session, user, dates)
+        session.flush()
+        tell_members(background, session, user_id, [fate.tenant.id for fate in going])
         session.commit()
         log.info("Account deletion scheduled: user_id=%s", user_id)
         response.status_code = status.HTTP_202_ACCEPTED
@@ -165,7 +169,11 @@ def delete_me(
         request, session, action="user.delete", actor_user_id=user_id, actor_label=user.username,
         metadata={"workspaces": _named([fate for fate in going if fate.goes_now])},
     )
+    # One of these goes later, with an admin who is going already.
+    left = [fate.tenant.id for fate in going if not fate.goes_now]
     delete_user(session, user, fates)
+    session.flush()
+    tell_members(background, session, user_id, left)
     session.commit()
     clear_access_token_cookie(response)
     log.info("Account deleted: user_id=%s", user_id)

@@ -508,5 +508,6 @@
   "wireless_uplink_not_found": "The access point to uplink to was not found",
   "wireless_uplink_to_self": "An access point can't be uplinked to itself",
   "workspace_admin_browser_only": "Workspace administration requires a browser session, not an API token",
+  "workspace_closing": "This workspace is read-only: it is about to be deleted with the accounts of its admins",
   "workspace_mfa_required": "This workspace requires two factors: sign in with a passkey, or turn on two-factor authentication in Settings."
 }

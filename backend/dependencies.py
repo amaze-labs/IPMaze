@@ -933,7 +933,10 @@ def get_context(
       - anything else → delegate to `verify_jwt` (cookie session).
     Both user paths then apply the `X-Tenant-ID` membership logic: no
     header = personal scope; a header must be a UUID (400) naming a tenant
-    the caller belongs to (403 otherwise)."""
+    the caller belongs to (403 otherwise). Either way a write is a 403 in a
+    workspace whose admins are all suspended (#681)."""
+    from account_schedule import refuse_if_read_only
+
     request.state.signed_in_with = None  # `verify_jwt` sets it for a session
     # ---- Tenant service-account token path (ipmzt_) ----
     if header_creds is not None and header_creds.credentials.startswith(
@@ -955,6 +958,8 @@ def get_context(
             _throttle_invalid_token(request)
             raise api_error("invalid_token")
         touch_last_used(session, tok)
+        if request.method not in SAFE_METHODS:
+            refuse_if_read_only(session, tok.tenant_id)
         ctx = RequestContext(
             user_id=None,
             username=f"svc:{tok.name}",
@@ -1011,6 +1016,8 @@ def get_context(
     if membership is None:
         raise api_error("not_a_member")
     require_workspace_mfa(session, tenant_id, user_id, signed_in_with=signed_in_with)
+    if request.method not in SAFE_METHODS:
+        refuse_if_read_only(session, tenant_id)
 
     ctx = RequestContext(
         user_id=user_id,
