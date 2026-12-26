@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ModalSection } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { downloadExport } from "@/lib/downloadExport";
+import { IMPORT_ACCEPT } from "@/lib/importFile";
 
 interface TenantBackupSectionProps {
   tenantId: string;
@@ -82,9 +83,12 @@ export function TenantBackupSection({
       setPendingImport(parsed);
     } catch (err) {
       onError(
-        err instanceof Error
-          ? new ApiError(0, err.message)
-          : new ApiError(0, t("backup.unreadable")),
+        new ApiError(
+          0,
+          err instanceof SyntaxError
+            ? t("backup.notObject")
+            : err instanceof Error ? err.message : t("backup.unreadable"),
+        ),
       );
     }
   };
@@ -151,7 +155,7 @@ export function TenantBackupSection({
         <input
           ref={fileInputRef}
           type="file"
-          accept="application/json,.json"
+          accept={IMPORT_ACCEPT}
           hidden
           onChange={onFileSelected}
         />
