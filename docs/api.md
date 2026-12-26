@@ -318,6 +318,9 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -G \
   --data-urlencode label=ansible "$IPMAZE_URL/api/inventory/ansible" -o inventory.yml
 ```
 
+To have Ansible read it from IPMaze at every run instead, use the
+[inventory plugin](../integrations/ansible/README.md).
+
 - A host is listed by its first static or DHCP-reserved address (overlay
   networks skipped); hosts without one are left out.
 - Names are the hostnames made DNS-safe. A host whose name can't be used, or

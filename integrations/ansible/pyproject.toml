@@ -1,0 +1,15 @@
+# Only for the tests: the plugin is the one file ipmaze.py, and runs in the
+# Ansible that loads it.
+[project]
+name = "ipmaze-ansible"
+version = "0.1.0"
+description = "Ansible inventory plugin for IPMaze."
+requires-python = ">=3.12"
+dependencies = [
+    "ansible-core>=2.16",
+]
+
+[tool.uv]
+package = false
+# Same publication cooldown as backend/pyproject.toml (#416).
+exclude-newer = "7 days"
