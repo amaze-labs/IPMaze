@@ -3,14 +3,17 @@
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
 
 import json
-from urllib.error import HTTPError, URLError
+from http.client import HTTPException
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 
+import yaml
 from ansible.errors import AnsibleError
-from ansible.module_utils.common.text.converters import to_native, to_text
-from ansible.module_utils.common.yaml import yaml_load
+from ansible.module_utils.common.text.converters import to_native
+from ansible.module_utils.urls import ConnectionError as AnsibleConnectionError
 from ansible.module_utils.urls import open_url
 from ansible.plugins.inventory import BaseInventoryPlugin
+from ansible.utils.unsafe_proxy import wrap_var
 
 DOCUMENTATION = r"""
 name: ipmaze
@@ -37,11 +40,17 @@ options:
     required: true
     type: str
   token:
-    description: IPMaze bearer token.
+    description: IPMaze API token. A read-only one is enough.
     required: true
     type: str
     env:
       - name: IPMAZE_TOKEN
+  headers:
+    description:
+      - Extra HTTP headers, for an access gateway in front of IPMaze.
+      - Authorization is always the token.
+    type: dict
+    default: {}
   validate_certs:
     description: Validate the server TLS certificate.
     type: bool
@@ -56,10 +65,12 @@ options:
     description: CA certificate bundle path.
     type: str
   follow_redirects:
-    description: Redirect handling policy for the HTTP request.
+    description:
+      - Redirect handling policy for the HTTP request.
+      - A redirect that is followed gets the token and the extra headers, on another host too.
     type: str
-    default: urllib2
-    choices: [urllib2, all, yes, safe, none]
+    default: none
+    choices: [none, safe, all, urllib2]
 """
 
 EXAMPLES = r"""
@@ -87,58 +98,75 @@ class InventoryModule(BaseInventoryPlugin):
 
         base_url = self.get_option("api_endpoint").rstrip("/")
         label = self.get_option("label")
-        token = self.templar.template(self.get_option("token"))
+        headers = dict(self.templar.template(self.get_option("headers")))
+        # Last, so that it wins over an extra header of the same name.
+        headers["Authorization"] = "Bearer {}".format(
+            self.templar.template(self.get_option("token"))
+        )
 
         url = "{}/api/inventory/ansible?{}".format(
             base_url, urlencode({"label": label})
         )
 
+        # `from None`: Ansible prints the whole chain, the same error twice.
         try:
             response = open_url(
                 url,
                 method="GET",
-                headers={"Authorization": f"Bearer {token}"},
+                headers=headers,
                 validate_certs=self.get_option("validate_certs"),
                 client_cert=self.get_option("cert"),
                 client_key=self.get_option("key"),
                 ca_path=self.get_option("ca_path"),
                 follow_redirects=self.get_option("follow_redirects"),
             )
-            raw_data = to_text(response.read(), errors="surrogate_or_strict")
-            yaml_data = yaml_load(raw_data)
-            data = json.loads(json.dumps(yaml_data))
+            body = response.read()
+        except HTTPError as exc:
+            raise AnsibleError(
+                f"Unable to fetch IPMaze inventory: {self._reason(exc)}"
+            ) from None
+        except (OSError, HTTPException, AnsibleConnectionError, ValueError) as exc:
+            raise AnsibleError(
+                f"Unable to fetch IPMaze inventory: {to_native(exc)}"
+            ) from None
 
-            print(data)
-        except (HTTPError, URLError, ValueError, UnicodeError) as exc:
-            raise AnsibleError(f"Unable to fetch IPMaze inventory: {to_native(exc)}")
+        try:
+            data = yaml.safe_load(body)
+        except (yaml.YAMLError, UnicodeError):
+            data = None
+        if not isinstance(data, dict) or not isinstance(data.get("all"), dict):
+            raise AnsibleError(
+                f"The answer of {base_url} is not an Ansible inventory: check api_endpoint"
+            )
 
-        if not isinstance(data, dict):
-            raise AnsibleError("IPMaze inventory response must be a JSON object")
+        self._add_group("all", data["all"])
 
-        # Load the API response directly; do not transform its groups or hostvars.
-        self._populate(data)
+    @staticmethod
+    def _reason(exc):
+        """The API's own message ("Label 'x' not found"), else the HTTP status."""
+        if 300 <= exc.code < 400:
+            return (
+                f"HTTP {exc.code}, a redirect that was not followed: check "
+                "api_endpoint, or headers if an access gateway is in front of IPMaze"
+            )
+        try:
+            detail = json.loads(exc.read())["detail"]
+        except (OSError, HTTPException, ValueError, KeyError, TypeError):
+            detail = exc.reason
+        return f"HTTP {exc.code}: {to_native(detail)}"
 
-    def _populate(self, data):
-        for key, value in data.items():
-            if key == "_meta":
-                hostvars = value.get("hostvars", {})
-                for hostname, variables in hostvars.items():
-                    self.inventory.add_host(hostname)
-                    for var, var_value in variables.items():
-                        self.inventory.set_variable(hostname, var, var_value)
-                continue
+    def _add_group(self, name, group):
+        """One group of a YAML inventory: `hosts` with their variables, `vars`,
+        and `children`, each a group again. An empty one is null.
 
-            if not isinstance(value, dict):
-                continue
-
-            group = self.inventory.add_group(key)
-
-            for hostname in value.get("hosts", []):
-                self.inventory.add_host(hostname, group=group)
-
-            for child in value.get("children", []):
-                self.inventory.add_group(child)
-                self.inventory.add_child(group, child)
-
-            for var, var_value in value.get("vars", {}).items():
-                self.inventory.set_variable(group, var, var_value)
+        `wrap_var`: before 2.19 Ansible would run a value as a template."""
+        self.inventory.add_group(name)
+        for host, variables in (group.get("hosts") or {}).items():
+            self.inventory.add_host(host, group=name)
+            for key, value in (variables or {}).items():
+                self.inventory.set_variable(host, key, wrap_var(value))
+        for key, value in (group.get("vars") or {}).items():
+            self.inventory.set_variable(name, key, wrap_var(value))
+        for child, content in (group.get("children") or {}).items():
+            self._add_group(child, content or {})
+            self.inventory.add_child(name, child)
