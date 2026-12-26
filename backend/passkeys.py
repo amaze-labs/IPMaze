@@ -62,6 +62,7 @@ _ALGORITHMS = {
     "ML-DSA-65": COSEAlgorithmIdentifier.ML_DSA_65,
     "ML-DSA-87": COSEAlgorithmIdentifier.ML_DSA_87,
     "ML-DSA-44": COSEAlgorithmIdentifier.ML_DSA_44,
+    "ES384": COSEAlgorithmIdentifier.ECDSA_SHA_384,
     "RS256": COSEAlgorithmIdentifier.RSASSA_PKCS1_v1_5_SHA_256,
     "ES256": COSEAlgorithmIdentifier.ECDSA_SHA_256,
 }

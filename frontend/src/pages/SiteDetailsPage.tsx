@@ -159,7 +159,7 @@ export function SiteDetailsPage() {
   const networks = networksQuery.data ?? [];
   // What the site takes with it (#610): its records, not its networks' subnets.
   const recorded = overview?.public_addresses.filter((r) => r.id) ?? [];
-  const holders = [...new Set(recorded.flatMap((r) => (r.holder ? [holderName(r.holder)] : [])))];
+  const holders = [...new Map(recorded.flatMap((r) => (r.holder ? [[r.holder.id, holderName(r.holder)] as const] : []))).values()];
   const deleteText = [
     t("detail.delete.description"),
     recorded.length > 0 && t("detail.delete.addresses", { count: recorded.length }),

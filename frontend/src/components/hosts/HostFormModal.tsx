@@ -898,7 +898,7 @@ export function HostFormModal({
       label: labelOf(iface),
       bondId: iface.bond_id,
       peer: info
-        ? { deviceName: info.applianceName, portLabel: info.portName }
+        ? { deviceId: info.applianceId, deviceName: info.applianceName, portLabel: info.portName }
         : null,
     });
     // Intra-host bridge pointer: vmbr0 → vlan69.
@@ -911,6 +911,7 @@ export function HostFormModal({
         label: labelOf(iface),
         bondId: null,
         peer: {
+          deviceId: bridgedTo.id,
           deviceName: labelOf(bridgedTo),
           portLabel: t("hostForm.bridgedTo"),
           virtual: true,
@@ -930,6 +931,7 @@ export function HostFormModal({
         label: labelOf(iface),
         bondId: null,
         peer: {
+          deviceId: bridgeIface.host_id,
           deviceName: node?.hostname ?? t("hostForm.node"),
           portLabel: `${labelOf(bridgeIface)}${chainEnd ? ` → ${labelOf(chainEnd)}` : ""}`,
           virtual: true,
@@ -938,11 +940,11 @@ export function HostFormModal({
     }
   }
   const previewBonds: PreviewBond[] = myBonds.map((b) => {
-    let peerDeviceName: string | null = null;
+    let peerDevice: PreviewBond["peerDevice"] = null;
     for (const mid of b.member_ids) {
       const m = previewMembers.find((x) => x.id === mid);
       if (m?.peer) {
-        peerDeviceName = m.peer.deviceName;
+        peerDevice = { id: m.peer.deviceId, name: m.peer.deviceName };
         break;
       }
     }
@@ -951,7 +953,7 @@ export function HostFormModal({
       name: b.name,
       mode: b.mode,
       memberIds: b.member_ids,
-      peerDeviceName,
+      peerDevice,
     };
   });
 
@@ -1066,7 +1068,6 @@ export function HostFormModal({
     : [];
 
   const mutation = useMutation({
-    meta: { conflict: t("hostForm.conflict") },
     mutationFn: async (values: FormValues) => {
       const payload = buildPayload(values);
       if (isEdit) {

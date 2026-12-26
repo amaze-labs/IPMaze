@@ -82,13 +82,13 @@ def test_the_host_header_changes_nothing(client, monkeypatch):
 
 
 def test_the_offered_order():
-    assert passkeys.allowed_algorithms() == [-49, -50, -48, -257, -7]
+    assert passkeys.allowed_algorithms() == [-49, -50, -48, -35, -257, -7]
 
 
 @pytest.mark.parametrize("value,left", [
-    ("ES256, rs256", [-49, -50, -48]),
-    ("ml-dsa-65,,ML_DSA_44,", [-50, -257, -7]),
-    (" ", [-49, -50, -48, -257, -7]),
+    ("ES256, rs256", [-49, -50, -48, -35]),
+    ("ml-dsa-65,,ML_DSA_44,", [-50, -35, -257, -7]),
+    (" ", [-49, -50, -48, -35, -257, -7]),
 ])
 def test_disabled_algorithms_leave_the_list(monkeypatch, value, left):
     monkeypatch.setenv("PASSKEY_DISABLED_ALGORITHMS", value)
@@ -112,7 +112,7 @@ def test_an_unknown_algorithm_stops_the_start(tmp_path):
 
 def test_all_disabled_means_not_available(client, monkeypatch):
     monkeypatch.setenv(
-        "PASSKEY_DISABLED_ALGORITHMS", "ML-DSA-65,ML-DSA-87,ML-DSA-44,RS256,ES256"
+        "PASSKEY_DISABLED_ALGORITHMS", "ML-DSA-65,ML-DSA-87,ML-DSA-44,ES384,RS256,ES256"
     )
     assert passkeys.relying_party() is None
     assert _enabled(client) is False
@@ -174,7 +174,7 @@ def _sign_in(authenticator: SoftAuthenticator, public_key: bytes, challenge=None
     )
 
 
-@pytest.mark.parametrize("alg", [-49, -50, -48, -257, -7])
+@pytest.mark.parametrize("alg", [-49, -50, -48, -35, -257, -7])
 def test_the_library_verifies_what_the_authenticator_signs(alg):
     authenticator = SoftAuthenticator(alg, rp_id=RP_ID, origin=URL)
     made = _register(authenticator)

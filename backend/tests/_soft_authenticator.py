@@ -15,7 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519, mldsa, padding, rsa
-from cryptography.hazmat.primitives.hashes import SHA256
+from cryptography.hazmat.primitives.hashes import SHA256, SHA384
 from sqlmodel import Session, select
 from webauthn import generate_registration_options, verify_registration_response
 from webauthn.helpers import (
@@ -26,7 +26,12 @@ from webauthn.helpers import (
 )
 from webauthn.helpers.cose import COSEAlgorithmIdentifier
 
-ES256, EDDSA, RS256 = -7, -8, -257
+ES256, EDDSA, ES384, RS256 = -7, -8, -35, -257
+# Algorithm: the curve, its COSE number, the bytes of a coordinate, the hash.
+_ECDSA = {
+    ES256: (ec.SECP256R1, 1, 32, SHA256),
+    ES384: (ec.SECP384R1, 2, 48, SHA384),
+}
 _ML_DSA = {
     -48: mldsa.MLDSA44PrivateKey,
     -49: mldsa.MLDSA65PrivateKey,
@@ -39,8 +44,8 @@ _UP, _UV, _BE, _BS, _AT = 0x01, 0x04, 0x08, 0x10, 0x40
 
 
 def _new_key(alg: int, rsa_bits: int) -> Any:
-    if alg == ES256:
-        return ec.generate_private_key(ec.SECP256R1())
+    if alg in _ECDSA:
+        return ec.generate_private_key(_ECDSA[alg][0]())
     if alg == EDDSA:  # never offered: for a wrong answer
         return ed25519.Ed25519PrivateKey.generate()
     if alg == RS256:
@@ -120,11 +125,12 @@ class SoftAuthenticator:
     def _cose_key(self) -> dict[int, Any]:
         """Labels: 1 = key type, 3 = algorithm, below zero what the type says."""
         public = self._key.public_key()
-        if self.alg == ES256:
+        if self.alg in _ECDSA:
+            _, curve, size, _ = _ECDSA[self.alg]
             point = public.public_numbers()
             return {
-                1: 2, 3: self.alg, -1: 1,
-                -2: point.x.to_bytes(32, "big"), -3: point.y.to_bytes(32, "big"),
+                1: 2, 3: self.alg, -1: curve,
+                -2: point.x.to_bytes(size, "big"), -3: point.y.to_bytes(size, "big"),
             }
         if self.alg == EDDSA:
             return {1: 1, 3: self.alg, -1: 6, -2: public.public_bytes_raw()}
@@ -137,8 +143,8 @@ class SoftAuthenticator:
         return {1: 7, 3: self.alg, -1: public.public_bytes_raw()}
 
     def _sign(self, data: bytes) -> bytes:
-        if self.alg == ES256:
-            return self._key.sign(data, ec.ECDSA(SHA256()))
+        if self.alg in _ECDSA:
+            return self._key.sign(data, ec.ECDSA(_ECDSA[self.alg][3]()))
         if self.alg == RS256:
             return self._key.sign(data, padding.PKCS1v15(), SHA256())
         return self._key.sign(data)

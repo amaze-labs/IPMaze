@@ -520,7 +520,6 @@
     "unnamed": "sans nom",
     "partlySaved": "{{host}} est enregistré, mais pas toutes ses interfaces. Corrige celle qui a été refusée et enregistre à nouveau.",
     "reservedNeedsIp": "Interface {{n}} : une réservation DHCP a besoin d'un réseau et d'une adresse.",
-    "conflict": "Un hôte avec ce nom d'hôte existe déjà.",
     "editTitle": "Modifier l'hôte",
     "newTitle": "Nouvel hôte",
     "openPage": "Ouvrir la page",

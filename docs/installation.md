@@ -375,9 +375,9 @@ docker run --rm -e SECRET_KEY=... -e MFA_ENCRYPTION_KEYS=... \
 
 They sign in with their password and can set two-factor up again, except where
 the only passkey is lost or no longer works and there is no recovery code left:
-[remove that passkey](authentication.md#removing-an-accounts-passkeys-in-the-database)
-first. Nothing else depends on this key. If you no longer have one, remove
-`MFA_ENCRYPTION_KEYS` or make a new one before starting the app.
+[remove that passkey](authentication.md#letting-a-user-back-in) first, once the
+app is running again. Nothing else depends on this key. If you no longer have
+one, remove `MFA_ENCRYPTION_KEYS` or make a new one before starting the app.
 
 ## Health check and logs
 
