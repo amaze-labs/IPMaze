@@ -52,6 +52,7 @@ jobs:
           sh .github/scripts/next-version.test.sh
           .github/scripts/what-changed.test.sh
           .github/scripts/checks-passed.test.sh
+          .github/scripts/not-behind.test.sh
 
       # The images themselves are built and started, on both architectures, by
       # the verify-* workflows. Here one file is enough, and with no RUN the

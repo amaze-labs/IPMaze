@@ -145,7 +145,8 @@ once every image is out.
 
 The release runs no test itself: it refuses a commit of `main` whose *Checks*
 have not passed, or are still running. When no image changed since the previous
-release (only docs or workflows did), it says so and publishes nothing.
+release (only docs or workflows did), it says so and publishes nothing. A failed
+release can be run again until a newer one is out; after that it is refused.
 
 The GitHub Release that follows lists the commits and the images, and
 carries the CycloneDX SBOMs of the API's Python dependencies and of the web

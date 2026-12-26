@@ -73,6 +73,7 @@ jobs:
           sh .github/scripts/next-version.test.sh
           .github/scripts/what-changed.test.sh
           .github/scripts/checks-passed.test.sh
+          .github/scripts/not-behind.test.sh
 
       - name: Next version
         id: next
@@ -184,6 +185,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0     # every tag, and the history between them
+          fetch-tags: true
+
+      # Here and not in the first job: "Re-run failed jobs" skips the jobs
+      # that had passed.
+      - name: No newer version is out
+        run: .github/scripts/not-behind.sh
 
       - name: Compute lowercase image name
         run: echo "IMAGE=ghcr.io/${OWNER,,}/${{ matrix.name }}" >> "$GITHUB_ENV"
