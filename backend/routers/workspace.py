@@ -214,7 +214,7 @@ def convert_tenant_to_personal(
     NULL), then delete all the tenant's tokens, all its memberships, and the
     tenant itself.
 
-    Name/hostname/label collisions can no longer occur: per-scope uniqueness
+    Name/label collisions can no longer occur: per-scope uniqueness
     guarantees the tenant has no internal duplicates, and the empty-personal
     guard means nothing is there to clash with. The one case the DB can't
     rename is subnets (a CIDR isn't auto-renamable and has no tenant index),

@@ -501,7 +501,6 @@
     "unnamed": "unbenannt",
     "partlySaved": "{{host}} ist gespeichert, aber nicht alle Schnittstellen. Korrigiere die abgelehnte und speichere erneut.",
     "reservedNeedsIp": "Schnittstelle {{n}}: eine DHCP-Reservierung braucht ein Netzwerk und eine Adresse.",
-    "conflict": "Ein Host mit diesem Hostnamen existiert bereits.",
     "editTitle": "Host bearbeiten",
     "newTitle": "Neuer Host",
     "openPage": "Seite öffnen",

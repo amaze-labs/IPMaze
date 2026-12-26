@@ -98,7 +98,7 @@ def _user(username: str) -> User:
 # --- Signing in ---------------------------------------------------------------
 
 
-@pytest.mark.parametrize("alg", [-49, -50, -48, -257, ES256])
+@pytest.mark.parametrize("alg", [-49, -50, -48, -35, -257, ES256])
 def test_a_passkey_signs_in_without_username_password_or_code(user_client, make_client, alg):
     _enrol(user_client)  # a second factor is on: still no code
     authenticator = SoftAuthenticator(alg, rp_id=RP_ID, origin=URL)

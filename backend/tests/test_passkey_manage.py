@@ -116,7 +116,7 @@ def test_add_list_rename_remove(user_client):
     assert options["rp"]["id"] == RP_ID
     assert base64url_to_bytes(options["user"]["id"]) == alice.id.bytes
     assert options["user"]["name"] == "alice"
-    assert [p["alg"] for p in options["pubKeyCredParams"]] == [-49, -50, -48, -257, -7]
+    assert [p["alg"] for p in options["pubKeyCredParams"]] == [-49, -50, -48, -35, -257, -7]
     assert options["attestation"] == "none" and options["timeout"] == 300_000
     assert options["authenticatorSelection"] | {
         "residentKey": "required", "requireResidentKey": True, "userVerification": "required",
@@ -170,7 +170,7 @@ def test_add_list_rename_remove(user_client):
         assert event.event_metadata == {"passkey_id": str(row.id)} | more
 
 
-@pytest.mark.parametrize("alg", [-49, -50, -48, -257, ES256])
+@pytest.mark.parametrize("alg", [-49, -50, -48, -35, -257, ES256])
 def test_the_algorithm_stored_is_the_keys_own(user_client, alg):
     assert _add(user_client, _new(alg))["passkey"]["algorithm"] == alg
     assert _all(UserPasskey)[0].algorithm == alg
@@ -694,16 +694,16 @@ def test_the_last_two_factors_removed_at_once_leave_no_codes(user_client, make_c
     # wouldn't, and the second request would be refused.
     import routers.mfa as routes
 
-    answers, waited, drop = [], [], routes.drop_recovery_codes_if_unused
+    answers, waited, turn_off = [], [], routes.turn_totp_off
     thread = threading.Thread(target=lambda: answers.append(_remove(second, row.id, proof)))
 
-    def while_it_drops(session, user):
-        drop(session, user)
+    def while_it_turns_off(session, user):
+        turn_off(session, user)
         thread.start()
         thread.join(1)
         waited.append(thread.is_alive())
 
-    monkeypatch.setattr(routes, "drop_recovery_codes_if_unused", while_it_drops)
+    monkeypatch.setattr(routes, "turn_totp_off", while_it_turns_off)
     r = user_client.post(f"{MFA}/disable", json=WITH_PASSWORD | {"code": code})
     thread.join(30)
     assert waited == [True]

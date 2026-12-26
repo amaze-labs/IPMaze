@@ -501,7 +501,6 @@
     "unnamed": "unnamed",
     "partlySaved": "{{host}} is saved, but not all of its interfaces. Fix the one that was refused and save again.",
     "reservedNeedsIp": "Interface {{n}}: a DHCP reservation needs a network and an address.",
-    "conflict": "A host with this hostname already exists.",
     "editTitle": "Edit host",
     "newTitle": "New host",
     "openPage": "Open page",

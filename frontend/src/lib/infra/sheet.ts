@@ -206,12 +206,12 @@ function sheetRows(addresses: NetworkAddress[], m: InfraModel, o: SheetOptions):
 /** Hosts with a DHCP interface on the network, by name. */
 function dhcpClients(network: Network, m: InfraModel, o: SheetOptions): string[] {
   if (!o.dhcp) return [];
-  const names = new Set<string>();
+  const names: string[] = [];
   for (const h of m.hostById.values()) {
     if (h.kind === "virtual" && !o.vms) continue;
-    if (h.interfaces.some((i) => i.addressing === "dhcp" && i.network?.id === network.id)) names.add(h.hostname);
+    if (h.interfaces.some((i) => i.addressing === "dhcp" && i.network?.id === network.id)) names.push(h.hostname);
   }
-  return [...names].sort((a, b) => a.localeCompare(b, locale(), { numeric: true, sensitivity: "base" }));
+  return names.sort((a, b) => a.localeCompare(b, locale(), { numeric: true, sensitivity: "base" }));
 }
 
 function wayOut(s: SiteModel, m: InfraModel, nets: SheetNetwork[], wifis: Map<string, Wifi>): WayOut {

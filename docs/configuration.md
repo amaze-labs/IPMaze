@@ -57,8 +57,8 @@ Booleans are `true` / `false`.
 #### Passkey algorithms
 
 IPMaze offers these to a new passkey, in this order, and the device takes the
-first it can make: `ML-DSA-65`, `ML-DSA-87`, `ML-DSA-44`, `RS256`, `ES256`. The
-first three are post-quantum.
+first it can make: `ML-DSA-65`, `ML-DSA-87`, `ML-DSA-44`, `ES384`, `RS256`,
+`ES256`. The first three are post-quantum.
 
 `ES256` is last, and temporary. It uses the P-256 curve, which is on its way
 out, but Apple Passwords, Google Password Manager, Samsung Pass and Bitwarden
@@ -74,7 +74,7 @@ who use it, and read
 [When passkeys stop working](authentication.md#when-passkeys-stop-working): it
 says what they need ready.
 
-Capitals don't matter. A name that isn't one of the five stops the app at
+Capitals don't matter. A name that isn't one of the six stops the app at
 startup, and the log lists the accepted ones. Turning all of them off turns
 passkeys off.
 

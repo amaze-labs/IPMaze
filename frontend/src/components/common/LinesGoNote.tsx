@@ -19,11 +19,11 @@ export function LinesGoNote({ lines, unknown }: { lines: (UplinkWrite & { id?: s
   if (unknown) return <span className="mt-2 block text-warning">{t("uplink.goesUnknown")}</span>;
   if (!lines.length) return null;
   const ids = new Set(lines.map((l) => l.id));
-  const names = new Set(
+  const holders = new Map(
     (sites.data ?? []).flatMap((s) =>
       // A machine whose own IP it is keeps it.
       s.public_addresses.flatMap((r) =>
-        r.uplink_id && ids.has(r.uplink_id) && r.holder && r.holder.ip !== r.address ? [holderName(r.holder)] : []
+        r.uplink_id && ids.has(r.uplink_id) && r.holder && r.holder.ip !== r.address ? [[r.holder.id, holderName(r.holder)] as const] : []
       )
     )
   );
@@ -32,9 +32,9 @@ export function LinesGoNote({ lines, unknown }: { lines: (UplinkWrite & { id?: s
       {t("uplink.goes", { count: lines.length })}{" "}
       <span className="font-medium">{lines.map(uplinkLine).join("; ")}</span>
       {addresses > 0 && <span className="mt-1 block">{t("uplink.goesAddresses", { count: addresses })}</span>}
-      {names.size > 0 && (
+      {holders.size > 0 && (
         <span className="block">
-          {t("uplink.goesHolders", { names: new Intl.ListFormat(locale(), { type: "conjunction" }).format(names) })}
+          {t("uplink.goesHolders", { names: new Intl.ListFormat(locale(), { type: "conjunction" }).format(holders.values()) })}
         </span>
       )}
     </span>

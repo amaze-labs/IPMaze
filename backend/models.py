@@ -2280,16 +2280,7 @@ class IpReservationUpdate(SQLModel):
 
 class Host(HostBase, table=True):
     __table_args__ = (
-        Index(
-            "uq_host_personal_hostname", "user_id", "hostname",
-            unique=True, sqlite_where=text("tenant_id IS NULL"),
-            postgresql_where=text("tenant_id IS NULL"),
-        ),
-        Index(
-            "uq_host_tenant_hostname", "tenant_id", "hostname",
-            unique=True, sqlite_where=text("tenant_id IS NOT NULL"),
-            postgresql_where=text("tenant_id IS NOT NULL"),
-        ),
+        # No unique hostname (#656): two machines may well have the same one.
         Index("ix_host_external", "external_source", "external_id"),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -4165,7 +4156,8 @@ class PasskeyRead(BaseModel):
     """Never the credential id or the key: `id` is the row's."""
     id: UUID
     name: str
-    # COSE number: -49, -50 and -48 are ML-DSA-65, -87 and -44, -257 RS256, -7 ES256.
+    # COSE number: -49, -50 and -48 are ML-DSA-65, -87 and -44, -35 ES384,
+    # -257 RS256, -7 ES256.
     algorithm: int
     created_at: datetime
     last_used_at: Optional[datetime] = None

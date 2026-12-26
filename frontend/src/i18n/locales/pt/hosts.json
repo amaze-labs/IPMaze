@@ -520,7 +520,6 @@
     "unnamed": "sem nome",
     "partlySaved": "{{host}} foi salvo, mas nem todas as suas interfaces. Corrija a que foi recusada e salve novamente.",
     "reservedNeedsIp": "Interface {{n}}: uma reserva DHCP precisa de uma rede e de um endereço.",
-    "conflict": "Já existe um host com este hostname.",
     "editTitle": "Editar host",
     "newTitle": "Novo host",
     "openPage": "Abrir página",
