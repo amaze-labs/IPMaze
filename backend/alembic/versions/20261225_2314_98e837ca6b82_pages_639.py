@@ -7,7 +7,7 @@ leave them behind (on SQLite two versions never run at once). The next release
 drops the triggers.
 
 Revision ID: 98e837ca6b82
-Revises: 0006aa76b710
+Revises: b99fb2d56fd9
 Create Date: 2026-12-25 23:14:48.108810
 
 """
@@ -21,7 +21,7 @@ import db_types
 
 # revision identifiers, used by Alembic.
 revision: str = '98e837ca6b82'
-down_revision: Union[str, Sequence[str], None] = '0006aa76b710'
+down_revision: Union[str, Sequence[str], None] = 'b99fb2d56fd9'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
