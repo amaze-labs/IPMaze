@@ -43,8 +43,10 @@ from dependencies import (
     verify_jwt,
     workspace_admin_session,
 )
+from account_deletion import refuse_if_scheduled
 from api_errors import api_error
 import rate_limit
+from account_schedule import closing_fields, closing_workspaces, other_admins, tenant_read
 from logging_config import get_logger
 from rate_limit import enforce, invitation_create_limiter
 from audit import record_audit, request_fields
@@ -105,24 +107,6 @@ def _require_admin(
     return membership
 
 
-def count_admins(session: Session, tenant_id: UUID) -> int:
-    """Number of admin memberships in this tenant. Used by the last-admin
-    guard so a tenant can never be left with zero admins.
-
-    The tenant row is locked first (`db_lock.lock_row`), so two admins
-    leaving at once can't both count two and leave none (#452, #542): the
-    second waits, then counts one."""
-    lock_row(session, Tenant, tenant_id, key_share=True)
-    return session.exec(
-        select(func.count())
-        .select_from(TenantMembership)
-        .where(
-            TenantMembership.tenant_id == tenant_id,
-            TenantMembership.role == ROLE_ADMIN,
-        )
-    ).one()
-
-
 def _audit_tenant_event(
     request: Request,
     session: Session,
@@ -166,6 +150,7 @@ def create_tenant(
 ):
     """Any authenticated user can create a tenant. The creator is added as
     its first member with the admin role."""
+    refuse_if_scheduled(session, user_data["user_id"])
     db_tenant = Tenant(**tenant.model_dump())
     session.add(db_tenant)
     session.flush()  # populate db_tenant.id before building the membership
@@ -178,7 +163,7 @@ def create_tenant(
     )
     session.commit()
     session.refresh(db_tenant)
-    return db_tenant
+    return tenant_read(session, db_tenant)
 
 
 @router.get(
@@ -201,9 +186,10 @@ def list_my_tenants(
     lacks_mfa = lacks_required_mfa(
         session.get(User, user_data["user_id"]), signed_in_with=request.state.signed_in_with
     )
+    closing = closing_workspaces(session, [tenant.id for tenant, _ in rows])
     return [
         TenantWithRoleRead(
-            **tenant.model_dump(), role=role,
+            **tenant.model_dump(), **closing_fields(closing.get(tenant.id)), role=role,
             mfa_blocked=tenant.require_mfa and lacks_mfa,
         )
         for tenant, role in rows
@@ -220,7 +206,7 @@ def read_tenant(
     user_data: dict = Depends(verify_jwt),
 ):
     _require_member(request, session, tenant_id, user_data["user_id"])
-    return session.get(Tenant, tenant_id)
+    return tenant_read(session, session.get(Tenant, tenant_id))
 
 
 @router.put(
@@ -248,7 +234,7 @@ def update_tenant(
     )
     session.commit()
     session.refresh(tenant)
-    return tenant
+    return tenant_read(session, tenant)
 
 
 @router.delete(
@@ -314,7 +300,7 @@ def set_tenant_mfa_policy(
         )
         session.commit()
         session.refresh(tenant)
-    return tenant
+    return tenant_read(session, tenant)
 
 
 # ---------------------------------------------------------------------
@@ -522,7 +508,7 @@ def update_member_role(
     if (
         membership.role == ROLE_ADMIN
         and payload.role != ROLE_ADMIN
-        and count_admins(session, tenant_id) <= 1
+        and other_admins(session, tenant_id, member_user_id) == 0
     ):
         raise api_error("last_admin")
 
@@ -578,7 +564,7 @@ def remove_member(
     if membership is None:
         raise api_error("member_not_found")
 
-    if membership.role == ROLE_ADMIN and count_admins(session, tenant_id) <= 1:
+    if membership.role == ROLE_ADMIN and other_admins(session, tenant_id, member_user_id) == 0:
         raise api_error("last_admin")
 
     removed_role = membership.role

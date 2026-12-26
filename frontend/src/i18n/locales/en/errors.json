@@ -6,9 +6,12 @@
   "account_deletion_email_code_spent": "That code is no longer valid. Send a new one.",
   "account_deletion_one_step": "Send exactly one confirmation",
   "account_deletion_proof_required": "Confirm it's you before deleting the account (missing: {{step}})",
+  "account_deletion_scheduled": "This account is scheduled for deletion. Cancel that first.",
   "account_deletion_username_mismatch": "That isn't your username",
   "account_identity_browser_only": "Changing the email or username requires a browser session, not an API token",
   "account_sign_in_browser_only": "Changing the password or signing out everywhere requires a browser session, not an API token",
+  "account_suspended": "This account is waiting to be deleted. Cancel the deletion in the app to use it again.",
+  "active_until_invalid": "Choose a moment in the future, at most {{days}} days from now",
   "admin_required": "This action requires the tenant admin role",
   "already_a_member": "User is already a member of this tenant",
   "already_attached": "This interface is already attached to that bridge",
@@ -505,5 +508,6 @@
   "wireless_uplink_not_found": "The access point to uplink to was not found",
   "wireless_uplink_to_self": "An access point can't be uplinked to itself",
   "workspace_admin_browser_only": "Workspace administration requires a browser session, not an API token",
+  "workspace_closing": "This workspace is read-only: it is about to be deleted with the accounts of its admins",
   "workspace_mfa_required": "This workspace requires two factors: sign in with a passkey, or turn on two-factor authentication in Settings."
 }

@@ -208,3 +208,10 @@ def get_logger(name: str | None = None) -> logging.Logger:
     if name:
         return logging.getLogger(f"{APP_LOGGER_NAME}.{name}")
     return logging.getLogger(APP_LOGGER_NAME)
+
+
+def db_message(exc: Exception) -> str:
+    """The database's own message without the row: PostgreSQL adds a DETAIL
+    line with the values ("Failing row contains (…)"), a Wi-Fi password
+    included (#545)."""
+    return str(getattr(exc, "orig", exc)).split("\n", 1)[0]

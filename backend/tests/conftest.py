@@ -41,6 +41,7 @@ os.environ["COOKIE_SECURE"] = "false"
 os.environ["COOKIE_SAMESITE"] = "lax"
 os.environ["REGISTRATION_ENABLED"] = "true"
 os.environ["EMAIL_REQUIRED"] = "false"
+os.environ["ACCOUNT_DELETION_GRACE_DAYS"] = "0"
 os.environ["PASSWORD_POLICY_ENABLED"] = "true"
 os.environ["PASSWORD_BREACH_CHECK_ENABLED"] = "false"
 # Tests log in many times per second; per-test opt-in via monkeypatch.

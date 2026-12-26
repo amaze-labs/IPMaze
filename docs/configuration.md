@@ -50,6 +50,7 @@ Booleans are `true` / `false`.
 | `AUTH_MODE` | `local` | `local` (username and password) or `oidc` (single sign-on only). Changing it needs a restart. See [Authentication](authentication.md). |
 | `REGISTRATION_ENABLED` | `true` | Open sign-up. It is the only way to create a local account, including the first: register, then set `false`. Always off with `AUTH_MODE=oidc`. |
 | `EMAIL_REQUIRED` | `false` | Require an email on every account: sign-up asks for it, it can be changed but not removed, and a signed-in account without one is asked for it before the web app opens. With [SMTP](#email-smtp) it also has to be confirmed. API tokens keep working either way. No effect with `AUTH_MODE=oidc`. See [Local accounts](authentication.md#local-accounts). |
+| `ACCOUNT_DELETION_GRACE_DAYS` | `0` | Days, from 0 to 365, between a user confirming the deletion of their account and the deletion itself. Meanwhile the account is suspended and they can still cancel. `0` deletes at once. Changing it doesn't move the date of a deletion already confirmed. |
 | `PASSWORD_POLICY_ENABLED` | `true` | Passwords of at least 15 characters, nothing else required (NIST SP 800-63B). `false` drops the minimum, for a lab. |
 | `PASSWORD_BREACH_CHECK_ENABLED` | `false` | Refuse passwords found in [Have I Been Pwned](https://haveibeenpwned.com/Passwords) (only a hash prefix leaves the server). Needs outbound HTTPS to `api.pwnedpasswords.com`; if it is unreachable the password is accepted. |
 | `PASSKEY_DISABLED_ALGORITHMS` | empty | Passkey algorithms to turn off, separated by commas. See [below](#passkey-algorithms). |
@@ -137,7 +138,7 @@ for how accounts are created and an example.
 | Variable | Default | |
 | --- | --- | --- |
 | `UI_NAV_LINKS` | empty | Extra links at the bottom of the sidebar, `Label\|href[\|icon]` separated by `;` — e.g. `Grafana\|https://grafana.lan\|activity;Wiki\|/wiki\|book-open`. External links open in a new tab. Icons: `activity`, `bar-chart-3`, `book-open`, `credit-card`, `external-link`, `globe`, `home`, `layout-dashboard`, `life-buoy`, `link`, `shield`, `terminal`. At most 20 links. |
-| `APP_VERSION` | set by the release image | Version shown under the logo, on the sign-in and register pages, and by `GET /api/version`. |
+| `APP_VERSION` | set by the release image | Version shown under the logo, on the sign-in and register pages, at the bottom of the home page, and by `GET /api/version`. |
 | `SHOW_VERSION` | `true` | `false` hides the version everywhere: in the app, signed in or not, on the drawings and the printed sheets, in `GET /api/version`, the API documentation and the metrics. |
 
 ## Logging

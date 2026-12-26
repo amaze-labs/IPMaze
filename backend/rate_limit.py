@@ -236,7 +236,10 @@ def import_turn(user_id: object) -> Iterator[None]:
 #   passkey:    the notice that one was added or removed: 10 an hour to one
 #               address, 100 an hour for the instance;
 #   deletion:   the code that confirms an account's deletion (#681): 5 an hour
-#               to one address, 100 an hour for the instance.
+#               to one address, 100 an hour for the instance;
+#   closing:    the notice to the members of a workspace that goes with its
+#               last admin (#681): 3 an hour to one address, 100 an hour for
+#               the instance.
 _MAIL_LIMITS = {
     "reset": {
         "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
@@ -267,6 +270,10 @@ _MAIL_LIMITS = {
     },
     "deletion": {
         "recipient": RateLimiter(capacity=5, window_seconds=3600.0),
+        "instance": RateLimiter(capacity=100, window_seconds=3600.0),
+    },
+    "closing": {
+        "recipient": RateLimiter(capacity=3, window_seconds=3600.0),
         "instance": RateLimiter(capacity=100, window_seconds=3600.0),
     },
 }

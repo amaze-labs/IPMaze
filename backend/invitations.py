@@ -22,6 +22,7 @@ from uuid import UUID
 
 from sqlmodel import Session, select
 
+import mailer
 from api_errors import api_error
 from dependencies import auth_config
 from models import TenantInvitation, User, normalize_email_address, normalize_mailable_email_address
@@ -146,6 +147,7 @@ def email_text(
     """`has_account`: the invitation is bound to an account (a username
     invitation). An email invitation never says whether the address has
     one (#410): `can_sign_up` offers both ways."""
+    tenant_name = mailer.one_line(tenant_name)
     subject = f'You\'re invited to "{tenant_name}" on IPMaze'
     first = f'{inviter or "Someone"} invited you to the workspace "{tenant_name}" on IPMaze as {role}.'
     if has_account or not can_sign_up:

@@ -13,12 +13,23 @@ const WorkspaceSchema = z.object({
   // `deleted`: nobody else is an admin of it.
   outcome: z.enum(["deleted", "kept"]),
   other_members: z.number(),
+  // Its other admins are about to be deleted too: the last one's day.
+  others_until: z.string().nullable(),
 });
 export type DeletionWorkspace = z.infer<typeof WorkspaceSchema>;
+
+const DatesSchema = z.object({ suspended_from: z.string(), delete_after: z.string() });
+/** Suspended from the first day, deleted on the second. */
+export type DeletionDates = z.infer<typeof DatesSchema>;
 
 const PreviewSchema = z.object({
   workspaces: z.array(WorkspaceSchema),
   steps: z.array(StepSchema),
+  scheduled: DatesSchema.nullable(),
+  // Null: with no wait, it is gone at once.
+  if_now: DatesSchema.nullable(),
+  // Only when the account may be used until a day that was asked for.
+  if_until: DatesSchema.nullable(),
 });
 export type AccountDeletionPreview = z.infer<typeof PreviewSchema>;
 
@@ -48,7 +59,27 @@ export async function proveAccountDeletion(step: DeletionAnswer): Promise<Deleti
   );
 }
 
-/** `workspaceIds`: the ones the person was told will be deleted. */
-export async function deleteAccount(workspaceIds: string[]): Promise<void> {
-  await apiFetch("/api/users/me", { method: "DELETE", json: { workspace_ids: workspaceIds } });
+/** `workspaceIds`: the ones the person was told will be deleted. `activeUntil`:
+ *  the account works until then. Null: it is gone, with no wait. */
+export async function deleteAccount(
+  workspaceIds: string[],
+  activeUntil?: string,
+): Promise<DeletionDates | null> {
+  const answer = await apiFetch<unknown>("/api/users/me", {
+    method: "DELETE",
+    json: { workspace_ids: workspaceIds, active_until: activeUntil },
+  });
+  return DatesSchema.safeParse(answer).data ?? null;
+}
+
+export async function cancelAccountDeletion(): Promise<void> {
+  await apiFetch("/api/users/me/deletion", { method: "DELETE" });
+}
+
+/** The day a workspace goes: with the last of its admins. Null: at once. */
+export function deletedOn(workspace: DeletionWorkspace, dates: DeletionDates | null): string | null {
+  const mine = dates?.delete_after ?? null;
+  const others = workspace.others_until;
+  if (mine === null || others === null) return mine ?? others;
+  return Date.parse(others) > Date.parse(mine) ? others : mine;
 }

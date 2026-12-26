@@ -83,7 +83,8 @@ def test_a_workspace_where_i_am_not_admin_is_kept(user_client, make_client):
 
 
 def test_without_workspaces_there_is_nothing_to_list(user_client):
-    assert _preview(user_client) == {"workspaces": [], "steps": ["password"]}
+    seen = _preview(user_client)
+    assert (seen["workspaces"], seen["steps"]) == ([], ["password"])
 
 
 def test_the_preview_is_for_a_browser_session(user_client, make_client):

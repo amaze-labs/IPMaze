@@ -477,8 +477,9 @@ what stays:
   to keep it, make another member an admin first;
 - a shared workspace with another admin stays, with what you created in it.
 
-There is no undo. Export what you want to keep first (*Settings → Data*, or the
-button next to each workspace that goes).
+Export what you want to keep first (*Settings → Data*, or the button next to
+each workspace that goes). Without [a wait](#the-wait-before-the-deletion) there
+is no undo.
 
 Then it asks for a confirmation at a time, only the ones your account has:
 
@@ -502,8 +503,42 @@ a new, empty one here.
 Over the API, `GET /api/users/me/deletion` is the list and the confirmations,
 `POST /api/users/me/deletion/proof` takes them one by one, and
 `DELETE /api/users/me` takes the ids of the shared workspaces that go
-(`{"workspace_ids": […]}`). All three need a browser session: an API token
-can't delete an account.
+(`{"workspace_ids": […]}`). It answers `200` when the account is gone, `202`
+with the two dates when it is scheduled, and `DELETE /api/users/me/deletion`
+cancels. They all need a browser session: an API token can't delete an account.
+
+#### The wait before the deletion
+
+With [`ACCOUNT_DELETION_GRACE_DAYS`](configuration.md#accounts-and-passwords)
+set, a confirmed deletion waits that many days. You can also choose a day to keep using
+the account until, up to 400 days ahead: for an account that is needed until a
+known day, such as a handover. The wait starts on that day. The dates are fixed
+when you confirm: changing the setting later moves nobody's.
+
+- **Until the wait starts** everything works as before. You can't create a
+  shared workspace meanwhile, since it would go with the account.
+- **Then the account is suspended.** Signing in shows only the day it goes and
+  how to cancel. Its API tokens answer `403` (`account_suspended`).
+- **You can cancel until the last day**, with nothing to confirm. Everything is as
+  it was: the data, the tokens, the workspaces.
+- **At the end** the account is deleted within the hour. If IPMaze was off that
+  day, it is when it starts again.
+
+Your username and email address stay taken until then.
+
+A shared workspace goes when the accounts of **all** its admins are going, with
+the last of them. Its members get an email, when
+[email is set up](configuration.md#email-smtp) and their address is confirmed,
+and each of them can export it: with the workspace open, *Export* in the notice
+at the top of the page, or *Manage tenant → Backup* in the switcher. Once its
+last admin is suspended the workspace is read-only, for its tokens too (`403`,
+`workspace_closing`). It stays if one of the admins cancels, or if somebody
+becomes an admin meanwhile.
+
+A database [restored from a copy](installation.md#backup-and-restore) brings back
+the dates it had: an account that was waiting then, and whose day has passed, is
+deleted at the start. To keep it, clear `suspended_from` and `delete_after` of
+that user in the copy before starting.
 
 ## Encrypted Wi-Fi passwords
 

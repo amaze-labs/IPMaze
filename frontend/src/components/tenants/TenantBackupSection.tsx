@@ -13,6 +13,9 @@ import { downloadExport } from "@/lib/downloadExport";
 interface TenantBackupSectionProps {
   tenantId: string;
   tenantName: string;
+  /** False: only the export, for a member who isn't an admin or a workspace
+   *  that is read-only. */
+  canImport: boolean;
   /** An error that is not a mutation's (export, a file read); the import's
    *  is the cache's toast (#287). */
   onError: (err: unknown) => void;
@@ -30,14 +33,15 @@ type ImportCounts = {
 };
 
 /**
- * Admin-only "Backup & restore" panel for the tenant settings page. Mirrors
+ * The "Backup & restore" panel for the tenant settings page. Mirrors
  * the personal Data tab in SettingsModal, but every call targets THIS tenant
  * ({ tenant: tenantId }) regardless of the active workspace. The parent gates
- * rendering on the caller's admin role; the backend enforces it too (403).
+ * rendering on the caller's role; the backend enforces it too (403).
  */
 export function TenantBackupSection({
   tenantId,
   tenantName,
+  canImport,
   onError,
 }: TenantBackupSectionProps) {
   const { t } = useTranslation(["tenants", "common"]);
@@ -104,7 +108,7 @@ export function TenantBackupSection({
       <p className="-mt-2 text-xs leading-relaxed text-default-500">
         <Trans
           t={t}
-          i18nKey="backup.intro"
+          i18nKey={canImport ? "backup.intro" : "backup.introExport"}
           values={{ name: tenantName }}
           components={{
             name: <span className="text-foreground font-medium" />,
@@ -131,17 +135,19 @@ export function TenantBackupSection({
         >
           {t("backup.export")}
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          startContent={<Upload size={14} />}
-          className="font-medium"
-          isDisabled={importMutation.isPending}
-          onPress={() => fileInputRef.current?.click()}
-        >
-          {t("backup.import")}
-        </Button>
+        {canImport && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            startContent={<Upload size={14} />}
+            className="font-medium"
+            isDisabled={importMutation.isPending}
+            onPress={() => fileInputRef.current?.click()}
+          >
+            {t("backup.import")}
+          </Button>
+        )}
         <input
           ref={fileInputRef}
           type="file"

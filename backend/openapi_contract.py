@@ -193,13 +193,13 @@ def enrich(app: FastAPI, schema: dict) -> dict:
     })
     components["securitySchemes"] = SECURITY_SCHEMES
 
-    from dependencies import get_context, verify_jwt
+    from dependencies import get_context, verify_jwt, verify_jwt_suspended_too
 
     for route in app.routes:
         if not isinstance(route, APIRoute) or not route.include_in_schema:
             continue
         calls = _calls(route)
-        auth = "context" if get_context in calls else "user" if verify_jwt in calls else "public"
+        auth = "context" if get_context in calls else "user" if calls & {verify_jwt, verify_jwt_suspended_too} else "public"
         has_params = bool(
             route.dependant.path_params
             or route.dependant.query_params

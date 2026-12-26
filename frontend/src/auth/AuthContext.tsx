@@ -101,6 +101,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // The account this tab last showed: its queries are in memory under keys
   // that carry no user (#397).
   const shownUserId = useRef<string | null>(null);
+  // It was found suspended (#681): what it had loaded is gone already.
+  const shownSuspended = useRef(false);
   const channel = useRef<BroadcastChannel | null>(null);
   const tell = (msg: SessionMessage) => {
     try {
@@ -141,7 +143,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const changed = shownUserId.current !== me.id;
       shownUserId.current = me.id;
       claimPageDrafts(me.id);
-      await adoptCopy(me.id);
+      // Suspended (#681): nothing it can still read, so nothing of it stays
+      // here, offline copy included, until the deletion is cancelled.
+      await adoptCopy(me.suspended ? null : me.id);
+      if (me.suspended) await forgetAll();
+      if (me.suspended && !shownSuspended.current) queryClient.clear();
+      shownSuspended.current = me.suspended;
       setUser(me);
       if (changed) tell({ type: "signed-in", userId: me.id });
       // A session is live — let a future expiry trigger a fresh single
@@ -192,6 +199,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener("ipmaze:unauthorized", onUnauthorized);
     return () => window.removeEventListener("ipmaze:unauthorized", onUnauthorized);
   }, [refresh, endSession]);
+
+  // The day came with the app open (#681): every query of the page is refused
+  // at once, and one reading of the account opens the page that says why.
+  useEffect(() => {
+    let reading = false;
+    const onSuspended = () => {
+      if (reading) return;
+      reading = true;
+      void refresh().finally(() => {
+        reading = false;
+      });
+    };
+    window.addEventListener("ipmaze:account-suspended", onSuspended);
+    return () => window.removeEventListener("ipmaze:account-suspended", onSuspended);
+  }, [refresh]);
 
   // What the other tabs of this browser say (#462).
   useEffect(() => {

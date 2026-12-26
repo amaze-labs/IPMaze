@@ -33,8 +33,8 @@ export const mutationCache = new MutationCache({
   onError: (err, _vars, _ctx, mutation) => {
     if (mutation.meta?.errorToast === false) return;
     // A 401 already logs the user out (`ipmaze:unauthorized`): the login
-    // page is the message.
-    if (err instanceof ApiError && err.status === 401) return;
+    // page is the message. So is the page of a suspended account (#681).
+    if (err instanceof ApiError && (err.status === 401 || err.code === "account_suspended")) return;
     toast.danger(formatApiError(err, { conflict: mutation.meta?.conflict }), { timeout: ERROR_TOAST_MS });
   },
 });

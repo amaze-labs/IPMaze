@@ -5,6 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
+from account_schedule import is_suspended
 from api_errors import ApiError, api_error
 from account_email import claim_own_email, email_shared, email_taken
 from usernames import username_taken
@@ -33,6 +34,7 @@ from dependencies import (
     set_access_token_cookie,
     mark_signed_in,
     verify_jwt,
+    verify_jwt_suspended_too,
     revoke_session,
     auth_config,
     password_policy,
@@ -146,6 +148,9 @@ def _to_user_read(session: Session, user: User) -> UserRead:
         email_shared=email_shared(user),
         pending_email=user.pending_email,
         email_verified=user.email_verified_at is not None,
+        suspended_from=user.suspended_from,
+        delete_after=user.delete_after,
+        suspended=is_suspended(user),
         created_at=user.created_at,
         updated_at=user.updated_at,
     )
@@ -397,7 +402,7 @@ def logout(
     if not token:
         return {"detail": "Logged out"}
     try:
-        user_data = verify_jwt(
+        user_data = verify_jwt_suspended_too(
             http_request, cookie_token=token, header_creds=None, session=session
         )
     except ApiError:
@@ -560,7 +565,7 @@ def update_user(
 @router.get("/api/users/me", response_model=UserRead, tags=["users"])
 def read_me(
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    user_data: dict = Depends(verify_jwt_suspended_too),
 ):
     user = session.get(User, user_data["user_id"])
     if not user:

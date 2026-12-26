@@ -13,6 +13,15 @@
     "banner": "IPMaze can't be reached: showing the copy saved on this device. Changes need a connection.",
     "bannerAge": "IPMaze can't be reached: showing the copy saved on this device<mono> {{ago}}</mono>. Changes need a connection."
   },
+  "deletion": {
+    "account": "Your account will be suspended on {{suspended}} and deleted on {{deleted}}.",
+    "accountOnce": "Your account will be deleted on {{deleted}}.",
+    "workspace": "This workspace will be deleted on {{deleted}}, read-only from {{readOnly}}.",
+    "workspaceOnce": "This workspace will be deleted on {{deleted}}.",
+    "workspaceReadOnly": "This workspace will be deleted on {{deleted}}. It is read-only.",
+    "cancel": "Cancel the deletion",
+    "cancelled": "Deletion cancelled"
+  },
   "shell": {
     "openMenu": "Open menu",
     "home": "IPMaze home",

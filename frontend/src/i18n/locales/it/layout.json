@@ -13,6 +13,15 @@
     "banner": "IPMaze non è raggiungibile: stai vedendo la copia salvata su questo dispositivo. Per le modifiche serve una connessione.",
     "bannerAge": "IPMaze non è raggiungibile: stai vedendo la copia salvata su questo dispositivo<mono> {{ago}}</mono>. Per le modifiche serve una connessione."
   },
+  "deletion": {
+    "account": "Il tuo account sarà sospeso il {{suspended}} ed eliminato il {{deleted}}.",
+    "accountOnce": "Il tuo account sarà eliminato il {{deleted}}.",
+    "workspace": "Questo workspace sarà eliminato il {{deleted}}, in sola lettura dal {{readOnly}}.",
+    "workspaceOnce": "Questo workspace sarà eliminato il {{deleted}}.",
+    "workspaceReadOnly": "Questo workspace sarà eliminato il {{deleted}}. È in sola lettura.",
+    "cancel": "Annulla l'eliminazione",
+    "cancelled": "Eliminazione annullata"
+  },
   "shell": {
     "openMenu": "Apri menu",
     "home": "Home di IPMaze",

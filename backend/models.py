@@ -21,6 +21,7 @@ from annotated_types import MaxLen
 from sqlmodel import Field, SQLModel
 from pydantic import (
     AfterValidator,
+    AwareDatetime,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -728,6 +729,11 @@ class UserBase(SQLModel):
 
 
 class User(UserBase, table=True):
+    __table_args__ = (
+        CheckConstraint(
+            "(suspended_from IS NULL) = (delete_after IS NULL)", name="ck_user_deletion_dates"
+        ),
+    )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     # `username_key(username)`, unique (#472): no two accounts whose names
     # differ only in case. Written by the mapper events below, never by hand.
@@ -820,6 +826,11 @@ class User(UserBase, table=True):
     # MFA, which re-issues the current one. NULL = none recorded yet.
     # Here, not on UserBase: no API model shows or accepts it.
     last_login_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # ---- Waiting to be deleted (#681; see account_schedule.py) ----
+    # From when the account is suspended, and from when it is gone: written
+    # together when its deletion is confirmed, both NULL otherwise.
+    suspended_from: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    delete_after: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
 
 
 class UserRead(UserBase):
@@ -840,6 +851,11 @@ class UserRead(UserBase):
     # was ever confirmed that way (#614).
     pending_email: Optional[str] = None
     email_verified: bool = False
+    # The deletion that is scheduled, if any (#681). `suspended`: it has begun,
+    # by the server's clock.
+    suspended_from: Optional[datetime] = None
+    delete_after: Optional[datetime] = None
+    suspended: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -946,6 +962,12 @@ class TenantCreate(TenantBase):
 class TenantRead(TenantBase):
     id: UUID
     require_mfa: bool = False
+    # Set when every admin's account is scheduled for deletion (#681), and
+    # worked out on every read: nothing is stored on the workspace.
+    # `read_only`: it has begun, by the server's clock.
+    read_only_from: Optional[datetime] = None
+    delete_after: Optional[datetime] = None
+    read_only: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -4104,6 +4126,16 @@ class LoginRequest(BaseModel):
 class AccountDeletionRequest(BaseModel):
     """The shared workspaces the person was told go with the account."""
     workspace_ids: IdList = []
+    # For an account that is needed until a known day, such as a handover: it
+    # works as usual until then, and the wait starts there. At most 400 days
+    # ahead.
+    active_until: Optional[AwareDatetime] = None
+
+
+class DeletionDates(BaseModel):
+    """From when the account is suspended, and when it is deleted."""
+    suspended_from: datetime
+    delete_after: datetime
 
 
 # The confirmations an account deletion can ask for (#681).
@@ -4115,6 +4147,9 @@ class AccountDeletionWorkspace(BaseModel):
     name: str
     outcome: Literal["deleted", "kept"]
     other_members: int
+    # Its other admins are all going too, the last of them then: it is not
+    # deleted before.
+    others_until: Optional[datetime]
 
 
 class AccountDeletionPreview(BaseModel):
@@ -4122,6 +4157,14 @@ class AccountDeletionPreview(BaseModel):
     name, and the confirmations in the order they are asked."""
     workspaces: List[AccountDeletionWorkspace]
     steps: List[DeletionStep]
+    # The wait of this installation, in days.
+    grace_days: int
+    # What is confirmed already.
+    scheduled: Optional[DeletionDates]
+    # What confirming now would give; null = the account is gone at once.
+    if_now: Optional[DeletionDates]
+    # The same with the `active_until` asked for; null without one.
+    if_until: Optional[DeletionDates]
 
 
 class PasswordChangeRequest(BaseModel):

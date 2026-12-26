@@ -92,10 +92,12 @@ import api_docs
 import csrf
 import openapi_contract
 import mailer
+from account_deletion import run_job as delete_accounts_when_due
 from app_version import app_version
 from audit import record_audit, actor_from_ctx
 from logging_config import (
     configure_logging,
+    db_message,
     get_logger,
     reset_request_id,
     set_request_id,
@@ -274,8 +276,13 @@ async def lifespan(app: FastAPI):
         reseal_secrets(session)
     if created:
         log.info("Backfilled device interfaces for %d host bond(s)", created)
+    # Not waited for: a long list of accounts must not hold the start up.
+    stop = asyncio.Event()
+    deletions = asyncio.create_task(delete_accounts_when_due(stop))
     yield
     log.info("Shutting down IPMaze API")
+    stop.set()
+    await deletions
     engine.dispose()
 
 
@@ -1003,13 +1010,6 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
     return await request_validation_exception_handler(request, RequestValidationError(errors))
 
 
-def _db_message(exc: Exception) -> str:
-    """The database's own message without the row: PostgreSQL adds a DETAIL
-    line with the values ("Failing row contains (…)"), a Wi-Fi password
-    included (#545)."""
-    return str(getattr(exc, "orig", exc)).split("\n", 1)[0]
-
-
 @app.exception_handler(IntegrityError)
 async def integrity_error_handler(request: Request, exc: IntegrityError):
     """SQLAlchemy IntegrityError (unique violation, missing FK, etc.) -> 409."""
@@ -1017,7 +1017,7 @@ async def integrity_error_handler(request: Request, exc: IntegrityError):
         "DB integrity error on %s %s: %s",
         request.method,
         request.url.path,
-        _db_message(exc),
+        db_message(exc),
     )
     return await api_error_handler(request, api_error("integrity_violation"))
 
@@ -1038,7 +1038,7 @@ async def data_error_handler(request: Request, exc: DataError):
     both — is the caller's input: 422, not the 500 it was (#459)."""
     log.warning(
         "Value not storable on %s %s: %s",
-        request.method, request.url.path, _db_message(exc),
+        request.method, request.url.path, db_message(exc),
     )
     response = await api_error_handler(request, api_error("value_not_storable"))
     _api_cache_policy(request, response)
