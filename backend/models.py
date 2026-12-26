@@ -728,6 +728,11 @@ class UserBase(SQLModel):
 
 
 class User(UserBase, table=True):
+    __table_args__ = (
+        CheckConstraint(
+            "(suspended_from IS NULL) = (delete_after IS NULL)", name="ck_user_deletion_dates"
+        ),
+    )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     # `username_key(username)`, unique (#472): no two accounts whose names
     # differ only in case. Written by the mapper events below, never by hand.
@@ -820,6 +825,11 @@ class User(UserBase, table=True):
     # MFA, which re-issues the current one. NULL = none recorded yet.
     # Here, not on UserBase: no API model shows or accepts it.
     last_login_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # ---- Waiting to be deleted (#681; see account_schedule.py) ----
+    # From when the account is suspended, and from when it is gone: written
+    # together when its deletion is confirmed, both NULL otherwise.
+    suspended_from: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    delete_after: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
 
 
 class UserRead(UserBase):

@@ -45,6 +45,7 @@ from dependencies import (
 )
 from api_errors import api_error
 import rate_limit
+from account_schedule import other_admins
 from logging_config import get_logger
 from rate_limit import enforce, invitation_create_limiter
 from audit import record_audit, request_fields
@@ -103,24 +104,6 @@ def _require_admin(
     if membership.role != ROLE_ADMIN:
         raise api_error("admin_required")
     return membership
-
-
-def count_admins(session: Session, tenant_id: UUID) -> int:
-    """Number of admin memberships in this tenant. Used by the last-admin
-    guard so a tenant can never be left with zero admins.
-
-    The tenant row is locked first (`db_lock.lock_row`), so two admins
-    leaving at once can't both count two and leave none (#452, #542): the
-    second waits, then counts one."""
-    lock_row(session, Tenant, tenant_id, key_share=True)
-    return session.exec(
-        select(func.count())
-        .select_from(TenantMembership)
-        .where(
-            TenantMembership.tenant_id == tenant_id,
-            TenantMembership.role == ROLE_ADMIN,
-        )
-    ).one()
 
 
 def _audit_tenant_event(
@@ -522,7 +505,7 @@ def update_member_role(
     if (
         membership.role == ROLE_ADMIN
         and payload.role != ROLE_ADMIN
-        and count_admins(session, tenant_id) <= 1
+        and other_admins(session, tenant_id, member_user_id) == 0
     ):
         raise api_error("last_admin")
 
@@ -578,7 +561,7 @@ def remove_member(
     if membership is None:
         raise api_error("member_not_found")
 
-    if membership.role == ROLE_ADMIN and count_admins(session, tenant_id) <= 1:
+    if membership.role == ROLE_ADMIN and other_admins(session, tenant_id, member_user_id) == 0:
         raise api_error("last_admin")
 
     removed_role = membership.role

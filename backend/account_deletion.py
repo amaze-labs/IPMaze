@@ -43,28 +43,43 @@ EMAIL_CODE_TRIES = 5
 @dataclass(frozen=True)
 class WorkspaceFate:
     tenant: Tenant
-    # Nobody else is an admin of it: it goes with the account.
+    # No other admin stays: it goes with the account.
     deleted: bool
     other_members: int
+    # When the other admins are all going too, the day of the last of them:
+    # the workspace doesn't go before it.
+    others_until: datetime | None = None
 
 
 def workspaces_of(session: Session, user_id: UUID) -> list[WorkspaceFate]:
     """The shared workspaces the user is in, by name."""
     mine = select(TenantMembership.tenant_id).where(TenantMembership.user_id == user_id)
-    members: dict[UUID, list[TenantMembership]] = {}
-    for row in session.exec(
-        select(TenantMembership).where(TenantMembership.tenant_id.in_(mine))
+    members: dict[UUID, list[tuple[TenantMembership, datetime | None]]] = {}
+    for row, delete_after in session.exec(
+        select(TenantMembership, User.delete_after)
+        .join(User, User.id == TenantMembership.user_id)
+        .where(TenantMembership.tenant_id.in_(mine))
     ):
-        members.setdefault(row.tenant_id, []).append(row)
+        members.setdefault(row.tenant_id, []).append((row, delete_after))
     tenants = session.exec(select(Tenant).where(Tenant.id.in_(mine))).all()
     return [
-        WorkspaceFate(
-            tenant=tenant,
-            deleted=[m.user_id for m in members[tenant.id] if m.role == ROLE_ADMIN] == [user_id],
-            other_members=len(members[tenant.id]) - 1,
-        )
+        _fate(tenant, members[tenant.id], user_id)
         for tenant in sorted(tenants, key=lambda t: (t.name.casefold(), t.name))
     ]
+
+
+def _fate(
+    tenant: Tenant, members: list[tuple[TenantMembership, datetime | None]], user_id: UUID
+) -> WorkspaceFate:
+    admins = {m.user_id: delete_after for m, delete_after in members if m.role == ROLE_ADMIN}
+    others = [day for admin, day in admins.items() if admin != user_id]
+    deleted = user_id in admins and None not in others
+    return WorkspaceFate(
+        tenant=tenant,
+        deleted=deleted,
+        other_members=len(members) - 1,
+        others_until=max(others, default=None) if deleted else None,
+    )
 
 
 def required_steps(session: Session, user: User) -> list[Step]:
