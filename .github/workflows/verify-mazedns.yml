@@ -1,17 +1,14 @@
 name: Verify mazedns integration
 
-# Publishing images stays MANUAL in this repo (see build-mazedns-test.yml and
-# the note in CLAUDE.md). This workflow publishes nothing — it only proves the
-# integration still works before a change lands: its unit tests pass, the
-# package installs the way the Dockerfile installs it, and the image builds.
+# Publishes nothing. This proves the integration still works: its unit tests
+# pass, the package installs the way the Dockerfile installs it, and the image
+# builds.
 on:
-  # Called by pull-request.yml and, on main, by release.yml before it builds
-  # anything (#450): both read what starts it from .github/what-to-check.json.
+  # Called by checks.yml, on a pull request and on main, when something in
+  # its paths changed (.github/what-to-check.json).
   workflow_call: {}
-  workflow_dispatch: {}
 
 concurrency:
-  # event_name: a run called by the release never cancels a scheduled one.
   group: verify-mazedns-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 

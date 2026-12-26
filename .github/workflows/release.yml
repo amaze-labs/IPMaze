@@ -1,9 +1,10 @@
-# On every push to main:
-#   1. compute the next version from the latest semver tag plus the commits after
+# Started by hand (Actions > Release > Run workflow), on main only (#679). It
+# publishes everything merged since the previous release:
+#   1. refuse a commit whose checks (checks.yml, on every push to main) have
+#      not passed: none of them runs again here;
+#   2. compute the version from the latest semver tag plus the commits after
 #      it (type!: major, feat: minor, anything else: patch — see
-#      .github/scripts/next-version.sh);
-#   2. run the verify-*.yml of whatever changed since that tag, and stop
-#      there if one fails (#450);
+#      .github/scripts/next-version.sh), and stop when no image changed;
 #   3. publish ALL FOUR images (API, speedtest, position, mazedns) as
 #      <version> and latest. Each one is rebuilt when something that ends up
 #      in it changed since the previous release, otherwise the previous
@@ -16,20 +17,12 @@
 # sidebar tag, GET /api/version); a RETAGGED API image keeps reporting the
 # release that actually built it, which is the honest answer — nothing in it
 # changed.
-#
-# The manual build-*.yml workflows still publish `:dev` test builds from any
-# branch; this one never touches `:dev`.
-#
-# Pushing the tag does not re-trigger this workflow (it only runs on branches).
 name: Release
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch: {}
 
-# One release at a time, in order: two quick pushes must not compute the same
-# version.
+# One release at a time, in order: two runs must not compute the same version.
 concurrency:
   group: release-main
   cancel-in-progress: false
@@ -50,17 +43,19 @@ jobs:
   version:
     name: Compute version
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read     # the result of the checks
     outputs:
       version: ${{ steps.next.outputs.version }}
       previous: ${{ steps.next.outputs.previous }}
-      skip: ${{ steps.next.outputs.skip }}
+      skip: ${{ steps.next.outputs.skip == 'true' || steps.changed.outputs.skip == 'true' }}
       images: ${{ steps.changed.outputs.images }}
       rebuild: ${{ steps.changed.outputs.rebuild }}
       build_matrix: ${{ steps.changed.outputs.build_matrix }}
-      verify: ${{ steps.changed.outputs.verify }}
     steps:
       # "Run workflow" offers every branch, and this publishes `latest` (#568).
-      # A test image of a branch is what `build-*` is for.
+      # A test image of a change is the preview of its pull request.
       - name: Only main is released
         if: github.ref != 'refs/heads/main'
         run: |
@@ -77,6 +72,7 @@ jobs:
         run: |
           sh .github/scripts/next-version.test.sh
           .github/scripts/what-changed.test.sh
+          .github/scripts/checks-passed.test.sh
 
       - name: Next version
         id: next
@@ -86,119 +82,56 @@ jobs:
           previous=$(.github/scripts/next-version.sh --previous)
           echo "previous=${previous}" >> "$GITHUB_OUTPUT"
           if git rev-parse -q --verify "refs/tags/${version}" >/dev/null; then
-            echo "HEAD is already tagged ${version}: nothing to release."
+            echo "::notice::HEAD is already released as ${version}: nothing to release."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
-          echo "### Version: \`${version}\`" >> "$GITHUB_STEP_SUMMARY"
 
-      # The comparison is against the last RELEASED version, not the previous
-      # push: a release that failed halfway leaves no tag behind. A git tag only
-      # exists once every image was published (see the `tag` job), so all the
-      # images of `previous` are guaranteed to exist and can be retagged.
+      # The comparison is against the last RELEASED version: a release that
+      # failed halfway leaves no tag behind. A git tag only exists once every
+      # image was published (see the `tag` job), so all the images of `previous`
+      # are guaranteed to exist and can be retagged.
       #
-      # The images, their paths and the checks they need are in
-      # .github/what-to-check.json, shared with pull-request.yml: a release
-      # checks nothing a pull request did not (#596).
+      # The images and their paths are in .github/what-to-check.json. When none
+      # changed (only docs or workflows did) there is no version to publish:
+      # it would be the previous one under another number (#679).
       - name: Which images changed?
         id: changed
         if: steps.next.outputs.skip != 'true'
         env:
           PREV: ${{ steps.next.outputs.previous }}
+          VERSION: ${{ steps.next.outputs.version }}
         run: |
           set -euo pipefail
           .github/scripts/what-changed.sh "$PREV" | tee "$RUNNER_TEMP/changed"
           cat "$RUNNER_TEMP/changed" >> "$GITHUB_OUTPUT"
+          rebuild=$(sed -n 's/^rebuild=//p' "$RUNNER_TEMP/changed")
+          if [ "$rebuild" = "[]" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::No image changed since ${PREV}: nothing to release."
+            exit 0
+          fi
           {
-            echo "- rebuilt: $(sed -n 's/^rebuild=//p' "$RUNNER_TEMP/changed") — the others are retagged from \`${PREV}\`"
-            echo "- must pass first: $(sed -n 's/^verify=//p' "$RUNNER_TEMP/changed")"
+            echo "### Version: \`${VERSION}\`"
+            echo "- rebuilt: ${rebuild} — the others are retagged from \`${PREV}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # The tests of what changed since the previous release run HERE, before
-  # anything is built (#450): a push with a failing test, or a bad Alembic
-  # revision, never reaches `latest` — an instance on `latest` would run that
-  # migration at startup. On main these workflows are only started from here.
-  verify-backend:
-    name: Verify backend
-    needs: version
-    if: needs.version.outputs.skip != 'true' && contains(fromJSON(needs.version.outputs.verify || '[]'), 'backend')
-    permissions:
-      contents: read
-    uses: ./.github/workflows/verify-backend.yml
-
-  verify-frontend:
-    name: Verify frontend
-    needs: version
-    if: needs.version.outputs.skip != 'true' && contains(fromJSON(needs.version.outputs.verify || '[]'), 'frontend')
-    permissions:
-      contents: read
-    uses: ./.github/workflows/verify-frontend.yml
-
-  verify-image:
-    name: Verify image
-    needs: version
-    if: needs.version.outputs.skip != 'true' && contains(fromJSON(needs.version.outputs.verify || '[]'), 'image')
-    permissions:
-      contents: read
-    uses: ./.github/workflows/verify-image.yml
-
-  verify-speedtest:
-    name: Verify speedtest
-    needs: version
-    if: needs.version.outputs.skip != 'true' && contains(fromJSON(needs.version.outputs.verify || '[]'), 'speedtest')
-    permissions:
-      contents: read
-    uses: ./.github/workflows/verify-speedtest.yml
-
-  verify-position:
-    name: Verify position
-    needs: version
-    if: needs.version.outputs.skip != 'true' && contains(fromJSON(needs.version.outputs.verify || '[]'), 'position')
-    permissions:
-      contents: read
-    uses: ./.github/workflows/verify-position.yml
-
-  verify-mazedns:
-    name: Verify mazedns
-    needs: version
-    if: needs.version.outputs.skip != 'true' && contains(fromJSON(needs.version.outputs.verify || '[]'), 'mazedns')
-    permissions:
-      contents: read
-    uses: ./.github/workflows/verify-mazedns.yml
-
-  # One gate for build AND publish: a retag-only release (nothing rebuilt)
-  # still waits for the tests, e.g. of a demo-workspace change.
-  verified:
-    name: Tests passed
-    needs: [version, verify-backend, verify-frontend, verify-image, verify-speedtest, verify-position, verify-mazedns]
-    if: ${{ !cancelled() && needs.version.result == 'success' && needs.version.outputs.skip != 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Every verify job passed or had nothing to check
+      # `latest` must never carry a failing test or a bad Alembic revision
+      # (#450): an instance on it would run that migration at startup.
+      - name: The checks of this commit have passed
+        if: steps.next.outputs.skip != 'true' && steps.changed.outputs.skip != 'true'
         env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: |
-          set -eu
-          failed=$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"' <<<"$NEEDS")
-          if [ -n "$failed" ]; then
-            echo "::error::not releasing — ${failed//$'\n'/, }"
-            exit 1
-          fi
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/checks-passed.sh "$GITHUB_SHA"
 
   build:
     name: Build ${{ matrix.key }} (${{ matrix.arch }})
-    needs: [version, verified]
-    # `!cancelled()` and the gate's result, spelled out (#480): without a
-    # status function GitHub adds `success()`, which is false as soon as ANY
-    # job up the chain was skipped — and a verify job with nothing to check
-    # is skipped on almost every push. The build was then skipped too, and
-    # the run ended green with nothing released.
-    if: >-
-      !cancelled() && needs.verified.result == 'success' &&
-      needs.version.outputs.skip != 'true' &&
-      needs.version.outputs.rebuild != '[]'
+    needs: version
+    # The one condition of the release: with nothing to release this job is
+    # skipped, and with it the ones that need it.
+    if: needs.version.outputs.skip != 'true'
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: true
@@ -239,16 +172,7 @@ jobs:
 
   publish:
     name: Publish ${{ matrix.key }} ${{ needs.version.outputs.version }}
-    needs: [version, verified, build]
-    # After a successful build, or on its own when nothing had to be rebuilt
-    # (then every image is retagged from the previous release) — never
-    # without the tests.
-    if: >-
-      !cancelled() && needs.version.result == 'success' &&
-      needs.verified.result == 'success' &&
-      needs.version.outputs.skip != 'true' &&
-      (needs.build.result == 'success' ||
-       (needs.build.result == 'skipped' && needs.version.outputs.rebuild == '[]'))
+    needs: [version, build]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: true
@@ -293,9 +217,6 @@ jobs:
   tag:
     name: Tag ${{ needs.version.outputs.version }}
     needs: [version, publish]
-    if: >-
-      !cancelled() && needs.version.outputs.skip != 'true' &&
-      needs.publish.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

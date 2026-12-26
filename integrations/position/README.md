@@ -8,9 +8,7 @@ per moving site, best run on the small board that travels with it. The site may
 start without a position: the first fix records it.
 
 Image: `ghcr.io/amaze-labs/ipmaze-position:latest` (or a release version, e.g.
-`:1.2.3`), published by the **Release** workflow on every push to `main`;
-`:dev` test builds come from the manual **Build position test image**
-workflow. A static Go binary on Alpine, for `linux/amd64` and `linux/arm64`
+`:1.2.3`), published by the **Release** workflow. A static Go binary on Alpine, for `linux/amd64` and `linux/arm64`
 (a Raspberry Pi 3/4/5 with a 64-bit OS).
 
 ## How it works

@@ -7,9 +7,8 @@ name: Rehearse the release
 # the job. Publishes nothing. What only the real release can do: push to GHCR
 # and push the git tag.
 on:
-  # From pull-request.yml.
+  # From checks.yml.
   workflow_call: {}
-  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -52,6 +51,7 @@ jobs:
         run: |
           sh .github/scripts/next-version.test.sh
           .github/scripts/what-changed.test.sh
+          .github/scripts/checks-passed.test.sh
 
       # The images themselves are built and started, on both architectures, by
       # the verify-* workflows. Here one file is enough, and with no RUN the
