@@ -605,8 +605,10 @@ def touch_last_used(session: Session, tok) -> None:
 def resolve_api_token(request: Request, session: Session, token: str):
     """The (User, UserApiToken) behind an `ipmz_` token, shared by
     `verify_jwt` and `get_context`. 401 (throttled) for an unknown token,
-    403 for a `read` token on a non-safe method. Records `last_used_at`,
+    403 for a `read` token on a non-safe method, or when the account is
+    suspended (#681): it works again after a cancel. Records `last_used_at`,
     at most once per `API_TOKEN_LAST_USED_RESOLUTION`."""
+    from account_schedule import is_suspended
     from models import API_TOKEN_SCOPE_READ, User, UserApiToken
 
     tok = session.exec(
@@ -620,6 +622,8 @@ def resolve_api_token(request: Request, session: Session, token: str):
         # leak); too many from one IP within the window answer 429.
         _throttle_invalid_token(request)
         raise api_error("invalid_token")
+    if is_suspended(user):
+        raise api_error("account_suspended")
     touch_last_used(session, tok)
     if tok.scope == API_TOKEN_SCOPE_READ and request.method not in SAFE_METHODS:
         raise api_error("read_only_token")
@@ -656,7 +660,7 @@ def revoke_session(session: Session, claims: dict) -> None:
         ))
 
 
-def verify_jwt(
+def verify_jwt_suspended_too(
     request: Request,
     cookie_token: Optional[str] = Depends(cookie_scheme),
     header_creds: Optional[HTTPAuthorizationCredentials] = Depends(
@@ -664,7 +668,12 @@ def verify_jwt(
     ),
     session: Session = Depends(get_session),
 ) -> dict:
-    """Resolve the request to a User and return
+    """`verify_jwt`, for the few routes that still answer a suspended account
+    (#681): reading itself and its deletion, cancelling it, signing out. A
+    route takes `verify_jwt` instead, always. An API token of such an account
+    is refused here too.
+
+    Resolve the request to a User and return
     {'user_id': UUID, 'username': str}.
 
     Two channels, mutually exclusive at the request level:
@@ -755,6 +764,26 @@ def verify_jwt(
         "exactly these two keys"
     )
     return result
+
+
+def verify_jwt(
+    request: Request,
+    cookie_token: Optional[str] = Depends(cookie_scheme),
+    header_creds: Optional[HTTPAuthorizationCredentials] = Depends(
+        static_token_scheme
+    ),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Who is calling: everything about it is in `verify_jwt_suspended_too`,
+    and here an account whose deletion has begun is refused as well (#681).
+    403, not 401: it is signed in, and can still cancel."""
+    from account_schedule import is_suspended
+    from models import User
+
+    user_data = verify_jwt_suspended_too(request, cookie_token, header_creds, session)
+    if is_suspended(session.get(User, user_data["user_id"])):
+        raise api_error("account_suspended")
+    return user_data
 
 
 def workspace_mfa_gap(

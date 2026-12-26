@@ -8,6 +8,7 @@
   "account_deletion_proof_required": "Confirma que eres tú antes de eliminar la cuenta (falta: {{step}})",
   "account_deletion_scheduled": "La eliminación de esta cuenta está programada. Cancélala primero.",
   "active_until_invalid": "Elige un momento futuro, como máximo dentro de {{days}} días",
+  "account_suspended": "Esta cuenta está pendiente de eliminación. Cancela la eliminación en la aplicación para volver a usarla.",
   "account_deletion_username_mismatch": "Ese no es tu nombre de usuario",
   "account_identity_browser_only": "Cambiar el correo o el nombre de usuario requiere una sesión del navegador, no un token de API",
   "admin_required": "Esta acción requiere el rol admin del espacio de trabajo",

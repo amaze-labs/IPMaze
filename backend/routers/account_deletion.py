@@ -27,6 +27,7 @@ from dependencies import (
     get_session,
     require_browser_session,
     verify_jwt,
+    verify_jwt_suspended_too,
 )
 from identity_proof import hold_while_signed_in
 from logging_config import get_logger
@@ -62,7 +63,7 @@ def preview_account_deletion(
         "`if_until` says what the deletion would be with it."
     ),
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    user_data: dict = Depends(verify_jwt_suspended_too),
 ):
     """What deleting the caller's account would take with it, when, and the
     confirmations it asks for, in order; and what is scheduled already. A
@@ -175,7 +176,7 @@ def delete_me(
 def cancel_account_deletion(
     request: Request,
     session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
+    user_data: dict = Depends(verify_jwt_suspended_too),
 ):
     """Keep the account: its scheduled deletion is cancelled, and everything is
     as it was before, the workspaces too. Nothing to confirm; with nothing

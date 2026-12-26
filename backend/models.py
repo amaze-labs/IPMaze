@@ -851,6 +851,11 @@ class UserRead(UserBase):
     # was ever confirmed that way (#614).
     pending_email: Optional[str] = None
     email_verified: bool = False
+    # The deletion that is scheduled, if any (#681). `suspended`: it has begun,
+    # by the server's clock.
+    suspended_from: Optional[datetime] = None
+    delete_after: Optional[datetime] = None
+    suspended: bool = False
     created_at: datetime
     updated_at: datetime
 
