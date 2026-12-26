@@ -36,6 +36,9 @@ all:
 TEMPLATE = """{{ 'exe' + 'cuted' }}"""
 HOSTILE = {
     "template": {"hosts": {"web": {"ansible_host": TEMPLATE}}},
+    "zone": {"hosts": {"web": {"ansible_host": "fe80::1%" + TEMPLATE}}},
+    "ssh option": {"hosts": {"web": {"ansible_host": "-oProxyCommand=example"}}},
+    "number": {"hosts": {"web": {"ansible_host": 1}}},
     "host name": {"hosts": {TEMPLATE: None}},
     "group name": {"hosts": {"web": None}, "children": {TEMPLATE: {"hosts": {"web": None}}}},
     "variables": {
@@ -185,12 +188,10 @@ class PluginTest(unittest.TestCase):
         self.inventory(self.config(follow_redirects="all"))
         self.assertEqual(len(other.requests), 1)
 
-    def test_a_value_from_the_server_is_never_run_as_a_template(self):
-        debug = ("ansible", "web", "-m", "debug", "-a", "var=ansible_host")
-        result = self.run_inventory(self.config("template"), command=debug)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("'exe' + 'cuted'", result.stdout)
-        self.assertNotIn("executed", result.stdout)
+    def test_an_address_that_is_not_one_is_refused(self):
+        for label in ("template", "zone", "ssh option", "number"):
+            with self.subTest(label):
+                self.assertIn("is not a valid address", self.failure(self.config(label)))
 
     def test_a_name_that_is_not_one_is_refused(self):
         for label in ("host name", "group name"):

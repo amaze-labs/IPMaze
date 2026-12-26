@@ -2,6 +2,7 @@
 # Copyright: (c) 2026
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
 
+import ipaddress
 import json
 import re
 from http.client import HTTPException
@@ -176,7 +177,9 @@ class InventoryModule(BaseInventoryPlugin):
             address = (variables or {}).get("ansible_host")
             if address is not None:
                 # Before 2.19 Ansible would run the value as a template.
-                self.inventory.set_variable(host, "ansible_host", wrap_var(address))
+                self.inventory.set_variable(
+                    host, "ansible_host", wrap_var(self._address(address))
+                )
         for child, content in (group.get("children") or {}).items():
             self._add_group(child, content or {})
             self.inventory.add_child(name, child)
@@ -186,3 +189,14 @@ class InventoryModule(BaseInventoryPlugin):
         if not isinstance(name, str) or not NAME_RE.fullmatch(name):
             raise AnsibleError(f"{name!r} is not a valid host or group name")
         return name
+
+    @staticmethod
+    def _address(address):
+        # ssh would read one that starts with "-" as an option. An IPv6 zone
+        # ("%eth0") can hold any text, and IPMaze never sends one.
+        try:
+            if isinstance(address, str) and "%" not in address:
+                return str(ipaddress.ip_address(address))
+        except ValueError:
+            pass
+        raise AnsibleError(f"{address!r} is not a valid address")
