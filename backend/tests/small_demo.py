@@ -13,8 +13,6 @@ from __future__ import annotations
 import json
 import pathlib
 
-import page_links
-
 DOCS = pathlib.Path(__file__).resolve().parents[2] / "docs"
 FULL = DOCS / "demo-workspace.json"
 SMALL = DOCS / "demo-workspace-small.json"
@@ -111,14 +109,9 @@ def _renumber(value, new: dict[str, str]):
     return out
 
 
-def _page_body(body: str, new: dict[str, str]) -> str:
-    def left_out(link: str) -> None:
-        raise SystemExit(f"a page links {link}, which is left out: keep it")
-    return page_links.to_ids(body, {kind: new for kind in page_links.PAGE_LINK_KINDS}, left_out)
-
-
 def cut(doc: dict) -> dict:
     rows = {k: v for k, v in doc.items() if isinstance(v, list)}
+    rows["pages"] = []  # the free plan has none
     used = {k: {ref for r in rows[by] for ref in _as_list(r[field])} for k, (by, field) in USED_BY.items()}
 
     sites = {s["_ref"] for s in rows["sites"]} - _named(rows["sites"], "name", {SITE})
@@ -138,10 +131,7 @@ def cut(doc: dict) -> dict:
     for items in rows.values():
         for n, ref in enumerate(r["_ref"] for r in items if "_ref" in r):
             new[ref] = f"{ref.rsplit('_', 1)[0]}_{n}"
-    out = {k: _renumber(rows.get(k, v), new) for k, v in doc.items()}
-    for page in out["pages"]:
-        page["body"] = _page_body(page["body"], new)
-    return out
+    return {k: _renumber(rows.get(k, v), new) for k, v in doc.items()}
 
 
 def _as_list(value) -> list:

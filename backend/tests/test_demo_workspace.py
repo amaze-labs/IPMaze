@@ -379,10 +379,12 @@ def test_a_bridge_and_a_vlan_on_another_interface(doc):
 # hosted IPMaze, cut from it by `small_demo.py`.
 
 # The free plan's limits, by list of the document, as published at
-# https://app.ipmaze.net/plan/plans.json. Copied: a change there comes here.
+# https://app.ipmaze.net/plan/plans.json, and no documentation pages. Copied:
+# a change there comes here.
 FREE_PLAN = {
     "sites": 1, "networks": 8, "hosts": 64, "vips": 32,
     "clusters": 4, "labels": 32, "wifis": 2, "appliances": 8,
+    "pages": 0,
 }
 
 
