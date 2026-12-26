@@ -9,7 +9,7 @@ from uuid import UUID
 import pytest
 from sqlmodel import Session, select
 
-from tests.conftest import PASSWORD, give_email, invite, login, register
+from tests.conftest import PASSWORD, delete_account, give_email, invite, login, register
 
 
 def _tenant(user_client) -> str:
@@ -203,7 +203,7 @@ def test_deleting_the_tenant_or_the_invitee_drops_it(user_client, make_client):
 
     t2 = _tenant(user_client)
     invite(user_client, t2, "bob", "viewer")
-    r = bob.request("DELETE", "/api/users/me", json={"password": PASSWORD})
+    r = delete_account(bob)
     assert r.status_code == 200, r.text
     with Session(engine) as s:
         assert s.exec(select(TenantInvitation)).all() == []
@@ -217,7 +217,7 @@ def test_inviter_gone_reads_as_null(user_client, make_client):
     assert dave.post(f"/api/invitations/{rid}/accept").status_code == 200
     bob = _user(make_client, "bob")
     invite(user_client, t, "bob", "viewer")
-    r = user_client.request("DELETE", "/api/users/me", json={"password": PASSWORD})
+    r = delete_account(user_client)
     assert r.status_code == 200, r.text
     rows = bob.get("/api/invitations").json()
     assert len(rows) == 1 and rows[0]["invited_by"] is None

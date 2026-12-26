@@ -93,10 +93,13 @@ def two_admins(make_client):
 @pytest.mark.parametrize("how", ["leave", "account"])
 def test_the_last_two_admins_cannot_both_go(two_admins, how):
     from models import TenantMembership
-    from tests.conftest import PASSWORD
+    from tests.conftest import prove_deletion
 
     alice, tenant_id, bob_id = two_admins
     me = alice.get("/api/users/me").json()["id"]
+
+    if how == "account":
+        prove_deletion(alice)
 
     def bob_leaves(s):
         s.delete(s.exec(select(TenantMembership).where(TenantMembership.user_id == UUID(bob_id))).one())
@@ -105,7 +108,7 @@ def test_the_last_two_admins_cannot_both_go(two_admins, how):
         bob_leaves,
         lambda: alice.delete(f"/api/tenants/{tenant_id}/members/{me}")
         if how == "leave"
-        else alice.request("DELETE", "/api/users/me", json={"password": PASSWORD}),
+        else alice.request("DELETE", "/api/users/me", json={"workspace_ids": []}),
     )
     assert r.status_code == 409, r.text
     members = alice.get(f"/api/tenants/{tenant_id}/members").json()

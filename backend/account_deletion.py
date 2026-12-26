@@ -9,16 +9,19 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import BackgroundTasks, Request, Response
+from sqlalchemy import update as sql_update
 from sqlmodel import Session, select
 
 import mailer
 import rate_limit
 from api_errors import api_error
+from db_lock import lock_row, lock_rows
 from dependencies import SECRET_KEY, verify_password
 from identity_proof import check_passkey, hold_while_signed_in, spend_code, throttle_proofs
 from logging_config import get_logger
 from models import DeletionStep as Step
 from models import (
+    OWNED_MODELS,
     ROLE_ADMIN,
     AccountDeletionProgress,
     AccountDeletionProof,
@@ -28,6 +31,7 @@ from models import (
     User,
     UserPasskey,
 )
+from routers._iface_wifi import hold_wifi_links
 
 log = get_logger("account_deletion")
 
@@ -256,3 +260,54 @@ def take_step(
         sent = _send_code(background, user, proof)
         session.add(proof)
     return AccountDeletionProgress(next=due, email_sent=sent)
+
+
+# ---------------------------------------------------------------------
+# The deletion
+# ---------------------------------------------------------------------
+
+def _admin_of(session: Session, user_id: UUID) -> set[UUID]:
+    return set(session.exec(
+        select(TenantMembership.tenant_id).where(
+            TenantMembership.user_id == user_id, TenantMembership.role == ROLE_ADMIN
+        )
+    ))
+
+
+def hold_account(request: Request, session: Session, user: User) -> list[WorkspaceFate]:
+    """Hold the account and every workspace it is an admin of until the
+    commit, and say what goes with it. Of the last two admins of a workspace
+    deleting their accounts at once, the second waits here and finds itself
+    the only one (#452)."""
+    held = _admin_of(session, user.id)
+    lock_rows(session, Tenant, Tenant.id.in_(held))
+    # A full lock, unlike everywhere else: a membership being added references
+    # this row, and has to wait too.
+    lock_row(session, User, user.id)
+    hold_while_signed_in(request, session, user)
+    if _admin_of(session, user.id) != held:
+        raise api_error("account_deletion_changed")
+    return workspaces_of(session, user.id)
+
+
+def delete_user(session: Session, user: User, fates: list[WorkspaceFate]) -> None:
+    """Delete the account, its Personal workspace and the shared ones in
+    `fates` that go with it. What it made in the others stays there (#443).
+    The caller holds them all (`hold_account`), and commits."""
+    for fate in fates:
+        if fate.deleted:
+            hold_wifi_links(session, tenant_id=fate.tenant.id)
+            session.delete(fate.tenant)
+    session.flush()
+    hold_wifi_links(session, user_id=user.id)
+    # A workspace row keeps its creator's `user_id`, and that foreign key
+    # cascades: it is what removes the Personal rows below. Detach the
+    # workspace ones first: they belong to the workspace, and other members'
+    # rows may hang under them. NULL is what a service token's rows carry.
+    for model in OWNED_MODELS:
+        session.exec(
+            sql_update(model)
+            .where(model.user_id == user.id, model.tenant_id.is_not(None))
+            .values(user_id=None)
+        )
+    session.delete(user)

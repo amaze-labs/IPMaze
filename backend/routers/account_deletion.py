@@ -1,18 +1,37 @@
 """Deleting your own account (#681). The rules are in `account_deletion.py`."""
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
+from typing import Optional
+
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, Response
 from sqlmodel import Session
 
-from account_deletion import required_steps, take_step, workspaces_of
+from account_deletion import (
+    delete_user,
+    hold_account,
+    missing_step,
+    required_steps,
+    take_step,
+    workspaces_of,
+)
 from api_errors import api_error
-from dependencies import get_session, require_browser_session, verify_jwt
+from audit import record_account_event
+from dependencies import (
+    clear_access_token_cookie,
+    get_session,
+    require_browser_session,
+    verify_jwt,
+)
+from logging_config import get_logger
 from models import (
     AccountDeletionPreview,
     AccountDeletionProgress,
+    AccountDeletionRequest,
     AccountDeletionStep,
     AccountDeletionWorkspace,
     User,
 )
+
+log = get_logger("users")
 
 router = APIRouter()
 
@@ -67,3 +86,38 @@ def prove_account_deletion(
     progress = take_step(request, response, background, session, user, body)
     session.commit()
     return progress
+
+
+@router.delete("/api/users/me", tags=["users"])
+def delete_me(
+    request: Request,
+    response: Response,
+    body: Optional[AccountDeletionRequest] = Body(default=None),
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Permanently delete the caller's account, their Personal workspace and
+    the shared workspaces where nobody else is an admin; what they created in
+    the others stays there. Every step of `GET /api/users/me/deletion` must be
+    confirmed first, and `workspace_ids` must name exactly the workspaces it
+    lists as `deleted`: a 409 means the list changed, read it again. Browser
+    session only."""
+    user = _caller(request, session, user_data)
+    fates = hold_account(request, session, user)
+    if step := missing_step(request, session, user):
+        raise api_error("account_deletion_proof_required", step=step)
+    going = [fate.tenant for fate in fates if fate.deleted]
+    if {tenant.id for tenant in going} != set(body.workspace_ids if body else ()):
+        raise api_error("account_deletion_changed")
+    user_id = user.id
+    # Recorded before the rows go: the event keeps the names, the workspaces'
+    # too, since their own log goes with them.
+    record_account_event(
+        request, session, action="user.delete", actor_user_id=user_id, actor_label=user.username,
+        metadata={"workspaces": [{"id": str(t.id), "name": t.name} for t in going]},
+    )
+    delete_user(session, user, fates)
+    session.commit()
+    clear_access_token_cookie(response)
+    log.info("Account deleted: user_id=%s", user_id)
+    return {"detail": "Account deleted"}

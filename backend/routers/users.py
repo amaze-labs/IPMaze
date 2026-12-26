@@ -1,8 +1,7 @@
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, Response
-from sqlalchemy import update as sql_update
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
@@ -12,9 +11,6 @@ from usernames import username_taken
 from models import (
     check_username,
     API_TOKEN_SCOPE_READ,
-    OWNED_MODELS,
-    ROLE_ADMIN,
-    Tenant,
     User,
     UserRead,
     UserUpdate,
@@ -22,7 +18,6 @@ from models import (
     RegisterRequest,
     LoginRequest,
     PasswordChangeRequest,
-    AccountDeleteRequest,
     UserApiToken,
     UserApiTokenCreate,
     UserApiTokenCreated,
@@ -60,9 +55,7 @@ from identity_proof import hold_while_signed_in
 from logging_config import get_logger
 from mfa import create_pending_token, set_pending_cookie
 from passkeys import session_claims
-from routers._iface_wifi import hold_wifi_links
 from routers._personal import personal_workspace_is_empty
-from routers.tenants import count_admins
 from rate_limit import (
     account_reauth_limiter,
     enforce,
@@ -114,16 +107,16 @@ def _reject_oidc_managed_profile_changes(user_db: User, update_data: dict) -> No
         raise api_error("profile_managed_by_org")
 
 
-def _require_current_password(user: User, password: Optional[str], missing_code: str) -> None:
+def _require_current_password(user: User, password: Optional[str]) -> None:
     """403 unless `password` is this local account's current one (#306).
-    Moving the email (where password recovery goes) or deleting the account
-    from a session someone else holds for a minute must not be enough. An
-    OIDC account has no password here: the IdP owns its sign-in. 403, not
-    401: the SPA reads a 401 as "signed out"."""
+    A session someone else holds for a minute must not be enough to move the
+    email, where password recovery goes. An OIDC account has no password
+    here: the IdP owns its sign-in. 403, not 401: the SPA reads a 401 as
+    "signed out"."""
     if not user.password_hash:
         return
     if not password:
-        raise api_error(missing_code)
+        raise api_error("current_password_required_email")
     enforce(account_reauth_limiter, f"reauth:{user.id}")
     if not verify_password(password, user.password_hash):
         raise api_error("current_password_incorrect")
@@ -467,7 +460,7 @@ def update_user(
         raise api_error("email_required")
     confirming = None  # an address that waits for its link (#614)
     if "email" in update_data and update_data["email"] != user_db.email:
-        _require_current_password(user_db, current_password, "current_password_required_email")
+        _require_current_password(user_db, current_password)
         if user_db.password_hash and update_data["email"] and email_confirm.enabled():
             confirming = update_data.pop("email")
         elif (
@@ -481,7 +474,7 @@ def update_user(
         # once the older account has moved on. Without the password it is a
         # profile save resending what is there, and changes nothing.
         require_browser_session(http_request, "account_identity_browser_only")
-        _require_current_password(user_db, current_password, "current_password_required_email")
+        _require_current_password(user_db, current_password)
         if email_confirm.enabled():
             confirming = update_data["email"]
         elif not claim_own_email(session, user_db):
@@ -815,61 +808,3 @@ def revoke_my_api_token(
     session.commit()
     log.info("API token revoked for user_id=%s", user_data["user_id"])
     return {"detail": "API token revoked"}
-
-
-@router.delete("/api/users/me", tags=["users"])
-def delete_me(
-    http_request: Request,
-    body: Optional[AccountDeleteRequest] = Body(default=None),
-    session: Session = Depends(get_session),
-    user_data: dict = Depends(verify_jwt),
-):
-    """Permanently delete the authenticated user and their Personal
-    workspace. What they created in a shared workspace stays there (#443)."""
-    require_browser_session(http_request, "account_delete_browser_only")
-    user_id = user_data["user_id"]
-    user_db = session.get(User, user_id)
-    if not user_db:
-        raise api_error("user_not_found")
-    _require_current_password(
-        user_db, body.password if body else None, "current_password_required_delete"
-    )
-
-    # Never leave a workspace without an admin (#452): nobody could revoke
-    # its service tokens, manage its members or delete it. Handing the role
-    # over, or deleting the workspace, is the caller's choice to make.
-    admin_of = session.exec(
-        select(Tenant)
-        .join(TenantMembership, TenantMembership.tenant_id == Tenant.id)
-        .where(
-            TenantMembership.user_id == user_id,
-            TenantMembership.role == ROLE_ADMIN,
-        )
-        .order_by(Tenant.name)
-    ).all()
-    for tenant in admin_of:
-        if count_admins(session, tenant.id) <= 1:
-            raise api_error("account_delete_last_admin", tenant=tenant.name)
-
-    hold_wifi_links(session, user_id=user_id)
-    # A workspace row keeps its creator's `user_id`, and that foreign key
-    # cascades — it is what removes the Personal rows below. Detach the
-    # workspace ones first (#443): they belong to the workspace, and other
-    # members' rows may hang under them. NULL is what a service token's
-    # rows already carry.
-    for model in OWNED_MODELS:
-        session.exec(
-            sql_update(model)
-            .where(model.user_id == user_id, model.tenant_id.is_not(None))
-            .values(user_id=None)
-        )
-    # Recorded before the row goes: the event keeps the name (its actor
-    # link is set NULL with the account, #471).
-    _audit_account(
-        http_request, session, action="user.delete",
-        actor_user_id=user_id, actor_label=user_db.username,
-    )
-    session.delete(user_db)
-    session.commit()
-    log.info("Account deleted: user_id=%s", user_id)
-    return {"detail": "Account deleted"}

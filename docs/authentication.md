@@ -8,6 +8,7 @@
 - [Sessions](#sessions)
 - [API tokens](#api-tokens)
 - [Shared workspaces](#shared-workspaces)
+- [Deleting your account](#deleting-your-account)
 - [Encrypted Wi-Fi passwords](#encrypted-wi-fi-passwords)
 
 ## Local accounts
@@ -263,12 +264,8 @@ reset of your account with a forged `Host` and get a genuine email sending your
 link to their server.
 
 Because the link goes to the account's email, changing that email asks for
-the current password, and so does deleting the account (`DELETE /api/users/me`
-with `{"password": "…"}`). An account signed in through OIDC has no password
-here and is not asked. Deleting an account deletes its Personal workspace;
-what it created in a shared workspace stays there, owned by the workspace.
-The last admin of a workspace can't delete their account: make another
-member admin, or delete the workspace, first.
+the current password. An account signed in through OIDC has no password here
+and is not asked. [Deleting the account](#deleting-your-account) asks for more.
 
 An email address, on an account or in an invitation, must be plain ASCII:
 many mail servers refuse an internationalised one, and the link would never
@@ -468,6 +465,45 @@ The same page has the workspace's [service tokens](#api-tokens), its backup
 and restore, and an **audit log** of who changed what, kept for
 `AUDIT_RETENTION_DAYS` (90 days by default). A tenant can be converted back
 into its admin's personal workspace, if that one is empty.
+
+## Deleting your account
+
+*Settings → Profile → Delete account*. The first screen lists what goes and
+what stays:
+
+- your Personal workspace goes, with everything in it, and so do your API
+  tokens and passkeys;
+- a shared workspace where nobody else is an admin goes too, for every member:
+  to keep it, make another member an admin first;
+- a shared workspace with another admin stays, with what you created in it.
+
+There is no undo. Export what you want to keep first (*Settings → Data*, or the
+button next to each workspace that goes).
+
+Then it asks for a confirmation at a time, only the ones your account has:
+
+1. your current password; an account signed in through OIDC has none here and
+   types its username;
+2. a code from your authenticator app, or a passkey when that is the only
+   second factor. A recovery code works in place of either;
+3. a six-digit code sent to your email address, when
+   [email is set up](configuration.md#email-smtp) and you confirmed the
+   address. An OIDC account's address counts as confirmed: with
+   `OIDC_PROFILE_EDITING_ENABLED=true` its user can change it in IPMaze, so
+   there the code proves less.
+
+A confirmation counts for that browser session only, for 15 minutes. If your
+workspaces change before the last click, nothing is deleted and you see the new
+list.
+
+With OIDC, the account at the identity provider stays: signing in again creates
+a new, empty one here.
+
+Over the API, `GET /api/users/me/deletion` is the list and the confirmations,
+`POST /api/users/me/deletion/proof` takes them one by one, and
+`DELETE /api/users/me` takes the ids of the shared workspaces that go
+(`{"workspace_ids": […]}`). All three need a browser session: an API token
+can't delete an account.
 
 ## Encrypted Wi-Fi passwords
 

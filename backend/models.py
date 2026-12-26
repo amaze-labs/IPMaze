@@ -4101,10 +4101,9 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=PASSWORD_MAX)
 
 
-class AccountDeleteRequest(BaseModel):
-    """`DELETE /api/users/me` (#306): a local account confirms with its
-    current password; an OIDC one has none to give."""
-    password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX)
+class AccountDeletionRequest(BaseModel):
+    """The shared workspaces the person was told go with the account."""
+    workspace_ids: IdList = []
 
 
 # The confirmations an account deletion can ask for (#681).

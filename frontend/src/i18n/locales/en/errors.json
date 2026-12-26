@@ -1,7 +1,7 @@
 {
   "access_point_not_found": "Access point not found",
   "account_delete_browser_only": "Deleting the account requires a browser session, not an API token",
-  "account_delete_last_admin": "You are the last admin of \"{{tenant}}\": make another member admin, or delete the workspace, before deleting the account",
+  "account_deletion_changed": "Your workspaces changed meanwhile. Check the list again.",
   "account_deletion_email_code_invalid": "Wrong code",
   "account_deletion_email_code_spent": "That code is no longer valid. Send a new one.",
   "account_deletion_one_step": "Send exactly one confirmation",
@@ -66,7 +66,6 @@
   "cluster_ref_not_found": "Cluster {{cluster_id}} not found",
   "csrf_rejected": "Cross-site request refused. Reload IPMaze and try again.",
   "current_password_incorrect": "Current password is incorrect",
-  "current_password_required_delete": "Enter your current password to delete the account",
   "current_password_required_email": "Enter your current password to change the email",
   "database_busy": "The database is busy with another write. Try again in a moment.",
   "datetime_parsing": "Input should be a valid date and time",
