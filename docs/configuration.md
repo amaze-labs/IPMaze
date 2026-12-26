@@ -138,7 +138,7 @@ for how accounts are created and an example.
 | Variable | Default | |
 | --- | --- | --- |
 | `UI_NAV_LINKS` | empty | Extra links at the bottom of the sidebar, `Label\|href[\|icon]` separated by `;` — e.g. `Grafana\|https://grafana.lan\|activity;Wiki\|/wiki\|book-open`. External links open in a new tab. Icons: `activity`, `bar-chart-3`, `book-open`, `credit-card`, `external-link`, `globe`, `home`, `layout-dashboard`, `life-buoy`, `link`, `shield`, `terminal`. At most 20 links. |
-| `APP_VERSION` | set by the release image | Version shown under the logo, on the sign-in and register pages, and by `GET /api/version`. |
+| `APP_VERSION` | set by the release image | Version shown under the logo, on the sign-in and register pages, at the bottom of the home page, and by `GET /api/version`. |
 | `SHOW_VERSION` | `true` | `false` hides the version everywhere: in the app, signed in or not, on the drawings and the printed sheets, in `GET /api/version`, the API documentation and the metrics. |
 
 ## Logging
