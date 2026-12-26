@@ -417,7 +417,7 @@ def _closing_text(name: str, closing: account_schedule.Closing) -> str:
         else f"It becomes read-only on {day(closing.read_only_from)}"
     )
     return (
-        f'The workspace "{name}" on IPMaze is going to be deleted, because nobody stays to\n'
+        f'The workspace "{mailer.one_line(name)}" on IPMaze is going to be deleted, because nobody stays to\n'
         "administer it.\n\n"
         f"{read_only}, and it is deleted for good on {day(closing.delete_after)}.\n\n"
         "Until then you can download everything in it: open the workspace, then use\n"

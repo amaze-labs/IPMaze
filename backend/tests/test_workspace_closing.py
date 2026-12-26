@@ -231,6 +231,15 @@ def test_the_members_get_one_email(user_client, people, mail, wait):
     assert "alice" not in text
 
 
+def test_a_line_break_in_the_name_does_not_stop_the_email(user_client, people, mail, wait):
+    _change("alice", email=None)
+    r = user_client.put(f"/api/tenants/{people}", json={"name": "te\r\nam"})
+    assert r.status_code == 200, r.text
+    _schedule_me(user_client, [people], active_until=_in(10).isoformat())
+    assert _told(mail) == ["bob@example.com", "erin@example.com"]
+    assert '"te am"' in mail[0]["Subject"] and '"te am"' in mail[0].get_content()
+
+
 def test_without_mail_the_deletion_goes_on(user_client, people, wait):
     _schedule_me(user_client, [people])
 
