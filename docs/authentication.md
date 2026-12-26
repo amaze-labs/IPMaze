@@ -529,8 +529,9 @@ Your username and email address stay taken until then.
 A shared workspace goes when the accounts of **all** its admins are going, with
 the last of them. Its members get an email, when
 [email is set up](configuration.md#email-smtp) and their address is confirmed,
-and each of them can export it (*Settings → Data*). Once its last admin is
-suspended the workspace is read-only, for its tokens too (`403`,
+and each of them can export it: with the workspace open, *Export* in the notice
+at the top of the page, or *Manage tenant → Backup* in the switcher. Once its
+last admin is suspended the workspace is read-only, for its tokens too (`403`,
 `workspace_closing`). It stays if one of the admins cancels, or if somebody
 becomes an admin meanwhile.
 

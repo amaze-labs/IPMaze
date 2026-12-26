@@ -420,8 +420,9 @@ def _closing_text(name: str, closing: account_schedule.Closing) -> str:
         f'The workspace "{name}" on IPMaze is going to be deleted, because nobody stays to\n'
         "administer it.\n\n"
         f"{read_only}, and it is deleted for good on {day(closing.delete_after)}.\n\n"
-        "Until then you can download everything in it: open the workspace, then\n"
-        f"Settings > Data > Backup & restore.\n{mailer.public_base_url()}\n"
+        "Until then you can download everything in it: open the workspace, then use\n"
+        "Export in the notice at the top of the page. It is also in the workspace menu,\n"
+        f"under Manage tenant > Backup.\n{mailer.public_base_url()}\n"
     )
 
 
