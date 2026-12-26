@@ -43,6 +43,7 @@ from dependencies import (
     verify_jwt,
     workspace_admin_session,
 )
+from account_deletion import refuse_if_scheduled
 from api_errors import api_error
 import rate_limit
 from account_schedule import other_admins
@@ -149,6 +150,7 @@ def create_tenant(
 ):
     """Any authenticated user can create a tenant. The creator is added as
     its first member with the admin role."""
+    refuse_if_scheduled(session, user_data["user_id"])
     db_tenant = Tenant(**tenant.model_dump())
     session.add(db_tenant)
     session.flush()  # populate db_tenant.id before building the membership

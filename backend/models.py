@@ -21,6 +21,7 @@ from annotated_types import MaxLen
 from sqlmodel import Field, SQLModel
 from pydantic import (
     AfterValidator,
+    AwareDatetime,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -4114,6 +4115,16 @@ class LoginRequest(BaseModel):
 class AccountDeletionRequest(BaseModel):
     """The shared workspaces the person was told go with the account."""
     workspace_ids: IdList = []
+    # For an account that is needed until a known day, such as a handover: it
+    # works as usual until then, and the wait starts there. At most 400 days
+    # ahead.
+    active_until: Optional[AwareDatetime] = None
+
+
+class DeletionDates(BaseModel):
+    """From when the account is suspended, and when it is deleted."""
+    suspended_from: datetime
+    delete_after: datetime
 
 
 # The confirmations an account deletion can ask for (#681).
@@ -4125,6 +4136,9 @@ class AccountDeletionWorkspace(BaseModel):
     name: str
     outcome: Literal["deleted", "kept"]
     other_members: int
+    # Its other admins are all going too, the last of them then: it is not
+    # deleted before.
+    others_until: Optional[datetime]
 
 
 class AccountDeletionPreview(BaseModel):
@@ -4132,6 +4146,14 @@ class AccountDeletionPreview(BaseModel):
     name, and the confirmations in the order they are asked."""
     workspaces: List[AccountDeletionWorkspace]
     steps: List[DeletionStep]
+    # The wait of this installation, in days.
+    grace_days: int
+    # What is confirmed already.
+    scheduled: Optional[DeletionDates]
+    # What confirming now would give; null = the account is gone at once.
+    if_now: Optional[DeletionDates]
+    # The same with the `active_until` asked for; null without one.
+    if_until: Optional[DeletionDates]
 
 
 class PasswordChangeRequest(BaseModel):

@@ -6,6 +6,8 @@
   "account_deletion_changed": "Tes espaces de travail ont changé entre-temps. Vérifie de nouveau la liste.",
   "account_deletion_one_step": "Envoie une seule confirmation à la fois",
   "account_deletion_proof_required": "Confirme que c'est bien toi avant de supprimer le compte (il manque : {{step}})",
+  "account_deletion_scheduled": "La suppression de ce compte est programmée. Annule-la d'abord.",
+  "active_until_invalid": "Choisis un moment dans le futur, au plus dans {{days}} jours",
   "account_deletion_username_mismatch": "Ce n'est pas ton nom d'utilisateur",
   "account_identity_browser_only": "Changer l'e-mail ou le nom d'utilisateur demande une session de navigateur, pas un token API",
   "admin_required": "Cette action demande le rôle admin de l'espace de travail",

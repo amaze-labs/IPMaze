@@ -79,6 +79,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "passkey_proof_failed": (403, "This passkey can't be used to confirm it is you"),
     # ---- account_deletion.py ----------------------------------------------
     "account_deletion_changed": (409, "Your workspaces changed meanwhile. Check the list again."),
+    "account_deletion_scheduled": (409, "This account is scheduled for deletion. Cancel that first."),
+    "active_until_invalid": (422, "Choose a moment in the future, at most {days} days from now"),
     "account_deletion_one_step": (422, "Send exactly one confirmation"),
     "account_deletion_proof_required": (
         403,
