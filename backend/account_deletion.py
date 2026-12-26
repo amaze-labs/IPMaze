@@ -1,15 +1,18 @@
 """Deleting your own account (#681): what goes with it, and which
 confirmations it takes. The routes are in `routers/account_deletion.py`."""
 
+import asyncio
 import hashlib
 import hmac
 import secrets
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import BackgroundTasks, Request, Response
 from sqlalchemy import update as sql_update
+from sqlalchemy.exc import DBAPIError
 from sqlmodel import Session, select
 
 import account_schedule
@@ -17,9 +20,10 @@ import mailer
 import rate_limit
 from api_errors import api_error
 from db_lock import hold_and_refresh, lock_row, lock_rows
-from dependencies import SECRET_KEY, verify_password
+from audit import record_audit
+from dependencies import SECRET_KEY, engine, verify_password
 from identity_proof import check_passkey, hold_while_signed_in, spend_code, throttle_proofs
-from logging_config import get_logger
+from logging_config import db_message, get_logger
 from models import DeletionStep as Step
 from models import (
     OWNED_MODELS,
@@ -42,6 +46,8 @@ PROOF_TTL = timedelta(minutes=15)
 EMAIL_CODE_TRIES = 5
 # How far ahead `active_until` may be.
 ACTIVE_UNTIL_MAX = timedelta(days=400)
+# How often the accounts whose wait is over are looked for.
+JOB_INTERVAL = timedelta(hours=1)
 
 
 @dataclass(frozen=True)
@@ -349,16 +355,24 @@ def _admin_of(session: Session, user_id: UUID) -> set[UUID]:
     ))
 
 
-def hold_account(request: Request, session: Session, user: User) -> list[WorkspaceFate]:
+def _hold(session: Session, user_id: UUID) -> set[UUID]:
     """Hold the account and every workspace it is an admin of until the
-    commit, and say what goes with it. Of the last two admins of a workspace
-    deleting their accounts at once, the second waits here and finds itself
-    the only one (#452)."""
-    held = _admin_of(session, user.id)
+    commit, and say which: the caller reads them again, one may have been
+    added while it waited. Of the last two admins of a workspace deleting
+    their accounts at once, the second waits here and finds itself the only
+    one (#452)."""
+    held = _admin_of(session, user_id)
     lock_rows(session, Tenant, Tenant.id.in_(held))
     # A full lock, unlike everywhere else: a membership being added references
     # this row, and has to wait too.
-    lock_row(session, User, user.id)
+    lock_row(session, User, user_id)
+    return held
+
+
+def hold_account(request: Request, session: Session, user: User) -> list[WorkspaceFate]:
+    """`_hold` for a request: its session must still be open, and nothing
+    scheduled yet. Says what goes with the account."""
+    held = _hold(session, user.id)
     hold_while_signed_in(request, session, user)
     _refuse_scheduled(user)
     if _admin_of(session, user.id) != held:
@@ -386,6 +400,11 @@ def cancel(session: Session, user: User) -> bool:
     user.suspended_from = user.delete_after = None
     session.add(user)
     return True
+
+
+def named(fates: list[WorkspaceFate]) -> list[dict]:
+    """Workspaces, as the audit log keeps them."""
+    return [{"id": str(fate.tenant.id), "name": fate.tenant.name} for fate in fates]
 
 
 def _closing_text(name: str, closing: account_schedule.Closing) -> str:
@@ -456,3 +475,77 @@ def delete_user(session: Session, user: User, fates: list[WorkspaceFate]) -> Non
             .values(user_id=None)
         )
     session.delete(user)
+
+
+# ---------------------------------------------------------------------
+# The job: the accounts whose wait is over
+# ---------------------------------------------------------------------
+
+def delete_account(session: Session, user_id: UUID) -> bool:
+    """Delete an account whose day has passed, as it is once held. False when
+    there is nothing to delete, because it was cancelled or is gone already,
+    or when its workspaces changed while this waited for them: the next run
+    takes it. The caller commits."""
+    held = _hold(session, user_id)
+    user = session.get(User, user_id, populate_existing=True)
+    if (
+        user is None
+        or user.delete_after is None
+        or user.delete_after > datetime.now(timezone.utc)
+        or _admin_of(session, user_id) != held
+    ):
+        return False
+    fates = workspaces_of(session, user_id)
+    record_audit(
+        session, category="security", action="user.delete", actor_user_id=user_id,
+        actor_label=user.username,
+        metadata={"workspaces": named([fate for fate in fates if fate.goes_now])},
+    )
+    delete_user(session, user, fates)
+    return True
+
+
+def _log_failure(exc: Exception, what: str) -> None:
+    """With its traceback, but for the database's: that one can hold a row."""
+    if isinstance(exc, DBAPIError):
+        log.error("%s: %s: %s", what, type(exc).__name__, db_message(exc))
+    else:
+        log.error("%s", what, exc_info=exc)
+
+
+def delete_due_accounts() -> int:
+    """Delete every account whose day has passed, each in its own transaction:
+    one that fails is logged, stays for the next run and stops nobody else.
+    Two processes doing it at once is fine, the second finds nobody."""
+    with Session(engine) as session:
+        due = session.exec(
+            select(User.id)
+            .where(User.delete_after <= datetime.now(timezone.utc))
+            .order_by(User.delete_after, User.id)
+        ).all()
+    deleted = 0
+    for user_id in due:
+        try:
+            with Session(engine) as session:
+                if not delete_account(session, user_id):
+                    continue
+                session.commit()
+        except Exception as exc:  # noqa: BLE001 — the others still go
+            _log_failure(exc, f"Could not delete the account of user_id={user_id}")
+            continue
+        deleted += 1
+        log.info("Account deleted at the end of its wait: user_id=%s", user_id)
+    return deleted
+
+
+async def run_job(stop: asyncio.Event) -> None:
+    """`delete_due_accounts` now and every `JOB_INTERVAL`, until `stop`. With
+    no wait set too: somebody may be scheduled from before, or have chosen a
+    day."""
+    while not stop.is_set():
+        try:
+            await asyncio.to_thread(delete_due_accounts)
+        except Exception as exc:  # noqa: BLE001 — the database is away: next time
+            _log_failure(exc, "Could not look for the accounts to delete")
+        with suppress(asyncio.TimeoutError):
+            await asyncio.wait_for(stop.wait(), JOB_INTERVAL.total_seconds())

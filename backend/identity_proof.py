@@ -13,6 +13,7 @@ from typing import Literal, Optional
 
 from fastapi import Request, Response
 from sqlalchemy import and_, or_, update
+from sqlalchemy.orm.exc import ObjectDeletedError
 from sqlmodel import Session, select
 
 import passkeys
@@ -66,7 +67,11 @@ def hold_while_signed_in(request: Request, session: Session, user: User) -> None
     reset, a sign-out, here or everywhere. Call it after the last commit on the
     way and before the first write: whatever changes a way to sign in may hand
     out a new session, which must not outlive the end of the old one."""
-    hold_and_refresh(session, user)
+    try:
+        hold_and_refresh(session, user)
+    except ObjectDeletedError:
+        # The account was deleted meanwhile, and its sessions with it (#681).
+        raise api_error("session_revoked") from None
     if session_is_over(session, user, request.state.session_token):
         raise api_error("session_revoked")
 

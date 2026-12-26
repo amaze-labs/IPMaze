@@ -8,12 +8,12 @@ from sqlmodel import Session
 
 import account_schedule
 from account_deletion import (
-    WorkspaceFate,
     cancel,
     delete_user,
     deletion_dates,
     hold_account,
     missing_step,
+    named,
     required_steps,
     schedule,
     scheduled_dates,
@@ -111,10 +111,6 @@ def prove_account_deletion(
     return progress
 
 
-def _named(fates: list[WorkspaceFate]) -> list[dict]:
-    return [{"id": str(fate.tenant.id), "name": fate.tenant.name} for fate in fates]
-
-
 @router.delete(
     "/api/users/me",
     responses={202: {
@@ -154,7 +150,7 @@ def delete_me(
         record_account_event(
             request, session, action="user.delete_scheduled", actor_user_id=user_id,
             actor_label=user.username,
-            metadata={**dates.model_dump(mode="json"), "workspaces": _named(going)},
+            metadata={**dates.model_dump(mode="json"), "workspaces": named(going)},
         )
         schedule(session, user, dates)
         session.flush()
@@ -167,7 +163,7 @@ def delete_me(
     # too, since their own log goes with them.
     record_account_event(
         request, session, action="user.delete", actor_user_id=user_id, actor_label=user.username,
-        metadata={"workspaces": _named([fate for fate in going if fate.goes_now])},
+        metadata={"workspaces": named([fate for fate in going if fate.goes_now])},
     )
     # One of these goes later, with an admin who is going already.
     left = [fate.tenant.id for fate in going if not fate.goes_now]
