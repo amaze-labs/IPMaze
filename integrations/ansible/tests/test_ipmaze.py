@@ -33,7 +33,16 @@ all:
         "123":
         "pve-01":
 """
-TEMPLATE = "all:\n  hosts:\n    web:\n      note: \"{{ 'exe' + 'cuted' }}\"\n"
+TEMPLATE = """{{ 'exe' + 'cuted' }}"""
+HOSTILE = {
+    "template": {"hosts": {"web": {"ansible_host": TEMPLATE}}},
+    "host name": {"hosts": {TEMPLATE: None}},
+    "group name": {"hosts": {"web": None}, "children": {TEMPLATE: {"hosts": {"web": None}}}},
+    "variables": {
+        "hosts": {"web": {"ansible_host": "10.20.0.31", "ansible_connection": "local"}},
+        "vars": {"ansible_ssh_common_args": "-o ProxyCommand=example"},
+    },
+}
 EMPTY = '# Ansible inventory from IPMaze, label "empty" · 0 hosts\nall:\n  hosts: {}\n'
 
 
@@ -63,8 +72,8 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(200, INVENTORY)
         elif label == "empty":
             self.answer(200, EMPTY)
-        elif label == "template":
-            self.answer(200, TEMPLATE)
+        elif label in HOSTILE:
+            self.answer(200, json.dumps({"all": HOSTILE[label]}))
         elif label == "login page":
             self.answer(200, "<!DOCTYPE html>\n<html><body>Sign in: here</body></html>")
         elif label == "broken":
@@ -177,11 +186,26 @@ class PluginTest(unittest.TestCase):
         self.assertEqual(len(other.requests), 1)
 
     def test_a_value_from_the_server_is_never_run_as_a_template(self):
-        debug = ("ansible", "web", "-m", "debug", "-a", "var=note")
+        debug = ("ansible", "web", "-m", "debug", "-a", "var=ansible_host")
         result = self.run_inventory(self.config("template"), command=debug)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("'exe' + 'cuted'", result.stdout)
         self.assertNotIn("executed", result.stdout)
+
+    def test_a_name_that_is_not_one_is_refused(self):
+        for label in ("host name", "group name"):
+            with self.subTest(label):
+                self.assertIn("not a valid host or group name", self.failure(self.config(label)))
+
+    def test_the_server_sets_no_other_variable(self):
+        hostvars = self.inventory(self.config("variables"))["_meta"]["hostvars"]
+        self.assertEqual(hostvars, {"web": {"ansible_host": "10.20.0.31"}})
+
+    def test_a_secret_is_never_in_an_error(self):
+        self.inventory(self.config(token=TOKEN + "\n"))
+        # failure() checks that the token is not in the output.
+        self.assertIn("check api_endpoint, token and headers", self.failure(self.config(token=f"{TOKEN}\nx")))
+        self.failure(self.config(headers={"X-Gateway-Secret": f"{TOKEN}\n"}))
 
     def test_extra_headers(self):
         source = self.config(

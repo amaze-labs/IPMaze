@@ -3,6 +3,7 @@
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
 
 import json
+import re
 from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -83,6 +84,9 @@ validate_certs: true
 """
 
 
+NAME_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
+
+
 class InventoryModule(BaseInventoryPlugin):
     NAME = "ipmaze"
 
@@ -101,7 +105,7 @@ class InventoryModule(BaseInventoryPlugin):
         headers = dict(self.templar.template(self.get_option("headers")))
         # Last, so that it wins over an extra header of the same name.
         headers["Authorization"] = "Bearer {}".format(
-            self.templar.template(self.get_option("token"))
+            self.templar.template(self.get_option("token")).strip()
         )
 
         url = "{}/api/inventory/ansible?{}".format(
@@ -125,9 +129,14 @@ class InventoryModule(BaseInventoryPlugin):
             raise AnsibleError(
                 f"Unable to fetch IPMaze inventory: {self._reason(exc)}"
             ) from None
-        except (OSError, HTTPException, AnsibleConnectionError, ValueError) as exc:
+        except (OSError, HTTPException, AnsibleConnectionError) as exc:
             raise AnsibleError(
                 f"Unable to fetch IPMaze inventory: {to_native(exc)}"
+            ) from None
+        except ValueError:
+            # Its text can hold a header's value, the token included.
+            raise AnsibleError(
+                "Unable to fetch IPMaze inventory: check api_endpoint, token and headers"
             ) from None
 
         try:
@@ -136,7 +145,7 @@ class InventoryModule(BaseInventoryPlugin):
             data = None
         if not isinstance(data, dict) or not isinstance(data.get("all"), dict):
             raise AnsibleError(
-                f"The answer of {base_url} is not an Ansible inventory: check api_endpoint"
+                "The answer is not an Ansible inventory: check api_endpoint"
             )
 
         self._add_group("all", data["all"])
@@ -156,17 +165,24 @@ class InventoryModule(BaseInventoryPlugin):
         return f"HTTP {exc.code}: {to_native(detail)}"
 
     def _add_group(self, name, group):
-        """One group of a YAML inventory: `hosts` with their variables, `vars`,
-        and `children`, each a group again. An empty one is null.
+        """One group of a YAML inventory: `hosts` with their variables and
+        `children`, each a group again. An empty one is null.
 
-        `wrap_var`: before 2.19 Ansible would run a value as a template."""
-        self.inventory.add_group(name)
+        The server says where a host is, never how Ansible reaches it or what
+        it runs: any variable but `ansible_host` is left out."""
+        self.inventory.add_group(self._name(name))
         for host, variables in (group.get("hosts") or {}).items():
-            self.inventory.add_host(host, group=name)
-            for key, value in (variables or {}).items():
-                self.inventory.set_variable(host, key, wrap_var(value))
-        for key, value in (group.get("vars") or {}).items():
-            self.inventory.set_variable(name, key, wrap_var(value))
+            self.inventory.add_host(self._name(host), group=name)
+            address = (variables or {}).get("ansible_host")
+            if address is not None:
+                # Before 2.19 Ansible would run the value as a template.
+                self.inventory.set_variable(host, "ansible_host", wrap_var(address))
         for child, content in (group.get("children") or {}).items():
             self._add_group(child, content or {})
             self.inventory.add_child(name, child)
+
+    @staticmethod
+    def _name(name):
+        if not isinstance(name, str) or not NAME_RE.fullmatch(name):
+            raise AnsibleError(f"{name!r} is not a valid host or group name")
+        return name
