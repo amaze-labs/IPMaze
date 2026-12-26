@@ -1,15 +1,22 @@
-name: Pull request
+name: Checks
 
-# Everything a release checks, on the pull request (#596). It always starts,
-# works out what the change touches and calls the verify-* it needs; its last
-# job, "Ready to merge", is the ONE check `main` requires. The verify-* can't
-# be required themselves: one that doesn't start because its paths are
-# untouched would block the pull request for ever.
+# Every check there is, on a pull request (#596) and again on `main` after
+# each merge (#679): two pull requests can each be green and still break
+# together. A release runs none of its own, it asks for this one to have
+# passed on the commit it publishes.
+#
+# It always starts, works out what to check and calls the verify-* it needs;
+# its last job is, on a pull request, "Ready to merge", the ONE check `main`
+# requires. The verify-* can't be required themselves: one that doesn't start
+# because its paths are untouched would block the pull request for ever.
 on:
   pull_request: {}
+  push:
+    branches: [main]
 
+# On `main` too a newer run cancels the one before: it covers its changes.
 concurrency:
-  group: pull-request-${{ github.ref }}
+  group: checks-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -26,22 +33,30 @@ jobs:
       verify: ${{ steps.changed.outputs.verify }}
       rehearse: ${{ steps.changed.outputs.rehearse }}
     steps:
-      # The merge of the pull request into `main`: its first parent is `main`.
+      # On a pull request, its merge into `main`: the first parent is `main`.
+      # On `main`, the whole history: the last release is found from the tags.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
 
+      # On `main`, everything since the last release, not only the last merge:
+      # a merge that breaks the backend and then one that touches the docs
+      # must not end in a green commit, which a release would trust.
       - name: What to check
         id: changed
         run: |
           set -euo pipefail
-          base=$(git rev-parse HEAD^1)
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            base=$(git rev-parse HEAD^1)
+          else
+            base=$(.github/scripts/next-version.sh --previous)
+          fi
           rehearse=false
-          git diff --quiet "$base" HEAD -- .github/workflows .github/actions .github/scripts .github/what-to-check.json \
+          [ -n "$base" ] && git diff --quiet "$base" HEAD -- .github/workflows .github/actions .github/scripts .github/what-to-check.json \
             || rehearse=true
           # A change to what decides the checks runs them all.
-          git diff --quiet "$base" HEAD -- .github/workflows/pull-request.yml .github/scripts/what-changed.sh .github/what-to-check.json \
+          [ -n "$base" ] && git diff --quiet "$base" HEAD -- .github/workflows/checks.yml .github/scripts/what-changed.sh .github/what-to-check.json \
             || base=""
           .github/scripts/what-changed.sh "$base" > "$RUNNER_TEMP/changed"
           {
@@ -96,7 +111,7 @@ jobs:
     uses: ./.github/workflows/rehearse-release.yml
 
   ready:
-    name: Ready to merge
+    name: ${{ github.event_name == 'pull_request' && 'Ready to merge' || 'Ready to release' }}
     needs: [changes, secrets, backend, frontend, image, speedtest, position, mazedns, rehearsal]
     # always(), not !cancelled(): GitHub counts a skipped required check as
     # passed, so a cancelled run would open the way to `main`.
@@ -120,7 +135,7 @@ jobs:
                | "\(.key): \(.value.result)"] + $missing
             | join(", ")' <<<"$NEEDS")
           if [ -n "$bad" ]; then
-            echo "::error::not ready to merge — $bad"
+            echo "::error::not ready — $bad"
             exit 1
           fi
           echo "Every check this change needs has passed."

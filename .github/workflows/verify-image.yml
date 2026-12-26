@@ -5,13 +5,11 @@ name: Verify the IPMaze image
 # .dockerignore leaves out, a missing runtime dependency or a broken CMD only
 # showed on whoever pulled `latest`.
 on:
-  # Called by pull-request.yml and, on main, by release.yml before it builds
-  # anything (#450): both read what starts it from .github/what-to-check.json.
+  # Called by checks.yml, on a pull request and on main, when something in
+  # its paths changed (.github/what-to-check.json).
   workflow_call: {}
-  workflow_dispatch: {}
 
 concurrency:
-  # event_name: a run called by the release never cancels a manual one.
   group: verify-image-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 

@@ -1,10 +1,10 @@
 name: Verify backend
 
 # Nothing here publishes anything — it proves the API still works before a
-# change lands. Image publishing stays manual (build-test.yml).
+# change lands.
 on:
-  # Called by pull-request.yml and, on main, by release.yml before it builds
-  # anything (#450): both read what starts it from .github/what-to-check.json.
+  # Called by checks.yml, on a pull request and on main, when something in
+  # its paths changed (.github/what-to-check.json).
   workflow_call: {}
   # Weekly, so an advisory published against an unchanged lock still fails
   # the audit below (#416).
@@ -13,7 +13,7 @@ on:
   workflow_dispatch: {}
 
 concurrency:
-  # event_name: a run called by the release never cancels a scheduled one.
+  # event_name: a push to main never cancels a scheduled one.
   group: verify-backend-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 

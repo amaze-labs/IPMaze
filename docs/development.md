@@ -125,9 +125,12 @@ and the type decides the next version: `feat:` raises the minor number,
 `type!:` the major one, anything else (`fix:`, `docs:`, `chore:`, …) the
 patch. Pull request titles are checked for the same format.
 
-**Every push to `main` is a release** (`.github/workflows/release.yml`): the
-version is computed from the commits since the last tag, and the four images
-are published to GHCR under that version and `latest`:
+**A release is started by hand**: *Actions → Release → Run workflow*, on `main`
+(`.github/workflows/release.yml`). A merge publishes nothing. The release takes
+everything merged since the previous one: the version is computed from the
+commits since the last tag, one after the other, so it can skip numbers (from
+1.2.3, two `feat:` and a `fix:` make 1.4.1). The four images are published to
+GHCR under that version and `latest`:
 
 ```
 ghcr.io/amaze-labs/ipmaze
@@ -139,26 +142,31 @@ ghcr.io/amaze-labs/ipmaze-mazedns
 An image whose files didn't change is retagged rather than rebuilt, so all
 four always share a version. The git tag (`1.2.3`, no `v`) is pushed last,
 once every image is out.
+
+The release runs no test itself: it refuses a commit of `main` whose *Checks*
+have not passed, or are still running. When no image changed since the previous
+release (only docs or workflows did), it says so and publishes nothing. A failed
+release can be run again until a newer one is out; after that it is refused.
+
 The GitHub Release that follows lists the commits and the images, and
 carries the CycloneDX SBOMs of the API's Python dependencies and of the web
 app's npm ones, as locked.
 
 Other workflows:
 
-- **`pull-request.yml`** runs on every pull request everything the release
-  would check for the parts it touches, and ends in one check, *Ready to
-  merge*. Which path starts what is in `.github/what-to-check.json`, which
-  the release reads too.
-  After it, a pull request that touches the app shows a *Preview image* job
-  that waits for a maintainer: approved (*Review deployments*), it publishes
+- **`checks.yml`** runs on every pull request the checks of the parts it
+  touches, and ends in one check, *Ready to merge*. It runs again on every push
+  to `main`, over everything that changed since the last release: two pull
+  requests can each be green and still break together. Which path starts what
+  is in `.github/what-to-check.json`.
+  After the checks, a pull request that touches the app shows a *Preview image*
+  job that waits for a maintainer: approved (*Review deployments*), it publishes
   the app as it would be once merged, tagged `pr-<number>-<commit>`, to try on
   a test instance. It blocks nothing, moves no other tag and is never offered
   on a fork's pull request. A test database it migrates may not start again
   with the released version if the pull request is dropped.
-- **`verify-*`** are those checks. The release runs them again as its first
-  step and stops when one fails: two pull requests can each be green and still
-  break together. They are the backend tests, migration check, lock check and
-  dependency audit (also weekly), an API contract run (Schemathesis checking
+- **`verify-*`** are those checks: the backend tests, migration check, lock
+  check and dependency audit (also weekly), an API contract run (Schemathesis checking
   the API against its own `/openapi.json`, with the same requests every time;
   locally `.github/api-contract/run.sh`), a secret scan of the whole history
   (`verify-secrets`, on every change: a finding that is not a secret goes in
@@ -171,8 +179,6 @@ Other workflows:
   steps on a registry that lives as long as the job.
 - **`fuzz-api.yml`** sends random requests to the API every night. It blocks
   nothing; when it finds something it opens an issue.
-- **`build-*`** are started by hand (*Actions → Run workflow*) and publish a
-  test image tagged `dev` from any branch.
 
 Every image is built for `linux/amd64` and `linux/arm64`, each on a GitHub-hosted
 runner of that architecture. Every workflow runs on GitHub-hosted runners.

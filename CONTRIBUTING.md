@@ -70,15 +70,16 @@ The design rules and the reasons behind them are in [`CLAUDE.md`](CLAUDE.md)
 
 ## Commits and pull requests
 
-Changes reach `main` through a pull request, not a direct push. The checks a
-release needs run on it, for the parts it touches; it can be merged once
-*Ready to merge* is green.
+Changes reach `main` through a pull request, not a direct push. The checks run
+on it, for the parts it touches; it can be merged once *Ready to merge* is
+green. They run again on `main` after the merge. The change ships with the
+next release, which a maintainer starts by hand.
 
 Commit messages and pull request titles follow
 [Conventional Commits](https://www.conventionalcommits.org/): `fix: …`,
 `feat: …`, `docs: …`, `refactor: …`, `test: …`, `ci: …`, `chore: …`. The type
-is not decoration: every merge into `main` is a release, and the type decides
-its number.
+is not decoration: the next release computes its number from the type of every
+commit since the previous one.
 
 - `feat:` — something a user can now do or see that they couldn't before
   (minor version);
@@ -86,9 +87,10 @@ its number.
 - anything else — a fix, a tweak, docs, tests (patch version).
 
 One concern per commit. Each one references the issue (`Refs #12`), and the
-pull request's description closes it (`Closes #12`), so the merge does. A fix
-to an open pull request is a new commit on its branch that references the pull
-request instead (`Refs #34`).
+pull request's description closes it (`Closes #12`), so the merge does: a closed
+issue is fixed in the next version, which may not be out yet. A fix to an open
+pull request is a new commit on its branch that references the pull request
+instead (`Refs #34`).
 
 Push the new branch before its first commit, still empty: GitHub doesn't show in
 the issue the commits that arrive in the push that creates the branch.

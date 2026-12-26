@@ -1,16 +1,14 @@
 name: Verify position agent
 
-# Publishes nothing (build-position-test.yml does that, manually). This proves
+# Publishes nothing. This proves
 # the Go agent still vets and passes its tests, and that its image still
 # builds and starts.
 on:
-  # Called by pull-request.yml and, on main, by release.yml before it builds
-  # anything (#450): both read what starts it from .github/what-to-check.json.
+  # Called by checks.yml, on a pull request and on main, when something in
+  # its paths changed (.github/what-to-check.json).
   workflow_call: {}
-  workflow_dispatch: {}
 
 concurrency:
-  # event_name: a run called by the release never cancels a scheduled one.
   group: verify-position-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
