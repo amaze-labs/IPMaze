@@ -30,9 +30,10 @@ import {
 } from "@/api/endpoints/users";
 import { WifiVaultSection } from "@/components/wifis/WifiVaultSection";
 import { usePasswordPolicy, type PolicyCheck } from "@/auth/passwordPolicy";
-import { exportAll, importAll } from "@/api/endpoints/transfer";
+import { importAll } from "@/api/endpoints/transfer";
 import { deletePersonalWorkspace } from "@/api/endpoints/workspace";
 import { ConvertToTenantModal } from "@/components/layout/ConvertToTenantModal";
+import { DeleteAccountSection } from "@/components/settings/DeleteAccountSection";
 import { EmailConfirmation } from "@/components/settings/EmailConfirmation";
 import { ApiTokensSection } from "@/components/settings/ApiTokensSection";
 import { LanguageSection } from "@/components/settings/LanguageSection";
@@ -56,6 +57,7 @@ import {
   useTheme,
 } from "@/theme/ThemeContext";
 import { Segmented } from "@/components/common/Segmented";
+import { downloadExport } from "@/lib/downloadExport";
 import { fileToResizedAvatar, profileAvatarSrc } from "@/lib/avatar";
 import { getInitials } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -500,19 +502,7 @@ export function SettingsModal({
       // Personal-only: always export Personal scope regardless of which
       // tenant the user is currently viewing. Tenant backup lives in the
       // tenant settings page (admin-only).
-      const doc = await exportAll({ tenant: null });
-      const date = new Date().toISOString().slice(0, 10);
-      const blob = new Blob([JSON.stringify(doc, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `ipmaze-export-${date}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 0);
+      await downloadExport(null);
     } catch (err) {
       setDataError(err instanceof Error ? err.message : t("data.exportFailed"));
     } finally {
@@ -943,6 +933,7 @@ export function SettingsModal({
                     )}
                   </ModalSection>
 
+                  <DeleteAccountSection />
                 </SettingsPanel>
 
                 {/* =========================== SECURITY =========================== */}
