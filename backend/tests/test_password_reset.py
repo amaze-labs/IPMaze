@@ -67,7 +67,9 @@ def test_auth_config_advertises_reset_only_with_smtp(client, monkeypatch):
 
 
 @pytest.mark.parametrize("base", [None, "", "ipmaze.example.com", "ftp://ipmaze.example.com",
-                                  "https://", "https://ipmaze.example.com/?next=x"])
+                                  "https://", "https://ipmaze.example.com/?next=x",
+                                      "https://ipmaze.example.com:99999", "https://ipmaze.example.com:abc",
+                                      "https://ipmaze.example.com:0", "https://user:pass@ipmaze.example.com"])
 def test_reset_is_off_without_a_valid_public_base_url(client, monkeypatch, base):
     """#336: SMTP alone is not enough — without a trusted address for the
     link, the feature is off rather than trusting the request's Host."""
