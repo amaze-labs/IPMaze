@@ -509,7 +509,9 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
   const bump = (id: string) => spare.set(id, (spare.get(id) ?? 0) + 1);
   extras.forEach((c) => bump(c.host.id));
   inChannel.forEach((l) => { bump(l.a.id); bump(l.b.id); });
-  for (const l of s.links) for (const x of [l.a, l.b]) if (placedAppl.has(x.id)) bump(x.id);
+  // the cable an appliance's box hangs from, not one of its others
+  const hangs = (id: string, l: SiteModel["links"][number]) => [l.aPort.id, l.bPort.id].includes(placedAppl.get(id)?.port ?? "");
+  for (const l of s.links) for (const x of [l.a, l.b]) if (placedAppl.has(x.id) && !hangs(x.id, l)) bump(x.id);
   const idOf = (o: Occupant) => (o.kind === "host" ? o.host.id : o.appliance.id);
   /** The columns, `first` telling the ones that start a row. */
   const columns = (first: (i: number) => boolean): Column[] => order.map((a, i) => {
@@ -665,10 +667,9 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
       routes.push({ s: pa, e: pb, color, width, label: `${l.a.name} ${portTag(l.aPort)} ⇄ ${portTag(l.bPort)} ${l.b.name}` });
       continue;
     }
-    // a router or AP drawn at one column, cabled to another
+    // a router or AP drawn at one column, cabled to another or once more to it
     for (const [appl, to, ap] of [[l.a, pb, l.aPort], [l.b, pa, l.bPort]] as const) {
-      const placed = placedAppl.get(appl.id);
-      if (!to || !placed || placed.band === cols[to.col].a.id) continue;
+      if (!to || !placedAppl.has(appl.id) || hangs(appl.id, l)) continue;
       const from = boxEnd(appl.id);
       if (from) routes.push({ s: from, e: to, color, width, label: `${appl.name} ${portTag(ap)} ⇄ ${portTag(to.port!.cell.port)}` });
     }
@@ -724,7 +725,10 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
   // tracks: greedy, nearest the panel first; a label widens its track's claim
   type Claim = { lo: number; hi: number; set: (t: number) => void };
   const claimsR: Record<"up" | "down", Claim[]>[] = Array.from({ length: rowN }, () => ({ up: [], down: [] }));
-  const trunkX = (j: number) => maxX + 70 + j * VSTEP;
+  // past everything, the cables that go round the last panel of a row included
+  const roundX = cols.flatMap((_, i) => (gapN[i + 1] && (i === cols.length - 1 || starts(i + 1)) ? [gapX(i + 1, gapN[i + 1] - 1)] : []));
+  const trunk0 = Math.max(maxX + 70, ...roundX.map((x) => x + VSTEP * 2));
+  const trunkX = (j: number) => trunk0 + j * VSTEP;
   for (const r of routes) {
     const x1 = absX(r.s), x2 = absX(r.e);
     const labelW = r.label ? textW(r.label, 13) + 24 : 0;
@@ -1058,7 +1062,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
   // Left over: really uncabled, or (an AP on an AP) cabled to no column.
   // This row goes past the Internet wires of the boxes above, which run
   // straight down out of the frame.
-  const wires = d.clouds.slice(c0).filter((c) => c.toward === "bottom").map((c) => d.boxOf(c.els[0]).x + c.attach[0]).sort((a, b) => a - b);
+  const wires = d.clouds.slice(c0).filter((c) => c.toward === "bottom" && c.exit !== "right").map((c) => d.boxOf(c.els[0]).x + c.attach[0]).sort((a, b) => a - b);
   const clearOf = (x: number, w: number) => wires.reduce((at, wx) => (wx > at - 20 && wx < at + w + 20 ? wx + 40 : at), x);
   let lx = minX;
   for (const a of s.appliances.filter((x) => !x.virtual && !bandIds.has(x.id) && !placedAppl.has(x.id) && !localAir(s, x))) {

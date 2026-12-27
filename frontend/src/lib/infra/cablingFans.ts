@@ -219,8 +219,9 @@ export function placeFan<T extends FanBox>(stacks: Stack<T>[], portX: (b: T) => 
   return [from, edge - BOXGAP];
 }
 
-/** Where the `k`th further cable of a box by itself comes in, right of its middle. */
-export const spareX = (b: { size: { w: number } }, k: number) => Math.min(16 + 14 * k, b.size.w / 2 - 8);
+/** Where the `k`th further cable of a box by itself comes in, right of its
+ *  middle: closer to each other when they are many, never on each other. */
+export const spareX = (b: { size: { w: number }; spare: number }, k: number) => 16 + k * Math.min(14, (b.size.w / 2 - 24) / Math.max(1, b.spare));
 
 /** The row of each panel, in their order: of every number of rows, each as even
  *  as it comes, the one whose drawing is nearest the wanted shape. `gap` is
