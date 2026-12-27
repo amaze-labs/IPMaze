@@ -3,7 +3,7 @@ import { COL, Drawing, textW, type El, type Rect } from "@/lib/infra/draw";
 import { clearCards, drawBuses, meshCard, meshCardSize, meshParts, toneOf, type DrawnCard } from "@/lib/infra/mesh";
 import { COMPACT_SHAPE, type CablingLayout } from "@/lib/infra/cablingFans";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
-import { freeLane, labelSpot, piecesOf, siteLines, type Piece, type Point } from "@/lib/infra/siteLines";
+import { dropLine, labelSpot, piecesOf, siteLines, type Piece } from "@/lib/infra/siteLines";
 
 /**
  * Every site in its own box, side by side; a site VPN joins two boxes (box
@@ -122,9 +122,13 @@ export function drawSites(
     const b = boxes.get(t.s.site.id)!;
     for (const c of t.clouds) lines.push(...piecesOf(d.moveCloudOut(c, b, undefined, undefined, undefined, headOf(b, t.s.site.name, t.sub))));
   }
+  // the clouds with their labels, which no line between sites runs over
+  const clouds = d.clouds.map((c) => c.els.map((e) => d.boxOf(e)).reduce((p, q) => {
+    const x = Math.min(p.x, q.x), y = Math.min(p.y, q.y);
+    return { x, y, w: Math.max(p.x + p.w, q.x + q.w) - x, h: Math.max(p.y + p.h, q.y + q.h) - y };
+  }));
   // meshes (#359): one bus each above everything, a drop straight down
   // through the box's top edge onto the site's card
-  const lanes = Array.from({ length: Math.floor(GAP / 12) - 1 }, (_, i) => 12 + i * 12).sort((a, b) => Math.abs(a - 48) - Math.abs(b - 48));
   const buses = m.meshes
     .map((mesh) => ({
       mesh,
@@ -135,12 +139,9 @@ export function drawSites(
         const x = card.x + card.width / 2, box = boxes.get(t.s.site.id)!;
         if (box.y === 0) return [{ x, to: card.y }];
         // under another site: down beside its column, then in over its own box
-        const k = m.meshes.indexOf(mesh), y = box.y - 20 - (k % 4) * 13;
-        const edge = Math.max(...[...boxes.values()].filter((b) => b.x === box.x).map((b) => b.x + b.w));
-        const side = freeLane(lanes.map((o) => edge + o), -HEAD, y, d.cloudSpots, lines);
-        const via: Point[] = [[x, y], [x, card.y]];
-        lines.push(...piecesOf([[side, -HEAD], [side, y], ...via]));
-        return [{ x: side, to: y, via }];
+        const way = dropLine([x, card.y], -HEAD, box, [...boxes.values()], clouds, lines);
+        lines.push(...piecesOf(way));
+        return [{ x: way[0][0], to: way[1][1], via: way.slice(2) }];
       }),
     }))
     .filter((b) => b.drops.length);
@@ -149,10 +150,10 @@ export function drawSites(
     const a = boxes.get(v.a), b = boxes.get(v.b);
     return a && b ? [{ text: i18n.t("infrastructure:scene.siteVpnIps", { ips: v.ips }), ends: [a, b] as [Rect, Rect] }] : [];
   });
-  const ways = siteLines(vpns.map((v) => v.ends), [...boxes.values()], d.cloudSpots, lines);
+  const ways = siteLines(vpns.map((v) => v.ends), [...boxes.values()], clouds, lines);
   for (const way of ways) d.line(way, { strokeWidth: 5, strokeColor: COL.net, strokeStyle: "dashed" });
   // their labels last: on no box, cloud or other label, else on a ground of their own
-  const full: Rect[] = [...boxes.values(), ...d.cloudSpots], runs = [...lines, ...ways.flatMap(piecesOf)];
+  const full: Rect[] = [...boxes.values(), ...clouds], runs = [...lines, ...ways.flatMap(piecesOf)];
   ways.forEach((way, i) => {
     const rows = vpns[i].text.split("\n");
     const at = labelSpot(way, Math.max(...rows.map((r) => textW(r, 26))), rows.length * 26 * 1.25, full, runs);

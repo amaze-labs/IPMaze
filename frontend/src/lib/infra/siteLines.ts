@@ -31,11 +31,75 @@ const through = (p: Piece, r: Rect, room = 0) =>
 const along = (p: Piece, q: Piece) => p.v === q.v && Math.abs(p.at - q.at) < APART && p.lo < q.hi && p.hi > q.lo;
 const cross = (p: Piece, q: Piece) => p.v !== q.v && p.at > q.lo && p.at < q.hi && q.at > p.lo && q.at < p.hi;
 
-/** The first of `wanted` where a line down from `lo` to `hi` runs along no
- *  other line and, if there is one, meets no cloud. */
-export function freeLane(wanted: number[], lo: number, hi: number, clouds: Rect[], lines: Piece[]): number {
-  const free = wanted.filter((at) => !lines.some((q) => along({ v: true, at, lo, hi }, q)));
-  return free.find((at) => !clouds.some((r) => through({ v: true, at, lo, hi }, r, 6))) ?? free[0] ?? wanted[0];
+/** Prices the ways of one line: length and turns, and far more what it runs
+ *  through or along. Infinity as soon as it is not under `limit`. What stands
+ *  by a lane is looked up once: a line tries hundreds of ways on a few lanes,
+ *  and a drawing may have a hundred sites. */
+function pricer(boxes: Rect[], clouds: Rect[], lines: Piece[]) {
+  const lanes = [new Map<number, Beside>(), new Map<number, Beside>()];
+  const beside = (p: Piece): Beside => {
+    const known = lanes[+p.v].get(p.at);
+    if (known) return known;
+    const lane: Piece = { v: p.v, at: p.at, lo: -Infinity, hi: Infinity };
+    const found = {
+      boxes: boxes.filter((r) => through(lane, r, 60)),
+      clouds: clouds.filter((r) => through(lane, r, 6)),
+      lines: lines.filter((q) => along(lane, q) || cross(lane, q)),
+    };
+    lanes[+p.v].set(p.at, found);
+    return found;
+  };
+  return (path: Point[], limit: number): number => {
+    const ps = piecesOf(path);
+    let c = ps.reduce((n, p) => n + p.hi - p.lo, (ps.length - 1) * TURN);
+    for (const p of ps) {
+      if (c >= limit) return Infinity;
+      const by = beside(p);
+      let near = false;
+      for (const r of by.boxes) {
+        if (!through(p, r, 60)) continue;
+        near = true;
+        if (through(p, { x: r.x + 2, y: r.y + 2, w: r.w - 4, h: r.h - 4 })) c += 20000;
+      }
+      // beside a box rather than hard against it
+      if (p.v && near) c += 200;
+      for (const r of by.clouds) if (through(p, r, 6)) c += 8000;
+      for (const q of by.lines) c += along(p, q) ? 8000 : cross(p, q) ? 60 : 0;
+    }
+    return c < limit ? c : Infinity;
+  };
+}
+interface Beside { boxes: Rect[]; clouds: Rect[]; lines: Piece[] }
+
+/** The way of a mesh's drop, from above everything at `top` down to the card
+ *  at `to` in a `box` that stands under others: beside the column, then in
+ *  over the box, by the lane and at the height that meet the least. */
+export function dropLine(to: Point, top: number, box: Rect, boxes: Rect[], clouds: Rect[], lines: Piece[]): Point[] {
+  const column = boxes.filter((b) => b.x === box.x && b.y < box.y), over = Math.max(...column.map((b) => b.y + b.h));
+  const right = Math.max(box.x + box.w, ...column.map((b) => b.x + b.w));
+  // the card is the site's own: everything but its box
+  const others = boxes.filter((b) => b !== box);
+  const steps = Array.from({ length: 36 }, (_, i) => 12 + i * 12);
+  const price = pricer(others, clouds, lines);
+  let best: Point[] = [], least = Infinity;
+  const keep = (path: Point[]) => {
+    const c = price(path, least);
+    if (c < least) [best, least] = [path, c];
+  };
+  const lanes = [...steps.map((o) => right + o), ...steps.map((o) => box.x - o)];
+  const ys = [20, 33, 46, 59, 8, 14, 26, 40, 52, 64].flatMap((o) => [box.y - o, over + o]);
+  for (const x of lanes) for (const y of ys) keep([[x, top], [x, y], [to[0], y], to]);
+  if (least >= 8000 + piecesOf(best).reduce((n, p) => n + p.hi - p.lo, 0)) {
+    // clouds all along its top: in between two of them, then to the card
+    // inside the box, above what it holds
+    const stem = new Map(lanes.map((x) => [x, price([[x, top], [x, box.y - 20]], Infinity)]));
+    const clear = [...lanes].sort((p, q) => stem.get(p)! - stem.get(q)!).slice(0, 6);
+    for (const x of clear) for (const y of ys) for (const o of steps) for (const inX of [to[0] + o, to[0] - o]) {
+      if (inX < box.x + 40 || inX > box.x + box.w - 40) continue;
+      for (const inY of [box.y + 30, box.y + 60, box.y + 90]) keep([[x, top], [x, y], [inX, y], [inX, inY], [to[0], inY], to]);
+    }
+  }
+  return best;
 }
 
 /**
@@ -60,20 +124,7 @@ export function siteLines(ends: [Rect, Rect][], boxes: Rect[], clouds: Rect[], l
     return y;
   };
   return ends.map(([a, b]) => {
-    const ya = heightOn(a), yb = heightOn(b, ya);
-    const pieceCost = (p: Piece) => {
-      let c = p.hi - p.lo;
-      for (const r of boxes) if (through(p, { x: r.x + 2, y: r.y + 2, w: r.w - 4, h: r.h - 4 })) c += 20000;
-      // beside a box rather than hard against it
-      if (p.v && boxes.some((r) => through(p, r, 60))) c += 200;
-      for (const r of clouds) if (through(p, r, 6)) c += 8000;
-      for (const q of taken) c += along(p, q) ? 8000 : cross(p, q) ? 60 : 0;
-      return c;
-    };
-    const cost = (path: Point[]) => {
-      const ps = piecesOf(path);
-      return ps.reduce((c, p) => c + pieceCost(p), (ps.length - 1) * TURN);
-    };
+    const ya = heightOn(a), yb = heightOn(b, ya), price = pricer(boxes, clouds, taken);
     const sides = (r: Rect) => [
       ...LANES.map((l) => ({ from: r.x + r.w, x: r.x + r.w + l })),
       ...LANES.map((l) => ({ from: r.x, x: r.x - l })),
@@ -86,7 +137,7 @@ export function siteLines(ends: [Rect, Rect][], boxes: Rect[], clouds: Rect[], l
     const as = [...facing(a), ...sides(a)], bs = [...facing(b), ...sides(b)];
     let best: Point[] = [], least = Infinity;
     const keep = (path: Point[]) => {
-      const c = cost(path);
+      const c = price(path, least);
       if (c < least) [best, least] = [path, c];
     };
     for (const p of as) for (const q of bs) if (Math.abs(p.x - q.x) < 1) keep([[p.from, ya], [p.x, ya], [p.x, yb], [q.from, yb]]);
@@ -101,7 +152,8 @@ export function siteLines(ends: [Rect, Rect][], boxes: Rect[], clouds: Rect[], l
       // between them only where they leave it a chance
       for (const y of ys) {
         if (climb(y) >= least) break;
-        const endA = outA.map((p) => cost([[p.from, ya], [p.x, ya], [p.x, y]])), endB = outB.map((q) => cost([[q.x, y], [q.x, yb], [q.from, yb]]));
+        const ends = (from: number, at: number, x: number) => price([[from, at], [x, at], [x, y]], least);
+        const endA = outA.map((p) => ends(p.from, ya, p.x)), endB = outB.map((q) => ends(q.from, yb, q.x));
         outA.forEach((p, i) => outB.forEach((q, j) => {
           if (endA[i] + endB[j] + 2 * TURN + Math.abs(p.x - q.x) < least) keep([[p.from, ya], [p.x, ya], [p.x, y], [q.x, y], [q.x, yb], [q.from, yb]]);
         }));
