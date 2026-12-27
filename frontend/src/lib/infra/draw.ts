@@ -153,6 +153,9 @@ function cloudText(pts: [number, number][], cx: number, top: number, text: strin
 
 type Side = "left" | "right" | "top" | "bottom";
 export type Rect = { x: number; y: number; w: number; h: number };
+/** A cloud's place outside a frame, and where its wire turned to reach it:
+ *  along the side at `at`, from `lo` to `hi`, for the wire that came at `from`. */
+type CloudSpot = Rect & { turn?: { side: Side; at: number; lo: number; hi: number; from: number } };
 type Cloud = { els: El[]; attach: [number, number]; wired: boolean; toward?: Side; exit?: Side; wire?: Partial<El> };
 
 export class Drawing {
@@ -283,7 +286,7 @@ export class Drawing {
    *  wire is heading there (#368). */
   clouds: Cloud[] = [];
   /** Where clouds were moved out to, so two never land on each other. */
-  cloudSpots: Rect[] = [];
+  cloudSpots: CloudSpot[] = [];
 
   /**
    * The Internet, a cloud `w` × `h` centred on `cx` with its top at `y`.
@@ -358,7 +361,7 @@ export class Drawing {
    * A cloud drawn beside the point its wire reaches (one of several on one
    * wire, #598) keeps that place, the wire branching just outside the frame.
    */
-  moveCloudOut(c: Cloud, box: Rect, gap = 70, side?: Side, wire: Partial<El> = { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 }, avoid: Rect[] = []) {
+  moveCloudOut(c: Cloud, box: Rect, gap = 70, side?: Side, wire: Partial<El> = { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 }, avoid: Rect[] = []): [number, number][] {
     const shape = this.boxOf(c.els[0]);
     const { path, spot } = this.cloudWay(c, box, this.cloudSpots, gap, side, avoid);
     const to = path[path.length - 1];
@@ -368,12 +371,13 @@ export class Drawing {
     }
     c.attach = [to[0] - spot.x, to[1] - spot.y];
     if (c.wired) this.line(path, c.wire ?? wire);
+    return c.wired ? path : [];
   }
 
   /** The way `moveCloudOut` takes a cloud: the side, its wire's points and
    *  the cloud's place, which it adds to `spots`. Moves and draws nothing, so
    *  a layout can ask first what would be in the way. */
-  cloudWay(c: Cloud, box: Rect, spots: Rect[], gap = 70, side?: Side, avoid: Rect[] = []): { side: Side; path: [number, number][]; spot: Rect } {
+  cloudWay(c: Cloud, box: Rect, spots: CloudSpot[], gap = 70, side?: Side, avoid: Rect[] = []): { side: Side; path: [number, number][]; spot: Rect } {
     const shape = this.boxOf(c.els[0]);
     const P: [number, number] = [shape.x + c.attach[0], shape.y + c.attach[1]];
     const dist = { left: P[0] - box.x, right: box.x + box.w - P[0], top: P[1] - box.y, bottom: box.y + box.h - P[1] };
@@ -420,19 +424,22 @@ export class Drawing {
     to[0] += lean;
     while (spots.some((r) => overlaps(r, rectAt()))) {
       if (s === "top" || s === "bottom") to[0] += W + 40;
-      else to[1] += H + 30;
+      // on the right, room for a label under one and over the next
+      else to[1] += H + (c.exit === "right" ? 46 : 30);
     }
-    const spot = rectAt();
+    const spot: CloudSpot = rectAt();
     spots.push(spot);
     if (to[0] !== before[0] || to[1] !== before[1]) {
       const last = path[path.length - 1];
-      if (s === "top" || s === "bottom") {
-        const yk = s === "top" ? box.y - gap / 2 : box.y + box.h + gap / 2;
-        path.push([last[0], yk], [to[0], yk]);
-      } else {
-        const xk = s === "left" ? box.x - gap / 2 : box.x + box.w + gap / 2;
-        path.push([xk, last[1]], [xk, to[1]]);
-      }
+      const level = s === "top" || s === "bottom", k = level ? 0 : 1;
+      const [lo, hi] = [Math.min(last[k], to[k]), Math.max(last[k], to[k])];
+      // halfway out, or nearer the frame when another wire turns there: two
+      // on each other would read as one (#698). One wire's own branches do.
+      const out = (o: number) => (s === "top" ? box.y - o : s === "bottom" ? box.y + box.h + o : s === "left" ? box.x - o : box.x + box.w + o);
+      const free = (at: number) => !spots.some(({ turn: q }) => q && q.side === s && Math.abs(q.at - at) < 7 && q.lo < hi && q.hi > lo && Math.abs(q.from - last[k]) > 1);
+      const at = [0.5, 0.36, 0.22, 0.64, 0.78, 0.1, 0.9].map((f) => out(gap * f)).find(free) ?? out(gap / 2);
+      spot.turn = { side: s, at, lo, hi, from: last[k] };
+      path.push(...(level ? ([[last[0], at], [to[0], at]] as [number, number][]) : ([[at, last[1]], [at, to[1]]] as [number, number][])));
     }
     path.push(to);
     return { side: s, path, spot };

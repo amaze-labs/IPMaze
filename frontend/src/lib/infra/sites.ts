@@ -3,11 +3,12 @@ import { COL, Drawing, textW, type El, type Rect } from "@/lib/infra/draw";
 import { clearCards, drawBuses, meshCard, meshCardSize, meshParts, toneOf, type DrawnCard } from "@/lib/infra/mesh";
 import { COMPACT_SHAPE, type CablingLayout } from "@/lib/infra/cablingFans";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
+import { freeLane, labelSpot, piecesOf, siteLines, type Piece, type Point } from "@/lib/infra/siteLines";
 
 /**
  * Every site in its own box, side by side; a site VPN joins two boxes (box
- * edge to box edge, labelled with its endpoints — that is all we store about
- * it), a mesh is a bus above all of them with a drop straight down to its
+ * edge to box edge and round the others, `siteLines.ts`, labelled with its
+ * endpoints — that is all we store about it), a mesh is a bus above all of them with a drop straight down to its
  * card at the top of each site on it (#359, `mesh.ts`), beside the column and
  * in from there when the site stands under another. Sites with neither stand
  * alone. How they are packed is the layout's (#698, `cablingFans.ts`).
@@ -116,30 +117,14 @@ export function drawSites(
   }
   // each Internet just outside its site's frame, on the side its wire leaves
   // from, its wire round the frame's title (#368)
+  const lines: Piece[] = []; // what runs between the boxes
   for (const t of drawn) {
     const b = boxes.get(t.s.site.id)!;
-    for (const c of t.clouds) d.moveCloudOut(c, b, undefined, undefined, undefined, headOf(b, t.s.site.name, t.sub));
+    for (const c of t.clouds) lines.push(...piecesOf(d.moveCloudOut(c, b, undefined, undefined, undefined, headOf(b, t.s.site.name, t.sub))));
   }
-  // site VPNs, only between sites in this drawing
-  m.vpns.forEach((v, k) => {
-    const A0 = boxes.get(v.a), B0 = boxes.get(v.b);
-    if (!A0 || !B0) return;
-    const [A, B] = A0.x <= B0.x ? [A0, B0] : [B0, A0];
-    const ay = A.y + 300 + k * 40, by = B.y + 300 + k * 40;
-    if (B.x > A.x + A.w) {
-      const ax = A.x + A.w, bx = B.x, mx = (ax + bx) / 2;
-      d.line([[ax, ay], [mx, ay], [mx, by], [bx, by]], { strokeWidth: 5, strokeColor: COL.net, strokeStyle: "dashed" });
-      d.text({ x: ax + 50, y: ay - 76, text: i18n.t("infrastructure:scene.siteVpnIps", { ips: v.ips }), size: 26, color: COL.net });
-    } else {
-      // same column: down the right side
-      const rx = Math.max(A.x + A.w, B.x + B.w) + 120 + k * 40;
-      const [T, U] = A.y < B.y ? [A, B] : [B, A];
-      d.line([[T.x + T.w, T.y + T.h - 200], [rx, T.y + T.h - 200], [rx, U.y + 200], [U.x + U.w, U.y + 200]], { strokeWidth: 5, strokeColor: COL.net, strokeStyle: "dashed" });
-      d.text({ x: rx + 20, y: (T.y + T.h + U.y) / 2 - 30, text: i18n.t("infrastructure:scene.siteVpnIps", { ips: v.ips }), size: 26, color: COL.net });
-    }
-  });
   // meshes (#359): one bus each above everything, a drop straight down
   // through the box's top edge onto the site's card
+  const lanes = Array.from({ length: Math.floor(GAP / 12) - 1 }, (_, i) => 12 + i * 12).sort((a, b) => Math.abs(a - 48) - Math.abs(b - 48));
   const buses = m.meshes
     .map((mesh) => ({
       mesh,
@@ -151,11 +136,30 @@ export function drawSites(
         if (box.y === 0) return [{ x, to: card.y }];
         // under another site: down beside its column, then in over its own box
         const k = m.meshes.indexOf(mesh), y = box.y - 20 - (k % 4) * 13;
-        const side = Math.max(...[...boxes.values()].filter((b) => b.x === box.x).map((b) => b.x + b.w)) + 50 + k * 26;
-        return [{ x: side, to: y, via: [[x, y], [x, card.y]] as [number, number][] }];
+        const edge = Math.max(...[...boxes.values()].filter((b) => b.x === box.x).map((b) => b.x + b.w));
+        const side = freeLane(lanes.map((o) => edge + o), -HEAD, y, d.cloudSpots, lines);
+        const via: Point[] = [[x, y], [x, card.y]];
+        lines.push(...piecesOf([[side, -HEAD], [side, y], ...via]));
+        return [{ x: side, to: y, via }];
       }),
     }))
     .filter((b) => b.drops.length);
+  // site VPNs, only between sites in this drawing
+  const vpns = m.vpns.flatMap((v) => {
+    const a = boxes.get(v.a), b = boxes.get(v.b);
+    return a && b ? [{ text: i18n.t("infrastructure:scene.siteVpnIps", { ips: v.ips }), ends: [a, b] as [Rect, Rect] }] : [];
+  });
+  const ways = siteLines(vpns.map((v) => v.ends), [...boxes.values()], d.cloudSpots, lines);
+  for (const way of ways) d.line(way, { strokeWidth: 5, strokeColor: COL.net, strokeStyle: "dashed" });
+  // their labels last: on no box, cloud or other label, else on a ground of their own
+  const full: Rect[] = [...boxes.values(), ...d.cloudSpots], runs = [...lines, ...ways.flatMap(piecesOf)];
+  ways.forEach((way, i) => {
+    const rows = vpns[i].text.split("\n");
+    const at = labelSpot(way, Math.max(...rows.map((r) => textW(r, 26))), rows.length * 26 * 1.25, full, runs);
+    full.push(at);
+    if (at.crossed) d.rect({ x: at.x - 4, y: at.y, width: at.w + 8, height: at.h, strokeColor: "transparent", backgroundColor: COL.white, roundness: null });
+    d.text({ x: at.x, y: at.y, text: vpns[i].text, size: 26, color: COL.net });
+  });
   const busTop = buses.length ? drawBuses(d, buses, d.bbox(0).y - 140, 100) : 0;
 
   // the title, the logo and the legend above everything

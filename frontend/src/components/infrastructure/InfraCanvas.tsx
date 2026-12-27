@@ -149,7 +149,8 @@ export default function InfraCanvas({
     if (!shown.length) return;
     // Not `scrollToContent`: it rounds the zoom DOWN to a step of 10% and
     // stops there, so a drawing that fits at 19% opened at 10%, and one that
-    // needs less opened cut (#698).
+    // needs less opened cut (#698). Under 10% the first zoom by hand, out
+    // included, goes to 10%: Excalidraw's own floor.
     const [x1, y1, x2, y2] = getCommonBounds(shown);
     const value = Math.min(1, FILL * Math.min(st.width / (x2 - x1), st.height / (y2 - y1)));
     api.updateScene({
