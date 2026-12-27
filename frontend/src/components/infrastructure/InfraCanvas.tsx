@@ -71,6 +71,13 @@ async function svgToPng(svg: SVGSVGElement): Promise<Blob> {
   }
 }
 
+const imageLoaded = (src: string) =>
+  new Promise<void>((done) => {
+    const img = new Image();
+    img.onload = img.onerror = () => done();
+    img.src = src;
+  });
+
 /**
  * A read-only Excalidraw canvas for one Infrastructure scene: in the theme
  * the page asks for (the app's, or the viewer's canvas-only choice), fitted to the scene on every change, links on elements open the
@@ -92,6 +99,8 @@ export default function InfraCanvas({
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const [files, setFiles] = useState<Record<string, unknown> | null>(null);
   const fitted = useRef<El[] | null>(null);
+  /** The image files already loaded once: Excalidraw draws them right away. */
+  const loaded = useRef(new Set<string>());
 
   useEffect(() => {
     let live = true;
@@ -145,15 +154,31 @@ export default function InfraCanvas({
   // a new scene: replace it, then fit it; a new theme only recolours it
   useEffect(() => {
     if (!api || !ready || !files) return;
-    api.addFiles(Object.values(files) as never);
     api.updateScene({
       elements: drawn as never,
       appState: { viewBackgroundColor: dark ? darkColor(PAPER) : PAPER },
     });
+    // after the scene: it starts loading the images the scene shows
+    api.addFiles(Object.values(files) as never);
     if (fitted.current !== elements) {
       fitted.current = elements;
       requestAnimationFrame(fit);
     }
+    // Once an image is loaded, Excalidraw redraws the elements that asked for
+    // it. A scene that replaced them meanwhile would keep the grey placeholder,
+    // so its images are given again, as new objects, when ours have loaded:
+    // the same URLs, asked for after Excalidraw's.
+    const missing = [...new Set(drawn.flatMap((e) => (e.type === "image" ? [String(e.fileId)] : [])))].filter((id) => files[id] && !loaded.current.has(id));
+    if (!missing.length) return;
+    let live = true;
+    void Promise.all(missing.map((id) => imageLoaded((files[id] as { dataURL: string }).dataURL))).then(() => {
+      if (!live) return;
+      missing.forEach((id) => loaded.current.add(id));
+      api.updateScene({ elements: api.getSceneElements().map((e) => (e.type === "image" ? { ...e } : e)) });
+    });
+    return () => {
+      live = false;
+    };
   }, [api, ready, files, elements, drawn, dark, fit]);
 
   const box = useRef<HTMLDivElement>(null);
