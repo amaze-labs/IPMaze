@@ -25,6 +25,7 @@ import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
 import { cablingLegend, cablingLinkKinds, cablingVlans, drawCablingSite } from "@/lib/infra/cabling";
+import { CABLING_LAYOUTS, type CablingLayout } from "@/lib/infra/cablingFans";
 import { locale } from "@/i18n";
 import { Drawing, DRAWING_FONTS, hostKindLabel, vlanColor, type DrawingFont } from "@/lib/infra/draw";
 import { drawLogical } from "@/lib/infra/logical";
@@ -86,6 +87,8 @@ export function InfrastructurePage() {
   const canvasDark = canvasTheme === "app" ? isDark : canvasTheme === "dark";
   // A view preference like the canvas theme (#669); exports take it too.
   const [font, setFont] = usePersistedChoice<DrawingFont>("ipmaze.infra.font", DRAWING_FONTS, "hand");
+  // How the cabling drawing is laid out (#698), a view preference too.
+  const [layout, setLayout] = usePersistedChoice<CablingLayout>("ipmaze.infra.layout", CABLING_LAYOUTS, "compact");
   const narrow = useNarrow();
   const [InfraCanvas, setInfraCanvas] = useState(loadCanvas);
   const retryCanvas = () => {
@@ -170,13 +173,13 @@ export function InfrastructurePage() {
     } else if (view === "logical") {
       drawLogical(d, model, shownSites);
     } else {
-      drawSites(d, model, shownSites, (s) => drawCablingSite(d, model, s), t("scene.cablingTitle"));
+      drawSites(d, model, shownSites, (s) => drawCablingSite(d, model, s, layout), t("scene.cablingTitle"), layout);
       cablingLegend(d, 1500, d.bbox().y + 20, cablingVlans(shownSites), cablingLinkKinds(shownSites));
     }
     return { elements: d.els, answer };
     // The scene's words are drawn into it: a new language draws it again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, view, shownSites, pathHost, narrow, version, font, i18n.language]);
+  }, [model, view, layout, shownSites, pathHost, narrow, version, font, i18n.language]);
 
   const exporter = useRef<((k: ExportKind) => Promise<void>) | null>(null);
   const onReady = useCallback((fn: (k: ExportKind) => Promise<void>) => {
@@ -298,6 +301,16 @@ export function InfrastructurePage() {
               )),
             ]}
           </SelectInput>
+        )}
+        {view === "cabling" && (
+          <Segmented
+            size="sm"
+            className="!h-8 max-md:self-start"
+            label={t("page.layout")}
+            value={layout}
+            onChange={setLayout}
+            options={CABLING_LAYOUTS.map((l) => ({ id: l, label: t(`page.layouts.${l}`) }))}
+          />
         )}
         <p className="text-xs text-default-400 md:ml-auto">
           {view === "sheet" ? t("page.sheetHint") : t("page.drawingHint")}

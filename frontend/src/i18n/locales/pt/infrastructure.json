@@ -27,6 +27,11 @@
       "sans": "Fonte: sem serifa",
       "mono": "Fonte: monoespaçada"
     },
+    "layout": "Disposição do cabeamento",
+    "layouts": {
+      "compact": "Compacta",
+      "wide": "Larga"
+    },
     "sheetOwnFont": "A folha é sempre impressa com a própria fonte",
     "exportDrawing": "Exportar o desenho",
     "export": "Exportar",

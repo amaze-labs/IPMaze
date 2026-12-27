@@ -27,6 +27,11 @@
       "sans": "Carattere: sans-serif",
       "mono": "Carattere: monospace"
     },
+    "layout": "Disposizione del cablaggio",
+    "layouts": {
+      "compact": "Compatta",
+      "wide": "Larga"
+    },
     "sheetOwnFont": "Il foglio si stampa sempre con il suo carattere",
     "exportDrawing": "Esporta il disegno",
     "export": "Esporta",

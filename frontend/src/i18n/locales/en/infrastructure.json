@@ -27,6 +27,11 @@
       "sans": "Font: sans-serif",
       "mono": "Font: monospace"
     },
+    "layout": "Cabling layout",
+    "layouts": {
+      "compact": "Compact",
+      "wide": "Wide"
+    },
     "sheetOwnFont": "The sheet is always printed in its own font",
     "exportDrawing": "Export the drawing",
     "export": "Export",

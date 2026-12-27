@@ -27,6 +27,11 @@
       "sans": "Police : sans empattement",
       "mono": "Police : à chasse fixe"
     },
+    "layout": "Disposition du câblage",
+    "layouts": {
+      "compact": "Compacte",
+      "wide": "Large"
+    },
     "sheetOwnFont": "La fiche s'imprime toujours dans sa propre police",
     "exportDrawing": "Exporter le dessin",
     "export": "Exporter",

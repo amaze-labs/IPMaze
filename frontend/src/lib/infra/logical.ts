@@ -350,7 +350,7 @@ function drawSite(d: Drawing, m: InfraModel, s: SiteModel, cloudY: number, meshe
     const w = Math.max(textW(host.hostname, 20), textW(sub, 14)) + 48;
     const phys = host.kind === "physical";
     const dx = column(() => {
-      d.rect({ x: -w / 2, y: -R, width: w, height: R * 2, backgroundColor: phys ? COL.physBg : COL.vmBg, strokeColor: phys ? COL.phys : COL.vm, link: `/hosts/${host.id}` });
+      d.rect({ x: -w / 2, y: -R, width: w, height: R * 2, backgroundColor: phys ? COL.physBg : COL.vmBg, strokeColor: phys ? COL.phys : COL.vm, customData: { href: `/hosts/${host.id}` } });
       centred(d, 0, -22, host.hostname, 20, COL.ink, `/hosts/${host.id}`);
       centred(d, 0, 8, sub, 14, COL.mute);
     });

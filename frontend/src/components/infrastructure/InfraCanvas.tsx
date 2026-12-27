@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Excalidraw, exportToSvg, serializeAsJSON, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
+import { Excalidraw, exportToSvg, getCommonBounds, serializeAsJSON, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import "@excalidraw/excalidraw/index.css";
 
@@ -78,6 +78,11 @@ const imageLoaded = (src: string) =>
     img.src = src;
   });
 
+/** How much of the canvas a drawing takes when it opens. */
+const FILL = 0.95;
+/** Excalidraw's own floor: nobody can zoom out further by hand. */
+const MIN_ZOOM = 0.1;
+
 /**
  * A read-only Excalidraw canvas for one Infrastructure scene: in the theme
  * the page asks for (the app's, or the viewer's canvas-only choice), fitted to the scene on every change, links on elements open the
@@ -98,6 +103,9 @@ export default function InfraCanvas({
   const navigate = useNavigate();
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const [files, setFiles] = useState<Record<string, unknown> | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  /** The zoom that shows the whole drawing. */
+  const whole = useRef(1);
   const fitted = useRef<El[] | null>(null);
   /** The image files already loaded once: Excalidraw draws them right away. */
   const loaded = useRef(new Set<string>());
@@ -144,8 +152,56 @@ export default function InfraCanvas({
     }
     const shown = api.getSceneElements();
     if (!shown.length) return;
-    api.scrollToContent(shown, { fitToViewport: true, viewportZoomFactor: 0.95, animate: false });
+    // Not `scrollToContent`: it rounds the zoom DOWN to a step of 10% and
+    // stops there, so a drawing that fits at 19% opened at 10%, and one that
+    // needs less opened cut (#698).
+    const [x1, y1, x2, y2] = getCommonBounds(shown);
+    const value = Math.min(1, FILL * Math.min(st.width / (x2 - x1), st.height / (y2 - y1)));
+    whole.current = value;
+    api.updateScene({
+      appState: {
+        zoom: { value: value as typeof st.zoom.value },
+        scrollX: st.width / 2 / value - (x1 + x2) / 2,
+        scrollY: st.height / 2 / value - (y1 + y2) / 2,
+      },
+    });
   }, [api, ready]);
+
+  // A large drawing opens under Excalidraw's floor, which takes any zoom by
+  // hand back up to 10%, zooming OUT included. From there, zooming out shows
+  // the whole drawing instead (#698): the wheel (a trackpad's pinch is one
+  // too), the keyboard, two fingers, the minus button.
+  const atFloor = useCallback(() => !!api && whole.current < MIN_ZOOM && api.getAppState().zoom.value <= MIN_ZOOM + 0.001, [api]);
+  const fingers = useRef(new Map<number, [number, number]>());
+  const spread = useRef(0);
+  const apart = () => {
+    const [p, q] = [...fingers.current.values()];
+    return p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : 0;
+  };
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    // by hand and not passive: React's own wheel handler can't prevent the
+    // browser's zoom
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.deltaY <= 0 || !atFloor()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      fit();
+    };
+    el.addEventListener("wheel", onWheel, { capture: true, passive: false });
+    return () => el.removeEventListener("wheel", onWheel, { capture: true });
+  }, [atFloor, fit]);
+
+  // Excalidraw switches its minus button off at its floor: on again there,
+  // while there is more of the drawing to show.
+  useEffect(() => {
+    if (!api) return;
+    return api.onChange((_els, st) => {
+      const zoom = st.zoom.value, minus = box.current?.querySelector<HTMLButtonElement>(".zoom-out-button");
+      if (minus && zoom <= MIN_ZOOM) minus.disabled = whole.current > zoom - 0.001;
+    });
+  }, [api]);
 
   // The scene in the colours of the canvas's theme: Excalidraw's own dark
   // filter is off (`dark.ts`).
@@ -181,7 +237,6 @@ export default function InfraCanvas({
     };
   }, [api, ready, files, elements, drawn, dark, fit]);
 
-  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!box.current) return;
     const ro = new ResizeObserver(() => requestAnimationFrame(fit));
@@ -241,9 +296,35 @@ export default function InfraCanvas({
       // globals.css.
       onKeyDownCapture={(e) => {
         if (e.key === "?") e.stopPropagation();
+        if ((e.ctrlKey || e.metaKey) && e.key === "-" && atFloor()) {
+          e.preventDefault();
+          e.stopPropagation();
+          fit();
+        }
       }}
-      onPointerDownCapture={(e) => (down.current = [e.clientX, e.clientY])}
+      onClickCapture={(e) => {
+        if (!(e.target as Element).closest(".zoom-out-button") || !atFloor()) return;
+        e.stopPropagation();
+        fit();
+      }}
+      onPointerDownCapture={(e) => {
+        down.current = [e.clientX, e.clientY];
+        if (e.pointerType !== "touch") return;
+        fingers.current.set(e.pointerId, [e.clientX, e.clientY]);
+        spread.current = apart();
+      }}
+      onPointerMoveCapture={(e) => {
+        if (!fingers.current.has(e.pointerId)) return;
+        fingers.current.set(e.pointerId, [e.clientX, e.clientY]);
+        // two fingers closing at the floor: not Excalidraw's, or it jumps
+        if (fingers.current.size === 2 && apart() < spread.current && atFloor()) {
+          e.stopPropagation();
+          fit();
+        }
+      }}
+      onPointerCancelCapture={(e) => fingers.current.delete(e.pointerId)}
       onPointerUpCapture={(e) => {
+        fingers.current.delete(e.pointerId);
         const d0 = down.current;
         down.current = null;
         if (!d0 || Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) > 5) return;
