@@ -44,7 +44,7 @@ RUN npm run build
 # -----------------------------------------------------------------------------
 # 2. Backend builder (Python venv with `uv`)
 # -----------------------------------------------------------------------------
-FROM python:3.15-slim-bookworm@sha256:498829c717b1e59fc42f0e7865eafe4e04ca0f70a3769d4ae70ba218df54507c AS backend-builder
+FROM python:3.15-slim-bookworm@sha256:d774b04182cb28e408cc2857045ca7de23fcd4e813e901ea7c7038c0f43c8017 AS backend-builder
 
 # uv is a fast, drop-in pip replacement that reads pyproject.toml + uv.lock
 # directly. Installed once at the image level.
@@ -70,7 +70,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 # -----------------------------------------------------------------------------
 # 3. Runtime
 # -----------------------------------------------------------------------------
-FROM python:3.15-slim-bookworm@sha256:498829c717b1e59fc42f0e7865eafe4e04ca0f70a3769d4ae70ba218df54507c AS runtime
+FROM python:3.15-slim-bookworm@sha256:d774b04182cb28e408cc2857045ca7de23fcd4e813e901ea7c7038c0f43c8017 AS runtime
 
 # Image version baked at build time. Default is empty so a plain
 # `docker build .` (no --build-arg) produces an image whose
