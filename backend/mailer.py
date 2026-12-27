@@ -51,6 +51,16 @@ def public_base_url() -> str | None:
         return None
     if parts.query or parts.fragment:
         return None
+    if parts.username or parts.password:
+        # credentials would end up in every emailed link
+        return None
+    try:
+        port = parts.port
+    except ValueError:
+        # non-numeric or out-of-range port; urlsplit only raises on access
+        return None
+    if port == 0:
+        return None
     return value
 
 
