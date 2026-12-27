@@ -170,7 +170,7 @@ export default function InfraCanvas({
   // A large drawing opens under Excalidraw's floor, which takes any zoom by
   // hand back up to 10%, zooming OUT included. From there, zooming out shows
   // the whole drawing instead (#698): the wheel (a trackpad's pinch is one
-  // too), the keyboard, two fingers (its minus button is off there).
+  // too), the keyboard, two fingers, the minus button.
   const atFloor = useCallback(() => !!api && whole.current < MIN_ZOOM && api.getAppState().zoom.value <= MIN_ZOOM + 0.001, [api]);
   const fingers = useRef(new Map<number, [number, number]>());
   const spread = useRef(0);
@@ -192,6 +192,16 @@ export default function InfraCanvas({
     el.addEventListener("wheel", onWheel, { capture: true, passive: false });
     return () => el.removeEventListener("wheel", onWheel, { capture: true });
   }, [atFloor, fit]);
+
+  // Excalidraw switches its minus button off at its floor: on again there,
+  // while there is more of the drawing to show.
+  useEffect(() => {
+    if (!api) return;
+    return api.onChange((_els, st) => {
+      const zoom = st.zoom.value, minus = box.current?.querySelector<HTMLButtonElement>(".zoom-out-button");
+      if (minus && zoom <= MIN_ZOOM) minus.disabled = whole.current > zoom - 0.001;
+    });
+  }, [api]);
 
   // The scene in the colours of the canvas's theme: Excalidraw's own dark
   // filter is off (`dark.ts`).
@@ -291,6 +301,11 @@ export default function InfraCanvas({
           e.stopPropagation();
           fit();
         }
+      }}
+      onClickCapture={(e) => {
+        if (!(e.target as Element).closest(".zoom-out-button") || !atFloor()) return;
+        e.stopPropagation();
+        fit();
       }}
       onPointerDownCapture={(e) => {
         down.current = [e.clientX, e.clientY];
