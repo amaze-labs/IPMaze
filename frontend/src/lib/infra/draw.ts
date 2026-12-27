@@ -257,6 +257,8 @@ export class Drawing {
       backgroundColor: "transparent",
       fillStyle: "solid",
       strokeWidth: 2,
+      // ruled, not sketched like the boxes: a long cable by hand looks slanted (#698)
+      roughness: 0,
       roundness: null,
       startBinding: null,
       endBinding: null,
@@ -304,6 +306,7 @@ export class Drawing {
     const opacity = o.faint ? 55 : 100;
     const outline = cloudOutline(cx - w / 2, y, w, h);
     const e = this.line(outline, {
+      roughness: 1,
       strokeColor: COL.mute,
       backgroundColor: "#f4f4f5",
       fillStyle: "hachure",
@@ -326,7 +329,10 @@ export class Drawing {
     // `textW` is generous: from the left, a text would sit off the middle
     for (const x of els) Object.assign(x, { opacity }, x.type === "text" && { textAlign: "center" });
     const [ax, ay] = o.attach ?? [cx, y + h];
-    this.clouds.push({ els, attach: [ax - (cx - w / 2), ay - y], wired: o.wired ?? true, toward: o.toward, exit: o.exit, wire: o.wire });
+    // from the outline's own box, a little inside `w` × `h`: the wire goes on
+    // straight when the cloud moves
+    const box = this.boxOf(e);
+    this.clouds.push({ els, attach: [ax - box.x, ay - box.y], wired: o.wired ?? true, toward: o.toward, exit: o.exit, wire: o.wire });
     return e;
   }
 

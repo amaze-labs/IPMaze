@@ -170,7 +170,7 @@ export function InfrastructurePage() {
     } else if (view === "logical") {
       drawLogical(d, model, shownSites);
     } else {
-      drawSites(d, model, shownSites, (s) => drawCablingSite(d, model, s), t("scene.cablingTitle"));
+      drawSites(d, model, shownSites, (s) => drawCablingSite(d, model, s, "wide"), t("scene.cablingTitle"));
       cablingLegend(d, 1500, d.bbox().y + 20, cablingVlans(shownSites), cablingLinkKinds(shownSites));
     }
     return { elements: d.els, answer };
