@@ -58,6 +58,7 @@ import {
 } from "@/theme/ThemeContext";
 import { Segmented } from "@/components/common/Segmented";
 import { downloadExport } from "@/lib/downloadExport";
+import { IMPORT_ACCEPT } from "@/lib/importFile";
 import { fileToResizedAvatar, profileAvatarSrc } from "@/lib/avatar";
 import { getInitials } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -530,7 +531,9 @@ export function SettingsModal({
       setPendingImport(parsed);
     } catch (err) {
       setDataError(
-        err instanceof Error ? err.message : t("data.unreadable"),
+        err instanceof SyntaxError
+          ? t("data.notJsonObject")
+          : err instanceof Error ? err.message : t("data.unreadable"),
       );
     }
   };
@@ -1233,7 +1236,7 @@ export function SettingsModal({
                       <input
                         ref={fileInputRef}
                         type="file"
-                        accept="application/json,.json"
+                        accept={IMPORT_ACCEPT}
                         hidden
                         onChange={onFileSelected}
                       />
