@@ -211,6 +211,12 @@ export default function InfraCanvas({
       // The ground follows the CANVAS theme, not the app's: a light drawing
       // in a dark app must not sit in a dark frame.
       className={dark ? "infra-canvas h-full w-full bg-infra-paper-dark" : "infra-canvas h-full w-full bg-infra-paper"}
+      // `?` would open Excalidraw's help: the shortcuts of its editor, which do
+      // nothing on a read-only drawing (#669). Its buttons are hidden in
+      // globals.css.
+      onKeyDownCapture={(e) => {
+        if (e.key === "?") e.stopPropagation();
+      }}
       onPointerDownCapture={(e) => (down.current = [e.clientX, e.clientY])}
       onPointerUpCapture={(e) => {
         const d0 = down.current;

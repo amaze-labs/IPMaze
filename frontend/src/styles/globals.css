@@ -566,6 +566,14 @@ body {
   filter: none;
 }
 
+/* Excalidraw's help lists the shortcuts of its editor, and a drawing is
+   read-only (#669): no "?" button, no "Help" in its menu. The `?` key is
+   stopped in `InfraCanvas.tsx`. */
+.infra-canvas .excalidraw .help-icon,
+.infra-canvas .excalidraw .dropdown-menu .dropdown-menu-item[data-testid="help-menu-item"] {
+  display: none;
+}
+
 /* Leaflet — hide attribution, contain z-index. The container background
    is left transparent on purpose: the parent wrapper of MiniMap has a
    theme-aware bg-content2, which shows through during tile load. */
