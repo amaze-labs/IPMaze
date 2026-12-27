@@ -467,8 +467,10 @@ export function Sidebar({
       {/* Desktop sidebar — always visible from md up.
           Sticky + h-dvh + self-start keeps it pinned to the viewport while
           the main column scrolls; without this the Settings button and the
-          user card slide off the screen on long pages. */}
-      <aside className="hidden md:flex shrink-0 w-[260px] sticky top-0 self-start h-dvh max-h-dvh overflow-y-auto flex-col bg-content1/40 backdrop-blur-2xl border-r border-foreground/[0.06] px-3 py-5 relative z-10">
+          user card slide off the screen on long pages. Both panels scroll
+          when the screen is low, and `*:shrink-0` keeps their rows' height:
+          a flex column squeezes its children before it overflows (#691). */}
+      <aside className="hidden md:flex shrink-0 w-[260px] sticky top-0 self-start h-dvh max-h-dvh overflow-y-auto flex-col *:shrink-0 bg-content1/40 backdrop-blur-2xl border-r border-foreground/[0.06] px-3 py-5 relative z-10">
         {content}
       </aside>
 
@@ -493,7 +495,7 @@ export function Sidebar({
         {/* Panel */}
         <aside
           className={cn(
-            "absolute top-0 left-0 h-dvh w-[280px] max-w-[85vw] flex flex-col bg-content1/95 backdrop-blur-2xl border-r border-foreground/[0.08] px-3 pt-safe-top pb-safe-bottom transition-transform duration-200 ease-out",
+            "absolute top-0 left-0 h-dvh w-[280px] max-w-[85vw] flex flex-col overflow-y-auto overscroll-contain *:shrink-0 bg-content1/95 backdrop-blur-2xl border-r border-foreground/[0.08] px-3 pt-safe-top pb-safe-bottom transition-transform duration-200 ease-out",
             isMobileOpen ? "translate-x-0" : "-translate-x-full"
           )}
         >
