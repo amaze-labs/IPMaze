@@ -68,8 +68,8 @@ def test_auth_config_advertises_reset_only_with_smtp(client, monkeypatch):
 
 @pytest.mark.parametrize("base", [None, "", "ipmaze.example.com", "ftp://ipmaze.example.com",
                                   "https://", "https://ipmaze.example.com/?next=x",
-                                      "https://ipmaze.example.com:99999", "https://ipmaze.example.com:abc",
-                                      "https://ipmaze.example.com:0", "https://user:pass@ipmaze.example.com"])
+                                  "https://ipmaze.example.com:99999", "https://ipmaze.example.com:abc",
+                                  "https://ipmaze.example.com:0", "https://user:pass@ipmaze.example.com"])
 def test_reset_is_off_without_a_valid_public_base_url(client, monkeypatch, base):
     """#336: SMTP alone is not enough — without a trusted address for the
     link, the feature is off rather than trusting the request's Host."""
@@ -88,6 +88,37 @@ def test_reset_is_off_without_a_valid_public_base_url(client, monkeypatch, base)
     assert client.post(CONFIRM, json={"token": "x", "new_password": NEW_PASSWORD}).status_code == 404
     assert sent == []
     assert mailer.misconfiguration() is not None
+
+
+@pytest.mark.parametrize("smtp_host", ["", "smtp.test"])
+@pytest.mark.parametrize("base,problem", [
+    ("ipam.example.com", "is not an absolute http(s):// URL"),
+    ("https://ipam.example.com/?next=x", "has a query or a fragment"),
+    ("https://admin:hunter2@ipam.example.com", "contains a username or a password"),
+    ("https://ipam.example.com:99999", "has an invalid port (it must be a number from 1 to 65535)"),
+    ("https://ipam.example.com:65536", "has an invalid port (it must be a number from 1 to 65535)"),
+    ("https://ipam.example.com:abc", "has an invalid port (it must be a number from 1 to 65535)"),
+    ("https://ipam.example.com:0", "has an invalid port (it must be a number from 1 to 65535)"),
+])
+def test_misconfiguration_says_what_is_wrong(monkeypatch, smtp_host, base, problem):
+    """Without SMTP too: passkeys go off with the address."""
+    import mailer
+
+    monkeypatch.setenv("SMTP_HOST", smtp_host)
+    monkeypatch.setenv("PUBLIC_BASE_URL", base)
+    why = mailer.misconfiguration()
+    assert f"PUBLIC_BASE_URL {problem}. " in why
+    assert "passkeys" in why
+    assert base not in why and "hunter2" not in why
+
+
+@pytest.mark.parametrize("base", ["https://ipam.example.com:8443", "https://ipam.example.com:65535"])
+def test_a_port_of_ones_own_is_fine(monkeypatch, base):
+    import mailer
+
+    monkeypatch.setenv("PUBLIC_BASE_URL", base)
+    assert mailer.public_base_url() == base
+    assert mailer.misconfiguration() is None
 
 
 def test_misconfiguration_is_silent_when_email_is_off_or_complete(monkeypatch):

@@ -87,7 +87,9 @@ single-use reset link valid 30 minutes, and a new email address is used only
 once the link sent to it is confirmed (24 hours). They are also told when a
 [passkey](authentication.md#passkeys) is added to their account or removed.
 With `SMTP_HOST` alone the feature stays off and the startup log says
-`PUBLIC_BASE_URL` is missing. See [Local
+`PUBLIC_BASE_URL` is missing. A `PUBLIC_BASE_URL` that can't be used (no
+`http(s)://`, a username or a password in it, an invalid port) turns off both the
+emails and the passkeys, and the log says what is wrong with it. See [Local
 accounts](authentication.md#local-accounts) and [Password
 recovery](authentication.md#password-recovery).
 
