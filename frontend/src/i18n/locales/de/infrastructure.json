@@ -27,6 +27,11 @@
       "sans": "Schriftart: serifenlos",
       "mono": "Schriftart: Monospace"
     },
+    "layout": "Anordnung der Verkabelung",
+    "layouts": {
+      "compact": "Kompakt",
+      "wide": "Breit"
+    },
     "sheetOwnFont": "Die Liste wird immer in ihrer eigenen Schriftart gedruckt",
     "exportDrawing": "Zeichnung exportieren",
     "export": "Exportieren",

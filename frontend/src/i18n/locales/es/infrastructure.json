@@ -27,6 +27,11 @@
       "sans": "Fuente: sans serif",
       "mono": "Fuente: monoespaciada"
     },
+    "layout": "Disposición del cableado",
+    "layouts": {
+      "compact": "Compacta",
+      "wide": "Ancha"
+    },
     "sheetOwnFont": "La hoja se imprime siempre con su propia fuente",
     "exportDrawing": "Exportar el dibujo",
     "export": "Exportar",

@@ -1,14 +1,16 @@
 import i18n from "@/i18n";
 import { COL, Drawing, textW, type El, type Rect } from "@/lib/infra/draw";
 import { clearCards, drawBuses, meshCard, meshCardSize, meshParts, toneOf, type DrawnCard } from "@/lib/infra/mesh";
+import { COMPACT_SHAPE, type CablingLayout } from "@/lib/infra/cablingFans";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
 
 /**
  * Every site in its own box, side by side; a site VPN joins two boxes (box
  * edge to box edge, labelled with its endpoints — that is all we store about
  * it), a mesh is a bus above all of them with a drop straight down to its
- * card at the top of each site on it (#359, `mesh.ts`). Sites with neither
- * stand alone.
+ * card at the top of each site on it (#359, `mesh.ts`), beside the column and
+ * in from there when the site stands under another. Sites with neither stand
+ * alone. How they are packed is the layout's (#698, `cablingFans.ts`).
  *
  * `drawSite` draws one site with its top-left near (0, 0) and returns a
  * subtitle; this places it, frames it and titles it.
@@ -18,16 +20,16 @@ export function drawSites(
   m: InfraModel,
   sites: SiteModel[],
   drawSite: (s: SiteModel) => string,
-  title: string
+  title: string,
+  layout: CablingLayout
 ) {
   const boxes = new Map<string, { x: number; y: number; w: number; h: number }>();
-  const PAD = 120, HEAD = 220, GAP = 700;
+  const PAD = 120, HEAD = 220, GAP = layout === "compact" ? 460 : 700;
   // a frame's title and subtitle, which a cloud's wire goes round (#368)
   const headOf = (b: { x: number; y: number }, name: string, sub: string): Rect[] => [
     { x: b.x + 50, y: b.y + 40, w: textW(name, 64), h: 80 },
     { x: b.x + 50, y: b.y + 124, w: textW(sub, 24), h: 30 },
   ];
-  // shelf packing in columns: the first (largest) site sets the column height
   const drawn = sites.map((s) => {
     const from = d.els.length;
     const c0 = d.clouds.length;
@@ -65,25 +67,45 @@ export function drawSites(
     const w = Math.max(bb.w, textW(s.site.name, 64) + 100 - PAD * 2, textW(sub, 24) + 100 - PAD * 2);
     return { s, from, to: d.els.length, w, h: bb.h, sub, clouds, meshCards };
   });
-  const order = [...drawn].sort((a, b) => b.w * b.h - a.w * a.h);
-  const colHeight = order.length ? order[0].h + PAD * 2 + HEAD : 0;
-  let x = 0, y = 0, colW = 0;
-  for (const t of order) {
-    const bw = t.w + PAD * 2, bh = t.h + PAD * 2 + HEAD;
-    if (y > 0 && y + bh > colHeight) {
-      x += colW + GAP;
-      y = 0;
-      colW = 0;
+  // Packed in columns, the largest site first. Wide: it sets their height.
+  // Compact: the height whose drawing is nearest the wanted shape.
+  const order = [...drawn].sort((a, b) => b.w * b.h - a.w * a.h).map((t) => ({ t, w: t.w + PAD * 2, h: t.h + PAD * 2 + HEAD }));
+  const below = layout === "compact" ? GAP / 1.6 : GAP / 2;
+  const pack = (max: number) => {
+    let x = 0, y = 0, colW = 0, bottom = 0;
+    const at = order.map(({ w, h }) => {
+      if (y > 0 && y + h > max) {
+        x += colW + GAP;
+        y = colW = 0;
+      }
+      const spot = { x, y };
+      colW = Math.max(colW, w);
+      bottom = Math.max(bottom, y + h);
+      y += h + below;
+      return spot;
+    });
+    // with the title and the buses above them
+    return { at, shape: (x + colW) / (bottom + 900) };
+  };
+  const tallest = order[0]?.h ?? 0;
+  let packed = pack(tallest);
+  if (layout === "compact") {
+    const off = (p: typeof packed) => Math.abs(Math.log(p.shape / COMPACT_SHAPE));
+    const total = order.reduce((n, o) => n + o.h + GAP, 0);
+    for (let max = tallest; max <= total; max += 100) {
+      const p = pack(max);
+      if (off(p) < off(packed)) packed = p;
     }
-    // move the site's elements into place, inside its box
+  }
+  order.forEach(({ t, w, h }, i) => {
+    const { x, y } = packed.at[i];
+    // its elements into place, inside its box
     for (const e of d.els.slice(t.from, t.to)) {
       e.x += x + PAD;
       e.y += y + PAD + HEAD;
     }
-    boxes.set(t.s.site.id, { x, y, w: bw, h: bh });
-    colW = Math.max(colW, bw);
-    y += bh + GAP / 2;
-  }
+    boxes.set(t.s.site.id, { x, y, w, h });
+  });
   // frames + titles (drawn after: they go under the site drawings)
   for (const t of drawn) {
     const b = boxes.get(t.s.site.id)!;
@@ -124,7 +146,13 @@ export function drawSites(
       tone: toneOf(m, mesh),
       drops: drawn.flatMap((t) => {
         const card = t.meshCards.get(mesh.id);
-        return card ? [{ x: card.x + card.width / 2, to: card.y }] : [];
+        if (!card) return [];
+        const x = card.x + card.width / 2, box = boxes.get(t.s.site.id)!;
+        if (box.y === 0) return [{ x, to: card.y }];
+        // under another site: down beside its column, then in over its own box
+        const k = m.meshes.indexOf(mesh), y = box.y - 20 - (k % 4) * 13;
+        const side = Math.max(...[...boxes.values()].filter((b) => b.x === box.x).map((b) => b.x + b.w)) + 50 + k * 26;
+        return [{ x: side, to: y, via: [[x, y], [x, card.y]] as [number, number][] }];
       }),
     }))
     .filter((b) => b.drops.length);

@@ -130,11 +130,12 @@ function pill(d: Drawing, x: number, cy: number, text: string, tone: MeshTone) {
  * its name, provider and range in a pill at the left end, a line over its
  * drops, and a drop straight down to each card, a dot where it leaves the
  * line (a drop that only crosses another bus has none). Returns the topmost
- * y drawn.
+ * y drawn. A drop with a `via` doesn't come straight: from `to`, it goes on
+ * through those points.
  */
 export function drawBuses(
   d: Drawing,
-  buses: { mesh: InfraMesh; tone: MeshTone; drops: { x: number; to: number }[] }[],
+  buses: { mesh: InfraMesh; tone: MeshTone; drops: { x: number; to: number; via?: [number, number][] }[] }[],
   bottom: number,
   step = 70
 ): number {
@@ -148,7 +149,7 @@ export function drawBuses(
     const pw = pill(d, x0, cy, text, b.tone);
     d.line([[x0 + pw, cy], [x1, cy]], { strokeColor: b.tone.st, strokeWidth: 3 });
     for (const p of b.drops) {
-      d.line([[p.x, cy], [p.x, p.to]], { strokeColor: b.tone.st, strokeWidth: 2 });
+      d.line([[p.x, cy], [p.x, p.to], ...(p.via ?? [])], { strokeColor: b.tone.st, strokeWidth: 2 });
       d.ellipse({ x: p.x - 5, y: cy - 5, width: 10, height: 10, backgroundColor: b.tone.st, strokeColor: b.tone.st, fillStyle: "solid" });
     }
     top = Math.min(top, cy - 24);
