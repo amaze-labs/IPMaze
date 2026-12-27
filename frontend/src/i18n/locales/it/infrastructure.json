@@ -21,6 +21,13 @@
       "dark": "Canvas: scuro"
     },
     "sheetAlwaysLight": "Il foglio si stampa su carta, sempre chiaro",
+    "drawingFont": "Carattere del disegno",
+    "drawingFonts": {
+      "hand": "Carattere: a mano",
+      "sans": "Carattere: sans-serif",
+      "mono": "Carattere: monospace"
+    },
+    "sheetOwnFont": "Il foglio si stampa sempre con il suo carattere",
     "exportDrawing": "Esporta il disegno",
     "export": "Esporta",
     "exportAs": "Esporta come",

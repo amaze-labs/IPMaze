@@ -21,6 +21,13 @@
       "dark": "Zeichenfläche: dunkel"
     },
     "sheetAlwaysLight": "Die Liste wird auf Papier gedruckt, immer hell",
+    "drawingFont": "Schriftart der Zeichnung",
+    "drawingFonts": {
+      "hand": "Schriftart: handschriftlich",
+      "sans": "Schriftart: serifenlos",
+      "mono": "Schriftart: Monospace"
+    },
+    "sheetOwnFont": "Die Liste wird immer in ihrer eigenen Schriftart gedruckt",
     "exportDrawing": "Zeichnung exportieren",
     "export": "Exportieren",
     "exportAs": "Exportieren als",
