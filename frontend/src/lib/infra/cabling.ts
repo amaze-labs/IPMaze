@@ -32,7 +32,8 @@ import { uplinkCloud, type WanCloud } from "@/lib/uplinks";
  * at one column and cabled to another — runs in a channel: the strip right
  * above or below the panel row, between the panels and their boxes, one
  * track per cable (reused where two don't overlap), crossing from the top
- * strip to the bottom one in the gap between two columns. So a cable never
+ * strip to the bottom one in the gap between two columns, aside from the
+ * cables that run down there (`aside`). So a cable never
  * crosses a box, and its label has its own track: past the end of a run
  * shorter than it, and on a ground of its own where wires cross it all along.
  * VMs have no port cable: they are drawn inside the node they are known to
@@ -53,7 +54,8 @@ import { uplinkCloud, type WanCloud } from "@/lib/uplinks";
  * ring) is written in both boxes. A VM cabled so has a box of its own, which
  * says the node it is on, and isn't drawn in that node too. Hosts cabled to
  * each other and to no appliance are a group of their own under the columns,
- * in the last row, which goes past the Internet wires that run down through it.
+ * in the last row. Every group under the columns goes between the Internet
+ * wires that run down through them.
  *
  * A router's Internet wires leave on the side of its WAN ports when no box
  * hangs there, else beside the panel. From there the first column's go out of
@@ -136,8 +138,9 @@ interface Column {
 interface End { col: number; x: number; up: boolean; port?: PortGeo; slot?: Slot; edge?: boolean }
 /** A cable in the channels, on track `t1` where it starts and `t2` where it
  *  ends. From one side of the panels to the other it crosses in a gap between
- *  two columns, from a row of panels to another past them all (`trunk`). */
-interface Route { s: End; e: End; color: string; width: number; dashed?: boolean; label?: string; trunk?: number; gap?: number; gx?: number; t1?: number; t2?: number; labelOn2?: boolean }
+ *  two columns, at `across`, from a row of panels to another past them all
+ *  (`trunk`). */
+interface Route { s: End; e: End; color: string; width: number; dashed?: boolean; label?: string; trunk?: number; gap?: number; gx?: number; across?: number; t1?: number; t2?: number; labelOn2?: boolean }
 
 /** Where the cable to its port reaches a box: its lane, else its middle. */
 const inX = (sl: Slot) => sl.lane?.x ?? sl.x + sl.w / 2;
@@ -586,7 +589,12 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
       if (!slots[side].length) return null;
       const room = Math.max(swW, fanW(stacks[side])) / 2;
       const cabled = a.ports.filter((p) => p.peer).map((p) => ports.get(p.id)).filter((g) => !!g).filter((g) => g.up === (side === "up"));
-      return placeFan(stacks[side], portX, cabled.map((g) => g.x), mid - room, mid + room);
+      const [from, to] = placeFan(stacks[side], portX, cabled.map((g) => g.x), mid - room, mid + room);
+      // its cables too, from the ports they leave: a neighbour's never turn there
+      const mine = new Set(slots[side].map((sl) => idOf(sl.o)));
+      const more = extras.filter((e) => e.appliance.id === a.id && mine.has(e.host.id)).flatMap((e) => ports.get(e.port.id) ?? []);
+      const px = [...slots[side].map(portX), ...more.filter((g) => g.up === (side === "up")).map((g) => g.x)];
+      return [Math.min(from, ...px), Math.max(to, ...px)];
     };
     const taken = { up: place("up"), down: place("down") };
     // a fan only as deep as the levels its cables turn on
@@ -637,12 +645,27 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
   const routes: Route[] = [];
   const direct: { col: number; port: PortGeo; slot: Slot; hx: number; color: string }[] = [];
   const extraCount = new Map<string, number>();
+  // Where the cables that leave each side of a panel, and the further ones of
+  // the boxes there, run up and down: two of them never on the same x (#698).
+  const taken = cols.map((c) => {
+    const at = (up: boolean) => [
+      ...c.slots[up ? "up" : "down"].flatMap((sl) => [inX(sl), ...(sl.port ? [c.ports.get(sl.port.id)!.x] : [])]),
+      ...extras.filter((e) => e.appliance.id === c.a.id).flatMap((e) => c.ports.get(e.port.id) ?? []).filter((g) => g.up === up).map((g) => g.x),
+    ];
+    return { up: at(true), down: at(false) };
+  });
+  const freeX = (col: number, up: boolean, wanted: number) => {
+    const xs = taken[col][up ? "up" : "down"];
+    const o = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7].find((o) => xs.every((v) => Math.abs(v - wanted - o) >= 5)) ?? 0;
+    xs.push(wanted + o);
+    return wanted + o;
+  };
   const boxEnd = (id: string): End | null => {
     const b = slotOf.get(id);
     if (!b) return null;
     const k = (extraCount.get(id) ?? 0) + 1;
     extraCount.set(id, k);
-    return { col: b.col, x: b.slot.lane ? b.slot.lane.more[k - 1] ?? b.slot.lane.x : inX(b.slot) + spareX(b.slot, k), up: b.slot.up, slot: b.slot };
+    return { col: b.col, x: b.slot.lane ? b.slot.lane.more[k - 1] ?? b.slot.lane.x : freeX(b.col, b.slot.up, inX(b.slot) + spareX(b.slot, k)), up: b.slot.up, slot: b.slot };
   };
   const portEnd = (applianceId: string, portId: string): End | null => {
     const col = colOf.get(applianceId);
@@ -721,12 +744,44 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     return (lo + hi) / 2 - ((gapN[g] - 1) * VSTEP) / 2 + j * VSTEP;
   };
   const absX = (e: End) => cols[e.col].x + e.x;
+  // Where the cables of a row run down to their boxes: a vertical of a gap
+  // (or of a WAN's wire) on one of them would read as the same cable, so it
+  // stands aside (#698).
+  const downs = Array.from({ length: rowN }, () => [] as number[]);
+  for (const c of cols) for (const sl of [...c.slots.up, ...c.slots.down]) downs[c.row].push(c.x + inX(sl));
+  for (const x of direct) downs[cols[x.col].row].push(cols[x.col].x + x.hx);
+  for (const e of routes.flatMap((r) => [r.s, r.e])) if (e.slot) downs[cols[e.col].row].push(absX(e));
+  const aside = (row: number, wanted: number, room: Span): number => {
+    for (let o = 0; o < 60; o = o > 0 ? -o : 3 - o) {
+      const x = wanted + o;
+      if (x > room[0] && x < room[1] && downs[row].every((v) => Math.abs(v - x) > 6)) return x;
+    }
+    return wanted;
+  };
+  /** The vertical of the `k`th line of a panel whose clouds stand at its left. */
+  const busX = new Map<Column, number[]>();
+  for (const c of cols) {
+    if (c.wan !== "left") continue;
+    const x0 = c.x + c.panelX;
+    busX.set(c, routerClouds(m, c.a).map((_, k) => {
+      const x = aside(c.row, x0 - 40 + k * 10, [x0 - 74, Math.max(x0 - 6, x0 - 39 + k * 10)]);
+      downs[c.row].push(x);
+      return x;
+    }));
+    if (!starts(cols.indexOf(c))) downs[c.row].push(c.x + c.exitX);
+  }
+  for (const r of routes) {
+    if (r.gap == null) continue;
+    const row = cols[r.s.col].row, x = gapX(r.gap, r.gx!);
+    r.across = aside(row, x, [x - 48, x + 48]);
+    downs[row].push(r.across);
+  }
 
   // tracks: greedy, nearest the panel first; a label widens its track's claim
   type Claim = { lo: number; hi: number; set: (t: number) => void };
   const claimsR: Record<"up" | "down", Claim[]>[] = Array.from({ length: rowN }, () => ({ up: [], down: [] }));
   // past everything, the cables that go round the last panel of a row included
-  const roundX = cols.flatMap((_, i) => (gapN[i + 1] && (i === cols.length - 1 || starts(i + 1)) ? [gapX(i + 1, gapN[i + 1] - 1)] : []));
+  const roundX = routes.flatMap((r) => (r.across != null && (r.gap === cols.length || starts(r.gap!)) ? [r.across] : []));
   const trunk0 = Math.max(maxX + 70, ...roundX.map((x) => x + VSTEP * 2));
   const trunkX = (j: number) => trunk0 + j * VSTEP;
   for (const r of routes) {
@@ -743,7 +798,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
       claim(r.e.up, g, x2, true, (t) => (r.t2 = t), cols[r.e.col].row);
     } else if (r.gap == null) claim(r.s.up, x1, x2, true, (t) => (r.t1 = t));
     else {
-      const g = gapX(r.gap, r.gx!);
+      const g = r.across!;
       // the label goes on the longer of its two runs
       r.labelOn2 = Math.abs(x2 - g) > Math.abs(x1 - g);
       claim(r.s.up, x1, g, !r.labelOn2, (t) => (r.t1 = t));
@@ -896,7 +951,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
       // far from each other: at both
       runs = [{ a: x1, b: g, y: T1, up: r.s.up }, { a: x2, b: g, y: T2, up: r.e.up }];
     } else if (r.gap != null) {
-      const g = gapX(r.gap, r.gx!), T2 = B.y + trackY(r.e.up, r.t2!);
+      const g = r.across!, T2 = B.y + trackY(r.e.up, r.t2!);
       pts.push([g, T1], [g, T2], [x2, T2]);
       runs = [r.labelOn2 ? { a: g, b: x2, y: T2, up: r.e.up } : { a: x1, b: g, y: T1, up: r.s.up }];
     } else pts.push([x2, T1]);
@@ -972,7 +1027,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
         const step = Math.min(1, 2 / (wcs.length - 1)) * (CLOUD.h + 30);
         wcs.forEach((wc, k) => {
           const cy = SWH / 2 + (k - (wcs.length - 1) / 2) * step;
-          const bus = x0 - 40 + k * 10;
+          const bus = busX.get(c)![k];
           const gs = geo(wc);
           if (!gs.length) dash([[ex, cy], [x0, cy]]);
           for (const g of gs) {
@@ -1019,28 +1074,43 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
   // ---- what has no place on a column ---------------------------------------
   const width = Math.max(1100, maxX - minX);
   let y = bottom + (cols.length ? 180 : 0);
+  // The Internet wires of the boxes above run straight down out of the frame:
+  // what stands under the columns goes between them (#698).
+  const wires = d.clouds.slice(c0).filter((c) => c.toward === "bottom" && c.exit !== "right").map((c) => d.boxOf(c.els[0]).x + c.attach[0]).sort((a, b) => a - b);
+  const walls = [-Infinity, ...wires, Infinity];
+  const roomy = walls.slice(1).map((hi, i): Span => [Math.max(minX, walls[i] + 40), hi - 40]).filter(([a, b]) => b > a);
   /** A dashed group of chips; `aps` (a roaming block) heads it with
    *  the APs its clients move between, and its chips are dashed too. */
   const loose = (title: string, chips: Frame[], aps: ApplianceOverview[] = []) => {
     if (!chips.length) return;
     const air = aps.length > 0;
     const cw = Math.max(98, ...chips.map((c) => textW(c.name, 12) + 14));
-    const per = Math.max(3, Math.floor((width - 40) / (cw + 6)));
-    const rows = Math.ceil(chips.length / per);
     const head = `${title} · ${chips.length}`;
     const apW = aps.map((a) => textW(a.name, 13) + 18);
     const apRow = air ? 40 : 0;
-    const w = Math.max(Math.min(per, chips.length) * (cw + 6) + 34, textW(head, 20) + 40, apW.reduce((t, x) => t + x + 6, 34));
-    d.rect({ x: minX, y, width: w, height: apRow + rows * 40 + 80, strokeColor: air ? COL.appl : COL.mute, backgroundColor: "transparent", strokeStyle: "dashed" });
-    d.text({ x: minX + 20, y: y + 16, text: head, size: 20, color: COL.mute });
-    let ax = minX + 20;
+    const least = Math.max(textW(head, 20) + 40, apW.reduce((t, v) => t + v + 6, 34));
+    // as few rows as there are, in the first room that gives them; one that
+    // makes the site wider only when no other holds it
+    const { a: x, per } = roomy
+      .map(([a, b]) => ({ a, b, end: Math.min(b, a < maxX ? Math.max(maxX, minX + width) : Infinity) }))
+      .map(({ a, b, end }) => ({ a, room: b - a, per: Math.max(3, Math.floor((Math.min(end - a, width) - 40) / (cw + 6))) }))
+      .map(({ a, room, per }) => {
+        const n = Math.min(per, chips.length), w = Math.max(n * (cw + 6) + 34, least);
+        return { a, per, off: (w > room ? 1e6 : 0) + Math.max(0, a + w - Math.max(maxX, minX + width)) + Math.ceil(chips.length / per) * 200 };
+      })
+      .reduce((p, q) => (q.off < p.off ? q : p));
+    const rows = Math.ceil(chips.length / per);
+    const w = Math.max(Math.min(per, chips.length) * (cw + 6) + 34, least);
+    d.rect({ x, y, width: w, height: apRow + rows * 40 + 80, strokeColor: air ? COL.appl : COL.mute, backgroundColor: "transparent", strokeStyle: "dashed" });
+    d.text({ x: x + 20, y: y + 16, text: head, size: 20, color: COL.mute });
+    let ax = x + 20;
     aps.forEach((a, i) => {
       d.rect({ x: ax, y: y + 54, width: apW[i], height: 30, strokeColor: COL.appl, backgroundColor: COL.applBg });
       d.text({ x: ax + 9, y: y + 61, text: a.name, size: 13, link: `/appliances/${a.id}` });
       ax += apW[i] + 6;
     });
     chips.forEach((c, i) => {
-      const hx = minX + 20 + (i % per) * (cw + 6), hy = y + 56 + apRow + Math.floor(i / per) * 40;
+      const hx = x + 20 + (i % per) * (cw + 6), hy = y + 56 + apRow + Math.floor(i / per) * 40;
       d.rect({ x: hx, y: hy, width: cw, height: 32, strokeColor: c.color, backgroundColor: c.bg, strokeStyle: air ? "dashed" : "solid" });
       d.text({ x: hx + 6, y: hy + 8, text: c.name, size: 12, link: c.link });
     });
@@ -1060,9 +1130,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     ...s.appliances.filter((a) => a.virtual && !drawnIn.has(a.id) && !boxed.has(a.id)).map(applLook),
   ]);
   // Left over: really uncabled, or (an AP on an AP) cabled to no column.
-  // This row goes past the Internet wires of the boxes above, which run
-  // straight down out of the frame.
-  const wires = d.clouds.slice(c0).filter((c) => c.toward === "bottom" && c.exit !== "right").map((c) => d.boxOf(c.els[0]).x + c.attach[0]).sort((a, b) => a - b);
+  // This row goes past those Internet wires.
   const clearOf = (x: number, w: number) => wires.reduce((at, wx) => (wx > at - 20 && wx < at + w + 20 ? wx + 40 : at), x);
   let lx = minX;
   for (const a of s.appliances.filter((x) => !x.virtual && !bandIds.has(x.id) && !placedAppl.has(x.id) && !localAir(s, x))) {
