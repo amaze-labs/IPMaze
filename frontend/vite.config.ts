@@ -26,10 +26,10 @@ const CANVAS_DYNAMIC = [
   /@excalidraw\/excalidraw\/dist\/prod\/subset-worker\.chunk\.js$/,
   /@excalidraw\/excalidraw\/dist\/prod\/subset-shared\.chunk\.js$/,
 ];
-// The font the scenes draw with (`FONT` in lib/infra/draw.ts), every
+// The fonts the scenes draw with (`FONT_ID` in lib/infra/draw.ts), every
 // unicode-range subset: a fallback font measures text differently and
 // breaks the boxes' sizes.
-const CANVAS_FONTS = "excalidraw/fonts/Excalifont/";
+const CANVAS_FONTS = ["Excalifont", "Nunito", "Cascadia"].map((f) => `excalidraw/fonts/${f}/`);
 
 // The files the Infrastructure canvas needs to draw offline (#382), read off
 // the bundle graph — never off file names: the InfraCanvas chunk and the
@@ -118,7 +118,7 @@ export default defineConfig({
         globPatterns: [
           "**/*.{js,mjs,css,html,svg,png,jpg,jpeg,webp,ico,woff2}",
         ],
-        // Excalidraw's chunks and fonts: only the canvas core and its font
+        // Excalidraw's chunks and fonts: only the canvas core and its fonts
         // are precached (#382). The filter is a transform, not globIgnores:
         // the core is known only once the bundle is. Workbox has already
         // dropped anything over maximumFileSizeToCacheInBytes by then, so a
@@ -129,11 +129,12 @@ export default defineConfig({
             if (!canvasCore.size || missing.length) {
               throw new Error(`canvas core (#382) not precached: ${missing.join(", ") || "core not computed"}`);
             }
-            if (!entries.some((e) => e.url.startsWith(CANVAS_FONTS))) {
-              throw new Error(`canvas core (#382): no font under ${CANVAS_FONTS}`);
+            const noFont = CANVAS_FONTS.filter((dir) => !entries.some((e) => e.url.startsWith(dir)));
+            if (noFont.length) {
+              throw new Error(`canvas core (#382): no font under ${noFont.join(", ")}`);
             }
             const keep = (url: string) =>
-              url.startsWith("assets/x/") ? canvasCore.has(url) : !url.startsWith("excalidraw/") || url.startsWith(CANVAS_FONTS);
+              url.startsWith("assets/x/") ? canvasCore.has(url) : !url.startsWith("excalidraw/") || CANVAS_FONTS.some((dir) => url.startsWith(dir));
             return { manifest: entries.filter((e) => keep(e.url)), warnings: [] };
           },
         ],

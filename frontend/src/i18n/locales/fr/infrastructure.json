@@ -21,6 +21,13 @@
       "dark": "Canevas : sombre"
     },
     "sheetAlwaysLight": "La fiche s'imprime sur papier, toujours claire",
+    "drawingFont": "Police du dessin",
+    "drawingFonts": {
+      "hand": "Police : manuscrite",
+      "sans": "Police : sans empattement",
+      "mono": "Police : à chasse fixe"
+    },
+    "sheetOwnFont": "La fiche s'imprime toujours dans sa propre police",
     "exportDrawing": "Exporter le dessin",
     "export": "Exporter",
     "exportAs": "Exporter en",

@@ -21,6 +21,13 @@
       "dark": "Lienzo: oscuro"
     },
     "sheetAlwaysLight": "La hoja se imprime en papel, siempre clara",
+    "drawingFont": "Fuente del dibujo",
+    "drawingFonts": {
+      "hand": "Fuente: manuscrita",
+      "sans": "Fuente: sans serif",
+      "mono": "Fuente: monoespaciada"
+    },
+    "sheetOwnFont": "La hoja se imprime siempre con su propia fuente",
     "exportDrawing": "Exportar el dibujo",
     "export": "Exportar",
     "exportAs": "Exportar como",
