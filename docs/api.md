@@ -257,7 +257,10 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   a bridge on a node the VM has left. The link is dropped, an address outside
   its subnet is kept as it was, and the rest is loaded. The first 500 are
   listed, then how many more there were.
-- In a shared workspace, export and import are for admins.
+- In a shared workspace, export and import are for admins. One exception: when
+  the accounts of all its admins are scheduled for deletion the workspace goes
+  with them (`delete_after` in `GET /api/tenants`), and until then any member can
+  export it, from the web app and not with a token.
 - With a token, the document must keep the
   [encryption of the Wi-Fi passwords](authentication.md#encrypted-wi-fi-passwords) as it is in the
   workspace: one that switches it on or off, or carries another passphrase's, is

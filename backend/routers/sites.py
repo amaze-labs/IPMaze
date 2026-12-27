@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import and_
 from sqlmodel import Session, delete as sql_delete, func, select
 
+from account_schedule import refuse_if_read_only
 from api_errors import api_error, from_value_error
 from db_lock import lock_row, lock_rows
 from models import (
@@ -117,6 +118,8 @@ def require_site_writable(
     )
     if membership.role == ROLE_VIEWER:
         raise read_only
+    # Not checked in get_context either, which saw no workspace (#681).
+    refuse_if_read_only(session, site.tenant_id)
 
 
 def _scope_speedtests_to_site(stmt, site: Site):

@@ -19,8 +19,8 @@ is published once the release is out, crediting you unless you prefer not.
 
 ## Supported versions
 
-Only the **latest release**. Every change to `main` is released, so a fix is
-never backported: upgrade to get it.
+Only the **latest release**. A fix goes into a new release and is never
+backported: upgrade to get it.
 
 ## Scope
 

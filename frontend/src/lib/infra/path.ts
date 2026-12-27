@@ -2,7 +2,7 @@ import type { ApplianceOverview, HostOverview, Network, OverviewPort, Uplink } f
 import { airUplink, broadcasts } from "@/lib/appliances";
 import { publicAddressesText } from "@/lib/publicAddresses";
 import i18n from "@/i18n";
-import { applianceKindLabel, cableColor, COL, Drawing, hostKindLabel, textW, vlanColor } from "@/lib/infra/draw";
+import { advance, applianceKindLabel, cableColor, COL, Drawing, hostKindLabel, textW, vlanColor } from "@/lib/infra/draw";
 import type { HostCable, InfraModel, SiteModel } from "@/lib/infra/model";
 import { attach, legOn, lineHosts, nodeOf, onwardRouter, portCables, portCarriers, routerClouds, routerOf, type Carriers } from "@/lib/infra/routing";
 import { resolvePanel } from "@/lib/panelLayout";
@@ -521,9 +521,7 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
   const nicCol = nicColors("host");
   // the start's other cables: drawn, off the path
   const offIds = new Set(fromHost.filter((w) => w.off).flatMap((w) => w.ports));
-  /** Texts side by side on one line, each in its own colour. Advanced by
-   *  `textW` minus what it overcounts on spaces and commas (~0.3 em, not
-   *  0.6), or the pieces drift apart. */
+  /** Texts side by side on one line, each in its own colour. */
   const run = (x: number, y: number, parts: [string, string][], size: number) => {
     // adjacent pieces of one colour as one text: fewer estimates to add up
     const merged = parts.reduce<[string, string][]>((acc, [t, c]) => {
@@ -534,7 +532,7 @@ export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOvervie
     }, []);
     for (const [text, color] of merged) {
       d.text({ x, y, text, size, color });
-      x += textW(text, size) - (text.match(/[ ,]/g)?.length ?? 0) * 0.3 * size;
+      x += advance(text, size);
     }
   };
   const nics = (names: string[]): [string, string][] =>

@@ -40,6 +40,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         403,
         "This workspace requires two factors: sign in with a passkey, or turn on two-factor authentication in Settings.",
     ),
+    # Its deletion has begun (#681); 403 and not 401, which means signed out.
+    "account_suspended": (403, "This account is waiting to be deleted. Cancel the deletion in the app to use it again."),
     # A cookie-session request a page of another origin may have started (#412).
     "csrf_rejected": (403, "Cross-site request refused. Reload IPMaze and try again."),
     "password_policy": (400, "Password does not meet the required policy"),
@@ -70,6 +72,11 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "invalid_tenant_header": (400, "X-Tenant-ID must be a valid UUID"),
     "not_a_member": (403, "You are not a member of this tenant"),
     "read_only_role": (403, "Your role in this tenant is read-only"),
+    # All its admins are suspended, and it goes with the last of them (#681).
+    "workspace_closing": (
+        403,
+        "This workspace is read-only: it is about to be deleted with the accounts of its admins",
+    ),
     "admin_required": (403, "This action requires the tenant admin role"),
     # ---- not found (scoped_get and friends) -------------------------------
     "access_point_not_found": (404, "Access point not found"),

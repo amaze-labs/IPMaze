@@ -3,15 +3,20 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Download, Upload } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
-import { exportAll, importAll } from "@/api/endpoints/transfer";
+import { importAll } from "@/api/endpoints/transfer";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ModalSection } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { downloadExport } from "@/lib/downloadExport";
+import { IMPORT_ACCEPT } from "@/lib/importFile";
 
 interface TenantBackupSectionProps {
   tenantId: string;
   tenantName: string;
+  /** False: only the export, for a member who isn't an admin or a workspace
+   *  that is read-only. */
+  canImport: boolean;
   /** An error that is not a mutation's (export, a file read); the import's
    *  is the cache's toast (#287). */
   onError: (err: unknown) => void;
@@ -29,14 +34,15 @@ type ImportCounts = {
 };
 
 /**
- * Admin-only "Backup & restore" panel for the tenant settings page. Mirrors
+ * The "Backup & restore" panel for the tenant settings page. Mirrors
  * the personal Data tab in SettingsModal, but every call targets THIS tenant
  * ({ tenant: tenantId }) regardless of the active workspace. The parent gates
- * rendering on the caller's admin role; the backend enforces it too (403).
+ * rendering on the caller's role; the backend enforces it too (403).
  */
 export function TenantBackupSection({
   tenantId,
   tenantName,
+  canImport,
   onError,
 }: TenantBackupSectionProps) {
   const { t } = useTranslation(["tenants", "common"]);
@@ -51,25 +57,7 @@ export function TenantBackupSection({
     setImportResult(null);
     setIsExporting(true);
     try {
-      const doc = await exportAll({ tenant: tenantId });
-      const date = new Date().toISOString().slice(0, 10);
-      // Slugify the tenant name for a friendly filename.
-      const slug =
-        tenantName
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-+|-+$/g, "") || "tenant";
-      const blob = new Blob([JSON.stringify(doc, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `ipmaze-${slug}-export-${date}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 0);
+      await downloadExport(tenantId, tenantName);
     } catch (err) {
       onError(err);
     } finally {
@@ -95,9 +83,12 @@ export function TenantBackupSection({
       setPendingImport(parsed);
     } catch (err) {
       onError(
-        err instanceof Error
-          ? new ApiError(0, err.message)
-          : new ApiError(0, t("backup.unreadable")),
+        new ApiError(
+          0,
+          err instanceof SyntaxError
+            ? t("backup.notObject")
+            : err instanceof Error ? err.message : t("backup.unreadable"),
+        ),
       );
     }
   };
@@ -121,7 +112,7 @@ export function TenantBackupSection({
       <p className="-mt-2 text-xs leading-relaxed text-default-500">
         <Trans
           t={t}
-          i18nKey="backup.intro"
+          i18nKey={canImport ? "backup.intro" : "backup.introExport"}
           values={{ name: tenantName }}
           components={{
             name: <span className="text-foreground font-medium" />,
@@ -148,21 +139,23 @@ export function TenantBackupSection({
         >
           {t("backup.export")}
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          startContent={<Upload size={14} />}
-          className="font-medium"
-          isDisabled={importMutation.isPending}
-          onPress={() => fileInputRef.current?.click()}
-        >
-          {t("backup.import")}
-        </Button>
+        {canImport && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            startContent={<Upload size={14} />}
+            className="font-medium"
+            isDisabled={importMutation.isPending}
+            onPress={() => fileInputRef.current?.click()}
+          >
+            {t("backup.import")}
+          </Button>
+        )}
         <input
           ref={fileInputRef}
           type="file"
-          accept="application/json,.json"
+          accept={IMPORT_ACCEPT}
           hidden
           onChange={onFileSelected}
         />

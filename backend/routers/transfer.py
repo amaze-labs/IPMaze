@@ -43,12 +43,14 @@ from sqlmodel import Session, select
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from account_schedule import closing_workspaces
 from api_errors import api_error, cut, invalid
 from db_lock import read_snapshot
 from dependencies import (
     RequestContext,
     get_context,
     get_session,
+    is_token_call,
     require_browser_session,
     require_write,
 )
@@ -737,8 +739,13 @@ def export_all(
     Re-importing the document creates fresh entities with fresh UUIDs."""
     # Tenant scope: full backup is an admin-only operation. This also blocks
     # service-account (manager/viewer) tokens, which never hold ROLE_ADMIN.
-    # Personal scope (tenant_id None) stays open to the owning user.
-    if ctx.tenant_id is not None and ctx.role != ROLE_ADMIN:
+    # Personal scope (tenant_id None) stays open to the owning user. Once all
+    # its admins are being deleted any member may, from the browser (#681):
+    # nobody else can take the data out before it goes.
+    if ctx.tenant_id is not None and ctx.role != ROLE_ADMIN and (
+        is_token_call(request.headers.get("authorization"))
+        or not closing_workspaces(session, [ctx.tenant_id])
+    ):
         raise api_error("transfer_admin_only")
 
     # One moment of the workspace: a change made between two reads could leave

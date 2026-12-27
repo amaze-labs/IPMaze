@@ -8,7 +8,7 @@ from sqlmodel import Session, select
 
 from dependencies import engine
 from models import Network, Site
-from tests.conftest import PASSWORD, Api, join, login, register
+from tests.conftest import Api, delete_account, join, login, register
 
 
 def _workspace(admin, member, role="manager"):
@@ -24,11 +24,6 @@ def _count(client, path, tid=None):
     r = client.get(path, headers=headers)
     assert r.status_code == 200, r.text
     return len(r.json())
-
-
-def _delete_account(client):
-    r = client.request("DELETE", "/api/users/me", json={"password": PASSWORD})
-    assert r.status_code == 200, r.text
 
 
 def _bob(make_client):
@@ -61,7 +56,7 @@ def test_an_ex_member_deleting_their_account_leaves_the_workspace_intact(
     r = user_client.delete(f"/api/tenants/{tid}/members/{bob_id}")
     assert r.status_code == 200, r.text
 
-    _delete_account(bob)
+    assert delete_account(bob).status_code == 200
 
     assert _count(user_client, "/api/sites", tid) == 1
     assert _count(user_client, "/api/networks", tid) == 1
@@ -84,7 +79,7 @@ def test_a_member_deleting_their_account_leaves_their_workspace_rows(
     )
     assert r.status_code == 201, r.text
 
-    _delete_account(bob)
+    assert delete_account(bob).status_code == 200
 
     assert _count(user_client, "/api/sites", tid) == 1
     # The workspace keeps working on the detached row: it can be edited
@@ -104,7 +99,7 @@ def test_the_personal_rows_still_go_with_the_account(user_client, make_client):
     site = api.site("home-b")
     api.network(site["id"], "10.30.0.0/24")
 
-    _delete_account(bob)
+    assert delete_account(bob).status_code == 200
 
     with Session(engine) as s:
         assert s.exec(select(Site).where(Site.name == "home-b")).first() is None

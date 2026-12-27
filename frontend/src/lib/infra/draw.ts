@@ -1,9 +1,10 @@
 /**
  * Excalidraw element factory for the Infrastructure views. Every view builds
  * a read-only scene from the inventory with these helpers, in the sketch
- * style (roughness 1, Excalifont), authored in LIGHT colours, as `#rrggbb`:
- * the dark canvas and the dark exports invert them (`dark.ts`), so light tones
- * render dark there — the same scene serves both themes and both exports.
+ * style (roughness 1) and the font the page asks for, authored in LIGHT
+ * colours, as `#rrggbb`: the dark canvas and the dark exports invert them
+ * (`dark.ts`), so light tones render dark there — the same scene serves both
+ * themes and both exports.
  */
 
 import type { ApplianceKind, HostKind } from "@/api/schemas";
@@ -61,21 +62,47 @@ export const madeWith = (version: string | null) => {
   return version ? i18n.t("infrastructure:scene.madeWith", { version, url }) : i18n.t("infrastructure:scene.madeWithNoVersion", { url });
 };
 
-/** Width of a one-line text in Excalifont, a little generous: boxes are
- *  sized from it so a name is never cut or spills out of its box. */
-/**
- * A text's width in Excalifont, estimated per character class from the
- * font's measured advances (per em: lowercase ~0.52, digits ~0.61,
- * uppercase ~0.69 up to 0.79 for W, symbols such as · — → ⇄ ~0.81), rounded
- * up so a box sized from it never cuts a name. A flat 0.6 undersized
- * all-caps names and the symbols.
- */
-export const textW = (text: string, size: number) => {
-  let em = 0;
-  for (const ch of text) em += ch > "\u007f" ? 0.85 : ch >= "A" && ch <= "Z" ? 0.75 : 0.6;
-  return Math.ceil(em * size);
+/** The fonts a drawing can be set in (#669), all shipped with Excalidraw. The
+ *  ones offered here are precached for offline (`CANVAS_FONTS`, vite.config.ts). */
+export const DRAWING_FONTS = ["hand", "sans", "mono"] as const;
+export type DrawingFont = (typeof DRAWING_FONTS)[number];
+/** Excalidraw's own ids (its `FONT_FAMILY`): Excalifont, Nunito, Cascadia. */
+const FONT_ID: Record<DrawingFont, number> = { hand: 5, sans: 6, mono: 3 };
+/** The font of the scene being built, set by `new Drawing`: a scene is built
+ *  in one go, and every box is measured on the way. */
+let font: DrawingFont = "hand";
+
+/** Nunito's advances, in 1/100 em, from the space to `~`. */
+const NUNITO = [
+  26, 23, 40, 60, 60, 93, 70, 23, 33, 33, 45, 60, 23, 43, 23, 29, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 23, 23, 60, 60, 60, 45,
+  95, 73, 68, 68, 75, 59, 55, 73, 76, 26, 33, 63, 55, 86, 74, 77, 64, 77, 67, 62, 61, 73, 69, 110, 66, 60, 59, 32, 29, 32, 60, 50,
+  36, 53, 59, 46, 59, 53, 34, 59, 57, 24, 24, 51, 30, 86, 57, 56, 59, 59, 36, 48, 36, 56, 52, 84, 53, 52, 47, 36, 27, 36, 60,
+];
+/** One character's advance in em. Excalifont's is estimated per class, rounded
+ *  up from the measured ones (lowercase ~0.52, digits ~0.61, uppercase ~0.69
+ *  up to 0.79 for W, symbols such as · — → ⇄ ~0.81): a flat 0.6 undersized
+ *  all-caps names and the symbols. The other two are the fonts' real ones; a
+ *  symbol they lack comes from another font, up to 1 em wide. */
+const ADVANCE: Record<DrawingFont, (ch: string) => number> = {
+  hand: (ch) => (ch > "\u007f" ? 0.85 : ch >= "A" && ch <= "Z" ? 0.75 : 0.6),
+  sans: (ch) => (ch === "·" ? 23 : (NUNITO[ch.charCodeAt(0) - 32] ?? (ch <= "\u024f" ? 75 : 100))) / 100,
+  mono: (ch) => (ch <= "\u024f" || "—→…".includes(ch) ? 0.586 : 1),
 };
-const FONT = 5; // Excalifont
+const ems = (text: string) => [...text].reduce((em, ch) => em + ADVANCE[font](ch), 0);
+
+/**
+ * Width of a one-line text in the drawing's font, a little generous: boxes are
+ * sized from it so a name is never cut or spills out of its box. The real
+ * advances get a margin for it: a small text is drawn with each one rounded
+ * to the pixel, and Excalidraw cuts a text at its width.
+ */
+export const textW = (text: string, size: number) => Math.ceil(ems(text) * (font === "hand" ? 1 : 1.05) * size);
+
+/** Where the next text goes when it follows `text` on the same line: `textW`
+ *  minus what it overcounts (in Excalifont ~0.3 em on spaces and commas), or
+ *  the pieces drift apart. */
+export const advance = (text: string, size: number) =>
+  font === "hand" ? textW(text, size) - (text.match(/[ ,]/g)?.length ?? 0) * 0.3 * size : ems(text) * 1.02 * size;
 
 /**
  * A cloud's outline in `w` × `h` at (x, y) (#360): an ellipse with eight
@@ -132,7 +159,9 @@ export class Drawing {
   els: El[] = [];
   private seq = 0;
   /** `version`: the app's `APP_VERSION`, put in the signature; null hides it. */
-  constructor(private prefix = "x", private version: string | null = null) {}
+  constructor(private prefix = "x", private version: string | null = null, face: DrawingFont = "hand") {
+    font = face;
+  }
 
   private base(kind: string) {
     this.seq += 1;
@@ -178,7 +207,7 @@ export class Drawing {
       text: o.text,
       originalText: o.text,
       fontSize: size,
-      fontFamily: FONT,
+      fontFamily: FONT_ID[font],
       textAlign: "left",
       verticalAlign: "top",
       strokeColor: o.color ?? COL.ink,
@@ -286,7 +315,9 @@ export class Drawing {
     const size = o.size ?? 26;
     const title = o.title ?? i18n.t("infrastructure:scene.internet");
     // a long name set smaller, clear of the outline and of a wire at the side
-    const tsize = Math.min(size, Math.max(14, (size * (w - 40)) / textW(title, size)));
+    // (`textW` leaves that room by itself in Excalifont, which it overcounts)
+    const room = (w - 40) * (font === "hand" ? 1 : 0.86);
+    const tsize = Math.min(size, Math.max(14, (size * room) / textW(title, size)));
     const els = [e, this.label(cx, y + h / 2 - (sub ? tsize * 0.95 : tsize * 0.65), title, { size: tsize, color: COL.mute })];
     if (sub) {
       const small = cloudText(outline, cx, y + h / 2 + 6, sub);

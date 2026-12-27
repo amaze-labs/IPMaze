@@ -12,6 +12,7 @@ import password_reset
 from account_email import accounts_with_email
 from api_errors import api_error
 from audit import record_audit, request_fields
+from db_lock import lock_row
 from dependencies import (
     assert_password_compliant,
     auth_config,
@@ -107,6 +108,11 @@ def _accept(
     in-app and the link accept, and by link sign-up (whose new account is
     only flushed, so it commits with the claim or not at all)."""
     tenant_id, role = inv.tenant_id, inv.role
+    # Before anything is written: the workspace may be going with its only
+    # admin's account (#681), and its invitations with it.
+    lock_row(session, Tenant, tenant_id, key_share=True)
+    if session.exec(select(TenantInvitation.id).where(TenantInvitation.id == inv.id)).first() is None:
+        raise api_error(code)
     _audit(request, session, inv, "invitation.accept", user_id=user_id, label=username)
     _claim(session, inv, code)
     existing = session.exec(

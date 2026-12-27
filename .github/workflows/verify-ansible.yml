@@ -3,14 +3,12 @@ name: Verify Ansible inventory plugin
 # Publishes nothing: the plugin is one file, copied by whoever uses it. Its
 # tests run it in the real `ansible-inventory`, against a small HTTP server.
 on:
-  # Called by pull-request.yml and, on main, by release.yml before it builds
-  # anything (#450): both read what starts it from .github/what-to-check.json.
+  # Called by checks.yml, on a pull request and on main, when something in
+  # its paths changed (.github/what-to-check.json).
   workflow_call: {}
-  workflow_dispatch: {}
 
 concurrency:
-  # event_name: a run called by the release never cancels a scheduled one.
-  group: verify-ansible-${{ github.event_name }}-${{ github.ref }}
+  group: verify-ansible-${{ github.event_name }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 permissions:

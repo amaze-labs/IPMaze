@@ -15,6 +15,11 @@ export const TenantSchema = z.object({
   description: z.string().max(500).nullable().optional(),
   // Members must use two-factor (#414).
   require_mfa: z.boolean().optional().default(false),
+  // Every admin's account is about to be deleted, and it goes with them
+  // (#681): read-only from the first day, gone on the second.
+  read_only_from: z.string().nullable().optional().default(null),
+  delete_after: z.string().nullable().optional().default(null),
+  read_only: z.boolean().optional().default(false),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -289,6 +294,10 @@ export const UserSchema = z.object({
   // ever confirmed that way (#614).
   pending_email: z.string().nullable().catch(null),
   email_verified: z.boolean().catch(false),
+  // A deletion is scheduled (#681). Suspended: only its own page opens.
+  suspended_from: z.string().nullable().catch(null),
+  delete_after: z.string().nullable().catch(null),
+  suspended: z.boolean().catch(false),
   created_at: z.string(),
   updated_at: z.string(),
 });

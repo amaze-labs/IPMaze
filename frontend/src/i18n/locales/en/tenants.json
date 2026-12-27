@@ -66,6 +66,7 @@
   "backup": {
     "title": "Backup & restore",
     "intro": "Export a JSON snapshot of every site, network, Wi-Fi, host, interface and label in <name>{{name}}</name>. Importing <danger>replaces everything</danger> in this tenant — the file holds no real IDs, so it's safe to share or move between workspaces.",
+    "introExport": "Export a JSON snapshot of everything in <name>{{name}}</name>. The file holds no real IDs, so it's safe to share or move between workspaces.",
     "imported": "Imported {{sites}} sites, {{wifis}} Wi-Fi, {{labels}} labels, {{clusters}} clusters, {{networks}} networks, {{hosts}} hosts, {{interfaces}} interfaces, {{vips}} VIPs.",
     "export": "Export to JSON",
     "import": "Import from JSON…",

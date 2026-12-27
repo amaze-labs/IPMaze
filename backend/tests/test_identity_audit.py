@@ -6,7 +6,7 @@ from sqlmodel import Session, select
 
 from dependencies import engine
 from models import AuditEvent
-from tests.conftest import PASSWORD
+from tests.conftest import PASSWORD, delete_account
 
 
 def _events(action):
@@ -51,7 +51,7 @@ def test_an_email_and_a_username_change_are_audited(user_client):
 
 
 def test_an_account_deletion_is_audited(user_client):
-    r = user_client.request("DELETE", "/api/users/me", json={"password": PASSWORD})
+    r = delete_account(user_client)
     assert r.status_code == 200, r.text
     [e] = _events("user.delete")
     assert e.actor_label == "alice" and e.tenant_id is None

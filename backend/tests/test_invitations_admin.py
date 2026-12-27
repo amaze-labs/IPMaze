@@ -144,6 +144,15 @@ def test_email_is_sent_only_with_smtp(user_client, monkeypatch):
     assert r.status_code == 422 and sent == []
 
 
+def test_a_line_break_in_the_workspace_name_stays_out_of_the_email():
+    from invitations import email_text
+
+    for text in email_text(
+        inviter="alice", tenant_name="ac\r\nme", role="viewer", link="https://x", has_account=True
+    ):
+        assert '"ac me"' in text
+
+
 def test_create_is_rate_limited(user_client, monkeypatch):
     import rate_limit
     from routers import tenants

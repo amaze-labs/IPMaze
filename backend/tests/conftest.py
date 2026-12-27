@@ -41,6 +41,7 @@ os.environ["COOKIE_SECURE"] = "false"
 os.environ["COOKIE_SAMESITE"] = "lax"
 os.environ["REGISTRATION_ENABLED"] = "true"
 os.environ["EMAIL_REQUIRED"] = "false"
+os.environ["ACCOUNT_DELETION_GRACE_DAYS"] = "0"
 os.environ["PASSWORD_POLICY_ENABLED"] = "true"
 os.environ["PASSWORD_BREACH_CHECK_ENABLED"] = "false"
 # Tests log in many times per second; per-test opt-in via monkeypatch.
@@ -137,6 +138,21 @@ def login(client: TestClient, username: str, password: str = PASSWORD) -> dict:
     )
     assert r.status_code == 200, r.text
     return r.json()
+
+
+def prove_deletion(client: TestClient, password: str = PASSWORD) -> None:
+    """Confirm the deletion of an account that has only a password (#681)."""
+    r = client.post("/api/users/me/deletion/proof", json={"password": password})
+    assert r.status_code == 200 and r.json()["next"] is None, r.text
+
+
+def delete_account(client: TestClient, workspace_ids=(), password: str = PASSWORD):
+    """Delete an account that has only a password, and with it the workspaces
+    where nobody else is an admin: `workspace_ids` names them."""
+    prove_deletion(client, password)
+    return client.request(
+        "DELETE", "/api/users/me", json={"workspace_ids": [str(i) for i in workspace_ids]}
+    )
 
 
 @pytest.fixture

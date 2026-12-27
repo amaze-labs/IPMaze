@@ -16,7 +16,6 @@ prometheus_client's process / platform collectors: they would describe the
 server to every workspace. Mounted only while METRICS_ENABLED (main.py).
 """
 
-import os
 from collections import Counter
 
 from fastapi import APIRouter, Depends, Response
@@ -24,6 +23,7 @@ from prometheus_client import CollectorRegistry, Gauge, generate_latest
 from prometheus_client.exposition import CONTENT_TYPE_PLAIN_0_0_4
 from sqlmodel import Session, func, select
 
+from app_version import app_version
 from dependencies import RequestContext, get_context, get_session
 from models import NETWORK_KIND_MESH, Host, Network, NetworkAppliance, Site, Tenant, Vip
 from routers._scope import scope_list
@@ -32,8 +32,6 @@ from routers.site_overview import read_sites_overview
 from routers.sites import _latest_speedtests_by_site
 
 router = APIRouter()
-
-APP_VERSION = os.getenv("APP_VERSION", "").strip()
 
 OVERLAY_STATES = ("up", "degraded", "down")
 
@@ -67,7 +65,7 @@ def read_metrics(
         tenant = session.get(Tenant, ctx.tenant_id)
         ws = {"workspace": tenant.name if tenant else "", "workspace_id": str(ctx.tenant_id)}
 
-    gauge("ipmaze_info", "IPMaze version.", ["version"]).labels(version=APP_VERSION).set(1)
+    gauge("ipmaze_info", "IPMaze version.", ["version"]).labels(version=app_version()).set(1)
 
     sites = {s.id: s for s in session.exec(scope_list(select(Site), Site, ctx)).all()}
 

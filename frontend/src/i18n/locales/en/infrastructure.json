@@ -21,6 +21,13 @@
       "dark": "Canvas: dark"
     },
     "sheetAlwaysLight": "The sheet prints on paper, always light",
+    "drawingFont": "Drawing font",
+    "drawingFonts": {
+      "hand": "Font: handwritten",
+      "sans": "Font: sans-serif",
+      "mono": "Font: monospace"
+    },
+    "sheetOwnFont": "The sheet is always printed in its own font",
     "exportDrawing": "Export the drawing",
     "export": "Export",
     "exportAs": "Export as",

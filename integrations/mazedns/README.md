@@ -16,8 +16,7 @@ touched**: if one already serves a name, the sync reports a conflict and
 leaves it alone (see [Ownership](#ownership)).
 
 Image: `ghcr.io/amaze-labs/ipmaze-mazedns:latest` (or a release version, e.g.
-`:1.2.3`), published by the **Release** workflow on every push to `main`;
-`:dev` test builds come from the manual **Build mazedns test image** workflow.
+`:1.2.3`), published by the **Release** workflow.
 
 ## Requirements
 

@@ -89,6 +89,13 @@ def settings() -> dict:
     }
 
 
+def one_line(text: str) -> str:
+    """A name somebody chose, as it goes into an email: a line break in it is
+    refused in a subject (the email is never sent), and in the text it would
+    pass for a line of ours."""
+    return " ".join(text.split())
+
+
 def build(to: str, subject: str, text: str) -> EmailMessage:
     message = EmailMessage()
     message["From"] = settings()["from"]
@@ -118,6 +125,7 @@ def deliver(message: EmailMessage) -> None:
 
 def send(to: str, subject: str, text: str) -> None:
     """Deliver now. The callers check `rate_limit.mail_allowed` first (#458)."""
+    subject = one_line(subject)
     try:
         deliver(build(to, subject, text))
         log.info("Email sent: %s", subject)

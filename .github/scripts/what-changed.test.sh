@@ -38,6 +38,9 @@ expect build_matrix '{"include":[]}' HEAD^
 change docs/demo-workspace.json
 expect verify '["backend"]' HEAD^
 expect rebuild '[]' HEAD^
+change docs/demo-workspace-small.json
+expect verify '["backend"]' HEAD^
+expect rebuild '[]' HEAD^
 change frontend/src/a.ts
 expect verify '["frontend","image"]' HEAD^
 expect rebuild '["api"]' HEAD^

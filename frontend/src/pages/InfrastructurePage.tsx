@@ -18,6 +18,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { Segmented } from "@/components/common/Segmented";
+import { FontSample } from "@/components/infrastructure/FontSample";
 import type { ExportKind } from "@/components/infrastructure/InfraCanvas";
 import { IpSheet } from "@/components/infrastructure/IpSheet";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
@@ -25,7 +26,7 @@ import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
 import { cablingLegend, cablingLinkKinds, cablingVlans, drawCablingSite } from "@/lib/infra/cabling";
 import { locale } from "@/i18n";
-import { Drawing, hostKindLabel, vlanColor } from "@/lib/infra/draw";
+import { Drawing, DRAWING_FONTS, hostKindLabel, vlanColor, type DrawingFont } from "@/lib/infra/draw";
 import { drawLogical } from "@/lib/infra/logical";
 import { buildInfraModel } from "@/lib/infra/model";
 import { lineHosts } from "@/lib/infra/routing";
@@ -83,6 +84,8 @@ export function InfrastructurePage() {
   const { isDark } = useTheme();
   const [canvasTheme, setCanvasTheme] = usePersistedChoice<CanvasTheme>("ipmaze.infra.canvasTheme", CANVAS_THEME_IDS, "app");
   const canvasDark = canvasTheme === "app" ? isDark : canvasTheme === "dark";
+  // A view preference like the canvas theme (#669); exports take it too.
+  const [font, setFont] = usePersistedChoice<DrawingFont>("ipmaze.infra.font", DRAWING_FONTS, "hand");
   const narrow = useNarrow();
   const [InfraCanvas, setInfraCanvas] = useState(loadCanvas);
   const retryCanvas = () => {
@@ -157,7 +160,7 @@ export function InfrastructurePage() {
   const scene = useMemo(() => {
     // The sheet is paper, not a drawing (#263).
     if (!model || view === "sheet") return null;
-    const d = new Drawing(view, version);
+    const d = new Drawing(view, version, font);
     let answer: PathAnswer | null = null;
     if (view === "path") {
       // a host with networks at two sites has no site of its own: where its line is
@@ -173,7 +176,7 @@ export function InfrastructurePage() {
     return { elements: d.els, answer };
     // The scene's words are drawn into it: a new language draws it again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, view, shownSites, pathHost, narrow, version, i18n.language]);
+  }, [model, view, shownSites, pathHost, narrow, version, font, i18n.language]);
 
   const exporter = useRef<((k: ExportKind) => Promise<void>) | null>(null);
   const onReady = useCallback((fn: (k: ExportKind) => Promise<void>) => {
@@ -201,8 +204,9 @@ export function InfrastructurePage() {
         </h1>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Segmented label={t("page.view")} value={view} onChange={(v) => patch({ view: v })} options={VIEWS.map((v) => ({ id: v, label: t(`page.views.${v}`) }))} />
-          {/* The sheet is paper (#263): the canvas theme means nothing there,
-              but it stays in place, disabled, so the toolbar keeps its shape. */}
+          {/* The sheet is paper (#263): the canvas theme and the drawing font mean
+              nothing there, but they stay in place, disabled, so the toolbar
+              keeps its shape. */}
           <Segmented
             label={t("page.canvasTheme")}
             value={canvasTheme}
@@ -210,6 +214,14 @@ export function InfrastructurePage() {
             options={CANVAS_THEMES.map((o) => ({ ...o, title: t(`page.canvasThemes.${o.id}`) }))}
             isDisabled={view === "sheet"}
             title={view === "sheet" ? t("page.sheetAlwaysLight") : undefined}
+          />
+          <Segmented
+            label={t("page.drawingFont")}
+            value={font}
+            onChange={setFont}
+            options={DRAWING_FONTS.map((f) => ({ id: f, label: "", icon: <FontSample font={f} />, title: t(`page.drawingFonts.${f}`) }))}
+            isDisabled={view === "sheet"}
+            title={view === "sheet" ? t("page.sheetOwnFont") : undefined}
           />
           {view === "sheet" ? (
             <Button variant="primary" className={ACTION_W} startContent={<Printer size={15} />} onPress={() => window.print()} isDisabled={!model}>

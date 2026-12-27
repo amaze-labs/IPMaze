@@ -45,6 +45,9 @@ type AuthState = {
   /** False when the server didn't sign out (said in a toast): the session is
    *  still valid, and so is everything on screen. */
   logout: () => Promise<boolean>;
+  /** The account was just deleted, its session with it: end it here and in the
+   *  other tabs. */
+  accountDeleted: () => Promise<void>;
   register: (
     username: string,
     password: string,
@@ -63,6 +66,25 @@ const AuthContext = createContext<AuthState | null>(null);
 // is successfully established, so a later session expiry can auto-login again.
 export const OIDC_AUTOLOGIN_FLAG = "ipmaze.oidc.autologin_attempted";
 
+/** Keeps the login page from going to the identity provider by itself, until
+ *  the next session. */
+export function suppressAutoLogin() {
+  try {
+    sessionStorage.setItem(OIDC_AUTOLOGIN_FLAG, "1");
+  } catch {
+    /* sessionStorage unavailable — ignore */
+  }
+}
+
+/** Undoes it, when what it was for didn't happen. */
+export function allowAutoLogin() {
+  try {
+    sessionStorage.removeItem(OIDC_AUTOLOGIN_FLAG);
+  } catch {
+    /* sessionStorage unavailable — ignore */
+  }
+}
+
 // Tabs of one browser share one session cookie (#462): a sign-out, or a
 // sign-in as someone else, in one tab is said to the others, which end
 // their session or re-read who they are. A tab that comes back to the
@@ -79,6 +101,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // The account this tab last showed: its queries are in memory under keys
   // that carry no user (#397).
   const shownUserId = useRef<string | null>(null);
+  // It was found suspended (#681): what it had loaded is gone already.
+  const shownSuspended = useRef(false);
   const channel = useRef<BroadcastChannel | null>(null);
   const tell = (msg: SessionMessage) => {
     try {
@@ -119,16 +143,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const changed = shownUserId.current !== me.id;
       shownUserId.current = me.id;
       claimPageDrafts(me.id);
-      await adoptCopy(me.id);
+      // Suspended (#681): nothing it can still read, so nothing of it stays
+      // here, offline copy included, until the deletion is cancelled.
+      await adoptCopy(me.suspended ? null : me.id);
+      if (me.suspended) await forgetAll();
+      if (me.suspended && !shownSuspended.current) queryClient.clear();
+      shownSuspended.current = me.suspended;
       setUser(me);
       if (changed) tell({ type: "signed-in", userId: me.id });
       // A session is live — let a future expiry trigger a fresh single
       // auto-login attempt (and clear any suppression left by a prior logout).
-      try {
-        sessionStorage.removeItem(OIDC_AUTOLOGIN_FLAG);
-      } catch {
-        /* sessionStorage unavailable (private mode / SSR) — ignore */
-      }
+      allowAutoLogin();
     } catch (err) {
       const signedOut = err instanceof ApiError && err.status === 401;
       // Only a 401 says the session is over (#540): IPMaze restarting, or a
@@ -175,6 +200,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("ipmaze:unauthorized", onUnauthorized);
   }, [refresh, endSession]);
 
+  // The day came with the app open (#681): every query of the page is refused
+  // at once, and one reading of the account opens the page that says why.
+  useEffect(() => {
+    let reading = false;
+    const onSuspended = () => {
+      if (reading) return;
+      reading = true;
+      void refresh().finally(() => {
+        reading = false;
+      });
+    };
+    window.addEventListener("ipmaze:account-suspended", onSuspended);
+    return () => window.removeEventListener("ipmaze:account-suspended", onSuspended);
+  }, [refresh]);
+
   // What the other tabs of this browser say (#462).
   useEffect(() => {
     if (typeof BroadcastChannel === "undefined") return;
@@ -182,7 +222,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     channel.current = ch;
     ch.onmessage = (e: MessageEvent<SessionMessage>) => {
       const msg = e.data;
-      if (msg?.type === "signed-out" && shownUserId.current !== null) void endSession({ tellOthers: false, expired: msg.expired });
+      if (msg?.type === "signed-out" && shownUserId.current !== null) {
+        // On purpose: this tab must not sign in again by itself either. After
+        // a deletion that would make a new, empty account (#681).
+        if (!msg.expired) suppressAutoLogin();
+        void endSession({ tellOthers: false, expired: msg.expired });
+      }
       else if (msg?.type === "signed-in" && msg.userId !== shownUserId.current) void readAccount(false);
     };
     return () => {
@@ -263,28 +308,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     // Suppress OIDC auto-login after an explicit sign-out, so the user lands
     // on the login screen instead of being bounced straight back in.
-    try {
-      sessionStorage.setItem(OIDC_AUTOLOGIN_FLAG, "1");
-    } catch {
-      /* sessionStorage unavailable — ignore */
-    }
+    suppressAutoLogin();
     try {
       await apiFetch("/api/logout", { method: "POST" });
     } catch (err) {
       // A 401: the session was already over. Anything else and the cookie still
       // opens the account (#550): the login page would say otherwise.
       if (!(err instanceof ApiError) || err.status !== 401) {
-        try {
-          sessionStorage.removeItem(OIDC_AUTOLOGIN_FLAG);
-        } catch {
-          /* sessionStorage unavailable — ignore */
-        }
+        allowAutoLogin();
         toast.danger(i18n.t("layout:auth.signOutFailed", { reason: formatApiError(err) }), { timeout: ERROR_TOAST_MS });
         return false;
       }
     }
     await endSession();
     return true;
+  }, [endSession]);
+
+  // No `/api/logout`: the API ended the session with the account.
+  const accountDeleted = useCallback(async () => {
+    suppressAutoLogin();
+    await endSession();
   }, [endSession]);
 
   return (
@@ -299,6 +342,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         verifyMfa,
         loginWithPasskey,
         logout,
+        accountDeleted,
         register,
       }}
     >

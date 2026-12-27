@@ -39,7 +39,8 @@ type TenantState = {
   // least one tenant to be in instead.
   personalHidden: boolean;
   // True when the current scope permits mutations: Personal (role null) and
-  // tenant admin/manager can write; tenant viewer is read-only. Mirrors the
+  // tenant admin/manager can write; tenant viewer is read-only, and everyone
+  // in a workspace about to be deleted (`read_only`, #681). Mirrors the
   // backend's `ctx_can_write` — the server still enforces 403, this only
   // drives the UI affordances.
   canWrite: boolean;
@@ -53,6 +54,8 @@ const TenantContext = createContext<TenantState | null>(null);
 export function TenantProvider({ children }: { children: ReactNode }) {
   const { user, isLoading: authLoading } = useAuth();
   const queryClient = useQueryClient();
+  // Its workspaces are closed to it too (#681): there is nothing to load.
+  const suspended = user?.suspended ?? false;
 
   // Freshest `user` for reads inside stable callbacks (loadAndReconcile).
   // Assigned during render so it's current before any effect fires.
@@ -165,22 +168,24 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     // saved selection on every reload. Wait for auth to settle first.
     if (authLoading) return;
 
-    if (!user) {
-      // Genuinely logged out → reset to Personal.
+    if (!user || suspended) {
+      // Genuinely logged out, or suspended → reset to Personal.
       scopeRef.current = null;
       setActiveTenantId(null);
       setActiveTenantIdState(null);
       setActiveRole(null);
       commitTenants([]);
       setIsLoading(false);
-      setReconciled(true); // nothing to reconcile; let the login UI render
+      // Nothing to reconcile; let the login UI render. A suspended account
+      // is held back again the moment its deletion is cancelled.
+      setReconciled(!suspended);
       return;
     }
     setReconciled(false);
     loadAndReconcile();
     // user.id is the identity that matters; loadAndReconcile is stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, user?.id, loadAndReconcile]);
+  }, [authLoading, user?.id, suspended, loadAndReconcile]);
 
   const refreshTenants = useCallback(async () => {
     try {
@@ -215,6 +220,21 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("ipmaze:workspace-mfa-required", onMfaRequired);
   }, [activeTenantId, refreshTenants]);
 
+  // A write was refused because the workspace is about to be deleted (#681):
+  // the banner and `canWrite` follow, the write's own toast says why.
+  useEffect(() => {
+    let reading = false;
+    const onClosing = () => {
+      if (reading) return;
+      reading = true;
+      void refreshTenants().finally(() => {
+        reading = false;
+      });
+    };
+    window.addEventListener("ipmaze:workspace-closing", onClosing);
+    return () => window.removeEventListener("ipmaze:workspace-closing", onClosing);
+  }, [refreshTenants]);
+
   const setActiveTenant = useCallback(
     (id: string | null) => {
       // Validate against the freshest list (ref), not the state closure, so
@@ -228,7 +248,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
 
   // Hold back children (and thus their first queries) until reconciled, to
   // avoid a flash of personal-scope data before switching to the saved tenant.
-  if (user && !reconciled) {
+  if (user && !suspended && !reconciled) {
     return (
       <div className="min-h-dvh flex items-center justify-center bg-background">
         <Spinner color="accent" size="lg" />
@@ -237,9 +257,10 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   }
 
   // Personal scope (activeRole null) is always writable; in a tenant only
-  // admin/manager may write.
+  // admin/manager may write, and nobody once it is read-only (#681).
   const canWrite =
-    activeRole === null || activeRole === "admin" || activeRole === "manager";
+    activeRole === null ||
+    (activeRole !== "viewer" && !tenants.find((t) => t.id === activeTenantId)?.read_only);
   const personalHidden =
     (user?.hide_personal_workspace ?? false) && tenants.length > 0;
 

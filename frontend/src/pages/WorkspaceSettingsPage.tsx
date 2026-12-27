@@ -68,7 +68,7 @@ import { ModalSection, OnPageContext } from "@/components/ui/Modal";
 import { usePageTitle } from "@/lib/pageTitle";
 
 // Tokens, Backup, Wi-Fi passwords and Audit log are admin-only (the API
-// refuses the rest).
+// refuses the rest), but for the export of a workspace about to be deleted.
 const TABS = [
   { id: "general", icon: Building2 },
   { id: "members", icon: Users },
@@ -101,11 +101,11 @@ export function WorkspaceSettingsPage() {
 
   // My role comes from the membership list TenantContext already holds — no
   // extra request. If it's not there, I'm not a member.
-  const myRole = useMemo(
-    () => tenants.find((t) => t.id === tenantId)?.role ?? null,
-    [tenants, tenantId],
-  );
+  const mine = useMemo(() => tenants.find((t) => t.id === tenantId), [tenants, tenantId]);
+  const myRole = mine?.role ?? null;
   const isAdmin = myRole === "admin";
+  // About to be deleted (#681): every member can save a copy.
+  const canExport = isAdmin || !!mine?.delete_after;
 
   const [params, setParams] = useSearchParams();
   // A mutation's error (404 user-not-found, 409 already-member, 409
@@ -316,7 +316,9 @@ export function WorkspaceSettingsPage() {
 
   const tenant = tenantQuery.data;
   usePageTitle(tenant?.name, t("settings.title"));
-  const tabs = TABS.filter((tab) => isAdmin || !ADMIN_ONLY.has(tab.id));
+  const tabs = TABS.filter(
+    (tab) => isAdmin || !ADMIN_ONLY.has(tab.id) || (tab.id === "backup" && canExport),
+  );
   const requested = params.get("tab");
   const selectedTab = tabs.some((tab) => tab.id === requested) ? requested! : "general";
   const setSelectedTab = (key: string) =>
@@ -731,11 +733,12 @@ export function WorkspaceSettingsPage() {
                       <TenantTokensSection tenantId={id} />
                     </Panel>
                   )}
-                  {isAdmin && (
+                  {canExport && (
                     <Panel id="backup" className="max-w-3xl">
                       <TenantBackupSection
                         tenantId={id}
                         tenantName={tenant.name}
+                        canImport={isAdmin && !mine?.read_only}
                         onError={reportError}
                       />
                     </Panel>

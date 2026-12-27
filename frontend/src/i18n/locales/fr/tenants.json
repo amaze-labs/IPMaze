@@ -66,6 +66,7 @@
   "backup": {
     "title": "Sauvegarde et restauration",
     "intro": "Exporte un instantané JSON de chaque site, réseau, Wi-Fi, hôte, interface et étiquette de <name>{{name}}</name>. Importer <danger>remplace tout</danger> dans cet espace — le fichier ne contient aucun vrai ID, tu peux donc le partager ou le déplacer entre espaces de travail sans risque.",
+    "introExport": "Exporte un instantané JSON de tout ce que contient <name>{{name}}</name>. Le fichier ne contient aucun vrai ID, tu peux donc le partager ou le déplacer entre espaces de travail sans risque.",
     "imported": "Importé : {{sites}} sites, {{wifis}} Wi-Fi, {{labels}} étiquettes, {{clusters}} clusters, {{networks}} réseaux, {{hosts}} hôtes, {{interfaces}} interfaces, {{vips}} VIP.",
     "export": "Exporter en JSON",
     "import": "Importer depuis un JSON…",

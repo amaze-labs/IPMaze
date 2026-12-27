@@ -13,6 +13,15 @@
     "banner": "No se puede contactar con IPMaze: se muestra la copia guardada en este dispositivo. Los cambios necesitan conexión.",
     "bannerAge": "No se puede contactar con IPMaze: se muestra la copia guardada en este dispositivo<mono> {{ago}}</mono>. Los cambios necesitan conexión."
   },
+  "deletion": {
+    "account": "Tu cuenta se suspenderá el {{suspended}} y se eliminará el {{deleted}}.",
+    "accountOnce": "Tu cuenta se eliminará el {{deleted}}.",
+    "workspace": "Este espacio de trabajo se eliminará el {{deleted}} y será de solo lectura desde el {{readOnly}}.",
+    "workspaceOnce": "Este espacio de trabajo se eliminará el {{deleted}}.",
+    "workspaceReadOnly": "Este espacio de trabajo se eliminará el {{deleted}}. Es de solo lectura.",
+    "cancel": "Cancelar la eliminación",
+    "cancelled": "Eliminación cancelada"
+  },
   "shell": {
     "openMenu": "Abrir menú",
     "home": "Inicio de IPMaze",

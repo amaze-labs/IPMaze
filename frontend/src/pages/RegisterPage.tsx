@@ -86,7 +86,7 @@ export function RegisterPage() {
 
   if (config.mode === "oidc" || !config.registration_enabled) {
     return (
-      <AuthShell title={title} subtitle={subtitle}>
+      <AuthShell title={title} subtitle={subtitle} showAbout>
         <div className={`${authCard} space-y-5`}>
           <p className="text-sm text-default-500 leading-relaxed text-center">
             {config.mode === "oidc"
@@ -109,7 +109,7 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthShell title={title} subtitle={subtitle}>
+    <AuthShell title={title} subtitle={subtitle} showAbout>
       <form onSubmit={onSubmit} className={authCard}>
         <div className="space-y-5">
           <div>

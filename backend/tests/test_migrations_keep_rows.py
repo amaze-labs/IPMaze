@@ -919,7 +919,7 @@ def test_issued_recovery_codes_keep_working(tmp_path):
     con.close()
     before = _everything(db)
 
-    _alembic(db, "upgrade", "head")
+    _alembic(db, "upgrade", "9487c80cd054")
     con = sqlite3.connect(db)
     stored = dict(con.execute("SELECT id, mfa_recovery_codes FROM user"))
     assert (stored[spent], stored[without]) == ("[]", None)
@@ -1024,7 +1024,7 @@ def test_room_for_an_encrypted_secret_changes_no_row(tmp_path):
     db = tmp_path / "mfa-width.db"
     _populated_account(db)
     rows, schema = _everything(db), _schema(db)
-    _alembic(db, "upgrade", "head")
+    _alembic(db, "upgrade", "c4e81b7d2f36")
     after = _schema(db)
     assert {t for t in rows if rows[t] != _everything(db)[t]} == {"alembic_version"}
     wider = [c[:1] + ("VARCHAR(255)",) + c[2:] if c[0] == "mfa_secret" else c for c in schema["columns"]]
@@ -1067,3 +1067,20 @@ def test_going_back_is_refused_while_a_secret_is_encrypted(tmp_path):
     con.close()
     _alembic(db, "downgrade", BEFORE_MFA_ENCRYPTION)
     assert _everything(db) == before
+
+
+def test_no_account_is_deleted_by_the_two_dates(tmp_path):
+    """#681: `user` is rebuilt for its CHECK. Every account stays, with no date,
+    and going back loses nothing else."""
+    db = tmp_path / "deletion-dates.db"
+    _populated_account(db)
+    _alembic(db, "upgrade", "abc361189a2f")
+    rows, schema = _everything(db), _schema(db)
+    _alembic(db, "upgrade", "9e252afe01c4")
+    after = _everything(db)
+    assert {t for t in rows if rows[t] != after[t]} == {"alembic_version", "user"}
+    con = sqlite3.connect(db)
+    assert con.execute("SELECT DISTINCT suspended_from, delete_after FROM user").fetchall() == [(None, None)]
+    con.close()
+    _alembic(db, "downgrade", "abc361189a2f")
+    assert (_everything(db), _schema(db)) == (rows, schema)

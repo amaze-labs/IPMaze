@@ -27,6 +27,7 @@ from models import UserPasskey
 from routers import users as users_router
 from tests._soft_authenticator import SoftAuthenticator
 from tests.conftest import PASSWORD, login, register
+from tests.test_identity_proof import _give_codes
 
 URL = "https://ipam.example.com"
 RP_ID = "ipam.example.com"
@@ -141,7 +142,12 @@ def test_deleting_the_account_deletes_its_passkeys(make_client):
                 sign_count=2**32 - 1, backup_eligible=True, backed_up=False,
             ))
             s.commit()
-    r = c.request("DELETE", "/api/users/me", json={"password": PASSWORD})
+    # The key above can't answer: a recovery code confirms in its place.
+    code = _give_codes("bob")[0]
+    for step in ({"password": PASSWORD}, {"code": code}):
+        r = c.post("/api/users/me/deletion/proof", json=step)
+        assert r.status_code == 200, r.text
+    r = c.request("DELETE", "/api/users/me", json={"workspace_ids": []})
     assert r.status_code == 200, r.text
     with Session(engine) as s:
         left = s.exec(select(UserPasskey)).one()

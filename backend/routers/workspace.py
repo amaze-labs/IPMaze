@@ -33,6 +33,8 @@ from models import (
     Wifi,
 )
 from dependencies import get_session, require_workspace_mfa, verify_jwt, workspace_admin_session
+from account_deletion import refuse_if_scheduled
+from account_schedule import tenant_read
 from api_errors import api_error
 from audit import record_audit, request_fields
 from logging_config import get_logger
@@ -140,6 +142,7 @@ def convert_personal_to_tenant(
     caller's personal workspace is empty and the data lives in the tenant.
     """
     user_id: UUID = user_data["user_id"]
+    refuse_if_scheduled(session, user_id)
 
     tenant = Tenant(**payload.model_dump())
     session.add(tenant)
@@ -191,7 +194,7 @@ def convert_personal_to_tenant(
         tenant.id,
         user_id,
     )
-    return tenant
+    return tenant_read(session, tenant)
 
 
 @router.post(

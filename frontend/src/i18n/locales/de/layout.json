@@ -13,6 +13,15 @@
     "banner": "IPMaze ist nicht erreichbar: angezeigt wird die auf diesem Gerät gespeicherte Kopie. Änderungen brauchen eine Verbindung.",
     "bannerAge": "IPMaze ist nicht erreichbar: angezeigt wird die auf diesem Gerät gespeicherte Kopie<mono> ({{ago}})</mono>. Änderungen brauchen eine Verbindung."
   },
+  "deletion": {
+    "account": "Dein Konto wird am {{suspended}} gesperrt und am {{deleted}} gelöscht.",
+    "accountOnce": "Dein Konto wird am {{deleted}} gelöscht.",
+    "workspace": "Dieser Arbeitsbereich wird am {{deleted}} gelöscht und ist ab {{readOnly}} schreibgeschützt.",
+    "workspaceOnce": "Dieser Arbeitsbereich wird am {{deleted}} gelöscht.",
+    "workspaceReadOnly": "Dieser Arbeitsbereich wird am {{deleted}} gelöscht. Er ist schreibgeschützt.",
+    "cancel": "Löschung abbrechen",
+    "cancelled": "Löschung abgebrochen"
+  },
   "shell": {
     "openMenu": "Menü öffnen",
     "home": "IPMaze-Startseite",

@@ -21,6 +21,7 @@ from annotated_types import MaxLen
 from sqlmodel import Field, SQLModel
 from pydantic import (
     AfterValidator,
+    AwareDatetime,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -728,6 +729,11 @@ class UserBase(SQLModel):
 
 
 class User(UserBase, table=True):
+    __table_args__ = (
+        CheckConstraint(
+            "(suspended_from IS NULL) = (delete_after IS NULL)", name="ck_user_deletion_dates"
+        ),
+    )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     # `username_key(username)`, unique (#472): no two accounts whose names
     # differ only in case. Written by the mapper events below, never by hand.
@@ -820,6 +826,11 @@ class User(UserBase, table=True):
     # MFA, which re-issues the current one. NULL = none recorded yet.
     # Here, not on UserBase: no API model shows or accepts it.
     last_login_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # ---- Waiting to be deleted (#681; see account_schedule.py) ----
+    # From when the account is suspended, and from when it is gone: written
+    # together when its deletion is confirmed, both NULL otherwise.
+    suspended_from: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    delete_after: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
 
 
 class UserRead(UserBase):
@@ -840,6 +851,11 @@ class UserRead(UserBase):
     # was ever confirmed that way (#614).
     pending_email: Optional[str] = None
     email_verified: bool = False
+    # The deletion that is scheduled, if any (#681). `suspended`: it has begun,
+    # by the server's clock.
+    suspended_from: Optional[datetime] = None
+    delete_after: Optional[datetime] = None
+    suspended: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -946,6 +962,12 @@ class TenantCreate(TenantBase):
 class TenantRead(TenantBase):
     id: UUID
     require_mfa: bool = False
+    # Set when every admin's account is scheduled for deletion (#681), and
+    # worked out on every read: nothing is stored on the workspace.
+    # `read_only`: it has begun, by the server's clock.
+    read_only_from: Optional[datetime] = None
+    delete_after: Optional[datetime] = None
+    read_only: bool = False
     created_at: datetime
     updated_at: datetime
 
@@ -4101,10 +4123,48 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=PASSWORD_MAX)
 
 
-class AccountDeleteRequest(BaseModel):
-    """`DELETE /api/users/me` (#306): a local account confirms with its
-    current password; an OIDC one has none to give."""
-    password: Optional[str] = Field(default=None, max_length=PASSWORD_MAX)
+class AccountDeletionRequest(BaseModel):
+    """The shared workspaces the person was told go with the account."""
+    workspace_ids: IdList = []
+    # For an account that is needed until a known day, such as a handover: it
+    # works as usual until then, and the wait starts there. At most 400 days
+    # ahead.
+    active_until: Optional[AwareDatetime] = None
+
+
+class DeletionDates(BaseModel):
+    """From when the account is suspended, and when it is deleted."""
+    suspended_from: datetime
+    delete_after: datetime
+
+
+# The confirmations an account deletion can ask for (#681).
+DeletionStep = Literal["password", "username", "code", "passkey", "email"]
+
+
+class AccountDeletionWorkspace(BaseModel):
+    id: UUID
+    name: str
+    outcome: Literal["deleted", "kept"]
+    other_members: int
+    # Its other admins are all going too, the last of them then: it is not
+    # deleted before.
+    others_until: Optional[datetime]
+
+
+class AccountDeletionPreview(BaseModel):
+    """`GET /api/users/me/deletion`: every shared workspace of the caller, by
+    name, and the confirmations in the order they are asked."""
+    workspaces: List[AccountDeletionWorkspace]
+    steps: List[DeletionStep]
+    # The wait of this installation, in days.
+    grace_days: int
+    # What is confirmed already.
+    scheduled: Optional[DeletionDates]
+    # What confirming now would give; null = the account is gone at once.
+    if_now: Optional[DeletionDates]
+    # The same with the `active_until` asked for; null without one.
+    if_until: Optional[DeletionDates]
 
 
 class PasswordChangeRequest(BaseModel):
@@ -4263,6 +4323,49 @@ class UsedChallenge(SQLModel, table=True):
     __tablename__ = "used_challenge"
     jti: str = Field(primary_key=True, max_length=64)
     expires_at: datetime = Field(index=True, nullable=False, sa_type=UtcDateTime)
+
+
+class AccountDeletionProof(SQLModel, table=True):
+    """The confirmations passed to delete an account (#681), one row per user.
+    That it exists means the first one is: the password, or the username. It
+    counts for the session that passed them (`jti`), until `expires_at`."""
+    __tablename__ = "account_deletion_proof"
+    user_id: UUID = Field(foreign_key="user.id", primary_key=True, ondelete="CASCADE")
+    jti: str = Field(max_length=64)
+    factor_passed: bool = False
+    email_passed: bool = False
+    # Keyed hash of the emailed code: NULL when none is waiting.
+    email_code_hash: Optional[str] = Field(default=None, max_length=64)
+    # Where it went: another address on the account voids it.
+    email_address: Optional[str] = Field(default=None, max_length=EMAIL_MAX)
+    email_tries: int = 0
+    expires_at: datetime = Field(nullable=False, sa_type=UtcDateTime)
+
+
+class AccountDeletionStep(BaseModel):
+    """One confirmation, or `send_email` for another code by email. Checked in
+    account_deletion.py."""
+    password: Optional[str] = Field(default=None, min_length=1, max_length=PASSWORD_MAX)
+    username: Optional[str] = Field(default=None, min_length=1, max_length=USERNAME_MAX)
+    # A 6-digit TOTP or a recovery code, as in `MfaCodeRequest`.
+    code: Optional[str] = Field(default=None, min_length=1, max_length=32)
+    passkey: Optional[PasskeyCredential] = None
+    email_code: Optional[str] = PydanticField(default=None, pattern=r"^[0-9]{6}$")
+    send_email: bool = False
+
+    @model_validator(mode="after")
+    def _one_step(self):
+        given = (self.password, self.username, self.code, self.passkey, self.email_code)
+        if sum(value is not None for value in given) + self.send_email != 1:
+            raise invalid("account_deletion_one_step")
+        return self
+
+
+class AccountDeletionProgress(BaseModel):
+    # None: everything is confirmed.
+    next: Optional[DeletionStep]
+    # Whether the code could be sent; None when there was none to send.
+    email_sent: Optional[bool]
 
 
 class UserApiTokenCreate(BaseModel):

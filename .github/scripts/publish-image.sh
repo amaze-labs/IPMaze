@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tag one image as $VERSION and `latest`. Used by release.yml, by its
 # rehearsal on a pull request (rehearse-release.yml) and by a pull request's
-# preview image (pull-request.yml). Environment:
+# preview image (checks.yml). Environment:
 #   IMAGE     full name, without a tag
 #   VERSION   the version being released
 #   REBUILT   true: a manifest list over the per-architecture digests in

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { AboutLine } from "@/components/common/AboutLine";
 import { AuroraBackground } from "@/components/common/AuroraBackground";
 
 /** The glass card every auth form and message sits in. */
@@ -23,6 +24,8 @@ interface AuthShellProps {
   subtitle?: ReactNode;
   /** `slide-up` for a page, `fade-in` for a transient state. */
   animation?: "slide-up" | "fade-in";
+  /** The version and the project's links under the content: login and register. */
+  showAbout?: boolean;
   children: ReactNode;
 }
 
@@ -36,6 +39,7 @@ export function AuthShell({
   title,
   subtitle,
   animation = "slide-up",
+  showAbout = false,
   children,
 }: AuthShellProps) {
   const { t } = useTranslation("auth");
@@ -68,6 +72,7 @@ export function AuthShell({
           </div>
         )}
         {children}
+        {showAbout && <AboutLine className="mt-8" />}
       </div>
     </div>
   );

@@ -7,8 +7,7 @@
 #   rebuild       the keys of the images whose content changed
 #   build_matrix  those images, once per architecture, as a job matrix
 #   verify        the keys of the verify-*.yml to run
-# One list for the pull requests (pull-request.yml) and the release
-# (release.yml), so a release never checks something a pull request did not.
+# One list for the checks (checks.yml) and the release (release.yml).
 set -euo pipefail
 
 base=${1-}

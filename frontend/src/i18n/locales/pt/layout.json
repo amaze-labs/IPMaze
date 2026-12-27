@@ -13,6 +13,15 @@
     "banner": "Não foi possível acessar o IPMaze: exibindo a cópia salva neste dispositivo. As alterações precisam de conexão.",
     "bannerAge": "Não foi possível acessar o IPMaze: exibindo a cópia salva neste dispositivo<mono> {{ago}}</mono>. As alterações precisam de conexão."
   },
+  "deletion": {
+    "account": "Sua conta será suspensa em {{suspended}} e excluída em {{deleted}}.",
+    "accountOnce": "Sua conta será excluída em {{deleted}}.",
+    "workspace": "Este espaço de trabalho será excluído em {{deleted}} e ficará somente leitura a partir de {{readOnly}}.",
+    "workspaceOnce": "Este espaço de trabalho será excluído em {{deleted}}.",
+    "workspaceReadOnly": "Este espaço de trabalho será excluído em {{deleted}}. Ele é somente leitura.",
+    "cancel": "Cancelar a exclusão",
+    "cancelled": "Exclusão cancelada"
+  },
   "shell": {
     "openMenu": "Abrir menu",
     "home": "Início do IPMaze",
