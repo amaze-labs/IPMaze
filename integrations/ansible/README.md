@@ -45,7 +45,7 @@ Bold ones are required.
 | Option           | Description |
 |------------------|-------------|
 | **plugin**       | Always `ipmaze` |
-| **api_endpoint** | Address of IPMaze, for example `https://ipmaze.example.com`, without `/api` (or `IPMAZE_URL` in the environment) |
+| **api_endpoint** | Address of IPMaze, for example `https://ipmaze.example.com`, without `/api` (or `IPMAZE_URL` in the environment). Use `https`, see below |
 | **label**        | The label whose hosts are listed, by its exact name |
 | **token**        | API token (or `IPMAZE_TOKEN` in the environment) |
 | headers          | Extra HTTP headers, see below |
@@ -54,6 +54,14 @@ Bold ones are required.
 | cert             | Path of a client certificate |
 | key              | Path of the client certificate's key |
 | follow_redirects | `none` (default), `safe`, `all` or `urllib2`. A redirect that is followed gets the token and the extra headers, on another host too |
+
+## Use https
+
+The API token goes with every request. With an `http://` address it travels
+unencrypted, and so do the extra `headers`: whoever is on the way can read them
+and use them. The plugin still works, for a test or a trusted network, but
+prints a warning at every run. If your certificate comes from a CA of your own,
+set `ca_path` rather than going back to `http` or turning `validate_certs` off.
 
 ## Behind an access gateway
 

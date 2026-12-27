@@ -188,6 +188,20 @@ class PluginTest(unittest.TestCase):
         self.inventory(self.config(follow_redirects="all"))
         self.assertEqual(len(other.requests), 1)
 
+    def test_a_warning_when_the_token_travels_unencrypted(self):
+        def warned(result):
+            return "api_endpoint is http://" in " ".join(result.stderr.split())
+
+        plain_http = self.run_inventory(self.config())
+        self.assertEqual(plain_http.returncode, 0, plain_http.stderr)
+        self.assertTrue(warned(plain_http), plain_http.stderr)
+        self.assertNotIn(TOKEN, plain_http.stderr)
+        upper_case = self.config(api_endpoint=self.server.url.replace("http", "HTTP"))
+        self.assertTrue(warned(self.run_inventory(upper_case)))
+        # Nobody speaks TLS there: the request fails, without the warning.
+        https = self.config(api_endpoint=self.server.url.replace("http", "https"))
+        self.assertFalse(warned(self.run_inventory(https)))
+
     def test_an_address_that_is_not_one_is_refused(self):
         for label in ("template", "zone", "ssh option", "number"):
             with self.subTest(label):

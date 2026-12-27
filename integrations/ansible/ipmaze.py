@@ -7,7 +7,7 @@ import json
 import re
 from http.client import HTTPException
 from urllib.error import HTTPError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import yaml
 from ansible.errors import AnsibleError
@@ -32,6 +32,7 @@ options:
     description:
       - IPMaze instance URL, for example https://ipmaze.example.com.
       - The plugin appends /api/inventory/ansible.
+      - Use https. Over http the token and the extra headers travel unencrypted, and the plugin warns.
     required: true
     type: str
     env:
@@ -102,6 +103,11 @@ class InventoryModule(BaseInventoryPlugin):
         self._read_config_data(path)
 
         base_url = self.get_option("api_endpoint").rstrip("/")
+        if urlsplit(base_url).scheme == "http":
+            self.display.warning(
+                "IPMaze api_endpoint is http://: the token and the extra headers "
+                "travel unencrypted, whoever is on the way can read them. Use https://"
+            )
         label = self.get_option("label")
         headers = dict(self.templar.template(self.get_option("headers")))
         # Last, so that it wins over an extra header of the same name.
