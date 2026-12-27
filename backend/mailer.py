@@ -38,20 +38,40 @@ def _smtp_host() -> str:
     return os.getenv("SMTP_HOST", "").strip()
 
 
+def _base_url_setting() -> str:
+    return os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
+
+
+def _base_url_problem(value: str) -> str | None:
+    """What is wrong with a ``PUBLIC_BASE_URL``, or None when it can be used.
+    Goes to the log, so it never quotes the value: that may hold a password."""
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        return "is not an absolute http(s):// URL"
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return "is not an absolute http(s):// URL"
+    if parts.query or parts.fragment:
+        return "has a query or a fragment"
+    if parts.username or parts.password:
+        # credentials would end up in every emailed link
+        return "contains a username or a password"
+    try:
+        port = parts.port
+    except ValueError:
+        # non-numeric or out-of-range port; urlsplit only raises on access
+        return "has an invalid port (it must be a number from 1 to 65535)"
+    if port == 0:
+        return "has an invalid port (it must be a number from 1 to 65535)"
+    return None
+
+
 def public_base_url() -> str | None:
     """Where the SPA lives, for the links in emails: ``PUBLIC_BASE_URL``
     without its trailing slash, or None when it is unset or not an absolute
     ``http(s)://`` URL."""
-    value = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
-    try:
-        parts = urlsplit(value)
-    except ValueError:
-        return None
-    if parts.scheme not in ("http", "https") or not parts.hostname:
-        return None
-    if parts.query or parts.fragment:
-        return None
-    return value
+    value = _base_url_setting()
+    return value if _base_url_problem(value) is None else None
 
 
 def configured() -> bool:
@@ -61,14 +81,19 @@ def configured() -> bool:
 
 
 def misconfiguration() -> str | None:
-    """Why email is off although ``SMTP_HOST`` is set, for the startup log."""
-    if not _smtp_host() or public_base_url() is not None:
-        return None
-    if os.getenv("PUBLIC_BASE_URL", "").strip():
-        return (
-            "PUBLIC_BASE_URL is not an absolute http(s):// URL; emailed links "
-            "(password recovery) stay off until it is (e.g. https://ipmaze.example.com)."
+    """What to fix in the settings above, for the startup log. A
+    ``PUBLIC_BASE_URL`` that can't be used is worth a line without
+    ``SMTP_HOST`` too: passkeys need it as well (``passkeys.relying_party``)."""
+    value = _base_url_setting()
+    if value:
+        problem = _base_url_problem(value)
+        return problem and (
+            f"PUBLIC_BASE_URL {problem}. Emailed links (password recovery) and "
+            "passkeys are off until you fix it: it should look like "
+            "https://ipmaze.example.com"
         )
+    if not _smtp_host():
+        return None
     return (
         "SMTP_HOST is set but PUBLIC_BASE_URL is not; emailed links (password "
         "recovery) stay off until PUBLIC_BASE_URL names the public address of "

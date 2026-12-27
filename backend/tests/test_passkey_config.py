@@ -52,6 +52,7 @@ def _enabled(client, **kw) -> bool:
     ("https://10.5", None),  # a browser reads it as 10.0.0.5
     ("https://[fd00::5]", None),
     ("https://ipam.example.com:port", None),
+    ("https://user:pass@ipam.example.com", None),
     ("", None),
 ])
 def test_where_passkeys_are_available(client, monkeypatch, url, rp):

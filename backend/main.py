@@ -261,7 +261,7 @@ def _database_file_problem() -> str | None:
 async def lifespan(app: FastAPI):
     log.info("Starting IPMaze API")
     if (why := mailer.misconfiguration()) is not None:
-        log.warning("Email is off: %s", why)
+        log.warning("%s", why)
     _wait_for_database()
     log.info("Running database migrations")
     _run_migrations()
