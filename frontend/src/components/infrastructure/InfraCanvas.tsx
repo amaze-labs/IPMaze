@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Excalidraw, exportToSvg, serializeAsJSON, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
+import { Excalidraw, exportToSvg, getCommonBounds, serializeAsJSON, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import "@excalidraw/excalidraw/index.css";
 
@@ -78,6 +78,9 @@ const imageLoaded = (src: string) =>
     img.src = src;
   });
 
+/** How much of the canvas a drawing takes when it opens. */
+const FILL = 0.95;
+
 /**
  * A read-only Excalidraw canvas for one Infrastructure scene: in the theme
  * the page asks for (the app's, or the viewer's canvas-only choice), fitted to the scene on every change, links on elements open the
@@ -144,7 +147,18 @@ export default function InfraCanvas({
     }
     const shown = api.getSceneElements();
     if (!shown.length) return;
-    api.scrollToContent(shown, { fitToViewport: true, viewportZoomFactor: 0.95, animate: false });
+    // Not `scrollToContent`: it rounds the zoom DOWN to a step of 10% and
+    // stops there, so a drawing that fits at 19% opened at 10%, and one that
+    // needs less opened cut (#698).
+    const [x1, y1, x2, y2] = getCommonBounds(shown);
+    const value = Math.min(1, FILL * Math.min(st.width / (x2 - x1), st.height / (y2 - y1)));
+    api.updateScene({
+      appState: {
+        zoom: { value: value as typeof st.zoom.value },
+        scrollX: st.width / 2 / value - (x1 + x2) / 2,
+        scrollY: st.height / 2 / value - (y1 + y2) / 2,
+      },
+    });
   }, [api, ready]);
 
   // The scene in the colours of the canvas's theme: Excalidraw's own dark
