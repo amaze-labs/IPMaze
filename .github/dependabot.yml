@@ -55,14 +55,15 @@ updates:
           - "minor"
           - "patch"
 
-  # The Python projects, both managed with uv: the backend and the MazeDNS
-  # sync, one pull request for the two. Same grouping rationale as the
+  # The Python projects, managed with uv: the backend, the MazeDNS sync and
+  # the Ansible plugin's tests, one pull request for all. Same grouping rationale as the
   # frontend; the test suite runs the real Alembic chain, so a grouped bump is
   # still exercised end to end.
   - package-ecosystem: "uv"
     directories:
       - "/backend"
       - "/integrations/mazedns"
+      - "/integrations/ansible"
     schedule:
       interval: "weekly"
       day: "monday"

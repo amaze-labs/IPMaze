@@ -41,6 +41,10 @@
     {
       "key": "mazedns",
       "paths": ["integrations/mazedns", ".github/workflows/verify-mazedns.yml"]
+    },
+    {
+      "key": "ansible",
+      "paths": ["integrations/ansible", ".github/workflows/verify-ansible.yml"]
     }
   ]
 }

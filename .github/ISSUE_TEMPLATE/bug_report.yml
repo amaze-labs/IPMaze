@@ -50,6 +50,7 @@ body:
         - Speedtest agent
         - Position agent
         - MazeDNS sync
+        - Ansible inventory plugin
         - Documentation
         - Not sure
     validations:
