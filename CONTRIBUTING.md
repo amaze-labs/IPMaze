@@ -47,8 +47,10 @@ Set-up, tests, migrations and the project layout are in
   with. Import the demo into an empty workspace of an account named `demo`
   (import replaces everything there), add the example in the app, export it
   and replace the file. Don't rename or remove rows: the README screenshots
-  come from it.
-  `backend/tests/test_demo_workspace.py` fails when something has no example;
+  come from it. Then run `uv run python -m tests.small_demo` in `backend/`: it
+  cuts the [small demo](docs/demo-workspace-small.json) out of the new file.
+  `backend/tests/test_demo_workspace.py` fails when something has no example,
+  or the small demo is stale;
 - new UI text is in the English catalog, not in the component
   ([frontend/src/i18n/README.md](frontend/src/i18n/README.md)). Translating it
   into the other languages is welcome but not required: a missing string

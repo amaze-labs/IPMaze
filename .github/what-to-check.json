@@ -20,7 +20,7 @@
   "verify": [
     {
       "key": "backend",
-      "paths": ["backend", "docs/demo-workspace.json", ".github/api-contract", ".github/workflows/verify-backend.yml"]
+      "paths": ["backend", "docs/demo-workspace.json", "docs/demo-workspace-small.json", ".github/api-contract", ".github/workflows/verify-backend.yml"]
     },
     {
       "key": "frontend",
