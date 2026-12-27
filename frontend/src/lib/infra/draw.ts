@@ -344,6 +344,19 @@ export class Drawing {
     this.clouds[this.clouds.length - 1]?.els.push(el);
   }
 
+  /** All a cloud takes, its labels too, with its shape at `spot` (else where
+   *  it is). */
+  cloudRoom(c: Cloud, spot?: Rect): Rect {
+    const all = c.els.map((e) => this.boxOf(e)), shape = all[0];
+    const x = Math.min(...all.map((r) => r.x)), y = Math.min(...all.map((r) => r.y));
+    return {
+      x: x + (spot ? spot.x - shape.x : 0),
+      y: y + (spot ? spot.y - shape.y : 0),
+      w: Math.max(...all.map((r) => r.x + r.w)) - x,
+      h: Math.max(...all.map((r) => r.y + r.h)) - y,
+    };
+  }
+
   /**
    * Moves a cloud out of a frame (#360): to the side of `box` its wire leaves
    * from (or `side`), `gap` beyond the edge, with a dashed line from where
@@ -356,14 +369,15 @@ export class Drawing {
    * the one behind it. Without a heading, the nearest side. A cloud with an
    * `exit` leaves by that one. A wire leaving
    * through the top or the bottom steps aside, past their right end, round
-   * what it would cross in `avoid` (the frame's title and subtitle).
+   * what it would cross in `avoid` (the frame's title and subtitle). `beside`
+   * is what stands around the box: the other sites, the meshes' drops.
    *
    * A cloud drawn beside the point its wire reaches (one of several on one
    * wire, #598) keeps that place, the wire branching just outside the frame.
    */
-  moveCloudOut(c: Cloud, box: Rect, gap = 70, side?: Side, wire: Partial<El> = { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 }, avoid: Rect[] = []): [number, number][] {
+  moveCloudOut(c: Cloud, box: Rect, gap = 70, side?: Side, wire: Partial<El> = { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 }, avoid: Rect[] = [], beside: Rect[] = []): [number, number][] {
     const shape = this.boxOf(c.els[0]);
-    const { path, spot } = this.cloudWay(c, box, this.cloudSpots, gap, side, avoid);
+    const { path, spot } = this.cloudWay(c, box, this.cloudSpots, gap, side, avoid, beside);
     const to = path[path.length - 1];
     for (const e of c.els) {
       e.x += spot.x - shape.x;
@@ -377,7 +391,7 @@ export class Drawing {
   /** The way `moveCloudOut` takes a cloud: the side, its wire's points and
    *  the cloud's place, which it adds to `spots`. Moves and draws nothing, so
    *  a layout can ask first what would be in the way. */
-  cloudWay(c: Cloud, box: Rect, spots: CloudSpot[], gap = 70, side?: Side, avoid: Rect[] = []): { side: Side; path: [number, number][]; spot: Rect } {
+  cloudWay(c: Cloud, box: Rect, spots: CloudSpot[], gap = 70, side?: Side, avoid: Rect[] = [], beside: Rect[] = []): { side: Side; path: [number, number][]; spot: Rect } {
     const shape = this.boxOf(c.els[0]);
     const P: [number, number] = [shape.x + c.attach[0], shape.y + c.attach[1]];
     const dist = { left: P[0] - box.x, right: box.x + box.w - P[0], top: P[1] - box.y, bottom: box.y + box.h - P[1] };
@@ -422,10 +436,21 @@ export class Drawing {
     const overlaps = (r: Rect, q: Rect) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h;
     const before: [number, number] = [to[0], to[1]];
     to[0] += lean;
-    while (spots.some((r) => overlaps(r, rectAt()))) {
+    const free = () => !spots.some((r) => overlaps(r, rectAt()));
+    const wanted = to[0];
+    while (!free()) {
       if (s === "top" || s === "bottom") to[0] += W + 40;
       // on the right, room for a label under one and over the next
       else to[1] += H + (c.exit === "right" ? 46 : 30);
+    }
+    // so far along that it would stand on something `beside` the box: at the
+    // left of the others, when there is room
+    const clash = () => beside.some((r) => overlaps(r, rectAt()));
+    if ((s === "top" || s === "bottom") && to[0] !== wanted && clash()) {
+      const past = to[0];
+      to[0] = wanted;
+      while ((!free() || clash()) && to[0] > box.x) to[0] -= 20;
+      if (!free() || clash()) to[0] = past;
     }
     const spot: CloudSpot = rectAt();
     spots.push(spot);
@@ -434,10 +459,11 @@ export class Drawing {
       const level = s === "top" || s === "bottom", k = level ? 0 : 1;
       const [lo, hi] = [Math.min(last[k], to[k]), Math.max(last[k], to[k])];
       // halfway out, or nearer the frame when another wire turns there: two
-      // on each other would read as one (#698). One wire's own branches do.
+      // on each other would read as one (#698). One wire's own branches do. The
+      // last places run over the clouds' labels.
       const out = (o: number) => (s === "top" ? box.y - o : s === "bottom" ? box.y + box.h + o : s === "left" ? box.x - o : box.x + box.w + o);
-      const free = (at: number) => !spots.some(({ turn: q }) => q && q.side === s && Math.abs(q.at - at) < 7 && q.lo < hi && q.hi > lo && Math.abs(q.from - last[k]) > 1);
-      const at = [0.5, 0.36, 0.22, 0.64, 0.78, 0.1, 0.9].map((f) => out(gap * f)).find(free) ?? out(gap / 2);
+      const alone = (at: number) => !spots.some(({ turn: q }) => q && q.side === s && Math.abs(q.at - at) < 7 && q.lo < hi && q.hi > lo && Math.abs(q.from - last[k]) > 1);
+      const at = [0.5, 0.36, 0.22, 0.1, 0.61, 0.78, 0.9].map((f) => out(gap * f)).find(alone) ?? out(gap / 2);
       spot.turn = { side: s, at, lo, hi, from: last[k] };
       path.push(...(level ? ([[last[0], at], [to[0], at]] as [number, number][]) : ([[at, last[1]], [at, to[1]]] as [number, number][])));
     }

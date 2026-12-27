@@ -99,7 +99,7 @@ export interface DrawnCard { frame: El; from: number; to: number }
 /**
  * Moves the cards (left to right) out of the way of the Internet: no cloud's
  * wire (`wire`, its x where it goes up past the cards) runs through a card,
- * no cloud sits on a card's drop. Only a card in the way moves, to the first
+ * no cloud (`spot`, its labels included) sits on a card's drop. Only a card in the way moves, to the first
  * free place at its right, the ones after it along with it.
  */
 export function clearCards(d: Drawing, cards: DrawnCard[], ways: { wire?: number; spot: Rect }[]) {

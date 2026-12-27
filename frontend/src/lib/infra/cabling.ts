@@ -744,6 +744,20 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     return (lo + hi) / 2 - ((gapN[g] - 1) * VSTEP) / 2 + j * VSTEP;
   };
   const absX = (e: End) => cols[e.col].x + e.x;
+  // A box may hang over the next panel: its further cables keep off the ports
+  // there too, as they do off its own panel's (`freeX`).
+  for (const e of routes.flatMap((r) => [r.s, r.e])) {
+    if (!e.slot) continue;
+    const c = cols[e.col];
+    const others = cols.filter((o) => o !== c && o.row === c.row).flatMap((o) => taken[cols.indexOf(o)][e.up ? "up" : "down"].map((v) => v + o.x));
+    const own = taken[e.col][e.up ? "up" : "down"], at = own.indexOf(e.x);
+    const clear = (x: number, xs: number[], but = -1) => xs.every((v, i) => i === but || Math.abs(v - x) >= 5);
+    if (clear(c.x + e.x, others)) continue;
+    const o = [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7].find((o) => clear(c.x + e.x + o, others) && clear(e.x + o, own, at));
+    if (o == null) continue;
+    e.x += o;
+    if (at >= 0) own[at] = e.x;
+  }
   // Where the cables of a row run down to their boxes: a vertical of a gap
   // (or of a WAN's wire) on one of them would read as the same cable, so it
   // stands aside (#698).
@@ -891,7 +905,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
   const verticals: { x: number; y1: number; y2: number }[] = [];
   const line = (pts: [number, number][], o: Parameters<Drawing["line"]>[1]) => {
     pts.slice(1).forEach(([x, y], i) => {
-      if (x === pts[i][0]) verticals.push({ x, y1: Math.min(y, pts[i][1]), y2: Math.max(y, pts[i][1]) });
+      if (Math.abs(x - pts[i][0]) < 1) verticals.push({ x, y1: Math.min(y, pts[i][1]), y2: Math.max(y, pts[i][1]) });
     });
     d.line(pts, o);
   };

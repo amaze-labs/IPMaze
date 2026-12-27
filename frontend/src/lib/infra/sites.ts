@@ -26,6 +26,8 @@ export function drawSites(
 ) {
   const boxes = new Map<string, { x: number; y: number; w: number; h: number }>();
   const PAD = 120, HEAD = 220, GAP = layout === "compact" ? 460 : 700;
+  // two rows of clouds, each with the wire that leads to it, and a way between
+  const TWO_ROWS = 430;
   // a frame's title and subtitle, which a cloud's wire goes round (#368)
   const headOf = (b: { x: number; y: number }, name: string, sub: string): Rect[] => [
     { x: b.x + 50, y: b.y + 40, w: textW(name, 64), h: 80 },
@@ -43,6 +45,12 @@ export function drawSites(
     // straight down onto its own card; one in the way of a cloud that goes
     // out above moves aside
     const meshCards = new Map<string, El>();
+    /** The way each cloud goes out of the box, as it stands now. */
+    const waysOut = () => {
+      const b = d.bbox(from, d.cloudEls(c0)), spots: Rect[] = [];
+      const box = { x: b.x - PAD, y: b.y - PAD - HEAD, w: b.w + PAD * 2, h: b.h + PAD * 2 + HEAD };
+      return clouds.map((c) => ({ c, ...d.cloudWay(c, box, spots, undefined, undefined, headOf(box, s.site.name, sub)) }));
+    };
     const parts = meshParts(m, s.site.id);
     if (parts.length) {
       const content = d.bbox(from, d.cloudEls(c0));
@@ -57,24 +65,25 @@ export function drawSites(
         mx += sizes[i].w + 40;
         return { frame, from: at, to: d.els.length };
       });
-      const b = d.bbox(from, d.cloudEls(c0)), spots: Rect[] = [];
-      const box = { x: b.x - PAD, y: b.y - PAD - HEAD, w: b.w + PAD * 2, h: b.h + PAD * 2 + HEAD };
-      const ways = clouds.map((c) => d.cloudWay(c, box, spots, undefined, undefined, headOf(box, s.site.name, sub)));
-      clearCards(d, cards, ways.filter((w) => w.side === "top").map((w) => ({ wire: w.path[0][0], spot: w.spot })));
+      clearCards(d, cards, waysOut().filter((w) => w.side === "top").map((w) => ({ wire: w.path[0][0], spot: d.cloudRoom(w.c, w.spot) })));
     }
+    const sides = new Set(waysOut().map((w) => w.side));
     const bb = d.bbox(from, d.cloudEls(c0));
     d.shift(from, -bb.x, -bb.y); // normalise to (0, 0)
     // the box also fits its own title and subtitle (drawn 50 in from its edge)
     const w = Math.max(bb.w, textW(s.site.name, 64) + 100 - PAD * 2, textW(sub, 24) + 100 - PAD * 2);
-    return { s, from, to: d.els.length, w, h: bb.h, sub, clouds, meshCards };
+    return { s, from, to: d.els.length, w, h: bb.h, sub, clouds, sides, meshCards };
   });
   // Packed in columns, the largest site first. Wide: it sets their height.
   // Compact: the height whose drawing is nearest the wanted shape.
   const order = [...drawn].sort((a, b) => b.w * b.h - a.w * a.h).map((t) => ({ t, w: t.w + PAD * 2, h: t.h + PAD * 2 + HEAD }));
   const below = layout === "compact" ? GAP / 1.6 : GAP / 2;
+  // clouds under a site and over the next one: a row for each
+  const between = (over: (typeof drawn)[number], under: (typeof drawn)[number]) => (over.sides.has("bottom") && under.sides.has("top") ? Math.max(below, TWO_ROWS) : below);
   const pack = (max: number) => {
     let x = 0, y = 0, colW = 0, bottom = 0;
-    const at = order.map(({ w, h }) => {
+    const at = order.map(({ t, w, h }, i) => {
+      if (y > 0) y += between(order[i - 1].t, t);
       if (y > 0 && y + h > max) {
         x += colW + GAP;
         y = colW = 0;
@@ -82,7 +91,7 @@ export function drawSites(
       const spot = { x, y };
       colW = Math.max(colW, w);
       bottom = Math.max(bottom, y + h);
-      y += h + below;
+      y += h;
       return spot;
     });
     // with the title and the buses above them
@@ -120,13 +129,13 @@ export function drawSites(
   const lines: Piece[] = []; // what runs between the boxes
   for (const t of drawn) {
     const b = boxes.get(t.s.site.id)!;
-    for (const c of t.clouds) lines.push(...piecesOf(d.moveCloudOut(c, b, undefined, undefined, undefined, headOf(b, t.s.site.name, t.sub))));
+    // the drops of the meshes come straight down onto the cards of a site on top
+    const drops = b.y > 0 ? [] : [...t.meshCards.values()].map((e): Rect => ({ x: e.x + e.width / 2 - 20, y: -4000, w: 40, h: 4000 }));
+    const beside = [...[...boxes.values()].filter((o) => o !== b), ...drops];
+    for (const c of t.clouds) lines.push(...piecesOf(d.moveCloudOut(c, b, undefined, undefined, undefined, headOf(b, t.s.site.name, t.sub), beside)));
   }
   // the clouds with their labels, which no line between sites runs over
-  const clouds = d.clouds.map((c) => c.els.map((e) => d.boxOf(e)).reduce((p, q) => {
-    const x = Math.min(p.x, q.x), y = Math.min(p.y, q.y);
-    return { x, y, w: Math.max(p.x + p.w, q.x + q.w) - x, h: Math.max(p.y + p.h, q.y + q.h) - y };
-  }));
+  const clouds = d.clouds.map((c) => d.cloudRoom(c));
   // meshes (#359): one bus each above everything, a drop straight down
   // through the box's top edge onto the site's card
   const buses = m.meshes
