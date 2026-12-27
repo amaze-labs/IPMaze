@@ -14,9 +14,13 @@ on:
   push:
     branches: [main]
 
-# On `main` too a newer run cancels the one before: it covers its changes.
+# On a pull request a new push cancels the run before. On `main` every commit
+# has a group of its own and finishes: the first red one is the one that broke
+# it. `cancel-in-progress: false` would not do, GitHub keeps only one pending
+# run per group. The verify-* have the same group, or they would cancel each
+# other.
 concurrency:
-  group: checks-${{ github.ref }}
+  group: checks-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 permissions:

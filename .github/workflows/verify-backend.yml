@@ -14,7 +14,7 @@ on:
 
 concurrency:
   # event_name: a push to main never cancels a scheduled one.
-  group: verify-backend-${{ github.event_name }}-${{ github.ref }}
+  group: verify-backend-${{ github.event_name }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 permissions:
