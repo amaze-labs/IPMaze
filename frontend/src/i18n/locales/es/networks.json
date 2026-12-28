@@ -41,8 +41,6 @@
     "subnetPattern": "Debe ser un CIDR válido (p. ej. 192.168.1.0/24)",
     "addressing": "Direccionamiento",
     "dhcp": "DHCP",
-    "start": "Inicio",
-    "end": "Fin",
     "dhcpStart": "Inicio DHCP",
     "dhcpEnd": "Fin DHCP",
     "dnsServers": "Servidores DNS",

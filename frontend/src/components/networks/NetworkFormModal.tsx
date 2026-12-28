@@ -1,4 +1,4 @@
-import { Network as NetworkIcon, Server, MapPin } from "lucide-react";
+import { Network as NetworkIcon, MapPin } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -23,6 +23,7 @@ import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/compon
 import {
   Modal,
   ModalBody,
+  ModalColumns,
   ModalFooter,
   ModalHeader,
   ModalSection,
@@ -315,267 +316,264 @@ export function NetworkFormModal({
                 onSubmit={handleSubmit((values) => mutation.mutate(values))}
                 className="flex flex-col gap-5"
               >
-                {/* Subnet */}
-                <div>
-                  <label htmlFor="net-subnet" className={fieldLabel}>
-                    {t("form.subnetCidr")}
-                  </label>
-                  <Controller
-                    control={control}
-                    name="subnet"
-                    rules={{
-                      required: t("form.subnetRequired"),
-                      pattern: {
-                        value: /^\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}$/,
-                        message: t("form.subnetPattern"),
-                      },
-                    }}
-                    render={({ field }) => (
-                      <TextInput
-                        {...field}
-                        id="net-subnet"
-                        inputClassName="font-mono"
-                        aria-label={t("common:fields.subnet")}
-                        isRequired
-                        isInvalid={!!errors.subnet}
-                        errorMessage={errors.subnet?.message}
-                        autoCapitalize="off"
-                        autoCorrect="off"
-                        spellCheck="false"
-                      />
-                    )}
-                  />
-                </div>
-
-                {/* Description */}
-                <div>
-                  <label htmlFor="net-description" className={fieldLabel}>
-                    {t("common:fields.description")}{" "}
-                    <span className={fieldLabelSuffix}>
-                      {t("optional")}
-                    </span>
-                  </label>
-                  <Controller
-                    control={control}
-                    name="description"
-                    render={({ field }) => (
-                      <TextAreaInput
-                        {...field}
-                        id="net-description"
-                        aria-label={t("common:fields.description")}
-                        minRows={2}
-                      />
-                    )}
-                  />
-                </div>
-
-                <ModalSection icon={NetworkIcon} title={t("form.addressing")}>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label htmlFor="net-gateway" className={fieldLabel}>
-                        {t("common:fields.gateway")}
-                      </label>
-                      <Controller
-                        control={control}
-                        name="gateway"
-                        render={({ field }) => (
-                          <TextInput
-                            {...field}
-                            id="net-gateway"
-                            inputClassName="font-mono"
-                            aria-label={t("common:fields.gateway")}
-                            isInvalid={!!errors.gateway}
-                            errorMessage={errors.gateway?.message}
-                          />
-                        )}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="net-vlan" className={fieldLabel}>
-                        {t("common:fields.vlan")}
-                      </label>
-                      <Controller
-                        control={control}
-                        name="vlan"
-                        render={({ field }) => (
-                          <TextInput
-                            {...field}
-                            id="net-vlan"
-                            inputClassName="font-mono"
-                            type="number"
-                            min={1}
-                            max={4094}
-                            aria-label={t("common:fields.vlan")}
-                            isInvalid={!!errors.vlan}
-                            errorMessage={errors.vlan?.message}
-                          />
-                        )}
-                      />
-                    </div>
-                  </div>
-                </ModalSection>
-
-                <ModalSection icon={Server} title={t("form.dhcp")}>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label htmlFor="net-dhcp-start" className={fieldLabel}>
-                        {t("form.start")}
-                      </label>
-                      <Controller
-                        control={control}
-                        name="dhcp_start"
-                        render={({ field }) => (
-                          <TextInput
-                            {...field}
-                            id="net-dhcp-start"
-                            inputClassName="font-mono"
-                            aria-label={t("form.dhcpStart")}
-                          />
-                        )}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="net-dhcp-end" className={fieldLabel}>
-                        {t("form.end")}
-                      </label>
-                      <Controller
-                        control={control}
-                        name="dhcp_end"
-                        render={({ field }) => (
-                          <TextInput
-                            {...field}
-                            id="net-dhcp-end"
-                            inputClassName="font-mono"
-                            aria-label={t("form.dhcpEnd")}
-                          />
-                        )}
-                      />
-                    </div>
-                  </div>
-                </ModalSection>
-
-                <ModalSection
-                  title={
-                    <>
-                      {t("form.dnsServers")}{" "}
-                      <span className={fieldLabelSuffix}>{t("optional")}</span>
-                    </>
-                  }
-                >
-                  <Controller
-                    control={control}
-                    name="dhcp_dns"
-                    render={({ field }) => (
-                      <DnsChipsField
-                        value={field.value}
-                        onChange={field.onChange}
-                        disabled={!canWrite}
-                      />
-                    )}
-                  />
-                </ModalSection>
-
-                <ModalSection icon={MapPin} title={t("form.placement")}>
-                  {/* Site (required) */}
+                <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-2">
+                  {/* Subnet */}
                   <div>
-                    <label htmlFor="net-site" className={fieldLabel}>
-                      {t("common:fields.site")}
+                    <label htmlFor="net-subnet" className={fieldLabel}>
+                      {t("form.subnetCidr")}
                     </label>
                     <Controller
                       control={control}
-                      name="site_id"
-                      rules={{ required: t("form.siteRequired") }}
+                      name="subnet"
+                      rules={{
+                        required: t("form.subnetRequired"),
+                        pattern: {
+                          value: /^\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}$/,
+                          message: t("form.subnetPattern"),
+                        },
+                      }}
                       render={({ field }) => (
-                        <EntityAutocomplete<Site>
-                          id="net-site"
-                          ariaLabel={t("common:fields.site")}
+                        <TextInput
+                          {...field}
+                          id="net-subnet"
+                          inputClassName="font-mono"
+                          aria-label={t("common:fields.subnet")}
                           isRequired
-                          items={allSites}
-                          value={field.value}
-                          onChange={(id) => field.onChange(id ?? "")}
-                          onCreateNew={
-                            canWrite ? () => setSiteModalOpen(true) : undefined
-                          }
-                          createLabel={t("form.createSite")}
-                          getKey={(s) => s.id}
-                          // Kept clean — extra context (public addresses,
-                          // coords) lives in the dropdown row's
-                          // `description` slot instead. textValue is
-                          // also what HeroUI shows in the trigger once
-                          // an item is picked, so anything beyond the
-                          // primary identifier pollutes that.
-                          searchText={(s) => s.name}
-                          sortBy={(a, b) =>
-                            a.name.localeCompare(b.name, locale(), {
-                              sensitivity: "base",
-                            })
-                          }
-                          getTitle={(s) => s.name}
-                          getDescription={(s) => {
-                            const p = sitePosition(s);
-                            const parts = [
-                              publicAddressesText(s.public_addresses),
-                              p && `${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}`,
-                            ].filter(Boolean) as string[];
-                            return parts.length > 0
-                              ? parts.join("  ·  ")
-                              : undefined;
-                          }}
-                          placeholder={t("form.selectSite")}
-                          emptyPlaceholder={t("form.noSites")}
-                          isInvalid={!!errors.site_id}
-                          errorMessage={errors.site_id?.message}
+                          isInvalid={!!errors.subnet}
+                          errorMessage={errors.subnet?.message}
+                          autoCapitalize="off"
+                          autoCorrect="off"
+                          spellCheck="false"
                         />
                       )}
                     />
                   </div>
 
-                  {/* Wi-Fis (optional, several: #576) */}
+                  {/* Description */}
                   <div>
-                    <label htmlFor="net-wifi" className={fieldLabel}>
-                      {t("common:entities.wifi")}{" "}
+                    <label htmlFor="net-description" className={fieldLabel}>
+                      {t("common:fields.description")}{" "}
                       <span className={fieldLabelSuffix}>
-                        {t("form.wifisOptional")}
+                        {t("optional")}
                       </span>
                     </label>
                     <Controller
                       control={control}
-                      name="wifi_ids"
+                      name="description"
                       render={({ field }) => (
-                        <EntityMultiPicker<Wifi>
-                          id="net-wifi"
-                          ariaLabel={t("common:entities.wifi")}
-                          items={allWifis}
-                          selectedIds={field.value}
-                          onChange={field.onChange}
-                          onCreateNew={
-                            canWrite ? () => setWifiModalOpen(true) : undefined
-                          }
-                          createLabel={t("form.createWifi")}
-                          getKey={(w) => w.id}
-                          searchText={(w) => w.ssid}
-                          sortBy={(a, b) =>
-                            a.ssid.localeCompare(b.ssid, locale(), {
-                              sensitivity: "base",
-                            })
-                          }
-                          getTitle={(w) => w.ssid}
-                          renderChip={(w) => w.ssid}
-                          getDescription={(w) => {
-                            const parts = [w.security, w.band].filter(
-                              Boolean
-                            ) as string[];
-                            return parts.length > 0
-                              ? parts.join("  ·  ")
-                              : undefined;
-                          }}
-                          placeholder={t("form.addWifi")}
-                          emptyPlaceholder={t("form.noWifis")}
+                        <TextAreaInput
+                          {...field}
+                          id="net-description"
+                          aria-label={t("common:fields.description")}
+                          minRows={1}
                         />
                       )}
                     />
                   </div>
-                </ModalSection>
+                </div>
+
+                <ModalColumns at="sm">
+                  <ModalSection icon={NetworkIcon} title={t("form.addressing")}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="net-gateway" className={fieldLabel}>
+                          {t("common:fields.gateway")}
+                        </label>
+                        <Controller
+                          control={control}
+                          name="gateway"
+                          render={({ field }) => (
+                            <TextInput
+                              {...field}
+                              id="net-gateway"
+                              inputClassName="font-mono"
+                              aria-label={t("common:fields.gateway")}
+                              isInvalid={!!errors.gateway}
+                              errorMessage={errors.gateway?.message}
+                            />
+                          )}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="net-vlan" className={fieldLabel}>
+                          {t("common:fields.vlan")}
+                        </label>
+                        <Controller
+                          control={control}
+                          name="vlan"
+                          render={({ field }) => (
+                            <TextInput
+                              {...field}
+                              id="net-vlan"
+                              inputClassName="font-mono"
+                              type="number"
+                              min={1}
+                              max={4094}
+                              aria-label={t("common:fields.vlan")}
+                              isInvalid={!!errors.vlan}
+                              errorMessage={errors.vlan?.message}
+                            />
+                          )}
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="net-dhcp-start" className={fieldLabel}>
+                          {t("form.dhcpStart")}
+                        </label>
+                        <Controller
+                          control={control}
+                          name="dhcp_start"
+                          render={({ field }) => (
+                            <TextInput
+                              {...field}
+                              id="net-dhcp-start"
+                              inputClassName="font-mono"
+                              aria-label={t("form.dhcpStart")}
+                            />
+                          )}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="net-dhcp-end" className={fieldLabel}>
+                          {t("form.dhcpEnd")}
+                        </label>
+                        <Controller
+                          control={control}
+                          name="dhcp_end"
+                          render={({ field }) => (
+                            <TextInput
+                              {...field}
+                              id="net-dhcp-end"
+                              inputClassName="font-mono"
+                              aria-label={t("form.dhcpEnd")}
+                            />
+                          )}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <span className={fieldLabel}>
+                        {t("form.dnsServers")}{" "}
+                        <span className={fieldLabelSuffix}>{t("optional")}</span>
+                      </span>
+                      <Controller
+                        control={control}
+                        name="dhcp_dns"
+                        render={({ field }) => (
+                          <DnsChipsField
+                            value={field.value}
+                            onChange={field.onChange}
+                            disabled={!canWrite}
+                          />
+                        )}
+                      />
+                    </div>
+                  </ModalSection>
+
+                  <ModalSection icon={MapPin} title={t("form.placement")}>
+                    {/* Site (required) */}
+                    <div>
+                      <label htmlFor="net-site" className={fieldLabel}>
+                        {t("common:fields.site")}
+                      </label>
+                      <Controller
+                        control={control}
+                        name="site_id"
+                        rules={{ required: t("form.siteRequired") }}
+                        render={({ field }) => (
+                          <EntityAutocomplete<Site>
+                            id="net-site"
+                            ariaLabel={t("common:fields.site")}
+                            isRequired
+                            items={allSites}
+                            value={field.value}
+                            onChange={(id) => field.onChange(id ?? "")}
+                            onCreateNew={
+                              canWrite ? () => setSiteModalOpen(true) : undefined
+                            }
+                            createLabel={t("form.createSite")}
+                            getKey={(s) => s.id}
+                            // Kept clean — extra context (public addresses,
+                            // coords) lives in the dropdown row's
+                            // `description` slot instead. textValue is
+                            // also what HeroUI shows in the trigger once
+                            // an item is picked, so anything beyond the
+                            // primary identifier pollutes that.
+                            searchText={(s) => s.name}
+                            sortBy={(a, b) =>
+                              a.name.localeCompare(b.name, locale(), {
+                                sensitivity: "base",
+                              })
+                            }
+                            getTitle={(s) => s.name}
+                            getDescription={(s) => {
+                              const p = sitePosition(s);
+                              const parts = [
+                                publicAddressesText(s.public_addresses),
+                                p && `${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}`,
+                              ].filter(Boolean) as string[];
+                              return parts.length > 0
+                                ? parts.join("  ·  ")
+                                : undefined;
+                            }}
+                            placeholder={t("form.selectSite")}
+                            emptyPlaceholder={t("form.noSites")}
+                            isInvalid={!!errors.site_id}
+                            errorMessage={errors.site_id?.message}
+                          />
+                        )}
+                      />
+                    </div>
+
+                    {/* Wi-Fis (optional, several: #576) */}
+                    <div>
+                      <label htmlFor="net-wifi" className={fieldLabel}>
+                        {t("common:entities.wifi")}{" "}
+                        <span className={fieldLabelSuffix}>
+                          {t("form.wifisOptional")}
+                        </span>
+                      </label>
+                      <Controller
+                        control={control}
+                        name="wifi_ids"
+                        render={({ field }) => (
+                          <EntityMultiPicker<Wifi>
+                            id="net-wifi"
+                            ariaLabel={t("common:entities.wifi")}
+                            items={allWifis}
+                            selectedIds={field.value}
+                            onChange={field.onChange}
+                            onCreateNew={
+                              canWrite ? () => setWifiModalOpen(true) : undefined
+                            }
+                            createLabel={t("form.createWifi")}
+                            getKey={(w) => w.id}
+                            searchText={(w) => w.ssid}
+                            sortBy={(a, b) =>
+                              a.ssid.localeCompare(b.ssid, locale(), {
+                                sensitivity: "base",
+                              })
+                            }
+                            getTitle={(w) => w.ssid}
+                            renderChip={(w) => w.ssid}
+                            getDescription={(w) => {
+                              const parts = [w.security, w.band].filter(
+                                Boolean
+                              ) as string[];
+                              return parts.length > 0
+                                ? parts.join("  ·  ")
+                                : undefined;
+                            }}
+                            placeholder={t("form.addWifi")}
+                            emptyPlaceholder={t("form.noWifis")}
+                          />
+                        )}
+                      />
+                    </div>
+                  </ModalSection>
+                </ModalColumns>
 
               </form>
             </ModalBody>
