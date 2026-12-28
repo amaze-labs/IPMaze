@@ -280,9 +280,9 @@ def test_a_hidden_property_changes_no_answer(limited, change):
         assert [_first_difference(path, old[path], new[path]) for path in old if new[path] != old[path]] == []
 
 
-def _public_network() -> str:
-    """A public subnet with a gateway nobody has, and a host's interface that
-    has one of its addresses."""
+def _public_network(gateway_recorded: bool) -> str:
+    """A public subnet with a gateway nobody has, recorded as one of the site's
+    addresses or not, and a host's interface that has another one."""
     with Session(_engine()) as s:
         site = s.exec(select(m.Site)).first()
         iface = s.exec(select(m.Interface).where(m.Interface.ip.is_not(None))).first()
@@ -290,17 +290,20 @@ def _public_network() -> str:
         net = m.Network(site_id=site.id, subnet="203.0.113.128/28", gateway="203.0.113.129", **scope)
         s.add(net)
         s.add(m.PublicAddress(site_id=site.id, address="203.0.113.130", interface_id=iface.id, **scope))
+        if gateway_recorded:
+            s.add(m.PublicAddress(site_id=site.id, address="203.0.113.129", **scope))
         s.commit()
         return str(net.id)
 
 
+@pytest.mark.parametrize("gateway_recorded", [False, True])
 @pytest.mark.parametrize("prop, change", [
     ("lines.interface_id", update(m.PublicAddress).values(interface_id=null())),
     ("lines.port_id", update(m.PublicAddress).values(interface_id=null())),
     ("networks.gateway", update(m.Network).values(gateway=null())),
 ])
-def test_an_address_row_does_not_tell_what_is_hidden(limited, prop, change):
-    path = f"/api/networks/{_public_network()}/addresses"
+def test_an_address_row_does_not_tell_what_is_hidden(limited, prop, change, gateway_recorded):
+    path = f"/api/networks/{_public_network(gateway_recorded)}/addresses"
     level = without(prop)
     plain, before = limited.get(path, None), limited.get(path, level)
     assert {r["kind"] for r in plain.json()} >= {"host", "gateway"} and before.status_code == 200
