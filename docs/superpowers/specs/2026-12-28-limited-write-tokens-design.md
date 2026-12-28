@@ -88,7 +88,14 @@ written: `sites.current_public_ip`, `sites.public_ip_updated_at`,
   window says that next to the switch.
 - **A write that also changes something else needs that too**: recording an
   address as the gateway needs W on `networks.gateway`; a cable needs W on
-  `ports.links`.
+  `ports.links`. So does what a write drops: moving a VM off a node takes its
+  bridges, making an appliance virtual takes its panel.
+- **A stored value isn't copied to where it can be read**: a write that copies
+  one needs R on it (the stored management address recorded as the gateway, a
+  route that takes its network's subnet).
+- **A withheld public address is never emptied**, 422
+  `limited_token_empties`: a token that can't write it can't clear it by
+  leaving it out. Replacing it stays allowed to who writes it.
 - **A public address is one wherever it is typed**, as when reading: writing
   one in any field needs W on `lines.public_addresses`.
 - **A write route that isn't in the table is closed**, 403

@@ -932,7 +932,7 @@ def get_context(
     the caller belongs to (403 otherwise). Either way a write is a 403 in a
     workspace whose admins are all suspended (#681)."""
     from account_schedule import refuse_if_read_only
-    from limited_answers import STATE_KEY, limit_request
+    from limited_answers import STATE_KEY, limit_context, limit_request
 
     request.state.signed_in_with = None  # `verify_jwt` sets it for a session
     # ---- Tenant service-account token path (ipmzt_) ----
@@ -970,6 +970,7 @@ def get_context(
         # Stash the resolved context so the post-response audit middleware
         # knows the actor + tenant without redoing auth.
         request.state.audit_ctx = ctx
+        limit_context(request, session, ctx)
         return ctx
 
     # ---- User path: an ipmz_ token (resolved here, to keep its scope) or
@@ -997,6 +998,7 @@ def get_context(
             token_scope=token_scope, signed_in_with=signed_in_with, limits=limits,
         )
         request.state.audit_ctx = ctx
+        limit_context(request, session, ctx)
         return ctx
 
     try:
@@ -1030,6 +1032,7 @@ def get_context(
         limits=limits,
     )
     request.state.audit_ctx = ctx
+    limit_context(request, session, ctx)
     return ctx
 
 

@@ -585,7 +585,8 @@ SHAPES: dict[str, dict[str, Rule]] = {
             True: p("networks.addresses", "networks.gateway"), False: p("networks.addresses"),
         }),
         "gateway": p("networks.gateway"),
-        "label": pick(lambda r: "public" if r.get("kind") == "reservation" and not r.get("reservation_id") else r.get("kind"), {
+        "label": pick(lambda r: "public" if r.get("kind") == "reservation" and not r.get("reservation_id")
+                      else r.get("kind"), {
             "reserved": p("networks.addresses"),
             "gateway": p("networks.gateway"),
             "member": p("overlays.member_kind"),
@@ -762,8 +763,8 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "addresses": p("appliances.addresses", shape="OverviewAddress"),
         "panel_layout": p("appliances.panel_layout", shape="raw"),
         "wifis": p("appliances.wifi_ids", shape="ref:wifi"),
-        "wifi_clients": p("appliances.wifi_ids", "interfaces.wifi_id", "interfaces.wifi_ap_ids", "interfaces.network_id",
-                          "interfaces.host_id", shape="ApplianceWifiClient"),
+        "wifi_clients": p("appliances.wifi_ids", "interfaces.wifi_id", "interfaces.wifi_ap_ids",
+                          "interfaces.network_id", "interfaces.host_id", shape="ApplianceWifiClient"),
         "wireless_path": p("appliances.wireless_uplink_id", shape="AirHop", order=()),
         "wireless_path_peer": p("appliances.wireless_uplink_id", "ports.links", shape="PortPeer"),
         "wireless_aps": p("appliances.wireless_uplink_id", shape="AirChild"),

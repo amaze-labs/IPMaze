@@ -301,6 +301,71 @@ def test_a_write_only_property_is_replaced_never_emptied(writer):
         assert s.get(m.Wifi, UUID(ids["wifi_id"])).password == "a-new-long-password"
 
 
+def test_a_public_address_that_is_withheld_is_never_emptied(writer):
+    """The property is read, this value of it isn't."""
+    ids_of = writer.demo()
+    ids = ids_of(("interface_id", "appliance_id", "vip_id", "network_id"))
+    with Session(_engine()) as s:
+        s.get(m.Interface, UUID(ids["interface_id"])).ip = "198.51.100.7"
+        appliance = s.get(m.NetworkAppliance, UUID(ids["appliance_id"]))
+        appliance.management_ip = "198.51.100.8"
+        network = s.get(m.Network, UUID(ids["network_id"]))
+        network.gateway = "198.51.100.1"
+        s.add(m.ApplianceAddress(appliance_id=appliance.id, network_id=network.id, ip="198.51.100.9"))
+        s.commit()
+    before = _data()
+    cases = [
+        ("/api/interfaces/{interface_id}", {"ip": None}), ("/api/appliances/{appliance_id}", {"management_ip": None}),
+        ("/api/appliances/{appliance_id}", {"addresses": []}), ("/api/networks/{network_id}", {"gateway": None}),
+    ]
+    writer(limits(show=t.PROPERTIES.keys() - {tw.PUBLIC_ADDRESSES}))
+    for path, body in cases:
+        r = writer.call("PUT", path, body, **ids)
+        assert _code(r) == (422, "limited_token_empties"), (path, body, r.text)
+    r = writer.call("PUT", "/api/networks/{network_id}", {"gateway": None}, network_id=str(uuid4()))
+    assert r.status_code == 404
+    assert _data() == before
+    # A private one it is shown can go.
+    with Session(_engine()) as s:
+        s.get(m.Network, UUID(ids["network_id"])).gateway = None
+        s.commit()
+    assert writer.call("PUT", "/api/networks/{network_id}", {"gateway": None}, **ids).status_code == 200
+
+
+def test_a_stored_value_is_not_copied_where_it_can_be_read(writer):
+    """The management address as the gateway, a network's subnet in a route."""
+    ids_of = writer.demo()
+    ids = {**ids_of(("appliance_id", "site_id")), **ids_of(("overlay_id", "route_id"))}
+    before = _data()
+    for hidden, method, path, body in [
+        ("appliances.management_ip", "PUT", "/api/appliances/{appliance_id}", {"management_record_as_gateway": True}),
+        ("networks.subnet", "PUT", "/api/overlays/{overlay_id}/routes/{route_id}", {"subnet": "10.99.0.0/24"}),
+        ("networks.subnet", "PUT", "/api/overlays/{overlay_id}/routes/{route_id}", {"network_id": str(uuid4())}),
+        ("networks.subnet", "PUT", "/api/overlays/{overlay_id}/sites/{site_id}",
+         {"routers": [], "entries": [{"name": "x", "subnet": "10.99.0.0/24"}]}),
+    ]:
+        writer(limits(show=t.PROPERTIES.keys() - {hidden}))
+        r = writer.call(method, path, body, **ids)
+        assert _code(r) == (403, "limited_token_needs") and hidden in r.json()["params"]["needs"], (path, r.text)
+    assert _data() == before
+
+
+@pytest.mark.parametrize("path, field, also", [
+    ("/api/appliances/{appliance_id}", "virtual",
+     "ports.speed ports.media ports.poe ports.poe_standard ports.poe_needed ports.mac"
+     " interfaces.bridged_to_interface_id appliances.panel_layout appliances.parent_host_ids"),
+    ("/api/appliances/{appliance_id}", "parent_host_ids", "interfaces.bridged_to_interface_id"),
+    ("/api/hosts/{host_id}", "parent_host_ids", "interfaces.bridged_to_interface_id"),
+    ("/api/hosts/{host_id}", "kind", "hosts.parent_host_ids interfaces.bridged_to_interface_id"),
+    ("/api/hosts/{host_id}", "cluster_id",
+     "hosts.parent_host_ids appliances.parent_host_ids interfaces.bridged_to_interface_id"),
+    ("/api/clusters/{cluster_id}", "host_ids",
+     "hosts.parent_host_ids appliances.parent_host_ids interfaces.bridged_to_interface_id"),
+])
+def test_what_a_write_also_drops_is_needed_too(path, field, also):
+    assert set(also.split()) <= set(tw.WRITES["PUT", path].fields[field].needs)
+
+
 def test_a_line_is_set_whole(writer):
     """What is left out of it would be emptied unseen."""
     ids_of = writer.demo()
@@ -502,6 +567,10 @@ def test_a_token_that_only_writes_is_told_nothing(writer):
 
     names = {"zz-node", "zz-gw", "10.77.0", "02:00:5e", "zz-"}
     for method, path, body, answer in _tell(writer, reads_nothing):
+        if (method, path) == ("PUT", "/api/appliances/{appliance_id}"):
+            # Recorded as a gateway, the stored address is copied: the token
+            # has to read it.
+            del answer["management_ip"]
         text = json.dumps(answer)
         for told in names | {v for v in _strings(body) if not is_id(v)}:
             assert f'"{told}' not in text, (method, path, told, answer)
