@@ -3,7 +3,7 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { LayoutGrid, Network as NetworkIcon, Router, Wifi as WifiIcon, Server } from "lucide-react";
+import { LayoutGrid, Network as NetworkIcon, Plus, Router, Wifi as WifiIcon } from "lucide-react";
 import { z } from "zod";
 
 import {
@@ -39,6 +39,7 @@ import { TextAreaInput, TextInput, ToggleSwitch, fieldLabel, fieldLabelSuffix } 
 import {
   Modal,
   ModalBody,
+  ModalColumns,
   ModalFooter,
   ModalHeader,
   ModalSection,
@@ -67,6 +68,8 @@ interface ApplianceFormModalProps {
   /** A port of the edited appliance has a cable: it can't become virtual. */
   cabledPorts?: boolean;
 }
+
+const ADD_ADDRESS_ID = "appliance-add-address";
 
 const KIND_ICON: Record<ApplianceKind, typeof Router> = {
   router: Router,
@@ -198,6 +201,7 @@ export function ApplianceFormModal({
   const watchedKind = watch("kind");
   const watchedSiteId = watch("site_id");
   const watchedManaged = watch("managed");
+  const watchedAddresses = watch("addresses");
   // An access point is a radio, never a VM (#584).
   const canBeVirtual = watchedKind !== "ap";
   const isVirtual = watch("virtual") && canBeVirtual;
@@ -361,6 +365,8 @@ export function ApplianceFormModal({
   });
 
   // What it broadcasts: an access point's, and an integrated one's (#630).
+  const addressesRef = useRef<{ add: () => void }>(null);
+
   const wifiPicker = (
     <div>
       <label htmlFor="appliance-wifis" className={fieldLabel}>
@@ -429,353 +435,374 @@ export function ApplianceFormModal({
                 onSubmit={handleSubmit((values) => mutation.mutate(values))}
                 className="flex flex-col gap-5"
               >
-                <ModalSection icon={Router} title={t("form.identity")}>
-                  {/* Kind. Immutable once created: a read-only chip then. */}
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className={`${fieldLabel} mb-0`}>{t("form.type")}</span>
-                    {isEdit ? (
-                      <KindChip kind={appliance!.kind} />
-                    ) : (
-                      <Controller
-                        control={control}
-                        name="kind"
-                        render={({ field }) => (
-                          <Segmented<ApplianceKind>
-                            label={t("form.applianceType")}
-                            value={field.value}
-                            onChange={(kind) => {
-                              field.onChange(kind);
-                              // Another type starts without the radio (#630).
-                              setValue("integrated_ap", false);
-                            }}
-                            size="sm"
-                            options={APPLIANCE_KINDS.map((k) => {
-                              const Icon = KIND_ICON[k];
-                              return {
-                                id: k,
-                                label: t(`form.kind.${k}`),
-                                icon: <Icon size={12} aria-hidden />,
-                              };
-                            })}
-                          />
-                        )}
-                      />
-                    )}
-                  </div>
-
-                  {/* Name */}
-                  <div>
-                    <label htmlFor="appliance-name" className={fieldLabel}>
-                      {t("common:fields.name")}
-                    </label>
-                    <Controller
-                      control={control}
-                      name="name"
-                      render={({ field }) => (
-                        <TextInput
-                          {...field}
-                          id="appliance-name"
-                          aria-label={t("common:fields.name")}
-                          isRequired
-                          isInvalid={!!errors.name}
-                          errorMessage={errors.name?.message}
-                          autoCapitalize="off"
-                          autoCorrect="off"
-                          spellCheck="false"
+                <ModalColumns at="lg">
+                  <div className="flex min-w-0 flex-col gap-5">
+                    {/* Kind. Immutable once created: a read-only chip then. */}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <span className={`${fieldLabel} mb-0`}>{t("form.type")}</span>
+                      {isEdit ? (
+                        <KindChip kind={appliance!.kind} />
+                      ) : (
+                        <Controller
+                          control={control}
+                          name="kind"
+                          render={({ field }) => (
+                            <Segmented<ApplianceKind>
+                              label={t("form.applianceType")}
+                              value={field.value}
+                              onChange={(kind) => {
+                                field.onChange(kind);
+                                // Another type starts without the radio (#630).
+                                setValue("integrated_ap", false);
+                              }}
+                              size="sm"
+                              options={APPLIANCE_KINDS.map((k) => {
+                                const Icon = KIND_ICON[k];
+                                return {
+                                  id: k,
+                                  label: t(`form.kind.${k}`),
+                                  icon: <Icon size={12} aria-hidden />,
+                                };
+                              })}
+                            />
+                          )}
                         />
                       )}
-                    />
-                  </div>
+                    </div>
 
-                  {/* Model */}
-                  <div>
-                    <label htmlFor="appliance-model" className={fieldLabel}>
-                      {t("common:fields.model")}{" "}
-                      <span className={fieldLabelSuffix}>
-                        {t("portForm.optional")}
-                      </span>
-                    </label>
-                    <Controller
-                      control={control}
-                      name="model"
-                      render={({ field }) => (
-                        <TextInput
-                          {...field}
-                          id="appliance-model"
-                          aria-label={t("common:fields.model")}
-                          isInvalid={!!errors.model}
-                          errorMessage={errors.model?.message}
+                    <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+                      {/* Name */}
+                      <div>
+                        <label htmlFor="appliance-name" className={fieldLabel}>
+                          {t("common:fields.name")}
+                        </label>
+                        <Controller
+                          control={control}
+                          name="name"
+                          render={({ field }) => (
+                            <TextInput
+                              {...field}
+                              id="appliance-name"
+                              aria-label={t("common:fields.name")}
+                              isRequired
+                              isInvalid={!!errors.name}
+                              errorMessage={errors.name?.message}
+                              autoCapitalize="off"
+                              autoCorrect="off"
+                              spellCheck="false"
+                            />
+                          )}
                         />
-                      )}
-                    />
-                  </div>
+                      </div>
 
-                  {/* Description */}
-                  <div>
-                    <label
-                      htmlFor="appliance-description"
-                      className={fieldLabel}
-                    >
-                      {t("common:fields.description")}{" "}
-                      <span className={fieldLabelSuffix}>
-                        {t("portForm.optional")}
-                      </span>
-                    </label>
-                    <Controller
-                      control={control}
-                      name="description"
-                      render={({ field }) => (
-                        <TextAreaInput
-                          {...field}
-                          id="appliance-description"
-                          aria-label={t("common:fields.description")}
-                          minRows={2}
+                      {/* Site */}
+                      <div>
+                        <label htmlFor="appliance-site" className={fieldLabel}>
+                          {t("common:fields.site")}
+                        </label>
+                        <Controller
+                          control={control}
+                          name="site_id"
+                          render={({ field }) => (
+                            <EntityAutocomplete<Site>
+                              id="appliance-site"
+                              ariaLabel={t("common:fields.site")}
+                              isRequired
+                              items={sites}
+                              value={field.value}
+                              onChange={(id) => handleSiteChange(id ?? "")}
+                              getKey={(s) => s.id}
+                              searchText={(s) => s.name}
+                              sortBy={(a, b) =>
+                                a.name.localeCompare(b.name, undefined, {
+                                  sensitivity: "base",
+                                })
+                              }
+                              getTitle={(s) => s.name}
+                              placeholder={t("form.selectSite")}
+                              emptyPlaceholder={t("form.noSites")}
+                              isInvalid={!!errors.site_id}
+                              errorMessage={errors.site_id?.message}
+                            />
+                          )}
                         />
-                      )}
-                    />
-                  </div>
+                      </div>
+                    </div>
 
-                  {/* Site */}
-                  <div>
-                    <label htmlFor="appliance-site" className={fieldLabel}>
-                      {t("common:fields.site")}
-                    </label>
-                    <Controller
-                      control={control}
-                      name="site_id"
-                      render={({ field }) => (
-                        <EntityAutocomplete<Site>
-                          id="appliance-site"
-                          ariaLabel={t("common:fields.site")}
-                          isRequired
-                          items={sites}
-                          value={field.value}
-                          onChange={(id) => handleSiteChange(id ?? "")}
-                          getKey={(s) => s.id}
-                          searchText={(s) => s.name}
-                          sortBy={(a, b) =>
-                            a.name.localeCompare(b.name, undefined, {
-                              sensitivity: "base",
-                            })
-                          }
-                          getTitle={(s) => s.name}
-                          placeholder={t("form.selectSite")}
-                          emptyPlaceholder={t("form.noSites")}
-                          isInvalid={!!errors.site_id}
-                          errorMessage={errors.site_id?.message}
-                        />
-                      )}
-                    />
-                  </div>
-                </ModalSection>
-
-                <ModalSection
-                  icon={NetworkIcon}
-                  title={t("form.addresses.title")}
-                  right={watchedManaged && <ShowAllSitesToggle isSelected={showAllSites} onValueChange={setShowAllSites} />}
-                >
-                  <Controller
-                    control={control}
-                    name="managed"
-                    render={({ field }) => (
-                      // Off = unmanaged (#529): no address to record. The
-                      // text is the switch's own label.
-                      <ToggleSwitch isSelected={field.value} onValueChange={field.onChange} className="py-1">
-                        <span className="ml-1 flex min-w-0 flex-col">
-                          <span className="text-sm font-medium">{t("form.managed.label")}</span>
-                          <span className="text-xs text-default-400">{t("form.managed.hint")}</span>
-                        </span>
-                      </ToggleSwitch>
-                    )}
-                  />
-                  <div hidden={!watchedManaged} className="flex flex-col gap-4">
-                    <Controller
-                      control={control}
-                      name="addresses"
-                      render={({ field }) => (
-                        <ApplianceAddressesField
-                          value={field.value}
-                          onChange={field.onChange}
-                          errors={errors.addresses as Parameters<typeof ApplianceAddressesField>[0]["errors"]}
-                          networks={siteNetworks}
-                          siteId={scopeSiteId}
-                          showSite={showAllSites}
-                          siteNameById={siteNameById}
-                          kind={watchedKind}
-                          ports={appliance?.ports ?? NO_PORTS}
-                          applianceId={appliance?.id}
-                        />
-                      )}
-                    />
+                    {/* Model */}
                     <div>
-                      <label htmlFor="appliance-mac" className={fieldLabel}>
-                        {t("form.managementMac")}{" "}
+                      <label htmlFor="appliance-model" className={fieldLabel}>
+                        {t("common:fields.model")}{" "}
                         <span className={fieldLabelSuffix}>
                           {t("portForm.optional")}
                         </span>
                       </label>
                       <Controller
                         control={control}
-                        name="management_mac"
+                        name="model"
                         render={({ field }) => (
                           <TextInput
                             {...field}
-                            id="appliance-mac"
-                            aria-label={t("form.managementMac")}
-                            isInvalid={!!errors.management_mac}
-                            errorMessage={errors.management_mac?.message}
-                            inputClassName="font-mono"
-                            autoCapitalize="off"
-                            autoCorrect="off"
-                            spellCheck="false"
+                            id="appliance-model"
+                            aria-label={t("common:fields.model")}
+                            isInvalid={!!errors.model}
+                            errorMessage={errors.model?.message}
                           />
                         )}
                       />
                     </div>
-                  </div>
-                </ModalSection>
 
-                {watchedKind === "router" && (
-                  <ModalSection
-                    icon={WifiIcon}
-                    title={t("form.integratedAp.title")}
-                    right={
-                      <Controller
-                        control={control}
-                        name="integrated_ap"
-                        render={({ field }) => (
-                          <ToggleSwitch
-                            size="sm"
-                            isSelected={field.value}
-                            onValueChange={field.onChange}
-                            isDisabled={isVirtual}
-                            aria-label={t("form.integratedAp.title")}
-                          />
-                        )}
-                      />
-                    }
-                  >
-                    <p className="text-xs text-default-500">
-                      {t(isVirtual ? "form.integratedAp.virtual" : hasRadio ? "form.integratedAp.on" : "form.integratedAp.off")}
-                    </p>
-                    {!hasRadio && !!appliance?.integrated_ap && appliance.wifi_ids.length > 0 && (
-                      <p className="text-xs text-warning">{t("form.integratedAp.drops")}</p>
-                    )}
-                    {hasRadio && wifiPicker}
-                  </ModalSection>
-                )}
-
-                {canBeVirtual && (
-                  <ModalSection
-                    icon={Server}
-                    title={t("form.virtual.title")}
-                    right={
-                      <Controller
-                        control={control}
-                        name="virtual"
-                        render={({ field }) => (
-                          <ToggleSwitch
-                            size="sm"
-                            isSelected={field.value}
-                            onValueChange={field.onChange}
-                            isDisabled={hasRadio}
-                            aria-label={t("form.virtual.title")}
-                          />
-                        )}
-                      />
-                    }
-                  >
-                    <p className="text-xs text-default-500">{t(hasRadio ? "form.virtual.radio" : "form.virtual.hint")}</p>
-                    {isVirtual && !wasVirtual && isEdit && (
-                      <p className="text-xs text-warning">{t(cabled ? "form.virtual.cabled" : "form.virtual.clears")}</p>
-                    )}
-                    {!isVirtual && wasVirtual && <p className="text-xs text-warning">{t("form.virtual.drops")}</p>}
-                    {isVirtual && (
-                      <PlacementFields
-                        hosts={hostsQ.data ?? []}
-                        clusters={clustersQ.data ?? []}
-                        nodeIds={nodeIds}
-                        primaryId={primaryId}
-                        onChange={(ids, primary) => {
-                          setValue("parent_host_ids", ids, { shouldDirty: true });
-                          setValue("parent_host_id", primary, { shouldDirty: true });
-                        }}
-                      />
-                    )}
-                  </ModalSection>
-                )}
-
-                {/* AP only: powered over its uplink (#583) */}
-                {watchedKind === "ap" && (
-                  <Controller
-                    control={control}
-                    name="poe_needed"
-                    render={({ field }) => (
-                      <PoeNeedSection value={field.value} onChange={field.onChange} hint={t("form.poeHint")} />
-                    )}
-                  />
-                )}
-
-                {/* AP only: Wi-Fi multi-select */}
-                {watchedKind === "ap" && (
-                  <ModalSection icon={WifiIcon} title={t("common:entities.wifi")}>
-                    {wifiPicker}
-                  </ModalSection>
-                )}
-
-                {/* Create only: ports come from the layout, next (#177) */}
-                {!isEdit && !isVirtual && (
-                  <div className="flex items-start gap-3 rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] px-4 py-3">
-                    <LayoutGrid
-                      size={16}
-                      className="mt-0.5 shrink-0 text-link"
-                      aria-hidden
-                    />
-                    <p className="text-xs text-default-500 leading-relaxed">
-                      <span className="font-medium text-foreground">
-                        {t("form.portsNext")}
-                      </span>{" "}
-                      {t("form.portsNextBody")}
-                      {watchedKind === "ap" && ` ${t("form.apUplinkBuiltIn")}`}
-                    </p>
-                  </div>
-                )}
-
-                {/* Edit: the board lives on the appliance page (#167) */}
-                {isEdit && !isVirtual && (
-                  <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 pl-1 text-[11px] text-default-500">
-                    <LayoutGrid size={12} className="text-default-400" aria-hidden />
-                    {t("form.editedOnPage")}
-                    {onEditLayout && canWrite && (
-                      <button
-                        type="button"
-                        onClick={onEditLayout}
-                        className="font-medium text-link hover:underline"
+                    {/* Description */}
+                    <div>
+                      <label
+                        htmlFor="appliance-description"
+                        className={fieldLabel}
                       >
-                        {t("form.editLayout")}
-                      </button>
-                    )}
-                  </p>
-                )}
+                        {t("common:fields.description")}{" "}
+                        <span className={fieldLabelSuffix}>
+                          {t("portForm.optional")}
+                        </span>
+                      </label>
+                      <Controller
+                        control={control}
+                        name="description"
+                        render={({ field }) => (
+                          <TextAreaInput
+                            {...field}
+                            id="appliance-description"
+                            aria-label={t("common:fields.description")}
+                            minRows={2}
+                          />
+                        )}
+                      />
+                    </div>
 
+                  {watchedKind === "router" && (
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium">{t("form.integratedAp.title")}</p>
+                          <p className="text-xs text-default-500">
+                            {t(isVirtual ? "form.integratedAp.virtual" : hasRadio ? "form.integratedAp.on" : "form.integratedAp.off")}
+                          </p>
+                        </div>
+  <Controller
+                          control={control}
+                          name="integrated_ap"
+                          render={({ field }) => (
+                            <ToggleSwitch
+                              size="sm"
+                              isSelected={field.value}
+                              onValueChange={field.onChange}
+                              isDisabled={isVirtual}
+                              aria-label={t("form.integratedAp.title")}
+                            />
+                          )}
+                        />
+                      </div>
+                      {!hasRadio && !!appliance?.integrated_ap && appliance.wifi_ids.length > 0 && (
+                        <p className="text-xs text-warning">{t("form.integratedAp.drops")}</p>
+                      )}
+                      {hasRadio && wifiPicker}
+                    </div>
+                  )}
+
+                  {canBeVirtual && (
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium">{t("form.virtual.title")}</p>
+                          <p className="text-xs text-default-500">{t(hasRadio ? "form.virtual.radio" : "form.virtual.hint")}</p>
+                        </div>
+  <Controller
+                          control={control}
+                          name="virtual"
+                          render={({ field }) => (
+                            <ToggleSwitch
+                              size="sm"
+                              isSelected={field.value}
+                              onValueChange={field.onChange}
+                              isDisabled={hasRadio}
+                              aria-label={t("form.virtual.title")}
+                            />
+                          )}
+                        />
+                      </div>
+                      {isVirtual && !wasVirtual && isEdit && (
+                        <p className="text-xs text-warning">{t(cabled ? "form.virtual.cabled" : "form.virtual.clears")}</p>
+                      )}
+                      {!isVirtual && wasVirtual && <p className="text-xs text-warning">{t("form.virtual.drops")}</p>}
+                      {isVirtual && (
+                        <PlacementFields
+                          hosts={hostsQ.data ?? []}
+                          clusters={clustersQ.data ?? []}
+                          nodeIds={nodeIds}
+                          primaryId={primaryId}
+                          onChange={(ids, primary) => {
+                            setValue("parent_host_ids", ids, { shouldDirty: true });
+                            setValue("parent_host_id", primary, { shouldDirty: true });
+                          }}
+                        />
+                      )}
+                    </div>
+                  )}
+
+                  {/* AP only: powered over its uplink (#583) */}
+                  {watchedKind === "ap" && (
+                    <Controller
+                      control={control}
+                      name="poe_needed"
+                      render={({ field }) => (
+                        <PoeNeedSection value={field.value} onChange={field.onChange} hint={t("form.poeHint")} />
+                      )}
+                    />
+                  )}
+
+                  {/* AP only: Wi-Fi multi-select */}
+                  {watchedKind === "ap" && (
+                    <ModalSection icon={WifiIcon} title={t("common:entities.wifi")}>
+                      {wifiPicker}
+                    </ModalSection>
+                  )}
+
+                  {/* Create only: ports come from the layout, next (#177) */}
+                  {!isEdit && !isVirtual && (
+                    <div className="flex items-start gap-3 rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] px-4 py-3">
+                      <LayoutGrid
+                        size={16}
+                        className="mt-0.5 shrink-0 text-link"
+                        aria-hidden
+                      />
+                      <p className="text-xs text-default-500 leading-relaxed">
+                        <span className="font-medium text-foreground">
+                          {t("form.portsNext")}
+                        </span>{" "}
+                        {t("form.portsNextBody")}
+                        {watchedKind === "ap" && ` ${t("form.apUplinkBuiltIn")}`}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Edit: the board lives on the appliance page (#167) */}
+                  {isEdit && !isVirtual && (
+                    <p className="flex items-center gap-1.5 pl-1 text-[11px] text-default-500">
+                      <LayoutGrid size={12} className="shrink-0 text-default-400" aria-hidden />
+                      {t("form.editedOnPage")}
+                    </p>
+                  )}
+                  </div>
+
+                  <div className="min-w-0">
+                    <ModalSection
+                      icon={NetworkIcon}
+                      title={
+                        <>
+                          {t("form.addresses.title")}{" "}
+                          {watchedManaged && <span className="font-mono normal-case tracking-normal">({watchedAddresses.length})</span>}
+                        </>
+                      }
+                      right={
+                        watchedManaged && (
+                          <div className="flex flex-wrap items-center justify-end gap-3">
+                            <ShowAllSitesToggle isSelected={showAllSites} onValueChange={setShowAllSites} />
+                            <Button id={ADD_ADDRESS_ID} variant="outline" size="sm" onPress={() => addressesRef.current?.add()}>
+                              <Plus size={13} aria-hidden />
+                              {t("form.addresses.add")}
+                            </Button>
+                          </div>
+                        )
+                      }
+                    >
+                      <Controller
+                        control={control}
+                        name="managed"
+                        render={({ field }) => (
+                          // Off = unmanaged (#529): no address to record. The
+                          // text is the switch's own label.
+                          <ToggleSwitch isSelected={field.value} onValueChange={field.onChange} className="w-full flex-row-reverse justify-between py-1">
+                            <span className="flex min-w-0 flex-col">
+                              <span className="text-sm font-medium">{t("form.managed.label")}</span>
+                              <span className="text-xs text-default-400">{t("form.managed.hint")}</span>
+                            </span>
+                          </ToggleSwitch>
+                        )}
+                      />
+                      <div hidden={!watchedManaged} className="flex flex-col gap-4">
+                        <Controller
+                          control={control}
+                          name="addresses"
+                          render={({ field }) => (
+                            <ApplianceAddressesField
+                              ref={addressesRef}
+                              addId={ADD_ADDRESS_ID}
+                              value={field.value}
+                              onChange={field.onChange}
+                              errors={errors.addresses as Parameters<typeof ApplianceAddressesField>[0]["errors"]}
+                              networks={siteNetworks}
+                              siteId={scopeSiteId}
+                              showSite={showAllSites}
+                              siteNameById={siteNameById}
+                              kind={watchedKind}
+                              ports={appliance?.ports ?? NO_PORTS}
+                              applianceId={appliance?.id}
+                            />
+                          )}
+                        />
+                        <div>
+                          <label htmlFor="appliance-mac" className={fieldLabel}>
+                            {t("form.managementMac")}{" "}
+                            <span className={fieldLabelSuffix}>
+                              {t("portForm.optional")}
+                            </span>
+                          </label>
+                          <Controller
+                            control={control}
+                            name="management_mac"
+                            render={({ field }) => (
+                              <TextInput
+                                {...field}
+                                id="appliance-mac"
+                                aria-label={t("form.managementMac")}
+                                isInvalid={!!errors.management_mac}
+                                errorMessage={errors.management_mac?.message}
+                                inputClassName="font-mono"
+                                autoCapitalize="off"
+                                autoCorrect="off"
+                                spellCheck="false"
+                              />
+                            )}
+                          />
+                        </div>
+                      </div>
+                    </ModalSection>
+                  </div>
+                </ModalColumns>
               </form>
             </ModalBody>
 
             <ModalFooter>
-              <Button variant="outline" onPress={close}>
-                {t("common:actions.cancel")}
-              </Button>
-              <ReadOnlyTooltip show={!canWrite}>
-                <Button
-                  variant="primary"
-                  type="submit"
-                  form="appliance-form"
-                  isLoading={isSubmitting || mutation.isPending}
-                  isDisabled={!canWrite}
-                >
-                  {isEdit ? t("portForm.saveChanges") : t("form.create")}
+              {isEdit && !isVirtual && onEditLayout && canWrite && (
+                <Button variant="ghost" className="px-0 text-link" onPress={onEditLayout}>
+                  {t("form.editLayout")}
                 </Button>
-              </ReadOnlyTooltip>
+              )}
+              {/* together, so a long language wraps them as one */}
+              <div className="ml-auto flex gap-2">
+                <Button variant="outline" onPress={close}>
+                  {t("common:actions.cancel")}
+                </Button>
+                <ReadOnlyTooltip show={!canWrite}>
+                  <Button
+                    variant="primary"
+                    type="submit"
+                    form="appliance-form"
+                    isLoading={isSubmitting || mutation.isPending}
+                    isDisabled={!canWrite}
+                  >
+                    {isEdit ? t("portForm.saveChanges") : t("form.create")}
+                  </Button>
+                </ReadOnlyTooltip>
+              </div>
             </ModalFooter>
           </>
         )}

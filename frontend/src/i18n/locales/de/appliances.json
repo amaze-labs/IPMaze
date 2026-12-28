@@ -305,7 +305,6 @@
     "editTitle": "Netzwerkgerät bearbeiten",
     "newTitle": "Neues Netzwerkgerät",
     "newContext": "Ein Router, ein Switch oder ein Access Point an einem Standort",
-    "identity": "Identität",
     "type": "Typ",
     "applianceType": "Gerätetyp",
     "kind": {

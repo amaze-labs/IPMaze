@@ -305,7 +305,6 @@
     "editTitle": "Edit appliance",
     "newTitle": "New appliance",
     "newContext": "A router, a switch or an access point at one site",
-    "identity": "Identity",
     "type": "Type",
     "applianceType": "Appliance type",
     "kind": {

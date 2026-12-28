@@ -312,7 +312,6 @@
     "editTitle": "Editar equipo",
     "newTitle": "Nuevo equipo",
     "newContext": "Un router, un switch o un punto de acceso en un sitio",
-    "identity": "Identidad",
     "type": "Tipo",
     "applianceType": "Tipo de equipo",
     "kind": {
