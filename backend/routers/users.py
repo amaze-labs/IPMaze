@@ -58,6 +58,7 @@ from logging_config import get_logger
 from mfa import create_pending_token, set_pending_cookie
 from passkeys import session_claims
 from routers._personal import personal_workspace_is_empty
+from routers._token_limits import settle_limits
 from rate_limit import (
     account_reauth_limiter,
     enforce,
@@ -724,11 +725,13 @@ def create_my_api_token(
 ):
     """Mint a token. The response is the only place it is ever shown."""
     require_browser_session(http_request, _TOKEN_SESSION_ONLY)
+    limits = settle_limits(None, body.limits, can_write=body.scope != API_TOKEN_SCOPE_READ)
     token = generate_api_token()
     tok = UserApiToken(
         user_id=user_data["user_id"],
         name=body.name,
         scope=body.scope,
+        limits=limits,
         token_hash=hash_api_token(token),
         hint=token[-4:],
     )
@@ -738,7 +741,7 @@ def create_my_api_token(
         action="user.api_token.create",
         actor_user_id=user_data["user_id"],
         actor_label=user_data["username"],
-        metadata={"name": tok.name, "scope": tok.scope},
+        metadata={"name": tok.name, "scope": tok.scope, **({"limits": limits} if limits else {})},
     )
     session.commit()
     session.refresh(tok)
@@ -761,13 +764,15 @@ def rename_my_api_token(
     """Rename a token and/or lower its scope from `read-write` to `read`
     (#386), the token itself unchanged: its next write is a 403. The scope
     never goes up — a read-only token may sit somewhere trusted less because
-    it couldn't write — so `read` → `read-write` is a 422: mint a new token."""
+    it couldn't write — so `read` → `read-write` is a 422: mint a new token.
+    `limits` (#688) restrict what a `read` token sees, and later only further."""
     require_browser_session(http_request, _TOKEN_SESSION_ONLY)
     tok = _my_token(session, user_data["user_id"], token_id)
     # Refuse before touching anything, so a refused raise renames nothing.
     lowering = body.scope is not None and body.scope != tok.scope
     if lowering and body.scope != API_TOKEN_SCOPE_READ:
         raise api_error("api_token_scope_raise")
+    limits = settle_limits(tok.limits, body.limits, can_write=(body.scope or tok.scope) != API_TOKEN_SCOPE_READ)
     if body.name is not None:
         old_name, tok.name = tok.name, body.name
         _audit_account(
@@ -785,6 +790,15 @@ def rename_my_api_token(
             actor_user_id=user_data["user_id"],
             actor_label=user_data["username"],
             metadata={"name": tok.name, "scope": tok.scope, "previous_scope": old_scope},
+        )
+    if limits != tok.limits:
+        old_limits, tok.limits = tok.limits, limits
+        _audit_account(
+            http_request, session,
+            action="user.api_token.limits",
+            actor_user_id=user_data["user_id"],
+            actor_label=user_data["username"],
+            metadata={"name": tok.name, "limits": limits, "previous_limits": old_limits},
         )
     session.add(tok)
     session.commit()

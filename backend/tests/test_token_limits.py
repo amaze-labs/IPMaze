@@ -1,0 +1,451 @@
+"""Limited read tokens (#688): what such a token gets, and what it can't tell.
+
+Three nets under the table of `token_limits.py`: every field a covered route
+returns has a rule; every GET of a workspace's data is covered or closed here
+by name; and a hidden property, changed in the database, changes no answer."""
+import json
+import typing
+from uuid import UUID
+
+import pytest
+from fastapi.routing import APIRoute
+from pydantic import BaseModel
+from sqlalchemy import update
+from sqlmodel import Session, select
+
+import models as m
+import token_limits as t
+from tests.test_authorization_matrix import DEMO, _ids_for, _me, _user
+from tests.conftest import join
+
+ALL = t.Limits(frozenset(t.AREAS), frozenset(t.PROPERTIES))
+
+# GET routes of a workspace's data a limited token can't use at all.
+CLOSED: set[str] = set()
+
+
+def _engine():
+    from dependencies import engine
+
+    return engine
+
+
+def without(*props: str, alias: bool = False) -> t.Limits:
+    return t.Limits(ALL.areas, ALL.show - set(props), frozenset(props) if alias else frozenset())
+
+
+# ------------------------------------------------------------- the table
+
+
+def _models_in(annotation):
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        yield annotation
+    for arg in typing.get_args(annotation):
+        yield from _models_in(arg)
+
+
+def _get_routes(app) -> dict[str, APIRoute]:
+    return {r.path_format: r for r in app.routes if isinstance(r, APIRoute) and "GET" in r.methods}
+
+
+def test_every_field_of_every_answer_has_a_rule(app):
+    """A new field can't reach a limited token before somebody decided which
+    property it belongs to."""
+    routes, seen, wrong = _get_routes(app), set(), []
+
+    def walk(model, shape):
+        if shape == "raw" or (model, shape) in seen:
+            return
+        seen.add((model, shape))
+        rules = {**t.COMMON, **t.SHAPES.get(shape, {})}
+        for field, info in model.model_fields.items():
+            rule = rules.get(field)
+            if rule is None:
+                wrong.append(f"{model.__name__}.{field}: no rule in {shape!r}")
+                continue
+            shapes = [r.shape for r in (rule, *rule.options) if r.shape]
+            nested = list(_models_in(info.annotation))
+            if nested and not shapes and rule is not t.NEVER:
+                wrong.append(f"{model.__name__}.{field}: its records have no shape in {shape!r}")
+            for sub in nested:
+                for s in shapes:
+                    walk(sub, s)
+        wrong.extend(
+            f"{shape}.{f}: {model.__name__} has no such field"
+            for f in t.SHAPES.get(shape, {}) if f not in model.model_fields
+        )
+
+    for path, route in t.ROUTES.items():
+        if route.shape not in (None, "topology", "export"):
+            for model in _models_in(routes[path].response_model):
+                walk(model, route.shape)
+    assert len(seen) > 30 and wrong == []
+
+
+def test_every_read_route_is_covered_or_closed_by_name(app):
+    from dependencies import get_context
+    from openapi_contract import _calls
+
+    scoped = {p for p, r in _get_routes(app).items() if get_context in _calls(r)}
+    assert scoped - set(t.ROUTES) == CLOSED
+    assert set(t.ROUTES) <= scoped
+
+
+def test_every_query_parameter_of_a_covered_route_is_known(app):
+    """A filter tells what it filters on: it needs the property."""
+    routes = _get_routes(app)
+    assert {p: {q.alias for q in routes[p].dependant.query_params} for p in t.ROUTES} == {
+        p: set(r.filters) for p, r in t.ROUTES.items()
+    }
+
+
+def test_every_property_named_in_a_rule_exists():
+    known = set(t.PROPERTIES) | set(t.AREAS)
+
+    def needs(rule):
+        yield from rule.needs
+        for option in rule.options:
+            yield from needs(option)
+
+    used = {n for shape in t.SHAPES.values() for rule in shape.values() for n in needs(rule)}
+    used |= {n for r in t.ROUTES.values() for n in (*r.needs, *sum(r.filters.values(), ()))}
+    assert used <= known
+    assert set(t.PROPERTIES) <= used
+
+
+# --------------------------------------------------- what an answer tells
+
+
+@pytest.fixture
+def limited(app, user_client, make_client):
+    """The demo in alice's account, and a caller with a token whose limits the
+    test sets: `read(limits)` = {route: answer} of every covered route."""
+    r = user_client.post("/api/import", json=json.loads(DEMO.read_text()))
+    assert r.status_code == 200, r.text
+    created = user_client.post("/api/users/me/api-tokens", json={"name": "limited", "scope": "read"})
+    assert created.status_code == 201, created.text
+    token, token_id = created.json()["token"], UUID(created.json()["id"])
+    caller, owner = make_client(), _me(user_client)
+    paths = {
+        path: path.format(**_ids_for(names, owner, None))
+        for path in t.ROUTES
+        for names in [tuple(p.name for p in _get_routes(app)[path].dependant.path_params)]
+    }
+
+    def get(path, limits, **params):
+        with Session(_engine()) as s:
+            row = s.get(m.UserApiToken, token_id)
+            row.limits = limits.stored() if limits else None
+            s.add(row)
+            s.commit()
+            if path.startswith("/api/inventory/"):
+                label = s.exec(select(m.Label).join(m.HostLabel, m.HostLabel.label_id == m.Label.id)).first()
+                params["label"] = label.name
+        return caller.get(paths.get(path, path), params=params, headers={"Authorization": f"Bearer {token}"})
+
+    def read(limits):
+        answers = {}
+        for path in paths:
+            r = get(path, limits)
+            assert r.status_code in ((200, 403) if limits else (200,)), (path, r.status_code, r.text[:300])
+            if r.status_code == 403:
+                assert r.json()["code"] == "limited_token_needs", r.text
+            answers[path] = "\n".join(
+                line for line in r.text.splitlines() if not line.startswith("# Generated")
+            )
+            if path == "/api/export" and r.status_code == 200:
+                answers[path] = json.dumps({**r.json(), "exported_at": None})
+        return answers
+
+    read.get, read.user = get, user_client
+    return read
+
+
+# property -> what to change in the database. `{i}` counts the rows down, so
+# that a new order by name would show.
+TEXT = {
+    "sites.name": (m.Site, "name"), "sites.description": (m.Site, "description"),
+    "networks.description": (m.Network, "description"),
+    "hosts.hostname": (m.Host, "hostname"), "hosts.description": (m.Host, "description"),
+    "interfaces.name": (m.Interface, "name"),
+    "appliances.name": (m.NetworkAppliance, "name"),
+    "appliances.description": (m.NetworkAppliance, "description"),
+    "appliances.model": (m.NetworkAppliance, "model"),
+    "ports.label": (m.AppliancePort, "label"),
+    "lines.carrier": (m.Uplink, "carrier"), "lines.description": (m.PublicAddress, "description"),
+    "wifis.ssid": (m.Wifi, "ssid"), "wifis.description": (m.Wifi, "description"),
+    "wifis.password": (m.Wifi, "password"),
+    "vips.hostname": (m.Vip, "hostname"), "vips.description": (m.Vip, "description"),
+    "reservations.note": (m.IpReservation, "note"),
+    "groups.name": (m.Label, "name"), "groups.description": (m.Label, "description"),
+    "overlays.name": (m.Overlay, "name"), "overlays.description": (m.Overlay, "description"),
+    "overlays.member_name": (m.OverlayMember, "name"), "overlays.route_name": (m.OverlayRoute, "name"),
+    "pages.title": (m.Page, "title"), "pages.body": (m.Page, "body"),
+}
+OTHER = {
+    "sites.latitude": (m.Site, "latitude", lambda v, i: i / 10),
+    "networks.vlan": (m.Network, "vlan", lambda v, i: 3000 + i),
+    "interfaces.mac": (m.Interface, "mac", lambda v, i: f"02:00:00:00:{i // 256:02x}:{i % 256:02x}"),
+    "hosts.role": (m.Host, "role", lambda v, i: "server"),
+    "appliances.management_mac": (m.NetworkAppliance, "management_mac", lambda v, i: f"02:00:00:01:00:{i:02x}"),
+    "lines.download_mbps": (m.Uplink, "download_mbps", lambda v, i: 7000 + i),
+    "wifis.band": (m.Wifi, "band", lambda v, i: "6 Ghz"),
+}
+MARK = "zz-mark"
+
+
+def _first_difference(path: str, old: str, new: str) -> str:
+    at = next((i for i, (a, b) in enumerate(zip(old, new)) if a != b), 0)
+    return f"{path}: …{old[max(0, at - 60):at + 40]}… / …{new[max(0, at - 60):at + 40]}…"
+
+
+def _change(prop: str) -> None:
+    model, column, value = OTHER.get(prop) or (*TEXT[prop], lambda v, i: f"{i:04d}{MARK}")
+    with Session(_engine()) as s:
+        rows = [r for r in s.exec(select(model)).all() if getattr(r, column) is not None]
+        assert rows, f"the demo has no {prop}"
+        rows.sort(key=lambda r: str(getattr(r, column)))
+        old = list(dict.fromkeys(getattr(r, column) for r in rows))  # what was equal stays equal
+        for row in rows:
+            values = {column: value(getattr(row, column), len(old) - old.index(getattr(row, column)))}
+            if hasattr(row, "updated_at"):  # that a record changed is no secret, what changed is
+                values["updated_at"] = row.updated_at
+            s.exec(update(model).where(model.id == row.id).values(**values))
+        s.commit()
+
+
+@pytest.mark.parametrize("prop", sorted({*TEXT, *OTHER}))
+def test_a_hidden_property_changes_no_answer(limited, prop):
+    """Everything is shown but `prop`: change it on every record, and each
+    answer is the same to the byte — no value, no order, no count tells."""
+    levels = [without(prop)] + ([without(prop, alias=True)] if prop in t.ALIASES else [])
+    before, plain = [limited(level) for level in levels], limited(None)
+    _change(prop)
+    assert limited(None) != plain, "the change shows nowhere: this test proves nothing"
+    for level, old in zip(levels, before):
+        new = limited(level)
+        assert [_first_difference(path, old[path], new[path]) for path in old if new[path] != old[path]] == []
+
+
+def _values(prop: str) -> set[str]:
+    where = {
+        "networks.subnet": (m.Network, "subnet"), "interfaces.ip": (m.Interface, "ip"),
+        "vips.ip": (m.Vip, "ip"), "vips.mac": (m.Vip, "mac"), "reservations.ip": (m.IpReservation, "ip"),
+        "appliances.management_ip": (m.NetworkAppliance, "management_ip"),
+        "appliances.addresses": (m.ApplianceAddress, "ip"), "lines.public_addresses": (m.PublicAddress, "address"),
+        "overlays.overlay_ip": (m.OverlayMember, "overlay_ip"),
+    }
+    model, column = where[prop]
+    with Session(_engine()) as s:
+        found = {str(v) for v in s.exec(select(getattr(model, column))).all() if v}
+    assert found, f"the demo has no {prop}"
+    return found
+
+
+def test_no_address_is_left_when_all_are_hidden(limited):
+    """Every property that holds an address is off: none of the demo's is in
+    any answer, whatever record or sentence it could have come through."""
+    props = [
+        "networks.subnet", "interfaces.ip", "vips.ip", "reservations.ip", "appliances.management_ip",
+        "appliances.addresses", "lines.public_addresses", "overlays.overlay_ip",
+    ]
+    hidden = without(
+        *props, "networks.gateway", "networks.dhcp_start", "networks.dhcp_end", "networks.dhcp_dns",
+        "networks.addresses", "overlays.subnet", "overlays.tunnel_ip", "overlays.routes", "overlays.site_vpns",
+        "sites.current_public_ip", "sites.speedtest_server", "pages.body",
+        *(p for p, kind in t.PROPERTIES.items() if kind == t.NOTES),
+    )
+    values = set().union(*(_values(p) for p in props))
+    answers = limited(hidden)
+    assert [(p, v) for p, a in answers.items() for v in values if f'"{v}' in a or f" {v}" in a] == []
+
+
+def test_an_area_left_out_is_off(limited):
+    only = t.Limits(frozenset({"networks"}), frozenset({"networks.subnet"}))
+    networks = limited.get("/api/networks", only).json()
+    assert networks and all(n["description"] is None and "description" in n[t.WITHHELD] for n in networks)
+    # A public range is a public address, wherever it is recorded.
+    subnets = {n.subnet: t.is_public(n.subnet) for n in map(m.Network.model_validate, limited.user.get("/api/networks").json())}
+    assert {n["subnet"] for n in networks} - {None} == {s for s, public in subnets.items() if not public}
+    r = limited.get("/api/hosts", only)
+    assert (r.status_code, r.json()["code"]) == (403, "limited_token_needs")
+
+
+def test_without_limits_nothing_changes(limited):
+    r = limited.get("/api/hosts", None)
+    assert r.json() == limited.user.get("/api/hosts").json()
+    assert t.WITHHELD not in r.text
+
+
+def test_unreadable_limits_hide_everything(limited):
+    assert t.read_limits(None) is None
+    for stored in ({}, {"version": 2, "areas": {"hosts": {"show": ["hostname"]}}}, {"version": 1}, [], "x"):
+        assert t.read_limits(stored) == t.NOTHING
+
+
+def test_a_filter_on_a_hidden_property_is_refused(limited):
+    path, name, needs = next(
+        (p, q, n) for p, r in t.ROUTES.items() for q, n in r.filters.items() if n and "{" not in p
+    )
+    r = limited.get(path, without(*needs), **{name: "x"})
+    assert (r.status_code, r.json()["code"]) == (403, "limited_token_needs"), r.text
+
+
+def test_an_error_names_no_record(limited):
+    from limited_answers import limited_body
+
+    body = b'{"detail":"The network 10.20.0.0/24 is full","code":"network_full","params":{"subnet":"10.20.0.0/24"}}'
+    left = json.loads(limited_body("/api/networks/{network_id}/next-ip", 409, body, ALL))
+    assert left == {"detail": "network_full", "code": "network_full", "params": {}}
+
+
+@pytest.mark.parametrize("path", ["/api/users/me", "/api/token-limits", "/api/tenants", "/api/search"])
+def test_what_is_not_workspace_data_is_closed(limited, path):
+    r = limited.get(path, ALL)
+    assert r.status_code in (403, 404) and "alice" not in r.text
+
+
+def test_the_export_says_it_is_not_a_backup(limited):
+    doc = limited.get("/api/export", without("hosts.hostname")).json()
+    assert doc["$schema"] == t.LIMITED_EXPORT_SCHEMA
+    assert limited.user.post("/api/import", json=doc).status_code == 422
+
+
+def test_an_inventory_leaves_out_what_it_cannot_name(limited):
+    with Session(_engine()) as s:
+        label = s.exec(select(m.Label).join(m.HostLabel, m.HostLabel.label_id == m.Label.id)).first()
+        host = s.exec(
+            select(m.Host).join(m.HostLabel, m.HostLabel.host_id == m.Host.id)
+            .join(m.Interface, m.Interface.host_id == m.Host.id)
+            .where(m.HostLabel.label_id == label.id, m.Interface.addressing == "static")
+        ).first()
+        iface = s.exec(select(m.Interface).where(
+            m.Interface.host_id == host.id, m.Interface.addressing == "static")).first()
+        for other in s.exec(select(m.Interface).where(m.Interface.host_id == host.id)).all():
+            other.ip, other.addressing = (None, "none") if other.id != iface.id else ("8.8.4.4", "static")
+            s.add(other)
+        s.commit()
+    assert "8.8.4.4" in limited.get("/api/inventory/ssh-config", ALL).text
+    left = limited.get("/api/inventory/ssh-config", without("lines.public_addresses"))
+    assert left.status_code == 200 and "8.8.4.4" not in left.text
+    assert limited.get("/api/inventory/ssh-config", without("hosts.hostname", alias=True)).status_code == 403
+
+
+# ------------------------------------------------------- choosing the limits
+
+HOSTS = {"version": 1, "areas": {"hosts": {"show": ["role"], "alias": ["hostname"]}}}
+WIDER = {"version": 1, "areas": {"hosts": {"show": ["role", "hostname"]}}}
+TIGHTER = {"version": 1, "areas": {"hosts": {"show": [], "alias": ["hostname"]}}}
+
+
+def _code(r):
+    return r.status_code, r.json().get("code") or r.json()["detail"][0]["type"]
+
+
+@pytest.fixture(params=["user", "workspace"])
+def tokens(request, user_client):
+    """The two kinds of token through one door: (url, the field and value of
+    one that only reads, and of one that writes)."""
+    if request.param == "user":
+        return "/api/users/me/api-tokens", {"scope": "read"}, {"scope": "read-write"}, "user.api_token"
+    tenant = user_client.post("/api/tenants", json={"name": "acme"}).json()["id"]
+    return f"/api/tenants/{tenant}/tokens", {"role": "viewer"}, {"role": "manager"}, "tenant_token"
+
+
+def test_limits_only_get_tighter(user_client, tokens):
+    url, reads, writes, audited = tokens
+    created = user_client.post(url, json={"name": "agent", **reads, "limits": HOSTS})
+    assert created.status_code == 201, created.text
+    one = f"{url}/{created.json()['id']}"
+    assert created.json()["limits"]["areas"]["hosts"] == {"show": ["role"], "alias": ["hostname"]}
+
+    assert _code(user_client.patch(one, json={"limits": WIDER})) == (422, "token_limits_raise")
+    renamed = user_client.patch(one, json={"name": "agent 2"})
+    assert renamed.json()["limits"] == created.json()["limits"]
+    left = user_client.patch(one, json={"limits": TIGHTER})
+    assert left.status_code == 200 and left.json()["limits"]["areas"]["hosts"]["show"] == []
+    assert _code(user_client.patch(one, json={"limits": HOSTS})) == (422, "token_limits_raise")
+    with Session(_engine()) as s:
+        events = [e.action for e in s.exec(select(m.AuditEvent)).all()]
+    assert events.count(f"{audited}.limits") == 1
+
+
+def test_only_a_token_that_cannot_write_is_limited(user_client, tokens):
+    url, reads, writes, _ = tokens
+    assert _code(user_client.post(url, json={"name": "a", **writes, "limits": HOSTS})) == (422, "token_limits_read_only")
+    writer = user_client.post(url, json={"name": "b", **writes}).json()["id"]
+    assert _code(user_client.patch(f"{url}/{writer}", json={"limits": HOSTS})) == (422, "token_limits_read_only")
+    both = user_client.patch(f"{url}/{writer}", json={**reads, "limits": HOSTS})
+    assert both.status_code == 200 and both.json()["limits"], both.text
+    assert user_client.patch(f"{url}/{writer}", json=writes).status_code == 422
+
+
+@pytest.mark.parametrize("areas, code", [
+    ({}, "token_limits_empty"),
+    ({"printers": {"show": []}}, "token_limits_unknown"),
+    ({"hosts": {"show": ["colour"]}}, "token_limits_unknown"),
+    ({"hosts": {"show": [], "alias": ["role"]}}, "token_limits_alias"),
+    ({"hosts": {"show": ["hostname"], "alias": ["hostname"]}}, "token_limits_alias"),
+])
+def test_limits_that_mean_nothing_are_refused(user_client, tokens, areas, code):
+    url, reads, _, _ = tokens
+    r = user_client.post(url, json={"name": "a", **reads, "limits": {"version": 1, "areas": areas}})
+    assert _code(r) == (422, code)
+
+
+def test_a_limited_token_writes_nothing(limited):
+    token = limited.user.post(
+        "/api/users/me/api-tokens", json={"name": "x", "scope": "read", "limits": HOSTS}
+    ).json()["token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    r = limited.user.post("/api/sites", json={"name": "site-z"}, headers=headers)
+    assert (r.status_code, r.json()["code"]) == (403, "read_only_token")
+
+
+def test_a_workspace_token_is_limited_too(user_client, make_client):
+    tenant = user_client.post("/api/tenants", json={"name": "acme"}).json()["id"]
+    scope = {"X-Tenant-ID": tenant}
+    r = user_client.post("/api/hosts", json={"hostname": "nas-01", "kind": "physical"}, headers=scope)
+    assert r.status_code == 201, r.text
+    limits = {"version": 1, "areas": {"hosts": {"show": [], "alias": ["hostname"]}}}
+    made = user_client.post(f"/api/tenants/{tenant}/tokens", json={"name": "a", "role": "viewer", "limits": limits})
+    caller, headers = make_client(), {"Authorization": f"Bearer {made.json()['token']}"}
+    hosts = caller.get("/api/hosts", headers=headers)
+    assert hosts.json()[0]["hostname"].startswith("host-") and "nas-01" not in hosts.text
+    assert caller.get("/api/networks", headers=headers).status_code == 403
+
+
+# ------------------------------------------------- the catalogue, the preview
+
+
+def test_the_catalogue_offers_what_can_be_chosen(user_client):
+    r = user_client.get("/api/token-limits")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert {(a["key"], p["key"]) for a in body["areas"] for p in a["properties"]} == {
+        tuple(p.split(".")) for p in t.PROPERTIES
+    }
+    for purpose in body["purposes"]:
+        made = user_client.post(
+            "/api/users/me/api-tokens",
+            json={"name": purpose["key"], "scope": "read", **({"limits": purpose["limits"]} if purpose["limits"] else {})},
+        )
+        assert made.status_code == 201 and made.json()["limits"] == purpose["limits"], made.text
+
+
+def test_the_preview_is_what_the_token_gets(limited):
+    limits = without("hosts.hostname", alias=True)
+    for area in t.AREAS:
+        r = limited.user.post("/api/token-limits/preview", json={"area": area, "limits": limits.stored()})
+        assert r.status_code == 200 and r.json()["record"], (area, r.text)
+    preview = limited.user.post("/api/token-limits/preview", json={"area": "hosts", "limits": limits.stored()})
+    assert preview.json()["record"] in limited.get("/api/hosts", limits).json()
+    assert limited.user.post("/api/token-limits/preview", json={"area": "x"}).status_code == 422
+
+
+def test_the_preview_is_for_a_browser(limited, make_client):
+    token = limited.user.post("/api/users/me/api-tokens", json={"name": "w", "scope": "read-write"}).json()["token"]
+    r = make_client().post(
+        "/api/token-limits/preview", json={"area": "hosts"}, headers={"Authorization": f"Bearer {token}"}
+    )
+    assert _code(r) == (403, "token_limits_browser_only")

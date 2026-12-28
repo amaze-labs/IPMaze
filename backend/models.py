@@ -31,6 +31,7 @@ from pydantic import (
     StringConstraints,
     TypeAdapter,
     ValidationInfo,
+    create_model,
     field_validator,
     model_validator,
 )
@@ -40,6 +41,7 @@ from api_errors import ApiError, api_error, cut, invalid
 from db_types import UtcDateTime
 from page_links import PAGE_LINK_KINDS, bad_link
 import schema_doc
+import token_limits
 from schema_doc import SchemaDoc, enum_of
 from ssh_options import SSH_OPTION_NAMES, SSH_OPTIONS_MAX, normalize_ssh_options
 
@@ -1126,6 +1128,70 @@ class MemberRoleUpdate(BaseModel):
 TokenRole = Annotated[str, _one_of(ALLOWED_TOKEN_ROLES, "token_role_invalid")]
 
 
+# What a limited read token may see (#688): the properties it shows, per kind
+# of record, and the names it sends as an alias. The catalogue is
+# `token_limits.AREAS`; an area left out is off.
+LimitedProperty = Annotated[str, Field(max_length=64)]
+
+
+LimitArea = Annotated[str, _one_of(tuple(token_limits.AREAS), "token_limits_unknown")]
+
+
+class TokenAreaLimits(BaseModel):
+    show: list[LimitedProperty] = Field(default_factory=list, max_length=64)
+    alias: list[LimitedProperty] = Field(default_factory=list, max_length=64)
+
+
+class _LimitedAreas(BaseModel):
+    @model_validator(mode="before")
+    @classmethod
+    def _known(cls, value: Any) -> Any:
+        if isinstance(value, dict) and (unknown := [k for k in value if k not in token_limits.AREAS]):
+            raise invalid("token_limits_unknown", name=cut(str(unknown[0])))
+        return value
+
+
+TokenLimitAreas = create_model(
+    "TokenLimitAreas", __base__=_LimitedAreas,
+    **{area: (Optional[TokenAreaLimits], None) for area in token_limits.AREAS},
+)
+
+
+class TokenLimits(BaseModel):
+    version: Annotated[Literal[1], NOT_BOOL] = 1
+    areas: TokenLimitAreas
+
+    def limits(self) -> token_limits.Limits:
+        return token_limits.read_limits(self.model_dump(exclude_none=True))
+
+
+def _check_limits(value: TokenLimits) -> TokenLimits:
+    chosen = {a: c for a in token_limits.AREAS if (c := getattr(value.areas, a)) is not None}
+    if not chosen:
+        raise invalid("token_limits_empty")
+    for area, props in chosen.items():
+        for prop in (*props.show, *props.alias):
+            if prop not in token_limits.AREAS[area]:
+                raise invalid("token_limits_unknown", name=f"{area}.{cut(prop)}")
+        for prop in props.alias:
+            if f"{area}.{prop}" not in token_limits.ALIASES or prop in props.show:
+                raise invalid("token_limits_alias", name=f"{area}.{prop}")
+    return value
+
+
+TokenLimitsIn = Annotated[TokenLimits, AfterValidator(_check_limits)]
+
+
+def _stored_limits(value: Any) -> Any:
+    """As the token is really limited: a property this version doesn't know is
+    not shown."""
+    limits = token_limits.read_limits(value) if isinstance(value, dict) else None
+    return limits.stored() if limits else value
+
+
+StoredTokenLimits = Annotated[TokenLimits, BeforeValidator(_stored_limits)]
+
+
 class TenantToken(SQLModel, table=True):
     __tablename__ = "tenant_token"
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -1140,6 +1206,10 @@ class TenantToken(SQLModel, table=True):
     hint: str = Field(max_length=8)
     # Written at most once a minute (dependencies.touch_last_used).
     last_used_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # What it may see (`TokenLimits`, #688). NULL = everything its scope reads.
+    limits: Optional[dict] = Field(
+        default=None, sa_column=Column("limits", JSON(none_as_null=True), nullable=True)
+    )
     # Who minted the token. SET NULL if that user is later deleted — the
     # token keeps working; we just lose the "created by" attribution.
     created_by: Optional[UUID] = Field(
@@ -1152,6 +1222,8 @@ class TenantToken(SQLModel, table=True):
 class TenantTokenCreate(BaseModel):
     name: str = Field(min_length=1, max_length=NAME_MAX)
     role: TokenRole
+    # Only for a viewer token (#688); omitted = no limits.
+    limits: Optional[TokenLimitsIn] = None
 
 
 class TenantTokenRead(BaseModel):
@@ -1163,6 +1235,7 @@ class TenantTokenRead(BaseModel):
     created_by: Optional[UUID] = None
     created_at: datetime
     last_used_at: Optional[datetime] = None
+    limits: Optional[StoredTokenLimits] = None
 
 
 class TenantTokenCreated(TenantTokenRead):
@@ -1171,11 +1244,13 @@ class TenantTokenCreated(TenantTokenRead):
 
 
 class TenantTokenUpdate(RefusesNull, BaseModel):
-    """Partial update: rename and/or switch role (manager<->viewer). The
-    token value itself is immutable — rotate by deleting + re-minting."""
+    """Partial update: rename and/or switch role (manager<->viewer), and
+    limit what it reads, only ever further (#688; null leaves it). The token
+    value itself is immutable — rotate by deleting + re-minting."""
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "role"})
     name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
     role: Optional[TokenRole] = None
+    limits: Optional[TokenLimitsIn] = None
 
 
 # =====================================================================
@@ -4289,6 +4364,10 @@ class UserApiToken(SQLModel, table=True):
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     # Written at most once a minute (dependencies.touch_last_used).
     last_used_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # What it may see (`TokenLimits`, #688). NULL = everything its scope reads.
+    limits: Optional[dict] = Field(
+        default=None, sa_column=Column("limits", JSON(none_as_null=True), nullable=True)
+    )
 
 
 ApiTokenScope = Annotated[str, _one_of(API_TOKEN_SCOPES, "api_token_scope_invalid")]
@@ -4388,15 +4467,19 @@ class AccountDeletionProgress(BaseModel):
 class UserApiTokenCreate(BaseModel):
     name: str = Field(min_length=1, max_length=NAME_MAX)
     scope: ApiTokenScope
+    # Only for a `read` token (#688); omitted = no limits.
+    limits: Optional[TokenLimitsIn] = None
 
 
 class UserApiTokenUpdate(RefusesNull, BaseModel):
-    """Rename and/or lower the scope (#386). Each field is optional, an
-    omitted one is left as it is. The scope only goes down (`read-write` →
-    `read`); raising it is a new token (#319), refused in the route."""
+    """Rename, lower the scope (#386) and/or limit what it reads (#688). Each
+    field is optional, an omitted one is left as it is. The scope only goes
+    down (`read-write` → `read`) and the limits only get tighter (null leaves
+    them); more is a new token (#319), refused in the route."""
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "scope"})
     name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
     scope: Optional[ApiTokenScope] = None
+    limits: Optional[TokenLimitsIn] = None
 
 
 class UserApiTokenRead(BaseModel):
@@ -4406,6 +4489,7 @@ class UserApiTokenRead(BaseModel):
     hint: str
     created_at: datetime
     last_used_at: Optional[datetime] = None
+    limits: Optional[StoredTokenLimits] = None
 
 
 class UserApiTokenCreated(UserApiTokenRead):

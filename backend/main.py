@@ -61,6 +61,7 @@ from routers import (
     site_vpns,
     sites,
     tenants,
+    token_limits as token_limits_routes,
     invitations,
     topology,
     transfer,
@@ -92,6 +93,7 @@ import api_docs
 import csrf
 import openapi_contract
 import mailer
+from limited_answers import LimitedAnswerMiddleware
 from account_deletion import run_job as delete_accounts_when_due
 from app_version import app_version
 from audit import record_audit, actor_from_ctx
@@ -372,6 +374,8 @@ allowed_origins = [
     if o.strip()
 ]
 
+# Added first = the innermost: no other middleware sees what it takes out.
+app.add_middleware(LimitedAnswerMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
@@ -1167,6 +1171,7 @@ app.include_router(passkeys.router)
 if os.getenv("METRICS_ENABLED", "true").lower() == "true":
     app.include_router(metrics.router)
 app.include_router(password_reset.router)
+app.include_router(token_limits_routes.router)
 app.include_router(email_confirm.router)
 app.include_router(reservations.router)
 app.include_router(vips.router)
