@@ -4,13 +4,14 @@ Three nets under the table of `token_limits.py`: every field a covered route
 returns has a rule; every GET of a workspace's data is covered or closed here
 by name; and a hidden property, changed in the database, changes no answer."""
 import json
+from datetime import datetime, timezone
 import typing
 from uuid import UUID
 
 import pytest
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
-from sqlalchemy import update
+from sqlalchemy import null, update
 from sqlmodel import Session, select
 
 import models as m
@@ -125,6 +126,12 @@ def limited(app, user_client, make_client):
     created = user_client.post("/api/users/me/api-tokens", json={"name": "limited", "scope": "read"})
     assert created.status_code == 201, created.text
     token, token_id = created.json()["token"], UUID(created.json()["id"])
+    with Session(_engine()) as s:  # what only an integration writes: no export has it
+        for i, overlay in enumerate(s.exec(select(m.Overlay)).all()):
+            overlay.external_source, overlay.external_id = "sync", f"vpn-{i}"
+        for i, site in enumerate(s.exec(select(m.Site)).all()):
+            site.current_public_ip, site.public_ip_updated_at = f"198.51.100.{200 + i}", datetime.now(timezone.utc)
+        s.commit()
     caller, owner = make_client(), _me(user_client)
     paths = {
         path: path.format(**_ids_for(names, owner, None))
@@ -192,6 +199,24 @@ OTHER = {
     "wifis.band": (m.Wifi, "band", lambda v, i: "6 Ghz"),
 }
 MARK = "zz-mark"
+_MODELS = {
+    "sites": m.Site, "networks": m.Network, "hosts": m.Host, "interfaces": m.Interface,
+    "appliances": m.NetworkAppliance, "ports": m.AppliancePort, "lines": m.Uplink, "wifis": m.Wifi,
+    "vips": m.Vip, "reservations": m.IpReservation, "groups": m.Label, "overlays": m.Overlay, "pages": m.Page,
+}
+# Every property that is a column and can be empty is emptied too: that a
+# record has one is as much a secret as its value.
+EMPTY = {
+    f"{area}.{prop}": (model, prop, lambda v, i: null())
+    for area, model in _MODELS.items()
+    for prop in t.AREAS[area]
+    if prop in model.__table__.columns and model.__table__.columns[prop].nullable
+}
+EMPTY |= {
+    # Who has a public address.
+    "lines.interface_id": (m.PublicAddress, "interface_id", lambda v, i: null()),
+    "lines.port_id": (m.PublicAddress, "port_id", lambda v, i: null()),
+}
 
 
 def _first_difference(path: str, old: str, new: str) -> str:
@@ -199,32 +224,91 @@ def _first_difference(path: str, old: str, new: str) -> str:
     return f"{path}: …{old[max(0, at - 60):at + 40]}… / …{new[max(0, at - 60):at + 40]}…"
 
 
-def _change(prop: str) -> None:
-    model, column, value = OTHER.get(prop) or (*TEXT[prop], lambda v, i: f"{i:04d}{MARK}")
+def _change(model, column, value) -> None:
     with Session(_engine()) as s:
         rows = [r for r in s.exec(select(model)).all() if getattr(r, column) is not None]
-        assert rows, f"the demo has no {prop}"
+        assert rows, f"the demo has no {model.__name__}.{column}"
         rows.sort(key=lambda r: str(getattr(r, column)))
-        old = list(dict.fromkeys(getattr(r, column) for r in rows))  # what was equal stays equal
+        old = list(dict.fromkeys(str(getattr(r, column)) for r in rows))  # what was equal stays equal
         for row in rows:
-            values = {column: value(getattr(row, column), len(old) - old.index(getattr(row, column)))}
+            values = {column: value(getattr(row, column), len(old) - old.index(str(getattr(row, column))))}
+            if column in ("dhcp_start", "dhcp_end"):  # a range has both or none
+                values |= dict.fromkeys(("dhcp_start", "dhcp_end"), null())
             if hasattr(row, "updated_at"):  # that a record changed is no secret, what changed is
                 values["updated_at"] = row.updated_at
             s.exec(update(model).where(model.id == row.id).values(**values))
         s.commit()
 
 
-@pytest.mark.parametrize("prop", sorted({*TEXT, *OTHER}))
-def test_a_hidden_property_changes_no_answer(limited, prop):
+# What is worked out from other properties says something about them: who shows
+# how full a network is shows that its gateway counts. These are the ones, and
+# they are hidden too where the test empties what they are made of.
+_USED = ("networks.usage", "networks.addresses")
+_PLACE = ("hosts.site_id", "lines.site_id")
+MADE_OF = {
+    "networks.gateway": ("networks.usage",),
+    "networks.dhcp_start": ("networks.dhcp_end", "networks.usage"),
+    "networks.dhcp_end": ("networks.dhcp_start", "networks.usage"),
+    **dict.fromkeys(("interfaces.ip", "appliances.management_ip", "overlays.network_id"), _USED),
+    "interfaces.network_id": (*_USED, *_PLACE),
+    "lines.interface_id": ("networks.usage", *_PLACE), "hosts.cluster_id": _PLACE,
+}
+
+
+CHANGES = {
+    **{prop: (*where, lambda v, i: f"{i:04d}{MARK}") for prop, where in TEXT.items()},
+    **OTHER,
+    # A row without these two would be a broken one: a Wi-Fi's network has a site,
+    # and a password a security type.
+    **{f"{prop} emptied": c for prop, c in EMPTY.items() if prop not in ("networks.site_id", "wifis.security")},
+}
+
+
+@pytest.mark.parametrize("change", sorted(CHANGES))
+def test_a_hidden_property_changes_no_answer(limited, change):
     """Everything is shown but `prop`: change it on every record, and each
     answer is the same to the byte — no value, no order, no count tells."""
-    levels = [without(prop)] + ([without(prop, alias=True)] if prop in t.ALIASES else [])
+    prop, _, emptied = change.partition(" ")
+    levels = [without(prop, *(MADE_OF.get(prop, ()) if emptied else ()))]
+    if prop in t.ALIASES and not emptied:  # an alias says that there is a name
+        levels.append(without(prop, alias=True))
     before, plain = [limited(level) for level in levels], limited(None)
-    _change(prop)
+    _change(*CHANGES[change])
     assert limited(None) != plain, "the change shows nowhere: this test proves nothing"
     for level, old in zip(levels, before):
         new = limited(level)
         assert [_first_difference(path, old[path], new[path]) for path in old if new[path] != old[path]] == []
+
+
+def _public_network() -> str:
+    """A public subnet with a gateway nobody has, and a host's interface that
+    has one of its addresses."""
+    with Session(_engine()) as s:
+        site = s.exec(select(m.Site)).first()
+        iface = s.exec(select(m.Interface).where(m.Interface.ip.is_not(None))).first()
+        scope = {"user_id": site.user_id}
+        net = m.Network(site_id=site.id, subnet="203.0.113.128/28", gateway="203.0.113.129", **scope)
+        s.add(net)
+        s.add(m.PublicAddress(site_id=site.id, address="203.0.113.130", interface_id=iface.id, **scope))
+        s.commit()
+        return str(net.id)
+
+
+@pytest.mark.parametrize("prop, change", [
+    ("lines.interface_id", update(m.PublicAddress).values(interface_id=null())),
+    ("lines.port_id", update(m.PublicAddress).values(interface_id=null())),
+    ("networks.gateway", update(m.Network).values(gateway=null())),
+])
+def test_an_address_row_does_not_tell_what_is_hidden(limited, prop, change):
+    path = f"/api/networks/{_public_network()}/addresses"
+    level = without(prop)
+    plain, before = limited.get(path, None), limited.get(path, level)
+    assert {r["kind"] for r in plain.json()} >= {"host", "gateway"} and before.status_code == 200
+    with Session(_engine()) as s:
+        s.exec(change)
+        s.commit()
+    assert limited.get(path, None).text != plain.text
+    assert limited.get(path, level).text == before.text
 
 
 def _values(prop: str) -> set[str]:

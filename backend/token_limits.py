@@ -217,7 +217,7 @@ def _sort_key(item: Any) -> tuple[str, str]:
     if isinstance(item, dict) and item.get("depth") is not None:  # an address inside its subnet
         net = ip_network(item["address"])
         return f"{net.version} {int(net.network_address):039d} {net.prefixlen:03d}", ""
-    own = item.get("id") if isinstance(item, dict) else None
+    own = next(filter(None, map(item.get, ("id", "network_id", "site_id"))), None) if isinstance(item, dict) else None
     return str(own or ""), json.dumps(item, sort_keys=True, ensure_ascii=False)
 
 
@@ -277,20 +277,22 @@ def name(prop: str, id_field: str, *needs: str) -> Rule:
     return Rule(apply, (prop, *needs))
 
 
+_NIC_LABEL = re.compile(r"NIC( [0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2})?")
 _VLAN_LABEL = re.compile(r"VLAN \d+")
-_MAC_LABEL = re.compile(r"NIC [0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2}")
+_NETWORK_LABEL = ("interfaces.network_id", "networks.vlan", "networks.subnet")
 
 
-def _label_need(value: str) -> Optional[str]:
+def _label_needs(value: str) -> tuple[str, ...]:
+    """What `interface_label` looks at before it says `value`."""
+    if _NIC_LABEL.fullmatch(value):
+        return "interfaces.network_id", "interfaces.mac"
     if _VLAN_LABEL.fullmatch(value):
-        return "networks.vlan"
-    if _MAC_LABEL.fullmatch(value):
-        return "interfaces.mac"
+        return _NETWORK_LABEL
     try:
-        ip_network(value, strict=False)
+        public = is_public(str(ip_network(value, strict=False)))
     except ValueError:
-        return None
-    return "networks.subnet"
+        return ()
+    return (*_NETWORK_LABEL, "lines.public_addresses") if public else _NETWORK_LABEL
 
 
 def label(*needs: str) -> Rule:
@@ -301,9 +303,8 @@ def label(*needs: str) -> Rule:
     def apply(value: Any, _row: dict, limits: Limits) -> Any:
         if limits.missing(needs):
             return HIDDEN
-        if isinstance(value, str) and (need := _label_need(value)):
-            if not limits.has(need) or need == "networks.subnet" and is_public(value) and not limits.has("lines.public_addresses"):
-                return HIDDEN
+        if isinstance(value, str) and limits.missing(_label_needs(value)):
+            return HIDDEN
         return value
 
     return Rule(apply, needs)
@@ -364,6 +365,11 @@ _LINE_ADDRESSES = {
     "public_addresses": p("lines.public_addresses", order=_LINE_ORDER),
     "public_address": p("lines.public_addresses"),
 }
+_PUBLIC_OWNER = ("lines.public_addresses", "lines.interface_id", "lines.port_id")
+# A host's interface on the network of a mesh.
+_MESH_INTERFACE = ("interfaces.host_id", "interfaces.network_id", "overlays.network_id")
+# The next free address jumps over the gateway and the DHCP range.
+_NEXT_IP = ("networks.addresses", "networks.gateway", "networks.dhcp_start", "networks.dhcp_end")
 _ALL_PUBLIC = (
     "lines.public_addresses", "lines.site_id", "networks.subnet", "networks.site_id",
 )
@@ -519,9 +525,16 @@ SHAPES: dict[str, dict[str, Rule]] = {
             p("networks.usage"),
         ),
         "gateway": p("networks.usage", "networks.gateway"),
-        "next_ip": addr("networks.addresses"),
+        "next_ip": addr(*_NEXT_IP),
     },
-    "next-ip": {"ip": addr("networks.addresses")},
+    "next-ip": {"ip": addr(*_NEXT_IP)},
+    # A public address whose owner the token can't read: nothing says who has
+    # it, not even the kind of the row.
+    "x:public-row": {
+        "ip": addr("networks.addresses"),
+        "gateway": p("networks.gateway"),
+        "public_address_id": p("lines.public_addresses"),
+    },
     "AddressRow": {
         "ip": addr("networks.addresses"),
         "kind": pick(lambda r: r.get("kind") == "gateway", {
@@ -697,7 +710,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "name": name("appliances.name", "id"),
         "management_ip": addr("appliances.management_ip"),
         "management_network": p("appliances.network_ids", shape="ApplianceNetwork"),
-        "management_gateway": addr("networks.gateway", "appliances.network_ids"),
+        "management_gateway": addr("networks.gateway", "appliances.network_ids", "appliances.management_ip"),
         "parent_host_id": p("appliances.parent_host_ids"),
         "parents": p("appliances.parent_host_ids", shape="ref:host"),
         "cluster": p("appliances.parent_host_ids", "hosts.cluster_id", shape="ref:group"),
@@ -705,7 +718,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "addresses": p("appliances.addresses", shape="OverviewAddress"),
         "panel_layout": p("appliances.panel_layout", shape="raw"),
         "wifis": p("appliances.wifi_ids", shape="ref:wifi"),
-        "wifi_clients": p("appliances.wifi_ids", "interfaces.wifi_id", "interfaces.wifi_ap_ids",
+        "wifi_clients": p("appliances.wifi_ids", "interfaces.wifi_id", "interfaces.wifi_ap_ids", "interfaces.network_id",
                           "interfaces.host_id", shape="ApplianceWifiClient"),
         "wireless_path": p("appliances.wireless_uplink_id", shape="AirHop", order=()),
         "wireless_path_peer": p("appliances.wireless_uplink_id", "ports.links", shape="PortPeer"),
@@ -914,9 +927,9 @@ SHAPES: dict[str, dict[str, Rule]] = {
             "host_id": name("hosts.hostname", "host_id"),
             "appliance_id": name("appliances.name", "appliance_id"),
         }),
-        "interface_id": p("interfaces.host_id"),
-        "interface_label": label("interfaces.host_id"),
-        "ip": addr("overlays.overlay_ip", "interfaces.ip"),
+        "interface_id": p(*_MESH_INTERFACE),
+        "interface_label": label(*_MESH_INTERFACE),
+        "ip": addr("overlays.overlay_ip", "interfaces.ip", *_MESH_INTERFACE),
     },
     "MeshEntryOut": {
         "name": p("overlays.route_name"),
@@ -1015,7 +1028,7 @@ SHAPES |= {
         "name": name("overlays.member_name", "member_id"),
         "kind": p("overlays.member_kind"),
         # On a mesh with a range it is the address of the host's interface.
-        "overlay_ip": addr("overlays.overlay_ip", "interfaces.ip"),
+        "overlay_ip": addr("overlays.overlay_ip", "interfaces.ip", *_MESH_INTERFACE),
         "is_router": p("overlays.routes"),
         **own("overlays", "connected last_seen client_version"),
     },
@@ -1185,7 +1198,7 @@ SHAPES |= {
         "bridged_to_ref": p("interfaces.bridged_to_interface_id"),
         "position": p("interfaces.host_id"),
         "wifi_ref": p("interfaces.wifi_id"),
-        "wifi_ap_refs": p("interfaces.wifi_ap_ids"),
+        "wifi_ap_refs": p("interfaces.wifi_id", "interfaces.wifi_ap_ids"),
     },
     "x:vip": {
         "_ref": KEEP,
@@ -1324,7 +1337,7 @@ def _route(*needs: str, shape: Optional[str], **filters: Any) -> Route:
 # What both inventories print, real names only: a machine has to connect with it.
 _INVENTORY = (
     "groups.name", "hosts.labels", "hosts.hostname", "interfaces.host_id", "interfaces.ip",
-    "interfaces.addressing",
+    "interfaces.addressing", "interfaces.network_id",
 )
 
 # path -> what the token must read at all, and the shape of the answer.
@@ -1336,7 +1349,7 @@ ROUTES: dict[str, Route] = {
     "/api/networks": _route("networks", shape="NetworkRead", external_source="networks.external_source"),
     "/api/networks/{network_id}": _route("networks", shape="NetworkRead"),
     "/api/networks/usage": _route("networks.usage", shape="NetworkUsage"),
-    "/api/networks/{network_id}/next-ip": _route("networks.addresses", shape="next-ip"),
+    "/api/networks/{network_id}/next-ip": _route(*_NEXT_IP, shape="next-ip"),
     "/api/networks/{network_id}/addresses": _route("networks.addresses", shape="AddressRow"),
     "/api/hosts": _route("hosts", shape="HostRead", external_source="hosts.external_source"),
     "/api/hosts/{host_id}": _route("hosts", shape="HostRead"),
@@ -1410,11 +1423,27 @@ def check_route(path: Optional[str], query: Iterable[str], limits: Limits) -> No
         raise api_error("limited_token_needs", needs=", ".join(missing))
 
 
+def _address_rows(rows: list[dict], limits: Limits) -> list[dict]:
+    """A network's addresses. A row that is there only because it is the
+    gateway goes with the gateway."""
+    owners = not limits.missing(_PUBLIC_OWNER)
+    return [
+        apply_shape(
+            "AddressRow" if owners or not (row["public_address_id"] or is_public(row["ip"])) else "x:public-row",
+            row, limits,
+        )
+        for row in rows
+        if row["kind"] != "gateway" or limits.has("networks.gateway")
+    ]
+
+
 def apply_limits(path: str, answer: Any, limits: Limits) -> Any:
     """What `path` answered, as this token may see it."""
     route = ROUTES[path]
     if route.shape == "topology":
         return apply_topology(answer, limits)
+    if route.shape == "AddressRow":
+        return _address_rows(answer, limits)
     if route.shape == "export":
         return apply_shape("export", {**answer, "$schema": LIMITED_EXPORT_SCHEMA}, limits)
     shown = _nested(answer, limits, route.shape, () if path in ORDERED_ROUTES else None)
