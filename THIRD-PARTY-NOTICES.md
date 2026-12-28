@@ -59,6 +59,7 @@ The direct dependencies of `frontend/package.json`:
 | `hash-wasm` | MIT | © 2020 Dani Biró |
 | `qrcode.react` | ISC | © 2015 Paul O'Shannessy |
 | `lucide-react` | ISC | © Lucide Icons and Contributors |
+| GitHub's mark, from `@primer/octicons` | MIT | © GitHub Inc. |
 | `react-colorful` | MIT | © 2020 – present Vlad Shilov |
 | `tailwind-merge` | MIT | © 2021 Dany Castillo |
 | `clsx` | MIT | © Luke Edwards |

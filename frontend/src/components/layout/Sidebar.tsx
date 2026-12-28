@@ -31,6 +31,7 @@ import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 import { SITE_PARAM } from "@/lib/useSiteScope";
+import { ProjectLinks } from "@/components/common/AboutLine";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { eyebrow } from "@/components/common/Section";
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
@@ -291,27 +292,31 @@ export function Sidebar({
   // estate from the brand row on small viewports.
   const content = (
     <>
-      {/* Brand — also links to the Home (#239), like the Dashboard row. */}
-      <Link
-        to="/"
-        onClick={handleNavClick}
-        aria-label={t("shell.home")}
-        className="flex items-center gap-3 px-2 py-1 mb-9 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-      >
-        <img
-          src="/logo.svg"
-          alt={t("shell.logoAlt")}
-          className="w-10 h-10 rounded-xl object-cover ring-1 ring-foreground/10"
-        />
-        <div className="leading-tight">
-          <p className="text-xl font-semibold tracking-tight">IPMaze</p>
-          {appVersion && (
-            <p className={cn(eyebrow, "mt-0.5")}>
-              {appVersion}
-            </p>
-          )}
-        </div>
-      </Link>
+      {/* Brand — also links to the Home (#239), like the Dashboard row —
+          and the project's links. A long version (a preview's) is cut. */}
+      <div className="flex items-center gap-1 mb-9">
+        <Link
+          to="/"
+          onClick={handleNavClick}
+          aria-label={t("shell.home")}
+          className="flex flex-1 min-w-0 items-center gap-3 px-2 py-1 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <img
+            src="/logo.svg"
+            alt={t("shell.logoAlt")}
+            className="w-10 h-10 shrink-0 rounded-xl object-cover ring-1 ring-foreground/10"
+          />
+          <div className="min-w-0 leading-tight">
+            <p className="text-xl font-semibold tracking-tight">IPMaze</p>
+            {appVersion && (
+              <p className={cn(eyebrow, "mt-0.5 truncate")} title={appVersion}>
+                {appVersion}
+              </p>
+            )}
+          </div>
+        </Link>
+        <ProjectLinks />
+      </div>
 
       {/* Workspace switcher — Personal + every tenant the user belongs to.
           Selecting re-scopes every API call (X-Tenant-ID) and refetches
