@@ -110,6 +110,15 @@ def test_the_lines_that_go_in_the_file():
     assert safe_ssh_option_lines(None) == ([], False)
 
 
+def test_a_stored_text_over_the_limit_is_not_used():
+    """Each line is one an option takes, but no save would have stored the text."""
+    longest = "IdentityFile /" + "a" * (SSH_OPTIONS_MAX - len("IdentityFile /"))
+    assert safe_ssh_option_lines(longest) == ([longest], False)
+    assert safe_ssh_option_lines(longest + "a") == ([], True)
+    got = ssh_connect(longest + "a", ADDRESS)
+    assert (got.command, got.url, got.unavailable) == (None, None, "options_invalid")
+
+
 ADDRESS = "10.20.0.11"
 
 
@@ -171,9 +180,10 @@ def test_the_shell_gives_the_values_back(user, key, jump):
 @pytest.mark.skipif(shutil.which("ssh") is None, reason="ssh is not installed")
 @pytest.mark.parametrize("user", ["pi", "alice@corp.example"])
 @pytest.mark.parametrize("address", [ADDRESS, "2001:db8::11"])
-def test_ssh_reads_the_command_as_meant(tmp_path, user, address):
-    key = tmp_path / "id_a"
-    key.touch()  # `ssh -i` leaves out a file that isn't there
+def test_ssh_reads_the_command_as_meant(user, address):
+    # `ssh -i` leaves out a file that isn't there, and the temporary folder may
+    # have a space in its path: any file that always exists will do.
+    key = "/bin/sh"
     stored = f"User {user}\nPort 2222\nIdentityFile {key}\nIdentitiesOnly yes\nProxyJump alice@bastion:2200"
     command = ssh_connect(stored, address).command
     out = subprocess.run(

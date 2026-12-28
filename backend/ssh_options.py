@@ -99,7 +99,10 @@ def normalize_ssh_options(text: Optional[str]) -> Optional[str]:
 
 def safe_ssh_option_lines(stored: Optional[str]) -> tuple[list[str], bool]:
     """The stored lines that pass, checked again before they go in a file, and
-    whether any was left out: a row may have been changed outside the app."""
+    whether any was left out: a row may have been changed outside the app. A
+    text no save would take, over the limit, gives none."""
+    if stored is not None and len(stored) > SSH_OPTIONS_MAX:
+        return [], True
     safe: list[str] = []
     left_out = False
     seen: Counter = Counter()
