@@ -141,12 +141,12 @@ export function EntityMultiPicker<T extends object>({
           {selectedItems.map((item) => {
             const key = getKey(item);
             return (
-              <Chip key={key} mono tone={chipTone?.(item) ?? "neutral"} className="h-6 gap-0.5 pe-0.5">
-                {renderChip(item)}
+              <Chip key={key} mono tone={chipTone?.(item) ?? "neutral"} className="h-6 min-w-0 max-w-full shrink gap-0.5 pe-0.5">
+                <span className="min-w-0 truncate">{renderChip(item)}</span>
                 <CloseButton
                   aria-label={t("common:actions.remove")}
                   onPress={() => remove(key)}
-                  className="size-4 bg-transparent text-current opacity-60 hover:opacity-100"
+                  className="size-4 shrink-0 bg-transparent text-current opacity-60 hover:opacity-100"
                 />
               </Chip>
             );

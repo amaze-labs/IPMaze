@@ -1625,7 +1625,7 @@ export function HostFormModal({
                                     {/* Row 1: name + address + tags. No
                                         address prints nothing, not a dash. */}
                                     <div className="flex items-center gap-2 flex-wrap">
-                                      <div className="flex items-center gap-1.5">
+                                      <div className="flex min-w-0 items-center gap-1.5">
                                         <Cable
                                           size={12}
                                           className="text-default-400 shrink-0"
@@ -1634,12 +1634,12 @@ export function HostFormModal({
                                             is known about it, muted, so it
                                             never passes for a name. */}
                                         {row.name ? (
-                                          <span className="font-mono text-xs font-medium">
+                                          <span className="min-w-0 break-all font-mono text-xs font-medium">
                                             {row.name}
                                           </span>
                                         ) : (
                                           <span
-                                            className="font-mono text-xs italic text-default-400"
+                                            className="min-w-0 break-words font-mono text-xs italic text-default-400"
                                             title={t("ifaceCells.noName")}
                                           >
                                             {row.label}
