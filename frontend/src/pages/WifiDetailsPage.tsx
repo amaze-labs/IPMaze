@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { QRCodeSVG } from "qrcode.react";
-import { Eye, EyeOff, KeyRound, LaptopMinimal, MapPin, Network as NetworkIcon, Pencil, Printer, QrCode, RefreshCw, Router, Trash2, Wifi as WifiIcon } from "lucide-react";
+import { Eye, EyeOff, KeyRound, LaptopMinimal, MapPin, Network as NetworkIcon, Pencil, Printer, QrCode, RefreshCw, Router, Trash2, TriangleAlert, Wifi as WifiIcon } from "lucide-react";
 
 import { ApiError } from "@/api/client";
 import type { WifiOverview } from "@/api/schemas";
@@ -24,7 +24,7 @@ import { WifiJoinSheet } from "@/components/wifis/WifiJoinSheet";
 import { WifiPrintModal } from "@/components/wifis/WifiPrintModal";
 import { BandChips, PASSWORD_MASK, PasswordText, SecurityChip } from "@/components/wifis/parts";
 import { buildWifiQrPayload } from "@/lib/utils";
-import { bandNumber, canJoinByQr, parseBands } from "@/lib/wifi";
+import { bandNumber, canJoinByQr, parseBands, passwordMissing } from "@/lib/wifi";
 import { detailTitle, eyebrow, section, Section } from "@/components/common/Section";
 import { BackLink } from "@/components/common/BackLink";
 import { Chip } from "@/components/common/Chip";
@@ -41,7 +41,7 @@ const tile = `min-w-0 px-[18px] py-4 ${section}`;
 
 /** How to join: the QR, the password (masked until asked), the join sheet
  *  and the poster to print (#314). */
-function JoinTile({ wifi, onJoin, onPrint }: { wifi: OpenWifi; onJoin: () => void; onPrint: () => void }) {
+function JoinTile({ wifi, canWrite, onJoin, onPrint, onEdit }: { wifi: OpenWifi; canWrite: boolean; onJoin: () => void; onPrint: () => void; onEdit: () => void }) {
   const { t } = useTranslation(["wifis", "common"]);
   const [revealed, setRevealed] = useState(false);
   const bands = parseBands(wifi.band).map((b) => `${bandNumber(b)} GHz`).join(" / ");
@@ -62,6 +62,28 @@ function JoinTile({ wifi, onJoin, onPrint }: { wifi: OpenWifi; onJoin: () => voi
         <div className="mt-3 flex flex-col gap-2.5">
           <p className="text-sm text-default-600">{t("enterprise.howToJoin")}</p>
           {facts}
+        </div>
+      </div>
+    );
+  }
+  if (passwordMissing(wifi)) {
+    // Not recorded here (#706): nothing to join with, so say why.
+    return (
+      <div className={tile}>
+        <p className={eyebrowRow}>
+          <KeyRound size={12} aria-hidden /> {t("detail.howToJoin")}
+        </p>
+        <div className="mt-3 flex flex-col items-start gap-3">
+          <p className="flex w-full gap-2.5 rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-3 text-sm leading-relaxed text-default-700">
+            <TriangleAlert size={16} className="mt-[3px] shrink-0 text-warning" aria-hidden />
+            <span>{t("detail.passwordMissing")}</span>
+          </p>
+          {facts}
+          <ReadOnlyTooltip show={!canWrite}>
+            <Button variant="outline" size="sm" startContent={<Pencil size={13} />} isDisabled={!canWrite} onPress={onEdit}>
+              {t("detail.addPassword")}
+            </Button>
+          </ReadOnlyTooltip>
         </div>
       </div>
     );
@@ -325,7 +347,7 @@ export function WifiDetailsPage() {
           className="grid grid-cols-1 gap-[18px] @3xl:[grid-template-columns:var(--cols)]"
           style={{ "--cols": `minmax(0,1.45fr) repeat(${reachCols}, minmax(0,1fr))` } as React.CSSProperties}
         >
-          <JoinTile wifi={wifi} onJoin={() => setJoining(wifi)} onPrint={() => setPrinting(wifi)} />
+          <JoinTile wifi={wifi} canWrite={canWrite} onJoin={() => setJoining(wifi)} onPrint={() => setPrinting(wifi)} onEdit={() => setEditing(wifi)} />
           {overview &&
             (overview.sites.length ? (
               overview.sites.map((s) => <ReachTile key={s.site_id} site={s} overview={overview} />)

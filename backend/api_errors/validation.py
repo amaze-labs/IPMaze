@@ -41,10 +41,6 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "site_cloud_invalid": (422, "cloud must be true or false"),
     # ---- Wi-Fi -------------------------------------------------------------
     "wifi_security_required": (422, "Security is required when a password is set: pick one of {allowed}"),
-    "wifi_password_required": (
-        422,
-        "A password is required with a pre-shared-key security type (pick an Enterprise type for 802.1X, leave security empty for an open network)",
-    ),
     "wifi_password_enterprise": (
         422,
         "An Enterprise network has no shared password: every user signs in with their own credentials",

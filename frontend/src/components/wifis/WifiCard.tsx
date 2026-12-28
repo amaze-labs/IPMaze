@@ -1,14 +1,14 @@
 import { memo, useState, type MouseEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
-import { Check, Copy, KeyRound, LaptopMinimal, Lock, LockOpen, MapPin, Network as NetworkIcon, Pencil, QrCode, Router } from "lucide-react";
+import { Check, Copy, KeyRound, LaptopMinimal, Lock, LockOpen, MapPin, Network as NetworkIcon, Pencil, QrCode, Router, TriangleAlert } from "lucide-react";
 
 import type { WifiOverview } from "@/api/schemas";
 import type { OpenWifi } from "@/auth/WifiVaultContext";
 import { card } from "@/components/common/Section";
 import { Button } from "@/components/ui/Button";
 import { cn, copyToClipboard } from "@/lib/utils";
-import { canJoinByQr } from "@/lib/wifi";
+import { canJoinByQr, passwordMissing } from "@/lib/wifi";
 import { BandChips, SecurityChip } from "./parts";
 
 export interface WifiCardProps {
@@ -66,6 +66,7 @@ export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoi
   const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
   const enterprise = !canJoinByQr(wifi.security);
+  const missing = passwordMissing(wifi);
   const open = () => {
     // A drag that selected text is not a click on the card.
     if (window.getSelection()?.toString()) return;
@@ -151,6 +152,12 @@ export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoi
             <KeyRound size={13} className="shrink-0" aria-hidden />
             <span className="truncate">{t("enterprise.cardLine")}</span>
           </span>
+        ) : missing ? (
+          // Its password isn't recorded (#706): nothing to show or copy.
+          <span className="flex min-w-0 items-center gap-1.5 px-1 text-xs text-warning">
+            <TriangleAlert size={13} className="shrink-0" aria-hidden />
+            <span className="truncate">{t("card.passwordMissing")}</span>
+          </span>
         ) : (
           <Button
             size="sm"
@@ -162,7 +169,7 @@ export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoi
             {t("card.showToJoin")}
           </Button>
         )}
-        {enterprise ? null : wifi.sealed ? (
+        {enterprise || missing ? null : wifi.sealed ? (
           // Encrypted and this tab is locked (#351): nothing to copy.
           <Button size="sm" variant="outline" isDisabled startContent={<Lock size={13} />}>
             {t("vault.locked")}

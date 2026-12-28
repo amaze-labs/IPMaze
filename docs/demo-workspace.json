@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-25T22:51:07.680440Z",
+  "exported_at": "2026-12-28T17:21:40.721171Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -88,7 +88,7 @@
       "_ref": "w_1",
       "ssid": "home-iot",
       "description": "Smart-home gadgets, 2.4 GHz only",
-      "password": "iot#Plug-2026",
+      "password": null,
       "band": "2.4 Ghz",
       "security": "WPA2"
     },

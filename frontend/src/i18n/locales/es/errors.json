@@ -431,7 +431,6 @@
   "wifi_network_interfaces": "{{count}} interfaces están en esta Wi-Fi a través de una red que le estás quitando: desconéctalas primero",
   "wifi_network_mismatch": "La red de la interfaz debe ser una de las redes de esta Wi-Fi",
   "wifi_not_found": "Wi-Fi no encontrada",
-  "wifi_password_required": "Este tipo de seguridad de clave compartida requiere una contraseña (elige un tipo Enterprise para 802.1X, deja la seguridad vacía para una red abierta)",
   "wifi_password_enterprise": "Una red Enterprise no tiene contraseña compartida: cada usuario inicia sesión con sus propias credenciales",
   "wifi_ref_not_found": "Wi-Fi {{wifi_id}} no encontrada",
   "wifi_security_invalid": "La seguridad debe ser {{allowed}}",

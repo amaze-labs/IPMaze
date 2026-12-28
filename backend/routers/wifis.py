@@ -69,8 +69,8 @@ def update_wifi(
         setattr(wifi_db, key, value)
 
     # Password/security coherence has to be checked on the MERGED row:
-    # `WifiUpdate` is partial, so clearing one of the two arrives as a
-    # request that says nothing about the other. A row already stored in
+    # `WifiUpdate` is partial, so clearing the security type arrives as a
+    # request that says nothing about the password. A row already stored in
     # the contradictory state therefore fails on its next edit — that is
     # deliberate, it is the only prompt to fix it (the scheme cannot be
     # inferred from a stored passphrase).

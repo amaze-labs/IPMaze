@@ -428,7 +428,6 @@
   "wifi_network_interfaces": "{{count}} Schnittstellen sind über ein Netzwerk, das du entfernst, in diesem Wi-Fi: trenne sie zuerst",
   "wifi_network_mismatch": "Das Netzwerk der Schnittstelle muss eines der Netzwerke dieses Wi-Fi sein",
   "wifi_not_found": "Wi-Fi nicht gefunden",
-  "wifi_password_required": "Dieser Sicherheitstyp mit gemeinsamem Schlüssel braucht ein Passwort (für 802.1X einen Enterprise-Typ wählen, für ein offenes Netz die Sicherheit leer lassen)",
   "wifi_password_enterprise": "Ein Enterprise-Netz hat kein gemeinsames Passwort: Jeder Benutzer meldet sich mit seinen eigenen Zugangsdaten an",
   "wifi_ref_not_found": "Wi-Fi {{wifi_id}} nicht gefunden",
   "wifi_security_invalid": "Die Verschlüsselung muss {{allowed}} sein",

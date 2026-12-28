@@ -14,8 +14,8 @@ export function parseBands(band: string | null | undefined): string[] {
 /** "2.4 Ghz" → "2.4": the chips say GHz once, in their own style. */
 export const bandNumber = (band: string) => band.replace(/\s*ghz$/i, "");
 
-/** Security as the cards group it. `null` security means an open network
- *  (password and security go together, see WifiCreateSchema); an
+/** Security as the cards group it. `null` security means an open network,
+ *  a missing password does not (see `passwordMissing`); an
  *  Enterprise one (802.1X) is its own group, whatever its WPA version. */
 export type SecurityGroup = "enterprise" | "wpa3" | "wpa2" | "legacy" | "open";
 
@@ -42,6 +42,12 @@ export const SECURITY_RANK: Record<SecurityGroup, number> = { enterprise: 0, wpa
  *  needs each user's own credentials, which the `WIFI:` QR code can't carry
  *  in a way phones read reliably — so it gets no QR and no poster. */
 export const canJoinByQr = (security: string | null | undefined): boolean => !isEnterpriseSecurity(security);
+
+/** The network has a shared password and it isn't recorded here (#706). A
+ *  sealed one (#351) is recorded, only locked. Nothing to join with is
+ *  offered then: a QR code without it would call the network open. */
+export const passwordMissing = (w: { security?: string | null; password?: string | null; sealed: boolean }): boolean =>
+  !!w.security && !isEnterpriseSecurity(w.security) && !w.password && !w.sealed;
 
 export type PasswordRun = { kind: "digit" | "symbol" | "letter"; text: string };
 

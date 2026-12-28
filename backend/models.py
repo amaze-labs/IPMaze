@@ -1477,15 +1477,15 @@ class SitePublicIpUpdate(BaseModel):
 def validate_wifi_password_security(
     password: Optional[str], security: Optional[str]
 ) -> None:
-    """A Wifi's password and security type go together.
+    """A Wifi's password needs a security type that has one.
 
     A PSK with no encryption scheme is contradictory (and leaves the join
-    QR code guessing a `T:` value), and a pre-shared-key scheme with no
-    passphrase describes an encrypted network nobody can join from what we
-    store. An Enterprise scheme (802.1X, #518) is the other way round: every
-    user brings their own credentials, so there is no password to store.
-    So three shapes are accepted: a PSK scheme + its password, an
-    Enterprise scheme alone, or neither (an open network).
+    QR code guessing a `T:` value). On an Enterprise scheme (802.1X, #518)
+    every user brings their own credentials, so there is no password to
+    store. A pre-shared-key scheme with no password is fine (#706): it says
+    the password isn't recorded here, never that the network is open.
+    So four shapes are accepted: a PSK scheme with its password or without,
+    an Enterprise scheme alone, or neither (an open network).
 
     Raises ValueError — the callers are a pydantic validator (422) and the
     PUT route, which checks the MERGED row: `WifiUpdate` is partial and
@@ -1498,8 +1498,6 @@ def validate_wifi_password_security(
         return
     if has_password and not security:
         raise invalid("wifi_security_required", allowed=sorted(PSK_SECURITY))
-    if security and not has_password:
-        raise invalid("wifi_password_required")
 
 
 # ---- End-to-end encrypted Wi-Fi passwords (#351) ---------------------
