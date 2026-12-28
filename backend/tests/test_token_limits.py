@@ -119,6 +119,15 @@ def test_every_property_named_in_a_rule_exists():
 # --------------------------------------------------- what an answer tells
 
 
+def _inventory_label(s: Session):
+    """A label on a host with SSH options, always the same one: ids are random, so "the first" isn't."""
+    return s.exec(
+        select(m.Label).join(m.HostLabel, m.HostLabel.label_id == m.Label.id)
+        .join(m.Host, m.Host.id == m.HostLabel.host_id)
+        .where(m.Host.ssh_options.is_not(None)).order_by(m.Label.name)
+    ).first()
+
+
 @pytest.fixture
 def limited(app, user_client, make_client):
     """The demo in alice's account, and a caller with a token whose limits the
@@ -134,6 +143,7 @@ def limited(app, user_client, make_client):
         for i, site in enumerate(s.exec(select(m.Site)).all()):
             site.current_public_ip, site.public_ip_updated_at = f"198.51.100.{200 + i}", datetime.now(timezone.utc)
         s.commit()
+        label_id = _inventory_label(s).id
     caller, owner = make_client(), _me(user_client)
     paths = {
         path: path.format(**_ids_for(names, owner, None))
@@ -148,8 +158,7 @@ def limited(app, user_client, make_client):
             s.add(row)
             s.commit()
             if path.startswith("/api/inventory/"):
-                label = s.exec(select(m.Label).join(m.HostLabel, m.HostLabel.label_id == m.Label.id)).first()
-                params["label"] = label.name
+                params["label"] = s.get(m.Label, label_id).name
         return caller.get(paths.get(path, path), params=params, headers={"Authorization": f"Bearer {token}"})
 
     def read(limits):
@@ -196,6 +205,7 @@ OTHER = {
     "networks.vlan": (m.Network, "vlan", lambda v, i: 3000 + i),
     "interfaces.mac": (m.Interface, "mac", lambda v, i: f"02:00:00:00:{i // 256:02x}:{i % 256:02x}"),
     "hosts.role": (m.Host, "role", lambda v, i: "server"),
+    "hosts.ssh_options": (m.Host, "ssh_options", lambda v, i: f"User u{i}"),
     "appliances.management_mac": (m.NetworkAppliance, "management_mac", lambda v, i: f"02:00:00:01:00:{i:02x}"),
     "lines.download_mbps": (m.Uplink, "download_mbps", lambda v, i: 7000 + i),
     "wifis.band": (m.Wifi, "band", lambda v, i: "6 Ghz"),
@@ -402,11 +412,11 @@ def test_the_export_says_it_is_not_a_backup(limited):
 
 def test_an_inventory_leaves_out_what_it_cannot_name(limited):
     with Session(_engine()) as s:
-        label = s.exec(select(m.Label).join(m.HostLabel, m.HostLabel.label_id == m.Label.id)).first()
         host = s.exec(
             select(m.Host).join(m.HostLabel, m.HostLabel.host_id == m.Host.id)
             .join(m.Interface, m.Interface.host_id == m.Host.id)
-            .where(m.HostLabel.label_id == label.id, m.Interface.addressing == "static")
+            .where(m.HostLabel.label_id == _inventory_label(s).id, m.Interface.addressing == "static")
+            .order_by(m.Host.hostname)
         ).first()
         iface = s.exec(select(m.Interface).where(
             m.Interface.host_id == host.id, m.Interface.addressing == "static")).first()
@@ -418,6 +428,57 @@ def test_an_inventory_leaves_out_what_it_cannot_name(limited):
     left = limited.get("/api/inventory/ssh-config", without("lines.public_addresses"))
     assert left.status_code == 200 and "8.8.4.4" not in left.text
     assert limited.get("/api/inventory/ssh-config", without("hosts.hostname", alias=True)).status_code == 403
+
+
+def _ssh_host(ip: str) -> str:
+    """The first host with options, at `ip` and nowhere else."""
+    with Session(_engine()) as s:
+        host = s.exec(select(m.Host).where(m.Host.ssh_options.is_not(None)).order_by(m.Host.hostname)).first()
+        first, *others = s.exec(select(m.Interface).where(
+            m.Interface.host_id == host.id, m.Interface.addressing == "static")).all()
+        first.ip = ip
+        for other in others:
+            other.ip, other.addressing = None, "none"
+        s.commit()
+        return str(host.id)
+
+
+def test_the_ssh_command_needs_its_options_and_its_address(limited):
+    host_id = _ssh_host("8.8.4.4")
+
+    def ssh(limits):
+        (row,) = limited.get("/api/hosts/overview", limits, host_id=host_id).json()
+        return row["ssh"], "ssh" in row.get("_withheld", ())
+
+    assert "8.8.4.4" in ssh(ALL)[0]["command"]
+    for hidden in ("hosts.ssh_options", "interfaces.ip", "interfaces.host_id", "lines.public_addresses"):
+        assert ssh(without(hidden)) == (None, True), hidden
+
+
+def test_an_ssh_config_says_that_the_options_are_left_out(limited):
+    """Always, whether a host has some or not: that would tell which."""
+    said = "# the hosts' SSH options are left out: this token doesn't read them"
+    path, no_options = "/api/inventory/ssh-config", without("hosts.ssh_options")
+
+    def store(options):
+        with Session(_engine()) as s:
+            s.exec(update(m.Host).values(ssh_options=options))
+            s.commit()
+
+    store("User admin")
+    assert "    User " in limited.get(path, ALL).text and said not in limited.get(path, ALL).text
+    left = limited.get(path, no_options).text
+    assert said in left.splitlines() and "    User " not in left and "    HostName " in left
+    for stored in ("ProxyCommand touch /tmp/x", None):  # one no save takes, then none at all
+        store(stored)
+        assert limited.get(path, no_options).text == left
+
+
+def test_which_purposes_read_the_ssh_options():
+    reads = {key for key, limits in t.PURPOSES.items() if limits and limits.has("hosts.ssh_options")}
+    # A jump host can send a connection elsewhere: no sync writes one unasked.
+    writes = {key for key, limits in t.PURPOSES.items() if limits and "hosts.ssh_options" in limits.write}
+    assert reads == {"inventory"} and writes == set()
 
 
 # ------------------------------------------------------- choosing the limits

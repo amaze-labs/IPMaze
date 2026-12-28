@@ -45,7 +45,7 @@ AREAS: dict[str, dict[str, str]] = {
         details="vlan kind usage", links="site_id wifi_ids", ids=_EXTERNAL,
     ),
     "hosts": _kinds(
-        names="hostname", notes="description", details="kind role",
+        names="hostname", notes="description ssh_options", details="kind role",
         links="site_id labels cluster_id parent_host_id parent_host_ids", ids=_EXTERNAL,
     ),
     "interfaces": _kinds(
@@ -199,12 +199,14 @@ def read_limits(stored: Any) -> Optional[Limits]:
 
 def purpose_limits(
     areas: Iterable[str], hidden: set[str], alias: bool = False, write: bool = False,
+    but: Iterable[str] = (),
 ) -> Limits:
-    """`write`: it also changes what it reads, and creates."""
+    """`write`: it also changes what it reads, and creates. `but`: the
+    properties that go the other way than their kind."""
     areas = frozenset(areas)
     props = {p: k for p, k in PROPERTIES.items() if p.split(".")[0] in areas}
     names = frozenset(p for p, k in props.items() if k == NAMES) if alias else frozenset()
-    show = frozenset(p for p, k in props.items() if k not in hidden) - names
+    show = frozenset(p for p, k in props.items() if (k not in hidden) != (p in but)) - names
     if write:
         # Those whose first fields it doesn't read (an address) it can't create.
         create = frozenset(a for a in areas if not set(CREATE_NEEDS[a]) - show)
@@ -221,10 +223,13 @@ PURPOSES: dict[str, Optional[Limits]] = {
     ),
     "inventory": purpose_limits(
         ("sites", "networks", "hosts", "interfaces", "vips", "groups"),
-        {NOTES, LOCATION, IDS, PUBLIC, SECRETS},
+        {NOTES, LOCATION, IDS, PUBLIC, SECRETS}, but=("hosts.ssh_options",),
     ),
     "monitoring": purpose_limits(set(AREAS) - {"pages"}, {NOTES, LOCATION, SECRETS}),
-    "sync": purpose_limits(set(AREAS) - {"pages"}, {LOCATION, PUBLIC, SECRETS, PRIVATE}, write=True),
+    # A jump host decides where a connection goes: only a person hands that over.
+    "sync": purpose_limits(
+        set(AREAS) - {"pages"}, {LOCATION, PUBLIC, SECRETS, PRIVATE}, write=True, but=("hosts.ssh_options",),
+    ),
     "everything": None,
 }
 
@@ -298,6 +303,20 @@ def addr(*needs: str, order: Optional[tuple[str, ...]] = None) -> Rule:
         return _nested(value, limits, None, order)
 
     return Rule(apply, needs)
+
+
+def _ssh(value: Any, row: dict, limits: Limits) -> Any:
+    """The command that opens a host has its options and its address in it."""
+    address = (value["command"] or "").rpartition(" ")[2].rpartition("@")[2]
+    if limits.missing(_SSH) or (address and is_public(address) and not limits.has("lines.public_addresses")):
+        return HIDDEN
+    return _nested(value, limits, "SshConnect", None)
+
+
+_SSH = (
+    "hosts.ssh_options", "interfaces.host_id", "interfaces.ip", "interfaces.addressing",
+    "interfaces.network_id",
+)
 
 
 def alias_of(prop: str, record_id: Any) -> str:
@@ -630,12 +649,12 @@ SHAPES: dict[str, dict[str, Rule]] = {
     },
     # -- hosts and interfaces
     "HostRead": {
-        **own("hosts", "description kind role cluster_id parent_host_id parent_host_ids external_source external_id"),
+        **own("hosts", "description ssh_options kind role cluster_id parent_host_id parent_host_ids external_source external_id"),
         "hostname": name("hosts.hostname", "id"),
         "label_ids": p("hosts.labels"),
     },
     "HostOverview": {
-        **own("hosts", "description kind role site_id parent_host_id parent_host_ids external_source external_id"),
+        **own("hosts", "description ssh_options kind role site_id parent_host_id parent_host_ids external_source external_id"),
         "hostname": name("hosts.hostname", "id"),
         "cluster": p("hosts.cluster_id", shape="ref:group"),
         "derived_cluster": p("hosts.cluster_id", "hosts.parent_host_ids", shape="ref:group"),
@@ -646,7 +665,9 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "bonds": p("interfaces.host_id", "interfaces.bond", shape="HostBond"),
         "public_addresses": p("lines.public_addresses", "lines.interface_id", "interfaces.host_id",
                               shape="PublicAddressRow", order=_LINE_ORDER),
+        "ssh": Rule(_ssh, _SSH, "SshConnect"),
     },
+    "SshConnect": keep("command url unavailable"),
     "PlacedAppliance": {
         **_ref("appliances.name"),
         "kind": p("appliances.kind"),
@@ -1227,7 +1248,7 @@ SHAPES |= {
     },
     "x:host": {
         "_ref": KEEP,
-        **own("hosts", f"description kind role {_EXTERNAL_REFS}"),
+        **own("hosts", f"description ssh_options kind role {_EXTERNAL_REFS}"),
         "hostname": name("hosts.hostname", "_ref"),
         "label_refs": p("hosts.labels"),
         "cluster_ref": p("hosts.cluster_id"),

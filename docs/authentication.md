@@ -389,9 +389,9 @@ dashboard somebody else runs, or a script that changes one thing. Choose a
 |---|---|
 | AI agent or assistant | the structure of the network, with made-up names; no notes, location, hardware identifiers, public addresses or passwords |
 | Find a free address | networks, interfaces, VIPs and reservations: addresses only |
-| Inventory for Ansible or SSH | hosts, networks, sites and labels, with their real names |
+| Inventory for Ansible or SSH | hosts, networks, sites and labels, with their real names, and the hosts' SSH options |
 | Monitoring | everything except pages, notes, location and passwords |
-| Sync from another system (tokens that write) | names, notes, hardware identifiers, details and links, and writes them too; it creates records and never deletes one |
+| Sync from another system (tokens that write) | names, notes, hardware identifiers, details and links, and writes them too; it creates records and never deletes one. Not the hosts' SSH options: a jump host there decides where a connection goes |
 
 Then change it as you like, one kind of information at a time: names, notes,
 location, hardware identifiers, public addresses, Wi-Fi passwords, private

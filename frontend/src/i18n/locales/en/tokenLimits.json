@@ -24,7 +24,7 @@
     },
     "inventory": {
       "title": "Inventory for Ansible or SSH",
-      "hint": "Real host names, addresses and labels, so playbooks can connect"
+      "hint": "Real host names, addresses, labels and SSH options, so playbooks and ssh can connect"
     },
     "monitoring": {
       "title": "Monitoring",
@@ -32,7 +32,7 @@
     },
     "sync": {
       "title": "Sync from another system",
-      "hint": "Reads and writes names, notes, hardware identifiers, details and links. It creates records and never deletes one"
+      "hint": "Reads and writes names, notes, hardware identifiers, details and links. It creates records and never deletes one. It leaves the SSH options out"
     },
     "everything": {
       "title": "Everything",
@@ -52,7 +52,7 @@
     },
     "notes": {
       "title": "Notes and documentation",
-      "hint": "Descriptions, reservation notes, page text",
+      "hint": "Descriptions, reservation notes, SSH options, page text",
       "short": "Notes"
     },
     "location": {
@@ -159,6 +159,7 @@
       "address": "Address",
       "mac": "MAC",
       "description": "Description",
+      "ssh_options": "SSH options",
       "subnet": "Subnet",
       "vlan": "VLAN",
       "gateway": "Gateway",

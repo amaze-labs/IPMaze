@@ -157,7 +157,9 @@ The [inventories](#ansible-inventory-and-ssh_config) and the
 [metrics](#prometheus-metrics) are text, with no place to say what is missing:
 they need everything they print, or answer `limited_token_needs`. For the
 inventories that means real host names, not aliases; a host whose address is
-hidden, as a public one is without *Public addresses*, is left out.
+hidden, as a public one is without *Public addresses*, is left out. The hosts'
+[SSH options](#ssh-options-of-a-host) are the exception: without them the `ssh_config` is
+still written, and a comment at its top says that they are left out.
 `GET /api/networks/{id}/next-ip` needs the network's gateway and DHCP range.
 
 An [export](#export-and-import) made with a limited token is not a backup: its

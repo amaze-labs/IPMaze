@@ -139,12 +139,17 @@ def ssh_config(
     host goes in your own `Host *` after the `Include`."""
     _, rows, skipped, _ = _collect(session, ctx, label)
     blocks: list[str] = []
+    # Said whether a host has some or not: that is hidden too.
+    hide_options = ctx.limits is not None and not ctx.limits.has("hosts.ssh_options")
     for name, h, ip in rows:
-        options, left_out = safe_ssh_option_lines(h.ssh_options)
+        options, left_out = safe_ssh_option_lines(None if hide_options else h.ssh_options)
         if left_out:
             skipped.append(f"{name} (an SSH option that is not allowed)")
         blocks += ["", f"Host {name}", f"    HostName {ip}", *(f"    {o}" for o in options)]
-    lines = _header("ssh_config", label, len(rows), skipped) + blocks
+    lines = _header("ssh_config", label, len(rows), skipped)
+    if hide_options:
+        lines.append("# the hosts' SSH options are left out: this token doesn't read them")
+    lines += blocks
     return PlainTextResponse("\n".join(lines) + "\n")
 
 

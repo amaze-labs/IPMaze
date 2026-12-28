@@ -104,7 +104,8 @@ _BRIDGES = "interfaces.bridged_to_interface_id"
 # whatever leaves a placement leaves its bridges (`routers/_ha.py`).
 _NODE_MOVES = f"hosts.parent_host_id hosts.parent_host_ids appliances.parent_host_ids {_BRIDGES}"
 _HOST = {
-    **own("hosts", f"hostname description kind role cluster_id parent_host_id parent_host_ids {_EXTERNAL}"),
+    **own("hosts", "hostname description ssh_options kind role cluster_id parent_host_id parent_host_ids"
+          f" {_EXTERNAL}"),
     # Alone, it is the whole placement.
     "parent_host_id": w("hosts.parent_host_id", "hosts.parent_host_ids"),
     "label_ids": w("hosts.labels"),
