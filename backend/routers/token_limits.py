@@ -1,4 +1,4 @@
-"""What a read token can be limited to, and what it would then see (#688).
+"""What a token can be limited to, and what it would then see (#688).
 The limits themselves are written with the token: `routers/users.py` and
 `routers/tenants.py`."""
 from typing import Any, Callable, Optional
@@ -33,10 +33,14 @@ class TokenLimitProperty(BaseModel):
     kind: str
     # It can be sent as an alias instead of its value.
     alias: bool
+    # False = worked out by IPMaze, no token writes it.
+    writable: bool
 
 
 class TokenLimitArea(BaseModel):
     key: str
+    # The properties a token must write to create one of these.
+    create_needs: list[str]
     properties: list[TokenLimitProperty]
 
 
@@ -55,16 +59,23 @@ class TokenLimitCatalogue(BaseModel):
 
 @router.get("/api/token-limits", response_model=TokenLimitCatalogue, tags=["users"])
 def read_token_limits(user_data: dict = Depends(verify_jwt)):
-    """Everything a read token can be limited to: the kinds of record, their
+    """Everything a token can be limited to: the kinds of record, their
     properties, and ready-made choices for common uses."""
     return TokenLimitCatalogue(
         version=limits_table.VERSION,
         kinds=list(limits_table.KINDS),
         areas=[
-            TokenLimitArea(key=area, properties=[
-                TokenLimitProperty(key=prop, kind=kind, alias=f"{area}.{prop}" in limits_table.ALIASES)
-                for prop, kind in props.items()
-            ])
+            TokenLimitArea(
+                key=area,
+                create_needs=[p.partition(".")[2] for p in limits_table.CREATE_NEEDS[area]],
+                properties=[
+                    TokenLimitProperty(
+                        key=prop, kind=kind, alias=f"{area}.{prop}" in limits_table.ALIASES,
+                        writable=f"{area}.{prop}" not in limits_table.READ_ONLY,
+                    )
+                    for prop, kind in props.items()
+                ],
+            )
             for area, props in limits_table.AREAS.items()
         ],
         purposes=[

@@ -716,8 +716,10 @@ def update_token(
     user_data: dict = Depends(verify_jwt),
 ):
     """Admin-only. Rename and/or switch the role (manager<->viewer), and
-    change what a viewer token reads (#688; null = everything): one with limits
-    can't become a manager. The token value itself is immutable. 404 if the
+    change what it reads and writes (#688; null = everything its role allows).
+    A manager with limits that becomes a viewer keeps what it reads; a viewer
+    that becomes a manager writes nothing until its limits say it. The token
+    value itself is immutable. 404 if the
     token is missing or belongs to another tenant."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
 

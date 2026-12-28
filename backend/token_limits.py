@@ -1,4 +1,4 @@
-"""What a limited read token may see (#688).
+"""What a limited token may see (#688); what it may change is in `token_writes.py`.
 
 The table of every field a covered route returns, and the one pass that applies
 it on the way out. A field, a route or a query parameter that isn't here is
@@ -91,6 +91,29 @@ PROPERTIES: dict[str, str] = {
     f"{area}.{prop}": kind for area, props in AREAS.items() for prop, kind in props.items()
 }
 
+# Worked out by IPMaze or reported by an agent: nobody writes them.
+READ_ONLY = frozenset((
+    "sites.current_public_ip", "sites.public_ip_updated_at", "sites.speedtest", "sites.speedtest_server",
+    "networks.addresses", "networks.usage", "hosts.site_id", "lines.site_id",
+))
+
+# What a new record of each area can't be without.
+CREATE_NEEDS: dict[str, tuple[str, ...]] = {
+    "sites": ("sites.name",),
+    "networks": ("networks.subnet", "networks.site_id"),
+    "hosts": ("hosts.hostname",),
+    "interfaces": ("interfaces.host_id",),
+    "appliances": ("appliances.kind", "appliances.name", "appliances.site_id"),
+    "ports": (),
+    "lines": ("lines.kind", "lines.role", "lines.carrier", "lines.download_mbps", "lines.upload_mbps"),
+    "wifis": ("wifis.ssid",),
+    "vips": ("vips.hostname", "vips.ip", "vips.network_id"),
+    "reservations": ("reservations.ip", "reservations.note", "reservations.network_id"),
+    "groups": ("groups.name",),
+    "overlays": ("overlays.name", "overlays.provider"),
+    "pages": ("pages.title",),
+}
+
 # What an alias starts with. Every name can have one.
 ALIASES = {
     "sites.name": "site", "hosts.hostname": "host", "appliances.name": "appliance",
@@ -105,6 +128,16 @@ class Limits:
     areas: frozenset[str] = frozenset()
     show: frozenset[str] = frozenset()
     alias: frozenset[str] = frozenset()
+    write: frozenset[str] = frozenset()  # properties
+    create: frozenset[str] = frozenset()  # areas
+    delete: frozenset[str] = frozenset()
+
+    @property
+    def writes(self) -> bool:
+        return bool(self.write or self.create or self.delete)
+
+    def read_part(self) -> "Limits":
+        return Limits(self.areas, self.show, self.alias)
 
     def has(self, need: str) -> bool:
         """`need` is a property ("hosts.role") or a whole area ("hosts")."""
@@ -123,6 +156,12 @@ class Limits:
                 areas[area] = {"show": props(area, self.show)}
                 if alias := props(area, self.alias):
                     areas[area]["alias"] = alias
+                if write := props(area, self.write):
+                    areas[area]["write"] = write
+                if area in self.create:
+                    areas[area]["create"] = True
+                if area in self.delete:
+                    areas[area]["delete"] = True
         return {"version": VERSION, "areas": areas}
 
 
@@ -131,32 +170,45 @@ NOTHING = Limits()
 
 def read_limits(stored: Any) -> Optional[Limits]:
     """The limits of a token's row; None = it has none. What can't be read, and
-    a property this version doesn't know, shows nothing."""
+    a property this version doesn't know, shows and changes nothing."""
     if stored is None:
         return None
     try:
         if stored["version"] != VERSION:
             return NOTHING
-        areas, show, alias = set(), set(), set()
+        areas, show, alias, write, create, delete = set(), set(), set(), set(), set(), set()
         for area, chosen in stored["areas"].items():
             if area not in AREAS or chosen is None:
                 continue
             areas.add(area)
             show.update(f"{area}.{p}" for p in chosen.get("show", ()))
             alias.update(f"{area}.{p}" for p in chosen.get("alias", ()))
+            write.update(f"{area}.{p}" for p in chosen.get("write", ()))
+            if chosen.get("create") is True:
+                create.add(area)
+            if chosen.get("delete") is True:
+                delete.add(area)
         return Limits(
             frozenset(areas), frozenset(show & PROPERTIES.keys()),
             frozenset((alias & ALIASES.keys()) - show),
+            frozenset((write & PROPERTIES.keys()) - READ_ONLY), frozenset(create), frozenset(delete),
         )
     except (AttributeError, KeyError, TypeError):
         return NOTHING
 
 
-def purpose_limits(areas: Iterable[str], hidden: set[str], alias: bool = False) -> Limits:
+def purpose_limits(
+    areas: Iterable[str], hidden: set[str], alias: bool = False, write: bool = False,
+) -> Limits:
+    """`write`: it also changes what it reads, and creates."""
     areas = frozenset(areas)
     props = {p: k for p, k in PROPERTIES.items() if p.split(".")[0] in areas}
     names = frozenset(p for p, k in props.items() if k == NAMES) if alias else frozenset()
     show = frozenset(p for p, k in props.items() if k not in hidden) - names
+    if write:
+        # Those whose first fields it doesn't read (an address) it can't create.
+        create = frozenset(a for a in areas if not set(CREATE_NEEDS[a]) - show)
+        return Limits(areas, show, names, show - READ_ONLY, create)
     return Limits(areas, show, names)
 
 
@@ -172,6 +224,7 @@ PURPOSES: dict[str, Optional[Limits]] = {
         {NOTES, LOCATION, IDS, PUBLIC, SECRETS},
     ),
     "monitoring": purpose_limits(set(AREAS) - {"pages"}, {NOTES, LOCATION, SECRETS}),
+    "sync": purpose_limits(set(AREAS) - {"pages"}, {LOCATION, PUBLIC, SECRETS, PRIVATE}, write=True),
     "everything": None,
 }
 
@@ -1426,6 +1479,14 @@ def _address_rows(rows: list[dict], limits: Limits) -> list[dict]:
         for row in rows
         if row["kind"] != "gateway" or limits.has("networks.gateway")
     ]
+
+
+def apply_shaped(shape: str, answer: Any, limits: Limits) -> Any:
+    """An answer made of one record, or of a list of them."""
+    shown = _nested(answer, limits, shape, None)
+    if shown is HIDDEN:
+        raise RuntimeError(f"no shape for {shape}")
+    return shown
 
 
 def apply_limits(path: str, answer: Any, limits: Limits) -> Any:

@@ -1,6 +1,6 @@
 """Applies a token's limits (#688) to a request: whether it may be made, when
 the token is resolved, and what is left of the answer, on its way out. What
-may be seen is in `token_limits.py`."""
+may be seen is in `token_limits.py`, what may be changed in `token_writes.py`."""
 from __future__ import annotations
 
 import json
@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from api_errors import api_error
 from token_limits import ROUTES, Limits, apply_limits, check_route, read_limits
+from token_writes import check_write, write_answer
 
 STATE_KEY = "token_limits"
 
@@ -24,11 +25,25 @@ def limit_request(request: Request, stored: Any) -> Optional[Limits]:
     if limits is None:
         return None
     setattr(request.state, STATE_KEY, limits)
-    if request.method != "GET":
+    path = getattr(request.scope.get("route"), "path_format", None)
+    if request.method == "GET":
+        check_route(path, request.query_params.keys(), limits)
+    elif not limits.writes:
         raise api_error("read_only_token")
-    route = request.scope.get("route")
-    check_route(getattr(route, "path_format", None), request.query_params.keys(), limits)
+    else:
+        check_write(
+            request.method, path, request.query_params.keys(), request.path_params, _sent_body(request), limits,
+        )
     return limits
+
+
+def _sent_body(request: Request) -> Any:
+    """What the route is about to validate: FastAPI has read the body, when
+    the route takes one, before it resolves the caller."""
+    try:
+        return json.loads(getattr(request, "_body", b"") or b"null")
+    except ValueError:  # not JSON: a 422 from the route
+        return None
 
 
 def _limited_error(body: bytes) -> bytes:
@@ -57,9 +72,11 @@ def _sorted_samples(body: bytes) -> bytes:
     return b"".join(out)
 
 
-def limited_body(path: Optional[str], status: int, body: bytes, limits: Limits) -> bytes:
+def limited_body(method: str, path: Optional[str], status: int, body: bytes, limits: Limits) -> bytes:
     if status >= 400:
         return _limited_error(body)
+    if method != "GET":
+        return _dump(write_answer(method, path or "", json.loads(body), limits))
     route = ROUTES[path or ""]
     if path == "/api/metrics":
         return _sorted_samples(body)
@@ -97,7 +114,9 @@ class LimitedAnswerMiddleware:
             if message.get("more_body"):
                 return
             path = getattr(scope.get("route"), "path_format", None)
-            left = await run_in_threadpool(limited_body, path, start["status"], bytes(body), state[STATE_KEY])
+            left = await run_in_threadpool(
+                limited_body, scope["method"], path, start["status"], bytes(body), state[STATE_KEY],
+            )
             headers = [(k, v) for k, v in start["headers"] if k.lower() != b"content-length"]
             await send({**start, "headers": [*headers, (b"content-length", str(len(left)).encode())]})
             await send({"type": "http.response.body", "body": left})

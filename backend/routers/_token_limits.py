@@ -4,6 +4,7 @@ from typing import Optional, Union
 
 from api_errors import api_error
 from models import TenantTokenCreate, TenantTokenUpdate, UserApiTokenCreate, UserApiTokenUpdate
+from token_limits import read_limits
 
 
 def settle_limits(
@@ -13,11 +14,14 @@ def settle_limits(
     can_write: bool,
 ) -> Optional[dict]:
     """The limits to store: `stored` when the request doesn't name them, none
-    when it says null. Only for a token that doesn't write: what it wrote would
-    tell what it can't read."""
-    limits = stored
-    if "limits" in body.model_fields_set:
-        limits = body.limits.limits().stored() if body.limits else None
-    if can_write and limits is not None:
-        raise api_error("token_limits_read_only")
-    return limits
+    when it says null. Only a token that can write has something to write in
+    them: 422 when the request says it, and dropped when a stored one stops."""
+    named = "limits" in body.model_fields_set
+    limits = (body.limits.limits() if body.limits else None) if named else read_limits(stored)
+    if limits is None:
+        return None
+    if limits.writes and not can_write:
+        if named:
+            raise api_error("token_limits_read_only")
+        limits = limits.read_part()
+    return limits.stored()

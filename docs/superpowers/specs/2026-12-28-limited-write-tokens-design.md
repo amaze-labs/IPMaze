@@ -62,9 +62,9 @@ description could also change the hostname, which is what this is about.
 are closed. The version stays 1: the release before refuses every write of a
 token with limits, so a downgrade closes, never opens.
 
-Seven properties are worked out by IPMaze or reported by an agent, and can't be
+Eight properties are worked out by IPMaze or reported by an agent, and can't be
 written: `sites.current_public_ip`, `sites.public_ip_updated_at`,
-`sites.speedtest`, `networks.addresses`, `networks.usage`, `hosts.site_id`,
+`sites.speedtest`, `sites.speedtest_server`, `networks.addresses`, `networks.usage`, `hosts.site_id`,
 `lines.site_id`.
 
 ## Rules

@@ -787,8 +787,8 @@ def rename_my_api_token(
     (#386), the token itself unchanged: its next write is a 403. The scope
     never goes up — a read-only token may sit somewhere trusted less because
     it couldn't write — so `read` → `read-write` is a 422: mint a new token.
-    `limits` (#688) are what a `read` token sees: more, less, or null for
-    everything."""
+    `limits` (#688) are what it reads and writes: more, less, or null for
+    everything its scope allows. Lowered to `read`, it keeps what it reads."""
     require_browser_session(http_request, _TOKEN_SESSION_ONLY)
     tok = _my_token(session, user_data["user_id"], token_id)
     # Refuse before touching anything, so a refused raise renames nothing.

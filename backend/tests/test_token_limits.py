@@ -49,37 +49,39 @@ def _get_routes(app) -> dict[str, APIRoute]:
     return {r.path_format: r for r in app.routes if isinstance(r, APIRoute) and "GET" in r.methods}
 
 
+def missing_rules(model, shape, seen: set, wrong: list) -> None:
+    """Adds to `wrong` the fields of `model`, and of the records in it, that
+    `shape` has no rule for."""
+    if shape == "raw" or (model, shape) in seen:
+        return
+    seen.add((model, shape))
+    rules = {**t.COMMON, **t.SHAPES.get(shape, {})}
+    for field, info in model.model_fields.items():
+        rule = rules.get(field)
+        if rule is None:
+            wrong.append(f"{model.__name__}.{field}: no rule in {shape!r}")
+            continue
+        shapes = [r.shape for r in (rule, *rule.options) if r.shape]
+        nested = list(_models_in(info.annotation))
+        if nested and not shapes and rule is not t.NEVER:
+            wrong.append(f"{model.__name__}.{field}: its records have no shape in {shape!r}")
+        for sub in nested:
+            for s in shapes:
+                missing_rules(sub, s, seen, wrong)
+    wrong.extend(
+        f"{shape}.{f}: {model.__name__} has no such field"
+        for f in t.SHAPES.get(shape, {}) if f not in model.model_fields
+    )
+
+
 def test_every_field_of_every_answer_has_a_rule(app):
     """A new field can't reach a limited token before somebody decided which
     property it belongs to."""
     routes, seen, wrong = _get_routes(app), set(), []
-
-    def walk(model, shape):
-        if shape == "raw" or (model, shape) in seen:
-            return
-        seen.add((model, shape))
-        rules = {**t.COMMON, **t.SHAPES.get(shape, {})}
-        for field, info in model.model_fields.items():
-            rule = rules.get(field)
-            if rule is None:
-                wrong.append(f"{model.__name__}.{field}: no rule in {shape!r}")
-                continue
-            shapes = [r.shape for r in (rule, *rule.options) if r.shape]
-            nested = list(_models_in(info.annotation))
-            if nested and not shapes and rule is not t.NEVER:
-                wrong.append(f"{model.__name__}.{field}: its records have no shape in {shape!r}")
-            for sub in nested:
-                for s in shapes:
-                    walk(sub, s)
-        wrong.extend(
-            f"{shape}.{f}: {model.__name__} has no such field"
-            for f in t.SHAPES.get(shape, {}) if f not in model.model_fields
-        )
-
     for path, route in t.ROUTES.items():
         if route.shape not in (None, "topology", "export"):
             for model in _models_in(routes[path].response_model):
-                walk(model, route.shape)
+                missing_rules(model, route.shape, seen, wrong)
     assert len(seen) > 30 and wrong == []
 
 
@@ -382,7 +384,7 @@ def test_an_error_names_no_record(limited):
     from limited_answers import limited_body
 
     body = b'{"detail":"The network 10.20.0.0/24 is full","code":"network_full","params":{"subnet":"10.20.0.0/24"}}'
-    left = json.loads(limited_body("/api/networks/{network_id}/next-ip", 409, body, ALL))
+    left = json.loads(limited_body("GET", "/api/networks/{network_id}/next-ip", 409, body, ALL))
     assert left == {"detail": "network_full", "code": "network_full", "params": {}}
 
 
@@ -444,7 +446,9 @@ def test_limits_change_both_ways(user_client, make_client, tokens):
     created = user_client.post(url, json={"name": "agent", **reads, "limits": HOSTS})
     assert created.status_code == 201, created.text
     one = f"{url}/{created.json()['id']}"
-    assert created.json()["limits"]["areas"]["hosts"] == {"show": ["role"], "alias": ["hostname"]}
+    assert created.json()["limits"]["areas"]["hosts"] == {
+        "show": ["role"], "alias": ["hostname"], "write": [], "create": False, "delete": False,
+    }
     caller, headers = make_client(), {"Authorization": f"Bearer {created.json()['token']}"}
 
     def networks():
@@ -468,14 +472,56 @@ def test_limits_change_both_ways(user_client, make_client, tokens):
     assert len(events) == 4
 
 
-def test_only_a_token_that_cannot_write_is_limited(user_client, tokens):
+WRITES = {"version": 1, "areas": {"hosts": {"show": ["role"], "write": ["hostname"], "create": True, "delete": True}}}
+
+
+def test_only_a_token_that_writes_can_be_told_what(user_client, tokens):
     url, reads, writes, _ = tokens
-    assert _code(user_client.post(url, json={"name": "a", **writes, "limits": HOSTS})) == (422, "token_limits_read_only")
-    writer = user_client.post(url, json={"name": "b", **writes}).json()["id"]
-    assert _code(user_client.patch(f"{url}/{writer}", json={"limits": HOSTS})) == (422, "token_limits_read_only")
-    both = user_client.patch(f"{url}/{writer}", json={**reads, "limits": HOSTS})
-    assert both.status_code == 200 and both.json()["limits"], both.text
-    assert user_client.patch(f"{url}/{writer}", json=writes).status_code == 422
+    for one in ({"write": ["role"]}, {"create": True}, {"delete": True}):
+        limits = {"version": 1, "areas": {"hosts": {"show": [], **one}}}
+        assert _code(user_client.post(url, json={"name": "a", **reads, "limits": limits})) == (
+            422, "token_limits_read_only"
+        )
+    reader = user_client.post(url, json={"name": "b", **reads, "limits": HOSTS}).json()["id"]
+    assert _code(user_client.patch(f"{url}/{reader}", json={"limits": WRITES})) == (422, "token_limits_read_only")
+
+    made = user_client.post(url, json={"name": "c", **writes, "limits": WRITES})
+    assert made.status_code == 201, made.text
+    hosts = made.json()["limits"]["areas"]["hosts"]
+    assert hosts == {"show": ["role"], "alias": [], "write": ["hostname"], "create": True, "delete": True}
+
+
+def _chosen(r) -> dict:
+    return {area: props for area, props in r.json()["limits"]["areas"].items() if props}
+
+
+def test_a_writer_made_a_reader_keeps_what_it_reads(user_client, tokens):
+    url, reads, writes, audited = tokens
+    one = f"{url}/{user_client.post(url, json={'name': 'c', **writes, 'limits': WRITES}).json()['id']}"
+    refused = user_client.patch(one, json={**reads, "limits": WRITES})
+    assert _code(refused) == (422, "token_limits_read_only")
+    lowered = user_client.patch(one, json=reads)
+    assert lowered.status_code == 200, lowered.text
+    reader = {"show": ["role"], "alias": [], "write": [], "create": False, "delete": False}
+    assert _chosen(lowered) == {"hosts": reader}
+    with Session(_engine()) as s:
+        assert [e for e in s.exec(select(m.AuditEvent)).all() if e.action == f"{audited}.limits"]
+    raised = user_client.patch(one, json=writes)
+    if "scope" in writes:  # a person's token is never raised
+        assert _code(raised) == (422, "api_token_scope_raise")
+    else:  # a manager with a reader's limits writes nothing until they say so
+        assert raised.status_code == 200 and _chosen(raised) == {"hosts": reader}
+
+
+def test_a_writer_that_would_read_nothing_of_a_kind_made_a_reader(user_client, tokens):
+    """What it only wrote goes, and what is left is never "no limits"."""
+    url, reads, writes, _ = tokens
+    only_writes = {"version": 1, "areas": {"hosts": {"show": [], "write": ["role"]}}}
+    made = user_client.post(url, json={"name": "c", **writes, "limits": only_writes})
+    assert made.status_code == 201, made.text
+    lowered = user_client.patch(f"{url}/{made.json()['id']}", json=reads)
+    assert lowered.status_code == 200 and lowered.json()["limits"] is not None, lowered.text
+    assert not any(a["show"] or a["write"] for a in _chosen(lowered).values())
 
 
 @pytest.mark.parametrize("areas, code", [
@@ -484,14 +530,16 @@ def test_only_a_token_that_cannot_write_is_limited(user_client, tokens):
     ({"hosts": {"show": ["colour"]}}, "token_limits_unknown"),
     ({"hosts": {"show": [], "alias": ["role"]}}, "token_limits_alias"),
     ({"hosts": {"show": ["hostname"], "alias": ["hostname"]}}, "token_limits_alias"),
+    ({"hosts": {"show": [], "write": ["colour"]}}, "token_limits_unknown"),
+    ({"hosts": {"show": [], "write": ["site_id"]}}, "token_limits_not_writable"),
 ])
 def test_limits_that_mean_nothing_are_refused(user_client, tokens, areas, code):
-    url, reads, _, _ = tokens
-    r = user_client.post(url, json={"name": "a", **reads, "limits": {"version": 1, "areas": areas}})
+    url, _, writes, _ = tokens
+    r = user_client.post(url, json={"name": "a", **writes, "limits": {"version": 1, "areas": areas}})
     assert _code(r) == (422, code)
 
 
-def test_a_limited_token_writes_nothing(limited):
+def test_a_token_that_only_reads_writes_nothing(limited):
     token = limited.user.post(
         "/api/users/me/api-tokens", json={"name": "x", "scope": "read", "limits": HOSTS}
     ).json()["token"]
@@ -526,7 +574,7 @@ def test_the_catalogue_offers_what_can_be_chosen(user_client):
     for purpose in body["purposes"]:
         made = user_client.post(
             "/api/users/me/api-tokens",
-            json={"name": purpose["key"], "scope": "read", **({"limits": purpose["limits"]} if purpose["limits"] else {})},
+            json={"name": purpose["key"], "scope": "read-write", "limits": purpose["limits"]},
         )
         assert made.status_code == 201 and made.json()["limits"] == purpose["limits"], made.text
 
