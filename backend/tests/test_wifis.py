@@ -1,11 +1,10 @@
 """Wifi password/security coherence.
 
 A PSK with no encryption scheme is contradictory — and it made the join
-QR code guess a `T:` value — while a security type with no passphrase
-describes a network nobody can join from what we store. An Enterprise
-(802.1X) type is the other way round: no shared password exists (#518).
-Three shapes are accepted: a PSK type + its password, an Enterprise type
-alone, or neither.
+QR code guess a `T:` value. A PSK type with no password is a password
+nobody recorded here (#706), which is fine. On an Enterprise (802.1X) type
+no shared password exists (#518). Four shapes are accepted: a PSK type with
+its password or without, an Enterprise type alone, or neither.
 """
 
 from uuid import UUID
@@ -41,17 +40,20 @@ def test_password_without_security_is_rejected(user_client):
     assert "security is required" in r.text.lower()
 
 
-def test_security_without_password_is_rejected(user_client):
-    r = _create(user_client, {"ssid": "home", "security": "WPA2"})
-    assert r.status_code == 422
-    assert "password is required" in r.text.lower()
+@pytest.mark.parametrize("password", [{}, {"password": None}, {"password": ""}])
+def test_a_password_may_be_left_unrecorded(user_client, password):
+    r = _create(user_client, {"ssid": "home", "security": "WPA2", **password})
+    assert r.status_code == 201, r.text
+    assert r.json()["security"] == "WPA2"
+    assert not r.json()["password"]
 
 
 @pytest.mark.parametrize(
     "patch, expected",
     [
-        # Clearing one half alone leaves the row contradictory …
-        ({"password": None}, 422),
+        # The password alone may go: it is only no longer recorded (#706).
+        ({"password": None}, 200),
+        # A password with no security type is contradictory …
         ({"security": None}, 422),
         # … clearing both together is fine: it turns into an open network.
         ({"password": None, "security": None}, 200),
@@ -139,12 +141,20 @@ def test_psk_to_enterprise_drops_the_password(user_client, patch, expected):
     assert r.status_code == expected, r.text
 
 
-def test_enterprise_to_psk_needs_a_password(user_client):
+@pytest.mark.parametrize("password", [{}, {"password": "s3cret-passw0rd"}])
+def test_enterprise_to_psk_with_a_password_or_without(user_client, password):
     wifi = _create(user_client, ENTERPRISE).json()
-    r = user_client.put(f"/api/wifis/{wifi['id']}", json={"security": "WPA2"})
-    assert r.status_code == 422
-    r = user_client.put(f"/api/wifis/{wifi['id']}", json={"security": "WPA2", "password": "s3cret-passw0rd"})
+    r = user_client.put(f"/api/wifis/{wifi['id']}", json={"security": "WPA2", **password})
     assert r.status_code == 200, r.text
+
+
+def test_an_unrecorded_password_survives_export_and_import(user_client):
+    _create(user_client, {"ssid": "home", "security": "WPA2"})
+    doc = user_client.get("/api/export").json()
+    r = user_client.post("/api/import", json=doc)
+    assert r.status_code == 200, r.text
+    (wifi,) = user_client.get("/api/wifis").json()
+    assert (wifi["security"], wifi["password"]) == ("WPA2", None)
 
 
 def test_enterprise_network_imports_without_a_password(user_client):

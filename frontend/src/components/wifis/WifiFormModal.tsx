@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Eye, EyeOff } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -32,6 +32,7 @@ import {
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { isMeshNetwork, networkDetail, networkLabel, networkOrder, networkPlace, networkSearchText } from "@/lib/networks";
 import { copyToClipboard, sameIds } from "@/lib/utils";
+import { passwordMissing } from "@/lib/wifi";
 
 interface WifiFormModalProps {
   isOpen: boolean;
@@ -122,38 +123,19 @@ export function WifiFormModal({
     control,
     handleSubmit,
     reset,
-    setValue,
-    getValues,
     trigger,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ defaultValues: emptyForm() });
 
-  // Password and security go together (the API enforces the same rule on
-  // the merged row): a password with a PSK scheme, an Enterprise scheme
-  // with none (#518: every user brings their own credentials, so the
-  // password field goes away), or Open with neither. Open is a real choice
-  // in the select; each field checks the other on submit, and clearing the
-  // password of a PSK network switches back to Open.
+  // A password needs a PSK scheme (the API enforces the same rule on the
+  // merged row): an Enterprise one has none (#518: every user brings their
+  // own credentials, so the password field goes away), nor has Open, a real
+  // choice in the select. A PSK scheme without its password is saved as
+  // "not recorded" (#706): the form says so, and never changes the scheme.
   const password = useWatch({ control, name: "password" });
   const security = useWatch({ control, name: "security" });
   const enterprise = isEnterpriseSecurity(security);
-  // A sealed password is still there, just not shown.
-  const hasPassword = !!password || sealed;
-  useEffect(() => {
-    if (!hasPassword && !isEnterpriseSecurity(getValues("security"))) {
-      setValue("security", "", { shouldValidate: true });
-    }
-  }, [hasPassword, setValue, getValues]);
-
-  // A row stored before the rule existed can hold a security type with no
-  // password: it opens with its scheme and no password, which can't be
-  // saved as is, so say why up front instead of on submit. An Enterprise
-  // scheme says instead why there is no password.
-  const securityHint = enterprise
-    ? t("enterprise.formHint")
-    : !hasPassword && !!security
-      ? t("form.securityNeedsPassword", { security })
-      : undefined;
+  const missing = passwordMissing({ security, password, sealed });
 
   const [showPw, setShowPw] = useState(false);
   const [pwCopied, setPwCopied] = useState(false);
@@ -281,14 +263,6 @@ export function WifiFormModal({
                 <Controller
                   control={control}
                   name="password"
-                  rules={{
-                    validate: (v, values) =>
-                      !!v ||
-                      sealed ||
-                      !values.security ||
-                      isEnterpriseSecurity(values.security) ||
-                      t("form.passwordRequired"),
-                  }}
                   render={({ field }) => (
                     <TextInput
                       {...field}
@@ -303,8 +277,6 @@ export function WifiFormModal({
                       type={showPw ? "text" : "password"}
                       aria-label={t("join.password")}
                       autoComplete="off"
-                      isInvalid={!!errors.password}
-                      errorMessage={errors.password?.message}
                       endContent={
                         <div className="flex items-center gap-2">
                           <button
@@ -343,6 +315,15 @@ export function WifiFormModal({
                     />
                   )}
                 />
+                {/* Always in the page, so a screen reader hears it appear. */}
+                <div role="status">
+                  {missing && (
+                    <p className="mt-2 flex gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-default-700">
+                      <TriangleAlert size={14} className="mt-0.5 shrink-0 text-warning" aria-hidden />
+                      <span>{t("form.passwordMissing", { security })}</span>
+                    </p>
+                  )}
+                </div>
               </div>
 
               {/* Security + Bands */}
@@ -365,13 +346,10 @@ export function WifiFormModal({
                         id="wifi-security"
                         aria-label={t("toolbar.security")}
                         value={field.value || OPEN}
-                        onChange={(k) => {
-                          field.onChange(k == null || k === OPEN ? "" : String(k));
-                          if (errors.password) void trigger("password");
-                        }}
+                        onChange={(k) => field.onChange(k == null || k === OPEN ? "" : String(k))}
                         isInvalid={!!errors.security}
                         errorMessage={errors.security?.message}
-                        description={errors.security ? undefined : securityHint}
+                        description={enterprise && !errors.security ? t("enterprise.formHint") : undefined}
                       >
                         <SelectItem key={OPEN} id={OPEN} textValue={t("security.open")} />
                         {WIFI_SECURITY.map((s) => (

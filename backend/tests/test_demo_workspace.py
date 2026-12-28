@@ -268,10 +268,14 @@ def test_no_wifi_vault(doc):
 
 
 def test_every_wifi_security_shape(doc):
-    """A pre-shared-key network carries its password, an Enterprise one
-    (802.1X, #518) has none: they read, join and print differently."""
+    """A pre-shared-key network carries its password or says it isn't
+    recorded (#706), an Enterprise one (802.1X, #518) has none: they read,
+    join and print differently."""
     wifis = doc["wifis"]
     assert any(w.get("security") in models.PSK_SECURITY and w.get("password") for w in wifis)
+    assert any(w.get("security") in models.PSK_SECURITY and not w.get("password") for w in wifis), (
+        "no Wi-Fi whose password isn't recorded"
+    )
     assert any(w.get("security") in models.ENTERPRISE_SECURITY and not w.get("password") for w in wifis), (
         "no Enterprise Wi-Fi"
     )

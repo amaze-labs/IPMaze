@@ -402,11 +402,10 @@ const WifiFieldsSchema = z.object({
   network_ids: z.array(z.string().uuid()).optional(),
 });
 
-// Password and security go together: a PSK with no scheme is
-// contradictory, a PSK scheme with no password describes a network nobody
-// can join from what we store, and an Enterprise scheme has no shared
-// password at all. Mirrors `validate_wifi_password_security` in the
-// backend.
+// A password needs a security type that has one: a PSK with no scheme is
+// contradictory, and an Enterprise scheme has no shared password at all. A
+// PSK scheme with no password is one that isn't recorded here (#706).
+// Mirrors `validate_wifi_password_security` in the backend.
 export const WifiCreateSchema = WifiFieldsSchema.superRefine((v, ctx) => {
   const hasPassword = !!v.password;
   if (isEnterpriseSecurity(v.security)) {
@@ -419,19 +418,11 @@ export const WifiCreateSchema = WifiFieldsSchema.superRefine((v, ctx) => {
     }
     return;
   }
-  const hasSecurity = !!v.security;
-  if (hasPassword && !hasSecurity) {
+  if (hasPassword && !v.security) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["security"],
       error: () => i18n.t("validation:securityNeeded"),
-    });
-  }
-  if (hasSecurity && !hasPassword) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["password"],
-      error: () => i18n.t("validation:passwordNeeded"),
     });
   }
 });

@@ -431,7 +431,6 @@
   "wifi_network_interfaces": "{{count}} interfaces sont sur ce Wi-Fi via un réseau que tu lui retires : déconnecte-les d'abord",
   "wifi_network_mismatch": "Le réseau de l'interface doit être l'un des réseaux de ce Wi-Fi",
   "wifi_not_found": "Wi-Fi introuvable",
-  "wifi_password_required": "Ce type de sécurité à clé partagée exige un mot de passe (choisissez un type Enterprise pour le 802.1X, laissez la sécurité vide pour un réseau ouvert)",
   "wifi_password_enterprise": "Un réseau Enterprise n'a pas de mot de passe partagé : chaque utilisateur se connecte avec ses propres identifiants",
   "wifi_ref_not_found": "Wi-Fi {{wifi_id}} introuvable",
   "wifi_security_invalid": "La sécurité doit être {{allowed}}",
