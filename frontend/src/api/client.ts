@@ -68,6 +68,33 @@ function translateErrorCode(code: unknown, params: unknown): string | null {
   return i18n.t(key as never, values as never) as unknown as string;
 }
 
+type ValidationEntry = { loc?: unknown; msg?: string; type?: unknown; ctx?: unknown };
+
+/** The entries of a 422 validation answer, or null for any other error. */
+function validationEntries(err: unknown): ValidationEntry[] | null {
+  if (!(err instanceof ApiError) || err.status !== 422) return null;
+  const items = asRecord(err.detail).detail;
+  return Array.isArray(items) ? items : null;
+}
+
+const entryField = (d: ValidationEntry) => (Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : "field");
+
+// Each entry's `type` is a code too (ours or pydantic's); in English
+// pydantic's own `msg` stays, word for word.
+const entryMessage = (d: ValidationEntry) => translateErrorCode(d.type, d.ctx) || d.msg;
+
+/**
+ * What a failed save says about ONE field, for a form that draws it under
+ * that field; null when it says nothing. `only`: there is no other error in
+ * the answer, so the toast has nothing to add.
+ */
+export function apiFieldError(err: unknown, field: string): { message: string; only: boolean } | null {
+  const entries = validationEntries(err) ?? [];
+  const mine = entries.filter((d) => entryField(d) === field);
+  if (!mine.length) return null;
+  return { message: mine.map(entryMessage).join("  ·  "), only: mine.length === entries.length };
+}
+
 /**
  * One message for a failed mutation, for a form's error line.
  *
@@ -79,20 +106,8 @@ function translateErrorCode(code: unknown, params: unknown): string | null {
  */
 export function formatApiError(err: unknown, opts: { conflict?: string } = {}): string {
   if (err instanceof ApiError) {
-    if (err.status === 422 && typeof err.detail === "object" && err.detail !== null) {
-      const items = (err.detail as { detail?: unknown }).detail;
-      if (Array.isArray(items)) {
-        return items
-          .map((d: { loc?: unknown; msg?: string; type?: unknown; ctx?: unknown }) => {
-            const loc = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : "field";
-            // Each entry's `type` is a code too (ours or pydantic's); in
-            // English pydantic's own `msg` stays, word for word.
-            const msg = translateErrorCode(d.type, d.ctx) || d.msg;
-            return `${String(loc)}: ${msg}`;
-          })
-          .join("  ·  ");
-      }
-    }
+    const entries = validationEntries(err);
+    if (entries) return entries.map((d) => `${String(entryField(d))}: ${entryMessage(d)}`).join("  ·  ");
     if (err.status === 409 && opts.conflict && err.code === "integrity_violation") {
       return opts.conflict;
     }

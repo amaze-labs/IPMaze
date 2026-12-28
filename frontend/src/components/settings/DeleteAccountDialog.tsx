@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Spinner, toast } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
-import { KeyRound } from "lucide-react";
+import { KeyRound, Trash2 } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { ApiError } from "@/api/client";
@@ -193,7 +193,7 @@ export function DeleteAccountDialog({ onClose, onBusyChange }: DeleteAccountDial
   if (step === null) {
     return (
       <>
-        <ModalHeader title={t("deleteAccount.title")} />
+        <ModalHeader icon={Trash2} title={t("deleteAccount.title")} />
         {preview.isSuccess && !preview.isFetching ? (
           <WhatGoes
             preview={preview.data}
@@ -244,6 +244,7 @@ export function DeleteAccountDialog({ onClose, onBusyChange }: DeleteAccountDial
   return (
     <>
       <ModalHeader
+        icon={Trash2}
         title={t("deleteAccount.title")}
         context={
           steps.includes(step)

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trans, useTranslation } from "react-i18next";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, Layers } from "lucide-react";
 
 import { Addressing, Bond, BOND_MODES, BondMode, Network } from "@/api/schemas";
 import { createBond, updateBond } from "@/api/endpoints/bonds";
@@ -28,6 +28,7 @@ import {
 import {
   Modal,
   ModalBody,
+  ModalColumns,
   ModalFooter,
   ModalHeader,
   ModalSection,
@@ -217,11 +218,12 @@ export function BondFormModal({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      size="md"
+      size="lg"
     >
       {(close) => (
         <>
           <ModalHeader
+            icon={Layers}
             title={isEdit ? t("bondForm.editTitle") : t("bondForm.newTitle")}
             context={
               isEdit ? (
@@ -244,221 +246,227 @@ export function BondFormModal({
           />
 
           <ModalBody className="py-5">
-            <div className="flex flex-col gap-5">
-              <div>
-                <label htmlFor="bond-name" className={fieldLabel}>
-                  {t("common:fields.name")}
-                </label>
-                <TextInput
-                  id="bond-name"
-                  aria-label={t("bondForm.nameAria")}
-                  value={name}
-                  onValueChange={setName}
-                  placeholder={t("bondForm.namePlaceholder")}
-                  inputClassName="font-mono"
-                  autoFocus
-                />
-              </div>
-              <div>
-                <label htmlFor="bond-mode" className={fieldLabel}>
-                  {t("bondForm.modeLabel")}
-                </label>
-                <SelectInput
-                  id="bond-mode"
-                  aria-label={t("bondForm.modeAria")}
-                  value={mode}
-                  onChange={(k) => {
-                    if (k != null) setMode(k as BondMode);
-                  }}
-                >
-                  {BOND_MODES.map((m) => (
-                    <SelectItem key={m} id={m} textValue={modeLabel(m)} />
-                  ))}
-                </SelectInput>
-              </div>
-
-              {/* Host bonds: the bond's own address. It lives on the
-                  bond's device interface (bond0) — a real interface on
-                  the host that can be bridged to, so no IP is a valid
-                  state (Proxmox: vmbr0 carries the IP, bond0 doesn't). */}
-              {showPlacement && (
-                <ModalSection title={t("ifaceTable.addressing")}>
+            <ModalColumns at="sm">
+              <div className="flex min-w-0 flex-col gap-5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="bond-network" className={fieldLabel}>
-                      {t("common:fields.network")}{" "}
-                      <span className={fieldLabelSuffix}>
-                        {t("form.optional")}
-                      </span>
-                    </label>
-                    <EntityAutocomplete<Network>
-                      id="bond-network"
-                      ariaLabel={t("bondForm.networkAria")}
-                      items={networkItems}
-                      value={networkId}
-                      onChange={(id) => {
-                        const nid = id ?? "";
-                        setNetworkId(nid);
-                        setNetworkFull(false);
-                        if (nid && !reserved) nextIpMutation.mutate(nid);
-                        else setIp("");
-                      }}
-                      getKey={(n) => n.id}
-                      searchText={(n) =>
-                        networkSearchText(n, placeOf(n))
-                      }
-                      getLabel={networkLabel}
-                      inputClassName="font-mono"
-                      sortBy={(a, b) =>
-                        a.subnet.localeCompare(b.subnet, locale(), {
-                          sensitivity: "base",
-                        })
-                      }
-                      getTitle={(n) => (
-                        <span className="font-mono">{n.subnet}</span>
-                      )}
-                      getDescription={(n) => networkDetail(n, placeOf(n))}
-                      placeholder={t("form.noNetwork")}
-                      emptyPlaceholder={t("form.noNetworks")}
-                      isDisabled={!canWrite}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="bond-ip" className={fieldLabel}>
-                      {t("form.ipLabel")}{" "}
-                      <span className={fieldLabelSuffix}>
-                        {t("form.optional")}
-                      </span>
+                    <label htmlFor="bond-name" className={fieldLabel}>
+                      {t("common:fields.name")}
                     </label>
                     <TextInput
-                      id="bond-ip"
-                      aria-label={t("bondForm.ipAria")}
+                      id="bond-name"
+                      aria-label={t("bondForm.nameAria")}
+                      value={name}
+                      onValueChange={setName}
+                      placeholder={t("bondForm.namePlaceholder")}
                       inputClassName="font-mono"
-                      value={ip}
-                      onValueChange={setIp}
-                      isDisabled={!canWrite || !networkId}
-                      isInvalid={ipInvalid}
-                      errorMessage={ipInvalid ? t("form.ipInvalid") : undefined}
-                      placeholder={networkId ? undefined : t("form.selectNetworkFirst")}
-                      autoCapitalize="off"
-                      autoCorrect="off"
-                      spellCheck="false"
+                      autoFocus
                     />
-                    {reserved && !ipInvalid && (
-                      <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
-                        {t("bondForm.reservedHint")}
-                      </p>
-                    )}
-                    {networkFull && (
-                      <p className="text-xs text-warning mt-1 pl-1">
-                        {t("form.networkFull")}
-                      </p>
-                    )}
-                    {!ipInvalid && ip && (
-                      <IpHint
-                        ip={ip}
-                        network={networkItems.find((n) => n.id === networkId)}
-                        role="interface"
-                        self={{ interfaceId: bond?.interface_id }}
-                      />
-                    )}
                   </div>
-                </ModalSection>
-              )}
-
-              {/* Ordered members. For active-backup the first entry is the
-                  primary and the rest is the failover order; for every mode
-                  the order also decides how members pair up when cabling
-                  bond to bond. */}
-              {ordered.length > 0 && (
-                <ModalSection
-                  title={isActiveBackup ? t("bondForm.failoverOrder") : t("bondForm.members")}
-                  right={
-                    <span className="font-mono text-[11px] tabular-nums text-default-400">
-                      {ordered.length}
-                    </span>
-                  }
-                >
                   <div>
-                    <ol
-                      aria-label={t("bondForm.membersAria")}
-                      className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden"
+                    <label htmlFor="bond-mode" className={fieldLabel}>
+                      {t("bondForm.modeLabel")}
+                    </label>
+                    <SelectInput
+                      id="bond-mode"
+                      aria-label={t("bondForm.modeAria")}
+                      value={mode}
+                      onChange={(k) => {
+                        if (k != null) setMode(k as BondMode);
+                      }}
                     >
-                      {ordered.map((m, i) => (
-                        <li
-                          key={m.id}
-                          className="px-3 py-2 flex items-center gap-2.5"
-                        >
-                          <span className="w-5 text-[10px] font-mono text-default-400 text-right tabular-nums shrink-0">
-                            {i + 1}
-                          </span>
-                          <span className="flex-1 min-w-0 font-mono text-xs font-medium truncate">
-                            {m.label}
-                          </span>
-                          {isActiveBackup && (
-                            <Chip
-                              uppercase
-                              tone={i === 0 ? "neutral" : "muted"}
-                              className={i === 0 ? "text-foreground" : undefined}
-                            >
-                              {i === 0 ? t("bondForm.primary") : t("bondForm.backup", { n: i })}
-                            </Chip>
-                          )}
-                          <div className="flex items-center shrink-0">
-                            <Button
-                              type="button"
-                              isIconOnly
-                              size="sm"
-                              variant="ghost"
-                              className="rounded-full h-6 w-6 min-w-6 text-default-400 hover:text-foreground"
-                              isDisabled={!canWrite || i === 0}
-                              onPress={() =>
-                                setOrdered((prev) => moveItem(prev, i, i - 1))
-                              }
-                              aria-label={t("bondForm.moveUp", { name: m.label })}
-                            >
-                              <ChevronUp size={13} />
-                            </Button>
-                            <Button
-                              type="button"
-                              isIconOnly
-                              size="sm"
-                              variant="ghost"
-                              className="rounded-full h-6 w-6 min-w-6 text-default-400 hover:text-foreground"
-                              isDisabled={!canWrite || i === ordered.length - 1}
-                              onPress={() =>
-                                setOrdered((prev) => moveItem(prev, i, i + 1))
-                              }
-                              aria-label={t("bondForm.moveDown", { name: m.label })}
-                            >
-                              <ChevronDown size={13} />
-                            </Button>
-                          </div>
-                        </li>
+                      {BOND_MODES.map((m) => (
+                        <SelectItem key={m} id={m} textValue={modeLabel(m)} />
                       ))}
-                    </ol>
-                    <p className="text-[11px] text-default-500 pl-1 mt-1.5">
-                      {isActiveBackup
-                        ? isHostBond
-                          ? t("bondForm.activeBackupHintIface")
-                          : t("bondForm.activeBackupHintPort")
-                        : t("bondForm.pairHint")}
-                    </p>
+                    </SelectInput>
                   </div>
-                </ModalSection>
-              )}
+                </div>
 
-              {!isEdit && ordered.length === 0 && (
-                <p className="text-[11px] text-default-500 pl-1">
-                  <Trans
-                    t={t}
-                    i18nKey={isHostBond ? "bondForm.groupingIfaces" : "bondForm.groupingPorts"}
-                    count={memberCount}
-                    components={{ b: <span className="text-foreground font-medium" /> }}
-                  />
-                </p>
-              )}
+                {/* Host bonds: the bond's own address. It lives on the
+                    bond's device interface (bond0) — a real interface on
+                    the host that can be bridged to, so no IP is a valid
+                    state (Proxmox: vmbr0 carries the IP, bond0 doesn't). */}
+                {showPlacement && (
+                  <>
+                    <div>
+                      <label htmlFor="bond-network" className={fieldLabel}>
+                        {t("common:fields.network")}{" "}
+                        <span className={fieldLabelSuffix}>
+                          {t("form.optional")}
+                        </span>
+                      </label>
+                      <EntityAutocomplete<Network>
+                        id="bond-network"
+                        ariaLabel={t("bondForm.networkAria")}
+                        items={networkItems}
+                        value={networkId}
+                        onChange={(id) => {
+                          const nid = id ?? "";
+                          setNetworkId(nid);
+                          setNetworkFull(false);
+                          if (nid && !reserved) nextIpMutation.mutate(nid);
+                          else setIp("");
+                        }}
+                        getKey={(n) => n.id}
+                        searchText={(n) =>
+                          networkSearchText(n, placeOf(n))
+                        }
+                        getLabel={networkLabel}
+                        inputClassName="font-mono"
+                        sortBy={(a, b) =>
+                          a.subnet.localeCompare(b.subnet, locale(), {
+                            sensitivity: "base",
+                          })
+                        }
+                        getTitle={(n) => (
+                          <span className="font-mono">{n.subnet}</span>
+                        )}
+                        getDescription={(n) => networkDetail(n, placeOf(n))}
+                        placeholder={t("form.noNetwork")}
+                        emptyPlaceholder={t("form.noNetworks")}
+                        isDisabled={!canWrite}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="bond-ip" className={fieldLabel}>
+                        {t("form.ipLabel")}{" "}
+                        <span className={fieldLabelSuffix}>
+                          {t("form.optional")}
+                        </span>
+                      </label>
+                      <TextInput
+                        id="bond-ip"
+                        aria-label={t("bondForm.ipAria")}
+                        inputClassName="font-mono"
+                        value={ip}
+                        onValueChange={setIp}
+                        isDisabled={!canWrite || !networkId}
+                        isInvalid={ipInvalid}
+                        errorMessage={ipInvalid ? t("form.ipInvalid") : undefined}
+                        placeholder={networkId ? undefined : t("form.selectNetworkFirst")}
+                        autoCapitalize="off"
+                        autoCorrect="off"
+                        spellCheck="false"
+                      />
+                      {reserved && !ipInvalid && (
+                        <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
+                          {t("bondForm.reservedHint")}
+                        </p>
+                      )}
+                      {networkFull && (
+                        <p className="text-xs text-warning mt-1 pl-1">
+                          {t("form.networkFull")}
+                        </p>
+                      )}
+                      {!ipInvalid && ip && (
+                        <IpHint
+                          ip={ip}
+                          network={networkItems.find((n) => n.id === networkId)}
+                          role="interface"
+                          self={{ interfaceId: bond?.interface_id }}
+                        />
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
 
-            </div>
+              <div className="min-w-0">
+                {/* Ordered members. For active-backup the first entry is the
+                    primary and the rest is the failover order; for every mode
+                    the order also decides how members pair up when cabling
+                    bond to bond. */}
+                {ordered.length > 0 && (
+                  <ModalSection
+                    icon={Layers}
+                    title={isActiveBackup ? t("bondForm.failoverOrder") : t("bondForm.members")}
+                    right={
+                      <span className="font-mono text-[11px] tabular-nums text-default-400">
+                        {ordered.length}
+                      </span>
+                    }
+                  >
+                    <div>
+                      <ol
+                        aria-label={t("bondForm.membersAria")}
+                        className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] divide-y divide-foreground/[0.05] overflow-hidden"
+                      >
+                        {ordered.map((m, i) => (
+                          <li
+                            key={m.id}
+                            className="px-3 py-2 flex items-center gap-2.5"
+                          >
+                            <span className="w-5 text-[10px] font-mono text-default-400 text-right tabular-nums shrink-0">
+                              {i + 1}
+                            </span>
+                            <span className="flex-1 min-w-0 font-mono text-xs font-medium truncate">
+                              {m.label}
+                            </span>
+                            {isActiveBackup && (
+                              <Chip
+                                uppercase
+                                tone={i === 0 ? "neutral" : "muted"}
+                                className={i === 0 ? "text-foreground" : undefined}
+                              >
+                                {i === 0 ? t("bondForm.primary") : t("bondForm.backup", { n: i })}
+                              </Chip>
+                            )}
+                            <div className="flex items-center shrink-0">
+                              <Button
+                                type="button"
+                                isIconOnly
+                                size="sm"
+                                variant="ghost"
+                                className="rounded-full h-6 w-6 min-w-6 text-default-400 hover:text-foreground"
+                                isDisabled={!canWrite || i === 0}
+                                onPress={() =>
+                                  setOrdered((prev) => moveItem(prev, i, i - 1))
+                                }
+                                aria-label={t("bondForm.moveUp", { name: m.label })}
+                              >
+                                <ChevronUp size={13} />
+                              </Button>
+                              <Button
+                                type="button"
+                                isIconOnly
+                                size="sm"
+                                variant="ghost"
+                                className="rounded-full h-6 w-6 min-w-6 text-default-400 hover:text-foreground"
+                                isDisabled={!canWrite || i === ordered.length - 1}
+                                onPress={() =>
+                                  setOrdered((prev) => moveItem(prev, i, i + 1))
+                                }
+                                aria-label={t("bondForm.moveDown", { name: m.label })}
+                              >
+                                <ChevronDown size={13} />
+                              </Button>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                      <p className="text-[11px] text-default-500 pl-1 mt-1.5">
+                        {isActiveBackup
+                          ? isHostBond
+                            ? t("bondForm.activeBackupHintIface")
+                            : t("bondForm.activeBackupHintPort")
+                          : t("bondForm.pairHint")}
+                      </p>
+                    </div>
+                  </ModalSection>
+                )}
+
+                {!isEdit && ordered.length === 0 && (
+                  <p className="text-[11px] text-default-500 pl-1">
+                    <Trans
+                      t={t}
+                      i18nKey={isHostBond ? "bondForm.groupingIfaces" : "bondForm.groupingPorts"}
+                      count={memberCount}
+                      components={{ b: <span className="text-foreground font-medium" /> }}
+                    />
+                  </p>
+                )}
+              </div>
+            </ModalColumns>
           </ModalBody>
 
           <ModalFooter>

@@ -66,7 +66,7 @@ export function MfaSection() {
   );
 
   return (
-    <ModalSection title={t("mfa.title")}>
+    <ModalSection icon={ShieldCheck} title={t("mfa.title")}>
 
       {mfa.isLoading || passkeys.isLoading ? (
         <p className="text-xs italic text-default-500">{t("common:states.loading")}</p>

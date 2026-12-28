@@ -74,6 +74,7 @@ export function ConnectBondModal({
           {/* The context is the bond as its owner names it ("sw-core ·
               lag1"): the same label the peers are listed under. */}
           <ModalHeader
+            icon={Cable}
             title={t("connectBond.title")}
             context={
               bond ? <span className="font-mono">{peerLabel(bond)}</span> : undefined

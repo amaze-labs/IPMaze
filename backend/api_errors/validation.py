@@ -60,6 +60,13 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "ip_requires_network": (422, "An IP requires a network"),
     "host_kind_invalid": (422, "kind must be one of {allowed}"),
     "host_role_invalid": (422, "role must be one of {allowed} or null"),
+    # The SSH options never repeat what was typed, apart from an option's name:
+    # a private key pasted there by mistake must not come back (#618).
+    "ssh_option_malformed": (422, "Line {line}: write one option and its value, like \"Port 22\""),
+    "ssh_option_not_allowed": (422, "Line {line}: {option} is not allowed here, only {allowed}"),
+    "ssh_option_value_invalid": (422, "Line {line}: {option} has a value that is not allowed"),
+    "ssh_option_repeated": (422, "Line {line}: {option} is there too many times"),
+    "ssh_options_too_long": (422, "The SSH options must be at most {max} characters"),
     "reservation_note_required": (422, "A reservation needs a note"),
     # ---- site VPNs ---------------------------------------------------------
     "vpn_endpoint_empty": (422, "Endpoint must not be empty"),

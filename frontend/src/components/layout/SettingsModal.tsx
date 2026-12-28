@@ -20,6 +20,8 @@ import {
   Trash2,
   Upload,
   User as UserIcon,
+  Settings,
+  User,
 } from "lucide-react";
 
 import { useAuth } from "@/auth/AuthContext";
@@ -625,12 +627,12 @@ export function SettingsModal({
           if (!open) onClose();
         }}
         // The editors' width (host, network, site, appliance).
-        size="2xl"
+        size="lg"
         className={settingsModalClassName}
       >
         {(close) => (
           <>
-            <ModalHeader title={t("common:entities.settings")} />
+            <ModalHeader icon={Settings} title={t("common:entities.settings")} />
 
             <ModalBody className="py-4">
               <SettingsTabs
@@ -646,7 +648,7 @@ export function SettingsModal({
                 {/* ============================ PROFILE ============================ */}
                 <SettingsPanel id="profile">
                   {/* Profile -------------------------------------------- */}
-                  <ModalSection title={t("profile.title")}>
+                  <ModalSection icon={User} title={t("profile.title")}>
 
                     {/* Avatar + form fields on one row. The avatar itself
                         is the upload affordance — hover/focus shows an
@@ -858,7 +860,7 @@ export function SettingsModal({
                   </ModalSection>
 
                   {/* Default workspace --------------------------------- */}
-                  <ModalSection title={t("workspace.title")}>
+                  <ModalSection icon={Building2} title={t("workspace.title")}>
                     <p className="-mt-2 text-xs leading-relaxed text-default-500">
                       {t("workspace.hint")}
                     </p>
@@ -942,7 +944,7 @@ export function SettingsModal({
                 {/* =========================== SECURITY =========================== */}
                 {showPasswordSection && (
                   <SettingsPanel id="security">
-                    <ModalSection title={t("password.title")}>
+                    <ModalSection icon={Key} title={t("password.title")}>
                       <form
                         onSubmit={onPasswordSubmit}
                         className="space-y-2.5">
@@ -1044,7 +1046,7 @@ export function SettingsModal({
                 <SettingsPanel id="appearance">
                   <LanguageSection />
                   {/* Theme ---------------------------------------------- */}
-                  <ModalSection title={t("appearance.theme")}>
+                  <ModalSection icon={Monitor} title={t("appearance.theme")}>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <p className="text-xs leading-relaxed text-default-500">
                         {preference === "system"
@@ -1081,7 +1083,7 @@ export function SettingsModal({
                   </ModalSection>
 
                   {/* Accent --------------------------------------------- */}
-                  <ModalSection title={t("appearance.accent")}>
+                  <ModalSection icon={Palette} title={t("appearance.accent")}>
                     <p className="-mt-2 text-xs text-default-500 leading-relaxed">
                       {t("appearance.accentHint")}
                     </p>
@@ -1169,7 +1171,7 @@ export function SettingsModal({
                 {/* ============================= DATA ============================= */}
                 {!personalHidden && (
                 <SettingsPanel id="data">
-                  <ModalSection title={t("data.backupTitle")}>
+                  <ModalSection icon={Database} title={t("data.backupTitle")}>
                     <p className="-mt-2 text-xs leading-relaxed text-default-500">
                       <Trans
                         t={t}
@@ -1211,7 +1213,7 @@ export function SettingsModal({
                       </ul>
                     )}
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap justify-end gap-2">
                       {/* The Data tab's one primary. */}
                       <Button
                         type="button"
@@ -1245,8 +1247,9 @@ export function SettingsModal({
 
                   {/* Convert to tenant (personal scope only) -------- */}
                   {activeTenantId === null && (
-                    <ModalSection title={t("data.convertTitle")}>
-                      <p className="-mt-2 text-xs leading-relaxed text-default-500">
+                    <ModalSection icon={Building2} title={t("data.convertTitle")}>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                      <p className="min-w-0 flex-1 basis-56 text-xs leading-relaxed text-default-500">
                         {t("data.convertHint")}
                       </p>
                       <Button
@@ -1254,10 +1257,11 @@ export function SettingsModal({
                         variant="outline"
                         size="sm"
                         startContent={<Building2 size={14} />}
-                        className="self-start font-medium"
+                        className="ml-auto font-medium"
                         onPress={() => setShowConvertToTenant(true)}>
                         {t("data.convert")}
                       </Button>
+                      </div>
                     </ModalSection>
                   )}
 
@@ -1265,29 +1269,31 @@ export function SettingsModal({
                   <WifiVaultSection tenant={null} />
 
                   {/* Danger zone — delete personal workspace -------- */}
-                  <ModalSection title={t("data.dangerTitle")}>
-                    <p className="-mt-2 text-xs leading-relaxed text-default-500">
+                  <ModalSection icon={Trash2} title={t("data.dangerTitle")}>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="min-w-0 flex-1 basis-56 text-xs leading-relaxed text-default-500">
                       <Trans
                         t={t}
                         i18nKey="data.dangerHint"
                         components={{ b: <span className="text-foreground font-medium" /> }}
                       />
                     </p>
-                    {personalDeleted && (
-                      <p className="text-[11px] text-success">
-                        {t("data.personalDeleted")}
-                      </p>
-                    )}
                     <Button
                       type="button"
                       variant="danger-soft"
                       size="sm"
                       startContent={<Trash2 size={14} />}
-                      className="self-start font-medium"
+                      className="ml-auto font-medium"
                       isLoading={deletePersonalMutation.isPending}
                       onPress={() => setShowDeletePersonalConfirm(true)}>
                       {t("data.deletePersonal")}
                     </Button>
+                    </div>
+                    {personalDeleted && (
+                      <p className="text-[11px] text-success">
+                        {t("data.personalDeleted")}
+                      </p>
+                    )}
                   </ModalSection>
                 </SettingsPanel>
                 )}

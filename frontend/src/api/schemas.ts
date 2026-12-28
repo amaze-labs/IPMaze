@@ -747,6 +747,8 @@ export const HostSchema = z.object({
   // Required in the type (the API always sends it): an editor snapshot built
   // without it would clear the role on save.
   role: z.enum(HOST_ROLES).nullable().default(null),
+  // Required in the type for the same reason. One option per line (#618).
+  ssh_options: z.string().nullable().default(null),
   cluster_id: z.string().uuid().nullable().optional(),
   // Hypervisor pointer — set on a VM to record which physical host
   // it runs on. Independent from cluster_id (a Proxmox HA VM has
@@ -776,6 +778,7 @@ export const HostCreateSchema = z.object({
   label_ids: z.array(z.string().uuid()).default([]),
   kind: z.enum(HOST_KINDS).default("physical"),
   role: z.enum(HOST_ROLES).optional().nullable(),
+  ssh_options: z.string().optional().nullable(),
   cluster_id: z.string().uuid().optional().nullable(),
   parent_host_id: z.string().uuid().optional().nullable(),
   parent_host_ids: z.array(z.string().uuid()).optional(),
@@ -1778,12 +1781,26 @@ export const HostOverviewBondSchema = z.object({
 });
 export type HostOverviewBond = z.infer<typeof HostOverviewBondSchema>;
 
+// How to connect to a host, made by the backend (`ssh_options.py`): never put a
+// command together here.
+export const SSH_UNAVAILABLE = ["no_options", "no_address", "options_invalid", "user_only_in_file"] as const;
+const SshConnectSchema = z.object({
+  command: z.string().nullable(),
+  url: z.string().nullable(),
+  // Why there is no command.
+  unavailable: z.enum(SSH_UNAVAILABLE).nullable(),
+});
+export type SshConnectInfo = z.infer<typeof SshConnectSchema>;
+
 export const HostOverviewSchema = z.object({
   id: z.string().uuid(),
   hostname: z.string(),
   description: z.string().nullable(),
   kind: z.enum(HOST_KINDS),
   role: z.enum(HOST_ROLES).nullable(),
+  // Both with a default for an offline copy saved before #618.
+  ssh_options: z.string().nullable().default(null),
+  ssh: SshConnectSchema.default({ command: null, url: null, unavailable: "no_options" }),
   external_source: z.string().nullable(),
   external_id: z.string().nullable(),
   created_at: z.string(),

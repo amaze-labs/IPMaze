@@ -41,6 +41,7 @@ from db_types import UtcDateTime
 from page_links import PAGE_LINK_KINDS, bad_link
 import schema_doc
 from schema_doc import SchemaDoc, enum_of
+from ssh_options import SSH_OPTION_NAMES, SSH_OPTIONS_MAX, normalize_ssh_options
 
 
 class RefusesNull:
@@ -2205,6 +2206,18 @@ def _check_host_role(v: Optional[str]) -> Optional[str]:
 
 
 HostRole = Annotated[str, AfterValidator(_check_host_role), enum_of(HOST_ROLES)]
+# The length is the validator's too, so that it has its own code (#618).
+SshOptions = Annotated[
+    str,
+    AfterValidator(normalize_ssh_options),
+    SchemaDoc(
+        maxLength=SSH_OPTIONS_MAX,
+        description=(
+            f"One `Option value` per line, written in the `ssh_config` file. Only {', '.join(SSH_OPTION_NAMES)}. "
+            "Blank = none."
+        ),
+    ),
+]
 
 
 class HostBase(SQLModel):
@@ -2216,6 +2229,8 @@ class HostBase(SQLModel):
     kind: HostKind = Field(default=HOST_KIND_DEFAULT, max_length=10)
     # See HOST_ROLES. NULL = not set.
     role: Optional[HostRole] = Field(default=None, max_length=16)
+    # A closed list (`ssh_options.py`), for the `ssh_config` file. NULL = none.
+    ssh_options: Optional[SshOptions] = Field(default=None, sa_type=Text)
     # Optional logical grouping. When the cluster is deleted, the FK is
     # set to NULL — the host itself survives.
     cluster_id: Optional[UUID] = Field(
@@ -2364,6 +2379,9 @@ class HostCreate(HostBase):
 
 class HostRead(HostBase):
     id: UUID
+    # As stored: the list is for what is written. A text that no longer passes
+    # must still be read, or one such host takes the whole list down (#618).
+    ssh_options: Optional[str] = None
     user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
     created_by_token_id: Optional[UUID] = None
@@ -2380,6 +2398,7 @@ class HostUpdate(RefusesNull, SQLModel):
     kind: Optional[HostKind] = Field(default=None, max_length=10)
     # exclude_unset semantics: omit to leave untouched, send null to clear.
     role: Optional[HostRole] = Field(default=None, max_length=16)
+    ssh_options: Optional[SshOptions] = None
     label_ids: Optional[IdList] = None
     # Send `null` to detach from any cluster; omit the field to leave it
     # untouched (Pydantic exclude_unset distinguishes the two).

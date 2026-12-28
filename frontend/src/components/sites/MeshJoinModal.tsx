@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Waypoints, Router, Network as NetworkIcon } from "lucide-react";
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "@/api/client";
@@ -29,7 +29,7 @@ import { IpHint } from "@/components/networks/IpHint";
 import { MeshTopologySelect } from "@/components/networks/MeshTopologySelect";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader, ModalSection } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalColumns, ModalError, ModalFooter, ModalHeader, ModalSection } from "@/components/ui/Modal";
 
 export interface MeshJoinModalProps {
   site: Site;
@@ -428,12 +428,13 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
     <Modal
       isOpen={isOpen}
       onOpenChange={(open) => !open && onClose()}
-      size="2xl"
+      size="lg"
       aria-label={isEdit ? t("mesh.dialog.editTitle") : t("mesh.dialog.joinTitle")}
     >
       {(close) => (
         <>
           <ModalHeader
+            icon={Waypoints}
             title={isEdit ? t("mesh.dialog.editTitle") : t("mesh.dialog.joinTitle")}
             context={
               <>
@@ -448,7 +449,7 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
             }
           />
           <ModalBody className="gap-4 py-4">
-            <ModalSection title={t("mesh.dialog.sections.mesh")}>
+            <ModalSection icon={Waypoints} title={t("mesh.dialog.sections.mesh")}>
               {isEdit && mesh ? (
                 <p className="text-sm">
                   <span className={mono}>{mesh.name}</span>
@@ -523,141 +524,143 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
               )}
             </ModalSection>
 
-            <ModalSection title={t("mesh.dialog.sections.peers")} right={<span className={`${mono} text-xs text-default-400`}>{peerKeys.length}</span>}>
-              <EntityMultiPicker<Peer>
-                items={peers}
-                selectedIds={peerKeys}
-                onChange={setPeerKeys}
-                getKey={(p) => p.key}
-                searchText={(p) => `${p.name} ${p.description ?? ""}`}
-                getTitle={(p) => <span className="font-mono">{p.name}</span>}
-                getDescription={(p) => p.description}
-                renderChip={(p) => p.name}
-                chipTone={(p) => (p.kind === "appliance" ? "appliance" : "neutral")}
-                ariaLabel={t("mesh.dialog.peersPick", { site: site.name })}
-                placeholder={t("mesh.dialog.peersPick", { site: site.name })}
-                emptyPlaceholder={t("mesh.dialog.peersEmpty")}
-              />
-              {peerKeys.length > 0 && (
-                <ul className="flex flex-col gap-2">
-                  {peerKeys.map((key) => {
-                    const existing = onMesh(key);
-                    const appliance = isApplianceKey(key);
-                    const iface = newIfaces[key] ?? { name: DEFAULT_IFACE, ip: "" };
-                    const memberId = appliance
-                      ? mesh?.routers.find((r) => r.appliance_id === idOf(key))?.member_id
-                      : undefined;
-                    const ipField = (
-                      <div className={appliance ? "min-w-0 sm:col-span-2" : "min-w-0"}>
+            <ModalColumns at="sm">
+              <ModalSection icon={Router} title={t("mesh.dialog.sections.peers")} right={<span className={`${mono} text-xs text-default-400`}>{peerKeys.length}</span>}>
+                <EntityMultiPicker<Peer>
+                  items={peers}
+                  selectedIds={peerKeys}
+                  onChange={setPeerKeys}
+                  getKey={(p) => p.key}
+                  searchText={(p) => `${p.name} ${p.description ?? ""}`}
+                  getTitle={(p) => <span className="font-mono">{p.name}</span>}
+                  getDescription={(p) => p.description}
+                  renderChip={(p) => p.name}
+                  chipTone={(p) => (p.kind === "appliance" ? "appliance" : "neutral")}
+                  ariaLabel={t("mesh.dialog.peersPick", { site: site.name })}
+                  placeholder={t("mesh.dialog.peersPick", { site: site.name })}
+                  emptyPlaceholder={t("mesh.dialog.peersEmpty")}
+                />
+                {peerKeys.length > 0 && (
+                  <ul className="flex flex-col gap-2">
+                    {peerKeys.map((key) => {
+                      const existing = onMesh(key);
+                      const appliance = isApplianceKey(key);
+                      const iface = newIfaces[key] ?? { name: DEFAULT_IFACE, ip: "" };
+                      const memberId = appliance
+                        ? mesh?.routers.find((r) => r.appliance_id === idOf(key))?.member_id
+                        : undefined;
+                      const ipField = (
+                        <div className={appliance ? "col-span-2 min-w-0" : "min-w-0"}>
+                          <TextInput
+                            aria-label={appliance ? t("mesh.dialog.applianceIp") : t("mesh.dialog.ip")}
+                            placeholder={meshNet ? t("mesh.dialog.ip") : t("mesh.dialog.ipAuto")}
+                            value={iface.ip}
+                            onValueChange={(v) => setIface(key, { ip: v })}
+                            inputClassName="font-mono placeholder:font-sans"
+                            autoCapitalize="off"
+                            spellCheck="false"
+                          />
+                          <IpHint ip={iface.ip} network={meshNet} role="interface" self={{ memberId }} />
+                          {!iface.ip && fullIds[key] && (
+                            <p role="status" className="mt-1 pl-1 text-xs text-warning">{t("mesh.dialog.rangeFullHint")}</p>
+                          )}
+                        </div>
+                      );
+                      return (
+                        <li key={key} className="grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-2 rounded-xl border border-foreground/[0.06] bg-content1 p-2.5">
+                          <span
+                            className={`${mono} col-span-2 truncate text-sm ${appliance ? "text-appliance-fg" : ""}`}
+                            title={appliance ? t("mesh.dialog.applianceTag") : undefined}
+                          >
+                            {peerName(key)}
+                          </span>
+                          {existing ? (
+                            <p className="col-span-2 text-sm">
+                              <span className={mono}>{[existing.label, existing.ip].filter(Boolean).join(" · ")}</span>
+                              <span className="text-default-400"> · {t("mesh.dialog.onMesh")}</span>
+                            </p>
+                          ) : appliance ? (
+                            ipField
+                          ) : (
+                            <>
+                              <TextInput
+                                aria-label={t("mesh.dialog.interface")}
+                                placeholder={t("mesh.dialog.interface")}
+                                value={iface.name}
+                                onValueChange={(v) => setIface(key, { name: v })}
+                                inputClassName="font-mono"
+                                autoCapitalize="off"
+                                spellCheck="false"
+                              />
+                              {ipField}
+                            </>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </ModalSection>
+
+              <ModalSection icon={NetworkIcon} title={t("mesh.dialog.sections.exposed")} right={<span className={`${mono} text-xs text-default-400`}>{entries.length}</span>}>
+                {entries.length === 0 && <p className="text-xs text-default-400">{t("mesh.dialog.nothingYet")}</p>}
+                {entries.length > 0 && (
+                  <ul className="flex flex-col gap-2">
+                    {entries.map((e) => (
+                      <li key={e.key} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2">
                         <TextInput
-                          aria-label={appliance ? t("mesh.dialog.applianceIp") : t("mesh.dialog.ip")}
-                          placeholder={meshNet ? t("mesh.dialog.ip") : t("mesh.dialog.ipAuto")}
-                          value={iface.ip}
-                          onValueChange={(v) => setIface(key, { ip: v })}
+                          aria-label={t("mesh.dialog.entryName")}
+                          placeholder={t("mesh.dialog.entryNamePlaceholder")}
+                          value={e.name}
+                          onValueChange={(v) => setEntries((prev) => prev.map((x) => (x.key === e.key ? { ...x, name: v } : x)))}
+                        />
+                        <TextInput
+                          aria-label={t("mesh.dialog.entryCidr")}
+                          placeholder={t("mesh.dialog.entryCidr")}
+                          value={e.subnet}
+                          onValueChange={(v) => setEntries((prev) => prev.map((x) => (x.key === e.key ? { ...x, subnet: v } : x)))}
                           inputClassName="font-mono placeholder:font-sans"
                           autoCapitalize="off"
                           spellCheck="false"
                         />
-                        <IpHint ip={iface.ip} network={meshNet} role="interface" self={{ memberId }} />
-                        {!iface.ip && fullIds[key] && (
-                          <p role="status" className="mt-1 pl-1 text-xs text-warning">{t("mesh.dialog.rangeFullHint")}</p>
-                        )}
-                      </div>
-                    );
-                    return (
-                      <li key={key} className="grid gap-2 rounded-xl border border-foreground/[0.06] bg-content1 p-2.5 sm:grid-cols-[9rem_6rem_minmax(0,1fr)] sm:items-start">
-                        <span
-                          className={`${mono} truncate pt-0.5 text-sm sm:pt-2.5 ${appliance ? "text-appliance-fg" : ""}`}
-                          title={appliance ? t("mesh.dialog.applianceTag") : undefined}
+                        <Button
+                          isIconOnly
+                          size="sm"
+                          variant="ghost"
+                          className="text-danger"
+                          aria-label={t("mesh.dialog.removeEntry")}
+                          onPress={() => setEntries((prev) => prev.filter((x) => x.key !== e.key))}
                         >
-                          {peerName(key)}
-                        </span>
-                        {existing ? (
-                          <p className="text-sm sm:col-span-2 sm:pt-2.5">
-                            <span className={mono}>{[existing.label, existing.ip].filter(Boolean).join(" · ")}</span>
-                            <span className="text-default-400"> · {t("mesh.dialog.onMesh")}</span>
-                          </p>
-                        ) : appliance ? (
-                          ipField
-                        ) : (
-                          <>
-                            <TextInput
-                              aria-label={t("mesh.dialog.interface")}
-                              placeholder={t("mesh.dialog.interface")}
-                              value={iface.name}
-                              onValueChange={(v) => setIface(key, { name: v })}
-                              inputClassName="font-mono"
-                              autoCapitalize="off"
-                              spellCheck="false"
-                            />
-                            {ipField}
-                          </>
-                        )}
+                          <Trash2 size={14} />
+                        </Button>
                       </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </ModalSection>
-
-            <ModalSection title={t("mesh.dialog.sections.exposed")} right={<span className={`${mono} text-xs text-default-400`}>{entries.length}</span>}>
-              {entries.length === 0 && <p className="text-xs text-default-400">{t("mesh.dialog.nothingYet")}</p>}
-              {entries.length > 0 && (
-                <ul className="flex flex-col gap-2">
-                  {entries.map((e) => (
-                    <li key={e.key} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-                      <TextInput
-                        aria-label={t("mesh.dialog.entryName")}
-                        placeholder={t("mesh.dialog.entryNamePlaceholder")}
-                        value={e.name}
-                        onValueChange={(v) => setEntries((prev) => prev.map((x) => (x.key === e.key ? { ...x, name: v } : x)))}
-                      />
-                      <TextInput
-                        aria-label={t("mesh.dialog.entryCidr")}
-                        placeholder={t("mesh.dialog.entryCidr")}
-                        value={e.subnet}
-                        onValueChange={(v) => setEntries((prev) => prev.map((x) => (x.key === e.key ? { ...x, subnet: v } : x)))}
-                        inputClassName="font-mono placeholder:font-sans"
-                        autoCapitalize="off"
-                        spellCheck="false"
-                      />
-                      <Button
-                        isIconOnly
-                        size="sm"
-                        variant="ghost"
-                        className="text-danger"
-                        aria-label={t("mesh.dialog.removeEntry")}
-                        onPress={() => setEntries((prev) => prev.filter((x) => x.key !== e.key))}
-                      >
-                        <Trash2 size={14} />
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Button size="sm" variant="ghost" className="text-link" startContent={<Plus size={14} />} onPress={() => addEntry()}>
-                  {t("mesh.dialog.addEntry")}
-                </Button>
-                {siteNetworks.filter((n) => !listed.has(n.subnet)).length > 0 && (
-                  <span className="ml-1 text-xs text-default-400">{t("mesh.dialog.siteNetworks")}</span>
+                    ))}
+                  </ul>
                 )}
-                {siteNetworks
-                  .filter((n) => !listed.has(n.subnet))
-                  .map((n) => (
-                    <button
-                      key={n.id}
-                      type="button"
-                      onClick={() => addEntry((n.description?.trim() ?? "").slice(0, ENTRY_NAME_MAX).trim(), n.subnet)}
-                      className={chipClass({ mono: true, className: "cursor-pointer hover:border-foreground/20" })}
-                    >
-                      <Plus size={11} aria-hidden />
-                      {networkLabel(n)}
-                      {n.description?.trim() && <span className="font-sans text-default-400">· {n.description.trim()}</span>}
-                    </button>
-                  ))}
-              </div>
-            </ModalSection>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button size="sm" variant="ghost" className="text-link" startContent={<Plus size={14} />} onPress={() => addEntry()}>
+                    {t("mesh.dialog.addEntry")}
+                  </Button>
+                  {siteNetworks.filter((n) => !listed.has(n.subnet)).length > 0 && (
+                    <span className="ml-1 text-xs text-default-400">{t("mesh.dialog.siteNetworks")}</span>
+                  )}
+                  {siteNetworks
+                    .filter((n) => !listed.has(n.subnet))
+                    .map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => addEntry((n.description?.trim() ?? "").slice(0, ENTRY_NAME_MAX).trim(), n.subnet)}
+                        className={chipClass({ mono: true, className: "max-w-full cursor-pointer hover:border-foreground/20" })}
+                      >
+                        <Plus size={11} aria-hidden />
+                        {networkLabel(n)}
+                        {n.description?.trim() && <span className="min-w-0 truncate font-sans text-default-400">· {n.description.trim()}</span>}
+                      </button>
+                    ))}
+                </div>
+              </ModalSection>
+            </ModalColumns>
 
             <ModalError>{error}</ModalError>
           </ModalBody>

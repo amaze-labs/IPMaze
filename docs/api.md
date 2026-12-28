@@ -334,6 +334,45 @@ To have Ansible read it from IPMaze at every run instead, use the
 - An unknown label is a `404`, so `curl -f` never overwrites a working file
   with an empty one.
 
+### SSH options of a host
+
+A host can record how it is reached: the user, the port, the key, a jump host.
+Write them in the host's form, or as `ssh_options` in the API, one per line.
+They are added to the host's block of the `ssh_config` file; the Ansible
+inventory doesn't have them.
+
+| Option | Value |
+|---|---|
+| `User` | `pi`, `alice@corp.example` or `CORP\alice` |
+| `Port` | 1 to 65535 |
+| `IdentityFile` | where the key is on the computer that connects, from `~/` or `/`; up to 5 lines. Never the key itself |
+| `IdentitiesOnly` | `yes` or `no` |
+| `ProxyJump` | up to 5 `[user@]host[:port]`, separated by commas, no spaces |
+
+```
+User pi
+Port 2222
+IdentityFile ~/.ssh/id_ed25519
+ProxyJump alice@bastion
+```
+
+- `GET /api/hosts/overview` gives the command they make in `ssh.command`, the
+  one behind **SSH** on the host's page, and `ssh.url` when an `ssh://` link
+  says as much. With no command, `ssh.unavailable` says why: `no_options`,
+  `no_address` (no static or reserved address outside a mesh),
+  `options_invalid`, or `user_only_in_file`: OpenSSH 10.6 refuses a
+  `DOMAIN\name` user on the command line and takes it only from the file.
+- Any other option is a `422`: some of them, like `ProxyCommand`, run a command
+  on the computer of whoever uses the file.
+- With `Include ipmaze.conf` first, a value from IPMaze wins over your own
+  `Host *`. To override one, put your own `Host <name>` block before the
+  `Include`. `IdentityFile` is the exception: `ssh` tries all of them.
+- The user of a jump host is a plain name. If it needs a domain, record the
+  jump host too and write it in its own `User`.
+- Every member of a workspace reads the options, and a manager can change
+  them: they can send a connection to another port or through a jump host, as
+  they can already change the address. `ssh` still checks the host's key.
+
 ## Addresses of a router
 
 A router has an address in every network it routes. Its management address is

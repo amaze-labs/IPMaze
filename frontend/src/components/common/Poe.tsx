@@ -105,7 +105,7 @@ export function PoeSelect({
 export function PoeNeedSection({ value, onChange, hint }: { value: PoeSupply; onChange: (value: PoeSupply) => void; hint: string }) {
   const { t } = useTranslation("common");
   return (
-    <ModalSection title={t("poe.power")}>
+    <ModalSection icon={Zap} title={t("poe.power")}>
       <div>
         <label className={fieldLabel}>
           {t("poe.needed")} <span className={fieldLabelSuffix}>{t("poe.optional")}</span>

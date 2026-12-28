@@ -16,6 +16,9 @@ import {
   UserMinus,
   UserPlus,
   Users,
+  ShieldCheck,
+  Mail,
+  User,
 } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 import { twMerge } from "tailwind-merge";
@@ -385,7 +388,7 @@ export function WorkspaceSettingsPage() {
 
                   {/* ============================ GENERAL ============================ */}
                   <Panel id="general" className={isAdmin ? "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : "max-w-3xl"}>
-                    <ModalSection title={t("settings.details")}>
+                    <ModalSection icon={Building2} title={t("settings.details")}>
                       {isAdmin ? (
                         <form
                           onSubmit={handleSubmit((data) =>
@@ -463,7 +466,7 @@ export function WorkspaceSettingsPage() {
                       )}
                     </ModalSection>
                     {isAdmin && (
-                      <ModalSection title={t("settings.mfaPolicy.title")}>
+                      <ModalSection icon={ShieldCheck} title={t("settings.mfaPolicy.title")}>
                         <ToggleSwitch
                           size="sm"
                           isSelected={tenant.require_mfa}
@@ -487,7 +490,7 @@ export function WorkspaceSettingsPage() {
                   {/* Admins: the members on the left, inviting on the right. */}
                   <Panel id="members" className={isAdmin ? "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : "max-w-3xl"}>
                     {isAdmin && (
-                      <ModalSection title={t("settings.invite.title")} className="lg:col-start-2">
+                      <ModalSection icon={UserPlus} title={t("settings.invite.title")} className="lg:col-start-2">
                         <form
                           onSubmit={inviteForm.handleSubmit((data) =>
                             inviteMutation.mutate(data),
@@ -556,6 +559,7 @@ export function WorkspaceSettingsPage() {
                     )}
 
                     <ModalSection
+                      icon={Users}
                       title={t("settings.members")}
                       className="lg:col-start-1 lg:row-span-2 lg:row-start-1"
                       right={
@@ -664,6 +668,7 @@ export function WorkspaceSettingsPage() {
 
                     {isAdmin && invitations.length > 0 && (
                       <ModalSection
+                        icon={Mail}
                         title={t("settings.invite.pending")}
                         className="lg:col-start-2"
                         right={
@@ -756,7 +761,7 @@ export function WorkspaceSettingsPage() {
 
                   {/* ============================= DANGER ============================= */}
                   <Panel id="danger" className="max-w-3xl">
-                    <ModalSection title={t("settings.leave.title")}>
+                    <ModalSection icon={LogOut} title={t("settings.leave.title")}>
                       <p className="-mt-2 text-xs leading-relaxed text-default-500">
                         {isLastAdmin
                           ? t("settings.leave.lastAdmin")
@@ -774,7 +779,7 @@ export function WorkspaceSettingsPage() {
                     </ModalSection>
 
                     {isAdmin && (
-                      <ModalSection title={t("settings.convert.title")}>
+                      <ModalSection icon={User} title={t("settings.convert.title")}>
                         <p className="-mt-2 text-xs leading-relaxed text-default-500">
                           {t("settings.convert.hint")}
                         </p>
@@ -791,7 +796,7 @@ export function WorkspaceSettingsPage() {
                     )}
 
                     {isAdmin && (
-                      <ModalSection title={t("settings.delete.title")}>
+                      <ModalSection icon={Trash2} title={t("settings.delete.title")}>
                         <p className="-mt-2 text-xs leading-relaxed text-default-500">
                           {t("settings.delete.hint")}
                         </p>

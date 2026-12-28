@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { Printer } from "lucide-react";
+import { Printer, Ruler, Tag } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Segmented } from "@/components/common/Segmented";
@@ -125,11 +125,11 @@ export function PrintLabelModal({
   ];
 
   return (
-    <Modal isOpen={target !== null} onOpenChange={(open) => !open && onClose()} size="4xl" aria-label={t("printLabel.title")}>
+    <Modal isOpen={target !== null} onOpenChange={(open) => !open && onClose()} size="xl" aria-label={t("printLabel.title")}>
       {(close) =>
         target && (
           <>
-            <ModalHeader title={t("printLabel.title")} context={context} />
+            <ModalHeader icon={Printer} title={t("printLabel.title")} context={context} />
             <ModalBody className="py-4">
               {/* A grid of its own inside the body, not the body itself: the
                   body is squeezed to the sheet's height on a phone and would
@@ -137,7 +137,7 @@ export function PrintLabelModal({
                   content's height and the body scrolls. */}
               <div className="grid gap-5 sm:grid-cols-[260px_minmax(0,1fr)]">
                 <div className="flex flex-col gap-3">
-                  <ModalSection title={t("printLabel.size")}>
+                  <ModalSection icon={Ruler} title={t("printLabel.size")}>
                     <Segmented
                       label={t("printLabel.size")}
                       value={size}
@@ -150,7 +150,7 @@ export function PrintLabelModal({
                       {t("printLabel.sizeLine", { w, h, hint: t(`printLabel.sizeHints.${SIZE_HINT[size]}`) })}
                     </p>
                   </ModalSection>
-                  <ModalSection title={t("printLabel.onLabel")}>
+                  <ModalSection icon={Tag} title={t("printLabel.onLabel")}>
                     {fields
                       .filter(([, , has]) => has)
                       .map(([f, text]) => (

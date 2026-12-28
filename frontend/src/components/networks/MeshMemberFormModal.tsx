@@ -1,3 +1,4 @@
+import { Waypoints, Server } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -150,12 +151,13 @@ export function MeshMemberFormModal({
     <Modal
       isOpen={isOpen}
       onOpenChange={(open) => !open && onClose()}
-      size="lg"
+      size="md"
       aria-label={title}
     >
       {(close) => (
         <>
           <ModalHeader
+            icon={Waypoints}
             title={title}
             context={
               <>
@@ -170,7 +172,7 @@ export function MeshMemberFormModal({
             }
           />
           <ModalBody className="gap-4 py-4">
-            <ModalSection title={t("meshPane.members.section")}>
+            <ModalSection icon={Server} title={t("meshPane.members.section")}>
               <div className="grid gap-3 sm:grid-cols-2">
                 <TextInput
                   label={t("common:fields.name")}

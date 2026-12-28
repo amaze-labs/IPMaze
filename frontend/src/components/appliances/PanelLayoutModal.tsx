@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Plus, RotateCcw, Trash2, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Plus, RotateCcw, Trash2, Undo2, LayoutGrid } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { updateAppliancePanel } from "@/api/endpoints/appliances";
@@ -434,17 +434,14 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
 
   return (
     <>
-      <Modal isOpen={isOpen} onOpenChange={(o) => !o && onClose()} size="5xl" aria-label={t("layout.title")}>
+      <Modal isOpen={isOpen} onOpenChange={(o) => !o && onClose()} size="xl" aria-label={t("layout.title")}>
         {(close) => (
           <>
-            <ModalHeader>
-              <div className="flex flex-col gap-0.5">
-                <span className="text-lg font-semibold">{t("layout.title")}</span>
-                <span className="text-[13px] font-normal text-default-400">
-                  {a.name} · {a.ports.length ? t("common:counts.ports", { count: a.ports.length }) : t("layout.noPortsYet")}
-                </span>
-              </div>
-            </ModalHeader>
+            <ModalHeader
+              icon={LayoutGrid}
+              title={t("layout.title")}
+              context={`${a.name} · ${a.ports.length ? t("common:counts.ports", { count: a.ports.length }) : t("layout.noPortsYet")}`}
+            />
             <ModalBody className="flex flex-col gap-5">
               <section className="flex flex-col gap-2.5 rounded-[18px] border border-foreground/[0.06] bg-background/60 p-4">
                 <div className="flex flex-wrap items-center gap-2">

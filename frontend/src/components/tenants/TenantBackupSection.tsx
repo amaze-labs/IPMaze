@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Download, Upload } from "lucide-react";
+import { Download, Upload, Database } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { importAll } from "@/api/endpoints/transfer";
@@ -108,7 +108,7 @@ export function TenantBackupSection({
   });
 
   return (
-    <ModalSection title={t("backup.title")}>
+    <ModalSection icon={Database} title={t("backup.title")}>
       <p className="-mt-2 text-xs leading-relaxed text-default-500">
         <Trans
           t={t}

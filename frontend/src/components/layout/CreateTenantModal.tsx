@@ -1,3 +1,4 @@
+import { Building2 } from "lucide-react";
 import { useEffect } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -51,12 +52,13 @@ export function CreateTenantModal({ isOpen, onClose }: CreateTenantModalProps) {
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      size="md"
+      size="sm"
       fit
     >
       {(close) => (
         <>
           <ModalHeader
+            icon={Building2}
             title={t("createTenant.title")}
             context={t("createTenant.context")}
           />

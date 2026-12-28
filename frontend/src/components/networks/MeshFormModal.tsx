@@ -1,3 +1,4 @@
+import { Waypoints } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -84,17 +85,18 @@ export function MeshFormModal({ overlay, isOpen, onClose }: MeshFormModalProps) 
     <Modal
       isOpen={isOpen}
       onOpenChange={(open) => !open && onClose()}
-      size="lg"
+      size="md"
       aria-label={t("meshPane.editTitle")}
     >
       {(close) => (
         <>
           <ModalHeader
+            icon={Waypoints}
             title={t("meshPane.editTitle")}
             context={overlay && <span className="font-mono">{overlay.name}</span>}
           />
           <ModalBody className="gap-4 py-4">
-            <ModalSection title={t("sites:mesh.dialog.sections.mesh")}>
+            <ModalSection icon={Waypoints} title={t("sites:mesh.dialog.sections.mesh")}>
               <div className="grid gap-3 sm:grid-cols-2">
                 <TextInput
                   label={t("common:fields.name")}

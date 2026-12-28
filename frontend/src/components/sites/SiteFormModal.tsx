@@ -1,3 +1,4 @@
+import { MapPin, Gauge } from "lucide-react";
 import { useEffect, useState } from "react";
 import { siteColorVar } from "@/components/common/SiteBand";
 import { useForm, useWatch, Controller } from "react-hook-form";
@@ -7,7 +8,6 @@ import { useTranslation } from "react-i18next";
 
 import { Site, SiteCreate, SiteFormSchema, SITE_COLORS, type SiteColor } from "@/api/schemas";
 import { createSite, updateSite } from "@/api/endpoints/sites";
-import { eyebrow } from "@/components/common/Section";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
@@ -22,10 +22,10 @@ import {
 import {
   Modal,
   ModalBody,
+  ModalColumns,
   ModalFooter,
   ModalHeader,
   ModalSection,
-  modalSection,
 } from "@/components/ui/Modal";
 import { SiteLookField, siteLookMode, type SiteLookMode } from "./SiteLookField";
 import { SiteSpeedtestAgentSection } from "./SiteSpeedtestAgentSection";
@@ -151,11 +151,12 @@ export function SiteFormModal({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      size="2xl"
+      size="lg"
     >
       {(close) => (
         <>
           <ModalHeader
+            icon={MapPin}
             title={isEdit ? t("form.editTitle") : t("form.newTitle")}
             context={isEdit ? site!.name : t("form.newContext")}
           />
@@ -166,181 +167,206 @@ export function SiteFormModal({
               onSubmit={handleSubmit(onSubmit)}
               className="flex flex-col gap-5"
             >
-              <div>
-                <label htmlFor="site-name" className={fieldLabel}>
-                  {t("common:fields.name")}
-                </label>
-                <Controller
-                  control={control}
-                  name="name"
-                  render={({ field }) => (
-                    <TextInput
-                      {...field}
-                      id="site-name"
-                      aria-label={t("common:fields.name")}
-                      isRequired
-                      isInvalid={!!errors.name}
-                      errorMessage={errors.name?.message}
-                    />
-                  )}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="site-description" className={fieldLabel}>
-                  {t("common:fields.description")}{" "}
-                  <span className={fieldLabelSuffix}>
-                    {t("form.optional")}
-                  </span>
-                </label>
-                <Controller
-                  control={control}
-                  name="description"
-                  render={({ field }) => (
-                    <TextAreaInput
-                      {...field}
-                      id="site-description"
-                      aria-label={t("common:fields.description")}
-                      value={field.value ?? ""}
-                      minRows={3}
-                      isInvalid={!!errors.description}
-                      errorMessage={errors.description?.message}
-                    />
-                  )}
-                />
-              </div>
-
-              <div>
-                <span className={fieldLabel}>{t("form.colour.label")}</span>
-                <Controller
-                  control={control}
-                  name="color"
-                  render={({ field }) => (
-                    <SiteColorPicker value={field.value} onChange={field.onChange} allowAuto={!isEdit} />
-                  )}
-                />
-                <p className="mt-1.5 text-xs text-default-400">
-                  {t("form.colour.hint")}
-                </p>
-              </div>
-
-              <ModalSection title={t("form.location")}>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <ModalColumns at="sm">
+                <div className="flex min-w-0 flex-col gap-5">
                   <div>
-                    <label htmlFor="site-lat" className={fieldLabel}>
-                      {t("form.latitude")}{" "}
-                      <span className={fieldLabelSuffix}>{t("form.optional")}</span>
+                    <label htmlFor="site-name" className={fieldLabel}>
+                      {t("common:fields.name")}
                     </label>
                     <Controller
                       control={control}
-                      name="latitude"
-                      // The error sits on the empty field: clearing the other one lifts it.
-                      rules={{ deps: "longitude" }}
+                      name="name"
                       render={({ field }) => (
-                        <NumberInput
-                          id="site-lat"
-                          aria-label={t("form.latitude")}
-                          value={field.value}
-                          onValueChange={field.onChange}
-                          inputClassName="font-mono"
-                          isInvalid={!!errors.latitude}
-                          errorMessage={errors.latitude?.message}
+                        <TextInput
+                          {...field}
+                          id="site-name"
+                          aria-label={t("common:fields.name")}
+                          isRequired
+                          isInvalid={!!errors.name}
+                          errorMessage={errors.name?.message}
                         />
                       )}
                     />
                   </div>
-                  <div>
-                    <label htmlFor="site-lng" className={fieldLabel}>
-                      {t("form.longitude")}{" "}
-                      <span className={fieldLabelSuffix}>{t("form.optional")}</span>
-                    </label>
-                    <Controller
-                      control={control}
-                      name="longitude"
-                      rules={{ deps: "latitude" }}
-                      render={({ field }) => (
-                        <NumberInput
-                          id="site-lng"
-                          aria-label={t("form.longitude")}
-                          value={field.value}
-                          onValueChange={field.onChange}
-                          inputClassName="font-mono"
-                          isInvalid={!!errors.longitude}
-                          errorMessage={errors.longitude?.message}
-                        />
-                      )}
-                    />
-                  </div>
-                </div>
-                <p className="-mt-1 text-xs text-default-400">{t("form.positionHint")}</p>
 
-                <Controller
-                  control={control}
-                  name="cloud"
-                  render={({ field }) => (
-                    // A provider's region (#528): the text is the switch's
-                    // own label, it names it and takes the click.
-                    <ToggleSwitch isSelected={field.value ?? false} onValueChange={field.onChange} className="py-1">
-                      <span className="ml-1 flex min-w-0 flex-col">
-                        <span className="text-sm font-medium">{t("form.cloud.label")}</span>
-                        <span className="text-xs text-default-400">{t("form.cloud.hint")}</span>
-                      </span>
-                    </ToggleSwitch>
-                  )}
-                />
-              </ModalSection>
-
-              <ModalSection title={t("form.uplink")}>
-                {/* Bandwidth */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="site-download" className={fieldLabel}>
-                      {t("form.download")}{" "}
+                    <label htmlFor="site-description" className={fieldLabel}>
+                      {t("common:fields.description")}{" "}
                       <span className={fieldLabelSuffix}>
                         {t("form.optional")}
                       </span>
                     </label>
                     <Controller
                       control={control}
-                      name="download_mbps"
+                      name="description"
                       render={({ field }) => (
-                        <NumberInput
-                          id="site-download"
-                          aria-label={t("form.downloadAria")}
-                          value={field.value}
-                          onValueChange={field.onChange}
-                          min={0}
-                          isInvalid={!!errors.download_mbps}
-                          errorMessage={errors.download_mbps?.message}
+                        <TextAreaInput
+                          {...field}
+                          id="site-description"
+                          aria-label={t("common:fields.description")}
+                          value={field.value ?? ""}
+                          minRows={3}
+                          isInvalid={!!errors.description}
+                          errorMessage={errors.description?.message}
                         />
                       )}
                     />
                   </div>
+
                   <div>
-                    <label htmlFor="site-upload" className={fieldLabel}>
-                      {t("form.upload")}{" "}
-                      <span className={fieldLabelSuffix}>
-                        {t("form.optional")}
-                      </span>
-                    </label>
+                    <span className={fieldLabel}>{t("form.colour.label")}</span>
                     <Controller
                       control={control}
-                      name="upload_mbps"
+                      name="color"
                       render={({ field }) => (
-                        <NumberInput
-                          id="site-upload"
-                          aria-label={t("form.uploadAria")}
-                          value={field.value}
-                          onValueChange={field.onChange}
-                          min={0}
-                          isInvalid={!!errors.upload_mbps}
-                          errorMessage={errors.upload_mbps?.message}
-                        />
+                        <SiteColorPicker value={field.value} onChange={field.onChange} allowAuto={!isEdit} />
                       )}
                     />
+                    <p className="mt-1.5 text-xs text-default-400">
+                      {t("form.colour.hint")}
+                    </p>
                   </div>
+
+                  <SiteLookField
+                    key={lookNonce}
+                    mode={lookMode}
+                    placed={lat != null && lon != null}
+                    onModeChange={onLookModeChange}
+                    emoji={emoji}
+                    onEmojiChange={(e) => {
+                      setEmoji(e);
+                      setLookError(null);
+                    }}
+                    image={image}
+                    onImageChange={(i) => {
+                      setImage(i);
+                      setLookError(null);
+                    }}
+                    error={lookError}
+                    labelClassName={fieldLabel}
+                  />
                 </div>
-              </ModalSection>
+
+                <div className="flex min-w-0 flex-col gap-5">
+                  <ModalSection icon={MapPin} title={t("form.location")}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="site-lat" className={fieldLabel}>
+                          {t("form.latitude")}{" "}
+                          <span className={fieldLabelSuffix}>{t("form.optional")}</span>
+                        </label>
+                        <Controller
+                          control={control}
+                          name="latitude"
+                          // The error sits on the empty field: clearing the other one lifts it.
+                          rules={{ deps: "longitude" }}
+                          render={({ field }) => (
+                            <NumberInput
+                              id="site-lat"
+                              aria-label={t("form.latitude")}
+                              value={field.value}
+                              onValueChange={field.onChange}
+                              inputClassName="font-mono"
+                              isInvalid={!!errors.latitude}
+                              errorMessage={errors.latitude?.message}
+                            />
+                          )}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="site-lng" className={fieldLabel}>
+                          {t("form.longitude")}{" "}
+                          <span className={fieldLabelSuffix}>{t("form.optional")}</span>
+                        </label>
+                        <Controller
+                          control={control}
+                          name="longitude"
+                          rules={{ deps: "latitude" }}
+                          render={({ field }) => (
+                            <NumberInput
+                              id="site-lng"
+                              aria-label={t("form.longitude")}
+                              value={field.value}
+                              onValueChange={field.onChange}
+                              inputClassName="font-mono"
+                              isInvalid={!!errors.longitude}
+                              errorMessage={errors.longitude?.message}
+                            />
+                          )}
+                        />
+                      </div>
+                    </div>
+                    <p className="-mt-1 text-xs text-default-400">{t("form.positionHint")}</p>
+
+                    <Controller
+                      control={control}
+                      name="cloud"
+                      render={({ field }) => (
+                        // A provider's region (#528): the text is the switch's
+                        // own label, it names it and takes the click.
+                        <ToggleSwitch isSelected={field.value ?? false} onValueChange={field.onChange} className="w-full py-1 [&>*]:w-full [&>*]:flex-row-reverse [&>*]:justify-between">
+                          <span className="flex min-w-0 flex-col">
+                            <span className="text-sm font-medium">{t("form.cloud.label")}</span>
+                            <span className="text-xs text-default-400">{t("form.cloud.hint")}</span>
+                          </span>
+                        </ToggleSwitch>
+                      )}
+                    />
+                  </ModalSection>
+
+                  <ModalSection icon={Gauge} title={t("form.uplink")}>
+                    {/* Bandwidth */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="site-download" className={fieldLabel}>
+                          {t("form.download")}{" "}
+                          <span className={fieldLabelSuffix}>
+                            {t("form.optional")}
+                          </span>
+                        </label>
+                        <Controller
+                          control={control}
+                          name="download_mbps"
+                          render={({ field }) => (
+                            <NumberInput
+                              id="site-download"
+                              aria-label={t("form.downloadAria")}
+                              value={field.value}
+                              onValueChange={field.onChange}
+                              min={0}
+                              isInvalid={!!errors.download_mbps}
+                              errorMessage={errors.download_mbps?.message}
+                            />
+                          )}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="site-upload" className={fieldLabel}>
+                          {t("form.upload")}{" "}
+                          <span className={fieldLabelSuffix}>
+                            {t("form.optional")}
+                          </span>
+                        </label>
+                        <Controller
+                          control={control}
+                          name="upload_mbps"
+                          render={({ field }) => (
+                            <NumberInput
+                              id="site-upload"
+                              aria-label={t("form.uploadAria")}
+                              value={field.value}
+                              onValueChange={field.onChange}
+                              min={0}
+                              isInvalid={!!errors.upload_mbps}
+                              errorMessage={errors.upload_mbps?.message}
+                            />
+                          )}
+                        />
+                      </div>
+                    </div>
+                  </ModalSection>
+                </div>
+              </ModalColumns>
 
               {/* The agent's set-up and its opt-in alert (#190): edit only,
                   the env block needs the site's id. A new site starts with
@@ -353,28 +379,6 @@ export function SiteFormModal({
                   onOpenChange={setAgentOpen}
                 />
               )}
-
-              <div className={modalSection}>
-                <SiteLookField
-                  key={lookNonce}
-                  mode={lookMode}
-                  placed={lat != null && lon != null}
-                  onModeChange={onLookModeChange}
-                  emoji={emoji}
-                  onEmojiChange={(e) => {
-                    setEmoji(e);
-                    setLookError(null);
-                  }}
-                  image={image}
-                  onImageChange={(i) => {
-                    setImage(i);
-                    setLookError(null);
-                  }}
-                  error={lookError}
-                  labelClassName={eyebrow}
-                />
-
-              </div>
 
             </form>
           </ModalBody>

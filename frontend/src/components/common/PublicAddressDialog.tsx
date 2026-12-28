@@ -1,3 +1,4 @@
+import { Globe } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -181,10 +182,10 @@ export function PublicAddressDialog({
   };
 
   return (
-    <Modal isOpen onOpenChange={(open) => !open && onClose()} fit>
+    <Modal size="md" isOpen onOpenChange={(open) => !open && onClose()} fit>
       {(close) => (
         <>
-          <ModalHeader title={row ? t("dialog.editTitle") : draft.address ? t("dialog.recordTitle") : t("dialog.addTitle")} context={siteName} />
+          <ModalHeader icon={Globe} title={row ? t("dialog.editTitle") : draft.address ? t("dialog.recordTitle") : t("dialog.addTitle")} context={siteName} />
           <ModalBody className="py-4">
             <form id="public-address-form" className="flex flex-col gap-4" onSubmit={submit} noValidate>
               <div>

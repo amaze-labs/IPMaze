@@ -177,6 +177,18 @@
       "printLabel": "Imprimer l'étiquette",
       "dismiss": "Ignorer"
     },
+    "ssh": {
+      "button": "SSH",
+      "title": "Se connecter en SSH",
+      "copyKind": "commande",
+      "openInTerminal": "Ouvrir dans le terminal",
+      "unavailable": {
+        "no_options": "Aucune option SSH sur cet hôte. Ajoutez-les dans Modifier.",
+        "no_address": "Cet hôte n'a pas d'adresse fixe.",
+        "options_invalid": "Une option SSH n'est pas valide. Vérifiez-les dans Modifier.",
+        "user_only_in_file": "SSH n'accepte un utilisateur DOMAIN\\name que depuis le fichier ssh_config."
+      }
+    },
     "placement": {
       "current": "actuel",
       "haUnknownTitle": "Éligible sur {{n}} nœuds, nœud actuel inconnu",
@@ -530,6 +542,14 @@
     "createLabel": "Créer une étiquette",
     "addLabel": "Ajouter une étiquette…",
     "noLabels": "Aucune étiquette pour l'instant",
+    "sshOptions": {
+      "title": "Options SSH",
+      "count_one": "{{count}} option",
+      "count_many": "{{count}} options",
+      "count_other": "{{count}} options",
+      "hint": "Une par ligne, ajoutées à cet hôte dans le fichier ssh_config de ses étiquettes.",
+      "allowed": "Autorisées : {{options}}."
+    },
     "createCluster": "Créer un cluster",
     "noCluster": "Aucun cluster",
     "noClusters": "Aucun cluster pour l'instant — crées-en un d'abord",

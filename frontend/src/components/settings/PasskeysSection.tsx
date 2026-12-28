@@ -68,7 +68,7 @@ export function PasskeysSection() {
   };
 
   return (
-    <ModalSection title={t("passkeys.title")}>
+    <ModalSection icon={KeyRound} title={t("passkeys.title")}>
       <p className="-mt-2 text-xs leading-relaxed text-default-500">{t("passkeys.intro")}</p>
 
       <ModalError className="text-[11px]">{error}</ModalError>
@@ -200,7 +200,7 @@ export function PasskeysSection() {
             type="button"
             variant="outline"
             size="sm"
-            className="self-start font-medium"
+            className="self-end font-medium"
             startContent={<Plus size={14} />}
             onPress={() => setAddOpen(true)}>
             {t("passkeys.add")}
@@ -283,6 +283,7 @@ function AddPasskeyModal({
       {(close) => (
         <>
           <ModalHeader
+            icon={KeyRound}
             title={t("passkeys.addTitle")}
             context={t(options === null ? "passkeys.steps.proof" : "passkeys.steps.name")}
           />

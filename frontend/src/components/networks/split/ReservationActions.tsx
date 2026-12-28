@@ -62,7 +62,7 @@ function NoteModal({
     }
   };
   return (
-    <Modal isOpen={isOpen} onOpenChange={(o) => !o && onClose()} size="md" fit aria-label={title}>
+    <Modal isOpen={isOpen} onOpenChange={(o) => !o && onClose()} size="sm" fit aria-label={title}>
       {(close) => (
         <form
           onSubmit={(e) => {
@@ -71,6 +71,7 @@ function NoteModal({
           }}
         >
           <ModalHeader
+            icon={Bookmark}
             title={title}
             context={
               <>

@@ -312,7 +312,6 @@
     "editTitle": "Editar equipamento",
     "newTitle": "Novo equipamento",
     "newContext": "Um roteador, um switch ou um access point em um site",
-    "identity": "Identidade",
     "type": "Tipo",
     "applianceType": "Tipo de equipamento",
     "kind": {

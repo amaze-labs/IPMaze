@@ -1,7 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 
 import { listNetworkAddresses } from "@/api/endpoints/networks";
 import type { ApplianceKind, AppliancePort, Network, NetworkAppliance } from "@/api/schemas";
@@ -81,6 +81,8 @@ export function ApplianceAddressesField({
   kind,
   ports,
   applianceId,
+  addId,
+  ref,
 }: {
   value: AddressDraft[];
   onChange: (next: AddressDraft[]) => void;
@@ -96,6 +98,9 @@ export function ApplianceAddressesField({
   /** None on a new appliance: its ports come from the layout, next. */
   ports: AppliancePort[];
   applianceId?: string;
+  /** The "Add address" button: it takes the focus when the last row goes. */
+  addId: string;
+  ref?: Ref<{ add: () => void }>;
 }) {
   const { t } = useTranslation(["appliances", "common"]);
   const queryClient = useQueryClient();
@@ -114,7 +119,6 @@ export function ApplianceAddressesField({
 
   // a new row takes the focus; the last one removed gives it to "Add"
   const focusKey = useRef<string | null>(null);
-  const addRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!focusKey.current) return;
     document.getElementById(`address-network-${focusKey.current}`)?.focus();
@@ -156,9 +160,11 @@ export function ApplianceAddressesField({
     focusKey.current = row.key;
     update([...latest.current, row]);
   };
+  // "Add address" sits in the section's title row, outside this list
+  useImperativeHandle(ref, () => ({ add }));
   const remove = (key: string) => {
     update(latest.current.filter((a) => a.key !== key));
-    addRef.current?.querySelector("button")?.focus();
+    document.getElementById(addId)?.focus();
   };
 
   return (
@@ -274,12 +280,6 @@ export function ApplianceAddressesField({
             </div>
           );
         })}
-      </div>
-      <div ref={addRef}>
-        <Button variant="outline" size="sm" onPress={add}>
-          <Plus size={13} aria-hidden />
-          {t("form.addresses.add")}
-        </Button>
       </div>
     </div>
   );

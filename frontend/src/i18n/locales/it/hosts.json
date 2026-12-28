@@ -177,6 +177,18 @@
       "printLabel": "Stampa etichetta",
       "dismiss": "Chiudi"
     },
+    "ssh": {
+      "button": "SSH",
+      "title": "Connettiti via SSH",
+      "copyKind": "comando",
+      "openInTerminal": "Apri nel terminale",
+      "unavailable": {
+        "no_options": "Nessuna opzione SSH su questo host. Aggiungile in Modifica.",
+        "no_address": "Questo host non ha un indirizzo fisso.",
+        "options_invalid": "Un'opzione SSH non è valida. Controllale in Modifica.",
+        "user_only_in_file": "SSH accetta un utente DOMAIN\\name solo dal file ssh_config."
+      }
+    },
     "placement": {
       "current": "corrente",
       "haUnknownTitle": "Idonea su {{n}} nodi, nodo corrente sconosciuto",
@@ -530,6 +542,14 @@
     "createLabel": "Crea nuova etichetta",
     "addLabel": "Aggiungi un'etichetta…",
     "noLabels": "Ancora nessuna etichetta",
+    "sshOptions": {
+      "title": "Opzioni SSH",
+      "count_one": "{{count}} opzione",
+      "count_many": "{{count}} opzioni",
+      "count_other": "{{count}} opzioni",
+      "hint": "Una per riga, aggiunte a questo host nel file ssh_config delle sue etichette.",
+      "allowed": "Ammesse: {{options}}."
+    },
     "createCluster": "Crea nuovo cluster",
     "noCluster": "Nessun cluster",
     "noClusters": "Ancora nessun cluster — creane prima uno",

@@ -21,6 +21,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
 import { TextInput, fieldLabel } from "@/components/ui/fields";
 import { ModalError, ModalSection } from "@/components/ui/Modal";
+import { cn } from "@/lib/utils";
 import i18n from "@/i18n";
 import {
   createVault,
@@ -172,7 +173,7 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
   if (!vaultQuery.data) return null;
   if (!vaultCryptoAvailable()) {
     return (
-      <ModalSection title={t("vault.settings.title")}>
+      <ModalSection icon={Lock} title={t("vault.settings.title")}>
         <p className="text-xs text-default-500">{t("vault.insecure")}</p>
       </ModalSection>
     );
@@ -187,7 +188,7 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
 
   if (!enabled) {
     return (
-      <ModalSection title={t("vault.settings.title")}>
+      <ModalSection icon={Lock} title={t("vault.settings.title")}>
         <div className="space-y-3">
           <p className="text-xs leading-relaxed text-default-500">{t("vault.settings.intro")}</p>
           <p className="flex gap-1.5 text-xs leading-relaxed text-warning">
@@ -200,7 +201,7 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
           </div>
           <PasswordChecklist checks={checks} columns={2} />
           {status}
-          <Button size="sm" variant="primary" startContent={<Lock size={13} />} isDisabled={!newOk} isLoading={busy === "enable"} onPress={enable}>
+          <Button size="sm" variant="primary" className={cn(tenant === null && "ml-auto flex")} startContent={<Lock size={13} />} isDisabled={!newOk} isLoading={busy === "enable"} onPress={enable}>
             {t("vault.settings.enable")}
           </Button>
         </div>
@@ -209,7 +210,7 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
   }
 
   return (
-    <ModalSection title={t("vault.settings.title")} right={<span className="text-xs text-success">{t("vault.settings.on")}</span>}>
+    <ModalSection icon={Lock} title={t("vault.settings.title")} right={<span className="text-xs text-success">{t("vault.settings.on")}</span>}>
       <div className="space-y-3">
         <p className="text-xs leading-relaxed text-default-500">{t("vault.settings.onIntro")}</p>
         <Field id="vault-current" label={t("vault.settings.currentPassphrase")} value={current} onChange={setCurrent} />
@@ -219,7 +220,7 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
         </div>
         {next && <PasswordChecklist checks={checks} columns={2} />}
         {status}
-        <div className="flex flex-wrap gap-2">
+        <div className={cn("flex flex-wrap gap-2", tenant === null && "justify-end")}>
           <Button size="sm" variant="primary" startContent={<KeyRound size={13} />} isDisabled={!current || !newOk || !!busy} isLoading={busy === "change"} onPress={change}>
             {t("vault.settings.change")}
           </Button>

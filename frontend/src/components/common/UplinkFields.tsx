@@ -1,3 +1,4 @@
+import { Globe } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -71,6 +72,7 @@ export function UplinkFields({
 
   return (
     <ModalSection
+      icon={Globe}
       title={t("portForm.uplink.title")}
       right={
         noLine || fixed ? undefined : (

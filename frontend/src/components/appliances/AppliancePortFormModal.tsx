@@ -1,3 +1,4 @@
+import { EthernetPort } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -32,6 +33,7 @@ import {
   fieldLabel,
   fieldLabelSuffix,
 } from "@/components/ui/fields";
+import { cn } from "@/lib/utils";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import i18n from "@/i18n";
 import { poeFields } from "@/lib/poe";
@@ -202,12 +204,13 @@ export function AppliancePortFormModal({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      size="lg"
-      fit
+      size={role === "wan" ? "lg" : "md"}
+      fit={role !== "wan"}
     >
       {(close) => (
         <>
           <ModalHeader
+            icon={EthernetPort}
             title={t("inspector.editPort")}
             context={
               port && (
@@ -232,230 +235,229 @@ export function AppliancePortFormModal({
                 if (list === null) return;
                 mutation.mutate(list ? { ...values, uplink: { ...values.uplink, addresses: list } } : values);
               })}
-              className="space-y-5"
             >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="port-number" className={fieldLabel}>
-                    {t("portForm.number")}
-                  </label>
-                  {isIntrinsic ? (
-                    <TextInput
-                      id="port-number"
-                      aria-label={t("portForm.number")}
-                      value=""
-                      isDisabled
-                      description={t("portForm.numberIntrinsic")}
-                    />
-                  ) : (
-                    <Controller
-                      control={control}
-                      name="printed"
-                      render={({ field }) => (
+              {/* A WAN port has its line beside it. The fields stay where
+                  they are in the DOM, so a role switch keeps what was typed
+                  and the focus. */}
+              <div className={cn("grid grid-cols-1 items-start gap-5", role === "wan" && "sm:grid-cols-2")}>
+                <div className="flex min-w-0 flex-col gap-5">
+                  <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+                    {/* Name and number, media and speed, role and PoE. */}
+                    <div>
+                      <label htmlFor="port-label" className={fieldLabel}>
+                        {t("common:fields.name")}{" "}
+                        <span className={fieldLabelSuffix}>
+                          {t("portForm.optional")}
+                        </span>
+                      </label>
+                      <Controller
+                        control={control}
+                        name="label"
+                        render={({ field }) => (
+                          <TextInput
+                            {...field}
+                            id="port-label"
+                            aria-label={t("common:fields.name")}
+                            isInvalid={!!errors.label}
+                            errorMessage={errors.label?.message}
+                          />
+                        )}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="port-number" className={fieldLabel}>
+                        {t("portForm.number")}
+                      </label>
+                      {isIntrinsic ? (
                         <TextInput
-                          {...field}
                           id="port-number"
                           aria-label={t("portForm.number")}
-                          inputMode="numeric"
-                          isInvalid={!!errors.printed}
-                          errorMessage={errors.printed?.message}
-                          description={t("portForm.numberHint")}
+                          value=""
+                          isDisabled
+                          description={t("portForm.numberIntrinsic")}
                         />
-                      )}
-                    />
-                  )}
-                </div>
-                <div>
-                  <label htmlFor="port-label" className={fieldLabel}>
-                    {t("common:fields.name")}{" "}
-                    <span className={fieldLabelSuffix}>
-                      {t("portForm.optional")}
-                    </span>
-                  </label>
-                  <Controller
-                    control={control}
-                    name="label"
-                    render={({ field }) => (
-                      <TextInput
-                        {...field}
-                        id="port-label"
-                        aria-label={t("common:fields.name")}
-                        isInvalid={!!errors.label}
-                        errorMessage={errors.label?.message}
-                      />
-                    )}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className={fieldLabel}>{t("portForm.speed")}</label>
-                    <Controller
-                      control={control}
-                      name="speed"
-                      render={({ field }) => (
-                        <SelectInput
-                          isDisabled={speedOptions.length === 0 && !field.value}
-                          aria-label={t("portForm.speed")}
-                          value={field.value || null}
-                          onChange={(k) => field.onChange(k == null ? "" : String(k))}
-                          isClearable
-                          placeholder="—"
-                        >
-                          {speedItems.map((s) => (
-                            <SelectItem key={s} id={s} textValue={s} />
-                          ))}
-                        </SelectInput>
-                      )}
-                    />
-                  </div>
-                  <div>
-                    <label className={fieldLabel}>{t("inspector.media")}</label>
-                    <Controller
-                      control={control}
-                      name="media"
-                      render={({ field }) => (
-                        <SelectInput
-                          aria-label={t("inspector.media")}
-                          value={field.value || null}
-                          onChange={(k) => {
-                            const next = k == null ? "" : String(k);
-                            field.onChange(next);
-                            // A picked media brings its typical speed;
-                            // clearing it leaves the speed alone.
-                            if (next && next !== media) {
-                              setValue(
-                                "speed",
-                                PORT_MEDIA_TYPICAL_SPEED[next as PortMedia],
-                                { shouldDirty: true },
-                              );
-                              if (!portPoeAllowed(next)) {
-                                setValue("poe", "none", { shouldDirty: true });
-                              }
-                              // a cellular modem faces outside: a WAN port
-                              // on a cellular line (#361)
-                              if (isCellularMedia(next)) {
-                                setValue("role", "wan", { shouldDirty: true });
-                                if (!uplink.recorded) {
-                                  setValue("uplink", { ...uplink, recorded: true, kind: "cellular" }, { shouldDirty: true });
-                                }
-                              }
-                            }
-                          }}
-                          isClearable
-                          placeholder="—"
-                        >
-                          {mediaOptions.map((m) => (
-                            <SelectItem key={m} id={m} textValue={m} />
-                          ))}
-                        </SelectInput>
-                      )}
-                    />
-                  </div>
-                  <div>
-                    <label className={fieldLabel}>{t("common:fields.role")}</label>
-                    <Controller
-                      control={control}
-                      name="role"
-                      render={({ field }) => (
-                        <SelectInput
-                          isDisabled={isIntrinsic || cellular}
-                          aria-label={t("common:fields.role")}
-                          value={field.value}
-                          onChange={(k) => {
-                            if (k != null) field.onChange(String(k));
-                          }}
-                        >
-                          {roleOptions.map((r) => (
-                            <SelectItem key={r} id={r} textValue={t(`role.${r}` as `role.${PortRole}`)} />
-                          ))}
-                        </SelectInput>
-                      )}
-                    />
-                  </div>
-                </div>
-
-                {/* What the port supplies (#583) or, on a switch or a router,
-                    takes (#634). Not on an access point's own uplink, which
-                    takes PoE (the appliance's "PoE it needs"), unless a supply
-                    was recorded there and has to be cleared. */}
-                {(!isIntrinsic || port?.poe) && (
-                  <div>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div>
-                        <label className={fieldLabel}>PoE</label>
-                        {/* Copper only; still open while on, so a cage stored
-                            with PoE before #295 can be turned off. */}
+                      ) : (
                         <Controller
                           control={control}
-                          name="poe"
+                          name="printed"
                           render={({ field }) => (
-                            <SelectInput
-                              aria-label="PoE"
-                              value={field.value}
-                              onChange={(k) => k != null && field.onChange(String(k))}
-                              isDisabled={!poeAllowed && poe === "none"}
-                            >
-                              {POE_WAYS.filter((w) => w !== "takes" || applianceKind !== "ap").map((w) => (
-                                <SelectItem key={w} id={w} textValue={t(`portForm.poeWay.${w}`)} />
-                              ))}
-                            </SelectInput>
+                            <TextInput
+                              {...field}
+                              id="port-number"
+                              aria-label={t("portForm.number")}
+                              inputMode="numeric"
+                              isInvalid={!!errors.printed}
+                              errorMessage={errors.printed?.message}
+                              description={t("portForm.numberHint")}
+                            />
                           )}
                         />
-                      </div>
-                      {poe !== "none" && (
+                      )}
+                    </div>
+                    <div>
+                      <label className={fieldLabel}>{t("inspector.media")}</label>
+                      <Controller
+                        control={control}
+                        name="media"
+                        render={({ field }) => (
+                          <SelectInput
+                            aria-label={t("inspector.media")}
+                            value={field.value || null}
+                            onChange={(k) => {
+                              const next = k == null ? "" : String(k);
+                              field.onChange(next);
+                              // A picked media brings its typical speed;
+                              // clearing it leaves the speed alone.
+                              if (next && next !== media) {
+                                setValue(
+                                  "speed",
+                                  PORT_MEDIA_TYPICAL_SPEED[next as PortMedia],
+                                  { shouldDirty: true },
+                                );
+                                if (!portPoeAllowed(next)) {
+                                  setValue("poe", "none", { shouldDirty: true });
+                                }
+                                // a cellular modem faces outside: a WAN port
+                                // on a cellular line (#361)
+                                if (isCellularMedia(next)) {
+                                  setValue("role", "wan", { shouldDirty: true });
+                                  if (!uplink.recorded) {
+                                    setValue("uplink", { ...uplink, recorded: true, kind: "cellular" }, { shouldDirty: true });
+                                  }
+                                }
+                              }
+                            }}
+                            isClearable
+                            placeholder="—"
+                          >
+                            {mediaOptions.map((m) => (
+                              <SelectItem key={m} id={m} textValue={m} />
+                            ))}
+                          </SelectInput>
+                        )}
+                      />
+                    </div>
+                    <div>
+                      <label className={fieldLabel}>{t("portForm.speed")}</label>
+                      <Controller
+                        control={control}
+                        name="speed"
+                        render={({ field }) => (
+                          <SelectInput
+                            isDisabled={speedOptions.length === 0 && !field.value}
+                            aria-label={t("portForm.speed")}
+                            value={field.value || null}
+                            onChange={(k) => field.onChange(k == null ? "" : String(k))}
+                            isClearable
+                            placeholder="—"
+                          >
+                            {speedItems.map((s) => (
+                              <SelectItem key={s} id={s} textValue={s} />
+                            ))}
+                          </SelectInput>
+                        )}
+                      />
+                    </div>
+                    <div>
+                      <label className={fieldLabel}>{t("common:fields.role")}</label>
+                      <Controller
+                        control={control}
+                        name="role"
+                        render={({ field }) => (
+                          <SelectInput
+                            isDisabled={isIntrinsic || cellular}
+                            aria-label={t("common:fields.role")}
+                            value={field.value}
+                            onChange={(k) => {
+                              if (k != null) field.onChange(String(k));
+                            }}
+                          >
+                            {roleOptions.map((r) => (
+                              <SelectItem key={r} id={r} textValue={t(`role.${r}` as `role.${PortRole}`)} />
+                            ))}
+                          </SelectInput>
+                        )}
+                      />
+                    </div>
+
+                    {/* What the port supplies (#583) or, on a switch or a router,
+                        takes (#634). Not on an access point's own uplink, which
+                        takes PoE (the appliance's "PoE it needs"), unless a supply
+                        was recorded there and has to be cleared. */}
+                    {(!isIntrinsic || port?.poe) && (
+                      <>
                         <div>
-                          <label className={fieldLabel}>{t("portForm.poeStandard")}</label>
+                          <label className={fieldLabel}>PoE</label>
+                          {/* Copper only; still open while on, so a cage stored
+                              with PoE before #295 can be turned off. */}
                           <Controller
                             control={control}
-                            name="poeStandard"
+                            name="poe"
                             render={({ field }) => (
-                              <PoeSelect
-                                standardOnly
-                                need={poe === "takes"}
-                                aria-label={t("portForm.poeStandard")}
+                              <SelectInput
+                                aria-label="PoE"
                                 value={field.value}
-                                onChange={field.onChange}
-                              />
+                                onChange={(k) => k != null && field.onChange(String(k))}
+                                isDisabled={!poeAllowed && poe === "none"}
+                              >
+                                {POE_WAYS.filter((w) => w !== "takes" || applianceKind !== "ap").map((w) => (
+                                  <SelectItem key={w} id={w} textValue={t(`portForm.poeWay.${w}`)} />
+                                ))}
+                              </SelectInput>
                             )}
                           />
                         </div>
-                      )}
-                    </div>
-                    {(!poeAllowed || poe !== "none") && (
-                      <p className="mt-1.5 pl-1 text-[11px] text-default-500">
-                        {t(!poeAllowed ? "portForm.poeCopperOnly" : poe === "takes" ? "portForm.poeTakesHint" : "portForm.poeHint")}
-                      </p>
+                        {poe !== "none" && (
+                          <div>
+                            <label className={fieldLabel}>{t("portForm.poeStandard")}</label>
+                            <Controller
+                              control={control}
+                              name="poeStandard"
+                              render={({ field }) => (
+                                <PoeSelect
+                                  standardOnly
+                                  need={poe === "takes"}
+                                  aria-label={t("portForm.poeStandard")}
+                                  value={field.value}
+                                  onChange={field.onChange}
+                                />
+                              )}
+                            />
+                          </div>
+                        )}
+                        {(!poeAllowed || poe !== "none") && (
+                          <p className="pl-1 text-[11px] sm:col-span-2 text-default-500">
+                            {t(!poeAllowed ? "portForm.poeCopperOnly" : poe === "takes" ? "portForm.poeTakesHint" : "portForm.poeHint")}
+                          </p>
+                        )}
+                      </>
                     )}
                   </div>
+
+                  {port?.uplink && !(role === "wan" && uplink.recorded) && (
+                    <p className="text-xs">
+                      <LinesGoNote lines={[port.uplink]} />
+                    </p>
+                  )}
+                </div>
+
+                {role === "wan" && (
+                  <Controller
+                    control={control}
+                    name="uplink"
+                    render={({ field }) => (
+                      <UplinkFields
+                        value={field.value}
+                        onChange={field.onChange}
+                        none={t("portForm.uplink.none")}
+                        siteId={siteId}
+                        uplinkId={port?.uplink?.id}
+                        addressesRef={addresses}
+                      />
+                    )}
+                  />
                 )}
               </div>
-
-              {port?.uplink && !(role === "wan" && uplink.recorded) && (
-                <p className="text-xs">
-                  <LinesGoNote lines={[port.uplink]} />
-                </p>
-              )}
-
-              {role === "wan" && (
-                <Controller
-                  control={control}
-                  name="uplink"
-                  render={({ field }) => (
-                    <UplinkFields
-                      value={field.value}
-                      onChange={field.onChange}
-                      none={t("portForm.uplink.none")}
-                      siteId={siteId}
-                      uplinkId={port?.uplink?.id}
-                      addressesRef={addresses}
-                    />
-                  )}
-                />
-              )}
-
             </form>
           </ModalBody>
 

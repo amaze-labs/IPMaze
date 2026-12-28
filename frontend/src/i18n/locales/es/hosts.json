@@ -177,6 +177,18 @@
       "printLabel": "Imprimir etiqueta",
       "dismiss": "Descartar"
     },
+    "ssh": {
+      "button": "SSH",
+      "title": "Conectarse por SSH",
+      "copyKind": "comando",
+      "openInTerminal": "Abrir en la terminal",
+      "unavailable": {
+        "no_options": "Este host no tiene opciones SSH. Añádelas en Editar.",
+        "no_address": "Este host no tiene una dirección fija.",
+        "options_invalid": "Una opción SSH no es válida. Revísalas en Editar.",
+        "user_only_in_file": "SSH solo acepta un usuario DOMAIN\\name desde el archivo ssh_config."
+      }
+    },
     "placement": {
       "current": "actual",
       "haUnknownTitle": "Elegible en {{n}} nodos, nodo actual desconocido",
@@ -530,6 +542,14 @@
     "createLabel": "Crear nueva etiqueta",
     "addLabel": "Añadir una etiqueta…",
     "noLabels": "Aún no hay etiquetas",
+    "sshOptions": {
+      "title": "Opciones SSH",
+      "count_one": "{{count}} opción",
+      "count_many": "{{count}} opciones",
+      "count_other": "{{count}} opciones",
+      "hint": "Una por línea, añadidas a este host en el archivo ssh_config de sus etiquetas.",
+      "allowed": "Permitidas: {{options}}."
+    },
     "createCluster": "Crear nuevo clúster",
     "noCluster": "Sin clúster",
     "noClusters": "Aún no hay clústeres — crea uno primero",

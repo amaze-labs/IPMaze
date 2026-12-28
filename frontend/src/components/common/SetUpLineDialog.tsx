@@ -1,3 +1,4 @@
+import { Globe } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -86,10 +87,10 @@ export function SetUpLineDialog({
   const none = appliancesQuery.isSuccess && !routers.length;
 
   return (
-    <Modal isOpen onOpenChange={(open) => !open && onClose()} size="lg" fit>
+    <Modal isOpen onOpenChange={(open) => !open && onClose()} size="md">
       {(close) => (
         <>
-          <ModalHeader title={t("setUp.title")} />
+          <ModalHeader icon={Globe} title={t("setUp.title")} />
           <ModalBody className="py-4">
             {none ? (
               <p className="text-[13px] text-default-500">

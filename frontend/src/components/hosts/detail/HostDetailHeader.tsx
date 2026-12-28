@@ -11,6 +11,7 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { detailTitle } from "@/components/common/Section";
 import { Button } from "@/components/ui/Button";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { SshConnect } from "@/components/hosts/detail/SshConnect";
 import { ClusterRefChip, KindIcon, LabelChips } from "@/components/hosts/parts/HostBits";
 
 export interface HostDetailHeaderProps {
@@ -98,7 +99,8 @@ export function HostDetailHeader({
           </div>
         </div>
 
-        <div className="flex gap-2 max-sm:w-full">
+        <div className="flex flex-wrap gap-2 max-sm:w-full">
+          <SshConnect ssh={row.ssh} />
           <ReadOnlyTooltip show={!canWrite}>
             <Button
               variant="outline"

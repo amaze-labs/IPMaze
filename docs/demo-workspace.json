@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-28T17:21:40.721171Z",
+  "exported_at": "2026-12-28T19:42:50.938555Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -411,6 +411,7 @@
       "description": "Proxmox VE node",
       "kind": "physical",
       "role": "server",
+      "ssh_options": "User root",
       "label_refs": [
         "l_0",
         "l_1",
@@ -428,6 +429,7 @@
       "description": "Proxmox VE node",
       "kind": "physical",
       "role": "server",
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1",
@@ -445,6 +447,7 @@
       "description": "Proxmox VE node",
       "kind": "physical",
       "role": "server",
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1",
@@ -462,6 +465,7 @@
       "description": "ZFS mirror, 2 × 8 TB",
       "kind": "physical",
       "role": "storage",
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_2",
@@ -479,6 +483,7 @@
       "description": "control plane + worker",
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -497,6 +502,7 @@
       "description": "control plane + worker",
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -515,6 +521,7 @@
       "description": "control plane + worker",
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -533,6 +540,7 @@
       "description": "Unbound + local zone",
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1",
@@ -552,6 +560,7 @@
       "description": "Grafana + Prometheus",
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_2"
@@ -570,6 +579,7 @@
       "description": null,
       "kind": "virtual",
       "role": "smart_home",
+      "ssh_options": null,
       "label_refs": [
         "l_3"
       ],
@@ -587,6 +597,7 @@
       "description": "Restic repository, HA across the cluster",
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_3"
@@ -607,6 +618,7 @@
       "description": null,
       "kind": "physical",
       "role": "power",
+      "ssh_options": null,
       "label_refs": [
         "l_2"
       ],
@@ -622,6 +634,7 @@
       "description": null,
       "kind": "physical",
       "role": "surveillance",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -635,6 +648,7 @@
       "description": null,
       "kind": "physical",
       "role": "surveillance",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -648,6 +662,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [
         "l_0"
       ],
@@ -663,6 +678,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -676,6 +692,7 @@
       "description": null,
       "kind": "physical",
       "role": "printer",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -689,6 +706,7 @@
       "description": null,
       "kind": "physical",
       "role": "media",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -702,6 +720,7 @@
       "description": null,
       "kind": "physical",
       "role": "mobile",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -715,6 +734,7 @@
       "description": null,
       "kind": "physical",
       "role": "smart_home",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -728,6 +748,7 @@
       "description": null,
       "kind": "physical",
       "role": "smart_home",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -741,6 +762,7 @@
       "description": "File shares and print server",
       "kind": "physical",
       "role": "server",
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1",
@@ -758,6 +780,7 @@
       "description": null,
       "kind": "physical",
       "role": "printer",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -771,6 +794,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -784,6 +808,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -797,6 +822,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -810,6 +836,7 @@
       "description": null,
       "kind": "physical",
       "role": "server",
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1",
@@ -827,6 +854,7 @@
       "description": null,
       "kind": "physical",
       "role": "server",
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1",
@@ -844,6 +872,7 @@
       "description": "PostgreSQL primary",
       "kind": "physical",
       "role": "server",
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1",
@@ -862,6 +891,7 @@
       "description": null,
       "kind": "physical",
       "role": "storage",
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_3"
@@ -878,6 +908,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_3"
@@ -896,6 +927,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_3"
       ],
@@ -913,6 +945,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": "h_2",
@@ -928,6 +961,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_3"
       ],
@@ -945,6 +979,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_3"
       ],
@@ -962,6 +997,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_3"
       ],
@@ -979,6 +1015,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": "User deploy\nPort 2222\nIdentityFile ~/.ssh/id_ed25519\nProxyJump pve-01",
       "label_refs": [
         "l_0",
         "l_1",
@@ -999,6 +1036,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1",
@@ -1018,6 +1056,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_2"
       ],
@@ -1035,6 +1074,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": "h_0",
@@ -1050,6 +1090,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_2"
       ],
@@ -1067,6 +1108,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_2"
       ],
@@ -1084,6 +1126,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_2"
       ],
@@ -1101,6 +1144,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_4"
       ],
@@ -1118,6 +1162,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -1136,6 +1181,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -1154,6 +1200,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -1172,6 +1219,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -1190,6 +1238,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -1208,6 +1257,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_3"
       ],
@@ -1225,6 +1275,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": "h_2",
@@ -1240,6 +1291,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0"
       ],
@@ -1257,6 +1309,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_3"
       ],
@@ -1274,6 +1327,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": "h_2",
@@ -1289,6 +1343,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_4"
       ],
@@ -1306,6 +1361,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": "h_1",
@@ -1321,6 +1377,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1",
@@ -1340,6 +1397,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_3"
@@ -1358,6 +1416,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0"
       ],
@@ -1375,6 +1434,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0"
       ],
@@ -1392,6 +1452,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_3"
       ],
@@ -1409,6 +1470,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0"
       ],
@@ -1426,6 +1488,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0"
       ],
@@ -1443,6 +1506,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0"
       ],
@@ -1460,6 +1524,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": "h_1",
@@ -1475,6 +1540,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": "h_2",
@@ -1490,6 +1556,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": "h_0",
@@ -1505,6 +1572,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -1523,6 +1591,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -1541,6 +1610,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -1559,6 +1629,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -1577,6 +1648,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -1595,6 +1667,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -1613,6 +1686,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -1631,6 +1705,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -1649,6 +1724,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -1667,6 +1743,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -1685,6 +1762,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -1703,6 +1781,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1"
@@ -1721,6 +1800,7 @@
       "description": "Scratch VM, rebuilt often",
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": "h_1",
@@ -1736,6 +1816,7 @@
       "description": "Scratch VM, rebuilt often",
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": "h_2",
@@ -1751,6 +1832,7 @@
       "description": "Scratch VM, rebuilt often",
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": "h_0",
@@ -1766,6 +1848,7 @@
       "description": "Scratch VM, rebuilt often",
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": "h_1",
@@ -1781,6 +1864,7 @@
       "description": "Scratch VM, rebuilt often",
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": "h_2",
@@ -1796,6 +1880,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_2",
         "l_3"
@@ -1814,6 +1899,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_2",
         "l_3"
@@ -1832,6 +1918,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_2",
         "l_3"
@@ -1850,6 +1937,7 @@
       "description": null,
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_2",
         "l_3"
@@ -1868,6 +1956,7 @@
       "description": null,
       "kind": "physical",
       "role": "surveillance",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -1881,6 +1970,7 @@
       "description": null,
       "kind": "physical",
       "role": "surveillance",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -1894,6 +1984,7 @@
       "description": null,
       "kind": "physical",
       "role": "surveillance",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -1907,6 +1998,7 @@
       "description": null,
       "kind": "physical",
       "role": "surveillance",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -1920,6 +2012,7 @@
       "description": null,
       "kind": "physical",
       "role": "surveillance",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -1933,6 +2026,7 @@
       "description": null,
       "kind": "physical",
       "role": "surveillance",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -1946,6 +2040,7 @@
       "description": null,
       "kind": "physical",
       "role": "smart_home",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -1959,6 +2054,7 @@
       "description": null,
       "kind": "physical",
       "role": "smart_home",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -1972,6 +2068,7 @@
       "description": null,
       "kind": "physical",
       "role": "smart_home",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -1985,6 +2082,7 @@
       "description": null,
       "kind": "physical",
       "role": "smart_home",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -1998,6 +2096,7 @@
       "description": null,
       "kind": "physical",
       "role": "smart_home",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2011,6 +2110,7 @@
       "description": null,
       "kind": "physical",
       "role": "smart_home",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2024,6 +2124,7 @@
       "description": null,
       "kind": "physical",
       "role": "smart_home",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2037,6 +2138,7 @@
       "description": null,
       "kind": "physical",
       "role": "smart_home",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2050,6 +2152,7 @@
       "description": null,
       "kind": "physical",
       "role": "smart_home",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2063,6 +2166,7 @@
       "description": null,
       "kind": "physical",
       "role": "smart_home",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2076,6 +2180,7 @@
       "description": null,
       "kind": "physical",
       "role": "smart_home",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2089,6 +2194,7 @@
       "description": null,
       "kind": "physical",
       "role": "smart_home",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2102,6 +2208,7 @@
       "description": null,
       "kind": "physical",
       "role": "mobile",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2115,6 +2222,7 @@
       "description": null,
       "kind": "physical",
       "role": "mobile",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2128,6 +2236,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2141,6 +2250,7 @@
       "description": null,
       "kind": "physical",
       "role": "media",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2154,6 +2264,7 @@
       "description": null,
       "kind": "physical",
       "role": "media",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2167,6 +2278,7 @@
       "description": null,
       "kind": "physical",
       "role": "mobile",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2180,6 +2292,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2193,6 +2306,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2206,6 +2320,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2219,6 +2334,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2232,6 +2348,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2245,6 +2362,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2258,6 +2376,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2271,6 +2390,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2284,6 +2404,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2297,6 +2418,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2310,6 +2432,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2323,6 +2446,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2336,6 +2460,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2349,6 +2474,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2362,6 +2488,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2375,6 +2502,7 @@
       "description": null,
       "kind": "physical",
       "role": "printer",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2388,6 +2516,7 @@
       "description": null,
       "kind": "physical",
       "role": "printer",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2401,6 +2530,7 @@
       "description": null,
       "kind": "physical",
       "role": "storage",
+      "ssh_options": null,
       "label_refs": [
         "l_3"
       ],
@@ -2416,6 +2546,7 @@
       "description": null,
       "kind": "physical",
       "role": "server",
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1",
@@ -2433,6 +2564,7 @@
       "description": null,
       "kind": "physical",
       "role": "server",
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1",
@@ -2450,6 +2582,7 @@
       "description": null,
       "kind": "physical",
       "role": "server",
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1",
@@ -2467,6 +2600,7 @@
       "description": null,
       "kind": "physical",
       "role": "server",
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1",
@@ -2484,6 +2618,7 @@
       "description": null,
       "kind": "physical",
       "role": "server",
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1",
@@ -2501,6 +2636,7 @@
       "description": null,
       "kind": "physical",
       "role": "server",
+      "ssh_options": null,
       "label_refs": [
         "l_0",
         "l_1",
@@ -2518,6 +2654,7 @@
       "description": "Garden weather station, sits by the hall AP",
       "kind": "physical",
       "role": "other",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2531,6 +2668,7 @@
       "description": "Public reverse proxy",
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [
         "l_0"
       ],
@@ -2546,6 +2684,7 @@
       "description": "Test web server",
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": "h_0",
@@ -2561,6 +2700,7 @@
       "description": "Online shop",
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": "h_131",
@@ -2576,6 +2716,7 @@
       "description": "Rented server, reached at its public address",
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2589,6 +2730,7 @@
       "description": "Soil moisture sensor",
       "kind": "physical",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2602,6 +2744,7 @@
       "description": "Shed door sensor",
       "kind": "physical",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2615,6 +2758,7 @@
       "description": "Takes the nightly copies in over a line of its own",
       "kind": "physical",
       "role": "storage",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2628,6 +2772,7 @@
       "description": "Template, never started",
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": "h_1",
@@ -2643,6 +2788,7 @@
       "description": "Spare worker, not started yet",
       "kind": "virtual",
       "role": null,
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": "c_1",
       "parent_host_ref": null,
@@ -2656,6 +2802,7 @@
       "description": "Replica of nas-01, on a direct cable",
       "kind": "physical",
       "role": "storage",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2669,6 +2816,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,
@@ -2682,6 +2830,7 @@
       "description": null,
       "kind": "physical",
       "role": "workstation",
+      "ssh_options": null,
       "label_refs": [],
       "cluster_ref": null,
       "parent_host_ref": null,

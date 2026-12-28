@@ -30,15 +30,15 @@ interface ConfirmDialogProps {
 const VARIANT_STYLES: Record<Variant, { iconBox: string; defaultIcon: ReactNode }> = {
   danger: {
     iconBox: "bg-danger/15 text-danger ring-1 ring-danger/30",
-    defaultIcon: <AlertTriangle size={20} strokeWidth={2} />,
+    defaultIcon: <AlertTriangle size={18} strokeWidth={2} />,
   },
   warning: {
     iconBox: "bg-warning/15 text-warning ring-1 ring-warning/30",
-    defaultIcon: <AlertTriangle size={20} strokeWidth={2} />,
+    defaultIcon: <AlertTriangle size={18} strokeWidth={2} />,
   },
   primary: {
     iconBox: "bg-primary/15 text-primary ring-1 ring-primary/30",
-    defaultIcon: <Info size={20} strokeWidth={2} />,
+    defaultIcon: <Info size={18} strokeWidth={2} />,
   },
 };
 
@@ -64,7 +64,7 @@ export function ConfirmDialog({
       onOpenChange={(open) => {
         if (!open && !isLoading) onClose();
       }}
-      size="md"
+      size="sm"
       hideCloseButton
       // A compact card at every width — not the full-screen sheet the
       // form modals turn into on phones.
@@ -73,9 +73,9 @@ export function ConfirmDialog({
       {/* Header and footer are HeroUI's own parts, not the ruled-off
           ModalHeader/ModalFooter of the form modals: this dialog has no
           rules and no safe-area padding. */}
-      <HeroModal.Header className="m-0 flex flex-row items-center gap-3 pb-2 pt-6 px-6">
+      <HeroModal.Header className="m-0 flex flex-row items-center gap-3 pb-2 pt-6 px-(--modal-edge)">
         <div
-          className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${styles.iconBox}`}
+          className={`w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0 ${styles.iconBox}`}
         >
           {icon ?? styles.defaultIcon}
         </div>
@@ -85,7 +85,7 @@ export function ConfirmDialog({
       </HeroModal.Header>
 
       {description && (
-        <ModalBody className="pt-2 px-6">
+        <ModalBody className="pb-2">
           {/* text-default-500 reads well in BOTH themes:
                 dark  → #D1D5DB (light gray on near-black)
                 light → #6B7280 (medium gray on near-white)
@@ -97,7 +97,7 @@ export function ConfirmDialog({
         </ModalBody>
       )}
 
-      <HeroModal.Footer className="m-0 pt-5 pb-5 px-6 gap-2">
+      <HeroModal.Footer className="m-0 pt-5 pb-5 px-(--modal-edge) gap-2">
         <Button
           variant="outline"
           onPress={onClose}

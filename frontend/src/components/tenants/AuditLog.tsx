@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Spinner } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, History } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { AUDIT_CATEGORIES, AuditEvent } from "@/api/schemas";
@@ -100,6 +100,7 @@ export function AuditLog({ tenantId }: { tenantId: string }) {
 
   return (
     <ModalSection
+      icon={History}
       title={t("audit.title")}
       right={total > 0 ? <span className="text-xs text-default-400">{total}</span> : undefined}
     >

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
-import { Printer } from "lucide-react";
+import { Printer, FileText } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { getAppVersion } from "@/api/endpoints/auth";
@@ -187,16 +187,16 @@ export function WifiPrintModal({ wifi, site, onClose }: { wifi: OpenWifi | null;
   }, [pane]);
 
   return (
-    <Modal isOpen={wifi !== null} onOpenChange={(open) => !open && onClose()} size="4xl" aria-label={t("print.title")}>
+    <Modal isOpen={wifi !== null} onOpenChange={(open) => !open && onClose()} size="xl" aria-label={t("print.title")}>
       {(close) =>
         wifi && (
           <>
-            <ModalHeader title={t("print.title")} context={<span className="font-mono">{wifi.ssid}</span>} />
+            <ModalHeader icon={Printer} title={t("print.title")} context={<span className="font-mono">{wifi.ssid}</span>} />
             <ModalBody className="py-4">
               <div className="grid gap-5 sm:grid-cols-[260px_minmax(0,1fr)]">
                 <div className="flex flex-col gap-3">
                   {wifi.password && (
-                    <ModalSection title={t("print.onThePage")}>
+                    <ModalSection icon={FileText} title={t("print.onThePage")}>
                       <ToggleSwitch size="sm" isSelected={clear} onValueChange={setClear}>
                         <span className="flex flex-col">
                           <span className="text-[13px] text-default-600">{t("print.clear")}</span>

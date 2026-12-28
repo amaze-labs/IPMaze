@@ -2,8 +2,12 @@
 /api/hosts/overview row, and external_source on host reads."""
 
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
+from sqlmodel import Session
+
+from dependencies import engine
+from models import Host
 from routers._host_site import derive_host_sites
 
 
@@ -264,13 +268,61 @@ def test_overview_row_carries_every_key(api):
     h = api.host("keys")
     api.interface(h["id"], "eth0", network_id=net["id"], ip="10.65.0.2")
     row = _ov(api)["keys"]
-    assert set(row) == {"id", "hostname", "description", "kind", "role", "external_source", "external_id",
-                        "created_at", "updated_at", "site_id", "cluster", "derived_cluster", "labels",
+    assert set(row) == {"id", "hostname", "description", "kind", "role", "ssh_options", "ssh", "external_source",
+                        "external_id", "created_at", "updated_at", "site_id", "cluster", "derived_cluster", "labels",
                         "parent_host_id", "parent_host_ids", "guest_ids", "interfaces", "bonds",
                         "public_addresses", "appliances"}
     assert set(row["interfaces"][0]) == {"id", "name", "label", "ip", "mac", "addressing", "tagged", "network",
                                           "bond_id", "represents_bond_id", "bridged_to_interface_id",
                                           "cabled_to", "wifi", "bridges", "poe_needed", "poe_in", "uplink", "public_addresses"}
+    assert row["ssh"] == {"command": None, "url": None, "unavailable": "no_options"}
+
+
+def test_overview_ssh_goes_to_the_address_of_the_ssh_config_file(api):
+    """#618: the first static or reserved address that isn't a mesh's."""
+    lan = api.network(api.site()["id"], "10.20.0.0/24")
+    r = api.c.post("/api/overlays", json={"name": "mesh", "provider": "p", "subnet": "100.64.0.0/24"})
+    assert r.status_code == 201, r.text
+    mesh_id = r.json()["network_id"]
+    label = api._post("/api/labels", {"name": "ssh"})
+
+    def host(name):
+        return api.host(name, label_ids=[label["id"]], ssh_options="User pi")["id"]
+
+    leased, meshed, reserved, both = host("leased"), host("meshed"), host("reserved"), host("both")
+    api.interface(leased, "eth0", network_id=lan["id"], addressing="dhcp")
+    api.interface(meshed, "wt0", network_id=mesh_id, ip="100.64.0.5")
+    api.interface(reserved, "eth0", network_id=lan["id"], ip="10.20.0.21", addressing="reserved")
+    api.interface(both, "wt0", network_id=mesh_id, ip="100.64.0.6")
+    first = api.interface(both, "eth0", network_id=lan["id"], ip="10.20.0.31")
+    second = api.interface(both, "eth1", network_id=lan["id"], ip="10.20.0.32")
+    wt0 = next(i["id"] for i in _ov(api)["both"]["interfaces"] if i["name"] == "wt0")
+    r = api.c.put(f"/api/hosts/{both}/interfaces/order", json={"interface_ids": [wt0, second["id"], first["id"]]})
+    assert r.status_code in (200, 204), r.text
+
+    rows = _ov(api)
+    no_address = {"command": None, "url": None, "unavailable": "no_address"}
+    assert rows["leased"]["ssh"] == no_address
+    assert rows["meshed"]["ssh"] == no_address
+    assert rows["reserved"]["ssh"]["command"] == "ssh pi@10.20.0.21"
+    assert rows["both"]["ssh"] == {"command": "ssh pi@10.20.0.32", "url": "ssh://pi@10.20.0.32", "unavailable": None}
+    file = api.c.get("/api/inventory/ssh-config", params={"label": "ssh"}).text
+    assert "Host both\n    HostName 10.20.0.32\n" in file
+    assert "Host reserved\n    HostName 10.20.0.21\n" in file
+    assert "Host leased" not in file and "Host meshed" not in file
+
+
+def test_overview_ssh_has_no_command_when_a_stored_line_is_not_allowed(api):
+    """The row may have been changed outside the app (#618)."""
+    lan = api.network(api.site()["id"], "10.20.0.0/24")
+    h = api.host("srv-01", ssh_options="User pi")
+    api.interface(h["id"], "eth0", network_id=lan["id"], ip="10.20.0.11")
+    with Session(engine) as s:
+        row = s.get(Host, UUID(h["id"]))
+        row.ssh_options = "User pi\nProxyCommand x"
+        s.add(row)
+        s.commit()
+    assert _ov(api)["srv-01"]["ssh"] == {"command": None, "url": None, "unavailable": "options_invalid"}
 
 
 def _count_overview_queries(api) -> int:

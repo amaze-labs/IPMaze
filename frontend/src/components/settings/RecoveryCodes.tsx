@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Download } from "lucide-react";
+import { Download, KeyRound } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { CopyableBlock } from "@/components/common/CopyableValue";
@@ -103,13 +103,13 @@ export function RecoveryCodesModal({
       onOpenChange={(open) => {
         if (!open) onDone();
       }}
-      size="md"
+      size="sm"
       fit
       isDismissable={false}
       isKeyboardDismissDisabled
       hideCloseButton
     >
-      <ModalHeader title={title} context={context} />
+      <ModalHeader icon={KeyRound} title={title} context={context} />
       <ModalBody className="py-5">{codes && <RecoveryCodes codes={codes} onDone={onDone} />}</ModalBody>
     </Modal>
   );
