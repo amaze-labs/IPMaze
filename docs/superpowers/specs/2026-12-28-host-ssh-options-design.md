@@ -19,7 +19,9 @@ asks for a textarea of key/value pairs, written in the file as they are.
 - Any other `ssh_config` option, options per label, or for many hosts at once.
 - Private keys: IPMaze records where a key is, never the key.
 - The Ansible inventory: unchanged.
-- The "SSH" button on the host page: its own issue and PR, after this one.
+- The "SSH" button on the host page: its own issue and PR, after this one. It
+  has to quote a `DOMAIN\name` in the command, and offers no `ssh://` link for a
+  user with a domain.
 
 ## Approaches
 
@@ -46,15 +48,18 @@ are refused.
 
 | Option | Value |
 |---|---|
-| `User` | letters, digits, `.` `_` `-`; first a letter, a digit or `_`; up to 64 |
+| `User` | a name, `name@domain` or `DOMAIN\name` (a server joined to a directory); each part letters, digits, `.` `_` `-`, first a letter, a digit or `_`; up to 128 in all |
 | `Port` | 1 to 65535 |
 | `IdentityFile` | a path that starts with `~/` or `/` (not `//`): letters, digits, `.` `_` `-` `~` `/`; may be repeated, up to 5 |
 | `IdentitiesOnly` | `yes` or `no` |
-| `ProxyJump` | up to 5 `[user@]host[:port]`, separated by commas with no spaces; user and port as above, the host made of letters, digits, `.` `_` `-` and never starting with `-` |
+| `ProxyJump` | up to 5 `[user@]host[:port]`, separated by commas with no spaces; the user a plain name (below), the port as above, the host made of letters, digits, `.` `_` `-` and never starting with `-` |
 
 - Every option but `IdentityFile` appears once.
 - Letters and digits are ASCII. No control characters and no `%`, `$`, quotes,
   backslashes or spaces in a value: `ssh` expands some of them.
+- The one `\` or `@` of a `User` is the only exception, never first or last.
+  `ProxyJump` takes a plain name only: `ssh` turns it into another command. A
+  jump host that needs a domain user has it in its own `User`.
 - At most 1024 characters in all.
 - Nothing left after the blank lines: stored as NULL.
 
@@ -127,6 +132,5 @@ As in the approved mockups (New host and Edit host):
 
 ## Calls made here, to correct if wrong
 
-- `User` doesn't take `user@domain` or `DOMAIN\user`.
 - Until the SSH button's PR the options are seen only in Edit and in the file.
 - Every member of the workspace reads them, viewers included.
