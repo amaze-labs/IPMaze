@@ -104,6 +104,7 @@ def test_what_the_placement_refuses(api, lab):
     assert r.status_code == 422 and "appliance_not_virtual" in r.text, r.text
     for status, code, body in (
         (404, "parent_host_ref_not_found", {"virtual": True, "parent_host_ids": [str(uuid4())]}),
+        (404, "parent_host_ref_not_found", {"virtual": True, "parent_host_id": str(uuid4())}),
         (422, "parent_not_physical", {"virtual": True, "parent_host_ids": [vm]}),
         (422, "placement_mixed_clusters", {"virtual": True, "parent_host_ids": [a, alone]}),
         (422, "primary_parent_not_eligible", {"virtual": True, "parent_host_ids": [a], "parent_host_id": b}),
@@ -112,6 +113,12 @@ def test_what_the_placement_refuses(api, lab):
     r = create(kind="ap", virtual=True)
     assert r.status_code == 422 and "appliance_virtual_ap" in r.text, r.text
     assert api.c.get("/api/appliances").json() == []
+
+
+def test_an_unknown_current_node_changes_nothing(api, lab):
+    fw = _placed(api, lab)
+    _refused(_edit(api, fw, parent_host_id=str(uuid4())), 404, "parent_host_ref_not_found")
+    assert api.c.get(f"/api/appliances/{fw['id']}").json() == fw
 
 
 def test_another_accounts_nodes_and_bridges_are_not_found(api, lab, make_client):

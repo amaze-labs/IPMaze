@@ -3,12 +3,13 @@
 with them: a token's limits only ever take away.
 
 - a limited token of somebody else reaches no more than an unlimited one;
-- an id of another scope in a BODY is refused, for every field of every
-  write that takes one, and one in a filter finds nothing;
+- an id of another scope in a BODY answers like one that doesn't exist, for
+  every field of every write that takes one, and one in a filter finds
+  nothing;
 - a token's limits and the addresses it is used from are its owner's, or
   its workspace's admins', in a browser."""
 import typing
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.routing import APIRoute
@@ -236,7 +237,7 @@ _NOT_MINE = {"bond_member_not_host_interface", "interface_order_incomplete"}
 
 
 @pytest.mark.parametrize("limited", [False, True], ids=["session", "limited-token"])
-def test_an_id_of_another_scope_in_a_body_is_refused(app, shared, make_client, limited):  # noqa: F811
+def test_an_id_of_another_scope_in_a_body_is_one_that_does_not_exist(app, shared, make_client, limited):  # noqa: F811
     from dependencies import engine, get_context
     from openapi_contract import _calls
 
@@ -262,11 +263,15 @@ def test_an_id_of_another_scope_in_a_body_is_refused(app, shared, make_client, l
             ids = {**ids, **{k[1:]: v for k, v in more.items() if k[0] == "@"}}
             body = {**body, **{k: v for k, v in more.items() if k[0] != "@"}}
             for model in (m.Interface, m.AppliancePort) if field[-1] == "member_ids" else (_MODEL[field[-1]],):
-                sent = _put(body, field, theirs[model])
-                r = caller.request(method, path.format(**ids), json=sent, headers=headers)
+                unknown = str(uuid4())
+                r, nobodys = (
+                    caller.request(method, path.format(**ids), json=_put(body, field, value), headers=headers)
+                    for value in (theirs[model], unknown)
+                )
                 tried += 1
                 # Anything else never got as far as looking for the record.
-                if r.status_code != 404 and r.json().get("code") not in _NOT_MINE:
+                same = (r.status_code, r.text.replace(theirs[model], unknown)) == (nobodys.status_code, nobodys.text)
+                if not same or (r.status_code != 404 and r.json().get("code") not in _NOT_MINE):
                     wrong.append(f"{method} {path} {'.'.join(field)} -> {r.status_code} {r.text[:200]}")
     assert tried > 60
     assert wrong == []

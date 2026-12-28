@@ -124,11 +124,12 @@ def write_placement(session: Session, ctx: RequestContext, appliance: NetworkApp
             session.add(port)
         appliance.virtual = virtual
     nodes, current = placement_to_store(sent, appliance.parent_host_id) if virtual else ([], None)
+    # Checked before the row names one: an unknown node is a 404.
+    refuse_mixed_clusters([eligible_node(session, node_id, ctx) for node_id in nodes or ()])
     appliance.parent_host_id = current
     session.add(appliance)
     if nodes is None:
         return
-    refuse_mixed_clusters([eligible_node(session, node_id, ctx) for node_id in nodes])
     stored = {
         r.host_id: r
         for r in session.exec(select(ApplianceParent).where(ApplianceParent.appliance_id == appliance.id)).all()
