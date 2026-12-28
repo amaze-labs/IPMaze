@@ -1,3 +1,4 @@
+import { Building2 } from "lucide-react";
 import { useEffect } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -70,12 +71,12 @@ export function ConvertToTenantModal({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      size="md"
+      size="sm"
       fit
     >
       {(close) => (
         <>
-          <ModalHeader title={t("convertTenant.title")} context={t("convertTenant.context")} />
+          <ModalHeader icon={Building2} title={t("convertTenant.title")} context={t("convertTenant.context")} />
 
           <ModalBody className="py-5">
             <form

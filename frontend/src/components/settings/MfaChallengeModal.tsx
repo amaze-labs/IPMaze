@@ -1,3 +1,4 @@
+import { ShieldCheck } from "lucide-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
 
 import { IdentityProofForm } from "@/components/settings/IdentityProofForm";
@@ -39,7 +40,7 @@ export function MfaChallengeModal({
     >
       {(close) => (
         <>
-          <ModalHeader title={title} context={context} />
+          <ModalHeader icon={ShieldCheck} title={title} context={context} />
           <IdentityProofForm
             {...form}
             isLocked={sending}

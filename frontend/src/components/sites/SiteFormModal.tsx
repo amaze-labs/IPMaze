@@ -1,3 +1,4 @@
+import { MapPin, Gauge } from "lucide-react";
 import { useEffect, useState } from "react";
 import { siteColorVar } from "@/components/common/SiteBand";
 import { useForm, useWatch, Controller } from "react-hook-form";
@@ -151,11 +152,12 @@ export function SiteFormModal({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      size="2xl"
+      size="lg"
     >
       {(close) => (
         <>
           <ModalHeader
+            icon={MapPin}
             title={isEdit ? t("form.editTitle") : t("form.newTitle")}
             context={isEdit ? site!.name : t("form.newContext")}
           />
@@ -224,7 +226,7 @@ export function SiteFormModal({
                 </p>
               </div>
 
-              <ModalSection title={t("form.location")}>
+              <ModalSection icon={MapPin} title={t("form.location")}>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="site-lat" className={fieldLabel}>
@@ -290,7 +292,7 @@ export function SiteFormModal({
                 />
               </ModalSection>
 
-              <ModalSection title={t("form.uplink")}>
+              <ModalSection icon={Gauge} title={t("form.uplink")}>
                 {/* Bandwidth */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>

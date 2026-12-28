@@ -1,3 +1,4 @@
+import { Waypoints, Network as NetworkIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -227,11 +228,12 @@ export function VipFormModal({
         onOpenChange={(open) => {
           if (!open) onClose();
         }}
-        size="xl"
+        size="lg"
       >
         {(close) => (
           <>
             <ModalHeader
+              icon={Waypoints}
               title={isEdit ? t("form.editTitle") : t("form.newTitle")}
               context={
                 isEdit ? (
@@ -301,7 +303,7 @@ export function VipFormModal({
                   />
                 </div>
 
-                <ModalSection title={t("common:fields.address")}>
+                <ModalSection icon={NetworkIcon} title={t("common:fields.address")}>
                   {/* Network */}
                   <div>
                     <label htmlFor="vip-network" className={fieldLabel}>

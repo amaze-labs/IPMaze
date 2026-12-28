@@ -4,7 +4,7 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Key } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
@@ -89,6 +89,7 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
 
   return (
     <ModalSection
+      icon={Key}
       title={t("tokens.title")}
       right={tokens.length > 0 ? <span className="text-xs text-default-400">{tokens.length}</span> : undefined}
     >

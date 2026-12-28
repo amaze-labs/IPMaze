@@ -1,3 +1,4 @@
+import { EthernetPort, Network as NetworkIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -355,6 +356,7 @@ export function InterfaceFormModal({
       {(close) => (
         <>
           <ModalHeader
+            icon={EthernetPort}
             title={isEdit ? t("ifaceForm.editTitle") : t("ifaceForm.newTitle")}
             context={context}
           />
@@ -398,7 +400,7 @@ export function InterfaceFormModal({
                 />
               </div>
 
-              <ModalSection title={t("ifaceTable.addressing")}>
+              <ModalSection icon={NetworkIcon} title={t("ifaceTable.addressing")}>
                 {/* Network */}
                 <div>
                   <label htmlFor="iface-network" className={fieldLabel}>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trans, useTranslation } from "react-i18next";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, Layers, Network as NetworkIcon } from "lucide-react";
 
 import { Addressing, Bond, BOND_MODES, BondMode, Network } from "@/api/schemas";
 import { createBond, updateBond } from "@/api/endpoints/bonds";
@@ -217,11 +217,12 @@ export function BondFormModal({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      size="md"
+      size="lg"
     >
       {(close) => (
         <>
           <ModalHeader
+            icon={Layers}
             title={isEdit ? t("bondForm.editTitle") : t("bondForm.newTitle")}
             context={
               isEdit ? (
@@ -282,7 +283,7 @@ export function BondFormModal({
                   the host that can be bridged to, so no IP is a valid
                   state (Proxmox: vmbr0 carries the IP, bond0 doesn't). */}
               {showPlacement && (
-                <ModalSection title={t("ifaceTable.addressing")}>
+                <ModalSection icon={NetworkIcon} title={t("ifaceTable.addressing")}>
                   <div>
                     <label htmlFor="bond-network" className={fieldLabel}>
                       {t("common:fields.network")}{" "}
@@ -371,6 +372,7 @@ export function BondFormModal({
                   bond to bond. */}
               {ordered.length > 0 && (
                 <ModalSection
+                  icon={Layers}
                   title={isActiveBackup ? t("bondForm.failoverOrder") : t("bondForm.members")}
                   right={
                     <span className="font-mono text-[11px] tabular-nums text-default-400">

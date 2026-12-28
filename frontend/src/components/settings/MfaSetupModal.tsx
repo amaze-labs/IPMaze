@@ -1,3 +1,4 @@
+import { ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useTranslation } from "react-i18next";
@@ -79,7 +80,7 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      size="md"
+      size="sm"
       fit
       isDismissable={!locked}
       isKeyboardDismissDisabled={locked}
@@ -87,7 +88,7 @@ export function MfaSetupModal({ isOpen, onClose, onEnabled }: MfaSetupModalProps
     >
       {(close) => (
         <>
-          <ModalHeader title={t("mfa.setup.title")} context={t(`mfa.setup.steps.${step}`, { steps })} />
+          <ModalHeader icon={ShieldCheck} title={t("mfa.setup.title")} context={t(`mfa.setup.steps.${step}`, { steps })} />
 
           {step === "proof" ? (
             <IdentityProofForm

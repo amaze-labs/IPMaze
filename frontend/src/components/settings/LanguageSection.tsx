@@ -1,3 +1,4 @@
+import { Languages } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -23,7 +24,7 @@ export function LanguageSection() {
     onSuccess: () => refresh(),
   });
   return (
-    <ModalSection title={t("language.title")}>
+    <ModalSection icon={Languages} title={t("language.title")}>
       <p className="-mt-2 text-xs leading-relaxed text-default-500">{t("language.hint")}</p>
       <SelectInput
         aria-label={t("language.title")}

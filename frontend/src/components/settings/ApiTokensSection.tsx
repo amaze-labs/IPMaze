@@ -3,7 +3,7 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
-import { Check, Pencil, Plus, ShieldMinus, Trash2, X } from "lucide-react";
+import { Check, Pencil, Plus, ShieldMinus, Trash2, X, Key } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
@@ -128,7 +128,7 @@ export function ApiTokensSection() {
 
 
   return (
-    <ModalSection title={t("apiTokens.title")}>
+    <ModalSection icon={Key} title={t("apiTokens.title")}>
       <p className="-mt-2 text-xs leading-relaxed text-default-500">
         <Trans
           t={t}

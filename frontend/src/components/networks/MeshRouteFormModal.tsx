@@ -1,3 +1,4 @@
+import { Waypoints } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -71,10 +72,11 @@ export function MeshRouteFormModal({ overlay, route, routerName, isOpen, onClose
 
   const title = t("meshPane.routes.editTitle");
   return (
-    <Modal isOpen={isOpen} onOpenChange={(open) => !open && onClose()} size="md" fit aria-label={title}>
+    <Modal isOpen={isOpen} onOpenChange={(open) => !open && onClose()} size="sm" fit aria-label={title}>
       {(close) => (
         <>
           <ModalHeader
+            icon={Waypoints}
             title={title}
             context={
               route && (
@@ -85,7 +87,7 @@ export function MeshRouteFormModal({ overlay, route, routerName, isOpen, onClose
             }
           />
           <ModalBody className="gap-4 py-4">
-            <ModalSection title={t("meshPane.routes.section")}>
+            <ModalSection icon={Waypoints} title={t("meshPane.routes.section")}>
               <TextInput
                 label={t("meshPane.routes.metric")}
                 description={t("meshPane.routes.metricHint")}

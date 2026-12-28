@@ -19,7 +19,7 @@ export function DeleteAccountSection() {
 
   if (scheduled) {
     return (
-      <ModalSection title={t("deleteAccount.title")}>
+      <ModalSection icon={Trash2} title={t("deleteAccount.title")}>
         <p className="text-xs text-default-500 leading-relaxed">{scheduled}</p>
         <Button
           type="button"
@@ -36,7 +36,7 @@ export function DeleteAccountSection() {
   }
 
   return (
-    <ModalSection title={t("deleteAccount.title")}>
+    <ModalSection icon={Trash2} title={t("deleteAccount.title")}>
       <p className="text-xs text-default-500 leading-relaxed">{t("deleteAccount.hint")}</p>
       <Button
         type="button"
@@ -51,7 +51,7 @@ export function DeleteAccountSection() {
       <Modal
         isOpen={isOpen}
         onOpenChange={setIsOpen}
-        size="lg"
+        size="md"
         isDismissable={!isBusy}
         isKeyboardDismissDisabled={isBusy}
         hideCloseButton={isBusy}

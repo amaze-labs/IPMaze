@@ -283,6 +283,7 @@ export function ConnectInterfaceModal({
       {(close) => (
         <>
           <ModalHeader
+            icon={Cable}
             title={t("connectIface.title")}
             context={
               sourceInterface ? (

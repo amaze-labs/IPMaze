@@ -1,3 +1,4 @@
+import { EthernetPort } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -202,12 +203,13 @@ export function AppliancePortFormModal({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      size="lg"
-      fit
+      size={role === "wan" ? "lg" : "md"}
+      fit={role !== "wan"}
     >
       {(close) => (
         <>
           <ModalHeader
+            icon={EthernetPort}
             title={t("inspector.editPort")}
             context={
               port && (

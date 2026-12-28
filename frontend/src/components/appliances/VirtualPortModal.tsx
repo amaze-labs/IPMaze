@@ -1,3 +1,4 @@
+import { EthernetPort } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -94,10 +95,11 @@ export function VirtualPortModal({ isOpen, onClose, a, port }: Props) {
   const roles = PORT_ROLES.filter((r) => r !== "wan" || a.kind === "router" || port?.role === "wan");
 
   return (
-    <Modal isOpen={isOpen} onOpenChange={(open) => !open && onClose()} size="lg" fit>
+    <Modal isOpen={isOpen} onOpenChange={(open) => !open && onClose()} size="md" fit>
       {(close) => (
         <>
           <ModalHeader
+            icon={EthernetPort}
             title={t(port ? "virtual.editInterface" : "virtual.addInterface")}
             context={
               <>

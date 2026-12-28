@@ -68,7 +68,7 @@ export function PasskeysSection() {
   };
 
   return (
-    <ModalSection title={t("passkeys.title")}>
+    <ModalSection icon={KeyRound} title={t("passkeys.title")}>
       <p className="-mt-2 text-xs leading-relaxed text-default-500">{t("passkeys.intro")}</p>
 
       <ModalError className="text-[11px]">{error}</ModalError>
@@ -283,6 +283,7 @@ function AddPasskeyModal({
       {(close) => (
         <>
           <ModalHeader
+            icon={KeyRound}
             title={t("passkeys.addTitle")}
             context={t(options === null ? "passkeys.steps.proof" : "passkeys.steps.name")}
           />

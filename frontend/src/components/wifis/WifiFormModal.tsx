@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Eye, EyeOff, TriangleAlert } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, TriangleAlert, Wifi as WifiIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -179,11 +179,12 @@ export function WifiFormModal({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      size="xl"
+      size="md"
     >
       {(close) => (
         <>
           <ModalHeader
+            icon={WifiIcon}
             title={isEdit ? t("form.editTitle") : t("form.newTitle")}
             context={
               isEdit ? (

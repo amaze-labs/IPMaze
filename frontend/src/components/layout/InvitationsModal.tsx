@@ -1,3 +1,4 @@
+import { Mail } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -67,11 +68,12 @@ export function InvitationsModal({ isOpen, onClose }: InvitationsModalProps) {
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      size="md"
+      size="sm"
       fit
       aria-label={t("invitations.title")}
     >
       <ModalHeader
+        icon={Mail}
         title={t("invitations.title")}
         context={t("invitations.context")}
       />

@@ -63,10 +63,10 @@ export function WifiVaultBar() {
       <Button variant="primary" size="sm" startContent={<LockOpen size={13} />} onPress={() => setOpen(true)}>
         {t("vault.unlock")}
       </Button>
-      <Modal isOpen={open} onOpenChange={(o) => !o && close()} size="md" fit>
+      <Modal isOpen={open} onOpenChange={(o) => !o && close()} size="sm" fit>
         {(dismiss) => (
           <>
-            <ModalHeader title={t("vault.unlockTitle")} context={t("vault.unlockContext")} />
+            <ModalHeader icon={Lock} title={t("vault.unlockTitle")} context={t("vault.unlockContext")} />
             <ModalBody className="py-4">
               <form
                 id="wifi-vault-unlock"

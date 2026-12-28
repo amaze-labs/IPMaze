@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { Controller, useWatch, type Control } from "react-hook-form";
-import { ChevronDown, ExternalLink } from "lucide-react";
+import { ChevronDown, ExternalLink, Gauge } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import type { SiteCreate } from "@/api/schemas";
@@ -43,6 +43,7 @@ export function SiteSpeedtestAgentSection({
 
   return (
     <ModalSection
+      icon={Gauge}
       title={
         <button
           type="button"

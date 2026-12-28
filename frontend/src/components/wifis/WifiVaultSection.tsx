@@ -172,7 +172,7 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
   if (!vaultQuery.data) return null;
   if (!vaultCryptoAvailable()) {
     return (
-      <ModalSection title={t("vault.settings.title")}>
+      <ModalSection icon={Lock} title={t("vault.settings.title")}>
         <p className="text-xs text-default-500">{t("vault.insecure")}</p>
       </ModalSection>
     );
@@ -187,7 +187,7 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
 
   if (!enabled) {
     return (
-      <ModalSection title={t("vault.settings.title")}>
+      <ModalSection icon={Lock} title={t("vault.settings.title")}>
         <div className="space-y-3">
           <p className="text-xs leading-relaxed text-default-500">{t("vault.settings.intro")}</p>
           <p className="flex gap-1.5 text-xs leading-relaxed text-warning">
@@ -209,7 +209,7 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
   }
 
   return (
-    <ModalSection title={t("vault.settings.title")} right={<span className="text-xs text-success">{t("vault.settings.on")}</span>}>
+    <ModalSection icon={Lock} title={t("vault.settings.title")} right={<span className="text-xs text-success">{t("vault.settings.on")}</span>}>
       <div className="space-y-3">
         <p className="text-xs leading-relaxed text-default-500">{t("vault.settings.onIntro")}</p>
         <Field id="vault-current" label={t("vault.settings.currentPassphrase")} value={current} onChange={setCurrent} />

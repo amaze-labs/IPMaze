@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { Modal as HeroModal } from "@heroui/react";
+import { X, type LucideIcon } from "lucide-react";
 
 import { eyebrow, section } from "@/components/common/Section";
 
@@ -7,17 +8,17 @@ import { eyebrow, section } from "@/components/common/Section";
 // win over the wrapper's own defaults when they touch the same property.
 import { twMerge as cn } from "tailwind-merge";
 
-// HeroUI 2's `size` names, at the widths it gave them. HeroUI 3 stops at
-// `lg`; the app's form modals go up to 5xl.
+// Four widths, each with a reason, and the global search's own.
 const WIDTH = {
-  sm: "sm:max-w-sm",
-  md: "sm:max-w-md",
-  lg: "sm:max-w-lg",
-  xl: "sm:max-w-xl",
-  "2xl": "sm:max-w-2xl",
-  "3xl": "sm:max-w-3xl",
-  "4xl": "sm:max-w-4xl",
-  "5xl": "sm:max-w-5xl",
+  /** 448: questions, up to three fields. */
+  sm: "sm:max-w-md",
+  /** 576: short forms, one column. */
+  md: "sm:max-w-xl",
+  /** 768: two columns, one below 640. */
+  lg: "sm:max-w-3xl",
+  /** 1024: lists beside the fields, previews, the panel. */
+  xl: "sm:max-w-5xl",
+  search: "sm:max-w-[640px]",
 } as const;
 
 export interface ModalProps {
@@ -37,9 +38,37 @@ export interface ModalProps {
   children: ReactNode | ((close: () => void) => ReactNode);
 }
 
-// A `fit` card has no status bar above it: its header and close button drop
-// the safe-area padding the full-screen sheet needs.
+// A `fit` card has no status bar above it: its header drops the safe-area
+// padding the full-screen sheet needs.
 const FitContext = createContext(false);
+
+const HideCloseContext = createContext(false);
+
+// The gutter is kept whether the body scrolls or not, and taken out of its
+// end padding: the fields end on the footer's edge either way. Its width is
+// the browser's (0 where scrollbars float over the page), so it is measured.
+function holdGutter(el: HTMLElement | null) {
+  el?.style.setProperty("--modal-gutter", `${el.offsetWidth - el.clientWidth}px`);
+}
+
+/**
+ * The close button: a 14px glyph in a 32px target (40 on a phone). Whoever
+ * places it sets `end` from `--close`, so the glyph, not the target, ends on
+ * the modal's edge. `ModalHeader` draws it; a modal with no header does.
+ */
+export function ModalClose({ className }: { className?: string }) {
+  if (useContext(HideCloseContext)) return null;
+  return (
+    <HeroModal.CloseTrigger
+      className={cn(
+        "absolute z-10 flex size-(--close) items-center justify-center bg-transparent text-default-400 [--close:2.5rem] hover:bg-foreground/[0.06] hover:text-foreground sm:[--close:2rem]",
+        className
+      )}
+    >
+      <X aria-hidden strokeWidth={1.75} className="size-3.5" />
+    </HeroModal.CloseTrigger>
+  );
+}
 
 /**
  * The app's one modal shape: blurred backdrop, full-screen sheet on phones
@@ -52,7 +81,7 @@ export function Modal({
   size = "md",
   isDismissable = true,
   isKeyboardDismissDisabled,
-  hideCloseButton,
+  hideCloseButton = false,
   "aria-label": ariaLabel,
   fit = false,
   className,
@@ -75,7 +104,7 @@ export function Modal({
         <HeroModal.Dialog
           aria-label={ariaLabel}
           className={cn(
-            "h-[100dvh] max-h-[100dvh] gap-0 rounded-none border border-foreground/[0.08] bg-content1/95 p-0 sm:h-auto sm:max-h-[85vh] sm:rounded-large",
+            "h-[100dvh] max-h-[100dvh] max-w-none gap-0 rounded-none border border-foreground/[0.08] bg-content1/95 p-0 [--modal-edge:1.25rem] sm:h-auto sm:max-h-[85vh] sm:rounded-large sm:[--modal-edge:1.5rem]",
             fit && "max-sm:mx-4 max-sm:h-auto max-sm:max-h-[85dvh] max-sm:w-[calc(100%-2rem)] max-sm:rounded-large",
             WIDTH[size],
             className
@@ -83,19 +112,13 @@ export function Modal({
         >
           {({ close }) => (
             <FitContext.Provider value={fit}>
-              {!hideCloseButton && (
-                <HeroModal.CloseTrigger
-                  className={cn(
-                    "absolute end-1 z-10 size-8 bg-transparent hover:bg-foreground/[0.06]",
-                    fit ? "top-2" : "top-safe-modal sm:!top-2"
-                  )}
-                />
-              )}
-              {/* A modal opened from a page draws its own sections as a
-                  modal's: context crosses the portal. */}
-              <OnPageContext.Provider value={false}>
-                {typeof children === "function" ? children(close) : children}
-              </OnPageContext.Provider>
+              <HideCloseContext.Provider value={hideCloseButton}>
+                {/* A modal opened from a page draws its own sections as a
+                    modal's: context crosses the portal. */}
+                <OnPageContext.Provider value={false}>
+                  {typeof children === "function" ? children(close) : children}
+                </OnPageContext.Provider>
+              </HideCloseContext.Provider>
             </FitContext.Provider>
           )}
         </HeroModal.Dialog>
@@ -109,43 +132,51 @@ export function Modal({
 // rules in from the edges — and gives its body muted small text.
 
 /**
- * The header: a sans `title` saying what the modal does ("Edit port", "New
- * network") over a muted `context` line naming what it acts on ("sw-core ·
- * Port 1"). The title is prose, so it is never mono; an identifier in the
- * context line wraps itself in `font-mono`. No eyebrow, no UUID: the ID and
- * timestamps live on the page. `children` are for a header that is not a
- * form's (Settings).
+ * The header: an `icon` in a neutral box beside a sans `title` saying what the
+ * modal does ("Edit port", "New network") over a muted `context` line naming
+ * what it acts on ("sw-core · Port 1"). The title is prose, so it is never
+ * mono; an identifier in the context line wraps itself in `font-mono`. No
+ * eyebrow, no UUID: the ID and timestamps live on the page. The close button
+ * sits on the title's line. `children` are for a header that is not a form's.
  */
 export function ModalHeader({
+  icon: Icon,
   title,
   context,
   className,
   children,
 }: {
+  icon?: LucideIcon;
   title?: ReactNode;
   context?: ReactNode;
   className?: string;
   children?: ReactNode;
 }) {
   const fit = useContext(FitContext);
+  const hideClose = useContext(HideCloseContext);
   return (
     <HeroModal.Header
       className={cn(
-        "flex flex-initial flex-row gap-0 border-b border-foreground/[0.06] px-6 py-4 text-[1.125rem] leading-7 font-semibold",
-        fit ? "pt-3" : "pt-safe-modal sm:!pt-3",
-        // Clear of the close button.
-        title != null && "pe-12",
+        "flex flex-initial flex-row items-center gap-3 border-b border-foreground/[0.06] px-(--modal-edge) py-4",
+        !fit && "pt-safe-modal sm:!pt-4",
         className
       )}
     >
-      {title != null ? (
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-lg font-semibold">{title}</span>
-          {context != null && <span className="min-w-0 break-words text-[13px] font-normal leading-5 text-default-400">{context}</span>}
-        </div>
-      ) : (
-        children
+      {Icon && (
+        <span
+          aria-hidden
+          className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-foreground/[0.08] text-default-500"
+        >
+          <Icon size={18} strokeWidth={1.75} />
+        </span>
       )}
+      <div className={cn("relative flex min-w-0 flex-1 flex-col gap-0.5", !hideClose && "pe-10")}>
+        {title != null && <span className="min-w-0 break-words text-lg font-semibold leading-6">{title}</span>}
+        {context != null && <span className="min-w-0 break-words text-[13px] font-normal leading-5 text-default-400">{context}</span>}
+        {children}
+        {/* 12px is the middle of the title's first line. */}
+        <ModalClose className="end-[calc((14px-var(--close))/2)] top-[calc(12px-var(--close)/2)]" />
+      </div>
     </HeroModal.Header>
   );
 }
@@ -159,8 +190,9 @@ export function ModalBody({
 }) {
   return (
     <HeroModal.Body
+      ref={holdGutter}
       className={cn(
-        "m-0 flex flex-1 flex-col gap-3 px-6 py-2 text-base leading-normal text-foreground",
+        "m-0 flex flex-1 flex-col gap-3 py-2 ps-(--modal-edge) pe-[max(0px,calc(var(--modal-edge)-var(--modal-gutter,0px)))] text-base leading-normal text-foreground [scrollbar-gutter:stable]",
         className
       )}
     >
@@ -182,7 +214,7 @@ export function ModalFooter({
   return (
     <HeroModal.Footer
       className={cn(
-        "flex flex-row justify-end gap-2 border-t border-foreground/[0.06] px-6 py-4",
+        "flex flex-row justify-end gap-2 border-t border-foreground/[0.06] px-(--modal-edge) py-4",
         fit ? "pb-3" : "pb-safe-modal sm:!pb-3",
         className
       )}
@@ -204,13 +236,15 @@ const pageSection = `flex flex-col gap-4 p-5 ${section}`;
 export const OnPageContext = createContext(false);
 
 /** A section of a form modal: the PanelLayoutModal box with an eyebrow
- *  heading ("Addressing", "Location"). */
+ *  heading ("Addressing", "Location") behind the icon of what it holds. */
 export function ModalSection({
+  icon: Icon,
   title,
   right,
   className,
   children,
 }: {
+  icon?: LucideIcon;
   title: ReactNode;
   /** A hint or a control, right-aligned on the heading row. */
   right?: ReactNode;
@@ -221,11 +255,22 @@ export function ModalSection({
   return (
     <section className={cn(onPage ? pageSection : modalSection, className)}>
       <div className="-mb-1 flex flex-wrap items-center gap-2">
+        {Icon && <Icon aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-default-400" />}
         <h3 className={eyebrow}>{title}</h3>
         {right != null && <div className="ml-auto">{right}</div>}
       </div>
       {children}
     </section>
+  );
+}
+
+/** Two columns of a form, from 640px (`sm`) or 900px (`lg`); one below. The
+ *  DOM order is the reading order on a phone: left, then right. */
+export function ModalColumns({ at, className, children }: { at: "sm" | "lg"; className?: string; children: ReactNode }) {
+  return (
+    <div className={cn("grid grid-cols-1 items-start gap-5", at === "sm" ? "sm:grid-cols-2" : "min-[900px]:grid-cols-2", className)}>
+      {children}
+    </div>
   );
 }
 

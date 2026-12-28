@@ -1,3 +1,4 @@
+import { Network as NetworkIcon, Server, MapPin } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -289,11 +290,12 @@ export function NetworkFormModal({
         onOpenChange={(open) => {
           if (!open) onClose();
         }}
-        size="2xl"
+        size="lg"
       >
         {(close) => (
           <>
             <ModalHeader
+              icon={NetworkIcon}
               title={isEdit ? t("form.editTitle") : t("form.newTitle")}
               context={
                 isEdit && network ? (
@@ -367,7 +369,7 @@ export function NetworkFormModal({
                   />
                 </div>
 
-                <ModalSection title={t("form.addressing")}>
+                <ModalSection icon={NetworkIcon} title={t("form.addressing")}>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="net-gateway" className={fieldLabel}>
@@ -413,7 +415,7 @@ export function NetworkFormModal({
                   </div>
                 </ModalSection>
 
-                <ModalSection title={t("form.dhcp")}>
+                <ModalSection icon={Server} title={t("form.dhcp")}>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="net-dhcp-start" className={fieldLabel}>
@@ -473,7 +475,7 @@ export function NetworkFormModal({
                   />
                 </ModalSection>
 
-                <ModalSection title={t("form.placement")}>
+                <ModalSection icon={MapPin} title={t("form.placement")}>
                   {/* Site (required) */}
                   <div>
                     <label htmlFor="net-site" className={fieldLabel}>

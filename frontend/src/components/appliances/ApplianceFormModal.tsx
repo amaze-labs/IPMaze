@@ -3,12 +3,7 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import {
-  LayoutGrid,
-  Network as NetworkIcon,
-  Router,
-  Wifi as WifiIcon,
-} from "lucide-react";
+import { LayoutGrid, Network as NetworkIcon, Router, Wifi as WifiIcon, Server } from "lucide-react";
 import { z } from "zod";
 
 import {
@@ -409,11 +404,12 @@ export function ApplianceFormModal({
         onOpenChange={(open) => {
           if (!open) onClose();
         }}
-        size="2xl"
+        size="xl"
       >
         {(close) => (
           <>
             <ModalHeader
+              icon={Router}
               title={isEdit ? t("form.editTitle") : t("form.newTitle")}
               context={
                 isEdit ? (
@@ -433,7 +429,7 @@ export function ApplianceFormModal({
                 onSubmit={handleSubmit((values) => mutation.mutate(values))}
                 className="flex flex-col gap-5"
               >
-                <ModalSection title={t("form.identity")}>
+                <ModalSection icon={Router} title={t("form.identity")}>
                   {/* Kind. Immutable once created: a read-only chip then. */}
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className={`${fieldLabel} mb-0`}>{t("form.type")}</span>
@@ -574,6 +570,7 @@ export function ApplianceFormModal({
                 </ModalSection>
 
                 <ModalSection
+                  icon={NetworkIcon}
                   title={t("form.addresses.title")}
                   right={watchedManaged && <ShowAllSitesToggle isSelected={showAllSites} onValueChange={setShowAllSites} />}
                 >
@@ -640,6 +637,7 @@ export function ApplianceFormModal({
 
                 {watchedKind === "router" && (
                   <ModalSection
+                    icon={WifiIcon}
                     title={t("form.integratedAp.title")}
                     right={
                       <Controller
@@ -669,6 +667,7 @@ export function ApplianceFormModal({
 
                 {canBeVirtual && (
                   <ModalSection
+                    icon={Server}
                     title={t("form.virtual.title")}
                     right={
                       <Controller
@@ -719,7 +718,7 @@ export function ApplianceFormModal({
 
                 {/* AP only: Wi-Fi multi-select */}
                 {watchedKind === "ap" && (
-                  <ModalSection title={t("common:entities.wifi")}>
+                  <ModalSection icon={WifiIcon} title={t("common:entities.wifi")}>
                     {wifiPicker}
                   </ModalSection>
                 )}

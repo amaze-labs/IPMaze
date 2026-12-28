@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Waypoints, Router, Network as NetworkIcon } from "lucide-react";
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "@/api/client";
@@ -428,12 +428,13 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
     <Modal
       isOpen={isOpen}
       onOpenChange={(open) => !open && onClose()}
-      size="2xl"
+      size="lg"
       aria-label={isEdit ? t("mesh.dialog.editTitle") : t("mesh.dialog.joinTitle")}
     >
       {(close) => (
         <>
           <ModalHeader
+            icon={Waypoints}
             title={isEdit ? t("mesh.dialog.editTitle") : t("mesh.dialog.joinTitle")}
             context={
               <>
@@ -448,7 +449,7 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
             }
           />
           <ModalBody className="gap-4 py-4">
-            <ModalSection title={t("mesh.dialog.sections.mesh")}>
+            <ModalSection icon={Waypoints} title={t("mesh.dialog.sections.mesh")}>
               {isEdit && mesh ? (
                 <p className="text-sm">
                   <span className={mono}>{mesh.name}</span>
@@ -523,7 +524,7 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
               )}
             </ModalSection>
 
-            <ModalSection title={t("mesh.dialog.sections.peers")} right={<span className={`${mono} text-xs text-default-400`}>{peerKeys.length}</span>}>
+            <ModalSection icon={Router} title={t("mesh.dialog.sections.peers")} right={<span className={`${mono} text-xs text-default-400`}>{peerKeys.length}</span>}>
               <EntityMultiPicker<Peer>
                 items={peers}
                 selectedIds={peerKeys}
@@ -600,7 +601,7 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
               )}
             </ModalSection>
 
-            <ModalSection title={t("mesh.dialog.sections.exposed")} right={<span className={`${mono} text-xs text-default-400`}>{entries.length}</span>}>
+            <ModalSection icon={NetworkIcon} title={t("mesh.dialog.sections.exposed")} right={<span className={`${mono} text-xs text-default-400`}>{entries.length}</span>}>
               {entries.length === 0 && <p className="text-xs text-default-400">{t("mesh.dialog.nothingYet")}</p>}
               {entries.length > 0 && (
                 <ul className="flex flex-col gap-2">
@@ -649,11 +650,11 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
                       key={n.id}
                       type="button"
                       onClick={() => addEntry((n.description?.trim() ?? "").slice(0, ENTRY_NAME_MAX).trim(), n.subnet)}
-                      className={chipClass({ mono: true, className: "cursor-pointer hover:border-foreground/20" })}
+                      className={chipClass({ mono: true, className: "max-w-full cursor-pointer hover:border-foreground/20" })}
                     >
                       <Plus size={11} aria-hidden />
                       {networkLabel(n)}
-                      {n.description?.trim() && <span className="font-sans text-default-400">· {n.description.trim()}</span>}
+                      {n.description?.trim() && <span className="min-w-0 truncate font-sans text-default-400">· {n.description.trim()}</span>}
                     </button>
                   ))}
               </div>

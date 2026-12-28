@@ -1,3 +1,4 @@
+import { CloudOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { offlineCopySupported, setOfflineCopy, useFillState, useOfflineCopyOn } from "@/api/offlineCache";
@@ -15,7 +16,7 @@ export function OfflineCopySection() {
   const on = useOfflineCopyOn();
   const supported = offlineCopySupported();
   return (
-    <ModalSection title={t("offline.title")}>
+    <ModalSection icon={CloudOff} title={t("offline.title")}>
       <p className="-mt-2 text-xs leading-relaxed text-default-500">{t("offline.hint")}</p>
       <ToggleSwitch
         size="sm"

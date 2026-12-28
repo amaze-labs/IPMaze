@@ -1,3 +1,4 @@
+import { Tag } from "lucide-react";
 import { useEffect } from "react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -84,12 +85,13 @@ export function LabelFormModal({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      size="lg"
+      size="md"
       fit
     >
       {(close) => (
         <>
           <ModalHeader
+            icon={Tag}
             title={isEdit ? t("form.editTitle") : t("form.newTitle")}
             context={
               isEdit ? (

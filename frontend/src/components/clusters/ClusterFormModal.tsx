@@ -1,3 +1,4 @@
+import { Boxes, Server } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -277,11 +278,12 @@ export function ClusterFormModal({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      size="lg"
+      size="md"
     >
       {(close) => (
         <>
           <ModalHeader
+            icon={Boxes}
             title={isEdit ? t("form.editTitle") : t("form.newTitle")}
             context={
               isEdit ? (
@@ -346,7 +348,7 @@ export function ClusterFormModal({
                 />
               </div>
 
-              <ModalSection title={t("form.members")}>
+              <ModalSection icon={Server} title={t("form.members")}>
                 {/* Host members (multi-select). Hosts are filtered to the
                     user's own scope by the API; we list them all here so
                     the user can move a host from another cluster into

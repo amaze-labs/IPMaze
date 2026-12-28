@@ -18,6 +18,7 @@ import {
   ExternalLink,
   Unplug,
   Wifi as WifiIcon,
+  Server,
 } from "lucide-react";
 
 import {
@@ -1136,11 +1137,12 @@ export function HostFormModal({
         onOpenChange={(open) => {
           if (!open) onClose();
         }}
-        size="2xl"
+        size="xl"
       >
         {(close) => (
           <>
             <ModalHeader
+              icon={Server}
               title={isEdit ? t("hostForm.editTitle") : t("hostForm.newTitle")}
               context={
                 isEdit && host ? (

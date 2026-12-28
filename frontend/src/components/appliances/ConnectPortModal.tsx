@@ -195,12 +195,13 @@ export function ConnectPortModal({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      size="lg"
+      size="md"
       fit
     >
       {(close) => (
         <>
           <ModalHeader
+            icon={Cable}
             title={t("connect.title")}
             context={
               port && (

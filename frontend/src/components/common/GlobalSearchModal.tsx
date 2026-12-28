@@ -532,10 +532,11 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
       hideCloseButton
       // A fixed height from `sm` up: the centred card must not jump while
       // the result list grows and shrinks under the typing.
-      className="sm:h-[min(560px,80vh)] sm:max-w-[640px]"
+      size="search"
+      className="sm:h-[min(560px,80vh)]"
     >
       {/* Input row */}
-      <div className="flex shrink-0 items-center gap-3 px-5 pt-safe-modal sm:!pt-4 pb-3 border-b border-foreground/[0.06]">
+      <div className="flex shrink-0 items-center gap-3 px-(--modal-edge) pt-safe-modal sm:!pt-4 pb-3 border-b border-foreground/[0.06]">
         <Search size={18} className="text-default-400 shrink-0" />
         <input
           ref={inputRef}
@@ -557,9 +558,9 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           type="button"
           aria-label={t("search.close")}
           onClick={onClose}
-          className="sm:hidden w-8 h-8 rounded-full flex items-center justify-center text-default-400 hover:text-foreground hover:bg-foreground/[0.06] transition-colors"
+          className="sm:hidden -me-[13px] w-10 h-10 rounded-full flex items-center justify-center text-default-400 hover:text-foreground hover:bg-foreground/[0.06] transition-colors"
         >
-          <X size={16} />
+          <X size={14} strokeWidth={1.75} />
         </button>
       </div>
 
