@@ -327,6 +327,7 @@ class HostIn(BaseModel):
     kind: Annotated[str, enum_of(_m.ALLOWED_HOST_KINDS)] = "physical"
     # Optional (#211); a document from before the field imports with none.
     role: Optional[Annotated[str, enum_of(_m.HOST_ROLES)]] = None
+    ssh_options: Optional[_m.SshOptions] = None
     label_refs: List[_Ref] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     cluster_ref: Optional[_Ref] = None
     # Optional pointer at another host in the SAME document (the PRIMARY/current
@@ -1013,6 +1014,7 @@ def export_all(
                 "description": h.description,
                 "kind": h.kind,
                 "role": h.role,
+                "ssh_options": h.ssh_options,
                 "label_refs": sorted(host_label_refs.get(h.id, [])),
                 "cluster_ref": cluster_ref.get(h.cluster_id) if h.cluster_id else None,
                 "parent_host_ref": host_ref.get(h.parent_host_id)
@@ -2839,6 +2841,7 @@ def import_all(
             description=h.description,
             kind=h.kind,
             role=h.role,
+            ssh_options=h.ssh_options,
             cluster_id=cluster_uuid[h.cluster_ref] if h.cluster_ref else None,
             external_source=h.external_source,
             external_id=h.external_id,

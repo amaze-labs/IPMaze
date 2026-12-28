@@ -950,6 +950,9 @@ _ECHO_MAX_DEPTH = 32
 _ECHO_MAX_SIZE = 20_000
 # Entries of a 422's list, which has one per wrong value.
 _MAX_VALIDATION_ERRORS = 100
+# Fields an error never repeats, wherever they are in what was sent: a private
+# key pasted there by mistake must not come back (#618).
+_NEVER_ECHOED = frozenset({"ssh_options"})
 
 
 class _Room:
@@ -982,7 +985,7 @@ def _json_safe(value, room: _Room | None = None, depth: int = _ECHO_MAX_DEPTH):
             if room.left <= 0:
                 safe["…"] = "…"
                 break
-            safe[_json_safe(k, room)] = _json_safe(v, room, depth - 1)
+            safe[_json_safe(k, room)] = "…" if k in _NEVER_ECHOED else _json_safe(v, room, depth - 1)
         return safe
     if isinstance(value, (list, tuple)):
         items = []
@@ -1007,6 +1010,9 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
         {k: _json_safe(v, inputs if k == "input" else None) for k, v in error.items()}
         for error in exc.errors()[:_MAX_VALIDATION_ERRORS]
     ]
+    for error in errors:
+        if "input" in error and not _NEVER_ECHOED.isdisjoint(error["loc"]):
+            error["input"] = "…"
     return await request_validation_exception_handler(request, RequestValidationError(errors))
 
 
