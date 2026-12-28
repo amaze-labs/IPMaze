@@ -7,7 +7,7 @@ import {
   TokenLimits,
 } from "@/api/schemas";
 
-// What a read token can be limited to (#688).
+// What a token can be limited to (#688).
 export async function getTokenLimits(): Promise<TokenLimitCatalogue> {
   return TokenLimitCatalogueSchema.parse(await apiFetch<unknown>("/api/token-limits"));
 }

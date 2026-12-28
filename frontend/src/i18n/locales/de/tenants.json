@@ -80,7 +80,7 @@
   },
   "tokens": {
     "title": "Service-Accounts & API-Tokens",
-    "intro": "Langlebige Tokens für Automatisierung, CLIs und Agents. Jedes trägt die gewählte Rolle <b>nur in diesem Arbeitsbereich</b> und handelt als Service-Account — nicht als Benutzer. Ein <b>eingeschränktes</b> liest nur, was du auswählst.",
+    "intro": "Langlebige Tokens für Automatisierung, CLIs und Agents. Jedes trägt die gewählte Rolle <b>nur in diesem Arbeitsbereich</b> und handelt als Service-Account — nicht als Benutzer. Ein <b>eingeschränktes</b> liest und ändert nur, was du auswählst.",
     "nameLabel": "Token-Name",
     "namePlaceholder": "Name (z. B. backup-script)",
     "roleLabel": "Token-Rolle",
@@ -88,8 +88,6 @@
     "ready": "<b>{{name}}</b> ist bereit. Kopiere es jetzt — du siehst es nicht noch einmal.",
     "copyKind": "Token für {{name}}",
     "empty": "Noch keine Tokens. Erstelle oben eins, damit Automatisierung in diesem Arbeitsbereich handeln kann.",
-    "meta": "Erstellt {{created}} · Zuletzt genutzt {{lastUsed}}",
-    "never": "nie",
     "revoke": "{{name}} widerrufen",
     "revokeTitle": "<mono>{{name}}</mono> widerrufen?",
     "revokeDescription": "Jede Automatisierung mit diesem Token funktioniert sofort nicht mehr. Bereits erstellte Ressourcen werden <b>nicht</b> gelöscht. Das kann nicht rückgängig gemacht werden.",

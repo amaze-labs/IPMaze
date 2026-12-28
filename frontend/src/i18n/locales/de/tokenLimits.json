@@ -1,9 +1,8 @@
 {
   "title": {
     "new": "Neues Token",
-    "edit": "Was dieses Token liest"
+    "edit": "Was dieses Token kann"
   },
-  "subtitle": "Lesen, eingeschränkt",
   "view": {
     "label": "Ansicht",
     "guided": "Geführt",
@@ -31,9 +30,14 @@
       "title": "Monitoring",
       "hint": "Namen, Adressen, Leitungen und Ports, keine Notizen und keine Passwörter"
     },
+    "sync": {
+      "title": "Aus einem anderen System abgleichen",
+      "hint": "Liest und schreibt Namen, Notizen, Hardware-Kennungen, Details und Verbindungen. Es erstellt Einträge und löscht nie einen"
+    },
     "everything": {
       "title": "Alles",
-      "hint": "Was ein Lese-Token ohne Einschränkungen liest, auch Wi-Fi-Passwörter"
+      "hint": "Was ein Lese-Token ohne Einschränkungen liest, auch Wi-Fi-Passwörter",
+      "hintWrites": "Was ein Lese-Schreib-Token ohne Einschränkungen kann, auch Wi-Fi-Passwörter"
     },
     "custom": "Benutzerdefiniert"
   },
@@ -43,39 +47,49 @@
   "kinds": {
     "names": {
       "title": "Namen",
-      "hint": "Hostnamen, SSIDs, Titel von Standorten und Seiten"
+      "hint": "Hostnamen, SSIDs, Titel von Standorten und Seiten",
+      "short": "Namen"
     },
     "notes": {
       "title": "Notizen und Dokumentation",
-      "hint": "Beschreibungen, Notizen zu Reservierungen, Seitentext"
+      "hint": "Beschreibungen, Notizen zu Reservierungen, Seitentext",
+      "short": "Notizen"
     },
     "location": {
       "title": "Position",
-      "hint": "Koordinaten, Standortfotos, Speedtest-Server"
+      "hint": "Koordinaten, Standortfotos, Speedtest-Server",
+      "short": "Position"
     },
     "ids": {
       "title": "Hardware-Kennungen",
-      "hint": "MAC-Adressen, Modelle, IDs aus anderen Systemen"
+      "hint": "MAC-Adressen, Modelle, IDs aus anderen Systemen",
+      "short": "Hard­ware"
     },
     "public": {
       "title": "Öffentliche Adressen",
-      "hint": "Wie deine Standorte aus dem Internet aussehen"
+      "hint": "Wie deine Standorte aus dem Internet aussehen",
+      "short": "Öffentl. IPs"
     },
     "secrets": {
       "title": "Wi-Fi-Passwörter",
-      "hint": "Im Klartext, wenn sie nicht mit einer Passphrase verschlüsselt sind"
+      "hint": "Im Klartext, wenn sie nicht mit einer Passphrase verschlüsselt sind",
+      "write": "Beim Schreiben wird ein neues gesetzt, das alte wird nie gezeigt.",
+      "short": "WLAN-Codes"
     },
     "private": {
       "title": "Private Adressen",
-      "hint": "IPs, Subnetze, Gateways, DHCP-Bereiche"
+      "hint": "IPs, Subnetze, Gateways, DHCP-Bereiche",
+      "short": "Private IPs"
     },
     "details": {
       "title": "Technische Details",
-      "hint": "Art, Rolle, VLAN, Geschwindigkeit, Sicherheitstyp"
+      "hint": "Art, Rolle, VLAN, Geschwindigkeit, Sicherheitstyp",
+      "short": "Details"
     },
     "links": {
       "title": "Verbindungen",
-      "hint": "Kabel, Cluster, Labels, welche VM wo läuft"
+      "hint": "Kabel, Cluster, Labels, welche VM wo läuft",
+      "short": "Links"
     }
   },
   "areas": {
@@ -93,15 +107,47 @@
     "overlays": "Overlays",
     "pages": "Dokumentation"
   },
-  "levels": {
-    "show": "Sichtbar",
-    "alias": "Alias",
-    "hide": "Verborgen",
+  "modes": {
+    "none": "Kein Zugriff",
+    "read": "Lesen",
+    "write": "Nur schreiben",
+    "both": "Lesen und schreiben",
     "mixed": "Gemischt",
-    "none": "Kein Zugriff"
+    "noAccess": "Geschlossen",
+    "letters": {
+      "none": "–",
+      "read": "R",
+      "write": "W",
+      "both": "RW"
+    }
+  },
+  "alias": {
+    "label": "Alias",
+    "hint": "Es bekommt einen Ersatznamen, immer denselben, und nie den echten"
+  },
+  "legend": {
+    "alias": "Alias statt des Namens",
+    "nothing": "Nichts",
+    "fixed": "Von IPMaze ermittelt, niemand schreibt sie"
+  },
+  "records": {
+    "title": "Ganze Einträge",
+    "create": {
+      "title": "Einträge erstellen",
+      "hint": "Es sendet nur die Eigenschaften, die es schreiben kann",
+      "short": "Erstellen",
+      "in": "Erstellen in {{area}}"
+    },
+    "delete": {
+      "title": "Einträge löschen",
+      "hint": "Mit allem, was dazugehört, auch verborgenen Eigenschaften",
+      "short": "Löschen",
+      "in": "Löschen in {{area}}"
+    },
+    "missing": "Zum Erstellen fehlen diese Eigenschaften, die das Token nicht schreiben kann:"
   },
   "preview": {
-    "title": "Was dieses Token sieht",
+    "title": "Was dieses Token bekommt",
     "withheld": "zurückgehalten",
     "noRecord": "Noch nichts erfasst",
     "failed": "Die Vorschau konnte nicht geladen werden.",
@@ -127,15 +173,17 @@
   "map": {
     "help": "Ein Quadrat ist eine Eigenschaft. Klicke auf eine Zelle oder Spalte, um sie zu ändern, auf einen Bereich, um ihn zu öffnen.",
     "area": "Bereich",
-    "access": "Zugriff",
-    "accessTo": "Zugriff auf {{area}}",
-    "change": "{{what}}: {{level}}. Ändern",
-    "cell": "{{area}}, {{kind}}: {{shown}} von {{total}} lesbar. Ändern",
+    "wholeRow": "Ganze Zeile",
+    "wholeArea": "Alles in {{area}}",
+    "setAll": "Alle setzen",
+    "change": "{{what}}: {{mode}}. Ändern",
+    "cell": "{{area}}, {{kind}}: {{mode}}. Ändern",
     "search": "Eigenschaft in allen Bereichen suchen, z. B. mac oder description",
     "noMatch": "Keine Eigenschaft hat diesen Namen."
   },
   "json": {
     "help": "Dieselbe Auswahl wie in den anderen Ansichten. Füge es ein, bearbeite es oder leg es in dein Repository. Was es nicht nennt, bleibt verborgen.",
+    "helpWrites": "Dieselbe Auswahl wie in den anderen Ansichten. Füge es ein, bearbeite es oder leg es in dein Repository. Ein nicht genannter Bereich ist geschlossen; eine Eigenschaft unter write, aber nicht unter show, wird nur geschrieben.",
     "label": "Einschränkungen als JSON",
     "valid": "Gültig.",
     "everything": "Dieses Token hat keine Einschränkungen. Bearbeite die Liste, um welche festzulegen.",
@@ -147,27 +195,57 @@
       "area": "Es gibt keinen Bereich namens {{name}}.",
       "list": "{{name}} ist eine Liste von Eigenschaften.",
       "property": "Es gibt keine Eigenschaft namens {{name}}.",
-      "alias": "{{name}} kann kein Alias sein: Das kann nur ein Name, und nur wenn er nicht sichtbar ist."
+      "alias": "{{name}} kann kein Alias sein: Das kann nur ein Name, und nur wenn er nicht sichtbar ist.",
+      "readOnly": "Dieses Token liest nur: {{name}} kann hier nicht stehen.",
+      "notWritable": "{{name}} wird von IPMaze ermittelt: Niemand schreibt es.",
+      "flag": "{{name}} ist true oder false."
     }
   },
   "summary": {
-    "some": "Liest <b>{{shown}} von {{total}}</b> Eigenschaften. Was IPMaze später hinzufügt, bleibt verborgen.",
+    "reads": "Liest <b>{{shown}} von {{total}}</b> Eigenschaften.",
+    "readsAndWrites": "Liest <b>{{shown}} von {{total}}</b> Eigenschaften und schreibt <b>{{written}}</b>.",
     "everything": "Liest <b>alles</b>, auch was IPMaze später hinzufügt.",
+    "everythingWritten": "Liest und schreibt <b>alles</b>, auch was IPMaze später hinzufügt.",
+    "neverBoth": "Erstellt und löscht nie einen Eintrag.",
+    "createsAndDeletes": "Erstellt und löscht: {{what}}.",
+    "creates": "Erstellt: {{what}}.",
+    "deletes": "Löscht: {{what}}.",
+    "neverCreates": "Erstellt nie einen Eintrag.",
+    "neverDeletes": "Löscht nie einen.",
+    "kinds_one": "{{count}} Art von Einträgen",
+    "kinds_other": "{{count}} Arten von Einträgen",
+    "later": "Was IPMaze später hinzufügt, bleibt geschlossen.",
     "nothing": "Wähle mindestens einen Bereich."
   },
   "list": {
     "chip": "Lesen, eingeschränkt",
-    "reads": "Liest {{shown}} von {{total}} Eigenschaften",
+    "chipWrites": "Lesen und schreiben, eingeschränkt",
     "continue": "Weiter",
     "limit": "Einschränken",
-    "limitToken": "Einschränken, was {{name}} liest",
-    "edit": "Was es liest",
-    "editToken": "Was {{name}} liest"
+    "limitToken": "Einschränken, was {{name}} kann",
+    "edit": "Was es kann",
+    "editToken": "Was {{name}} kann"
   },
   "create": "Token erstellen",
-  "loadFailed": "Was ein Token lesen kann, konnte nicht geladen werden.",
+  "loadFailed": "Was ein Token kann, konnte nicht geladen werden.",
   "createFailed": "Das Token konnte nicht erstellt werden.",
-  "saveFailed": "Was das Token liest, konnte nicht gespeichert werden.",
+  "saveFailed": "Was das Token kann, konnte nicht gespeichert werden.",
   "reset": "Zurück zu „{{purpose}}“",
-  "undo": "Änderungen verwerfen"
+  "undo": "Änderungen verwerfen",
+  "usage": {
+    "created": "Erstellt am {{date}}",
+    "never": "Nie verwendet",
+    "last": "Zuletzt verwendet {{when}}",
+    "lastFrom": "Zuletzt verwendet {{when}} von <mono>{{ip}}</mono>",
+    "whereFrom": "Von wo {{name}} verwendet wird",
+    "loadFailed": "Die Adressen konnten nicht geladen werden.",
+    "loading": "Adressen werden geladen…",
+    "none": "Noch keine Adresse erfasst. Die nächste Anfrage fügt eine hinzu.",
+    "address": "Adresse",
+    "inIpmaze": "In IPMaze",
+    "first": "Zuerst gesehen",
+    "lastSeen": "Zuletzt gesehen",
+    "notRecorded": "Keine erfasste Adresse",
+    "proxy": "Immer dieselbe Adresse, die deines Proxys? Setze <code>FORWARDED_ALLOW_IPS</code>: <anchor>hinter einem Reverse-Proxy</anchor>."
+  }
 }

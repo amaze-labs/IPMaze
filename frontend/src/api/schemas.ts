@@ -88,14 +88,23 @@ export const InvitationLinkSchema = z.object({
   bound: z.boolean(),
 });
 
-// What a read token is limited to (#688), as the API stores it: an area left
-// out is off, a property in neither list is hidden. Null instead of the whole
-// = no limits. What there is to choose from is GET /api/token-limits.
+// What a token is limited to (#688), as the API stores it: an area left out is
+// off, a property in no list is closed. `write`, `create` and `delete` are only
+// a writing token's. Null instead of the whole = no limits. What there is to
+// choose from is GET /api/token-limits.
 export const TokenLimitsSchema = z.object({
   version: z.number(),
   areas: z.record(
     z.string(),
-    z.object({ show: z.array(z.string()).nullish(), alias: z.array(z.string()).nullish() }).nullish(),
+    z
+      .object({
+        show: z.array(z.string()).nullish(),
+        alias: z.array(z.string()).nullish(),
+        write: z.array(z.string()).nullish(),
+        create: z.boolean().nullish(),
+        delete: z.boolean().nullish(),
+      })
+      .nullish(),
   ),
 });
 export type TokenLimits = z.infer<typeof TokenLimitsSchema>;
@@ -115,12 +124,16 @@ export const TokenLimitCatalogueSchema = z.object({
   areas: z.array(
     z.object({
       key: z.enum(TOKEN_LIMIT_AREAS),
-      properties: z.array(z.object({ key: z.string(), kind: z.enum(TOKEN_LIMIT_KINDS), alias: z.boolean() })),
+      // What a token must write to create one of these.
+      create_needs: z.array(z.string()),
+      properties: z.array(
+        z.object({ key: z.string(), kind: z.enum(TOKEN_LIMIT_KINDS), alias: z.boolean(), writable: z.boolean() }),
+      ),
     }),
   ),
   purposes: z.array(
     z.object({
-      key: z.enum(["agent", "free", "inventory", "monitoring", "everything"]),
+      key: z.enum(["agent", "free", "inventory", "monitoring", "sync", "everything"]),
       limits: TokenLimitsSchema.nullable(),
     }),
   ),
@@ -130,6 +143,18 @@ export type TokenPurposeKey = TokenLimitCatalogue["purposes"][number]["key"];
 
 // POST /api/token-limits/preview — one record as that token would get it.
 export const TokenLimitPreviewSchema = z.object({ record: z.record(z.string(), z.unknown()).nullable() });
+
+// Where a token was used from (#688), and the records of its scope that have
+// the address: none = not recorded in IPMaze.
+export const TokenAddressSchema = z.object({
+  ip: z.string(),
+  first_seen_at: z.string(),
+  last_seen_at: z.string(),
+  matches: z.array(
+    z.object({ kind: z.enum(["host", "vip", "appliance", "site"]), id: z.string().uuid(), name: z.string() }),
+  ),
+});
+export type TokenAddress = z.infer<typeof TokenAddressSchema>;
 
 // Roles a service-account token may carry — manager/viewer only. `admin`
 // is intentionally excluded (tokens are data-plane only). Mirrors the
@@ -149,6 +174,7 @@ export const TenantTokenSchema = z.object({
   created_by: z.string().uuid().nullable().optional(),
   created_at: z.string(),
   last_used_at: z.string().nullable(),
+  last_used_from: z.string().nullish(),
 });
 export const TenantTokenCreatedSchema = TenantTokenSchema.extend({ token: z.string() });
 
@@ -171,6 +197,7 @@ export const ApiTokenSchema = z.object({
   limits: TokenLimitsSchema.nullish(),
   created_at: z.string(),
   last_used_at: z.string().nullable(),
+  last_used_from: z.string().nullish(),
 });
 export const ApiTokenCreatedSchema = ApiTokenSchema.extend({ token: z.string() });
 

@@ -145,7 +145,7 @@
   },
   "apiTokens": {
     "title": "Tokens de API",
-    "intro": "Envie um no cabeçalho <code>Authorization: Bearer</code> para chamar a API do IPMaze a partir de scripts e CLIs. Um token <b>read</b> só pode ler; um <b>read-write</b> pode fazer o que você pode. Um <b>limitado</b> lê só o que você escolher.",
+    "intro": "Envie um no cabeçalho <code>Authorization: Bearer</code> para chamar a API do IPMaze a partir de scripts e CLIs. Um token <b>read</b> só pode ler; um <b>read-write</b> pode fazer o que você pode. Um <b>limitado</b> lê e altera só o que você escolher.",
     "ready": "<b>{{name}}</b> está pronto. Copie-o agora — você não o verá de novo.",
     "copyKind": "token de API",
     "loading": "Carregando tokens…",
@@ -155,8 +155,6 @@
     "cancelRename": "Cancelar renomeação",
     "rename": "Renomear {{name}}",
     "revoke": "Revogar {{name}}",
-    "usage": "Criado {{created}} · Último uso {{lastUsed}}",
-    "never": "nunca",
     "nameLabel": "Nome do token",
     "namePlaceholder": "Nome (ex.: backup-cron)",
     "scopeLabel": "Escopo do token",

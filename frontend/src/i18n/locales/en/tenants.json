@@ -80,7 +80,7 @@
   },
   "tokens": {
     "title": "Service accounts & API tokens",
-    "intro": "Long-lived tokens for automation, CLIs and agents. Each carries the chosen role within <b>this tenant only</b> and acts as a service account — not a user. A <b>limited</b> one reads only what you choose.",
+    "intro": "Long-lived tokens for automation, CLIs and agents. Each carries the chosen role within <b>this tenant only</b> and acts as a service account — not a user. A <b>limited</b> one reads and changes only what you choose.",
     "nameLabel": "Token name",
     "namePlaceholder": "Name (e.g. backup-script)",
     "roleLabel": "Token role",
@@ -88,8 +88,6 @@
     "ready": "<b>{{name}}</b> is ready. Copy it now — you won't see it again.",
     "copyKind": "token for {{name}}",
     "empty": "No tokens yet. Create one above to let automation act in this tenant.",
-    "meta": "Created {{created}} · Last used {{lastUsed}}",
-    "never": "never",
     "revoke": "Revoke {{name}}",
     "revokeTitle": "Revoke <mono>{{name}}</mono>?",
     "revokeDescription": "Any automation using this token will immediately stop working. Resources it already created are <b>not</b> deleted. This cannot be undone.",

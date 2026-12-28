@@ -80,7 +80,7 @@
   },
   "tokens": {
     "title": "Cuentas de servicio y tokens de API",
-    "intro": "Tokens de larga duración para automatización, CLIs y agentes. Cada uno lleva el rol elegido <b>solo en este espacio de trabajo</b> y actúa como una cuenta de servicio — no como un usuario. Uno <b>limitado</b> lee solo lo que elijas.",
+    "intro": "Tokens de larga duración para automatización, CLIs y agentes. Cada uno lleva el rol elegido <b>solo en este espacio de trabajo</b> y actúa como una cuenta de servicio — no como un usuario. Uno <b>limitado</b> lee y modifica solo lo que elijas.",
     "nameLabel": "Nombre del token",
     "namePlaceholder": "Nombre (p. ej. backup-script)",
     "roleLabel": "Rol del token",
@@ -88,8 +88,6 @@
     "ready": "<b>{{name}}</b> está listo. Cópialo ahora — no volverás a verlo.",
     "copyKind": "token de {{name}}",
     "empty": "Aún no hay tokens. Crea uno arriba para que la automatización actúe en este espacio de trabajo.",
-    "meta": "Creado {{created}} · Último uso {{lastUsed}}",
-    "never": "nunca",
     "revoke": "Revocar {{name}}",
     "revokeTitle": "¿Revocar <mono>{{name}}</mono>?",
     "revokeDescription": "Cualquier automatización que use este token dejará de funcionar de inmediato. Los recursos que ya creó <b>no</b> se eliminan. No se puede deshacer.",

@@ -3,7 +3,6 @@ import { Chip, Spinner } from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { format, formatDistanceToNow } from "date-fns";
 import { Plus, Trash2, Key } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -21,15 +20,24 @@ import {
   createTenantToken,
   deleteTenantToken,
   limitTenantToken,
+  listTenantTokenAddresses,
 } from "@/api/endpoints/tenants";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CopyableValue } from "@/components/common/CopyableValue";
-import { LimitButton, TokenReads } from "@/components/tokens/LimitButton";
+import { LimitButton, TokenReach } from "@/components/tokens/LimitButton";
+import { TokenUsage } from "@/components/tokens/TokenUsage";
 import { TokenWindow } from "@/components/tokens/TokenWindow";
 import { ModalSection } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
-import { dateFnsLocale } from "@/lib/dateLocale";
+
+/** After a role, in the list to choose from. */
+const LIMITED = ":limited";
+
+const LIMITED_LABEL = {
+  viewer: "tokenLimits:list.chip",
+  manager: "tokenLimits:list.chipWrites",
+} as const satisfies Record<TokenRole, string>;
 
 interface TenantTokensSectionProps {
   tenantId: string;
@@ -56,11 +64,11 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
   const [created, setCreated] = useState<TenantTokenCreated | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<TenantToken | null>(null);
 
-  // "Read, limited" is a viewer token with limits (#688): chosen in its window.
+  // "…, limited" is a token of that role with limits (#688): chosen in its window.
   const [limited, setLimited] = useState(false);
-  const [limiting, setLimiting] = useState<{ token?: TenantToken; name?: string } | null>(null);
+  const [limiting, setLimiting] = useState<{ token?: TenantToken; name?: string; role: TokenRole } | null>(null);
   const [windowError, setWindowError] = useState<string | null>(null);
-  const openWindow = (target: { token?: TenantToken; name?: string }) => {
+  const openWindow = (target: { token?: TenantToken; name?: string; role: TokenRole }) => {
     setWindowError(null);
     setLimiting(target);
   };
@@ -93,7 +101,7 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
     mutationFn: async ({ name, limits }: { name: string; limits: TokenLimits | null }) => {
       const token = limiting?.token;
       if (token) return void (await limitTenantToken(tenantId, token.id, limits));
-      setCreated(await createTenantToken(tenantId, { name, role: "viewer", ...(limits && { limits }) }));
+      setCreated(await createTenantToken(tenantId, { name, role: limiting?.role ?? "viewer", ...(limits && { limits }) }));
       reset({ name: "", role: "manager" });
       setLimited(false);
     },
@@ -142,7 +150,7 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
         onSubmit={(e) => {
           if (!limited) return void handleSubmit((data) => createMutation.mutate(data))(e);
           e.preventDefault();
-          openWindow({ name: getValues("name") });
+          openWindow({ name: getValues("name"), role: getValues("role") });
         }}
         className="flex flex-col sm:flex-row gap-2"
       >
@@ -167,21 +175,22 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
           render={({ field }) => (
             <SelectInput
               aria-label={t("tokens.roleLabel")}
-              className="sm:w-44"
-              value={limited ? "limited" : field.value}
+              className="sm:w-56"
+              value={`${field.value}${limited ? LIMITED : ""}`}
               onChange={(k) => {
-                setLimited(k === "limited");
-                field.onChange(k == null ? "" : k === "limited" ? "viewer" : String(k));
+                const id = String(k ?? "viewer");
+                setLimited(id.endsWith(LIMITED));
+                field.onChange(id.replace(LIMITED, ""));
               }}
             >
-              {TOKEN_ROLES.map((r) => (
+              {TOKEN_ROLES.flatMap((r) => [
                 <SelectItem key={r} id={r} textValue={roleLabel(r)}>
                   {roleLabel(r)}
-                </SelectItem>
-              ))}
-              <SelectItem id="limited" textValue={t("tokenLimits:list.chip")}>
-                {t("tokenLimits:list.chip")}
-              </SelectItem>
+                </SelectItem>,
+                <SelectItem key={`${r}${LIMITED}`} id={`${r}${LIMITED}`} textValue={t(LIMITED_LABEL[r])}>
+                  {t(LIMITED_LABEL[r])}
+                </SelectItem>,
+              ])}
             </SelectInput>
           )}
         />
@@ -248,27 +257,15 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
                         className="rounded-full"
                       >
                         <Chip.Label className="text-[10px] font-medium">
-                          {tok.limits ? t("tokenLimits:list.chip") : roleLabel(tok.role)}
+                          {tok.limits ? t(LIMITED_LABEL[tok.role]) : roleLabel(tok.role)}
                         </Chip.Label>
                       </Chip>
                       <span className="font-mono text-[11px] text-default-500">
                         ipmzt_…{tok.hint}
                       </span>
                     </div>
-                    {tok.limits && <TokenReads limits={tok.limits} />}
-                    <p className="text-[11px] text-default-500 mt-0.5">
-                      {t("tokens.meta", {
-                        created: format(new Date(tok.created_at), "PP", { locale: dateFnsLocale() }),
-                        lastUsed: tok.last_used_at
-                          ? formatDistanceToNow(new Date(tok.last_used_at), {
-                              addSuffix: true,
-                              locale: dateFnsLocale(),
-                            })
-                          : t("tokens.never"),
-                      })}
-                    </p>
                   </div>
-                  {tok.role === "viewer" && <LimitButton token={tok} onPress={() => openWindow({ token: tok })} />}
+                  <LimitButton token={tok} onPress={() => openWindow({ token: tok, role: tok.role })} />
                   <Button
                     isIconOnly
                     size="sm"
@@ -284,7 +281,14 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
                     <Trash2 size={15} />
                   </Button>
                 </div>
-
+                {tok.limits && <TokenReach limits={tok.limits} readOnly={tok.role === "viewer"} />}
+                <TokenUsage
+                  token={tok}
+                  addresses={{
+                    queryKey: ["tenant", tenantId, "tokens", tok.id, "addresses"],
+                    queryFn: () => listTenantTokenAddresses(tenantId, tok.id),
+                  }}
+                />
               </li>
             );
           })}
@@ -297,6 +301,7 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
         isOpen={!!limiting}
         onClose={() => setLimiting(null)}
         token={limiting?.token}
+        readOnly={limiting?.role !== "manager"}
         initialName={limiting?.name}
         tenant={tenantId}
         isPending={limitMutation.isPending}

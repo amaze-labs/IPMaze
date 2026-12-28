@@ -1,19 +1,21 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Cable, Cpu, FileText, Globe, Key, MapPin, Network, SlidersHorizontal, Tag, type LucideIcon } from "lucide-react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
 import { getTokenLimits } from "@/api/endpoints/tokenLimits";
-import type { TokenLimitCatalogue, TokenLimitKind, TokenLimits, TokenPurposeKey } from "@/api/schemas";
+import type { TokenLimitKind, TokenLimits, TokenPurposeKey } from "@/api/schemas";
 import { Segmented } from "@/components/common/Segmented";
-import { LevelSwitch } from "@/components/tokens/levels";
+import { AccessSwitch } from "@/components/tokens/levels";
+import { RecordActions } from "@/components/tokens/RecordActions";
+import { LimitsSummary } from "@/components/tokens/summary";
 import { TokenLimitsJson } from "@/components/tokens/TokenLimitsJson";
 import { TokenLimitsMap } from "@/components/tokens/TokenLimitsMap";
 import { TokenPreview } from "@/components/tokens/TokenPreview";
 import { Button } from "@/components/ui/Button";
 import { fieldLabel, TextInput } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader, modalSection } from "@/components/ui/Modal";
-import { countShown, propertiesOf, sameChoice, setLevel, spelledOut, type Choice } from "@/lib/tokenLimits";
+import { changes, forReader, propertiesOf, sameChoice, spelledOut, type Catalogue, type Choice } from "@/lib/tokenLimits";
 import { cn } from "@/lib/utils";
 
 const KIND_GROUPS: { title: "oftenPrivate" | "usuallyNeeded"; kinds: { kind: TokenLimitKind; icon: LucideIcon }[] }[] = [
@@ -46,6 +48,8 @@ interface TokenWindowProps {
   onClose: () => void;
   /** The token whose limits change; absent = a new token. */
   token?: { name: string; limits?: TokenLimits | null };
+  /** The token never writes: nothing here offers it. */
+  readOnly: boolean;
   /** What was already typed in the list's form. */
   initialName?: string;
   /** The workspace a service token belongs to: the preview reads it. */
@@ -56,20 +60,21 @@ interface TokenWindowProps {
   error?: string | null;
 }
 
-/** New token, limited (#688): what it is for, then each kind of information,
- *  with what the token would get next to it. Advanced says the same choices
+/** New token, limited (#688): what it is for, then each kind of information
+ *  and what it does with whole records, next to what the token would get. Advanced says the same choices
  *  property by property, as a map or as JSON. */
-export function TokenWindow({ isOpen, onClose, ...rest }: TokenWindowProps) {
+export function TokenWindow({ isOpen, onClose, readOnly, ...rest }: TokenWindowProps) {
   const { t } = useTranslation("tokenLimits");
-  const catalogue = useTokenLimits(isOpen);
+  const { data, isError } = useTokenLimits(isOpen);
+  const catalogue = useMemo(() => data && (readOnly ? forReader(data) : data), [data, readOnly]);
   return (
     <Modal isOpen={isOpen} onOpenChange={(o) => !o && onClose()} size="5xl" className="sm:h-[85vh]">
-      {catalogue.data ? (
-        <WindowContent catalogue={catalogue.data} onClose={onClose} {...rest} />
+      {catalogue ? (
+        <WindowContent catalogue={catalogue} onClose={onClose} {...rest} />
       ) : (
         <>
           <ModalHeader title={t(rest.token ? "title.edit" : "title.new")} />
-          <ModalBody>{catalogue.isError && <ModalError>{t("loadFailed")}</ModalError>}</ModalBody>
+          <ModalBody>{isError && <ModalError>{t("loadFailed")}</ModalError>}</ModalBody>
         </>
       )}
     </Modal>
@@ -85,9 +90,13 @@ function WindowContent({
   onSubmit,
   isPending,
   error,
-}: Omit<TokenWindowProps, "isOpen"> & { catalogue: TokenLimitCatalogue }) {
+}: Omit<TokenWindowProps, "isOpen" | "readOnly"> & { catalogue: Catalogue }) {
   const { t } = useTranslation(["tokenLimits", "common"]);
-  const { purposes } = catalogue;
+  const { readOnly } = catalogue;
+  // A new token that can write starts from a purpose that does.
+  const purposes = readOnly
+    ? catalogue.purposes
+    : [...catalogue.purposes].sort((a, b) => Number(!!b.limits && changes(b.limits)) - Number(!!a.limits && changes(a.limits)));
   const stored: Choice = token?.limits ?? null;
 
   const [name, setName] = useState(initialName);
@@ -120,7 +129,7 @@ function WindowContent({
         }
       }}
     >
-      <ModalHeader title={t(token ? "title.edit" : "title.new")} context={token ? token.name : t("subtitle")} />
+      <ModalHeader title={t(token ? "title.edit" : "title.new")} context={token ? token.name : t(readOnly ? "list.chip" : "list.chipWrites")} />
       <ModalBody className="space-y-5 py-4">
         <div className={cn("flex flex-col gap-4 sm:flex-row sm:justify-between", token ? "sm:items-center" : "sm:items-end")}>
           {token ? (
@@ -181,7 +190,7 @@ function WindowContent({
               </span>
             )}
           </div>
-          {purpose && !changed && <p className="text-xs text-default-500">{t(`purposes.${purpose}.hint`)}</p>}
+          {purpose && !changed && <p className="text-xs text-default-500">{t(purpose === "everything" && !readOnly ? "purposes.everything.hintWrites" : `purposes.${purpose}.hint`)}</p>}
         </div>
 
         {view === "guided" ? (
@@ -197,15 +206,19 @@ function WindowContent({
                         <Icon size={15} className="mt-0.5 shrink-0 text-default-400" />
                         <div className="min-w-0">
                           <p className="text-sm">{t(`kinds.${kind}.title`)}</p>
-                          <p className="text-xs text-default-500">{t(`kinds.${kind}.hint`)}</p>
+                          <p className="text-xs text-default-500">
+                            {t(`kinds.${kind}.hint`)}
+                            {kind === "secrets" && !readOnly && `. ${t("kinds.secrets.write")}`}
+                          </p>
                         </div>
                       </div>
                       <div className="max-sm:pl-[27px]">
-                        <LevelSwitch
+                        <AccessSwitch
                           label={t(`kinds.${kind}.title`)}
                           props={all.filter((p) => p.kind === kind)}
+                          catalogue={catalogue}
                           choice={choice}
-                          onChange={(level) => setChoice(setLevel(catalogue, choice, (p) => p.kind === kind, level))}
+                          onChange={setChoice}
                         />
                       </div>
                     </div>
@@ -213,8 +226,19 @@ function WindowContent({
                   </div>
                 </section>
               ))}
+              {!readOnly && (
+                <section className={modalSection}>
+                  <h3 className="text-sm font-medium">{t("records.title")}</h3>
+                  <RecordActions
+                    catalogue={catalogue}
+                    choice={choice}
+                    areas={catalogue.areas.map((a) => a.key)}
+                    onChange={setChoice}
+                  />
+                </section>
+              )}
             </div>
-            <div className="lg:sticky lg:top-0"><TokenPreview choice={choice} tenant={tenant} /></div>
+            <div className="lg:sticky lg:top-0"><TokenPreview catalogue={catalogue} choice={choice} tenant={tenant} /></div>
           </div>
         ) : (
           <section className={modalSection}>
@@ -258,19 +282,14 @@ function WindowContent({
           </section>
         )}
       </ModalBody>
-      <ModalFooter className="flex-col max-sm:items-stretch sm:flex-row sm:items-center sm:justify-between">
+      <ModalFooter className="flex-col max-sm:items-stretch sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between">
         <div className="min-w-0 text-xs text-default-500">
           {error ? (
             <ModalError>{error}</ModalError>
           ) : empty ? (
             t("summary.nothing")
           ) : (
-            <Trans
-              t={t}
-              i18nKey={choice === null ? "summary.everything" : "summary.some"}
-              values={{ shown: countShown(choice, all), total: all.length }}
-              components={{ b: <span className="font-medium text-foreground" /> }}
-            />
+            <LimitsSummary catalogue={catalogue} choice={choice} />
           )}
         </div>
         <div className="flex shrink-0 justify-end gap-2">

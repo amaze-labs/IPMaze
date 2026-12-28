@@ -2,25 +2,24 @@ import { SlidersHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { TokenLimits } from "@/api/schemas";
+import { LimitsSummary } from "@/components/tokens/summary";
 import { useTokenLimits } from "@/components/tokens/TokenWindow";
 import { Button } from "@/components/ui/Button";
-import { countShown, propertiesOf } from "@/lib/tokenLimits";
+import { forReader } from "@/lib/tokenLimits";
 
-/** "Reads 81 of 133 properties", under a limited token's name. */
-export function TokenReads({ limits }: { limits: TokenLimits }) {
-  const { t } = useTranslation("tokenLimits");
+/** What a limited token may do, under its name. */
+export function TokenReach({ limits, readOnly }: { limits: TokenLimits; readOnly: boolean }) {
   const { data } = useTokenLimits();
   if (!data) return null;
-  const all = propertiesOf(data);
   return (
     <p className="mt-0.5 text-[11px] text-default-500">
-      {t("list.reads", { shown: countShown(limits, all), total: all.length })}
+      <LimitsSummary catalogue={readOnly ? forReader(data) : data} choice={limits} short />
     </p>
   );
 }
 
-/** Opens the window on a read token: worded like "Make read-only", its glyph
- *  alone on a phone. */
+/** Opens the window on a token: worded like "Make read-only", its glyph alone
+ *  on a phone. */
 export function LimitButton({ token, onPress }: { token: { name: string; limits?: TokenLimits | null }; onPress: () => void }) {
   const { t } = useTranslation("tokenLimits");
   return (

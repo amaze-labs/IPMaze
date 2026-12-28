@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { TokenLimitCatalogue } from "@/api/schemas";
 import { TextAreaInput } from "@/components/ui/fields";
-import { fromText, spelledOut, toText, type Choice, type TextError } from "@/lib/tokenLimits";
+import { fromText, spelledOut, toText, type Catalogue, type Choice, type TextError } from "@/lib/tokenLimits";
 
 /** Advanced → JSON (#688): the document the API stores. The choice follows
  *  every text that is valid; while it isn't, the window can't be saved. */
@@ -13,7 +12,7 @@ export function TokenLimitsJson({
   onChange,
   onInvalid,
 }: {
-  catalogue: TokenLimitCatalogue;
+  catalogue: Catalogue;
   choice: Choice;
   onChange: (choice: Choice) => void;
   onInvalid: (invalid: boolean) => void;
@@ -34,7 +33,7 @@ export function TokenLimitsJson({
 
   return (
     <div className="space-y-3">
-      <p className="text-xs leading-relaxed text-default-500">{t("json.help")}</p>
+      <p className="text-xs leading-relaxed text-default-500">{t(catalogue.readOnly ? "json.help" : "json.helpWrites")}</p>
       <p role="status" className={error ? "text-xs text-danger" : "text-xs text-default-500"}>
         {error
           ? "name" in error
