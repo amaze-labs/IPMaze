@@ -10,13 +10,11 @@ import { fromText, spelledOut, toText, type Choice, type TextError } from "@/lib
 export function TokenLimitsJson({
   catalogue,
   choice,
-  ceiling,
   onChange,
   onInvalid,
 }: {
   catalogue: TokenLimitCatalogue;
   choice: Choice;
-  ceiling: Choice;
   onChange: (choice: Choice) => void;
   onInvalid: (invalid: boolean) => void;
 }) {
@@ -27,7 +25,7 @@ export function TokenLimitsJson({
 
   const edit = (next: string) => {
     setText(next);
-    const read = fromText(catalogue, ceiling, next);
+    const read = fromText(catalogue, next);
     const failed = "error" in read ? read.error : null;
     setError(failed);
     onInvalid(failed !== null);

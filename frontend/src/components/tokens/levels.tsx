@@ -2,21 +2,19 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Segmented } from "@/components/common/Segmented";
-import { allowed, commonLevel, hasArea, type Choice, type Level, type Property } from "@/lib/tokenLimits";
+import { commonLevel, hasArea, type Choice, type Level, type Property } from "@/lib/tokenLimits";
 
 /** Shown | Alias | Hidden for a group of properties, or for one. Alias is
- *  there only where a name is, and a level the token can't go back to is off. */
+ *  there only where a name is. */
 export function LevelSwitch({
   label,
   props,
   choice,
-  ceiling,
   onChange,
 }: {
   label: string;
   props: Property[];
   choice: Choice;
-  ceiling: Choice;
   onChange: (level: Level) => void;
 }) {
   const { t } = useTranslation("tokenLimits");
@@ -32,11 +30,7 @@ export function LevelSwitch({
         label={label}
         value={level === "mixed" ? null : level}
         onChange={onChange}
-        options={levels.map((l) => ({
-          id: l,
-          label: t(`levels.${l}`),
-          isDisabled: !on.some((p) => allowed(ceiling, p, l)),
-        }))}
+        options={levels.map((l) => ({ id: l, label: t(`levels.${l}`) }))}
       />
     </div>
   );

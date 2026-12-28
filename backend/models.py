@@ -1245,7 +1245,7 @@ class TenantTokenCreated(TenantTokenRead):
 
 class TenantTokenUpdate(RefusesNull, BaseModel):
     """Partial update: rename and/or switch role (manager<->viewer), and
-    limit what it reads, only ever further (#688; null leaves it). The token
+    change what a viewer token reads (#688; null = everything). The token
     value itself is immutable — rotate by deleting + re-minting."""
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "role"})
     name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
@@ -4472,10 +4472,10 @@ class UserApiTokenCreate(BaseModel):
 
 
 class UserApiTokenUpdate(RefusesNull, BaseModel):
-    """Rename, lower the scope (#386) and/or limit what it reads (#688). Each
-    field is optional, an omitted one is left as it is. The scope only goes
-    down (`read-write` → `read`) and the limits only get tighter (null leaves
-    them); more is a new token (#319), refused in the route."""
+    """Rename, lower the scope (#386) and/or change what a `read` token reads
+    (#688; null = everything). Each field is optional, an omitted one is left
+    as it is. The scope only goes down (`read-write` → `read`); more is a new
+    token (#319), refused in the route."""
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "scope"})
     name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
     scope: Optional[ApiTokenScope] = None

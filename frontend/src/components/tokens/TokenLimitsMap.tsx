@@ -29,12 +29,10 @@ const cellButton =
 export function TokenLimitsMap({
   catalogue,
   choice,
-  ceiling,
   onChange,
 }: {
   catalogue: TokenLimitCatalogue;
   choice: Choice;
-  ceiling: Choice;
   onChange: (choice: Choice) => void;
 }) {
   const { t } = useTranslation("tokenLimits");
@@ -45,9 +43,9 @@ export function TokenLimitsMap({
   const inArea = (area: TokenLimitArea) => all.filter((p) => p.area === area);
 
   const cycle = (props: Property[]) => {
-    const level = nextLevel(choice, ceiling, props);
+    const level = nextLevel(choice, props);
     const picked = new Set(props.map((p) => `${p.area}.${p.key}`));
-    if (level) onChange(setLevel(catalogue, choice, ceiling, (p) => picked.has(`${p.area}.${p.key}`), level));
+    if (level) onChange(setLevel(catalogue, choice, (p) => picked.has(`${p.area}.${p.key}`), level));
   };
   const levelName = (props: Property[]) => t(`levels.${commonLevel(choice, props) ?? "none"}`);
 
@@ -56,8 +54,7 @@ export function TokenLimitsMap({
       size="sm"
       aria-label={t("map.accessTo", { area: t(`areas.${area}`) })}
       isSelected={hasArea(choice, area)}
-      isDisabled={!hasArea(ceiling, area)}
-      onValueChange={(on) => onChange(setArea(catalogue, choice, ceiling, area, on))}
+      onValueChange={(on) => onChange(setArea(catalogue, choice, area, on))}
     />
   );
 
@@ -73,9 +70,8 @@ export function TokenLimitsMap({
             label={`${t(`areas.${p.area}`)}, ${p.key}`}
             props={[p]}
             choice={choice}
-            ceiling={ceiling}
             onChange={(level) =>
-              onChange(setLevel(catalogue, choice, ceiling, (q) => q.area === p.area && q.key === p.key, level))
+              onChange(setLevel(catalogue, choice, (q) => q.area === p.area && q.key === p.key, level))
             }
           />
         </li>

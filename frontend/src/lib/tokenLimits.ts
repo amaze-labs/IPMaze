@@ -8,8 +8,6 @@ export type Choice = TokenLimits | null;
 export type Level = "show" | "alias" | "hide";
 export type Property = { area: TokenLimitArea; key: string; kind: TokenLimitKind; alias: boolean };
 
-const RANK: Record<Level, number> = { hide: 0, alias: 1, show: 2 };
-
 export const propertiesOf = (catalogue: TokenLimitCatalogue): Property[] =>
   catalogue.areas.flatMap((a) => a.properties.map((p) => ({ area: a.key, ...p })));
 
@@ -22,9 +20,8 @@ export function levelOf(choice: Choice, p: { area: string; key: string }): Level
   return chosen?.alias?.includes(p.key) ? "alias" : "hide";
 }
 
-/** May `p` be at `level`, for a token that already reads `ceiling`? */
-export const allowed = (ceiling: Choice, p: Property, level: Level) =>
-  (level !== "alias" || p.alias) && RANK[level] <= RANK[levelOf(ceiling, p)];
+/** Only a name has an alias. */
+const canBe = (p: Property, level: Level) => level !== "alias" || p.alias;
 
 function build(catalogue: TokenLimitCatalogue, areaOn: (area: string) => boolean, level: (p: Property) => Level): TokenLimits {
   const areas: TokenLimits["areas"] = {};
@@ -46,24 +43,23 @@ export const sameChoice = (catalogue: TokenLimitCatalogue, a: Choice, b: Choice)
   (a === null) === (b === null) &&
   JSON.stringify(spelledOut(catalogue, a)) === JSON.stringify(spelledOut(catalogue, b));
 
-/** `level` for the properties `pick` says, in the areas that are on. One the
- *  token can't have at that level stays as it is. */
+/** `level` for the properties `pick` says, in the areas that are on. One
+ *  with no alias stays as it is. */
 export const setLevel = (
   catalogue: TokenLimitCatalogue,
   choice: Choice,
-  ceiling: Choice,
   pick: (p: Property) => boolean,
   level: Level,
 ) =>
   build(
     catalogue,
     (a) => hasArea(choice, a),
-    (p) => (pick(p) && allowed(ceiling, p, level) ? level : levelOf(choice, p)),
+    (p) => (pick(p) && canBe(p, level) ? level : levelOf(choice, p)),
   );
 
 /** Turned on, an area follows what the others do with each kind of
  *  information; where they disagree the property stays hidden. */
-export function setArea(catalogue: TokenLimitCatalogue, choice: Choice, ceiling: Choice, area: string, on: boolean) {
+export function setArea(catalogue: TokenLimitCatalogue, choice: Choice, area: string, on: boolean) {
   const all = propertiesOf(catalogue);
   return build(
     catalogue,
@@ -71,8 +67,7 @@ export function setArea(catalogue: TokenLimitCatalogue, choice: Choice, ceiling:
     (p) => {
       if (p.area !== area) return levelOf(choice, p);
       const level = commonLevel(choice, all.filter((q) => q.kind === p.kind && q.area !== area));
-      if (level === null || level === "mixed") return "hide";
-      return allowed(ceiling, p, level) ? level : levelOf(ceiling, p);
+      return level === null || level === "mixed" || !canBe(p, level) ? "hide" : level;
     },
   );
 }
@@ -87,14 +82,14 @@ export function commonLevel(choice: Choice, props: Property[]): Level | "mixed" 
 
 /** What a click on these properties does next: shown, alias (where there is
  *  one), hidden, and round again. A mixed group is hidden first. */
-export function nextLevel(choice: Choice, ceiling: Choice, props: Property[]): Level | null {
+export function nextLevel(choice: Choice, props: Property[]): Level | null {
   const cycle: Level[] = ["show", "alias", "hide"];
   const now = commonLevel(choice, props);
   if (now === null) return null;
   if (now === "mixed") return "hide";
   const at = cycle.indexOf(now);
   const on = props.filter((p) => hasArea(choice, p.area));
-  return [...cycle.slice(at + 1), ...cycle.slice(0, at)].find((l) => on.some((p) => allowed(ceiling, p, l))) ?? null;
+  return [...cycle.slice(at + 1), ...cycle.slice(0, at)].find((l) => on.some((p) => canBe(p, l))) ?? null;
 }
 
 /** How many properties the token reads, an alias included. */
@@ -107,13 +102,13 @@ export const toText = (limits: TokenLimits) =>
 
 export type TextError =
   | { code: "syntax" | "areas" | "version" | "empty" }
-  | { code: "area" | "list" | "property" | "alias" | "raise"; name: string };
+  | { code: "area" | "list" | "property" | "alias"; name: string };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Reads what a person typed. The API checks it again. */
-export function fromText(catalogue: TokenLimitCatalogue, ceiling: Choice, text: string): { limits: TokenLimits } | { error: TextError } {
+export function fromText(catalogue: TokenLimitCatalogue, text: string): { limits: TokenLimits } | { error: TextError } {
   let doc: unknown;
   try {
     doc = JSON.parse(text);
@@ -137,10 +132,8 @@ export function fromText(catalogue: TokenLimitCatalogue, ceiling: Choice, text: 
         const name = `${area}.${String(key)}`;
         if (!p) return { error: { code: "property", name } };
         if (level === "alias" && (!p.alias || (lists.show as unknown[]).includes(key))) return { error: { code: "alias", name } };
-        if (!allowed(ceiling, { area: known.key, ...p }, level)) return { error: { code: "raise", name } };
       }
     }
-    if (!hasArea(ceiling, area)) return { error: { code: "raise", name: area } };
     limits.areas[area] = lists as { show: string[]; alias: string[] };
   }
   if (Object.keys(limits.areas).length === 0) return { error: { code: "empty" } };

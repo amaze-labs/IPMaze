@@ -96,7 +96,7 @@ export function ApiTokensSection() {
     meta: { errorToast: false }, // shown in the window
     mutationFn: async ({ name, limits }: { name: string; limits: TokenLimits | null }) => {
       const token = limiting?.token;
-      if (token) return void (limits && (await limitApiToken(token.id, limits)));
+      if (token) return void (await limitApiToken(token.id, limits));
       setCreated(await createApiToken({ name, scope: "read", ...(limits && { limits }) }));
       reset({ name: "", scope: "read" });
       setLimited(false);

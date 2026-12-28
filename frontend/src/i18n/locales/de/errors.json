@@ -389,7 +389,6 @@
   "token_limits_alias": "{{name}} kann nicht als Alias gesendet werden: Das geht nur bei einem Namen, und nur wenn er nicht sichtbar ist",
   "token_limits_browser_only": "Was ein Token liest, wird in einer Browser-Sitzung festgelegt, nicht mit einem API-Token",
   "token_limits_empty": "Wähle mindestens eine Art von Daten, die das Token liest",
-  "token_limits_raise": "Was ein Token liest, lässt sich nur verringern: Erstelle stattdessen ein neues Token",
   "token_limits_read_only": "Nur ein Token, das nicht schreiben kann, lässt sich auf einen Teil der Daten einschränken",
   "token_limits_unknown": "Auf {{name}} lässt sich ein Token nicht einschränken",
   "invitation_identifier_blank": "Die Kennung darf nicht leer sein",

@@ -96,8 +96,8 @@ export async function makeApiTokenReadOnly(id: string): Promise<ApiToken> {
   return ApiTokenSchema.parse(data);
 }
 
-// What a read token reads, only ever reduced (#688; `token_limits_raise`).
-export async function limitApiToken(id: string, limits: TokenLimits): Promise<ApiToken> {
+// What a read token reads (#688); null = everything.
+export async function limitApiToken(id: string, limits: TokenLimits | null): Promise<ApiToken> {
   const data = await apiFetch<unknown>(`/api/users/me/api-tokens/${id}`, {
     method: "PATCH",
     json: { limits },

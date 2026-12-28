@@ -620,7 +620,7 @@ def create_token(
     is returned here ONCE: only its hash is stored (#323)."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
 
-    limits = settle_limits(None, payload.limits, can_write=payload.role != ROLE_VIEWER)
+    limits = settle_limits(None, payload, can_write=payload.role != ROLE_VIEWER)
     value = generate_tenant_token()
     token = TenantToken(
         tenant_id=tenant_id,
@@ -684,10 +684,10 @@ def update_token(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Admin-only. Rename and/or switch the role (manager<->viewer), and limit
-    what a viewer token reads, only ever further (#688): one with limits can't
-    become a manager. The token value itself is immutable. 404 if the token is missing or belongs
-    to another tenant."""
+    """Admin-only. Rename and/or switch the role (manager<->viewer), and
+    change what a viewer token reads (#688; null = everything): one with limits
+    can't become a manager. The token value itself is immutable. 404 if the
+    token is missing or belongs to another tenant."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
 
     token = _load_token(session, tenant_id, token_id)
@@ -696,7 +696,7 @@ def update_token(
 
     previous_role, previous_limits = token.role, token.limits
     token.limits = settle_limits(
-        token.limits, payload.limits, can_write=(payload.role or token.role) != ROLE_VIEWER
+        token.limits, payload, can_write=(payload.role or token.role) != ROLE_VIEWER
     )
     for key, value in payload.model_dump(exclude_unset=True, exclude={"limits"}).items():
         setattr(token, key, value)

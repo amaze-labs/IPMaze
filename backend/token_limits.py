@@ -113,15 +113,6 @@ class Limits:
     def missing(self, needs: Iterable[str]) -> list[str]:
         return [n for n in needs if not self.has(n)]
 
-    def within(self, other: "Limits") -> bool:
-        """Does this show nothing that `other` doesn't? A name may go from
-        shown to its alias, never back."""
-        return (
-            self.areas <= other.areas
-            and self.show <= other.show
-            and self.alias <= other.alias | other.show
-        )
-
     def stored(self) -> dict:
         def props(area: str, chosen: frozenset[str]) -> list[str]:
             return [p for p in AREAS[area] if f"{area}.{p}" in chosen]

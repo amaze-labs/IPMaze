@@ -92,7 +92,7 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
     meta: { errorToast: false }, // shown in the window
     mutationFn: async ({ name, limits }: { name: string; limits: TokenLimits | null }) => {
       const token = limiting?.token;
-      if (token) return void (limits && (await limitTenantToken(tenantId, token.id, limits)));
+      if (token) return void (await limitTenantToken(tenantId, token.id, limits));
       setCreated(await createTenantToken(tenantId, { name, role: "viewer", ...(limits && { limits }) }));
       reset({ name: "", role: "manager" });
       setLimited(false);

@@ -156,11 +156,11 @@ export async function createTenantToken(
 }
 
 // PATCH /api/tenants/{id}/tokens/{tokenId} — admin-only. What a viewer token
-// reads, only ever reduced (#688).
+// reads (#688); null = everything.
 export async function limitTenantToken(
   tenantId: string,
   tokenId: string,
-  limits: TokenLimits,
+  limits: TokenLimits | null,
 ): Promise<TenantToken> {
   const data = await apiFetch<unknown>(`/api/tenants/${tenantId}/tokens/${tokenId}`, {
     method: "PATCH",

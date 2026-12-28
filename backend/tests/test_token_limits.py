@@ -439,22 +439,33 @@ def tokens(request, user_client):
     return f"/api/tenants/{tenant}/tokens", {"role": "viewer"}, {"role": "manager"}, "tenant_token"
 
 
-def test_limits_only_get_tighter(user_client, tokens):
+def test_limits_change_both_ways(user_client, make_client, tokens):
     url, reads, writes, audited = tokens
     created = user_client.post(url, json={"name": "agent", **reads, "limits": HOSTS})
     assert created.status_code == 201, created.text
     one = f"{url}/{created.json()['id']}"
     assert created.json()["limits"]["areas"]["hosts"] == {"show": ["role"], "alias": ["hostname"]}
+    caller, headers = make_client(), {"Authorization": f"Bearer {created.json()['token']}"}
 
-    assert _code(user_client.patch(one, json={"limits": WIDER})) == (422, "token_limits_raise")
+    def networks():
+        return caller.get("/api/networks", headers=headers).status_code
+
     renamed = user_client.patch(one, json={"name": "agent 2"})
     assert renamed.json()["limits"] == created.json()["limits"]
-    left = user_client.patch(one, json={"limits": TIGHTER})
-    assert left.status_code == 200 and left.json()["limits"]["areas"]["hosts"]["show"] == []
-    assert _code(user_client.patch(one, json={"limits": HOSTS})) == (422, "token_limits_raise")
+    for limits in (TIGHTER, WIDER):
+        changed = user_client.patch(one, json={"limits": limits})
+        assert changed.status_code == 200, changed.text
+        assert set(changed.json()["limits"]["areas"]["hosts"]["show"]) == set(limits["areas"]["hosts"]["show"])
+        assert networks() == 403
+    # Null takes them off, and the token's very next call reads everything.
+    assert user_client.patch(one, json={"limits": None}).json()["limits"] is None
+    assert networks() == 200
+    assert user_client.patch(one, json={"limits": HOSTS}).json()["limits"] and networks() == 403
+    # The token can't do it for itself.
+    assert caller.patch(one, json={"limits": None}, headers=headers).status_code in (401, 403)
     with Session(_engine()) as s:
-        events = [e.action for e in s.exec(select(m.AuditEvent)).all()]
-    assert events.count(f"{audited}.limits") == 1
+        events = [e for e in s.exec(select(m.AuditEvent)).all() if e.action == f"{audited}.limits"]
+    assert len(events) == 4
 
 
 def test_only_a_token_that_cannot_write_is_limited(user_client, tokens):

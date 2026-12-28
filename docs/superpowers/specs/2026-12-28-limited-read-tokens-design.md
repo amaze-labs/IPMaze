@@ -73,9 +73,9 @@ and the web app asks for it with `GET /api/token-limits`.
 - **Read tokens only**: a personal one with scope `read`, or a workspace's with
   role `viewer`. Limits on any other are a 422 `token_limits_read_only`, and so
   is raising the role of a limited one.
-- **Limits only get tighter.** A change that would show more than before is a
-  422 `token_limits_raise`: a new token, as for the scope (#386). A token may
-  sit somewhere because of what it couldn't read.
+- **Limits can be changed at any time, both ways**, from a browser session
+  only: the token stays the same, and its next request follows them. A token
+  can never change its own. The scope still only goes down (#386).
 - **Unknown is refused when written** (422 `token_limits_unknown`), as is an
   alias on what isn't a name (`token_limits_alias`), and limits that show
   nothing (`token_limits_empty`).
@@ -124,13 +124,14 @@ and the web app asks for it with `GET /api/token-limits`.
   every record, and a host's or a line's site comes from its addresses.
 - **An error keeps its code and loses its sentence**: `params` could name a
   hidden record.
-- `limits: null` on an update leaves the limits as they are; it never removes
-  them.
+- On an update an omitted `limits` leaves them as they are, `null` takes them
+  off: the token reads everything.
 - **A downgrade disables the limited tokens**: the version before knows no
   limits, and would let them read everything.
 - In a workspace the export was for admins already, so no `viewer` token gets
   one, limited or not.
-- Creating a token with limits, and tightening them, are in the audit log.
+- Creating a token with limits, and every change to them with what they were
+  before, are in the audit log.
 
 ## Purposes
 
@@ -155,8 +156,8 @@ purpose: a later version that changes one changes no existing token.
 - **Advanced**: the map (areas by kinds, one square per property, with a search
   by property name) and the same limits as JSON. On a phone the map is one area
   at a time.
-- **The token list** says what a token reads, and a read token can be limited
-  or tightened from there.
+- **The token list** says what a token reads, and what a read token reads is
+  changed from there, in the same view.
 
 ## Tests
 

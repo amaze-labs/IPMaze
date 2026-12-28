@@ -460,7 +460,6 @@
   "token_limits_alias": "{{name}} can't be sent as an alias: only a name can, and only when it isn't shown",
   "token_limits_browser_only": "What a token reads is chosen from a browser session, not with an API token",
   "token_limits_empty": "Choose at least one kind of record the token reads",
-  "token_limits_raise": "What a token reads can only be reduced: create a new token instead",
   "token_limits_read_only": "Only a token that can't write can be limited to part of the data",
   "token_limits_unknown": "{{name}} is not something a token can be limited to",
   "token_role_invalid": "role must be one of {{allowed}}",

@@ -37,7 +37,7 @@
     },
     "custom": "Personnalisé"
   },
-  "onlyLess": "Ce token peut seulement lire moins que maintenant. Pour lire plus, crées-en un nouveau.",
+  "editHint": "Les modifications s'appliquent dès la prochaine requête du token. Le token reste le même.",
   "oftenPrivate": "Souvent privé",
   "usuallyNeeded": "Généralement nécessaire",
   "kinds": {
@@ -148,8 +148,7 @@
       "area": "Aucune zone ne s'appelle {{name}}.",
       "list": "{{name}} est une liste de propriétés.",
       "property": "Aucune propriété ne s'appelle {{name}}.",
-      "alias": "{{name}} ne peut pas être un alias : seul un nom le peut, et seulement quand il n'est pas visible.",
-      "raise": "Ce token ne lit pas {{name}} et ne peut pas commencer à le faire."
+      "alias": "{{name}} ne peut pas être un alias : seul un nom le peut, et seulement quand il n'est pas visible."
     }
   },
   "summary": {
@@ -169,7 +168,7 @@
   "create": "Créer un token",
   "loadFailed": "Impossible de charger ce qu'un token peut lire.",
   "createFailed": "Impossible de créer le token.",
-  "saveFailed": "Impossible de limiter le token.",
+  "saveFailed": "Impossible d'enregistrer ce que lit le token.",
   "reset": "Revenir à « {{purpose}} »",
   "undo": "Annuler les modifications"
 }

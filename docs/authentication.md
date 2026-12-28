@@ -399,10 +399,11 @@ addresses, technical details, connections. A name can be **shown**,
 record. The preview shows some of your own records as the token would get them.
 **Advanced** has the same choice property by property, as a map or as JSON.
 
-- **It can only be reduced.** Any `read` token can be limited later, and a
-  limited one tightened, from the list. Showing more takes a new token.
+- **You can change it later**, from the list: show more, show less, limit a
+  `read` token that had no limits, or take them off with *Everything*. The
+  token stays the same, and the change counts from its next request.
 - **What IPMaze adds later stays hidden** from a limited token, until you
-  create one that reads it.
+  show it.
 - A hidden value is hidden wherever it would appear: at the other end of a
   cable, in the topology, in an export. Lists and searches don't give it away
   either.

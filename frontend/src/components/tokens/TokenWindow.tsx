@@ -44,14 +44,13 @@ export const useTokenLimits = (enabled = true) =>
 interface TokenWindowProps {
   isOpen: boolean;
   onClose: () => void;
-  /** The token whose limits change; absent = a new token. Its limits are the
-   *  most it can have: they only ever get tighter. */
+  /** The token whose limits change; absent = a new token. */
   token?: { name: string; limits?: TokenLimits | null };
   /** What was already typed in the list's form. */
   initialName?: string;
   /** The workspace a service token belongs to: the preview reads it. */
   tenant?: string;
-  /** `limits` null = everything (a new token only). */
+  /** `limits` null = everything. */
   onSubmit: (value: { name: string; limits: TokenLimits | null }) => void;
   isPending: boolean;
   error?: string | null;
@@ -88,13 +87,15 @@ function WindowContent({
   error,
 }: Omit<TokenWindowProps, "isOpen"> & { catalogue: TokenLimitCatalogue }) {
   const { t } = useTranslation(["tokenLimits", "common"]);
-  const ceiling: Choice = token?.limits ?? null;
-  // A plain read token can be limited, so "everything" is no change there.
-  const purposes = ceiling ? [] : catalogue.purposes.filter((p) => !token || p.limits !== null);
+  const { purposes } = catalogue;
+  const stored: Choice = token?.limits ?? null;
 
   const [name, setName] = useState(initialName);
-  const [purpose, setPurpose] = useState<TokenPurposeKey | null>(purposes[0]?.key ?? null);
-  const base: Choice = purpose ? (purposes.find((p) => p.key === purpose)?.limits ?? null) : ceiling;
+  const [purpose, setPurpose] = useState<TokenPurposeKey | null>(
+    // Null: a token whose limits are nobody's preset.
+    (token ? purposes.find((p) => sameChoice(catalogue, p.limits, stored)) : purposes[0])?.key ?? null,
+  );
+  const base: Choice = purpose ? (purposes.find((p) => p.key === purpose)?.limits ?? null) : stored;
   const [choice, setChoice] = useState<Choice>(base);
   const [view, setView] = useState<"guided" | "advanced">("guided");
   const [format, setFormat] = useState<"map" | "json">("map");
@@ -105,7 +106,7 @@ function WindowContent({
   const all = propertiesOf(catalogue);
   const changed = !sameChoice(catalogue, choice, base);
   const empty = choice !== null && Object.values(choice.areas).every((a) => !a);
-  const unchanged = !!token && sameChoice(catalogue, choice, ceiling);
+  const unchanged = !!token && sameChoice(catalogue, choice, stored);
   const canSubmit = !invalid && !empty && !unchanged && (!!token || !!name.trim());
 
   return (
@@ -123,7 +124,7 @@ function WindowContent({
       <ModalBody className="space-y-5 py-4">
         <div className={cn("flex flex-col gap-4 sm:flex-row sm:justify-between", token ? "sm:items-center" : "sm:items-end")}>
           {token ? (
-            <p className="max-w-prose text-xs leading-relaxed text-default-500">{t("onlyLess")}</p>
+            <p className="max-w-prose text-xs leading-relaxed text-default-500">{t("editHint")}</p>
           ) : (
             <TextInput
               label={t("name")}
@@ -147,43 +148,41 @@ function WindowContent({
           />
         </div>
 
-        {purposes.length > 0 && (
-          <div className="space-y-2">
-            <p id="token-purpose" className={fieldLabel}>{t("purpose")}</p>
-            <div role="group" aria-labelledby="token-purpose" className="flex flex-wrap gap-2">
-              {purposes.map((p) => {
-                const on = p.key === purpose && !changed;
-                return (
-                  <button
-                    key={p.key}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => {
-                      setPurpose(p.key);
-                      setChoice(p.limits);
-                      setInvalid(false);
-                      setResets((n) => n + 1);
-                    }}
-                    className={cn(
-                      "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60",
-                      on
-                        ? "border-primary/50 bg-primary/15 text-foreground"
-                        : "border-foreground/[0.08] text-default-500 hover:text-foreground",
-                    )}
-                  >
-                    {t(`purposes.${p.key}.title`)}
-                  </button>
-                );
-              })}
-              {changed && (
-                <span className="rounded-full border border-dashed border-primary/50 px-3 py-1.5 text-xs font-medium">
-                  {t("purposes.custom")}
-                </span>
-              )}
-            </div>
-            {purpose && !changed && <p className="text-xs text-default-500">{t(`purposes.${purpose}.hint`)}</p>}
+        <div className="space-y-2">
+          <p id="token-purpose" className={fieldLabel}>{t("purpose")}</p>
+          <div role="group" aria-labelledby="token-purpose" className="flex flex-wrap gap-2">
+            {purposes.map((p) => {
+              const on = p.key === purpose && !changed;
+              return (
+                <button
+                  key={p.key}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    setPurpose(p.key);
+                    setChoice(p.limits);
+                    setInvalid(false);
+                    setResets((n) => n + 1);
+                  }}
+                  className={cn(
+                    "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60",
+                    on
+                      ? "border-primary/50 bg-primary/15 text-foreground"
+                      : "border-foreground/[0.08] text-default-500 hover:text-foreground",
+                  )}
+                >
+                  {t(`purposes.${p.key}.title`)}
+                </button>
+              );
+            })}
+            {(changed || !purpose) && (
+              <span className="rounded-full border border-dashed border-primary/50 px-3 py-1.5 text-xs font-medium">
+                {t("purposes.custom")}
+              </span>
+            )}
           </div>
-        )}
+          {purpose && !changed && <p className="text-xs text-default-500">{t(`purposes.${purpose}.hint`)}</p>}
+        </div>
 
         {view === "guided" ? (
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -206,8 +205,7 @@ function WindowContent({
                           label={t(`kinds.${kind}.title`)}
                           props={all.filter((p) => p.kind === kind)}
                           choice={choice}
-                          ceiling={ceiling}
-                          onChange={(level) => setChoice(setLevel(catalogue, choice, ceiling, (p) => p.kind === kind, level))}
+                          onChange={(level) => setChoice(setLevel(catalogue, choice, (p) => p.kind === kind, level))}
                         />
                       </div>
                     </div>
@@ -247,13 +245,12 @@ function WindowContent({
               )}
             </div>
             {format === "map" ? (
-              <TokenLimitsMap catalogue={catalogue} choice={choice} ceiling={ceiling} onChange={setChoice} />
+              <TokenLimitsMap catalogue={catalogue} choice={choice} onChange={setChoice} />
             ) : (
               <TokenLimitsJson
                 key={resets}
                 catalogue={catalogue}
                 choice={choice}
-                ceiling={ceiling}
                 onChange={setChoice}
                 onInvalid={onInvalid}
               />

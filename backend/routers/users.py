@@ -725,7 +725,7 @@ def create_my_api_token(
 ):
     """Mint a token. The response is the only place it is ever shown."""
     require_browser_session(http_request, _TOKEN_SESSION_ONLY)
-    limits = settle_limits(None, body.limits, can_write=body.scope != API_TOKEN_SCOPE_READ)
+    limits = settle_limits(None, body, can_write=body.scope != API_TOKEN_SCOPE_READ)
     token = generate_api_token()
     tok = UserApiToken(
         user_id=user_data["user_id"],
@@ -765,14 +765,15 @@ def rename_my_api_token(
     (#386), the token itself unchanged: its next write is a 403. The scope
     never goes up — a read-only token may sit somewhere trusted less because
     it couldn't write — so `read` → `read-write` is a 422: mint a new token.
-    `limits` (#688) restrict what a `read` token sees, and later only further."""
+    `limits` (#688) are what a `read` token sees: more, less, or null for
+    everything."""
     require_browser_session(http_request, _TOKEN_SESSION_ONLY)
     tok = _my_token(session, user_data["user_id"], token_id)
     # Refuse before touching anything, so a refused raise renames nothing.
     lowering = body.scope is not None and body.scope != tok.scope
     if lowering and body.scope != API_TOKEN_SCOPE_READ:
         raise api_error("api_token_scope_raise")
-    limits = settle_limits(tok.limits, body.limits, can_write=(body.scope or tok.scope) != API_TOKEN_SCOPE_READ)
+    limits = settle_limits(tok.limits, body, can_write=(body.scope or tok.scope) != API_TOKEN_SCOPE_READ)
     if body.name is not None:
         old_name, tok.name = tok.name, body.name
         _audit_account(
