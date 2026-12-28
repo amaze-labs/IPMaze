@@ -1,0 +1,288 @@
+import { useCallback, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Cable, Cpu, FileText, Globe, Key, MapPin, Network, SlidersHorizontal, Tag, type LucideIcon } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
+
+import { getTokenLimits } from "@/api/endpoints/tokenLimits";
+import type { TokenLimitCatalogue, TokenLimitKind, TokenLimits, TokenPurposeKey } from "@/api/schemas";
+import { Segmented } from "@/components/common/Segmented";
+import { LevelSwitch } from "@/components/tokens/levels";
+import { TokenLimitsJson } from "@/components/tokens/TokenLimitsJson";
+import { TokenLimitsMap } from "@/components/tokens/TokenLimitsMap";
+import { TokenPreview } from "@/components/tokens/TokenPreview";
+import { Button } from "@/components/ui/Button";
+import { fieldLabel, TextInput } from "@/components/ui/fields";
+import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader, modalSection } from "@/components/ui/Modal";
+import { countShown, propertiesOf, sameChoice, setLevel, spelledOut, type Choice } from "@/lib/tokenLimits";
+import { cn } from "@/lib/utils";
+
+const KIND_GROUPS: { title: "oftenPrivate" | "usuallyNeeded"; kinds: { kind: TokenLimitKind; icon: LucideIcon }[] }[] = [
+  {
+    title: "oftenPrivate",
+    kinds: [
+      { kind: "names", icon: Tag },
+      { kind: "notes", icon: FileText },
+      { kind: "location", icon: MapPin },
+      { kind: "ids", icon: Cpu },
+      { kind: "public", icon: Globe },
+      { kind: "secrets", icon: Key },
+    ],
+  },
+  {
+    title: "usuallyNeeded",
+    kinds: [
+      { kind: "private", icon: Network },
+      { kind: "details", icon: SlidersHorizontal },
+      { kind: "links", icon: Cable },
+    ],
+  },
+];
+
+export const useTokenLimits = (enabled = true) =>
+  useQuery({ queryKey: ["token-limits"], queryFn: getTokenLimits, staleTime: Infinity, enabled });
+
+interface TokenWindowProps {
+  isOpen: boolean;
+  onClose: () => void;
+  /** The token whose limits change; absent = a new token. Its limits are the
+   *  most it can have: they only ever get tighter. */
+  token?: { name: string; limits?: TokenLimits | null };
+  /** What was already typed in the list's form. */
+  initialName?: string;
+  /** The workspace a service token belongs to: the preview reads it. */
+  tenant?: string;
+  /** `limits` null = everything (a new token only). */
+  onSubmit: (value: { name: string; limits: TokenLimits | null }) => void;
+  isPending: boolean;
+  error?: string | null;
+}
+
+/** New token, limited (#688): what it is for, then each kind of information,
+ *  with what the token would get next to it. Advanced says the same choices
+ *  property by property, as a map or as JSON. */
+export function TokenWindow({ isOpen, onClose, ...rest }: TokenWindowProps) {
+  const { t } = useTranslation("tokenLimits");
+  const catalogue = useTokenLimits(isOpen);
+  return (
+    <Modal isOpen={isOpen} onOpenChange={(o) => !o && onClose()} size="5xl" className="sm:h-[85vh]">
+      {catalogue.data ? (
+        <WindowContent catalogue={catalogue.data} onClose={onClose} {...rest} />
+      ) : (
+        <>
+          <ModalHeader title={t(rest.token ? "title.edit" : "title.new")} />
+          <ModalBody>{catalogue.isError && <ModalError>{t("loadFailed")}</ModalError>}</ModalBody>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+function WindowContent({
+  catalogue,
+  token,
+  initialName = "",
+  tenant,
+  onClose,
+  onSubmit,
+  isPending,
+  error,
+}: Omit<TokenWindowProps, "isOpen"> & { catalogue: TokenLimitCatalogue }) {
+  const { t } = useTranslation(["tokenLimits", "common"]);
+  const ceiling: Choice = token?.limits ?? null;
+  // A plain read token can be limited, so "everything" is no change there.
+  const purposes = ceiling ? [] : catalogue.purposes.filter((p) => !token || p.limits !== null);
+
+  const [name, setName] = useState(initialName);
+  const [purpose, setPurpose] = useState<TokenPurposeKey | null>(purposes[0]?.key ?? null);
+  const base: Choice = purpose ? (purposes.find((p) => p.key === purpose)?.limits ?? null) : ceiling;
+  const [choice, setChoice] = useState<Choice>(base);
+  const [view, setView] = useState<"guided" | "advanced">("guided");
+  const [format, setFormat] = useState<"map" | "json">("map");
+  const [invalid, setInvalid] = useState(false);
+  const [resets, setResets] = useState(0); // the JSON starts again from the reset choice
+  const onInvalid = useCallback((v: boolean) => setInvalid(v), []);
+
+  const all = propertiesOf(catalogue);
+  const changed = !sameChoice(catalogue, choice, base);
+  const empty = choice !== null && Object.values(choice.areas).every((a) => !a);
+  const unchanged = !!token && sameChoice(catalogue, choice, ceiling);
+  const canSubmit = !invalid && !empty && !unchanged && (!!token || !!name.trim());
+
+  return (
+    <form
+      className="flex min-h-0 flex-1 flex-col"
+      onSubmit={(e) => {
+        e.preventDefault();
+        e.stopPropagation(); // a portal still bubbles to the form that opened it
+        if (canSubmit && !isPending) {
+          onSubmit({ name: name.trim(), limits: choice && spelledOut(catalogue, choice) });
+        }
+      }}
+    >
+      <ModalHeader title={t(token ? "title.edit" : "title.new")} context={token ? token.name : t("subtitle")} />
+      <ModalBody className="space-y-5 py-4">
+        <div className={cn("flex flex-col gap-4 sm:flex-row sm:justify-between", token ? "sm:items-center" : "sm:items-end")}>
+          {token ? (
+            <p className="max-w-prose text-xs leading-relaxed text-default-500">{t("onlyLess")}</p>
+          ) : (
+            <TextInput
+              label={t("name")}
+              placeholder={t("namePlaceholder")}
+              className="sm:max-w-sm sm:flex-1"
+              value={name}
+              onValueChange={setName}
+              maxLength={64}
+              autoFocus
+            />
+          )}
+          <Segmented
+            label={t("view.label")}
+            value={view}
+            onChange={setView}
+            className="self-start sm:self-auto"
+            options={[
+              { id: "guided", label: t("view.guided") },
+              { id: "advanced", label: t("view.advanced") },
+            ]}
+          />
+        </div>
+
+        {purposes.length > 0 && (
+          <div className="space-y-2">
+            <p id="token-purpose" className={fieldLabel}>{t("purpose")}</p>
+            <div role="group" aria-labelledby="token-purpose" className="flex flex-wrap gap-2">
+              {purposes.map((p) => {
+                const on = p.key === purpose && !changed;
+                return (
+                  <button
+                    key={p.key}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      setPurpose(p.key);
+                      setChoice(p.limits);
+                      setInvalid(false);
+                      setResets((n) => n + 1);
+                    }}
+                    className={cn(
+                      "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60",
+                      on
+                        ? "border-primary/50 bg-primary/15 text-foreground"
+                        : "border-foreground/[0.08] text-default-500 hover:text-foreground",
+                    )}
+                  >
+                    {t(`purposes.${p.key}.title`)}
+                  </button>
+                );
+              })}
+              {changed && (
+                <span className="rounded-full border border-dashed border-primary/50 px-3 py-1.5 text-xs font-medium">
+                  {t("purposes.custom")}
+                </span>
+              )}
+            </div>
+            {purpose && !changed && <p className="text-xs text-default-500">{t(`purposes.${purpose}.hint`)}</p>}
+          </div>
+        )}
+
+        {view === "guided" ? (
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <div className="space-y-4">
+              {KIND_GROUPS.map((group) => (
+                <section key={group.title} className={modalSection}>
+                  <h3 className="text-sm font-medium">{t(group.title)}</h3>
+                  <div className="-my-2.5">
+                  {group.kinds.map(({ kind, icon: Icon }) => (
+                    <div key={kind} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <Icon size={15} className="mt-0.5 shrink-0 text-default-400" />
+                        <div className="min-w-0">
+                          <p className="text-sm">{t(`kinds.${kind}.title`)}</p>
+                          <p className="text-xs text-default-500">{t(`kinds.${kind}.hint`)}</p>
+                        </div>
+                      </div>
+                      <div className="max-sm:pl-[27px]">
+                        <LevelSwitch
+                          label={t(`kinds.${kind}.title`)}
+                          props={all.filter((p) => p.kind === kind)}
+                          choice={choice}
+                          ceiling={ceiling}
+                          onChange={(level) => setChoice(setLevel(catalogue, choice, ceiling, (p) => p.kind === kind, level))}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+            <div className="lg:sticky lg:top-0"><TokenPreview choice={choice} tenant={tenant} /></div>
+          </div>
+        ) : (
+          <section className={modalSection}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Segmented
+                size="sm"
+                label={t("view.advanced")}
+                value={format}
+                onChange={setFormat}
+                options={[
+                  { id: "map", label: t("view.map") },
+                  { id: "json", label: t("view.json") },
+                ]}
+              />
+              {(changed || invalid) && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onPress={() => {
+                    setChoice(base);
+                    setInvalid(false);
+                    setResets((n) => n + 1);
+                  }}
+                >
+                  {purpose ? t("reset", { purpose: t(`purposes.${purpose}.title`) }) : t("undo")}
+                </Button>
+              )}
+            </div>
+            {format === "map" ? (
+              <TokenLimitsMap catalogue={catalogue} choice={choice} ceiling={ceiling} onChange={setChoice} />
+            ) : (
+              <TokenLimitsJson
+                key={resets}
+                catalogue={catalogue}
+                choice={choice}
+                ceiling={ceiling}
+                onChange={setChoice}
+                onInvalid={onInvalid}
+              />
+            )}
+          </section>
+        )}
+      </ModalBody>
+      <ModalFooter className="flex-col max-sm:items-stretch sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 text-xs text-default-500">
+          {error ? (
+            <ModalError>{error}</ModalError>
+          ) : empty ? (
+            t("summary.nothing")
+          ) : (
+            <Trans
+              t={t}
+              i18nKey={choice === null ? "summary.everything" : "summary.some"}
+              values={{ shown: countShown(choice, all), total: all.length }}
+              components={{ b: <span className="font-medium text-foreground" /> }}
+            />
+          )}
+        </div>
+        <div className="flex shrink-0 justify-end gap-2">
+          <Button type="button" variant="outline" onPress={onClose}>{t("common:actions.cancel")}</Button>
+          <Button type="submit" isLoading={isPending} isDisabled={!canSubmit}>
+            {t(token ? "common:actions.save" : "create")}
+          </Button>
+        </div>
+      </ModalFooter>
+    </form>
+  );
+}

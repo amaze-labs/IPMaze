@@ -80,7 +80,7 @@
   },
   "tokens": {
     "title": "Service-Accounts & API-Tokens",
-    "intro": "Langlebige Tokens für Automatisierung, CLIs und Agents. Jedes trägt die gewählte Rolle <b>nur in diesem Arbeitsbereich</b> und handelt als Service-Account — nicht als Benutzer.",
+    "intro": "Langlebige Tokens für Automatisierung, CLIs und Agents. Jedes trägt die gewählte Rolle <b>nur in diesem Arbeitsbereich</b> und handelt als Service-Account — nicht als Benutzer. Ein <b>eingeschränktes</b> liest nur, was du auswählst.",
     "nameLabel": "Token-Name",
     "namePlaceholder": "Name (z. B. backup-script)",
     "roleLabel": "Token-Rolle",

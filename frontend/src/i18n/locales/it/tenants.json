@@ -80,7 +80,7 @@
   },
   "tokens": {
     "title": "Service account e token API",
-    "intro": "Token a lunga durata per automazioni, CLI e agent. Ognuno ha il ruolo scelto <b>solo in questo workspace</b> e agisce come service account — non come utente.",
+    "intro": "Token a lunga durata per automazioni, CLI e agent. Ognuno ha il ruolo scelto <b>solo in questo workspace</b> e agisce come service account — non come utente. Uno <b>limitato</b> legge solo quello che scegli.",
     "nameLabel": "Nome del token",
     "namePlaceholder": "Nome (es. backup-script)",
     "roleLabel": "Ruolo del token",

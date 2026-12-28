@@ -15,6 +15,7 @@ import {
   TenantTokenCreate,
   TenantTokenCreated,
   TenantTokenCreatedSchema,
+  TokenLimits,
   InvitationCreate,
   TenantInvitation,
   TenantInvitationSchema,
@@ -152,6 +153,20 @@ export async function createTenantToken(
     json: input,
   });
   return TenantTokenCreatedSchema.parse(data);
+}
+
+// PATCH /api/tenants/{id}/tokens/{tokenId} — admin-only. What a viewer token
+// reads, only ever reduced (#688).
+export async function limitTenantToken(
+  tenantId: string,
+  tokenId: string,
+  limits: TokenLimits,
+): Promise<TenantToken> {
+  const data = await apiFetch<unknown>(`/api/tenants/${tenantId}/tokens/${tokenId}`, {
+    method: "PATCH",
+    json: { limits },
+  });
+  return TenantTokenSchema.parse(data);
 }
 
 // DELETE /api/tenants/{id}/tokens/{tokenId} — admin-only. Revoke a token.

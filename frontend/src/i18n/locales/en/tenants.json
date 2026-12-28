@@ -80,7 +80,7 @@
   },
   "tokens": {
     "title": "Service accounts & API tokens",
-    "intro": "Long-lived tokens for automation, CLIs and agents. Each carries the chosen role within <b>this tenant only</b> and acts as a service account — not a user.",
+    "intro": "Long-lived tokens for automation, CLIs and agents. Each carries the chosen role within <b>this tenant only</b> and acts as a service account — not a user. A <b>limited</b> one reads only what you choose.",
     "nameLabel": "Token name",
     "namePlaceholder": "Name (e.g. backup-script)",
     "roleLabel": "Token role",

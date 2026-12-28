@@ -1,0 +1,174 @@
+{
+  "title": {
+    "new": "New token",
+    "edit": "What this token reads"
+  },
+  "subtitle": "Read, limited",
+  "view": {
+    "label": "View",
+    "guided": "Guided",
+    "advanced": "Advanced",
+    "map": "Map",
+    "json": "JSON"
+  },
+  "name": "Name",
+  "namePlaceholder": "Name (e.g. home-agent)",
+  "purpose": "What is it for?",
+  "purposes": {
+    "agent": {
+      "title": "AI agent or assistant",
+      "hint": "Understands the layout of your network, not whose it is or where"
+    },
+    "free": {
+      "title": "Find a free address",
+      "hint": "Networks and which addresses are taken, nothing about the devices"
+    },
+    "inventory": {
+      "title": "Inventory for Ansible or SSH",
+      "hint": "Real host names, addresses and labels, so playbooks can connect"
+    },
+    "monitoring": {
+      "title": "Monitoring",
+      "hint": "Names, addresses, lines and ports, no notes and no passwords"
+    },
+    "everything": {
+      "title": "Everything",
+      "hint": "What a read token reads without limits, Wi-Fi passwords included"
+    },
+    "custom": "Custom"
+  },
+  "onlyLess": "This token can only read less than it does now. To read more, create a new one.",
+  "oftenPrivate": "Often private",
+  "usuallyNeeded": "Usually needed",
+  "kinds": {
+    "names": {
+      "title": "Names",
+      "hint": "Host names, SSIDs, site and page titles"
+    },
+    "notes": {
+      "title": "Notes and documentation",
+      "hint": "Descriptions, reservation notes, page text"
+    },
+    "location": {
+      "title": "Location",
+      "hint": "Coordinates, site photos, speedtest servers"
+    },
+    "ids": {
+      "title": "Hardware identifiers",
+      "hint": "MAC addresses, models, ids from other systems"
+    },
+    "public": {
+      "title": "Public addresses",
+      "hint": "What your sites look like from the Internet"
+    },
+    "secrets": {
+      "title": "Wi-Fi passwords",
+      "hint": "In clear, unless they are encrypted with a passphrase"
+    },
+    "private": {
+      "title": "Private addresses",
+      "hint": "IPs, subnets, gateways, DHCP ranges"
+    },
+    "details": {
+      "title": "Technical details",
+      "hint": "Kind, role, VLAN, speed, security type"
+    },
+    "links": {
+      "title": "Connections",
+      "hint": "Cables, clusters, labels, which VM runs where"
+    }
+  },
+  "areas": {
+    "sites": "Sites",
+    "networks": "Networks",
+    "hosts": "Hosts",
+    "interfaces": "Interfaces",
+    "appliances": "Appliances",
+    "ports": "Ports",
+    "lines": "Internet lines",
+    "wifis": "Wi-Fi",
+    "vips": "VIPs",
+    "reservations": "Reservations",
+    "groups": "Labels",
+    "overlays": "Overlays",
+    "pages": "Documentation"
+  },
+  "levels": {
+    "show": "Shown",
+    "alias": "Alias",
+    "hide": "Hidden",
+    "mixed": "Mixed",
+    "none": "No access"
+  },
+  "preview": {
+    "title": "What this token sees",
+    "withheld": "withheld",
+    "noRecord": "Nothing recorded yet",
+    "failed": "Could not load the preview.",
+    "labels_one": "{{count}} label",
+    "labels_other": "{{count}} labels",
+    "fields": {
+      "name": "Name",
+      "ssid": "SSID",
+      "address": "Address",
+      "mac": "MAC",
+      "description": "Description",
+      "subnet": "Subnet",
+      "vlan": "VLAN",
+      "gateway": "Gateway",
+      "dhcp": "DHCP",
+      "position": "Position",
+      "publicIp": "Public IPs",
+      "password": "Password",
+      "security": "Security",
+      "band": "Band"
+    }
+  },
+  "map": {
+    "help": "One square is one property. Click a cell or a column to change it, an area to open it.",
+    "area": "Area",
+    "access": "Access",
+    "accessTo": "Access to {{area}}",
+    "change": "{{what}}: {{level}}. Change",
+    "cell": "{{area}}, {{kind}}: {{shown}} of {{total}} readable. Change",
+    "search": "Search a property in every area, such as mac or description",
+    "noMatch": "No property has that name."
+  },
+  "json": {
+    "help": "The same choices as the other views. Paste it, edit it, or keep it in your repository. What it doesn't name stays hidden.",
+    "label": "Limits as JSON",
+    "valid": "Valid.",
+    "everything": "This token has no limits. Edit the list to set some.",
+    "errors": {
+      "syntax": "This is not valid JSON yet.",
+      "areas": "It needs an \"areas\" object.",
+      "version": "This version is not supported.",
+      "empty": "Choose at least one area.",
+      "area": "There is no area called {{name}}.",
+      "list": "{{name}} is a list of properties.",
+      "property": "There is no property called {{name}}.",
+      "alias": "{{name}} can't be an alias: only a name can, and only when it isn't shown.",
+      "raise": "This token doesn't read {{name}}, and can't start to."
+    }
+  },
+  "summary": {
+    "some": "Reads <b>{{shown}} of {{total}}</b> properties. Anything IPMaze adds later stays hidden.",
+    "everything": "Reads <b>everything</b>, and anything IPMaze adds later.",
+    "nothing": "Choose at least one area."
+  },
+  "list": {
+    "chip": "Read, limited",
+    "reads": "Reads {{shown}} of {{total}} properties",
+    "continue": "Continue",
+    "limit": "Limit",
+    "limitToken": "Limit what {{name}} reads",
+    "edit": "What it reads",
+    "editToken": "What {{name}} reads"
+  },
+  "create": "Create token",
+  "loadFailed": "Could not load what a token can read.",
+  "createFailed": "Could not create the token.",
+  "saveFailed": "Could not limit the token.",
+  "reset": "Reset to “{{purpose}}”",
+  "undo": "Undo changes"
+}

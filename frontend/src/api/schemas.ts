@@ -88,6 +88,49 @@ export const InvitationLinkSchema = z.object({
   bound: z.boolean(),
 });
 
+// What a read token is limited to (#688), as the API stores it: an area left
+// out is off, a property in neither list is hidden. Null instead of the whole
+// = no limits. What there is to choose from is GET /api/token-limits.
+export const TokenLimitsSchema = z.object({
+  version: z.number(),
+  areas: z.record(
+    z.string(),
+    z.object({ show: z.array(z.string()).nullish(), alias: z.array(z.string()).nullish() }).nullish(),
+  ),
+});
+export type TokenLimits = z.infer<typeof TokenLimitsSchema>;
+
+export const TOKEN_LIMIT_KINDS = [
+  "names", "notes", "location", "ids", "public", "secrets", "private", "details", "links",
+] as const;
+export type TokenLimitKind = (typeof TOKEN_LIMIT_KINDS)[number];
+export const TOKEN_LIMIT_AREAS = [
+  "sites", "networks", "hosts", "interfaces", "appliances", "ports", "lines", "wifis", "vips",
+  "reservations", "groups", "overlays", "pages",
+] as const;
+export type TokenLimitArea = (typeof TOKEN_LIMIT_AREAS)[number];
+
+export const TokenLimitCatalogueSchema = z.object({
+  version: z.number(),
+  areas: z.array(
+    z.object({
+      key: z.enum(TOKEN_LIMIT_AREAS),
+      properties: z.array(z.object({ key: z.string(), kind: z.enum(TOKEN_LIMIT_KINDS), alias: z.boolean() })),
+    }),
+  ),
+  purposes: z.array(
+    z.object({
+      key: z.enum(["agent", "free", "inventory", "monitoring", "everything"]),
+      limits: TokenLimitsSchema.nullable(),
+    }),
+  ),
+});
+export type TokenLimitCatalogue = z.infer<typeof TokenLimitCatalogueSchema>;
+export type TokenPurposeKey = TokenLimitCatalogue["purposes"][number]["key"];
+
+// POST /api/token-limits/preview — one record as that token would get it.
+export const TokenLimitPreviewSchema = z.object({ record: z.record(z.string(), z.unknown()).nullable() });
+
 // Roles a service-account token may carry — manager/viewer only. `admin`
 // is intentionally excluded (tokens are data-plane only). Mirrors the
 // backend's ALLOWED_TOKEN_ROLES.
@@ -102,6 +145,7 @@ export const TenantTokenSchema = z.object({
   name: z.string(),
   role: z.enum(TOKEN_ROLES),
   hint: z.string(),
+  limits: TokenLimitsSchema.nullish(),
   created_by: z.string().uuid().nullable().optional(),
   created_at: z.string(),
   last_used_at: z.string().nullable(),
@@ -111,6 +155,7 @@ export const TenantTokenCreatedSchema = TenantTokenSchema.extend({ token: z.stri
 export const TenantTokenCreateSchema = z.object({
   name: z.string().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
   role: z.enum(TOKEN_ROLES),
+  limits: TokenLimitsSchema.optional(),
 });
 
 // A user's personal `ipmz_` API token (#319). Only its hash is stored: the
@@ -123,6 +168,7 @@ export const ApiTokenSchema = z.object({
   name: z.string(),
   scope: z.enum(API_TOKEN_SCOPES),
   hint: z.string(),
+  limits: TokenLimitsSchema.nullish(),
   created_at: z.string(),
   last_used_at: z.string().nullable(),
 });
@@ -131,6 +177,7 @@ export const ApiTokenCreatedSchema = ApiTokenSchema.extend({ token: z.string() }
 export const ApiTokenCreateSchema = z.object({
   name: z.string().trim().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
   scope: z.enum(API_TOKEN_SCOPES),
+  limits: TokenLimitsSchema.optional(),
 });
 
 export type ApiToken = z.infer<typeof ApiTokenSchema>;

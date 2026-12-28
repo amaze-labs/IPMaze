@@ -13,9 +13,11 @@ import {
   ApiTokenCreateSchema,
   ApiTokenCreated,
   ApiTokenScope,
+  TokenLimits,
 } from "@/api/schemas";
 import {
   createApiToken,
+  limitApiToken,
   listApiTokens,
   makeApiTokenReadOnly,
   renameApiToken,
@@ -24,6 +26,8 @@ import {
 import { Chip } from "@/components/common/Chip";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { LimitButton, TokenReads } from "@/components/tokens/LimitButton";
+import { TokenWindow } from "@/components/tokens/TokenWindow";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 import { ModalSection } from "@/components/ui/Modal";
@@ -43,7 +47,7 @@ const errText = (err: unknown, fallback: string) =>
  *  tokens. Only a hash is stored, so a token is shown once — in the
  *  callout right after it is created — and the list says it by its hint. */
 export function ApiTokensSection() {
-  const { t } = useTranslation(["settings", "common"]);
+  const { t } = useTranslation(["settings", "common", "tokenLimits"]);
   const queryClient = useQueryClient();
   const tokensQuery = useQuery({ queryKey: KEY, queryFn: listApiTokens });
   const tokens = tokensQuery.data ?? [];
@@ -54,8 +58,18 @@ export function ApiTokensSection() {
   const [confirmRevoke, setConfirmRevoke] = useState<ApiToken | null>(null);
   const [confirmReadOnly, setConfirmReadOnly] = useState<ApiToken | null>(null);
 
+  // "Read, limited" is a read token with limits (#688): chosen in its window.
+  const [limited, setLimited] = useState(false);
+  const [limiting, setLimiting] = useState<{ token?: ApiToken; name?: string } | null>(null);
+  const [windowError, setWindowError] = useState<string | null>(null);
+  const openWindow = (target: { token?: ApiToken; name?: string }) => {
+    setWindowError(null);
+    setLimiting(target);
+  };
+
   const {
     control,
+    getValues,
     handleSubmit,
     reset,
     formState: { errors },
@@ -76,6 +90,24 @@ export function ApiTokensSection() {
       void invalidate();
     },
     onError: (err) => setError(errText(err, t("apiTokens.createFailed"))),
+  });
+
+  const limitMutation = useMutation({
+    meta: { errorToast: false }, // shown in the window
+    mutationFn: async ({ name, limits }: { name: string; limits: TokenLimits | null }) => {
+      const token = limiting?.token;
+      if (token) return void (limits && (await limitApiToken(token.id, limits)));
+      setCreated(await createApiToken({ name, scope: "read", ...(limits && { limits }) }));
+      reset({ name: "", scope: "read" });
+      setLimited(false);
+    },
+    onSuccess: () => {
+      setError(null);
+      setLimiting(null);
+      void invalidate();
+    },
+    onError: (err) =>
+      setWindowError(errText(err, t(limiting?.token ? "tokenLimits:saveFailed" : "tokenLimits:createFailed"))),
   });
 
   const renameMutation = useMutation({
@@ -224,13 +256,14 @@ export function ApiTokensSection() {
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="truncate text-sm font-medium">{tok.name}</p>
                       <Chip uppercase tone={tok.scope === "read" ? "neutral" : "warning"}>
-                        {t(SCOPE_LABEL[tok.scope])}
+                        {tok.limits ? t("tokenLimits:list.chip") : t(SCOPE_LABEL[tok.scope])}
                       </Chip>
                       <span className="font-mono text-[11px] text-default-500">
                         ipmz_…{tok.hint}
                       </span>
                     </div>
                   )}
+                  {tok.limits && <TokenReads limits={tok.limits} />}
                   <p className="mt-1 text-[11px] text-default-500">
                     {t("apiTokens.usage", {
                       created: format(new Date(tok.created_at), "PP", { locale: dateFnsLocale() }),
@@ -269,6 +302,7 @@ export function ApiTokensSection() {
                         <span className="hidden sm:inline">{t("apiTokens.readOnlyConfirm")}</span>
                       </Button>
                     )}
+                    {tok.scope === "read" && <LimitButton token={tok} onPress={() => openWindow({ token: tok })} />}
                     <Button
                       isIconOnly
                       size="sm"
@@ -288,7 +322,11 @@ export function ApiTokensSection() {
 
       {/* New token: the button alone says "none yet" when the list is empty. */}
       <form
-        onSubmit={handleSubmit((data) => createMutation.mutate(data))}
+        onSubmit={(e) => {
+          if (!limited) return void handleSubmit((data) => createMutation.mutate(data))(e);
+          e.preventDefault();
+          openWindow({ name: getValues("name") });
+        }}
         className="flex flex-col gap-2 sm:flex-row">
         <div className="flex-1">
           <Controller
@@ -313,9 +351,15 @@ export function ApiTokensSection() {
             <SelectInput
               aria-label={t("apiTokens.scopeLabel")}
               size="sm"
-              className="sm:w-36"
-              value={field.value}
-              onChange={(k) => field.onChange(k == null ? "read" : String(k))}>
+              className="sm:w-44"
+              value={limited ? "limited" : field.value}
+              onChange={(k) => {
+                setLimited(k === "limited");
+                field.onChange(k == null || k === "limited" ? "read" : String(k));
+              }}>
+              <SelectItem id="limited" textValue={t("tokenLimits:list.chip")}>
+                {t("tokenLimits:list.chip")}
+              </SelectItem>
               {API_TOKEN_SCOPES.map((s) => (
                 <SelectItem key={s} id={s} textValue={t(SCOPE_LABEL[s])}>
                   {t(SCOPE_LABEL[s])}
@@ -329,11 +373,23 @@ export function ApiTokensSection() {
           variant="outline"
           size="sm"
           className="font-medium"
-          startContent={<Plus size={14} />}
+          startContent={!limited && <Plus size={14} />}
           isLoading={createMutation.isPending}>
-          {t("apiTokens.new")}
+          {limited ? t("tokenLimits:list.continue") : t("apiTokens.new")}
         </Button>
       </form>
+
+      {/* Keyed: every opening starts from its own token, or from none. */}
+      <TokenWindow
+        key={limiting ? (limiting.token?.id ?? "new") : "closed"}
+        isOpen={!!limiting}
+        onClose={() => setLimiting(null)}
+        token={limiting?.token}
+        initialName={limiting?.name}
+        isPending={limitMutation.isPending}
+        error={windowError}
+        onSubmit={(value) => limitMutation.mutate(value)}
+      />
 
       <ConfirmDialog
         isOpen={!!confirmRevoke}

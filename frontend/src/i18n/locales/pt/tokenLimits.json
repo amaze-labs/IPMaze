@@ -1,0 +1,175 @@
+{
+  "title": {
+    "new": "Novo token",
+    "edit": "O que este token lê"
+  },
+  "subtitle": "Leitura, limitada",
+  "view": {
+    "label": "Visualização",
+    "guided": "Guiada",
+    "advanced": "Avançada",
+    "map": "Mapa",
+    "json": "JSON"
+  },
+  "name": "Nome",
+  "namePlaceholder": "Nome (ex.: home-agent)",
+  "purpose": "Para que serve?",
+  "purposes": {
+    "agent": {
+      "title": "Agente ou assistente de IA",
+      "hint": "Entende como é a sua rede, não de quem é nem onde fica"
+    },
+    "free": {
+      "title": "Encontrar um endereço livre",
+      "hint": "Redes e endereços ocupados, nada sobre os dispositivos"
+    },
+    "inventory": {
+      "title": "Inventário para Ansible ou SSH",
+      "hint": "Nomes de host reais, endereços e etiquetas, para os playbooks se conectarem"
+    },
+    "monitoring": {
+      "title": "Monitoramento",
+      "hint": "Nomes, endereços, linhas e portas, sem notas nem senhas"
+    },
+    "everything": {
+      "title": "Tudo",
+      "hint": "O que um token de leitura lê sem limites, senhas de Wi-Fi incluídas"
+    },
+    "custom": "Personalizado"
+  },
+  "onlyLess": "Este token só pode ler menos do que agora. Para ler mais, crie um novo.",
+  "oftenPrivate": "Muitas vezes privado",
+  "usuallyNeeded": "Normalmente necessário",
+  "kinds": {
+    "names": {
+      "title": "Nomes",
+      "hint": "Nomes de host, SSIDs, títulos de sites e páginas"
+    },
+    "notes": {
+      "title": "Notas e documentação",
+      "hint": "Descrições, notas das reservas, texto das páginas"
+    },
+    "location": {
+      "title": "Localização",
+      "hint": "Coordenadas, fotos dos sites, servidores de speedtest"
+    },
+    "ids": {
+      "title": "Identificadores de hardware",
+      "hint": "Endereços MAC, modelos, ids de outros sistemas"
+    },
+    "public": {
+      "title": "Endereços públicos",
+      "hint": "Como os seus sites aparecem na Internet"
+    },
+    "secrets": {
+      "title": "Senhas de Wi-Fi",
+      "hint": "Em texto claro, a menos que estejam criptografadas com uma frase secreta"
+    },
+    "private": {
+      "title": "Endereços privados",
+      "hint": "IPs, sub-redes, gateways, faixas DHCP"
+    },
+    "details": {
+      "title": "Detalhes técnicos",
+      "hint": "Tipo, função, VLAN, velocidade, tipo de segurança"
+    },
+    "links": {
+      "title": "Conexões",
+      "hint": "Cabos, clusters, etiquetas, onde cada VM roda"
+    }
+  },
+  "areas": {
+    "sites": "Sites",
+    "networks": "Redes",
+    "hosts": "Hosts",
+    "interfaces": "Interfaces",
+    "appliances": "Equipamentos",
+    "ports": "Portas",
+    "lines": "Linhas de Internet",
+    "wifis": "Wi-Fi",
+    "vips": "VIPs",
+    "reservations": "Reservas",
+    "groups": "Etiquetas",
+    "overlays": "Overlays",
+    "pages": "Documentação"
+  },
+  "levels": {
+    "show": "Visível",
+    "alias": "Alias",
+    "hide": "Oculto",
+    "mixed": "Misto",
+    "none": "Sem acesso"
+  },
+  "preview": {
+    "title": "O que este token vê",
+    "withheld": "não mostrado",
+    "noRecord": "Nada registrado ainda",
+    "failed": "Não foi possível carregar a prévia.",
+    "labels_one": "{{count}} etiqueta",
+    "labels_many": "{{count}} etiquetas",
+    "labels_other": "{{count}} etiquetas",
+    "fields": {
+      "name": "Nome",
+      "ssid": "SSID",
+      "address": "Endereço",
+      "mac": "MAC",
+      "description": "Descrição",
+      "subnet": "Sub-rede",
+      "vlan": "VLAN",
+      "gateway": "Gateway",
+      "dhcp": "DHCP",
+      "position": "Localização",
+      "publicIp": "IPs públicos",
+      "password": "Senha",
+      "security": "Segurança",
+      "band": "Banda"
+    }
+  },
+  "map": {
+    "help": "Um quadrado é uma propriedade. Clique em uma célula ou coluna para alterá-la, em uma área para abri-la.",
+    "area": "Área",
+    "access": "Acesso",
+    "accessTo": "Acesso a {{area}}",
+    "change": "{{what}}: {{level}}. Alterar",
+    "cell": "{{area}}, {{kind}}: {{shown}} de {{total}} legíveis. Alterar",
+    "search": "Busque uma propriedade em todas as áreas, como mac ou description",
+    "noMatch": "Nenhuma propriedade tem esse nome."
+  },
+  "json": {
+    "help": "As mesmas escolhas das outras visualizações. Cole, edite ou guarde no seu repositório. O que ele não cita fica oculto.",
+    "label": "Limites em JSON",
+    "valid": "Válido.",
+    "everything": "Este token não tem limites. Edite a lista para definir alguns.",
+    "errors": {
+      "syntax": "Ainda não é um JSON válido.",
+      "areas": "Precisa de um objeto \"areas\".",
+      "version": "Esta versão não é compatível.",
+      "empty": "Escolha pelo menos uma área.",
+      "area": "Não existe uma área chamada {{name}}.",
+      "list": "{{name}} é uma lista de propriedades.",
+      "property": "Não existe uma propriedade chamada {{name}}.",
+      "alias": "{{name}} não pode ser um alias: só um nome pode, e só quando não está visível.",
+      "raise": "Este token não lê {{name}} e não pode começar a ler."
+    }
+  },
+  "summary": {
+    "some": "Lê <b>{{shown}} de {{total}}</b> propriedades. O que o IPMaze adicionar depois fica oculto.",
+    "everything": "Lê <b>tudo</b>, inclusive o que o IPMaze adicionar depois.",
+    "nothing": "Escolha pelo menos uma área."
+  },
+  "list": {
+    "chip": "Leitura, limitada",
+    "reads": "Lê {{shown}} de {{total}} propriedades",
+    "continue": "Continuar",
+    "limit": "Limitar",
+    "limitToken": "Limitar o que {{name}} lê",
+    "edit": "O que ele lê",
+    "editToken": "O que {{name}} lê"
+  },
+  "create": "Criar token",
+  "loadFailed": "Não foi possível carregar o que um token pode ler.",
+  "createFailed": "Não foi possível criar o token.",
+  "saveFailed": "Não foi possível limitar o token.",
+  "reset": "Voltar para “{{purpose}}”",
+  "undo": "Desfazer as alterações"
+}

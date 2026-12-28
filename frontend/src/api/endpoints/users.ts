@@ -6,6 +6,7 @@ import {
   ApiTokenCreated,
   ApiTokenCreatedSchema,
   ApiTokenSchema,
+  TokenLimits,
   User,
   UserSchema,
 } from "@/api/schemas";
@@ -91,6 +92,15 @@ export async function makeApiTokenReadOnly(id: string): Promise<ApiToken> {
   const data = await apiFetch<unknown>(`/api/users/me/api-tokens/${id}`, {
     method: "PATCH",
     json: { scope: "read" },
+  });
+  return ApiTokenSchema.parse(data);
+}
+
+// What a read token reads, only ever reduced (#688; `token_limits_raise`).
+export async function limitApiToken(id: string, limits: TokenLimits): Promise<ApiToken> {
+  const data = await apiFetch<unknown>(`/api/users/me/api-tokens/${id}`, {
+    method: "PATCH",
+    json: { limits },
   });
   return ApiTokenSchema.parse(data);
 }

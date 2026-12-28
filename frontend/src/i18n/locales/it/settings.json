@@ -145,7 +145,7 @@
   },
   "apiTokens": {
     "title": "Token API",
-    "intro": "Mandane uno nell'header <code>Authorization: Bearer</code> per chiamare l'API di IPMaze da script e CLI. Un token in <b>lettura</b> può solo leggere; uno in <b>lettura e scrittura</b> può fare tutto quello che puoi fare tu.",
+    "intro": "Mandane uno nell'header <code>Authorization: Bearer</code> per chiamare l'API di IPMaze da script e CLI. Un token in <b>lettura</b> può solo leggere; uno in <b>lettura e scrittura</b> può fare tutto quello che puoi fare tu. Uno <b>limitato</b> legge solo quello che scegli.",
     "ready": "<b>{{name}}</b> è pronto. Copialo ora — non lo vedrai più.",
     "copyKind": "token API",
     "loading": "Caricamento token…",

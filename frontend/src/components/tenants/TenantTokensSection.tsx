@@ -12,6 +12,7 @@ import {
   TenantTokenCreate,
   TenantTokenCreated,
   TenantTokenCreateSchema,
+  TokenLimits,
   TOKEN_ROLES,
   TokenRole,
 } from "@/api/schemas";
@@ -19,9 +20,12 @@ import {
   listTenantTokens,
   createTenantToken,
   deleteTenantToken,
+  limitTenantToken,
 } from "@/api/endpoints/tenants";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CopyableValue } from "@/components/common/CopyableValue";
+import { LimitButton, TokenReads } from "@/components/tokens/LimitButton";
+import { TokenWindow } from "@/components/tokens/TokenWindow";
 import { ModalSection } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
@@ -38,7 +42,7 @@ interface TenantTokensSectionProps {
  * by its hint. The parent gates rendering on the caller's admin role.
  */
 export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
-  const { t } = useTranslation(["tenants", "common"]);
+  const { t } = useTranslation(["tenants", "common", "tokenLimits"]);
   const roleLabel = (r: TokenRole) => t(`roles.${r}`);
   const queryClient = useQueryClient();
   const tokensQuery = useQuery({
@@ -52,9 +56,18 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
   const [created, setCreated] = useState<TenantTokenCreated | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<TenantToken | null>(null);
 
+  // "Read, limited" is a viewer token with limits (#688): chosen in its window.
+  const [limited, setLimited] = useState(false);
+  const [limiting, setLimiting] = useState<{ token?: TenantToken; name?: string } | null>(null);
+  const [windowError, setWindowError] = useState<string | null>(null);
+  const openWindow = (target: { token?: TenantToken; name?: string }) => {
+    setWindowError(null);
+    setLimiting(target);
+  };
 
   const {
     control,
+    getValues,
     handleSubmit,
     reset,
     formState: { errors },
@@ -73,6 +86,29 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
         queryKey: ["tenant", tenantId, "tokens"],
       });
     },
+  });
+
+  const limitMutation = useMutation({
+    meta: { errorToast: false }, // shown in the window
+    mutationFn: async ({ name, limits }: { name: string; limits: TokenLimits | null }) => {
+      const token = limiting?.token;
+      if (token) return void (limits && (await limitTenantToken(tenantId, token.id, limits)));
+      setCreated(await createTenantToken(tenantId, { name, role: "viewer", ...(limits && { limits }) }));
+      reset({ name: "", role: "manager" });
+      setLimited(false);
+    },
+    onSuccess: () => {
+      setLimiting(null);
+      queryClient.invalidateQueries({
+        queryKey: ["tenant", tenantId, "tokens"],
+      });
+    },
+    onError: (err) =>
+      setWindowError(
+        err instanceof Error
+          ? err.message
+          : t(limiting?.token ? "tokenLimits:saveFailed" : "tokenLimits:createFailed"),
+      ),
   });
 
   const revokeMutation = useMutation({
@@ -103,7 +139,11 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
 
       {/* Create token */}
       <form
-        onSubmit={handleSubmit((data) => createMutation.mutate(data))}
+        onSubmit={(e) => {
+          if (!limited) return void handleSubmit((data) => createMutation.mutate(data))(e);
+          e.preventDefault();
+          openWindow({ name: getValues("name") });
+        }}
         className="flex flex-col sm:flex-row gap-2"
       >
         <div className="flex-1">
@@ -127,15 +167,21 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
           render={({ field }) => (
             <SelectInput
               aria-label={t("tokens.roleLabel")}
-              className="sm:w-40"
-              value={field.value}
-              onChange={(k) => field.onChange(k == null ? "" : String(k))}
+              className="sm:w-44"
+              value={limited ? "limited" : field.value}
+              onChange={(k) => {
+                setLimited(k === "limited");
+                field.onChange(k == null ? "" : k === "limited" ? "viewer" : String(k));
+              }}
             >
               {TOKEN_ROLES.map((r) => (
                 <SelectItem key={r} id={r} textValue={roleLabel(r)}>
                   {roleLabel(r)}
                 </SelectItem>
               ))}
+              <SelectItem id="limited" textValue={t("tokenLimits:list.chip")}>
+                {t("tokenLimits:list.chip")}
+              </SelectItem>
             </SelectInput>
           )}
         />
@@ -143,10 +189,10 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
           type="submit"
           variant="outline"
           className="font-medium"
-          startContent={<Plus size={15} />}
+          startContent={!limited && <Plus size={15} />}
           isLoading={createMutation.isPending}
         >
-          {t("tokens.create")}
+          {limited ? t("tokenLimits:list.continue") : t("tokens.create")}
         </Button>
       </form>
 
@@ -202,13 +248,14 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
                         className="rounded-full"
                       >
                         <Chip.Label className="text-[10px] font-medium">
-                          {roleLabel(tok.role)}
+                          {tok.limits ? t("tokenLimits:list.chip") : roleLabel(tok.role)}
                         </Chip.Label>
                       </Chip>
                       <span className="font-mono text-[11px] text-default-500">
                         ipmzt_…{tok.hint}
                       </span>
                     </div>
+                    {tok.limits && <TokenReads limits={tok.limits} />}
                     <p className="text-[11px] text-default-500 mt-0.5">
                       {t("tokens.meta", {
                         created: format(new Date(tok.created_at), "PP", { locale: dateFnsLocale() }),
@@ -221,6 +268,7 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
                       })}
                     </p>
                   </div>
+                  {tok.role === "viewer" && <LimitButton token={tok} onPress={() => openWindow({ token: tok })} />}
                   <Button
                     isIconOnly
                     size="sm"
@@ -242,6 +290,19 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
           })}
         </ul>
       )}
+
+      {/* Keyed: every opening starts from its own token, or from none. */}
+      <TokenWindow
+        key={limiting ? (limiting.token?.id ?? "new") : "closed"}
+        isOpen={!!limiting}
+        onClose={() => setLimiting(null)}
+        token={limiting?.token}
+        initialName={limiting?.name}
+        tenant={tenantId}
+        isPending={limitMutation.isPending}
+        error={windowError}
+        onSubmit={(value) => limitMutation.mutate(value)}
+      />
 
       <ConfirmDialog
         isOpen={!!confirmRevoke}

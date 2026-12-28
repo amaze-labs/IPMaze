@@ -14,6 +14,7 @@ const NOT_FILLED = {
   getMfaStatus: "account security, never saved (offlineCache.ts)",
   getPasswordPolicy: "changing a password needs a connection",
   getTenant: "workspace administration needs a connection",
+  getTokenLimits: "creating or limiting a token needs a connection, never saved (offlineCache.ts)",
   listApiTokens: "credentials, never saved (offlineCache.ts)",
   listAuditActions: "workspace administration needs a connection",
   listMyInvitations: "answering an invitation needs a connection",
@@ -24,6 +25,7 @@ const NOT_FILLED = {
   listTenantTokens: "credentials, never saved (offlineCache.ts)",
   lookupEmailLink: "confirming an email needs a connection",
   lookupInvitationLink: "answering an invitation needs a connection",
+  previewTokenLimits: "creating or limiting a token needs a connection, never saved (offlineCache.ts)",
 };
 
 const fill = readFileSync(join(SRC, "lib/offlinePrefetch.ts"), "utf8").replace(/^import[^;]*;/gm, "");

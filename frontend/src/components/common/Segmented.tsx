@@ -15,11 +15,12 @@ export function Segmented<T extends string>({
   className,
 }: {
   label: string;
-  value: T;
+  /** Null: none of them (a mixed selection). */
+  value: T | null;
   onChange: (v: T) => void;
   /** `title` names an icon-only option (empty `label`) for screen readers
    *  and the hover hint. */
-  options: { id: T; label: string; icon?: ReactNode; title?: string }[];
+  options: { id: T; label: string; icon?: ReactNode; title?: string; isDisabled?: boolean }[];
   /** `md` (default) is the toolbar height; `sm` fits a section header. */
   size?: "sm" | "md";
   /** Kept in place but not selectable, so a toolbar keeps its shape where
@@ -47,14 +48,15 @@ export function Segmented<T extends string>({
             aria-pressed={on}
             aria-label={o.title}
             title={isDisabled ? undefined : o.title}
-            disabled={isDisabled}
+            disabled={isDisabled || o.isDisabled}
             onClick={() => onChange(o.id)}
             className={cn(
               "inline-flex h-full items-center gap-1.5 rounded-full font-medium whitespace-nowrap transition-colors",
               size === "sm" ? "px-2.5 text-[11px]" : o.label ? "px-3 text-xs" : "px-2.5 text-xs",
               "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60",
               on ? "bg-primary/15 text-foreground" : "text-default-500",
-              !on && !isDisabled && "hover:text-foreground",
+              !on && !isDisabled && !o.isDisabled && "hover:text-foreground",
+              o.isDisabled && "cursor-not-allowed opacity-40",
               isDisabled && "pointer-events-none"
             )}
           >
