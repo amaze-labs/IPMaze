@@ -102,9 +102,11 @@ _NETWORK = {
 _BRIDGES = "interfaces.bridged_to_interface_id"
 # A node that changes cluster leaves the placements it no longer fits, and
 # whatever leaves a placement leaves its bridges (`routers/_ha.py`).
-_NODE_MOVES = f"hosts.parent_host_ids appliances.parent_host_ids {_BRIDGES}"
+_NODE_MOVES = f"hosts.parent_host_id hosts.parent_host_ids appliances.parent_host_ids {_BRIDGES}"
 _HOST = {
     **own("hosts", f"hostname description kind role cluster_id parent_host_id parent_host_ids {_EXTERNAL}"),
+    # Alone, it is the whole placement.
+    "parent_host_id": w("hosts.parent_host_id", "hosts.parent_host_ids"),
     "label_ids": w("hosts.labels"),
 }
 _INTERFACE = {
@@ -243,8 +245,8 @@ WRITES: dict[tuple[str, str], Write] = {
     **_crud("/api/networks", "network_id", "networks", "NetworkRead", _NETWORK, _drop(_NETWORK, "kind"),
             "networks.subnet"),
     **_crud("/api/hosts", "host_id", "hosts", "HostRead", _HOST,
-            _also(_HOST, kind=f"hosts.parent_host_ids {_BRIDGES}", cluster_id=_NODE_MOVES,
-                  parent_host_id=_BRIDGES, parent_host_ids=_BRIDGES), "hosts.hostname"),
+            _also(_HOST, kind=f"hosts.parent_host_id hosts.parent_host_ids {_BRIDGES}", cluster_id=_NODE_MOVES,
+                  parent_host_id=_BRIDGES, parent_host_ids=f"hosts.parent_host_id {_BRIDGES}"), "hosts.hostname"),
     ("PUT", "/api/hosts/{host_id}/interfaces/order"): Write(
         fields={"interface_ids": w("interfaces.host_id")}, shape="InterfaceRead", named=("hosts.hostname", "host_id"),
     ),
@@ -451,18 +453,33 @@ def _stored_addresses(session: Session, ctx: Any, name: str, param: str, record_
 
 
 def check_public(session: Session, ctx: Any, method: str, path: str, ids: dict[str, Any], body: Any) -> None:
-    """422 for a write that would empty a public address the token isn't
-    shown: the rest of `check_write`, which needs the record as it is."""
+    """The rest of `check_write`, which needs the record as it is: 422 for a
+    write that would drop a public address the token isn't shown, 403 for one
+    that copies a public address it can't write."""
     from api_errors import api_error
 
     write = WRITES[method, path]
-    if write.named is None or not isinstance(body, dict) or ctx.limits.has(PUBLIC_ADDRESSES):
+    if write.named is None or not isinstance(body, dict):
+        return
+    param = write.named[1]
+
+    def stored(name: str) -> list[Optional[str]]:
+        return [a for a in _stored_addresses(session, ctx, name, param, ids.get(param)) if a and is_public(a)]
+
+    if body.get("management_record_as_gateway") and "management_ip" not in body:
+        if PUBLIC_ADDRESSES not in ctx.limits.write and stored("management_ip"):
+            raise api_error("limited_token_write", needs=PUBLIC_ADDRESSES)
+    if ctx.limits.has(PUBLIC_ADDRESSES):
         return
     for name, value in body.items():
-        known = write.fields[name]
-        if (known.address or name == "addresses") and _empty(value):
-            if any(map(is_public, _stored_addresses(session, ctx, name, write.named[1], ids.get(write.named[1])))):
-                raise api_error("limited_token_empties", name=name)
+        if name == "addresses" and isinstance(value, list):
+            # The list replaces the stored one: what it leaves out goes.
+            sent = {str(a.get("ip")).strip() for a in value if isinstance(a, dict)}
+            drops = set(stored(name)) - sent
+        else:
+            drops = write.fields[name].address and _empty(value) and stored(name)
+        if drops:
+            raise api_error("limited_token_empties", name=name)
 
 
 def write_answer(method: str, path: str, answer: Any, limits: Limits) -> Any:

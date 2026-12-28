@@ -316,7 +316,10 @@ def test_a_public_address_that_is_withheld_is_never_emptied(writer):
     before = _data()
     cases = [
         ("/api/interfaces/{interface_id}", {"ip": None}), ("/api/appliances/{appliance_id}", {"management_ip": None}),
-        ("/api/appliances/{appliance_id}", {"addresses": []}), ("/api/networks/{network_id}", {"gateway": None}),
+        ("/api/appliances/{appliance_id}", {"addresses": []}),
+        # A list that leaves it out drops it too.
+        ("/api/appliances/{appliance_id}", {"addresses": [{"network_id": ids["network_id"], "ip": "10.99.0.9"}]}),
+        ("/api/networks/{network_id}", {"gateway": None}),
     ]
     writer(limits(show=t.PROPERTIES.keys() - {tw.PUBLIC_ADDRESSES}))
     for path, body in cases:
@@ -330,6 +333,23 @@ def test_a_public_address_that_is_withheld_is_never_emptied(writer):
         s.get(m.Network, UUID(ids["network_id"])).gateway = None
         s.commit()
     assert writer.call("PUT", "/api/networks/{network_id}", {"gateway": None}, **ids).status_code == 200
+
+
+def test_a_public_management_address_is_not_recorded_as_a_gateway_without_the_right(writer):
+    """The body doesn't name it: the stored one is copied."""
+    ids = writer.demo()(("appliance_id",))
+    with Session(_engine()) as s:
+        s.get(m.NetworkAppliance, UUID(ids["appliance_id"])).management_ip = "198.51.100.8"
+        s.commit()
+    before = _data()
+    path, body = "/api/appliances/{appliance_id}", {"management_record_as_gateway": True}
+    for reach in (limits(less=[tw.PUBLIC_ADDRESSES]), limits(show=t.PROPERTIES.keys() - {tw.PUBLIC_ADDRESSES},
+                                                             less=[tw.PUBLIC_ADDRESSES])):
+        writer(reach)
+        r = writer.call("PUT", path, body, **ids)
+        assert _code(r) == (403, "limited_token_write"), r.text
+        assert r.json()["params"]["needs"] == tw.PUBLIC_ADDRESSES
+    assert _data() == before
 
 
 def test_a_stored_value_is_not_copied_where_it_can_be_read(writer):
@@ -355,12 +375,14 @@ def test_a_stored_value_is_not_copied_where_it_can_be_read(writer):
      "ports.speed ports.media ports.poe ports.poe_standard ports.poe_needed ports.mac"
      " interfaces.bridged_to_interface_id appliances.panel_layout appliances.parent_host_ids"),
     ("/api/appliances/{appliance_id}", "parent_host_ids", "interfaces.bridged_to_interface_id"),
-    ("/api/hosts/{host_id}", "parent_host_ids", "interfaces.bridged_to_interface_id"),
-    ("/api/hosts/{host_id}", "kind", "hosts.parent_host_ids interfaces.bridged_to_interface_id"),
+    ("/api/hosts/{host_id}", "parent_host_ids", "hosts.parent_host_id interfaces.bridged_to_interface_id"),
+    ("/api/hosts/{host_id}", "parent_host_id", "hosts.parent_host_ids interfaces.bridged_to_interface_id"),
+    ("/api/hosts/{host_id}", "kind",
+     "hosts.parent_host_id hosts.parent_host_ids interfaces.bridged_to_interface_id"),
     ("/api/hosts/{host_id}", "cluster_id",
-     "hosts.parent_host_ids appliances.parent_host_ids interfaces.bridged_to_interface_id"),
+     "hosts.parent_host_id hosts.parent_host_ids appliances.parent_host_ids interfaces.bridged_to_interface_id"),
     ("/api/clusters/{cluster_id}", "host_ids",
-     "hosts.parent_host_ids appliances.parent_host_ids interfaces.bridged_to_interface_id"),
+     "hosts.parent_host_id hosts.parent_host_ids appliances.parent_host_ids interfaces.bridged_to_interface_id"),
 ])
 def test_what_a_write_also_drops_is_needed_too(path, field, also):
     assert set(also.split()) <= set(tw.WRITES["PUT", path].fields[field].needs)
