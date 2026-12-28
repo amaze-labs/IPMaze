@@ -4,7 +4,10 @@ import, and never repeated by an error. The rule itself: test_ssh_options.py."""
 import logging
 
 import pytest
+from sqlmodel import Session, select
 
+import dependencies
+from models import Host
 from tests.conftest import login, register
 
 OPTIONS = "User pi\nPort 2222\nIdentityFile ~/.ssh/id_ed25519\nProxyJump alice@bastion"
@@ -68,6 +71,22 @@ def test_refused_with_one_code_everywhere(api, text, code):
     assert _codes(api.c.post("/api/import", json=doc)) == [(code, ["body", "hosts", 0, "ssh_options"])]
     # Nothing was written.
     assert [x["ssh_options"] for x in api.c.get("/api/hosts").json()] == ["User pi"]
+
+
+def test_a_stored_text_that_no_longer_passes_can_be_read_and_put_right(api):
+    """Changed outside the app, or stored before the list got shorter: one such
+    host must not take the whole list down."""
+    h = api.host("srv-01")
+    with Session(dependencies.engine) as session:
+        row = session.exec(select(Host)).one()
+        row.ssh_options = "ProxyCommand x"
+        session.add(row)
+        session.commit()
+    url = f"/api/hosts/{h['id']}"
+    assert api.c.get(url).json()["ssh_options"] == "ProxyCommand x"
+    assert [x["ssh_options"] for x in api.c.get("/api/hosts").json()] == ["ProxyCommand x"]
+    assert api.c.put(url, json={"description": "x"}).status_code == 200
+    assert api.c.put(url, json={"ssh_options": "User pi"}).json()["ssh_options"] == "User pi"
 
 
 def test_export_import(api, make_client):

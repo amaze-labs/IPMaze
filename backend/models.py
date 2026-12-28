@@ -2379,6 +2379,9 @@ class HostCreate(HostBase):
 
 class HostRead(HostBase):
     id: UUID
+    # As stored: the list is for what is written. A text that no longer passes
+    # must still be read, or one such host takes the whole list down (#618).
+    ssh_options: Optional[str] = None
     user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
     created_by_token_id: Optional[UUID] = None
