@@ -51,12 +51,13 @@ from routers._host_site import derive_host_sites, public_address_sites, settle_h
 from routers._mesh import site_excluded_network_ids
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
-from routers._iface_order import interface_sort_key
+from routers._iface_order import first_own_address, interface_sort_key
 from routers._poe import PoeState, poe_state
 from routers._port_name import load_unnumbered_indexes
 from routers._public_address_rows import PublicAddressLists, PublicAddressRow
 from routers._public_addresses import addresses_by, uplink_reads
 from routers._scope import scope_list
+from ssh_options import SshConnect, ssh_connect
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -167,6 +168,7 @@ class HostOverview(BaseModel):
     kind: str
     role: Optional[str]
     ssh_options: Optional[str]
+    ssh: SshConnect
     external_source: Optional[str]
     external_id: Optional[str]
     created_at: datetime
@@ -485,6 +487,7 @@ def read_hosts_overview(
                 kind=h.kind,
                 role=h.role,
                 ssh_options=h.ssh_options,
+                ssh=ssh_connect(h.ssh_options, first_own_address(ifaces_by_host[h.id], overlay_network_ids)),
                 external_source=h.external_source,
                 external_id=h.external_id,
                 created_at=h.created_at,

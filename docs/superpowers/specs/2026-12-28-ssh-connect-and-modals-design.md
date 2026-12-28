@@ -44,7 +44,7 @@ Same branch and pull request as the SSH options (#618,
 |---|---|
 | `command` | the command, or null |
 | `url` | an `ssh://` link, or null |
-| `unavailable` | null when there is a command, else `no_options`, `no_address`, `options_invalid` (checked in this order) |
+| `unavailable` | null when there is a command, else `no_options`, `no_address`, `options_invalid`, `user_only_in_file` (checked in this order) |
 
 - Address: the one the `ssh_config` file uses (the first static or DHCP-reserved
   one, not on a mesh, in the host's own order). One function for both.
@@ -52,11 +52,14 @@ Same branch and pull request as the SSH options (#618,
   made from the others: without its `ProxyJump` it would go somewhere else.
 - Order: `ssh -p <Port> -i <IdentityFile>… -o IdentitiesOnly=<yes|no>
   -J <ProxyJump> <target>`. What isn't recorded isn't written.
-- Target: `user@address`, or the address alone. A `DOMAIN\name` is quoted:
-  `ssh 'CORP\alice'@10.20.0.11`. Nothing else needs quoting, because the closed
-  list has no character a shell reads; `~/` must stay unquoted.
+- Target: `user@address`, or the address alone. Nothing is quoted, because the
+  other accepted values have no character a shell reads; `~/` must stay unquoted.
+- `user_only_in_file`: the user is a `DOMAIN\name`. OpenSSH 10.6 refuses a
+  backslash in a user given on the command line, in every form (`user@host`,
+  `-l`, `-o User=`, `ssh://`); the same user in the `ssh_config` file works. So
+  there is no command, and `User` still accepts it.
 - `url`: `ssh://[user@]address[:port]`, an IPv6 address in brackets. Null when
-  the user has a domain (`@` or `\`), or with an `IdentityFile`,
+  the user has a domain (`alice@corp.example`), or with an `IdentityFile`,
   `IdentitiesOnly` or `ProxyJump`: a link can't carry them, and would connect
   in another way than the command.
 
@@ -71,6 +74,8 @@ Same branch and pull request as the SSH options (#618,
   - `no_options`: "No SSH options on this host. Add them in Edit."
   - `no_address`: "This host has no fixed address."
   - `options_invalid`: "An SSH option isn't valid. Check them in Edit."
+  - `user_only_in_file`: "SSH takes a DOMAIN\name user only from the ssh_config
+    file."
 
 # Part 2 — Modals
 

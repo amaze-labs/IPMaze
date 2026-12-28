@@ -35,7 +35,7 @@
 
 **Interfaces, produced:**
 - `ssh_options.ssh_connect(stored: Optional[str], address: Optional[str]) -> SshConnect`
-- `SshConnect(BaseModel)`: `command: Optional[str]`, `url: Optional[str]`, `unavailable: Optional[Literal["no_options", "no_address", "options_invalid"]]`
+- `SshConnect(BaseModel)`: `command: Optional[str]`, `url: Optional[str]`, `unavailable: Optional[Literal["no_options", "no_address", "options_invalid", "user_only_in_file"]]`
 - `first_own_address(interfaces, overlay_nets: set[UUID]) -> Optional[str]`, in `routers/_iface_order.py` or beside it: the body of `address` in `inventory._collect`, which then calls it
 - `HostOverview.ssh: SshConnect`
 
@@ -46,12 +46,12 @@
 | `User pi` | `ssh pi@10.20.0.11` | `ssh://pi@10.20.0.11` |
 | `Port 2222` | `ssh -p 2222 10.20.0.11` | `ssh://10.20.0.11:2222` |
 | `User alice@corp.example` | `ssh alice@corp.example@10.20.0.11` | null |
-| `User CORP\alice` | `ssh 'CORP\alice'@10.20.0.11` | null |
+| `User CORP\alice` | null, `user_only_in_file`: OpenSSH 10.6 refuses a backslash in a user given on the command line | null |
 | `ProxyJump bastion`, `User pi`, `Port 2222`, `IdentityFile ~/.ssh/lab` | `ssh -p 2222 -i ~/.ssh/lab -J bastion pi@10.20.0.11` | null |
 | `IdentitiesOnly yes`, two `IdentityFile` | both `-i` in order, then `-o IdentitiesOnly=yes` | null |
 | `User pi`, address `2001:db8::11` | `ssh pi@2001:db8::11` | `ssh://pi@[2001:db8::11]` |
 
-  and: null options → `no_options`; options with no address → `no_address`; `User pi` + `ProxyCommand x`, `User $(id)`, `User pi;id` → `options_invalid`, `command` and `url` null. For every accepted value, `shlex.split(command)` gives back the arguments one by one.
+  and: null options → `no_options`; options with no address → `no_address`; `User pi` + `ProxyCommand x`, `User $(id)`, `User pi;id` → `options_invalid`, `command` and `url` null. For every accepted value, `shlex.split(command)` gives back the arguments one by one, and no command holds a quote or a backslash.
 - [ ] In the overview: a host with only a DHCP or a mesh address is `no_address`; one with a reserved address has it; the address is the one the `ssh_config` file writes for that host.
 - [ ] Implement, run `uv run pytest -n auto` and `uv run alembic check` ("No new upgrade operations").
 - [ ] Commit `feat: the ssh command of a host in the overview`.

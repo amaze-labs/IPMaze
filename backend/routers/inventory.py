@@ -5,8 +5,8 @@ an Ansible YAML inventory and an `ssh_config` include.
   is a 404, never an empty file: a cron `curl -f … > file` must not wipe a
   working config on a typo.
 - A host is written by its FIRST static or DHCP-reserved (#607) address on a
-  non-overlay network, in its own interface order — the rule MazeDNS publishes by, so a name
-  resolves to the address SSH gets. No such address: the host is left out.
+  non-overlay network, in its own interface order (`first_own_address`, shared
+  with the host overview's `ssh`). No such address: the host is left out.
 - Its name is `dns_label` (MazeDNS's rule): a name that does not survive,
   or two hosts giving the same one, is listed in a `#` comment, never
   shortened or guessed.
@@ -28,7 +28,7 @@ from dependencies import RequestContext, get_context, get_session
 from models import Cluster, Host, HostLabel, Interface, Label, Network, Overlay, Site
 from routers._host_site import derive_host_sites, public_address_sites, settle_host_sites
 from routers._mesh import site_excluded_network_ids
-from routers._iface_order import interface_sort_key
+from routers._iface_order import first_own_address
 from routers._scope import scope_list
 from ssh_options import safe_ssh_option_lines
 
@@ -97,16 +97,10 @@ def _collect(session: Session, ctx: RequestContext, label: str):
     for i in ifaces:
         ifaces_by_host[i.host_id].append(i)
 
-    def address(h: Host) -> Optional[str]:
-        for i in sorted(ifaces_by_host[h.id], key=interface_sort_key):
-            if i.addressing in ("static", "reserved") and i.ip and i.network_id not in overlay_nets:
-                return i.ip
-        return None
-
     skipped: list[str] = []
     by_name: dict[str, list[tuple[Host, str]]] = defaultdict(list)
     for h in hosts:
-        ip = address(h)
+        ip = first_own_address(ifaces_by_host[h.id], overlay_nets)
         if ip is None:
             continue  # no fixed address: not reachable by one, not listed
         name = dns_label(h.hostname)

@@ -1,5 +1,5 @@
 """The SSH options a host may carry (#618): ONE rule, used by the host's models,
-the import and the `ssh_config` file.
+the import, the `ssh_config` file and the `ssh` command of the overview.
 
 The file is read by `ssh` on the computer of whoever downloads it, and an
 `ssh_config` can run commands (`ProxyCommand`, `Match exec`, `Include`…). So
@@ -12,7 +12,9 @@ private key will be pasted here by mistake one day."""
 
 import re
 from collections import Counter
-from typing import Optional
+from typing import Literal, Optional
+
+from pydantic import BaseModel
 
 from api_errors import invalid
 
@@ -107,3 +109,55 @@ def safe_ssh_option_lines(stored: Optional[str]) -> tuple[list[str], bool]:
         except ValueError:
             left_out = True
     return safe, left_out
+
+
+class SshConnect(BaseModel):
+    """How to connect to a host: derived, never stored nor exported."""
+
+    # Ready to paste in a shell.
+    command: Optional[str]
+    # `ssh://…`, only when it says everything the command does.
+    url: Optional[str]
+    # Why there is no command.
+    unavailable: Optional[Literal["no_options", "no_address", "options_invalid", "user_only_in_file"]]
+
+
+def ssh_connect(stored: Optional[str], address: Optional[str]) -> SshConnect:
+    """The command and the link that open `address` with the stored options.
+
+    One line left out is no command at all: what remains could connect as
+    somebody else, or without the jump host. Nor is there one for a
+    `DOMAIN\\name`: since OpenSSH 10.6 `ssh` refuses a backslash in a user given
+    on the command line, and takes it only from a file. No other accepted value
+    has a character a shell reads, so nothing is quoted (`~/` must not be)."""
+    lines, left_out = safe_ssh_option_lines(stored)
+    if not lines and not left_out:
+        return SshConnect(command=None, url=None, unavailable="no_options")
+    if address is None:
+        return SshConnect(command=None, url=None, unavailable="no_address")
+    if left_out:
+        return SshConnect(command=None, url=None, unavailable="options_invalid")
+
+    options = [tuple(line.split(" ", 1)) for line in lines]
+    one = dict(options)  # IdentityFile is the only one that repeats
+    user, port = one.get("User"), one.get("Port")
+    if user and "\\" in user:
+        return SshConnect(command=None, url=None, unavailable="user_only_in_file")
+
+    words = ["ssh"]
+    if port:
+        words += ["-p", port]
+    for option, value in options:
+        if option == "IdentityFile":
+            words += ["-i", value]
+    if "IdentitiesOnly" in one:
+        words += ["-o", f"IdentitiesOnly={one['IdentitiesOnly']}"]
+    if "ProxyJump" in one:
+        words += ["-J", one["ProxyJump"]]
+    words.append(f"{user}@{address}" if user else address)
+
+    url = None
+    if one.keys() <= {"User", "Port"} and "@" not in (user or ""):
+        place = f"[{address}]" if ":" in address else address
+        url = "ssh://" + (f"{user}@" if user else "") + place + (f":{port}" if port else "")
+    return SshConnect(command=" ".join(words), url=url, unavailable=None)

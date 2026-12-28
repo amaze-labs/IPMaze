@@ -1,9 +1,13 @@
 """The closed list of SSH options (#618), `ssh_options.py`."""
 
+import shlex
+import shutil
+import subprocess
+
 import pytest
 from pydantic_core import PydanticCustomError
 
-from ssh_options import SSH_OPTION_NAMES, SSH_OPTIONS_MAX, normalize_ssh_options, safe_ssh_option_lines
+from ssh_options import SSH_OPTION_NAMES, SSH_OPTIONS_MAX, normalize_ssh_options, safe_ssh_option_lines, ssh_connect
 
 
 def refused(text: str) -> tuple[str, dict]:
@@ -104,3 +108,78 @@ def test_the_lines_that_go_in_the_file():
     assert safe_ssh_option_lines("User pi\nPort 22") == (["User pi", "Port 22"], False)
     assert safe_ssh_option_lines("User pi\nUser root") == (["User pi"], True)
     assert safe_ssh_option_lines(None) == ([], False)
+
+
+ADDRESS = "10.20.0.11"
+
+
+@pytest.mark.parametrize("stored, address, command, url", [
+    ("User pi", ADDRESS, "ssh pi@10.20.0.11", "ssh://pi@10.20.0.11"),
+    ("Port 2222", ADDRESS, "ssh -p 2222 10.20.0.11", "ssh://10.20.0.11:2222"),
+    ("Port 2222\nUser pi", ADDRESS, "ssh -p 2222 pi@10.20.0.11", "ssh://pi@10.20.0.11:2222"),
+    ("User alice@corp.example", ADDRESS, "ssh alice@corp.example@10.20.0.11", None),
+    ("ProxyJump bastion\nUser pi\nPort 2222\nIdentityFile ~/.ssh/lab", ADDRESS,
+     "ssh -p 2222 -i ~/.ssh/lab -J bastion pi@10.20.0.11", None),
+    ("IdentitiesOnly yes\nIdentityFile ~/.ssh/b\nIdentityFile /keys/a", ADDRESS,
+     "ssh -i ~/.ssh/b -i /keys/a -o IdentitiesOnly=yes 10.20.0.11", None),
+    ("IdentitiesOnly no", ADDRESS, "ssh -o IdentitiesOnly=no 10.20.0.11", None),
+    ("ProxyJump alice@bastion:2200,jump-02", ADDRESS, "ssh -J alice@bastion:2200,jump-02 10.20.0.11", None),
+    ("User pi", "2001:db8::11", "ssh pi@2001:db8::11", "ssh://pi@[2001:db8::11]"),
+    ("Port 2222", "2001:db8::11", "ssh -p 2222 2001:db8::11", "ssh://[2001:db8::11]:2222"),
+])
+def test_the_command_and_the_link(stored, address, command, url):
+    assert normalize_ssh_options(stored) == stored
+    got = ssh_connect(stored, address)
+    assert (got.command, got.url, got.unavailable) == (command, url, None)
+
+
+@pytest.mark.parametrize("stored, address, reason", [
+    (None, ADDRESS, "no_options"),
+    ("", ADDRESS, "no_options"),
+    (None, None, "no_options"),
+    ("User pi", None, "no_address"),
+    ("User pi\nProxyCommand x", None, "no_address"),
+    ("User pi\nProxyCommand x", ADDRESS, "options_invalid"),
+    ("User $(id)", ADDRESS, "options_invalid"),
+    ("User pi;id", ADDRESS, "options_invalid"),
+    ("User CORP\\alice", ADDRESS, "user_only_in_file"),
+    ("Port 2222\nUser CORP\\alice", ADDRESS, "user_only_in_file"),
+    ("User CORP\\alice", None, "no_address"),
+    ("User CORP\\alice\nProxyCommand x", ADDRESS, "options_invalid"),
+])
+def test_no_command_says_why(stored, address, reason):
+    """A line changed outside the app leaves no command at all: a shell would run it."""
+    got = ssh_connect(stored, address)
+    assert (got.command, got.url, got.unavailable) == (None, None, reason)
+
+
+@pytest.mark.parametrize("user", [
+    "pi", "_svc.backup-01", "alice@corp.example", "0day", "a" * 128,
+])
+@pytest.mark.parametrize("key", ["~/.ssh/id_ed25519", "/keys/~old/a-b_c.pem", "~/~x"])
+@pytest.mark.parametrize("jump", ["bastion", "alice@bastion:2200,jump-02", "_gw.example"])
+def test_the_shell_gives_the_values_back(user, key, jump):
+    stored = f"User {user}\nPort 65535\nIdentityFile {key}\nIdentityFile /k\nIdentitiesOnly yes\nProxyJump {jump}"
+    assert normalize_ssh_options(stored) == stored
+    command = ssh_connect(stored, ADDRESS).command
+    assert not set(command) & set("'\"\\")  # a quoted `~/` would not be the home
+    assert shlex.split(command) == [
+        "ssh", "-p", "65535", "-i", key, "-i", "/k", "-o", "IdentitiesOnly=yes", "-J", jump, f"{user}@{ADDRESS}",
+    ]
+
+
+@pytest.mark.skipif(shutil.which("ssh") is None, reason="ssh is not installed")
+@pytest.mark.parametrize("user", ["pi", "alice@corp.example"])
+@pytest.mark.parametrize("address", [ADDRESS, "2001:db8::11"])
+def test_ssh_reads_the_command_as_meant(tmp_path, user, address):
+    key = tmp_path / "id_a"
+    key.touch()  # `ssh -i` leaves out a file that isn't there
+    stored = f"User {user}\nPort 2222\nIdentityFile {key}\nIdentitiesOnly yes\nProxyJump alice@bastion:2200"
+    command = ssh_connect(stored, address).command
+    out = subprocess.run(
+        ["sh", "-c", command.replace("ssh ", "ssh -G -F /dev/null ", 1)],
+        check=True, capture_output=True, text=True, timeout=30,
+    ).stdout.splitlines()
+    for line in (f"hostname {address}", f"user {user}", "port 2222", f"identityfile {key}",
+                 "identitiesonly yes", "proxyjump alice@bastion:2200"):
+        assert line in out
