@@ -192,7 +192,7 @@ export function ModalBody({
     <HeroModal.Body
       ref={holdGutter}
       className={cn(
-        "m-0 flex flex-1 flex-col gap-3 py-2 ps-(--modal-edge) pe-[max(0px,calc(var(--modal-edge)-var(--modal-gutter,0px)))] text-base leading-normal text-foreground [scrollbar-gutter:stable]",
+        "m-0 flex flex-1 flex-col gap-3 pt-2 pb-5 ps-(--modal-edge) pe-[max(0px,calc(var(--modal-edge)-var(--modal-gutter,0px)))] text-base leading-normal text-foreground [scrollbar-gutter:stable]",
         className
       )}
     >
@@ -211,10 +211,13 @@ export function ModalFooter({
   children?: ReactNode;
 }) {
   const fit = useContext(FitContext);
+  // `m-0`: HeroUI puts 20px between body and footer, outside the scroller, so
+  // a long form was cut short of the hairline. The body's own padding is the
+  // space, and it scrolls with the content.
   return (
     <HeroModal.Footer
       className={cn(
-        "flex flex-row justify-end gap-2 border-t border-foreground/[0.06] px-(--modal-edge) py-4",
+        "m-0 flex flex-row justify-end gap-2 border-t border-foreground/[0.06] px-(--modal-edge) py-4",
         fit ? "pb-3" : "pb-safe-modal sm:!pb-3",
         className
       )}

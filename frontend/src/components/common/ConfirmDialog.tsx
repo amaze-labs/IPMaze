@@ -85,7 +85,7 @@ export function ConfirmDialog({
       </HeroModal.Header>
 
       {description && (
-        <ModalBody className="pt-2">
+        <ModalBody className="pb-2">
           {/* text-default-500 reads well in BOTH themes:
                 dark  → #D1D5DB (light gray on near-black)
                 light → #6B7280 (medium gray on near-white)
