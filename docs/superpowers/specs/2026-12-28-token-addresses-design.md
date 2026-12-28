@@ -43,7 +43,9 @@ with it), `ip`, `first_seen_at`, `last_seen_at`; unique per token and address.
   token that tries to write from elsewhere is what one wants to see.
 - **`last_seen_at` is written at most once a minute per address**, like
   `last_used_at`. A new address is written at once.
-- **At most 50 addresses per token**: the one unused for longest goes first.
+- **At most 50 addresses per token**: the one unused for longest goes first, from
+  the network that has the most (an IPv6 /48 is one network), so a caller with
+  endless IPv6 addresses never pushes the others out.
 - **Kept as long as the audit log** (`AUDIT_RETENTION_DAYS`, 90 days).
 - **Whose it is** is worked out when read, never stored: the interface, virtual
   IP or appliance with that address in the scope of the token's list, or the

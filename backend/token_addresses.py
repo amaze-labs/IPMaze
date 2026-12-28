@@ -25,7 +25,6 @@ from models import (
 from rate_limit import client_ip
 from routers._public_addresses import Subnets, _in_scope, address_sort_key, load_recorded
 
-# The one unused for longest goes first.
 MAX_ADDRESSES = 50
 
 
@@ -58,6 +57,26 @@ def write(session: Session, tok, ip: str, now: datetime) -> None:
     )
 
 
+def _network(ip: str) -> str:
+    """One IPv6 customer has up to a /48 of addresses to call from."""
+    address = ipaddress.ip_address(ip)
+    return str(ipaddress.ip_network((address, 48), strict=False)) if address.version == 6 else ip
+
+
+def _surplus(session: Session, of_token) -> list[UUID]:
+    """The rows over the cap: from the network that has the most, the address
+    unused for longest first. Whoever calls from one new IPv6 address after
+    another pushes out their own, never the others."""
+    rows = session.exec(
+        select(TokenAddress.id, TokenAddress.ip).where(of_token)
+        .order_by(TokenAddress.last_seen_at, TokenAddress.id)
+    ).all()
+    networks: dict[str, list[UUID]] = {}  # each in the order of its last call
+    for id, ip in rows:
+        networks.setdefault(_network(ip), []).append(id)
+    return [max(networks.values(), key=len).pop(0) for _ in range(len(rows) - MAX_ADDRESSES)]
+
+
 def record_use(request, session: Session, tok, every: timedelta) -> None:
     """A valid token just made a call: its last use and where from, each
     written at most once per `every`, a new address at once."""
@@ -73,12 +92,10 @@ def record_use(request, session: Session, tok, every: timedelta) -> None:
         if ip:
             write(session, tok, ip, now)
             if seen is None:
-                kept = select(TokenAddress.id).where(column == tok.id).order_by(
-                    TokenAddress.last_seen_at.desc(), TokenAddress.id
-                ).limit(MAX_ADDRESSES)
                 session.exec(delete(TokenAddress).where(
                     column == tok.id,
-                    TokenAddress.id.not_in(kept) | (TokenAddress.last_seen_at < _oldest_kept()),
+                    TokenAddress.id.in_(_surplus(session, column == tok.id))
+                    | (TokenAddress.last_seen_at < _oldest_kept()),
                 ))
         tok.last_used_at = now
         session.add(tok)

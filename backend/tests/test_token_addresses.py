@@ -108,6 +108,15 @@ def test_the_one_unused_for_longest_goes_first(token, call, monkeypatch):
     assert set(_rows()) == {HOME, "192.0.2.9"}
 
 
+def test_one_network_does_not_push_the_others_out(token, call, monkeypatch):
+    monkeypatch.setattr(token_addresses, "MAX_ADDRESSES", 3)
+    call(token, "203.0.113.40")
+    _move("203.0.113.40", days=9)
+    for i in range(1, 6):
+        call(token, f"2001:db8:0:{i}::1")
+    assert _rows().keys() == {"203.0.113.40", "2001:db8:0:4::1", "2001:db8:0:5::1"}
+
+
 def test_kept_as_long_as_the_audit_log(user_client, token, call):
     from audit import prune_audit
 
