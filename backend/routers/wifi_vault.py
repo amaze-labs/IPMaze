@@ -195,15 +195,14 @@ def reset_wifi_vault(
     ctx: RequestContext = Depends(get_context),
 ):
     """The way out of a lost passphrase: clear every Wi-Fi password of the
-    scope — and its security type, the two go together — and drop the
-    vault. The Wi-Fis themselves stay."""
+    scope and drop the vault. The Wi-Fis themselves stay, each with its
+    security type: its password is only no longer recorded (#706)."""
     _require_vault_admin(ctx)
     if not get_vault(session, ctx):
         raise api_error("wifi_vault_not_enabled")
     for w in session.exec(scope_list(select(Wifi), Wifi, ctx)).all():
-        if w.password or w.security:
+        if w.password:
             w.password = None
-            w.security = None
             session.add(w)
     set_vault(session, ctx, None)
     _audit(session, request, ctx, "wifi_vault.reset")

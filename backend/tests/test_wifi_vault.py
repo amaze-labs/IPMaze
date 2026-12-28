@@ -112,12 +112,12 @@ def test_change_passphrase_disable_and_reset(user_client):
     assert r.status_code == 200 and r.json()["enabled"] is False
     assert user_client.get(f"/api/wifis/{a['id']}").json()["password"] == "pw-a"
     assert user_client.post("/api/wifi-vault/disable", json={"passwords": []}).status_code == 409
-    # Reset (lost passphrase): passwords and security cleared, Wi-Fi kept.
+    # Reset (lost passphrase): the passwords go, the Wi-Fi keeps the rest.
     enable(user_client, [{"wifi_id": a["id"], "old": "pw-a", "new": env("a")}])
     r = user_client.post("/api/wifi-vault/reset")
     assert r.status_code == 200
     row = user_client.get(f"/api/wifis/{a['id']}").json()
-    assert (row["ssid"], row["password"], row["security"]) == ("a", None, None)
+    assert (row["ssid"], row["password"], row["security"]) == ("a", None, "WPA2")
     assert user_client.post("/api/wifi-vault/reset").status_code == 409
 
 
