@@ -19,9 +19,8 @@ asks for a textarea of key/value pairs, written in the file as they are.
 - Any other `ssh_config` option, options per label, or for many hosts at once.
 - Private keys: IPMaze records where a key is, never the key.
 - The Ansible inventory: unchanged.
-- The "SSH" button on the host page: its own issue and PR, after this one. It
-  has to quote a `DOMAIN\name` in the command, and offers no `ssh://` link for a
-  user with a domain.
+- The "SSH" button on the host page: in this PR too, designed in
+  `2026-12-28-ssh-connect-and-modals-design.md`.
 
 ## Approaches
 
@@ -103,8 +102,8 @@ As in the approved mockups (New host and Edit host):
   Save changes.
 - The server's error is shown under the box and opens the row. The form has no
   second copy of the rules.
-- Texts in English and in the five translations. No change to the other modals
-  here: their new layout is a separate PR.
+- Texts in English and in the five translations. The other modals'
+  new layout: `2026-12-28-ssh-connect-and-modals-design.md`.
 
 ## Documentation and demo
 
@@ -132,5 +131,5 @@ As in the approved mockups (New host and Edit host):
 
 ## Calls made here, to correct if wrong
 
-- Until the SSH button's PR the options are seen only in Edit and in the file.
+- On the host page the options are seen as the command of the SSH button.
 - Every member of the workspace reads them, viewers included.
