@@ -23,6 +23,7 @@ from models import (
     UserApiTokenCreate,
     UserApiTokenCreated,
     UserApiTokenRead,
+    TokenAddressRead,
     UserApiTokenUpdate,
     build_gravatar_url,
 )
@@ -51,6 +52,7 @@ import email_confirm
 import mailer
 import passkeys
 import password_reset
+import token_addresses
 from audit import record_audit, request_fields
 from db_lock import hold_and_refresh
 from identity_proof import hold_while_signed_in
@@ -680,8 +682,9 @@ def logout_all_sessions(
 _TOKEN_SESSION_ONLY = "api_tokens_browser_only"
 
 
-def _token_read(tok: UserApiToken) -> UserApiTokenRead:
-    return UserApiTokenRead.model_validate(tok, from_attributes=True)
+def _token_read(tok: UserApiToken, used_from: Optional[str] = None) -> UserApiTokenRead:
+    read = UserApiTokenRead.model_validate(tok, from_attributes=True)
+    return read.model_copy(update={"last_used_from": used_from})
 
 
 def _my_token(session: Session, user_id: UUID, token_id: UUID) -> UserApiToken:
@@ -708,7 +711,26 @@ def list_my_api_tokens(
         .where(UserApiToken.user_id == user_data["user_id"])
         .order_by(UserApiToken.created_at)
     ).all()
-    return [_token_read(t) for t in rows]
+    used_from = token_addresses.last_used_from(session, rows)
+    return [_token_read(t, used_from.get(t.id)) for t in rows]
+
+
+@router.get(
+    "/api/users/me/api-tokens/{token_id}/addresses",
+    response_model=list[TokenAddressRead],
+    tags=["users"],
+)
+def list_my_api_token_addresses(
+    token_id: UUID,
+    http_request: Request,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Which addresses a token was used from (#688), the last call first: at
+    most 50, kept as long as the audit log. `matches` are the caller's
+    personal records with that address."""
+    require_browser_session(http_request, _TOKEN_SESSION_ONLY)
+    return token_addresses.addresses_of(session, _my_token(session, user_data["user_id"], token_id))
 
 
 @router.post(
@@ -804,7 +826,7 @@ def rename_my_api_token(
     session.add(tok)
     session.commit()
     session.refresh(tok)
-    return _token_read(tok)
+    return _token_read(tok, token_addresses.last_used_from(session, [tok]).get(tok.id))
 
 
 @router.delete("/api/users/me/api-tokens/{token_id}", tags=["users"])

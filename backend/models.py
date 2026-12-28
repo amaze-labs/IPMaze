@@ -1204,7 +1204,7 @@ class TenantToken(SQLModel, table=True):
     # the lookup key. Last 4 characters kept to tell tokens apart.
     token_hash: str = Field(index=True, unique=True, max_length=64)
     hint: str = Field(max_length=8)
-    # Written at most once a minute (dependencies.touch_last_used).
+    # Written at most once a minute (token_addresses.record_use).
     last_used_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
     # What it may see (`TokenLimits`, #688). NULL = everything its scope reads.
     limits: Optional[dict] = Field(
@@ -1235,6 +1235,8 @@ class TenantTokenRead(BaseModel):
     created_by: Optional[UUID] = None
     created_at: datetime
     last_used_at: Optional[datetime] = None
+    # The address of that call; null once older than the audit log keeps.
+    last_used_from: Optional[str] = None
     limits: Optional[StoredTokenLimits] = None
 
 
@@ -4362,7 +4364,7 @@ class UserApiToken(SQLModel, table=True):
     # Last 4 characters, to tell tokens apart in the list (`ipmz_…a3f9`).
     hint: str = Field(max_length=8)
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
-    # Written at most once a minute (dependencies.touch_last_used).
+    # Written at most once a minute (token_addresses.record_use).
     last_used_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
     # What it may see (`TokenLimits`, #688). NULL = everything its scope reads.
     limits: Optional[dict] = Field(
@@ -4489,12 +4491,51 @@ class UserApiTokenRead(BaseModel):
     hint: str
     created_at: datetime
     last_used_at: Optional[datetime] = None
+    # The address of that call; null once older than the audit log keeps.
+    last_used_from: Optional[str] = None
     limits: Optional[StoredTokenLimits] = None
 
 
 class UserApiTokenCreated(UserApiTokenRead):
     # The token itself, in this response only.
     token: str
+
+
+# =====================================================================
+# TOKEN ADDRESSES (#688) — where each token is used from, one row per token
+# and address. Written by `token_addresses.record_use`; kept as long as the
+# audit log.
+# =====================================================================
+
+class TokenAddress(SQLModel, table=True):
+    __tablename__ = "token_address"
+    __table_args__ = (
+        CheckConstraint("(user_token_id IS NULL) <> (tenant_token_id IS NULL)", name="ck_token_address_one_token"),
+        UniqueConstraint("user_token_id", "ip", name="uq_token_address_user_token_ip"),
+        UniqueConstraint("tenant_token_id", "ip", name="uq_token_address_tenant_token_ip"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    # Exactly one of the two.
+    user_token_id: Optional[UUID] = Field(default=None, foreign_key="user_api_token.id", ondelete="CASCADE")
+    tenant_token_id: Optional[UUID] = Field(default=None, foreign_key="tenant_token.id", ondelete="CASCADE")
+    ip: str = Field(max_length=IP_MAX)
+    first_seen_at: datetime = Field(nullable=False, sa_type=UtcDateTime)
+    last_seen_at: datetime = Field(index=True, nullable=False, sa_type=UtcDateTime)
+
+
+class TokenAddressMatch(BaseModel):
+    """A record of the token's scope that has the address."""
+    kind: Literal["host", "vip", "appliance", "site"]
+    id: UUID
+    name: str
+
+
+class TokenAddressRead(BaseModel):
+    ip: str
+    first_seen_at: datetime
+    last_seen_at: datetime
+    # Empty = not recorded in IPMaze; several = the same address at two sites.
+    matches: List[TokenAddressMatch]
 
 
 # =====================================================================

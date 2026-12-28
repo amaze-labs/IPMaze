@@ -590,31 +590,17 @@ def _throttle_invalid_token(request: Request) -> None:
     enforce(invalid_token_limiter, f"badtok:{rate_key(request)}")
 
 
-def touch_last_used(session: Session, tok) -> None:
-    """Record that a token (a `UserApiToken` or a `TenantToken`) just
-    authenticated a request — at most once per
-    `API_TOKEN_LAST_USED_RESOLUTION`, so a 15 s scraper doesn't turn every
-    read into a write."""
-    now = datetime.now(timezone.utc)
-    if (
-        tok.last_used_at is None
-        or now - tok.last_used_at >= API_TOKEN_LAST_USED_RESOLUTION
-    ):
-        tok.last_used_at = now
-        session.add(tok)
-        session.commit()
-
-
 def resolve_api_token(request: Request, session: Session, token: str):
     """The (User, UserApiToken) behind an `ipmz_` token, shared by
     `verify_jwt` and `get_context`. 401 (throttled) for an unknown token,
     403 for a `read` token on a non-safe method, or when the account is
-    suspended (#681): it works again after a cancel. Records `last_used_at`,
-    at most once per `API_TOKEN_LAST_USED_RESOLUTION`. A token with limits
+    suspended (#681): it works again after a cancel. Records its last use and
+    from which address, at most once per `API_TOKEN_LAST_USED_RESOLUTION`. A token with limits
     (#688) is a 403 on a route that doesn't know how to apply them."""
     from account_schedule import is_suspended
     from limited_answers import limit_request
     from models import API_TOKEN_SCOPE_READ, User, UserApiToken
+    from token_addresses import record_use
 
     tok = session.exec(
         select(UserApiToken).where(
@@ -629,7 +615,7 @@ def resolve_api_token(request: Request, session: Session, token: str):
         raise api_error("invalid_token")
     if is_suspended(user):
         raise api_error("account_suspended")
-    touch_last_used(session, tok)
+    record_use(request, session, tok, API_TOKEN_LAST_USED_RESOLUTION)
     if tok.scope == API_TOKEN_SCOPE_READ and request.method not in SAFE_METHODS:
         raise api_error("read_only_token")
     limit_request(request, tok.limits)
@@ -956,6 +942,7 @@ def get_context(
         # Lazy import keeps this module importable before models is fully
         # loaded (same pattern as verify_jwt).
         from models import TenantToken
+        from token_addresses import record_use
 
         # Looked up by hash, like a personal token (#323).
         tok = session.exec(
@@ -968,7 +955,7 @@ def get_context(
             # tokens gets 429s, whichever prefix it tries.
             _throttle_invalid_token(request)
             raise api_error("invalid_token")
-        touch_last_used(session, tok)
+        record_use(request, session, tok, API_TOKEN_LAST_USED_RESOLUTION)
         if request.method not in SAFE_METHODS:
             refuse_if_read_only(session, tok.tenant_id)
         limits = limit_request(request, tok.limits)

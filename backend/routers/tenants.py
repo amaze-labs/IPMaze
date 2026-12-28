@@ -24,6 +24,7 @@ from models import (
     TenantTokenCreated,
     TenantTokenRead,
     TenantTokenUpdate,
+    TokenAddressRead,
     InvitationCreate,
     TenantInvitation,
     TenantInvitationRead,
@@ -47,6 +48,7 @@ from dependencies import (
 from account_deletion import refuse_if_scheduled
 from api_errors import api_error
 import rate_limit
+import token_addresses
 from account_schedule import closing_fields, closing_workspaces, other_admins, tenant_read
 from logging_config import get_logger
 from rate_limit import enforce, invitation_create_limiter
@@ -602,6 +604,11 @@ def _load_token(
     return token
 
 
+def _token_read(token: TenantToken, used_from: Optional[str] = None) -> TenantTokenRead:
+    read = TenantTokenRead.model_validate(token, from_attributes=True)
+    return read.model_copy(update={"last_used_from": used_from})
+
+
 @router.post(
     "/api/tenants/{tenant_id}/tokens", status_code=201,
     response_model=TenantTokenCreated,
@@ -642,8 +649,7 @@ def create_token(
     session.commit()
     session.refresh(token)
     return TenantTokenCreated(
-        **TenantTokenRead.model_validate(token, from_attributes=True).model_dump(),
-        token=value,
+        **_token_read(token).model_dump(), token=value,
     )
 
 
@@ -663,11 +669,36 @@ def list_tokens(
     hint and last use — never the token, which only the create response
     carries (#323)."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
-    return session.exec(
+    rows = session.exec(
         select(TenantToken)
         .where(TenantToken.tenant_id == tenant_id)
         .order_by(TenantToken.created_at)
     ).all()
+    used_from = token_addresses.last_used_from(session, rows)
+    return [_token_read(t, used_from.get(t.id)) for t in rows]
+
+
+@router.get(
+    "/api/tenants/{tenant_id}/tokens/{token_id}/addresses",
+    response_model=list[TokenAddressRead],
+    tags=["tenants"],
+    dependencies=[Depends(workspace_admin_session)],
+)
+def list_token_addresses(
+    tenant_id: UUID,
+    token_id: UUID,
+    request: Request,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Admin-only. Which addresses a service token was used from (#688), the
+    last call first: at most 50, kept as long as the audit log. `matches` are
+    the workspace's records with that address."""
+    _require_admin(request, session, tenant_id, user_data["user_id"])
+    token = _load_token(session, tenant_id, token_id)
+    if token is None:
+        raise api_error("tenant_token_not_found")
+    return token_addresses.addresses_of(session, token)
 
 
 @router.patch(
@@ -721,7 +752,7 @@ def update_token(
         )
     session.commit()
     session.refresh(token)
-    return token
+    return _token_read(token, token_addresses.last_used_from(session, [token]).get(token.id))
 
 
 @router.delete(
