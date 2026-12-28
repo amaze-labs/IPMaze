@@ -26,6 +26,8 @@ from typing import Any, Callable
 
 import pytest
 
+from env_secrets import SECRET_VARIABLES
+
 # Every status a test sees must be declared in /openapi.json (#419).
 pytest_plugins = ["tests.contract_guard"]
 
@@ -48,6 +50,8 @@ os.environ["PASSWORD_BREACH_CHECK_ENABLED"] = "false"
 os.environ["RATE_LIMIT_ENABLED"] = "false"
 os.environ["MFA_ENCRYPTION_KEYS"] = ""
 os.environ["PASSKEY_DISABLED_ALGORITHMS"] = ""
+for _name in SECRET_VARIABLES:
+    os.environ[f"{_name}_FILE"] = ""
 os.environ["LOG_ACCESS_ENABLED"] = "false"
 os.environ["LOG_LEVEL"] = "WARNING"
 

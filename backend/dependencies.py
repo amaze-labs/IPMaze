@@ -18,6 +18,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import Depends, Header, Request, Response
 
 from api_errors import REGISTRY, api_error
+from env_secrets import check_secret_files, env_secret
 import schema_doc
 from fastapi.security import (
     APIKeyCookie,
@@ -28,6 +29,7 @@ from dotenv import load_dotenv
 
 # Load .env if present (no-op if the file doesn't exist)
 load_dotenv()
+check_secret_files()
 
 # ---------------------------------------------------------------------
 # Database
@@ -41,7 +43,7 @@ load_dotenv()
 #   - any other URL    -> passed through as-is
 #
 # DATABASE_FILE is SQLite-only and ignored when DATABASE_URL is set.
-_database_url_env = os.getenv("DATABASE_URL", "").strip()
+_database_url_env = env_secret("DATABASE_URL").strip()
 
 if _database_url_env:
     database_url = _database_url_env
@@ -116,13 +118,13 @@ def get_session():
 # ---------------------------------------------------------------------
 # Auth / JWT
 # ---------------------------------------------------------------------
-# SECRET_KEY MUST come from the environment.
+# SECRET_KEY MUST come from the environment, or from SECRET_KEY_FILE.
 # Generate a secure value with:
 #     python -c "import secrets; print(secrets.token_hex(32))"
-SECRET_KEY = os.getenv("SECRET_KEY")
+SECRET_KEY = env_secret("SECRET_KEY")
 if not SECRET_KEY:
     raise RuntimeError(
-        "SECRET_KEY environment variable is not set. "
+        "SECRET_KEY environment variable is not set (nor SECRET_KEY_FILE). "
         "Generate one with: "
         "python -c \"import secrets; print(secrets.token_hex(32))\""
     )
@@ -140,7 +142,7 @@ ALGORITHM = "HS256"
 
 def _load_session_signing_key() -> Ed25519PrivateKey | None:
     # Empty or blank is "not set" (#470): that is how a `.env` leaves it.
-    pem = (os.getenv("SESSION_SIGNING_PRIVATE_KEY") or "").strip()
+    pem = env_secret("SESSION_SIGNING_PRIVATE_KEY").strip()
     if not pem:
         return None
     # A `.env` / docker `env_file` holds one line per variable: the PEM's
@@ -354,7 +356,7 @@ def _load_auth_config() -> AuthConfig:
     required = {
         "OIDC_ISSUER": os.getenv("OIDC_ISSUER"),
         "OIDC_CLIENT_ID": os.getenv("OIDC_CLIENT_ID"),
-        "OIDC_CLIENT_SECRET": os.getenv("OIDC_CLIENT_SECRET"),
+        "OIDC_CLIENT_SECRET": env_secret("OIDC_CLIENT_SECRET"),
         "OIDC_REDIRECT_URI": os.getenv("OIDC_REDIRECT_URI"),
     }
     missing = sorted(k for k, v in required.items() if not v)

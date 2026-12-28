@@ -50,7 +50,9 @@ The same rules, for humans, are in `CONTRIBUTING.md`.
 
 ## Configuration single source of truth
 
-Backend env vars: defaults live in Python (`os.getenv("X", "default")`) or in the Dockerfile's `ENV` block. **Don't duplicate defaults in `docker-compose.yml`** — the compose file only fails-fast on missing `SECRET_KEY` and passes `.env` through via `env_file`. Adding `${VAR:-default}` per-var to compose is forbidden: it diverges from the code default and lies to operators. (The one `${APP_VERSION:-}` there is a BUILD arg, not runtime env.)
+Backend env vars: defaults live in Python (`os.getenv("X", "default")`) or in the Dockerfile's `ENV` block. **Don't duplicate defaults in `docker-compose.yml`** — the compose file only passes `.env` through via `env_file` (no fail-fast on `SECRET_KEY` there: it would refuse `SECRET_KEY_FILE`, and the app itself stops without either). Adding `${VAR:-default}` per-var to compose is forbidden: it diverges from the code default and lies to operators. (The one `${APP_VERSION:-}` there is a BUILD arg, not runtime env.)
+
+A variable that holds a secret goes in `SECRET_VARIABLES` (`backend/env_secrets.py`) and is read with `env_secret`, never `os.getenv`: that is what gives it its `_FILE` form (#696). No other variable has one.
 
 Two `.env.example` files exist:
 - `backend/.env.example` — dev use (uv run).

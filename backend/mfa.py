@@ -45,6 +45,7 @@ from sqlmodel import Session, col, select, update
 
 from audit import record_audit
 from dependencies import ALGORITHM, COOKIE_SECURE, SECRET_KEY, clear_security_cookie, engine, set_security_cookie
+from env_secrets import env_secret
 from logging_config import get_logger
 from models import User, UserPasskey
 from secret_box import SecretBoxError, is_encrypted, load_key_ring
@@ -53,7 +54,7 @@ log = get_logger(__name__)
 
 # After the import of `dependencies`, which reads backend/.env. A key that
 # can't be used stops the start here.
-KEY_RING = load_key_ring(os.getenv("MFA_ENCRYPTION_KEYS", ""))
+KEY_RING = load_key_ring(env_secret("MFA_ENCRYPTION_KEYS"))
 
 MFA_ISSUER = "IPMaze"
 TOTP_DIGITS = 6

@@ -8,6 +8,7 @@ network. A commented template is in [`.env.example`](../.env.example).
 Booleans are `true` / `false`.
 
 - [Essentials](#essentials)
+- [Secrets from files](#secrets-from-files)
 - [Network and proxy](#network-and-proxy)
 - [Sessions and cookies](#sessions-and-cookies)
 - [Accounts and passwords](#accounts-and-passwords)
@@ -26,6 +27,45 @@ Booleans are `true` / `false`.
 | `MFA_ENCRYPTION_KEYS` | empty | Optional. Encrypts the two-factor (TOTP) secrets in the database: a key from `openssl rand -base64 32`, or several separated by commas while you replace one (the first encrypts, all of them decrypt). Empty = stored in clear text. Once set, the app doesn't start without the key its secrets need. See [Encrypting the two-factor secrets](installation.md#encrypting-the-two-factor-secrets). |
 | `DATABASE_URL` | empty | Empty = SQLite. A PostgreSQL URL (`postgresql://user:pass@host:5432/db`) uses PostgreSQL instead. See [PostgreSQL](installation.md#postgresql). |
 | `DATABASE_FILE` | `/data/database.db` in the image, `database.db` from source | The SQLite file. Ignored when `DATABASE_URL` is set. |
+
+## Secrets from files
+
+`docker inspect` and the Docker API show a container's variables, secrets
+included. These can come from a file instead, such as a
+[Docker secret](https://docs.docker.com/compose/how-tos/use-secrets/): add
+`_FILE` to the name and give the file's path.
+
+`SECRET_KEY`, `SESSION_SIGNING_PRIVATE_KEY`, `MFA_ENCRYPTION_KEYS`,
+`DATABASE_URL`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `OIDC_CLIENT_SECRET`
+
+```yaml
+# docker-compose.yml: what to add
+services:
+  ipmaze:
+    environment:
+      SECRET_KEY_FILE: /run/secrets/ipmaze_secret_key
+    secrets:
+      - ipmaze_secret_key
+
+secrets:
+  ipmaze_secret_key:
+    file: ./secrets/ipmaze_secret_key
+```
+
+- Each variable is on its own: one can come from a file and another from
+  `.env`. The same one with a value both ways stops the start, so take
+  `SECRET_KEY` out of `.env`, or leave it empty, when you set
+  `SECRET_KEY_FILE`.
+- The app runs as uid 1000 and must be able to read the file. Compose mounts it
+  with the owner and the permissions it has on the host:
+  `sudo chown 1000 secrets/ipmaze_secret_key`, then
+  `sudo chmod 400 secrets/ipmaze_secret_key`.
+- A file that is missing, unreadable or empty stops the start, and the log names
+  the variable. A line break at the end of the file is ignored.
+- A PEM key keeps its line breaks in a file, no `\n` needed.
+- To move an existing installation, write the **same** value in the file: a new
+  `SECRET_KEY` logs everybody out, and without its `MFA_ENCRYPTION_KEYS` the app
+  doesn't start.
 
 ## Network and proxy
 
