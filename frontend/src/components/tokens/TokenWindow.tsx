@@ -6,7 +6,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { getTokenLimits } from "@/api/endpoints/tokenLimits";
-import type { TokenLimitKind, TokenLimits, TokenPurposeKey } from "@/api/schemas";
+import type { TokenLimitCatalogue, TokenLimitKind, TokenLimits, TokenPurposeKey } from "@/api/schemas";
 import { Segmented } from "@/components/common/Segmented";
 import { AccessSwitch } from "@/components/tokens/levels";
 import { RecordActions } from "@/components/tokens/RecordActions";
@@ -49,34 +49,37 @@ const KIND_GROUPS: { title: "oftenPrivate" | "usuallyNeeded"; icon: LucideIcon; 
 export const useTokenLimits = (enabled = true) =>
   useQuery({ queryKey: ["token-limits"], queryFn: getTokenLimits, staleTime: Infinity, enabled });
 
+/** A token that can write starts from a purpose that does. */
+const purposesOf = (catalogue: Catalogue) =>
+  catalogue.readOnly
+    ? catalogue.purposes
+    : [...catalogue.purposes].sort((a, b) => Number(!!b.limits && changes(b.limits)) - Number(!!a.limits && changes(a.limits)));
+
 interface TokenWindowProps {
   isOpen: boolean;
   onClose: () => void;
-  /** The token whose limits change; absent = a new token. */
-  token?: { name: string; limits?: TokenLimits | null };
-  /** The token never writes: nothing here offers it. */
-  readOnly: boolean;
-  /** What was already typed in the list's form. */
-  initialName?: string;
+  /** The token whose limits change; absent = a new token. One that is
+   *  `readOnly` never writes: nothing here offers it. */
+  token?: { name: string; limits?: TokenLimits | null; readOnly: boolean };
   /** The workspace a service token belongs to: the preview reads it. */
   tenant?: string;
   /** `limits` null = everything. */
-  onSubmit: (value: { name: string; limits: TokenLimits | null }) => void;
+  onSubmit: (value: { name: string; readOnly: boolean; limits: TokenLimits | null }) => void;
   isPending: boolean;
   error?: string | null;
 }
 
-/** New token, limited (#688): what it is for, then each kind of information
- *  and what it does with whole records, next to what the token would get. Advanced says the same choices
+/** The one place a token is made and changed (#688): whether it writes, what
+ *  it is for, then each kind of information and what it does with whole
+ *  records, next to what the token would get. Advanced says the same choices
  *  property by property, as a map or as JSON. */
-export function TokenWindow({ isOpen, onClose, readOnly, ...rest }: TokenWindowProps) {
+export function TokenWindow({ isOpen, onClose, ...rest }: TokenWindowProps) {
   const { t } = useTranslation("tokenLimits");
   const { data, isError } = useTokenLimits(isOpen);
-  const catalogue = useMemo(() => data && (readOnly ? forReader(data) : data), [data, readOnly]);
   return (
     <Modal isOpen={isOpen} onOpenChange={(o) => !o && onClose()} size="xl" className="sm:h-[85vh]">
-      {catalogue ? (
-        <WindowContent catalogue={catalogue} onClose={onClose} {...rest} />
+      {data ? (
+        <WindowContent known={data} onClose={onClose} {...rest} />
       ) : (
         <>
           <ModalHeader icon={Key} title={t(rest.token ? "title.edit" : "title.new")} />
@@ -88,24 +91,22 @@ export function TokenWindow({ isOpen, onClose, readOnly, ...rest }: TokenWindowP
 }
 
 function WindowContent({
-  catalogue,
+  known,
   token,
-  initialName = "",
   tenant,
   onClose,
   onSubmit,
   isPending,
   error,
-}: Omit<TokenWindowProps, "isOpen" | "readOnly"> & { catalogue: Catalogue }) {
+}: Omit<TokenWindowProps, "isOpen"> & { known: TokenLimitCatalogue }) {
   const { t } = useTranslation(["tokenLimits", "common"]);
-  const { readOnly } = catalogue;
-  // A new token that can write starts from a purpose that does.
-  const purposes = readOnly
-    ? catalogue.purposes
-    : [...catalogue.purposes].sort((a, b) => Number(!!b.limits && changes(b.limits)) - Number(!!a.limits && changes(a.limits)));
+  // Chosen once, with the token: one that reads never writes later.
+  const [readOnly, setReadOnly] = useState(token?.readOnly ?? true);
+  const catalogue: Catalogue = useMemo(() => (readOnly ? forReader(known) : known), [known, readOnly]);
+  const purposes = purposesOf(catalogue);
   const stored: Choice = token?.limits ?? null;
 
-  const [name, setName] = useState(initialName);
+  const [name, setName] = useState("");
   const [purpose, setPurpose] = useState<TokenPurposeKey | null>(
     // Null: a token whose limits are nobody's preset.
     (token ? purposes.find((p) => sameChoice(catalogue, p.limits, stored)) : purposes[0])?.key ?? null,
@@ -122,6 +123,19 @@ function WindowContent({
   const changed = !sameChoice(catalogue, choice, base);
   const empty = choice !== null && Object.values(choice.areas).every((a) => !a);
   const unchanged = !!token && sameChoice(catalogue, choice, stored);
+
+  /** The purpose stays when it fits; a choice made by hand always does. */
+  const switchAccess = (reads: boolean) => {
+    const next = reads ? forReader(known) : known;
+    const options = purposesOf(next);
+    const kept = options.find((p) => p.key === purpose && (reads || !p.limits || changes(p.limits))) ?? options[0];
+    setReadOnly(reads);
+    setPurpose(kept.key);
+    setChoice(changed ? choice && spelledOut(next, choice) : kept.limits);
+    setInvalid(false);
+    setResets((n) => n + 1);
+  };
+
   const canSubmit = !invalid && !empty && !unchanged && (!!token || !!name.trim());
 
   return (
@@ -131,29 +145,41 @@ function WindowContent({
         e.preventDefault();
         e.stopPropagation(); // a portal still bubbles to the form that opened it
         if (canSubmit && !isPending) {
-          onSubmit({ name: name.trim(), limits: choice && spelledOut(catalogue, choice) });
+          onSubmit({ name: name.trim(), readOnly, limits: choice && spelledOut(catalogue, choice) });
         }
       }}
     >
       <ModalHeader
         icon={Key}
         title={t(token ? "title.edit" : "title.new")}
-        context={token ? token.name : t(readOnly ? "list.chip" : "list.chipWrites")}
+        context={token?.name}
       />
       <ModalBody className="gap-5 py-5">
-        <div className={cn("flex flex-col gap-4 sm:flex-row sm:justify-between", token ? "sm:items-center" : "sm:items-end")}>
+        <div className={cn("flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:justify-between", token ? "sm:items-center" : "sm:items-end")}>
           {token ? (
             <p className="max-w-prose text-xs leading-relaxed text-default-500">{t("editHint")}</p>
           ) : (
-            <TextInput
-              label={t("name")}
-              placeholder={t("namePlaceholder")}
-              className="sm:max-w-sm sm:flex-1"
-              value={name}
-              onValueChange={setName}
-              maxLength={64}
-              autoFocus
-            />
+            <div className="flex flex-col gap-4 sm:flex-1 sm:flex-row sm:items-end">
+              <TextInput
+                label={t("name")}
+                placeholder={t("namePlaceholder")}
+                className="sm:min-w-48 sm:max-w-sm sm:flex-1"
+                value={name}
+                onValueChange={setName}
+                maxLength={64}
+                autoFocus
+              />
+              <Segmented
+                label={t("access.label")}
+                value={readOnly ? "read" : "write"}
+                onChange={(id) => (id === "read") !== readOnly && switchAccess(id === "read")}
+                className="self-start sm:self-auto"
+                options={[
+                  { id: "read", label: t("access.read") },
+                  { id: "write", label: t("access.write") },
+                ]}
+              />
+            </div>
           )}
           <Segmented
             label={t("view.label")}

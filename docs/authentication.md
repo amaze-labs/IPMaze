@@ -342,8 +342,9 @@ curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
 ```
 
 - **Personal tokens** (`ipmz_…`) — *Settings → API tokens*, as
-  many as you like, each with a name (`prometheus`, `backup-cron`) and a
-  scope:
+  many as you like. *Create token* asks for its name (`prometheus`,
+  `backup-cron`), whether it only reads or writes too, and
+  [what it can reach](#limited-tokens). Its scope in the API:
   - `read` — can only read (`GET`); anything else answers `403`. The right
     one for a scraper, an inventory export or a backup.
   - `read-write` — acts as you. In a shared workspace it never goes beyond
@@ -365,13 +366,12 @@ curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
   deleting the account need a browser session, and so does administering a
   workspace (members and roles, service tokens, deleting or converting it). A
   token that leaks with a script can't take the account or a workspace over.
-  Either one can also be [limited](#limited-tokens) to part of the data.
 - **Service token** (`ipmzt_…`) — created in a shared workspace's settings
-  under *Service accounts & API tokens*, with the role `manager` (read and
-  write) or `viewer` (read only). It belongs to the workspace, not to a
+  under *Service accounts & API tokens*, in the same window: *Read* (the role
+  `viewer` in the API) or *Read and write* (`manager`), and
+  [what it can reach](#limited-tokens). It belongs to the workspace, not to a
   person, so it keeps working when people leave; this is the right token for
-  an integration. The list shows when each one was last used. Either one can
-  be [limited](#limited-tokens) too.
+  an integration. The list shows when each one was last used.
 
 A token — personal or service — is shown **once**, when it is created:
 IPMaze keeps only a hash of it, so copy it then — a lost one is revoked and
@@ -382,8 +382,8 @@ tokens existed became one named `API token`, scope `read-write`.)
 ### Limited tokens
 
 A token can be limited to part of what you recorded: for an AI assistant, a
-dashboard somebody else runs, or a script that changes one thing. Choose a
-**limited** one when you create it, and say what it is for:
+dashboard somebody else runs, or a script that changes one thing. When you
+create it, say what it is for:
 
 | Purpose | Reads |
 |---|---|
@@ -392,6 +392,7 @@ dashboard somebody else runs, or a script that changes one thing. Choose a
 | Inventory for Ansible or SSH | hosts, networks, sites and labels, with their real names, and the hosts' SSH options |
 | Monitoring | everything except pages, notes, location and passwords |
 | Sync from another system (tokens that write) | names, notes, hardware identifiers, details and links, and writes them too; it creates records and never deletes one. Not the hosts' SSH options: a jump host there decides where a connection goes |
+| Everything | all of it, Wi-Fi passwords included, and whatever IPMaze adds later: a token without limits |
 
 Then change it as you like, one kind of information at a time: names, notes,
 location, hardware identifiers, public addresses, Wi-Fi passwords, private
@@ -402,6 +403,8 @@ the same record. The preview shows some of your own records as the token would
 get them. **Advanced** has the same choice property by property, as a map or
 as JSON.
 
+- **Tokens from before this existed** are *Everything*: they keep doing exactly
+  what they did, until you narrow them from the list.
 - **You can change it later**, from the list: allow more, allow less, limit a
   token that had no limits, or take them off with *Everything*. The token
   stays the same, and the change counts from its next request.

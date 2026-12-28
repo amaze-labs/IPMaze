@@ -145,7 +145,7 @@
   },
   "apiTokens": {
     "title": "API tokens",
-    "intro": "Send one in the <code>Authorization: Bearer</code> header to call the IPMaze API from scripts and CLIs. A <b>read</b> token can only read; a <b>read-write</b> one can do what you can. A <b>limited</b> one reads and changes only what you choose.",
+    "intro": "Send one in the <code>Authorization: Bearer</code> header to call the IPMaze API from scripts and CLIs. You choose what each one reads and changes, and it never does more than you can.",
     "ready": "<b>{{name}}</b> is ready. Copy it now — you won't see it again.",
     "copyKind": "API token",
     "loading": "Loading tokens…",
@@ -155,25 +155,16 @@
     "cancelRename": "Cancel rename",
     "rename": "Rename {{name}}",
     "revoke": "Revoke {{name}}",
-    "nameLabel": "Token name",
-    "namePlaceholder": "Name (e.g. backup-cron)",
-    "scopeLabel": "Token scope",
-    "new": "New token",
     "revokeTitle": "Revoke <mono>{{name}}</mono>?",
     "revokeBody": "Anything using this token stops working immediately. Your other tokens are not affected. This cannot be undone.",
     "revokeConfirm": "Revoke token",
-    "createFailed": "Could not create the token.",
     "renameFailed": "Could not rename the token.",
     "revokeFailed": "Could not revoke the token.",
     "makeReadOnly": "Make {{name}} read-only",
     "readOnlyTitle": "Make <mono>{{name}}</mono> read-only?",
     "readOnlyBody": "The token keeps working for reads; every write it makes is refused from now on. Making it read-write again takes a new token.",
     "readOnlyConfirm": "Make read-only",
-    "readOnlyFailed": "Could not change the token's scope.",
-    "scopes": {
-      "read": "Read",
-      "readWrite": "Read-write"
-    }
+    "readOnlyFailed": "Could not change the token's scope."
   },
   "mfa": {
     "title": "Two-factor authentication",

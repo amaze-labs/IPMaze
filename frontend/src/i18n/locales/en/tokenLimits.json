@@ -12,6 +12,11 @@
   },
   "name": "Name",
   "namePlaceholder": "Name (e.g. home-agent)",
+  "access": {
+    "label": "Access",
+    "read": "Read",
+    "write": "Read and write"
+  },
   "purpose": "What is it for?",
   "purposes": {
     "agent": {
@@ -219,11 +224,6 @@
     "nothing": "Choose at least one area."
   },
   "list": {
-    "chip": "Read, limited",
-    "chipWrites": "Read and write, limited",
-    "continue": "Continue",
-    "limit": "Limit",
-    "limitToken": "Limit what {{name}} can do",
     "edit": "What it can do",
     "editToken": "What {{name}} can do"
   },

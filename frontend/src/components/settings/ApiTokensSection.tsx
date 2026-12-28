@@ -1,17 +1,11 @@
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Pencil, Plus, ShieldMinus, Trash2, X, Key } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
-  API_TOKEN_SCOPES,
   ApiToken,
-  ApiTokenCreate,
-  ApiTokenCreateSchema,
   ApiTokenCreated,
-  ApiTokenScope,
   TokenLimits,
 } from "@/api/schemas";
 import {
@@ -30,23 +24,10 @@ import { LimitButton, TokenReach } from "@/components/tokens/LimitButton";
 import { TokenUsage } from "@/components/tokens/TokenUsage";
 import { TokenWindow } from "@/components/tokens/TokenWindow";
 import { Button } from "@/components/ui/Button";
-import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
+import { TextInput } from "@/components/ui/fields";
 import { ModalSection } from "@/components/ui/Modal";
 
 const KEY = ["api-tokens"];
-
-/** After a scope, in the list to choose from. */
-const LIMITED = ":limited";
-
-const SCOPE_LABEL = {
-  read: "apiTokens.scopes.read",
-  "read-write": "apiTokens.scopes.readWrite",
-} as const satisfies Record<ApiTokenScope, string>;
-
-const LIMITED_LABEL = {
-  read: "tokenLimits:list.chip",
-  "read-write": "tokenLimits:list.chipWrites",
-} as const satisfies Record<ApiTokenScope, string>;
 
 const errText = (err: unknown, fallback: string) =>
   err instanceof Error ? err.message : fallback;
@@ -66,56 +47,30 @@ export function ApiTokensSection() {
   const [confirmRevoke, setConfirmRevoke] = useState<ApiToken | null>(null);
   const [confirmReadOnly, setConfirmReadOnly] = useState<ApiToken | null>(null);
 
-  // "…, limited" is a token of that scope with limits (#688): chosen in its window.
-  const [limited, setLimited] = useState(false);
-  const [limiting, setLimiting] = useState<{ token?: ApiToken; name?: string; scope: ApiTokenScope } | null>(null);
+  // The window makes a token, or changes what one can do (#688).
+  const [editing, setEditing] = useState<{ token?: ApiToken } | null>(null);
   const [windowError, setWindowError] = useState<string | null>(null);
-  const openWindow = (target: { token?: ApiToken; name?: string; scope: ApiTokenScope }) => {
+  const openWindow = (token?: ApiToken) => {
     setWindowError(null);
-    setLimiting(target);
+    setEditing({ token });
   };
-
-  const {
-    control,
-    getValues,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<ApiTokenCreate>({
-    resolver: zodResolver(ApiTokenCreateSchema),
-    defaultValues: { name: "", scope: "read" },
-  });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: KEY });
 
-  const createMutation = useMutation({
-    meta: { errorToast: false }, // shown in the section (#287)
-    mutationFn: createApiToken,
-    onSuccess: (tok) => {
-      setError(null);
-      setCreated(tok);
-      reset({ name: "", scope: "read" });
-      void invalidate();
-    },
-    onError: (err) => setError(errText(err, t("apiTokens.createFailed"))),
-  });
-
-  const limitMutation = useMutation({
+  const saveMutation = useMutation({
     meta: { errorToast: false }, // shown in the window
-    mutationFn: async ({ name, limits }: { name: string; limits: TokenLimits | null }) => {
-      const token = limiting?.token;
+    mutationFn: async ({ name, readOnly, limits }: { name: string; readOnly: boolean; limits: TokenLimits | null }) => {
+      const token = editing?.token;
       if (token) return void (await limitApiToken(token.id, limits));
-      setCreated(await createApiToken({ name, scope: limiting?.scope ?? "read", ...(limits && { limits }) }));
-      reset({ name: "", scope: "read" });
-      setLimited(false);
+      setCreated(await createApiToken({ name, scope: readOnly ? "read" : "read-write", ...(limits && { limits }) }));
     },
     onSuccess: () => {
       setError(null);
-      setLimiting(null);
+      setEditing(null);
       void invalidate();
     },
     onError: (err) =>
-      setWindowError(errText(err, t(limiting?.token ? "tokenLimits:saveFailed" : "tokenLimits:createFailed"))),
+      setWindowError(errText(err, t(editing?.token ? "tokenLimits:saveFailed" : "tokenLimits:createFailed"))),
   });
 
   const renameMutation = useMutation({
@@ -168,14 +123,20 @@ export function ApiTokensSection() {
 
 
   return (
-    <ModalSection icon={Key} title={t("apiTokens.title")}>
+    <ModalSection
+      icon={Key}
+      title={t("apiTokens.title")}
+      right={
+        <Button type="button" variant="outline" size="sm" className="font-medium" startContent={<Plus size={14} />} onPress={() => openWindow()}>
+          {t("tokenLimits:create")}
+        </Button>
+      }>
       <p className="-mt-2 text-xs leading-relaxed text-default-500">
         <Trans
           t={t}
           i18nKey="apiTokens.intro"
           components={{
             code: <code className="font-mono text-default-400" />,
-            b: <span className="text-foreground" />,
           }}
         />
       </p>
@@ -265,7 +226,7 @@ export function ApiTokensSection() {
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate text-sm font-medium">{tok.name}</p>
                         <Chip uppercase tone={tok.scope === "read" ? "neutral" : "warning"}>
-                          {t((tok.limits ? LIMITED_LABEL : SCOPE_LABEL)[tok.scope])}
+                          {t(tok.scope === "read" ? "tokenLimits:access.read" : "tokenLimits:access.write")}
                         </Chip>
                         <span className="font-mono text-[11px] text-default-500">
                           ipmz_…{tok.hint}
@@ -299,7 +260,7 @@ export function ApiTokensSection() {
                           <span className="hidden sm:inline">{t("apiTokens.readOnlyConfirm")}</span>
                         </Button>
                       )}
-                      <LimitButton token={tok} onPress={() => openWindow({ token: tok, scope: tok.scope })} />
+                      <LimitButton token={tok} onPress={() => openWindow(tok)} />
                       <Button
                         isIconOnly
                         size="sm"
@@ -312,7 +273,7 @@ export function ApiTokensSection() {
                     </div>
                   )}
                 </div>
-                {tok.limits && <TokenReach limits={tok.limits} readOnly={tok.scope === "read"} />}
+                <TokenReach limits={tok.limits} readOnly={tok.scope === "read"} />
                 <TokenUsage
                   token={tok}
                   addresses={{ queryKey: [...KEY, tok.id, "addresses"], queryFn: () => listApiTokenAddresses(tok.id) }}
@@ -323,77 +284,15 @@ export function ApiTokensSection() {
         )
       )}
 
-      {/* New token: the button alone says "none yet" when the list is empty. */}
-      <form
-        onSubmit={(e) => {
-          if (!limited) return void handleSubmit((data) => createMutation.mutate(data))(e);
-          e.preventDefault();
-          openWindow({ name: getValues("name"), scope: getValues("scope") });
-        }}
-        className="flex flex-col gap-2 sm:flex-row">
-        <div className="flex-1">
-          <Controller
-            control={control}
-            name="name"
-            render={({ field }) => (
-              <TextInput
-                {...field}
-                aria-label={t("apiTokens.nameLabel")}
-                placeholder={t("apiTokens.namePlaceholder")}
-                size="sm"
-                isInvalid={!!errors.name}
-                errorMessage={errors.name?.message}
-              />
-            )}
-          />
-        </div>
-        <Controller
-          control={control}
-          name="scope"
-          render={({ field }) => (
-            <SelectInput
-              aria-label={t("apiTokens.scopeLabel")}
-              size="sm"
-              className="sm:w-56"
-              value={`${field.value}${limited ? LIMITED : ""}`}
-              onChange={(k) => {
-                const id = String(k ?? "read");
-                setLimited(id.endsWith(LIMITED));
-                field.onChange(id.replace(LIMITED, ""));
-              }}>
-              {API_TOKEN_SCOPES.flatMap((s) => [
-                <SelectItem key={s} id={s} textValue={t(SCOPE_LABEL[s])}>
-                  {t(SCOPE_LABEL[s])}
-                </SelectItem>,
-                <SelectItem key={`${s}${LIMITED}`} id={`${s}${LIMITED}`} textValue={t(LIMITED_LABEL[s])}>
-                  {t(LIMITED_LABEL[s])}
-                </SelectItem>,
-              ])}
-            </SelectInput>
-          )}
-        />
-        <Button
-          type="submit"
-          variant="outline"
-          size="sm"
-          className="font-medium"
-          startContent={!limited && <Plus size={14} />}
-          isLoading={createMutation.isPending}>
-          {limited ? t("tokenLimits:list.continue") : t("apiTokens.new")}
-        </Button>
-      </form>
-
       {/* Keyed: every opening starts from its own token, or from none. */}
       <TokenWindow
-        key={limiting ? (limiting.token?.id ?? "new") : "closed"}
-        isOpen={!!limiting}
-        onClose={() => setLimiting(null)}
-        token={limiting?.token}
-        readOnly={limiting?.scope !== "read-write"}
-        initialName={limiting?.name}
-        isPending={limitMutation.isPending}
+        key={editing ? (editing.token?.id ?? "new") : "closed"}
+        isOpen={!!editing}
+        onClose={() => setEditing(null)}
+        token={editing?.token && { ...editing.token, readOnly: editing.token.scope === "read" }}
+        isPending={saveMutation.isPending}
         error={windowError}
-        onSubmit={(value) => limitMutation.mutate(value)}
+        onSubmit={(value) => saveMutation.mutate(value)}
       />
 
       <ConfirmDialog

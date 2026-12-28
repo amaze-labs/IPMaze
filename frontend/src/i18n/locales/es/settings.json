@@ -145,7 +145,7 @@
   },
   "apiTokens": {
     "title": "Tokens de API",
-    "intro": "Envía uno en la cabecera <code>Authorization: Bearer</code> para llamar a la API de IPMaze desde scripts y CLIs. Un token de <b>lectura</b> solo puede leer; uno de <b>lectura y escritura</b> puede hacer lo mismo que tú. Uno <b>limitado</b> lee y modifica solo lo que elijas.",
+    "intro": "Envía uno en la cabecera <code>Authorization: Bearer</code> para llamar a la API de IPMaze desde scripts y CLIs. Tú eliges qué lee y modifica cada uno, y ninguno puede hacer más que tú.",
     "ready": "<b>{{name}}</b> está listo. Cópialo ahora — no volverás a verlo.",
     "copyKind": "token de API",
     "loading": "Cargando tokens…",
@@ -155,25 +155,16 @@
     "cancelRename": "Cancelar el cambio de nombre",
     "rename": "Renombrar {{name}}",
     "revoke": "Revocar {{name}}",
-    "nameLabel": "Nombre del token",
-    "namePlaceholder": "Nombre (p. ej. backup-cron)",
-    "scopeLabel": "Alcance del token",
-    "new": "Nuevo token",
     "revokeTitle": "¿Revocar <mono>{{name}}</mono>?",
     "revokeBody": "Todo lo que use este token dejará de funcionar de inmediato. Tus otros tokens no se ven afectados. No se puede deshacer.",
     "revokeConfirm": "Revocar token",
-    "createFailed": "No se pudo crear el token.",
     "renameFailed": "No se pudo renombrar el token.",
     "revokeFailed": "No se pudo revocar el token.",
     "makeReadOnly": "Hacer {{name}} de solo lectura",
     "readOnlyTitle": "¿Hacer <mono>{{name}}</mono> de solo lectura?",
     "readOnlyBody": "El token sigue funcionando para leer; desde ahora se rechaza toda escritura. Para volver a lectura y escritura hace falta un token nuevo.",
     "readOnlyConfirm": "Hacer de solo lectura",
-    "readOnlyFailed": "No se pudo cambiar el alcance del token.",
-    "scopes": {
-      "read": "Lectura",
-      "readWrite": "Lectura y escritura"
-    }
+    "readOnlyFailed": "No se pudo cambiar el alcance del token."
   },
   "mfa": {
     "title": "Autenticación en dos pasos",

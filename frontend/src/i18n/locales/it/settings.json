@@ -145,7 +145,7 @@
   },
   "apiTokens": {
     "title": "Token API",
-    "intro": "Mandane uno nell'header <code>Authorization: Bearer</code> per chiamare l'API di IPMaze da script e CLI. Un token in <b>lettura</b> può solo leggere; uno in <b>lettura e scrittura</b> può fare tutto quello che puoi fare tu. Uno <b>limitato</b> legge e modifica solo quello che scegli.",
+    "intro": "Mandane uno nell'header <code>Authorization: Bearer</code> per chiamare l'API di IPMaze da script e CLI. Scegli tu cosa legge e modifica ognuno, e nessuno può fare più di quello che puoi fare tu.",
     "ready": "<b>{{name}}</b> è pronto. Copialo ora — non lo vedrai più.",
     "copyKind": "token API",
     "loading": "Caricamento token…",
@@ -155,25 +155,16 @@
     "cancelRename": "Annulla rinomina",
     "rename": "Rinomina {{name}}",
     "revoke": "Revoca {{name}}",
-    "nameLabel": "Nome del token",
-    "namePlaceholder": "Nome (es. backup-cron)",
-    "scopeLabel": "Ambito del token",
-    "new": "Nuovo token",
     "revokeTitle": "Revocare <mono>{{name}}</mono>?",
     "revokeBody": "Tutto ciò che usa questo token smette subito di funzionare. Gli altri token non sono toccati. L'operazione non può essere annullata.",
     "revokeConfirm": "Revoca token",
-    "createFailed": "Impossibile creare il token.",
     "renameFailed": "Impossibile rinominare il token.",
     "revokeFailed": "Impossibile revocare il token.",
     "makeReadOnly": "Rendi {{name}} di sola lettura",
     "readOnlyTitle": "Rendere <mono>{{name}}</mono> di sola lettura?",
     "readOnlyBody": "Il token continua a funzionare per le letture; da ora ogni scrittura viene rifiutata. Per tornare a lettura e scrittura serve un token nuovo.",
     "readOnlyConfirm": "Rendi di sola lettura",
-    "readOnlyFailed": "Impossibile cambiare lo scope del token.",
-    "scopes": {
-      "read": "Lettura",
-      "readWrite": "Lettura e scrittura"
-    }
+    "readOnlyFailed": "Impossibile cambiare lo scope del token."
   },
   "mfa": {
     "title": "Autenticazione a due fattori",
