@@ -10,6 +10,8 @@ an Ansible YAML inventory and an `ssh_config` include.
 - Its name is `dns_label` (MazeDNS's rule): a name that does not survive,
   or two hosts giving the same one, is listed in a `#` comment, never
   shortened or guessed.
+- A host's SSH options (#618) go in the `ssh_config` only, checked again on
+  the way out: one of them can run a command on the reader's computer.
 """
 
 import re
@@ -28,6 +30,7 @@ from routers._host_site import derive_host_sites, public_address_sites, settle_h
 from routers._mesh import site_excluded_network_ids
 from routers._iface_order import interface_sort_key
 from routers._scope import scope_list
+from ssh_options import safe_ssh_option_lines
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -132,13 +135,17 @@ def ssh_config(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    """`Host` / `HostName` per host carrying `label` with a static or DHCP-reserved address.
-    Nothing unrecorded: `User`, `Port` go in your own `Host *` after the
-    `Include`."""
+    """`Host` / `HostName` per host carrying `label` with a static or DHCP-reserved address,
+    then the host's `ssh_options`. Nothing unrecorded: what holds for every
+    host goes in your own `Host *` after the `Include`."""
     _, rows, skipped, _ = _collect(session, ctx, label)
-    lines = _header("ssh_config", label, len(rows), skipped)
-    for name, _h, ip in rows:
-        lines += ["", f"Host {name}", f"    HostName {ip}"]
+    blocks: list[str] = []
+    for name, h, ip in rows:
+        options, left_out = safe_ssh_option_lines(h.ssh_options)
+        if left_out:
+            skipped.append(f"{name} (an SSH option that is not allowed)")
+        blocks += ["", f"Host {name}", f"    HostName {ip}", *(f"    {o}" for o in options)]
+    lines = _header("ssh_config", label, len(rows), skipped) + blocks
     return PlainTextResponse("\n".join(lines) + "\n")
 
 

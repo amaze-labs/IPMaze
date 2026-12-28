@@ -1,8 +1,15 @@
 """Ansible inventory and ssh_config derived from a label (#240)."""
 
+import shutil
+import subprocess
+from uuid import UUID
+
 import pytest
 import yaml
+from sqlmodel import Session
 
+from dependencies import engine
+from models import Host
 from tests.conftest import login, register
 
 
@@ -187,3 +194,82 @@ def test_a_dhcp_reservation_is_an_address_to_reach_a_host_by(api):
     r = api.c.get("/api/inventory/ssh-config", params={"label": "ssh"})
     assert r.status_code == 200, r.text
     assert r.text.endswith("Host ws-01\n    HostName 10.20.0.21\n")
+
+
+def _ssh_config(api) -> str:
+    r = api.c.get("/api/inventory/ssh-config", params={"label": "ssh"})
+    assert r.status_code == 200, r.text
+    return r.text
+
+
+def test_a_hosts_ssh_options_follow_its_address(api):
+    """#618: a host with none is written as before."""
+    _, lan, _, ssh, _, _ = _setup(api)
+    a = api.host("srv-01", label_ids=[ssh["id"]], ssh_options="User pi\nPort 2222\nProxyJump alice@bastion")
+    api.interface(a["id"], "eth0", network_id=lan["id"], ip="10.20.0.11")
+    b = api.host("srv-02", label_ids=[ssh["id"]])
+    api.interface(b["id"], "eth0", network_id=lan["id"], ip="10.20.0.12")
+    assert _ssh_config(api) == (
+        '# ssh_config from IPMaze, label "ssh" · 2 hosts\n'
+        "\n"
+        "Host srv-01\n"
+        "    HostName 10.20.0.11\n"
+        "    User pi\n"
+        "    Port 2222\n"
+        "    ProxyJump alice@bastion\n"
+        "\n"
+        "Host srv-02\n"
+        "    HostName 10.20.0.12\n"
+    )
+
+
+def test_a_line_that_is_not_allowed_never_reaches_the_file(api):
+    """The row may have been changed outside the app (#618)."""
+    _, lan, _, ssh, _, _ = _setup(api)
+    a = api.host("srv-01", label_ids=[ssh["id"]], ssh_options="User pi")
+    api.interface(a["id"], "eth0", network_id=lan["id"], ip="10.20.0.11")
+    with Session(engine) as s:
+        row = s.get(Host, UUID(a["id"]))
+        row.ssh_options = "User pi\nProxyCommand touch /tmp/x\nPort 2222\nHost *"
+        s.add(row)
+        s.commit()
+    assert _ssh_config(api) == (
+        '# ssh_config from IPMaze, label "ssh" · 1 host\n'
+        "# skipped: srv-01 (an SSH option that is not allowed)\n"
+        "\n"
+        "Host srv-01\n"
+        "    HostName 10.20.0.11\n"
+        "    User pi\n"
+        "    Port 2222\n"
+    )
+
+
+def test_the_ansible_inventory_has_no_ssh_options(api):
+    _, lan, _, ssh, _, _ = _setup(api)
+    a = api.host("srv-01", label_ids=[ssh["id"]])
+    api.interface(a["id"], "eth0", network_id=lan["id"], ip="10.20.0.11")
+    before = api.c.get("/api/inventory/ansible", params={"label": "ssh"}).text
+    r = api.c.put(f"/api/hosts/{a['id']}", json={"ssh_options": "User pi\nPort 2222"})
+    assert r.status_code == 200, r.text
+    assert api.c.get("/api/inventory/ansible", params={"label": "ssh"}).text == before
+
+
+@pytest.mark.skipif(shutil.which("ssh") is None, reason="ssh is not installed")
+@pytest.mark.parametrize("user", ["pi", "alice@corp.example", r"CORP\alice"])
+def test_ssh_reads_the_options_back(api, tmp_path, user):
+    _, lan, _, ssh, _, _ = _setup(api)
+    a = api.host("srv-01", label_ids=[ssh["id"]], ssh_options=(
+        f"User {user}\nPort 2222\nIdentityFile /keys/id_a\nIdentityFile /keys/id_b\n"
+        "IdentitiesOnly yes\nProxyJump alice@bastion:2200,jump-02"
+    ))
+    api.interface(a["id"], "eth0", network_id=lan["id"], ip="10.20.0.11")
+    file = tmp_path / "ipmaze.conf"
+    file.write_text(_ssh_config(api))
+    out = subprocess.run(
+        ["ssh", "-G", "-F", str(file), "srv-01"], check=True, capture_output=True, text=True, timeout=30,
+    ).stdout.splitlines()
+    for line in (
+        "hostname 10.20.0.11", f"user {user}", "port 2222", "identityfile /keys/id_a",
+        "identityfile /keys/id_b", "identitiesonly yes", "proxyjump alice@bastion:2200,jump-02",
+    ):
+        assert line in out
