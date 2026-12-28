@@ -482,13 +482,13 @@ export function Sidebar({
             ? "opacity-100 pointer-events-auto"
             : "opacity-0 pointer-events-none"
         )}
-        aria-hidden={!isMobileOpen}
+        // Closed, it is out of the keyboard's way too, not only out of sight.
+        inert={!isMobileOpen}
       >
         {/* Backdrop */}
         <button
           type="button"
           aria-label={t("shell.closeMenu")}
-          tabIndex={isMobileOpen ? 0 : -1}
           onClick={onMobileClose}
           className="absolute inset-0 bg-background/70 backdrop-blur-md cursor-default"
         />
