@@ -17,6 +17,7 @@ import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/compon
 import {
   Modal,
   ModalBody,
+  ModalColumns,
   ModalFooter,
   ModalHeader,
   ModalSection,
@@ -253,229 +254,232 @@ export function VipFormModal({
                 onSubmit={handleSubmit(save)}
                 className="flex flex-col gap-5"
               >
-                {/* Hostname */}
-                <div>
-                  <label htmlFor="vip-hostname" className={fieldLabel}>
-                    {t("form.hostname")}
-                  </label>
-                  <Controller
-                    control={control}
-                    name="hostname"
-                    rules={{
-                      required: t("form.hostnameRequired"),
-                      maxLength: { value: 64, message: t("form.maxLength", { max: 64 }) },
-                    }}
-                    render={({ field }) => (
-                      <TextInput
-                        {...field}
-                        id="vip-hostname"
-                        aria-label={t("form.hostname")}
-                        isRequired
-                        isInvalid={!!errors.hostname}
-                        errorMessage={errors.hostname?.message}
-                        autoCapitalize="off"
-                        autoCorrect="off"
-                        spellCheck="false"
-                      />
-                    )}
-                  />
-                </div>
-
-                {/* Description */}
-                <div>
-                  <label htmlFor="vip-description" className={fieldLabel}>
-                    {t("common:fields.description")}{" "}
-                    <span className={fieldLabelSuffix}>
-                      {t("form.optional")}
-                    </span>
-                  </label>
-                  <Controller
-                    control={control}
-                    name="description"
-                    render={({ field }) => (
-                      <TextAreaInput
-                        {...field}
-                        id="vip-description"
-                        aria-label={t("common:fields.description")}
-                        minRows={2}
-                      />
-                    )}
-                  />
-                </div>
-
-                <ModalSection icon={NetworkIcon} title={t("common:fields.address")}>
-                  {/* Network */}
-                  <div>
-                    <label htmlFor="vip-network" className={fieldLabel}>
-                      {t("common:fields.network")}
-                    </label>
-                    <Controller
-                      control={control}
-                      name="network_id"
-                      rules={{ required: t("form.networkRequired") }}
-                      render={({ field }) => (
-                        <EntityAutocomplete<Network>
-                          id="vip-network"
-                          ariaLabel={t("common:fields.network")}
-                          isRequired
-                          items={networkItems}
-                          value={field.value}
-                          onChange={(id) => field.onChange(id ?? "")}
-                          onCreateNew={
-                            canWrite ? () => setNetworkModalOpen(true) : undefined
-                          }
-                          createLabel={t("form.createNetwork")}
-                          getKey={(n) => n.id}
-                          searchText={searchNetwork}
-                          getLabel={networkLabel}
-                          inputClassName="font-mono"
-                          sortBy={networkOrder(isEdit ? null : preferredSiteId)}
-                          getTitle={(n) => (
-                            <span className="font-mono">{n.subnet}</span>
-                          )}
-                          getDescription={(n) => networkDetail(n, networkPlace(n, siteNameById))}
-                          placeholder={t("form.selectNetwork")}
-                          emptyPlaceholder={t("form.noNetworks")}
-                          isInvalid={!!errors.network_id}
-                          errorMessage={errors.network_id?.message}
-                        />
-                      )}
-                    />
-                    {ipOutsideAllNetworks && (
-                      <p className="text-xs text-warning mt-1 pl-1">
-                        {t("form.outsideAll")}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* IP + MAC */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <ModalColumns at="sm">
+                  <div className="flex min-w-0 flex-col gap-5">
+                    {/* Hostname */}
                     <div>
-                      <label htmlFor="vip-ip" className={fieldLabel}>
-                        {t("form.ip")}
+                      <label htmlFor="vip-hostname" className={fieldLabel}>
+                        {t("form.hostname")}
                       </label>
                       <Controller
                         control={control}
-                        name="ip"
+                        name="hostname"
                         rules={{
-                          required: t("form.ipRequired"),
-                          pattern: {
-                            value: /^\d{1,3}(?:\.\d{1,3}){3}$/,
-                            message: t("form.ipPattern"),
-                          },
+                          required: t("form.hostnameRequired"),
+                          maxLength: { value: 64, message: t("form.maxLength", { max: 64 }) },
                         }}
                         render={({ field }) => (
                           <TextInput
                             {...field}
-                            id="vip-ip"
-                            aria-label={t("form.ip")}
+                            id="vip-hostname"
+                            aria-label={t("form.hostname")}
                             isRequired
-                            isInvalid={!!errors.ip}
-                            errorMessage={errors.ip?.message}
-                            inputClassName="font-mono"
+                            isInvalid={!!errors.hostname}
+                            errorMessage={errors.hostname?.message}
                             autoCapitalize="off"
                             autoCorrect="off"
                             spellCheck="false"
                           />
                         )}
                       />
-                      {!errors.ip && (
-                        <IpHint
-                          ip={ipWatch}
-                          network={allNetworks.find((n) => n.id === networkIdWatch)}
-                          role="vip"
-                          self={{ vipId: vip?.id }}
-                        />
-                      )}
                     </div>
+
+                    {/* Description */}
                     <div>
-                      <label htmlFor="vip-mac" className={fieldLabel}>
-                        {t("common:fields.mac")}{" "}
+                      <label htmlFor="vip-description" className={fieldLabel}>
+                        {t("common:fields.description")}{" "}
                         <span className={fieldLabelSuffix}>
                           {t("form.optional")}
                         </span>
                       </label>
                       <Controller
                         control={control}
-                        name="mac"
+                        name="description"
                         render={({ field }) => (
-                          <TextInput
+                          <TextAreaInput
                             {...field}
-                            id="vip-mac"
-                            aria-label={t("form.macAria")}
-                            isInvalid={!!errors.mac}
-                            errorMessage={errors.mac?.message}
-                            inputClassName="font-mono"
-                            autoCapitalize="off"
-                            autoCorrect="off"
-                            spellCheck="false"
+                            id="vip-description"
+                            aria-label={t("common:fields.description")}
+                            minRows={2}
+                          />
+                        )}
+                      />
+                    </div>
+
+                    {/* Cluster (optional) */}
+                    <div>
+                      <label htmlFor="vip-cluster" className={fieldLabel}>
+                        {t("common:fields.cluster")}{" "}
+                        <span className={fieldLabelSuffix}>
+                          {t("form.optional")}
+                        </span>
+                      </label>
+                      <Controller
+                        control={control}
+                        name="cluster_id"
+                        render={({ field }) => (
+                          <EntityAutocomplete<Cluster>
+                            id="vip-cluster"
+                            ariaLabel={t("common:fields.cluster")}
+                            items={allClusters}
+                            value={field.value}
+                            onChange={(id) => field.onChange(id ?? "")}
+                            onCreateNew={
+                              canWrite ? () => setClusterModalOpen(true) : undefined
+                            }
+                            createLabel={t("form.createCluster")}
+                            getKey={(c) => c.id}
+                            searchText={(c) => c.name}
+                            sortBy={(a, b) =>
+                              a.name.localeCompare(b.name, locale(), {
+                                sensitivity: "base",
+                              })
+                            }
+                            getTitle={(c) => c.name}
+                            getDescription={(c) => c.description ?? undefined}
+                            placeholder={t("form.noCluster")}
+                            emptyPlaceholder={t("form.noClusters")}
                           />
                         )}
                       />
                     </div>
                   </div>
 
-                  <PublicAddressesField
-                    ref={publicsRef}
-                    on="machine"
-                    value={shownPublics}
-                    onChange={setPublics}
-                    siteId={network?.site_id ?? (ownSite || null)}
-                    self={{ vipId: vip?.id }}
-                    ownIp={ipWatch.trim() || null}
-                    askSite={
-                      askSite && shownPublics.some((a) => !vip?.public_addresses.includes(a))
-                        ? {
-                            value: ownSite,
-                            onChange: (id) => {
-                              setOwnSite(id);
-                              setSiteMissing(false);
-                            },
-                            missing: siteMissing,
-                          }
-                        : null
-                    }
-                  />
-                </ModalSection>
-
-                {/* Cluster (optional) */}
-                <div>
-                  <label htmlFor="vip-cluster" className={fieldLabel}>
-                    {t("common:fields.cluster")}{" "}
-                    <span className={fieldLabelSuffix}>
-                      {t("form.optional")}
-                    </span>
-                  </label>
-                  <Controller
-                    control={control}
-                    name="cluster_id"
-                    render={({ field }) => (
-                      <EntityAutocomplete<Cluster>
-                        id="vip-cluster"
-                        ariaLabel={t("common:fields.cluster")}
-                        items={allClusters}
-                        value={field.value}
-                        onChange={(id) => field.onChange(id ?? "")}
-                        onCreateNew={
-                          canWrite ? () => setClusterModalOpen(true) : undefined
-                        }
-                        createLabel={t("form.createCluster")}
-                        getKey={(c) => c.id}
-                        searchText={(c) => c.name}
-                        sortBy={(a, b) =>
-                          a.name.localeCompare(b.name, locale(), {
-                            sensitivity: "base",
-                          })
-                        }
-                        getTitle={(c) => c.name}
-                        getDescription={(c) => c.description ?? undefined}
-                        placeholder={t("form.noCluster")}
-                        emptyPlaceholder={t("form.noClusters")}
+                  <ModalSection icon={NetworkIcon} title={t("common:fields.address")}>
+                    {/* Network */}
+                    <div>
+                      <label htmlFor="vip-network" className={fieldLabel}>
+                        {t("common:fields.network")}
+                      </label>
+                      <Controller
+                        control={control}
+                        name="network_id"
+                        rules={{ required: t("form.networkRequired") }}
+                        render={({ field }) => (
+                          <EntityAutocomplete<Network>
+                            id="vip-network"
+                            ariaLabel={t("common:fields.network")}
+                            isRequired
+                            items={networkItems}
+                            value={field.value}
+                            onChange={(id) => field.onChange(id ?? "")}
+                            onCreateNew={
+                              canWrite ? () => setNetworkModalOpen(true) : undefined
+                            }
+                            createLabel={t("form.createNetwork")}
+                            getKey={(n) => n.id}
+                            searchText={searchNetwork}
+                            getLabel={networkLabel}
+                            inputClassName="font-mono"
+                            sortBy={networkOrder(isEdit ? null : preferredSiteId)}
+                            getTitle={(n) => (
+                              <span className="font-mono">{n.subnet}</span>
+                            )}
+                            getDescription={(n) => networkDetail(n, networkPlace(n, siteNameById))}
+                            placeholder={t("form.selectNetwork")}
+                            emptyPlaceholder={t("form.noNetworks")}
+                            isInvalid={!!errors.network_id}
+                            errorMessage={errors.network_id?.message}
+                          />
+                        )}
                       />
-                    )}
-                  />
-                </div>
+                      {ipOutsideAllNetworks && (
+                        <p className="text-xs text-warning mt-1 pl-1">
+                          {t("form.outsideAll")}
+                        </p>
+                      )}
+                    </div>
 
+                    {/* IP + MAC */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="vip-ip" className={fieldLabel}>
+                          {t("form.ip")}
+                        </label>
+                        <Controller
+                          control={control}
+                          name="ip"
+                          rules={{
+                            required: t("form.ipRequired"),
+                            pattern: {
+                              value: /^\d{1,3}(?:\.\d{1,3}){3}$/,
+                              message: t("form.ipPattern"),
+                            },
+                          }}
+                          render={({ field }) => (
+                            <TextInput
+                              {...field}
+                              id="vip-ip"
+                              aria-label={t("form.ip")}
+                              isRequired
+                              isInvalid={!!errors.ip}
+                              errorMessage={errors.ip?.message}
+                              inputClassName="font-mono"
+                              autoCapitalize="off"
+                              autoCorrect="off"
+                              spellCheck="false"
+                            />
+                          )}
+                        />
+                        {!errors.ip && (
+                          <IpHint
+                            ip={ipWatch}
+                            network={allNetworks.find((n) => n.id === networkIdWatch)}
+                            role="vip"
+                            self={{ vipId: vip?.id }}
+                          />
+                        )}
+                      </div>
+                      <div>
+                        <label htmlFor="vip-mac" className={fieldLabel}>
+                          {t("common:fields.mac")}{" "}
+                          <span className={fieldLabelSuffix}>
+                            {t("form.optional")}
+                          </span>
+                        </label>
+                        <Controller
+                          control={control}
+                          name="mac"
+                          render={({ field }) => (
+                            <TextInput
+                              {...field}
+                              id="vip-mac"
+                              aria-label={t("form.macAria")}
+                              isInvalid={!!errors.mac}
+                              errorMessage={errors.mac?.message}
+                              inputClassName="font-mono"
+                              autoCapitalize="off"
+                              autoCorrect="off"
+                              spellCheck="false"
+                            />
+                          )}
+                        />
+                      </div>
+                    </div>
+
+                    <PublicAddressesField
+                      ref={publicsRef}
+                      on="machine"
+                      value={shownPublics}
+                      onChange={setPublics}
+                      siteId={network?.site_id ?? (ownSite || null)}
+                      self={{ vipId: vip?.id }}
+                      ownIp={ipWatch.trim() || null}
+                      askSite={
+                        askSite && shownPublics.some((a) => !vip?.public_addresses.includes(a))
+                          ? {
+                              value: ownSite,
+                              onChange: (id) => {
+                                setOwnSite(id);
+                                setSiteMissing(false);
+                              },
+                              missing: siteMissing,
+                            }
+                          : null
+                      }
+                    />
+                  </ModalSection>
+                </ModalColumns>
               </form>
             </ModalBody>
 

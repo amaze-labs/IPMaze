@@ -35,6 +35,7 @@ import { TextInput, ToggleSwitch, fieldLabel, fieldLabelSuffix } from "@/compone
 import {
   Modal,
   ModalBody,
+  ModalColumns,
   ModalError,
   ModalFooter,
   ModalHeader,
@@ -367,146 +368,113 @@ export function InterfaceFormModal({
               onSubmit={handleSubmit(save)}
               className="flex flex-col gap-5"
             >
-              {/* Name */}
-              <div>
-                <label htmlFor="iface-name" className={fieldLabel}>
-                  {t("common:fields.name")}{" "}
-                  <span className={fieldLabelSuffix}>
-                    {t("form.optional")}
-                  </span>
-                </label>
-                {/* Optional (#201): a printer or a phone exposes no
-                    interface name. Left blank, it is called by its
-                    network or MAC — never by an invented one. */}
-                <Controller
-                  control={control}
-                  name="name"
-                  rules={{
-                    maxLength: { value: 120, message: t("ifaceForm.maxName") },
-                  }}
-                  render={({ field }) => (
-                    <TextInput
-                      {...field}
-                      id="iface-name"
-                      aria-label={t("common:fields.name")}
-                      placeholder={t("ifaceForm.namePlaceholder")}
-                      isInvalid={!!errors.name}
-                      errorMessage={errors.name?.message}
-                      autoCapitalize="off"
-                      autoCorrect="off"
-                      spellCheck="false"
-                    />
-                  )}
-                />
-              </div>
-
-              <ModalSection icon={NetworkIcon} title={t("ifaceTable.addressing")}>
-                {/* Network */}
-                <div>
-                  <label htmlFor="iface-network" className={fieldLabel}>
-                    {t("common:fields.network")}{" "}
-                    {!onDhcp && (
-                      <span className={fieldLabelSuffix}>
-                        {t("form.optional")}
-                      </span>
-                    )}
-                  </label>
-                  <Controller
-                    control={control}
-                    name="network_id"
-                    render={({ field }) => (
-                      <EntityAutocomplete<Network>
-                        id="iface-network"
-                        ariaLabel={t("common:fields.network")}
-                        items={networkItems}
-                        value={field.value}
-                        onChange={(id) => {
-                          const nid = id ?? "";
-                          field.onChange(nid);
-                          setNetworkFull(false);
-                          typedIp.current = "";
-                          if (nid && addressingWatch === "static") {
-                            // Auto-fill (overwrite) the IP with the next free
-                            // address for the chosen network. Suppressed for
-                            // DHCP: the address is not ours to pick, and
-                            // filling it in was exactly what forced people to
-                            // delete it again (#134).
-                            nextIpMutation.mutate(nid);
-                          } else {
-                            // No network, or no address of our own ⇒ no IP.
-                            // A reservation's is the server's to say.
-                            clearErrors("ip");
-                            setValue("ip", "", { shouldValidate: !reserved });
-                          }
-                        }}
-                        getKey={(n) => n.id}
-                        searchText={searchNetwork}
-                        getLabel={networkLabel}
-                        inputClassName="font-mono"
-                        sortBy={(a, b) =>
-                          a.subnet.localeCompare(b.subnet, locale(), {
-                            sensitivity: "base",
-                          })
-                        }
-                        getTitle={(n) => (
-                          <span className="font-mono">{n.subnet}</span>
-                        )}
-                        getDescription={(n) => networkDetail(n, placeOf(n))}
-                        placeholder={t("form.noNetwork")}
-                        emptyPlaceholder={t("form.noNetworks")}
-                      />
-                    )}
-                  />
-                </div>
-
-                {/* Addressing — what a missing IP means here (#134). */}
-                <div>
-                  <label className={fieldLabel}>{t("bondForm.modeLabel")}</label>
-                  <Controller
-                    control={control}
-                    name="addressing"
-                    render={({ field }) => (
-                      <Segmented<(typeof ADDRESSING_MODES)[number]>
-                        label={t("ifaceTable.addressing")}
-                        value={field.value === "reserved" ? "dhcp" : field.value}
-                        onChange={(v) => {
-                          if (v === "dhcp" && onDhcp) return;
-                          changeAddressing(v);
-                        }}
-                        options={ADDRESSING_MODES.map((m) => ({
-                          id: m,
-                          label: t(`ifaceForm.addressing.${m}.label`),
-                        }))}
-                      />
-                    )}
-                  />
-                  {/* On DHCP the line under Lease says it. */}
-                  {(addressingWatch === "static" || addressingWatch === "none") && (
-                    <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
-                      {t(`ifaceForm.addressing.${addressingWatch}.hint`)}
-                    </p>
-                  )}
-                </div>
-
-                {/* On DHCP: an address that can change, or always the same
-                    one, a DHCP reservation (#607). */}
-                {(addressingWatch === "dhcp" || addressingWatch === "reserved") && (
+              <ModalColumns at="sm">
+                <ModalSection icon={NetworkIcon} title={t("ifaceTable.addressing")}>
+                  {/* Network */}
                   <div>
-                    <label className={fieldLabel}>{t("ifaceForm.lease.label")}</label>
-                    <Segmented<(typeof LEASES)[number]>
-                      label={t("ifaceForm.lease.label")}
-                      value={addressingWatch}
-                      onChange={changeAddressing}
-                      options={LEASES.map((l) => ({ id: l, label: t(`ifaceForm.lease.${l}.label`) }))}
+                    <label htmlFor="iface-network" className={fieldLabel}>
+                      {t("common:fields.network")}{" "}
+                      {!onDhcp && (
+                        <span className={fieldLabelSuffix}>
+                          {t("form.optional")}
+                        </span>
+                      )}
+                    </label>
+                    <Controller
+                      control={control}
+                      name="network_id"
+                      render={({ field }) => (
+                        <EntityAutocomplete<Network>
+                          id="iface-network"
+                          ariaLabel={t("common:fields.network")}
+                          items={networkItems}
+                          value={field.value}
+                          onChange={(id) => {
+                            const nid = id ?? "";
+                            field.onChange(nid);
+                            setNetworkFull(false);
+                            typedIp.current = "";
+                            if (nid && addressingWatch === "static") {
+                              // Auto-fill (overwrite) the IP with the next free
+                              // address for the chosen network. Suppressed for
+                              // DHCP: the address is not ours to pick, and
+                              // filling it in was exactly what forced people to
+                              // delete it again (#134).
+                              nextIpMutation.mutate(nid);
+                            } else {
+                              // No network, or no address of our own ⇒ no IP.
+                              // A reservation's is the server's to say.
+                              clearErrors("ip");
+                              setValue("ip", "", { shouldValidate: !reserved });
+                            }
+                          }}
+                          getKey={(n) => n.id}
+                          searchText={searchNetwork}
+                          getLabel={networkLabel}
+                          inputClassName="font-mono"
+                          sortBy={(a, b) =>
+                            a.subnet.localeCompare(b.subnet, locale(), {
+                              sensitivity: "base",
+                            })
+                          }
+                          getTitle={(n) => (
+                            <span className="font-mono">{n.subnet}</span>
+                          )}
+                          getDescription={(n) => networkDetail(n, placeOf(n))}
+                          placeholder={t("form.noNetwork")}
+                          emptyPlaceholder={t("form.noNetworks")}
+                        />
+                      )}
                     />
-                    <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
-                      {t(`ifaceForm.lease.${addressingWatch}.hint`)}
-                    </p>
                   </div>
-                )}
 
-                {/* IP + MAC */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Addressing — what a missing IP means here (#134). */}
+                  <div>
+                    <label className={fieldLabel}>{t("bondForm.modeLabel")}</label>
+                    <Controller
+                      control={control}
+                      name="addressing"
+                      render={({ field }) => (
+                        <Segmented<(typeof ADDRESSING_MODES)[number]>
+                          label={t("ifaceTable.addressing")}
+                          value={field.value === "reserved" ? "dhcp" : field.value}
+                          onChange={(v) => {
+                            if (v === "dhcp" && onDhcp) return;
+                            changeAddressing(v);
+                          }}
+                          options={ADDRESSING_MODES.map((m) => ({
+                            id: m,
+                            label: t(`ifaceForm.addressing.${m}.label`),
+                          }))}
+                        />
+                      )}
+                    />
+                    {/* On DHCP the line under Lease says it. */}
+                    {(addressingWatch === "static" || addressingWatch === "none") && (
+                      <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
+                        {t(`ifaceForm.addressing.${addressingWatch}.hint`)}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* On DHCP: an address that can change, or always the same
+                      one, a DHCP reservation (#607). */}
+                  {(addressingWatch === "dhcp" || addressingWatch === "reserved") && (
+                    <div>
+                      <label className={fieldLabel}>{t("ifaceForm.lease.label")}</label>
+                      <Segmented<(typeof LEASES)[number]>
+                        label={t("ifaceForm.lease.label")}
+                        value={addressingWatch}
+                        onChange={changeAddressing}
+                        options={LEASES.map((l) => ({ id: l, label: t(`ifaceForm.lease.${l}.label`) }))}
+                      />
+                      <p className="text-[11px] text-default-500/80 mt-1.5 pl-1">
+                        {t(`ifaceForm.lease.${addressingWatch}.hint`)}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* IP */}
                   <div>
                     <label htmlFor="iface-ip" className={fieldLabel}>
                       {t("form.ipLabel")}{" "}
@@ -570,6 +538,66 @@ export function InterfaceFormModal({
                       />
                     )}
                   </div>
+
+                  {/* Tagged switch */}
+                  <div>
+                    <Controller
+                      control={control}
+                      name="tagged"
+                      render={({ field }) => (
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="leading-tight">
+                            <p className="text-sm font-medium">{t("ifaceCells.tagged")}</p>
+                            <p className="text-xs text-default-500 mt-0.5">
+                              {t("ifaceForm.taggedHint")}
+                            </p>
+                          </div>
+                          <ToggleSwitch
+                            size="md"
+                            isSelected={!!field.value}
+                            onValueChange={field.onChange}
+                            aria-label={t("ifaceCells.tagged")}
+                          />
+                        </div>
+                      )}
+                    />
+                  </div>
+                </ModalSection>
+
+                <div className="flex min-w-0 flex-col gap-5">
+                  {/* Name */}
+                  <div>
+                    <label htmlFor="iface-name" className={fieldLabel}>
+                      {t("common:fields.name")}{" "}
+                      <span className={fieldLabelSuffix}>
+                        {t("form.optional")}
+                      </span>
+                    </label>
+                    {/* Optional (#201): a printer or a phone exposes no
+                        interface name. Left blank, it is called by its
+                        network or MAC — never by an invented one. */}
+                    <Controller
+                      control={control}
+                      name="name"
+                      rules={{
+                        maxLength: { value: 120, message: t("ifaceForm.maxName") },
+                      }}
+                      render={({ field }) => (
+                        <TextInput
+                          {...field}
+                          id="iface-name"
+                          aria-label={t("common:fields.name")}
+                          placeholder={t("ifaceForm.namePlaceholder")}
+                          isInvalid={!!errors.name}
+                          errorMessage={errors.name?.message}
+                          autoCapitalize="off"
+                          autoCorrect="off"
+                          spellCheck="false"
+                        />
+                      )}
+                    />
+                  </div>
+
                   <div>
                     <label htmlFor="iface-mac" className={fieldLabel}>
                       MAC{" "}
@@ -595,78 +623,54 @@ export function InterfaceFormModal({
                       )}
                     />
                   </div>
-                </div>
 
-                {/* Tagged switch */}
-                <div>
-                  <Controller
-                    control={control}
-                    name="tagged"
-                    render={({ field }) => (
+                  {/* PoE comes down a cable (#583): not a VM's, nor a bond's
+                      device — its members are the ports. */}
+                  {host?.kind === "physical" && !iface?.represents_bond_id && (
+                    <Controller
+                      control={control}
+                      name="poe_needed"
+                      render={({ field }) => (
+                        <PoeNeedSection value={field.value} onChange={field.onChange} hint={t("ifaceForm.poeHint")} />
+                      )}
+                    />
+                  )}
+
+                  {canBeDirect && (
+                    <div className="space-y-3">
                       <div className="flex items-center justify-between gap-4">
                         <div className="leading-tight">
-                          <p className="text-sm font-medium">{t("ifaceCells.tagged")}</p>
-                          <p className="text-xs text-default-500 mt-0.5">
-                            {t("ifaceForm.taggedHint")}
-                          </p>
+                          <p className="text-sm font-medium">{t("ifaceForm.direct.label")}</p>
+                          <p className="text-xs text-default-500 mt-0.5">{t("ifaceForm.direct.hint")}</p>
                         </div>
                         <ToggleSwitch
                           size="md"
-                          isSelected={!!field.value}
-                          onValueChange={field.onChange}
-                          aria-label={t("ifaceCells.tagged")}
+                          isSelected={isDirect}
+                          isDisabled={isEdit && !overview.data}
+                          onValueChange={(on) => {
+                            setDirectEmpty(false);
+                            if (!on && wasDirect) setAskOff(true);
+                            else setDirect(on);
+                          }}
+                          aria-label={t("ifaceForm.direct.label")}
                         />
                       </div>
-                    )}
-                  />
-                </div>
-              </ModalSection>
-
-              {/* PoE comes down a cable (#583): not a VM's, nor a bond's
-                  device — its members are the ports. */}
-              {host?.kind === "physical" && !iface?.represents_bond_id && (
-                <Controller
-                  control={control}
-                  name="poe_needed"
-                  render={({ field }) => (
-                    <PoeNeedSection value={field.value} onChange={field.onChange} hint={t("ifaceForm.poeHint")} />
-                  )}
-                />
-              )}
-
-              {canBeDirect && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="leading-tight">
-                      <p className="text-sm font-medium">{t("ifaceForm.direct.label")}</p>
-                      <p className="text-xs text-default-500 mt-0.5">{t("ifaceForm.direct.hint")}</p>
+                      {!isDirect && !!network && recordedPublics.length > 0 && (
+                        <p className="text-xs text-default-500">
+                          <Trans
+                            t={t}
+                            i18nKey="ifaceForm.direct.forwarded"
+                            values={{ addresses: recordedPublics.join(", ") }}
+                            components={{
+                              anchor: <Link to={`/sites/${knownSite}`} onClick={onClose} className="text-link hover:underline" />,
+                            }}
+                          />
+                        </p>
+                      )}
                     </div>
-                    <ToggleSwitch
-                      size="md"
-                      isSelected={isDirect}
-                      isDisabled={isEdit && !overview.data}
-                      onValueChange={(on) => {
-                        setDirectEmpty(false);
-                        if (!on && wasDirect) setAskOff(true);
-                        else setDirect(on);
-                      }}
-                      aria-label={t("ifaceForm.direct.label")}
-                    />
-                  </div>
-                  {!isDirect && !!network && recordedPublics.length > 0 && (
-                    <p className="text-xs text-default-500">
-                      <Trans
-                        t={t}
-                        i18nKey="ifaceForm.direct.forwarded"
-                        values={{ addresses: recordedPublics.join(", ") }}
-                        components={{
-                          anchor: <Link to={`/sites/${knownSite}`} onClick={onClose} className="text-link hover:underline" />,
-                        }}
-                      />
-                    </p>
                   )}
                 </div>
-              )}
+              </ModalColumns>
 
               {isDirect && (
                 <UplinkFields
