@@ -49,7 +49,7 @@ def test_accepted_and_normalised(text, stored):
 def test_an_option_outside_the_list(name):
     for typed in (name, name.lower()):
         assert refused(f"User pi\n\n{typed} x") == (
-            "ssh_option_not_allowed", {"line": 3, "option": typed, "allowed": list(SSH_OPTION_NAMES)},
+            "ssh_option_not_allowed", {"line": 3, "option": typed, "allowed": ", ".join(SSH_OPTION_NAMES)},
         )
 
 

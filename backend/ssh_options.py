@@ -72,7 +72,9 @@ def _check(number: int, line: str, seen: Counter) -> str:
         raise invalid("ssh_option_malformed", line=number)
     option = _NAMES.get(m[1].lower())
     if option is None:
-        raise invalid("ssh_option_not_allowed", line=number, option=m[1], allowed=list(SSH_OPTION_NAMES))
+        # A text, not a list: pydantic would print the list as Python does.
+        allowed = ", ".join(SSH_OPTION_NAMES)
+        raise invalid("ssh_option_not_allowed", line=number, option=m[1], allowed=allowed)
     if seen[option] >= _REPEATABLE.get(option, 1):
         raise invalid("ssh_option_repeated", line=number, option=option)
     value = _value(option, m[2])
