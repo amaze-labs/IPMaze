@@ -719,7 +719,7 @@ export function ApplianceFormModal({
                         render={({ field }) => (
                           // Off = unmanaged (#529): no address to record. The
                           // text is the switch's own label.
-                          <ToggleSwitch isSelected={field.value} onValueChange={field.onChange} className="w-full flex-row-reverse justify-between py-1">
+                          <ToggleSwitch isSelected={field.value} onValueChange={field.onChange} className="w-full py-1 [&>*]:w-full [&>*]:flex-row-reverse [&>*]:justify-between">
                             <span className="flex min-w-0 flex-col">
                               <span className="text-sm font-medium">{t("form.managed.label")}</span>
                               <span className="text-xs text-default-400">{t("form.managed.hint")}</span>
