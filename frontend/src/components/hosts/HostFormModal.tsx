@@ -64,7 +64,7 @@ import { listBonds, deleteBond } from "@/api/endpoints/bonds";
 import { listNetworks, getNextIp } from "@/api/endpoints/networks";
 import { listWifis } from "@/api/endpoints/wifis";
 import { listSites } from "@/api/endpoints/sites";
-import { ApiError } from "@/api/client";
+import { ApiError, apiFieldError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { LinesGoNote } from "@/components/common/LinesGoNote";
 import { IpHint } from "@/components/networks/IpHint";
@@ -86,6 +86,7 @@ import {
   fieldLabelSuffix,
 } from "@/components/ui/fields";
 import { ROLE_META, roleHint } from "@/lib/hostRoles";
+import { SshOptionsField } from "@/components/hosts/SshOptionsField";
 import {
   Modal,
   ModalBody,
@@ -147,6 +148,7 @@ interface FormValues {
   label_ids: string[];
   kind: HostKind;
   role: HostRole | null; // null = not set (#211)
+  ssh_options: string; // "" = none (#618)
   cluster_id: string; // "" means "no cluster"
   parent_host_id: string; // PRIMARY node ("" = none); always within parent_host_ids
   parent_host_ids: string[]; // eligible HA placement set (#69)
@@ -189,6 +191,7 @@ const emptyForm = (): FormValues => ({
   label_ids: [],
   kind: "physical",
   role: null,
+  ssh_options: "",
   cluster_id: "",
   parent_host_id: "",
   parent_host_ids: [],
@@ -200,6 +203,7 @@ const fromHost = (h: Host): FormValues => ({
   label_ids: h.label_ids ?? [],
   kind: h.kind ?? "physical",
   role: h.role ?? null,
+  ssh_options: h.ssh_options ?? "",
   cluster_id: h.cluster_id ?? "",
   parent_host_id: h.parent_host_id ?? "",
   parent_host_ids: h.parent_host_ids ?? [],
@@ -216,6 +220,8 @@ function buildPayload(values: FormValues): HostCreate {
     label_ids: values.label_ids,
     kind: values.kind,
     role: values.role,
+    // As typed: an error names the line.
+    ssh_options: values.ssh_options.trim() ? values.ssh_options : null,
     cluster_id: values.cluster_id || null,
     parent_host_ids: isVm ? values.parent_host_ids : [],
     parent_host_id: isVm ? values.parent_host_id || null : null,
@@ -1068,6 +1074,8 @@ export function HostFormModal({
     : [];
 
   const mutation = useMutation({
+    // An error about the SSH options only is drawn under them (#618).
+    meta: { errorToast: (err) => !apiFieldError(err, "ssh_options")?.only },
     mutationFn: async (values: FormValues) => {
       const payload = buildPayload(values);
       if (isEdit) {
@@ -1118,6 +1126,8 @@ export function HostFormModal({
       queryClient.invalidateQueries({ queryKey: ["sites"] });
     },
   });
+
+  const sshError = apiFieldError(mutation.error, "ssh_options")?.message;
 
   return (
     <>
@@ -1398,6 +1408,21 @@ export function HostFormModal({
                     )}
                   />
                 </div>
+
+                <Controller
+                  control={control}
+                  name="ssh_options"
+                  render={({ field }) => (
+                    <SshOptionsField
+                      value={field.value}
+                      onChange={(v) => {
+                        field.onChange(v);
+                        if (sshError) mutation.reset();
+                      }}
+                      error={sshError}
+                    />
+                  )}
+                />
 
                 {/* Eligible HA placement nodes (#133) — for every VM, no
                     matter which cluster the VM itself belongs to: the

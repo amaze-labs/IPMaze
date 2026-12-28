@@ -747,6 +747,8 @@ export const HostSchema = z.object({
   // Required in the type (the API always sends it): an editor snapshot built
   // without it would clear the role on save.
   role: z.enum(HOST_ROLES).nullable().default(null),
+  // Required in the type for the same reason. One option per line (#618).
+  ssh_options: z.string().nullable().default(null),
   cluster_id: z.string().uuid().nullable().optional(),
   // Hypervisor pointer — set on a VM to record which physical host
   // it runs on. Independent from cluster_id (a Proxmox HA VM has
@@ -776,6 +778,7 @@ export const HostCreateSchema = z.object({
   label_ids: z.array(z.string().uuid()).default([]),
   kind: z.enum(HOST_KINDS).default("physical"),
   role: z.enum(HOST_ROLES).optional().nullable(),
+  ssh_options: z.string().optional().nullable(),
   cluster_id: z.string().uuid().optional().nullable(),
   parent_host_id: z.string().uuid().optional().nullable(),
   parent_host_ids: z.array(z.string().uuid()).optional(),
@@ -1784,6 +1787,7 @@ export const HostOverviewSchema = z.object({
   description: z.string().nullable(),
   kind: z.enum(HOST_KINDS),
   role: z.enum(HOST_ROLES).nullable(),
+  ssh_options: z.string().nullable(),
   external_source: z.string().nullable(),
   external_id: z.string().nullable(),
   created_at: z.string(),

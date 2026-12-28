@@ -530,6 +530,14 @@
     "createLabel": "Créer une étiquette",
     "addLabel": "Ajouter une étiquette…",
     "noLabels": "Aucune étiquette pour l'instant",
+    "sshOptions": {
+      "title": "Options SSH",
+      "count_one": "{{count}} option",
+      "count_many": "{{count}} options",
+      "count_other": "{{count}} options",
+      "hint": "Une par ligne, ajoutées à cet hôte dans le fichier ssh_config de ses étiquettes.",
+      "allowed": "Autorisées : {{options}}."
+    },
     "createCluster": "Créer un cluster",
     "noCluster": "Aucun cluster",
     "noClusters": "Aucun cluster pour l'instant — crées-en un d'abord",

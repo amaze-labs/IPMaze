@@ -511,5 +511,10 @@
   "page_link_invalid": "'{{link}}' ist kein Link auf einen Eintrag: Er lautet ipmaze:<kind>/<id>, mit der ID des Eintrags",
   "page_not_found": "Seite nicht gefunden",
   "page_title_required": "Eine Seite braucht einen Titel",
-  "pages_full": "Die Seiten eines Arbeitsbereichs fassen zusammen höchstens {{max}} Zeichen"
+  "pages_full": "Die Seiten eines Arbeitsbereichs fassen zusammen höchstens {{max}} Zeichen",
+  "ssh_option_malformed": "Zeile {{line}}: Schreib eine Option und ihren Wert, zum Beispiel „Port 22“",
+  "ssh_option_not_allowed": "Zeile {{line}}: {{option}} ist hier nicht erlaubt, nur {{allowed}}",
+  "ssh_option_repeated": "Zeile {{line}}: {{option}} kommt zu oft vor",
+  "ssh_option_value_invalid": "Zeile {{line}}: {{option}} hat einen Wert, der nicht erlaubt ist",
+  "ssh_options_too_long": "Die SSH-Optionen dürfen höchstens {{max}} Zeichen lang sein"
 }

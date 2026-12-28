@@ -511,6 +511,13 @@
     "createLabel": "Create new label",
     "addLabel": "Add a label…",
     "noLabels": "No labels yet",
+    "sshOptions": {
+      "title": "SSH options",
+      "count_one": "{{count}} option",
+      "count_other": "{{count}} options",
+      "hint": "One per line, added to this host in the ssh_config file of its labels.",
+      "allowed": "Allowed: {{options}}."
+    },
     "createCluster": "Create new cluster",
     "noCluster": "No cluster",
     "noClusters": "No clusters yet — create one first",

@@ -514,5 +514,10 @@
   "page_link_invalid": "'{{link}}' non è un collegamento a una scheda: si scrive ipmaze:<kind>/<id>, con l'id della scheda",
   "page_not_found": "Pagina non trovata",
   "page_title_required": "Una pagina ha bisogno di un titolo",
-  "pages_full": "Le pagine di un workspace contengono al massimo {{max}} caratteri in tutto"
+  "pages_full": "Le pagine di un workspace contengono al massimo {{max}} caratteri in tutto",
+  "ssh_option_malformed": "Riga {{line}}: scrivi un'opzione e il suo valore, come \"Port 22\"",
+  "ssh_option_not_allowed": "Riga {{line}}: {{option}} non è ammessa qui, solo {{allowed}}",
+  "ssh_option_repeated": "Riga {{line}}: {{option}} è presente troppe volte",
+  "ssh_option_value_invalid": "Riga {{line}}: {{option}} ha un valore non ammesso",
+  "ssh_options_too_long": "Le opzioni SSH possono avere al massimo {{max}} caratteri"
 }

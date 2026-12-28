@@ -530,6 +530,14 @@
     "createLabel": "Crear nueva etiqueta",
     "addLabel": "Añadir una etiqueta…",
     "noLabels": "Aún no hay etiquetas",
+    "sshOptions": {
+      "title": "Opciones SSH",
+      "count_one": "{{count}} opción",
+      "count_many": "{{count}} opciones",
+      "count_other": "{{count}} opciones",
+      "hint": "Una por línea, añadidas a este host en el archivo ssh_config de sus etiquetas.",
+      "allowed": "Permitidas: {{options}}."
+    },
     "createCluster": "Crear nuevo clúster",
     "noCluster": "Sin clúster",
     "noClusters": "Aún no hay clústeres — crea uno primero",
