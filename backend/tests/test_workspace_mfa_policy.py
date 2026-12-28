@@ -265,6 +265,7 @@ PROTECTED = [
     ("GET", f"{WORKSPACE}/tokens", None),
     ("POST", f"{WORKSPACE}/tokens", {"name": "ci", "role": "viewer"}),
     ("PATCH", f"{WORKSPACE}/tokens/{{token_id}}", {"name": "ci-2"}),
+    ("GET", f"{WORKSPACE}/tokens/{{token_id}}/addresses", None),
     ("DELETE", f"{WORKSPACE}/tokens/{{token_id}}", None),
     ("GET", f"{WORKSPACE}/audit", None),
     ("GET", f"{WORKSPACE}/audit/actions", None),
