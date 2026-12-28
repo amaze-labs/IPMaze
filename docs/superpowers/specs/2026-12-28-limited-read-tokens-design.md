@@ -24,7 +24,7 @@ may see, down to the single property.
 ## Non-goals
 
 - Limits by record ("only this site"). A workspace is the border for that.
-- Limits on a read-write token: it would have to write what it can't see.
+- What a token writes: `2026-12-28-limited-write-tokens-design.md`.
 - An allowlist of endpoints, and kinds of token defined by the host. Both fit
   on top of this and are a second step.
 - Cleaning free text. A description or a page is shown or hidden as a whole:
