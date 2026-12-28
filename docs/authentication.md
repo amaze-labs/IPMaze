@@ -365,13 +365,13 @@ curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
   deleting the account need a browser session, and so does administering a
   workspace (members and roles, service tokens, deleting or converting it). A
   token that leaks with a script can't take the account or a workspace over.
-  A `read` token can also be [limited](#limited-tokens) to part of the data.
+  Either one can also be [limited](#limited-tokens) to part of the data.
 - **Service token** (`ipmzt_…`) — created in a shared workspace's settings
   under *Service accounts & API tokens*, with the role `manager` (read and
   write) or `viewer` (read only). It belongs to the workspace, not to a
   person, so it keeps working when people leave; this is the right token for
-  an integration. The list shows when each one was last used. A `viewer` one
-  can be [limited](#limited-tokens) too.
+  an integration. The list shows when each one was last used. Either one can
+  be [limited](#limited-tokens) too.
 
 A token — personal or service — is shown **once**, when it is created:
 IPMaze keeps only a hash of it, so copy it then — a lost one is revoked and
@@ -381,9 +381,9 @@ tokens existed became one named `API token`, scope `read-write`.)
 
 ### Limited tokens
 
-A token that only reads can be limited to part of what you recorded: for an
-AI assistant, a dashboard somebody else runs, or a script that needs one
-thing. Choose **Read, limited** when you create it, and say what it is for:
+A token can be limited to part of what you recorded: for an AI assistant, a
+dashboard somebody else runs, or a script that changes one thing. Choose a
+**limited** one when you create it, and say what it is for:
 
 | Purpose | Reads |
 |---|---|
@@ -391,19 +391,22 @@ thing. Choose **Read, limited** when you create it, and say what it is for:
 | Find a free address | networks, interfaces, VIPs and reservations: addresses only |
 | Inventory for Ansible or SSH | hosts, networks, sites and labels, with their real names |
 | Monitoring | everything except pages, notes, location and passwords |
+| Sync from another system (tokens that write) | names, notes, hardware identifiers, details and links, and writes them too; it creates records and never deletes one |
 
 Then change it as you like, one kind of information at a time: names, notes,
 location, hardware identifiers, public addresses, Wi-Fi passwords, private
-addresses, technical details, connections. A name can be **shown**,
-**hidden**, or replaced by an **alias** that is always the same for the same
-record. The preview shows some of your own records as the token would get them.
-**Advanced** has the same choice property by property, as a map or as JSON.
+addresses, technical details, connections. Each is **No access**, **Read**,
+**Write only** or **Read and write** (a token that only reads has the first
+two). A name can also be replaced by an **alias** that is always the same for
+the same record. The preview shows some of your own records as the token would
+get them. **Advanced** has the same choice property by property, as a map or
+as JSON.
 
-- **You can change it later**, from the list: show more, show less, limit a
-  `read` token that had no limits, or take them off with *Everything*. The
-  token stays the same, and the change counts from its next request.
-- **What IPMaze adds later stays hidden** from a limited token, until you
-  show it.
+- **You can change it later**, from the list: allow more, allow less, limit a
+  token that had no limits, or take them off with *Everything*. The token
+  stays the same, and the change counts from its next request.
+- **What IPMaze adds later stays closed** to a limited token, until you
+  open it.
 - A hidden value is hidden wherever it would appear: at the other end of a
   cable, in the topology, in an export. Lists and searches don't give it away
   either.
@@ -414,7 +417,39 @@ record. The preview shows some of your own records as the token would get them.
 - Taking the database back to a version without this feature disables the
   limited tokens, so that they never become tokens that read everything.
 
+For a token that writes:
+
+- **Creating and deleting records** are two switches of their own, for each
+  area. Deleting a record takes what it holds with it, hidden values included.
+- **Write only** sets a value and never reads it back, not even its own. It
+  can still find out that an address or a name is *taken*, because a
+  duplicate is refused.
+- **What a change does elsewhere counts too**: connecting a cable changes two
+  ends, moving a VM to another node drops its bridges. The token needs to
+  write all of it, or the whole request is refused.
+- **A hidden value is never emptied by accident**: a request that would clear
+  or drop a value the token can't read is refused.
+- A person's token still never goes beyond their role in a workspace. Import,
+  the Wi-Fi passphrase, the account and the administration of a workspace are
+  closed to every limited token.
+
 What a client gets is in [API](api.md#what-a-limited-token-gets).
+
+### Where a token is used from
+
+The list says when a token was last used and **from which address**; open the
+row for all of them, each with its first and last time. An address you have
+recorded shows whose it is (a host, a virtual IP, an appliance, a site's public
+address). One that isn't is marked *Not a recorded address*: worth a look, not
+necessarily a problem.
+
+- Refused requests count too.
+- It is a list of addresses, not of calls: at most 50 for each token, kept as
+  long as the audit log (`AUDIT_RETENTION_DAYS`).
+- You see it for your own tokens, a workspace's admins for its service tokens.
+- If every address is your reverse proxy's, IPMaze doesn't trust it yet: set
+  `FORWARDED_ALLOW_IPS`
+  ([behind a reverse proxy](installation.md#behind-a-reverse-proxy)).
 
 ## Shared workspaces
 

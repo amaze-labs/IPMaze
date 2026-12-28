@@ -71,7 +71,7 @@ secrets:
 
 | Variable | Default | |
 | --- | --- | --- |
-| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Addresses or CIDRs trusted to set `X-Forwarded-For` / `-Proto`: your reverse proxy as the container sees it. See [Behind a reverse proxy](installation.md#behind-a-reverse-proxy). Never `*` on a reachable instance. |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Addresses or CIDRs trusted to set `X-Forwarded-For` / `-Proto`: your reverse proxy as the container sees it. See [Behind a reverse proxy](installation.md#behind-a-reverse-proxy). Never `*` on a reachable instance. The addresses shown for each API token depend on it too. |
 | `PUBLIC_BASE_URL` | empty | Public address of the app (`https://ipmaze.example.com`), used in emailed links and for [passkeys](authentication.md#passkeys). **Required with `SMTP_HOST`**: links are never built from the request's address, which a caller can forge. **Required for passkeys**, which need https and a domain name here, the ones people open the app at (or `http://localhost`, with its port, on your own machine); with an IP address or plain http they are not offered. A passkey belongs to the host name: change it and every existing one stops signing in. Read [When passkeys stop working](authentication.md#when-passkeys-stop-working) first: people can be left unable to change how they sign in. Also a trusted origin for the cross-site check on cookie sessions (behind a proxy that rewrites `Host`, an older browser's `Origin` is this one). |
 | `CORS_ALLOWED_ORIGINS` | empty in the image | Comma-separated origins allowed to call the API from a browser. Only for a web app served from a different origin; leave empty otherwise. These origins are also trusted by the cross-site check: a browser request that changes something with the session cookie passes only from this app's own origin, `PUBLIC_BASE_URL` or one listed here (API tokens are never checked). |
 
@@ -173,7 +173,7 @@ for how accounts are created and an example.
 | `MAX_BODY_BYTES` | `2097152` (2 MB) | Largest request accepted (413 above), on every route but the import. |
 | `MAX_IMPORT_BYTES` | `33554432` (32 MB) | Largest import document accepted (`POST /api/import`, 413 above): a backup carries every site photo. Only for a caller who may import (the Personal scope's owner, a workspace's admin); anyone else gets `MAX_BODY_BYTES`. Raise it if a backup with many site photos is refused — and the reverse proxy's own limit with it. |
 | `MAX_IMPORT_ROWS` | `50000` | Most rows an import document may hold, every list added up, the lists inside a row (links, DNS servers, a front panel's blocks) included (413 above, nothing changed). A document may also hold 55 keys, values and lists for each of these rows, 2,750,000 by default, which full rows don't reach. It keeps one import from taking the server's time and memory; raise it if a very large workspace's own backup is refused, and the server's memory with it (see [Request size](installation.md#hardening-a-public-instance)). |
-| `AUDIT_RETENTION_DAYS` | `90` | Days of audit log kept. |
+| `AUDIT_RETENTION_DAYS` | `90` | Days of audit log kept, and of the addresses [API tokens are used from](authentication.md#where-a-token-is-used-from). |
 
 ## Interface
 

@@ -95,7 +95,11 @@ written: `sites.current_public_ip`, `sites.public_ip_updated_at`,
   route that takes its network's subnet).
 - **A withheld public address is never emptied**, 422
   `limited_token_empties`: a token that can't write it can't clear it by
-  leaving it out. Replacing it stays allowed to who writes it.
+  leaving it out, nor drop it from an appliance's list of addresses. Replacing
+  a single one stays allowed to who writes it.
+- **The nodes a VM may run on and the one it runs on need each other**: each
+  can take the other away, and so can turning a host virtual or physical, or
+  moving a node to another cluster.
 - **A public address is one wherever it is typed**, as when reading: writing
   one in any field needs W on `lines.public_addresses`.
 - **A write route that isn't in the table is closed**, 403

@@ -142,7 +142,13 @@ and gets the same answers with something missing:
 | `403` code | Meaning |
 |---|---|
 | `limited_token_needs` | the endpoint, or a filter in the query, needs something the token doesn't read: `params.needs` names it (`hosts.hostname, sites.name`) |
+| `limited_token_write` | the request changes something the token doesn't write: `params.needs` names all of it (`hosts.role`, `hosts:delete`). Nothing was changed |
 | `limited_token_route` | no limited token can use this endpoint |
+
+| `422` code | Meaning |
+|---|---|
+| `limited_token_empties` | the request would empty or drop a value the token doesn't read |
+| `limited_token_own_alias` | the name sent is the record's own alias |
 
 Any other error keeps its status and its `code`, but `params` is empty and
 `detail` repeats the code: the usual sentence could name a hidden record.
@@ -156,6 +162,23 @@ hidden, as a public one is without *Public addresses*, is left out.
 
 An [export](#export-and-import) made with a limited token is not a backup: its
 `$schema` is `ipmaze-limited-export-v1`, and the import refuses it.
+
+#### Writing with a limited token
+
+- **Send only the fields you change.** Each field in the body must be one the
+  token writes, even if its value stays the same. A field the API doesn't know
+  is refused too.
+- The answer to a write hides what the token doesn't read, like any other.
+- Don't send a record back as you read it: a `null` that stands for a hidden
+  value is refused, it would empty it. Leave the field out.
+- A `PUT` that sets something whole, such as a line
+  (`…/ports/{port_id}/uplink`), needs every field from a token that doesn't
+  read them all: leaving one out would empty it.
+- A write that changes something else as well needs that too: `ports.links`
+  for the far end of a cable, `networks.gateway` to record an address as the
+  gateway, both `interfaces.bond` and `ports.bond` for a bond.
+- Creating a record needs `create` in its area, and every required field to be
+  one the token writes.
 
 The limits themselves are chosen in the web app, never with a token.
 `GET /api/token-limits` lists every area and property they are made of.
