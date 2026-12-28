@@ -200,7 +200,7 @@ export function PasskeysSection() {
             type="button"
             variant="outline"
             size="sm"
-            className="self-start font-medium"
+            className="self-end font-medium"
             startContent={<Plus size={14} />}
             onPress={() => setAddOpen(true)}>
             {t("passkeys.add")}

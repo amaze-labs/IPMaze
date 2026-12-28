@@ -1213,7 +1213,7 @@ export function SettingsModal({
                       </ul>
                     )}
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap justify-end gap-2">
                       {/* The Data tab's one primary. */}
                       <Button
                         type="button"
@@ -1248,7 +1248,8 @@ export function SettingsModal({
                   {/* Convert to tenant (personal scope only) -------- */}
                   {activeTenantId === null && (
                     <ModalSection icon={Building2} title={t("data.convertTitle")}>
-                      <p className="-mt-2 text-xs leading-relaxed text-default-500">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                      <p className="min-w-0 flex-1 basis-56 text-xs leading-relaxed text-default-500">
                         {t("data.convertHint")}
                       </p>
                       <Button
@@ -1256,10 +1257,11 @@ export function SettingsModal({
                         variant="outline"
                         size="sm"
                         startContent={<Building2 size={14} />}
-                        className="self-start font-medium"
+                        className="ml-auto font-medium"
                         onPress={() => setShowConvertToTenant(true)}>
                         {t("data.convert")}
                       </Button>
+                      </div>
                     </ModalSection>
                   )}
 
@@ -1268,28 +1270,30 @@ export function SettingsModal({
 
                   {/* Danger zone — delete personal workspace -------- */}
                   <ModalSection icon={Trash2} title={t("data.dangerTitle")}>
-                    <p className="-mt-2 text-xs leading-relaxed text-default-500">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="min-w-0 flex-1 basis-56 text-xs leading-relaxed text-default-500">
                       <Trans
                         t={t}
                         i18nKey="data.dangerHint"
                         components={{ b: <span className="text-foreground font-medium" /> }}
                       />
                     </p>
-                    {personalDeleted && (
-                      <p className="text-[11px] text-success">
-                        {t("data.personalDeleted")}
-                      </p>
-                    )}
                     <Button
                       type="button"
                       variant="danger-soft"
                       size="sm"
                       startContent={<Trash2 size={14} />}
-                      className="self-start font-medium"
+                      className="ml-auto font-medium"
                       isLoading={deletePersonalMutation.isPending}
                       onPress={() => setShowDeletePersonalConfirm(true)}>
                       {t("data.deletePersonal")}
                     </Button>
+                    </div>
+                    {personalDeleted && (
+                      <p className="text-[11px] text-success">
+                        {t("data.personalDeleted")}
+                      </p>
+                    )}
                   </ModalSection>
                 </SettingsPanel>
                 )}

@@ -20,34 +20,38 @@ export function DeleteAccountSection() {
   if (scheduled) {
     return (
       <ModalSection icon={Trash2} title={t("deleteAccount.title")}>
-        <p className="text-xs text-default-500 leading-relaxed">{scheduled}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="min-w-0 flex-1 basis-56 text-xs text-default-500 leading-relaxed">{scheduled}</p>
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="self-start font-medium"
+          className="ml-auto font-medium"
           isLoading={cancel.isPending}
           onPress={() => cancel.mutate()}
         >
           {t("layout:deletion.cancel")}
         </Button>
+      </div>
       </ModalSection>
     );
   }
 
   return (
     <ModalSection icon={Trash2} title={t("deleteAccount.title")}>
-      <p className="text-xs text-default-500 leading-relaxed">{t("deleteAccount.hint")}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="min-w-0 flex-1 basis-56 text-xs text-default-500 leading-relaxed">{t("deleteAccount.hint")}</p>
       <Button
         type="button"
         variant="danger-soft"
         size="sm"
         startContent={<Trash2 size={14} />}
-        className="self-start font-medium"
+        className="ml-auto font-medium"
         onPress={() => setIsOpen(true)}
       >
         {t("deleteAccount.open")}
       </Button>
+      </div>
       <Modal
         isOpen={isOpen}
         onOpenChange={setIsOpen}
