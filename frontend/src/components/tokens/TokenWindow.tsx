@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Cable, Cpu, FileText, Globe, Key, MapPin, Network, SlidersHorizontal, Tag, type LucideIcon } from "lucide-react";
+import {
+  Cable, Cpu, EyeOff, FilePlus, FileText, Globe, Key, ListChecks, MapPin, Network, SlidersHorizontal, Tag, type LucideIcon,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { getTokenLimits } from "@/api/endpoints/tokenLimits";
@@ -14,13 +16,16 @@ import { TokenLimitsMap } from "@/components/tokens/TokenLimitsMap";
 import { TokenPreview } from "@/components/tokens/TokenPreview";
 import { Button } from "@/components/ui/Button";
 import { fieldLabel, TextInput } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader, modalSection } from "@/components/ui/Modal";
+import {
+  Modal, ModalBody, ModalColumns, ModalError, ModalFooter, ModalHeader, ModalSection, modalSection,
+} from "@/components/ui/Modal";
 import { changes, forReader, propertiesOf, sameChoice, spelledOut, type Catalogue, type Choice } from "@/lib/tokenLimits";
 import { cn } from "@/lib/utils";
 
-const KIND_GROUPS: { title: "oftenPrivate" | "usuallyNeeded"; kinds: { kind: TokenLimitKind; icon: LucideIcon }[] }[] = [
+const KIND_GROUPS: { title: "oftenPrivate" | "usuallyNeeded"; icon: LucideIcon; kinds: { kind: TokenLimitKind; icon: LucideIcon }[] }[] = [
   {
     title: "oftenPrivate",
+    icon: EyeOff,
     kinds: [
       { kind: "names", icon: Tag },
       { kind: "notes", icon: FileText },
@@ -32,6 +37,7 @@ const KIND_GROUPS: { title: "oftenPrivate" | "usuallyNeeded"; kinds: { kind: Tok
   },
   {
     title: "usuallyNeeded",
+    icon: ListChecks,
     kinds: [
       { kind: "private", icon: Network },
       { kind: "details", icon: SlidersHorizontal },
@@ -68,12 +74,12 @@ export function TokenWindow({ isOpen, onClose, readOnly, ...rest }: TokenWindowP
   const { data, isError } = useTokenLimits(isOpen);
   const catalogue = useMemo(() => data && (readOnly ? forReader(data) : data), [data, readOnly]);
   return (
-    <Modal isOpen={isOpen} onOpenChange={(o) => !o && onClose()} size="5xl" className="sm:h-[85vh]">
+    <Modal isOpen={isOpen} onOpenChange={(o) => !o && onClose()} size="xl" className="sm:h-[85vh]">
       {catalogue ? (
         <WindowContent catalogue={catalogue} onClose={onClose} {...rest} />
       ) : (
         <>
-          <ModalHeader title={t(rest.token ? "title.edit" : "title.new")} />
+          <ModalHeader icon={Key} title={t(rest.token ? "title.edit" : "title.new")} />
           <ModalBody>{isError && <ModalError>{t("loadFailed")}</ModalError>}</ModalBody>
         </>
       )}
@@ -129,8 +135,12 @@ function WindowContent({
         }
       }}
     >
-      <ModalHeader title={t(token ? "title.edit" : "title.new")} context={token ? token.name : t(readOnly ? "list.chip" : "list.chipWrites")} />
-      <ModalBody className="space-y-5 py-4">
+      <ModalHeader
+        icon={Key}
+        title={t(token ? "title.edit" : "title.new")}
+        context={token ? token.name : t(readOnly ? "list.chip" : "list.chipWrites")}
+      />
+      <ModalBody className="gap-5 py-5">
         <div className={cn("flex flex-col gap-4 sm:flex-row sm:justify-between", token ? "sm:items-center" : "sm:items-end")}>
           {token ? (
             <p className="max-w-prose text-xs leading-relaxed text-default-500">{t("editHint")}</p>
@@ -194,14 +204,13 @@ function WindowContent({
         </div>
 
         {view === "guided" ? (
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-            <div className="space-y-4">
+          <ModalColumns at="lg" className="min-[900px]:grid-cols-[minmax(0,1fr)_20rem]">
+            <div className="space-y-5">
               {KIND_GROUPS.map((group) => (
-                <section key={group.title} className={modalSection}>
-                  <h3 className="text-sm font-medium">{t(group.title)}</h3>
-                  <div className="-my-2.5">
+                <ModalSection key={group.title} icon={group.icon} title={t(group.title)}>
+                  <div className="@container -my-2.5">
                   {group.kinds.map(({ kind, icon: Icon }) => (
-                    <div key={kind} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                    <div key={kind} className="flex flex-col gap-2 py-2.5 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4">
                       <div className="flex min-w-0 items-start gap-3">
                         <Icon size={15} className="mt-0.5 shrink-0 text-default-400" />
                         <div className="min-w-0">
@@ -212,7 +221,7 @@ function WindowContent({
                           </p>
                         </div>
                       </div>
-                      <div className="max-sm:pl-[27px]">
+                      <div className="@max-lg:pl-[27px]">
                         <AccessSwitch
                           label={t(`kinds.${kind}.title`)}
                           props={all.filter((p) => p.kind === kind)}
@@ -224,22 +233,23 @@ function WindowContent({
                     </div>
                   ))}
                   </div>
-                </section>
+                </ModalSection>
               ))}
               {!readOnly && (
-                <section className={modalSection}>
-                  <h3 className="text-sm font-medium">{t("records.title")}</h3>
+                <ModalSection icon={FilePlus} title={t("records.title")}>
                   <RecordActions
                     catalogue={catalogue}
                     choice={choice}
                     areas={catalogue.areas.map((a) => a.key)}
                     onChange={setChoice}
                   />
-                </section>
+                </ModalSection>
               )}
             </div>
-            <div className="lg:sticky lg:top-0"><TokenPreview catalogue={catalogue} choice={choice} tenant={tenant} /></div>
-          </div>
+            <div className="min-[900px]:sticky min-[900px]:top-0">
+              <TokenPreview catalogue={catalogue} choice={choice} tenant={tenant} />
+            </div>
+          </ModalColumns>
         ) : (
           <section className={modalSection}>
             <div className="flex flex-wrap items-center justify-between gap-3">

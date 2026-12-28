@@ -88,7 +88,7 @@ export function AccessSwitch({
   if (mode === null) return <span className="shrink-0 text-xs text-default-400">{t("modes.noAccess")}</span>;
   const alias = commonAlias(choice, props);
   return (
-    <div className={cn("flex shrink-0 flex-wrap items-center gap-2 sm:justify-end", !compact && "max-sm:w-full")}>
+    <div className={cn("flex shrink-0 flex-wrap items-center gap-2", compact ? "sm:justify-end" : "max-sm:w-full @lg:justify-end")}>
       {mode === "mixed" && <span className="text-[11px] text-default-500">{t("modes.mixed")}</span>}
       {alias !== null && (
         <button

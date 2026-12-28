@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { keepPreviousData, useQueries } from "@tanstack/react-query";
+import { Eye } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { previewTokenLimits } from "@/api/endpoints/tokenLimits";
 import { AliasValue, MarkLegend, PropertyMark } from "@/components/tokens/levels";
-import { modalSection } from "@/components/ui/Modal";
+import { ModalSection } from "@/components/ui/Modal";
 import { hasArea, levelOf, propertiesOf, type Catalogue, type Choice } from "@/lib/tokenLimits";
 
 const AREAS = ["hosts", "interfaces", "networks", "sites", "wifis"] as const;
@@ -109,8 +110,7 @@ export function TokenPreview({ catalogue, choice, tenant }: { catalogue: Catalog
   ];
 
   return (
-    <section className={modalSection}>
-      <h3 className="text-sm font-medium">{t("preview.title")}</h3>
+    <ModalSection icon={Eye} title={t("preview.title")}>
       {!catalogue.readOnly && <MarkLegend />}
       {queries.some((q) => q.isError) && <p className="text-[11px] text-danger">{t("preview.failed")}</p>}
       <div className="space-y-2.5">
@@ -129,6 +129,6 @@ export function TokenPreview({ catalogue, choice, tenant }: { catalogue: Catalog
           );
         })}
       </div>
-    </section>
+    </ModalSection>
   );
 }

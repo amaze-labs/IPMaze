@@ -160,7 +160,7 @@ export function TokenLimitsMap({
         found.length > 0 ? list(found, true) : <p className="text-sm text-default-500">{t("map.noMatch")}</p>
       ) : (
         <>
-          <div className="space-y-4 md:hidden">
+          <div className="space-y-4 lg:hidden">
             <SelectInput
               label={t("map.area")}
               value={phoneArea}
@@ -175,7 +175,7 @@ export function TokenLimitsMap({
             {detail(phoneArea)}
           </div>
 
-          <div className="hidden space-y-3 md:block">
+          <div className="hidden space-y-3 lg:block">
             <p className="text-xs text-default-500">{t("map.help")}</p>
             <MarkLegend readOnly={catalogue.readOnly} />
             <table className="w-full table-fixed border-collapse text-left">
