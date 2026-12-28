@@ -51,7 +51,9 @@ docker compose up -d
 the app refuses to start without it. Keep it stable — changing it logs
 everybody out, unless `SESSION_SIGNING_PRIVATE_KEY` is set and signs the
 sessions instead. Any other variable from [Configuration](configuration.md) goes
-in the same `.env`; a change takes `docker compose up -d`, no rebuild.
+in the same `.env`; a change takes `docker compose up -d`, no rebuild. To keep
+the secrets out of the container's variables, see
+[Secrets from files](configuration.md#secrets-from-files).
 
 The port is published on `127.0.0.1` only, so the app is reachable from the
 machine itself and from a reverse proxy running there. To reach it from the

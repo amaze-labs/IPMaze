@@ -6,7 +6,7 @@ are read on every call so a test can flip them and so a container restart is
 all a config change needs:
 
 ``SMTP_HOST``, ``SMTP_PORT`` (587), ``SMTP_USERNAME`` / ``SMTP_PASSWORD``
-(optional), ``SMTP_STARTTLS`` (true — STARTTLS on a plain connection),
+(optional, or from a file: ``env_secrets``), ``SMTP_STARTTLS`` (true — STARTTLS on a plain connection),
 ``SMTP_SSL`` (false — implicit TLS, e.g. port 465), ``SMTP_FROM``.
 
 A link in an email is built from ``PUBLIC_BASE_URL``
@@ -29,6 +29,7 @@ import ssl
 from email.message import EmailMessage
 from urllib.parse import urlsplit
 
+from env_secrets import env_secret
 from logging_config import get_logger
 
 log = get_logger("mailer")
@@ -106,8 +107,8 @@ def settings() -> dict:
     return {
         "host": host,
         "port": int(os.getenv("SMTP_PORT", "587") or 587),
-        "username": os.getenv("SMTP_USERNAME", "").strip() or None,
-        "password": os.getenv("SMTP_PASSWORD", "") or None,
+        "username": env_secret("SMTP_USERNAME").strip() or None,
+        "password": env_secret("SMTP_PASSWORD") or None,
         "starttls": os.getenv("SMTP_STARTTLS", "true").lower() == "true",
         "ssl": os.getenv("SMTP_SSL", "false").lower() == "true",
         "from": os.getenv("SMTP_FROM", "").strip() or f"IPMaze <noreply@{host or 'localhost'}>",
@@ -155,4 +156,4 @@ def send(to: str, subject: str, text: str) -> None:
         deliver(build(to, subject, text))
         log.info("Email sent: %s", subject)
     except Exception:  # noqa: BLE001 — background task; never propagate
-        log.exception("Could not send email (%s) via %s", subject, settings()["host"])
+        log.exception("Could not send email (%s) via %s", subject, _smtp_host())
