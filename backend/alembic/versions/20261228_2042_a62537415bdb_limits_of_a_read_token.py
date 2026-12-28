@@ -1,7 +1,7 @@
 """limits of a read token
 
 Revision ID: a62537415bdb
-Revises: 9e252afe01c4
+Revises: 7b7e114f6dd5
 Create Date: 2026-12-28 20:42:06.983588
 
 """
@@ -16,7 +16,7 @@ import sqlmodel
 
 # revision identifiers, used by Alembic.
 revision: str = 'a62537415bdb'
-down_revision: Union[str, Sequence[str], None] = '9e252afe01c4'
+down_revision: Union[str, Sequence[str], None] = '7b7e114f6dd5'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
