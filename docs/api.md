@@ -112,6 +112,54 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" "$IPMAZE_URL/api/sites"
 Only API tokens are accepted in that header. The web app's session lives in
 a cookie and can't be used as a bearer token.
 
+### What a limited token gets
+
+A [limited token](authentication.md#limited-tokens) uses the same endpoints,
+and gets the same answers with something missing:
+
+```json
+{
+  "id": "0b6f…",
+  "hostname": "host-7c1e9a42",
+  "description": null,
+  "role": "server",
+  "user_id": null,
+  "_withheld": ["description", "user_id"]
+}
+```
+
+- A hidden field is `null`, and its name is in `_withheld`, on the object it
+  belongs to. An object with nothing hidden has no `_withheld`. A `null` that
+  isn't listed there is a value nobody recorded.
+- So a field the [reference](#api-reference) calls required can be `null` for
+  these tokens.
+- An alias is not listed: it is a name to use. It never changes for the same
+  record, and it can't be searched for.
+- Who created or changed a record is always hidden. `id`, `created_at` and
+  `updated_at` never are.
+- A list is not in its usual order when what it is sorted by is hidden.
+
+| `403` code | Meaning |
+|---|---|
+| `limited_token_needs` | the endpoint, or a filter in the query, needs something the token doesn't read: `params.needs` names it (`hosts.hostname, sites.name`) |
+| `limited_token_route` | no limited token can use this endpoint |
+
+Any other error keeps its status and its `code`, but `params` is empty and
+`detail` repeats the code: the usual sentence could name a hidden record.
+
+The [inventories](#ansible-inventory-and-ssh_config) and the
+[metrics](#prometheus-metrics) are text, with no place to say what is missing:
+they need everything they print, or answer `limited_token_needs`. For the
+inventories that means real host names, not aliases; a host whose address is
+hidden, as a public one is without *Public addresses*, is left out.
+`GET /api/networks/{id}/next-ip` needs the network's gateway and DHCP range.
+
+An [export](#export-and-import) made with a limited token is not a backup: its
+`$schema` is `ipmaze-limited-export-v1`, and the import refuses it.
+
+The limits themselves are chosen in the web app, never with a token.
+`GET /api/token-limits` lists every area and property they are made of.
+
 ## Workspaces in the API
 
 A personal token works on your personal workspace. To work in a

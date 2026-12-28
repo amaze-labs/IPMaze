@@ -24,9 +24,9 @@ site-to-site VPNs — in one place, with a web UI and a REST API.
 - **Documentation** — Markdown pages next to the inventory: firewall rules,
   procedures, why things are the way they are. `@` links a host, a network or
   any other record, and each record shows the pages that mention it.
-- **Automation** — a REST API with OpenAPI docs, static API tokens, an
-  Ansible inventory and an `ssh_config` generated from a label, JSON export
-  and import of the whole workspace.
+- **Automation** — a REST API with OpenAPI docs, static API tokens that
+  can be limited to part of the data, an Ansible inventory and an `ssh_config`
+  generated from a label, JSON export and import of the whole workspace.
 - **Teams** — local accounts with passkeys and optional TOTP, or single sign-on through
   OIDC; shared workspaces with admin / manager / viewer roles and an audit log.
 - **Light footprint** — one container, SQLite by default (PostgreSQL

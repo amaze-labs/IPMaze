@@ -365,17 +365,55 @@ curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
   deleting the account need a browser session, and so does administering a
   workspace (members and roles, service tokens, deleting or converting it). A
   token that leaks with a script can't take the account or a workspace over.
+  A `read` token can also be [limited](#limited-tokens) to part of the data.
 - **Service token** (`ipmzt_…`) — created in a shared workspace's settings
   under *Service accounts & API tokens*, with the role `manager` (read and
   write) or `viewer` (read only). It belongs to the workspace, not to a
   person, so it keeps working when people leave; this is the right token for
-  an integration. The list shows when each one was last used.
+  an integration. The list shows when each one was last used. A `viewer` one
+  can be [limited](#limited-tokens) too.
 
 A token — personal or service — is shown **once**, when it is created:
 IPMaze keeps only a hash of it, so copy it then — a lost one is revoked and
 replaced, never recovered. (Tokens created before that are hashed too and
 keep working, but can't be shown again; a personal one from before several
 tokens existed became one named `API token`, scope `read-write`.)
+
+### Limited tokens
+
+A token that only reads can be limited to part of what you recorded: for an
+AI assistant, a dashboard somebody else runs, or a script that needs one
+thing. Choose **Read, limited** when you create it, and say what it is for:
+
+| Purpose | Reads |
+|---|---|
+| AI agent or assistant | the structure of the network, with made-up names; no notes, location, hardware identifiers, public addresses or passwords |
+| Find a free address | networks, interfaces, VIPs and reservations: addresses only |
+| Inventory for Ansible or SSH | hosts, networks, sites and labels, with their real names |
+| Monitoring | everything except pages, notes, location and passwords |
+
+Then change it as you like, one kind of information at a time: names, notes,
+location, hardware identifiers, public addresses, Wi-Fi passwords, private
+addresses, technical details, connections. A name can be **shown**,
+**hidden**, or replaced by an **alias** that is always the same for the same
+record. The preview shows some of your own records as the token would get them.
+**Advanced** has the same choice property by property, as a map or as JSON.
+
+- **It can only be reduced.** Any `read` token can be limited later, and a
+  limited one tightened, from the list. Showing more takes a new token.
+- **What IPMaze adds later stays hidden** from a limited token, until you
+  create one that reads it.
+- A hidden value is hidden wherever it would appear: at the other end of a
+  cable, in the topology, in an export. Lists and searches don't give it away
+  either.
+- Totals are made of all the records: a token that reads how full a network is
+  counts the hosts it can't see.
+- An alias hides the name, not the machine: whoever knows your network may
+  recognise a host by its role or its connections.
+- Taking the database back to a version without this feature disables the
+  limited tokens, so that they never become tokens that read everything.
+
+What a client gets is in [API](api.md#what-a-limited-token-gets).
 
 ## Shared workspaces
 

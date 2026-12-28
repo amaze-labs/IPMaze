@@ -110,6 +110,26 @@ and the web app asks for it with `GET /api/token-limits`.
   missing ones.
 - **A limited export is not a backup.** An area that is off is `null`; the
   document's `$schema` is `ipmaze-limited-export-v1`, which the import refuses.
+- **A public address is one wherever it is typed.** An IP or a subnet that is
+  public by its value follows the "Public addresses" switch in every field: an
+  interface's own IP, a network's subnet, a gateway. The inventories leave out
+  a host whose address is hidden that way.
+- **Who has a public address** needs `lines.public_addresses` and the property
+  of what holds it (`interface_id`, `port_id`).
+- **The gateway's own address row** disappears without `networks.gateway`; an
+  address that somebody recorded there stays, like any other taken one.
+- **The next free address** needs the gateway and the DHCP range: the answer
+  says where they are.
+- **What is derived says what it is made of**, on purpose: the usage counts
+  every record, and a host's or a line's site comes from its addresses.
+- **An error keeps its code and loses its sentence**: `params` could name a
+  hidden record.
+- `limits: null` on an update leaves the limits as they are; it never removes
+  them.
+- **A downgrade disables the limited tokens**: the version before knows no
+  limits, and would let them read everything.
+- In a workspace the export was for admins already, so no `viewer` token gets
+  one, limited or not.
 - Creating a token with limits, and tightening them, are in the audit log.
 
 ## Purposes
