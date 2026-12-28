@@ -172,6 +172,18 @@
       "printLabel": "Print label",
       "dismiss": "Dismiss"
     },
+    "ssh": {
+      "button": "SSH",
+      "title": "Connect over SSH",
+      "copyKind": "command",
+      "openInTerminal": "Open in terminal",
+      "unavailable": {
+        "no_options": "No SSH options on this host. Add them in Edit.",
+        "no_address": "This host has no fixed address.",
+        "options_invalid": "An SSH option isn't valid. Check them in Edit.",
+        "user_only_in_file": "SSH takes a DOMAIN\\name user only from the ssh_config file."
+      }
+    },
     "placement": {
       "current": "current",
       "haUnknownTitle": "Eligible on {{n}} nodes, current node unknown",

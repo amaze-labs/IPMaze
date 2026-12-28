@@ -1781,13 +1781,26 @@ export const HostOverviewBondSchema = z.object({
 });
 export type HostOverviewBond = z.infer<typeof HostOverviewBondSchema>;
 
+// How to connect to a host, made by the backend (`ssh_options.py`): never put a
+// command together here.
+export const SSH_UNAVAILABLE = ["no_options", "no_address", "options_invalid", "user_only_in_file"] as const;
+const SshConnectSchema = z.object({
+  command: z.string().nullable(),
+  url: z.string().nullable(),
+  // Why there is no command.
+  unavailable: z.enum(SSH_UNAVAILABLE).nullable(),
+});
+export type SshConnectInfo = z.infer<typeof SshConnectSchema>;
+
 export const HostOverviewSchema = z.object({
   id: z.string().uuid(),
   hostname: z.string(),
   description: z.string().nullable(),
   kind: z.enum(HOST_KINDS),
   role: z.enum(HOST_ROLES).nullable(),
-  ssh_options: z.string().nullable(),
+  // Both with a default for an offline copy saved before #618.
+  ssh_options: z.string().nullable().default(null),
+  ssh: SshConnectSchema.default({ command: null, url: null, unavailable: "no_options" }),
   external_source: z.string().nullable(),
   external_id: z.string().nullable(),
   created_at: z.string(),

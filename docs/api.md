@@ -356,6 +356,12 @@ IdentityFile ~/.ssh/id_ed25519
 ProxyJump alice@bastion
 ```
 
+- `GET /api/hosts/overview` gives the command they make in `ssh.command`, the
+  one behind **SSH** on the host's page, and `ssh.url` when an `ssh://` link
+  says as much. With no command, `ssh.unavailable` says why: `no_options`,
+  `no_address` (no static or reserved address outside a mesh),
+  `options_invalid`, or `user_only_in_file`: OpenSSH 10.6 refuses a
+  `DOMAIN\name` user on the command line and takes it only from the file.
 - Any other option is a `422`: some of them, like `ProxyCommand`, run a command
   on the computer of whoever uses the file.
 - With `Include ipmaze.conf` first, a value from IPMaze wins over your own

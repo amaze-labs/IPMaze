@@ -177,6 +177,18 @@
       "printLabel": "Imprimir etiqueta",
       "dismiss": "Dispensar"
     },
+    "ssh": {
+      "button": "SSH",
+      "title": "Conectar por SSH",
+      "copyKind": "comando",
+      "openInTerminal": "Abrir no terminal",
+      "unavailable": {
+        "no_options": "Este host não tem opções SSH. Adicione-as em Editar.",
+        "no_address": "Este host não tem um endereço fixo.",
+        "options_invalid": "Uma opção SSH não é válida. Verifique-as em Editar.",
+        "user_only_in_file": "O SSH só aceita um usuário DOMAIN\\name a partir do arquivo ssh_config."
+      }
+    },
     "placement": {
       "current": "atual",
       "haUnknownTitle": "Elegível em {{n}} nós, nó atual desconhecido",

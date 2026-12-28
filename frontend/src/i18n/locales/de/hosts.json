@@ -172,6 +172,18 @@
       "printLabel": "Etikett drucken",
       "dismiss": "Ausblenden"
     },
+    "ssh": {
+      "button": "SSH",
+      "title": "Über SSH verbinden",
+      "copyKind": "Befehl",
+      "openInTerminal": "Im Terminal öffnen",
+      "unavailable": {
+        "no_options": "Dieser Host hat keine SSH-Optionen. Füge sie unter Bearbeiten hinzu.",
+        "no_address": "Dieser Host hat keine feste Adresse.",
+        "options_invalid": "Eine SSH-Option ist ungültig. Prüfe sie unter Bearbeiten.",
+        "user_only_in_file": "SSH nimmt einen Benutzer DOMAIN\\name nur aus der ssh_config-Datei an."
+      }
+    },
     "placement": {
       "current": "aktuell",
       "haUnknownTitle": "Zulässig auf {{n}} Knoten, aktueller Knoten unbekannt",
