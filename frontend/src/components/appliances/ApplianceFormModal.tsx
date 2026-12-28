@@ -591,7 +591,6 @@ export function ApplianceFormModal({
                           name="integrated_ap"
                           render={({ field }) => (
                             <ToggleSwitch
-                              size="sm"
                               isSelected={field.value}
                               onValueChange={field.onChange}
                               isDisabled={isVirtual}
@@ -619,7 +618,6 @@ export function ApplianceFormModal({
                           name="virtual"
                           render={({ field }) => (
                             <ToggleSwitch
-                              size="sm"
                               isSelected={field.value}
                               onValueChange={field.onChange}
                               isDisabled={hasRadio}
