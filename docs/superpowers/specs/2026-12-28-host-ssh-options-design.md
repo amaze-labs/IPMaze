@@ -72,12 +72,12 @@ are refused.
   `HostUpdate` and the import, as a validated type like `HostRole`.
 - `HostRead` and the host overview return it. On an update, omitted keeps it
   and `null` or an empty text clears it.
-- **Errors** (422) name the line: `ssh_option_not_allowed`,
-  `ssh_option_value_invalid`, `ssh_option_repeated`, `ssh_options_too_long`.
-  They never repeat a value, and an option's name only when it is made of
-  letters: somebody will paste a private key there by mistake. The
-  implementation checks that the validation error's own `input` doesn't carry
-  the text back or into the logs.
+- **Errors** (422) name the line as typed: `ssh_option_malformed`,
+  `ssh_option_not_allowed`, `ssh_option_value_invalid`, `ssh_option_repeated`,
+  `ssh_options_too_long`. They never repeat a value, and an option's name only
+  when it is made of up to 32 letters: somebody will paste a private key there
+  by mistake. Today's 422 answer repeats the refused input
+  (`validation_error_handler`, `backend/main.py`): for this field it doesn't.
 - **The file**: after `HostName`, one indented line per option. The text is
   checked again when it is written: a line that doesn't pass (a row changed
   outside the app) is left out, with a `# skipped` comment that names the host
