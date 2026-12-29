@@ -129,7 +129,16 @@
     "routedByName": "Von {{name}} geroutete Netzwerke",
     "routerNotRecorded": "Router nicht erfasst",
     "noRouterRecorded": "Kein Router erfasst",
-    "notCabledToRouter": "Keine Verbindung zu einem Router erfasst"
+    "notCabledToRouter": "Keine Verbindung zu einem Router erfasst",
+    "subnet": "Subnetz",
+    "wayPublic": "Öffentlich, über {{name}}",
+    "wayPrivate": "Privat, geht über {{name}} hinaus",
+    "wayNone": "Kein Ausgang",
+    "wayUnknown": "Ausgang nicht erfasst",
+    "routes": "Routet {{range}}",
+    "publicAddress": "Öffentliche Adresse",
+    "noSubnet": "In keinem Subnetz",
+    "meshTo": "{{mesh}}, zu {{sites}}"
   },
   "path": {
     "noAddress": "keine Adresse",

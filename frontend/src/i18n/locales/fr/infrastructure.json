@@ -134,7 +134,16 @@
     "routedByName": "Réseaux routés par {{name}}",
     "routerNotRecorded": "Routeur non renseigné",
     "noRouterRecorded": "Aucun routeur enregistré",
-    "notCabledToRouter": "Aucune liaison vers un routeur enregistrée"
+    "notCabledToRouter": "Aucune liaison vers un routeur enregistrée",
+    "subnet": "Sous-réseau",
+    "wayPublic": "Public, via {{name}}",
+    "wayPrivate": "Privé, sort par {{name}}",
+    "wayNone": "Aucune sortie",
+    "wayUnknown": "Sortie non renseignée",
+    "routes": "Route {{range}}",
+    "publicAddress": "Adresse publique",
+    "noSubnet": "Dans aucun sous-réseau",
+    "meshTo": "{{mesh}}, vers {{sites}}"
   },
   "path": {
     "noAddress": "pas d'adresse",

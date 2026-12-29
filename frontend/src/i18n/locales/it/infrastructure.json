@@ -134,7 +134,16 @@
     "routedByName": "Reti instradate da {{name}}",
     "routerNotRecorded": "Router non registrato",
     "noRouterRecorded": "Nessun router registrato",
-    "notCabledToRouter": "Nessun collegamento a un router registrato"
+    "notCabledToRouter": "Nessun collegamento a un router registrato",
+    "subnet": "Subnet",
+    "wayPublic": "Pubblica, tramite {{name}}",
+    "wayPrivate": "Privata, esce tramite {{name}}",
+    "wayNone": "Nessuna uscita",
+    "wayUnknown": "Uscita non registrata",
+    "routes": "Instrada {{range}}",
+    "publicAddress": "Indirizzo pubblico",
+    "noSubnet": "In nessuna subnet",
+    "meshTo": "{{mesh}}, verso {{sites}}"
   },
   "path": {
     "noAddress": "nessun indirizzo",

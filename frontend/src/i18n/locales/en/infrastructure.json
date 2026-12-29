@@ -129,7 +129,16 @@
     "routedByName": "Networks routed by {{name}}",
     "routerNotRecorded": "Router not recorded",
     "noRouterRecorded": "No router recorded",
-    "notCabledToRouter": "No way to a router recorded"
+    "notCabledToRouter": "No way to a router recorded",
+    "subnet": "Subnet",
+    "wayPublic": "Public, through {{name}}",
+    "wayPrivate": "Private, goes out through {{name}}",
+    "wayNone": "No way out",
+    "wayUnknown": "Way out not recorded",
+    "routes": "Routes {{range}}",
+    "publicAddress": "Public address",
+    "noSubnet": "Not in a subnet",
+    "meshTo": "{{mesh}}, to {{sites}}"
   },
   "path": {
     "noAddress": "no address",

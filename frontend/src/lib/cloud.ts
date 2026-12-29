@@ -8,10 +8,10 @@ export function isCloudKind(kind: ApplianceKind): kind is CloudApplianceKind {
 
 /** The virtual network a subnet is in: the one of its site whose ranges
  *  contain it. Never stored. */
-export function cloudNetworkOf(
+export function cloudNetworkOf<T extends Pick<NetworkAppliance, "kind" | "site_id" | "ranges">>(
   network: { subnet: string; site_id: string | null },
-  appliances: NetworkAppliance[],
-): NetworkAppliance | null {
+  appliances: T[],
+): T | null {
   return (
     appliances.find(
       (a) => a.kind === "vnet" && a.site_id === network.site_id && (a.ranges ?? []).some((r) => addressContains(r, network.subnet)),
@@ -27,7 +27,7 @@ export function standingAt(ids: string[], records: { id: string; site_id: string
 
 /** The component or router a subnet goes out through, when recorded. A null
  *  answer with `no_way_out` off means "not recorded", never "none". */
-export function wayOutOf(network: { way_out_id: string | null }, appliances: NetworkAppliance[]): NetworkAppliance | null {
+export function wayOutOf<T extends { id: string }>(network: { way_out_id: string | null }, appliances: T[]): T | null {
   return appliances.find((a) => a.id === network.way_out_id) ?? null;
 }
 

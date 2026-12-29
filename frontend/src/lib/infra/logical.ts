@@ -1,6 +1,7 @@
 import type { ApplianceOverview, Network, SiteColor, Uplink } from "@/api/schemas";
 import i18n, { locale } from "@/i18n";
 import { airUplink, applianceIp, broadcasts } from "@/lib/appliances";
+import { drawCloudSite, type CloudSite } from "@/lib/infra/cloudLogical";
 import { COL, Drawing, hostKindLabel, textW, vlanColor, type El, type Rect } from "@/lib/infra/draw";
 import { clearCards, drawBuses, meshCard, meshCardSize, meshParts, toneOf, type DrawnCard, type MeshTone } from "@/lib/infra/mesh";
 import { ICON, type IconKind } from "@/lib/infra/icons";
@@ -41,6 +42,9 @@ import { uplinkCloud, uplinkDashed, wanClouds } from "@/lib/uplinks";
  * - a mesh is a bus above the boxes and their clouds, one per mesh, with a
  *   drop onto a card in each site on it: its routers and exposed entries
  *   (#359, `mesh.ts`); never a line per pair.
+ *
+ * A cloud site is drawn its own way inside its box (`cloudLogical.ts`, #717);
+ * a tunnel or a mesh whose other end isn't in the drawing is a pill above it.
  *
  * Signed in the header like every view; no title block.
  */
@@ -449,6 +453,24 @@ function drawSite(d: Drawing, m: InfraModel, s: SiteModel, cloudY: number, meshe
   return { routerX, anchor: first, radio: lead && radios.get(lead.id), meshCards };
 }
 
+/** A cloud site's points, moved with its drawing. */
+function moved(c: CloudSite, dx: number): CloudSite {
+  return {
+    landing: new Map([...c.landing].map(([id, p]) => [id, { x: p.x + dx, y: p.y }])),
+    edge: { x: c.edge.x + dx, y: c.edge.y },
+    tunnels: c.tunnels.map((t) => ({ ...t, x: t.x + dx })),
+    ways: new Map([...c.ways].map(([id, ways]) => [id, ways.map((w) => w.map(([x, y]) => [x + dx, y] as [number, number]))])),
+  };
+}
+
+/** A way that comes down through the site's name on the top edge goes past
+ *  it first. */
+function clearTitle(way: [number, number][], f: { x: number; y: number }, name: string): [number, number][] {
+  const [x, y] = way[0];
+  const past = f.x + textW(name, 26) + 90;
+  return x > past ? way : [[past, f.y + 40], [x, f.y + 40], [x, y], ...way.slice(1)];
+}
+
 /** The whole logical drawing of `sites`. */
 export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
   const index = new Map(sites.map((s, i) => [s.site.id, i]));
@@ -473,21 +495,23 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
   const cloudY = topLane - 100 - 104;
 
   // sites in one row, routers on one line
-  const frames = new Map<string, { x: number; y: number; w: number; h: number; routerX: Map<string, number>; anchor: number; radio?: El }>();
+  const frames = new Map<string, { x: number; y: number; w: number; h: number; routerX: Map<string, number>; anchor: number; radio?: El; cloud?: CloudSite }>();
   let cursor = 0;
   const c0 = d.clouds.length;
   const meshCards = new Map<string, Map<string, El>>();
   for (const s of sites) {
     const from = d.els.length;
-    const got = drawSite(d, m, s, cloudY, meshParts(m, s.site.id).map((x) => ({ ...x, tone: toneOf(m, x.mesh) })));
-    meshCards.set(s.site.id, got.meshCards);
+    const parts = meshParts(m, s.site.id).map((x) => ({ ...x, tone: toneOf(m, x.mesh) }));
+    const cloud = s.site.cloud ? drawCloudSite(d, m, s, cloudY, parts) : undefined;
+    const got = cloud ? null : drawSite(d, m, s, cloudY, parts);
+    if (got) meshCards.set(s.site.id, got.meshCards);
     // framed without its Internet (#360), which goes above the box below
     const b = d.bbox(from, d.cloudEls(c0));
     const w = Math.max(b.w + PAD * 2, textW(s.site.name, 26) + 120);
     const dx = cursor + (w - b.w) / 2 - b.x;
     d.shift(from, dx, 0);
-    const routerX = new Map([...got.routerX].map(([id, x]) => [id, x + dx]));
-    frames.set(s.site.id, { x: cursor, y: b.y - PAD - 30, w, h: b.h + PAD * 2 + 30, routerX, anchor: (got.anchor ?? b.x + b.w / 2) + dx, radio: got.radio });
+    const routerX = new Map([...(got?.routerX ?? [])].map(([id, x]) => [id, x + dx]));
+    frames.set(s.site.id, { x: cursor, y: b.y - PAD - 30, w, h: b.h + PAD * 2 + 30, routerX, anchor: (got?.anchor ?? b.x + b.w / 2) + dx, radio: got?.radio, cloud: cloud && moved(cloud, dx) });
     cursor += w + GAP;
   }
   const all = [...frames.values()];
@@ -517,35 +541,85 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
   }
 
   // meshes (#359): one bus each above the boxes and the clouds, a drop
-  // straight down onto the site's card
+  // straight down onto the site's card, or to a cloud site's routing machine
   const buses = m.meshes
     .map((mesh) => ({
       mesh,
       tone: toneOf(m, mesh),
       drops: sites.flatMap((s) => {
         const card = meshCards.get(s.site.id)?.get(mesh.id);
-        return card ? [{ x: card.x + card.width / 2, to: card.y }] : [];
+        if (card) return [{ x: card.x + card.width / 2, to: card.y }];
+        const f = frames.get(s.site.id)!;
+        // alone in the drawing: a pill instead (below)
+        if (!sites.some((o) => o !== s && mesh.sites.some((x) => x.siteId === o.site.id))) return [];
+        return (f.cloud?.ways.get(mesh.id) ?? []).map((way) => clearTitle(way, f, s.site.name)).map(([first, ...via]) => ({ x: first[0], to: first[1], via }));
       }),
     }))
     .filter((b) => b.drops.length);
   const above = Math.min(fTop, ...clouds.map((c) => d.boxOf(c.els[0]).y));
-  const busTop = drawBuses(d, buses, above - 110);
 
-  // site VPNs: up from the router, along its lane, down to the other router
+  // what a cloud site reaches that isn't in the drawing: a pill above its box
+  const pills: Rect[] = clouds.map((c) => d.boxOf(c.els[0]));
+  const outward = new Set<string>();
+  /** `way` runs from the point under the pill to its end in the site. */
+  const outside = (way: [number, number][], texts: string[], tone: { bg: string; st: string }, dashed: boolean) => {
+    const w = Math.max(...texts.map((t, i) => textW(t, i ? 14 : 18))) + 32;
+    const h = texts.length > 1 ? 58 : 42;
+    const [x, y] = way[0];
+    let px = x - w / 2;
+    const py = fTop - 70 - h;
+    for (;;) {
+      const hit = pills.find((r) => px < r.x + r.w + 16 && r.x < px + w + 16 && py < r.y + r.h && r.y < py + h);
+      if (!hit) break;
+      px = hit.x + hit.w + 20;
+    }
+    pills.push({ x: px, y: py, w, h });
+    const to = Math.min(Math.max(x, px + 16), px + w - 16);
+    const lane = fTop - 20 - (pills.length % 4) * 10;
+    d.line([[to, py + h], ...(to === x ? [] : [[to, lane], [x, lane]] as [number, number][]), [x, y], ...way.slice(1)], { strokeColor: tone.st, strokeWidth: 2, strokeStyle: dashed ? "dashed" : "solid" });
+    d.rect({ x: px, y: py, width: w, height: h, backgroundColor: tone.bg, strokeColor: tone.st });
+    texts.forEach((t, i) => d.label(px + w / 2, py + 9 + i * 26, t, { size: i ? 14 : 18, color: tone.st }));
+  };
+  for (const s of sites) {
+    const f = frames.get(s.site.id)!;
+    if (!f.cloud) continue;
+    for (const t of f.cloud.tunnels) {
+      if (index.has(t.siteId)) continue;
+      outside([[t.x, t.y]], [t.name, t.peerIp], { bg: "#eef2ff", st: COL.net }, true);
+    }
+    for (const { mesh } of meshParts(m, s.site.id)) {
+      const others = mesh.sites.filter((x) => x.siteId !== s.site.id).map((x) => x.siteId);
+      if (others.some((id) => index.has(id))) continue;
+      const names = others.flatMap((id) => m.sites.find((x) => x.site.id === id)?.site.name ?? []);
+      const text = names.length ? i18n.t("infrastructure:logical.meshTo", { mesh: mesh.name, sites: names.join(", ") }) : mesh.name;
+      for (const way of f.cloud.ways.get(mesh.id) ?? []) {
+        outward.add(mesh.id);
+        outside(clearTitle(way, f, s.site.name), [text, mesh.provider].filter((t): t is string => !!t), toneOf(m, mesh), false);
+      }
+    }
+  }
+  const busTop = drawBuses(d, buses, Math.min(above, ...pills.map((r) => r.y)) - 110);
+
+  // site VPNs: up from the router (a cloud site's VPN gateway), along its
+  // lane, down to the other one
   const drops = new Map<string, number>(); // `${site}:${side}` → drops used
-  const dropX = (site: string, side: 1 | -1) => {
+  const dropAt = (site: string, other: string, side: 1 | -1): [number, number] => {
     const key = `${site}:${side}`;
     const k = drops.get(key) ?? 0;
     drops.set(key, k + 1);
-    const radio = frames.get(site)!.radio;
+    const { radio, cloud, anchor } = frames.get(site)!;
+    if (cloud) {
+      const at = cloud.landing.get(other) ?? cloud.edge;
+      return [at.x + side * 18 * k, at.y];
+    }
     if (radio && side === 1) radio.y = RADIO.bottom - RADIO.size / 2;
-    return frames.get(site)!.anchor + side * (30 + 18 * k);
+    return [anchor + side * (30 + 18 * k), -R + 6];
   };
   // highest lane first, so it takes the drop nearest the router
   for (const v of [...vpns].sort((x, y) => y.lane - x.lane)) {
     const y = laneY(v.lane);
-    const lx = dropX(v.l, 1), rx = dropX(v.r, -1);
-    d.line([[lx, -R + 6], [lx, y], [rx, y], [rx, -R + 6]], { strokeColor: COL.net, strokeWidth: 3, strokeStyle: "dashed" });
+    const [lx, ly] = dropAt(v.l, v.r, 1), [rx, ry] = dropAt(v.r, v.l, -1);
+    d.line([[lx, ly], [lx, y], [rx, y], [rx, ry]], { strokeColor: COL.net, strokeWidth: 3, strokeStyle: "dashed" });
     pill(d, lx + 150, y, v.ipL, { size: 16, fill: "#eef2ff", stroke: COL.net, color: COL.net });
     pill(d, rx - 150, y, v.ipR, { size: 16, fill: "#eef2ff", stroke: COL.net, color: COL.net });
     const L = frames.get(v.l)!, Rt = frames.get(v.r)!;
@@ -553,8 +627,9 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
   }
 
   // the title, the logo and the signature above everything
-  const top = Math.min(above, busTop) - 280;
+  const top = Math.min(above, busTop, ...pills.map((r) => r.y)) - 280;
   const nets = sites.reduce((n, s) => n + s.networks.length, 0);
+  const meshCount = new Set([...buses.map((b) => b.mesh.id), ...outward]).size;
   d.image(0, top - 8, 110);
   d.text({ x: 130, y: top, text: i18n.t("infrastructure:scene.logicalTitle"), size: 48 });
   d.text({
@@ -565,7 +640,7 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
         i18n.t("common:counts.sites", { count: sites.length }),
         i18n.t("common:counts.networks", { count: nets }),
         sites.length > 1 ? i18n.t("infrastructure:scene.siteVpns", { count: vpns.length }) : null,
-        buses.length ? i18n.t("infrastructure:scene.meshes", { count: buses.length }) : null,
+        meshCount ? i18n.t("infrastructure:scene.meshes", { count: meshCount }) : null,
       ]
         .filter(Boolean)
         .join(" · "),

@@ -35,7 +35,7 @@ export function routerOf(m: InfraModel, n: Network): ApplianceOverview[] {
     const behind = vip ? routers.filter((a) => legOn(a, n)?.ip) : [];
     if (behind.length) return behind;
   }
-  const vnet = cloudNetworkOf(n, s.appliances) as ApplianceOverview | null;
+  const vnet = cloudNetworkOf(n, s.appliances);
   const owned = !!n.gateway && (heldElsewhere(m, n) || m.vips.some((v) => v.network_id === n.id && v.ip === n.gateway));
   if (vnet && !owned) return [vnet];
   return routers.length === 1 && !isTransit(m, n) && !heldElsewhere(m, n) ? routers : [];
