@@ -85,7 +85,9 @@ written: `sites.current_public_ip`, `sites.public_ip_updated_at`,
   A required field without W makes creating impossible: the window says so.
 - **Deleting** needs the area's `delete` and nothing else. It takes what the
   record holds with it (a host's interfaces), hidden values included, and the
-  window says that next to the switch.
+  window says that next to the switch. One exception: a line removed on its own
+  with public addresses the token doesn't read is refused, 422
+  `limited_token_empties`, unless the request keeps them (`keep_addresses`).
 - **A write that also changes something else needs that too**: recording an
   address as the gateway needs W on `networks.gateway`; a cable needs W on
   `ports.links`. So does what a write drops: moving a VM off a node takes its

@@ -516,6 +516,158 @@ def test_a_token_from_before_reads_and_writes_none_of_it(writer, cloud):
     assert {"way_out_id", "no_way_out"} <= set(r.json()["_withheld"])
 
 
+def _made(client, writer, method, path, **body):
+    r = client.request(method, f"/api/{path}", json=body, headers=writer.headers)
+    assert r.status_code in (200, 201), r.text
+    return r.json()["id"]
+
+
+PIXEL = ("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhf"
+         "DwAChwGA60e6kgAAAABJRU5ErkJggg==")
+LOOK = {"icon_emoji": "🏠", "image_base64": PIXEL}
+
+
+@pytest.mark.parametrize("field, other", [("icon_emoji", "image_base64"), ("image_base64", "icon_emoji")])
+def test_a_site_keeps_a_look_that_is_hidden(writer, user_client, field, other):
+    """The icon and the photo replace each other."""
+    path = "/api/sites/{site_id}"
+    has = _made(user_client, writer, "POST", "sites", name="site-a", **{other: LOOK[other]})
+    bare = _made(user_client, writer, "POST", "sites", name="site-b")
+    before = _data()
+    for less in ([], [f"sites.{other}"]):
+        writer(limits(show=t.PROPERTIES.keys() - {f"sites.{other}"}, less=less))
+        r = writer.call("PUT", path, {field: LOOK[field]}, site_id=has)
+        assert _code(r) == (422, "limited_token_empties") and r.json()["params"] == {"name": other}, r.text
+        assert _data() == before
+    # Nothing to lose: a site without the other, a save that isn't about it.
+    for site_id, body in ((bare, {field: LOOK[field]}), (has, {"description": "a note"}), (has, {field: None})):
+        r = writer.call("PUT", path, body, site_id=site_id)
+        assert r.status_code == 200, r.text
+    for reach in (limits(), None):
+        writer(reach)
+        r = writer.call("PUT", path, {field: LOOK[field]}, site_id=has)
+        assert r.status_code == 200 and r.json()[other] is None, r.text
+        r = writer.call("PUT", path, {other: LOOK[other]}, site_id=has)
+        assert r.status_code == 200, r.text
+
+
+@pytest.fixture
+def holders(writer, user_client):
+    """Who has a list of public addresses, two each: (path, ids, body)."""
+    def new(method, path, **body):
+        return _made(user_client, writer, method, path, **body)
+
+    site = new("POST", "sites", name="site-a")
+    lan = new("POST", "networks", subnet="10.20.0.0/24", site_id=site)
+    host = new("POST", "hosts", hostname="srv-a")
+    router = new("POST", "appliances", kind="router", name="rt-a", site_id=site)
+    wan = new("POST", f"appliances/{router}/ports", number=1, role="wan")
+
+    def nic(ip, *addresses):
+        return new("POST", "interfaces", host_id=host, network_id=lan, ip=ip, public_addresses=addresses)
+
+    own_line = nic("10.20.0.12")
+    vip = new("POST", "vips", hostname="vip-a", network_id=lan, ip="10.20.0.20",
+              public_addresses=["192.0.2.3", "192.0.2.4"])
+    new("PUT", f"appliances/{router}/ports/{wan}/uplink", kind="fiber", public_addresses=["192.0.2.5", "192.0.2.6"])
+    new("PUT", f"interfaces/{own_line}/uplink", kind="fiber", public_addresses=["192.0.2.7", "192.0.2.8"])
+    return {
+        "interface": ("/api/interfaces/{interface_id}", {"interface_id": nic("10.20.0.11", "192.0.2.1", "192.0.2.2")}, {}),
+        "vip": ("/api/vips/{vip_id}", {"vip_id": vip}, {}),
+        "port": ("/api/appliances/{appliance_id}/ports/{port_id}/uplink", {"appliance_id": router, "port_id": wan},
+                 {"kind": "fiber"}),
+        "host line": ("/api/interfaces/{interface_id}/uplink", {"interface_id": own_line}, {"kind": "fiber"}),
+    }
+
+
+HAS = {"interface": ["192.0.2.1", "192.0.2.2"], "vip": ["192.0.2.3", "192.0.2.4"],
+       "port": ["192.0.2.5", "192.0.2.6"], "host line": ["192.0.2.7", "192.0.2.8"]}
+LINES = ("port", "host line")
+UNREAD = limits(show=t.PROPERTIES.keys() - {tw.PUBLIC_ADDRESSES})
+
+
+@pytest.mark.parametrize("who, hidden", [
+    *((who, tw.PUBLIC_ADDRESSES) for who in HAS), ("interface", "lines.interface_id"), ("vip", "lines.interface_id"),
+])
+def test_a_list_of_public_addresses_never_drops_what_is_hidden(writer, holders, who, hidden):
+    (path, ids, body), has = holders[who], HAS[who]
+    before = _data()
+    writer(limits(show=t.PROPERTIES.keys() - {hidden}))
+    for sent in ([], has[:1], ["192.0.2.50"]):
+        r = writer.call("PUT", path, {**body, "public_addresses": sent}, **ids)
+        assert _code(r) == (422, "limited_token_empties"), (sent, r.text)
+        assert r.json()["params"] == {"name": "public_addresses"}
+    assert _data() == before
+    # One that keeps what is there adds to it, and what isn't sent stays.
+    for sent in ({"public_addresses": [*has, "192.0.2.50"]}, {}):
+        r = writer.call("PUT", path, {**body, **sent}, **ids)
+        assert r.status_code == 200 and "public_addresses" in r.json()["_withheld"], r.text
+    # Who reads it replaces it, limited or not.
+    for reach, sent in ((limits(), has[:1]), (None, has[1:])):
+        writer(reach)
+        r = writer.call("PUT", path, {**body, "public_addresses": sent}, **ids)
+        assert r.status_code == 200 and r.json()["public_addresses"] == sent, r.text
+
+
+@pytest.mark.parametrize("who", LINES)
+def test_the_single_public_address_of_a_line_never_replaces_a_hidden_one(writer, holders, user_client, who):
+    path, ids, body = holders[who]
+    kept = HAS[who][0]
+    r = user_client.put(path.format(**ids), json={**body, "public_addresses": [kept]}, headers=writer.headers)
+    assert r.status_code == 200, r.text
+    before = _data()
+    writer(UNREAD)
+    r = writer.call("PUT", path, {**body, "public_address": "192.0.2.50"}, **ids)
+    assert _code(r) == (422, "limited_token_empties") and r.json()["params"] == {"name": "public_address"}, r.text
+    assert _data() == before
+    assert writer.call("PUT", path, {**body, "public_address": kept}, **ids).status_code == 200
+    for reach, sent in ((limits(), "192.0.2.50"), (None, "192.0.2.51")):
+        writer(reach)
+        r = writer.call("PUT", path, {**body, "public_address": sent}, **ids)
+        assert r.status_code == 200 and r.json()["public_addresses"] == [sent], r.text
+
+
+def test_the_public_subnet_of_a_site_never_replaces_a_hidden_one(writer, user_client):
+    path = "/api/sites/{site_id}"
+    site = _made(user_client, writer, "POST", "sites", name="site-a", public_subnet="192.0.2.0/29")
+    before = _data()
+    writer(UNREAD)
+    r = writer.call("PUT", path, {"public_subnet": "192.0.2.64/29"}, site_id=site)
+    assert _code(r) == (422, "limited_token_empties") and r.json()["params"] == {"name": "public_subnet"}, r.text
+    assert _data() == before
+    assert writer.call("PUT", path, {"public_subnet": "192.0.2.0/29"}, site_id=site).status_code == 200
+    writer(limits())
+    r = writer.call("PUT", path, {"public_subnet": "192.0.2.64/29"}, site_id=site)
+    assert r.status_code == 200 and r.json()["public_addresses"] == ["192.0.2.64/29"], r.text
+
+
+@pytest.mark.parametrize("who", LINES)
+def test_a_line_is_not_removed_with_hidden_addresses(writer, holders, who):
+    """They go with it, unless the request keeps them at the site."""
+    path, ids, body = holders[who]
+    before = _data()
+    writer(UNREAD)
+    for params in (None, {"keep_addresses": "false"}):
+        r = writer.call("DELETE", path, params=params, **ids)
+        assert _code(r) == (422, "limited_token_empties") and r.json()["params"] == {"name": "public_addresses"}, r.text
+    if who == "port":
+        r = writer.call("PUT", path.removesuffix("/uplink"), {"role": "lan", "remove_uplink": True}, **ids)
+        assert _code(r) == (422, "limited_token_empties") and r.json()["params"] == {"name": "public_addresses"}, r.text
+    assert _data() == before
+    assert writer.call("DELETE", path, params={"keep_addresses": "true"}, **ids).status_code == 200
+    with Session(_engine()) as s:
+        assert set(HAS[who]) <= set(s.exec(select(m.PublicAddress.address)).all())
+    # A line with none, and any line for who reads them.
+    assert writer.call("PUT", path, body, **ids).status_code == 200
+    assert writer.call("DELETE", path, **ids).status_code == 200
+    assert _code(writer.call("DELETE", path, **ids)) == (404, "uplink_not_found")
+    for reach in (limits(), None):
+        writer(reach)
+        r = writer.call("PUT", path, {**body, "public_addresses": ["192.0.2.60"]}, **ids)
+        assert r.status_code == 200, r.text
+        assert writer.call("DELETE", path, **ids).status_code == 200
+
+
 # ------------------------------------------------------ every kind of write
 
 
@@ -588,7 +740,7 @@ def _story(do) -> None:
     address = do("POST", "/api/public-addresses", {"address": "198.51.100.77", "uplink_id": uplink})
     do("PUT", "/api/public-addresses/{address_id}", {"description": "zz-public"}, address_id=address)
     do("DELETE", "/api/public-addresses/{address_id}", address_id=address)
-    do("DELETE", f"{P}/{{port_id}}/uplink", appliance_id=router, port_id=wan)
+    do("DELETE", f"{P}/{{port_id}}/uplink", params={"keep_addresses": "true"}, appliance_id=router, port_id=wan)
     do("DELETE", f"{I}/uplink", interface_id=eth[1])
 
     bond = do("POST", "/api/bonds", {"name": "zz-bond", "host_id": node, "member_ids": [eth[2], eth[3]]})

@@ -42,8 +42,8 @@ def limit_context(request: Request, session: Session, ctx: Any) -> None:
     """The rest of `limit_request`, once the scope is known."""
     if ctx.limits is not None and request.method != "GET":
         path = request.scope["route"].path_format
-        for check in (check_public, check_drops):
-            check(session, ctx, request.method, path, request.path_params, _sent_body(request))
+        check_public(session, ctx, request.method, path, request.path_params, _sent_body(request))
+        check_drops(session, ctx, request.method, path, request.path_params, _sent_body(request), request.query_params)
 
 
 def _sent_body(request: Request) -> Any:

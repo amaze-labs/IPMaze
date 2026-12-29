@@ -13,9 +13,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from ipaddress import ip_network
-from typing import Any, Callable, Iterable, Iterator, Optional
+from typing import Any, Callable, Iterable, Iterator, Mapping, Optional
 from uuid import UUID
 
+from pydantic import TypeAdapter, ValidationError
 from sqlmodel import Session, select
 
 from token_limits import SHAPES, Limits, alias_of, apply_shape, apply_shaped, is_public
@@ -494,20 +495,18 @@ def check_public(session: Session, ctx: Any, method: str, path: str, ids: dict[s
             raise api_error("limited_token_empties", name=name)
 
 
-def check_drops(session: Session, ctx: Any, method: str, path: str, ids: dict[str, Any], body: Any) -> None:
+def check_drops(
+    session: Session, ctx: Any, method: str, path: str, ids: dict[str, Any], body: Any, query: Mapping[str, str],
+) -> None:
     """422 for a write that would drop a recorded value the token isn't shown:
-    a list that leaves it out, a holder that takes the place of another."""
+    a list that leaves it out, a value or a holder that takes the place of
+    another, a line removed with its addresses."""
     from api_errors import api_error
 
-    if method != "PUT" or not isinstance(body, dict):
+    drops = _DROPS.get((method, path))
+    if drops is None or method == "PUT" and not isinstance(body, dict):
         return
-    if path == "/api/appliances/{appliance_id}":
-        drops = _appliance_drops(session, ctx, ids["appliance_id"], body)
-    elif path == "/api/public-addresses/{address_id}":
-        drops = _holder_drops(session, ctx, ids["address_id"], body)
-    else:
-        return
-    if name := next(drops, None):
+    if name := next(drops(session, ctx, ids, body if method == "PUT" else query), None):
         raise api_error("limited_token_empties", name=name)
 
 
@@ -533,12 +532,134 @@ def _same(values: Any, read: Callable[[str], Any]) -> set:
     return found
 
 
-def _appliance_drops(session: Session, ctx: Any, appliance_id: Any, body: dict) -> Iterator[str]:
+def _site_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Iterator[str]:
+    """The icon and the photo replace each other; the subnet of before #610
+    replaces the one recorded at the site."""
+    import models as m
+
+    if (row := _record(session, ctx, m.Site, ids["site_id"])) is None:
+        return
+    for name, other in (("icon_emoji", "image_base64"), ("image_base64", "icon_emoji")):
+        if not _empty(body.get(name)) and getattr(row, other) is not None and not ctx.limits.has(f"sites.{other}"):
+            yield other
+    at_site = (m.PublicAddress.site_id == row.id, m.PublicAddress.uplink_id.is_(None))
+    if _replaces(session, ctx, body.get("public_subnet"), *at_site):
+        yield "public_subnet"
+
+
+def _recorded(session: Session, *where: Any) -> set[str]:
+    import models as m
+
+    return set(session.exec(select(m.PublicAddress.address).where(*where)).all())
+
+
+def _leaves_out(session: Session, ctx: Any, values: Any, holder: str, *where: Any) -> bool:
+    """A list of public addresses replaces the recorded one."""
+    import models as m
+
+    if values is None or not ctx.limits.missing((PUBLIC_ADDRESSES, holder)):
+        return False
+    return bool(_recorded(session, *where) - _same(values, m.normalize_public_address))
+
+
+def _replaces(session: Session, ctx: Any, value: Any, *where: Any) -> bool:
+    """The single field of before #610: a new value takes the place of the
+    recorded one, one that is recorded changes nothing."""
+    import models as m
+
+    if not isinstance(value, str) or ctx.limits.has(PUBLIC_ADDRESSES):
+        return False
+    sent, has = set(m.split_public_address(value) or ()), _recorded(session, *where)
+    return bool(sent - has and has - sent)
+
+
+def _interface_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Iterator[str]:
+    import models as m
+
+    row = _record(session, ctx, m.Interface, ids["interface_id"])
+    if row is not None and _leaves_out(
+        session, ctx, body.get("public_addresses"), "lines.interface_id", m.PublicAddress.interface_id == row.id
+    ):
+        yield "public_addresses"
+
+
+def _vip_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Iterator[str]:
+    import models as m
+
+    row = _record(session, ctx, m.Vip, ids["vip_id"])
+    if row is not None and _leaves_out(
+        session, ctx, body.get("public_addresses"), "lines.interface_id", m.PublicAddress.vip_id == row.id
+    ):
+        yield "public_addresses"
+
+
+def _line(session: Session, ctx: Any, ids: dict) -> Any:
+    """The Internet line of the path, a port's or an interface's."""
+    import models as m
+
+    if "port_id" not in ids:
+        nic = _record(session, ctx, m.Interface, ids["interface_id"])
+        return nic and session.exec(select(m.Uplink).where(m.Uplink.interface_id == nic.id)).first()
+    box = _record(session, ctx, m.NetworkAppliance, ids["appliance_id"])
+    try:
+        port_id = UUID(str(ids["port_id"]))
+    except ValueError:
+        return None
+    return box and session.exec(
+        select(m.Uplink).join(m.AppliancePort, m.AppliancePort.id == m.Uplink.port_id)
+        .where(m.AppliancePort.id == port_id, m.AppliancePort.appliance_id == box.id)
+    ).first()
+
+
+def _line_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Iterator[str]:
+    import models as m
+
+    if (line := _line(session, ctx, ids)) is None:
+        return
+    on_line = m.PublicAddress.uplink_id == line.id
+    if _leaves_out(session, ctx, body.get("public_addresses"), PUBLIC_ADDRESSES, on_line):
+        yield "public_addresses"
+    # The route reads it only without the list.
+    if body.get("public_addresses") is None and _replaces(session, ctx, body.get("public_address"), on_line):
+        yield "public_address"
+
+
+def _takes_addresses(session: Session, ctx: Any, ids: dict) -> bool:
+    """Removing a line takes its public addresses with it."""
+    import models as m
+
+    if ctx.limits.has(PUBLIC_ADDRESSES) or (line := _line(session, ctx, ids)) is None:
+        return False
+    return bool(_recorded(session, m.PublicAddress.uplink_id == line.id))
+
+
+def _removed_line_drops(session: Session, ctx: Any, ids: dict, query: Mapping[str, str]) -> Iterator[str]:
+    if not _true(query.get("keep_addresses")) and _takes_addresses(session, ctx, ids):
+        yield "public_addresses"
+
+
+def _port_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Iterator[str]:
+    if _true(body.get("remove_uplink")) and _takes_addresses(session, ctx, ids):
+        yield "public_addresses"
+
+
+def _true(value: Any) -> bool:
+    """As the route reads a flag. What it can't read is its own to refuse."""
+    try:
+        return _FLAG.validate_python(value)
+    except ValidationError:
+        return False
+
+
+_FLAG = TypeAdapter(bool)
+
+
+def _appliance_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Iterator[str]:
     """The lists of a cloud component (#717)."""
     import models as m
 
     lists = {f for f in ("ranges", "public_addresses", "way_out_network_ids") if body.get(f) is not None}
-    if not lists or (row := _record(session, ctx, m.NetworkAppliance, appliance_id)) is None:
+    if not lists or (row := _record(session, ctx, m.NetworkAppliance, ids["appliance_id"])) is None:
         return
     limits = ctx.limits
     if "ranges" in lists:
@@ -546,10 +667,9 @@ def _appliance_drops(session: Session, ctx: Any, appliance_id: Any, body: dict) 
                   or is_public(r) and not limits.has(PUBLIC_ADDRESSES)}
         if hidden - _same(body["ranges"], lambda v: str(ip_network(v, strict=False))):
             yield "ranges"
-    if "public_addresses" in lists and limits.missing((PUBLIC_ADDRESSES, "lines.appliance_id")):
-        has = session.exec(select(m.PublicAddress.address).where(m.PublicAddress.appliance_id == row.id)).all()
-        if set(has) - _same(body["public_addresses"], m.normalize_public_address):
-            yield "public_addresses"
+    on_it = m.PublicAddress.appliance_id == row.id
+    if _leaves_out(session, ctx, body.get("public_addresses"), "lines.appliance_id", on_it):
+        yield "public_addresses"
     if "way_out_network_ids" in lists and not limits.has("networks.way_out_id"):
         has = session.exec(select(m.Network.id).where(m.Network.way_out_id == row.id)).all()
         if set(has) - _same(body["way_out_network_ids"], lambda v: UUID(str(v))):
@@ -559,19 +679,33 @@ def _appliance_drops(session: Session, ctx: Any, appliance_id: Any, body: dict) 
 _HOLDERS = {f: _PUBLIC_ADDRESS[f].needs[0] for f in ("interface_id", "vip_id", "port_id", "appliance_id")}
 
 
-def _holder_drops(session: Session, ctx: Any, address_id: Any, body: dict) -> Iterator[str]:
+def _holder_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Iterator[str]:
     """A public address has one holder: the one sent takes it from the one
     recorded, where either is a cloud component."""
     import models as m
 
     to = next((f for f in _HOLDERS if body.get(f) is not None), None)
-    if to is None or (row := _record(session, ctx, m.PublicAddress, address_id)) is None:
+    if to is None or (row := _record(session, ctx, m.PublicAddress, ids["address_id"])) is None:
         return
     has = next((f for f in _HOLDERS if getattr(row, f) is not None), None)
     if has is None or has == to or "appliance_id" not in (has, to):
         return
     if _HOLDERS[has] not in ctx.limits.write or not ctx.limits.has(_HOLDERS[has]):
         yield to
+
+
+_DROPS: dict[tuple[str, str], Callable[..., Iterator[str]]] = {
+    ("PUT", "/api/sites/{site_id}"): _site_drops,
+    ("PUT", "/api/interfaces/{interface_id}"): _interface_drops,
+    ("PUT", "/api/vips/{vip_id}"): _vip_drops,
+    ("PUT", "/api/appliances/{appliance_id}"): _appliance_drops,
+    ("PUT", "/api/public-addresses/{address_id}"): _holder_drops,
+    ("PUT", f"{_PORTS}/{{port_id}}"): _port_drops,
+    ("PUT", f"{_PORTS}/{{port_id}}/uplink"): _line_drops,
+    ("PUT", "/api/interfaces/{interface_id}/uplink"): _line_drops,
+    ("DELETE", f"{_PORTS}/{{port_id}}/uplink"): _removed_line_drops,
+    ("DELETE", "/api/interfaces/{interface_id}/uplink"): _removed_line_drops,
+}
 
 
 def write_answer(method: str, path: str, answer: Any, limits: Limits) -> Any:
