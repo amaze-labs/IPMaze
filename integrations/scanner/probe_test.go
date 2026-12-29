@@ -115,6 +115,7 @@ func TestIsEchoReply(t *testing.T) {
 type fakeLink struct {
 	answer func(target netip.Addr, asked int) []arpReply // asked: how many times, this one included
 	send   func(target netip.Addr) error                 // nil = every send works
+	mine   map[netip.Addr]mac                            // this machine's addresses
 	asked  []netip.Addr
 	at     []time.Time
 	ch     chan arpReply
@@ -122,10 +123,10 @@ type fakeLink struct {
 }
 
 func newFakeLink(answer func(netip.Addr, int) []arpReply) *fakeLink {
-	return &fakeLink{answer: answer, ch: make(chan arpReply, 1000)}
+	return &fakeLink{answer: answer, mine: map[netip.Addr]mac{selfIP: selfMAC}, ch: make(chan arpReply, 1000)}
 }
 
-func (f *fakeLink) self() (netip.Addr, mac)  { return selfIP, selfMAC }
+func (f *fakeLink) own() map[netip.Addr]mac  { return f.mine }
 func (f *fakeLink) replies() <-chan arpReply { return f.ch }
 func (f *fakeLink) err() error               { return f.broken }
 func (f *fakeLink) close() error             { return nil }
@@ -207,22 +208,43 @@ func TestSweepWaitsForLateReplies(t *testing.T) {
 	}
 }
 
-func TestSweepSelf(t *testing.T) {
+// A machine doesn't answer its own ARP, whichever of its addresses is asked.
+func TestSweepOwnAddresses(t *testing.T) {
 	for _, c := range []struct {
 		targets []netip.Addr
 		want    map[netip.Addr][]mac
 	}{
 		{ips(4, 5), map[netip.Addr][]mac{ip(4): {hw(4)}, selfIP: {selfMAC}}},
+		{ips(4, 5, 6), map[netip.Addr][]mac{ip(4): {hw(4)}, selfIP: {selfMAC}, ip(6): {hw(0x66)}}},
 		{ips(4), map[netip.Addr][]mac{ip(4): {hw(4)}}},
 	} {
 		l := newFakeLink(itself)
+		l.mine[ip(6)] = hw(0x66)
 		got, err := sweep(context.Background(), l, c.targets, fast, short)
 		if err != nil || !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%v: got %v %v, want %v", c.targets, got, err, c.want)
 		}
-		if slices.Contains(l.asked, selfIP) {
-			t.Errorf("%v: the machine asked for its own address", c.targets)
+		if want := ips(4); !slices.Equal(l.asked, want) {
+			t.Errorf("%v: asked %v, want %v", c.targets, l.asked, want)
 		}
+	}
+}
+
+// One device forging replies must not fill the memory.
+func TestSweepBoundsTheMACs(t *testing.T) {
+	l := newFakeLink(func(a netip.Addr, _ int) []arpReply {
+		var out []arpReply
+		for i := range 100 {
+			out = append(out, arpReply{a, hw(i)})
+		}
+		return out
+	})
+	got, err := sweep(context.Background(), l, ips(9), fast, short)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(got[ip(9)]); n != 16 || got[ip(9)][0] != hw(0) {
+		t.Errorf("kept %d MACs, want the first 16: %v", n, got[ip(9)])
 	}
 }
 
@@ -273,16 +295,22 @@ func TestSweepRate(t *testing.T) {
 }
 
 func TestSweepFailedSends(t *testing.T) {
-	l := newFakeLink(itself)
+	// 1 can never be sent to, 2 only the second time, 3 is silent.
+	l := newFakeLink(func(a netip.Addr, asked int) []arpReply {
+		if a == ip(3) {
+			return nil
+		}
+		return itself(a, asked)
+	})
 	l.send = func(a netip.Addr) error {
-		if a == ip(1) {
+		if a == ip(1) || a == ip(2) && len(l.asked) <= 4 {
 			return syscall.ENOBUFS
 		}
 		return nil
 	}
-	got, err := sweep(context.Background(), l, ips(1, 2), fast, short)
-	if err != nil || len(got) != 1 {
-		t.Errorf("one failed send: got %v %v, want the other's answer", got, err)
+	got, err := sweep(context.Background(), l, ips(1, 2, 3, 4), fast, short)
+	if want := (map[netip.Addr][]mac{ip(2): {hw(2)}, ip(4): {hw(4)}}); err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("some failed sends: got %v %v, want %v", got, err, want)
 	}
 
 	l = newFakeLink(itself)
@@ -290,6 +318,30 @@ func TestSweepFailedSends(t *testing.T) {
 	got, err = sweep(context.Background(), l, ips(1, 2), fast, short)
 	if !errors.Is(err, syscall.ENETDOWN) || got != nil {
 		t.Errorf("every send failed: got %v %v, want only ENETDOWN", got, err)
+	}
+}
+
+// The link went away between the two passes: what is left of the first one is
+// not the whole network.
+func TestSweepSecondPassFails(t *testing.T) {
+	l := newFakeLink(func(a netip.Addr, _ int) []arpReply {
+		if a == ip(1) {
+			return itself(a, 1)
+		}
+		return nil
+	})
+	l.send = func(netip.Addr) error {
+		if len(l.asked) > 3 {
+			return syscall.ENETDOWN
+		}
+		return nil
+	}
+	got, err := sweep(context.Background(), l, ips(1, 2, 3), fast, short)
+	if !errors.Is(err, syscall.ENETDOWN) || got != nil {
+		t.Errorf("got %v %v, want only ENETDOWN", got, err)
+	}
+	if want := ips(1, 2, 3, 2, 3); !slices.Equal(l.asked, want) {
+		t.Errorf("asked %v, want %v", l.asked, want)
 	}
 }
 
@@ -447,17 +499,20 @@ func TestReceiverReadError(t *testing.T) {
 // ---------------------------------------------------------------- interface
 
 func TestPickInterface(t *testing.T) {
+	const up, linked = net.FlagUp, net.FlagUp | net.FlagRunning
 	nic := func(index int, name string, flags net.Flags, m mac) net.Interface {
 		return net.Interface{Index: index, Name: name, Flags: flags, HardwareAddr: m[:]}
 	}
-	bare := net.Interface{Index: 1, Name: "bare", Flags: net.FlagUp}
+	lo := net.Interface{Index: 1, Name: "lo", Flags: linked | net.FlagLoopback}
 	addrs := map[string][]string{
-		"bare": {"10.20.0.40/24"}, "down": {"10.20.0.41/24"}, "other": {"10.30.0.5/24", "fd00::5/64"},
-		"eth0": {"fd00::5/64", "10.30.0.6/24", "10.20.0.5/24"}, "eth1": {"10.20.0.6/24"},
+		"lo": {"127.0.0.1/8", "10.20.0.40/32"}, "down": {"10.20.0.41/24"},
+		"other": {"10.30.0.5/24", "fd00::5/64"}, "pulled": {"10.20.0.42/24"},
+		"eth0": {"fd00::5/64", "10.30.0.6/24", "10.20.0.5/24", "10.20.0.7/32"}, "eth1": {"10.20.0.6/24"},
+		"spare": {"10.20.0.5/24"},
 	}
 	read := func(i net.Interface) ([]net.Addr, error) {
-		if i.Name == "gone" {
-			return nil, syscall.ENODEV
+		if i.Name == "unread" {
+			return nil, syscall.EIO
 		}
 		var out []net.Addr
 		for _, s := range addrs[i.Name] {
@@ -469,23 +524,32 @@ func TestPickInterface(t *testing.T) {
 		}
 		return out, nil
 	}
-	useless := []net.Interface{bare, nic(2, "down", 0, hw(2)), nic(3, "other", net.FlagUp, hw(3))}
+	down, other := nic(2, "down", net.FlagRunning, hw(2)), nic(3, "other", linked, hw(3))
+	pulled, unread := nic(4, "pulled", up, hw(4)), nic(5, "unread", linked, hw(5))
+	eth0, eth1 := nic(8, "eth0", linked, selfMAC), nic(9, "eth1", linked, hw(9))
+	spare := nic(10, "spare", up, hw(10))
 
-	all := append([]net.Interface{nic(9, "eth1", net.FlagUp, hw(9)), nic(8, "eth0", net.FlagUp, selfMAC),
-		nic(4, "gone", net.FlagUp, hw(4))}, useless...)
-	got, err := pickInterface(scanned, all, read)
-	if want := (station{index: 8, ip: selfIP, mac: selfMAC}); err != nil || got != want {
+	got, err := pickInterface(scanned, []net.Interface{spare, eth1, eth0, pulled, other, down, lo}, read)
+	want := station{index: 8, ip: selfIP, mac: selfMAC, own: map[netip.Addr]mac{
+		selfIP: selfMAC, ip(7): selfMAC, ip(6): hw(9), ip(42): hw(4),
+		ip(40): selfMAC, // the loopback has no MAC: the segment sees eth0's
+	}}
+	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v %v, want %+v", got, err, want)
 	}
 
-	_, err = pickInterface(scanned, useless, read)
-	if want := "no interface of this machine has an address in 10.20.0.0/24"; err == nil || err.Error() != want {
-		t.Errorf("got %v, want %q", err, want)
-	}
-	// One that couldn't be read may be the one.
-	_, err = pickInterface(scanned, append(useless, nic(4, "gone", net.FlagUp, hw(4))), read)
-	if !errors.Is(err, syscall.ENODEV) {
-		t.Errorf("got %v, want it to say what couldn't be read", err)
+	for _, c := range []struct {
+		all  []net.Interface
+		want string
+	}{
+		{[]net.Interface{lo, down, other}, "no interface of this machine has an address in 10.20.0.0/24"},
+		{[]net.Interface{lo, down, other, pulled}, "interface pulled has no link"},
+		// Its addresses would be reported as silent.
+		{[]net.Interface{eth0, unread}, "interface unread: input/output error"},
+	} {
+		if _, err := pickInterface(scanned, c.all, read); err == nil || err.Error() != c.want {
+			t.Errorf("got %v, want %q", err, c.want)
+		}
 	}
 }
 

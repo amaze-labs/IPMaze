@@ -179,15 +179,17 @@ func compare(inv inventory, targets []netip.Addr, seen map[netip.Addr]sighting) 
 
 ```go
 type link interface {
-	self() (netip.Addr, mac)
+	own() map[netip.Addr]mac // this machine's addresses on the network
 	requestARP(target netip.Addr) error
-	replies() <-chan arpReply // closed by close
+	replies() <-chan arpReply // closed by close, and when reading fails
+	err() error               // why reading failed; only once replies is closed
 	close() error
 }
 type arpReply struct{ ip netip.Addr; mac mac }
 type pinger interface {
 	echo(target netip.Addr, seq uint16) error
-	answers() <-chan netip.Addr
+	answers() <-chan netip.Addr // closed by close, and when reading fails
+	err() error                 // why reading failed; only once answers is closed
 	close() error
 }
 func openLink(n netip.Prefix) (link, error)     // probe_linux.go

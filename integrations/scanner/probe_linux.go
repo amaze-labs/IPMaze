@@ -99,7 +99,7 @@ func (s *arpSocket) requestARP(target netip.Addr) error {
 	return os.NewSyscallError("sendto", err)
 }
 
-func (s *arpSocket) self() (netip.Addr, mac)  { return s.at.ip, s.at.mac }
+func (s *arpSocket) own() map[netip.Addr]mac  { return s.at.own }
 func (s *arpSocket) replies() <-chan arpReply { return s.out }
 func (s *arpSocket) close() error             { return s.stop(s.file.Close) }
 

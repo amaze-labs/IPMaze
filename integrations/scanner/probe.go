@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -15,7 +16,7 @@ import (
 
 // link asks the segment who has an address.
 type link interface {
-	self() (netip.Addr, mac)
+	own() map[netip.Addr]mac // this machine's addresses on the network
 	requestARP(target netip.Addr) error
 	replies() <-chan arpReply // closed by close, and when reading fails
 	err() error               // why reading failed; only once replies is closed
@@ -107,6 +108,7 @@ type probe[T any] struct {
 	take   func(T)
 	broken func() error // why in was closed
 
+	// Of this pass.
 	sent    bool  // at least one packet left
 	sendErr error // the first that didn't
 }
@@ -163,12 +165,14 @@ func (p *probe[T]) send(packet func() error) error {
 	return nil
 }
 
-// settle ends a pass: it waits for the last answers. When no packet could be
-// sent it is an error, not a network where nobody answers.
+// settle ends a pass: it waits for the last answers. When no packet of the pass
+// could be sent it is an error, not a network where nobody answers: the link
+// may have gone since the pass before.
 func (p *probe[T]) settle(d time.Duration) error {
 	if !p.sent && p.sendErr != nil {
 		return fmt.Errorf("no packet could be sent: %w", p.sendErr)
 	}
+	p.sent, p.sendErr = false, nil
 	return p.wait(d)
 }
 
@@ -180,23 +184,31 @@ func set(targets []netip.Addr) map[netip.Addr]bool {
 	return s
 }
 
+// maxMACs is how many MACs are kept for one address, so a device forging
+// replies can't fill the memory: the list may be cut. Two are already a
+// conflict.
+const maxMACs = 16
+
 // sweep asks for every target, then again for the silent ones, and returns the
 // MACs each one answered with. More than one is an IP conflict.
 func sweep(ctx context.Context, l link, targets []netip.Addr, rate int, wait time.Duration) (map[netip.Addr][]mac, error) {
 	asked := set(targets)
 	found := map[netip.Addr][]mac{}
 	take := func(r arpReply) {
-		if asked[r.ip] && !slices.Contains(found[r.ip], r.mac) {
-			found[r.ip] = append(found[r.ip], r.mac)
+		if macs := found[r.ip]; asked[r.ip] && len(macs) < maxMACs && !slices.Contains(macs, r.mac) {
+			found[r.ip] = append(macs, r.mac)
 		}
 	}
-	self, own := l.self()
-	take(arpReply{self, own}) // it doesn't answer its own requests
+	// This machine doesn't answer its own requests.
+	own := l.own()
+	for a, m := range own {
+		take(arpReply{a, m})
+	}
 
 	p := probe[arpReply]{ctx: ctx, gap: time.Second / time.Duration(rate), in: l.replies(), take: take, broken: l.err}
 	for pass := range 2 {
 		for _, a := range targets {
-			if a == self || pass > 0 && found[a] != nil {
+			if _, ours := own[a]; ours || pass > 0 && found[a] != nil {
 				continue
 			}
 			if err := p.send(func() error { return l.requestARP(a) }); err != nil {
@@ -290,41 +302,65 @@ func (r *receiver[T]) stop(closeSocket func() error) error {
 
 // station is where this machine stands on a network.
 type station struct {
-	index int // of the interface
+	index int // of the interface to probe from
 	ip    netip.Addr
 	mac   mac
+	own   map[netip.Addr]mac // every address of this machine there, this one too
 }
 
-// pickInterface finds the interface with an address in n, the first by index.
+// pickInterface finds the interface to probe n from, the first by index that
+// has an address there and a link, and the machine's addresses in n on all of
+// them.
 func pickInterface(n netip.Prefix, all []net.Interface, addrs func(net.Interface) ([]net.Addr, error)) (station, error) {
 	all = slices.Clone(all)
 	slices.SortFunc(all, func(a, b net.Interface) int { return a.Index - b.Index })
-	var unread error
+	s := station{own: map[netip.Addr]mac{}}
+	var bare []netip.Addr // on an interface with no MAC, the loopback say
+	var unlinked string
 	for _, i := range all {
-		if i.Flags&net.FlagUp == 0 || len(i.HardwareAddr) != len(mac{}) {
+		if i.Flags&net.FlagUp == 0 {
 			continue
 		}
 		list, err := addrs(i)
 		if err != nil {
-			// It may just be gone: a problem only if no other one is on n.
-			unread = errors.Join(unread, fmt.Errorf("interface %s: %w", i.Name, err))
-			continue
+			// Its addresses would look silent.
+			return station{}, fmt.Errorf("interface %s: %w", i.Name, err)
 		}
 		for _, a := range list {
 			p, ok := a.(*net.IPNet)
 			if !ok {
 				continue
 			}
-			if ip, ok := netip.AddrFromSlice(p.IP); ok && n.Contains(ip.Unmap()) {
-				return station{index: i.Index, ip: ip.Unmap(), mac: mac(i.HardwareAddr)}, nil
+			ip, ok := netip.AddrFromSlice(p.IP)
+			if ip = ip.Unmap(); !ok || !n.Contains(ip) {
+				continue
+			}
+			if len(i.HardwareAddr) != len(mac{}) {
+				bare = append(bare, ip)
+				continue
+			}
+			m := mac(i.HardwareAddr)
+			s.own[ip] = m
+			switch {
+			case i.Flags&net.FlagRunning == 0:
+				unlinked = cmp.Or(unlinked, i.Name)
+			case s.index == 0:
+				s.index, s.ip, s.mac = i.Index, ip, m
 			}
 		}
 	}
-	err := fmt.Errorf("no interface of this machine has an address in %s", n)
-	if unread != nil {
-		err = fmt.Errorf("%w (%w)", err, unread)
+	if s.index == 0 && unlinked != "" {
+		return station{}, fmt.Errorf("interface %s has no link", unlinked)
 	}
-	return station{}, err
+	if s.index == 0 {
+		return station{}, fmt.Errorf("no interface of this machine has an address in %s", n)
+	}
+	// The machine answers for them too, with the MAC of the one asked.
+	for _, ip := range bare {
+		s.own[ip] = s.mac
+	}
+	s.own[s.ip] = s.mac // another interface may have the same address
+	return s, nil
 }
 
 // findStation is pickInterface on this machine.
