@@ -14,7 +14,7 @@
 
 ## Conventions
 
-- JSON in and out. A create answers `201` with the new row; everything else `200` (one exception: `PUT /api/sites/{id}/public-ip`, `204`).
+- JSON in and out. A create answers `201` with the new row; everything else `200` (two exceptions, `204` with no body: `PUT /api/sites/{id}/public-ip`, `POST /api/sites/{id}/agent/scan`).
 - A `PUT` is a partial update: an omitted field is left as it is, `null` clears an optional one.
 - IPv4 only. Addresses are plain strings (`10.20.0.15`), networks CIDRs (`10.20.0.0/24`).
 - Errors IPMaze raises carry `{"detail": "<English>", "code": "<snake_case>", "params": {…}}`. Branch on `code` — a closed set, never renamed. `409` is a conflict (the address is taken, the port is already cabled), `422` a value that breaks a rule (FastAPI's list shape; IPMaze's own rules put their code in each entry's `type`), `404` something not in this workspace.

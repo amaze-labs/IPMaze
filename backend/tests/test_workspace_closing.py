@@ -64,6 +64,7 @@ def test_a_closing_workspace_is_read_only(team, who):
         ("DELETE", site, None),
         ("POST", "/api/import", {}),
         ("POST", f"{site}/agent/report", {"download_mbps": 900.0, "upload_mbps": 90.0}),
+        ("POST", f"{site}/agent/scan", {"subnet": "10.20.0.0/24", "method": "ping", "answers": []}),
     ):
         assert _said(c.request(method, path, json=body, headers=headers)) == CLOSING, (method, path)
     assert [s.name for s in _rows(Site)] == ["site-a"]

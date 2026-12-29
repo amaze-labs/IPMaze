@@ -85,6 +85,7 @@ AREAS: dict[str, dict[str, str]] = {
         links="network_id members routes site_vpns",
     ),
     "pages": _kinds(names="title", notes="body"),
+    "scans": _kinds(details="report findings ignored"),
 }
 
 PROPERTIES: dict[str, str] = {
@@ -94,10 +95,14 @@ PROPERTIES: dict[str, str] = {
 # Worked out by IPMaze or reported by an agent: nobody writes them.
 READ_ONLY = frozenset((
     "sites.current_public_ip", "sites.public_ip_updated_at", "sites.speedtest", "sites.speedtest_server",
-    "networks.addresses", "networks.usage", "hosts.site_id", "lines.site_id",
+    "networks.addresses", "networks.usage", "hosts.site_id", "lines.site_id", "scans.findings",
 ))
+# Sent by an integration and shown nowhere as it came: nobody reads them.
+WRITE_ONLY = frozenset({"scans.report"})
+# Areas whose rows are nobody's to create or delete.
+NO_RECORDS = frozenset({"scans"})
 
-# What a new record of each area can't be without.
+# What a new record of each area can't be without. None of `NO_RECORDS`.
 CREATE_NEEDS: dict[str, tuple[str, ...]] = {
     "sites": ("sites.name",),
     "networks": ("networks.subnet", "networks.site_id"),
@@ -189,9 +194,10 @@ def read_limits(stored: Any) -> Optional[Limits]:
             if chosen.get("delete") is True:
                 delete.add(area)
         return Limits(
-            frozenset(areas), frozenset(show & PROPERTIES.keys()),
+            frozenset(areas), frozenset((show & PROPERTIES.keys()) - WRITE_ONLY),
             frozenset((alias & ALIASES.keys()) - show),
-            frozenset((write & PROPERTIES.keys()) - READ_ONLY), frozenset(create), frozenset(delete),
+            frozenset((write & PROPERTIES.keys()) - READ_ONLY),
+            frozenset(create - NO_RECORDS), frozenset(delete - NO_RECORDS),
         )
     except (AttributeError, KeyError, TypeError):
         return NOTHING
@@ -206,17 +212,17 @@ def purpose_limits(
     areas = frozenset(areas)
     props = {p: k for p, k in PROPERTIES.items() if p.split(".")[0] in areas}
     names = frozenset(p for p, k in props.items() if k == NAMES) if alias else frozenset()
-    show = frozenset(p for p, k in props.items() if (k not in hidden) != (p in but)) - names
+    show = frozenset(p for p, k in props.items() if (k not in hidden) != (p in but)) - names - WRITE_ONLY
     if write:
         # Those whose first fields it doesn't read (an address) it can't create.
-        create = frozenset(a for a in areas if not set(CREATE_NEEDS[a]) - show)
+        create = frozenset(a for a in areas - NO_RECORDS if not set(CREATE_NEEDS[a]) - show)
         return Limits(areas, show, names, show - READ_ONLY, create)
     return Limits(areas, show, names)
 
 
 # None = no limits. A purpose is a starting point: the token stores the limits.
 PURPOSES: dict[str, Optional[Limits]] = {
-    "agent": purpose_limits(AREAS, {NOTES, LOCATION, IDS, PUBLIC, SECRETS}, alias=True),
+    "agent": purpose_limits(set(AREAS) - {"scans"}, {NOTES, LOCATION, IDS, PUBLIC, SECRETS}, alias=True),
     "free": purpose_limits(
         ("networks", "interfaces", "vips", "reservations"),
         {NAMES, NOTES, LOCATION, IDS, PUBLIC, SECRETS, LINKS},
@@ -228,8 +234,10 @@ PURPOSES: dict[str, Optional[Limits]] = {
     "monitoring": purpose_limits(set(AREAS) - {"pages"}, {NOTES, LOCATION, SECRETS}),
     # A jump host decides where a connection goes: only a person hands that over.
     "sync": purpose_limits(
-        set(AREAS) - {"pages"}, {LOCATION, PUBLIC, SECRETS, PRIVATE}, write=True, but=("hosts.ssh_options",),
+        set(AREAS) - {"pages", "scans"}, {LOCATION, PUBLIC, SECRETS, PRIVATE}, write=True, but=("hosts.ssh_options",),
     ),
+    # It says what answered and is told nothing.
+    "scanner": Limits(areas=frozenset({"scans"}), write=frozenset({"scans.report"})),
     "everything": None,
 }
 
@@ -613,6 +621,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
         **own("networks", "kind description vlan external_source external_id site_id wifi_ids cloud_network_id"
               " way_out_id"),
         "no_way_out": _WAY_OUT,
+        "scan_ignores_pool": p("scans.ignored"),
         **{f: addr(f"networks.{f}") for f in ("subnet", "gateway", "dhcp_start", "dhcp_end", "dhcp_dns")},
     },
     "NetworkUsage": {
@@ -1553,7 +1562,8 @@ def check_route(path: Optional[str], query: Iterable[str], limits: Limits) -> No
     from api_errors import api_error
 
     route = ROUTES.get(path or "")
-    if route is None:
+    # One that needs nothing by itself is about the records of every area.
+    if route is None or not route.needs and limits.areas <= NO_RECORDS:
         raise api_error("limited_token_route")
     needs = [*route.needs, *(n for q in query for n in route.filters.get(q, ()))]
     if missing := limits.missing(dict.fromkeys(needs)):

@@ -19,6 +19,15 @@ from tests.test_mfa import _code_for, _enrol
 from tests.test_passkey_login import ES256, RP_ID, URL, _sign_in
 
 SITE = {"name": "site-a", "latitude": 45.0, "longitude": 9.0}
+SCAN = {"subnet": "10.20.0.0/24", "method": "ping", "answers": []}
+
+
+def _site_with_a_network(c, t) -> str:
+    headers = {"X-Tenant-ID": t}
+    site_id = c.post("/api/sites", json=SITE, headers=headers).json()["id"]
+    r = c.post("/api/networks", json={"subnet": SCAN["subnet"], "site_id": site_id}, headers=headers)
+    assert r.status_code == 201, r.text
+    return site_id
 
 
 def _tenant(c) -> str:
@@ -200,6 +209,11 @@ def _agent_calls(c, site_id, **headers):
             json={"download_mbps": 900.0, "upload_mbps": 90.0},
             headers=headers,
         ),
+        "scan": c.post(
+            f"/api/sites/{site_id}/agent/scan",
+            json=SCAN,
+            headers=headers,
+        ),
         "public-ip": c.put(
             f"/api/sites/{site_id}/public-ip", json={"public_ip": "198.51.100.7"}, headers=headers
         ),
@@ -225,10 +239,10 @@ def test_the_site_agent_routes_keep_a_member_without_mfa_out(workspace):
 
 def test_the_site_agent_routes_let_the_admin_with_mfa_and_service_tokens_in(workspace):
     alice, bob, t = workspace
-    site = alice.post("/api/sites", json=SITE, headers={"X-Tenant-ID": t}).json()
-    expected = {"speedtests": 200, "report": 200, "public-ip": 204}
+    site_id = _site_with_a_network(alice, t)
+    expected = {"speedtests": 200, "report": 200, "scan": 204, "public-ip": 204}
 
-    got = {k: r.status_code for k, r in _agent_calls(alice, site["id"]).items()}
+    got = {k: r.status_code for k, r in _agent_calls(alice, site_id).items()}
     assert got == expected
     token = alice.post(
         f"/api/tenants/{t}/tokens", json={"name": "agent", "role": "manager"}
@@ -236,7 +250,7 @@ def test_the_site_agent_routes_let_the_admin_with_mfa_and_service_tokens_in(work
     alice.cookies.clear()
     got = {
         k: r.status_code
-        for k, r in _agent_calls(alice, site["id"], Authorization=f"Bearer {token}").items()
+        for k, r in _agent_calls(alice, site_id, Authorization=f"Bearer {token}").items()
     }
     assert got == expected
 
@@ -251,6 +265,7 @@ PROTECTED = [
     ("POST", "/api/sites", SITE | {"name": "site-b"}),
     ("GET", f"{AGENT}/speedtests", None),
     ("POST", f"{AGENT}/agent/report", {"download_mbps": 900.0, "upload_mbps": 90.0}),
+    ("POST", f"{AGENT}/agent/scan", SCAN),
     ("PUT", f"{AGENT}/public-ip", {"public_ip": "198.51.100.7"}),
     ("GET", WORKSPACE, None),
     ("PUT", WORKSPACE, {"name": "acme-2"}),
@@ -292,7 +307,7 @@ def passkey_admin(user_client, make_client, monkeypatch):
         "token_id": alice.post(
             f"/api/tenants/{t}/tokens", json={"name": "prom", "role": "viewer"}
         ).json()["id"],
-        "site_id": alice.post("/api/sites", json=SITE, headers={"X-Tenant-ID": t}).json()["id"],
+        "site_id": _site_with_a_network(alice, t),
     }
     _enrol(alice)
     assert _policy(alice, t, True).status_code == 200

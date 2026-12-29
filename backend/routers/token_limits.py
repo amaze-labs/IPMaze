@@ -35,10 +35,14 @@ class TokenLimitProperty(BaseModel):
     alias: bool
     # False = worked out by IPMaze, no token writes it.
     writable: bool
+    # False = only sent to IPMaze, no token reads it.
+    readable: bool
 
 
 class TokenLimitArea(BaseModel):
     key: str
+    # False = there is nothing here that a token creates or deletes.
+    records: bool
     # The properties a token must write to create one of these.
     create_needs: list[str]
     properties: list[TokenLimitProperty]
@@ -67,11 +71,13 @@ def read_token_limits(user_data: dict = Depends(verify_jwt)):
         areas=[
             TokenLimitArea(
                 key=area,
-                create_needs=[p.partition(".")[2] for p in limits_table.CREATE_NEEDS[area]],
+                records=area not in limits_table.NO_RECORDS,
+                create_needs=[p.partition(".")[2] for p in limits_table.CREATE_NEEDS.get(area, ())],
                 properties=[
                     TokenLimitProperty(
                         key=prop, kind=kind, alias=f"{area}.{prop}" in limits_table.ALIASES,
                         writable=f"{area}.{prop}" not in limits_table.READ_ONLY,
+                        readable=f"{area}.{prop}" not in limits_table.WRITE_ONLY,
                     )
                     for prop, kind in props.items()
                 ],
@@ -92,7 +98,7 @@ class TokenLimitPreviewIn(BaseModel):
 
 class TokenLimitPreview(BaseModel):
     # The first record of that kind as the API would answer it; null when the
-    # workspace has none or the token doesn't read that kind.
+    # workspace has none, the token doesn't read that kind or it has no records.
     record: Optional[dict[str, Any]] = None
 
 
@@ -104,7 +110,7 @@ def _lines(session: Session, ctx: RequestContext) -> list:
     return uplink_reads(session, session.exec(scope_list(select(Uplink), Uplink, ctx).limit(1)).all())
 
 
-# area -> the records to take one from, and their shape.
+# area -> the records to take one from, and their shape. A scan is no record.
 _RECORDS: dict[str, tuple[Callable[[Session, RequestContext], list], str]] = {
     "sites": (lambda s, c: read_sites(session=s, ctx=c), "SiteRead"),
     "networks": (lambda s, c: read_networks(session=s, ctx=c, external_source=None), "NetworkRead"),
@@ -134,7 +140,7 @@ def preview_token_limits(
     require_browser_session(request, "token_limits_browser_only")
     request.state.audit_handled = True  # a POST only for its body
     limits = body.limits.limits() if body.limits else None
-    if limits is not None and body.area not in limits.areas:
+    if body.area not in _RECORDS or limits is not None and body.area not in limits.areas:
         return TokenLimitPreview()
     load, shape = _RECORDS[body.area]
     rows = load(session, ctx)

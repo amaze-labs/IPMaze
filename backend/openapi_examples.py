@@ -105,6 +105,18 @@ EXAMPLES: dict[str, tuple[str, dict, dict]] = {
     }),
 }
 
+# What an integration sends: no record, so no demo row to copy. Its `subnet` is
+# a network of the demo's first site.
+REPORTS: dict[str, dict] = {
+    "ScanReport": {
+        "subnet": "10.10.10.0/24", "method": "arp", "interval_seconds": 3600, "excluded": ["10.10.10.200/29"],
+        "answers": [{
+            "ip": "10.10.10.57", "macs": [{"mac": "00:00:5E:00:53:57", "vendor": "Example Devices, Inc."}],
+            "name": "printer-02.lan",
+        }],
+    },
+}
+
 SUMMARY = "From the demo workspace"
 DESCRIPTION = "A record of `docs/demo-workspace.json`, the demo's invented data."
 IDS = (
@@ -130,3 +142,5 @@ def apply(schema: dict) -> None:
                 body = EXAMPLES[name][2]
                 description = DESCRIPTION + (IDS if _has_ids(body) else "")
                 media["examples"] = {"demo": {"summary": SUMMARY, "description": description, "value": body}}
+            elif name in REPORTS:
+                media["examples"] = {"report": {"summary": "What an integration sends", "value": REPORTS[name]}}

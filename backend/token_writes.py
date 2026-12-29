@@ -46,7 +46,7 @@ class Write:
     needs: tuple[str, ...] = ()
     fields: dict[str, Field] = field(default_factory=dict)
     reads: tuple[str, ...] = ()
-    # Of the record the route answers with; None = a fixed sentence.
+    # Of the record the route answers with; None = a fixed sentence, or nothing.
     shape: Optional[str] = None
     # What the token must read to be told more than the id.
     shown: tuple[str, ...] = ()
@@ -103,6 +103,7 @@ _NETWORK = {
     "cloud_network_id": w("networks.cloud_network_id"),
     "way_out_id": w("networks.way_out_id"),
     "no_way_out": w("networks.way_out_id", flag=True),
+    "scan_ignores_pool": w("scans.ignored"),
 }
 _BRIDGES = "interfaces.bridged_to_interface_id"
 # A node that changes cluster leaves the placements it no longer fits, and
@@ -232,6 +233,17 @@ _SITE_VPN = {
     **dict.fromkeys(("ip_a", "ip_b"), ip("overlays.tunnel_ip")),
 }
 
+# What was seen, not what is recorded: a public address is no
+# `lines.public_addresses` here.
+_SEEN = w("scans.report")
+_SCAN = {
+    **dict.fromkeys(("subnet", "method", "interval_seconds", "excluded"), _SEEN),
+    "answers": w("scans.report", fields={
+        **dict.fromkeys(("ip", "name", "port"), _SEEN),
+        "macs": w("scans.report", fields=dict.fromkeys(("mac", "vendor"), _SEEN)),
+    }),
+}
+
 # ------------------------------------------------------------------- routes
 
 _PORTS = "/api/appliances/{appliance_id}/ports"
@@ -256,6 +268,7 @@ WRITES: dict[tuple[str, str], Write] = {
     **_crud("/api/sites", "site_id", "sites", "SiteRead", _SITE, _SITE, "sites.name"),
     **_crud("/api/networks", "network_id", "networks", "NetworkRead", _NETWORK, _drop(_NETWORK, "kind"),
             "networks.subnet"),
+    ("POST", "/api/sites/{site_id}/agent/scan"): Write(("scans.report",), _SCAN),
     **_crud("/api/hosts", "host_id", "hosts", "HostRead", _HOST,
             _also(_HOST, kind=f"hosts.parent_host_id hosts.parent_host_ids {_BRIDGES}", cluster_id=_NODE_MOVES,
                   parent_host_id=_BRIDGES, parent_host_ids=f"hosts.parent_host_id {_BRIDGES}"), "hosts.hostname"),

@@ -113,7 +113,8 @@ def test_every_property_named_in_a_rule_exists():
     used = {n for shape in t.SHAPES.values() for rule in shape.values() for n in needs(rule)}
     used |= {n for r in t.ROUTES.values() for n in (*r.needs, *sum(r.filters.values(), ()))}
     assert used <= known
-    assert set(t.PROPERTIES) <= used
+    # Task 3 of the scan results reads `scans.findings`.
+    assert set(t.PROPERTIES) - used == t.WRITE_ONLY | {"scans.findings"}
 
 
 # --------------------------------------------------- what an answer tells
@@ -240,6 +241,7 @@ OTHER = {
     "appliances.ranges": (m.NetworkAppliance, "ranges", lambda v, i: [f"10.{200 + i}.0.0/16"]),
     "lines.download_mbps": (m.Uplink, "download_mbps", lambda v, i: 7000 + i),
     "wifis.band": (m.Wifi, "band", lambda v, i: "6 Ghz"),
+    "scans.ignored": (m.Network, "scan_ignores_pool", lambda v, i: True),
 }
 MARK = "zz-mark"
 _MODELS = {
@@ -747,6 +749,29 @@ def test_a_workspace_token_is_limited_too(user_client, make_client):
     assert caller.get("/api/networks", headers=headers).status_code == 403
 
 
+def test_what_an_area_does_not_offer_is_dropped(user_client, tokens):
+    """A report is never read back, and a scan is no record to create or delete."""
+    url, _, writes, _ = tokens
+    chosen = {"show": ["report", "ignored"], "write": ["report"], "create": True, "delete": True}
+    r = user_client.post(url, json={"name": "a", **writes, "limits": {"version": 1, "areas": {"scans": chosen}}})
+    assert r.status_code == 201, r.text
+    assert _chosen(r) == {
+        "scans": {"show": ["ignored"], "alias": [], "write": ["report"], "create": False, "delete": False},
+    }
+
+
+def test_which_purposes_have_to_do_with_scans():
+    """The ones there were before are given nothing new, but the one that watches."""
+    def of_scans(limits):
+        return {(kind, p) for kind in ("show", "write") for p in getattr(limits, kind) if p.startswith("scans.")}
+
+    assert {key: of_scans(limits) for key, limits in t.PURPOSES.items() if limits and "scans" in limits.areas} == {
+        "monitoring": {("show", "scans.findings"), ("show", "scans.ignored")},
+        "scanner": {("write", "scans.report")},
+    }
+    assert t.PURPOSES["scanner"] == t.Limits(frozenset({"scans"}), write=frozenset({"scans.report"}))
+
+
 # ------------------------------------------------- the catalogue, the preview
 
 
@@ -757,6 +782,12 @@ def test_the_catalogue_offers_what_can_be_chosen(user_client):
     assert {(a["key"], p["key"]) for a in body["areas"] for p in a["properties"]} == {
         tuple(p.split(".")) for p in t.PROPERTIES
     }
+    fixed = {
+        flag: {f"{a['key']}.{p['key']}" for a in body["areas"] for p in a["properties"] if not p[flag]}
+        for flag in ("writable", "readable")
+    }
+    assert fixed == {"writable": t.READ_ONLY, "readable": {"scans.report"}}
+    assert [a["key"] for a in body["areas"] if not a["records"]] == ["scans"]
     for purpose in body["purposes"]:
         made = user_client.post(
             "/api/users/me/api-tokens",
@@ -769,7 +800,7 @@ def test_the_preview_is_what_the_token_gets(limited):
     limits = without("hosts.hostname", alias=True)
     for area in t.AREAS:
         r = limited.user.post("/api/token-limits/preview", json={"area": area, "limits": limits.stored()})
-        assert r.status_code == 200 and r.json()["record"], (area, r.text)
+        assert r.status_code == 200 and bool(r.json()["record"]) == (area not in t.NO_RECORDS), (area, r.text)
     preview = limited.user.post("/api/token-limits/preview", json={"area": "hosts", "limits": limits.stored()})
     assert preview.json()["record"] in limited.get("/api/hosts", limits).json()
     assert limited.user.post("/api/token-limits/preview", json={"area": "x"}).status_code == 422

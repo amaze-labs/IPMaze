@@ -44,6 +44,14 @@ def test_openapi_documents_201_exactly_on_the_creates(client):
     assert documented_201 == CREATES
 
 
+def test_openapi_documents_204_exactly_where_there_is_nothing_to_say(client):
+    doc = client.get("/openapi.json").json()
+    silent = {
+        (method, path) for path, item in doc["paths"].items() for method, op in item.items() if "204" in op["responses"]
+    }
+    assert silent == {("put", "/api/sites/{site_id}/public-ip"), ("post", "/api/sites/{site_id}/agent/scan")}
+
+
 def test_create_returns_201_with_the_body(user_client):
     r = user_client.post(
         "/api/sites", json={"name": "Home", "latitude": 45.0, "longitude": 9.0}

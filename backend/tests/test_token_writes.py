@@ -121,7 +121,7 @@ def test_every_property_can_be_written_or_never():
             used |= {*known.needs}
             assert {*known.reads, *known.seen_with} <= t.PROPERTIES.keys() | AREAS
     assert {n for n in used if ":" not in n} == WRITABLE
-    assert {n for n in used if ":" in n} == {f"{a}:{verb}" for a in AREAS for verb in ("create", "delete")}
+    assert {n for n in used if ":" in n} == {f"{a}:{verb}" for a in AREAS - t.NO_RECORDS for verb in ("create", "delete")}
 
 
 # ------------------------------------------------------------ the callers
@@ -752,6 +752,9 @@ def _story(do) -> None:
     })
     away = do("POST", "/api/networks", {"subnet": "10.78.0.0/24", "site_id": far})
     do("PUT", "/api/networks/{network_id}", {"description": "zz-lan"}, network_id=lan)
+    do("POST", "/api/sites/{site_id}/agent/scan", {
+        "subnet": "10.77.0.0/24", "method": "arp", "answers": [{"ip": "10.77.0.9", "macs": [{"mac": "00:00:5E:00:53:09"}]}],
+    }, site_id=site)
     label = do("POST", "/api/labels", {"name": "zz-label"})
     do("PUT", "/api/labels/{label_id}", {"name": "zz-label-2"}, label_id=label)
     cluster = do("POST", "/api/clusters", {"name": "zz-cluster"})
@@ -871,8 +874,9 @@ def _tell(writer, chosen):
         writer(chosen(write))
         r = writer.call(method, path, body, **ids)
         assert r.status_code < 300, (method, path, body, r.text)
-        told.append((method, path, body, r.json()))
-        return r.json().get("id") if isinstance(r.json(), dict) else None
+        answer = r.json() if r.content else None
+        told.append((method, path, body, answer))
+        return answer.get("id") if isinstance(answer, dict) else None
 
     _story(do)
     assert {(method, path) for method, path, *_ in told} == tw.WRITES.keys()

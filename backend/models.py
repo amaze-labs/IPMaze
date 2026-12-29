@@ -1861,6 +1861,9 @@ class NetworkBase(SQLModel):
     )
     # It has none, on purpose.
     no_way_out: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+    # What a scan finds in the DHCP pool and nobody recorded is left out (#595):
+    # phones and guests come and go there.
+    scan_ignores_pool: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
     # Generic external-ownership tag. Lets an external integration (e.g.
     # "omada") mirror this resource idempotently: it claims the rows it
     # created via (external_source, external_id) and never touches
@@ -1961,7 +1964,7 @@ class NetworkCreate(NetworkBase):
                 for v in (
                     self.site_id, self.gateway, self.dhcp_start, self.dhcp_end,
                     self.dhcp_dns, self.vlan, self.wifi_id, self.cloud_network_id, self.way_out_id,
-                    self.no_way_out or None,
+                    self.no_way_out or None, self.scan_ignores_pool or None,
                 )
             ):
                 raise invalid("mesh_network_fields")
@@ -1982,7 +1985,7 @@ class NetworkRead(NetworkBase):
 
 
 class NetworkUpdate(RefusesNull, SQLModel):
-    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"subnet", "no_way_out"})
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"subnet", "no_way_out", "scan_ignores_pool"})
     subnet: Optional[Ipv4Subnet] = Field(default=None, max_length=SUBNET_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
     gateway: Optional[NetworkAddress] = Field(default=None, max_length=IP_MAX)
@@ -2001,6 +2004,8 @@ class NetworkUpdate(RefusesNull, SQLModel):
     # out" to one, send both.
     way_out_id: Optional[UUID] = None
     no_way_out: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
+    # Leave out the unknown devices a scan finds in the DHCP pool (#595).
+    scan_ignores_pool: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
     # External-ownership tag (see NetworkBase). exclude_unset semantics: omit
     # to leave untouched, send null to clear.
     external_source: Optional[str] = Field(default=None, max_length=32)
@@ -4793,6 +4798,135 @@ class AgentReport(BaseModel):
 # Resolve the forward reference on SiteRead.latest_speedtest now that
 # SiteSpeedtestRead is defined.
 SiteRead.model_rebuild()
+
+
+# =====================================================================
+# NETWORK SCAN (#595) — what answered on a network, as an integration saw it.
+# Only the last scan of each network is kept, and how it differs from what is
+# recorded is worked out when somebody reads it, never stored. No owner
+# columns: the rows are the network's, whoever may read or change it, and go
+# with it.
+# =====================================================================
+
+# By ARP every answer has a MAC; by ping, from behind a router, none has.
+SCAN_METHODS = ("arp", "ping")
+SCAN_PREFIXES = range(20, 31)  # /20 to /30
+SCAN_ANSWERS_MAX = 4094  # every usable address of a /20
+SCAN_MACS_MAX = 8
+SCAN_EXCLUDED_MAX = 100
+SCAN_NAME_MAX = 253  # a DNS name
+SCAN_VENDOR_MAX = 100
+
+
+class NetworkScan(SQLModel, table=True):
+    __tablename__ = "network_scan"
+    network_id: UUID = Field(foreign_key="network.id", primary_key=True, ondelete="CASCADE")
+    method: str = Field(max_length=8)
+    # The server's time, not the sender's.
+    scanned_at: datetime = Field(nullable=False, sa_type=UtcDateTime)
+    # How often the sender scans. NULL = it didn't say.
+    interval_seconds: Optional[int] = None
+    # The subnets it was told to leave alone.
+    excluded: List[str] = Field(default_factory=list, sa_column=Column("excluded", JSON, nullable=False))
+    # The service token that reported, NULL for a user's.
+    created_by_token_id: Optional[UUID] = Field(
+        default=None, foreign_key="tenant_token.id", index=True, ondelete="SET NULL"
+    )
+
+
+class NetworkScanAnswer(SQLModel, table=True):
+    __tablename__ = "network_scan_answer"
+    network_id: UUID = Field(foreign_key="network.id", primary_key=True, ondelete="CASCADE")
+    ip: str = Field(primary_key=True, max_length=IP_MAX)
+    # [{"mac", "vendor"}]
+    macs: List[dict] = Field(default_factory=list, sa_column=Column("macs", JSON, nullable=False))
+    # What the reverse DNS says: a hint for a person, never compared.
+    name: Optional[str] = Field(default=None, max_length=SCAN_NAME_MAX)
+    # The TCP port that accepted, when that is how it was found.
+    port: Optional[int] = None
+
+
+class NetworkScanIgnore(SQLModel, table=True):
+    """A device somebody chose not to be told about on this network: by its
+    MAC, at whatever address, or by its address where no MAC is seen."""
+    __tablename__ = "network_scan_ignore"
+    __table_args__ = (
+        CheckConstraint("(mac IS NULL) <> (ip IS NULL)", name="ck_network_scan_ignore_mac_or_ip"),
+        UniqueConstraint("network_id", "mac", name="uq_network_scan_ignore_mac"),
+        UniqueConstraint("network_id", "ip", name="uq_network_scan_ignore_ip"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    network_id: UUID = Field(foreign_key="network.id", ondelete="CASCADE")
+    mac: Optional[str] = Field(default=None, max_length=MAC_MAX)
+    ip: Optional[str] = Field(default=None, max_length=IP_MAX)
+    note: Optional[str] = Field(default=None, max_length=NAME_MAX)
+    # Where the last scan that saw it did, kept up to date by each report.
+    vendor: Optional[str] = Field(default=None, max_length=SCAN_VENDOR_MAX)
+    last_ip: Optional[str] = Field(default=None, max_length=IP_MAX)
+    last_seen_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+def _cut_to(length: int) -> AfterValidator:
+    """What a device or a list says is cut, never a reason to lose a scan."""
+    return AfterValidator(lambda v: v.strip()[:length] or None)
+
+
+class ScanMacIn(BaseModel):
+    mac: Mac
+    vendor: Optional[Annotated[str, _cut_to(SCAN_VENDOR_MAX)]] = None
+
+
+class ScanAnswerIn(BaseModel):
+    """An address that answered. With `method: arp` it has the MACs that did
+    and no `port`; with `ping` no MAC, and a `port` when it was TCP that found
+    it."""
+    ip: Ipv4
+    macs: Annotated[List[ScanMacIn], MaxLen(SCAN_MACS_MAX), FailFast()] = []
+    name: Optional[Annotated[str, _cut_to(SCAN_NAME_MAX)]] = None
+    port: Optional[Annotated[int, PydanticField(ge=1, le=65535), NOT_BOOL]] = None
+
+
+class ScanReport(BaseModel):
+    """The whole result of one scan of one network: it takes the place of the
+    one before. An IPv4 subnet from /20 to /30; `excluded` are the addresses
+    and subnets that were not asked, `answers` every address that answered, an
+    empty list included. A `name` over 253 characters and a `vendor` over 100
+    are cut."""
+    subnet: Ipv4Subnet
+    method: Literal[SCAN_METHODS]
+    # How often it is scanned; left out when the sender doesn't know.
+    interval_seconds: Optional[Annotated[int, PydanticField(ge=60, le=31_536_000), NOT_BOOL]] = None
+    excluded: Annotated[List[Ipv4Subnet], MaxLen(SCAN_EXCLUDED_MAX), FailFast()] = []
+    answers: Annotated[List[ScanAnswerIn], MaxLen(SCAN_ANSWERS_MAX), FailFast()]
+
+    @field_validator("subnet")
+    @classmethod
+    def _size(cls, v):
+        if IPv4Network(v).prefixlen not in SCAN_PREFIXES:
+            raise invalid("scan_subnet_size", subnet=v)
+        return v
+
+    @model_validator(mode="after")
+    def _coherent(self):
+        subnet, excluded = IPv4Network(self.subnet), [IPv4Network(e) for e in self.excluded]
+        seen: set[str] = set()
+        for answer in self.answers:
+            ip = IPv4Address(answer.ip)
+            if ip not in subnet:
+                raise invalid("scan_address_outside", ip=answer.ip, subnet=self.subnet)
+            if any(ip in e for e in excluded):
+                raise invalid("scan_address_excluded", ip=answer.ip)
+            if answer.ip in seen:
+                raise invalid("scan_address_twice", ip=answer.ip)
+            seen.add(answer.ip)
+            if self.method == "ping" and answer.macs:
+                raise invalid("scan_mac_by_ping", ip=answer.ip)
+            if self.method == "arp" and not answer.macs:
+                raise invalid("scan_mac_missing", ip=answer.ip)
+            if self.method == "arp" and answer.port is not None:
+                raise invalid("scan_port_by_arp", ip=answer.ip)
+        return self
 
 
 # Every per-user-owned table that carries (user_id, tenant_id,

@@ -84,6 +84,8 @@ def _sorted_samples(body: bytes) -> bytes:
 def limited_body(method: str, path: Optional[str], status: int, body: bytes, limits: Limits) -> bytes:
     if status >= 400:
         return _limited_error(body)
+    if status == 204:
+        return body
     if method != "GET":
         return _dump(write_answer(method, path or "", json.loads(body), limits))
     route = ROUTES[path or ""]
@@ -127,7 +129,9 @@ class LimitedAnswerMiddleware:
                 limited_body, scope["method"], path, start["status"], bytes(body), state[STATE_KEY],
             )
             headers = [(k, v) for k, v in start["headers"] if k.lower() != b"content-length"]
-            await send({**start, "headers": [*headers, (b"content-length", str(len(left)).encode())]})
+            if start["status"] != 204:  # which has no body, and so no length
+                headers.append((b"content-length", str(len(left)).encode()))
+            await send({**start, "headers": headers})
             await send({"type": "http.response.body", "body": left})
 
         await self.app(scope, receive, hold)

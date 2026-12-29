@@ -8,7 +8,7 @@ import pathlib
 import pytest
 
 import openapi_examples
-from openapi_examples import EXAMPLES
+from openapi_examples import EXAMPLES, REPORTS
 
 DEMO = json.loads(
     (pathlib.Path(__file__).resolve().parents[2] / "docs" / "demo-workspace.json").read_text()
@@ -30,14 +30,14 @@ def test_an_example_is_a_demo_record(name):
     assert differ == {}
 
 
-@pytest.mark.parametrize("name", sorted(EXAMPLES))
+@pytest.mark.parametrize("name", sorted({**EXAMPLES, **REPORTS}))
 def test_an_example_is_a_valid_request(app, name):
     """Every field is one the schema has, and the example passes the
     request model's own validators (the 422 rules a schema can't say)."""
     from fastapi.routing import APIRoute
 
     schema = app.openapi()["components"]["schemas"][name]
-    body = EXAMPLES[name][2]
+    body = REPORTS[name] if name in REPORTS else EXAMPLES[name][2]
     assert set(body) <= set(schema["properties"]), set(body) - set(schema["properties"])
     model = next(
         r.body_field.field_info.annotation for r in app.routes
@@ -45,6 +45,12 @@ def test_an_example_is_a_valid_request(app, name):
         and getattr(r.body_field.field_info.annotation, "__name__", "") == name
     )
     model.model_validate(body)
+
+
+def test_the_scan_example_is_of_a_demo_network(app):
+    media = app.openapi()["paths"]["/api/sites/{site_id}/agent/scan"]["post"]["requestBody"]["content"]
+    report = media["application/json"]["examples"]["report"]["value"]
+    assert report["subnet"] in {n["subnet"] for n in DEMO["networks"] if n["site_ref"] == DEMO["sites"][0]["_ref"]}
 
 
 def test_every_resource_create_has_an_example(app):
