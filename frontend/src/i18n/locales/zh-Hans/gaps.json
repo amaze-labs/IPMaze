@@ -1,0 +1,62 @@
+{
+  "page": {
+    "loadError": "无法加载清单",
+    "intro": "清单中只记录了一半的内容。这里说的不是网络本身的问题。",
+    "emptyTitle": "没有需要补全的内容",
+    "emptyDescription": "每台主机、网络设备和 Wi-Fi 都具备其他页面所需的信息。",
+    "showAll": "显示全部 {{n}} 项"
+  },
+  "units": {
+    "macs_other": "{{count}} 个 MAC",
+    "wifis_other": "{{count}} 个 Wi-Fi"
+  },
+  "checks": {
+    "hostSite": {
+      "title": "没有站点的主机",
+      "why": "所有按站点的视图都不包含它们：首页、站点页面和 ?site= 范围。"
+    },
+    "vmPlacement": {
+      "title": "没有节点的 VM",
+      "why": "没有记录它们运行在哪里。有节点但当前节点未知的 VM 不算缺失。"
+    },
+    "staticNoIp": {
+      "title": "没有地址的静态接口",
+      "why": "是静态的，但没有 IP：没有地址被预留、发布，也无法按地址查到。"
+    },
+    "hostNoAddress": {
+      "title": "没有地址的主机",
+      "why": "既无静态 IP 也无 DHCP 接口：MazeDNS、清单和按 IP 搜索都会跳过它们。"
+    },
+    "physicalUnconnected": {
+      "title": "没有任何连接的物理主机",
+      "why": "既未记录线缆也未记录 Wi-Fi：接线视图和路径到它们就中断了。"
+    },
+    "sharedMac": {
+      "title": "两台主机 MAC 相同",
+      "why": "数据库中 MAC 并非唯一，因此复制粘贴的错误不会被拒绝。"
+    },
+    "applianceMgmt": {
+      "title": "没有管理 IP 的网络设备",
+      "why": "不会发布，也无法按地址查到。"
+    },
+    "appliancePlacement": {
+      "title": "没有节点的虚拟网络设备",
+      "why": "没有记录它们运行在哪里。有节点但当前节点未知的不算缺失。"
+    },
+    "wifiNoSite": {
+      "title": "不覆盖任何站点的 Wi-Fi",
+      "why": "没有网络使用它，也没有 AP 广播它：它不会出现在任何站点。"
+    }
+  },
+  "detail": {
+    "noNetworkInterface": "没有接口位于网络上",
+    "onlyOverlay": "仅位于叠加网络上",
+    "networksAtSites_other": "网络分布在 {{count}} 个站点",
+    "noEligibleNode": "没有可用节点",
+    "noInterfaces": "未记录任何接口",
+    "noIpNoDhcp": "无 IP，无 DHCP",
+    "noCableNoWifi": "无线缆，无 Wi-Fi",
+    "noManagementIp": "无管理 IP",
+    "noNetworkNoAp": "无网络，无 AP"
+  }
+}

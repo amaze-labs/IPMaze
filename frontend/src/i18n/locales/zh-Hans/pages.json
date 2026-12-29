@@ -1,0 +1,56 @@
+{
+  "list": {
+    "label": "页面",
+    "outline": "本页的标题",
+    "empty": "还没有页面。",
+    "updated": "更新于 {{ago}}",
+    "loadError": "无法加载页面",
+    "add": "页面"
+  },
+  "link": {
+    "deleted": "已删除",
+    "deletedHint": "此记录已被删除"
+  },
+  "detail": {
+    "notFound": "页面",
+    "selectTitle": "选择一个页面",
+    "selectDescription": "记录本身没有说明的内容：网络应如何运作、某条规则为何存在、出故障时该怎么办。",
+    "empty": "此页面还没有文字。",
+    "savedBy": "由 {{user}} 保存",
+    "deleteTitle": "删除 {{title}}？",
+    "deleteDescription": "正文会一并删除。其他页面中指向它的链接仍保留，标记为已删除。"
+  },
+  "draft": {
+    "chip": "未保存",
+    "notice": "此页面有尚未保存的修改。",
+    "resume": "继续编写",
+    "discard": "放弃",
+    "discardTitle": "放弃已写的内容？",
+    "discardDescription": "尚未保存的修改将丢失。"
+  },
+  "editor": {
+    "newPage": "新建页面",
+    "title": "标题",
+    "titlePlaceholder": "防火墙规则、如何恢复 VM…",
+    "body": "正文",
+    "bodyPlaceholder": "使用 Markdown 编写。输入 @ 可链接主机、网络或其他任意记录。",
+    "heading": "标题",
+    "bold": "加粗",
+    "list": "列表",
+    "table": "表格",
+    "linkRecord": "链接记录",
+    "hint": "Markdown · 输入 <key>@</key> 链接记录",
+    "noPasswords": "这里不适合存放密码：能打开此工作区的人都能读到，且内容未加密。",
+    "length": "{{n}} / {{max}} 个字符",
+    "changed": "在你编写期间，此页面已被他人保存。你的文字仍在这里。",
+    "changedBy": "在你编写期间，此页面已被 {{user}} 保存。你的文字仍在这里。",
+    "seeSaved": "查看已保存的页面",
+    "overwrite": "用我的覆盖",
+    "deleted": "在你编写期间，此页面已被删除。保存将重新创建它。"
+  },
+  "mentions": {
+    "linkedFrom": "链接自",
+    "pages_other": "{{count}} 个页面",
+    "more_other": "以及另外 {{count}} 行"
+  }
+}

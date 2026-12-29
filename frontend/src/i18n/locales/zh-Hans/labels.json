@@ -1,0 +1,52 @@
+{
+  "counts": {
+    "labels_other": "{{count}} 个标签"
+  },
+  "form": {
+    "editTitle": "编辑标签",
+    "newTitle": "新建标签",
+    "newContext": "用于主机的标记",
+    "optional": "（可选）",
+    "saveChanges": "保存更改",
+    "create": "创建标签"
+  },
+  "page": {
+    "listLabel": "标签列表",
+    "loadError": "无法加载标签",
+    "deleteTitle": "删除 <mono>{{name}}</mono>？",
+    "deleteDescription": "当前使用此标签的主机将<b>失去该标签</b>，但不会被删除。此操作无法撤销。",
+    "deleteConfirm": "删除标签"
+  },
+  "list": {
+    "add": "添加标签",
+    "empty": "还没有标签。"
+  },
+  "detail": {
+    "notFound": "标签",
+    "selectTitle": "选择一个标签",
+    "selectDescription": "{{labels}}，用于 {{hosts}}",
+    "noSite": "无站点",
+    "back": "返回标签列表",
+    "noDescription": "无描述",
+    "share": "占全部主机的 {{share}}%",
+    "kindMix": "物理机 · VM",
+    "bareMetalOnly": "仅裸金属",
+    "vmsOnly": "仅 VM",
+    "mixed": "混合",
+    "noClusters": "无",
+    "carrying": "带此标签的主机",
+    "bySiteThenCluster": "按站点，再按集群",
+    "openInHosts": "在“主机”中打开",
+    "notOnAnyHost": "还没有用在任何主机上。请在主机编辑器中勾选它，如果不再使用就删除。",
+    "noCluster": "无集群",
+    "together": "常一起出现的标签",
+    "togetherHint_other": "占这 {{count}} 台主机的比例",
+    "neverCombined": "从未与其他标签同时使用。",
+    "togetherCount": "{{n}} / {{total}}"
+  },
+  "export": {
+    "title": "导出",
+    "hint": "有静态地址或 DHCP 预留地址的主机，按其第一个地址",
+    "ansible": "Ansible 清单"
+  }
+}
