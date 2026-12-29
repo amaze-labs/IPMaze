@@ -155,7 +155,7 @@ export function Space({ o, compact = false }: { o?: SiteOverview; compact?: bool
   );
 }
 
-function Counts({ o }: { o: SiteOverview }) {
+function Counts({ o, cloud }: { o: SiteOverview; cloud: boolean }) {
   const { t } = useTranslation(["sites", "common"]);
   const appliances = o.appliances.router + o.appliances.switch + o.appliances.ap;
   return (
@@ -168,7 +168,8 @@ function Counts({ o }: { o: SiteOverview }) {
         <Server size={11} aria-hidden />
         {t("common:counts.hosts", { count: o.hosts })} · {t("common:counts.vms", { count: o.virtual })}
       </Chip>
-      <Chip
+      {/* What a provider runs isn't a device: a cloud site often has none. */}
+      {!(cloud && appliances === 0) && <Chip
         mono
         tone={appliances === 0 ? "muted" : "neutral"}
         title={t("card.counts.appliancesTitle", {
@@ -179,7 +180,7 @@ function Counts({ o }: { o: SiteOverview }) {
       >
         <Router size={11} aria-hidden />
         {t("card.counts.appliances", { count: appliances })}
-      </Chip>
+      </Chip>}
     </div>
   );
 }
@@ -276,7 +277,7 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now }: S
           </Row>
         </div>
 
-        {overview && <Counts o={overview} />}
+        {overview && <Counts o={overview} cloud={site.cloud} />}
 
         <div className="flex min-h-[22px] flex-wrap items-center gap-1.5">
           {peers.length === 0 ? (

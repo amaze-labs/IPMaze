@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { KIND_ICON } from "@/components/appliances/parts";
 import { Link } from "react-router-dom";
-import { Layers, Network as Router, Server } from "lucide-react";
+import { Layers, Router, Server } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { BOX_APPLIANCE_KINDS, type Network, type NetworkAppliance, type SiteOverview } from "@/api/schemas";

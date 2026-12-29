@@ -282,7 +282,7 @@ export function SitesTable({ sites, overview }: { sites: Site[]; overview: Map<s
                 {o ? t("sitesTable.hostsCell", { hosts: o.hosts, vms: o.virtual }) : "—"}
               </Cell>
               <Cell label={t("common:entities.appliances")}>
-                {o ? t("sitesTable.appliancesCell", { total: appliances, sw: o.appliances.switch, ap: o.appliances.ap }) : "—"}
+                {o && !(s.cloud && appliances === 0) ? t("sitesTable.appliancesCell", { total: appliances, sw: o.appliances.switch, ap: o.appliances.ap }) : "—"}
               </Cell>
               <Cell label={t("sitesTable.tunnels")}>{tunnels == null ? "—" : `⇆ ${tunnels}`}</Cell>
             </div>

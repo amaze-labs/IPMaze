@@ -26,6 +26,7 @@ import { AddressSpace, Counters, Failed, RolesBars, SitesTable, type Counter } f
 import { Segmented } from "@/components/common/Segmented";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { section } from "@/components/common/Section";
+import { isCloudKind } from "@/lib/cloud";
 import { sitePosition } from "@/lib/siteFormat";
 import { isPlaced, type MapLink, type MapSite } from "@/lib/homeSites";
 import { cloudSiteIds, computeGaps, gapObjects } from "@/lib/gaps";
@@ -170,6 +171,8 @@ export function HomePage() {
   const hosts = hostsQ.data;
   const physical = hosts?.filter((h) => h.kind === "physical").length ?? 0;
   const appl = { router: sum((o) => o.appliances.router), sw: sum((o) => o.appliances.switch), ap: sum((o) => o.appliances.ap) };
+  // The overviews count devices; the list has the cloud components too (#717).
+  const components = appliancesQ.data?.filter((a) => isCloudKind(a.kind)).length ?? 0;
   const vips = vipsQ.data;
   const wifis = wifisQ.data;
 
@@ -210,14 +213,14 @@ export function HomePage() {
       to: "/appliances",
       label: t("common:entities.appliances"),
       icon: Router,
-      value: overviewQ.isError ? null : appl.router + appl.sw + appl.ap,
+      value: overviewQ.isError ? null : appl.router + appl.sw + appl.ap + components,
       line: overviewQ.isError
         ? ""
         : t("counters.appliancesLine", {
             routers: t("counters.routers", { count: appl.router }),
             sw: appl.sw,
             ap: appl.ap,
-          }),
+          }) + (components > 0 ? ` · ${t("counters.cloudComponents", { n: components })}` : ""),
     },
     {
       to: "/vips",

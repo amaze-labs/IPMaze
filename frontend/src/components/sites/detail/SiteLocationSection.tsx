@@ -14,7 +14,7 @@ const MiniMap = lazy(() =>
 );
 
 export interface SiteLocationSectionProps {
-  site: Pick<Site, "latitude" | "longitude" | "cloud" | "region">;
+  site: Pick<Site, "latitude" | "longitude" | "cloud" | "region" | "zone">;
 }
 
 /** "45.78 N, 8.79 E" — hemisphere letters instead of signs. */
@@ -25,13 +25,29 @@ function hemi(v: number, pos: string, neg: string, digits: number) {
 /**
  * §3.3 item 7 — the site's lazy Leaflet mini-map, at the end of the
  * detail: coordinates are identity, not the answer. The coordinates copy
- * as plain decimal degrees ("lat, lon"), the form any map accepts. Nothing
- * at all for a site without a position (#572).
+ * as plain decimal degrees ("lat, lon"), the form any map accepts. A cloud
+ * site says its region and zone too (#717). Nothing at all for a site with
+ * neither (#572).
  */
 export function SiteLocationSection({ site }: SiteLocationSectionProps) {
   const { t } = useTranslation("sites");
   const position = sitePosition(site);
-  if (!position) return null;
+  const where = site.cloud
+    ? ([["region", site.region], ["zone", site.zone]] as const).filter(([, value]) => value)
+    : [];
+  const region = where.length > 0 && (
+    <div className="flex flex-wrap gap-x-7 gap-y-3 @2xl:flex-col">
+      {where.map(([key, value]) => (
+        <div key={key} className="min-w-0">
+          <div className={`mb-1 ${tableHead}`}>{t(`form.${key}`)}</div>
+          <div className="break-words text-[13px] text-foreground">{value}</div>
+        </div>
+      ))}
+    </div>
+  );
+  if (!position) {
+    return region ? <Section title={t("form.location")} className="@container mb-[18px]">{region}</Section> : null;
+  }
   const { lat, lon } = position;
   const decimal = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
   const osm = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=13/${lat}/${lon}`;
@@ -50,7 +66,10 @@ export function SiteLocationSection({ site }: SiteLocationSectionProps) {
         <p className="mb-2 text-[13px] text-default-500">
           {position.place} · {t("position.estimated")}
         </p>
-        {map}
+        <div className="grid gap-4 @2xl:grid-cols-[minmax(0,1fr)_16rem]">
+          {map}
+          {region}
+        </div>
       </Section>
     );
   }
@@ -73,11 +92,14 @@ export function SiteLocationSection({ site }: SiteLocationSectionProps) {
       <div className="grid gap-4 @2xl:grid-cols-[minmax(0,1fr)_16rem]">
         {/* Clipped, not only rounded: the tiles are positioned layers. */}
         {map}
-        <div>
-          <div className={`mb-1 ${tableHead}`}>{t("location.coordinates")}</div>
-          <CopyableValue value={decimal} kind={t("copyKinds.coordinates")} className="font-mono tabular-nums text-[13px] text-foreground">
-            {hemi(lat, t("format.compass.n"), t("format.compass.s"), 4)}, {hemi(lon, t("format.compass.e"), t("format.compass.w"), 4)}
-          </CopyableValue>
+        <div className="flex flex-col gap-3">
+          {region}
+          <div>
+            <div className={`mb-1 ${tableHead}`}>{t("location.coordinates")}</div>
+            <CopyableValue value={decimal} kind={t("copyKinds.coordinates")} className="font-mono tabular-nums text-[13px] text-foreground">
+              {hemi(lat, t("format.compass.n"), t("format.compass.s"), 4)}, {hemi(lon, t("format.compass.e"), t("format.compass.w"), 4)}
+            </CopyableValue>
+          </div>
         </div>
       </div>
     </Section>

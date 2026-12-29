@@ -15,6 +15,7 @@
     "routers_many": "{{count}} roteadores",
     "routers_other": "{{count}} roteadores",
     "appliancesLine": "{{routers}} · {{sw}} sw · {{ap}} AP",
+    "cloudComponents": "{{n}} cloud",
     "vipsLine": "em {{networks}}",
     "clients_one": "{{count}} cliente registrado",
     "clients_many": "{{count}} clientes registrados",

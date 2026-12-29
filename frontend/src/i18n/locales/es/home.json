@@ -15,6 +15,7 @@
     "routers_other": "{{count}} routers",
     "routers_many": "{{count}} routers",
     "appliancesLine": "{{routers}} · {{sw}} sw · {{ap}} AP",
+    "cloudComponents": "{{n}} cloud",
     "vipsLine": "en {{networks}}",
     "clients_one": "{{count}} cliente registrado",
     "clients_other": "{{count}} clientes registrados",
