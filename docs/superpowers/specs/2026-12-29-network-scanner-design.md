@@ -20,8 +20,9 @@ anything, we want to see how well the matching works on real networks.
 ## Non-goals
 
 - Writing to IPMaze, or any change to the core.
-- Names (reverse DNS, mDNS), passive discovery, port scans: the few ports tried
-  by TCP only tell whether somebody is there.
+- mDNS names, passive discovery, port scans: the few ports tried by TCP only tell
+  whether somebody is there.
+- Comparing names: the DNS name of an unknown device is a hint for a person.
 - First / last seen, the scanner's own status in IPMaze.
 
 ## Approaches
@@ -198,6 +199,33 @@ With `SCAN_LOG_LEVEL=DEBUG` every address that answered, a match or not, also ge
 a `found` line, at every scan: `ip`, `mac`, `device` when known, `ping`; behind a
 router, `pool=inside` for a lease, and `port` when it was found by TCP. Without it the matches are only counted.
 
+A line about an address that answered and whose `device` is empty also says who
+it may be, after `hint`:
+
+```
+level=WARN msg="not recorded" network=10.20.0.0/24 ip=10.20.0.57 mac=00:00:5E:00:53:57 pool=outside vendor="Example Devices, Inc." name=printer-02.lan ping=yes
+```
+
+- `vendor`: who made the network card, from the MAC, so by ARP only; never for a
+  local MAC, which no maker gave. An `IP conflict` has it whatever `device` says,
+  because that may name only one of them: one per MAC, in the order of `mac`,
+  joined by ` | `, `unknown` where there is none, and no attribute when none is
+  known. `one MAC on many addresses` has it too: it is the router's.
+- `name`: the reverse DNS name from the system's resolver, without the final dot;
+  of several, the first in alphabetical order. Asked only for the lines about to
+  be written, after the scan: at most 10 at a time, 2 seconds each and 10 for a
+  whole network. No answer, an error or a timeout is a line with no `name`,
+  nothing else. A name is what a DHCP client says of itself: it is cut at 253
+  characters, logged as text and never compared with IPMaze. Not on `one MAC on
+  many addresses`, which is about no address in particular.
+- Neither is part of what makes a finding the same.
+
+The makers are Alpine's `hwdata-net`, the IEEE's list of 24-bit prefixes, cut to
+the lines we read and put in the image: never fetched from the IEEE, whose site
+refuses automated clients. The prefixes the IEEE keeps to divide among several
+makers count as unknown. Without the file the scanner works, with no `vendor`;
+`vendors` in the `starting` line says how many it has.
+
 ## Token
 
 A read-only token that reads the scanned data. A limited token (#688) returns a
@@ -221,6 +249,7 @@ is then left out. The README lists the properties to allow.
 | `SCAN_RATE` | `50` | packets a second, 1 to 1000, ARP and ping together, and TCP connections started a second; on a local segment a ping counts as two |
 | `SCAN_PING` | `true` | `false`: a network behind a router fails |
 | `SCAN_TCP_PORTS` | `443,80,22` | tried behind a router on what doesn't answer the ping: 1 to 65535, no duplicates, at most 10; `off` for none |
+| `SCAN_DNS` | `true` | `false`: no reverse DNS, so no `name` |
 | `SCAN_RUN_ONCE` | `false` | one cycle, then exit: 0 done, 1 anything failed. A ping that fails after the ARP doesn't count: the report is written and a warning says it |
 | `SCAN_HTTP_TIMEOUT_SECONDS` | `20` | |
 | `SCAN_LOG_LEVEL` | `INFO` | |
@@ -246,3 +275,5 @@ can disable it. The image is published with the others from the next release.
 - TCP behind a router was added after a test on a real network, where recorded
   addresses with port 443 open showed as `did not answer`: their firewalls drop
   the ping.
+- `name` and `vendor` were added after the same test: an address and a MAC alone
+  don't tell a person which device to look for.

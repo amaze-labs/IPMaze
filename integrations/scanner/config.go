@@ -24,7 +24,7 @@ type config struct {
 	interval, httpTimeout    time.Duration
 	rate                     int      // packets a second, ARP and ping together, and TCP connections
 	tcpPorts                 []uint16 // tried behind a router, in this order; none = no TCP
-	ping, runOnce            bool
+	ping, dns, runOnce       bool
 }
 
 // A scanned network is a segment: no larger than a /20, and at least two hosts.
@@ -230,6 +230,9 @@ func loadConfig(get env) (config, error) {
 		return c, err
 	}
 	if c.ping, err = get.bool("SCAN_PING", true); err != nil {
+		return c, err
+	}
+	if c.dns, err = get.bool("SCAN_DNS", true); err != nil {
 		return c, err
 	}
 	switch v := get.str("SCAN_TCP_PORTS"); {

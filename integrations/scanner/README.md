@@ -5,7 +5,7 @@ records, and writes the differences in its log. It **only reads** from IPMaze:
 nothing there ever changes. You read the report and correct the inventory; the
 next cycle no longer finds the difference.
 
-It doesn't read names, look for open services or listen passively.
+It doesn't look for open services or listen passively.
 
 Image: `ghcr.io/amaze-labs/ipmaze-scanner:latest` (or a release version, e.g.
 `:1.2.3`), published by the **Release** workflow. A static Go binary on Alpine,
@@ -142,6 +142,23 @@ reserved address `owner` is what it is kept for, when the token may read it.
 `ping=no` only says the device didn't answer a ping. The scanner's own address
 is compared like any other but not pinged, so its line has no `ping`.
 
+When an address answered and `device` is empty, the line also says who it may be:
+
+```
+level=WARN msg="not recorded" network=10.20.0.0/24 ip=10.20.0.57 mac=00:00:5E:00:53:57 pool=outside vendor="Example Devices, Inc." name=printer-02.lan ping=yes
+```
+
+- `vendor` is who made the network card, from the MAC, so only with `method=arp`.
+  A MAC made up by software has none. An `IP conflict` has it even with a
+  `device`, which may be only one of those in it: one per MAC, in the same order,
+  `unknown` where the list has none. The list is in the image and is as old as
+  the release; `vendors` in the first line of the log says how many it has.
+- `name` is the reverse DNS name of the address. The DNS server asked is the
+  machine's own (the container's, on a Docker network): the private addresses of
+  the unknown devices are sent to it, and it only knows them if it is the
+  network's. Most often the name is what the device said of itself to the DHCP
+  server: a hint, not a proof. `SCAN_DNS=false` turns it off.
+
 A finding is written when it first appears, or when its level, `mac`, `device`,
 `owner` or `recorded` changes. The same one is written again only if it comes back
 after 24 hours without it (two intervals when that is longer). This is kept in
@@ -241,6 +258,7 @@ probed, don't run it**.
 | `SCAN_RATE` | `50` | Packets a second, 1 to 1000, ARP and ping together. On its own segment a ping counts as two, because the system may send an ARP request before it. Also the TCP connections started a second |
 | `SCAN_PING` | `true` | `false`: ARP only, and a network behind a router fails |
 | `SCAN_TCP_PORTS` | `443,80,22` | Behind a router, the ports tried on what doesn't answer the ping, in this order: 1 to 65535, no duplicates, at most 10. `off` for none. See [above](#devices-that-ignore-the-ping) |
+| `SCAN_DNS` | `true` | `false`: no reverse DNS, so no `name` on unknown devices |
 | `SCAN_RUN_ONCE` | `false` | One cycle, then exit 0 (done) or 1 (something failed). A ping that fails after the ARP doesn't count: the report is written and a warning says it |
 | `SCAN_HTTP_TIMEOUT_SECONDS` | `20` | One request to IPMaze, 1 to 604800 |
 | `SCAN_LOG_LEVEL` | `INFO` | `DEBUG` (also every address that answered), `INFO`, `WARN`, `ERROR` |

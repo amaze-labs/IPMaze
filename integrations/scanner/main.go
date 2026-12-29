@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"net"
 	"net/netip"
 	"os"
 	"os/signal"
@@ -115,7 +116,7 @@ func (a *agent) scan(ctx context.Context, snap snapshot, n netip.Prefix) error {
 			}
 		}
 	}
-	a.rep.write(n, compare(inv, targets, seen))
+	a.rep.write(ctx, n, compare(inv, targets, seen))
 	return nil
 }
 
@@ -155,7 +156,7 @@ func (a *agent) scanRouted(ctx context.Context, inv inventory, n netip.Prefix) e
 	}
 	res := compareRouted(inv, targets, answered)
 	res.byTCP(ports)
-	a.rep.write(n, res)
+	a.rep.write(ctx, n, res)
 	return nil
 }
 
@@ -202,11 +203,16 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	a := &agent{c: c, api: newClient(c), rep: &reporter{log: slog.Default(), now: time.Now, forget: forgetAfter(c.interval)},
+	rep := &reporter{log: slog.Default(), now: time.Now, forget: forgetAfter(c.interval), vendors: loadVendors(vendorsFile)}
+	if c.dns {
+		rep.dns = &namer{resolve: net.DefaultResolver.LookupAddr, each: 2 * time.Second, all: 10 * time.Second}
+	}
+	a := &agent{c: c, api: newClient(c), rep: rep,
 		openLink: openLink, openPinger: openPinger, openRoutedPinger: openRoutedPinger, connect: connectTCP, wait: replyWait}
 	slog.Info("IPMaze network scanner starting",
 		"target", c.ipmazeURL, "site", c.siteID, "networks", joined(c.networks),
 		"interval", c.interval.String(), "rate", c.rate, "ping", c.ping, "tcp_ports", joined(c.tcpPorts),
+		"dns", c.dns, "vendors", len(rep.vendors),
 		"extra_headers", strings.Join(slices.Sorted(maps.Keys(c.extraHeaders)), ","))
 
 	for {

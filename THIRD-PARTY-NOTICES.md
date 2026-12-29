@@ -5,12 +5,13 @@ later. Its images embed and redistribute the components below, each under its
 own licence; none of them are covered by this project's licence. Versions are
 not repeated here: each one is pinned in its lockfile
 (`frontend/package-lock.json`, `backend/uv.lock`, `integrations/*/uv.lock`,
-the speedtest agent's `Dockerfile`).
+the speedtest agent's `Dockerfile`), except the scanner's `hwdata`, which is the
+one of its Alpine release.
 
 Every component is under a permissive licence (MIT, ISC, BSD-2-Clause,
 BSD-3-Clause, Apache-2.0, 0BSD, Zlib, PSF-2.0, CC0-1.0, Unlicense), a weak
-copyleft one (MPL-2.0, LGPL-3.0) or, for fonts, the SIL Open Font License 1.1
-— all compatible with the AGPLv3.
+copyleft one (MPL-2.0, LGPL-3.0), the GPL version 2 or later (one data file) or,
+for fonts, the SIL Open Font License 1.1 — all compatible with the AGPLv3.
 
 ## `ipmaze` image — the web app, shipped to the browser
 
@@ -140,6 +141,17 @@ Ookla's `speedtest` CLI is **not** in the image: with `AGENT_ENGINE=ookla`
 the agent downloads it from Ookla on the operator's machine, under Ookla's
 own terms, accepted by the operator (see the agent's
 [README](integrations/speedtest/README.md#two-engines)).
+
+### `ipmaze-scanner`
+
+| Component | Licence | Copyright |
+| --- | --- | --- |
+| [`hwdata`](https://github.com/vcrhonek/hwdata), the list of network card makers | GPL-2.0-or-later or XFree86-1.1, used here under GPL-2.0-or-later | © the hwdata authors; the list is the IEEE's public registry of prefixes |
+
+From Alpine's `hwdata-net` package: `oui.txt`, cut to one line per prefix, is a
+data file at `/usr/share/ipmaze-scanner/oui.txt` that the scanner reads. Its
+licence is in the image at `/usr/share/licenses/hwdata/LICENSE`. The scanner
+itself uses only the Go standard library (BSD-3-Clause).
 
 ### `ipmaze-mazedns`
 

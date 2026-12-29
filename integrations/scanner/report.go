@@ -21,13 +21,16 @@ func forgetAfter(interval time.Duration) time.Duration {
 // when it is new or says something new. It remembers in memory: a restart writes
 // the whole list.
 type reporter struct {
-	log    *slog.Logger
-	now    func() time.Time
-	forget time.Duration
-	last   map[string]time.Time // when each finding was last found
+	log     *slog.Logger
+	now     func() time.Time
+	forget  time.Duration
+	dns     *namer               // nil = no names
+	vendors vendors              // none = no vendors
+	last    map[string]time.Time // when each finding was last found
 }
 
-func (r *reporter) write(n netip.Prefix, res result) {
+// write takes a while when there are names to ask for; ctx only cuts that short.
+func (r *reporter) write(ctx context.Context, n netip.Prefix, res result) {
 	differences, silent := 0, 0
 	for _, f := range res.findings {
 		switch f.kind {
@@ -42,10 +45,15 @@ func (r *reporter) write(n netip.Prefix, res result) {
 	if res.method == methodPing {
 		summary = append(summary, "leases", res.leases)
 	}
-	r.log.Info("scan done", append(summary, "differences", differences, "silent", silent)...)
+	var lines []finding // about to be written
+	add := func(f finding) {
+		if r.log.Enabled(ctx, f.level) {
+			lines = append(lines, f)
+		}
+	}
 	// The whole picture of this scan, for who asks for it: every time.
 	for _, f := range res.found {
-		r.log.LogAttrs(context.Background(), f.level, f.kind, attributes(n, f)...)
+		add(f)
 	}
 
 	now := r.now()
@@ -57,15 +65,20 @@ func (r *reporter) write(n netip.Prefix, res result) {
 	for _, f := range res.findings {
 		key := identity(n, f)
 		if _, known := r.last[key]; !known {
-			r.log.LogAttrs(context.Background(), f.level, f.kind, attributes(n, f)...)
+			add(f)
 		}
 		r.last[key] = now
+	}
+	r.describe(ctx, lines)
+	r.log.Info("scan done", append(summary, "differences", differences, "silent", silent)...)
+	for _, f := range lines {
+		r.log.LogAttrs(ctx, f.level, f.kind, attributes(n, f)...)
 	}
 }
 
 // identity is what makes a finding the same as one already written: where it is
-// and what it says. Not the ping, the port, nor the hint: a device that answers a
-// ping only now is no news. The lists come sorted.
+// and what it says. Not what only decorates the line (the ping, the hint, the
+// name): a device that answers a ping only now is no news. The lists come sorted.
 func identity(n netip.Prefix, f finding) string {
 	ip := f.ip
 	if f.count > 0 {
@@ -96,6 +109,8 @@ func attributes(n netip.Prefix, f finding) []slog.Attr {
 	}
 	add("pool", f.pool)
 	add("hint", f.hint)
+	add("vendor", f.vendor)
+	add("name", f.name)
 	if f.port != 0 {
 		out = append(out, slog.Int("port", int(f.port)))
 	}

@@ -63,6 +63,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 		rate:        50,
 		ping:        true,
 		tcpPorts:    []uint16{443, 80, 22},
+		dns:         true,
 	}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("got %+v, want %+v", c, want)
@@ -102,11 +103,11 @@ func TestLoadConfigBooleans(t *testing.T) {
 		"1": true, "true": true, "Yes": true, "ON": true,
 		"0": false, "False": false, "no": false, "OFF": false,
 	} {
-		c, err := loadConfig(base(map[string]string{"SCAN_PING": v, "SCAN_RUN_ONCE": v}))
+		c, err := loadConfig(base(map[string]string{"SCAN_PING": v, "SCAN_RUN_ONCE": v, "SCAN_DNS": v}))
 		if err != nil {
 			t.Errorf("%q: %v", v, err)
-		} else if c.ping != want || c.runOnce != want {
-			t.Errorf("%q: ping %v, runOnce %v, want %v", v, c.ping, c.runOnce, want)
+		} else if c.ping != want || c.runOnce != want || c.dns != want {
+			t.Errorf("%q: ping %v, runOnce %v, dns %v, want %v", v, c.ping, c.runOnce, c.dns, want)
 		}
 	}
 }
@@ -132,6 +133,7 @@ func TestLoadConfigRefused(t *testing.T) {
 		// Large enough to overflow a time.Duration.
 		{"SCAN_HTTP_TIMEOUT_SECONDS", "10000000000000"},
 		{"SCAN_PING", "maybe"},
+		{"SCAN_DNS", "10.20.0.2"},
 		{"SCAN_TCP_PORTS", "0"},
 		{"SCAN_TCP_PORTS", "65536"},
 		{"SCAN_TCP_PORTS", "https"},

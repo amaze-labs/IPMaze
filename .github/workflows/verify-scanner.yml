@@ -75,6 +75,14 @@ jobs:
             *) echo "::error::the binary in the image has no cap_net_raw=ep"; exit 1 ;;
           esac
 
+      - name: Check the list of vendors
+        # Without it the scanner still works, and says no `vendor`.
+        run: |
+          set -eu
+          lines=$(docker run --rm --entrypoint grep ipmaze-scanner:ci -c '(hex)' /usr/share/ipmaze-scanner/oui.txt)
+          echo "${lines} vendors"
+          [ "$lines" -gt 30000 ] || { echo "::error::expected more than 30000 vendors in the image, got ${lines}"; exit 1; }
+
       - name: Smoke-test the image
         # With no configuration the scanner must fail fast with exit code 2 and
         # name the variables it wants. Proves the static binary actually runs

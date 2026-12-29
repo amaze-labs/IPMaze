@@ -28,14 +28,18 @@ type finding struct {
 	recorded []netip.Addr // where an "address changed" device should be, sorted
 	pool     string       // inside, outside, unknown; "" = doesn't apply
 	hint     string
+	vendor   string // these two are only put on a line about to be written
+	name     string
 	port     uint16 // found by TCP, on this port; 0 = by ARP or ping
 	count    int    // addresses, for the two findings about many
 }
 
-// The findings that are no difference with what is recorded.
+// The findings the report treats differently. The first two are no difference
+// with what is recorded.
 const (
 	didNotAnswer    = "did not answer"
 	nothingAnswered = "nothing answered"
+	ipConflict      = "IP conflict"
 )
 
 // How a network is scanned: by ARP, which only works on it, or by ping, with TCP
@@ -133,8 +137,8 @@ const (
 )
 
 // compareRouted is compare for a network behind a router, where no MAC is seen:
-// it only says which addresses answer, a ping or a TCP connection. Its rows are those of the spec's second
-// table.
+// it only says which addresses answer, a ping or a TCP connection. Its rows are
+// those of the spec's second table.
 func compareRouted(inv inventory, targets []netip.Addr, answered map[netip.Addr]bool) result {
 	r := result{method: methodPing}
 	var unrecorded, quiet []finding
@@ -246,7 +250,7 @@ func (c comparison) judge(a netip.Addr) *finding {
 	}
 	who := c.holdersOfAll(macs)
 	if len(who) == 0 && len(macs) > 1 {
-		return newFinding("IP conflict", slog.LevelWarn, c.holdersOfAny(macs), o)
+		return newFinding(ipConflict, slog.LevelWarn, c.holdersOfAny(macs), o)
 	}
 	switch {
 	case o.kind == "reservation":

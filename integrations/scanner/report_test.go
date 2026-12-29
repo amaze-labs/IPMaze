@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"net/netip"
 	"reflect"
@@ -54,7 +55,7 @@ const summary = `level=INFO msg="scan done" network=10.20.0.0/24 method=arp answ
 func TestReportLines(t *testing.T) {
 	log, lines := buffered()
 	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
-	r.write(scanned, sample())
+	r.write(context.Background(), scanned, sample())
 	got := lines()
 	want := []string{
 		summary,
@@ -73,7 +74,7 @@ func TestReportRouted(t *testing.T) {
 	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
 	check := func(res result, want ...string) {
 		t.Helper()
-		r.write(scanned, res)
+		r.write(context.Background(), scanned, res)
 		if got := lines(); !reflect.DeepEqual(got, want) {
 			t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 		}
@@ -103,12 +104,12 @@ func TestReportAttributeOrder(t *testing.T) {
 	log, lines := buffered()
 	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
 	no := false
-	r.write(scanned, result{findings: []finding{{
+	r.write(context.Background(), scanned, result{findings: []finding{{
 		kind: "everything", level: slog.LevelWarn, ip: ip(9), macs: []mac{hw(1), hw(2)}, device: "nas-01",
-		owner: "nas-02", recorded: ips(3, 4), count: 12, pool: "inside", hint: "virtual machine or container", port: 443, ping: &no,
+		owner: "nas-02", recorded: ips(3, 4), count: 12, pool: "inside", hint: "virtual machine or container", vendor: "Example Networks, Inc.", name: "nas-01.lan", port: 443, ping: &no,
 	}}})
 	want := `level=WARN msg=everything network=10.20.0.0/24 ip=10.20.0.9 mac=00:00:5E:00:53:01,00:00:5E:00:53:02 device=nas-01` +
-		` owner=nas-02 recorded=10.20.0.3,10.20.0.4 addresses=12 pool=inside hint="virtual machine or container" port=443 ping=no`
+		` owner=nas-02 recorded=10.20.0.3,10.20.0.4 addresses=12 pool=inside hint="virtual machine or container" vendor="Example Networks, Inc." name=nas-01.lan port=443 ping=no`
 	if got := lines(); len(got) != 2 || got[1] != want {
 		t.Errorf("got %q", got)
 	}
@@ -122,7 +123,7 @@ func TestReportWritesAFindingOnce(t *testing.T) {
 	// written is how many lines the report has, the summary included.
 	written := func(after time.Duration, res result) int {
 		clock = clock.Add(after)
-		r.write(scanned, res)
+		r.write(context.Background(), scanned, res)
 		return len(lines())
 	}
 	check := func(what string, got, want int) {
@@ -177,12 +178,12 @@ func TestReportWritesAChangedFindingAgain(t *testing.T) {
 	} {
 		log, lines := buffered()
 		r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
-		r.write(scanned, result{findings: []finding{base}})
+		r.write(context.Background(), scanned, result{findings: []finding{base}})
 		lines()
 		changed := base
 		tc.change(&changed)
 		for i, again := range []bool{tc.again, false} {
-			r.write(scanned, result{findings: []finding{changed}})
+			r.write(context.Background(), scanned, result{findings: []finding{changed}})
 			if got := lines(); (len(got) == 2) != again {
 				t.Errorf("%s, time %d: got %q", tc.name, i+1, got)
 			}
@@ -198,7 +199,7 @@ func TestReportHiddenFindingBecomesAWarning(t *testing.T) {
 	b := newBook()
 	b.owners[ip(2)] = owner{kind: "appliance", name: "sw-core"}
 	scan := func() []string {
-		r.write(scanned, compareRouted(b.inventory, everyone(), set(ips(2, 57))))
+		r.write(context.Background(), scanned, compareRouted(b.inventory, everyone(), set(ips(2, 57))))
 		return lines()
 	}
 	start, end := b.dhcpStart, b.dhcpEnd
@@ -224,7 +225,7 @@ func TestReportSilentAddressOfAnotherDevice(t *testing.T) {
 		b := newBook()
 		b.at(b.host(name), ip(10), recorded{})
 		for i, want := range []int{2, 1} {
-			r.write(scanned, compare(b.inventory, everyone(), nil))
+			r.write(context.Background(), scanned, compare(b.inventory, everyone(), nil))
 			if got := lines(); len(got) != want || want == 2 && !strings.Contains(got[1], "device="+name) {
 				t.Errorf("%s, time %d: %q", name, i+1, got)
 			}
@@ -240,9 +241,9 @@ func TestReportProxyRouterOnce(t *testing.T) {
 		return result{findings: []finding{{kind: "one MAC on many addresses", level: slog.LevelWarn,
 			ip: ip(lowest), macs: []mac{hw(1)}, count: 40}}}
 	}
-	r.write(scanned, proxy(20))
+	r.write(context.Background(), scanned, proxy(20))
 	lines()
-	r.write(scanned, proxy(21))
+	r.write(context.Background(), scanned, proxy(21))
 	if got := lines(); len(got) != 1 {
 		t.Errorf("written again: %q", got)
 	}
@@ -255,11 +256,11 @@ func TestReportLongInterval(t *testing.T) {
 		clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 		r := &reporter{log: log, now: func() time.Time { return clock }, forget: forgetAfter(interval)}
 		one := result{findings: []finding{{kind: "not recorded", level: slog.LevelWarn, ip: ip(9), macs: []mac{hw(9)}}}}
-		r.write(scanned, one)
+		r.write(context.Background(), scanned, one)
 		lines()
 		// The next cycle, itself a little late.
 		clock = clock.Add(interval + time.Minute)
-		r.write(scanned, one)
+		r.write(context.Background(), scanned, one)
 		if got := lines(); len(got) != 1 {
 			t.Errorf("every %s: written again: %q", interval, got)
 		}
@@ -270,9 +271,9 @@ func TestReportKeepsNetworksApart(t *testing.T) {
 	log, lines := buffered()
 	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
 	one := result{findings: []finding{{kind: "not recorded", level: slog.LevelWarn, ip: ip(9), macs: []mac{hw(9)}}}}
-	r.write(scanned, one)
+	r.write(context.Background(), scanned, one)
 	lines()
-	r.write(netip.MustParsePrefix("10.20.1.0/24"), one)
+	r.write(context.Background(), netip.MustParsePrefix("10.20.1.0/24"), one)
 	if got := lines(); len(got) != 2 {
 		t.Errorf("got %q", got)
 	}
@@ -281,7 +282,7 @@ func TestReportKeepsNetworksApart(t *testing.T) {
 func TestReportKeepsANameOnOneLine(t *testing.T) {
 	log, lines := buffered()
 	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
-	r.write(scanned, result{findings: []finding{{kind: "did not answer", ip: ip(9), device: "nas-01\nlevel=ERROR msg=forged"}}})
+	r.write(context.Background(), scanned, result{findings: []finding{{kind: "did not answer", ip: ip(9), device: "nas-01\nlevel=ERROR msg=forged"}}})
 	got := lines()
 	if len(got) != 2 || !strings.Contains(got[1], `device="nas-01\nlevel=ERROR msg=forged"`) {
 		t.Errorf("got %q", got)
@@ -301,7 +302,7 @@ func TestReportFound(t *testing.T) {
 		log, lines := bufferedFrom(level)
 		r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
 		for range 2 {
-			r.write(scanned, res)
+			r.write(context.Background(), scanned, res)
 			if got := lines(); !reflect.DeepEqual(got, want) {
 				t.Errorf("%s: got %q", level, got)
 			}
