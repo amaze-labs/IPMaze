@@ -194,7 +194,8 @@
     "copyKind": "entorno del agente",
     "guide": "Guía de instalación",
     "warnLabel": "Avisarme cuando ningún agente reporte aquí",
-    "warnHint": "Marca el sitio cuando no tiene speedtest, o ninguno en las últimas 2 horas."
+    "warnHint": "Marca el sitio cuando no tiene speedtest, o ninguno en las últimas 2 horas.",
+    "introCloud": "Opcional. Ejecuta el sidecar <mono>ipmaze-speedtest</mono> en una máquina de este sitio con un token de API de lectura y escritura de Ajustes. Mide esa máquina, con los límites de su tamaño y de su salida:"
   },
   "vpn": {
     "pickPeer": "Elige un sitio remoto",
@@ -465,5 +466,30 @@
   "cloud": {
     "chip": "Cloud",
     "title": "La región de un proveedor cloud: sus VM corren en nodos que no registramos."
+  },
+  "cloudPage": {
+    "network": "Red en la nube",
+    "networkHint": "Lo que el proveedor gestiona por ti, en lugar de routers y switches",
+    "networkEmpty": "Todavía no hay nada registrado. Añade primero la red virtual y después las puertas de enlace y los balanceadores.",
+    "addComponent": "Añadir componente",
+    "subnetCount_one": "{{count}} subred",
+    "subnetCount_other": "{{count}} subredes",
+    "machineCount_one": "{{count}} máquina",
+    "machineCount_other": "{{count}} máquinas",
+    "wayOutOf": "Salida de {{subnets}}",
+    "tunnelTo": "Túnel hacia {{site}}",
+    "inside": "{{ip}} dentro, en {{subnet}}",
+    "machines": "Máquinas",
+    "subnets": "Subredes",
+    "wayOut": "Salida",
+    "public": "Pública, {{name}}",
+    "private": "Privada, {{name}}",
+    "noWayOut": "Sin salida",
+    "wayOutNotRecorded": "Salida no registrada",
+    "measuredHere": "Medido desde una máquina de este sitio",
+    "from": "desde {{name}}",
+    "through": "a través de {{name}}",
+    "subnetCount_many": "{{count}} subredes",
+    "machineCount_many": "{{count}} máquinas"
   }
 }

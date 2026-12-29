@@ -193,7 +193,8 @@
     "copyKind": "Agent-Umgebung",
     "guide": "Einrichtungsanleitung",
     "warnLabel": "Warnen, wenn hier kein Agent meldet",
-    "warnHint": "Markiert den Standort, wenn er keinen Speedtest hat oder keinen in den letzten 2 Stunden."
+    "warnHint": "Markiert den Standort, wenn er keinen Speedtest hat oder keinen in den letzten 2 Stunden.",
+    "introCloud": "Optional. Starte den Sidecar <mono>ipmaze-speedtest</mono> auf einer Maschine an diesem Standort mit einem API-Token mit Lese- und Schreibrechten aus den Einstellungen. Er misst diese Maschine, mit den Grenzen ihrer Größe und ihres Wegs nach außen:"
   },
   "vpn": {
     "pickPeer": "Wähle einen Gegenstandort",
@@ -452,5 +453,28 @@
   "cloud": {
     "chip": "Cloud",
     "title": "Die Region eines Cloud-Anbieters: ihre VMs laufen auf Knoten, die wir nicht erfassen."
+  },
+  "cloudPage": {
+    "network": "Cloud-Netzwerk",
+    "networkHint": "Was der Anbieter für dich betreibt, anstelle von Routern und Switches",
+    "networkEmpty": "Noch nichts erfasst. Lege zuerst das virtuelle Netzwerk an, dann Gateways und Load Balancer.",
+    "addComponent": "Komponente hinzufügen",
+    "subnetCount_one": "{{count}} Subnetz",
+    "subnetCount_other": "{{count}} Subnetze",
+    "machineCount_one": "{{count}} Maschine",
+    "machineCount_other": "{{count}} Maschinen",
+    "wayOutOf": "Weg nach außen für {{subnets}}",
+    "tunnelTo": "Tunnel zu {{site}}",
+    "inside": "{{ip}} intern, in {{subnet}}",
+    "machines": "Maschinen",
+    "subnets": "Subnetze",
+    "wayOut": "Weg nach außen",
+    "public": "Öffentlich, {{name}}",
+    "private": "Privat, {{name}}",
+    "noWayOut": "Kein Weg nach außen",
+    "wayOutNotRecorded": "Weg nach außen nicht erfasst",
+    "measuredHere": "Von einer Maschine an diesem Standort gemessen",
+    "from": "von {{name}}",
+    "through": "über {{name}}"
   }
 }

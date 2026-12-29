@@ -91,8 +91,9 @@ export interface LinkLine {
 export function linkLine(site: Site): LinkLine | null {
   const st = site.latest_speedtest;
   if (!st) return null;
-  const subDown = site.download_mbps ?? null;
-  const subUp = site.upload_mbps ?? null;
+  // A cloud site has no subscribed speed to compare with (#717).
+  const subDown = site.cloud ? null : (site.download_mbps ?? null);
+  const subUp = site.cloud ? null : (site.upload_mbps ?? null);
   const values = [st.download_mbps, st.upload_mbps, subDown ?? 0, subUp ?? 0];
   const gbit = Math.max(...values) >= GBIT_THRESHOLD_MBPS;
   const ping = st.ping_ms ?? null;

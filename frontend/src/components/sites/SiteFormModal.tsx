@@ -439,6 +439,7 @@ export function SiteFormModal({
                   the alert off, the API default. */}
               {isEdit && site && (
                 <SiteSpeedtestAgentSection
+                  cloud={cloud ?? false}
                   siteId={site.id}
                   control={control}
                   open={agentOpen}

@@ -259,6 +259,7 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now }: S
           {line ? (
             <Row icon={<Gauge size={14} />} label={t("card.rows.link")}>
               <LinkLine line={line} />
+              {site.cloud && <p className="text-[11px] text-default-400">{t("cloudPage.measuredHere")}</p>}
             </Row>
           ) : subscription ? (
             <Row icon={<Gauge size={14} />} label={t("card.rows.subscription")}>

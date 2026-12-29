@@ -194,7 +194,8 @@
     "copyKind": "environnement de l'agent",
     "guide": "Guide d'installation",
     "warnLabel": "M'avertir quand aucun agent ne signale ici",
-    "warnHint": "Signale le site quand il n'a aucun speedtest, ou aucun dans les 2 dernières heures."
+    "warnHint": "Signale le site quand il n'a aucun speedtest, ou aucun dans les 2 dernières heures.",
+    "introCloud": "Facultatif. Lance le sidecar <mono>ipmaze-speedtest</mono> sur une machine de ce site avec un jeton API en lecture et écriture des Réglages. Il mesure cette machine, avec les limites de sa taille et de sa sortie :"
   },
   "vpn": {
     "pickPeer": "Choisis un site pair",
@@ -465,5 +466,30 @@
   "cloud": {
     "chip": "Cloud",
     "title": "La région d'un fournisseur cloud : ses VM tournent sur des nœuds que nous n'enregistrons pas."
+  },
+  "cloudPage": {
+    "network": "Réseau cloud",
+    "networkHint": "Ce que le fournisseur fait tourner pour toi, à la place de routeurs et de switchs",
+    "networkEmpty": "Rien de renseigné pour l'instant. Ajoute d'abord le réseau virtuel, puis les passerelles et les répartiteurs.",
+    "addComponent": "Ajouter un composant",
+    "subnetCount_one": "{{count}} sous-réseau",
+    "subnetCount_other": "{{count}} sous-réseaux",
+    "machineCount_one": "{{count}} machine",
+    "machineCount_other": "{{count}} machines",
+    "wayOutOf": "Sortie de {{subnets}}",
+    "tunnelTo": "Tunnel vers {{site}}",
+    "inside": "{{ip}} à l'intérieur, dans {{subnet}}",
+    "machines": "Machines",
+    "subnets": "Sous-réseaux",
+    "wayOut": "Sortie",
+    "public": "Public, {{name}}",
+    "private": "Privé, {{name}}",
+    "noWayOut": "Aucune sortie",
+    "wayOutNotRecorded": "Sortie non renseignée",
+    "measuredHere": "Mesuré depuis une machine de ce site",
+    "from": "depuis {{name}}",
+    "through": "par {{name}}",
+    "subnetCount_many": "{{count}} sous-réseaux",
+    "machineCount_many": "{{count}} machines"
   }
 }

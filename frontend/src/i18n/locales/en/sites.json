@@ -193,7 +193,8 @@
     "copyKind": "agent environment",
     "guide": "Set-up guide",
     "warnLabel": "Warn me when no agent reports here",
-    "warnHint": "Flags the site when it has no speedtest, or none in the last 2 hours."
+    "warnHint": "Flags the site when it has no speedtest, or none in the last 2 hours.",
+    "introCloud": "Optional. Run the <mono>ipmaze-speedtest</mono> sidecar on a machine at this site with a read-write API token from Settings. It measures that machine, with the limits of its size and of its way out:"
   },
   "vpn": {
     "pickPeer": "Pick a peer site",
@@ -452,5 +453,28 @@
   "cloud": {
     "chip": "Cloud",
     "title": "A cloud provider's region: its VMs run on nodes we don't record."
+  },
+  "cloudPage": {
+    "network": "Cloud network",
+    "networkHint": "What the provider runs for you, instead of routers and switches",
+    "networkEmpty": "Nothing recorded yet. Add the virtual network first, then the gateways and load balancers.",
+    "addComponent": "Add component",
+    "subnetCount_one": "{{count}} subnet",
+    "subnetCount_other": "{{count}} subnets",
+    "machineCount_one": "{{count}} machine",
+    "machineCount_other": "{{count}} machines",
+    "wayOutOf": "Way out of {{subnets}}",
+    "tunnelTo": "Tunnel to {{site}}",
+    "inside": "{{ip}} inside, in {{subnet}}",
+    "machines": "Machines",
+    "subnets": "Subnets",
+    "wayOut": "Way out",
+    "public": "Public, {{name}}",
+    "private": "Private, {{name}}",
+    "noWayOut": "No way out",
+    "wayOutNotRecorded": "Way out not recorded",
+    "measuredHere": "Measured from a machine here",
+    "from": "from {{name}}",
+    "through": "through {{name}}"
   }
 }

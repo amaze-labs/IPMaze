@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronRight, Route } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
-import type { Network, NetworkUsage, Overlay, SiteOverviewOverlayRoute } from "@/api/schemas";
+import type { CloudSubnet, Network, NetworkUsage, Overlay, SiteOverviewOverlayRoute } from "@/api/schemas";
 import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds, supernetOwners, type RouteLike } from "@/lib/overlaySupernets";
 import { parseSubnet } from "@/lib/subnet";
 import { aggregateUsage, isFull, usedOf, utilizationPercent, utilizationTone } from "@/lib/utilization";
@@ -23,6 +23,8 @@ export interface SiteNetworksSectionProps {
   /** `["overlays"]`, when loaded: marks a network that IS an overlay's
    *  address space with the "overlay" pill. */
   overlays?: Overlay[];
+  /** A cloud site's `overview.subnets` (#717): adds the way out. */
+  cloudSubnets?: CloudSubnet[];
   /** `["networks"]` or `["networks","usage"]` failed: said inline with a
    *  Retry, so the section never just vanishes (no networks) or silently
    *  shows "—" everywhere (no usage). */
@@ -49,8 +51,32 @@ function usageOf(u: NetworkUsage | undefined) {
 
 const GRID = "@3xl:grid @3xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_17.5rem_8rem_1rem] @3xl:items-center @3xl:gap-4";
 
-function Row({ network, usage, nested, routeNames, isOverlay }: {
+const GRID_WAY = "@3xl:grid @3xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,11rem)_15rem_8rem_1rem] @3xl:items-center @3xl:gap-4";
+
+/** Public through an Internet gateway, private through anything else. "Not
+ *  recorded" is said as such, never as none. */
+function WayOut({ cloud }: { cloud: CloudSubnet | undefined }) {
+  const { t } = useTranslation("sites");
+  const way = cloud?.way_out;
+  const text = way
+    ? t(way.kind === "igw" ? "cloudPage.public" : "cloudPage.private", { name: way.name })
+    : cloud?.no_way_out
+      ? t("cloudPage.noWayOut")
+      : t("cloudPage.wayOutNotRecorded");
+  return (
+    <span className="flex min-w-0">
+      <span className={cn(PILL, "max-w-full border-foreground/[0.1]", !way && "text-default-400")}>
+        {way && <i aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", way.kind === "igw" ? "bg-success" : "bg-warning")} />}
+        {cloud?.no_way_out && <i aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full border border-default-400" />}
+        <span className="truncate">{text}</span>
+      </span>
+    </span>
+  );
+}
+
+function Row({ network, usage, nested, routeNames, isOverlay, way }: {
   network: Network; usage?: NetworkUsage; nested: boolean; routeNames: string[]; isOverlay: boolean;
+  way?: { cloud: CloudSubnet | undefined };
 }) {
   const { t } = useTranslation("sites");
   const x = usageOf(usage);
@@ -58,7 +84,7 @@ function Row({ network, usage, nested, routeNames, isOverlay }: {
     <Link
       to={`/networks/${network.id}`}
       className={cn(
-        GRID,
+        way ? GRID_WAY : GRID,
         "group relative flex flex-col gap-1 border-t border-foreground/[0.06] py-2 text-[12.5px] first:border-t-0 @3xl:first:border-t",
         "rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary/50",
         nested && "pl-5 before:absolute before:bottom-0 before:left-2 before:top-0 before:border-l before:border-foreground/[0.12]"
@@ -85,6 +111,7 @@ function Row({ network, usage, nested, routeNames, isOverlay }: {
       ) : (
         <span aria-hidden className="hidden @3xl:block" />
       )}
+      {way && <WayOut cloud={way.cloud} />}
       {/* Count and percentage stay together at the end of the bar, on a
           phone as in the column. */}
       <span className="flex items-center gap-2.5">
@@ -131,7 +158,7 @@ type Item = { kind: "super"; key: string; subnet: string; overlayName: string; c
  * groups and loose rows interleave by address. Omitted when the site has no
  * networks, unless a read failed.
  */
-export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes, overlays, error }: SiteNetworksSectionProps) {
+export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes, overlays, cloudSubnets, error }: SiteNetworksSectionProps) {
   const { t } = useTranslation(["sites", "common"]);
   const { items, rows, routeNamesById, overlayIds } = useMemo(() => {
     const rows = networks
@@ -189,14 +216,15 @@ export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes
       <span className="text-danger">{t("networks.loadError", { what: error.what })}</span>
     </RetryNote>
   );
-  if (rows.length === 0) return error ? <Section title={t("common:entities.networks")} className="mb-[18px]">{errorNote}</Section> : null;
+  const title = cloudSubnets ? t("cloudPage.subnets") : t("common:entities.networks");
+  if (rows.length === 0) return error ? <Section title={title} className="mb-[18px]">{errorNote}</Section> : null;
   const usages = rows.map((n) => usageById.get(n.id)).filter((u): u is NetworkUsage => u != null);
   const agg = aggregateUsage(usages);
   const full = rows.filter((n) => usageOf(usageById.get(n.id))?.full).map((n) => n.subnet);
 
   return (
     <Section
-      title={t("common:entities.networks")}
+      title={title}
       className="@container mb-[18px]"
       right={
         <span className="flex items-center gap-3">
@@ -224,9 +252,10 @@ export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes
       }
     >
       {errorNote}
-      <div className={cn(GRID, tableHead, "hidden pb-1.5 @3xl:grid")}>
+      <div className={cn(cloudSubnets ? GRID_WAY : GRID, tableHead, "hidden pb-1.5 @3xl:grid")}>
         <span>{t("common:fields.subnet")}</span>
         <span>{t("common:fields.description")}</span>
+        {cloudSubnets && <span>{t("cloudPage.wayOut")}</span>}
         <span>{t("networks.columns.utilization")}</span>
         <span>{t("networks.columns.nextFree")}</span>
         <span />
@@ -259,6 +288,7 @@ export function SiteNetworksSection({ siteId, networks, usageById, overlayRoutes
               nested={it.nested}
               routeNames={routeNamesById.get(it.network.id) ?? []}
               isOverlay={overlayIds.has(it.network.id)}
+              way={cloudSubnets && { cloud: cloudSubnets.find((c) => c.id === it.network.id) }}
             />
           )
         )}

@@ -1,5 +1,5 @@
 /** What a provider runs at a cloud site (#717), read off the records. */
-import { CLOUD_APPLIANCE_KINDS, type ApplianceKind, type CloudApplianceKind, type NetworkAppliance } from "@/api/schemas";
+import { CLOUD_APPLIANCE_KINDS, type ApplianceKind, type CloudApplianceKind, type NetworkAppliance, type Site, type SiteOverview } from "@/api/schemas";
 import { addressContains } from "@/lib/publicAddresses";
 
 export function isCloudKind(kind: ApplianceKind): kind is CloudApplianceKind {
@@ -23,4 +23,22 @@ export function cloudNetworkOf(
  *  answer with `no_way_out` off means "not recorded", never "none". */
 export function wayOutOf(network: { way_out_id: string | null }, appliances: NetworkAppliance[]): NetworkAppliance | null {
   return appliances.find((a) => a.id === network.way_out_id) ?? null;
+}
+
+/** Where a cloud site's latest speedtest went out (#717): the machine or the
+ *  gateway with the IP reported TOGETHER with it. A later report, or an IP
+ *  nobody recorded has, names nobody. */
+export function measuredFrom(
+  site: Site,
+  overview: Pick<SiteOverview, "public_addresses"> | null | undefined,
+): { via: "machine" | "gateway"; name: string } | null {
+  const at = site.latest_speedtest?.measured_at;
+  const reported = site.public_ip_updated_at;
+  const ip = site.current_public_ip;
+  if (!at || !reported || !ip || Date.parse(at) !== Date.parse(reported)) return null;
+  const holder = overview?.public_addresses.find((r) => r.address === ip || r.address === `${ip}/32`)?.holder;
+  if (!holder) return null;
+  return holder.kind === "appliance" || holder.kind === "port"
+    ? { via: "gateway", name: holder.appliance_name ?? holder.name }
+    : { via: "machine", name: holder.name };
 }
