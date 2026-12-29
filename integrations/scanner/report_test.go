@@ -11,9 +11,12 @@ import (
 )
 
 // buffered is a logger like main's, with no time, and its lines.
-func buffered() (*slog.Logger, func() []string) {
+func buffered() (*slog.Logger, func() []string) { return bufferedFrom(slog.LevelInfo) }
+
+func bufferedFrom(level slog.Level) (*slog.Logger, func() []string) {
 	var b bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&b, &slog.HandlerOptions{
+		Level: level,
 		ReplaceAttr: func(_ []string, a slog.Attr) slog.Attr {
 			if a.Key == slog.TimeKey {
 				return slog.Attr{}
@@ -149,6 +152,82 @@ func TestReportWritesAFindingOnce(t *testing.T) {
 	written(25*time.Hour, result{})
 	if len(r.last) != 0 {
 		t.Errorf("still kept: %v", r.last)
+	}
+}
+
+// The same address with something else to say about it is news; what only
+// decorates the line isn't.
+func TestReportWritesAChangedFindingAgain(t *testing.T) {
+	base := finding{kind: "address changed", level: slog.LevelInfo, ip: ip(18), macs: []mac{hw(0x18)},
+		device: "nas-01", owner: "nas-02", recorded: ips(15)}
+	yes := true
+	for _, tc := range []struct {
+		name   string
+		change func(f *finding)
+		again  bool
+	}{
+		{"nothing", func(*finding) {}, false},
+		{"ping", func(f *finding) { f.ping = &yes }, false},
+		{"hint", func(f *finding) { f.hint = "virtual machine or container" }, false},
+		{"level", func(f *finding) { f.level = slog.LevelWarn }, true},
+		{"device", func(f *finding) { f.device = "nas-03" }, true},
+		{"owner", func(f *finding) { f.owner = "nas-03" }, true},
+		{"recorded", func(f *finding) { f.recorded = ips(15, 16) }, true},
+	} {
+		log, lines := buffered()
+		r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
+		r.write(scanned, result{findings: []finding{base}})
+		lines()
+		changed := base
+		tc.change(&changed)
+		for i, again := range []bool{tc.again, false} {
+			r.write(scanned, result{findings: []finding{changed}})
+			if got := lines(); (len(got) == 2) != again {
+				t.Errorf("%s, time %d: got %q", tc.name, i+1, got)
+			}
+		}
+	}
+}
+
+// With SCAN_LOG_LEVEL=WARN a finding is first found without being shown: it has
+// to be written when it becomes a warning.
+func TestReportHiddenFindingBecomesAWarning(t *testing.T) {
+	log, lines := bufferedFrom(slog.LevelWarn)
+	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
+	b := newBook()
+	b.owners[ip(2)] = owner{kind: "appliance", name: "sw-core"}
+	scan := func() []string {
+		r.write(scanned, compareRouted(b.inventory, everyone(), set(ips(2, 57))))
+		return lines()
+	}
+	start, end := b.dhcpStart, b.dhcpEnd
+	b.dhcpStart, b.dhcpEnd = netip.Addr{}, netip.Addr{}
+	if got := scan(); len(got) != 0 {
+		t.Errorf("no pool recorded: %q", got)
+	}
+	b.dhcpStart, b.dhcpEnd = start, end
+	want := []string{`level=WARN msg="not recorded" network=10.20.0.0/24 ip=10.20.0.57 pool=outside`}
+	if got := scan(); !reflect.DeepEqual(got, want) {
+		t.Errorf("pool recorded: %q", got)
+	}
+	if got := scan(); len(got) != 0 {
+		t.Errorf("written twice: %q", got)
+	}
+}
+
+// A silent address given to another device is another finding.
+func TestReportSilentAddressOfAnotherDevice(t *testing.T) {
+	log, lines := buffered()
+	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
+	for _, name := range []string{"nas-01", "nas-02"} {
+		b := newBook()
+		b.at(b.host(name), ip(10), recorded{})
+		for i, want := range []int{2, 1} {
+			r.write(scanned, compare(b.inventory, everyone(), nil))
+			if got := lines(); len(got) != want || want == 2 && !strings.Contains(got[1], "device="+name) {
+				t.Errorf("%s, time %d: %q", name, i+1, got)
+			}
+		}
 	}
 }
 

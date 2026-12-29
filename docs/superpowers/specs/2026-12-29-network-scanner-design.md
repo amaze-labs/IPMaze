@@ -171,8 +171,11 @@ level=WARN msg="not recorded" network=10.20.1.0/24 ip=10.20.1.57 pool=outside
 findings of the tables; `silent` the `did not answer`; `nothing answered` is in
 neither.
 A finding is written when it first appears, and again only if it comes back
-after 24 hours without it, or after two intervals when that is longer. This is
-kept in memory: a restart, or `SCAN_RUN_ONCE`, writes the whole list.
+after 24 hours without it, or after two intervals when that is longer. One with
+another MAC, level, `device`, `owner` or `recorded` is another finding, so with
+`SCAN_LOG_LEVEL=WARN` an INFO that becomes a WARN is seen; `ping`, `pool`, `hint`
+and, in the findings about many addresses, which and how many they are don't
+count. This is kept in memory: a restart, or `SCAN_RUN_ONCE`, writes the whole list.
 
 ## Token
 

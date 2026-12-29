@@ -109,7 +109,8 @@ has recorded there is only `owner` (`MAC missing`, `different device`).
 `ping=no` only says the device didn't answer a ping. The scanner's own address
 is compared like any other but not pinged, so its line has no `ping`.
 
-A finding is written when it first appears, and again only if it comes back
+A finding is written when it first appears, or when its level, `mac`, `device`,
+`owner` or `recorded` changes. The same one is written again only if it comes back
 after 24 hours without it (two intervals when that is longer). This is kept in
 memory: a restart writes the whole list.
 

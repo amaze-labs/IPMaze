@@ -25,7 +25,7 @@ type finding struct {
 	ping     *bool
 	device   string       // who the MAC or the silent address is recorded on
 	owner    string       // who the address is recorded on, when somebody else
-	recorded []netip.Addr // where an "address changed" device should be
+	recorded []netip.Addr // where an "address changed" device should be, sorted
 	pool     string       // inside, outside, unknown; "" = doesn't apply
 	hint     string
 	count    int // addresses, for the two findings about many

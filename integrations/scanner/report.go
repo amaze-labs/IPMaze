@@ -18,7 +18,8 @@ func forgetAfter(interval time.Duration) time.Duration {
 }
 
 // reporter writes what a comparison found: a summary every time, a finding only
-// when it is new. It remembers in memory: a restart writes the whole list.
+// when it is new or says something new. It remembers in memory: a restart writes
+// the whole list.
 type reporter struct {
 	log    *slog.Logger
 	now    func() time.Time
@@ -50,19 +51,25 @@ func (r *reporter) write(n netip.Prefix, res result) {
 	// Also so that a device with random MACs doesn't make it grow for ever.
 	maps.DeleteFunc(r.last, func(_ string, t time.Time) bool { return now.Sub(t) > r.forget })
 	for _, f := range res.findings {
-		// Not the ping: a device that answers it only now is no news.
-		ip := f.ip
-		if f.count > 0 {
-			// A line about many addresses names the lowest, which changes with
-			// who is there: the MAC is what was found.
-			ip = netip.Addr{}
-		}
-		key := fmt.Sprint(n, "|", f.kind, "|", ip, "|", f.macs)
+		key := identity(n, f)
 		if _, known := r.last[key]; !known {
 			r.log.LogAttrs(context.Background(), f.level, f.kind, attributes(n, f)...)
 		}
 		r.last[key] = now
 	}
+}
+
+// identity is what makes a finding the same as one already written: where it is
+// and what it says. Not the ping, nor the hint: a device that answers a ping
+// only now is no news. The lists come sorted.
+func identity(n netip.Prefix, f finding) string {
+	ip := f.ip
+	if f.count > 0 {
+		// A line about many addresses names the lowest, which changes with who
+		// is there, like how many they are.
+		ip = netip.Addr{}
+	}
+	return fmt.Sprintf("%s|%s|%s|%s|%s|%q|%q|%s", n, f.kind, f.level, ip, f.macs, f.device, f.owner, f.recorded)
 }
 
 // attributes of a finding's line, each only when it applies.
