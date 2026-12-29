@@ -1,0 +1,428 @@
+{
+  "format": {
+    "compass": {
+      "n": "С",
+      "s": "Ю",
+      "e": "В",
+      "w": "З"
+    },
+    "ping": "{{ms}} мс",
+    "pingUnder1": "<1 мс",
+    "gapMinutes": "{{n}} мин",
+    "gapHours": "{{n}} ч"
+  },
+  "speedtest": {
+    "chip": {
+      "missing": "Замеров скорости пока нет",
+      "reportedJustNow": "Отчёт только что",
+      "reported": "Отчёт {{age}} назад"
+    },
+    "title": {
+      "missing": "Здесь ожидается агент, а он ещё не прислал замер скорости",
+      "latestJustNow": "Последний замер скорости только что",
+      "latest": "Последний замер скорости {{age}} назад",
+      "stale": "{{when}} — старше 2 ч, а здесь ожидается агент"
+    }
+  },
+  "supernets": {
+    "overlayFallback": "оверлей"
+  },
+  "scope": {
+    "showAllSites": "Показать все площадки",
+    "moveTo": "Переместить на {{site}}?",
+    "changeSite": "Сменить площадку?",
+    "clearsSelections": "Смена площадки сбросит выбранное, относящееся к текущей:",
+    "moveAndClear": "Переместить и сбросить",
+    "keepCurrentSite": "Оставить текущую площадку"
+  },
+  "card": {
+    "subscription": "тариф {{down}}↓ / {{up}}↑",
+    "linkTitle": "Последний замер скорости против тарифа, {{unit}}",
+    "space": {
+      "noNetworks": "Нет сетей",
+      "title": "занято {{used}}, свободно {{free}} из {{usable}} доступных; {{networks}}",
+      "titlePools": "занято {{used}}, пулы DHCP {{pool}} (клиентов DHCP: {{clients}}, свободных аренд: {{leasesFree}}), свободно {{free}} из {{usable}} доступных; {{networks}}",
+      "full": "заполнено: {{count}}"
+    },
+    "counts": {
+      "nets_one": "{{count}} сеть",
+      "nets_few": "{{count}} сети",
+      "nets_many": "{{count}} сетей",
+      "nets_other": "{{count}} сети",
+      "hostsTitle": "физических: {{physical}}, виртуальных: {{virtual}}",
+      "appliancesTitle": "маршрутизаторов: {{router}}, коммутаторов: {{switch}}, точек доступа: {{ap}}",
+      "appliances": "устр.: {{count}}"
+    },
+    "rows": {
+      "link": "Канал: последний замер скорости против тарифа · пинг",
+      "subscription": "Тариф: приём / отдача",
+      "public": "Публичный адрес",
+      "space": "Адресное пространство: все сети этой площадки"
+    },
+    "notTunnelled": "Нет туннелей к другим площадкам",
+    "tunnelledTo": "Туннель к {{site}}",
+    "updatedJustNow": "обновлено только что",
+    "updated": "обновлено {{age}} назад"
+  },
+  "toolbar": {
+    "sort": {
+      "label": "Сортировка",
+      "aria": "Сортировка площадок",
+      "name": "Название",
+      "utilization": "Заполнение",
+      "seen": "Последний замер скорости"
+    }
+  },
+  "form": {
+    "editTitle": "Изменить площадку",
+    "newTitle": "Новая площадка",
+    "newContext": "Физическое местоположение",
+    "optional": "(необязательно)",
+    "colour": {
+      "label": "Цвет",
+      "hint": "Полоса у групп этой площадки на других страницах и кольцо её метки на карте.",
+      "auto": "Авто",
+      "names": {
+        "blue": "Синий",
+        "yellow": "Жёлтый",
+        "red": "Красный",
+        "lime": "Лаймовый",
+        "stone": "Каменный",
+        "slate": "Сланцевый"
+      }
+    },
+    "location": "Местоположение",
+    "latitude": "Широта",
+    "longitude": "Долгота",
+    "positionHint": "Оставьте оба поля пустыми для площадки без координат.",
+    "uplink": "Аплинк",
+    "download": "Приём (Мбит/с)",
+    "downloadAria": "Приём, Мбит/с",
+    "upload": "Отдача (Мбит/с)",
+    "uploadAria": "Отдача, Мбит/с",
+    "saveChanges": "Сохранить изменения",
+    "create": "Создать площадку",
+    "look": {
+      "pickEmoji": "Выберите эмодзи или верните вид «Карта».",
+      "choosePhoto": "Выберите фото или верните вид «Карта».",
+      "notImage": "Выберите файл изображения.",
+      "tooLarge": "Изображение слишком большое (до изменения размера не более 25 МБ).",
+      "processFailed": "Не удалось обработать изображение.",
+      "label": "Вид",
+      "aria": "Вид площадки",
+      "modes": {
+        "map": "Карта",
+        "emoji": "Эмодзи",
+        "photo": "Фото"
+      },
+      "mapHint": "Площадка показывает свою карту. Выберите эмодзи или фото, чтобы заменить её в шапке страницы.",
+      "noMapHint": "Без координат у площадки простой значок. Выберите эмодзи или фото, чтобы заменить его в шапке страницы.",
+      "selectedEmoji": "Выбран эмодзи {{emoji}}",
+      "noEmoji": "Эмодзи не выбран",
+      "anyEmoji": "Любой эмодзи",
+      "pasteEmoji": "Или вставьте любой эмодзи",
+      "oneEmoji": "Только один эмодзи",
+      "photoPreview": "Предпросмотр фото площадки",
+      "noPhoto": "Фото пока нет",
+      "replacePhoto": "Заменить фото",
+      "choosePhotoButton": "Выбрать фото",
+      "resized": "Уменьшено до 1280 px, JPEG",
+      "photo": "Фото площадки"
+    },
+    "cloud": {
+      "label": "Облачный провайдер",
+      "hint": "Его VM работают на узлах провайдера, а серверы кабелирует провайдер: ни того, ни другого не считается пропуском."
+    }
+  },
+  "agent": {
+    "title": "Агент замера скорости",
+    "warnsSummary": "Предупреждает, когда ни один агент не присылает отчёты",
+    "intro": "Необязательно. Запустите сайдкар <mono>ipmaze-speedtest</mono> в сети этой площадки с API-токеном на чтение и запись из настроек, и у площадки появятся скорость канала, пинг и публичный IP:",
+    "copyKind": "окружение агента",
+    "guide": "Руководство по настройке",
+    "warnLabel": "Предупреждать, когда отсюда не присылает отчёты ни один агент",
+    "warnHint": "Помечает площадку, если замеров скорости нет вовсе или за последние 2 часа."
+  },
+  "vpn": {
+    "pickPeer": "Выберите площадку-пир",
+    "bothEndpoints": "Нужны обе конечные точки",
+    "thisEndpoint": "Конечная точка этой площадки",
+    "thisPlaceholder": "IP / FQDN этой стороны",
+    "peerSite": "Площадка-пир",
+    "peerEndpoint": "Конечная точка площадки-пира",
+    "peerPlaceholder": "IP / FQDN пира",
+    "addTunnel": "Добавить туннель",
+    "needOtherSite": "Чтобы добавить туннель, создайте ещё хотя бы одну площадку.",
+    "swapSides": "Поменять стороны",
+    "removeTunnel": "Удалить туннель"
+  },
+  "header": {
+    "latestAt": "Последний замер скорости: {{date}}",
+    "latestAtStale": "Последний замер скорости: {{date}} — старше 2 ч, а здесь ожидается агент",
+    "detected": "обнаружен",
+    "morePublic_one": "ещё {{count}} публичный адрес",
+    "morePublic_few": "ещё {{count}} публичных адреса",
+    "morePublic_many": "ещё {{count}} публичных адресов",
+    "morePublic_other": "ещё {{count}} публичных адреса"
+  },
+  "copyKinds": {
+    "coordinates": "координаты",
+    "publicAddress": "публичный адрес",
+    "managementIp": "IP управления"
+  },
+  "tiles": {
+    "noSubscription": "тариф не записан",
+    "pctOf": "{{pct}}% от {{subscribed}}",
+    "add": "добавить",
+    "subscription": "Тариф",
+    "subscriptionSub": "приём / отдача по тарифу, {{unit}}",
+    "measuredAgo": "измерено {{age}} назад",
+    "download": "Приём",
+    "upload": "Отдача",
+    "ping": "Пинг",
+    "isp": "Провайдер",
+    "measured": "Измерено"
+  },
+  "location": {
+    "coordinates": "Координаты"
+  },
+  "bandwidth": {
+    "title": "Пропускная способность, 30 дней",
+    "viewAria": "График или таблица",
+    "views": {
+      "chart": "График",
+      "table": "Таблица"
+    },
+    "loadError": "Не удалось загрузить историю: {{error}}",
+    "summary_one": "<mono>{{count}}</mono> замер · медиана <median>{{down}}↓ {{up}}↑</median>",
+    "summary_few": "<mono>{{count}}</mono> замера · медиана <median>{{down}}↓ {{up}}↑</median>",
+    "summary_many": "<mono>{{count}}</mono> замеров · медиана <median>{{down}}↓ {{up}}↑</median>",
+    "summary_other": "<mono>{{count}}</mono> замера · медиана <median>{{down}}↓ {{up}}↑</median>",
+    "gaps_one": "· <mono>{{count}}</mono> пропуск в отчётах",
+    "gaps_few": "· <mono>{{count}}</mono> пропуска в отчётах",
+    "gaps_many": "· <mono>{{count}}</mono> пропусков в отчётах",
+    "gaps_other": "· <mono>{{count}}</mono> пропуска в отчётах",
+    "chartAria": "Приём и отдача за 30 дней, Мбит в секунду",
+    "gapArea": "{{gap}} без отчётов",
+    "subscribedLine": "{{value}} тариф",
+    "legendSubscribed": "пунктир = тариф",
+    "legendNoReports": "нет отчётов",
+    "retention": "хранение 30 дней",
+    "tipPing": "Пинг, мс",
+    "table": {
+      "download": "Приём, Мбит/с",
+      "upload": "Отдача, Мбит/с"
+    }
+  },
+  "links": {
+    "unknownSite": "Неизвестная площадка",
+    "noOtherSite": "других площадок нет",
+    "title": "Связи с другими площадками",
+    "peerSites_one": "<mono>{{count}}</mono> площадка-пир",
+    "peerSites_few": "<mono>{{count}}</mono> площадки-пира",
+    "peerSites_many": "<mono>{{count}}</mono> площадок-пиров",
+    "peerSites_other": "<mono>{{count}}</mono> площадки-пира",
+    "stateDerived": " · состояние вычисляется, не хранится",
+    "columns": {
+      "kind": "Тип",
+      "addresses": "Адреса",
+      "state": "Состояние",
+      "actions": "Действия",
+      "thisPeer": "Эта сторона ↔ пир",
+      "addressesMeshes": "Адреса / маршрутизаторы · опубликовано"
+    },
+    "kind": {
+      "vpn": "VPN между площадками",
+      "mesh": "Mesh"
+    },
+    "vpnNoState": "У VPN между площадками в IPMaze нет текущего состояния",
+    "notTracked": "состояние не отслеживается",
+    "stateTitle": "Вычисляется по флагу connected участников-маршрутизаторов",
+    "state": {
+      "up": "работает",
+      "degraded": "частично",
+      "down": "не работает"
+    },
+    "redundant": "с резервированием",
+    "join": "Присоединить к mesh",
+    "noLinks": "Пока нет ни VPN между площадками, ни mesh."
+  },
+  "livesHere": {
+    "title": "Что здесь находится",
+    "derivedTitle": "Хост находится на той площадке, где все его интерфейсы",
+    "derivedTitleOverlays": "Хост находится на той площадке, где все его интерфейсы, кроме оверлейных",
+    "derived": "площадка вычислена по интерфейсам",
+    "openHosts": "Открыть в «Хостах»",
+    "hostsSub": "физических: {{physical}} · {{vms}}",
+    "kindCount": {
+      "router_one": "{{count}} маршрутизатор",
+      "router_few": "{{count}} маршрутизатора",
+      "router_many": "{{count}} маршрутизаторов",
+      "router_other": "{{count}} маршрутизатора",
+      "switch_one": "{{count}} коммутатор",
+      "switch_few": "{{count}} коммутатора",
+      "switch_many": "{{count}} коммутаторов",
+      "switch_other": "{{count}} коммутатора",
+      "ap_one": "{{count}} AP",
+      "ap_few": "{{count}} AP",
+      "ap_many": "{{count}} AP",
+      "ap_other": "{{count}} AP"
+    },
+    "kind": {
+      "router": "маршрутизатор",
+      "switch": "коммутатор",
+      "ap": "точка доступа"
+    },
+    "membersHere_one": "здесь {{count}} участник",
+    "membersHere_few": "здесь {{count}} участника",
+    "membersHere_many": "здесь {{count}} участников",
+    "membersHere_other": "здесь {{count}} участника",
+    "guests_one": "{{count}} гостевая VM",
+    "guests_few": "{{count}} гостевые VM",
+    "guests_many": "{{count}} гостевых VM",
+    "guests_other": "{{count}} гостевой VM",
+    "guestsTitle": "Вычисляется по размещению VM, не хранится",
+    "placedOnNodes": "(размещена на его узлах)",
+    "openCluster": "Открыть кластер",
+    "openAppliances": "Открыть в «Устройствах»",
+    "noAppliances": "На этой площадке нет устройств.",
+    "mgmt": " · управление <ip>{{ip}}</ip>",
+    "mgmtOn": " · управление <ip>{{ip}}</ip> в <net>{{subnet}}</net>",
+    "ipOn": " · <ip>{{ip}}</ip> в <net>{{subnet}}</net>",
+    "noMgmt": " · нет IP управления"
+  },
+  "networks": {
+    "vlan": "VLAN {{vlan}}",
+    "overlayPill": "оверлей",
+    "advertisedTitle": "Анонсируется в {{name}}: точное совпадение, маршрут ведёт в эту сеть",
+    "advertised": "анонсируется · {{name}}",
+    "full": "Заполнена",
+    "nextFreeShort": "следующий свободный",
+    "none": "нет",
+    "dhcpOnlyTitle_one": "Статических адресов не осталось · доступна {{n}} аренда DHCP",
+    "dhcpOnlyTitle_few": "Статических адресов не осталось · доступно {{n}} аренды DHCP",
+    "dhcpOnlyTitle_many": "Статических адресов не осталось · доступно {{n}} аренд DHCP",
+    "dhcpOnlyTitle_other": "Статических адресов не осталось · доступно {{n}} аренды DHCP",
+    "dhcpOnly": "Только DHCP",
+    "loadError": "Не удалось загрузить: {{what}}",
+    "usedSummary": "занято <mono>{{used}}/{{usable}}</mono> · {{pct}}%",
+    "fullSummary": " · заполнено: <mono>{{subnets}}</mono>",
+    "openNetworks": "Открыть в «Сетях»",
+    "columns": {
+      "utilization": "Заполнение",
+      "nextFree": "Следующий свободный"
+    },
+    "supernetTitle": "Опубликовано в {{name}}: это маршрут, а не сеть. Сети под ним сопоставляются по вхождению.",
+    "supernet": "опубликовано в <b>{{name}}</b>",
+    "supernetInside": "· внутри: {{networks}} · маршрут, а не запись сети",
+    "legend": {
+      "used": "занято",
+      "dhcpFree": "свободные аренды DHCP",
+      "free": "свободно",
+      "note": "по порядку адресов · полоса становится янтарной при 85%, красной при заполнении"
+    }
+  },
+  "page": {
+    "loadError": "Не удалось загрузить площадки",
+    "emptyTitle": "Площадок пока нет",
+    "emptyDescription": "Добавьте первую физическую площадку, чтобы начать описывать сетевую инфраструктуру.",
+    "add": "Добавить площадку",
+    "overviewError": "Не удалось загрузить итоги по площадкам: сети, хосты и туннели не показаны."
+  },
+  "detail": {
+    "loadError": "Не удалось загрузить эту площадку",
+    "what": {
+      "networks": "сети",
+      "usage": "использование сетей"
+    },
+    "loadingLivesHere": "Загружается то, что здесь находится, и связи",
+    "overviewError": "Не удалось загрузить то, что здесь находится, и связи с другими площадками",
+    "delete": {
+      "title": "Удалить {{name}}?",
+      "description": "Вместе с площадкой будут удалены её сети, устройства и VPN между площадками, а также все интерфейсы в этих сетях. Хосты останутся без этих адресов. Это действие необратимо.",
+      "confirm": "Удалить площадку",
+      "addresses_one": "Вместе с ней будет удалён {{count}} публичный адрес.",
+      "addresses_few": "Вместе с ней будут удалены {{count}} публичных адреса.",
+      "addresses_many": "Вместе с ней будут удалены {{count}} публичных адресов.",
+      "addresses_other": "Вместе с ней будут удалены {{count}} публичных адреса.",
+      "holders": "Используются: {{names}}."
+    }
+  },
+  "mesh": {
+    "routers_one": "{{count}} маршрутизатор",
+    "routers_few": "{{count}} маршрутизатора",
+    "routers_many": "{{count}} маршрутизаторов",
+    "routers_other": "{{count}} маршрутизатора",
+    "routersLabel": "Маршрутизаторы",
+    "exposedLabel": "Опубликовано",
+    "noRouter": "нет маршрутизирующего пира",
+    "nothingExposed": "ничего не опубликовано",
+    "edit": "Изменить mesh",
+    "leave": "Выйти из mesh",
+    "leaveConfirm": "Выйти",
+    "leaveTitle": "Выйти из <mono>{{mesh}}</mono>?",
+    "leaveDescription": "{{site}} перестаёт маршрутизировать в ней. Интерфейсы <mono>{{iface}}</mono> у пиров остаются.",
+    "leaveDescriptionNoIface": "{{site}} перестаёт маршрутизировать в ней. Mesh-интерфейсы у пиров остаются.",
+    "dialog": {
+      "joinTitle": "Присоединить к mesh",
+      "editTitle": "Изменить mesh",
+      "sections": {
+        "mesh": "Mesh",
+        "peers": "Маршрутизирующие пиры",
+        "exposed": "Опубликовано"
+      },
+      "pick": "Mesh",
+      "pickPlaceholder": "Выберите mesh",
+      "newMesh": "Новая mesh",
+      "technology": "Технология",
+      "technologyPlaceholder": "NetBird, WireGuard…",
+      "range": "Диапазон",
+      "rangePlaceholder": "100.64.0.0/10",
+      "rangeMissing": "У этой mesh-сети ещё нет диапазона. Задайте его: маршрутизирующие пиры берут из него адреса.",
+      "peersPick": "Добавьте хост или устройство площадки {{site}}",
+      "peersEmpty": "На этой площадке пока нет ни хостов, ни устройств",
+      "interface": "Интерфейс",
+      "ip": "Адрес в mesh",
+      "ipAuto": "назначается при сохранении",
+      "onMesh": "уже в mesh",
+      "entryName": "Название",
+      "entryNamePlaceholder": "lan, k3s api…",
+      "entryCidr": "CIDR",
+      "addEntry": "Добавить элемент",
+      "removeEntry": "Убрать элемент",
+      "siteNetworks": "Сети этой площадки",
+      "nothingYet": "Пока ничего не опубликовано.",
+      "errors": {
+        "pickMesh": "Выберите mesh или создайте новую.",
+        "name": "Дайте mesh имя.",
+        "technology": "Укажите, на какой технологии работает mesh.",
+        "range": "Задайте mesh диапазон, например 100.64.0.0/10.",
+        "badRange": "Диапазон должен быть CIDR, например 100.64.0.0/10.",
+        "ifaceName": "Каждому новому пиру нужно имя интерфейса.",
+        "badIp": "{{ip}} — не адрес IPv4.",
+        "badCidr": "{{cidr}} — не CIDR.",
+        "duplicateCidr": "{{cidr}} указан дважды.",
+        "duplicateIp": "{{ip}} отдан двум пирам.",
+        "rangeFull": "В диапазоне mesh не осталось свободных адресов.",
+        "entriesNeedPeer": "Выберите хотя бы одного маршрутизирующего пира, чтобы публиковать элементы."
+      },
+      "rangeFullHint": "В диапазоне mesh не осталось адресов: введите адрес вручную или расширьте диапазон.",
+      "applianceIp": "Адрес в mesh",
+      "applianceTag": "Устройство: только его адрес в mesh, без интерфейса"
+    },
+    "topology": {
+      "label": "Топология",
+      "mesh": "Mesh",
+      "meshHint": "Каждый пир достигает остальных напрямую",
+      "hub_spoke": "Звезда (hub and spoke)",
+      "hub_spokeHint": "Пиры связываются друг с другом через хаб"
+    }
+  },
+  "uplinks": {
+    "sharedWith": "общий с {{hosts}}"
+  },
+  "cloud": {
+    "chip": "Облако",
+    "title": "Регион облачного провайдера: его VM работают на узлах, которые мы не записываем."
+  }
+}

@@ -78,18 +78,35 @@ const NUNITO = [
   95, 73, 68, 68, 75, 59, 55, 73, 76, 26, 33, 63, 55, 86, 74, 77, 64, 77, 67, 62, 61, 73, 69, 110, 66, 60, 59, 32, 29, 32, 60, 50,
   36, 53, 59, 46, 59, 53, 34, 59, 57, 24, 24, 51, 30, 86, 57, 56, 59, 59, 36, 48, 36, 56, 52, 84, 53, 52, 47, 36, 27, 36, 60,
 ];
+/** Nunito's advances for Russian, from `А` (U+0410) to `я`. */
+const NUNITO_CYRILLIC = [
+  73, 66, 68, 55, 78, 59, 98, 64, 74, 74, 65, 74, 86, 76, 77, 76, 64, 68, 61, 65, 85, 66, 80, 68, 106, 109, 79, 86, 66, 68, 102, 67,
+  54, 57, 55, 44, 60, 55, 79, 50, 59, 59, 53, 58, 66, 59, 57, 59, 60, 48, 45, 53, 80, 54, 60, 56, 81, 83, 62, 74, 54, 50, 78, 54,
+];
+const nunito = (ch: string) =>
+  ch === "·" ? 23
+  : ch === "Ё" ? 59
+  : ch === "ё" ? 55
+  : (NUNITO[ch.charCodeAt(0) - 32] ?? NUNITO_CYRILLIC[ch.charCodeAt(0) - 0x410] ?? (ch <= "\u024f" ? 75 : 100));
+const CYRILLIC = /[\u0400-\u04ff]/;
 /** CJK characters, kana and full-width punctuation: no drawing font has them,
  *  and the system font that draws them does it 1 em wide. */
 export const WIDE = /[\u2e80-\u9fff\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6\u{20000}-\u{3ffff}]/u;
 /** One character's advance in em. Excalifont's is estimated per class, rounded
  *  up from the measured ones (lowercase ~0.52, digits ~0.61, uppercase ~0.69
  *  up to 0.79 for W, symbols such as · — → ⇄ ~0.81): a flat 0.6 undersized
- *  all-caps names and the symbols. The other two are the fonts' real ones; a
+ *  all-caps names and the symbols. Cyrillic is a little wider than Latin
+ *  (lowercase ~0.56, uppercase ~0.68, up to 0.88). The other two are the fonts' real ones; a
  *  symbol they lack comes from another font, up to 1 em wide. */
 const ADVANCE: Record<DrawingFont, (ch: string) => number> = {
-  hand: (ch) => (WIDE.test(ch) ? 1.05 : ch > "\u007f" ? 0.85 : ch >= "A" && ch <= "Z" ? 0.75 : 0.6),
-  sans: (ch) => (ch === "·" ? 23 : (NUNITO[ch.charCodeAt(0) - 32] ?? (ch <= "\u024f" ? 75 : 100))) / 100,
-  mono: (ch) => (ch <= "\u024f" || "—→…".includes(ch) ? 0.586 : 1),
+  hand: (ch) =>
+    WIDE.test(ch) ? 1.05
+    : CYRILLIC.test(ch) ? (ch === ch.toUpperCase() ? 0.8 : 0.65)
+    : ch > "\u007f" ? 0.85
+    : ch >= "A" && ch <= "Z" ? 0.75
+    : 0.6,
+  sans: (ch) => nunito(ch) / 100,
+  mono: (ch) => (ch <= "\u024f" || CYRILLIC.test(ch) || "—→…№".includes(ch) ? 0.586 : 1),
 };
 const ems = (text: string) => [...text].reduce((em, ch) => em + ADVANCE[font](ch), 0);
 
