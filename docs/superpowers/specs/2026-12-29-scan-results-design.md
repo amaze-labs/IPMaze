@@ -139,9 +139,8 @@ The rule is the server's, the page only draws the button:
 - `mac_missing`: the interface, the appliance (its management MAC), or the port of
   a virtual appliance, with the appliance's id because its route needs it;
 - `address_changed`: the interface or the appliance (its management address), when
-  that is the device's only recorded address on the network and the new one is
-  outside the DHCP pool. Inside the pool it is null: the device has probably moved
-  to DHCP, and writing a lease as its fixed address would be wrong.
+  that is the device's only recorded address on the network. For an appliance only
+  outside the DHCP pool: its management address can't say it is a lease.
 
 | Finding | Button | What it does |
 |---|---|---|
@@ -149,7 +148,8 @@ The rule is the server's, the page only draws the button:
 | `reserved_in_use`, MAC unknown | Register | the same; saving uses the reservation up, as today |
 | `reserved_in_use`, MAC of a recorded device | Open | the device's page: registering it would make a second one |
 | `mac_missing` | Add MAC | writes the MAC on `fix` |
-| `address_changed` with `fix` | Change to .73 | writes the address on `fix` |
+| `address_changed` with `fix`, outside the pool | Change to .73 | writes the address on `fix` |
+| `address_changed` with `fix`, inside the pool | Change to .143 | asks dynamic or reserved first (below) |
 | `address_changed` without, `additional_address`, `address_not_recorded` | Open | the device's page |
 | `different_device`, `ip_conflict` | Open | the page of the address's owner, else of the device; none when neither is recorded |
 | `one_mac_many_addresses`, `every_address_answered`, `nothing_answered` | none | a notice above the list: the scan says little about this network |
@@ -159,12 +159,34 @@ interface, an appliance, a port), with their checks. When one refuses, its error
 is shown and the finding stays. There is no "confirm" to store: once the record is
 right the comparison no longer finds the difference.
 
-A device in the DHCP pool is registered with addressing `dhcp`, its MAC and **no
-address**: the address is a lease. Outside the pool, or with no pool recorded, it
-is `static` with its address. A reserved address keeps it in both cases: inside
-the pool it is a DHCP reservation (`reserved`), outside `static`, or the
-reservation would never be used up. Behind a router no MAC is known, and the
-field stays empty.
+### A device inside the DHCP pool
+
+The scan sees an address in the pool; it can't see whether the server gives it to
+that device every time. Only a person knows, so the page always asks, with the
+Lease choice the interface form already has:
+
+| Choice | Saved as | Afterwards |
+|---|---|---|
+| **Dynamic** | `dhcp`, the MAC, no address | a match at whatever address it answers |
+| **DHCP reservation** | `reserved`, the MAC and the address seen | listed as `address_changed` if it answers elsewhere |
+
+- **Register** opens the host form on DHCP with Dynamic chosen, and says "Seen at
+  .143, inside the DHCP pool". Choosing DHCP reservation fills the address in. Static
+  stays available in the form, for a device with an address of its own in there.
+- Dynamic comes first because it is the harmless mistake: the device is recorded
+  and nothing false is said about its address.
+- An address kept with a reservation of ours (`reserved_in_use`) opens on DHCP
+  reservation instead, with the address: as Dynamic our reservation would never be
+  used up and the finding would stay.
+- **Register several** has the same choice on each row that is in the pool,
+  Dynamic to start with.
+- **A recorded host that now answers in the pool** gets the same question in a
+  small dialog: Dynamic clears its old address, DHCP reservation writes the new one.
+- Behind a router no MAC is seen, so the pool's addresses are only counted, never
+  proposed: a lease couldn't be told from a device already recorded.
+
+Outside the pool, or with no pool recorded, a device is `static` with its address,
+and the form can still change that. Behind a router the MAC field stays empty.
 
 The hostname proposed is the first label of the DNS name: `printer-02` from
 `printer-02.lan`. With no name the field is empty, for the person to fill in.
