@@ -14,7 +14,7 @@ A firewall that runs as a VM recorded as a Host made the Hosts list confusing: a
 - **No front panel, no cable, no bond, no PoE**: a cable or a bond on one of its ports is 409 `port_virtual`, the panel save and the bulk PoE are 409 `appliance_virtual`. The import checks the same.
 - **Changing it later**: physical to virtual is refused while a port has a cable or is in a bond (409 `appliance_cabled`); otherwise the same save clears what only a front panel has (the layout, speed, media, PoE). Virtual to physical drops the placement and the bridges, as for a VM. The form says it before saving.
 - Everything else is an appliance's: site, addresses (#624), gateway, Internet line on a WAN port.
-- **A pair behind a VIP** (CARP / VRRP) is derived, never stored: a VIP whose IP is its network's gateway and that has no cluster stands in front of the router appliances (virtual or not) of that site with an address on that network. One rule in the backend, `pair` in the appliance overview, `shared_with` on a line. None is called active. Record the line once, on one of them.
+- **A pair behind a VIP** (CARP / VRRP). *Since #664 its routers are recorded on the VIP (`appliance_ids`), on any network, and nothing is derived; the rule below only filled in the VIPs there were then.* It is derived, never stored: a VIP whose IP is its network's gateway and that has no cluster stands in front of the router appliances (virtual or not) of that site with an address on that network. One rule in the backend, `pair` in the appliance overview, `shared_with` on a line. None is called active. Record the line once, on one of them.
 
 ## 2. Hosts
 
