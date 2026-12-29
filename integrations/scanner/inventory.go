@@ -119,11 +119,12 @@ type apiAppliance struct {
 }
 
 type apiAddress struct {
-	IP          string `json:"ip"`
-	Kind        string `json:"kind"`
-	Hostname    string `json:"hostname"`
-	HostID      string `json:"host_id"`
-	ApplianceID string `json:"appliance_id"`
+	IP          string   `json:"ip"`
+	Kind        string   `json:"kind"`
+	Hostname    string   `json:"hostname"`
+	HostID      string   `json:"host_id"`
+	ApplianceID string   `json:"appliance_id"`
+	Withheld    []string `json:"_withheld"`
 }
 
 // ---------------------------------------------------------------- withheld
@@ -151,6 +152,16 @@ var (
 	scannedApplianceFields = map[string]string{"management_ip": "appliances.management_ip"}
 	scannedAddressFields   = map[string]string{"ip": "appliances.addresses"}
 )
+
+// An address row says whose it is only to a token that reads all of these.
+// Without it, anything answering there would pass for a match.
+var rowOwners = map[string]struct {
+	field string
+	props []string
+}{
+	"host":      {"host_id", []string{"interfaces.ip", "interfaces.host_id"}},
+	"appliance": {"appliance_id", []string{"appliances.management_ip", "appliances.addresses"}},
+}
 
 // missing collects the properties the token may not read.
 type missing []string
@@ -391,12 +402,18 @@ func (c *client) inventory(ctx context.Context, s snapshot, n netip.Prefix) (inv
 		return inv, err
 	}
 	for _, r := range rows {
+		if o, ok := rowOwners[r.Kind]; ok && slices.Contains(r.Withheld, o.field) {
+			m = append(m, o.props...)
+		}
 		a, err := netip.ParseAddr(r.IP)
 		// `reserved` is the network's own address and the broadcast.
 		if err != nil || r.Kind == "reserved" {
 			continue
 		}
 		inv.owners[a] = inv.owner(r)
+	}
+	if err := m.err(); err != nil {
+		return inv, fmt.Errorf("%s: %w", n, err)
 	}
 	return inv, nil
 }

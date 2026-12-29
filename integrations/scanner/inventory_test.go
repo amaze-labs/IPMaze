@@ -383,6 +383,45 @@ func TestHiddenAddressElsewhere(t *testing.T) {
 	}
 }
 
+// A router managed on another network, with a further address on this one. A
+// token that reads appliances.addresses but not appliances.management_ip gets
+// its row without appliance_id: taken for hidden, any MAC there would match.
+func TestOwnerWithheld(t *testing.T) {
+	router := func(row obj) answers {
+		a := small()
+		a["/api/appliances/overview"] = []obj{{
+			"id": "a1", "name": "gw-01", "management_ip": nil, "management_mac": "00:00:5E:00:53:01",
+			"management_network": obj{"id": "net-w"}, "_withheld": []string{"management_ip"},
+			"ports":     []obj{},
+			"addresses": []obj{{"network": obj{"id": "net-a"}, "ip": "10.20.0.3", "port_id": nil}},
+		}}
+		a["/api/networks/net-a/addresses"] = []obj{row}
+		return a
+	}
+	for _, tc := range []struct {
+		kind, field string
+		want        []string
+	}{
+		{"appliance", "appliance_id", []string{"appliances.management_ip", "appliances.addresses"}},
+		{"host", "host_id", []string{"interfaces.ip", "interfaces.host_id"}},
+	} {
+		row := obj{"ip": "10.20.0.3", "kind": tc.kind}
+		withhold(row, tc.field)
+		_, err := read(t, router(row))
+		for _, want := range tc.want {
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("%s row: got %v, want an error naming %s", tc.kind, err, want)
+			}
+		}
+	}
+
+	// The management address is only public: the row still says whose it is.
+	inv := mustRead(t, router(obj{"ip": "10.20.0.3", "kind": "appliance", "appliance_id": "a1"}))
+	if got := inv.owners[netip.MustParseAddr("10.20.0.3")].deviceID; got != "a1" {
+		t.Errorf("owner of the further address: %q, want a1", got)
+	}
+}
+
 func TestFailedAnswers(t *testing.T) {
 	var followed sync.Map
 	elsewhere := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
