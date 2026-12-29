@@ -43,7 +43,7 @@ from db_types import UtcDateTime
 from page_links import PAGE_LINK_KINDS, bad_link
 import schema_doc
 import token_limits
-from schema_doc import SchemaDoc, enum_of
+from schema_doc import OrUnixTime, SchemaDoc, enum_of
 from ssh_options import SSH_OPTION_NAMES, SSH_OPTIONS_MAX, normalize_ssh_options
 
 
@@ -1335,7 +1335,7 @@ def _check_last_seen(v: datetime) -> datetime:
     return v
 
 
-LastSeen = Annotated[datetime, AfterValidator(_check_last_seen)]
+LastSeen = Annotated[datetime, AfterValidator(_check_last_seen), OrUnixTime()]
 
 
 def _check_bandwidth(v):
@@ -4364,7 +4364,7 @@ class AccountDeletionRequest(BaseModel):
     # For an account that is needed until a known day, such as a handover: it
     # works as usual until then, and the wait starts there. At most 400 days
     # ahead.
-    active_until: Optional[AwareDatetime] = None
+    active_until: Optional[Annotated[AwareDatetime, OrUnixTime()]] = None
 
 
 class DeletionDates(BaseModel):

@@ -181,3 +181,17 @@ class NotNull:
 
 
 NOT_NULL = NotNull()
+
+
+# What pydantic takes for a `datetime` next to an ISO 8601 string: seconds,
+# or milliseconds past ±2e10, for the years 1 to 9999.
+UNIX_TIME = {"type": "number", "minimum": -62135596800000, "exclusiveMaximum": 253402300800000}
+
+
+class OrUnixTime:
+    """`Annotated[...]` metadata of a `datetime` a caller sends (#719): the
+    number it is also read from, documented. An answer never carries one."""
+
+    def __get_pydantic_json_schema__(self, core_schema, handler):
+        schema = handler(core_schema)
+        return {"anyOf": [schema, dict(UNIX_TIME)]} if handler.mode == "validation" else schema

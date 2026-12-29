@@ -28,6 +28,7 @@ from fastapi.routing import APIRoute
 
 import openapi_examples
 from dependencies import ACCESS_TOKEN_COOKIE
+from schema_doc import UNIX_TIME
 
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -44,8 +45,7 @@ def datetime_query(description: str):
         json_schema_extra={
             "anyOf": [
                 {"type": "string", "format": "date-time"},
-                # Seconds, or milliseconds past ±2e10: years 1 to 9999.
-                {"type": "number", "minimum": -62135596800000, "exclusiveMaximum": 253402300800000},
+                dict(UNIX_TIME),
             ]
         },
     )

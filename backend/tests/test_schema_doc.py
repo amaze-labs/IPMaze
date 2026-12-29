@@ -351,6 +351,7 @@ def test_no_number_takes_a_boolean(app):
                 errors = []
             except ValidationError as exc:
                 errors = exc.errors()
-            if not any(e["loc"][0] == prop and e["type"] == "float_type" for e in errors):
+            # a date is read from a number too, and refuses it on its own
+            if not any(e["loc"][0] == prop and e["type"] in ("float_type", "datetime_type") for e in errors):
                 taken.append(f"{name}.{prop}")
     assert numbers and taken == []
