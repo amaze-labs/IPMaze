@@ -522,6 +522,9 @@
     "subnetsThrough": "Subnets that go out through it",
     "noSubnets": "No subnets at this site yet.",
     "noWayOut": "No way out",
-    "optional": "optional"
+    "optional": "optional",
+    "subnets": "Subnets",
+    "publicAddresses": "Public addresses",
+    "tunnels": "Tunnels"
   }
 }

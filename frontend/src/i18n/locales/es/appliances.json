@@ -533,6 +533,9 @@
     "subnetsThrough": "Subredes que salen por aquí",
     "noSubnets": "Aún no hay subredes en este sitio.",
     "noWayOut": "Sin salida",
-    "optional": "opcional"
+    "optional": "opcional",
+    "subnets": "Subredes",
+    "publicAddresses": "Direcciones públicas",
+    "tunnels": "Túneles"
   }
 }

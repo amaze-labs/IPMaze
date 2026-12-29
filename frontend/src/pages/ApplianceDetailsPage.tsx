@@ -1,3 +1,4 @@
+import { isCloudKind } from "@/lib/cloud";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -26,6 +27,7 @@ import { useTenant } from "@/auth/TenantContext";
 import { ApplianceFormModal } from "@/components/appliances/ApplianceFormModal";
 import { AppliancePortFormModal } from "@/components/appliances/AppliancePortFormModal";
 import { ConnectPortModal } from "@/components/appliances/ConnectPortModal";
+import { CloudComponentSections, CloudWayOutSection } from "@/components/appliances/CloudComponentSections";
 import { FrontPanel, FrontPanelLegend } from "@/components/appliances/FrontPanel";
 import { ApplianceKindIcon, KIND_LABEL, KindChip, PeerAddressView, SyncedChip } from "@/components/appliances/parts";
 import { PanelLayoutModal } from "@/components/appliances/PanelLayoutModal";
@@ -282,6 +284,8 @@ export function ApplianceDetailsPage() {
   const radioOpen = hasRadio && radioPicked && picked.length === 0;
   // A VM (#584): no box, so no front panel, cable, PoE or label to print.
   const isVirtual = a.virtual;
+  // Something a provider runs (#717): always virtual, and with no port at all.
+  const cloud = isCloudKind(a.kind);
   const cabledPorts = a.ports.filter((p) => p.peer);
   const toHosts = cabledPorts.filter((p) => p.peer!.kind === "host");
   const toAppliances = cabledPorts.filter((p) => p.peer!.kind === "appliance");
@@ -405,7 +409,7 @@ export function ApplianceDetailsPage() {
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13.5px] text-default-600">
             <KindChip kind={a.kind} />
             {a.integrated_ap && <KindChip kind="ap" />}
-            {isVirtual && <Chip>{t("virtual.chip")}</Chip>}
+            {isVirtual && !cloud && <Chip>{t("virtual.chip")}</Chip>}
             {a.external_source && <SyncedChip source={a.external_source} />}
             {a.model && <span>{a.model}</span>}
             {a.description && <span className="text-default-400">· {a.description}</span>}
@@ -430,7 +434,9 @@ export function ApplianceDetailsPage() {
         </div>
       </header>
 
-      <div className={`${section} mb-[18px] flex min-w-0 flex-wrap items-baseline gap-x-7 gap-y-3 px-[22px] py-[18px]`}>
+      {cloud && <CloudComponentSections a={a} />}
+
+      {!cloud && <div className={`${section} mb-[18px] flex min-w-0 flex-wrap items-baseline gap-x-7 gap-y-3 px-[22px] py-[18px]`}>
         {isVirtual ? (
           <>
             <Count n={a.ports.length} label={t("virtual.count", { count: a.ports.length })} />
@@ -535,11 +541,11 @@ export function ApplianceDetailsPage() {
                 : t(air ? "common:poe.airUplink" : "common:poe.uncabled", { need: poeName(takes[0].need) })
             }`}
         </p>
-      </div>
+      </div>}
 
       {/* Every kind, an access point too: the layout is where ports are added
           and removed (#177). */}
-      {isVirtual && <VirtualSections a={a} canWrite={canWrite} />}
+      {isVirtual && !cloud && <VirtualSections a={a} canWrite={canWrite} />}
 
       {!isVirtual && <div className="mb-[18px]">
         <Section
@@ -636,9 +642,12 @@ export function ApplianceDetailsPage() {
         </Section>
       </div>}
 
-      <ApplianceAddressesSection a={a} onSelectPort={open} />
+      {!cloud && <ApplianceAddressesSection a={a} onSelectPort={open} />}
 
-      <PublicAddressesSection uplinks={uplinks} rows={a.public_addresses} siteId={a.site_id} onSelectPort={open} />
+      {!cloud && <PublicAddressesSection uplinks={uplinks} rows={a.public_addresses} siteId={a.site_id} onSelectPort={open} />}
+
+      {/* A virtual router at a cloud site can be a subnet's way out too. */}
+      {!cloud && a.way_out_of.length > 0 && <CloudWayOutSection a={a} />}
 
       {!isVirtual && <div className="mb-[18px] grid gap-[18px] @3xl:grid-cols-2">
         <Section title={t("common:entities.hosts")} right={toHosts.length}>
