@@ -6,12 +6,12 @@ import { useMutation } from "@tanstack/react-query";
 import { Trans, useTranslation } from "react-i18next";
 
 import { TenantCreate, TenantCreateSchema } from "@/api/schemas";
+import { formatApiError } from "@/api/client";
 import { convertPersonalToTenant } from "@/api/endpoints/workspace";
-import { useAuth } from "@/auth/AuthContext";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
-import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 
 interface ConvertToTenantModalProps {
   isOpen: boolean;
@@ -23,8 +23,8 @@ interface ConvertToTenantModalProps {
 /**
  * Promote the caller's personal workspace into a new shared tenant. All
  * personal data moves into the tenant and the caller becomes its admin; the
- * personal workspace ends up empty. On success we switch the active scope into
- * the new tenant so the user immediately sees their data there.
+ * personal workspace goes away (#735). On success we switch the active scope
+ * into the new tenant so the user immediately sees their data there.
  */
 export function ConvertToTenantModal({
   isOpen,
@@ -32,8 +32,7 @@ export function ConvertToTenantModal({
   onConverted,
 }: ConvertToTenantModalProps) {
   const { t } = useTranslation(["layout", "common"]);
-  const { refresh } = useAuth();
-  const { refreshTenants, setActiveTenant } = useTenant();
+  const { enterWorkspace } = useTenant();
 
   const {
     control,
@@ -45,25 +44,23 @@ export function ConvertToTenantModal({
     defaultValues: { name: "", description: "" },
   });
 
-  useEffect(() => {
-    if (isOpen) reset({ name: "", description: "" });
-  }, [isOpen, reset]);
-
   const mutation = useMutation({
+    meta: { errorToast: false }, // the reason is shown in the dialog
     mutationFn: async (input: TenantCreate) => convertPersonalToTenant(input),
     onSuccess: async (tenant) => {
-      // Refresh the membership list, then drop into the new tenant (as admin)
-      // so the moved data is visible right away. setActiveTenant invalidates
-      // all cached queries for the new scope.
-      // The user too: Personal is empty now, so a hide preference kept
-      // from before applies again (#294).
-      await refresh();
-      await refreshTenants();
-      setActiveTenant(tenant.id);
+      // Drop into the new tenant (as admin), where the moved data is.
+      await enterWorkspace(tenant.id);
       onClose();
       onConverted?.();
     },
   });
+
+  const { reset: clearError } = mutation;
+  useEffect(() => {
+    if (!isOpen) return;
+    reset({ name: "", description: "" });
+    clearError();
+  }, [isOpen, reset, clearError]);
 
   return (
     <Modal
@@ -91,6 +88,7 @@ export function ConvertToTenantModal({
                   components={{ b: <span className="text-foreground font-medium" /> }}
                 />
               </p>
+              <p className="text-xs text-default-500 leading-relaxed">{t("convertTenant.personalGoes")}</p>
 
               <div>
                 <label htmlFor="convert-tenant-name" className={fieldLabel}>
@@ -140,6 +138,10 @@ export function ConvertToTenantModal({
                 />
               </div>
 
+              {/* Every line of it: a refusal can list more than one reason. */}
+              <ModalError className="whitespace-pre-line">
+                {mutation.isError && formatApiError(mutation.error)}
+              </ModalError>
             </form>
           </ModalBody>
 

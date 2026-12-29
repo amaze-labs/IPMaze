@@ -54,9 +54,10 @@
     "title": "默认工作区",
     "hint": "你登录后进入的工作区。修改在下次登录时生效。",
     "notMember": "你已不是该工作区的成员。",
-    "joinFirst": "请先加入或创建一个共享工作区。",
-    "showPersonal": "显示个人工作区",
-    "showPersonalHint": "关闭后，“个人”会从工作区切换器和设置中移除。API 仍可使用。"
+    "removePersonal": "移除个人工作区",
+    "removePersonalHint": "它是空的。你可以随时重新创建。",
+    "createPersonal": "创建个人工作区",
+    "createPersonalHint": "用于你自己的网络，只有你能看到。"
   },
   "password": {
     "title": "修改密码",
@@ -129,7 +130,7 @@
     "importFailed": "导入失败。",
     "deleteFailed": "删除失败。",
     "convertTitle": "转换为共享工作区",
-    "convertHint": "将个人工作区中的全部内容移入一个新的共享工作区，你将担任 admin。适用于副业项目逐渐成长、需要分享的情况。个人工作区最终会变空。",
+    "convertHint": "将个人工作区中的全部内容移入一个新的共享工作区，你将担任 admin。适用于副业项目逐渐成长、需要分享的情况。个人工作区将不复存在。",
     "convert": "转换为共享工作区…",
     "dangerTitle": "危险区域",
     "dangerHint": "永久删除<b>个人工作区</b>中的所有站点、网络、Wi-Fi、主机、接口、标签和集群。你的账户保持可用，你所属的共享工作区不受影响。此操作无法撤销。",

@@ -44,6 +44,7 @@
     "switch": "Cambiar de espacio de trabajo",
     "manage": "Gestionar espacio de trabajo",
     "create": "Crear espacio de trabajo",
+    "createPersonal": "Crear espacio de trabajo personal",
     "pendingBadge_one": "{{count}} invitación pendiente",
     "pendingBadge_many": "{{count}} invitaciones pendientes",
     "pendingBadge_other": "{{count}} invitaciones pendientes",
@@ -63,7 +64,8 @@
   "convertTenant": {
     "title": "Convertir en espacio compartido",
     "context": "Tu espacio de trabajo personal",
-    "body": "Mueve <b>todos</b> tus sitios, redes, Wi-Fi, hosts, interfaces, etiquetas y clústeres personales a un nuevo espacio de trabajo compartido donde serás admin. Tu espacio de trabajo personal quedará vacío."
+    "body": "Mueve <b>todos</b> tus sitios, redes, Wi-Fi, hosts, interfaces, etiquetas y clústeres personales a un nuevo espacio de trabajo compartido donde serás admin.",
+    "personalGoes": "Tu espacio de trabajo personal desaparece. Los scripts que usan tus propias claves de API deberán enviar X-Tenant-ID."
   },
   "noMatches": {
     "title": "No hay {{plural}} que coincidan",

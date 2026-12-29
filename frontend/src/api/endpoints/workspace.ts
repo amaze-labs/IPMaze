@@ -1,5 +1,5 @@
 import { apiFetch } from "@/api/client";
-import { Tenant, TenantSchema, TenantCreate } from "@/api/schemas";
+import { Tenant, TenantSchema, TenantCreate, User, UserSchema } from "@/api/schemas";
 
 export interface DeletePersonalResult {
   status: "ok";
@@ -9,6 +9,17 @@ export interface DeletePersonalResult {
 export interface ConvertToPersonalResult {
   status: "ok";
   converted_to: "personal";
+}
+
+/** Give the account a personal workspace (#735). Nothing changes for one that
+ *  has it. */
+export async function openPersonalWorkspace(): Promise<User> {
+  return UserSchema.parse(await apiFetch<unknown>("/api/personal", { method: "POST", tenant: null }));
+}
+
+/** Do without a personal workspace (#735). 409 while it holds data. */
+export async function closePersonalWorkspace(): Promise<User> {
+  return UserSchema.parse(await apiFetch<unknown>("/api/personal/close", { method: "POST", tenant: null }));
 }
 
 /**
@@ -25,8 +36,9 @@ export async function deletePersonalWorkspace(): Promise<DeletePersonalResult> {
 
 /**
  * Promote the caller's personal workspace into a new shared tenant (caller
- * becomes admin; all personal data moves into the tenant). `{ tenant: null }`
- * targets personal scope regardless of the active workspace.
+ * becomes admin; all personal data moves into the tenant, and the personal
+ * workspace goes away, #735). `{ tenant: null }` targets personal scope
+ * regardless of the active workspace.
  */
 export async function convertPersonalToTenant(
   input: TenantCreate,
@@ -41,7 +53,8 @@ export async function convertPersonalToTenant(
 
 /**
  * Demote a tenant back into the caller's (empty) personal workspace: moves
- * the tenant's data to personal, drops members + tokens, deletes the tenant.
+ * the tenant's data to personal (opened if there is none, #735), drops
+ * members + tokens, deletes the tenant.
  * Admin-only; 409 if the personal workspace isn't empty.
  */
 export async function convertTenantToPersonal(

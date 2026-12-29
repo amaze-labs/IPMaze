@@ -19,7 +19,7 @@ interface CreateTenantModalProps {
 
 export function CreateTenantModal({ isOpen, onClose }: CreateTenantModalProps) {
   const { t } = useTranslation(["layout", "common"]);
-  const { refreshTenants, setActiveTenant } = useTenant();
+  const { enterWorkspace } = useTenant();
 
   const {
     control,
@@ -38,10 +38,8 @@ export function CreateTenantModal({ isOpen, onClose }: CreateTenantModalProps) {
   const mutation = useMutation({
     mutationFn: async (input: TenantCreate) => createTenant(input),
     onSuccess: async (tenant) => {
-      // Pull the fresh membership list, then switch into the new tenant so
-      // the user lands in the workspace they just created (as its admin).
-      await refreshTenants();
-      setActiveTenant(tenant.id);
+      // Land in the workspace they just created, as its admin.
+      await enterWorkspace(tenant.id);
       onClose();
     },
   });

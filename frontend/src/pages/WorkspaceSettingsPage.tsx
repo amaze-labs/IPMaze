@@ -276,12 +276,11 @@ export function WorkspaceSettingsPage() {
   });
 
   // ---- leave / delete / convert: the workspace is gone for me, so drop to
-  // Personal (the first tenant while it is hidden, #294) and land on
-  // the Home, which exists there ----
+  // Personal, else to another tenant (#735), and land on the Home, which
+  // exists there ----
   const leaveWorkspace = async () => {
-    // The user first: a convert just cleared their hide-Personal preference
-    // and a deleted default tenant brought Personal back (#294), and the
-    // scope fallback below reads it.
+    // The user first: it says whether there is a Personal to fall back to
+    // (converting this one brought it back, #735).
     await refresh();
     await refreshTenants();
     setActiveTenant(null);

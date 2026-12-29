@@ -44,6 +44,7 @@
     "switch": "Arbeitsbereich wechseln",
     "manage": "Arbeitsbereich verwalten",
     "create": "Arbeitsbereich erstellen",
+    "createPersonal": "Persönlichen Arbeitsbereich erstellen",
     "pendingBadge_one": "{{count}} ausstehende Einladung",
     "pendingBadge_other": "{{count}} ausstehende Einladungen",
     "pendingItem_one": "Ausstehende Einladung · {{count}}",
@@ -61,7 +62,8 @@
   "convertTenant": {
     "title": "In Arbeitsbereich umwandeln",
     "context": "Dein persönlicher Arbeitsbereich",
-    "body": "Verschiebt <b>alle</b> deine persönlichen Standorte, Netzwerke, Wi-Fi, Hosts, Schnittstellen, Labels und Cluster in einen neuen gemeinsamen Arbeitsbereich, in dem du Admin bist. Dein persönlicher Arbeitsbereich bleibt leer."
+    "body": "Verschiebt <b>alle</b> deine persönlichen Standorte, Netzwerke, Wi-Fi, Hosts, Schnittstellen, Labels und Cluster in einen neuen gemeinsamen Arbeitsbereich, in dem du Admin bist.",
+    "personalGoes": "Dein persönlicher Arbeitsbereich fällt weg. Skripte mit deinen eigenen API-Schlüsseln müssen dann X-Tenant-ID senden."
   },
   "noMatches": {
     "title": "Keine {{plural}} gefunden",

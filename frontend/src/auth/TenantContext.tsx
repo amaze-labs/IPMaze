@@ -7,7 +7,7 @@ import {
   useState,
   ReactNode,
 } from "react";
-import { Spinner, toast } from "@heroui/react";
+import { toast } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import i18n from "@/i18n";
@@ -16,28 +16,35 @@ import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
 import { TenantWithRole, TenantRole } from "@/api/schemas";
 import { listTenants } from "@/api/endpoints/tenants";
 import { useAuth } from "@/auth/AuthContext";
+import { FullPageSpinner } from "@/components/common/FullPageSpinner";
 import { takeJoinedTenant } from "@/lib/inviteResume";
 
 // Initial scope on login/reload is the server-side `user.default_tenant_id`
-// (null = Personal), validated against the live membership list. This used to
+// (null = Personal, if there is one), validated against the live membership list. This used to
 // be persisted per-browser in localStorage; the per-user server default now
 // owns that decision, so there's no client-side persistence — switching scope
 // mid-session via the switcher is intentionally not remembered across reloads.
 //
-// #294: a user may hide Personal (`user.hide_personal_workspace`, effective
-// value from the backend). It is hidden only while they belong to a tenant,
-// so a revoked last membership brings it back; while hidden, every fallback
-// that would land in Personal lands in the first tenant instead. A UI rule
-// only — the API still answers personal scope without X-Tenant-ID.
+// #735: a personal workspace is optional (`user.personal_workspace`, decided by
+// the backend). Without one, every fallback lands in the default tenant, else
+// in the first open one; with neither the scope is null and means NOTHING — the
+// API refuses it. `ProtectedRoute` then shows a page of its own instead of the
+// app, so no scoped call is ever sent.
 
 type TenantState = {
   tenants: TenantWithRole[];
-  // null === Personal scope (no X-Tenant-ID header).
+  // null === Personal scope (no X-Tenant-ID header); without a personal
+  // workspace, no workspace at all — never the case inside the app.
   activeTenantId: string | null;
   activeRole: TenantRole | null;
-  // Personal is not shown anywhere (#294): the user's preference AND at
-  // least one tenant to be in instead.
-  personalHidden: boolean;
+  // The account has a personal workspace (#735).
+  hasPersonal: boolean;
+  // No personal workspace, and every tenant asks for the two-factor this
+  // account doesn't have (#414): nothing can be opened.
+  lockedOut: boolean;
+  // The tenants couldn't be read since the sign-in: an empty `tenants` says
+  // nothing.
+  loadFailed: boolean;
   // True when the current scope permits mutations: Personal (role null) and
   // tenant admin/manager can write; tenant viewer is read-only, and everyone
   // in a workspace about to be deleted (`read_only`, #681). Mirrors the
@@ -47,12 +54,14 @@ type TenantState = {
   isLoading: boolean;
   refreshTenants: () => Promise<void>;
   setActiveTenant: (id: string | null) => void;
+  // Into a workspace that was just created, joined or opened (#735).
+  enterWorkspace: (id: string | null) => Promise<void>;
 };
 
 const TenantContext = createContext<TenantState | null>(null);
 
 export function TenantProvider({ children }: { children: ReactNode }) {
-  const { user, isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading, refresh } = useAuth();
   const queryClient = useQueryClient();
   // Its workspaces are closed to it too (#681): there is nothing to load.
   const suspended = user?.suspended ?? false;
@@ -78,25 +87,27 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   const scopeRef = useRef<string | null>(null);
   const [activeRole, setActiveRole] = useState<TenantRole | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   // Gate the first render of children until we've reconciled the persisted
   // tenant against the live list and pushed it into the API client — so the
   // very first resource fetch already carries the right scope.
   const [reconciled, setReconciled] = useState(false);
 
   // Push a scope into the API client + local state. Returns the RESOLVED id
-  // (a stale/unknown id collapses to Personal, or to the first tenant while
-  // Personal is hidden — read via the ref so this stays stable). Does NOT
+  // (a stale/unknown id collapses to Personal, or without one to the default
+  // tenant, then the first — read via the ref so this stays stable). Does NOT
   // touch the queries — shared by the initial reconcile (nothing fetched yet)
   // and by the moves below (`reloadFor` on top).
   const applyScope = useCallback(
     (id: string | null, list: TenantWithRole[]): string | null => {
-      const hidden = userRef.current?.hide_personal_workspace ?? false;
+      const me = userRef.current;
       // A workspace that requires two-factor this account lacks (#414) is
       // never the scope: every call there would answer 403.
       const open = list.filter((t) => !t.mfa_blocked);
+      const find = (wanted: string | null | undefined) => (wanted ? open.find((t) => t.id === wanted) : undefined);
       const match =
-        (id ? open.find((t) => t.id === id) : undefined) ??
-        (hidden ? open[0] : undefined) ??
+        find(id) ??
+        (me?.personal_workspace === false ? (find(me.default_tenant_id) ?? open[0]) : undefined) ??
         null;
       const resolvedId = match ? match.id : null;
       scopeRef.current = resolvedId;
@@ -112,10 +123,12 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   // previous workspace's. Reset, not invalidated (#539): an invalidation keeps
   // the old rows on screen until the new ones land, and a first load still in
   // flight — asked for the OLD scope — is not asked again: its answer became
-  // the new workspace's page.
+  // the new workspace's page. With no workspace left (#735) nothing may be
+  // asked again: the cache is only emptied.
   const reloadFor = useCallback(
     (previous: string | null) => {
-      if (scopeRef.current !== previous) void queryClient.resetQueries();
+      if (scopeRef.current === null && userRef.current?.personal_workspace === false) queryClient.clear();
+      else if (scopeRef.current !== previous) void queryClient.resetQueries();
       else void queryClient.invalidateQueries();
     },
     [queryClient],
@@ -129,10 +142,11 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     try {
       const list = await listTenants();
       commitTenants(list);
+      setLoadFailed(false);
       // Authoritative initial scope = the user's server-side default
       // (null = Personal). applyScope validates it against the live list, so
       // a default pointing at a tenant the user is no longer a member of
-      // collapses to Personal.
+      // collapses to the fallback.
       //
       // Read the default via the ref so this callback stays stable: it must
       // only run on login (user.id change), NOT every time the user edits
@@ -151,7 +165,9 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         joinedId ?? pageId ?? userRef.current?.default_tenant_id ?? null;
       applyScope(initialId, list);
     } catch {
-      // Transient failure → behave as Personal so the app stays usable.
+      // Transient failure → behave as Personal so the app stays usable;
+      // without one (#735) `ProtectedRoute` offers to try again.
+      setLoadFailed(true);
       commitTenants([]);
       applyScope(null, []);
     } finally {
@@ -176,6 +192,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       setActiveRole(null);
       commitTenants([]);
       setIsLoading(false);
+      setLoadFailed(false);
       // Nothing to reconcile; let the login UI render. A suspended account
       // is held back again the moment its deletion is cancelled.
       setReconciled(!suspended);
@@ -191,9 +208,9 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     try {
       const list = await listTenants();
       commitTenants(list);
-      // If the active tenant disappeared, scope just flipped (to Personal, or
-      // the first tenant while it is hidden) — every cached list is now
-      // wrong-scope.
+      setLoadFailed(false);
+      // If the active tenant disappeared, scope just flipped (see `applyScope`)
+      // — every cached list is now wrong-scope.
       // The scope as it is NOW: a switch made while the list was loading stays.
       const previous = scopeRef.current;
       if (applyScope(previous, list) !== previous) reloadFor(previous);
@@ -205,7 +222,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   // A call in the active workspace answered `workspace_mfa_required` (#414:
   // the admin just turned the policy on, or this account turned two-factor
   // off): reload the list, which moves the scope out, and say why — once.
-  // Every query of the page fails at once: one reload, one toast.
+  // Every query of the page fails at once: one reload, one toast. None when no
+  // workspace is left: the page that follows says it.
   const mfaMoving = useRef(false);
   useEffect(() => {
     const onMfaRequired = () => {
@@ -213,12 +231,36 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       mfaMoving.current = true;
       void refreshTenants().finally(() => {
         mfaMoving.current = false;
+        if (scopeRef.current === null && userRef.current?.personal_workspace === false) return;
         toast.danger(i18n.t("errors:workspace_mfa_required"), { timeout: ERROR_TOAST_MS });
       });
     };
     window.addEventListener("ipmaze:workspace-mfa-required", onMfaRequired);
     return () => window.removeEventListener("ipmaze:workspace-mfa-required", onMfaRequired);
   }, [activeTenantId, refreshTenants]);
+
+  // The workspace on screen is not this account's any more (#735): its tenant
+  // was deleted, its membership ended, or Personal was removed in another tab.
+  // The account first: it says whether there is a Personal to go back to.
+  const leaving = useRef(false);
+  useEffect(() => {
+    const onGone = () => {
+      if (leaving.current) return;
+      leaving.current = true;
+      const previous = scopeRef.current;
+      void refresh()
+        .then(refreshTenants)
+        .finally(() => {
+          leaving.current = false;
+          // Moved elsewhere: say why, or the next change lands in a workspace
+          // nobody chose.
+          if (previous !== null && scopeRef.current !== previous)
+            toast.danger(i18n.t("errors:not_a_member"), { timeout: ERROR_TOAST_MS });
+        });
+    };
+    window.addEventListener("ipmaze:workspace-gone", onGone);
+    return () => window.removeEventListener("ipmaze:workspace-gone", onGone);
+  }, [refresh, refreshTenants]);
 
   // A write was refused because the workspace is about to be deleted (#681):
   // the banner and `canWrite` follow, the write's own toast says why.
@@ -246,14 +288,35 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     [applyScope, reloadFor],
   );
 
+  // The account last: joining or converting takes an empty Personal away, and
+  // hearing it before the move would show the page of an account with no
+  // workspace. The other way round for Personal, which may have been created
+  // just now: only the account read again says it is there to go to.
+  // None of the three throws: what led here already happened.
+  const enterWorkspace = useCallback(
+    async (id: string | null) => {
+      await refreshTenants();
+      if (id !== null) setActiveTenant(id);
+      const me = await refresh();
+      if (id !== null) return;
+      if (me) userRef.current = me;
+      setActiveTenant(null);
+    },
+    [refreshTenants, setActiveTenant, refresh],
+  );
+
+  // Personal went away while it was the scope (removed or converted in another
+  // tab): move to a tenant. `ProtectedRoute` holds the app back until then.
+  const hasPersonal = user?.personal_workspace ?? true;
+  const hasOpenTenant = tenants.some((t) => !t.mfa_blocked);
+  useEffect(() => {
+    if (reconciled && !hasPersonal && activeTenantId === null && hasOpenTenant) setActiveTenant(null);
+  }, [reconciled, hasPersonal, activeTenantId, hasOpenTenant, setActiveTenant]);
+
   // Hold back children (and thus their first queries) until reconciled, to
   // avoid a flash of personal-scope data before switching to the saved tenant.
   if (user && !suspended && !reconciled) {
-    return (
-      <div className="min-h-dvh flex items-center justify-center bg-background">
-        <Spinner color="accent" size="lg" />
-      </div>
-    );
+    return <FullPageSpinner />;
   }
 
   // Personal scope (activeRole null) is always writable; in a tenant only
@@ -261,8 +324,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   const canWrite =
     activeRole === null ||
     (activeRole !== "viewer" && !tenants.find((t) => t.id === activeTenantId)?.read_only);
-  const personalHidden =
-    (user?.hide_personal_workspace ?? false) && tenants.length > 0;
+  const lockedOut = !hasPersonal && tenants.length > 0 && !hasOpenTenant;
 
   return (
     <TenantContext.Provider
@@ -270,11 +332,14 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         tenants,
         activeTenantId,
         activeRole,
-        personalHidden,
+        hasPersonal,
+        lockedOut,
+        loadFailed,
         canWrite,
         isLoading,
         refreshTenants,
         setActiveTenant,
+        enterWorkspace,
       }}
     >
       {children}

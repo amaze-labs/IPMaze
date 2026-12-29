@@ -322,7 +322,7 @@
   "peer_interface_not_found": "Gegenstelle-Schnittstelle nicht gefunden",
   "peer_port_already_connected": "Der Gegenstelle-Port ist bereits verbunden",
   "peer_port_not_found": "Gegenstelle-Port nicht gefunden",
-  "personal_workspace_missing": "Du hast keinen persönlichen Arbeitsbereich: Öffne einen oder gib mit dem Header X-Tenant-ID einen Arbeitsbereich an",
+  "personal_workspace_missing": "Du hast keinen persönlichen Arbeitsbereich: Erstelle einen oder gib mit dem Header X-Tenant-ID einen Arbeitsbereich an",
   "personal_workspace_not_empty": "Leere zuerst deinen persönlichen Arbeitsbereich",
   "personal_workspace_not_empty_convert": "Leere deinen persönlichen Arbeitsbereich vor dem Umwandeln",
   "placement_mixed_clusters": "Alle Knoten der Platzierung müssen zum selben Cluster gehören",

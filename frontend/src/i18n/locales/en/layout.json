@@ -44,6 +44,7 @@
     "switch": "Switch workspace",
     "manage": "Manage tenant",
     "create": "Create tenant",
+    "createPersonal": "Create personal workspace",
     "pendingBadge_one": "{{count}} pending invitation",
     "pendingBadge_other": "{{count}} pending invitations",
     "pendingItem_one": "Pending invitation · {{count}}",
@@ -61,7 +62,8 @@
   "convertTenant": {
     "title": "Convert to tenant",
     "context": "Your personal workspace",
-    "body": "Moves <b>all</b> of your personal sites, networks, Wi-Fi, hosts, interfaces, labels and clusters into a new shared tenant where you'll be the admin. Your personal workspace will be left empty."
+    "body": "Moves <b>all</b> of your personal sites, networks, Wi-Fi, hosts, interfaces, labels and clusters into a new shared tenant where you'll be the admin.",
+    "personalGoes": "Your personal workspace goes away. Scripts that use your own API keys must then send X-Tenant-ID."
   },
   "noMatches": {
     "title": "No {{plural}} match",

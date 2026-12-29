@@ -30,7 +30,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # Also `get_context`, and a default workspace set to Personal (#735).
     "personal_workspace_missing": (
         409,
-        "You have no personal workspace: open one, or name a tenant with the X-Tenant-ID header",
+        "You have no personal workspace: create one, or name a tenant with the X-Tenant-ID header",
     ),
     "personal_workspace_not_empty_convert": (409, "Empty your personal workspace before converting"),
 }

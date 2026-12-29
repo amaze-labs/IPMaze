@@ -54,9 +54,10 @@
     "title": "Espace de travail par défaut",
     "hint": "L'espace de travail où tu arrives à la connexion. Les changements s'appliquent à ta prochaine connexion.",
     "notMember": "Tu n'es plus membre de cet espace de travail.",
-    "joinFirst": "Rejoins ou crée d'abord un espace partagé.",
-    "showPersonal": "Afficher l'espace de travail personnel",
-    "showPersonalHint": "Désactivé, Personnel disparaît du sélecteur d'espace et des paramètres. L'API peut toujours l'utiliser."
+    "removePersonal": "Supprimer l'espace personnel",
+    "removePersonalHint": "Il est vide. Tu peux le recréer quand tu veux.",
+    "createPersonal": "Créer un espace personnel",
+    "createPersonalHint": "Pour ton propre réseau : toi seul le vois."
   },
   "password": {
     "title": "Changer le mot de passe",
@@ -130,7 +131,7 @@
     "importFailed": "Échec de l'import.",
     "deleteFailed": "Échec de la suppression.",
     "convertTitle": "Convertir en espace partagé",
-    "convertHint": "Déplace tout ton espace de travail personnel vers un nouvel espace partagé dont tu seras l'admin — pratique quand un projet perso devient quelque chose que tu veux partager. Ton espace personnel finit vide.",
+    "convertHint": "Déplace tout ton espace de travail personnel vers un nouvel espace partagé dont tu seras l'admin — pratique quand un projet perso devient quelque chose que tu veux partager. Ton espace personnel disparaît.",
     "convert": "Convertir en espace partagé…",
     "dangerTitle": "Zone de danger",
     "dangerHint": "Supprime définitivement chaque site, réseau, Wi-Fi, hôte, interface, étiquette et cluster de <b>ton espace de travail personnel</b>. Ton compte reste actif et les espaces partagés dont tu es membre ne sont pas touchés. C'est irréversible.",

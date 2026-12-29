@@ -4,6 +4,7 @@ import { Eye } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { previewTokenLimits } from "@/api/endpoints/tokenLimits";
+import { useTenant } from "@/auth/TenantContext";
 import { AliasValue, MarkLegend, PropertyMark } from "@/components/tokens/levels";
 import { ModalSection } from "@/components/ui/Modal";
 import { hasArea, levelOf, propertiesOf, type Catalogue, type Choice } from "@/lib/tokenLimits";
@@ -22,11 +23,14 @@ const PROPERTY: Record<string, string> = { "hosts.label_ids": "hosts.labels", "s
  *  can write, each field also says whether it changes it. */
 export function TokenPreview({ catalogue, choice, tenant }: { catalogue: Catalogue; choice: Choice; tenant?: string }) {
   const { t } = useTranslation("tokenLimits");
+  const { activeTenantId, hasPersonal } = useTenant();
+  // An account with no workspace (#735) has no record to show.
+  const scoped = !!tenant || activeTenantId !== null || hasPersonal;
   const queries = useQueries({
     queries: AREAS.map((area) => ({
       queryKey: ["token-limits", "preview", tenant ?? "active", area, JSON.stringify(choice)],
       queryFn: () => previewTokenLimits(choice, area, tenant),
-      enabled: hasArea(choice, area),
+      enabled: scoped && hasArea(choice, area),
       placeholderData: keepPreviousData,
       gcTime: 60_000,
     })),
@@ -109,6 +113,7 @@ export function TokenPreview({ catalogue, choice, tenant }: { catalogue: Catalog
     },
   ];
 
+  if (!scoped) return null;
   return (
     <ModalSection icon={Eye} title={t("preview.title")}>
       {!catalogue.readOnly && <MarkLegend />}

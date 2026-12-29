@@ -13,7 +13,7 @@
 - Branch `feat/optional-personal`, pushed empty before the first commit. Commits `… (#735)`; PR title is a Conventional Commit, body `Closes #735`.
 - The rule, in one place only: Personal exists unless `personal_workspace is False`, and always while it holds data. An account with neither Personal nor a tenant is valid.
 - `NULL` = not chosen yet; the API works as today. Only accounts created after the migration can have it.
-- The `409` code is `personal_workspace_missing`, text: `You have no personal workspace: open one, or name a tenant with the X-Tenant-ID header`.
+- The `409` code is `personal_workspace_missing`, text: `You have no personal workspace: create one, or name a tenant with the X-Tenant-ID header`.
 - `POST /api/personal` and `POST /api/personal/close` answer `200`: they change a state of the account and create no row.
 - `DELETE /api/personal` keeps its meaning: it wipes the data, nothing else.
 - Every new string in the nine languages: de, en, es, fr, it, ja, pt, ru, zh-Hans.
@@ -133,7 +133,7 @@ def test_site_owned_routes_exist(app):               # every entry matches a rea
 - Produces: `openPersonalWorkspace(): Promise<User>`, `closePersonalWorkspace(): Promise<User>`; `TenantContext.hasPersonal: boolean` (replaces `personalHidden`), `TenantContext.lockedOut: boolean` (no Personal, at least one tenant, all of them `mfa_blocked`).
 
 - [ ] **Step 1:** Replace `personalHidden` with `hasPersonal`, everywhere. No request leaves without `X-Tenant-ID` while it is false.
-- [ ] **Step 2:** Settings: with Personal, "Remove personal workspace" (off when it holds data, saying why); without, "Open a personal workspace".
+- [ ] **Step 2:** Settings: with Personal, "Remove personal workspace" (off when it holds data, saying why); without, "Create personal workspace", here and in the workspace switcher next to "Create tenant".
 - [ ] **Step 3:** Convert dialog, one more line: `Your personal workspace goes away. Scripts that use your own API keys must then send X-Tenant-ID.` A refusal shows the server's `detail` inside the dialog, however many lines it has.
 - [ ] **Step 4:** `lockedOut` renders `TwoFactorNeeded` in `AuthShell`: which workspace asks for it, "Set up two-factor" (the existing setup), "Sign out".
 - [ ] **Step 5:** `npm run typecheck && npm run build`, then a walk-through in the browser, dark and light, 1440 and 390 px: convert, remove, open, the two-factor page. Commit `feat: open or remove the personal workspace in Settings (#735)`.
@@ -160,7 +160,7 @@ Copy, exact:
 | + | | API keys owned by the company: They keep working when someone leaves |
 | − | Can't be shared | You won't have a personal workspace |
 | − | No audit log or two-factor policy | |
-| Button | Open my personal workspace | Create the tenant |
+| Button | Create my personal workspace | Create the tenant |
 
 Title `What will you use IPMaze for?`, below it `You can switch later and keep your data.` The tenant card has the field `Company or team name`, required. Under the button: `Waiting for an invitation?` and the link `Skip this for now`.
 

@@ -54,9 +54,10 @@
     "title": "Standard-Arbeitsbereich",
     "hint": "Der Arbeitsbereich, in dem du nach der Anmeldung landest. Gilt ab deiner nächsten Anmeldung.",
     "notMember": "Du bist kein Mitglied dieses Arbeitsbereichs mehr.",
-    "joinFirst": "Tritt zuerst einem Arbeitsbereich bei oder erstelle einen.",
-    "showPersonal": "Persönlichen Arbeitsbereich anzeigen",
-    "showPersonalHint": "Wenn aus, verschwindet Persönlich aus dem Arbeitsbereich-Wechsler und den Einstellungen. Die API kann ihn weiter nutzen."
+    "removePersonal": "Persönlichen Arbeitsbereich entfernen",
+    "removePersonalHint": "Er ist leer. Du kannst ihn jederzeit wieder erstellen.",
+    "createPersonal": "Persönlichen Arbeitsbereich erstellen",
+    "createPersonalHint": "Für dein eigenes Netzwerk: nur du siehst ihn."
   },
   "password": {
     "title": "Passwort ändern",
@@ -130,7 +131,7 @@
     "importFailed": "Import fehlgeschlagen.",
     "deleteFailed": "Löschen fehlgeschlagen.",
     "convertTitle": "In Arbeitsbereich umwandeln",
-    "convertHint": "Verschiebe alles aus deinem persönlichen Arbeitsbereich in einen neuen gemeinsamen Arbeitsbereich, in dem du Admin bist — praktisch, wenn ein Nebenprojekt zu etwas wird, das du teilen willst. Dein persönlicher Arbeitsbereich bleibt leer.",
+    "convertHint": "Verschiebe alles aus deinem persönlichen Arbeitsbereich in einen neuen gemeinsamen Arbeitsbereich, in dem du Admin bist — praktisch, wenn ein Nebenprojekt zu etwas wird, das du teilen willst. Dein persönlicher Arbeitsbereich fällt weg.",
     "convert": "In Arbeitsbereich umwandeln…",
     "dangerTitle": "Gefahrenzone",
     "dangerHint": "Lösche endgültig jeden Standort, jedes Netzwerk, Wi-Fi, jeden Host, jede Schnittstelle, jedes Label und jeden Cluster in <b>deinem persönlichen Arbeitsbereich</b>. Dein Konto bleibt aktiv, und gemeinsame Arbeitsbereiche, denen du angehörst, sind nicht betroffen. Das kann nicht rückgängig gemacht werden.",

@@ -54,9 +54,10 @@
     "title": "Espacio de trabajo predeterminado",
     "hint": "El espacio de trabajo en el que entras al iniciar sesión. Los cambios se aplican en tu próximo inicio de sesión.",
     "notMember": "Ya no eres miembro de ese espacio de trabajo.",
-    "joinFirst": "Únete a un espacio de trabajo o crea uno primero.",
-    "showPersonal": "Mostrar el espacio de trabajo personal",
-    "showPersonalHint": "Desactivado, Personal desaparece del selector de espacios de trabajo y de Ajustes. La API puede seguir usándolo."
+    "removePersonal": "Quitar el espacio de trabajo personal",
+    "removePersonalHint": "Está vacío. Puedes volver a crearlo cuando quieras.",
+    "createPersonal": "Crear espacio de trabajo personal",
+    "createPersonalHint": "Para tu propia red: solo lo ves tú."
   },
   "password": {
     "title": "Cambiar contraseña",
@@ -130,7 +131,7 @@
     "importFailed": "La importación falló.",
     "deleteFailed": "La eliminación falló.",
     "convertTitle": "Convertir en espacio compartido",
-    "convertHint": "Mueve todo lo de tu espacio de trabajo personal a un nuevo espacio de trabajo compartido donde serás admin — útil cuando un proyecto personal crece y quieres compartirlo. Tu espacio de trabajo personal queda vacío.",
+    "convertHint": "Mueve todo lo de tu espacio de trabajo personal a un nuevo espacio de trabajo compartido donde serás admin — útil cuando un proyecto personal crece y quieres compartirlo. Tu espacio de trabajo personal desaparece.",
     "convert": "Convertir en espacio compartido…",
     "dangerTitle": "Zona de peligro",
     "dangerHint": "Elimina de forma permanente todos los sitios, redes, Wi-Fi, hosts, interfaces, etiquetas y clústeres de <b>tu espacio de trabajo personal</b>. Tu cuenta sigue activa y los espacios de trabajo compartidos a los que perteneces no se ven afectados. No se puede deshacer.",

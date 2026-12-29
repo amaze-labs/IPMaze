@@ -44,7 +44,9 @@ export function SuspendedAccountPage() {
             <p className="text-sm text-default-500">{formatApiError(preview.error)}</p>
           ) : (
             <ul className="divide-y divide-foreground/[0.06] rounded-medium border border-foreground/[0.08]">
-              <Row name={t("common:entities.personal")} day={dates?.delete_after} />
+              {user?.personal_workspace && (
+                <Row name={t("common:entities.personal")} day={dates?.delete_after} />
+              )}
               {preview.data.workspaces
                 .filter((w) => w.outcome === "deleted")
                 .map((w) => (

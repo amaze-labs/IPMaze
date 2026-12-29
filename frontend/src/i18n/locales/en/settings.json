@@ -54,9 +54,10 @@
     "title": "Default workspace",
     "hint": "The workspace you land in when you sign in. Changes apply on your next login.",
     "notMember": "You're no longer a member of that workspace.",
-    "joinFirst": "Join or create a tenant first.",
-    "showPersonal": "Show personal workspace",
-    "showPersonalHint": "When off, Personal leaves the workspace switcher and Settings. The API can still use it."
+    "removePersonal": "Remove personal workspace",
+    "removePersonalHint": "It is empty. You can create it again at any time.",
+    "createPersonal": "Create personal workspace",
+    "createPersonalHint": "For your own network: only you see it."
   },
   "password": {
     "title": "Change password",
@@ -130,7 +131,7 @@
     "importFailed": "Import failed.",
     "deleteFailed": "Delete failed.",
     "convertTitle": "Convert to tenant",
-    "convertHint": "Move everything in your personal workspace into a new shared tenant where you'll be the admin — useful when a side project grows into something you want to share. Your personal workspace ends up empty.",
+    "convertHint": "Move everything in your personal workspace into a new shared tenant where you'll be the admin — useful when a side project grows into something you want to share. Your personal workspace goes away.",
     "convert": "Convert to tenant…",
     "dangerTitle": "Danger zone",
     "dangerHint": "Permanently delete every site, network, Wi-Fi, host, interface, label and cluster in <b>your personal workspace</b>. Your account stays active and any tenant workspaces you belong to are unaffected. This cannot be undone.",

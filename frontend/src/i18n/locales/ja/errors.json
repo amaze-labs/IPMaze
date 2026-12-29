@@ -379,7 +379,7 @@
   "peer_interface_not_found": "接続先のインターフェースが見つかりません",
   "peer_port_already_connected": "接続先のポートはすでに接続されています",
   "peer_port_not_found": "接続先のポートが見つかりません",
-  "personal_workspace_missing": "個人ワークスペースがありません。開くか、X-Tenant-ID ヘッダーでワークスペースを指定してください",
+  "personal_workspace_missing": "個人ワークスペースがありません。作成するか、X-Tenant-ID ヘッダーでワークスペースを指定してください",
   "personal_workspace_not_empty": "先に個人ワークスペースを空にしてください",
   "personal_workspace_not_empty_convert": "変換する前に個人ワークスペースを空にしてください",
   "placement_mixed_clusters": "配置先のノードはすべて同じクラスタに属している必要があります",

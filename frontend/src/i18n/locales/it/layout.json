@@ -44,6 +44,7 @@
     "switch": "Cambia workspace",
     "manage": "Gestisci workspace",
     "create": "Crea workspace",
+    "createPersonal": "Crea workspace personale",
     "pendingBadge_one": "{{count}} invito in sospeso",
     "pendingBadge_many": "{{count}} inviti in sospeso",
     "pendingBadge_other": "{{count}} inviti in sospeso",
@@ -63,7 +64,8 @@
   "convertTenant": {
     "title": "Converti in workspace condiviso",
     "context": "Il tuo workspace personale",
-    "body": "Sposta <b>tutti</b> i tuoi siti, reti, Wi-Fi, host, interfacce, etichette e cluster personali in un nuovo workspace condiviso di cui sarai admin. Il tuo workspace personale resterà vuoto."
+    "body": "Sposta <b>tutti</b> i tuoi siti, reti, Wi-Fi, host, interfacce, etichette e cluster personali in un nuovo workspace condiviso di cui sarai admin.",
+    "personalGoes": "Il tuo workspace personale non ci sarà più. Gli script che usano le tue chiavi API dovranno inviare X-Tenant-ID."
   },
   "noMatches": {
     "title": "Nessun risultato tra {{plural}}",

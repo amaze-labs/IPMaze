@@ -379,7 +379,7 @@
   "peer_interface_not_found": "Peer interface not found",
   "peer_port_already_connected": "The peer port is already connected",
   "peer_port_not_found": "Peer port not found",
-  "personal_workspace_missing": "You have no personal workspace: open one, or name a tenant with the X-Tenant-ID header",
+  "personal_workspace_missing": "You have no personal workspace: create one, or name a tenant with the X-Tenant-ID header",
   "personal_workspace_not_empty": "Empty your personal workspace first",
   "personal_workspace_not_empty_convert": "Empty your personal workspace before converting",
   "placement_mixed_clusters": "All placement nodes must belong to the same cluster",

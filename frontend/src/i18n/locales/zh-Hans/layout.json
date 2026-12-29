@@ -44,6 +44,7 @@
     "switch": "切换工作区",
     "manage": "管理工作区",
     "create": "创建工作区",
+    "createPersonal": "创建个人工作区",
     "pendingBadge_other": "{{count}} 个待处理邀请",
     "pendingItem_other": "待处理邀请 · {{count}}",
     "mfaLocked": "需要双重验证或通行密钥",
@@ -59,7 +60,8 @@
   "convertTenant": {
     "title": "转换为共享工作区",
     "context": "你的个人工作区",
-    "body": "将你个人的<b>全部</b>站点、网络、Wi-Fi、主机、接口、标签和集群移入一个新的共享工作区，你将担任 admin。个人工作区将被清空。"
+    "body": "将你个人的<b>全部</b>站点、网络、Wi-Fi、主机、接口、标签和集群移入一个新的共享工作区，你将担任 admin。",
+    "personalGoes": "个人工作区将不复存在。使用你自己 API 密钥的脚本之后必须发送 X-Tenant-ID。"
   },
   "noMatches": {
     "title": "没有匹配的{{plural}}",

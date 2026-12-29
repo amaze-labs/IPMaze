@@ -284,6 +284,17 @@ def test_opening_personal(api):
     assert _actions().count("personal.open") == 1
 
 
+def test_opening_personal_twice_keeps_what_is_in_it(api):
+    _convert(api.c)
+    assert api.c.post("/api/personal").status_code == 200
+    site = api.site("Site A")
+    before = _me(api.c)["personal_workspace_empty"]
+    r = api.c.post("/api/personal")
+    assert r.status_code == 200 and r.json()["personal_workspace"] is True, r.text
+    assert before is False and r.json()["personal_workspace_empty"] is False
+    assert [s["id"] for s in api.c.get("/api/sites").json()] == [site["id"]]
+
+
 def test_closing_personal(api):
     _tenant(api)
     second = _tenant(api, "Second")["id"]
