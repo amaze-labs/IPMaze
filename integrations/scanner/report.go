@@ -10,15 +10,20 @@ import (
 	"time"
 )
 
-// forget is how long a finding has to be gone to be written again.
-const forget = 24 * time.Hour
+// forgetAfter is how long a finding has to be gone to be written again: a day,
+// or two intervals when that is longer, so that cycles far apart don't write
+// everything every time.
+func forgetAfter(interval time.Duration) time.Duration {
+	return max(24*time.Hour, 2*interval)
+}
 
 // reporter writes what a comparison found: a summary every time, a finding only
 // when it is new. It remembers in memory: a restart writes the whole list.
 type reporter struct {
-	log  *slog.Logger
-	now  func() time.Time
-	last map[string]time.Time // when each finding was last found
+	log    *slog.Logger
+	now    func() time.Time
+	forget time.Duration
+	last   map[string]time.Time // when each finding was last found
 }
 
 func (r *reporter) write(n netip.Prefix, res result) {
@@ -36,7 +41,7 @@ func (r *reporter) write(n netip.Prefix, res result) {
 		r.last = map[string]time.Time{}
 	}
 	// Also so that a device with random MACs doesn't make it grow for ever.
-	maps.DeleteFunc(r.last, func(_ string, t time.Time) bool { return now.Sub(t) > forget })
+	maps.DeleteFunc(r.last, func(_ string, t time.Time) bool { return now.Sub(t) > r.forget })
 	for _, f := range res.findings {
 		// Not the ping: a device that answers it only now is no news.
 		key := fmt.Sprint(n, "|", f.kind, "|", f.ip, "|", f.macs)

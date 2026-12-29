@@ -144,7 +144,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	a := &agent{c: c, api: newClient(c), rep: &reporter{log: slog.Default(), now: time.Now},
+	a := &agent{c: c, api: newClient(c), rep: &reporter{log: slog.Default(), now: time.Now, forget: forgetAfter(c.interval)},
 		openLink: openLink, openPinger: openPinger, wait: replyWait}
 	slog.Info("IPMaze network scanner starting",
 		"target", c.ipmazeURL, "site", c.siteID, "networks", joined(c.networks),

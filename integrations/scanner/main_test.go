@@ -50,7 +50,7 @@ func newRig(t *testing.T, a answers) *rig {
 	r.agent = &agent{
 		c:    config{networks: []netip.Prefix{first, second}, rate: fast, ping: true},
 		api:  serve(t, a),
-		rep:  &reporter{log: log, now: time.Now},
+		rep:  &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)},
 		wait: short,
 		openLink: func(n netip.Prefix) (link, error) {
 			r.links = append(r.links, n)

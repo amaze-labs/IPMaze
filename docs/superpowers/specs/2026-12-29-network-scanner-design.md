@@ -42,7 +42,9 @@ the ping needs the capability anyway on the host's network. Rejected.
 
 1. Read IPMaze: `GET /api/networks`, `/api/hosts/overview`,
    `/api/appliances/overview`, and `/api/networks/{id}/addresses` for each
-   scanned network. If any fails, the cycle is skipped: nothing is scanned.
+   scanned network, just before its sweep. If one of the first three fails, the
+   cycle is skipped: nothing is scanned. If a network's addresses can't be read,
+   that network isn't scanned and the others go on.
 2. For each network of `SCAN_NETWORKS`: ARP requests to every usable address
    less `SCAN_EXCLUDE`, at `SCAN_RATE` packets a second; a second pass for the
    silent ones; 2 seconds of waiting after each pass.
@@ -122,8 +124,8 @@ level=WARN msg="address changed" network=10.20.0.0/24 ip=10.20.0.18 mac=00:00:5E
 
 `differences` counts the findings of the table; `silent` the `did not answer`.
 A finding is written when it first appears, and again only if it comes back
-after 24 hours without it. This is kept in memory: a restart, or
-`SCAN_RUN_ONCE`, writes the whole list.
+after 24 hours without it, or after two intervals when that is longer. This is
+kept in memory: a restart, or `SCAN_RUN_ONCE`, writes the whole list.
 
 ## Token
 
