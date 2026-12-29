@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, type To } from "react-router-dom";
 import { ChevronRight, MapPinOff, Server, Unplug } from "lucide-react";
 
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import { Chip } from "@/components/common/Chip";
 import { splitListPane } from "@/components/common/SplitList";
 import { SiteBand } from "@/components/common/SiteBand";
@@ -123,7 +124,10 @@ export function HostSplitNav({ tree, networks, noNetwork, total, selectedKey, pi
                     const key = netPick(site.siteId!, n.id);
                     return (
                       <Item key={n.id} to={pickTo(key, site.siteId)} on={selectedKey === key} depth={1} count={n.hosts}>
-                        <span className="shrink-0 font-mono text-[12.5px] tabular-nums text-foreground">{n.subnet}</span>
+                        <span className="shrink-0 font-mono text-[12.5px] tabular-nums text-foreground">
+                          {n.subnet}
+                          <SubnetPlace id={n.id} siteShown />
+                        </span>
                         {n.vlan != null && (
                           <Chip mono tone="muted" className="shrink-0">
                             {t("networks:vlan", { vlan: n.vlan })}

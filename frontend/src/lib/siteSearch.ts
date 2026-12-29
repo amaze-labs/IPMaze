@@ -6,7 +6,7 @@
  */
 import type { Network, PublicAddressRow, Site, SiteOverview } from "@/api/schemas";
 import { looksLikeIp } from "@/lib/ip";
-import { findOwningNetwork } from "@/lib/ipSearch";
+import { findOwningNetworks } from "@/lib/ipSearch";
 import { addressContains, narrowestAround } from "@/lib/publicAddresses";
 
 export interface PublicAddressHit {
@@ -29,25 +29,29 @@ export function findPublicAddress(ip: string, overviews: SiteOverview[]): Public
 }
 
 export type SiteIpHit =
-  | { site: Site; network: Network; public?: undefined }
-  | { site: Site; network?: undefined; public: PublicAddressHit };
+  | { site: Site; networks: Network[]; public?: undefined }
+  | { site: Site; networks?: undefined; public: PublicAddressHit };
 
-/** The site an address belongs to, or null (also when `ip` is not an IP): a
- *  network of one of `sites` containing it (longest prefix), else the site
- *  that records it or whose agent reports it. */
-export function findSiteForIp(ip: string, sites: Site[], networks: Network[], overviews: SiteOverview[]): SiteIpHit | null {
+/** The sites an address may be at, none when `ip` is not an IP: every one of
+ *  `sites` with a network containing it (#724: two may have the same private
+ *  subnet, and so may two virtual networks of one), else the site that
+ *  records it or whose agent reports it. */
+export function findSitesForIp(ip: string, sites: Site[], networks: Network[], overviews: SiteOverview[]): SiteIpHit[] {
   const q = ip.trim();
-  if (!looksLikeIp(q)) return null;
+  if (!looksLikeIp(q)) return [];
   const byId = new Map(sites.map((s) => [s.id, s]));
 
   // A mesh VPN's range (#343) names no site: an address in it is not one.
-  const network = findOwningNetwork(
+  const bySite = new Map<string, Network[]>();
+  for (const n of findOwningNetworks(
     q,
     networks.filter((n) => n.site_id != null && byId.has(n.site_id)),
-  );
-  if (network?.site_id) return { site: byId.get(network.site_id)!, network };
+  )) {
+    bySite.set(n.site_id!, [...(bySite.get(n.site_id!) ?? []), n]);
+  }
+  if (bySite.size) return [...bySite].map(([id, nets]) => ({ site: byId.get(id)!, networks: nets }));
 
   const found = findPublicAddress(q, overviews);
   const site = found && byId.get(found.siteId);
-  return site ? { site, public: found } : null;
+  return site ? [{ site, public: found }] : [];
 }

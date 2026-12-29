@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import type { HostOverview, HostOverviewBond, HostOverviewInterface } from "@/api/schemas";
 import { Chip } from "@/components/common/Chip";
 import { Section } from "@/components/common/Section";
@@ -49,7 +50,13 @@ function BondRow({ bond, row, ctx }: { bond: HostOverviewBond; row: HostOverview
         ) : (
           t("detail.bonds.noAddress")
         )}
-        {device?.network && <span className="tabular-nums"> · {device.network.subnet}</span>}
+        {device?.network && (
+          <span className="tabular-nums">
+            {" "}
+            · {device.network.subnet}
+            <SubnetPlace id={device.network.id} />
+          </span>
+        )}
         {bridgedBy.length > 0 && <> · {t("detail.bonds.bridgedBy", { names: bridgedBy.map((b) => b.label).join(", ") })}</>}
       </span>
     </div>

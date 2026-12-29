@@ -10,8 +10,9 @@ import { listHosts } from "@/api/endpoints/hosts";
 import { listAppliances } from "@/api/endpoints/appliances";
 import { ApiError } from "@/api/client";
 import { locale } from "@/i18n";
-import { networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
+import { networkDetail, networkSearchText } from "@/lib/networks";
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
+import { useSubnetLabel } from "@/lib/useSubnetLabel";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { IpHint } from "@/components/networks/IpHint";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -136,6 +137,7 @@ export function BondFormModal({
   const networkItems = networks ?? [];
   // A row's place: its site, or `mesh · <overlay>` for a mesh range (#343).
   const placeOf = useNetworkPlace(showPlacement && isOpen);
+  const subnetLabel = useSubnetLabel(showPlacement && isOpen);
   const create = useSubnetCreate({ siteId, anySite: true });
   // Authoritative next free IP, auto-filled on every network change.
   const nextIpMutation = useMutation({
@@ -321,7 +323,7 @@ export function BondFormModal({
                         searchText={(n) =>
                           networkSearchText(n, placeOf(n))
                         }
-                        getLabel={networkLabel}
+                        getLabel={subnetLabel}
                         inputClassName="font-mono"
                         sortBy={(a, b) =>
                           a.subnet.localeCompare(b.subnet, locale(), {

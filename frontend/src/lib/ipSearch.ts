@@ -3,23 +3,22 @@ import { ipToInt, parseSubnet } from "@/lib/subnet";
 
 export { looksLikeIp } from "@/lib/ip";
 
-/** The network whose subnet contains `ip`; on nesting the longest prefix wins.
- *  IPv4 only: `ipToInt` returns NaN (it never throws) on anything else, and
+/** The networks whose subnet contains `ip`, narrowest first: one per place (a
+ *  virtual network, else a site), where on nesting the longest prefix wins.
+ *  The same private address may be at several of them (#724). IPv4 only:
+ *  `ipToInt` returns NaN (it never throws) on anything else, and
  *  `parseSubnet` returns null for IPv6 subnets, so those are skipped. */
-export function findOwningNetwork(ip: string, networks: Network[]): Network | null {
+export function findOwningNetworks(ip: string, networks: Network[]): Network[] {
   const n = ipToInt(ip);
-  if (Number.isNaN(n)) return null;
-  let best: Network | null = null;
-  let bestPrefix = -1;
+  if (Number.isNaN(n)) return [];
+  const best = new Map<string, { net: Network; prefix: number }>();
   for (const net of networks) {
     const p = parseSubnet(net.subnet);
-    if (!p) continue;
-    if (n >= p.startInt && n <= p.endInt && p.prefix > bestPrefix) {
-      best = net;
-      bestPrefix = p.prefix;
-    }
+    if (!p || n < p.startInt || n > p.endInt) continue;
+    const place = net.cloud_network_id ?? net.site_id ?? net.id;
+    if (p.prefix > (best.get(place)?.prefix ?? -1)) best.set(place, { net, prefix: p.prefix });
   }
-  return best;
+  return [...best.values()].sort((a, b) => b.prefix - a.prefix).map((x) => x.net);
 }
 
 const BLOCK = 256;

@@ -6,6 +6,7 @@ import { Spinner } from "@heroui/react";
 import { QRCodeSVG } from "qrcode.react";
 import { Eye, EyeOff, KeyRound, LaptopMinimal, MapPin, Network as NetworkIcon, Pencil, Printer, QrCode, RefreshCw, Router, Trash2, TriangleAlert, Wifi as WifiIcon } from "lucide-react";
 
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import { ApiError } from "@/api/client";
 import type { WifiOverview } from "@/api/schemas";
 import { useOpenWifi, type OpenWifi } from "@/auth/WifiVaultContext";
@@ -386,6 +387,7 @@ export function WifiDetailsPage() {
                 <div key={n.id} className={`${row} grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[180px_minmax(0,1fr)_160px]`}>
                   <Link to={`/networks/${n.id}`} className="font-mono font-medium text-foreground hover:text-link">
                     {n.subnet}
+                    <SubnetPlace id={n.id} siteShown />
                     {n.vlan != null && <span className="ml-2 font-normal text-default-400">{t("detail.vlan", { vlan: n.vlan })}</span>}
                   </Link>
                   <span className="truncate text-default-500 @max-xl:hidden">{n.description ?? "—"}</span>

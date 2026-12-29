@@ -6,6 +6,7 @@ import { ListOrdered, RefreshCw } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Trans, useTranslation } from "react-i18next";
 
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import { listNetworkAddresses } from "@/api/endpoints/networks";
 import { listWifis } from "@/api/endpoints/wifis";
 import type { NetworkAddress, Wifi } from "@/api/schemas";
@@ -366,6 +367,7 @@ function NetHead({ net, cont }: { net: SheetNetwork; cont?: boolean }) {
       <div className="flex items-center bg-black text-white" style={{ height: mm(MM.netBar), padding: `0 ${mm(1.8)}`, gap: mm(2), borderRadius: mm(1) }}>
         <b className="shrink-0 font-mono" style={{ fontSize: mm(3.3) }}>
           {n.subnet}
+          <SubnetPlace id={n.id} siteShown className="text-white" />
         </b>
         {n.vlan != null && !cont && (
           <span className="shrink-0 font-mono" style={{ fontSize: mm(2.5) }}>

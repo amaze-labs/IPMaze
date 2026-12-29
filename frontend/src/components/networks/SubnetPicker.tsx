@@ -10,7 +10,7 @@ import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
 import { cloudNetworkOf } from "@/lib/cloud";
-import { isMeshNetwork, networkDetail, networkLabel, networkOrder, networkSearchText } from "@/lib/networks";
+import { isMeshNetwork, networkDetail, networkLabel, networkOrder, networkSearchText, repeatedSubnets } from "@/lib/networks";
 
 /**
  * "Create subnet" from a field that picks one: opens the network form on the
@@ -70,6 +70,12 @@ type SubnetCreate = ReturnType<typeof useSubnetCreate>;
 
 const atSite = (networks: Network[], siteId: string) => networks.filter((n) => !isMeshNetwork(n) && n.site_id === siteId);
 
+/** A picked subnet, with its virtual network when the site has it twice. */
+function labelAtSite(n: Network, networks: Network[], appliances: NetworkAppliance[]): string {
+  const vnet = repeatedSubnets(networks).get(n.id) === "here" ? cloudNetworkOf(n, appliances)?.name : undefined;
+  return vnet ? `${networkLabel(n)} · ${vnet}` : networkLabel(n);
+}
+
 /** One of a site's subnets. Two may have the same address, each in its own
  *  virtual network, so that one is always named. */
 export function SubnetSelect({
@@ -105,7 +111,7 @@ export function SubnetSelect({
       onChange={(id) => onChange(id ?? "")}
       getKey={(n) => n.id}
       searchText={(n) => networkSearchText(n, vnetName(n))}
-      getLabel={networkLabel}
+      getLabel={(n) => labelAtSite(n, networks, appliances)}
       inputClassName="font-mono"
       sortBy={networkOrder()}
       getTitle={(n) => <span className="font-mono">{n.subnet}</span>}
@@ -160,7 +166,7 @@ export function SubnetMultiSelect({
       sortBy={networkOrder()}
       getTitle={(n) => <span className="font-mono">{n.subnet}</span>}
       getDescription={detail}
-      renderChip={(n) => <span className="font-mono">{networkLabel(n)}</span>}
+      renderChip={(n) => <span className="font-mono">{labelAtSite(n, networks, appliances)}</span>}
       placeholder={t("cloud.pickSubnets")}
       emptyPlaceholder={t("cloud.noSubnets")}
       onCreateNew={create.createNew((n) => onChange([...value, n.id]))}

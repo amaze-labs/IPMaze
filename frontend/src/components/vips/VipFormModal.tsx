@@ -20,8 +20,9 @@ import {
   ModalHeader,
   ModalSection,
 } from "@/components/ui/Modal";
-import { isMeshNetwork, networkDetail, networkLabel, networkOrder, networkSearchText } from "@/lib/networks";
+import { isMeshNetwork, networkDetail, networkOrder, networkSearchText } from "@/lib/networks";
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
+import { useSubnetLabel } from "@/lib/useSubnetLabel";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { useSubnetCreate } from "@/components/networks/SubnetPicker";
 import { IpHint } from "@/components/networks/IpHint";
@@ -118,6 +119,7 @@ export function VipFormModal({
   // not offered.
   const allNetworks = useMemo(() => networks.filter((n) => !isMeshNetwork(n)), [networks]);
   const placeOf = useNetworkPlace();
+  const subnetLabel = useSubnetLabel();
   const allClusters = useMemo(() => {
     const byId = new Map(clusters.map((c) => [c.id, c]));
     for (const c of localClusters) if (!byId.has(c.id)) byId.set(c.id, c);
@@ -342,7 +344,7 @@ export function VipFormModal({
                             createLabel={create.createLabel}
                             getKey={(n) => n.id}
                             searchText={searchNetwork}
-                            getLabel={networkLabel}
+                            getLabel={subnetLabel}
                             inputClassName="font-mono"
                             sortBy={networkOrder(isEdit ? null : preferredSiteId)}
                             getTitle={(n) => (

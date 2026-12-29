@@ -13,8 +13,9 @@ import { useSubnetCreate } from "@/components/networks/SubnetPicker";
 import { Button } from "@/components/ui/Button";
 import { TextInput, ToggleSwitch, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { ipInCidr } from "@/lib/ip";
-import { networkDetail, networkLabel, networkSearchText } from "@/lib/networks";
+import { networkDetail, networkSearchText } from "@/lib/networks";
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
+import { useSubnetLabel } from "@/lib/useSubnetLabel";
 import { portName, rankUnnumbered } from "@/lib/ports";
 
 /** One address of the appliance form (#624). The management one may lack its
@@ -106,6 +107,7 @@ export function ApplianceAddressesField({
   const queryClient = useQueryClient();
   const create = useSubnetCreate({ siteId: siteId || null, anySite: true });
   const placeOf = useNetworkPlace();
+  const subnetLabel = useSubnetLabel();
   const networkById = new Map(networks.map((n) => [n.id, n]));
   const named = rankUnnumbered(ports, kind);
   const optional = <span className={fieldLabelSuffix}>{t("portForm.optional")}</span>;
@@ -218,7 +220,7 @@ export function ApplianceAddressesField({
                   createLabel={create.createLabel}
                   getKey={(x) => x.id}
                   searchText={(x) => networkSearchText(x, placeOf(x))}
-                  getLabel={networkLabel}
+                  getLabel={subnetLabel}
                   inputClassName="font-mono"
                   sortBy={(a, b) => a.subnet.localeCompare(b.subnet, undefined, { numeric: true, sensitivity: "base" })}
                   getTitle={(x) => <span className="font-mono">{x.subnet}</span>}

@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from "react";
+import { useSubnetPlace } from "@/lib/useSubnetLabel";
 import { KIND_ICON } from "@/components/appliances/parts";
 import { Link } from "react-router-dom";
 import { Layers, Router, Server } from "lucide-react";
@@ -79,6 +80,7 @@ export function SiteLivesHereSection({
   hasOverlays = false,
 }: SiteLivesHereSectionProps) {
   const { t } = useTranslation(["sites", "common", "appliances"]);
+  const subnetPlace = useSubnetPlace();
   const here = useMemo(
     () =>
       appliances
@@ -198,7 +200,7 @@ export function SiteLivesHereSection({
                     <Trans
                       t={t}
                       i18nKey={app.management_ip ? (net ? "livesHere.mgmtOn" : "livesHere.mgmt") : "livesHere.ipOn"}
-                      values={{ ip, subnet: net?.subnet }}
+                      values={{ ip, subnet: net && [net.subnet, subnetPlace(net, true)].filter(Boolean).join(" · ") }}
                       components={{
                         ip: (
                           <CopyableValue

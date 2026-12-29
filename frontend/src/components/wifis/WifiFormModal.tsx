@@ -29,8 +29,9 @@ import {
   fieldLabelSuffix,
 } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
-import { isMeshNetwork, networkDetail, networkLabel, networkOrder, networkSearchText } from "@/lib/networks";
+import { isMeshNetwork, networkDetail, networkOrder, networkSearchText } from "@/lib/networks";
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
+import { useSubnetLabel } from "@/lib/useSubnetLabel";
 import { useSubnetCreate } from "@/components/networks/SubnetPicker";
 import { copyToClipboard, sameIds } from "@/lib/utils";
 import { passwordMissing } from "@/lib/wifi";
@@ -112,6 +113,7 @@ export function WifiFormModal({
   // A mesh VPN's range has no Wi-Fi.
   const networks = useMemo(() => (networksQ.data ?? []).filter((n) => !isMeshNetwork(n)), [networksQ.data]);
   const placeOf = useNetworkPlace(isOpen && !hideNetworks);
+  const subnetLabel = useSubnetLabel(isOpen && !hideNetworks);
   const create = useSubnetCreate({ siteId: null, anySite: true });
   // Encrypted scope (#351): the password is encrypted here, before it
   // leaves the browser; while locked it can't be set nor shown.
@@ -415,7 +417,7 @@ export function WifiFormModal({
                         sortBy={networkOrder()}
                         getTitle={(n) => <span className="font-mono">{n.subnet}</span>}
                         getDescription={(n) => networkDetail(n, placeOf(n))}
-                        renderChip={networkLabel}
+                        renderChip={subnetLabel}
                         placeholder={t("form.addNetwork")}
                         emptyPlaceholder={networksQ.isPending ? t("common:states.loading") : t("form.noNetworks")}
                       />

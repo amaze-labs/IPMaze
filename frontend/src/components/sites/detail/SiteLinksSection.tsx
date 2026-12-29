@@ -12,6 +12,7 @@ import type {
   SiteOverview,
   SiteOverviewVpn,
 } from "@/api/schemas";
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { listNetworks } from "@/api/endpoints/networks";
 import { useTenant } from "@/auth/TenantContext";
@@ -366,6 +367,7 @@ export function MeshEntries({ mesh }: { mesh: Pick<SiteMesh, "entries"> }) {
                 {id ? (
                   <Link to={`/networks/${id}`} className="text-link hover:underline underline-offset-2">
                     {s}
+                    <SubnetPlace id={id} />
                   </Link>
                 ) : (
                   s

@@ -8,6 +8,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Wifi } from "lucide-react";
 
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import type { HostOverview, HostOverviewBond, HostOverviewInterface } from "@/api/schemas";
 import { ApplianceKindIcon } from "@/components/appliances/parts";
 import { Chip } from "@/components/common/Chip";
@@ -128,6 +129,7 @@ export function NetworkCell({ iface, ctx }: { iface: HostOverviewInterface; ctx:
     <span className="flex flex-col min-w-0">
       <Link to={`/networks/${n.id}`} className={`font-mono tabular-nums text-xs text-link ${linkCls}`}>
         {n.subnet}
+        <SubnetPlace id={n.id} siteShown />
       </Link>
       {bits.length > 0 && (
         <span className={`${sub} truncate`}>

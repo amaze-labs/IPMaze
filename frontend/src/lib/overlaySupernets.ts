@@ -19,8 +19,9 @@ export type RouteLike = Pick<OverlayRoute, "enabled" | "network_id" | "subnet" |
 type OverlayLike = Pick<Overlay, "id" | "name" | "provider">;
 type NetworkLike = Pick<Network, "id" | "site_id" | "subnet">;
 
-/** Advertised ranges with no exact network, matched to the site's networks by
- *  containment — the same rule topology.py applies server-side. */
+/** Advertised ranges that name no network, matched to the site's networks by
+ *  containment — the same rule topology.py applies server-side. A range two
+ *  virtual networks of the site both have names neither (#724): both are in it. */
 export function deriveSupernets(routes: RouteLike[], overlays: OverlayLike[], networks: NetworkLike[]): Supernet[] {
   const overlayById = new Map(overlays.map((o) => [o.id, o]));
   const out = new Map<string, Supernet>();
@@ -33,7 +34,7 @@ export function deriveSupernets(routes: RouteLike[], overlays: OverlayLike[], ne
     const inside = networks
       .filter((n) => n.site_id === r.site_id)
       .map((n) => ({ n, p: parseSubnet(n.subnet) }))
-      .filter(({ p }) => p && p.startInt >= range.startInt && p.endInt <= range.endInt && p.prefix > range.prefix)
+      .filter(({ p }) => p && p.startInt >= range.startInt && p.endInt <= range.endInt && p.prefix >= range.prefix)
       .sort((a, b) => a.p!.startInt - b.p!.startInt)
       .map(({ n }) => n.id);
     if (inside.length === 0) continue;

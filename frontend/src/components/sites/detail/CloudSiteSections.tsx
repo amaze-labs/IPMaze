@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
+import { useSubnetPlace } from "@/lib/useSubnetLabel";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import { listWifis } from "@/api/endpoints/wifis";
 import type { HostOverview, Network, NetworkAppliance, Site, SiteOverview } from "@/api/schemas";
@@ -40,6 +41,7 @@ export function CloudNetworkSection({
   networks: Network[];
 }) {
   const { t } = useTranslation(["sites", "appliances"]);
+  const subnetPlace = useSubnetPlace();
   const { canWrite } = useTenant();
   const [adding, setAdding] = useState(false);
   const wifis = useQuery({ queryKey: ["wifis"], queryFn: listWifis, enabled: adding });
@@ -56,7 +58,7 @@ export function CloudNetworkSection({
       const machines = hosts.filter((h) => h.interfaces.some((i) => i.network && ids.has(i.network.id))).length;
       return list.format([t("cloudPage.subnetCount", { count: subnets.length }), t("cloudPage.machineCount", { count: machines })]);
     }
-    const ways = overview.subnets.filter((s) => s.way_out?.id === a.id).map((s) => s.subnet);
+    const ways = [...new Set(overview.subnets.filter((s) => s.way_out?.id === a.id).map((s) => s.subnet))];
     const tunnels = overview.vpns
       .filter((v) => a.kind === "vpngw" && (a.public_addresses ?? []).some((x) => addressContains(x, v.local_ip)))
       .map((v) => sites.find((s) => s.id === v.peer_site_id)?.name)
@@ -66,7 +68,8 @@ export function CloudNetworkSection({
     if (tunnels.length) parts.push(t("cloudPage.tunnelTo", { site: list.format(tunnels) }));
     if (a.kind === "lb") {
       for (const x of a.addresses) {
-        const subnet = networks.find((n) => n.id === x.network_id)?.subnet;
+        const n = networks.find((n) => n.id === x.network_id);
+        const subnet = n && [n.subnet, subnetPlace(n, true)].filter(Boolean).join(" · ");
         parts.push(t("cloudPage.inside", { ip: x.ip, subnet }));
       }
     }

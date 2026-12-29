@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import type { CabledTo, HostOverview, HostOverviewInterface } from "@/api/schemas";
 import { PublicOf } from "@/components/common/PublicAddressesField";
 import { section } from "@/components/common/Section";
@@ -261,6 +262,7 @@ export function HostAnswer({
         </b>
         <span className="text-[13px] text-default-400">
           {primary?.network?.subnet ?? (primary ? "" : onlyPublic ? t("common:publicWord") : t("answer.noAddress"))}
+          {primary?.network && <SubnetPlace id={primary.network.id} />}
         </span>
         {!onlyPublic && <PublicOf ip={primary?.ip} addresses={publics} copy className="ml-2 text-[15px]" />}
       </div>

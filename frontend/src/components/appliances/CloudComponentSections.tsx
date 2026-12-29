@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import type { ApplianceOverview, CloudSubnet } from "@/api/schemas";
 import { ApplianceAddressesSection } from "@/components/appliances/ApplianceAddressesSection";
 import { WayOutChip } from "@/components/appliances/WayOut";
@@ -15,6 +16,7 @@ function SubnetRows({ subnets, wayOut }: { subnets: CloudSubnet[]; wayOut?: bool
         <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-foreground/[0.06] py-2 text-[13px] first:border-t-0 first:pt-0 last:pb-0">
           <Link to={`/networks/${s.id}`} className="font-mono hover:text-link">
             {networkLabel(s)}
+            <SubnetPlace id={s.id} siteShown />
           </Link>
           {s.description && <span className="min-w-0 break-words text-default-500">{s.description}</span>}
           {wayOut && (

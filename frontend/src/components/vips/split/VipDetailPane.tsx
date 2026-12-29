@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Pencil, Trash2, Waypoints } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import type { Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
 import { SyncedChip } from "@/components/appliances/parts";
 import { ClusterChip } from "@/components/common/ClusterChip";
@@ -180,6 +181,7 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
           {p.network ? (
             <Link to={`/networks/${p.network.id}`} className="text-link hover:underline">
               {p.network.subnet}
+              <SubnetPlace id={p.network.id} siteShown />
             </Link>
           ) : (
             "—"

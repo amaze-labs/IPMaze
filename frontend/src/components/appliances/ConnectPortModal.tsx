@@ -11,6 +11,7 @@ import {
   Network,
   NetworkAppliance,
 } from "@/api/schemas";
+import { useSubnetPlace } from "@/lib/useSubnetLabel";
 import { APPLIANCES_OVERVIEW_KEY, linkPort, listAppliancesOverview, updateAppliance } from "@/api/endpoints/appliances";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -156,6 +157,7 @@ export function ConnectPortModal({
     return up?.peer ? t("connect.apCabled", { peer: peerLabel(up.peer) }) : t("card.uplinkNotConnected");
   };
 
+  const subnetPlace = useSubnetPlace();
   const ifaceLabel = (i: Interface) => {
     const host = hostsById.get(i.host_id);
     const net = i.network_id ? networksById.get(i.network_id) : undefined;
@@ -163,7 +165,7 @@ export function ConnectPortModal({
   };
   const ifaceDesc = (i: Interface) => {
     const net = i.network_id ? networksById.get(i.network_id) : undefined;
-    return [i.ip, net?.subnet].filter(Boolean).join("  ·  ");
+    return [i.ip, net?.subnet, net && subnetPlace(net)].filter(Boolean).join("  ·  ");
   };
 
   const mutation = useMutation({
