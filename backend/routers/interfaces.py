@@ -168,9 +168,9 @@ def update_interface(
     update_data = interface.model_dump(exclude_unset=True)
     # Its public addresses (#610): replaced when given, null keeps them too.
     addresses = update_data.pop("public_addresses", None)
-    # Its host too when it gets what only a physical one has (#583, #726):
-    # it could become virtual meanwhile.
-    physical_only = any(update_data.get(f) is not None for f in ("poe_needed", "media", "speed"))
+    # Its host too when it gets what only a physical one has (#583, #726, a
+    # Wi-Fi included): it could become virtual meanwhile.
+    physical_only = any(update_data.get(f) is not None for f in ("poe_needed", "media", "speed", "wifi_id"))
     interface_db = hold_interface(
         session, ctx, interface_db, update_data, with_host=addresses is not None or physical_only, with_aps=True,
         first=None if addresses is None else lambda i: _hold_addresses(

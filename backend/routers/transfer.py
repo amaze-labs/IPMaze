@@ -151,6 +151,7 @@ from routers._appliance_addresses import load_appliance_addresses
 from routers._appliance_placement import load_parent_ids, load_port_bridges
 from routers._cloud import Component, Subnet, check_site
 from routers._iface_wifi import hold_wifi_links, interface_ap_ids, network_wifi_links
+from routers._port_name import port_name
 from routers._public_addresses import load_lines, place_of_old_value
 from routers._scope import owner_fields, scope_list
 
@@ -2526,11 +2527,28 @@ def import_all(
                 what, "appliance_cloud_field", field="public_addresses", kind=appliance_kind_by_ref[a.appliance_ref]
             )
 
+    hostname_by_ref = {h.ref: h.hostname for h in payload.hosts}
+
+    def _iface_name(ref: str) -> str:
+        i = iface_by_ref[ref]
+        return f"{hostname_by_ref[i.host_ref]} {i.name or '(unnamed interface)'}"
+
     # The intrinsic uplinks that are over the air (#580): they take no cable.
     air_ports = {
         p.ref for p in payload.appliance_ports
         if p.number == AP_UPLINK_PORT_NUMBER and air_uplink.get(p.appliance_ref) is not None
     }
+    import_ports = {p.ref: p for p in payload.appliance_ports}
+
+    def _port_of(ref: str) -> str:
+        p = import_ports[ref]
+        a = appliance_by_ref[p.appliance_ref]
+        return f"{a.name} {port_name(p, a.kind, None)}"
+
+    # One cable per end. Two requests at once could leave a second one before
+    # the ends were held (#726): the first is kept.
+    cabled_ends: set[tuple[str, str]] = set()
+    kept_links = []
     for idx, lk in enumerate(payload.appliance_links):
         if lk.port_ref in air_ports or lk.peer_port_ref in air_ports:
             raise api_error(
@@ -2561,12 +2579,18 @@ def import_all(
                     field="peer_interface_ref",
                     ref=lk.peer_interface_ref,
                 )
-
-    hostname_by_ref = {h.ref: h.hostname for h in payload.hosts}
-
-    def _iface_name(ref: str) -> str:
-        i = iface_by_ref[ref]
-        return f"{hostname_by_ref[i.host_ref]} {i.name or '(unnamed interface)'}"
+        far = ("port", lk.peer_port_ref) if has_port else ("interface", lk.peer_interface_ref)
+        link_ends = {("port", lk.port_ref), far}
+        if link_ends & cabled_ends:
+            far_name = _port_of(lk.peer_port_ref) if has_port else _iface_name(lk.peer_interface_ref)
+            warnings.add(
+                f"Cable between {_port_of(lk.port_ref)} and {far_name} dropped — "
+                "a port or an interface has one cable, and one of these has another"
+            )
+            continue
+        cabled_ends |= link_ends
+        kept_links.append(lk)
+    payload.appliance_links = kept_links
 
     # ---- Host-link cross-refs (#74) ----
     # "Cabled at most once" spans appliance_links + host_links: an interface
@@ -2737,10 +2761,21 @@ def import_all(
             )
             iface.wifi_ref, iface.wifi_ap_refs = None, []
             continue
+        # Two requests at once could leave these (#726).
         if iface.ref is not None and iface.ref in bonded_refs:
-            raise api_error("import_wifi_on_bond", **what)
+            warnings.add(
+                f"Interface {_iface_name(iface.ref)}: "
+                "Wi-Fi dropped — a bond and its members are cabled, not on a Wi-Fi"
+            )
+            iface.wifi_ref, iface.wifi_ap_refs = None, []
+            continue
         if iface.ref is not None and (iface.ref in appliance_peer_iface_refs or iface.ref in seen_hostlink_iface_refs):
-            raise api_error("import_wifi_on_cabled", **what)
+            warnings.add(
+                f"Interface {_iface_name(iface.ref)}: "
+                "Wi-Fi dropped — it has a cable, and an interface has one or the other"
+            )
+            iface.wifi_ref, iface.wifi_ap_refs = None, []
+            continue
         _drop_port(iface, "an interface on a Wi-Fi has none")
         for ap_ref in iface.wifi_ap_refs:
             ap = appliance_by_ref.get(ap_ref)

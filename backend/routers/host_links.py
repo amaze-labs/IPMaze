@@ -21,6 +21,7 @@ from api_errors import api_error
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
+from db_lock import lock_rows
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     ApplianceLink,
@@ -102,6 +103,14 @@ def create_host_link(
     if iface.id == peer.id:
         raise api_error("interface_link_to_self")
 
+    # Held before the check: another cable or a Wi-Fi may be on its way to one
+    # of them (#726).
+    lock_rows(session, Interface, Interface.id.in_([iface.id, peer.id]))
+    session.expire_all()
+    iface = scoped_get(session, Interface, interface_id, ctx, "interface_not_found")
+    peer = scoped_get(
+        session, Interface, payload.peer_interface_id, ctx, "peer_interface_not_found"
+    )
     if _interface_cabled(session, iface.id):
         raise api_error("interface_already_connected")
     if _interface_cabled(session, peer.id):
@@ -201,6 +210,20 @@ def attach_bridge(
 
     if vm_iface.id == bridge_iface.id:
         raise api_error("attach_to_self")
+    # Held before the checks: the VM may be on its way off that node (#726).
+    # Neither interface leaves a host that is held; one that left it before is
+    # looked up again where it is now.
+    while True:
+        held = {vm_iface.host_id, bridge_iface.host_id}
+        lock_rows(session, Host, Host.id.in_(held))
+        session.expire_all()
+        vm_iface = scoped_get(session, Interface, vm_interface_id, ctx, "interface_not_found")
+        bridge_iface = scoped_get(
+            session, Interface, payload.bridge_interface_id, ctx, "bridge_interface_not_found"
+        )
+        if {vm_iface.host_id, bridge_iface.host_id} == held:
+            break
+        session.rollback()
     if vm_iface.host_id == bridge_iface.host_id:
         raise api_error("bridge_same_host")
 

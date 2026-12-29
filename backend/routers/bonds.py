@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
-from db_lock import lock_row
+from db_lock import lock_row, lock_rows
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     ApplianceLink,
@@ -474,6 +474,18 @@ def connect_bonds(
     if peer_id == bond_id:
         raise api_error("bond_link_to_self")
 
+    bond = scoped_get(session, Bond, bond_id, ctx, "bond_not_found")
+    peer = scoped_get(session, Bond, peer_id, ctx, "peer_bond_not_found")
+
+    # Held before the checks: the members stay the bonds' while the host is,
+    # and none of their ends gets another cable, or a Wi-Fi, meanwhile (#726).
+    lock_rows(session, Host, Host.id.in_([b.host_id for b in (bond, peer) if b.host_id is not None]))
+    lock_rows(
+        session, NetworkAppliance,
+        NetworkAppliance.id.in_([b.appliance_id for b in (bond, peer) if b.appliance_id is not None]),
+    )
+    lock_rows(session, Interface, Interface.bond_id.in_([bond_id, peer_id]))
+    session.expire_all()
     bond = scoped_get(session, Bond, bond_id, ctx, "bond_not_found")
     peer = scoped_get(session, Bond, peer_id, ctx, "peer_bond_not_found")
 

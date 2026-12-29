@@ -48,6 +48,10 @@ def _rows(model) -> list:
         return s.exec(select(model)).all()
 
 
+def _rows_by_id(model) -> dict:
+    return {str(row.id): row for row in _rows(model)}
+
+
 def _user_id(api) -> UUID:
     return UUID(api.c.get("/api/users/me").json()["id"])
 
@@ -964,13 +968,16 @@ def test_the_access_points_a_client_joins_are_held_before_it(api, lan, on_air, m
         return
     nic = api.interface(host, "wlan0", network_id=lan["id"], addressing="dhcp")["id"]
     held = _spy_on_locks(monkeypatch)
-    in_order = [("Network", lan["id"]), *(("NetworkAppliance", a) for a in aps), ("Interface", nic)]
+    aps_then_it = [*(("NetworkAppliance", a) for a in aps), ("Interface", nic)]
     # The ones it is given, then, in an edit that doesn't name them, its own.
     for sent in (body, {"name": "wlan1"}):
         held.clear()
         r = api.c.put(f"/api/interfaces/{nic}", json=sent)
         assert r.status_code == 200, r.text
-        assert held[:4] == in_order
+        # Joining a Wi-Fi holds the host too: it must not become a VM (#726).
+        host_held = [("Host", host)] if "wifi_id" in sent else []
+        in_order = [("Network", lan["id"]), *host_held, *aps_then_it]
+        assert held[:len(in_order)] == in_order
 
 
 def test_a_client_that_joined_another_access_point_meanwhile_is_held_from_the_start(api, lan, on_air, monkeypatch):
@@ -1029,3 +1036,202 @@ def test_two_saves_of_a_page_at_once_keep_the_first(api):
     )
     assert (r.status_code, r.json()["code"]) == (409, "page_changed")
     assert api.c.get(f"/api/pages/{page['id']}").json()["body"] == "first"
+
+
+@pytest.fixture
+def sockets(api, lan, on_air):
+    """Two switches and three wired hosts beside `on_air`, nothing cabled:
+    port and interface ids."""
+    ports = [api.appliance(lan["site_id"], name=n)["ports"] for n in ("sw-a", "sw-b")]
+    nics = [api.interface(api.host(n)["id"], "eth0")["id"] for n in ("srv-a", "srv-b", "srv-c")]
+    wifi, air = on_air
+    return {"a": [p["id"] for p in ports[0]], "b": [p["id"] for p in ports[1]], "sw": [p[0]["appliance_id"] for p in ports],
+            "nics": nics, "wifi": wifi["id"], "air": air["id"]}
+
+
+@pytest.mark.parametrize("first", ["wifi", "virtual"])
+def test_a_host_becoming_virtual_never_keeps_a_wifi(api, on_air, monkeypatch, first):
+    """#726, #204: a VM is never on a Wi-Fi, whichever of the two is first.
+    SQLite waits either way: that the host is held is checked by itself."""
+    from models import Host, Interface
+
+    wifi, nic = on_air
+    held = _spy_on_locks(monkeypatch)
+
+    def joins(s):
+        from db_lock import lock_row
+
+        lock_row(s, Host, UUID(nic["host_id"]), key_share=True)
+        s.get(Interface, UUID(nic["id"])).wifi_id = UUID(wifi["id"])
+
+    if first == "wifi":
+        r = _while_another_writes(joins, lambda: api.c.put(f"/api/hosts/{nic['host_id']}", json={"kind": "virtual"}))
+        assert (r.status_code, r.json()["code"]) == (409, "host_on_wifi")
+    else:
+        r = _while_another_writes(
+            _set(Host, nic["host_id"], kind="virtual"),
+            lambda: api.c.put(f"/api/interfaces/{nic['id']}", json={"wifi_id": wifi["id"]}),
+        )
+        assert (r.status_code, r.json()["code"]) == (422, "wifi_vm_interface")
+        assert ("Host", nic["host_id"]) in held
+
+
+@pytest.mark.parametrize("first", ["appliance", "host", "wifi"])
+@pytest.mark.parametrize("second", ["appliance", "host a", "host b", "wifi"])
+def test_an_interface_takes_one_connection(api, sockets, first, second):
+    """#726: a cable to a port, a cable to another host and a Wi-Fi, each
+    saved while another is on its way to the same interface."""
+    from db_lock import lock_row
+    from models import ApplianceLink, HostLink, Interface
+
+    user_id, nic, other = _user_id(api), sockets["air"], sockets["nics"][0]
+
+    def write(s):
+        lock_row(s, Interface, UUID(nic), key_share=True)
+        if first == "wifi":
+            s.get(Interface, UUID(nic)).wifi_id = UUID(sockets["wifi"])
+        elif first == "host":
+            a, b = sorted([nic, sockets["nics"][1]])
+            s.add(HostLink(interface_a_id=UUID(a), interface_b_id=UUID(b), user_id=user_id))
+        else:
+            s.add(ApplianceLink(port_id=UUID(sockets["a"][0]), peer_interface_id=UUID(nic), user_id=user_id))
+
+    r = _while_another_writes(write, {
+        "appliance": lambda: api.c.post(
+            f"/api/appliances/{sockets['sw'][1]}/ports/{sockets['b'][0]}/link", json={"peer_interface_id": nic}),
+        "host a": lambda: api.c.post(f"/api/interfaces/{nic}/link", json={"peer_interface_id": other}),
+        "host b": lambda: api.c.post(f"/api/interfaces/{other}/link", json={"peer_interface_id": nic}),
+        "wifi": lambda: api.c.put(f"/api/interfaces/{nic}", json={"wifi_id": sockets["wifi"]}),
+    }[second])
+    if first == second == "wifi":
+        assert r.status_code == 200, r.text  # the same Wi-Fi twice is one connection
+        return
+    assert r.status_code == 409, r.text
+    assert len(_rows(ApplianceLink)) + len(_rows(HostLink)) == (0 if first == "wifi" else 1)
+    assert (_rows_by_id(Interface)[nic].wifi_id is None) == (first != "wifi")
+
+
+@pytest.mark.parametrize("mine", ["port", "peer"])
+@pytest.mark.parametrize("theirs", ["port", "peer"])
+def test_a_port_takes_one_cable(api, sockets, mine, theirs):
+    """#726: the same port at either end of two cables saved at once. Each
+    unique column sees only its own end."""
+    from db_lock import lock_rows
+    from models import ApplianceLink, NetworkAppliance
+
+    user_id, (port, spare), far = _user_id(api), sockets["a"][:2], sockets["b"]
+
+    def write(s):
+        lock_rows(s, NetworkAppliance, NetworkAppliance.id.in_([UUID(i) for i in sockets["sw"]]))
+        ends = (port, far[0]) if theirs == "port" else (far[0], port)
+        s.add(ApplianceLink(port_id=UUID(ends[0]), peer_port_id=UUID(ends[1]), user_id=user_id))
+
+    url = "/api/appliances/{}/ports/{}/link".format(
+        *((sockets["sw"][0], port) if mine == "port" else (sockets["sw"][1], far[1])))
+    peer = far[1] if mine == "port" else port
+    r = _while_another_writes(write, lambda: api.c.post(url, json={"peer_port_id": peer}))
+    assert r.status_code == 409, r.text
+    assert len(_rows(ApplianceLink)) == 1
+
+
+@pytest.mark.parametrize("what", ["port", "cable", "wifi"])
+def test_connecting_a_bond_sees_what_its_members_got_meanwhile(api, sockets, what):
+    """#726: a member cabled, or on a Wi-Fi, meanwhile is skipped, never
+    connected twice."""
+    from db_lock import lock_row
+    from models import ApplianceLink, HostLink, Interface, NetworkAppliance
+
+    user_id = _user_id(api)
+    host = api.host("srv-d")["id"]
+    nics = [api.interface(host, n)["id"] for n in ("eth0", "eth1")]
+    lag = api.bond(name="lag1", appliance_id=sockets["sw"][0], member_ids=sockets["a"][:2])
+    bond = api.bond(name="bond0", host_id=host, member_ids=nics)
+
+    def write(s):
+        if what == "port":
+            lock_row(s, NetworkAppliance, UUID(sockets["sw"][0]), key_share=True)
+            s.add(ApplianceLink(port_id=UUID(sockets["b"][0]), peer_port_id=UUID(sockets["a"][0]), user_id=user_id))
+            return
+        lock_row(s, Interface, UUID(nics[0]), key_share=True)
+        if what == "wifi":
+            s.get(Interface, UUID(nics[0])).wifi_id = UUID(sockets["wifi"])
+        else:
+            a, b = sorted([nics[0], sockets["nics"][0]])
+            s.add(HostLink(interface_a_id=UUID(a), interface_b_id=UUID(b), user_id=user_id))
+
+    r = _while_another_writes(
+        write, lambda: api.c.post(f"/api/bonds/{lag['id']}/connect", json={"peer_bond_id": bond["id"]}))
+    assert r.status_code == 200, r.text
+    assert [c["peer_interface_id"] for c in r.json()["created"]] == [nics[1]]
+
+
+@pytest.mark.parametrize("first", ["wifi", "bond"])
+def test_a_bond_never_takes_an_interface_joining_a_wifi(api, sockets, monkeypatch, first):
+    """#726: a bond's members are cabled. Both hold the host."""
+    from db_lock import lock_row
+    from models import Bond, Host, Interface
+
+    user_id, nic = _user_id(api), sockets["air"]
+    host = _rows_by_id(Interface)[nic].host_id
+    second = api.interface(str(host), "eth1")["id"]
+    held = _spy_on_locks(monkeypatch)
+
+    def write(s):
+        lock_row(s, Host, host, key_share=True)
+        row = s.get(Interface, UUID(nic))
+        if first == "wifi":
+            row.wifi_id = UUID(sockets["wifi"])
+        else:
+            bond = Bond(name="bond0", mode="active-backup", host_id=host, user_id=user_id)
+            s.add(bond)
+            s.flush()
+            row.bond_id = bond.id
+
+    if first == "wifi":
+        r = _while_another_writes(write, lambda: api.c.post("/api/bonds", json={
+            "name": "bond0", "mode": "active-backup", "host_id": str(host), "member_ids": [nic, second]}))
+        code = "bond_member_on_wifi"
+    else:
+        r = _while_another_writes(
+            write, lambda: api.c.put(f"/api/interfaces/{nic}", json={"wifi_id": sockets["wifi"]}))
+        code = "wifi_bond_interface"
+    assert r.status_code >= 400 and r.json()["code"] == code, r.text
+    assert ("Host", str(host)) in held
+
+
+@pytest.mark.parametrize("first", ["the node goes", "bridge"])
+@pytest.mark.parametrize("how", ["placement", "cluster"])
+def test_a_bridge_never_stays_on_a_node_the_vm_left(api, first, how):
+    """#726, #538: the VM is taken off a node, or the node out of the cluster
+    of the others, while the VM is being bridged to it."""
+    from db_lock import lock_row
+    from models import Host, HostParent, InterfaceBridge
+
+    user_id = _user_id(api)
+    nodes = [api.host(n)["id"] for n in ("pve1", "pve2", "pve3")]
+    cluster = api._post("/api/clusters", {"name": "pve", "host_ids": nodes})["id"]
+    bridge = api.interface(nodes[0], "vmbr0")["id"]
+    vm = api.host("vm-1", kind="virtual", parent_host_ids=nodes)["id"]
+    nic = api.interface(vm, "eth0")["id"]
+
+    def write(s):
+        # What the other request holds: the VM or the node.
+        lock_row(s, Host, UUID(vm if how == "placement" else nodes[0]), key_share=True)
+        if first == "bridge":
+            s.add(InterfaceBridge(vm_interface_id=UUID(nic), bridge_interface_id=UUID(bridge), user_id=user_id))
+            return
+        s.delete(s.exec(select(HostParent).where(HostParent.parent_host_id == UUID(nodes[0]))).one())
+        if how == "cluster":
+            s.get(Host, UUID(nodes[0])).cluster_id = None
+
+    if first == "bridge":
+        r = _while_another_writes(write, {
+            "placement": lambda: api.c.put(f"/api/hosts/{vm}", json={"parent_host_ids": nodes[1:]}),
+            "cluster": lambda: api.c.put(f"/api/clusters/{cluster}", json={"host_ids": nodes[1:]}),
+        }[how])
+        assert r.status_code == 200, r.text
+    else:
+        r = _while_another_writes(
+            write, lambda: api.c.post(f"/api/interfaces/{nic}/bridge", json={"bridge_interface_id": bridge}))
+        assert r.status_code >= 400, r.text
+    assert _rows(InterfaceBridge) == []

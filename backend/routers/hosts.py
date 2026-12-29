@@ -284,9 +284,10 @@ def update_host(
     host_db = scoped_get(session, Host, host_id, ctx, "host_not_found")
 
     update_data = host.model_dump(exclude_unset=True)
-    if {"kind", "cluster_id"} & update_data.keys():
+    if {"kind", "cluster_id", "parent_host_ids", "parent_host_id"} & update_data.keys():
         # Held before the checks below: something may be placed on this node
-        # meanwhile, by a request that holds it too (#584).
+        # meanwhile, by a request that holds it too (#584), or bridged to a
+        # node it is leaving (#726).
         lock_row(session, Host, host_id, key_share=True)
         session.expire(host_db)
         host_db = scoped_get(session, Host, host_id, ctx, "host_not_found")

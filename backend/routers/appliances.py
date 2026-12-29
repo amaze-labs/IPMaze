@@ -1335,6 +1335,9 @@ def create_link(
     # Held before the check: one of them may be on its way to virtual (#584).
     for owner_id in sorted(owners):
         lock_row(session, NetworkAppliance, owner_id, key_share=True)
+    # So is the interface: another cable or a Wi-Fi may be on its way to it (#726).
+    if payload.peer_interface_id is not None:
+        lock_row(session, Interface, payload.peer_interface_id, key_share=True)
     session.expire_all()
     if session.exec(
         select(NetworkAppliance.id).where(NetworkAppliance.id.in_(owners), NetworkAppliance.virtual)
