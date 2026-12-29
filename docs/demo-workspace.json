@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-28T19:42:50.938555Z",
+  "exported_at": "2026-12-29T10:54:24.268868Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -15,6 +15,8 @@
       "upload_mbps": 500.0,
       "speedtest_expected": false,
       "cloud": false,
+      "region": null,
+      "zone": null,
       "color": "blue"
     },
     {
@@ -29,6 +31,8 @@
       "upload_mbps": 100.0,
       "speedtest_expected": false,
       "cloud": false,
+      "region": null,
+      "zone": null,
       "color": "lime"
     },
     {
@@ -43,6 +47,8 @@
       "upload_mbps": 10000.0,
       "speedtest_expected": true,
       "cloud": false,
+      "region": null,
+      "zone": null,
       "color": "yellow"
     },
     {
@@ -57,6 +63,8 @@
       "upload_mbps": null,
       "speedtest_expected": false,
       "cloud": true,
+      "region": "eu-west-3",
+      "zone": "eu-west-3a",
       "color": "red"
     },
     {
@@ -71,7 +79,25 @@
       "upload_mbps": null,
       "speedtest_expected": false,
       "cloud": false,
+      "region": null,
+      "zone": null,
       "color": "stone"
+    },
+    {
+      "_ref": "s_5",
+      "name": "Cloud backup",
+      "description": "Off-site copies: only the region is recorded, so its place on the map is estimated.",
+      "latitude": null,
+      "longitude": null,
+      "image_base64": null,
+      "icon_emoji": "🌩️",
+      "download_mbps": null,
+      "upload_mbps": null,
+      "speedtest_expected": false,
+      "cloud": true,
+      "region": "eu-south-1",
+      "zone": null,
+      "color": "slate"
     }
   ],
   "wifi_vault": null,
@@ -184,6 +210,8 @@
       "kind": "site",
       "site_ref": "s_0",
       "wifi_refs": [],
+      "way_out_ref": null,
+      "no_way_out": false,
       "external_source": null,
       "external_id": null
     },
@@ -203,6 +231,8 @@
       "wifi_refs": [
         "w_0"
       ],
+      "way_out_ref": null,
+      "no_way_out": false,
       "external_source": null,
       "external_id": null
     },
@@ -222,6 +252,8 @@
       "wifi_refs": [
         "w_1"
       ],
+      "way_out_ref": null,
+      "no_way_out": false,
       "external_source": null,
       "external_id": null
     },
@@ -237,6 +269,8 @@
       "kind": "site",
       "site_ref": "s_0",
       "wifi_refs": [],
+      "way_out_ref": null,
+      "no_way_out": false,
       "external_source": null,
       "external_id": null
     },
@@ -257,6 +291,8 @@
         "w_2",
         "w_4"
       ],
+      "way_out_ref": null,
+      "no_way_out": false,
       "external_source": null,
       "external_id": null
     },
@@ -276,6 +312,8 @@
       "wifi_refs": [
         "w_3"
       ],
+      "way_out_ref": null,
+      "no_way_out": false,
       "external_source": "omada",
       "external_id": "6a1f0c2e9b3d4e0012ab34cd"
     },
@@ -291,6 +329,8 @@
       "kind": "site",
       "site_ref": "s_2",
       "wifi_refs": [],
+      "way_out_ref": null,
+      "no_way_out": false,
       "external_source": null,
       "external_id": null
     },
@@ -306,6 +346,8 @@
       "kind": "mesh",
       "site_ref": null,
       "wifi_refs": [],
+      "way_out_ref": null,
+      "no_way_out": false,
       "external_source": null,
       "external_id": null
     },
@@ -321,6 +363,8 @@
       "kind": "mesh",
       "site_ref": null,
       "wifi_refs": [],
+      "way_out_ref": null,
+      "no_way_out": false,
       "external_source": null,
       "external_id": null
     },
@@ -336,6 +380,8 @@
       "kind": "site",
       "site_ref": "s_3",
       "wifi_refs": [],
+      "way_out_ref": "ap_21",
+      "no_way_out": false,
       "external_source": null,
       "external_id": null
     },
@@ -351,6 +397,8 @@
       "kind": "site",
       "site_ref": "s_0",
       "wifi_refs": [],
+      "way_out_ref": null,
+      "no_way_out": false,
       "external_source": null,
       "external_id": null
     },
@@ -366,6 +414,8 @@
       "kind": "site",
       "site_ref": "s_2",
       "wifi_refs": [],
+      "way_out_ref": null,
+      "no_way_out": false,
       "external_source": null,
       "external_id": null
     },
@@ -381,6 +431,8 @@
       "kind": "site",
       "site_ref": "s_2",
       "wifi_refs": [],
+      "way_out_ref": null,
+      "no_way_out": false,
       "external_source": null,
       "external_id": null
     },
@@ -400,6 +452,59 @@
       "wifi_refs": [
         "w_5"
       ],
+      "way_out_ref": null,
+      "no_way_out": false,
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_14",
+      "subnet": "10.60.1.0/24",
+      "description": "Application servers",
+      "gateway": "10.60.1.1",
+      "dhcp_start": null,
+      "dhcp_end": null,
+      "dhcp_dns": null,
+      "vlan": null,
+      "kind": "site",
+      "site_ref": "s_3",
+      "wifi_refs": [],
+      "way_out_ref": "ap_22",
+      "no_way_out": false,
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_15",
+      "subnet": "10.60.9.0/24",
+      "description": "Databases, with no way out",
+      "gateway": "10.60.9.1",
+      "dhcp_start": null,
+      "dhcp_end": null,
+      "dhcp_dns": null,
+      "vlan": null,
+      "kind": "site",
+      "site_ref": "s_3",
+      "wifi_refs": [],
+      "way_out_ref": null,
+      "no_way_out": true,
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_16",
+      "subnet": "10.70.0.0/24",
+      "description": "Backup server; its way out is not recorded",
+      "gateway": "10.70.0.1",
+      "dhcp_start": null,
+      "dhcp_end": null,
+      "dhcp_dns": null,
+      "vlan": null,
+      "kind": "site",
+      "site_ref": "s_5",
+      "wifi_refs": [],
+      "way_out_ref": null,
+      "no_way_out": false,
       "external_source": null,
       "external_id": null
     }
@@ -2832,6 +2937,88 @@
       "role": "workstation",
       "ssh_options": null,
       "label_refs": [],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_149",
+      "hostname": "cloud-app-01",
+      "description": "Application server behind lb-web",
+      "kind": "virtual",
+      "role": null,
+      "ssh_options": null,
+      "label_refs": [
+        "l_0",
+        "l_1"
+      ],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_150",
+      "hostname": "cloud-app-02",
+      "description": "Application server behind lb-web",
+      "kind": "virtual",
+      "role": null,
+      "ssh_options": null,
+      "label_refs": [
+        "l_0",
+        "l_1"
+      ],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_151",
+      "hostname": "cloud-db-01",
+      "description": "PostgreSQL, reached from the application servers only",
+      "kind": "virtual",
+      "role": null,
+      "ssh_options": null,
+      "label_refs": [
+        "l_3"
+      ],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_152",
+      "hostname": "cloud-gw",
+      "description": "Routes the mesh to the virtual network",
+      "kind": "virtual",
+      "role": null,
+      "ssh_options": null,
+      "label_refs": [
+        "l_0"
+      ],
+      "cluster_ref": null,
+      "parent_host_ref": null,
+      "parent_host_refs": [],
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "h_153",
+      "hostname": "cloud-backup-01",
+      "description": "Receives the nightly copies",
+      "kind": "virtual",
+      "role": null,
+      "ssh_options": null,
+      "label_refs": [
+        "l_0"
+      ],
       "cluster_ref": null,
       "parent_host_ref": null,
       "parent_host_refs": [],
@@ -5460,6 +5647,96 @@
       "position": null,
       "wifi_ref": "w_5",
       "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_174",
+      "name": "eth0",
+      "ip": "10.60.1.10",
+      "mac": "02:00:5E:60:01:0A",
+      "tagged": false,
+      "addressing": "static",
+      "poe_needed": null,
+      "host_ref": "h_149",
+      "network_ref": "n_14",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_175",
+      "name": "eth0",
+      "ip": "10.60.1.11",
+      "mac": "02:00:5E:60:01:0B",
+      "tagged": false,
+      "addressing": "static",
+      "poe_needed": null,
+      "host_ref": "h_150",
+      "network_ref": "n_14",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_176",
+      "name": "eth0",
+      "ip": "10.60.9.10",
+      "mac": "02:00:5E:60:09:0A",
+      "tagged": false,
+      "addressing": "static",
+      "poe_needed": null,
+      "host_ref": "h_151",
+      "network_ref": "n_15",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_177",
+      "name": "eth0",
+      "ip": "10.60.1.20",
+      "mac": "02:00:5E:60:01:14",
+      "tagged": false,
+      "addressing": "static",
+      "poe_needed": null,
+      "host_ref": "h_152",
+      "network_ref": "n_14",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_178",
+      "name": "wt0",
+      "ip": "100.92.0.41",
+      "mac": null,
+      "tagged": false,
+      "addressing": "static",
+      "poe_needed": null,
+      "host_ref": "h_152",
+      "network_ref": "n_7",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
+    },
+    {
+      "_ref": "if_179",
+      "name": "eth0",
+      "ip": "10.70.0.10",
+      "mac": "02:00:5E:70:00:0A",
+      "tagged": false,
+      "addressing": "static",
+      "poe_needed": null,
+      "host_ref": "h_153",
+      "network_ref": "n_16",
+      "bridged_to_ref": null,
+      "position": null,
+      "wifi_ref": null,
+      "wifi_ap_refs": []
     }
   ],
   "vips": [
@@ -5538,6 +5815,12 @@
       "site_b_ref": "s_2",
       "ip_a": "10.255.1.1",
       "ip_b": "10.255.1.2"
+    },
+    {
+      "site_a_ref": "s_1",
+      "site_b_ref": "s_3",
+      "ip_a": "192.0.2.40",
+      "ip_b": "203.0.113.71"
     }
   ],
   "overlays": [
@@ -5546,7 +5829,7 @@
       "name": "mesh",
       "provider": "netbird",
       "topology": "mesh",
-      "description": "Mesh VPN between the three sites and the laptops",
+      "description": "Mesh VPN between the sites and the laptops",
       "subnet": "100.92.0.0/16",
       "network_ref": "n_7"
     },
@@ -5725,6 +6008,19 @@
       "connected": false,
       "last_seen": null,
       "client_version": null
+    },
+    {
+      "_ref": "om_12",
+      "overlay_ref": "o_0",
+      "host_ref": "h_152",
+      "appliance_ref": null,
+      "name": "cloud-gw",
+      "kind": "server",
+      "overlay_ip": null,
+      "is_router": true,
+      "connected": true,
+      "last_seen": "2026-11-03T10:30:00+00:00",
+      "client_version": "0.36.5"
     }
   ],
   "overlay_routes": [
@@ -5804,6 +6100,17 @@
       "metric": 9999,
       "masquerade": true,
       "enabled": true
+    },
+    {
+      "overlay_ref": "o_0",
+      "subnet": "10.60.0.0/16",
+      "name": "cloud",
+      "site_ref": "s_3",
+      "network_ref": null,
+      "router_member_ref": "om_12",
+      "metric": 100,
+      "masquerade": true,
+      "enabled": true
     }
   ],
   "appliances": [
@@ -5841,6 +6148,8 @@
       "parent_refs": [],
       "parent_ref": null,
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5894,6 +6203,8 @@
       "parent_refs": [],
       "parent_ref": null,
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -5938,6 +6249,8 @@
       "parent_refs": [],
       "parent_ref": null,
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [
         "w_0",
         "w_1"
@@ -5964,6 +6277,8 @@
       "parent_refs": [],
       "parent_ref": null,
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [
         "w_0",
         "w_1"
@@ -6008,6 +6323,8 @@
       "parent_refs": [],
       "parent_ref": null,
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -6058,6 +6375,8 @@
       "parent_refs": [],
       "parent_ref": null,
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -6093,6 +6412,8 @@
       "parent_refs": [],
       "parent_ref": null,
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [
         "w_2",
         "w_3",
@@ -6120,6 +6441,8 @@
       "parent_refs": [],
       "parent_ref": null,
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -6184,6 +6507,8 @@
       "parent_refs": [],
       "parent_ref": null,
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -6228,6 +6553,8 @@
       "parent_refs": [],
       "parent_ref": null,
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -6299,6 +6626,8 @@
       "parent_refs": [],
       "parent_ref": null,
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [
         "w_2",
         "w_3",
@@ -6326,6 +6655,8 @@
       "parent_refs": [],
       "parent_ref": null,
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -6349,6 +6680,8 @@
       "parent_refs": [],
       "parent_ref": null,
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [
         "w_0",
         "w_1"
@@ -6377,6 +6710,8 @@
       "parent_refs": [],
       "parent_ref": null,
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [
         "w_1"
       ],
@@ -6415,6 +6750,8 @@
       ],
       "parent_ref": "h_0",
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -6451,6 +6788,8 @@
       ],
       "parent_ref": "h_133",
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -6487,6 +6826,8 @@
       ],
       "parent_ref": "h_134",
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -6513,6 +6854,8 @@
       ],
       "parent_ref": null,
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [],
       "external_source": null,
       "external_id": null,
@@ -6536,6 +6879,8 @@
       "parent_refs": [],
       "parent_ref": null,
       "integrated_ap": true,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [
         "w_5"
       ],
@@ -6573,9 +6918,183 @@
       "parent_refs": [],
       "parent_ref": null,
       "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": null,
       "wifi_refs": [
         "w_5"
       ],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_20",
+      "kind": "vnet",
+      "name": "vnet-main",
+      "model": null,
+      "description": "The virtual network of this account",
+      "site_ref": "s_3",
+      "management_ip": null,
+      "management_mac": null,
+      "management_network_ref": null,
+      "addresses": [],
+      "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": true,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
+      "ranges": [
+        "10.60.0.0/16"
+      ],
+      "cloud_network_ref": null,
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_21",
+      "kind": "igw",
+      "name": "igw-main",
+      "model": null,
+      "description": null,
+      "site_ref": "s_3",
+      "management_ip": null,
+      "management_mac": null,
+      "management_network_ref": null,
+      "addresses": [],
+      "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": true,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": "ap_20",
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_22",
+      "kind": "natgw",
+      "name": "nat-main",
+      "model": null,
+      "description": null,
+      "site_ref": "s_3",
+      "management_ip": null,
+      "management_mac": null,
+      "management_network_ref": null,
+      "addresses": [
+        {
+          "network_ref": "n_9",
+          "ip": "10.60.0.4",
+          "port_ref": null
+        }
+      ],
+      "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": true,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": "ap_20",
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_23",
+      "kind": "vpngw",
+      "name": "vpn-main",
+      "model": null,
+      "description": "The provider's side of the tunnel to the office",
+      "site_ref": "s_3",
+      "management_ip": null,
+      "management_mac": null,
+      "management_network_ref": null,
+      "addresses": [
+        {
+          "network_ref": "n_9",
+          "ip": "10.60.0.6",
+          "port_ref": null
+        }
+      ],
+      "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": true,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": "ap_20",
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_24",
+      "kind": "lb",
+      "name": "lb-web",
+      "model": null,
+      "description": null,
+      "site_ref": "s_3",
+      "management_ip": null,
+      "management_mac": null,
+      "management_network_ref": null,
+      "addresses": [
+        {
+          "network_ref": "n_9",
+          "ip": "10.60.0.5",
+          "port_ref": null
+        }
+      ],
+      "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": true,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
+      "ranges": null,
+      "cloud_network_ref": "ap_20",
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
+    },
+    {
+      "_ref": "ap_25",
+      "kind": "vnet",
+      "name": "vnet-backup",
+      "model": null,
+      "description": null,
+      "site_ref": "s_5",
+      "management_ip": null,
+      "management_mac": null,
+      "management_network_ref": null,
+      "addresses": [],
+      "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": true,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
+      "ranges": [
+        "10.70.0.0/16"
+      ],
+      "cloud_network_ref": null,
+      "wifi_refs": [],
       "external_source": null,
       "external_id": null,
       "panel_layout": null
@@ -8373,6 +8892,7 @@
       "interface_ref": null,
       "vip_ref": null,
       "port_ref": null,
+      "appliance_ref": null,
       "description": null
     },
     {
@@ -8382,6 +8902,7 @@
       "interface_ref": null,
       "vip_ref": null,
       "port_ref": null,
+      "appliance_ref": null,
       "description": null
     },
     {
@@ -8391,6 +8912,7 @@
       "interface_ref": null,
       "vip_ref": null,
       "port_ref": null,
+      "appliance_ref": null,
       "description": null
     },
     {
@@ -8400,6 +8922,7 @@
       "interface_ref": null,
       "vip_ref": null,
       "port_ref": null,
+      "appliance_ref": null,
       "description": null
     },
     {
@@ -8409,6 +8932,7 @@
       "interface_ref": null,
       "vip_ref": null,
       "port_ref": null,
+      "appliance_ref": null,
       "description": null
     },
     {
@@ -8418,6 +8942,7 @@
       "interface_ref": null,
       "vip_ref": null,
       "port_ref": null,
+      "appliance_ref": null,
       "description": null
     },
     {
@@ -8427,6 +8952,7 @@
       "interface_ref": null,
       "vip_ref": "v_1",
       "port_ref": null,
+      "appliance_ref": null,
       "description": null
     },
     {
@@ -8436,6 +8962,7 @@
       "interface_ref": null,
       "vip_ref": null,
       "port_ref": null,
+      "appliance_ref": null,
       "description": "IPv6 prefix of the line"
     },
     {
@@ -8445,6 +8972,7 @@
       "interface_ref": null,
       "vip_ref": "v_2",
       "port_ref": null,
+      "appliance_ref": null,
       "description": null
     },
     {
@@ -8454,6 +8982,7 @@
       "interface_ref": null,
       "vip_ref": null,
       "port_ref": null,
+      "appliance_ref": null,
       "description": "Kept for the new mail server"
     },
     {
@@ -8463,6 +8992,7 @@
       "interface_ref": null,
       "vip_ref": null,
       "port_ref": null,
+      "appliance_ref": null,
       "description": "From the previous provider, on no line yet"
     },
     {
@@ -8472,6 +9002,7 @@
       "interface_ref": "if_157",
       "vip_ref": null,
       "port_ref": null,
+      "appliance_ref": null,
       "description": null
     },
     {
@@ -8481,6 +9012,7 @@
       "interface_ref": "if_161",
       "vip_ref": null,
       "port_ref": null,
+      "appliance_ref": null,
       "description": null
     },
     {
@@ -8490,6 +9022,7 @@
       "interface_ref": null,
       "vip_ref": null,
       "port_ref": null,
+      "appliance_ref": null,
       "description": "Kept for the next server"
     },
     {
@@ -8499,6 +9032,7 @@
       "interface_ref": null,
       "vip_ref": null,
       "port_ref": null,
+      "appliance_ref": null,
       "description": null
     },
     {
@@ -8508,6 +9042,7 @@
       "interface_ref": "if_160",
       "vip_ref": null,
       "port_ref": null,
+      "appliance_ref": null,
       "description": null
     },
     {
@@ -8517,6 +9052,7 @@
       "interface_ref": null,
       "vip_ref": null,
       "port_ref": null,
+      "appliance_ref": null,
       "description": "Kept for the staging shop"
     },
     {
@@ -8526,6 +9062,7 @@
       "interface_ref": null,
       "vip_ref": null,
       "port_ref": "port_104",
+      "appliance_ref": null,
       "description": null
     },
     {
@@ -8535,6 +9072,37 @@
       "interface_ref": null,
       "vip_ref": null,
       "port_ref": null,
+      "appliance_ref": null,
+      "description": null
+    },
+    {
+      "address": "203.0.113.70",
+      "site_ref": "s_3",
+      "uplink_ref": null,
+      "interface_ref": null,
+      "vip_ref": null,
+      "port_ref": null,
+      "appliance_ref": "ap_22",
+      "description": null
+    },
+    {
+      "address": "203.0.113.71",
+      "site_ref": "s_3",
+      "uplink_ref": null,
+      "interface_ref": null,
+      "vip_ref": null,
+      "port_ref": null,
+      "appliance_ref": "ap_23",
+      "description": null
+    },
+    {
+      "address": "203.0.113.72",
+      "site_ref": "s_3",
+      "uplink_ref": null,
+      "interface_ref": null,
+      "vip_ref": null,
+      "port_ref": null,
+      "appliance_ref": "ap_24",
       "description": null
     }
   ],
@@ -8776,16 +9344,16 @@
       "interface_b_ref": "if_144"
     },
     {
-      "interface_a_ref": "if_166",
-      "interface_b_ref": "if_167"
+      "interface_a_ref": "if_167",
+      "interface_b_ref": "if_166"
     },
     {
-      "interface_a_ref": "if_169",
-      "interface_b_ref": "if_168"
+      "interface_a_ref": "if_168",
+      "interface_b_ref": "if_169"
     },
     {
-      "interface_a_ref": "if_171",
-      "interface_b_ref": "if_170"
+      "interface_a_ref": "if_170",
+      "interface_b_ref": "if_171"
     }
   ],
   "interface_bridges": [
