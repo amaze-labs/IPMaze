@@ -463,6 +463,39 @@ def test_the_topology_of_a_network_tells_no_hidden_link(limited):
         assert nodes(without(hidden)) == full - {inside}
 
 
+def test_a_filtered_topology_tells_no_hidden_overlay_or_vpn(limited):
+    """An overlay or the site at the other end comes with a site or a network
+    for who reads the member, the route or the VPN that links them."""
+    with Session(_engine()) as s:
+        focus = {
+            "site_id": s.exec(select(m.Site.id)).all(),
+            "network_id": s.exec(select(m.Network.id)).all(),
+        }
+
+    def linked(limits):
+        """What stands in each filtered graph next to the site asked for."""
+        found = {}
+        for param, ids in focus.items():
+            for id_ in map(str, ids):
+                r = limited.get("/api/topology", limits, **{param: id_})
+                assert r.status_code == 200, r.text
+                found[param, id_] = {
+                    n["id"] for n in r.json()["nodes"]
+                    if n["type"] == "overlay" or param == "site_id" and n["type"] == "site" and n["id"] != f"site:{id_}"
+                }
+        return found
+
+    links = {"overlays.members", "overlays.routes", "overlays.site_vpns"}
+    full = linked(None)
+    assert linked(ALL) == full
+    assert not any(linked(without(*links)).values())
+    for param in focus:  # each of the links brings something here
+        assert any(ids for (by, _), ids in full.items() if by == param)
+    for kept in links:
+        some = linked(without(*links - {kept}))
+        assert any(some.values()) and all(some[at] <= full[at] for at in full), kept
+
+
 def test_without_limits_nothing_changes(limited):
     r = limited.get("/api/hosts", None)
     assert r.json() == limited.user.get("/api/hosts").json()

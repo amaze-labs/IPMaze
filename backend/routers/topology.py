@@ -181,6 +181,14 @@ def get_topology(
     address_sites = public_address_sites(session, interfaces)
 
     # ---- decide which entities are in focus for the requested scope ----
+    # Being in a filtered graph says the link that brought it there: only for
+    # who reads it, as in the node's data.
+    reads = ctx.limits.has if ctx.limits is not None else lambda _: True
+    if site_id is not None or network_id is not None:
+        overlay_members = overlay_members if reads("overlays.members") else []
+        overlay_routes = overlay_routes if reads("overlays.routes") else []
+        vpns = vpns if reads("overlays.site_vpns") else []
+
     focus_overlay_ids: set[UUID] = set()
     if site_id is not None:
         scope = "site"
@@ -258,9 +266,6 @@ def get_topology(
             session, Network, network_id, ctx, "network_not_found"
         )
 
-        # Being in the graph says the link to this network: only for who reads
-        # it, as in the node's data.
-        reads = ctx.limits.has if ctx.limits is not None else lambda _: True
         inc_networks = {focus_net.id}
         inc_sites = (
             {focus_net.site_id} if focus_net.site_id in sites_by_id and reads("networks.site_id") else set()
