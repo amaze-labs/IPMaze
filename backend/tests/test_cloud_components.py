@@ -363,6 +363,7 @@ def test_another_user_s_rows_are_not_found(api, cloud, make_client):
     for r in (
         _update(bob, igw, 404, way_out_network_ids=[cloud["app"]["id"]]),
         _create(bob, site, "igw", "y", 404, way_out_network_ids=[cloud["app"]["id"]]),
+        _update(bob, nat, 404, addresses=[{"network_id": cloud["app"]["id"], "ip": "10.60.1.9"}]),
     ):
         assert r["code"] == "network_not_found"
     row = _addresses(bob)["203.0.113.50"]

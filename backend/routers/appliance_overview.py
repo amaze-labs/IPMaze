@@ -569,7 +569,7 @@ def read_appliances_overview(
             for here, ip, peer_site, peer_ip in (
                 (v.site_a_id, v.ip_a, v.site_b_id, v.ip_b), (v.site_b_id, v.ip_b, v.site_a_id, v.ip_a),
             )
-            if here == a.site_id and any(x == ip or contains(x, ip) for x in own)
+            if here == a.site_id and peer_site in sites and any(x == ip or contains(x, ip) for x in own)
         ]
         return sorted(
             (

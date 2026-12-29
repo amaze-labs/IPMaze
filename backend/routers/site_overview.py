@@ -285,8 +285,9 @@ def read_sites_overview(
             appliance_counts[a.site_id][a.kind] += 1
     subnets_by_site: dict[UUID, list[CloudSubnet]] = defaultdict(list)
     for nid, subnet in cloud_subnets(networks, appliances).items():
-        if sites[networks_by_id[nid].site_id].cloud:
-            subnets_by_site[networks_by_id[nid].site_id].append(subnet)
+        site = sites.get(networks_by_id[nid].site_id)  # gone between two reads: not listed
+        if site is not None and site.cloud:
+            subnets_by_site[site.id].append(subnet)
 
     # ---- links to other sites ----
     vpns = session.exec(scope_list(select(SiteVpn), SiteVpn, ctx)).all()
