@@ -1,3 +1,4 @@
+import { isCloudKind } from "@/lib/cloud";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -151,7 +152,8 @@ export function AppliancesPage() {
             </SelectInput>
             <div className="-mx-4 flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 md:mx-0 md:overflow-visible md:px-0">
               <span className={`shrink-0 ${eyebrow}`}>{t("list.kind")}</span>
-              {KIND_ORDER.map((k) => (
+              {/* A cloud kind only once there is one (#717). */}
+              {KIND_ORDER.filter((k) => !isCloudKind(k) || rows.some((a) => a.kind === k)).map((k) => (
                 <Pill key={k} on={filters.kind === k} onToggle={() => patch({ kind: filters.kind === k ? null : k })}>
                   <ApplianceKindIcon kind={k} size={13} />
                   {KIND_PLURAL[k]}
