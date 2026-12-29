@@ -679,7 +679,7 @@ def build_gravatar_url(email: Optional[str], size: int = 128) -> Optional[str]:
 
 # The UI's languages (#330), a CLOSED set: the SPA ships one catalog per
 # entry (frontend/src/i18n). NULL on the account = follow the browser.
-UI_LANGUAGES = ("en", "it", "de", "fr", "es", "pt", "zh-Hans", "ja")  # pt = Brazilian Portuguese, zh-Hans = Simplified Chinese
+UI_LANGUAGES = ("en", "it", "de", "fr", "es", "pt", "zh-Hans", "ja", "ru")  # pt = Brazilian Portuguese, zh-Hans = Simplified Chinese
 
 
 def _validate_ui_language(v):

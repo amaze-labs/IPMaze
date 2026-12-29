@@ -14,7 +14,7 @@ import { en, NAMESPACES } from "./resources";
 
 // `pt` is Brazilian Portuguese (#330): any `pt-*` browser lands on it, and
 // `Intl` already formats a bare `pt` the Brazilian way.
-export const LANGUAGES = ["en", "it", "de", "fr", "es", "pt", "zh-Hans", "ja"] as const; // = models.UI_LANGUAGES
+export const LANGUAGES = ["en", "it", "de", "fr", "es", "pt", "zh-Hans", "ja", "ru"] as const; // = models.UI_LANGUAGES
 export type Language = (typeof LANGUAGES)[number];
 /** Each language named in itself — the picker shows these, never translated. */
 export const LANGUAGE_NAMES: Record<Language, string> = {
@@ -26,6 +26,7 @@ export const LANGUAGE_NAMES: Record<Language, string> = {
   pt: "Português (Brasil)",
   "zh-Hans": "简体中文",
   ja: "日本語",
+  ru: "Русский",
 };
 
 const STORAGE_KEY = "ipmaze.language";

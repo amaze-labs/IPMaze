@@ -1,0 +1,58 @@
+{
+  "counts": {
+    "labels_one": "{{count}} метка",
+    "labels_few": "{{count}} метки",
+    "labels_many": "{{count}} меток",
+    "labels_other": "{{count}} метки"
+  },
+  "form": {
+    "editTitle": "Изменить метку",
+    "newTitle": "Новая метка",
+    "newContext": "Тег для хостов",
+    "optional": "(необязательно)",
+    "saveChanges": "Сохранить изменения",
+    "create": "Создать метку"
+  },
+  "page": {
+    "listLabel": "Список меток",
+    "loadError": "Не удалось загрузить метки",
+    "deleteTitle": "Удалить <mono>{{name}}</mono>?",
+    "deleteDescription": "Хосты с этой меткой <b>лишатся её</b>, но не будут удалены. Это действие необратимо.",
+    "deleteConfirm": "Удалить метку"
+  },
+  "list": {
+    "add": "Добавить метку",
+    "empty": "Меток пока нет."
+  },
+  "detail": {
+    "notFound": "Метка",
+    "selectTitle": "Выберите метку",
+    "selectDescription": "{{labels}} на {{hosts}}",
+    "noSite": "Без площадки",
+    "back": "Назад к меткам",
+    "noDescription": "Нет описания",
+    "share": "{{share}}% всех хостов",
+    "kindMix": "Физические · VM",
+    "bareMetalOnly": "только физические серверы",
+    "vmsOnly": "только VM",
+    "mixed": "смешанные",
+    "noClusters": "нет",
+    "carrying": "Хосты с этой меткой",
+    "bySiteThenCluster": "по площадке, затем по кластеру",
+    "openInHosts": "Открыть в «Хостах»",
+    "notOnAnyHost": "Пока ни на одном хосте. Отметьте её в редакторе хоста или удалите, если она больше не нужна.",
+    "noCluster": "без кластера",
+    "together": "Часто вместе с",
+    "togetherHint_one": "доля от этих {{count}} хоста",
+    "togetherHint_few": "доля от этих {{count}} хостов",
+    "togetherHint_many": "доля от этих {{count}} хостов",
+    "togetherHint_other": "доля от этих {{count}} хоста",
+    "neverCombined": "Ни разу не сочеталась с другой меткой.",
+    "togetherCount": "{{n}} из {{total}}"
+  },
+  "export": {
+    "title": "Экспорт",
+    "hint": "хосты со статическим или зарезервированным в DHCP адресом, по первому из них",
+    "ansible": "Inventory Ansible"
+  }
+}
