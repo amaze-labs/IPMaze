@@ -206,7 +206,7 @@
     "addressing": "Addressing",
     "bondBridge": "Linked to",
     "connectedTo": "Connected to",
-    "cabledTo": "Cabled to",
+    "expectedSpeed": "Expected speed",
     "vmBridges": "VM bridges",
     "actions": "Actions"
   },
@@ -403,11 +403,8 @@
     "noInterface": "No interface",
     "title": "Connect interface",
     "type": "Connection type",
-    "selectAppliance": "Select an appliance",
     "noAppliances": "No appliances",
-    "selectPort": "Select a free port",
-    "noFreePorts": "No free ports on this appliance",
-    "applianceHint": "A physical cable to an appliance port. Already-connected ports are hidden.",
+    "applianceHint": "A physical cable to an appliance port. Ports in use are dimmed.",
     "peerHost": "Peer host interface",
     "selectHostIface": "Select a host interface",
     "noFreeIfaces": "No free interfaces on other hosts",
@@ -428,6 +425,7 @@
     "onlyTheseAps_one": "Joins only the ticked AP.",
     "onlyTheseAps_other": "Joins only these {{count}} APs.",
     "noAp": "No access point on this network's site is recorded broadcasting it yet.",
+    "wifiHasPort": "This interface has a port recorded: <mono>{{port}}</mono>. An interface on a Wi-Fi has none: clear its type and speed first.",
     "notWifiNetwork": "<mono>{{subnet}}</mono> is not the network of a Wi-Fi. An interface joins the Wi-Fi of its network: tie the network to a Wi-Fi, or put the interface on one that is.",
     "noNetwork": "This interface has no network. An interface joins the Wi-Fi of its network: give it one first."
   },
@@ -478,6 +476,9 @@
     "taggedHint": "Traffic arrives with a VLAN tag (802.1Q). Leave off for untagged / access traffic.",
     "create": "Create interface",
     "poeHint": "Powered over this interface's cable when the port at the other end supplies PoE.",
+    "speed": "Speed",
+    "portHint": "What this network port is and what it runs at. With the other end of the cable, it says what fits and what speed to expect.",
+    "portSpeedsHint": "Only the speeds that go with {{media}} are listed. Both fields are optional.",
     "direct": {
       "label": "Connected directly to the Internet",
       "hint": "A rented server, or a machine on its own line.",
@@ -493,6 +494,7 @@
     "inline": {
       "namePlaceholder": "Interface name (optional, e.g. eth0)",
       "nameAria": "Interface {{n}} name",
+      "rowAria": "Interface {{n}}",
       "removeAria": "Remove interface {{n}}",
       "networkAria": "Interface {{n}} network",
       "noNetworks": "No networks yet",
@@ -576,5 +578,11 @@
     "removeBondBody": "The bond is removed and its interfaces are ungrouped. Any cables on those interfaces are kept.",
     "removeBond": "Remove bond",
     "placedOnCluster": "\"{{cluster}}\" is a cluster of physical machines: this VM is recorded as running on any of its nodes, not as a member."
+  },
+  "connections": {
+    "title": "Connections",
+    "bridge": "bridge",
+    "notConnected": "Not connected: <mono>{{names}}</mono>",
+    "empty": "No connections yet. Cable an interface or create a bond to see the preview."
   }
 }

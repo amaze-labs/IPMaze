@@ -179,6 +179,13 @@
     "uncabled": "Needs {{need}}, not cabled to a port.",
     "airUplink": "Needs {{need}}: its uplink is wireless, so no port powers it."
   },
+  "linkSpeed": {
+    "expected": "Expected speed: {{speed}}",
+    "thisEnd": "limited by this end",
+    "otherEnd": "limited by the other end",
+    "hint": "The lower of the two recorded speeds, not a measured one. This end: {{own}}, other end: {{far}}.",
+    "max": "max {{speed}}"
+  },
   "overTheAir": "over the air",
   "publicAddressNotRecorded": "{{address}} was not recorded: {{reason}}",
   "publicWord": "public",
@@ -192,5 +199,28 @@
   "listSearch": {
     "label": "Search this list",
     "placeholder": "Name, IP, MAC, site…"
+  },
+  "cable": {
+    "typeNotRecorded": "type not recorded",
+    "noAddress": "no address",
+    "selectAppliance": "Select an appliance",
+    "selectPort": "Select a port",
+    "showAll": "Show all ports",
+    "showAllHint": "For a transceiver, an adapter or a breakout cable.",
+    "otherTypes": "Other port types",
+    "differentTypes": "Different port types: it takes a transceiver or an adapter. You can still connect them.",
+    "fitCount_one": "{{count}} free port fits {{media}}",
+    "fitCount_other": "{{count}} free ports fit {{media}}",
+    "freeCount_one": "{{count}} free port",
+    "freeCount_other": "{{count}} free ports",
+    "dimmed": "Dimmed ports are in use or of another type.",
+    "dimmedInUse": "Dimmed ports are in use.",
+    "noPortFree": "No free port on {{name}}",
+    "noPortFits": "No free port on {{name}} fits {{media}}",
+    "noInterfaceFits": "No free interface fits {{media}}",
+    "otherPortsFree_one": "It has {{count}} free port of another type: {{types}}. Pick another appliance, or show all ports if you use a breakout cable or an adapter.",
+    "otherPortsFree_other": "It has {{count}} free ports of other types: {{types}}. Pick another appliance, or show all ports if you use a breakout cable or an adapter.",
+    "otherInterfacesFree_one": "{{count}} free interface is of another type: {{types}}. Show all ports if you use a breakout cable or an adapter.",
+    "otherInterfacesFree_other": "{{count}} free interfaces are of other types: {{types}}. Show all ports if you use a breakout cable or an adapter."
   }
 }

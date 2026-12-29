@@ -116,7 +116,7 @@ _HOST = {
     "label_ids": w("hosts.labels"),
 }
 _INTERFACE = {
-    **own("interfaces", "mac name tagged addressing poe_needed network_id host_id"
+    **own("interfaces", "mac name tagged addressing poe_needed media speed network_id host_id"
           " bridged_to_interface_id wifi_id wifi_ap_ids"),
     "ip": ip("interfaces.ip"),
     "wifi_ap_id": w("interfaces.wifi_ap_ids"),

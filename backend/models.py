@@ -198,9 +198,11 @@ CLOUD_RANGES_MAX = 100
 ALLOWED_INTERFACE_ADDRESSING = {"static", "dhcp", "reserved", "none"}
 INTERFACE_ADDRESSING_DEFAULT = "static"
 
-ALLOWED_PORT_SPEEDS = {
-    "10M", "100M", "1G", "2.5G", "5G", "10G", "25G", "40G", "100G",
-}
+# Slowest first: the order is what compares two of them (`PORT_SPEED_RANK`,
+# read by `routers/_link_speed.py`), never the text ("100M" < "10G" < "1G").
+PORT_SPEEDS = ("10M", "100M", "1G", "2.5G", "5G", "10G", "25G", "40G", "100G")
+PORT_SPEED_RANK = {speed: rank for rank, speed in enumerate(PORT_SPEEDS)}
+ALLOWED_PORT_SPEEDS = set(PORT_SPEEDS)
 ALLOWED_PORT_MEDIA = {"RJ45", "SFP", "SFP+", "SFP28", "QSFP", "QSFP28", "LTE", "5G", "USB"}
 # A cellular modem (#361): built in, or a SIM slot. It has no line speed to
 # pick (the carrier decides it), no PoE, and it only ever faces outside: a
@@ -225,6 +227,8 @@ PORT_MEDIA_SPEEDS: dict[str, tuple[str, ...]] = {
     "USB": (),
 }
 PORT_POE_MEDIA = {"RJ45"}
+# A host's network port (#726): the same types, less a cellular modem's.
+ALLOWED_INTERFACE_MEDIA = ALLOWED_PORT_MEDIA - PORT_CELLULAR_MEDIA
 # What a PoE port supplies (#583): the standard, never watts — 802.3af
 # (PoE, 15.4 W at the port), 802.3at (PoE+, 30 W), 802.3bt type 3 and type 4
 # (PoE++, 60 and 90 W), or a passive supply. `poe` true with a NULL standard
@@ -254,7 +258,8 @@ def port_combination_invalid(
 ):
     """Why a port's speed / media / PoE (and role, for a cellular one) can't
     go together, as the `invalid()` error to raise, or None. ONE rule, shared
-    by port create, the panel save's defaults, port update and `ports-poe`."""
+    by port create, the panel save's defaults, port update, `ports-poe` and a
+    host's interface (#726)."""
     if poe and poe_needed is not None:
         return invalid("port_poe_both_ways")
     if media is None:
@@ -2035,6 +2040,26 @@ PoeNeed = Annotated[
     SchemaDoc(description="The PoE the device needs: a standard (see a port's `poe_standard`), or `unknown` = "
               "it takes PoE, the standard is not recorded. Null = none."),
 ]
+# What a media runs at is a cross-field rule (`port_combination_invalid`, a
+# 422): the schema can only say it, generated from the same table.
+_MEDIA_SPEEDS_TEXT = "; ".join(
+    f"{media}: {', '.join(speeds) or ('no speed (cellular, `wan` only)' if media in PORT_CELLULAR_MEDIA else 'no speed')}"
+    for media, speeds in PORT_MEDIA_SPEEDS.items()
+)
+PortMedia = Annotated[
+    str, _one_of(ALLOWED_PORT_MEDIA, "port_media_invalid"),
+    SchemaDoc(description=f"The port's media. The speeds each one runs at — {_MEDIA_SPEEDS_TEXT}. PoE is RJ45 only."),
+]
+InterfaceMedia = Annotated[
+    str, _one_of(ALLOWED_INTERFACE_MEDIA, "port_media_invalid"),
+    SchemaDoc(description="The type of the network port, null = not recorded: an appliance port's `media` without the "
+              "cellular ones, with the same speeds. Only a physical host's own port has one."),
+]
+PortSpeed = Annotated[
+    str, _one_of(ALLOWED_PORT_SPEEDS, "port_speed_invalid"),
+    SchemaDoc(description="The speed the port runs at, null = not recorded; with a `media`, one that media runs at "
+              "(see `media`). An interface has one only when it is a physical host's own port."),
+]
 InterfaceAddressing = Annotated[str, _one_of(ALLOWED_INTERFACE_ADDRESSING, "interface_addressing_invalid")]
 Ipv4OrBlank = Annotated[Optional[str], AfterValidator(_ipv4_or_blank), schema_doc.IPV4.but(blank_ok=True)]
 Mac = Annotated[str, AfterValidator(_normalize_mac), schema_doc.MAC]
@@ -2060,6 +2085,14 @@ class InterfaceBase(SQLModel):
     # (`assert_interface_poe` in routers/interfaces.py). Whether it is powered
     # is derived from the port it is cabled to (`routers/_poe.py`).
     poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
+    # The type and the speed of this network port (#726), NULL = not recorded.
+    # A physical host's own port only (`assert_interface_port` in
+    # routers/interfaces.py), never with a Wi-Fi (`validate_interface_wifi`),
+    # and they agree like an appliance port's (`port_combination_invalid`).
+    # What the cable runs at is derived from its two ends
+    # (`routers/_link_speed.py`).
+    media: Optional[InterfaceMedia] = Field(default=None, max_length=10)
+    speed: Optional[PortSpeed] = Field(default=None, max_length=10)
 
 
 class Interface(InterfaceBase, table=True):
@@ -2180,6 +2213,14 @@ class InterfaceCreate(InterfaceBase):
             self.addressing = "static" if self.ip is not None else "none"
         return self
 
+    # Here and not on the base, like a port's: an imported row must still read.
+    @model_validator(mode="after")
+    def _check_combination(self):
+        error = port_combination_invalid(self.speed, self.media, None, poe_needed=self.poe_needed)
+        if error:
+            raise error
+        return self
+
 
 class InterfaceRead(InterfaceBase):
     id: UUID
@@ -2216,6 +2257,9 @@ class InterfaceUpdate(RefusesNull, SQLModel):
     addressing: Optional[InterfaceAddressing] = Field(default=None, max_length=8)
     # Omit to leave as is, null = takes no PoE (#583).
     poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
+    # Omit to leave as is, null = not recorded (#726).
+    media: Optional[InterfaceMedia] = Field(default=None, max_length=10)
+    speed: Optional[PortSpeed] = Field(default=None, max_length=10)
     network_id: Optional[UUID] = None
     host_id: Optional[UUID] = None
     # Intra-host bridge pointer. exclude_unset semantics: omit to leave
@@ -3195,20 +3239,6 @@ def refuse_empty_panel(kind: str, layout: Optional["PanelLayout"]) -> None:
         raise invalid("panel_layout_empty")
 
 
-# What a media runs at is a cross-field rule (`port_combination_invalid`, a
-# 422): the schema can only say it, generated from the same table.
-_MEDIA_SPEEDS_TEXT = "; ".join(
-    f"{media}: {', '.join(speeds) or ('no speed (cellular, `wan` only)' if media in PORT_CELLULAR_MEDIA else 'no speed')}"
-    for media, speeds in PORT_MEDIA_SPEEDS.items()
-)
-PortMedia = Annotated[
-    str, _one_of(ALLOWED_PORT_MEDIA, "port_media_invalid"),
-    SchemaDoc(description=f"The port's media. The speeds each one runs at — {_MEDIA_SPEEDS_TEXT}. PoE is RJ45 only."),
-]
-PortSpeed = Annotated[
-    str, _one_of(ALLOWED_PORT_SPEEDS, "port_speed_invalid"),
-    SchemaDoc(description="The port's speed; with a `media`, one that media runs at (see `media`)."),
-]
 PoeStandard = Annotated[
     str, _one_of(ALLOWED_POE_STANDARDS, "port_poe_standard_invalid"),
     SchemaDoc(description="The PoE a port supplies: `af` (802.3af, PoE, 15.4 W), `at` (802.3at, PoE+, 30 W), "

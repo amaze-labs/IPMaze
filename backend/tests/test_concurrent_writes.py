@@ -789,6 +789,53 @@ def test_a_port_never_ends_up_supplying_and_taking_poe(api, group):
     assert (r.status_code, r.json()["code"]) == (422, "port_poe_both_ways")
 
 
+@pytest.mark.parametrize("field, value, code", [
+    ("media", "SFP+", "interface_port_not_physical"),
+    ("speed", "1G", "interface_port_not_physical"),
+    ("poe_needed", "at", "interface_poe_not_physical"),
+])
+def test_a_host_becoming_virtual_never_keeps_what_a_port_has(api, monkeypatch, field, value, code):
+    """#726, #583: a VM has no port. SQLite has one writer and waits either
+    way: that the host is held is checked by itself."""
+    from db_lock import lock_row
+    from models import Host
+    from routers import _ip_validation
+
+    held, hold = [], _ip_validation.lock_row
+    monkeypatch.setattr(
+        _ip_validation, "lock_row", lambda s, model, *a, **kw: (held.append(model.__name__), hold(s, model, *a, **kw))
+    )
+    host = api.host("nas-01")
+    nic = api.interface(host["id"], "eth0")
+    held.clear()
+
+    def write(s):
+        lock_row(s, Host, UUID(host["id"]), key_share=True)
+        s.get(Host, UUID(host["id"])).kind = "virtual"
+
+    r = _while_another_writes(write, lambda: api.c.put(f"/api/interfaces/{nic['id']}", json={field: value}))
+    assert (r.status_code, r.json()["code"]) == (422, code)
+    assert "Host" in held
+
+
+def test_an_interface_never_ends_up_with_a_speed_and_a_wifi(api, on_air):
+    """#726: two saves at once, each alone fine; the import refuses the row
+    they would leave together."""
+    from db_lock import lock_row
+    from models import Interface
+
+    wifi, nic = on_air
+
+    def write(s):
+        lock_row(s, Interface, UUID(nic["id"]))
+        s.get(Interface, UUID(nic["id"])).speed = "1G"
+
+    r = _while_another_writes(
+        write, lambda: api.c.put(f"/api/interfaces/{nic['id']}", json={"wifi_id": wifi["id"]})
+    )
+    assert (r.status_code, r.json()["code"]) == (409, "wifi_interface_port")
+
+
 @pytest.mark.parametrize("first", ["radio off", "uplink"])
 @pytest.mark.parametrize("new", [False, True])
 def test_an_access_point_is_never_uplinked_to_a_router_with_no_radio(api, monkeypatch, first, new):

@@ -4,8 +4,8 @@ import { publicAddressesText } from "@/lib/publicAddresses";
 import i18n from "@/i18n";
 import { isCloudKind } from "@/lib/cloud";
 import { drawCloudPath } from "@/lib/infra/cloudPath";
-import { advance, applianceKindLabel, cableColor, COL, Drawing, hostKindLabel, textW, vlanColor } from "@/lib/infra/draw";
-import type { HostCable, InfraModel, SiteModel } from "@/lib/infra/model";
+import { advance, applianceKindLabel, cableColor, COL, Drawing, hostKindLabel, limitSub, textW, vlanColor } from "@/lib/infra/draw";
+import { speedLimit, type HostCable, type InfraModel, type SiteModel } from "@/lib/infra/model";
 import { attach, legOn, lineHosts, nodeOf, onwardRouter, portCables, portCarriers, routerClouds, routerOf, standsOn, type Carriers } from "@/lib/infra/routing";
 import { resolvePanel } from "@/lib/panelLayout";
 import { cellMark, portTag } from "@/lib/ports";
@@ -172,7 +172,7 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
       const lag = pairs.length > 1 && pairs.every(([p, q]) => p.bond_id && q.bond_id);
       link({
         from, to,
-        wires: pairs.map(([p, q]) => ({ ports: [p.id, q.id], label: `${portTag(p)} ⇄ ${portTag(q)}` })),
+        wires: pairs.map(([p, q]) => ({ ports: [p.id, q.id], label: `${portTag(p)} ⇄ ${portTag(q)}${limitSub(speedLimit(p, p.peer))}` })),
         bottom: lag ? i18n.t("infrastructure:path.lagLinks", { count: pairs.length }) : pairs.length > 1 ? i18n.t("infrastructure:path.links", { count: pairs.length }) : "uplink",
         bundle: lag, dashed: false,
       });
@@ -195,7 +195,7 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
           const text = into ? `${cablePort(c)} → ${c.ifName}` : `${c.ifName} → ${cablePort(c)}`;
           return off.has(c.port.id)
             ? { ports: [c.port.id], nic: c.ifName, label: i18n.t("infrastructure:path.offPath", { cable: text }), off: true }
-            : { ports: [c.port.id], nic: c.ifName, label: text };
+            : { ports: [c.port.id], nic: c.ifName, label: text + limitSub(speedLimit(c.port, c.port.peer)) };
         }),
         bottom: lag ? i18n.t("infrastructure:path.bondLinks", { count: mine.length }) : on.length === 1 ? cableVlan(on[0], net) : "",
         bundle: lag, dashed: false,

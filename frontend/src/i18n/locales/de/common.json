@@ -179,6 +179,13 @@
     "uncabled": "Benötigt {{need}}, mit keinem Port verkabelt.",
     "airUplink": "Benötigt {{need}}: sein Uplink läuft über Funk, also versorgt es kein Port."
   },
+  "linkSpeed": {
+    "expected": "Erwartete Geschwindigkeit: {{speed}}",
+    "thisEnd": "begrenzt durch dieses Ende",
+    "otherEnd": "begrenzt durch das andere Ende",
+    "hint": "Die niedrigere der beiden erfassten Geschwindigkeiten, keine gemessene. Dieses Ende: {{own}}, anderes Ende: {{far}}.",
+    "max": "max. {{speed}}"
+  },
   "overTheAir": "über Funk",
   "publicAddressNotRecorded": "{{address}} wurde nicht erfasst: {{reason}}",
   "publicWord": "öffentlich",
@@ -192,5 +199,28 @@
   "listSearch": {
     "label": "Diese Liste durchsuchen",
     "placeholder": "Name, IP, MAC, Standort…"
+  },
+  "cable": {
+    "typeNotRecorded": "Typ nicht erfasst",
+    "noAddress": "keine Adresse",
+    "selectAppliance": "Netzwerkgerät wählen",
+    "selectPort": "Port wählen",
+    "showAll": "Alle Ports anzeigen",
+    "showAllHint": "Für einen Transceiver, einen Adapter oder ein Breakout-Kabel.",
+    "otherTypes": "Andere Porttypen",
+    "differentTypes": "Unterschiedliche Porttypen: Es braucht einen Transceiver oder einen Adapter. Verbinden ist trotzdem möglich.",
+    "fitCount_one": "{{count}} freier Port passt zu {{media}}",
+    "fitCount_other": "{{count}} freie Ports passen zu {{media}}",
+    "freeCount_one": "{{count}} freier Port",
+    "freeCount_other": "{{count}} freie Ports",
+    "dimmed": "Abgeblendete Ports sind belegt oder von einem anderen Typ.",
+    "dimmedInUse": "Abgeblendete Ports sind belegt.",
+    "noPortFree": "Kein freier Port an {{name}}",
+    "noPortFits": "Kein freier Port an {{name}} passt zu {{media}}",
+    "noInterfaceFits": "Keine freie Schnittstelle passt zu {{media}}",
+    "otherPortsFree_one": "{{count}} Port eines anderen Typs ist frei: {{types}}. Wähle ein anderes Netzwerkgerät oder zeige alle Ports an, wenn du ein Breakout-Kabel oder einen Adapter verwendest.",
+    "otherPortsFree_other": "{{count}} Ports anderer Typen sind frei: {{types}}. Wähle ein anderes Netzwerkgerät oder zeige alle Ports an, wenn du ein Breakout-Kabel oder einen Adapter verwendest.",
+    "otherInterfacesFree_one": "{{count}} freie Schnittstelle hat einen anderen Typ: {{types}}. Zeige alle Ports an, wenn du ein Breakout-Kabel oder einen Adapter verwendest.",
+    "otherInterfacesFree_other": "{{count}} freie Schnittstellen haben andere Typen: {{types}}. Zeige alle Ports an, wenn du ein Breakout-Kabel oder einen Adapter verwendest."
   }
 }

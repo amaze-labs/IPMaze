@@ -192,6 +192,13 @@
     "uncabled": "Precisa de {{need}}, sem cabo até uma porta.",
     "airUplink": "Precisa de {{need}}: o uplink é por rádio, então nenhuma porta o alimenta."
   },
+  "linkSpeed": {
+    "expected": "Velocidade esperada: {{speed}}",
+    "thisEnd": "limitada por esta ponta",
+    "otherEnd": "limitada pela outra ponta",
+    "hint": "A menor das duas velocidades registradas, não uma medida. Esta ponta: {{own}}, outra ponta: {{far}}.",
+    "max": "máx. {{speed}}"
+  },
   "overTheAir": "por rádio",
   "publicAddressNotRecorded": "{{address}} não foi registrado: {{reason}}",
   "publicWord": "público",
@@ -207,5 +214,28 @@
   "listSearch": {
     "label": "Pesquisar nesta lista",
     "placeholder": "Nome, IP, MAC, site…"
+  },
+  "cable": {
+    "typeNotRecorded": "tipo não registrado",
+    "noAddress": "sem endereço",
+    "selectAppliance": "Selecione um equipamento",
+    "selectPort": "Selecione uma porta",
+    "showAll": "Mostrar todas as portas",
+    "showAllHint": "Para um transceptor, um adaptador ou um cabo breakout.",
+    "otherTypes": "Outros tipos de porta",
+    "differentTypes": "Tipos de porta diferentes: é preciso um transceptor ou um adaptador. Ainda assim você pode conectá-las.",
+    "fitCount_one": "{{count}} porta livre compatível com {{media}}",
+    "fitCount_other": "{{count}} portas livres compatíveis com {{media}}",
+    "freeCount_one": "{{count}} porta livre",
+    "freeCount_other": "{{count}} portas livres",
+    "dimmed": "As portas esmaecidas estão em uso ou são de outro tipo.",
+    "dimmedInUse": "As portas esmaecidas estão em uso.",
+    "noPortFree": "Nenhuma porta livre em {{name}}",
+    "noPortFits": "Nenhuma porta livre em {{name}} é compatível com {{media}}",
+    "noInterfaceFits": "Nenhuma interface livre é compatível com {{media}}",
+    "otherPortsFree_one": "Ele tem {{count}} porta livre de outro tipo: {{types}}. Escolha outro equipamento, ou mostre todas as portas se você usa um cabo breakout ou um adaptador.",
+    "otherPortsFree_other": "Ele tem {{count}} portas livres de outros tipos: {{types}}. Escolha outro equipamento, ou mostre todas as portas se você usa um cabo breakout ou um adaptador.",
+    "otherInterfacesFree_one": "{{count}} interface livre é de outro tipo: {{types}}. Mostre todas as portas se você usa um cabo breakout ou um adaptador.",
+    "otherInterfacesFree_other": "{{count}} interfaces livres são de outros tipos: {{types}}. Mostre todas as portas se você usa um cabo breakout ou um adaptador."
   }
 }

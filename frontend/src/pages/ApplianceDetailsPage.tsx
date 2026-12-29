@@ -55,7 +55,7 @@ import { PublicAddressesSection } from "@/components/common/PublicAddressesSecti
 import { Button } from "@/components/ui/Button";
 import { airPortIds, airUplink, applianceIp, broadcasts, isAirPort, numberRanges, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort } from "@/lib/appliances";
 import { poeLine, poeName, poeShort, takesPoe } from "@/lib/poe";
-import { portName, portTag, printedNumber } from "@/lib/ports";
+import { portName, printedNumber } from "@/lib/ports";
 import { byUplinkRole, uplinkKind } from "@/lib/uplinks";
 import { locale } from "@/i18n";
 import { usePageTitle } from "@/lib/pageTitle";
@@ -293,7 +293,7 @@ export function ApplianceDetailsPage() {
   // By the printed numbers (#519); a port with none is named ("SFP+ 2").
   const freePorts = a.ports.filter((p) => !portInUse(p) && !isAirPort(a, p));
   const freeNumbers = freePorts.map(printedNumber).filter((n): n is number => n !== null);
-  const freeNamed = freePorts.filter((p) => printedNumber(p) === null).map((p) => portTag(p));
+  const freeNamed = freePorts.filter((p) => printedNumber(p) === null).map((p) => portName(p, a.kind, { lower: true }));
   const free = [...(freeNumbers.length ? [numberRanges(freeNumbers)] : []), ...freeNamed];
   const uplinks = a.ports
     .filter((p) => p.uplink)

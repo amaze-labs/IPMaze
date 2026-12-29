@@ -226,19 +226,6 @@
     "poeTakes": "Einer dieser Ports nimmt PoE auf, kann es also nicht liefern.",
     "apply": "Anwenden"
   },
-  "preview": {
-    "emptyHost": "Noch keine Verbindungen. Verkable eine Schnittstelle oder erstelle einen Bond, um die Vorschau zu sehen.",
-    "emptyAppliance": "Noch keine Verbindungen. Verkable einen Port oder erstelle einen Bond, um die Vorschau zu sehen.",
-    "aria": "Verbindungsvorschau",
-    "kind": {
-      "host": "Host",
-      "appliance": "Netzwerkgerät"
-    },
-    "otherInterfaces_one": "+ {{count}} weitere Schnittstelle (nicht verbunden)",
-    "otherInterfaces_other": "+ {{count}} weitere Schnittstellen (nicht verbunden)",
-    "otherPorts_one": "+ {{count}} weiterer Port (nicht verbunden)",
-    "otherPorts_other": "+ {{count}} weitere Ports (nicht verbunden)"
-  },
   "connect": {
     "hostFallback": "Host",
     "title": "Port verbinden",
@@ -247,21 +234,8 @@
     "appliancePort": "Geräte-Port",
     "selectInterface": "Host-Schnittstelle wählen",
     "noFreeInterfaces": "Keine freien Schnittstellen",
-    "kind": {
-      "router": "Router",
-      "switch": "Switch",
-      "ap": "AP",
-      "vnet": "Virtuelles Netzwerk",
-      "igw": "Internet-Gateway",
-      "natgw": "NAT-Gateway",
-      "vpngw": "VPN-Gateway",
-      "lb": "Load Balancer"
-    },
-    "selectAppliance": "Netzwerkgerät wählen",
     "noOtherAppliances": "Keine anderen Netzwerkgeräte",
-    "selectPort": "Port wählen",
-    "noFreePorts": "Keine freien Ports an diesem Netzwerkgerät",
-    "hiddenNote": "Bereits verbundene Ports und Schnittstellen sind ausgeblendet.",
+    "hiddenNote": "Belegte Ports sind abgeblendet. Bereits verbundene Schnittstellen werden nicht aufgeführt.",
     "onlySite": "Nur {{site}} wird aufgeführt: ein Kabel verbindet zwei Dinge am selben Standort.",
     "apAir": "Access Point, über Funk",
     "ap": "Access Point",

@@ -50,6 +50,7 @@ from routers._appliance_placement import load_parent_ids, load_port_bridges
 from routers._cloud import CloudSubnet, cloud_subnets
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
+from routers._link_speed import link_speed
 from routers._poe import PoeState, poe_state, port_poe_needed
 from routers._port_name import unnumbered_indexes
 from routers._public_address_rows import PublicAddressLists, PublicAddressRow
@@ -108,6 +109,9 @@ class PortPeer(BaseModel):
     # interface's, an access point's when the cable is in its uplink, or the
     # one a switch or a router takes through that port (#634).
     poe_needed: Optional[str]
+    # The far end's own type and speed (#726), the port's or the interface's.
+    media: Optional[str]
+    speed: Optional[str]
     host_id: Optional[UUID]
     hostname: Optional[str]
     host_kind: Optional[str]
@@ -134,6 +138,9 @@ class OverviewPort(BaseModel):
     unnumbered_index: Optional[int]
     label: Optional[str]
     speed: Optional[str]
+    # The one to expect on its cable (#726): the lower of the two ends. Null =
+    # not cabled, or an end's is not recorded.
+    link_speed: Optional[str]
     media: Optional[str]
     poe: bool
     # Null with `poe` = the standard is not recorded.
@@ -417,6 +424,8 @@ def read_appliances_overview(
                     "port_poe": fp.poe,
                     "port_poe_standard": fp.poe_standard,
                     "poe_needed": port_poe_needed(fa, fp),
+                    "media": fp.media,
+                    "speed": fp.speed,
                 }
             )
         if kind == "iface" and far in ifaces and ifaces[far].host_id in hosts:
@@ -436,6 +445,8 @@ def read_appliances_overview(
                     "interface_ip": i.ip,
                     "interface_addressing": i.addressing,
                     "poe_needed": i.poe_needed,
+                    "media": i.media,
+                    "speed": i.speed,
                     "bond_name": b.name if b else None,
                     "bond_ip": dev.ip if dev else None,
                     "bond_addressing": dev.addressing if dev else None,
@@ -455,6 +466,7 @@ def read_appliances_overview(
             unnumbered_index=rank.get(p.id),
             label=p.label,
             speed=p.speed,
+            link_speed=link_speed(p.speed, peer.speed) if peer else None,
             media=p.media,
             poe=p.poe,
             poe_standard=p.poe_standard,

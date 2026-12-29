@@ -12,13 +12,17 @@ import { SubnetPlace } from "@/components/common/SubnetPlace";
 import type { HostOverview, HostOverviewBond, HostOverviewInterface } from "@/api/schemas";
 import { ApplianceKindIcon } from "@/components/appliances/parts";
 import { Chip } from "@/components/common/Chip";
+import { LinkSpeed } from "@/components/common/LinkSpeed";
+import { PortTypeSpeed } from "@/components/common/PortType";
 import { PoeChip } from "@/components/common/Poe";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { PublicOf } from "@/components/common/PublicAddressesField";
 import { extraPublicAddresses } from "@/lib/publicAddresses";
 import i18n from "@/i18n";
+import { hasSocket, isUnconnected } from "@/lib/hostConnections";
 import { RESERVED_SPLIT, wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
+import { useVmBridges } from "@/lib/useVmBridges";
 import { useHostHref } from "./HostBits";
 
 /** Site id → its name, for the network's site link. */
@@ -26,6 +30,9 @@ export type SiteNameOf = (siteId: string) => string | undefined;
 
 /** Everything a cell resolves against the row it belongs to. */
 export interface IfaceCtx {
+  /** A VM has no ports of its own. */
+  physical: boolean;
+  vmBridges: ReadonlySet<string>;
   byId: Map<string, HostOverviewInterface>;
   bondsById: Map<string, HostOverviewBond>;
   /** Interface id → names of the interfaces on this host bridged onto it. */
@@ -36,6 +43,7 @@ export interface IfaceCtx {
 
 export function useIfaceCtx(row: HostOverview, siteName: SiteNameOf): IfaceCtx {
   const hostHref = useHostHref();
+  const vmBridges = useVmBridges();
   const maps = useMemo(() => {
     const byId = new Map(row.interfaces.map((i) => [i.id, i]));
     const bondsById = new Map(row.bonds.map((b) => [b.id, b]));
@@ -48,7 +56,7 @@ export function useIfaceCtx(row: HostOverview, siteName: SiteNameOf): IfaceCtx {
     }
     return { byId, bondsById, bridgedBy };
   }, [row]);
-  return { ...maps, siteName, hostHref };
+  return { ...maps, physical: row.kind === "physical", siteName, hostHref, vmBridges };
 }
 
 const dash = <span className="text-default-400/60 text-xs">—</span>;
@@ -116,7 +124,7 @@ export function NetworkCell({ iface, ctx }: { iface: HostOverviewInterface; ctx:
   const site = n.site_id ? ctx.siteName(n.site_id) : undefined;
   const bits: ReactNode[] = [];
   if (n.description) bits.push(<span key="d">{n.description}</span>);
-  if (n.vlan !== null) bits.push(<span key="v" className="font-mono tabular-nums">VLAN {n.vlan}</span>);
+  if (n.vlan !== null) bits.push(<span key="v" className="font-mono tabular-nums whitespace-nowrap">VLAN {n.vlan}</span>);
   if (!n.site_id) bits.push(<span key="m">{i18n.t("networks:mesh")}</span>);
   else if (site) {
     bits.push(
@@ -132,7 +140,7 @@ export function NetworkCell({ iface, ctx }: { iface: HostOverviewInterface; ctx:
         <SubnetPlace id={n.id} siteShown />
       </Link>
       {bits.length > 0 && (
-        <span className={`${sub} truncate`}>
+        <span className={sub}>
           {bits.map((b, i) => (
             <span key={i}>
               {i > 0 && " · "}
@@ -248,6 +256,25 @@ export function CabledToCell({ iface, ctx }: { iface: HostOverviewInterface; ctx
   );
 }
 
+/** Whether the interface has a socket of its own, so a port to show. */
+export const hasPort = (iface: HostOverviewInterface, ctx: IfaceCtx) =>
+  ctx.physical &&
+  hasSocket(iface, { cabled: !!iface.cabled_to, air: !!iface.wifi, network: iface.network, vmBridges: ctx.vmBridges });
+
+/** The interface's port (#726): its type and speed, "—" on one that has no
+ *  socket of its own. */
+export function PortCell({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
+  if (!hasPort(iface, ctx)) return dash;
+  return <PortTypeSpeed media={iface.media} speed={iface.speed} />;
+}
+
+/** The speed to expect from the interface's cable. `cell`: under a column that
+ *  says so already. */
+export function ExpectedSpeedCell({ iface, cell }: { iface: HostOverviewInterface; cell?: boolean }) {
+  if (!iface.cabled_to) return cell ? dash : null;
+  return <LinkSpeed cell={cell} speed={iface.link_speed} own={iface.speed} far={iface.cabled_to.speed} className={cell ? undefined : "text-[11px]"} />;
+}
+
 function ConnectionEnd({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
   const { t } = useTranslation("hosts");
   const c = iface.cabled_to;
@@ -263,7 +290,9 @@ function ConnectionEnd({ iface, ctx }: { iface: HostOverviewInterface; ctx: Ifac
       </Link>
     );
   }
-  if (!c) return dash;
+  if (!c) {
+    return isUnconnected(iface, ctx.vmBridges) ? <span className="text-default-500">{t("hostForm.notConnected")}</span> : dash;
+  }
   if (c.kind === "appliance") {
     const port = cabledPortName(c);
     const body = (

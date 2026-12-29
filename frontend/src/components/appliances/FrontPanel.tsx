@@ -60,6 +60,7 @@ export function FrontPanel({
   size = "lg",
   selectedIds,
   onSelect,
+  usable,
   onSplit,
   newIds,
   onSelectHole,
@@ -79,6 +80,9 @@ export function FrontPanel({
   /** The selected port, or a bond's members being picked. */
   selectedIds?: ReadonlySet<string>;
   onSelect?: (port: OverviewPort, additive: boolean) => void;
+  /** Picking one end of a cable (#726): the ports it is false for are dimmed
+   *  and can't be selected. */
+  usable?: (port: OverviewPort) => boolean;
   onSplit?: (block: number, afterNumber: number) => void;
   /** Ports the layout editor's draft creates on save: drawn dashed. */
   newIds?: ReadonlySet<string>;
@@ -165,6 +169,7 @@ export function FrontPanel({
     // a cellular modem (#361): a pill with an antenna and its media
     const cell = portShape(p) === "cell";
     const fresh = !!newIds?.has(p.id);
+    const off = !!usable && !usable(p);
     // A WAN port on its recorded Internet line is in use (#522), a cable or not.
     // An access point's uplink over the air (#580): in use, by no cable.
     const air = isAirPort(appliance, p) ? airUplink(appliance) : null;
@@ -187,7 +192,7 @@ export function FrontPanel({
         ? cn("ring-inset ring-danger", lg ? "ring-2" : "ring-[1.5px]")
         : state === "free" && "ring-1 ring-inset ring-foreground/15",
       selectedIds?.has(p.id) && "outline-2 outline-offset-2 outline-primary",
-      dragId === p.id && "opacity-40",
+      dragId === p.id ? "opacity-40" : off && "opacity-30",
       over?.kind === "swap" && over.toId === p.id && "outline-2 outline-offset-2 outline-link"
     );
     // Dropping here puts the port beside this one: a bar in the gap on that side.
@@ -284,17 +289,20 @@ export function FrontPanel({
         delay={120}
         className={cn(
           cls,
-          "min-w-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary",
+          "min-w-0 focus-visible:outline-2 focus-visible:outline-primary",
+          off ? "cursor-not-allowed" : "cursor-pointer",
           // A brightness hover lightens a free port's number and hairline to
           // nothing on the white ground, so free ports darken their own ring
           // and lift the cell instead.
-          state === "free"
-            ? cn("transition-colors hover:bg-content2", p.role !== "wan" && "hover:ring-foreground/30")
-            : "transition-[filter] hover:brightness-125"
+          !off &&
+            (state === "free"
+              ? cn("transition-colors hover:bg-content2", p.role !== "wan" && "hover:ring-foreground/30")
+              : "transition-[filter] hover:brightness-125")
         )}
         triggerProps={{
           "aria-label": label,
           "aria-pressed": !!selectedIds?.has(p.id),
+          ...(off && { "aria-disabled": true, tabIndex: -1 }),
           style: place(c),
           ...(onDrop && {
             draggable: draggable(p),
@@ -319,11 +327,11 @@ export function FrontPanel({
               );
             },
           }),
-          onClick: (e) => onSelect?.(p, e.shiftKey || e.metaKey || e.ctrlKey),
+          onClick: (e) => !off && onSelect?.(p, e.shiftKey || e.metaKey || e.ctrlKey),
           onKeyDown: (e) => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
-              onSelect?.(p, e.shiftKey || e.metaKey || e.ctrlKey);
+              if (!off) onSelect?.(p, e.shiftKey || e.metaKey || e.ctrlKey);
             }
           },
         }}

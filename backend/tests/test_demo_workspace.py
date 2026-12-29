@@ -57,6 +57,7 @@ CLOSED_SETS_EXEMPT: dict[str, str] = {
     "ALLOWED_BANDS": "a label: nothing behaves differently per band",
     "ALLOWED_SECURITY": "a label within each shape; the shapes are `test_every_wifi_security_shape`",
     "ALLOWED_PORT_SPEEDS": "a label; what a media allows is the media's case",
+    "ALLOWED_INTERFACE_MEDIA": "the ports' own; what behaves differently is `test_every_case_of_an_interface_port`",
     "ALLOWED_POE_NEEDS": "the standards plus `unknown`; what behaves differently is `test_every_case_of_poe`",
     "SITE_COLORS": "a colour, picked automatically when unset",
     "ALLOWED_TENANT_ROLES": "workspace membership, not in an export",
@@ -242,6 +243,35 @@ def test_every_case_of_poe(demo_client, doc):
     assert demo_client.post("/api/import", json=doc).status_code == 200
     overview = demo_client.get("/api/appliances/overview").json()
     assert {p["poe_in"] for a in overview for p in a["ports"]} == {"powered", "short", "none", None}
+
+
+def test_every_case_of_a_link_speed(doc, demo_client):
+    """#726: a cable whose ends run at different speeds, one whose ends agree,
+    one with an end not recorded, and a host-host one with both."""
+    assert demo_client.post("/api/import", json=doc).status_code == 200
+    cabled = [
+        i for h in demo_client.get("/api/hosts/overview").json()
+        for i in h["interfaces"] if i["cabled_to"]
+    ]
+    both = [i for i in cabled if i["link_speed"]]
+    assert any(i["speed"] != i["cabled_to"]["speed"] for i in both), "no cable with a slower end"
+    assert any(i["speed"] == i["cabled_to"]["speed"] for i in both), "no cable whose ends agree"
+    assert any(i["link_speed"] is None for i in cabled), "no cable with an end not recorded"
+    assert any(i["cabled_to"]["host_id"] for i in both), "no host-host cable with both speeds"
+
+
+def test_every_case_of_an_interface_port(doc, demo_client):
+    """#726: an interface of each plug (copper, SFP cage, QSFP cage, USB), a
+    cable between two types that don't take the same plug, and a cabled
+    interface whose type is not recorded."""
+    assert demo_client.post("/api/import", json=doc).status_code == 200
+    ifaces = [i for h in demo_client.get("/api/hosts/overview").json() for i in h["interfaces"]]
+    recorded = {i["media"] for i in ifaces}
+    for plug in ({"RJ45"}, {"SFP", "SFP+", "SFP28"}, {"QSFP", "QSFP28"}, {"USB"}):
+        assert recorded & plug, f"no interface of {sorted(plug)}"
+    ends = [(i["media"], i["cabled_to"]["media"]) for i in ifaces if i["cabled_to"]]
+    assert any(a and b and (a == "RJ45") != (b == "RJ45") for a, b in ends), "no cable between two plugs"
+    assert any(a is None and b for a, b in ends), "no cabled interface with no type recorded"
 
 
 def test_ports_named_by_media_alone_and_unnumbered(doc):

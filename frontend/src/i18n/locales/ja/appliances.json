@@ -218,17 +218,6 @@
     "poeTakes": "このポートの 1 つは PoE を受電するため、給電できません。",
     "apply": "適用"
   },
-  "preview": {
-    "emptyHost": "接続はまだありません。インターフェースをケーブル接続するかボンドを作成すると、プレビューが表示されます。",
-    "emptyAppliance": "接続はまだありません。ポートをケーブル接続するかボンドを作成すると、プレビューが表示されます。",
-    "aria": "接続のプレビュー",
-    "kind": {
-      "host": "ホスト",
-      "appliance": "ネットワーク機器"
-    },
-    "otherInterfaces_other": "+ 他 {{count}} 個のインターフェース（未接続）",
-    "otherPorts_other": "+ 他 {{count}} 個のポート（未接続）"
-  },
   "connect": {
     "hostFallback": "ホスト",
     "title": "ポートを接続",
@@ -237,21 +226,8 @@
     "appliancePort": "機器のポート",
     "selectInterface": "ホストのインターフェースを選択",
     "noFreeInterfaces": "空きインターフェースがありません",
-    "kind": {
-      "router": "ルーター",
-      "switch": "スイッチ",
-      "ap": "AP",
-      "vnet": "仮想ネットワーク",
-      "igw": "インターネットゲートウェイ",
-      "natgw": "NAT ゲートウェイ",
-      "vpngw": "VPN ゲートウェイ",
-      "lb": "ロードバランサー"
-    },
-    "selectAppliance": "ネットワーク機器を選択",
     "noOtherAppliances": "他のネットワーク機器がありません",
-    "selectPort": "ポートを選択",
-    "noFreePorts": "この機器に空きポートはありません",
-    "hiddenNote": "接続済みのポートとインターフェースは表示されません。",
+    "hiddenNote": "使用中のポートは薄く表示されます。接続済みのインターフェースは一覧に表示されません。",
     "onlySite": "{{site}} のみ表示しています。ケーブルは同じ拠点内の 2 つをつなぎます。",
     "apAir": "アクセスポイント（無線）",
     "ap": "アクセスポイント",

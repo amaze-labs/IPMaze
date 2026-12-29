@@ -170,6 +170,13 @@
     "uncabled": "{{need}} が必要ですが、ポートに接続されていません。",
     "airUplink": "{{need}} が必要ですが、アップリンクが無線のため、給電するポートがありません。"
   },
+  "linkSpeed": {
+    "expected": "想定速度: {{speed}}",
+    "thisEnd": "こちら側が上限",
+    "otherEnd": "反対側が上限",
+    "hint": "登録された両端の速度のうち低い方で、実測値ではありません。こちら側: {{own}}、反対側: {{far}}。",
+    "max": "最大 {{speed}}"
+  },
   "overTheAir": "無線経由",
   "publicAddressNotRecorded": "{{address}} は登録されませんでした：{{reason}}",
   "publicWord": "パブリック",
@@ -181,5 +188,24 @@
   "listSearch": {
     "label": "このリストを検索",
     "placeholder": "名前、IP、MAC、拠点…"
+  },
+  "cable": {
+    "typeNotRecorded": "種類は未登録",
+    "noAddress": "アドレスなし",
+    "selectAppliance": "ネットワーク機器を選択",
+    "selectPort": "ポートを選択",
+    "showAll": "すべてのポートを表示",
+    "showAllHint": "トランシーバー、アダプター、ブレイクアウトケーブルを使う場合。",
+    "otherTypes": "その他のポートの種類",
+    "differentTypes": "ポートの種類が異なります。トランシーバーまたはアダプターが必要ですが、接続はできます。",
+    "fitCount_other": "{{media}} に合う空きポート: {{count}}",
+    "freeCount_other": "空きポート: {{count}}",
+    "dimmed": "薄く表示されたポートは、使用中か別の種類です。",
+    "dimmedInUse": "薄く表示されたポートは使用中です。",
+    "noPortFree": "{{name}} に空きポートがありません",
+    "noPortFits": "{{name}} に {{media}} に合う空きポートがありません",
+    "noInterfaceFits": "{{media}} に合う空きインターフェースがありません",
+    "otherPortsFree_other": "別の種類の空きポートが {{count}} 個あります: {{types}}。別の機器を選ぶか、ブレイクアウトケーブルやアダプターを使う場合はすべてのポートを表示してください。",
+    "otherInterfacesFree_other": "別の種類の空きインターフェースが {{count}} 個あります: {{types}}。ブレイクアウトケーブルやアダプターを使う場合はすべてのポートを表示してください。"
   }
 }

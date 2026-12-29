@@ -215,6 +215,7 @@ def validate_interface_wifi(
     wifi_ap_ids: Iterable[UUID],
     bond_id: Optional[UUID] = None,
     represents_bond_id: Optional[UUID] = None,
+    has_port: bool = False,
 ) -> None:
     """Refuse a wireless connection the rules above don't allow. Called with
     the interface's FINAL values (create, or update merged over the row), and
@@ -230,6 +231,9 @@ def validate_interface_wifi(
         raise api_error("wifi_vm_interface")
     if bond_id is not None or represents_bond_id is not None:
         raise api_error("wifi_bond_interface")
+    # A port's type or speed (#726) means a cable: whichever comes second.
+    if has_port:
+        raise api_error("wifi_interface_port")
     if network_id is None:
         raise api_error("wifi_network_mismatch")
     lock_row(session, Network, network_id)

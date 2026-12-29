@@ -6,12 +6,15 @@ import {
   AddressingCell,
   BondBridgeCell,
   CabledToCell,
+  ExpectedSpeedCell,
   IpCell,
   MacCell,
   NameCell,
   NetworkCell,
+  PortCell,
   VmBridgesCell,
   hasBondBridge,
+  hasPort,
   useIfaceCtx,
   type IfaceCtx,
   type SiteNameOf,
@@ -37,26 +40,38 @@ function columnsFor(row: HostOverview, ctx: IfaceCtx) {
   return {
     bond: ifs.some((i) => hasBondBridge(i, ctx)),
     cabled: row.kind === "physical" || ifs.some((i) => i.cabled_to !== null || i.wifi !== null),
-    // a Wi-Fi is a connection, not a cable (#204)
-    wireless: ifs.some((i) => i.wifi !== null),
+    // Only a box has sockets (#726).
+    port: row.kind === "physical",
     bridges: row.kind === "virtual" || ifs.some((i) => i.bridges.length > 0),
   };
 }
 
-const th = `text-left px-2.5 pb-2 whitespace-nowrap ${tableHead}`;
+// A long heading wraps before it pushes the last column out.
+const th = `text-left align-bottom px-2.5 pb-2 ${tableHead}`;
 const td = "px-2.5 py-2 align-middle whitespace-nowrap border-t border-foreground/[0.06]";
 
-// Short of room, the MAC goes under the name and the addressing under the IP:
-// two columns less, and no text cut.
+// Short of room, the MAC goes under the name, the addressing under the IP and
+// the expected speed under the far end: three columns less, and no text cut.
+// A box, whose port takes two columns more (#726), folds the first two sooner
+// and stays on the compact rows for longer.
 const wide = "hidden @5xl:table-cell";
 const under = "mt-0.5 @5xl:hidden";
+const FOLD = { wide, under, block: "hidden @5xl:block", table: "@2xl:block", rows: "@2xl:hidden" };
+const BOX_FOLD = {
+  wide: "hidden @[82rem]:table-cell",
+  under: "mt-0.5 @[82rem]:hidden",
+  block: "hidden @[82rem]:block",
+  table: "@4xl:block",
+  rows: "@4xl:hidden",
+};
 
 /**
  * A host's interfaces (§3.5 / §3.6 item 3), as hairline rows straight in the
  * surrounding section — no frame of their own. Container-query driven: a
- * table from `@2xl` of the SURROUNDING pane (an inline panel under a tree row
- * is narrower than the viewport), one compact row per interface below it.
- * Between `@2xl` and `@5xl` the table folds two columns under others.
+ * table from `@2xl` (a box: `@4xl`) of the SURROUNDING pane (an inline panel
+ * under a tree row is narrower than the viewport), one compact row per
+ * interface below it.
+ * In between, the table folds columns under others (`FOLD`).
  */
 export function HostInterfacesTable({ row, siteName, actions }: HostInterfacesTableProps) {
   const { t } = useTranslation(["hosts", "common"]);
@@ -67,20 +82,23 @@ export function HostInterfacesTable({ row, siteName, actions }: HostInterfacesTa
   }
 
   const cols = columnsFor(row, ctx);
+  const fold = cols.port ? BOX_FOLD : FOLD;
 
   return (
     <div className="@container">
-      <div className="hidden @2xl:block overflow-x-auto -mx-2.5">
+      <div className={`relative hidden ${fold.table} overflow-x-auto -mx-2.5`}>
         <table className="w-full border-separate border-spacing-0 text-xs">
           <thead>
             <tr>
               <th className={th}>{t("common:fields.name")}</th>
               <th className={th}>IP</th>
               <th className={th}>{t("common:fields.network")}</th>
-              <th className={`${th} ${wide}`}>MAC</th>
-              <th className={`${th} ${wide}`}>{t("ifaceTable.addressing")}</th>
+              <th className={`${th} ${fold.wide}`}>MAC</th>
+              <th className={`${th} ${fold.wide}`}>{t("ifaceTable.addressing")}</th>
               {cols.bond && <th className={th}>{t("ifaceTable.bondBridge")}</th>}
-              {cols.cabled && <th className={th}>{cols.wireless ? t("ifaceTable.connectedTo") : t("ifaceTable.cabledTo")}</th>}
+              {cols.port && <th className={th}>{t("common:fields.port")}</th>}
+              {cols.cabled && <th className={th}>{t("ifaceTable.connectedTo")}</th>}
+              {cols.port && <th className={`${th} ${wide}`}>{t("ifaceTable.expectedSpeed")}</th>}
               {cols.bridges && <th className={th}>{t("ifaceTable.vmBridges")}</th>}
               {actions && (
                 <th className={th}>
@@ -94,21 +112,31 @@ export function HostInterfacesTable({ row, siteName, actions }: HostInterfacesTa
               <tr key={iface.id}>
                 <td className={td}>
                   <NameCell iface={iface} />
-                  {iface.mac && <div className={under}><MacCell iface={iface} /></div>}
+                  {iface.mac && <div className={fold.under}><MacCell iface={iface} /></div>}
                 </td>
                 <td className={td}>
                   {/* Folded, neither "none" nor DHCP is said twice; a static one
                       with no IP keeps its dash: that one is missing. */}
-                  <div className={iface.addressing === "none" && !iface.public_addresses.length ? "hidden @5xl:block" : undefined}>
+                  <div className={iface.addressing === "none" && !iface.public_addresses.length ? fold.block : undefined}>
                     <IpCell iface={iface} />
                   </div>
-                  {iface.addressing !== "dhcp" && <div className={under}><AddressingCell iface={iface} /></div>}
+                  {iface.addressing !== "dhcp" && <div className={fold.under}><AddressingCell iface={iface} /></div>}
                 </td>
-                <td className={td}><NetworkCell iface={iface} ctx={ctx} /></td>
-                <td className={`${td} ${wide}`}><MacCell iface={iface} /></td>
-                <td className={`${td} ${wide}`}><AddressingCell iface={iface} /></td>
+                <td className={td}>
+                  {/* The one text here with no bound: it wraps when the row is short of room. */}
+                  <div className="min-w-36 whitespace-normal"><NetworkCell iface={iface} ctx={ctx} /></div>
+                </td>
+                <td className={`${td} ${fold.wide}`}><MacCell iface={iface} /></td>
+                <td className={`${td} ${fold.wide}`}><AddressingCell iface={iface} /></td>
                 {cols.bond && <td className={td}><BondBridgeCell iface={iface} ctx={ctx} /></td>}
-                {cols.cabled && <td className={td}><CabledToCell iface={iface} ctx={ctx} /></td>}
+                {cols.port && <td className={td}><PortCell iface={iface} ctx={ctx} /></td>}
+                {cols.cabled && (
+                  <td className={td}>
+                    <CabledToCell iface={iface} ctx={ctx} />
+                    {cols.port && <div className={under}><ExpectedSpeedCell iface={iface} /></div>}
+                  </td>
+                )}
+                {cols.port && <td className={`${td} ${wide}`}><ExpectedSpeedCell iface={iface} cell /></td>}
                 {cols.bridges && <td className={td}><VmBridgesCell iface={iface} ctx={ctx} /></td>}
                 {actions && <td className={`${td} text-right`}>{actions(iface)}</td>}
               </tr>
@@ -117,7 +145,7 @@ export function HostInterfacesTable({ row, siteName, actions }: HostInterfacesTa
         </table>
       </div>
 
-      <ul className="@2xl:hidden">
+      <ul className={fold.rows}>
         {row.interfaces.map((iface) => (
           <InterfaceRow key={iface.id} iface={iface} ctx={ctx} actions={actions} />
         ))}
@@ -142,7 +170,9 @@ function InterfaceRow({
   const lands: ReactNode[] = [];
   if (iface.network) lands.push(<NetworkCell key="n" iface={iface} ctx={ctx} />);
   if (hasBondBridge(iface, ctx)) lands.push(<BondBridgeCell key="b" iface={iface} ctx={ctx} />);
+  if (hasPort(iface, ctx)) lands.push(<PortCell key="p" iface={iface} ctx={ctx} />);
   if (iface.cabled_to || iface.wifi) lands.push(<CabledToCell key="c" iface={iface} ctx={ctx} />);
+  if (iface.link_speed) lands.push(<ExpectedSpeedCell key="s" iface={iface} />);
   if (iface.bridges.length > 0) lands.push(<VmBridgesCell key="v" iface={iface} ctx={ctx} />);
   if (iface.mac) lands.push(<MacCell key="m" iface={iface} />);
   const act = actions?.(iface);

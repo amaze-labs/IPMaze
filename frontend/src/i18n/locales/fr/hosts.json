@@ -212,7 +212,7 @@
     "addressing": "Adressage",
     "bondBridge": "Liée à",
     "connectedTo": "Connecté à",
-    "cabledTo": "Câblé à",
+    "expectedSpeed": "Vitesse attendue",
     "vmBridges": "Ponts de VM",
     "actions": "Actions"
   },
@@ -421,11 +421,8 @@
     "noInterface": "Aucune interface",
     "title": "Connecter l'interface",
     "type": "Type de connexion",
-    "selectAppliance": "Sélectionne un équipement",
     "noAppliances": "Aucun équipement",
-    "selectPort": "Sélectionne un port libre",
-    "noFreePorts": "Aucun port libre sur cet équipement",
-    "applianceHint": "Un câble physique vers un port d'équipement. Les ports déjà connectés sont masqués.",
+    "applianceHint": "Un câble physique vers un port d'équipement. Les ports utilisés sont estompés.",
     "peerHost": "Interface de l'hôte pair",
     "selectHostIface": "Sélectionne une interface d'hôte",
     "noFreeIfaces": "Aucune interface libre sur les autres hôtes",
@@ -446,6 +443,7 @@
     "onlyTheseAps_one": "Se connecte uniquement à l'AP coché.",
     "onlyTheseAps_other": "Se connecte uniquement à ces {{count}} AP.",
     "noAp": "Aucun point d'accès sur le site de ce réseau n'est encore enregistré comme le diffusant.",
+    "wifiHasPort": "Cette interface a un port enregistré : <mono>{{port}}</mono>. Une interface sur un Wi-Fi n'en a pas : retire d'abord son type et sa vitesse.",
     "notWifiNetwork": "<mono>{{subnet}}</mono> n'est pas le réseau d'un Wi-Fi. Une interface rejoint le Wi-Fi de son réseau : associe le réseau à un Wi-Fi, ou place l'interface sur un réseau qui l'est.",
     "noNetwork": "Cette interface n'a pas de réseau. Une interface rejoint le Wi-Fi de son réseau : donne-lui-en un d'abord."
   },
@@ -496,6 +494,9 @@
     "taggedHint": "Le trafic arrive avec un tag VLAN (802.1Q). Laisse désactivé pour du trafic non tagué / access.",
     "create": "Créer l'interface",
     "poeHint": "Alimenté par le câble de cette interface quand le port à l'autre bout fournit du PoE.",
+    "speed": "Vitesse",
+    "portHint": "Le type de ce port réseau et sa vitesse. Avec l'autre bout du câble, cela dit ce qui est compatible et la vitesse à attendre.",
+    "portSpeedsHint": "Seules les vitesses d'un port {{media}} sont listées. Les deux champs sont facultatifs.",
     "direct": {
       "label": "Connectée directement à Internet",
       "hint": "Un serveur loué, ou une machine avec sa propre ligne.",
@@ -511,6 +512,7 @@
     "inline": {
       "namePlaceholder": "Nom de l'interface (facultatif, ex. eth0)",
       "nameAria": "Nom de l'interface {{n}}",
+      "rowAria": "Interface {{n}}",
       "removeAria": "Retirer l'interface {{n}}",
       "networkAria": "Réseau de l'interface {{n}}",
       "noNetworks": "Aucun réseau pour l'instant",
@@ -596,5 +598,11 @@
     "removeBondBody": "Le bond est retiré et ses interfaces sont dégroupées. Les câbles sur ces interfaces sont conservés.",
     "removeBond": "Retirer le bond",
     "placedOnCluster": "« {{cluster}} » est un cluster de machines physiques : la VM est enregistrée comme tournant sur l’un de ses nœuds, pas comme membre."
+  },
+  "connections": {
+    "title": "Connexions",
+    "bridge": "bridge",
+    "notConnected": "Non connectées : <mono>{{names}}</mono>",
+    "empty": "Aucune connexion pour l'instant. Câble une interface ou crée un bond pour voir l'aperçu."
   }
 }

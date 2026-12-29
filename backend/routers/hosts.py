@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from api_errors import api_error
+from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from db_lock import lock_row
@@ -372,6 +373,18 @@ def update_host(
         is not None
     ):
         raise api_error("host_takes_poe", hostname=host_db.hostname)
+    # Nor one with a port that has a type or a speed (#726): same reason.
+    if (
+        update_data.get("kind") == "virtual"
+        and host_db.kind == "physical"
+        and session.exec(
+            select(Interface.id).where(
+                Interface.host_id == host_db.id, or_(Interface.media.is_not(None), Interface.speed.is_not(None))
+            ).limit(1)
+        ).first()
+        is not None
+    ):
+        raise api_error("host_has_port", hostname=host_db.hostname)
 
     for key, value in update_data.items():
         setattr(host_db, key, value)

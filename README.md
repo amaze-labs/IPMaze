@@ -12,7 +12,8 @@ site-to-site VPNs — in one place, with a web UI and a REST API.
   gateway and an address map; the next free address is one click away and
   reservations keep an address aside.
 - **Hosts and VMs** — physical hosts, virtual machines and the nodes they run
-  on (HA placement included), interfaces, bonds, bridges, labels and roles.
+  on (HA placement included), interfaces with their port type and speed, bonds,
+  bridges, labels and roles.
 - **Switches, routers and access points** — a front panel drawn like the real
   one, what is plugged into each port, LAGs, PoE, the uplinks between them; a
   firewall that runs as a VM is one too, on the node it runs on.
