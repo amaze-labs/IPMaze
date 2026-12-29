@@ -1,6 +1,6 @@
 """CRUD on PublicAddress (#610): an address or a subnet that comes in at a
-site or on one of its Internet lines, and the interface, the VIP or the appliance's port that has it.
-The rules are in `_public_addresses.py`, shared with the lists written on a
+site or on one of its Internet lines, and the interface, the VIP, the appliance's port
+or the cloud component that has it. The rules are in `_public_addresses.py`, shared with the lists written on a
 line, an interface and a VIP."""
 
 from typing import Optional
@@ -13,8 +13,10 @@ from api_errors import api_error, from_value_error
 from db_lock import lock_row
 from dependencies import RequestContext, get_context, get_session, require_write
 from models import (
+    CLOUD_ADDRESS_KINDS,
     AppliancePort,
     Interface,
+    NetworkAppliance,
     PublicAddress,
     PublicAddressCreate,
     PublicAddressRead,
@@ -33,6 +35,7 @@ _HOLDERS = {
     "interface_id": (Interface, "interface_not_found"),
     "vip_id": (Vip, "vip_not_found"),
     "port_id": (AppliancePort, "port_not_found"),
+    "appliance_id": (NetworkAppliance, "appliance_not_found"),
 }
 _PLACES = ("site_id", "uplink_id")
 
@@ -68,6 +71,8 @@ def _check_holder(session, ctx, values: dict) -> None:
             holder = scoped_get(session, model, values[field], ctx, code)
             if field == "interface_id" and holder.bond_id is not None:
                 raise api_error("public_address_on_bond_member")
+            if field == "appliance_id" and holder.kind not in CLOUD_ADDRESS_KINDS:
+                raise api_error("appliance_cloud_field", field="public_addresses", kind=holder.kind)
 
 
 @router.get("/api/public-addresses", response_model=list[PublicAddressRead], tags=["public-addresses"])
@@ -102,8 +107,9 @@ def create_public_address(
     ctx: RequestContext = Depends(get_context),
 ):
     """Record an address or a subnet at a site (`site_id`) or on one of its
-    Internet lines (`uplink_id`), and on the interface, the VIP or the port of
-    an appliance that has it, if any. Once per site, its lines included."""
+    Internet lines (`uplink_id`), and on the interface, the VIP, the port of
+    an appliance or the NAT gateway, VPN gateway or load balancer
+    (`appliance_id`) that has it, if any. Once per site, its lines included."""
     require_write(ctx)
     values = body.model_dump()
     line, site_id = _hold(session, ctx, values)
@@ -122,8 +128,8 @@ def update_public_address(
     ctx: RequestContext = Depends(get_context),
 ):
     """What is omitted stays. A `site_id` takes the address off its line and
-    an `uplink_id` puts it on one. An `interface_id`, a `vip_id` or a `port_id`
-    moves it there from whoever has it; null = nobody."""
+    an `uplink_id` puts it on one. An `interface_id`, a `vip_id`, a `port_id`
+    or an `appliance_id` moves it there from whoever has it; null = nobody."""
     require_write(ctx)
     sent = body.model_dump(exclude_unset=True)
 

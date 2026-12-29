@@ -35,6 +35,7 @@ from dependencies import (
     require_write,
 )
 from routers._bond_device import keep_bond_devices
+from routers._cloud import refuse_cloud_in_use
 from routers._public_addresses import addresses_by_site, hold_places, write_old_field
 from routers._scope import owner_fields, scope_list, scoped_get
 from openapi_contract import datetime_query
@@ -202,6 +203,12 @@ def update_site(
             )
         except ValueError as exc:
             raise from_value_error(exc) from exc
+
+    if changes.get("cloud") is False:
+        lock_row(session, Site, site_db.id, key_share=True)
+        session.refresh(site_db)
+        if site_db.cloud:
+            refuse_cloud_in_use(session, site_db)
 
     for key, value in changes.items():
         setattr(site_db, key, value)

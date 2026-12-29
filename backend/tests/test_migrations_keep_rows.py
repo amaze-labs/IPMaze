@@ -447,7 +447,7 @@ def test_a_networks_wifi_becomes_a_set_and_back(tmp_path):
 
     def indexes():
         return sorted(con.execute("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'network'"
-                                  " AND sql IS NOT NULL AND name != 'ix_network_wifi_id'").fetchall())
+                                  " AND sql IS NOT NULL AND name NOT IN ('ix_network_wifi_id', 'ix_network_way_out_id')").fetchall())
 
     def children():
         return [con.execute(f"SELECT count(*) FROM {t}").fetchone()[0]

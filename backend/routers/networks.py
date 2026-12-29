@@ -28,10 +28,12 @@ from models import (
     Tenant,
     Vip,
     assert_network_coherent,
+    validate_way_out,
 )
 from db_lock import lock_row, lock_rows
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._bond_device import keep_bond_devices
+from routers._cloud import check_stored_site, hold_sites
 from routers._iface_label import interface_label
 from routers._iface_wifi import network_wifi_ids, network_wifi_links, pinned_off_site, set_network_wifis
 from routers._ip_validation import load_addresses_in_use, load_used_ips, network_allocation
@@ -106,6 +108,13 @@ def create_network(
         if dup is not None:
             raise api_error("subnet_exists")
 
+    way_out = network.way_out_id is not None or network.no_way_out
+    if way_out:
+        if network.way_out_id is not None:
+            scoped_get(session, NetworkAppliance, network.way_out_id, ctx, "way_out_not_found")
+        hold_sites(session, [network.site_id])
+        session.expire_all()
+        scoped_get(session, Site, network.site_id, ctx, "site_not_found")
     db_network = Network(
         **network.model_dump(exclude={"wifi_ids", "wifi_id"}), tenant_id=ctx.tenant_id, **owner_fields(ctx)
     )
@@ -113,6 +122,8 @@ def create_network(
     session.flush()
     if network.wifi_ids:
         set_network_wifis(session, ctx, db_network, network.wifi_ids)
+    if way_out:
+        check_stored_site(session, session.get(Site, db_network.site_id))
     session.commit()
     session.refresh(db_network)
     return _read(db_network, network_wifi_ids(session, db_network.id))
@@ -127,7 +138,9 @@ def update_network(
 ):
     """`wifi_ids` replaces the network's Wi-Fis, omitted keeps them. A Wi-Fi
     can't be taken away while an interface is on it through this network
-    (409 `network_wifi_interface`)."""
+    (409 `network_wifi_interface`). `way_out_id` and `no_way_out` are for a
+    subnet of a cloud site, and are judged on what the save leaves: from one
+    to the other, send both."""
     require_write(ctx)
     network_db = scoped_get(session, Network, network_id, ctx, "network_not_found")
 
@@ -169,6 +182,18 @@ def update_network(
         if dup is not None:
             raise api_error("subnet_exists")
 
+    # What a cloud site holds is judged whole, under its lock.
+    ways_out = update_data.keys() & {"way_out_id", "no_way_out", "subnet", "site_id"}
+    if ways_out:
+        if update_data.get("way_out_id") is not None:
+            scoped_get(session, NetworkAppliance, update_data["way_out_id"], ctx, "way_out_not_found")
+        held = {update_data.get("site_id")}
+        while network_db.site_id not in held:  # moved by another edit meanwhile: that one too
+            held.add(network_db.site_id)
+            hold_sites(session, held)
+            session.expire_all()
+            network_db = scoped_get(session, Network, network_id, ctx, "network_not_found")
+
     if "subnet" in update_data and update_data["subnet"] not in (None, network_db.subnet):
         _refuse_addresses_outside(session, network_db, update_data["subnet"])
 
@@ -181,6 +206,12 @@ def update_network(
         assert_network_coherent(
             final_subnet, final_dhcp_start, final_dhcp_end, final_gateway
         )
+        if ways_out:
+            lock_row(session, Network, network_db.id)
+            session.refresh(network_db)
+            validate_way_out(
+                update_data.get("way_out_id", network_db.way_out_id), update_data.get("no_way_out", network_db.no_way_out)
+            )
     except ValueError as e:
         raise from_value_error(e) from e
 
@@ -193,6 +224,8 @@ def update_network(
 
     session.add(network_db)
     _drop_ended_route_links(session, network_db)
+    if ways_out and (network_db.way_out_id is not None or network_db.no_way_out):
+        check_stored_site(session, session.get(Site, network_db.site_id))
     session.commit()
     session.refresh(network_db)
     return _read(network_db, network_wifi_ids(session, network_db.id))
@@ -497,6 +530,8 @@ def _public_address_row(session: Session, net: Network, ip: str, r: Recorded, cl
     if kind == "appliance":
         if r.row.port_id is not None:  # a port has it, on its own line, another's or none
             app = session.get(NetworkAppliance, session.get(AppliancePort, r.row.port_id).appliance_id)
+        elif r.row.appliance_id is not None:  # a NAT gateway, a VPN gateway, a load balancer
+            app = session.get(NetworkAppliance, r.row.appliance_id)
         else:
             app = r.line.appliance
         return AddressRow(ip=ip, kind="appliance", hostname=app.name, appliance_id=app.id, model=app.model)

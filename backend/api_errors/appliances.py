@@ -47,6 +47,23 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "port_link_to_self": (422, "A port cannot be linked to itself"),
     "peer_port_not_found": (404, "Peer port not found"),
     "peer_port_already_connected": (409, "The peer port is already connected"),
+    # ---- routers/_cloud.py (#717) -----------------------------------------
+    "cloud_site_required": (422, "{site} is not a cloud site: cloud components and ways out are only at one"),
+    "appliance_kind_cloud": (409, "{name} can't change between a cloud component and a device: add a new one"),
+    "appliance_cloud_port": (409, "{name} is a cloud component: it has no ports, cables or bonds"),
+    "cloud_ranges_overlap": (409, "{range} overlaps {other}, a range of {name}"),
+    "cloud_network_not_found": (404, "Virtual network not found"),
+    "cloud_network_invalid": (422, "{name} is not a virtual network of this site"),
+    "way_out_not_found": (404, "Way out not found"),
+    "way_out_invalid": (
+        422, "{subnet} can't go out through {name}: it takes an Internet gateway, a NAT gateway or a router of its site",
+    ),
+    "way_out_other_network": (
+        422, "{subnet} is in the virtual network {network} and {name} is in {other}: a subnet goes out through its own",
+    ),
+    "cloud_component_in_use": (
+        409, "{name} can't leave its site: {user} still names it. Change that first",
+    ),
     # ---- virtual appliances (#584) ----------------------------------------
     "appliance_virtual": (409, "{name} is virtual: it has no front panel and no PoE"),
     "appliance_cabled": (409, "{name} has a port with a cable or in a bond: disconnect it before making it virtual"),
