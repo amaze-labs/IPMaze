@@ -370,6 +370,38 @@ def test_an_area_left_out_is_off(limited):
     assert (r.status_code, r.json()["code"]) == (403, "limited_token_needs")
 
 
+def test_a_token_that_reads_everything_misses_nothing(limited):
+    """No rule hides what no property was taken from: only who wrote the row."""
+    def withheld(value, at):
+        if isinstance(value, dict):
+            yield from (f"{at}.{f}" for f in value.get(t.WITHHELD, []))
+            for k, v in value.items():
+                yield from withheld(v, f"{at}.{k}")
+        elif isinstance(value, list):
+            for v in value:
+                yield from withheld(v, at)
+
+    who = (".user_id", ".tenant_id", ".created_by_token_id", ".updated_by", ".exported_by")
+    missing = set()
+    for path, answer in limited(ALL).items():
+        if path.startswith("/api/") and not path.startswith("/api/inventory") and answer[:1] in "[{":
+            missing |= {w for w in withheld(json.loads(answer), path) if not w.endswith(who)}
+    assert missing == set()
+
+
+def test_the_overlay_of_the_topology_has_its_own_data(limited):
+    """The node and the edge between two sites are both called `overlay`."""
+    def overlays(answer):
+        return {n["id"]: n for n in answer["nodes"] if n["type"] == "overlay"}
+
+    full = overlays(limited.user.get("/api/topology").json())
+    assert full and overlays(limited.get("/api/topology", ALL).json()) == full
+    aliased = overlays(limited.get("/api/topology", without("overlays.name", alias=True)).json())
+    for id_, node in aliased.items():
+        assert node["label"] == node["data"]["name"] == t.alias_of("overlays.name", id_.partition(":")[2])
+        assert node["data"] == {**full[id_]["data"], "name": node["label"]}
+
+
 def test_without_limits_nothing_changes(limited):
     r = limited.get("/api/hosts", None)
     assert r.json() == limited.user.get("/api/hosts").json()

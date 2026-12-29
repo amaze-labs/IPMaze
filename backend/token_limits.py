@@ -699,7 +699,8 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "subnet": addr("networks.subnet"),
         **own("networks", "vlan description site_id"),
     },
-    "CabledTo": {**_FAR_PORT, "kind": KEEP, "port_label": NEVER},
+    # No port id to make an alias from: the label itself, or nothing.
+    "CabledTo": {**_FAR_PORT, "kind": KEEP, "port_label": p("ports.label")},
     "OverviewWifi": {
         "wifi_id": KEEP,
         "ssid": name("wifis.ssid", "wifi_id"),
@@ -1014,9 +1015,10 @@ _TOPO_BOND = {"bond_id": p("interfaces.bond"), "bond_name": p("interfaces.name",
 def _node(area: str, label_rule: Rule, site: Rule, data: dict[str, Rule]) -> None:
     kind = area.removesuffix("s")
     SHAPES[f"node:{kind}"] = {
-        **keep("id type"), "label": label_rule, "site_id": site, "data": p(area, shape=f"data:{kind}"),
+        **keep("id type"), "label": label_rule, "site_id": site, "data": p(area, shape=f"node-data:{kind}"),
     }
-    SHAPES[f"data:{kind}"] = data
+    # Not `data:<kind>`: that is an edge's, and there is an `overlay` of each.
+    SHAPES[f"node-data:{kind}"] = data
 
 
 def _node_name(prop: str) -> Rule:
