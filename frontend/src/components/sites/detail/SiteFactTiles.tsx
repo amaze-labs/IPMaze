@@ -43,6 +43,8 @@ function SpeedTile({ label, up, measured, subscribed, gbit, note }: {
   return (
     <FactTile
       valueClassName={oneLine}
+      // A sentence wraps on a phone instead of being cut.
+      subClassName={note ? "whitespace-normal" : undefined}
       label={label}
       icon={up ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
       sub={
