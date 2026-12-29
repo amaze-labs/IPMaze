@@ -40,7 +40,7 @@ interface HolderOption {
 }
 
 /** What names a holder in a write. */
-const HOLDER_FIELD = { i: "interface_id", v: "vip_id", p: "port_id" } as const;
+const HOLDER_FIELD = { i: "interface_id", v: "vip_id", p: "port_id", a: "appliance_id" } as const;
 
 /** One address: what it is, the line it comes with and who has it (#610). */
 export function PublicAddressDialog({
@@ -108,6 +108,10 @@ export function PublicAddressDialog({
       wan: p.role === "wan",
     })),
   );
+  // The components that have public addresses of their own (#717).
+  const components = (appliancesQuery.data ?? [])
+    .filter((a) => a.kind === "natgw" || a.kind === "vpngw" || a.kind === "lb")
+    .map((a) => ({ key: `a:${a.id}`, name: a.name, ip: null, siteId: a.site_id, first: true }));
   const hostIfaces = (hostsQuery.data ?? []).flatMap((h) => {
     const own = h.interfaces.some((i) => i.uplink);
     return h.interfaces
@@ -124,6 +128,7 @@ export function PublicAddressDialog({
   ports.sort((a, b) => Number(b.wan) - Number(a.wan) || byName(a, b));
   hostIfaces.sort(byName);
   const holders: HolderOption[] = [
+    ...components,
     ...(cloud ? [...hostIfaces, ...ports] : [...ports, ...hostIfaces]),
     ...(vipsQuery.data ?? [])
       .map((v) => ({
@@ -157,7 +162,7 @@ export function PublicAddressDialog({
     mutationFn: async () => {
       const value = unchanged ? address : parsed![0];
       const description = note.trim() || null;
-      const holderIds = holder ? { [HOLDER_FIELD[holder[0] as "i"]]: holder.slice(2) } : {};
+      const holderIds = holder ? { [HOLDER_FIELD[holder[0] as keyof typeof HOLDER_FIELD]]: holder.slice(2) } : {};
       if (!row) {
         await createPublicAddress({ address: value, ...(lineId ? { uplink_id: lineId } : { site_id: siteId }), ...holderIds, description });
         return;
@@ -166,7 +171,7 @@ export function PublicAddressDialog({
       if (value !== row.address) changes.address = value;
       if (lineId !== row.uplink_id) Object.assign(changes, lineId ? { uplink_id: lineId } : { site_id: siteId });
       if (holder !== initialHolder) {
-        Object.assign(changes, holder ? holderIds : { [HOLDER_FIELD[initialHolder![0] as "i"]]: null });
+        Object.assign(changes, holder ? holderIds : { [HOLDER_FIELD[initialHolder![0] as keyof typeof HOLDER_FIELD]]: null });
       }
       if (description !== (row.description ?? null)) changes.description = description;
       if (Object.keys(changes).length) await updatePublicAddress(row.id!, changes);
