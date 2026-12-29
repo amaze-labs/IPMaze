@@ -60,13 +60,41 @@ A site can have either, both or none.
 - **Cabling**: a cloud site alone shows "A cloud site has no cables to draw" and opens Logical. With all sites, only those with hardware are drawn.
 - Path goes machine, subnet, way out, Internet. Sheet lists the components.
 
-## 6. Compatibility
+## 6. Where a cloud site is
+
+- `Site.region` and `Site.zone`: free text, both optional, neither needing the other. Providers don't share one scheme, so nothing checks them against a list. A site that spans several zones leaves the zone empty.
+- The API takes them on any site; only a cloud site shows them. Turning `cloud` off keeps what was written, like the line's speeds the other way round.
+- `latitude` and `longitude` stay as they are: optional, both or neither, and always the exact point.
+- **Estimate**: a cloud site with no coordinates and a region we know is placed at that region's city. Computed when shown, never stored and never sent by the API as a position: a stored guess would pass for a real one. Coordinates always win. The zone doesn't change it.
+- What we know is a list in the SPA: region code, city, the city's coordinates. No call to an outside service, no provider named. A city's own name works too, upper or lower case.
+- A code that two providers use for two cities is not guessed. The form asks which one, and the answer goes into the text: `eu-west-1 (Dublin)`. So the text says it all and nothing else is stored.
+- A region that isn't in the list gives no position, and the form says so.
+- Wherever the estimate is shown it says "Estimated from the region": the marker differs from an exact one, the map is zoomed out to the city, and no coordinates are printed or offered to copy.
+
+## 7. The site form
+
+- It starts with one choice, **On-premises** or **Cloud**, in place of the "Cloud provider" switch. A new site starts as On-premises.
+- Under it, what only that kind of site has. On-premises: hardware with a front panel, cables and PoE, Wi-Fi, subscribed line speed. Cloud: virtual network, gateways, load balancers, region and zone.
+- On-premises asks for the coordinates and the line's speeds, as today. Cloud asks for region and zone, then shows where the site is on the map with "Set exact point", which opens the coordinates (already open when they are set). It doesn't ask for the speeds: recorded ones are kept.
+- A change to On-premises that the server refuses (`site_cloud_in_use`) says what to remove first.
+- Render: canvas "5 · New site", four frames.
+
+## 8. Internet speed at a cloud site
+
+The speedtest agent works there as it is, but it measures the machine it runs on, with the limits of its size and of its way out, not a line of the site. Only the app changes: no new field, no change to the agent or the API.
+
+- The page and the site card say "Measured from a machine here" and compare with no subscribed speed. One recorded earlier is kept, and shown as today when there is no speedtest.
+- **Where it went out** is derived when shown, from the public IP that came with the measurement: "from vps-01" when a machine has that address, "through nat-main" when a gateway has it (any machine may be behind it), nothing when nobody recorded has it.
+- `PUT /api/sites/{id}/public-ip` writes the same reported IP without a speedtest. So a name is shown only when the IP was reported together with the latest measurement, never next to an older one, and never on the 30-day history.
+- One agent for each cloud site is the advice of the guide. Several end in one history and the last one shows, as at any site.
+
+## 9. Compatibility
 
 - One additive migration. No existing row changes; an existing cloud site shows "Way out not recorded" and works as before.
 - API: only new values and optional fields. A client that doesn't know them sends and reads what it did before.
-- Export / import: `ranges`, `cloud_network_ref`, `way_out_ref`, `no_way_out`, `appliance_ref` on a public address. Documents without them import as they do now.
+- Export / import: `region`, `zone` on a site; `ranges`, `cloud_network_ref`, `way_out_ref`, `no_way_out`, `appliance_ref` on a public address. Documents without them import as they do now.
 - Token limits (#688): the new fields get a place in the catalog, closed by default for a limited token until it is given.
 
 ## Not done
 
-Provider sync, security groups and network ACLs, route tables, peering between virtual networks, IPv6 ranges, the addresses a provider keeps for itself in every subnet.
+A speedtest for each machine, a zone for each subnet, provider sync, security groups and network ACLs, route tables, peering between virtual networks, IPv6 ranges, the addresses a provider keeps for itself in every subnet.
