@@ -45,9 +45,11 @@ The method is chosen for each network: this machine has an interface with an
 address in it → ARP, then ping; none → ping alone, the network is behind a
 router. An interface that has an address there and can't be used (no link, down,
 no MAC, no ARP socket) is an error for that network: a pulled cable must not turn
-into a weaker scan. Some systems drop the address with the link, so a network the
-scanner already scanned by ARP is an error too when the address is gone:
-`this machine no longer has an address in 10.20.0.0/24`. This is kept in memory: a
+into a weaker scan. Some systems drop the address with the link, so a network where
+the scanner has once found an address of this machine, on an interface it could use
+or not, is an error too when the address is gone:
+`this machine no longer has an address in 10.20.0.0/24`. A failure to read the
+interfaces says nothing about where the machine is, and marks no network. This is kept in memory: a
 restart, or `SCAN_RUN_ONCE`, can't know it.
 
 1. Read IPMaze: `GET /api/networks`, `/api/hosts/overview`,

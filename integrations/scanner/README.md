@@ -76,7 +76,8 @@ that subnet at `IPMAZE_SITE_ID`.
 
 An interface with an address in the network but no link, no MAC, or down, is an
 error for that network, never a scan by ping in its place. So is an address that
-goes away after a first scan by ARP (some systems drop it with the link):
+goes away once the scanner has seen it there, on an interface it could use or not
+(some systems drop it with the link):
 `this machine no longer has an address in 10.20.0.0/24`. After a restart, or with
 `SCAN_RUN_ONCE`, the scanner can't know that it had one, and scans by ping:
 `method` in the summary shows it. If you moved the machine off the network on

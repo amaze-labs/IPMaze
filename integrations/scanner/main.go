@@ -29,7 +29,7 @@ type agent struct {
 	openPinger       func(netip.Prefix) (pinger, error)
 	openRoutedPinger func() (pinger, error) // for a network behind a router
 	wait             time.Duration
-	local            map[netip.Prefix]bool // the networks this machine was seen on
+	local            map[netip.Prefix]bool // the networks this machine was seen to have an address in
 }
 
 // cycle scans every network once. It logs what failed; the returned error is
@@ -65,6 +65,12 @@ func (a *agent) scan(ctx context.Context, snap snapshot, n netip.Prefix) error {
 		return err
 	}
 	l, err := a.openLink(n)
+	if err == nil || hasAddress(err) {
+		if a.local == nil {
+			a.local = map[netip.Prefix]bool{}
+		}
+		a.local[n] = true
+	}
 	if errors.Is(err, errNoInterface) {
 		// Some systems take the address away with the link.
 		if a.local[n] {
@@ -75,10 +81,6 @@ func (a *agent) scan(ctx context.Context, snap snapshot, n netip.Prefix) error {
 	if err != nil {
 		return err
 	}
-	if a.local == nil {
-		a.local = map[netip.Prefix]bool{}
-	}
-	a.local[n] = true
 	targets := a.c.targets(n)
 	found, err := sweep(ctx, l, targets, a.c.rate, a.wait)
 	own := l.own()

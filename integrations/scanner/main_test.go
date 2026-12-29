@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/netip"
 	"slices"
 	"strings"
@@ -302,6 +303,51 @@ func TestCycleAddressLostInTheFirstSweep(t *testing.T) {
 	r.behindRouter()
 	if err := r.agent.cycle(context.Background()); err == nil || r.routed != 0 {
 		t.Errorf("got %v, %d pings behind a router", err, r.routed)
+	}
+}
+
+// The first cycle finds the interface but can't use it, then the address goes
+// too: the machine was on the network all the same.
+func TestCycleAddressLostAfterAnError(t *testing.T) {
+	nic := net.Interface{Index: 2, Name: "eth0", Flags: net.FlagUp, HardwareAddr: selfMAC[:]}
+	pick := func(i net.Interface, ip string, err error) error {
+		_, got := pickInterface(first, []net.Interface{i}, func(net.Interface) ([]net.Addr, error) {
+			return []net.Addr{&net.IPNet{IP: net.ParseIP(ip), Mask: net.CIDRMask(28, 32)}}, err
+		})
+		return got
+	}
+	down, noMAC := nic, nic
+	down.Flags, noMAC.HardwareAddr = 0, nil
+	noMAC.Flags |= net.FlagRunning
+	for _, tc := range []struct {
+		name  string
+		err   error
+		local bool
+	}{
+		{"no link", pick(nic, "10.20.0.5", nil), true},
+		{"down", pick(down, "10.20.0.5", nil), true},
+		{"no MAC", pick(noMAC, "10.20.0.5", nil), true},
+		{"no ARP socket", socketError("ARP", syscall.EPERM), true},
+		// These say nothing about where the machine is.
+		{"the interface can't be read", pick(nic, "", syscall.EIO), false},
+		{"no list of interfaces", syscall.ENOBUFS, false},
+	} {
+		r := newRig(t, twoNetworks())
+		r.agent.c.networks = []netip.Prefix{first}
+		r.agent.openLink = func(netip.Prefix) (link, error) { return nil, tc.err }
+		if err := r.agent.cycle(context.Background()); err == nil || r.routed != 0 {
+			t.Errorf("%s: %v, %d pings behind a router", tc.name, err, r.routed)
+		}
+		r.lines()
+		r.behindRouter()
+		err := r.agent.cycle(context.Background())
+		got := r.lines()
+		if tc.local && (err == nil || r.routed != 0 || line(got, "level=ERROR", "no longer has an address in 10.20.0.0/28") == "") {
+			t.Errorf("%s, then no address: %v, %q", tc.name, err, got)
+		}
+		if !tc.local && (err != nil || r.routed != 1) {
+			t.Errorf("%s, then behind a router: %v, %q", tc.name, err, got)
+		}
 	}
 }
 

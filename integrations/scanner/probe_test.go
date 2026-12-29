@@ -617,23 +617,31 @@ func TestPickInterface(t *testing.T) {
 		all    []net.Interface
 		want   string
 		routed bool // scanned by ping instead
+		local  bool // an address there was found
 	}{
-		{[]net.Interface{other}, "no interface of this machine has an address in 10.20.0.0/24", true},
+		{[]net.Interface{other}, "no interface of this machine has an address in 10.20.0.0/24", true, false},
 		// The machine is on the network: no weaker scan in place of an error.
-		{[]net.Interface{other, down}, "interface down is down", false},
-		{[]net.Interface{lo, other}, "interface lo has no MAC address, which ARP needs", false},
-		{[]net.Interface{lo, down, other, pulled}, "interface pulled has no link", false},
+		{[]net.Interface{other, down}, "interface down is down", false, true},
+		{[]net.Interface{lo, other}, "interface lo has no MAC address, which ARP needs", false, true},
+		{[]net.Interface{lo, down, other, pulled}, "interface pulled has no link", false, true},
 		// Its addresses would be reported as silent.
-		{[]net.Interface{eth0, unread}, "interface unread: input/output error", false},
+		{[]net.Interface{eth0, unread}, "interface unread: input/output error", false, true},
+		{[]net.Interface{unread, eth0}, "interface unread: input/output error", false, true},
+		{[]net.Interface{other, unread}, "interface unread: input/output error", false, false},
 	} {
 		_, err := pickInterface(scanned, c.all, read)
-		if err == nil || err.Error() != c.want || errors.Is(err, errNoInterface) != c.routed {
-			t.Errorf("got %v, want %q, behind a router: %v", err, c.want, c.routed)
+		if err == nil || err.Error() != c.want || errors.Is(err, errNoInterface) != c.routed || hasAddress(err) != c.local {
+			t.Errorf("got %v (has an address: %v), want %q, behind a router: %v, has an address: %v",
+				err, hasAddress(err), c.want, c.routed, c.local)
 		}
 	}
 }
 
 func TestSocketError(t *testing.T) {
+	// The ARP socket is for an interface with an address there.
+	if !hasAddress(socketError("ARP", syscall.EPERM)) || hasAddress(socketError("ping", syscall.EPERM)) {
+		t.Error("only a failed ARP socket says this machine has an address in the network")
+	}
 	err := socketError("ARP", syscall.EPERM)
 	if !errors.Is(err, syscall.EPERM) || !strings.Contains(err.Error(), "NET_RAW") {
 		t.Errorf("got %v, want it to name NET_RAW", err)

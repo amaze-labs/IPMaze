@@ -332,6 +332,19 @@ type station struct {
 // turn into a weaker scan.
 var errNoInterface = errors.New("no interface of this machine has an address")
 
+// addressError is why a network can't be scanned by ARP although this machine
+// has an address there.
+type addressError struct{ error }
+
+func (e addressError) Unwrap() error { return e.error }
+
+// hasAddress: err comes from a network this machine has an address in. Any
+// other error says nothing about where the machine is.
+func hasAddress(err error) bool {
+	var e addressError
+	return errors.As(err, &e)
+}
+
 // pickInterface finds the interface to probe n from, the first by index that
 // has an address there and a link, and the machine's addresses in n on all of
 // them.
@@ -341,11 +354,13 @@ func pickInterface(n netip.Prefix, all []net.Interface, addrs func(net.Interface
 	s := station{own: map[netip.Addr]mac{}}
 	var bare []netip.Addr // on an interface with no MAC, the loopback say
 	var down, unlinked, noMAC string
+	var unread error
+	there := false // an address in n was found, usable or not
 	for _, i := range all {
 		list, err := addrs(i)
 		if err != nil {
-			// Its addresses would look silent.
-			return station{}, fmt.Errorf("interface %s: %w", i.Name, err)
+			unread = cmp.Or(unread, fmt.Errorf("interface %s: %w", i.Name, err))
+			continue
 		}
 		for _, a := range list {
 			p, ok := a.(*net.IPNet)
@@ -356,6 +371,7 @@ func pickInterface(n netip.Prefix, all []net.Interface, addrs func(net.Interface
 			if ip = ip.Unmap(); !ok || !n.Contains(ip) {
 				continue
 			}
+			there = true
 			if i.Flags&net.FlagUp == 0 {
 				down = cmp.Or(down, i.Name)
 				continue
@@ -374,16 +390,25 @@ func pickInterface(n netip.Prefix, all []net.Interface, addrs func(net.Interface
 			}
 		}
 	}
+	var err error
 	switch {
+	case unread != nil:
+		err = unread // its addresses would look silent
 	case s.index != 0:
 	case unlinked != "":
-		return station{}, fmt.Errorf("interface %s has no link", unlinked)
+		err = fmt.Errorf("interface %s has no link", unlinked)
 	case down != "":
-		return station{}, fmt.Errorf("interface %s is down", down)
+		err = fmt.Errorf("interface %s is down", down)
 	case noMAC != "":
-		return station{}, fmt.Errorf("interface %s has no MAC address, which ARP needs", noMAC)
+		err = fmt.Errorf("interface %s has no MAC address, which ARP needs", noMAC)
 	default:
-		return station{}, fmt.Errorf("%w in %s", errNoInterface, n)
+		err = fmt.Errorf("%w in %s", errNoInterface, n)
+	}
+	if err != nil && there {
+		err = addressError{err}
+	}
+	if err != nil {
+		return station{}, err
 	}
 	// The machine answers for them too, with the MAC of the one asked.
 	for _, ip := range bare {
@@ -405,7 +430,13 @@ func findStation(n netip.Prefix) (station, error) {
 // socketError says what to do about a socket this process may not open.
 func socketError(what string, err error) error {
 	if errors.Is(err, os.ErrPermission) {
-		return fmt.Errorf("the %s socket needs the NET_RAW capability: %w", what, err)
+		err = fmt.Errorf("the %s socket needs the NET_RAW capability: %w", what, err)
+	} else {
+		err = fmt.Errorf("the %s socket: %w", what, err)
 	}
-	return fmt.Errorf("the %s socket: %w", what, err)
+	if what == "ARP" {
+		// Only opened on an interface that has an address in the network.
+		return addressError{err}
+	}
+	return err
 }
