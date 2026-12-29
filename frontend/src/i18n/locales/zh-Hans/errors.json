@@ -540,5 +540,10 @@
   "wireless_uplink_to_self": "接入点不能上联到自身",
   "workspace_admin_browser_only": "工作区管理需要浏览器会话，不能使用 API 令牌",
   "workspace_closing": "此工作区为只读：它即将随其 admin 的账户一起删除",
-  "workspace_mfa_required": "此工作区要求双重验证：请使用通行密钥登录，或在设置中开启双重验证。"
+  "workspace_mfa_required": "此工作区要求双重验证：请使用通行密钥登录，或在设置中开启双重验证。",
+  "appliance_holds_vip": "{{name}} 持有 VIP {{vip}}，这样会在其网络上没有地址：请先将它从该 VIP 中移除",
+  "vip_cluster_and_routers": "VIP 由集群或路由器持有，不能两者兼有",
+  "vip_held_by_routers": "VIP {{vip}} 由路由器持有：请先将它们从该 VIP 中移除",
+  "vip_router_no_address": "{{name}} 在该 VIP 的网络上没有地址",
+  "vip_router_only": "{{name}} 不是路由器：只有路由器才能持有 VIP"
 }

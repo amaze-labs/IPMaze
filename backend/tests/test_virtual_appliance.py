@@ -1,6 +1,6 @@
 """A router or a switch that runs as a VM (#584): a network appliance with no
 front panel, placed on nodes with a VM's rules, its ports virtual NICs on the
-bridges of those nodes. The pair behind a VIP is derived."""
+bridges of those nodes. The routers of one VIP are a pair."""
 
 from __future__ import annotations
 
@@ -326,13 +326,11 @@ def test_a_pair_behind_a_vip(api, lab, second):
         return api.c.get("/api/sites/overview").json()[0]["uplinks"][0]["shared_with"]
 
     assert (pair(one), pair(two), shared()) == ([], [], [])
-    vip = api._post("/api/vips", {"hostname": "fw-vip", "network_id": net["id"], "ip": "10.0.0.1"})
+    vip = api._post("/api/vips", {
+        "hostname": "fw-vip", "network_id": net["id"], "ip": "10.0.0.1", "appliance_ids": [one["id"], two["id"]]})
     assert (pair(one), pair(two), pair(elsewhere)) == (["fw-b"], ["fw-a"], [])
     assert shared() == [{"appliance_id": two["id"], "name": "fw-b"}]
-    # a cluster's VIP is that cluster's, and one that isn't the gateway fronts nobody
-    assert api.c.put(f"/api/vips/{vip['id']}", json={"cluster_id": lab["cluster"]["id"]}).status_code == 200
-    assert (pair(one), shared()) == ([], [])
-    assert api.c.put(f"/api/vips/{vip['id']}", json={"cluster_id": None, "ip": "10.0.0.9"}).status_code == 200
+    assert api.c.put(f"/api/vips/{vip['id']}", json={"appliance_ids": []}).status_code == 200
     assert (pair(one), shared()) == ([], [])
 
 

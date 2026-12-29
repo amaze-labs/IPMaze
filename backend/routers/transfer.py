@@ -127,6 +127,7 @@ from models import (
     SiteVpn,
     SiteVpnBase,
     Vip,
+    VipAppliance,
     VipBase,
     Wifi,
     WifiVaultParams,
@@ -153,6 +154,7 @@ from routers._cloud import Component, Subnet, check_site
 from routers._iface_wifi import hold_wifi_links, interface_ap_ids, network_wifi_links
 from routers._port_name import port_name
 from routers._public_addresses import load_lines, place_of_old_value
+from routers._router_pair import record_deduced_routers, vip_router_ids
 from routers._scope import owner_fields, scope_list
 
 router = APIRouter(dependencies=[Depends(get_context)], tags=["transfer"])
@@ -424,6 +426,9 @@ class VipIn(BaseModel):
     mac: Optional[_Mac] = None
     network_ref: _Ref
     cluster_ref: Optional[_Ref] = None
+    # The routers that hold it (#664). Missing = a document from before, where
+    # they were deduced.
+    appliance_refs: Optional[List[_Ref]] = Field(default=None, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     # Generic external-ownership tag (round-tripped verbatim).
     external_source: Optional[str] = None
     external_id: Optional[str] = None
@@ -805,6 +810,7 @@ def export_all(
     vips = session.exec(
         scope_list(select(Vip), Vip, ctx).order_by(Vip.created_at)
     ).all()
+    vip_routers = vip_router_ids(session, [v.id for v in vips])
     ip_reservations = session.exec(
         scope_list(select(IpReservation), IpReservation, ctx).order_by(IpReservation.created_at)
     ).all()
@@ -1089,6 +1095,7 @@ def export_all(
                 "mac": v.mac,
                 "network_ref": network_ref.get(v.network_id),
                 "cluster_ref": cluster_ref.get(v.cluster_id) if v.cluster_id else None,
+                "appliance_refs": sorted(appliance_ref[a] for a in vip_routers.get(v.id, []) if a in appliance_ref),
                 "external_source": v.external_source,
                 "external_id": v.external_id,
             }
@@ -1542,6 +1549,15 @@ def _insert_public_addresses(
     return count
 
 
+def _appliance_networks(payload: "ImportPayload"):
+    """(appliance ref, network ref) wherever an appliance has an address."""
+    for a in payload.appliances:
+        if a.management_ip is not None and a.management_network_ref is not None:
+            yield a.ref, a.management_network_ref
+        for x in a.addresses:
+            yield a.ref, x.network_ref
+
+
 def _appliance_ips(payload: "ImportPayload"):
     """(appliance name, network ref, IP) of every appliance address that is
     on a network, the management ones included."""
@@ -1575,6 +1591,28 @@ def _insert_pages(session: Session, ctx: RequestContext, pages: List[PageIn], id
             id=ids["page"][p.ref], tenant_id=ctx.tenant_id, **owner, updated_by_user_id=owner["user_id"],
             title=page.title, body=page.body,
         ))
+
+
+def _check_vip_routers(payload: "ImportPayload", kinds: dict[str, str], warnings: "_Warnings") -> None:
+    """The API's rules for the routers that hold a VIP (#664). What the
+    version before could leave while both ran is dropped, never refused."""
+    there, names = set(_appliance_networks(payload)), {a.ref: a.name for a in payload.appliances}
+    for idx, v in enumerate(payload.vips):
+        what = _row("vip", v.hostname, idx)
+        for ref in v.appliance_refs or ():
+            if ref not in kinds:
+                raise api_error("import_appliance_ref_not_found", **what, field="appliance_refs", ref=ref)
+            if kinds[ref] != "router":
+                raise _refused(what, "vip_router_only", name=names[ref])
+        if not v.appliance_refs:
+            continue
+        kept = [r for r in dict.fromkeys(v.appliance_refs) if (r, v.network_ref) in there]
+        if len(kept) < len(set(v.appliance_refs)):
+            warnings.add(f"{what['label']}: a router was taken off it — it has no address on the VIP's network")
+        if kept and v.cluster_ref is not None:
+            warnings.add(f"{what['label']}: its routers were dropped — it is held by a cluster")
+            kept = []
+        v.appliance_refs = kept
 
 
 def _refused(row: dict, code: str, **params):
@@ -2527,6 +2565,8 @@ def import_all(
                 what, "appliance_cloud_field", field="public_addresses", kind=appliance_kind_by_ref[a.appliance_ref]
             )
 
+    _check_vip_routers(payload, appliance_kind_by_ref, warnings)
+
     hostname_by_ref = {h.ref: h.hostname for h in payload.hosts}
 
     def _iface_name(ref: str) -> str:
@@ -2909,6 +2949,7 @@ def import_all(
     appliance_rows: dict[str, NetworkAppliance] = {}
     port_uuid: dict[str, UUID] = {}
     vip_uuid: dict[str, UUID] = {}
+    vip_ids: list[UUID] = []
 
     # Colours already in the scope (a merge import keeps the existing sites).
     site_colors = Counter(session.exec(scope_list(select(Site.color), Site, ctx)).all())
@@ -3110,6 +3151,7 @@ def import_all(
             external_id=v.external_id,
         )
         add(row)
+        vip_ids.append(row.id)
         if v.ref is not None:
             vip_uuid[v.ref] = row.id
 
@@ -3419,6 +3461,14 @@ def import_all(
     session.flush()
     address_count = _insert_public_addresses(
         session, ctx, payload, warnings, site_uuid, uplink_ids, interface_uuid, vip_uuid, port_uuid, appliance_uuid
+    )
+    session.add_all(
+        VipAppliance(vip_id=vip_id, appliance_id=appliance_uuid[ref])
+        for vip_id, v in zip(vip_ids, payload.vips) for ref in v.appliance_refs or ()
+    )
+    session.flush()
+    record_deduced_routers(
+        session, ctx, [vip_id for vip_id, v in zip(vip_ids, payload.vips) if v.appliance_refs is None]
     )
 
     imported = {

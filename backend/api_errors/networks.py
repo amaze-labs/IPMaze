@@ -54,4 +54,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # ---- routers/reservations.py ------------------------------------------
     "ip_already_reserved": (409, "IP {ip} is already reserved on this network"),
     # ---- routers/vips.py --------------------------------------------------
+    "vip_cluster_and_routers": (422, "A VIP is held by a cluster or by routers, not by both"),
+    "vip_router_only": (422, "{name} isn't a router: only a router can hold a VIP"),
+    "vip_router_no_address": (422, "{name} has no address on the VIP's network"),
+    "vip_held_by_routers": (409, "The VIP {vip} is held by routers: take them off it first"),
 }

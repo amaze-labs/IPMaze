@@ -3,8 +3,8 @@ import { ArrowLeft, ArrowRight, Pencil, Trash2, Waypoints } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { SubnetPlace } from "@/components/common/SubnetPlace";
-import type { Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
-import { SyncedChip } from "@/components/appliances/parts";
+import type { ApplianceOverview, Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
+import { ApplianceKindIcon, SyncedChip } from "@/components/appliances/parts";
 import { ClusterChip } from "@/components/common/ClusterChip";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { PublicOf } from "@/components/common/PublicAddressesField";
@@ -18,6 +18,7 @@ import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
 import { intToIp, ipToInt } from "@/lib/subnet";
 import { cn } from "@/lib/utils";
+import { vipRouters } from "@/lib/vips";
 import { detailTitle, eyebrow } from "@/components/common/Section";
 
 export interface VipDetailPaneProps {
@@ -27,6 +28,7 @@ export interface VipDetailPaneProps {
   site: Site | undefined;
   cluster: Cluster | undefined;
   rows: HostOverview[];
+  appliances: ApplianceOverview[];
   /** Every VIP, for the other VIPs on the same address map. */
   vips: Vip[];
   vipCount: number;
@@ -51,10 +53,10 @@ function vipHolders(vip: Vip, rows: HostOverview[]): { members: number; holders:
 
 type Cell = "vip" | "holder" | "other" | "gateway" | "reserved" | "";
 
-/** The network's 64-address blocks that hold the VIP or one of the hosts
- *  that can hold it, in address order, coloured the way the Networks address
+/** The network's 64-address blocks that hold the VIP or one of the hosts or
+ *  routers that can hold it, in address order, coloured the way the Networks address
  *  map colours them: the holders are on the map wherever they sit. */
-function AddressStrip({ vip, network, holders, vips }: { vip: Vip; network: Network; holders: string[]; vips: Vip[] }) {
+function AddressStrip({ vip, network, holders, holdersLabel, vips }: { vip: Vip; network: Network; holders: string[]; holdersLabel: string; vips: Vip[] }) {
   const { t } = useTranslation("vips");
   const [base, prefix] = network.subnet.split("/");
   const start = ipToInt(base);
@@ -91,7 +93,7 @@ function AddressStrip({ vip, network, holders, vips }: { vip: Vip; network: Netw
       <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[11px] text-default-400">
         {[
           ["bg-vip", t("detail.legend.this")],
-          ["bg-success", t("detail.legend.holders")],
+          ["bg-success", holdersLabel],
           ["bg-vip/55 dark:bg-vip/35", t("detail.legend.others")],
           ["ring-1 ring-inset ring-foreground", t("detail.legend.gateway")],
           ["bg-default-400 dark:bg-default-400/55", t("detail.legend.reserved")],
@@ -130,6 +132,7 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
 
   const vip = p.vip;
   const { members, holders } = vipHolders(vip, p.rows);
+  const routers = vipRouters(vip, p.network, p.appliances);
 
   return (
     <div className="@container min-h-0 flex-1 overflow-y-auto">
@@ -196,18 +199,17 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
             "—"
           )}
         </FactTile>
-        <FactTile
-          label={t("common:fields.cluster")}
-          sub={p.cluster ? t("detail.canHold", { count: holders.length }) : t("detail.notTied")}
-        >
-          {p.cluster ? (
+        {p.cluster ? (
+          <FactTile label={t("common:fields.cluster")} sub={t("detail.canHold", { count: holders.length })}>
             <Link to={`/clusters/${p.cluster.id}`} className="hover:underline">
               {p.cluster.name}
             </Link>
-          ) : (
-            "—"
-          )}
-        </FactTile>
+          </FactTile>
+        ) : (
+          <FactTile label={t(routers.length ? "detail.routers" : "detail.heldBy")} empty={routers.length ? undefined : t("detail.notRecorded")}>
+            {routers.map(({ router }) => router.name).join(", ")}
+          </FactTile>
+        )}
         <FactTile label={t("common:fields.mac")} sub={vip.mac ? t("detail.recorded") : t("detail.noneRecorded")}>
           {vip.mac ?? "—"}
         </FactTile>
@@ -221,10 +223,22 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
               {t("detail.membersOf", { cluster: p.cluster.name, subnet: p.network.subnet })}
             </span>
           )}
+          {routers.length > 1 && <span className="ml-auto text-xs text-default-400">{t("detail.activeUnknown")}</span>}
         </div>
         <div className="overflow-hidden rounded-2xl border border-foreground/[0.06]">
-          {!p.cluster ? (
-            <p className="px-3.5 py-3 text-[13px] text-default-400">{t("detail.notTiedLong")}</p>
+          {routers.length > 0 ? (
+            routers.map(({ router, ip }) => (
+              <div key={router.id} className="flex items-center gap-3 border-t border-foreground/[0.06] px-3.5 py-2.5 text-[13px] first:border-t-0">
+                <ApplianceKindIcon kind={router.kind} size={14} />
+                <Link to={`/appliances/${router.id}`} className="font-mono hover:text-link">
+                  {router.name}
+                </Link>
+                <span className="text-xs text-default-400">{t(`detail.hostKinds.${router.virtual ? "virtual" : "physical"}`)}</span>
+                <span className="ml-auto font-mono text-xs text-default-500">{ip}</span>
+              </div>
+            ))
+          ) : !p.cluster ? (
+            <p className="px-3.5 py-3 text-[13px] text-default-400">{t("detail.notRecordedLong")}</p>
           ) : holders.length === 0 ? (
             <p className="px-3.5 py-3 text-[13px] text-default-400">
               <Trans t={t} i18nKey="detail.noMember" components={{ chip: <ClusterChip cluster={p.cluster} /> }} />
@@ -257,7 +271,7 @@ export default function VipDetailPane(p: VipDetailPaneProps) {
               {t("detail.openInNetworks")} <ArrowRight size={12} aria-hidden />
             </Link>
           </div>
-          <AddressStrip vip={vip} network={p.network} holders={holders.map((h) => h.ip)} vips={p.vips} />
+          <AddressStrip vip={vip} network={p.network} holders={(routers.length ? routers : holders).map((h) => h.ip)} holdersLabel={t(routers.length ? "detail.legend.routers" : "detail.legend.holders")} vips={p.vips} />
         </section>
       )}
 

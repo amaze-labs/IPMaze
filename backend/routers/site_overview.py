@@ -116,9 +116,8 @@ class SiteUplink(BaseModel):
     """An Internet line of the site: a WAN port of one of its routers (#361)
     or an interface of a host standing there (#597) — the appliance and port
     fields are null on the second, the host and interface ones on the first.
-    `shared_with` is derived: the other routers behind the same gateway VIP
-    as the line's (`routers/_router_pair.py`: a CARP pair uses one line,
-    recorded once); always empty for a host's line. `reported` is true when the address the agent last
+    `shared_with`: the other routers recorded on the same VIP as the line's
+    (`routers/_router_pair.py`: a CARP pair uses one line, recorded once); always empty for a host's line. `reported` is true when the address the agent last
     reported (`Site.current_public_ip`) is one of this line's public addresses
     (or inside one of its subnets); false when it isn't, null when nothing can
     tell (no reported address, or no public address on the line). Never

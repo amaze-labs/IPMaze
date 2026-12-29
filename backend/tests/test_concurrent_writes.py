@@ -599,6 +599,29 @@ def test_a_vip_moved_to_another_network_meanwhile_is_held_from_the_start(api, la
     assert [v.ip for v in _rows(Vip)] == ["10.0.9.5"] and not _rows(PublicAddress)
 
 
+@pytest.mark.parametrize("save", ["add", "edit"])
+def test_a_router_losing_its_address_meanwhile_does_not_get_the_vip(api, lan, save):
+    """#664: its address on the VIP's network is read once it is held."""
+    from db_lock import lock_row
+    from models import NetworkAppliance, VipAppliance
+
+    fw = api._post("/api/appliances", {
+        "site_id": lan["site_id"], "name": "fw-a", "kind": "router", "management_network_id": lan["id"],
+        "management_ip": "10.0.0.2"})
+    body = {"hostname": "vip-a", "ip": "10.0.0.1", "network_id": lan["id"]}
+    vip = api._post("/api/vips", body) if save == "edit" else None
+
+    def leave(s):
+        lock_row(s, NetworkAppliance, UUID(fw["id"]))
+        s.get(NetworkAppliance, UUID(fw["id"])).management_ip = None
+
+    r = _while_another_writes(leave, lambda: (
+        api.c.put(f"/api/vips/{vip['id']}", json={"appliance_ids": [fw["id"]]}) if vip
+        else api.c.post("/api/vips", json={**body, "appliance_ids": [fw["id"]]})))
+    assert (r.status_code, r.json()["code"]) == (422, "vip_router_no_address"), r.text
+    assert not _rows(VipAppliance)
+
+
 def test_a_whole_scope_is_held_in_the_one_order(api, monkeypatch):
     """The sites come before the networks, like for who records a public
     address (#610), and the hosts before the appliances, like for who places
@@ -622,7 +645,7 @@ def test_a_whole_scope_is_held_in_the_one_order(api, monkeypatch):
 def test_a_clusters_members_are_held_before_it_is_deleted(api, monkeypatch):
     """By id: the delete's own SET NULL takes them in any order, against a
     save that holds two of them as nodes (#584)."""
-    from models import Host
+    from models import Host, Vip
     from routers import clusters
 
     cluster = api._post("/api/clusters", {"name": "pve"})
@@ -631,8 +654,44 @@ def test_a_clusters_members_are_held_before_it_is_deleted(api, monkeypatch):
     monkeypatch.setattr(clusters, "lock_rows",
                         lambda s, model, **where: (held.append((model, where)), lock_rows(s, model, **where)))
     assert api.c.delete(f"/api/clusters/{cluster['id']}").status_code == 200
-    assert held == [(Host, {"cluster_id": UUID(cluster["id"])})]
+    assert held == [(Vip, {"cluster_id": UUID(cluster["id"])}), (Host, {"cluster_id": UUID(cluster["id"])})]
     assert api.c.get(f"/api/hosts/{node['id']}").json()["cluster_id"] is None
+
+
+def test_the_vips_a_cluster_gets_and_loses_are_held_together(api, lan, monkeypatch):
+    """Two clusters exchanging theirs would each wait for the other (#664).
+    What another save did to them until then is seen."""
+    from dependencies import engine
+    from models import Vip
+    from routers import clusters
+
+    goes, comes, given = (
+        api._post("/api/vips", {"hostname": f"vip-{i}", "ip": f"10.0.0.{i}", "network_id": lan["id"]})["id"]
+        for i in (50, 51, 52)
+    )
+    mine = api._post("/api/clusters", {"name": "k8s-a", "vip_ids": [goes]})["id"]
+    other = api._post("/api/clusters", {"name": "k8s-b"})["id"]
+    held, lock_rows = [], clusters.lock_rows
+
+    def spy(session, model, *conditions, **where):
+        with Session(engine) as s:  # another save, right before the lock
+            _set(Vip, given, cluster_id=UUID(mine))(s)
+            s.commit()
+        lock_rows(session, model, *conditions, **where)
+        held.append((model, {str(i) for i in session.exec(select(model.id).where(*conditions)).all()}))
+
+    monkeypatch.setattr(clusters, "lock_rows", spy)
+    r = api.c.put(f"/api/clusters/{mine}", json={"vip_ids": [comes]})
+    assert r.status_code == 200, r.text
+    assert held == [(Vip, {goes, comes, given})]
+    assert {i: v.cluster_id for i, v in _rows_by_id(Vip).items()} == {goes: None, comes: UUID(mine), given: None}
+
+    def delete(s):
+        s.delete(s.get(Vip, UUID(comes)))
+
+    monkeypatch.setattr(clusters, "lock_rows", lock_rows)
+    r = _while_another_writes(delete, lambda: api.c.put(f"/api/clusters/{other}", json={"vip_ids": [comes]}))
+    assert (r.status_code, r.json()["code"]) == (404, "vip_ref_not_found"), r.text
 
 
 @pytest.mark.parametrize("on", ["port", "interface"])

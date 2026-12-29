@@ -4,12 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Trash2, Waypoints } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
+import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
 import { deleteVip, listVips } from "@/api/endpoints/vips";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listHostsOverview } from "@/api/endpoints/hosts";
-import type { Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
+import type { ApplianceOverview, Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -26,6 +27,7 @@ const NO_NETWORKS: Network[] = [];
 const NO_SITES: Site[] = [];
 const NO_CLUSTERS: Cluster[] = [];
 const NO_ROWS: HostOverview[] = [];
+const NO_APPLIANCES: ApplianceOverview[] = [];
 
 interface Filters {
   siteId: string | null;
@@ -34,8 +36,8 @@ interface Filters {
 /**
  * VIPs split view: the VIPs by site and network on the left, the selected
  * one on the right. The selection IS the route (`/vips/:vipId`). Who can
- * hold a VIP comes from the hosts overview: its cluster's members with an
- * address on its network. `?site=` narrows the list only (a VIP's site is
+ * hold a VIP is its cluster's members with an address on its network, from the
+ * hosts overview, or the routers recorded on it (#664). `?site=` narrows the list only (a VIP's site is
  * its network's): a selected VIP of another site stays in the detail pane.
  */
 export function VipsPage() {
@@ -54,6 +56,8 @@ export function VipsPage() {
   const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites });
   const clustersQ = useQuery({ queryKey: ["clusters"], queryFn: listClusters });
   const rowsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
+  const appliancesQ = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview });
+  const appliances = appliancesQ.data ?? NO_APPLIANCES;
   const vips = vipsQ.data ?? NO_VIPS;
   const networkList = networksQ.data ?? NO_NETWORKS;
   const clusterList = clustersQ.data ?? NO_CLUSTERS;
@@ -87,6 +91,8 @@ export function VipsPage() {
       queryClient.invalidateQueries({ queryKey: ["networks"] });
       // VIP addresses count in the site overview's network allocation.
       queryClient.invalidateQueries({ queryKey: ["sites"] });
+      // The routers it was recorded on are no longer a pair through it.
+      queryClient.invalidateQueries({ queryKey: ["appliances"] });
       setDeleteOpen(false);
       navigate(keepSite("/vips"));
     },
@@ -137,6 +143,7 @@ export function VipsPage() {
           onSiteChange={onSiteChange}
           vipHref={(id) => keepSite(`/vips/${id}`)}
           clusters={clusters}
+          appliances={appliances}
           selectedId={vipId}
           canWrite={canWrite}
           onCreate={() => {
@@ -157,6 +164,7 @@ export function VipsPage() {
           site={selectedNetwork?.site_id ? sites.get(selectedNetwork.site_id) : undefined}
           cluster={selected?.cluster_id ? clusters.get(selected.cluster_id) : undefined}
           rows={rowsQ.data ?? NO_ROWS}
+          appliances={appliances}
           vips={vips}
           vipCount={scoped.length}
           canWrite={canWrite}

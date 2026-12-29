@@ -44,7 +44,7 @@ from models import (
 from routers._host_site import load_host_sites, load_router_line_sites
 from routers._iface_label import interface_label
 from routers._port_name import load_unnumbered_indexes, port_name
-from routers._router_pair import fronts
+from routers._router_pair import vip_router_ids
 
 # The lines of a site, the main one first.
 UPLINK_ROLE_ORDER = {"primary": 0, "balanced": 1, "failover": 2}
@@ -299,19 +299,19 @@ def used_public_ips(recorded: Iterable[Recorded], network: Network) -> dict[str,
 @dataclass(frozen=True)
 class Taker:
     """Who writes an address as its own: an interface (none yet on a create,
-    its host always), a VIP or an appliance. Nothing set: nobody (a
+    its host always), a VIP (its network and its routers always) or an appliance. Nothing set: nobody (a
     reservation)."""
     interface_id: Optional[UUID] = None
     host_id: Optional[UUID] = None
     vip_id: Optional[UUID] = None
     vip_network_id: Optional[UUID] = None
-    vip_cluster_id: Optional[UUID] = None
+    vip_routers: frozenset[UUID] = frozenset()
     appliance_id: Optional[UUID] = None
 
 
 def _owns(session: Session, r: Recorded, who: Taker) -> bool:
     """Whether `who` is the owner of the recorded address: whoever it is set
-    on, else its line's router with the VIP of its pair."""
+    on, else its line's router with the VIPs recorded on it (#664)."""
     if r.row.interface_id is not None:
         return who.interface_id == r.row.interface_id
     if r.row.vip_id is not None:
@@ -323,10 +323,7 @@ def _owns(session: Session, r: Recorded, who: Taker) -> bool:
     if r.line is None:
         return False
     if r.line.appliance is not None:
-        return who.appliance_id == r.line.appliance.id or (
-            who.vip_network_id is not None
-            and fronts(session, who.vip_network_id, who.vip_cluster_id, r.line.appliance)
-        )
+        return who.appliance_id == r.line.appliance.id or r.line.appliance.id in who.vip_routers
     if who.host_id is not None:
         return who.host_id == r.line.host.id
     return who.vip_network_id is not None and who.vip_network_id == r.line.interface.network_id
@@ -407,7 +404,8 @@ def _own_ip_owner(session: Session, r: Recorded, networks: Subnets[Network]) -> 
             if not _owns(session, r, Taker(interface_id=i.id, host_id=i.host_id)):
                 return api_error("ip_used_by_interface", ip=ip)
         for v in session.exec(select(Vip).where(Vip.network_id == network.id, Vip.ip == ip)).all():
-            if not _owns(session, r, Taker(vip_id=v.id, vip_network_id=v.network_id, vip_cluster_id=v.cluster_id)):
+            routers = frozenset(vip_router_ids(session, [v.id])[v.id])
+            if not _owns(session, r, Taker(vip_id=v.id, vip_network_id=v.network_id, vip_routers=routers)):
                 return api_error("ip_used_by_vip", ip=ip)
         for a in session.exec(select(NetworkAppliance).where(
             NetworkAppliance.management_network_id == network.id, NetworkAppliance.management_ip == ip,

@@ -81,7 +81,7 @@ _MODEL = {
     "host_id": m.Host, "host_ids": m.Host, "parent_host_id": m.Host, "parent_host_ids": m.Host,
     "cluster_id": m.Cluster, "label_ids": m.Label, "vip_id": m.Vip, "vip_ids": m.Vip,
     "wifi_id": m.Wifi, "wifi_ids": m.Wifi,
-    "appliance_id": m.NetworkAppliance, "wireless_uplink_id": m.NetworkAppliance,
+    "appliance_id": m.NetworkAppliance, "appliance_ids": m.NetworkAppliance, "wireless_uplink_id": m.NetworkAppliance,
     "cloud_network_id": m.NetworkAppliance, "way_out_id": m.NetworkAppliance, "way_out_network_ids": m.Network,
     "subnet_ids": m.Network,
     "wifi_ap_id": m.NetworkAppliance, "wifi_ap_ids": m.NetworkAppliance,
