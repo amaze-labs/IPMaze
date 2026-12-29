@@ -19,7 +19,9 @@ import { byUplinkRole, wanClouds, type WanCloud } from "@/lib/uplinks";
  *    router or VIP is recorded on the gateway: the provider routes it;
  * 4. the site's only router — one with only its management address recorded
  *    reaches the site's other networks through here. Never a transit network,
- *    one an Internet line stands on: its gateway is the carrier's;
+ *    one an Internet line stands on: its gateway is the carrier's. Nor, with
+ *    a VIP on the gateway, a router that has an address there: it could be
+ *    recorded on the VIP and isn't;
  * 5. nobody recorded: an empty list.
  */
 export function routerOf(m: InfraModel, n: Network): ApplianceOverview[] {
@@ -34,9 +36,10 @@ export function routerOf(m: InfraModel, n: Network): ApplianceOverview[] {
     const vip = m.vips.find((v) => v.network_id === n.id && v.ip === n.gateway);
     if (vip?.appliance_ids.length) return routers.filter((a) => vip.appliance_ids.includes(a.id));
   }
+  const onVip = !!n.gateway && m.vips.some((v) => v.network_id === n.id && v.ip === n.gateway);
   const vnet = cloudNetworkOf(n, s.appliances);
-  const owned = !!n.gateway && (heldElsewhere(m, n) || m.vips.some((v) => v.network_id === n.id && v.ip === n.gateway));
-  if (vnet && !owned) return [vnet];
+  if (vnet && !onVip && !heldElsewhere(m, n)) return [vnet];
+  if (onVip && routers.some((a) => legOn(a, n)?.ip)) return [];
   return routers.length === 1 && !isTransit(m, n) && !heldElsewhere(m, n) ? routers : [];
 }
 
@@ -46,7 +49,9 @@ export interface Leg { ip: string | null; port: OverviewPort | undefined }
 
 export function legOn(a: ApplianceOverview, n: Pick<Network, "id" | "gateway">): Leg | null {
   const on = a.addresses.filter((x) => x.network.id === n.id);
-  const x = on.find((y) => y.ip === n.gateway) ?? (a.management_network?.id === n.id && a.management_ip === n.gateway ? undefined : on[0]);
+  // with no gateway recorded, no address is on it: null is not an address
+  const managedOnIt = !!n.gateway && a.management_network?.id === n.id && a.management_ip === n.gateway;
+  const x = on.find((y) => y.ip === n.gateway) ?? (managedOnIt ? undefined : on[0]);
   if (x) return { ip: x.ip, port: a.ports.find((p) => p.id === x.port_id) };
   return a.management_network?.id === n.id ? { ip: a.management_ip, port: undefined } : null;
 }
