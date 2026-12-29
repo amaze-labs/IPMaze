@@ -268,6 +268,7 @@
   "deleteAccount": {
     "title": "Excluir conta",
     "hint": "Exclua sua conta e seu espaço de trabalho pessoal. Antes de excluir qualquer coisa, você vê o que se perde com eles.",
+    "hintNoPersonal": "Exclua sua conta. Antes de excluir qualquer coisa, você vê o que se perde com ela.",
     "open": "Excluir conta…",
     "goes": "O que será excluído",
     "personalHint": "Todo o conteúdo",

@@ -268,6 +268,7 @@
   "deleteAccount": {
     "title": "Konto löschen",
     "hint": "Lösche dein Konto und deinen persönlichen Arbeitsbereich. Bevor etwas gelöscht wird, siehst du, was damit verloren geht.",
+    "hintNoPersonal": "Lösche dein Konto. Bevor etwas gelöscht wird, siehst du, was damit verloren geht.",
     "open": "Konto löschen…",
     "goes": "Was gelöscht wird",
     "personalHint": "Alles, was darin ist",
