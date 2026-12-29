@@ -152,6 +152,13 @@
     "noAddress": "sin dirección",
     "dhcpOn": "DHCP · {{subnet}}",
     "note": {
+      "cloudIgw": "{{name}} le da Internet con su propia dirección pública.",
+      "cloudIgwNoAddress": "Sale por {{name}} y no tiene dirección pública propia.",
+      "cloudNat": "Sale por {{name}}, con la dirección de la puerta de enlace.",
+      "cloudRouter": "Sale por {{name}}.",
+      "cloudNoWay": "Su subred no tiene salida.",
+      "cloudUnknown": "La salida de su subred no está registrada.",
+      "cloudNoNetwork": "No tiene ninguna red registrada, así que no hay recorrido que dibujar.",
       "nodeUnknown": "Su nodo actual es desconocido, así que no hay cable que seguir.",
       "noCable": "No tiene ningún cable registrado, así que no hay recorrido que dibujar.",
       "hostCable": "Cableado solo a {{to}}. Lo que hay más allá no está registrado, así que no hay recorrido que dibujar.",

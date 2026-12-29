@@ -152,6 +152,13 @@
     "noAddress": "sem endereço",
     "dhcpOn": "DHCP · {{subnet}}",
     "note": {
+      "cloudIgw": "{{name}} dá acesso à Internet com o endereço público dela.",
+      "cloudIgwNoAddress": "Ela sai por {{name}} e não tem endereço público próprio.",
+      "cloudNat": "Ela sai por {{name}}, com o endereço do gateway.",
+      "cloudRouter": "Ela sai por {{name}}.",
+      "cloudNoWay": "A sub-rede dela não tem saída.",
+      "cloudUnknown": "A saída da sub-rede dela não está registrada.",
+      "cloudNoNetwork": "Nenhuma rede está registrada para ela, então não há caminho a desenhar.",
       "nodeUnknown": "O nó atual é desconhecido, então não há cabo para seguir.",
       "noCable": "Nenhum cabo registrado, então não há caminho para desenhar.",
       "hostCable": "Cabeado só a {{to}}. O que há além não está registrado, então não há caminho para desenhar.",

@@ -147,6 +147,13 @@
     "noAddress": "keine Adresse",
     "dhcpOn": "DHCP · {{subnet}}",
     "note": {
+      "cloudIgw": "{{name}} verbindet die Maschine mit ihrer eigenen öffentlichen Adresse mit dem Internet.",
+      "cloudIgwNoAddress": "Sie geht über {{name}} hinaus und hat keine eigene öffentliche Adresse.",
+      "cloudNat": "Sie geht über {{name}} hinaus, mit der Adresse des Gateways.",
+      "cloudRouter": "Sie geht über {{name}} hinaus.",
+      "cloudNoWay": "Ihr Subnetz hat keinen Weg nach außen.",
+      "cloudUnknown": "Der Weg nach außen ist für ihr Subnetz nicht erfasst.",
+      "cloudNoNetwork": "Für sie ist kein Netzwerk erfasst, daher gibt es keinen Pfad zu zeichnen.",
       "nodeUnknown": "Sein aktueller Knoten ist unbekannt, es gibt also kein Kabel zu verfolgen.",
       "noCable": "Für ihn ist kein Kabel erfasst, es gibt also keinen Pfad zu zeichnen.",
       "hostCable": "Nur mit {{to}} verkabelt. Was dahinter liegt, ist nicht erfasst, es gibt also keinen Pfad zu zeichnen.",

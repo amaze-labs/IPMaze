@@ -152,6 +152,13 @@
     "noAddress": "pas d'adresse",
     "dhcpOn": "DHCP · {{subnet}}",
     "note": {
+      "cloudIgw": "{{name}} lui donne accès à Internet avec sa propre adresse publique.",
+      "cloudIgwNoAddress": "Elle sort par {{name}} et n'a pas d'adresse publique propre.",
+      "cloudNat": "Elle sort par {{name}}, avec l'adresse de la passerelle.",
+      "cloudRouter": "Elle sort par {{name}}.",
+      "cloudNoWay": "Son sous-réseau n'a pas de sortie.",
+      "cloudUnknown": "La sortie de son sous-réseau n'est pas enregistrée.",
+      "cloudNoNetwork": "Aucun réseau n'est enregistré pour elle : il n'y a pas de chemin à dessiner.",
       "nodeUnknown": "Son nœud actuel est inconnu, donc il n'y a aucun câble à suivre.",
       "noCable": "Aucun câble enregistré pour lui, donc aucun chemin à dessiner.",
       "hostCable": "Câblé seulement à {{to}}. Ce qu'il y a au-delà n'est pas enregistré, donc aucun chemin à dessiner.",
