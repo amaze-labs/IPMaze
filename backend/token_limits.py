@@ -42,7 +42,7 @@ AREAS: dict[str, dict[str, str]] = {
     ),
     "networks": _kinds(
         private="subnet gateway dhcp_start dhcp_end dhcp_dns addresses", notes="description",
-        details="vlan kind usage", links="site_id wifi_ids", ids=_EXTERNAL,
+        details="vlan kind usage", links="site_id wifi_ids way_out_id", ids=_EXTERNAL,
     ),
     "hosts": _kinds(
         names="hostname", notes="description ssh_options", details="kind role",
@@ -53,10 +53,10 @@ AREAS: dict[str, dict[str, str]] = {
         links="host_id network_id wifi_id wifi_ap_ids bridged_to_interface_id",
     ),
     "appliances": _kinds(
-        names="name", notes="description", private="management_ip addresses",
+        names="name", notes="description", private="management_ip addresses ranges",
         ids="model management_mac" + _EXTERNAL,
         details="kind managed virtual integrated_ap poe_needed panel_layout",
-        links="site_id network_ids wifi_ids wireless_uplink_id parent_host_ids",
+        links="site_id network_ids wifi_ids wireless_uplink_id parent_host_ids cloud_network_id",
     ),
     "ports": _kinds(
         names="label", ids="mac",
@@ -66,7 +66,7 @@ AREAS: dict[str, dict[str, str]] = {
     "lines": _kinds(
         public="public_addresses", notes="description",
         details="kind role carrier download_mbps upload_mbps",
-        links="site_id port_id interface_id",
+        links="site_id port_id interface_id appliance_id",
     ),
     "wifis": _kinds(
         names="ssid", notes="description", secrets="password", details="band security",
@@ -411,6 +411,12 @@ def _by(field: str) -> Callable[[dict], Any]:
     return lambda row: row.get(field)
 
 
+def _on_cloud(row: dict) -> bool:
+    from models import is_cloud_kind  # which imports this module
+
+    return is_cloud_kind(row["kind"])
+
+
 def _ref(prop: str, field: str = "name") -> dict[str, Rule]:
     return {"id": KEEP, field: name(prop, "id")}
 
@@ -429,6 +435,12 @@ _LINE_ADDRESSES = {
     "public_address": p("lines.public_addresses"),
 }
 _PUBLIC_OWNER = ("lines.public_addresses", "lines.interface_id", "lines.port_id")
+# What a component of a cloud site has (#717).
+_CLOUD_ADDRESSES = p("lines.public_addresses", "lines.appliance_id", order=_LINE_ORDER)
+_RANGES = addr("appliances.ranges", order=())
+# The virtual network a subnet is in is worked out from the two.
+_IN_RANGE = ("networks.subnet", "appliances.ranges")
+_WAY_OUT = p("networks.way_out_id")
 # A host's interface on the network of a mesh.
 _MESH_INTERFACE = ("interfaces.host_id", "interfaces.network_id", "overlays.network_id")
 # The next free address jumps over the gateway and the DHCP range.
@@ -502,6 +514,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
     "SiteOverview": {
         "site_id": KEEP,
         "networks": p("networks.site_id"),
+        "subnets": p("networks.site_id", shape="CloudSubnet", order=("networks.subnet",)),
         **dict.fromkeys(
             ("networks_full", "usable", "allocated", "dhcp_pool", "dhcp_clients", "dhcp_free", "free"),
             p("networks.site_id", "networks.usage"),
@@ -566,6 +579,21 @@ SHAPES: dict[str, dict[str, Rule]] = {
                          shape="SiteUplinkRouter"),
         "reported": p("lines.public_addresses", "sites.current_public_ip"),
     },
+    "CloudSubnet": {
+        "id": KEEP,
+        "subnet": addr("networks.subnet"),
+        **own("networks", "vlan description"),
+        "cloud_network": p(*_IN_RANGE, shape="ref:appliance"),
+        "way_out": p("networks.way_out_id", shape="WayOut"),
+        "no_way_out": _WAY_OUT,
+    },
+    "WayOut": {**_ref("appliances.name"), "kind": p("appliances.kind")},
+    "Tunnel": {
+        **keep("vpn_id site_id"),
+        "site_name": name("sites.name", "site_id"),
+        "local_ip": addr("overlays.tunnel_ip"),
+        "peer_ip": addr("overlays.tunnel_ip"),
+    },
     "SiteUplinkRouter": {
         "appliance_id": KEEP,
         "name": name("appliances.name", "appliance_id"),
@@ -577,7 +605,8 @@ SHAPES: dict[str, dict[str, Rule]] = {
     },
     # -- networks
     "NetworkRead": {
-        **own("networks", "kind description vlan external_source external_id site_id wifi_ids"),
+        **own("networks", "kind description vlan external_source external_id site_id wifi_ids way_out_id"),
+        "no_way_out": _WAY_OUT,
         **{f: addr(f"networks.{f}") for f in ("subnet", "gateway", "dhcp_start", "dhcp_end", "dhcp_dns")},
     },
     "NetworkUsage": {
@@ -751,6 +780,10 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "parent_host_id": p("appliances.parent_host_ids"),
         "panel_layout": p("appliances.panel_layout", shape="raw"),
         "addresses": p("appliances.addresses", shape="ApplianceAddressRead"),
+        "ranges": _RANGES,
+        "cloud_network_id": p("appliances.cloud_network_id"),
+        "public_addresses": _CLOUD_ADDRESSES,
+        "way_out_network_ids": p("networks.way_out_id", order=("networks.subnet",)),
         "ports": p("ports", shape="AppliancePortRead"),
         "links": p("ports.links", shape="ApplianceLinkRead"),
     },
@@ -792,8 +825,18 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "wireless_aps": p("appliances.wireless_uplink_id", shape="AirChild"),
         "ports": p("ports", shape="OverviewPort", order=("ports.number",)),
         "bonds": p("ports.bond", shape="PortBond"),
-        "public_addresses": p("lines.public_addresses", "lines.port_id", "networks.subnet",
-                              shape="PublicAddressRow", order=_LINE_ORDER),
+        # A component's own, or what comes in on a router's ports.
+        "public_addresses": pick(_on_cloud, {
+            on_cloud: p("lines.public_addresses", holder, "networks.subnet",
+                        shape="PublicAddressRow", order=_LINE_ORDER)
+            for on_cloud, holder in ((True, "lines.appliance_id"), (False, "lines.port_id"))
+        }),
+        "ranges": _RANGES,
+        "cloud_network": p("appliances.cloud_network_id", shape="ref:appliance"),
+        "subnets": p(*_IN_RANGE, shape="CloudSubnet", order=("networks.subnet",)),
+        "way_out_of": p("networks.way_out_id", shape="CloudSubnet", order=("networks.subnet",)),
+        "tunnels": p("overlays.site_vpns", "overlays.tunnel_ip", "lines.public_addresses", "lines.appliance_id",
+                     shape="Tunnel"),
     },
     "ApplianceNetwork": {
         "id": KEEP,
@@ -868,12 +911,17 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "interface_id": p("lines.interface_id"),
         "vip_id": p("lines.interface_id"),
         "port_id": p("lines.port_id"),
+        "appliance_id": p("lines.appliance_id"),
     },
     "PublicAddressRow": {
         **keep("depth uplink_id listed_uplink_id private"),
         "address": p("lines.public_addresses"),
         "derived_site_id": p("lines.site_id"),
-        "holder": p("lines.interface_id", "lines.port_id", shape="PublicAddressHolder"),
+        # On nobody and on a component look the same to who isn't told of these.
+        "holder": pick(lambda r: (r.get("holder") or {}).get("kind") in (None, "appliance"), {
+            False: p("lines.interface_id", "lines.port_id", shape="PublicAddressHolder"),
+            True: p("lines.interface_id", "lines.port_id", "lines.appliance_id", shape="PublicAddressHolder"),
+        }),
         "network_id": p("networks.subnet"),
         "network_used": p("networks.usage"),
         # No id = a registered network, with its own description.
@@ -887,15 +935,16 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "name": pick(_ROW_KIND, {
             "interface": name("hosts.hostname", "host_id", "interfaces.host_id"),
             "vip": name("vips.hostname", "id"),
-            "port": name("appliances.name", "appliance_id"),
+            **dict.fromkeys(("port", "appliance"), name("appliances.name", "appliance_id")),
         }),
         "label": pick(_ROW_KIND, {
             "interface": label(),
             "vip": p("vips.hostname"),
             "port": name("ports.label", "port_id"),
+            "appliance": KEEP,  # it has none
         }),
         "ip": pick(_ROW_KIND, {
-            "interface": addr("interfaces.ip"), "vip": addr("vips.ip"), "port": addr("ports"),
+            "interface": addr("interfaces.ip"), "vip": addr("vips.ip"), "port": addr("ports"), "appliance": KEEP,
         }),
         "host_id": p("interfaces.host_id"),
         "appliance_id": KEEP,
@@ -1034,9 +1083,12 @@ def _node_name(prop: str) -> Rule:
 _node("sites", _node_name("sites.name"), KEEP, {"name": name("sites.name", "id")})
 _node("networks", addr("networks.subnet"), p("networks.site_id"), {
     "subnet": addr("networks.subnet"), "vlan": p("networks.vlan"), "overlay": p("networks.kind"),
+    "cloud_network_id": p(*_IN_RANGE), "way_out_id": _WAY_OUT, "no_way_out": _WAY_OUT,
 })
 _node("appliances", _node_name("appliances.name"), p("appliances.site_id"), {
     "kind": p("appliances.kind"),
+    "ranges": _RANGES,
+    "cloud_network_id": p("appliances.cloud_network_id"),
     "management_ip": addr("appliances.management_ip"),
     "addresses": p("appliances.addresses", shape="ApplianceAddressRead"),
     "ports": p("ports", shape="data:port", order=("ports.number",)),
@@ -1247,6 +1299,8 @@ SHAPES |= {
         **{f: addr(f"networks.{f}") for f in ("subnet", "gateway", "dhcp_start", "dhcp_end", "dhcp_dns")},
         "site_ref": p("networks.site_id"),
         "wifi_refs": p("networks.wifi_ids"),
+        "way_out_ref": _WAY_OUT,
+        "no_way_out": _WAY_OUT,
     },
     "x:host": {
         "_ref": KEEP,
@@ -1318,6 +1372,8 @@ SHAPES |= {
         "management_network_ref": p("appliances.network_ids"),
         "addresses": p("appliances.addresses", shape="x:address"),
         "wireless_uplink_ref": p("appliances.wireless_uplink_id"),
+        "ranges": _RANGES,
+        "cloud_network_ref": p("appliances.cloud_network_id"),
         "parent_refs": p("appliances.parent_host_ids"),
         "parent_ref": p("appliances.parent_host_ids"),
         "wifi_refs": p("appliances.wifi_ids"),
@@ -1347,6 +1403,7 @@ SHAPES |= {
         "interface_ref": p("lines.interface_id"),
         "vip_ref": p("lines.interface_id"),
         "port_ref": p("lines.port_id"),
+        "appliance_ref": p("lines.appliance_id"),
         "description": p("lines.description"),
     },
     "x:cable": {**keep("port_ref peer_port_ref"), "peer_interface_ref": p("interfaces")},
@@ -1495,9 +1552,16 @@ def _address_rows(rows: list[dict], limits: Limits) -> list[dict]:
     """A network's addresses. A row that is there only because it is the
     gateway goes with the gateway."""
     owners = not limits.missing(_PUBLIC_OWNER)
+
+    def told(row: dict) -> bool:
+        if not (row["public_address_id"] or is_public(row["ip"])):
+            return True
+        # An appliance's may be a cloud component's: nothing in the row says.
+        return owners and (row["kind"] != "appliance" or limits.has("lines.appliance_id"))
+
     return [
         apply_shape(
-            "AddressRow" if owners or not (row["public_address_id"] or is_public(row["ip"])) else "x:public-row",
+            "AddressRow" if told(row) else "x:public-row",
             row, limits,
         )
         for row in rows

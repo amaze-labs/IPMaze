@@ -16,7 +16,7 @@ import models as m
 import token_limits as t
 import token_writes as tw
 from tests.test_authorization_matrix import DEMO, _ids_for, _me
-from tests.test_token_limits import _code, _engine, _models_in, missing_rules
+from tests.test_token_limits import _code, _engine, _models_in, add_cloud, missing_rules
 
 AREAS = frozenset(t.AREAS)
 WRITABLE = frozenset(t.PROPERTIES) - t.READ_ONLY
@@ -156,15 +156,16 @@ def writer(request, user_client, make_client):
             method, path.format(**ids), params=params, headers={"Authorization": f"Bearer {token}"}, **kwargs,
         )
 
+    headers = {"X-Tenant-ID": tenant} if tenant else {}
+
     def demo():
-        headers = {"X-Tenant-ID": tenant} if tenant else {}
         r = user_client.post("/api/import", json=json.loads(DEMO.read_text()), headers=headers)
         assert r.status_code == 200, r.text
         owner = _me(user_client)
         return lambda names: _ids_for(names, owner, UUID(tenant) if tenant else None)
 
     set_limits.call, set_limits.demo, set_limits.token = call, demo, token
-    set_limits.raw = caller
+    set_limits.raw, set_limits.headers = caller, headers
     return set_limits
 
 
@@ -404,6 +405,115 @@ def test_a_line_is_set_whole(writer):
     r = writer.call("PUT", path, {"kind": "fiber"}, **ids)
     assert _code(r) == (422, "limited_token_empties"), r.text
     assert _data() == before
+
+
+# ------------------------------------------------- what a write leaves out
+
+
+APPLIANCE = "/api/appliances/{appliance_id}"
+
+
+@pytest.fixture
+def cloud(writer, user_client):
+    return add_cloud(user_client, writer.headers)
+
+
+@pytest.mark.parametrize("kind, field, short, whole, hidden", [
+    ("vnet", "ranges", ["10.180.0.0/16"], ["10.182.0.0/16", "10.181.0.0/16", "10.180.0.0/16"], ["appliances.ranges"]),
+    ("natgw", "public_addresses", ["192.0.2.10"], ["192.0.2.12", "192.0.2.11", "192.0.2.10"],
+     [tw.PUBLIC_ADDRESSES, "lines.appliance_id"]),
+    ("natgw", "way_out_network_ids", ["dmz"], ["dmz", "app"], ["networks.way_out_id"]),
+])
+def test_a_list_of_a_component_never_drops_what_is_hidden(writer, cloud, kind, field, short, whole, hidden):
+    ids = {"appliance_id": cloud[kind]}
+    if field == "way_out_network_ids":
+        short, whole = ([cloud[n] for n in names] for names in (short, whole))
+    before = _data()
+    for prop in hidden:
+        writer(limits(show=t.PROPERTIES.keys() - {prop}))
+        for sent in ([], short):
+            r = writer.call("PUT", APPLIANCE, {field: sent}, **ids)
+            assert _code(r) == (422, "limited_token_empties"), (prop, sent, r.text)
+            assert r.json()["params"] == {"name": field}
+    assert _data() == before
+    # One that keeps what is there adds to it, and one that reads it replaces it.
+    r = writer.call("PUT", APPLIANCE, {field: whole}, **ids)
+    assert r.status_code == 200 and field in r.json()["_withheld"], r.text
+    writer(limits())
+    r = writer.call("PUT", APPLIANCE, {field: short}, **ids)
+    assert r.status_code == 200 and r.json()[field] == short, r.text
+
+
+def test_a_public_range_needs_public_addresses(writer, cloud):
+    ids = {"appliance_id": cloud["vnet"]}
+    with Session(_engine()) as s:
+        s.get(m.NetworkAppliance, UUID(cloud["vnet"])).ranges = ["10.180.0.0/16", "192.0.2.0/24"]
+        s.commit()
+    writer(limits(show=t.PROPERTIES.keys() - {tw.PUBLIC_ADDRESSES}))
+    r = writer.call("PUT", APPLIANCE, {"ranges": ["10.180.0.0/16"]}, **ids)
+    assert _code(r) == (422, "limited_token_empties"), r.text
+
+
+@pytest.mark.parametrize("network, body", [
+    ("app", {"way_out_id": None}), ("app", {"way_out_id": None, "no_way_out": True}),
+    ("closed", {"no_way_out": False}), ("closed", {"no_way_out": False, "way_out_id": "igw"}),
+    # Not said to be there or not: the answer is the same.
+    ("app", {"no_way_out": False}),
+])
+def test_a_way_out_that_is_hidden_is_never_dropped(writer, cloud, network, body):
+    if body.get("way_out_id"):
+        body = {**body, "way_out_id": cloud[body["way_out_id"]]}
+    path, ids, before = "/api/networks/{network_id}", {"network_id": cloud[network]}, _data()
+    writer(limits(show=t.PROPERTIES.keys() - {"networks.way_out_id"}))
+    r = writer.call("PUT", path, body, **ids)
+    assert _code(r) == (422, "limited_token_empties"), r.text
+    assert _data() == before
+    writer(limits())
+    r = writer.call("PUT", path, body, **ids)
+    assert r.status_code == 200 and {k: r.json()[k] for k in body} == body, r.text
+
+
+def test_a_hidden_holder_keeps_its_public_address(writer, cloud, user_client):
+    """The interface a public address is moved to takes it from the component
+    that has it, and the other way round."""
+    host = user_client.post("/api/hosts", json={"hostname": "vps-x"}, headers=writer.headers).json()["id"]
+    nic = user_client.post("/api/interfaces", headers=writer.headers, json={
+        "host_id": host, "network_id": cloud["app"], "ip": "10.180.1.9", "public_addresses": ["192.0.2.40"],
+    }).json()["id"]
+    path = "/api/public-addresses/{address_id}"
+    with Session(_engine()) as s:
+        at = {a.address: str(a.id) for a in s.exec(select(m.PublicAddress)).all()}
+    before = _data()
+    for address, body, prop in (
+        ("192.0.2.10", {"interface_id": nic}, "lines.appliance_id"),
+        ("192.0.2.40", {"appliance_id": cloud["lb"]}, "lines.interface_id"),
+    ):
+        for chosen in (limits(show=t.PROPERTIES.keys() - {prop}), limits(less=[prop])):
+            writer(chosen)
+            r = writer.call("PUT", path, body, address_id=at[address])
+            assert _code(r) == (422, "limited_token_empties"), (body, r.text)
+            assert r.json()["params"] == {"name": next(iter(body))}
+        assert _data() == before
+    writer(limits())
+    for address, body in (("192.0.2.10", {"interface_id": nic}), ("192.0.2.40", {"appliance_id": cloud["lb"]})):
+        r = writer.call("PUT", path, body, address_id=at[address])
+        assert r.status_code == 200 and r.json().items() >= body.items(), r.text
+
+
+def test_a_token_from_before_reads_and_writes_none_of_it(writer, cloud):
+    """What it was given doesn't name the new properties."""
+    new = {"appliances.ranges", "appliances.cloud_network_id", "networks.way_out_id", "lines.appliance_id"}
+    writer(limits(show=t.PROPERTIES.keys() - new, less=new))
+    for body in ({"ranges": ["10.182.0.0/16"]}, {"cloud_network_id": cloud["vnet"]},
+                 {"public_addresses": ["192.0.2.10"]}, {"way_out_network_ids": [cloud["app"]]}):
+        r = writer.call("PUT", APPLIANCE, body, appliance_id=cloud["natgw"])
+        assert _code(r) == (403, "limited_token_write"), r.text
+    r = writer.call("GET", APPLIANCE, appliance_id=cloud["natgw"])
+    assert {"ranges", "cloud_network_id", "public_addresses", "way_out_network_ids"} <= set(r.json()["_withheld"])
+    r = writer.call("PUT", APPLIANCE, {"description": "still its own"}, appliance_id=cloud["natgw"])
+    assert r.status_code == 200, r.text
+    r = writer.call("GET", "/api/networks/{network_id}", network_id=cloud["app"])
+    assert {"way_out_id", "no_way_out"} <= set(r.json()["_withheld"])
 
 
 # ------------------------------------------------------ every kind of write

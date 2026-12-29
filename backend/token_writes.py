@@ -12,7 +12,8 @@ change" would tell the value.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from typing import Any, Iterable, Iterator, Optional
+from ipaddress import ip_network
+from typing import Any, Callable, Iterable, Iterator, Optional
 from uuid import UUID
 
 from sqlmodel import Session, select
@@ -32,6 +33,7 @@ class Field:
     # What an answer shows this field with, when that isn't `needs[0]`.
     seen_with: tuple[str, ...] = ()
     address: bool = False  # a public one is a public address
+    flag: bool = False  # false takes away what true says
     fields: Optional[dict[str, "Field"]] = None  # of the object, or of a list's objects
 
     def hidden(self, limits: Limits) -> bool:
@@ -98,6 +100,8 @@ _NETWORK = {
     **own("networks", f"kind description vlan site_id wifi_ids {_EXTERNAL}"),
     **{f: ip(f"networks.{f}") for f in ("subnet", "gateway", "dhcp_start", "dhcp_end", "dhcp_dns")},
     "wifi_id": w("networks.wifi_ids"),
+    "way_out_id": w("networks.way_out_id"),
+    "no_way_out": w("networks.way_out_id", flag=True),
 }
 _BRIDGES = "interfaces.bridged_to_interface_id"
 # A node that changes cluster leaves the placements it no longer fits, and
@@ -119,7 +123,11 @@ _INTERFACE = {
 }
 _APPLIANCE = {
     **own("appliances", "kind name model description management_mac managed poe_needed"
-          f" wireless_uplink_id virtual integrated_ap site_id wifi_ids parent_host_ids {_EXTERNAL} panel_layout"),
+          f" wireless_uplink_id virtual integrated_ap site_id wifi_ids parent_host_ids {_EXTERNAL} panel_layout"
+          " cloud_network_id"),
+    "ranges": ip("appliances.ranges"),
+    "public_addresses": w(PUBLIC_ADDRESSES, "lines.appliance_id", seen_with=(PUBLIC_ADDRESSES, "lines.appliance_id")),
+    "way_out_network_ids": w("networks.way_out_id"),
     "management_ip": ip("appliances.management_ip"),
     "management_network_id": w("appliances.network_ids"),
     "management_record_as_gateway": w(_GATEWAY),
@@ -171,6 +179,7 @@ _PUBLIC_ADDRESS = {
     "interface_id": w("lines.interface_id"),
     "vip_id": w("lines.interface_id"),
     "port_id": w("lines.port_id"),
+    "appliance_id": w("lines.appliance_id"),
 }
 _PAGE = own("pages", "title body")
 _OVERLAY = {
@@ -280,6 +289,8 @@ WRITES: dict[tuple[str, str], Write] = {
                      parent_host_id=_BRIDGES, parent_host_ids=_BRIDGES,
                      virtual="appliances.panel_layout appliances.parent_host_ids ports.speed ports.media ports.poe"
                              f" ports.poe_standard ports.poe_needed ports.mac {_BRIDGES}"),
+             # A cloud component keeps its kind, and the refusal says so.
+             "kind": w("appliances.kind"),
              # The address it copies may be the stored one.
              "management_record_as_gateway": w(
                  _GATEWAY, reads=("appliances.management_ip", "appliances.network_ids"))},
@@ -422,7 +433,7 @@ def check_write(
     if write.creates:  # nothing there yet to lose
         return
     for name, known, value in sent:
-        if known.needs and _empty(value) and known.hidden(limits):
+        if known.needs and (_empty(value) or known.flag and value is False) and known.hidden(limits):
             raise api_error("limited_token_empties", name=name)
         # A record's own alias, sent back as its name.
         named = write.named and known.needs[:1] == (write.named[0],) and known.needs[0] in limits.alias
@@ -481,6 +492,86 @@ def check_public(session: Session, ctx: Any, method: str, path: str, ids: dict[s
             drops = write.fields[name].address and _empty(value) and stored(name)
         if drops:
             raise api_error("limited_token_empties", name=name)
+
+
+def check_drops(session: Session, ctx: Any, method: str, path: str, ids: dict[str, Any], body: Any) -> None:
+    """422 for a write that would drop a recorded value the token isn't shown:
+    a list that leaves it out, a holder that takes the place of another."""
+    from api_errors import api_error
+
+    if method != "PUT" or not isinstance(body, dict):
+        return
+    if path == "/api/appliances/{appliance_id}":
+        drops = _appliance_drops(session, ctx, ids["appliance_id"], body)
+    elif path == "/api/public-addresses/{address_id}":
+        drops = _holder_drops(session, ctx, ids["address_id"], body)
+    else:
+        return
+    if name := next(drops, None):
+        raise api_error("limited_token_empties", name=name)
+
+
+def _record(session: Session, ctx: Any, model: Any, record_id: Any) -> Any:
+    """The record of the path; None = the route's 404."""
+    from routers._scope import ctx_owns
+
+    try:
+        row = session.get(model, UUID(str(record_id)))
+    except ValueError:
+        return None
+    return row if row is not None and ctx_owns(row, ctx) else None
+
+
+def _same(values: Any, read: Callable[[str], Any]) -> set:
+    """What was sent, as it is stored. What can't be read is the route's to refuse."""
+    found = set()
+    for value in values if isinstance(values, list) else []:
+        try:
+            found.add(read(value))
+        except (TypeError, ValueError, AttributeError):
+            continue
+    return found
+
+
+def _appliance_drops(session: Session, ctx: Any, appliance_id: Any, body: dict) -> Iterator[str]:
+    """The lists of a cloud component (#717)."""
+    import models as m
+
+    lists = {f for f in ("ranges", "public_addresses", "way_out_network_ids") if body.get(f) is not None}
+    if not lists or (row := _record(session, ctx, m.NetworkAppliance, appliance_id)) is None:
+        return
+    limits = ctx.limits
+    if "ranges" in lists:
+        hidden = {r for r in row.ranges or () if not limits.has("appliances.ranges")
+                  or is_public(r) and not limits.has(PUBLIC_ADDRESSES)}
+        if hidden - _same(body["ranges"], lambda v: str(ip_network(v, strict=False))):
+            yield "ranges"
+    if "public_addresses" in lists and limits.missing((PUBLIC_ADDRESSES, "lines.appliance_id")):
+        has = session.exec(select(m.PublicAddress.address).where(m.PublicAddress.appliance_id == row.id)).all()
+        if set(has) - _same(body["public_addresses"], m.normalize_public_address):
+            yield "public_addresses"
+    if "way_out_network_ids" in lists and not limits.has("networks.way_out_id"):
+        has = session.exec(select(m.Network.id).where(m.Network.way_out_id == row.id)).all()
+        if set(has) - _same(body["way_out_network_ids"], lambda v: UUID(str(v))):
+            yield "way_out_network_ids"
+
+
+_HOLDERS = {f: _PUBLIC_ADDRESS[f].needs[0] for f in ("interface_id", "vip_id", "port_id", "appliance_id")}
+
+
+def _holder_drops(session: Session, ctx: Any, address_id: Any, body: dict) -> Iterator[str]:
+    """A public address has one holder: the one sent takes it from the one
+    recorded, where either is a cloud component."""
+    import models as m
+
+    to = next((f for f in _HOLDERS if body.get(f) is not None), None)
+    if to is None or (row := _record(session, ctx, m.PublicAddress, address_id)) is None:
+        return
+    has = next((f for f in _HOLDERS if getattr(row, f) is not None), None)
+    if has is None or has == to or "appliance_id" not in (has, to):
+        return
+    if _HOLDERS[has] not in ctx.limits.write or not ctx.limits.has(_HOLDERS[has]):
+        yield to
 
 
 def write_answer(method: str, path: str, answer: Any, limits: Limits) -> Any:

@@ -128,12 +128,42 @@ def _inventory_label(s: Session):
     ).first()
 
 
+def add_cloud(client, headers=None) -> dict[str, str]:
+    """A cloud site with each kind of component (#717), in the scope of
+    `client`, and the ids of what it made."""
+    def new(path, **body):
+        r = client.post(f"/api/{path}", json=body, headers=headers)
+        assert r.status_code == 201, r.text
+        return r.json()["id"]
+
+    ids = {"site": new("sites", name="cloud-x", cloud=True), "office": new("sites", name="office-x")}
+
+    def component(kind, **body):
+        ids[kind] = new("appliances", kind=kind, name=f"{kind}-x", site_id=ids["site"], **body)
+
+    component("vnet", ranges=["10.180.0.0/16", "10.181.0.0/16"])
+    inside = {"cloud_network_id": ids["vnet"]}
+    component("igw", **inside)
+    ids["app"] = new("networks", subnet="10.180.1.0/24", site_id=ids["site"])
+    ids["dmz"] = new("networks", subnet="10.180.2.0/24", site_id=ids["site"], way_out_id=ids["igw"])
+    ids["closed"] = new("networks", subnet="10.180.3.0/24", site_id=ids["site"], no_way_out=True)
+    component(
+        "natgw", **inside, public_addresses=["192.0.2.10", "192.0.2.11"], way_out_network_ids=[ids["app"]],
+        addresses=[{"network_id": ids["dmz"], "ip": "10.180.2.5"}],
+    )
+    component("vpngw", **inside, public_addresses=["192.0.2.20"])
+    component("lb", **inside, public_addresses=["192.0.2.30"])
+    ids["vpn"] = new("site-vpns", site_a_id=ids["site"], site_b_id=ids["office"], ip_a="192.0.2.20", ip_b="192.0.2.99")
+    return ids
+
+
 @pytest.fixture
 def limited(app, user_client, make_client):
     """The demo in alice's account, and a caller with a token whose limits the
     test sets: `read(limits)` = {route: answer} of every covered route."""
     r = user_client.post("/api/import", json=json.loads(DEMO.read_text()))
     assert r.status_code == 200, r.text
+    add_cloud(user_client)
     created = user_client.post("/api/users/me/api-tokens", json={"name": "limited", "scope": "read"})
     assert created.status_code == 201, created.text
     token, token_id = created.json()["token"], UUID(created.json()["id"])
@@ -207,6 +237,7 @@ OTHER = {
     "hosts.role": (m.Host, "role", lambda v, i: "server"),
     "hosts.ssh_options": (m.Host, "ssh_options", lambda v, i: f"User u{i}"),
     "appliances.management_mac": (m.NetworkAppliance, "management_mac", lambda v, i: f"02:00:00:01:00:{i:02x}"),
+    "appliances.ranges": (m.NetworkAppliance, "ranges", lambda v, i: [f"10.{200 + i}.0.0/16"]),
     "lines.download_mbps": (m.Uplink, "download_mbps", lambda v, i: 7000 + i),
     "wifis.band": (m.Wifi, "band", lambda v, i: "6 Ghz"),
 }
@@ -228,6 +259,7 @@ EMPTY |= {
     # Who has a public address.
     "lines.interface_id": (m.PublicAddress, "interface_id", lambda v, i: null()),
     "lines.port_id": (m.PublicAddress, "port_id", lambda v, i: null()),
+    "lines.appliance_id": (m.PublicAddress, "appliance_id", lambda v, i: null()),
 }
 
 
@@ -267,12 +299,13 @@ MADE_OF = {
 }
 
 
+# A row without one of these would be a broken one: a Wi-Fi's network has a
+# site, a password a security type, a virtual network a range.
+_NEVER_EMPTY = ("networks.site_id", "wifis.security", "appliances.ranges")
 CHANGES = {
     **{prop: (*where, lambda v, i: f"{i:04d}{MARK}") for prop, where in TEXT.items()},
     **OTHER,
-    # A row without these two would be a broken one: a Wi-Fi's network has a site,
-    # and a password a security type.
-    **{f"{prop} emptied": c for prop, c in EMPTY.items() if prop not in ("networks.site_id", "wifis.security")},
+    **{f"{prop} emptied": c for prop, c in EMPTY.items() if prop not in _NEVER_EMPTY},
 }
 
 
@@ -331,12 +364,16 @@ def _values(prop: str) -> set[str]:
         "networks.subnet": (m.Network, "subnet"), "interfaces.ip": (m.Interface, "ip"),
         "vips.ip": (m.Vip, "ip"), "vips.mac": (m.Vip, "mac"), "reservations.ip": (m.IpReservation, "ip"),
         "appliances.management_ip": (m.NetworkAppliance, "management_ip"),
+        "appliances.ranges": (m.NetworkAppliance, "ranges"),
         "appliances.addresses": (m.ApplianceAddress, "ip"), "lines.public_addresses": (m.PublicAddress, "address"),
         "overlays.overlay_ip": (m.OverlayMember, "overlay_ip"),
     }
     model, column = where[prop]
     with Session(_engine()) as s:
-        found = {str(v) for v in s.exec(select(getattr(model, column))).all() if v}
+        found = {
+            str(v) for value in s.exec(select(getattr(model, column))).all() if value
+            for v in (value if isinstance(value, list) else [value])
+        }
     assert found, f"the demo has no {prop}"
     return found
 
@@ -346,7 +383,7 @@ def test_no_address_is_left_when_all_are_hidden(limited):
     any answer, whatever record or sentence it could have come through."""
     props = [
         "networks.subnet", "interfaces.ip", "vips.ip", "reservations.ip", "appliances.management_ip",
-        "appliances.addresses", "lines.public_addresses", "overlays.overlay_ip",
+        "appliances.addresses", "appliances.ranges", "lines.public_addresses", "overlays.overlay_ip",
     ]
     hidden = without(
         *props, "networks.gateway", "networks.dhcp_start", "networks.dhcp_end", "networks.dhcp_dns",
