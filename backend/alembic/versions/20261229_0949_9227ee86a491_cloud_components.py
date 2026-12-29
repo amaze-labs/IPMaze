@@ -96,10 +96,15 @@ def downgrade() -> None:
     with op.batch_alter_table('site', schema=None) as batch_op:
         batch_op.drop_column('zone')
         batch_op.drop_column('region')
-    # The version before knows none of these kinds. Their addresses first: no
-    # cascade runs while SQLite's foreign keys are off.
+    # The version before knows none of these kinds. Their addresses and their
+    # places on a mesh first: no cascade runs while SQLite's foreign keys are off.
     appliance = sa.table('network_appliance', sa.column('id', sa.Uuid()), sa.column('kind', sa.String()))
     address = sa.table('appliance_address', sa.column('appliance_id', sa.Uuid()))
     gone = sa.select(appliance.c.id).where(appliance.c.kind.in_(CLOUD_KINDS))
     op.execute(address.delete().where(address.c.appliance_id.in_(gone)))
+    member = sa.table('overlay_member', sa.column('id', sa.Uuid()), sa.column('appliance_id', sa.Uuid()))
+    route = sa.table('overlay_route', sa.column('router_member_id', sa.Uuid()))
+    members = sa.select(member.c.id).where(member.c.appliance_id.in_(gone))
+    op.execute(route.delete().where(route.c.router_member_id.in_(members)))
+    op.execute(member.delete().where(member.c.appliance_id.in_(gone)))
     op.execute(appliance.delete().where(appliance.c.kind.in_(CLOUD_KINDS)))

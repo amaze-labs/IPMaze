@@ -1084,3 +1084,35 @@ def test_no_account_is_deleted_by_the_two_dates(tmp_path):
     con.close()
     _alembic(db, "downgrade", "abc361189a2f")
     assert (_everything(db), _schema(db)) == (rows, schema)
+
+
+def test_going_back_leaves_nothing_pointing_at_a_cloud_component(tmp_path):
+    """#717: the version before knows no VPN gateway. Its place on a mesh and
+    the routes it advertises go with it, as the cascade would do."""
+    db = tmp_path / "cloud-downgrade.db"
+    _alembic(db, "upgrade", "9227ee86a491")
+    user, site, net, gw, router, mesh, on_gw, on_router = (uuid.uuid4().hex for _ in range(8))
+    con = sqlite3.connect(db)
+    _insert(con, "user", id=user, username="cloud-probe")
+    _insert(con, "site", id=site, name="site-a", user_id=user)
+    _insert(con, "network", id=net, site_id=site, user_id=user, subnet="10.20.0.0/24", kind="site", way_out_id=router)
+    _insert(con, "network_appliance", id=gw, name="vpn-a", kind="vpngw", site_id=site, user_id=user)
+    _insert(con, "network_appliance", id=router, name="gw-a", kind="router", site_id=site, user_id=user)
+    _insert(con, "appliance_address", network_id=net, ip="10.20.0.4", appliance_id=gw)
+    _insert(con, "overlay", id=mesh, name="mesh-a", user_id=user)
+    for member, appliance in ((on_gw, gw), (on_router, router)):
+        _insert(con, "overlay_member", id=member, overlay_id=mesh, appliance_id=appliance, is_router=1, user_id=user)
+        _insert(con, "overlay_route", id=uuid.uuid4().hex, overlay_id=mesh, site_id=site, network_id=net,
+                router_member_id=member, user_id=user)
+    con.commit()
+    assert con.execute("PRAGMA foreign_key_check").fetchall() == []
+    con.close()
+
+    _alembic(db, "downgrade", "c0ae8cfde6c1")
+
+    con = sqlite3.connect(db)
+    assert con.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert con.execute("SELECT id FROM network_appliance").fetchall() == [(router,)]
+    assert con.execute("SELECT id FROM overlay_member").fetchall() == [(on_router,)]
+    assert con.execute("SELECT router_member_id FROM overlay_route").fetchall() == [(on_router,)]
+    con.close()

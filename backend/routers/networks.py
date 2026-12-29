@@ -187,9 +187,10 @@ def update_network(
     if ways_out:
         if update_data.get("way_out_id") is not None:
             scoped_get(session, NetworkAppliance, update_data["way_out_id"], ctx, "way_out_not_found")
-        held = {update_data.get("site_id")}
-        while network_db.site_id not in held:  # moved by another edit meanwhile: that one too
-            held.add(network_db.site_id)
+        held: set[UUID] = set()
+        # The one it goes to and the one it is at, which another edit may change meanwhile.
+        while not (sites := {update_data.get("site_id", network_db.site_id), network_db.site_id}) <= held:
+            held |= sites
             hold_sites(session, held)
             session.expire_all()
             network_db = scoped_get(session, Network, network_id, ctx, "network_not_found")

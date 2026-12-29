@@ -375,6 +375,21 @@ def test_another_user_s_rows_are_not_found(api, cloud, make_client):
 #  What the pages read
 # ---------------------------------------------------------------------
 
+@pytest.mark.parametrize("sent", [{}, {"site_id": "same"}, {"site_id": "other"}])
+def test_a_way_out_is_judged_with_its_site_held(api, cloud, monkeypatch, sent):
+    """A form sends the subnet's own site back: it is held all the same, and
+    so is the one the subnet goes to."""
+    import routers.networks as networks
+
+    held, real = set(), networks.hold_sites
+    monkeypatch.setattr(networks, "hold_sites", lambda s, ids: (held.update(map(str, ids)), real(s, ids)))
+    other = api.site("cloud-b", cloud=True)
+    sites = {"same": cloud["site"]["id"], "other": other["id"]}
+    body = {k: sites[v] for k, v in sent.items()}
+    _net(api, cloud["app"], **body, way_out_id=None, no_way_out=True)
+    assert held == {cloud["site"]["id"], *body.values()}
+
+
 def _overview(api, appliance) -> dict:
     return api.c.get("/api/appliances/overview", params={"appliance_id": appliance["id"]}).json()[0]
 
