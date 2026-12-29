@@ -1,0 +1,267 @@
+// IPMaze network scanner (#595): scans a network segment with ARP and ping and
+// logs how it differs from what IPMaze records. It only reads from IPMaze.
+package main
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/netip"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// config is what the scanner reads from the environment.
+type config struct {
+	ipmazeURL, siteID, token string
+	extraHeaders             map[string]string
+	networks, exclude        []netip.Prefix // a single excluded address is a /32
+	interval, httpTimeout    time.Duration
+	rate                     int // packets a second, ARP and ping together
+	ping, runOnce            bool
+}
+
+// A scanned network is a segment: no larger than a /20, and at least two hosts.
+const minBits, maxBits = 20, 30
+
+// targets are the addresses of n to probe: the usable ones, less the excluded.
+// n is one of c.networks: IPv4, /30 or larger.
+func (c config) targets(n netip.Prefix) []netip.Addr {
+	first := n.Masked().Addr().As4()
+	base := binary.BigEndian.Uint32(first[:])
+	size := uint32(1) << (32 - n.Bits())
+	var out []netip.Addr
+	// The first address is the network's own and the last the broadcast.
+	for i := uint32(1); i < size-1; i++ {
+		var b [4]byte
+		binary.BigEndian.PutUint32(b[:], base+i)
+		a := netip.AddrFrom4(b)
+		if !slices.ContainsFunc(c.exclude, func(p netip.Prefix) bool { return p.Contains(a) }) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// ---------------------------------------------------------------- env
+
+// configError is a configuration problem: exit code 2, the variable named.
+type configError struct{ key, msg string }
+
+func (e configError) Error() string { return e.key + ": " + e.msg }
+
+type env func(string) string
+
+func (g env) str(key string) string { return strings.TrimSpace(g(key)) }
+
+// number reads a whole number from min to max; max 0 means no upper limit.
+func (g env) number(key string, def, min, max int) (int, error) {
+	v := g.str(key)
+	if v == "" {
+		return def, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < min || (max > 0 && n > max) {
+		if max > 0 {
+			return 0, configError{key, fmt.Sprintf("a whole number from %d to %d", min, max)}
+		}
+		return 0, configError{key, fmt.Sprintf("a whole number, at least %d", min)}
+	}
+	return n, nil
+}
+
+func (g env) seconds(key string, def, min int) (time.Duration, error) {
+	n, err := g.number(key, def, min, 0)
+	return time.Duration(n) * time.Second, err
+}
+
+// bool refuses what it doesn't know: a typo must not silently change what is
+// sent on the network.
+func (g env) bool(key string, def bool) (bool, error) {
+	switch strings.ToLower(g.str(key)) {
+	case "":
+		return def, nil
+	case "1", "true", "yes", "on":
+		return true, nil
+	case "0", "false", "no", "off":
+		return false, nil
+	}
+	return false, configError{key, "one of true, false, 1, 0, yes, no, on, off"}
+}
+
+// list splits on commas; spaces and empty items (a trailing comma) don't count.
+func (g env) list(key string) []string {
+	var out []string
+	for _, s := range strings.Split(g(key), ",") {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// ipv4Prefix reads an IPv4 CIDR with no host bits: 10.20.0.5/24 could mean the
+// address or the whole network, so neither is guessed.
+func ipv4Prefix(s string) (netip.Prefix, error) {
+	p, err := netip.ParsePrefix(s)
+	if err != nil || !p.Addr().Is4() {
+		return p, fmt.Errorf("%q is not an IPv4 CIDR", s)
+	}
+	if p != p.Masked() {
+		return p, fmt.Errorf("%q has host bits set, the network is %s", s, p.Masked())
+	}
+	return p, nil
+}
+
+func parseNetworks(items []string) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for _, s := range items {
+		p, err := ipv4Prefix(s)
+		if err != nil {
+			return nil, err
+		}
+		if p.Bits() < minBits || p.Bits() > maxBits {
+			return nil, fmt.Errorf("%s: from /%d to /%d", p, minBits, maxBits)
+		}
+		if slices.Contains(out, p) {
+			return nil, fmt.Errorf("%s given twice", p)
+		}
+		out = append(out, p)
+	}
+	if len(out) == 0 {
+		return nil, errors.New("no network given")
+	}
+	return out, nil
+}
+
+func parseExclude(items []string) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for _, s := range items {
+		if a, err := netip.ParseAddr(s); err == nil && a.Is4() {
+			out = append(out, netip.PrefixFrom(a, 32))
+			continue
+		}
+		p, err := ipv4Prefix(s)
+		if err != nil {
+			if !strings.Contains(s, "/") {
+				err = fmt.Errorf("%q is not an IPv4 address or CIDR", s)
+			}
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+func loadConfig(get env) (config, error) {
+	var c config
+	var err error
+	// Every missing required variable at once, so the operator fixes them in one go.
+	var missing []string
+	need := func(key string) string {
+		v := get.str(key)
+		if v == "" {
+			missing = append(missing, key)
+		}
+		return v
+	}
+	c.ipmazeURL = strings.TrimRight(need("IPMAZE_URL"), "/")
+	c.siteID = need("IPMAZE_SITE_ID")
+	c.token = need("IPMAZE_TOKEN")
+	need("SCAN_NETWORKS")
+	if len(missing) > 0 {
+		return c, configError{strings.Join(missing, ", "), "missing required environment variable"}
+	}
+	if !strings.HasPrefix(c.ipmazeURL, "https://") && !strings.HasPrefix(c.ipmazeURL, "http://") {
+		return c, configError{"IPMAZE_URL", "must start with https:// (or http:// on a trusted network)"}
+	}
+	// It goes into request paths as it is.
+	if !uuidPattern.MatchString(c.siteID) {
+		return c, configError{"IPMAZE_SITE_ID", "the site's id, a UUID"}
+	}
+	if c.extraHeaders, err = parseExtraHeaders(get("IPMAZE_EXTRA_HEADERS")); err != nil {
+		return c, configError{"IPMAZE_EXTRA_HEADERS", err.Error()}
+	}
+	if c.networks, err = parseNetworks(get.list("SCAN_NETWORKS")); err != nil {
+		return c, configError{"SCAN_NETWORKS", err.Error()}
+	}
+	if c.exclude, err = parseExclude(get.list("SCAN_EXCLUDE")); err != nil {
+		return c, configError{"SCAN_EXCLUDE", err.Error()}
+	}
+	if c.interval, err = get.seconds("SCAN_INTERVAL_SECONDS", 3600, 60); err != nil {
+		return c, err
+	}
+	if c.httpTimeout, err = get.seconds("SCAN_HTTP_TIMEOUT_SECONDS", 20, 1); err != nil {
+		return c, err
+	}
+	if c.rate, err = get.number("SCAN_RATE", 50, 1, 1000); err != nil {
+		return c, err
+	}
+	if c.ping, err = get.bool("SCAN_PING", true); err != nil {
+		return c, err
+	}
+	if c.runOnce, err = get.bool("SCAN_RUN_ONCE", false); err != nil {
+		return c, err
+	}
+	return c, nil
+}
+
+// ---------------------------------------------------------------- extra headers (as in the speedtest agent, #497)
+
+var reservedHeaders = map[string]bool{
+	"Authorization": true, "Content-Type": true, "Host": true, "Content-Length": true,
+}
+
+// parseExtraHeaders reads a one-line JSON object of header name → string
+// value. Errors never quote a value: values are credentials.
+func parseExtraHeaders(raw string) (map[string]string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	var in map[string]string
+	if err := json.Unmarshal([]byte(raw), &in); err != nil {
+		return nil, errors.New(`not a JSON object of string values, e.g. {"X-Name":"value"}`)
+	}
+	out := make(map[string]string, len(in))
+	for name, value := range in {
+		if !validHeaderName(name) {
+			return nil, fmt.Errorf("invalid header name %q", name)
+		}
+		canon := http.CanonicalHeaderKey(name)
+		if reservedHeaders[canon] {
+			return nil, fmt.Errorf("header %s is set by the agent itself", canon)
+		}
+		if _, dup := out[canon]; dup {
+			return nil, fmt.Errorf("header %s given twice", canon)
+		}
+		if strings.ContainsAny(value, "\r\n\x00") {
+			return nil, fmt.Errorf("value of header %s contains a line break or NUL", canon)
+		}
+		out[canon] = value
+	}
+	return out, nil
+}
+
+// validHeaderName: an RFC 9110 token (letters, digits and !#$%&'*+-.^_`|~).
+func validHeaderName(name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, c := range name {
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		case strings.ContainsRune("!#$%&'*+-.^_`|~", c):
+		default:
+			return false
+		}
+	}
+	return true
+}
