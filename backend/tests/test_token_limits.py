@@ -439,6 +439,28 @@ def test_the_overlay_of_the_topology_has_its_own_data(limited):
         assert node["data"] == {**full[id_]["data"], "name": node["label"]}
 
 
+def test_the_topology_of_a_network_tells_no_hidden_link(limited):
+    """Its way out and the virtual network it is in come with it, for who
+    reads that they are."""
+    with Session(_engine()) as s:
+        app = s.exec(select(m.Network).where(m.Network.subnet == "10.180.1.0/24")).one()
+        network_id, way_out = str(app.id), f"appliance:{app.way_out_id}"
+        inside = s.exec(select(m.NetworkAppliance.id).where(m.NetworkAppliance.name == "vnet-x")).one()
+        inside = f"appliance:{inside}"
+
+    def nodes(limits):
+        r = limited.get("/api/topology", limits, network_id=network_id)
+        assert r.status_code == 200, r.text
+        return {n["id"] for n in r.json()["nodes"]}
+
+    full = nodes(None)
+    whole = {n["id"] for n in limited.user.get("/api/topology").json()["nodes"]}
+    assert {way_out, inside} <= full < whole and nodes(ALL) == full
+    assert nodes(without("networks.way_out_id")) == full - {way_out}
+    for hidden in ("appliances.ranges", "networks.subnet"):
+        assert nodes(without(hidden)) == full - {inside}
+
+
 def test_without_limits_nothing_changes(limited):
     r = limited.get("/api/hosts", None)
     assert r.json() == limited.user.get("/api/hosts").json()

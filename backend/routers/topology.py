@@ -286,8 +286,13 @@ def get_topology(
             ):
                 inc_appliances.add(ports_by_id[ln.port_id].appliance_id)
         # At a cloud site (#717): the virtual network it is in and its way out.
+        # Being here says the link: only for who reads it, as in the node's data.
+        reads = ctx.limits.has if ctx.limits is not None else lambda _: True
+        linked = {focus_net.way_out_id} if reads("networks.way_out_id") else set()
         of = cloud_networks.of(focus_net.site_id, focus_net.subnet)
-        inc_appliances |= ({focus_net.way_out_id} | ({of.id} if of else set())) & {a.id for a in appliances}
+        if of and reads("networks.subnet") and reads("appliances.ranges"):
+            linked.add(of.id)
+        inc_appliances |= linked & {a.id for a in appliances}
         # Network scope does not surface site-to-site VPNs.
         inc_vpns = set()
 
