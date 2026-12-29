@@ -331,6 +331,8 @@ export function NetworkFormModal({
       // The hosts overview embeds each interface's network (subnet, VLAN,
       // site — the host's derived site follows it).
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      // Each gateway lists the networks that go out through it (#717).
+      queryClient.invalidateQueries({ queryKey: ["appliances"] });
       // Each Wi-Fi lists its networks (#576).
       queryClient.invalidateQueries({ queryKey: ["wifis"] });
       if (!isEdit) onCreated?.(data);

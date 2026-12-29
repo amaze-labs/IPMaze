@@ -31,6 +31,11 @@ interface FormValues {
   way_out_network_ids: string[];
 }
 
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+const addressKey = (a: { network_id: string; ip: string }) => `${a.network_id} ${a.ip}`;
+/** Half filled in; a blank row is simply not saved. */
+const isIncomplete = (a: { network_id: string; ip: string }) => !a.network_id !== !a.ip.trim();
+
 export interface CloudDraft {
   siteId: string;
   name: string;
@@ -89,23 +94,25 @@ export function CloudComponentForm({ isOpen, onClose, appliance, sites, networks
     meta: { conflict: t("form.conflict") },
     mutationFn: async ({ values, publics }: { values: FormValues; publics: string[] }) => {
       const ways = standingAt(values.way_out_network_ids, networks, siteId);
-      const before = appliance?.way_out_network_ids ?? [];
-      const waysChanged = ways.length !== before.length || ways.some((id) => !before.includes(id));
+      const ranges = values.ranges.split(/[\s,;]+/).filter(Boolean);
+      const addresses = values.addresses.filter((a) => a.network_id && a.ip.trim()).map((a) => ({ network_id: a.network_id, ip: a.ip.trim(), port_id: null }));
+      // Each set is sent only when it was changed: a write replaces it, and
+      // what was recorded meanwhile would go with it.
+      const changed = (now: string[], before: string[] | null | undefined) => !appliance || !sameSet(now, before ?? []);
       const body = {
         name: values.name.trim(),
         description: values.description.trim() || null,
         site_id: siteId,
         ...(kind === "vnet"
-          ? { ranges: values.ranges.split(/[\s,;]+/).filter(Boolean) }
+          ? (changed(ranges, appliance?.ranges) ? { ranges } : {})
           : { cloud_network_id: standingAt([values.cloud_network_id], appliances, siteId)[0] || null }),
         ...(HAS_ADDRESSES.includes(kind)
           ? {
-              public_addresses: publics,
-              addresses: values.addresses.filter((a) => a.network_id && a.ip.trim()).map((a) => ({ network_id: a.network_id, ip: a.ip.trim(), port_id: null })),
+              ...(changed(publics, appliance?.public_addresses) ? { public_addresses: publics } : {}),
+              ...(changed(addresses.map(addressKey), appliance?.addresses.map(addressKey)) ? { addresses } : {}),
             }
           : {}),
-        // Only when changed: one left out goes back to "not recorded".
-        ...(IS_WAY_OUT.includes(kind) && waysChanged ? { way_out_network_ids: ways } : {}),
+        ...(IS_WAY_OUT.includes(kind) && changed(ways, appliance?.way_out_network_ids) ? { way_out_network_ids: ways } : {}),
       };
       return appliance ? updateAppliance(appliance.id, body) : createAppliance({ kind, wifi_ids: [], ...body });
     },
@@ -247,7 +254,8 @@ export function CloudComponentForm({ isOpen, onClose, appliance, sites, networks
                       <Controller
                         control={control}
                         name="addresses"
-                        render={({ field }) => {
+                        rules={{ validate: (rows) => !rows?.some(isIncomplete) }}
+                        render={({ field, fieldState }) => {
                           const rows = field.value ?? [];
                           const set = (i: number, patch: Partial<FormValues["addresses"][number]>) =>
                             field.onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -257,12 +265,14 @@ export function CloudComponentForm({ isOpen, onClose, appliance, sites, networks
                                 {t("cloud.privateAddresses")} <span className={fieldLabelSuffix}>{t("cloud.optional")}</span>
                               </span>
                               {rows.map((row, i) => (
-                                <div key={i} className="flex items-center gap-2">
+                                <div key={i} className="flex items-start gap-2">
                                   <SelectInput
                                     aria-label={t("cloud.subnet")}
                                     placeholder={t("cloud.subnet")}
                                     className="min-w-0 flex-1"
                                     value={row.network_id || null}
+                                    isInvalid={fieldState.invalid && isIncomplete(row) && !row.network_id}
+                                    errorMessage={t("form.addresses.networkRequired")}
                                     onChange={(v) => set(i, { network_id: v == null ? "" : String(v) })}
                                   >
                                     {siteNetworks.map((n) => (
@@ -277,6 +287,8 @@ export function CloudComponentForm({ isOpen, onClose, appliance, sites, networks
                                     className="min-w-0 flex-1"
                                     inputClassName="font-mono"
                                     value={row.ip}
+                                    isInvalid={fieldState.invalid && isIncomplete(row) && !row.ip.trim()}
+                                    errorMessage={t("form.addresses.ipRequired")}
                                     onChange={(e) => set(i, { ip: e.target.value })}
                                   />
                                   <Button variant="outline" size="sm" aria-label={t("common:actions.remove")} onPress={() => field.onChange(rows.filter((_, j) => j !== i))}>
