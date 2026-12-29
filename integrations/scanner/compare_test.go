@@ -39,6 +39,11 @@ func (b book) at(d *device, a netip.Addr, r recorded) {
 	b.owners[a] = owner{kind: "host", name: d.name, deviceID: d.id}
 }
 
+// public gives a device an address that is none of its interfaces'.
+func (b book) public(d *device, a netip.Addr) {
+	b.owners[a] = owner{kind: "host", name: d.name, deviceID: d.id}
+}
+
 func with(m mac) recorded { return recorded{mac: &m} }
 
 func saw(macs ...mac) sighting { return sighting{macs: macs} }
@@ -195,16 +200,16 @@ func TestRows(t *testing.T) {
 			// place for one.
 			"8 a device's address that is none of its interfaces'",
 			func(b book) {
-				b.at(b.host("nas-01", hw(10)), ip(10), with(hw(10)))
-				b.owners[ip(30)] = owner{kind: "host", name: "nas-01", deviceID: "id-nas-01"}
+				d := b.host("nas-01", hw(10))
+				b.at(d, ip(10), with(hw(10)))
+				b.public(d, ip(30))
 			},
 			answers{ip(10): saw(hw(10)), ip(30): saw(hw(9))}, 2, nil,
 		},
 		{
 			"6 another device on such an address",
 			func(b book) {
-				b.host("nas-01", hw(10))
-				b.owners[ip(30)] = owner{kind: "host", name: "nas-01", deviceID: "id-nas-01"}
+				b.public(b.host("nas-01", hw(10)), ip(30))
 				b.host("pc-01", hw(9))
 			},
 			answers{ip(30): saw(hw(9))}, 0,
@@ -235,6 +240,31 @@ func TestRows(t *testing.T) {
 			func(b book) { b.at(b.host("nas-01", hw(10), hw(11)), ip(10), with(hw(10))) },
 			answers{ip(10): saw(hw(11)), ip(57): saw(hw(10))}, 1,
 			[]string{`INFO additional address ip=10.20.0.57 mac=[00:00:5E:00:53:0A] device="nas-01"`},
+		},
+		{
+			"11 a public address record of the device answers",
+			func(b book) {
+				d := b.host("nas-01", hw(10))
+				b.at(d, ip(10), with(hw(10)))
+				b.public(d, ip(30))
+			},
+			answers{ip(30): saw(hw(10)), ip(57): saw(hw(10))}, 1,
+			[]string{
+				`INFO did not answer ip=10.20.0.10 device="nas-01"`,
+				`INFO additional address ip=10.20.0.57 mac=[00:00:5E:00:53:0A] device="nas-01"`,
+			},
+		},
+		{
+			"11 its only address is such a record",
+			func(b book) { b.public(b.host("nas-01", hw(10)), ip(30)) },
+			answers{ip(30): saw(hw(10)), ip(57): saw(hw(10))}, 1,
+			[]string{`INFO additional address ip=10.20.0.57 mac=[00:00:5E:00:53:0A] device="nas-01"`},
+		},
+		{
+			"12 its only address is such a record, silent",
+			func(b book) { b.public(b.host("nas-01", hw(10)), ip(30)) },
+			answers{ip(57): saw(hw(10))}, 0,
+			[]string{`WARN address changed ip=10.20.0.57 mac=[00:00:5E:00:53:0A] device="nas-01" recorded=[10.20.0.30]`},
 		},
 		{
 			"12 the recorded addresses are silent",
@@ -386,6 +416,17 @@ func TestRow1ManyAddresses(t *testing.T) {
 			expect(t, compare(b.inventory, everyone(), seen), 1, tc.matched, append(tc.findings, proxied+" count=10")...)
 		})
 	}
+
+	t.Run("next to the gateway's own MAC", func(t *testing.T) {
+		b := newBook()
+		b.gateway = ip(1)
+		b.at(b.host("gw-01", hw(9)), ip(1), with(hw(9)))
+		seen := on(hw(1), 10)
+		seen[ip(1)] = saw(hw(9), hw(1))
+		expect(t, compare(b.inventory, everyone(), seen), 1, 0,
+			`WARN IP conflict ip=10.20.0.1 mac=[00:00:5E:00:53:01 00:00:5E:00:53:09] device="gw-01"`,
+			proxied+" count=10")
+	})
 
 	t.Run("a VIP it holds", func(t *testing.T) {
 		b := newBook()

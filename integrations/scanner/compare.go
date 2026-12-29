@@ -176,21 +176,35 @@ func (c comparison) judgeDevice(who []*device) *finding {
 	if slices.ContainsFunc(who, func(d *device) bool { return d.dhcp }) {
 		return nil
 	}
-	if len(who) > 1 || len(who[0].addrs) == 0 {
+	addrs := c.addresses(who[0])
+	if len(who) > 1 || len(addrs) == 0 {
 		return newFinding("address not recorded", slog.LevelInfo, who, owner{})
 	}
-	if c.answers(who[0]) {
+	if c.answers(who[0], addrs) {
 		return newFinding("additional address", slog.LevelInfo, who, owner{})
 	}
 	f := newFinding("address changed", slog.LevelWarn, who, owner{})
-	f.recorded = slices.SortedFunc(maps.Keys(who[0].addrs), netip.Addr.Compare)
+	f.recorded = addrs
 	return f
+}
+
+// addresses are all those recorded as the device's on this network, sorted: its
+// own, and the public address records, which only the owners have.
+func (c comparison) addresses(d *device) []netip.Addr {
+	out := slices.Collect(maps.Keys(d.addrs))
+	for a, o := range c.inv.owners {
+		if o.deviceID == d.id {
+			out = append(out, a)
+		}
+	}
+	slices.SortFunc(out, netip.Addr.Compare)
+	return slices.Compact(out)
 }
 
 // answers: the device is at one of its recorded addresses, or at one that
 // wasn't probed, where nothing says it isn't.
-func (c comparison) answers(d *device) bool {
-	for a := range d.addrs {
+func (c comparison) answers(d *device, addrs []netip.Addr) bool {
+	for _, a := range addrs {
 		macs, probed := c.macs[a]
 		if !probed || slices.ContainsFunc(macs, func(m mac) bool { return d.macs[m] }) {
 			return true

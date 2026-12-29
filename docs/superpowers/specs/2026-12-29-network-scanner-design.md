@@ -85,12 +85,17 @@ For each address that answered, the first row that applies:
 - A MAC caught by row 1 is then ignored everywhere but on its own device's
   addresses, on VIPs and on the network's recorded gateway: a router answering
   for others is no conflict with them. Kept on the gateway, it still shows a
-  router whose MAC is missing or old.
+  router whose MAC is missing or old. Two MACs on the gateway are a conflict
+  even when one is a proxy's.
+- An address left with no MAC after row 1 counts as silent.
+- 6 names every device the MAC is recorded on.
 - "A MAC recorded" in 7 and 8 is the one of **that address**: the interface's,
   the management MAC, the port's a further address names. A router's further
   address with no port, or a public address recorded on a device, has nowhere
   to record one, so an unknown MAC there is a match, not 8.
-- In 12, a recorded address counts as answering only with a MAC of the device.
+- In 11 and 12, a recorded address counts as answering only with a MAC of the
+  device; one that wasn't probed counts as answering.
+- An address named in an `address changed` gets no `did not answer`.
 - A MAC recorded on several devices: 5 and 10 hold if they do for any of them;
   otherwise 13, naming all.
 - 14 and 15 say `pool=inside`, `outside` or `unknown` (no pool recorded). 14
