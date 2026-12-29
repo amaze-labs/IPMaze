@@ -45,12 +45,13 @@ _PRIVATE = Subnets((address_sort_key(n), n) for n in (
 
 
 class PublicAddressHolder(BaseModel):
-    """The interface, the VIP or the appliance's port that has it: `name` is
-    the hostname (an appliance's name), `label` what to call the interface (a
-    port's own label), `ip` its own one (it may be this very address; null for
-    a port), and the site is where the machine is. The `appliance_*` and port
-    fields are a port's, null on the others."""
-    kind: Literal["interface", "vip", "port"]
+    """The interface, the VIP, the appliance's port or the cloud component
+    (`appliance`, #717) that has it: `name` is the hostname (an appliance's
+    name), `label` what to call the interface (a port's own label), `ip` its
+    own one (it may be this very address; null for a port and a component),
+    and the site is where the machine is. The `appliance_*` fields are a
+    port's or a component's, the port ones a port's: null on the others."""
+    kind: Literal["interface", "vip", "port", "appliance"]
     id: UUID
     name: str
     label: Optional[str]
@@ -129,7 +130,7 @@ def compose_site(
 ) -> SiteAddresses:
     """`recorded` is one site's, in `load_recorded`'s order; `networks` its
     public networks with how many of their addresses are used; `holders` by
-    interface, VIP or port id."""
+    interface, VIP, port or appliance id."""
     records: dict[str, Recorded] = {}
     for r in recorded:
         # Twice at one site (one moved here with its router): one row, the
@@ -263,6 +264,7 @@ class PublicAddressLists:
         interface_ids = {r.row.interface_id for r in recorded if r.row.interface_id is not None}
         vip_ids = {r.row.vip_id for r in recorded if r.row.vip_id is not None}
         port_ids = {r.row.port_id for r in recorded if r.row.port_id is not None}
+        appliance_ids = {r.row.appliance_id for r in recorded if r.row.appliance_id is not None}
         out: dict[UUID, PublicAddressHolder] = {}
 
         def site_of(site_id: Optional[UUID]) -> dict:
@@ -303,14 +305,20 @@ class PublicAddressLists:
                     appliance_id=a.id, appliance_name=a.name, port_id=p.id, printed_number=p.printed_number,
                     unnumbered_index=rank.get(p.id), media=p.media, **site_of(a.site_id),
                 )
+        if appliance_ids:
+            for a in session.exec(select(NetworkAppliance).where(NetworkAppliance.id.in_(appliance_ids))).all():
+                out[a.id] = PublicAddressHolder(
+                    kind="appliance", id=a.id, name=a.name, label=None, ip=None, host_id=None,
+                    **(_NO_PORT | {"appliance_id": a.id, "appliance_name": a.name}), **site_of(a.site_id),
+                )
         return out
 
     def site(self, site_id: UUID) -> SiteAddresses:
         return self._places.get(site_id) or SiteAddresses([], None)
 
     def of(self, line_ids: Iterable[UUID], owner_id: Optional[UUID] = None) -> list[PublicAddressRow]:
-        """What is listed with these lines, and what this host's interfaces
-        or this appliance's ports have, wherever it comes in. The depth is the
+        """What is listed with these lines, and what this host's interfaces,
+        or this appliance or its ports, have, wherever it comes in. The depth is the
         one within this list."""
         mine = set(self._of.get(owner_id, ())).union(*(self._on_line.get(i, ()) for i in line_ids))
         out: list[PublicAddressRow] = []

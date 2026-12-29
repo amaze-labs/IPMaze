@@ -39,18 +39,21 @@ from models import (
     NetworkAppliance,
     PanelLayout,
     PortBridge,
+    Site,
+    SiteVpn,
     Uplink,
     UplinkRead,
     Wifi,
 )
 from routers._appliance_addresses import load_appliance_addresses
 from routers._appliance_placement import load_parent_ids, load_port_bridges
+from routers._cloud import CloudSubnet, cloud_subnets
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
 from routers._poe import PoeState, poe_state, port_poe_needed
 from routers._port_name import unnumbered_indexes
 from routers._public_address_rows import PublicAddressLists, PublicAddressRow
-from routers._public_addresses import uplink_reads
+from routers._public_addresses import contains, uplink_reads
 from routers._router_pair import load_router_pairs
 from routers._scope import scope_list
 from routers._wireless_uplink import upstream
@@ -198,6 +201,17 @@ class NodeRef(BaseModel):
     hostname: str
 
 
+class Tunnel(BaseModel):
+    """A site-to-site VPN that ends on this VPN gateway (#717): its endpoint
+    at this site is one of the gateway's public addresses. Matched here, never
+    stored. The site is the other end's."""
+    vpn_id: UUID
+    site_id: UUID
+    site_name: str
+    local_ip: str
+    peer_ip: str
+
+
 class ApplianceOverview(BaseModel):
     id: UUID
     kind: str
@@ -245,6 +259,14 @@ class ApplianceOverview(BaseModel):
     bonds: list[OverviewBond]
     # What comes in on its lines and what it has (#610).
     public_addresses: list[PublicAddressRow]
+    # A cloud component's (#717): the ranges of a virtual network and the
+    # subnets inside them, the virtual network the others belong to, the
+    # subnets that go out through it (a router's too), a VPN gateway's tunnels.
+    ranges: Optional[list[str]]
+    cloud_network: Optional[Ref]
+    subnets: list[CloudSubnet]
+    way_out_of: list[CloudSubnet]
+    tunnels: list[Tunnel]
 
 
 def _network(net: Network) -> ApplianceNetwork:
@@ -525,6 +547,38 @@ def read_appliances_overview(
             ],
         }
 
+    subnets = cloud_subnets(networks.values(), appliances)
+    inside: dict[UUID, list[CloudSubnet]] = {}
+    goes_out: dict[UUID, list[CloudSubnet]] = {}
+    for s in subnets.values():
+        if s.cloud_network is not None:
+            inside.setdefault(s.cloud_network.id, []).append(s)
+        if s.way_out is not None:
+            goes_out.setdefault(s.way_out.id, []).append(s)
+    gateways = [a for a in targets if a.kind == "vpngw"]
+    vpns = session.exec(scope_list(select(SiteVpn), SiteVpn, ctx)).all() if gateways else []
+    sites = {s.id: s for s in session.exec(scope_list(select(Site), Site, ctx)).all()} if vpns else {}
+
+    def _tunnels(a: NetworkAppliance) -> list[Tunnel]:
+        if a.kind != "vpngw":
+            return []
+        own = {x.row.address for x in public_addresses.recorded if x.row.appliance_id == a.id}
+        ends = [
+            (v, ip, peer_site, peer_ip)
+            for v in vpns
+            for here, ip, peer_site, peer_ip in (
+                (v.site_a_id, v.ip_a, v.site_b_id, v.ip_b), (v.site_b_id, v.ip_b, v.site_a_id, v.ip_a),
+            )
+            if here == a.site_id and any(x == ip or contains(x, ip) for x in own)
+        ]
+        return sorted(
+            (
+                Tunnel(vpn_id=v.id, site_id=site_id, site_name=sites[site_id].name, local_ip=ip, peer_ip=peer_ip)
+                for v, ip, site_id, peer_ip in ends
+            ),
+            key=lambda t: (t.site_name, str(t.vpn_id)),
+        )
+
     out = []
     for a in targets:
         own = sorted(ports_by_appliance[a.id], key=lambda p: p.number)
@@ -582,6 +636,14 @@ def read_appliances_overview(
                     for b in own_bonds
                 ],
                 public_addresses=public_addresses.of(lines_of[a.id], a.id),
+                ranges=a.ranges,
+                cloud_network=(
+                    Ref(id=a.cloud_network_id, name=appliances[a.cloud_network_id].name)
+                    if a.cloud_network_id in appliances else None
+                ),
+                subnets=inside.get(a.id, []),
+                way_out_of=goes_out.get(a.id, []),
+                tunnels=_tunnels(a),
             )
         )
     return out

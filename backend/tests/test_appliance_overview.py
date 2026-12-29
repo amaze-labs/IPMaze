@@ -48,6 +48,7 @@ def test_every_key_is_present(api):
         "wifis", "wifi_clients", "wireless_path", "wireless_path_peer", "wireless_aps", "ports", "bonds", "panel_layout", "poe_needed", "integrated_ap",
         "public_addresses", "management_gateway", "addresses",
         "virtual", "parent_host_id", "parent_host_ids", "parents", "cluster", "pair",
+        "ranges", "cloud_network", "subnets", "way_out_of", "tunnels",
     }
     # An AP's intrinsic uplink is port 0, uncabled.
     [uplink] = row["ports"]
