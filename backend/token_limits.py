@@ -424,9 +424,10 @@ def _ref(prop: str, field: str = "name") -> dict[str, Rule]:
 # ------------------------------------------------------------------- shapes
 
 # A list of public addresses goes by line, then by who has each
-# (`Line.sort_key`, `Recorded.sort_key`).
+# (`Line.sort_key`, `Recorded.sort_key`): an address somebody has comes apart
+# from one nobody has, so whatever can have it is here.
 _LINE_ORDER = (
-    "lines.role", "lines.site_id", "lines.port_id", "lines.interface_id", "appliances.name",
+    "lines.role", "lines.site_id", "lines.port_id", "lines.interface_id", "lines.appliance_id", "appliances.name",
     "hosts.hostname", "ports.number", "interfaces.name",
 )
 _LINE = own("lines", "kind role carrier download_mbps upload_mbps")
