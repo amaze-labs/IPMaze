@@ -556,14 +556,14 @@ def get_topology(
         a = appliances_by_id[aid]
         on = {a.management_network_id, *(x.network_id for x in appliance_addresses.get(a.id, ()))}
         src = _nid("appliance", a.id)
-        for network_id in sorted(on - {None}):
-            tgt = _nid("network", network_id)
+        for on_id in sorted(on - {None}):
+            tgt = _nid("network", on_id)
             _add_edge(
                 TopoEdge(
                     id=f"member:{src}-{tgt}",
                     source=src, target=tgt,
                     layer="logical", kind="membership",
-                    data={"network_id": str(network_id)},
+                    data={"network_id": str(on_id)},
                 )
             )
 
