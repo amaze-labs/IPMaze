@@ -63,6 +63,18 @@ jobs:
           provenance: false
           sbom: false
 
+      - name: Check the capability on the binary
+        # A build that loses it still starts, and then can't scan any network.
+        run: |
+          set -eu
+          caps=$(docker run --rm -u 0 --entrypoint sh ipmaze-scanner:ci -c \
+            'apk add -q --no-cache libcap >/dev/null && getcap /usr/local/bin/ipmaze-scanner')
+          echo "$caps"
+          case "$caps" in
+            *cap_net_raw*) echo "The binary can open raw sockets." ;;
+            *) echo "::error::the binary in the image has no cap_net_raw"; exit 1 ;;
+          esac
+
       - name: Smoke-test the image
         # With no configuration the scanner must fail fast with exit code 2 and
         # name the variables it wants. Proves the static binary actually runs

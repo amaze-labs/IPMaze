@@ -161,7 +161,7 @@ once.
 interface on the segment (`network_mode: host`, or a macvlan network) and
 `NET_RAW`. It runs as uid 1000 with `cap_net_raw=ep` on the binary, so the
 example drops every other capability and must not set `no-new-privileges`, which
-would disable it. The image is published with the others from the next release.
+can disable it. The image is published with the others from the next release.
 
 ## Changed after the conversation
 
