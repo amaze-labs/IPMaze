@@ -1,0 +1,160 @@
+# Network scanner — design (#595)
+
+First version: it finds what answers on a segment, compares it with IPMaze and
+writes the differences in its log. It changes nothing in IPMaze.
+
+## Why
+
+Everything in IPMaze is typed by hand, and afterwards nothing says when the
+inventory and the network no longer agree. Before letting a scan write
+anything, we want to see how well the matching works on real networks.
+
+## Goals
+
+- One isolated scanner per segment. It only makes outbound HTTP(S) calls to the
+  API, so IPMaze never needs to reach the networks.
+- A report a person can act on: few lines, each one a real difference.
+- Silence is never reported as absence.
+
+## Non-goals
+
+- Writing to IPMaze, or any change to the core.
+- Networks behind a router: their MACs can't be seen from outside.
+- Names (reverse DNS, mDNS), passive discovery, port scans.
+- First / last seen, the scanner's own status in IPMaze.
+
+## Approaches
+
+**A — our own ARP and ping, Go standard library.** One static binary like the
+speedtest and position agents, every reply seen, the rate ours to hold. We
+write two small packet formats ourselves.
+
+**B — run `nmap` or `arp-scan`.** Less code, but another program in the image,
+its licence to carry, and its text output to parse. Rejected.
+
+**C — let the kernel resolve and read its ARP table.** No raw socket for ARP,
+but the table keeps one MAC per address, so an IP conflict is invisible, and
+the ping needs the capability anyway on the host's network. Rejected.
+
+**Chosen: A.**
+
+## A cycle
+
+1. Read IPMaze: `GET /api/networks`, `/api/hosts/overview`,
+   `/api/appliances/overview`, and `/api/networks/{id}/addresses` for each
+   scanned network. If any fails, the cycle is skipped: nothing is scanned.
+2. For each network of `SCAN_NETWORKS`: ARP requests to every usable address
+   less `SCAN_EXCLUDE`, at `SCAN_RATE` packets a second; a second pass for the
+   silent ones; 2 seconds of waiting after each pass.
+3. With `SCAN_PING`, one ICMP echo to each address that answered. It only adds
+   `ping=yes|no` to a line: a device that ignores it is still there.
+4. Compare, then write the report.
+
+A network is found by its subnet **and** `IPMAZE_SITE_ID`: the same subnet may
+be recorded at two sites (#724). No match, or more than one, is an error for
+that network and the others go on. So is a network this machine has no address
+in: that is what keeps routed networks out. The machine's own address counts as
+seen, with its interface's MAC (it doesn't answer its own ARP).
+
+## Comparison
+
+A device is a host or an appliance. Its MACs are all the ones recorded on it: a
+host's interfaces, an appliance's management MAC and its ports'. VLANs, bridges
+and bonds share a MAC, so the comparison is by device, never by interface.
+
+For each address that answered, the first row that applies:
+
+| # | Seen | Finding | Level |
+|---|---|---|---|
+| 1 | one MAC on 10 or more addresses nobody has recorded | `one MAC on many addresses` (one line: a router doing proxy ARP) | WARN |
+| 2 | the address is a VIP's, or its owner is hidden from the token | match: a VIP's MAC follows the failover | |
+| 3 | two or more MACs, not all of one device | `IP conflict` | WARN |
+| 4 | the address is reserved | `reserved but in use` | WARN |
+| 5 | the address is a device's, the MAC is one of that device's | match | |
+| 6 | the address is a device's, the MAC is another recorded device's | `different device`, naming both | WARN |
+| 7 | the address is a device's with a MAC recorded, the MAC is unknown | `different device` | WARN |
+| 8 | the address is a device's with no MAC recorded, the MAC is unknown | `MAC missing` | INFO |
+| 9 | the address is the recorded gateway, on nobody | match | |
+| 10 | nobody's address, a device with a DHCP interface on this network | match, whatever the address | |
+| 11 | nobody's address, a device whose recorded address here answers too | `additional address` | INFO |
+| 12 | nobody's address, a device whose recorded addresses here are silent | `address changed` | WARN |
+| 13 | nobody's address, a device with no address recorded here | `address not recorded` | INFO |
+| 14 | nobody's address, unknown MAC, locally administered | `not recorded, local MAC` | INFO |
+| 15 | nobody's address, unknown MAC | `not recorded` | WARN |
+
+- A MAC caught by row 1 is then ignored on every address that isn't recorded as
+  its device's own: a router answering for others is no conflict with them.
+- "A MAC recorded" in 7 and 8 is the one of **that address**: the interface's,
+  the management MAC, the port's a further address names. A router's further
+  address with no port has nowhere to record one, so an unknown MAC there is a
+  match, not 8.
+- In 12, a recorded address counts as answering only with a MAC of the device.
+- A MAC recorded on several devices: 5 and 10 hold if they do for any of them;
+  otherwise 13, naming all.
+- 14 and 15 say `pool=inside`, `outside` or `unknown` (no pool recorded). 14
+  adds `hint="virtual machine or container"` for `52:54:00` and `02:42`; any
+  other local MAC may be a phone's random one.
+- A recorded address (host, appliance, VIP) that was probed and stayed silent is
+  `did not answer`, INFO. Never "missing". DHCP devices have no address, so
+  their silence isn't reported.
+
+Whoever reads the report corrects IPMaze; the next cycle no longer finds the
+difference.
+
+## Report
+
+`log/slog` text on stderr, like the other agents. One summary per network per
+cycle, INFO:
+
+```
+level=INFO msg="scan done" network=10.20.0.0/24 answered=41 match=38 differences=3 silent=5
+level=WARN msg="not recorded" network=10.20.0.0/24 ip=10.20.0.57 mac=00:00:5E:00:53:57 pool=outside ping=yes
+level=WARN msg="address changed" network=10.20.0.0/24 ip=10.20.0.18 mac=00:00:5E:00:53:18 device=nas-01 recorded=10.20.0.15
+```
+
+`differences` counts the findings of the table; `silent` the `did not answer`.
+A finding is written when it first appears, and again only if it comes back
+after 24 hours without it. This is kept in memory: a restart, or
+`SCAN_RUN_ONCE`, writes the whole list.
+
+## Token
+
+A read-only token that reads the scanned data. A limited token (#688) returns a
+hidden field as `null` and names it in `_withheld`: taken for "not recorded", it
+would turn into false findings. So a field the comparison needs that is withheld
+fails the cycle with an error naming it. A hidden or aliased **name** is fine:
+the alias is shown, or the id. The README lists the properties to allow.
+
+## Configuration
+
+| Variable | Default | |
+|---|---|---|
+| `IPMAZE_URL` | required | |
+| `IPMAZE_SITE_ID` | required | the site this segment is at |
+| `IPMAZE_TOKEN` | required | |
+| `SCAN_NETWORKS` | required | CIDRs separated by commas, IPv4, `/20` to `/30` |
+| `IPMAZE_EXTRA_HEADERS` | none | as in the other agents (#497) |
+| `SCAN_EXCLUDE` | none | addresses or CIDRs, never probed nor reported |
+| `SCAN_INTERVAL_SECONDS` | `3600` | at least 60 |
+| `SCAN_RATE` | `50` | packets a second, 1 to 1000, ARP and ping together |
+| `SCAN_PING` | `true` | |
+| `SCAN_RUN_ONCE` | `false` | one cycle, then exit: 0 done, 1 anything failed |
+| `SCAN_HTTP_TIMEOUT_SECONDS` | `20` | |
+| `SCAN_LOG_LEVEL` | `INFO` | |
+
+A configuration error exits 2 and names the variable, all the missing ones at
+once.
+
+## Container
+
+`integrations/scanner/`, image `ghcr.io/amaze-labs/ipmaze-scanner`. It needs an
+interface on the segment (`network_mode: host`, or a macvlan network) and
+`NET_RAW`. It runs as uid 1000 with `cap_net_raw=ep` on the binary, so the
+example drops every other capability and must not set `no-new-privileges`, which
+would disable it. The image is published with the others from the next release.
+
+## Changed after the conversation
+
+- `IPMAZE_SITE_ID` is required: a subnet alone stopped being unique (#724).
+- Withheld fields stop the cycle (#688).
+- Row 1 (proxy ARP) and rows 13 and 14's hint were added while writing.
