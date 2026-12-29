@@ -3,6 +3,7 @@ each network, kept as it came, and a token that can do nothing else."""
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -17,6 +18,7 @@ import token_limits as t
 import token_writes as tw
 from dependencies import engine
 from tests.conftest import Api, join, login, register
+from tests.test_authorization_matrix import DEMO, _ids_for, _me
 
 SUBNET = "10.20.0.0/24"
 REPORT = {
@@ -127,6 +129,36 @@ def test_long_texts_are_cut(api, site, rows):
     assert send(api.c, site, answers=answers).status_code == 204
     [answer] = rows(m.NetworkScanAnswer)
     assert (answer.name, answer.macs[0]["vendor"]) == ("n" * 253, "v" * 100)
+
+
+@pytest.mark.parametrize("sent, kept", [
+    ("Exa\x00mple\x1b[1m\x85", "Example[1m"), ("Exa\ud800mple", "Example"), ("\x00 \udfff\n", None),
+    ("\x00" * 300 + " Example", "Example"), ("Caf\u00e9 \U0001f5a8", "Caf\u00e9 \U0001f5a8"),
+])
+def test_what_a_text_can_not_hold_is_left_out(api, site, rows, sent, kept):
+    """They come from the network: never a reason to lose a scan."""
+    answers = [{"ip": "10.20.0.57", "macs": [{"mac": "00:00:5E:00:53:57", "vendor": sent}], "name": sent}]
+    r = api.c.post(
+        f"/api/sites/{site['id']}/agent/scan", content=json.dumps({**REPORT, "answers": answers}),
+        headers={"Content-Type": "application/json"},
+    )
+    assert r.status_code == 204, r.text
+    [answer] = rows(m.NetworkScanAnswer)
+    assert (answer.name, answer.macs[0]["vendor"]) == (kept, kept)
+
+
+def test_a_mac_twice_in_an_answer_is_one(api, site, rows):
+    first, second = "00:00:5E:00:53:57", "00:00:5E:00:53:58"
+    macs = [
+        {"mac": first}, {"mac": second, "vendor": "Other"}, {"mac": "00-00-5e-00-53-57", "vendor": "Example"},
+        {"mac": first, "vendor": "Late"},
+    ]
+    assert send(api.c, site, answers=[{"ip": "10.20.0.57", "macs": macs}]).status_code == 204
+    [answer] = rows(m.NetworkScanAnswer)
+    assert answer.macs == [{"mac": first, "vendor": "Example"}, {"mac": second, "vendor": "Other"}]
+    # The limit is on what was sent.
+    r = send(api.c, site, answers=[{"ip": "10.20.0.57", "macs": [{"mac": first}] * 9}])
+    assert (r.status_code, code(r)) == (422, "too_long")
 
 
 # -------------------------------------------------------- which network it is
@@ -414,6 +446,30 @@ def test_the_scanner_purpose_reaches_nothing_else(app, scanner, rows):
             tried.add((method, route.path_format))
     assert tw.WRITES.keys() - {report} <= tried and {("GET", path) for path in t.ROUTES} <= tried
     assert (rows(m.Network), rows(m.NetworkScan), rows(m.NetworkScanAnswer)) == before
+
+
+def test_the_scanner_purpose_changes_nothing_with_nothing(app, scanner, user_client, rows):
+    """A write that sends no field needs none of them, and would tell whether
+    the record exists: tried on the demo's own records."""
+    c, site = scanner
+    tenant = site["network"]["tenant_id"] if "ipmzt_" in c.headers["Authorization"] else None
+    scope = {"X-Tenant-ID": tenant} if tenant else {}
+    r = user_client.post("/api/import", json=json.loads(DEMO.read_text()), headers=scope)
+    assert r.status_code == 200, r.text
+    owner, params = _me(user_client), {
+        (method, route.path_format): tuple(p.name for p in route.dependant.path_params)
+        for route in app.routes if isinstance(route, APIRoute) for method in route.methods
+    }
+    events = {e.id for e in rows(m.AuditEvent) if e.action != "access.denied"}
+    for method, path in tw.WRITES:
+        ids = _ids_for(params[method, path], owner, UUID(tenant) if tenant else None)
+        if path.endswith("/agent/scan"):
+            continue
+        for body in ({}, []):
+            r = c.request(method, path.format(**ids), json=body)
+            assert r.status_code == 403, (method, path, body, r.status_code, r.text[:200])
+            assert r.json()["code"] in ("limited_token_route", "limited_token_write"), (method, path, r.text)
+    assert {e.id for e in rows(m.AuditEvent) if e.action != "access.denied"} == events
 
 
 def test_an_error_tells_the_scanner_only_its_code(scanner):

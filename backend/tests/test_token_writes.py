@@ -199,6 +199,23 @@ def test_without_one_of_its_properties_a_write_is_refused(app, writer):
     assert tried > 300
 
 
+def test_a_write_of_nothing_takes_a_property_of_the_route():
+    """No field, no need: still not for a token that writes none of them. One
+    that writes any goes on as before."""
+    from api_errors import ApiError
+
+    bare = [(key, write) for key, write in tw.WRITES.items() if not write.needs]
+    assert len(bare) > 10
+    for (method, path), write in bare:
+        its_own = {n for _, known in _fields(write.fields) for n in known.needs}
+        others = t.Limits(AREAS, frozenset(t.PROPERTIES), write=WRITABLE - its_own)
+        with pytest.raises(ApiError) as refused:
+            tw.check_write(method, path, (), {}, {}, others)
+        assert refused.value.code == "limited_token_route", (method, path)
+        for one in its_own & WRITABLE:
+            tw.check_write(method, path, (), {}, {}, t.Limits(AREAS, frozenset(t.PROPERTIES), write=frozenset({one})))
+
+
 def test_what_is_not_in_the_table_is_refused(app, writer):
     ids_of, routes = writer.demo(), _write_routes(app)
     writer(limits())

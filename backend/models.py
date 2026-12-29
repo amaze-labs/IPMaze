@@ -4867,9 +4867,14 @@ class NetworkScanIgnore(SQLModel, table=True):
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
+# PostgreSQL holds no NUL, and no database half of a surrogate pair.
+_CONTROL_OR_SURROGATE = re.compile(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
+
+
 def _cut_to(length: int) -> AfterValidator:
-    """What a device or a list says is cut, never a reason to lose a scan."""
-    return AfterValidator(lambda v: v.strip()[:length] or None)
+    """What a device or a list says is cleaned and cut, never a reason to lose
+    a scan."""
+    return AfterValidator(lambda v: _CONTROL_OR_SURROGATE.sub("", v).strip()[:length] or None)
 
 
 class ScanMacIn(BaseModel):
@@ -4886,13 +4891,23 @@ class ScanAnswerIn(BaseModel):
     name: Optional[Annotated[str, _cut_to(SCAN_NAME_MAX)]] = None
     port: Optional[Annotated[int, PydanticField(ge=1, le=65535), NOT_BOOL]] = None
 
+    @field_validator("macs")
+    @classmethod
+    def _each_once(cls, v):
+        """Several MACs on one address are a conflict: the same one twice isn't."""
+        once: dict[str, ScanMacIn] = {}
+        for seen in v:
+            first = once.setdefault(seen.mac, seen)
+            first.vendor = first.vendor or seen.vendor
+        return list(once.values())
+
 
 class ScanReport(BaseModel):
     """The whole result of one scan of one network: it takes the place of the
     one before. An IPv4 subnet from /20 to /30; `excluded` are the addresses
     and subnets that were not asked, `answers` every address that answered, an
     empty list included. A `name` over 253 characters and a `vendor` over 100
-    are cut."""
+    are cut, and control characters are taken out of both."""
     subnet: Ipv4Subnet
     method: Literal[SCAN_METHODS]
     # How often it is scanned; left out when the sender doesn't know.

@@ -395,6 +395,13 @@ def _allowed(need: str, limits: Limits) -> bool:
     return need in limits.write
 
 
+def _needs_of(fields: dict[str, Field]) -> Iterator[str]:
+    """What any of the fields needs, those inside them included."""
+    for known in fields.values():
+        yield from known.needs
+        yield from _needs_of(known.fields or {})
+
+
 def _public(value: Any) -> bool:
     return is_public([v for v in value if v]) if isinstance(value, list) else bool(value) and is_public(value)
 
@@ -442,6 +449,10 @@ def check_write(
             needs.append(PUBLIC_ADDRESSES)
     if missing := [n for n in dict.fromkeys(needs) if not _allowed(n, limits)]:
         raise api_error("limited_token_write", needs=", ".join(missing))
+    # A body with none of its fields needed nothing, and the answer would still
+    # tell that the record is there.
+    if not write.needs and not any(_allowed(n, limits) for n in _needs_of(write.fields)):
+        raise api_error("limited_token_route")
     if missing := limits.missing(dict.fromkeys(reads)):
         raise api_error("limited_token_needs", needs=", ".join(missing))
 
