@@ -188,10 +188,14 @@ MAC.
 
 The devices in order are only counted (`match`). To see everything that answered,
 set `SCAN_LOG_LEVEL=DEBUG`: every scan then also writes one `found` line per
-address, the recorded ones and the others, with the `device` when it is known:
+address, the recorded ones and the others. It names the `device` and the `owner`
+as the address's finding does, or only the `device` when all is in order. With
+neither, no device has it (the gateway's address, too, when it is on none), or
+the token doesn't show whose it is:
 
 ```
 level=DEBUG msg=found network=10.20.0.0/24 ip=10.20.0.10 mac=00:00:5E:00:53:0A device=nas-02 ping=yes
+level=DEBUG msg=found network=10.20.0.0/24 ip=10.20.0.11 mac=00:00:5E:00:53:0B owner=nas-03 ping=yes
 level=DEBUG msg=found network=10.20.1.0/24 ip=10.20.1.150 pool=inside
 ```
 

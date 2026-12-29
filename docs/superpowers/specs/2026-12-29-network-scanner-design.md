@@ -196,8 +196,11 @@ and, in the findings about many addresses, which and how many they are don't
 count. This is kept in memory: a restart, or `SCAN_RUN_ONCE`, writes the whole list.
 
 With `SCAN_LOG_LEVEL=DEBUG` every address that answered, a match or not, also gets
-a `found` line, at every scan: `ip`, `mac`, `device` when known, `ping`; behind a
-router, `pool=inside` for a lease, and `port` when it was found by TCP. Without it the matches are only counted.
+a `found` line, at every scan: `ip`, `mac`, `ping`, and the `device` and `owner`
+its finding has (of a match, the `device` when known): an address IPMaze records
+must not look like a stranger's once its finding is no longer written. Behind a
+router, also `pool=inside` for a lease, and `port` when it was found by TCP.
+Without `DEBUG` the matches are only counted.
 
 A line about an address that answered and whose `device` is empty also says who
 it may be, after `hint`:
@@ -214,8 +217,9 @@ level=WARN msg="not recorded" network=10.20.0.0/24 ip=10.20.0.57 mac=00:00:5E:00
 - `name`: the reverse DNS name from the system's resolver, without the final dot;
   of several, the first in alphabetical order. Asked only for the lines about to
   be written, after the scan: at most 10 at a time, 2 seconds each and 10 for a
-  whole network. No answer, an error or a timeout is a line with no `name`,
-  nothing else. A name is what a DHCP client says of itself: it is cut at 253
+  whole network, the findings before the `found` lines, which come back at every
+  scan. When no name comes in time the line has no `name`, nothing else; one that
+  comes with an error, about another record of the address, is good. A name is what a DHCP client says of itself: it is cut at 253
   characters, logged as text and never compared with IPMaze. Not on `one MAC on
   many addresses`, which is about no address in particular.
 - Neither is part of what makes a finding the same.

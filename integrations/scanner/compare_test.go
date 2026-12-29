@@ -824,12 +824,21 @@ func TestFoundIsEverythingThatAnswered(t *testing.T) {
 	b.at(b.host("nas-02", hw(11)), ip(11), with(hw(11)))
 	dhcp := b.host("pc-01", hw(9))
 	dhcp.dhcp = true
+	b.at(b.host("nas-03"), ip(12), recorded{})
+	b.at(b.host("nas-04", hw(13)), ip(13), with(hw(13)))
+	b.owners[ip(20)] = owner{kind: "reservation", name: "printer"}
 
+	// What IPMaze has at an address is said there as in its finding: the line
+	// comes back at every scan, the finding doesn't.
 	got := compare(b.inventory, everyone(), map[netip.Addr]sighting{
 		ip(57): saw(hw(0x57)), ip(10): saw(hw(10)), ip(58): saw(hw(9)),
+		ip(12): saw(hw(0x12)), ip(13): saw(hw(10)), ip(20): saw(hw(0x20)),
 	})
 	want := []string{
 		`DEBUG found ip=10.20.0.10 mac=[00:00:5E:00:53:0A] device="nas-01"`,
+		`DEBUG found ip=10.20.0.12 mac=[00:00:5E:00:53:12] owner="nas-03"`,
+		`DEBUG found ip=10.20.0.13 mac=[00:00:5E:00:53:0A] device="nas-01" owner="nas-04"`,
+		`DEBUG found ip=10.20.0.20 mac=[00:00:5E:00:53:20] owner="printer"`,
 		`DEBUG found ip=10.20.0.57 mac=[00:00:5E:00:53:57]`,
 		`DEBUG found ip=10.20.0.58 mac=[00:00:5E:00:53:09] device="pc-01"`,
 	}
@@ -837,9 +846,10 @@ func TestFoundIsEverythingThatAnswered(t *testing.T) {
 		t.Errorf("arp: got %q", found(got))
 	}
 
-	got = compareRouted(b.inventory, everyone(), set(ips(10, 57, 150)))
+	got = compareRouted(b.inventory, everyone(), set(ips(10, 20, 57, 150)))
 	want = []string{
 		`DEBUG found ip=10.20.0.10 device="nas-01"`,
+		`DEBUG found ip=10.20.0.20 owner="printer"`,
 		`DEBUG found ip=10.20.0.57`,
 		`DEBUG found ip=10.20.0.150 pool="inside"`,
 	}

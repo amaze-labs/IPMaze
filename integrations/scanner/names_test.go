@@ -67,6 +67,18 @@ func TestNames(t *testing.T) {
 	}
 }
 
+// The resolver gives the good names together with an error when another record
+// of the address is malformed.
+func TestNamesBesideAMalformedOne(t *testing.T) {
+	resolve := func(context.Context, string) ([]string, error) {
+		return []string{"nas-01.lan."}, errors.New("DNS response contained records which contain invalid names")
+	}
+	n := &namer{resolve: resolve, each: time.Second, all: time.Second}
+	if got := n.names(context.Background(), ips(1)); got[ip(1)] != "nas-01.lan" {
+		t.Errorf("got %q, want the valid name", got)
+	}
+}
+
 func TestNamesTenAtATime(t *testing.T) {
 	f := &fakeDNS{hold: 20 * time.Millisecond}
 	var addrs []netip.Addr
@@ -112,19 +124,20 @@ func TestNamesTimeouts(t *testing.T) {
 
 // ---------------------------------------------------------------- vendors
 
-const ouiLines = "28-6F-B9   (hex)\t\tExample Networks, Inc.\n" +
-	"286FB9     (base 16)\t\tExample Networks, Inc.\n" +
+// The first two prefixes are invented: the registry gives them to nobody.
+const ouiLines = "DC-BA-98   (hex)\t\tExample Networks, Inc.\n" +
+	"DCBA98     (base 16)\t\tExample Networks, Inc.\n" +
 	"\t\t\t\t1 Example Street\n\n" +
-	"3C-A6-F6   (hex)\t\tSample Devices\r\n" +
+	"CC-BB-AA   (hex)\t\tSample Devices\r\n" +
 	"70-B3-D5   (hex)\t\tIEEE Registration Authority\n" +
-	"ZZ-A6-F6   (hex)\t\tNot a prefix\n" +
-	"3C-A6      (hex)\t\tToo short\n" +
-	"3C-A6-F7   (hex)\t\t\n" +
+	"ZZ-BB-AA   (hex)\t\tNot a prefix\n" +
+	"CC-BB      (hex)\t\tToo short\n" +
+	"CC-BB-AB   (hex)\t\t\n" +
 	"(hex)\n"
 
 func TestReadVendors(t *testing.T) {
 	got, err := readVendors(strings.NewReader(ouiLines))
-	want := vendors{{0x28, 0x6F, 0xB9}: "Example Networks, Inc.", {0x3C, 0xA6, 0xF6}: "Sample Devices"}
+	want := vendors{{0xDC, 0xBA, 0x98}: "Example Networks, Inc.", {0xCC, 0xBB, 0xAA}: "Sample Devices"}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v %v, want %v", got, err, want)
 	}
@@ -148,10 +161,10 @@ func TestLoadVendors(t *testing.T) {
 }
 
 func TestVendorOf(t *testing.T) {
-	v := vendors{{0x28, 0x6F, 0xB9}: "Example Networks, Inc.", {0x3C, 0xA6, 0xF6}: "Sample Devices",
-		{0x2A, 0x6F, 0xB9}: "Nobody's"}
-	a, b := mac{0x28, 0x6F, 0xB9, 1, 2, 3}, mac{0x3C, 0xA6, 0xF6, 1, 2, 3}
-	local := mac{0x2A, 0x6F, 0xB9, 1, 2, 3} // software gave it, whatever the list says
+	v := vendors{{0xDC, 0xBA, 0x98}: "Example Networks, Inc.", {0xCC, 0xBB, 0xAA}: "Sample Devices",
+		{0xDE, 0xBA, 0x98}: "Nobody's"}
+	a, b := mac{0xDC, 0xBA, 0x98, 1, 2, 3}, mac{0xCC, 0xBB, 0xAA, 1, 2, 3}
+	local := mac{0xDE, 0xBA, 0x98, 1, 2, 3} // software gave it, whatever the list says
 	for _, c := range []struct {
 		macs []mac
 		want string
@@ -262,6 +275,33 @@ func TestReportAsksOnlyForWhatItWrites(t *testing.T) {
 				t.Errorf("%s, scan %d: %d lines with the name, want %d", c.level, i+1, named, want)
 			}
 		}
+	}
+}
+
+// With a slow DNS there isn't time for all: a finding is written once, what was
+// found at every scan. The order of the lines stays.
+func TestReportAsksForTheFindingsFirst(t *testing.T) {
+	log, lines := bufferedFrom(slog.LevelDebug)
+	resolve := func(ctx context.Context, addr string) ([]string, error) {
+		if addr == "10.20.0.99" {
+			return []string{"printer.lan."}, nil
+		}
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour),
+		dns: &namer{resolve: resolve, each: time.Minute, all: 100 * time.Millisecond}}
+	res := result{findings: []finding{{kind: "not recorded", level: slog.LevelWarn, ip: ip(99), pool: "outside"}}}
+	for i := range 20 {
+		res.sighted(finding{ip: ip(110 + i), pool: "inside"})
+	}
+	r.write(context.Background(), scanned, res)
+	got := lines()
+	if len(got) != 22 || !strings.Contains(got[1], "msg=found") || !strings.Contains(got[1], "ip=10.20.0.110 ") {
+		t.Fatalf("got\n%s", strings.Join(got, "\n"))
+	}
+	if want := `level=WARN msg="not recorded" network=10.20.0.0/24 ip=10.20.0.99 pool=outside name=printer.lan`; got[21] != want {
+		t.Errorf("got  %q\nwant %q", got[21], want)
 	}
 }
 

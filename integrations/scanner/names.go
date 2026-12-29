@@ -67,10 +67,8 @@ func (n *namer) names(ctx context.Context, addrs []netip.Addr) map[netip.Addr]st
 func (n *namer) name(ctx context.Context, a netip.Addr) string {
 	ctx, cancel := context.WithTimeout(ctx, n.each)
 	defer cancel()
-	found, err := n.resolve(ctx, a.String())
-	if err != nil {
-		return ""
-	}
+	// Good names may come with an error, about another record of the address.
+	found, _ := n.resolve(ctx, a.String())
 	first := ""
 	for _, name := range found {
 		name = strings.TrimSuffix(name, ".")
@@ -150,7 +148,8 @@ func (v vendors) of(macs []mac) string {
 // ---------------------------------------------------------------- findings
 
 // describe adds to each line who the device may be, when nothing says who it
-// is. An address on several lines is asked for once.
+// is. An address on several lines is asked for once, and those of the findings
+// first: there may not be time for all, and a finding is written only once.
 func (r *reporter) describe(ctx context.Context, lines []finding) {
 	var ask []netip.Addr
 	unnamed := func(f finding) bool {
@@ -162,8 +161,15 @@ func (r *reporter) describe(ctx context.Context, lines []finding) {
 		if f.device == "" || f.kind == ipConflict {
 			lines[i].vendor = r.vendors.of(f.macs)
 		}
-		if r.dns != nil && unnamed(f) && !slices.Contains(ask, f.ip) {
-			ask = append(ask, f.ip)
+	}
+	if r.dns == nil {
+		return
+	}
+	for _, found := range []bool{false, true} {
+		for _, f := range lines {
+			if (f.kind == foundThere) == found && unnamed(f) && !slices.Contains(ask, f.ip) {
+				ask = append(ask, f.ip)
+			}
 		}
 	}
 	if len(ask) == 0 {

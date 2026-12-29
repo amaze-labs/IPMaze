@@ -34,11 +34,12 @@ type finding struct {
 	count    int    // addresses, for the two findings about many
 }
 
-// The findings the report treats differently. The first two are no difference
+// The findings the report treats differently. The first three are no difference
 // with what is recorded.
 const (
 	didNotAnswer    = "did not answer"
 	nothingAnswered = "nothing answered"
+	foundThere      = "found"
 	ipConflict      = "IP conflict"
 )
 
@@ -68,7 +69,7 @@ func (r *result) byTCP(ports map[netip.Addr]uint16) {
 
 // sighted adds an address that answered to what was found.
 func (r *result) sighted(f finding) {
-	f.kind, f.level = "found", slog.LevelDebug
+	f.kind, f.level = foundThere, slog.LevelDebug
 	r.found = append(r.found, f)
 }
 
@@ -99,7 +100,7 @@ func compare(inv inventory, targets []netip.Addr, seen map[netip.Addr]sighting) 
 		f := c.judge(a)
 		here := finding{ip: a, macs: c.macs[a], ping: seen[a].ping}
 		if f != nil {
-			here.device = f.device
+			here.device, here.owner = f.device, f.owner
 		} else if o, taken := inv.owners[a]; taken {
 			here.device = o.name
 		} else {
@@ -154,6 +155,7 @@ func compareRouted(inv inventory, targets []netip.Addr, answered map[netip.Addr]
 		switch {
 		case o.kind == "reservation":
 			r.findings = append(r.findings, finding{kind: "reserved but in use", level: slog.LevelWarn, ip: a, owner: o.name})
+			here.owner = o.name
 		case taken:
 			r.matched++
 			here.device = o.name

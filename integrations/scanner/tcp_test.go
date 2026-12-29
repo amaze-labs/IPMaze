@@ -233,6 +233,10 @@ func TestLocalFailure(t *testing.T) {
 		// no route.
 		{failed(syscall.EHOSTUNREACH), routed, false},
 		{failed(syscall.ENETUNREACH), routed, false},
+		// Other ways of a router, or of a firewall, to say no by ICMP.
+		{failed(syscall.ENOPROTOOPT), routed, false},
+		{failed(syscall.EHOSTDOWN), routed, false},
+		{failed(syscall.ENONET), routed, false},
 		{failed(syscall.EHOSTUNREACH), unrouted, true},
 		{failed(syscall.ENETUNREACH), unrouted, true},
 		{failed(syscall.EACCES), routed, true},

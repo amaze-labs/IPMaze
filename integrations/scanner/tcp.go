@@ -125,6 +125,10 @@ func localFailure(err error, routed func() bool) bool {
 	case errors.As(err, &timeout) && timeout.Timeout(),
 		errors.Is(err, syscall.ECONNREFUSED), errors.Is(err, syscall.ECONNRESET):
 		return false
+	case errors.Is(err, syscall.ENOPROTOOPT), errors.Is(err, syscall.EHOSTDOWN), errors.Is(err, syscall.ENONET):
+		// What Linux makes of the rarer ICMP rejections (protocol unreachable,
+		// host unknown, host isolated): only the network says these.
+		return false
 	case errors.Is(err, syscall.EHOSTUNREACH), errors.Is(err, syscall.ENETUNREACH):
 		// A router on the way says it of an address nobody has, the system
 		// when it has no route.

@@ -209,7 +209,7 @@ func TestCycleTCP(t *testing.T) {
 	want := []string{
 		`level=INFO msg="scan done" network=10.20.0.0/28 method=ping answered=5 match=2 leases=0 differences=3 silent=1`,
 		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.2 device=sw-core`,
-		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.3 port=443`,
+		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.3 owner=printer port=443`,
 		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.9`,
 		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.10 device=nas-01 port=443`,
 		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.11 port=22`,
