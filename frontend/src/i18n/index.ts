@@ -14,7 +14,7 @@ import { en, NAMESPACES } from "./resources";
 
 // `pt` is Brazilian Portuguese (#330): any `pt-*` browser lands on it, and
 // `Intl` already formats a bare `pt` the Brazilian way.
-export const LANGUAGES = ["en", "it", "de", "fr", "es", "pt"] as const; // = models.UI_LANGUAGES
+export const LANGUAGES = ["en", "it", "de", "fr", "es", "pt", "zh-Hans"] as const; // = models.UI_LANGUAGES
 export type Language = (typeof LANGUAGES)[number];
 /** Each language named in itself — the picker shows these, never translated. */
 export const LANGUAGE_NAMES: Record<Language, string> = {
@@ -24,6 +24,7 @@ export const LANGUAGE_NAMES: Record<Language, string> = {
   fr: "Français",
   es: "Español",
   pt: "Português (Brasil)",
+  "zh-Hans": "简体中文",
 };
 
 const STORAGE_KEY = "ipmaze.language";
@@ -32,10 +33,21 @@ const CATALOGS = import.meta.glob<{ default: Record<string, unknown> }>(["./loca
 
 const isLanguage = (v: unknown): v is Language => LANGUAGES.includes(v as Language);
 
+/** The language a browser's tag asks for, null when it isn't one of ours. We
+ *  have Simplified Chinese only, so a `zh` tag is read by its script, else by
+ *  its region: the script wins (`zh-Hant-CN` is Traditional). */
+function languageOfTag(tag: string): Language | null {
+  const [base, ...rest] = tag.toLowerCase().split("-");
+  if (base !== "zh") return isLanguage(base) ? base : null;
+  if (rest.includes("hans")) return "zh-Hans";
+  const traditional = rest.some((part) => ["hant", "tw", "hk", "mo"].includes(part));
+  return traditional ? null : "zh-Hans";
+}
+
 function browserLanguage(): Language {
   for (const tag of navigator.languages ?? [navigator.language]) {
-    const base = tag?.toLowerCase().split("-")[0];
-    if (isLanguage(base)) return base;
+    const language = languageOfTag(tag ?? "");
+    if (language) return language;
   }
   return "en";
 }
