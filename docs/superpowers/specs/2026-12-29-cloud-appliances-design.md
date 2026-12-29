@@ -1,0 +1,72 @@
+# Cloud components: what the provider runs at a cloud site
+
+Issue: #717. Refs #528, #584, #598, #610, #688.
+
+## Why
+
+A site can be marked as cloud, but what stands there can only be recorded as a router, a switch or an access point. None of them exists in a cloud: there is a virtual network, an Internet gateway, a NAT gateway, a VPN gateway, a load balancer. So a cloud site looks incomplete, nothing says how a subnet reaches the Internet, and Cabling draws an almost empty box.
+
+## Approaches
+
+1. **New kinds of appliance** (chosen). They get the site, the addresses, the labels, the documentation links, the external ownership tag, the export and the token limits that an appliance already has. The cost: the code that takes "not an access point, not a switch" for "a router" must be found and corrected.
+2. A table of its own, `cloud_component`. Cleaner names, but it repeats all of the above and adds one more thing to search, export, limit and link.
+3. Only a label on virtual routers. Cheap, and it can't say which subnet goes out where.
+
+## 1. The components
+
+`NetworkAppliance.kind` gets five values, `CLOUD_APPLIANCE_KINDS`:
+
+| Kind | What | Has |
+|---|---|---|
+| `vnet` | virtual network (VPC, VCN, VNet) | `ranges`: one or more IPv4 subnets |
+| `igw` | Internet gateway | nothing |
+| `natgw` | NAT gateway | public addresses, private addresses |
+| `vpngw` | VPN gateway | public addresses, private addresses |
+| `lb` | load balancer | public addresses, private addresses |
+
+- Provider-agnostic, like the overlays: no provider's name in the code, no provider's API. The `model` field is free text.
+- Only at a site with `cloud` on (422 `cloud_site_required`). The switch can't be turned off while one is there or a subnet has a way out (409 `site_cloud_in_use`).
+- Always virtual: the server sets `virtual`, whatever the caller sends. No port, cable, bond, PoE, placement, Wi-Fi or management address (422 / 409, one code each).
+- The kind of a cloud component never changes, and a box never becomes one (409 `appliance_kind_cloud`).
+- `cloud_network_id`, optional, on the other four: the `vnet` they belong to, at the same site. SET NULL when it is deleted.
+- Routers and switches at a cloud site stay valid. A firewall on a machine of ours is still a virtual router (#584).
+
+## 2. Subnets
+
+- A subnet belongs to the `vnet` whose range contains it: derived, never stored. The ranges of two virtual networks of one site can't overlap (409 `cloud_ranges_overlap`), so there is one answer.
+- The virtual network routes its subnets and holds their gateway address. `routerOf` answers with it when no recorded appliance or VIP has that address.
+- **Way out**: `Network.way_out_id` (an `igw`, a `natgw` or a router of the same site; SET NULL) and `Network.no_way_out`. Three states: through something, none, not recorded. Both set is a 422. Public or private is derived from the kind: `igw` is public, the others are private.
+- A way out in another virtual network is a 422. The form of a gateway edits the same data from its side, "Subnets that go out through it", in one save.
+
+## 3. Addresses
+
+- `PublicAddress.appliance_id`: a fourth possible holder, only for `natgw`, `vpngw` and `lb`. Still at most one holder. `public_addresses` on the appliance replaces the set, omitted or null keeps it; taken off, an address stays at the site, on nobody.
+- Private addresses are the existing `ApplianceAddress` rows, with their collision rules.
+
+## 4. Links to other sites
+
+Two different things, and both must be right:
+
+- **The provider's VPN gateway**: when an endpoint of a site-to-site VPN is one of its public addresses, the page and the drawing say "Tunnel to <site>". Matched at read time.
+- **A mesh or VPN on a machine of ours**, for example a routing peer on a VM: it is already an overlay member with its routes, and stays so. No component is created for it and no gateway is asked for. The machine is drawn as the end of the link, with the ranges it routes, and the site page keeps its "Links to other sites" section.
+
+A site can have either, both or none.
+
+## 5. Interface
+
+- **Site page** of a cloud site: Cloud network (the components, Add component), Subnets with their way out, Public addresses, Links to other sites, Machines.
+- **Form**: type tiles; only the fields the type has. At a cloud site it offers the five types and Virtual router; elsewhere it is unchanged.
+- **Logical**: the Internet and the other sites on top, the gateways on the edge of the virtual network, the subnets inside it, coloured by way out, the machines with their public address.
+- **Cabling**: a cloud site alone shows "A cloud site has no cables to draw" and opens Logical. With all sites, only those with hardware are drawn.
+- Path goes machine, subnet, way out, Internet. Sheet lists the components.
+
+## 6. Compatibility
+
+- One additive migration. No existing row changes; an existing cloud site shows "Way out not recorded" and works as before.
+- API: only new values and optional fields. A client that doesn't know them sends and reads what it did before.
+- Export / import: `ranges`, `cloud_network_ref`, `way_out_ref`, `no_way_out`, `appliance_ref` on a public address. Documents without them import as they do now.
+- Token limits (#688): the new fields get a place in the catalog, closed by default for a limited token until it is given.
+
+## Not done
+
+Provider sync, security groups and network ACLs, route tables, peering between virtual networks, IPv6 ranges, the addresses a provider keeps for itself in every subnet.
