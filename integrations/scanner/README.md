@@ -66,16 +66,18 @@ One summary per network and cycle, then one line per finding:
 ```
 level=INFO msg="scan done" network=10.20.0.0/24 answered=41 match=38 differences=3 silent=5
 level=WARN msg="not recorded" network=10.20.0.0/24 ip=10.20.0.57 mac=00:00:5E:00:53:57 pool=outside ping=yes
-level=WARN msg="address changed" network=10.20.0.0/24 ip=10.20.0.18 mac=00:00:5E:00:53:18 device=nas-01 recorded=10.20.0.15
+level=WARN msg="address changed" network=10.20.0.0/24 ip=10.20.0.18 mac=00:00:5E:00:53:18 device=nas-01 recorded=10.20.0.15 ping=yes
 ```
 
 `device` is who the MAC (or the silent address) is recorded on; `owner` is who
 the address is recorded on, left out when that is `device`. With a MAC nobody
 has recorded there is only `owner` (`MAC missing`, `different device`).
-`ping=no` only says the device didn't answer a ping. A finding is written when
-it first appears, and again only if it comes back after 24 hours without it
-(two intervals when that is longer). This is kept in memory: a restart writes
-the whole list.
+`ping=no` only says the device didn't answer a ping. The scanner's own address
+is compared like any other but not pinged, so its line has no `ping`.
+
+A finding is written when it first appears, and again only if it comes back
+after 24 hours without it (two intervals when that is longer). This is kept in
+memory: a restart writes the whole list.
 
 | Finding | Level | It means | What to do |
 | --- | --- | --- | --- |
