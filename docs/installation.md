@@ -113,8 +113,8 @@ docker compose up -d
 Sign-up is then refused by the API and the page says to contact an
 administrator. To add someone later, open it again for the time it takes.
 
-Each account starts with its own **personal workspace**. To work on the same
-data with other people, create a shared workspace — see
+Each account chooses at its first sign-in: a **personal workspace** of its
+own, or a shared one to work on the same data with other people — see
 [Shared workspaces](authentication.md#shared-workspaces). With single sign-on
 (`AUTH_MODE=oidc`) there is no registration at all: accounts are created on
 first login, see [OIDC](authentication.md#single-sign-on-oidc).

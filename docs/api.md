@@ -198,6 +198,23 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" \
   -H "X-Tenant-ID: 6f1c…" "$IPMAZE_URL/api/hosts"
 ```
 
+A [personal workspace is optional](authentication.md#the-personal-workspace-is-optional).
+Without one, a request that names no tenant answers `409`
+(`personal_workspace_missing`): it never falls into a tenant you didn't name.
+Only what a site's agents call works without the header, because it goes by the
+site's own workspace: `POST /api/sites/{id}/agent/report`,
+`PUT /api/sites/{id}/public-ip` and `GET /api/sites/{id}/speedtests`. An agent
+keeps reporting after you convert your personal workspace into a tenant.
+
+`GET /api/users/me` says whether you have one (`personal_workspace`). Two
+routes change it, both from a browser session only and both answering `200`
+with the account:
+
+- `POST /api/personal` creates it, empty. If you have it already, nothing
+  changes.
+- `POST /api/personal/close` removes it, only when it is empty (`409`
+  `personal_workspace_not_empty` otherwise).
+
 A service token (`ipmzt_…`) belongs to one workspace and always works in it:
 no header needed.
 
@@ -698,7 +715,7 @@ names, never the others. Give the scraper a read-only token:
 
 - a shared workspace: a [service token](authentication.md#api-tokens) with
   the `viewer` role — it names its workspace, so no header is needed;
-- your personal workspace: a [personal token](authentication.md#api-tokens)
+- your personal workspace, if you have one: a [personal token](authentication.md#api-tokens)
   with the `read` scope.
 
 ```yaml
