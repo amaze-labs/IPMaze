@@ -1,5 +1,8 @@
 {
   "page": {
+    "cloudNoCables": "Ein Cloud-Standort hat keine Kabel zu zeichnen",
+    "cloudNoCablesHint": "Die Hardware betreibt der Anbieter. Die logische Ansicht zeigt sein virtuelles Netz, Gateways, Subnetze und Maschinen. Sind alle Standorte gewählt, zeichnet die Verkabelung nur die physischen.",
+    "openLogical": "Logische Ansicht öffnen",
     "view": "Ansicht",
     "views": {
       "cabling": "Verkabelung",
@@ -74,7 +77,12 @@
     "applianceKind": {
       "router": "Router",
       "switch": "Switch",
-      "ap": "AP"
+      "ap": "AP",
+      "vnet": "Virtuelles Netzwerk",
+      "igw": "Internet-Gateway",
+      "natgw": "NAT-Gateway",
+      "vpngw": "VPN-Gateway",
+      "lb": "Load Balancer"
     },
     "hostKind": {
       "physical": "physisch",
@@ -124,12 +132,28 @@
     "routedByName": "Von {{name}} geroutete Netzwerke",
     "routerNotRecorded": "Router nicht erfasst",
     "noRouterRecorded": "Kein Router erfasst",
-    "notCabledToRouter": "Keine Verbindung zu einem Router erfasst"
+    "notCabledToRouter": "Keine Verbindung zu einem Router erfasst",
+    "subnet": "Subnetz",
+    "wayPublic": "Öffentlich, über {{name}}",
+    "wayPrivate": "Privat, geht über {{name}} hinaus",
+    "wayNone": "Kein Ausgang",
+    "wayUnknown": "Ausgang nicht erfasst",
+    "routes": "Routet {{range}}",
+    "publicAddress": "Öffentliche Adresse",
+    "noSubnet": "In keinem Subnetz",
+    "meshTo": "{{mesh}}, zu {{sites}}"
   },
   "path": {
     "noAddress": "keine Adresse",
     "dhcpOn": "DHCP · {{subnet}}",
     "note": {
+      "cloudIgw": "{{name}} verbindet die Maschine mit ihrer eigenen öffentlichen Adresse mit dem Internet.",
+      "cloudIgwNoAddress": "Sie geht über {{name}} hinaus und hat keine eigene öffentliche Adresse.",
+      "cloudNat": "Sie geht über {{name}} hinaus, mit der Adresse des Gateways.",
+      "cloudRouter": "Sie geht über {{name}} hinaus.",
+      "cloudNoWay": "Ihr Subnetz hat keinen Weg nach außen.",
+      "cloudUnknown": "Der Weg nach außen ist für ihr Subnetz nicht erfasst.",
+      "cloudNoNetwork": "Für sie ist kein Netzwerk erfasst, daher gibt es keinen Pfad zu zeichnen.",
       "nodeUnknown": "Sein aktueller Knoten ist unbekannt, es gibt also kein Kabel zu verfolgen.",
       "noCable": "Für ihn ist kein Kabel erfasst, es gibt also keinen Pfad zu zeichnen.",
       "hostCable": "Nur mit {{to}} verkabelt. Was dahinter liegt, ist nicht erfasst, es gibt also keinen Pfad zu zeichnen.",
@@ -197,6 +221,7 @@
     "title": "Pfad von {{host}}"
   },
   "sheet": {
+    "components": "Vom Anbieter betrieben",
     "onTheSheet": "Auf der Liste",
     "options": {
       "vms": {
@@ -237,7 +262,12 @@
       "VIP": "VIP",
       "VM": "VM",
       "RES": "RES",
-      "PUB": "PUB"
+      "PUB": "PUB",
+      "VNET": "VNET",
+      "IGW": "IGW",
+      "NAT": "NAT",
+      "VPN": "VPN",
+      "LB": "LB"
     },
     "legend": {
       "GW": "Gateway",
@@ -247,9 +277,15 @@
       "VIP": "Floating",
       "VM": "virtuelle Maschine",
       "RES": "reserviert",
-      "PUB": "öffentliche Adresse"
+      "PUB": "öffentliche Adresse",
+      "VNET": "virtuelles Netzwerk",
+      "IGW": "Internet-Gateway",
+      "NAT": "NAT-Gateway",
+      "VPN": "VPN-Gateway",
+      "LB": "Load Balancer"
     },
     "strip": {
+      "provider": "vom Anbieter geroutet",
       "routers_one": "Router",
       "routers_other": "Router",
       "gateways_one": "Gateway",

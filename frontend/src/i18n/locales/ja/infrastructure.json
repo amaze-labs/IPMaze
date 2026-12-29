@@ -1,5 +1,8 @@
 {
   "page": {
+    "cloudNoCables": "クラウド拠点には描画するケーブルがありません",
+    "cloudNoCablesHint": "ハードウェアはプロバイダーが運用します。「論理図」では仮想ネットワーク、ゲートウェイ、サブネット、マシンを確認できます。すべての拠点を選ぶと、「配線図」には物理拠点だけが表示されます。",
+    "openLogical": "論理図を開く",
     "view": "表示",
     "views": {
       "cabling": "配線図",
@@ -72,7 +75,12 @@
     "applianceKind": {
       "router": "ルーター",
       "switch": "スイッチ",
-      "ap": "AP"
+      "ap": "AP",
+      "vnet": "仮想ネットワーク",
+      "igw": "インターネットゲートウェイ",
+      "natgw": "NAT ゲートウェイ",
+      "vpngw": "VPN ゲートウェイ",
+      "lb": "ロードバランサー"
     },
     "hostKind": {
       "physical": "物理",
@@ -118,12 +126,28 @@
     "routedByName": "{{name}} がルーティングするネットワーク",
     "routerNotRecorded": "ルーター未登録",
     "noRouterRecorded": "ルーターが登録されていません",
-    "notCabledToRouter": "ルーターまでの接続は未登録"
+    "notCabledToRouter": "ルーターまでの接続は未登録",
+    "subnet": "サブネット",
+    "wayPublic": "パブリック、{{name}} 経由",
+    "wayPrivate": "プライベート、{{name}} 経由で外へ",
+    "wayNone": "出口なし",
+    "wayUnknown": "出口は未登録",
+    "routes": "{{range}} をルーティング",
+    "publicAddress": "パブリックアドレス",
+    "noSubnet": "サブネット外",
+    "meshTo": "{{mesh}}、{{sites}} へ"
   },
   "path": {
     "noAddress": "アドレスなし",
     "dhcpOn": "DHCP · {{subnet}}",
     "note": {
+      "cloudIgw": "{{name}} を経由し、自身のパブリックアドレスでインターネットに接続します。",
+      "cloudIgwNoAddress": "{{name}} を経由して外に出ますが、自身のパブリックアドレスはありません。",
+      "cloudNat": "{{name}} を経由し、ゲートウェイのアドレスで外に出ます。",
+      "cloudRouter": "{{name}} を経由して外に出ます。",
+      "cloudNoWay": "サブネットに出口がありません。",
+      "cloudUnknown": "サブネットの出口は未登録です。",
+      "cloudNoNetwork": "ネットワークが登録されていないため、描画する経路がありません。",
       "nodeUnknown": "現在のノードが不明なため、たどるケーブルがありません。",
       "noCable": "ケーブルが登録されていないため、経路を描けません。",
       "hostCable": "{{to}} にのみ接続されています。その先は未登録のため、経路を描けません。",
@@ -177,6 +201,7 @@
     "title": "{{host}} の経路"
   },
   "sheet": {
+    "components": "プロバイダーが運用",
     "onTheSheet": "一覧表に載せる項目",
     "options": {
       "vms": {
@@ -214,7 +239,12 @@
       "VIP": "VIP",
       "VM": "VM",
       "RES": "RES",
-      "PUB": "PUB"
+      "PUB": "PUB",
+      "VNET": "VNET",
+      "IGW": "IGW",
+      "NAT": "NAT",
+      "VPN": "VPN",
+      "LB": "LB"
     },
     "legend": {
       "GW": "ゲートウェイ",
@@ -224,9 +254,15 @@
       "VIP": "仮想アドレス",
       "VM": "仮想マシン",
       "RES": "予約済み",
-      "PUB": "パブリックアドレス"
+      "PUB": "パブリックアドレス",
+      "VNET": "仮想ネットワーク",
+      "IGW": "インターネットゲートウェイ",
+      "NAT": "NAT ゲートウェイ",
+      "VPN": "VPN ゲートウェイ",
+      "LB": "ロードバランサー"
     },
     "strip": {
+      "provider": "プロバイダーがルーティング",
       "routers_other": "ルーター",
       "gateways_other": "ゲートウェイ",
       "dns": "DNS",

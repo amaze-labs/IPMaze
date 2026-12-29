@@ -1,14 +1,12 @@
 import { Waypoints, Network as NetworkIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { locale } from "@/i18n";
 import { Cluster, Network, Vip, VipCreate } from "@/api/schemas";
 import { createVip, updateVip } from "@/api/endpoints/vips";
-import { listSites } from "@/api/endpoints/sites";
-import { listWifis } from "@/api/endpoints/wifis";
 import { PublicAddressesField, recordPublicAddresses, splitPublicAddresses, type PublicAddressesHandle } from "@/components/common/PublicAddressesField";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
@@ -22,9 +20,10 @@ import {
   ModalHeader,
   ModalSection,
 } from "@/components/ui/Modal";
-import { isMeshNetwork, networkDetail, networkLabel, networkOrder, networkPlace, networkSearchText } from "@/lib/networks";
+import { isMeshNetwork, networkDetail, networkLabel, networkOrder, networkSearchText } from "@/lib/networks";
+import { useNetworkPlace } from "@/lib/useNetworkPlace";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
-import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
+import { useSubnetCreate } from "@/components/networks/SubnetPicker";
 import { IpHint } from "@/components/networks/IpHint";
 import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
@@ -111,19 +110,14 @@ export function VipFormModal({
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ defaultValues: emptyForm(), mode: "onChange" });
 
-  // Inline-created networks/clusters merged into the picker lists so a freshly
+  // Inline-created clusters merged into the picker lists so a freshly
   // created entity is selectable immediately (before the refetch lands).
-  const [networkModalOpen, setNetworkModalOpen] = useState(false);
   const [clusterModalOpen, setClusterModalOpen] = useState(false);
-  const [localNetworks, setLocalNetworks] = useState<Network[]>([]);
   const [localClusters, setLocalClusters] = useState<Cluster[]>([]);
   // A mesh VPN's range (#343) never carries a VIP (the API says 422): it is
   // not offered.
-  const allNetworks = useMemo(() => {
-    const byId = new Map(networks.map((n) => [n.id, n]));
-    for (const n of localNetworks) if (!byId.has(n.id)) byId.set(n.id, n);
-    return Array.from(byId.values()).filter((n) => !isMeshNetwork(n));
-  }, [networks, localNetworks]);
+  const allNetworks = useMemo(() => networks.filter((n) => !isMeshNetwork(n)), [networks]);
+  const placeOf = useNetworkPlace();
   const allClusters = useMemo(() => {
     const byId = new Map(clusters.map((c) => [c.id, c]));
     for (const c of localClusters) if (!byId.has(c.id)) byId.set(c.id, c);
@@ -158,6 +152,7 @@ export function VipFormModal({
   const [siteMissing, setSiteMissing] = useState(false);
   const publicsRef = useRef<PublicAddressesHandle>(null);
   const network = allNetworks.find((n) => n.id === networkIdWatch);
+  const create = useSubnetCreate({ siteId: network?.site_id ?? preferredSiteId, anySite: true });
   const shownPublics = publics ?? extraPublicAddresses(vip?.ip, vip?.public_addresses ?? []);
   // A network on no site can't say where they come in: the field asks.
   const askSite = !!network && !network.site_id;
@@ -168,9 +163,7 @@ export function VipFormModal({
       setOwnSite("");
       setSiteMissing(false);
       reset(vip ? fromVip(vip) : emptyForm());
-      setNetworkModalOpen(false);
       setClusterModalOpen(false);
-      setLocalNetworks([]);
       setLocalClusters([]);
     }
   }, [isOpen, vip, reset]);
@@ -190,24 +183,6 @@ export function VipFormModal({
     },
   });
 
-  // Sites lookup — used to enrich each network row with the site name
-  // in the dropdown. Cached across the app via React Query.
-  const sitesQuery = useQuery({
-    queryKey: ["sites"],
-    queryFn: listSites,
-  });
-  // Needed only to feed the inline "create network" sub-modal.
-  const wifisQuery = useQuery({
-    queryKey: ["wifis"],
-    queryFn: listWifis,
-    enabled: isOpen,
-  });
-  const siteNameById = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const s of sitesQuery.data ?? []) m.set(s.id, s.name);
-    return m;
-  }, [sitesQuery.data]);
-
   const save = (values: FormValues) => {
     // What is still typed in the address field counts too.
     const typed = publicsRef.current?.commit();
@@ -221,7 +196,7 @@ export function VipFormModal({
   };
 
   const searchNetwork = (n: Network) =>
-    networkSearchText(n, networkPlace(n, siteNameById));
+    networkSearchText(n, placeOf(n));
   return (
     <>
       <Modal
@@ -363,10 +338,8 @@ export function VipFormModal({
                             items={networkItems}
                             value={field.value}
                             onChange={(id) => field.onChange(id ?? "")}
-                            onCreateNew={
-                              canWrite ? () => setNetworkModalOpen(true) : undefined
-                            }
-                            createLabel={t("form.createNetwork")}
+                            onCreateNew={create.createNew((n) => setValue("network_id", n.id, { shouldValidate: true, shouldDirty: true }))}
+                            createLabel={create.createLabel}
                             getKey={(n) => n.id}
                             searchText={searchNetwork}
                             getLabel={networkLabel}
@@ -375,7 +348,7 @@ export function VipFormModal({
                             getTitle={(n) => (
                               <span className="font-mono">{n.subnet}</span>
                             )}
-                            getDescription={(n) => networkDetail(n, networkPlace(n, siteNameById))}
+                            getDescription={(n) => networkDetail(n, placeOf(n))}
                             placeholder={t("form.selectNetwork")}
                             emptyPlaceholder={t("form.noNetworks")}
                             isInvalid={!!errors.network_id}
@@ -503,21 +476,7 @@ export function VipFormModal({
         )}
       </Modal>
 
-      <NetworkFormModal
-        isOpen={networkModalOpen}
-        onClose={() => setNetworkModalOpen(false)}
-        sites={sitesQuery.data ?? []}
-        wifis={wifisQuery.data ?? []}
-        onCreated={(createdNetwork) => {
-          queryClient.invalidateQueries({ queryKey: ["networks"] });
-          setLocalNetworks((prev) => [...prev, createdNetwork]);
-          setValue("network_id", createdNetwork.id, {
-            shouldValidate: true,
-            shouldDirty: true,
-          });
-          setNetworkModalOpen(false);
-        }}
-      />
+      {create.modal}
 
       <ClusterFormModal
         isOpen={clusterModalOpen}

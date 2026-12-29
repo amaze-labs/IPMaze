@@ -1,4 +1,4 @@
-import { Network as NetworkIcon, RefreshCw, Router, Wifi } from "lucide-react";
+import { Network as NetworkIcon, RefreshCw, Router, Wifi, ArrowUpFromLine, Cloud, Globe, ShieldCheck, Split } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { ApplianceKind } from "@/api/schemas";
@@ -11,14 +11,33 @@ export const KIND_LABEL: Record<ApplianceKind, string> = {
   get router() { return i18n.t("appliances:kind.router"); },
   get switch() { return i18n.t("appliances:kind.switch"); },
   get ap() { return i18n.t("appliances:kind.ap"); },
+  get vnet() { return i18n.t("appliances:kind.vnet"); },
+  get igw() { return i18n.t("appliances:kind.igw"); },
+  get natgw() { return i18n.t("appliances:kind.natgw"); },
+  get vpngw() { return i18n.t("appliances:kind.vpngw"); },
+  get lb() { return i18n.t("appliances:kind.lb"); },
 };
-export const KIND_ICON = { router: Router, switch: NetworkIcon, ap: Wifi } as const;
+export const KIND_ICON = {
+  router: Router,
+  switch: NetworkIcon,
+  ap: Wifi,
+  vnet: Cloud,
+  igw: Globe,
+  natgw: ArrowUpFromLine,
+  vpngw: ShieldCheck,
+  lb: Split,
+} as const;
 export const KIND_PLURAL: Record<ApplianceKind, string> = {
   get router() { return i18n.t("appliances:kindPlural.router"); },
   get switch() { return i18n.t("appliances:kindPlural.switch"); },
   get ap() { return i18n.t("appliances:kindPlural.ap"); },
+  get vnet() { return i18n.t("appliances:kindPlural.vnet"); },
+  get igw() { return i18n.t("appliances:kindPlural.igw"); },
+  get natgw() { return i18n.t("appliances:kindPlural.natgw"); },
+  get vpngw() { return i18n.t("appliances:kindPlural.vpngw"); },
+  get lb() { return i18n.t("appliances:kindPlural.lb"); },
 };
-export const KIND_ORDER: ApplianceKind[] = ["router", "switch", "ap"];
+export const KIND_ORDER: ApplianceKind[] = ["router", "switch", "ap", "vnet", "igw", "natgw", "vpngw", "lb"];
 
 /** The kind's icon in the appliance colour (categorical, never the accent). */
 export function ApplianceKindIcon({ kind, size = 16, className }: { kind: ApplianceKind; size?: number; className?: string }) {

@@ -85,7 +85,9 @@ written: `sites.current_public_ip`, `sites.public_ip_updated_at`,
   A required field without W makes creating impossible: the window says so.
 - **Deleting** needs the area's `delete` and nothing else. It takes what the
   record holds with it (a host's interfaces), hidden values included, and the
-  window says that next to the switch.
+  window says that next to the switch. One exception: a line removed on its own
+  with public addresses the token doesn't read is refused, 422
+  `limited_token_empties`, unless the request keeps them (`keep_addresses`).
 - **A write that also changes something else needs that too**: recording an
   address as the gateway needs W on `networks.gateway`; a cable needs W on
   `ports.links`. So does what a write drops: moving a VM off a node takes its
@@ -95,8 +97,16 @@ written: `sites.current_public_ip`, `sites.public_ip_updated_at`,
   route that takes its network's subnet).
 - **A withheld public address is never emptied**, 422
   `limited_token_empties`: a token that can't write it can't clear it by
-  leaving it out, nor drop it from an appliance's list of addresses. Replacing
-  a single one stays allowed to who writes it.
+  leaving it out, nor send an appliance's list of addresses while it is in
+  there. Replacing a single one stays allowed to who writes it.
+- **A list never takes the place of one that is hidden**, 422
+  `limited_token_empties`, for the public addresses of a line, an interface, a
+  VIP or an appliance, the ranges of a virtual network and the networks a
+  gateway is the way out of; the same for the single public address or subnet of
+  before #610. It is refused whatever was sent, also when nothing would be lost:
+  the answer would tell what is recorded. So is moving a public address off a
+  holder the token doesn't read and write, and giving a site an icon in place of
+  such a photo, or a photo in place of such an icon.
 - **The nodes a VM may run on and the one it runs on need each other**: each
   can take the other away, and so can turning a host virtual or physical, or
   moving a node to another cluster.

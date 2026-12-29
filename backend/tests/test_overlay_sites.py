@@ -420,3 +420,28 @@ def test_state_follows_reported_routers(api):
     row = api.c.get(f"/api/overlays/{w['overlay']['id']}/sites").json()[0]
     assert row["state"] == "up"
     assert {e["state"] for e in row["entries"]} == {"up"}
+
+
+def test_an_entry_says_which_routers_advertise_it(api):
+    """Two routers at one site need not route the same subnets."""
+    w = _setup(api)
+    _first_put(api, w)
+    second = api.host("vpn-a2")
+    r = api.c.post("/api/interfaces", json={
+        "host_id": second["id"], "name": "eth0", "network_id": w["lan_a"]["id"], "ip": "10.20.0.12",
+    })
+    assert r.status_code == 201, r.text
+    base = f"/api/overlays/{w['overlay']['id']}"
+    r = api.c.post(f"{base}/members", json={"name": "vpn-a2", "kind": "server", "host_id": second["id"], "is_router": True})
+    assert r.status_code in (200, 201), r.text
+    member = r.json()["id"]
+    r = api.c.post(f"{base}/routes", json={
+        "site_id": w["site_a"]["id"], "router_member_id": member, "name": "lab", "subnet": "10.20.9.0/24",
+    })
+    assert r.status_code in (200, 201), r.text
+
+    [part] = [p for p in api.c.get(f"{base}/sites").json() if p["site_id"] == w["site_a"]["id"]]
+    first = next(x["member_id"] for x in part["routers"] if x["member_id"] != member)
+    assert {e["name"]: e["router_member_ids"] for e in part["entries"]} == {
+        "k3s api": [first], "lan": [first], "lab": [member],
+    }

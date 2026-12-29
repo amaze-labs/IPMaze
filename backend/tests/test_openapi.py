@@ -138,6 +138,35 @@ def test_a_timestamp_is_refused_where_the_document_says(user_client, number, tak
     assert (limits["minimum"] <= float(number) < limits["exclusiveMaximum"]) == taken
 
 
+@pytest.mark.parametrize("schema, field", [
+    ("OverlayMemberCreate", "last_seen"), ("OverlayMemberUpdate", "last_seen"), ("AccountDeletionRequest", "active_until"),
+])
+def test_a_date_in_a_body_documents_the_unix_time_it_takes(user_client, schema, field):
+    """#719: the number was accepted and the schema said a string only."""
+    doc = user_client.get("/openapi.json").json()["components"]["schemas"]
+    kinds = _kinds(doc[schema]["properties"][field])
+    assert {("string", "date-time"), ("number", None), ("null", None)} == kinds
+    # what is answered is always a string
+    assert _kinds(doc["OverlayMemberRead"]["properties"]["last_seen"]) == {("string", "date-time"), ("null", None)}
+
+
+def _kinds(schema) -> set:
+    if "anyOf" in schema:
+        return set().union(*(_kinds(s) for s in schema["anyOf"]))
+    return {(schema["type"], schema.get("format"))}
+
+
+@pytest.mark.parametrize("number, taken", [
+    (300, True), (-62135596800000, True), (253402300799999, True), (253402300800000, False), (True, False),
+])
+def test_a_member_takes_a_last_seen_in_unix_time(api, number, taken):
+    o = api._post("/api/overlays", {"name": "mesh", "provider": "x"})
+    r = api.c.post(f"/api/overlays/{o['id']}/members", json={"name": "phone", "kind": "unknown", "last_seen": number})
+    assert r.status_code == (201 if taken else 422), r.text
+    if number == 300:
+        assert r.json()["last_seen"].startswith("1970-01-01T00:05:00")
+
+
 def test_the_routers_own_errors_carry_a_code(user_client):
     """No route, wrong method, a body that isn't JSON, too big a body: the
     same {detail, code, params} as every other error (#419)."""

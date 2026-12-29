@@ -27,11 +27,13 @@ const SPEEDTEST_README =
  */
 export function SiteSpeedtestAgentSection({
   siteId,
+  cloud,
   control,
   open,
   onOpenChange,
 }: {
   siteId: string;
+  cloud: boolean;
   control: Control<SiteCreate>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -64,7 +66,7 @@ export function SiteSpeedtestAgentSection({
         <div id={bodyId} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <p className="text-xs text-default-400">
-              <Trans t={t} i18nKey="agent.intro" components={{ mono: <span className="font-mono" /> }} />
+              <Trans t={t} i18nKey={cloud ? "agent.introCloud" : "agent.intro"} components={{ mono: <span className="font-mono" /> }} />
             </p>
             {/* The block copies itself, glyph in its corner (#205). */}
             <CopyableBlock value={env} kind={t("agent.copyKind")} className="rounded-lg bg-content2/70 py-1.5 pl-2.5 pr-8 hover:bg-content2">

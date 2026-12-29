@@ -119,12 +119,22 @@
   "kind": {
     "router": "Roteador",
     "switch": "Switch",
-    "ap": "AP"
+    "ap": "AP",
+    "vnet": "Rede virtual",
+    "igw": "Gateway de Internet",
+    "natgw": "Gateway NAT",
+    "vpngw": "Gateway VPN",
+    "lb": "Balanceador de carga"
   },
   "kindPlural": {
     "router": "Roteadores",
     "switch": "Switches",
-    "ap": "APs"
+    "ap": "APs",
+    "vnet": "Redes virtuais",
+    "igw": "Gateways de Internet",
+    "natgw": "Gateways NAT",
+    "vpngw": "Gateways VPN",
+    "lb": "Balanceadores de carga"
   },
   "syncedFrom": "Sincronizado de {{source}}",
   "address": {
@@ -247,7 +257,12 @@
     "kind": {
       "router": "roteador",
       "switch": "switch",
-      "ap": "ap"
+      "ap": "ap",
+      "vnet": "rede virtual",
+      "igw": "gateway de Internet",
+      "natgw": "gateway NAT",
+      "vpngw": "gateway VPN",
+      "lb": "balanceador de carga"
     },
     "selectAppliance": "Selecione um equipamento",
     "noOtherAppliances": "Nenhum outro equipamento",
@@ -317,7 +332,12 @@
     "kind": {
       "router": "Roteador",
       "switch": "Switch",
-      "ap": "Access point"
+      "ap": "Access point",
+      "vnet": "Rede virtual",
+      "igw": "Gateway de Internet",
+      "natgw": "Gateway NAT",
+      "vpngw": "Gateway VPN",
+      "lb": "Balanceador de carga"
     },
     "selectSite": "Selecione um site",
     "noSites": "Nenhum site ainda — crie um primeiro",
@@ -484,5 +504,45 @@
     "count_one": "interface",
     "count_other": "interfaces",
     "notRecorded": "Onde roda não foi registrado"
+  },
+  "cloud": {
+    "virtualRouter": "Roteador virtual",
+    "hint": {
+      "vnet": "Uma rede virtual (VPC, VCN ou VNet) é a rede privada que você tem no provedor. Escolha as sub-redes que ela contém.",
+      "igw": "Um gateway de Internet permite que máquinas com endereço público alcancem a Internet e sejam alcançadas.",
+      "natgw": "Um gateway NAT permite que máquinas privadas alcancem a Internet, e que ninguém as alcance.",
+      "vpngw": "Um gateway VPN é a ponta do provedor de um túnel para outro site.",
+      "lb": "Um balanceador de carga coloca um endereço público na frente das suas máquinas.",
+      "router": "Um roteador ou firewall que roda em uma máquina sua."
+    },
+    "routerInstead": "Escolha Roteador virtual para um firewall que roda em uma máquina sua.",
+    "newTitle": "Novo componente de nuvem",
+    "editTitle": "Editar componente de nuvem",
+    "context": "Algo que o provedor opera para você em {{site}}",
+    "create": "Criar {{kind}}",
+    "save": "Salvar alterações",
+    "nameRequired": "Dê um nome",
+    "ranges": "Intervalos de endereços",
+    "rangesHint": "Um por linha, por exemplo 10.60.0.0/16. Se você os preencher, as sub-redes devem estar dentro deles.",
+    "createSubnet": "Criar sub-rede",
+    "pickSubnets": "Busque uma sub-rede para adicionar…",
+    "nowIn": "agora em {{name}}",
+    "nowThrough": "agora sai por {{name}}",
+    "noWayOutHidden_one": "{{count}} sub-rede registrada sem saída não aparece na lista.",
+    "noWayOutHidden_many": "{{count}} sub-redes registradas sem saída não aparecem na lista.",
+    "noWayOutHidden_other": "{{count}} sub-redes registradas sem saída não aparecem na lista.",
+    "virtualNetwork": "Rede virtual",
+    "noneRecorded": "Não registrado",
+    "subnet": "Sub-rede",
+    "privateAddresses": "Endereços privados",
+    "addAddress": "Adicionar endereço",
+    "subnetsThrough": "Sub-redes que saem por aqui",
+    "noSubnets": "Ainda não há sub-redes neste site.",
+    "noWayOut": "Sem saída",
+    "optional": "opcional",
+    "subnets": "Sub-redes",
+    "publicAddresses": "Endereços públicos",
+    "tunnels": "Túneis",
+    "wayOut": "Saída"
   }
 }

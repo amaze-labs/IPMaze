@@ -42,6 +42,7 @@ from models import (
     Site,
     SiteVpn,
 )
+from routers._cloud import CloudSubnet, cloud_subnets
 from routers._host_site import derive_host_sites, public_address_sites, router_line_site, settle_host_sites
 from routers._iface_label import interface_label
 from routers._port_name import load_unnumbered_indexes
@@ -185,6 +186,9 @@ class SiteOverview(BaseModel):
     more_public_addresses: int
     public_addresses: list[PublicAddressRow]
     detected: Optional[DetectedAddress]
+    # A cloud site's networks (#717), each with its virtual network and its
+    # way out; empty at any other site, where neither exists.
+    subnets: list[CloudSubnet]
 
 
 def _subnet_key(subnet: str):
@@ -202,7 +206,8 @@ def read_sites_overview(
     addresses with the DHCP pool counted apart, hosts physical and virtual,
     clusters, appliances, VPNs, overlay routes and the meshes the site is in
     (its routing peers, its exposed entries and their state; `state` null =
-    not tracked). `site_id` narrows it to one."""
+    not tracked). A cloud site also lists its `subnets`, each with the virtual
+    network it is in and what it goes out through. `site_id` narrows it to one."""
     sites = {s.id: s for s in session.exec(scope_list(select(Site), Site, ctx)).all()}
     if site_id is not None:
         if site_id not in sites:
@@ -274,11 +279,15 @@ def read_sites_overview(
                 guests_by_node[parent_id].add(vm_id)
 
     appliance_counts: dict[UUID, dict[str, int]] = defaultdict(lambda: dict(router=0, switch=0, ap=0))
-    for sid, kind in session.exec(
-        scope_list(select(NetworkAppliance.site_id, NetworkAppliance.kind), NetworkAppliance, ctx)
-    ).all():
-        if kind in appliance_counts[sid]:
-            appliance_counts[sid][kind] += 1
+    appliances = {a.id: a for a in session.exec(scope_list(select(NetworkAppliance), NetworkAppliance, ctx)).all()}
+    for a in appliances.values():
+        if a.kind in appliance_counts[a.site_id]:  # a cloud component is no box to count
+            appliance_counts[a.site_id][a.kind] += 1
+    subnets_by_site: dict[UUID, list[CloudSubnet]] = defaultdict(list)
+    for nid, subnet in cloud_subnets(networks, appliances).items():
+        site = sites.get(networks_by_id[nid].site_id)  # gone between two reads: not listed
+        if site is not None and site.cloud:
+            subnets_by_site[site.id].append(subnet)
 
     # ---- links to other sites ----
     vpns = session.exec(scope_list(select(SiteVpn), SiteVpn, ctx)).all()
@@ -496,6 +505,7 @@ def read_sites_overview(
                 more_public_addresses=addresses.site(sid).more,
                 public_addresses=addresses.site(sid).rows,
                 detected=addresses.site(sid).detected,
+                subnets=subnets_by_site.get(sid, []),
             )
         )
     return out

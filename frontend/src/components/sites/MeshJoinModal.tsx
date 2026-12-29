@@ -1,3 +1,4 @@
+import { isCloudKind } from "@/lib/cloud";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Waypoints, Router, Network as NetworkIcon } from "lucide-react";
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -215,7 +216,8 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
   const siteAppliances = useMemo(
     () =>
       (appliancesQ.data ?? [])
-        .filter((a) => a.site_id === site.id)
+        // A component a provider runs is never a member (#717).
+        .filter((a) => a.site_id === site.id && !isCloudKind(a.kind))
         .sort((a, b) => a.name.localeCompare(b.name, locale(), { numeric: true })),
     [appliancesQ.data, site.id]
   );

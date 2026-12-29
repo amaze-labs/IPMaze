@@ -1,5 +1,8 @@
 {
   "page": {
+    "cloudNoCables": "Un sitio en la nube no tiene cables que dibujar",
+    "cloudNoCablesHint": "El hardware lo gestiona el proveedor. La vista Lógica muestra su red virtual, puertas de enlace, subredes y máquinas. Con todos los sitios seleccionados, Cableado solo dibuja los físicos.",
+    "openLogical": "Abrir Lógica",
     "view": "Vista",
     "views": {
       "cabling": "Cableado",
@@ -76,7 +79,12 @@
     "applianceKind": {
       "router": "router",
       "switch": "switch",
-      "ap": "ap"
+      "ap": "ap",
+      "vnet": "red virtual",
+      "igw": "puerta de enlace de Internet",
+      "natgw": "puerta de enlace NAT",
+      "vpngw": "puerta de enlace VPN",
+      "lb": "balanceador de carga"
     },
     "hostKind": {
       "physical": "físico",
@@ -129,12 +137,28 @@
     "routedByName": "Redes enrutadas por {{name}}",
     "routerNotRecorded": "Router no registrado",
     "noRouterRecorded": "Ningún router registrado",
-    "notCabledToRouter": "Sin conexión registrada a un router"
+    "notCabledToRouter": "Sin conexión registrada a un router",
+    "subnet": "Subred",
+    "wayPublic": "Pública, a través de {{name}}",
+    "wayPrivate": "Privada, sale por {{name}}",
+    "wayNone": "Sin salida",
+    "wayUnknown": "Salida no registrada",
+    "routes": "Enruta {{range}}",
+    "publicAddress": "Dirección pública",
+    "noSubnet": "En ninguna subred",
+    "meshTo": "{{mesh}}, hacia {{sites}}"
   },
   "path": {
     "noAddress": "sin dirección",
     "dhcpOn": "DHCP · {{subnet}}",
     "note": {
+      "cloudIgw": "{{name}} le da Internet con su propia dirección pública.",
+      "cloudIgwNoAddress": "Sale por {{name}} y no tiene dirección pública propia.",
+      "cloudNat": "Sale por {{name}}, con la dirección de la puerta de enlace.",
+      "cloudRouter": "Sale por {{name}}.",
+      "cloudNoWay": "Su subred no tiene salida.",
+      "cloudUnknown": "La salida de su subred no está registrada.",
+      "cloudNoNetwork": "No tiene ninguna red registrada, así que no hay recorrido que dibujar.",
       "nodeUnknown": "Su nodo actual es desconocido, así que no hay cable que seguir.",
       "noCable": "No tiene ningún cable registrado, así que no hay recorrido que dibujar.",
       "hostCable": "Cableado solo a {{to}}. Lo que hay más allá no está registrado, así que no hay recorrido que dibujar.",
@@ -214,6 +238,7 @@
     "title": "recorrido de {{host}}"
   },
   "sheet": {
+    "components": "Gestionados por el proveedor",
     "onTheSheet": "En la hoja",
     "options": {
       "vms": {
@@ -257,7 +282,12 @@
       "VIP": "VIP",
       "VM": "VM",
       "RES": "RES",
-      "PUB": "PUB"
+      "PUB": "PUB",
+      "VNET": "VNET",
+      "IGW": "IGW",
+      "NAT": "NAT",
+      "VPN": "VPN",
+      "LB": "LB"
     },
     "legend": {
       "GW": "puerta de enlace",
@@ -267,9 +297,15 @@
       "VIP": "flotante",
       "VM": "máquina virtual",
       "RES": "reservada",
-      "PUB": "dirección pública"
+      "PUB": "dirección pública",
+      "VNET": "red virtual",
+      "IGW": "puerta de enlace de Internet",
+      "NAT": "puerta de enlace NAT",
+      "VPN": "puerta de enlace VPN",
+      "LB": "balanceador de carga"
     },
     "strip": {
+      "provider": "lo enruta el proveedor",
       "routers_one": "Router",
       "routers_other": "Routers",
       "routers_many": "Routers",

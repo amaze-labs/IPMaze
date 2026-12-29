@@ -73,7 +73,6 @@
   "form": {
     "editTitle": "编辑站点",
     "newTitle": "新建站点",
-    "newContext": "一个实际地点",
     "optional": "（可选）",
     "colour": {
       "label": "颜色",
@@ -124,11 +123,66 @@
       "replacePhoto": "替换照片",
       "choosePhotoButton": "选择照片",
       "resized": "缩放为 1280 px，JPEG",
-      "photo": "站点照片"
+      "photo": "站点照片",
+      "cloudMapHint": "站点显示其区域周围的地图。选择表情符号或照片可在详情页头中替换它。"
     },
-    "cloud": {
-      "label": "云服务商",
-      "hint": "它的 VM 运行在服务商的节点上，服务器由服务商接线：两者都不算缺失。"
+    "type": {
+      "aria": "站点类型",
+      "onPremises": "本地",
+      "cloud": "云",
+      "onPremisesContext": "你自己的场所，有自己的硬件",
+      "cloudContext": "提供商处的机器和网络"
+    },
+    "onlyOnPremises": "仅本地站点有",
+    "onlyCloud": "仅云站点有",
+    "features": {
+      "hardware": {
+        "title": "带前面板的硬件",
+        "text": "路由器、交换机和接入点，逐个端口"
+      },
+      "cabling": {
+        "title": "线缆和 PoE",
+        "text": "什么接在哪里，在“布线”中绘制"
+      },
+      "wifi": {
+        "title": "Wi-Fi",
+        "text": "由哪个接入点广播，谁连接它"
+      },
+      "speed": {
+        "title": "套餐带宽",
+        "text": "站点互联网线路的下载和上传速率"
+      },
+      "vnet": {
+        "title": "虚拟网络",
+        "text": "你在提供商处的地址范围及其子网"
+      },
+      "gateways": {
+        "title": "互联网、NAT 和 VPN 网关",
+        "text": "每个子网从哪里出网，或无出口"
+      },
+      "lb": {
+        "title": "负载均衡器",
+        "text": "你的机器前面的公网地址"
+      },
+      "region": {
+        "title": "区域和可用区",
+        "text": "按提供商自己的叫法，均为可选"
+      }
+    },
+    "region": "区域",
+    "regionHint": "按提供商的叫法：区域、位置或数据中心。",
+    "zone": "可用区",
+    "zoneHint": "如果提供商没有可用区，或站点跨多个可用区，请留空。",
+    "coordsHint": "两项都留空即可恢复为估算位置。",
+    "map": {
+      "near": "在地图上位于 {{city}} 附近",
+      "estimated": "根据区域估算",
+      "exact": "设置精确位置",
+      "exactShort": "精确设置",
+      "none": "不在地图上",
+      "unknown": "我们不知道该区域在哪里",
+      "noRegion": "请填写区域，或设置精确位置",
+      "which": "该区域可能对应多个地点。你的是哪一个？"
     }
   },
   "agent": {
@@ -138,7 +192,8 @@
     "copyKind": "代理环境变量",
     "guide": "安装指南",
     "warnLabel": "此处没有代理上报时提醒我",
-    "warnHint": "当站点没有测速结果，或最近 2 小时内没有时做标记。"
+    "warnHint": "当站点没有测速结果，或最近 2 小时内没有时做标记。",
+    "introCloud": "可选。在此站点的一台机器上运行 <mono>ipmaze-speedtest</mono> 边车容器，并使用“设置”中的读写 API 令牌。它测量的是那台机器，受其规格和出口的限制："
   },
   "vpn": {
     "pickPeer": "选择对端站点",
@@ -385,5 +440,29 @@
   "cloud": {
     "chip": "云",
     "title": "云服务商的某个区域：其 VM 运行在我们未记录的节点上。"
+  },
+  "cloudPage": {
+    "network": "云网络",
+    "networkHint": "提供商为你运行的组件，代替路由器和交换机",
+    "networkEmpty": "还没有记录。请先添加虚拟网络，再添加网关和负载均衡器。",
+    "addComponent": "添加组件",
+    "subnetCount_other": "{{count}} 个子网",
+    "machineCount_other": "{{count}} 台机器",
+    "wayOutOf": "{{subnets}} 的出口",
+    "tunnelTo": "通往 {{site}} 的隧道",
+    "inside": "内部 {{ip}}，位于 {{subnet}}",
+    "machines": "机器",
+    "subnets": "子网",
+    "wayOut": "出口",
+    "public": "公网，{{name}}",
+    "private": "私有，{{name}}",
+    "noWayOut": "无出口",
+    "wayOutNotRecorded": "出口未记录",
+    "measuredHere": "从此处的一台机器测得",
+    "from": "来自 {{name}}",
+    "through": "经由 {{name}}"
+  },
+  "position": {
+    "estimated": "根据区域估算"
   }
 }

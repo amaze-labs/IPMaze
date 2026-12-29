@@ -88,6 +88,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "panel_port_moved_twice": (422, "A port is given two numbers"),
     "panel_printed_place_twice": (422, "Place {number} is listed twice in printed_numbers"),
     "appliance_kind_invalid": (422, "kind must be one of {allowed}"),
+    "appliance_cloud_field": (422, "An appliance of kind {kind} has no {field}"),
+    "way_out_both": (422, "A subnet goes out through something or has no way out, not both"),
     "appliance_virtual_ap": (422, "An access point can't be virtual"),
     "appliance_not_virtual": (422, "Only a virtual appliance has nodes, bridges and MAC addresses on its ports"),
     "integrated_ap_router_only": (422, "Only a router can have an integrated access point"),

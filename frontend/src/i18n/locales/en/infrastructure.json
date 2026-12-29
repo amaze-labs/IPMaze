@@ -1,5 +1,8 @@
 {
   "page": {
+    "cloudNoCables": "A cloud site has no cables to draw",
+    "cloudNoCablesHint": "The provider runs the hardware. The Logical view shows its virtual network, gateways, subnets and machines. With all sites selected, Cabling draws the physical ones only.",
+    "openLogical": "Open Logical",
     "view": "View",
     "views": {
       "cabling": "Cabling",
@@ -74,7 +77,12 @@
     "applianceKind": {
       "router": "router",
       "switch": "switch",
-      "ap": "ap"
+      "ap": "ap",
+      "vnet": "virtual network",
+      "igw": "Internet gateway",
+      "natgw": "NAT gateway",
+      "vpngw": "VPN gateway",
+      "lb": "load balancer"
     },
     "hostKind": {
       "physical": "physical",
@@ -124,12 +132,28 @@
     "routedByName": "Networks routed by {{name}}",
     "routerNotRecorded": "Router not recorded",
     "noRouterRecorded": "No router recorded",
-    "notCabledToRouter": "No way to a router recorded"
+    "notCabledToRouter": "No way to a router recorded",
+    "subnet": "Subnet",
+    "wayPublic": "Public, through {{name}}",
+    "wayPrivate": "Private, goes out through {{name}}",
+    "wayNone": "No way out",
+    "wayUnknown": "Way out not recorded",
+    "routes": "Routes {{range}}",
+    "publicAddress": "Public address",
+    "noSubnet": "Not in a subnet",
+    "meshTo": "{{mesh}}, to {{sites}}"
   },
   "path": {
     "noAddress": "no address",
     "dhcpOn": "DHCP · {{subnet}}",
     "note": {
+      "cloudIgw": "{{name}} gives it the Internet with its own public address.",
+      "cloudIgwNoAddress": "It goes out through {{name}} and has no public address of its own.",
+      "cloudNat": "It goes out through {{name}}, with the gateway's address.",
+      "cloudRouter": "It goes out through {{name}}.",
+      "cloudNoWay": "Its subnet has no way out.",
+      "cloudUnknown": "The way out of its subnet is not recorded.",
+      "cloudNoNetwork": "No network is recorded for it, so there is no path to draw.",
       "nodeUnknown": "Its current node is unknown, so there is no cable to follow.",
       "noCable": "No cable recorded for it, so there is no path to draw.",
       "hostCable": "Cabled only to {{to}}. What is beyond is not recorded, so there is no path to draw.",
@@ -197,6 +221,7 @@
     "title": "path of {{host}}"
   },
   "sheet": {
+    "components": "Run by the provider",
     "onTheSheet": "On the sheet",
     "options": {
       "vms": {
@@ -237,7 +262,12 @@
       "VIP": "VIP",
       "VM": "VM",
       "RES": "RES",
-      "PUB": "PUB"
+      "PUB": "PUB",
+      "VNET": "VNET",
+      "IGW": "IGW",
+      "NAT": "NAT",
+      "VPN": "VPN",
+      "LB": "LB"
     },
     "legend": {
       "GW": "gateway",
@@ -247,9 +277,15 @@
       "VIP": "floating",
       "VM": "virtual machine",
       "RES": "reserved",
-      "PUB": "public address"
+      "PUB": "public address",
+      "VNET": "virtual network",
+      "IGW": "Internet gateway",
+      "NAT": "NAT gateway",
+      "VPN": "VPN gateway",
+      "LB": "load balancer"
     },
     "strip": {
+      "provider": "routed by the provider",
       "routers_one": "Router",
       "routers_other": "Routers",
       "gateways_one": "Gateway",

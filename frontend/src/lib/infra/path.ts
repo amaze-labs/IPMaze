@@ -2,9 +2,11 @@ import type { ApplianceOverview, HostOverview, Network, OverviewPort, Uplink } f
 import { airUplink, broadcasts } from "@/lib/appliances";
 import { publicAddressesText } from "@/lib/publicAddresses";
 import i18n from "@/i18n";
+import { isCloudKind } from "@/lib/cloud";
+import { drawCloudPath } from "@/lib/infra/cloudPath";
 import { advance, applianceKindLabel, cableColor, COL, Drawing, hostKindLabel, textW, vlanColor } from "@/lib/infra/draw";
 import type { HostCable, InfraModel, SiteModel } from "@/lib/infra/model";
-import { attach, legOn, lineHosts, nodeOf, onwardRouter, portCables, portCarriers, routerClouds, routerOf, type Carriers } from "@/lib/infra/routing";
+import { attach, legOn, lineHosts, nodeOf, onwardRouter, portCables, portCarriers, routerClouds, routerOf, standsOn, type Carriers } from "@/lib/infra/routing";
 import { resolvePanel } from "@/lib/panelLayout";
 import { cellMark, portTag } from "@/lib/ports";
 import { isCellularMedia } from "@/api/schemas";
@@ -318,7 +320,7 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
     if (!links.some((l) => l.from === key)) facts.add(say("routerNotReached", { name: routers.map((x) => x.name).join(", ") }));
   };
 
-  const routed = !direct && net ? routerOf(m, net) : [];
+  const routed = !direct && net ? routerOf(m, net).filter((r) => !isCloudKind(r.kind)) : [];
   // a virtual one, or a pair: the way goes to each. A box alone is found
   // along the cables below
   const holders = routed.length > 1 || routed.some((r) => r.virtual) ? routed : [];
@@ -429,6 +431,13 @@ function hostPath(m: InfraModel, s: SiteModel, h: HostOverview) {
   return { answer, start, cables, others, chain: via && carried.length ? via.names : null, nodes, links };
 }
 
+/** A machine of a cloud site with nothing of ours to follow (#717): no cable,
+ *  no Wi-Fi, no line of its own. */
+const inProviderNetwork = (m: InfraModel, s: SiteModel, h: HostOverview) =>
+  s.site.cloud &&
+  !h.interfaces.some((i) => i.uplink || i.wifi) &&
+  !s.hostCables.some((c) => c.host.id === (standsOn(m, h) ?? h).id);
+
 /** An access point's uplink over the air (#580), said in its box. */
 const airText = (a: ApplianceOverview) => {
   const up = airUplink(a);
@@ -436,6 +445,7 @@ const airText = (a: ApplianceOverview) => {
 };
 
 export function drawPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOverview, vertical: boolean) {
+  if (inProviderNetwork(m, s, h)) return drawCloudPath(d, m, s, h, vertical);
   const { answer, start, cables, others, chain, nodes: path, links } = hostPath(m, s, h);
   // one Internet per recorded line (#361), else one for every WAN
   const severalNets = path.filter((n) => n.cloud).length > 1;

@@ -308,7 +308,8 @@ def test_virtual_appliances_with_and_without_a_known_node(demo_client, doc):
     """#584: a router and a switch that run as a VM, one whose current node is
     known and one that may run on several; and a pair behind the gateway's VIP
     (#598), which nothing records: the overview derives it."""
-    virtual = [a for a in doc["appliances"] if a.get("virtual")]
+    # A cloud component is virtual too, and never has a node (#717).
+    virtual = [a for a in doc["appliances"] if a.get("virtual") and a["kind"] in {"router", "switch"}]
     assert {a["kind"] for a in virtual} == {"router", "switch"}
     assert any(a.get("parent_ref") for a in virtual), "no virtual appliance with a known current node"
     assert any(len(a["parent_refs"]) > 1 and not a.get("parent_ref") for a in virtual), "none whose node is unknown"
@@ -317,6 +318,25 @@ def test_virtual_appliances_with_and_without_a_known_node(demo_client, doc):
     assert demo_client.post("/api/import", json=doc).status_code == 200
     overview = demo_client.get("/api/appliances/overview").json()
     assert any(a["pair"] for a in overview), "no pair behind a virtual address"
+
+
+def test_cloud_sites(demo_client, doc):
+    """#717: subnets that go out through an Internet and a NAT gateway, one
+    with no way out and one not recorded; a tunnel to the provider's VPN
+    gateway and a machine that routes the mesh, which only the overviews say;
+    and a site placed by its region alone."""
+    cloud = {s["_ref"]: s for s in doc["sites"] if s["cloud"]}
+    assert any(s["region"] and s["zone"] and s["latitude"] is not None for s in cloud.values())
+    assert any(s["region"] and s["latitude"] is None for s in cloud.values()), "no site placed by its region"
+    kind = {a["_ref"]: a["kind"] for a in doc["appliances"]}
+    subnets = [n for n in doc["networks"] if n["site_ref"] in cloud]
+    assert {"igw", "natgw"} <= {kind.get(n["way_out_ref"]) for n in subnets}
+    assert any(n["no_way_out"] for n in subnets)
+    assert any(not n["no_way_out"] and not n["way_out_ref"] for n in subnets)
+    assert any(r["site_ref"] in cloud for r in doc["overlay_routes"]), "no mesh reaches a cloud site"
+    assert demo_client.post("/api/import", json=doc).status_code == 200
+    overview = demo_client.get("/api/appliances/overview").json()
+    assert any(a["tunnels"] for a in overview), "no tunnel ends on a VPN gateway"
 
 
 def test_internet_lines_on_a_port_and_on_a_host(doc):

@@ -506,7 +506,7 @@ def test_more_structure_than_the_rows_need_is_refused(user_client, monkeypatch, 
 
 def test_many_keys_count_too(user_client, monkeypatch):
     monkeypatch.setattr(transfer, "MAX_IMPORT_ROWS", 10)
-    body = json.dumps({f"k{i}": i for i in range(300)}).encode()
+    body = json.dumps({f"k{i}": i for i in range(5 * document.MARKS_PER_ROW + 25)}).encode()
     r = user_client.post("/api/import", content=body, headers=JSON)
     assert r.json()["code"] == "import_too_many_values", r.text
 

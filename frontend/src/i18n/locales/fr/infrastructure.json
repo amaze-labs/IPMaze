@@ -1,5 +1,8 @@
 {
   "page": {
+    "cloudNoCables": "Un site cloud n'a pas de câbles à dessiner",
+    "cloudNoCablesHint": "Le matériel est géré par le fournisseur. La vue Logique montre son réseau virtuel, ses passerelles, ses sous-réseaux et ses machines. Avec tous les sites sélectionnés, Câblage ne dessine que les sites physiques.",
+    "openLogical": "Ouvrir Logique",
     "view": "Vue",
     "views": {
       "cabling": "Câblage",
@@ -76,7 +79,12 @@
     "applianceKind": {
       "router": "routeur",
       "switch": "switch",
-      "ap": "ap"
+      "ap": "ap",
+      "vnet": "réseau virtuel",
+      "igw": "passerelle Internet",
+      "natgw": "passerelle NAT",
+      "vpngw": "passerelle VPN",
+      "lb": "répartiteur de charge"
     },
     "hostKind": {
       "physical": "physique",
@@ -129,12 +137,28 @@
     "routedByName": "Réseaux routés par {{name}}",
     "routerNotRecorded": "Routeur non renseigné",
     "noRouterRecorded": "Aucun routeur enregistré",
-    "notCabledToRouter": "Aucune liaison vers un routeur enregistrée"
+    "notCabledToRouter": "Aucune liaison vers un routeur enregistrée",
+    "subnet": "Sous-réseau",
+    "wayPublic": "Public, via {{name}}",
+    "wayPrivate": "Privé, sort par {{name}}",
+    "wayNone": "Aucune sortie",
+    "wayUnknown": "Sortie non renseignée",
+    "routes": "Route {{range}}",
+    "publicAddress": "Adresse publique",
+    "noSubnet": "Dans aucun sous-réseau",
+    "meshTo": "{{mesh}}, vers {{sites}}"
   },
   "path": {
     "noAddress": "pas d'adresse",
     "dhcpOn": "DHCP · {{subnet}}",
     "note": {
+      "cloudIgw": "{{name}} lui donne accès à Internet avec sa propre adresse publique.",
+      "cloudIgwNoAddress": "Elle sort par {{name}} et n'a pas d'adresse publique propre.",
+      "cloudNat": "Elle sort par {{name}}, avec l'adresse de la passerelle.",
+      "cloudRouter": "Elle sort par {{name}}.",
+      "cloudNoWay": "Son sous-réseau n'a pas de sortie.",
+      "cloudUnknown": "La sortie de son sous-réseau n'est pas enregistrée.",
+      "cloudNoNetwork": "Aucun réseau n'est enregistré pour elle : il n'y a pas de chemin à dessiner.",
       "nodeUnknown": "Son nœud actuel est inconnu, donc il n'y a aucun câble à suivre.",
       "noCable": "Aucun câble enregistré pour lui, donc aucun chemin à dessiner.",
       "hostCable": "Câblé seulement à {{to}}. Ce qu'il y a au-delà n'est pas enregistré, donc aucun chemin à dessiner.",
@@ -214,6 +238,7 @@
     "title": "chemin de {{host}}"
   },
   "sheet": {
+    "components": "Gérés par le fournisseur",
     "onTheSheet": "Sur la fiche",
     "options": {
       "vms": {
@@ -257,7 +282,12 @@
       "VIP": "VIP",
       "VM": "VM",
       "RES": "RÉS",
-      "PUB": "PUB"
+      "PUB": "PUB",
+      "VNET": "VNET",
+      "IGW": "IGW",
+      "NAT": "NAT",
+      "VPN": "VPN",
+      "LB": "LB"
     },
     "legend": {
       "GW": "passerelle",
@@ -267,9 +297,15 @@
       "VIP": "flottante",
       "VM": "machine virtuelle",
       "RES": "réservée",
-      "PUB": "adresse publique"
+      "PUB": "adresse publique",
+      "VNET": "réseau virtuel",
+      "IGW": "passerelle Internet",
+      "NAT": "passerelle NAT",
+      "VPN": "passerelle VPN",
+      "LB": "répartiteur de charge"
     },
     "strip": {
+      "provider": "routé par le fournisseur",
       "routers_one": "Routeur",
       "routers_many": "Routeurs",
       "routers_other": "Routeurs",

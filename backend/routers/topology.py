@@ -179,6 +179,14 @@ def get_topology(
     address_sites = public_address_sites(session, interfaces)
 
     # ---- decide which entities are in focus for the requested scope ----
+    # Being in a filtered graph says the link that brought it there: only for
+    # who reads it, as in the node's data.
+    reads = ctx.limits.has if ctx.limits is not None else lambda _: True
+    if site_id is not None or network_id is not None:
+        overlay_members = overlay_members if reads("overlays.members") else []
+        overlay_routes = overlay_routes if reads("overlays.routes") else []
+        vpns = vpns if reads("overlays.site_vpns") else []
+
     focus_overlay_ids: set[UUID] = set()
     if site_id is not None:
         scope = "site"
@@ -258,7 +266,7 @@ def get_topology(
 
         inc_networks = {focus_net.id}
         inc_sites = (
-            {focus_net.site_id} if focus_net.site_id in sites_by_id else set()
+            {focus_net.site_id} if focus_net.site_id in sites_by_id and reads("networks.site_id") else set()
         )
         inc_interfaces = {
             i.id for i in interfaces if i.network_id == focus_net.id
@@ -283,6 +291,11 @@ def get_topology(
                 and ln.port_id in ports_by_id
             ):
                 inc_appliances.add(ports_by_id[ln.port_id].appliance_id)
+        # At a cloud site (#717): the virtual network it is in and its way out.
+        linked = {focus_net.way_out_id} if reads("networks.way_out_id") else set()
+        if reads("networks.cloud_network_id"):
+            linked.add(focus_net.cloud_network_id)
+        inc_appliances |= linked & {a.id for a in appliances}
         # Network scope does not surface site-to-site VPNs.
         inc_vpns = set()
 
@@ -389,6 +402,11 @@ def get_topology(
                 "subnet": n.subnet,
                 "vlan": n.vlan,
                 "overlay": n.id in overlay_network_ids,
+                # At a cloud site (#717): the virtual network it is in, and
+                # what it goes out through.
+                "cloud_network_id": str(n.cloud_network_id) if n.cloud_network_id else None,
+                "way_out_id": str(n.way_out_id) if n.way_out_id else None,
+                "no_way_out": n.no_way_out,
             },
         )
 
@@ -401,6 +419,8 @@ def get_topology(
             data={
                 "kind": a.kind,
                 "management_ip": a.management_ip,
+                "ranges": a.ranges,
+                "cloud_network_id": str(a.cloud_network_id) if a.cloud_network_id else None,
                 "addresses": [
                     {"network_id": str(x.network_id), "ip": x.ip, "port_id": str(x.port_id) if x.port_id else None}
                     for x in appliance_addresses.get(a.id, ())
@@ -532,14 +552,14 @@ def get_topology(
         a = appliances_by_id[aid]
         on = {a.management_network_id, *(x.network_id for x in appliance_addresses.get(a.id, ()))}
         src = _nid("appliance", a.id)
-        for network_id in sorted(on - {None}):
-            tgt = _nid("network", network_id)
+        for on_id in sorted(on - {None}):
+            tgt = _nid("network", on_id)
             _add_edge(
                 TopoEdge(
                     id=f"member:{src}-{tgt}",
                     source=src, target=tgt,
                     layer="logical", kind="membership",
-                    data={"network_id": str(network_id)},
+                    data={"network_id": str(on_id)},
                 )
             )
 

@@ -32,6 +32,6 @@ export const hostSearchFields = (h: HostOverview, siteName: string | undefined):
 
 export const applianceSearchFields = (a: ApplianceOverview, siteName: string | undefined): SearchFields => ({
   texts: [a.name, a.description, a.model, siteName],
-  ips: [a.management_ip, ...a.addresses.map((x) => x.ip)],
+  ips: [a.management_ip, ...a.addresses.map((x) => x.ip), ...a.public_addresses.map((x) => x.address), ...(a.ranges ?? [])],
   macs: [a.management_mac, ...a.ports.map((p) => p.mac)],
 });

@@ -75,7 +75,6 @@
   "form": {
     "editTitle": "Editar site",
     "newTitle": "Novo site",
-    "newContext": "Um local físico",
     "optional": "(opcional)",
     "colour": {
       "label": "Cor",
@@ -126,11 +125,66 @@
       "replacePhoto": "Substituir foto",
       "choosePhotoButton": "Escolher foto",
       "resized": "Redimensionada para 1280 px, JPEG",
-      "photo": "Foto do site"
+      "photo": "Foto do site",
+      "cloudMapHint": "O site mostra o mapa ao redor da região. Escolha um emoji ou uma foto para substituí-lo no cabeçalho do detalhe."
     },
-    "cloud": {
-      "label": "Provedor de nuvem",
-      "hint": "As VMs rodam nos nós do provedor e o provedor cabeia os servidores: nada está faltando."
+    "type": {
+      "aria": "Tipo de site",
+      "onPremises": "Local",
+      "cloud": "Nuvem",
+      "onPremisesContext": "Um lugar seu, com o próprio hardware",
+      "cloudContext": "Máquinas e redes em um provedor"
+    },
+    "onlyOnPremises": "Só um site local tem",
+    "onlyCloud": "Só um site na nuvem tem",
+    "features": {
+      "hardware": {
+        "title": "Hardware com painel frontal",
+        "text": "Roteadores, switches e pontos de acesso, porta por porta"
+      },
+      "cabling": {
+        "title": "Cabos e PoE",
+        "text": "O que está ligado onde, desenhado em Cabeamento"
+      },
+      "wifi": {
+        "title": "Wi-Fi",
+        "text": "Qual ponto de acesso a transmite e quem se conecta"
+      },
+      "speed": {
+        "title": "Velocidade de linha contratada",
+        "text": "Download e upload da linha de Internet do site"
+      },
+      "vnet": {
+        "title": "Rede virtual",
+        "text": "Os intervalos que você tem no provedor, com suas sub-redes"
+      },
+      "gateways": {
+        "title": "Gateways de Internet, NAT e VPN",
+        "text": "Por onde cada sub-rede sai, ou que não sai"
+      },
+      "lb": {
+        "title": "Balanceadores de carga",
+        "text": "O endereço público na frente das suas máquinas"
+      },
+      "region": {
+        "title": "Região e zona",
+        "text": "Nas palavras do provedor, ambas opcionais"
+      }
+    },
+    "region": "Região",
+    "regionHint": "Como seu provedor chama: uma região, um local, um data center.",
+    "zone": "Zona",
+    "zoneHint": "Deixe vazio se o provedor não tiver zonas, ou se o site abranger várias.",
+    "coordsHint": "Deixe os dois vazios para voltar à estimativa.",
+    "map": {
+      "near": "No mapa perto de {{city}}",
+      "estimated": "Estimada pela região",
+      "exact": "Definir ponto exato",
+      "exactShort": "Ponto exato",
+      "none": "Fora do mapa",
+      "unknown": "Não sabemos onde fica esta região",
+      "noRegion": "Informe a região ou defina o ponto exato",
+      "which": "Esta região pode ser mais de um lugar. Qual é o seu?"
     }
   },
   "agent": {
@@ -140,7 +194,8 @@
     "copyKind": "ambiente do agente",
     "guide": "Guia de configuração",
     "warnLabel": "Avisar quando nenhum agente reportar aqui",
-    "warnHint": "Sinaliza o site quando ele não tem speedtest, ou nenhum nas últimas 2 horas."
+    "warnHint": "Sinaliza o site quando ele não tem speedtest, ou nenhum nas últimas 2 horas.",
+    "introCloud": "Opcional. Execute o sidecar <mono>ipmaze-speedtest</mono> em uma máquina deste site com um token de API de leitura e escrita das Configurações. Ele mede essa máquina, com os limites do seu tamanho e da sua saída:"
   },
   "vpn": {
     "pickPeer": "Escolha um site par",
@@ -411,5 +466,33 @@
   "cloud": {
     "chip": "Cloud",
     "title": "A região de um provedor de nuvem: as VMs rodam em nós que não registramos."
+  },
+  "cloudPage": {
+    "network": "Rede na nuvem",
+    "networkHint": "O que o provedor opera para você, no lugar de roteadores e switches",
+    "networkEmpty": "Nada registrado ainda. Adicione primeiro a rede virtual, depois os gateways e balanceadores.",
+    "addComponent": "Adicionar componente",
+    "subnetCount_one": "{{count}} sub-rede",
+    "subnetCount_other": "{{count}} sub-redes",
+    "machineCount_one": "{{count}} máquina",
+    "machineCount_other": "{{count}} máquinas",
+    "wayOutOf": "Saída de {{subnets}}",
+    "tunnelTo": "Túnel para {{site}}",
+    "inside": "{{ip}} interno, em {{subnet}}",
+    "machines": "Máquinas",
+    "subnets": "Sub-redes",
+    "wayOut": "Saída",
+    "public": "Pública, {{name}}",
+    "private": "Privada, {{name}}",
+    "noWayOut": "Sem saída",
+    "wayOutNotRecorded": "Saída não registrada",
+    "measuredHere": "Medido de uma máquina deste site",
+    "from": "de {{name}}",
+    "through": "por {{name}}",
+    "subnetCount_many": "{{count}} sub-redes",
+    "machineCount_many": "{{count}} máquinas"
+  },
+  "position": {
+    "estimated": "Estimada a partir da região"
   }
 }

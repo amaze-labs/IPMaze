@@ -74,7 +74,6 @@
   "form": {
     "editTitle": "Edit site",
     "newTitle": "New site",
-    "newContext": "A physical location",
     "optional": "(optional)",
     "colour": {
       "label": "Colour",
@@ -125,11 +124,66 @@
       "replacePhoto": "Replace photo",
       "choosePhotoButton": "Choose photo",
       "resized": "Resized to 1280 px, JPEG",
-      "photo": "Site photo"
+      "photo": "Site photo",
+      "cloudMapHint": "The site shows the map around its region. Pick an emoji or a photo to replace it in the detail header."
     },
-    "cloud": {
-      "label": "Cloud provider",
-      "hint": "Its VMs run on the provider's nodes and its servers are cabled by the provider: neither is missing."
+    "type": {
+      "aria": "Type of site",
+      "onPremises": "On-premises",
+      "cloud": "Cloud",
+      "onPremisesContext": "A place of yours, with its own hardware",
+      "cloudContext": "Machines and networks at a provider"
+    },
+    "onlyOnPremises": "Only an on-premises site has",
+    "onlyCloud": "Only a cloud site has",
+    "features": {
+      "hardware": {
+        "title": "Hardware with a front panel",
+        "text": "Routers, switches and access points, port by port"
+      },
+      "cabling": {
+        "title": "Cables and PoE",
+        "text": "What is plugged where, drawn in Cabling"
+      },
+      "wifi": {
+        "title": "Wi-Fi",
+        "text": "Which access point broadcasts it and who joins"
+      },
+      "speed": {
+        "title": "Subscribed line speed",
+        "text": "Download and upload of the site's Internet line"
+      },
+      "vnet": {
+        "title": "Virtual network",
+        "text": "The ranges you have at the provider, with their subnets"
+      },
+      "gateways": {
+        "title": "Internet, NAT and VPN gateways",
+        "text": "Which way each subnet goes out, or that it doesn't"
+      },
+      "lb": {
+        "title": "Load balancers",
+        "text": "The public address in front of your machines"
+      },
+      "region": {
+        "title": "Region and zone",
+        "text": "In the provider's own words, both optional"
+      }
+    },
+    "region": "Region",
+    "regionHint": "As your provider calls it: a region, a location, a data centre.",
+    "zone": "Zone",
+    "zoneHint": "Leave it empty if your provider has no zones, or if the site spans several.",
+    "coordsHint": "Leave both empty to go back to the estimate.",
+    "map": {
+      "near": "On the map near {{city}}",
+      "estimated": "Estimated from the region",
+      "exact": "Set exact point",
+      "exactShort": "Set exact",
+      "none": "Not on the map",
+      "unknown": "We don't know where this region is",
+      "noRegion": "Give the region, or set the exact point",
+      "which": "This region can be more than one place. Which is yours?"
     }
   },
   "agent": {
@@ -139,7 +193,8 @@
     "copyKind": "agent environment",
     "guide": "Set-up guide",
     "warnLabel": "Warn me when no agent reports here",
-    "warnHint": "Flags the site when it has no speedtest, or none in the last 2 hours."
+    "warnHint": "Flags the site when it has no speedtest, or none in the last 2 hours.",
+    "introCloud": "Optional. Run the <mono>ipmaze-speedtest</mono> sidecar on a machine at this site with a read-write API token from Settings. It measures that machine, with the limits of its size and of its way out:"
   },
   "vpn": {
     "pickPeer": "Pick a peer site",
@@ -398,5 +453,31 @@
   "cloud": {
     "chip": "Cloud",
     "title": "A cloud provider's region: its VMs run on nodes we don't record."
+  },
+  "cloudPage": {
+    "network": "Cloud network",
+    "networkHint": "What the provider runs for you, instead of routers and switches",
+    "networkEmpty": "Nothing recorded yet. Add the virtual network first, then the gateways and load balancers.",
+    "addComponent": "Add component",
+    "subnetCount_one": "{{count}} subnet",
+    "subnetCount_other": "{{count}} subnets",
+    "machineCount_one": "{{count}} machine",
+    "machineCount_other": "{{count}} machines",
+    "wayOutOf": "Way out of {{subnets}}",
+    "tunnelTo": "Tunnel to {{site}}",
+    "inside": "{{ip}} inside, in {{subnet}}",
+    "machines": "Machines",
+    "subnets": "Subnets",
+    "wayOut": "Way out",
+    "public": "Public, {{name}}",
+    "private": "Private, {{name}}",
+    "noWayOut": "No way out",
+    "wayOutNotRecorded": "Way out not recorded",
+    "measuredHere": "Measured from a machine here",
+    "from": "from {{name}}",
+    "through": "through {{name}}"
+  },
+  "position": {
+    "estimated": "Estimated from the region"
   }
 }

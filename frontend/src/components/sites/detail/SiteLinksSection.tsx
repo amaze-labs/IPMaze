@@ -7,6 +7,7 @@ import { Trans, useTranslation } from "react-i18next";
 import type {
   OverlayRouteState,
   Site,
+  NetworkAppliance,
   SiteMesh,
   SiteOverview,
   SiteOverviewVpn,
@@ -14,6 +15,7 @@ import type {
 import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { listNetworks } from "@/api/endpoints/networks";
 import { useTenant } from "@/auth/TenantContext";
+import { KIND_LABEL } from "@/components/appliances/parts";
 import { SiteVpnRowActions } from "@/components/sites/SiteVpnRowActions";
 import { SiteVpnAddRow } from "@/components/sites/SiteVpnAddRow";
 import { MeshRowActions } from "@/components/sites/MeshRowActions";
@@ -25,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { locale } from "@/i18n";
 import { siteLabel } from "@/lib/siteEmoji";
 import { Section, tableHead } from "@/components/common/Section";
+import { addressContains } from "@/lib/publicAddresses";
 
 export interface SiteLinksSectionProps {
   /** The site being viewed ("this side" of every link). */
@@ -35,6 +38,8 @@ export interface SiteLinksSectionProps {
   overview: Pick<SiteOverview, "vpns" | "meshes">;
   /** Every site in scope, to name the peers. */
   sites: Site[];
+  /** At a cloud site: names the provider's VPN gateway a tunnel ends on. */
+  appliances?: NetworkAppliance[];
 }
 
 type Row =
@@ -69,7 +74,7 @@ const mono = "font-mono tabular-nums";
  *
  * Omitted when there is nothing to show and nothing the viewer may add.
  */
-export function SiteLinksSection({ site, overview, sites }: SiteLinksSectionProps) {
+export function SiteLinksSection({ site, overview, sites, appliances }: SiteLinksSectionProps) {
   const { t } = useTranslation(["sites", "common"]);
   const { canWrite } = useTenant();
   const siteId = site.id;
@@ -136,6 +141,9 @@ export function SiteLinksSection({ site, overview, sites }: SiteLinksSectionProp
       </Fragment>
     ));
   };
+  // Matched at read time, on the gateway's public address (#717).
+  const gatewayOf = (vpn: SiteOverviewVpn) =>
+    appliances?.find((a) => a.kind === "vpngw" && a.site_id === siteId && a.public_addresses?.some((x) => addressContains(x, vpn.local_ip)));
   const actionsOf = (row: Row) => {
     if (row.kind === "vpn") return <SiteVpnRowActions vpnId={row.vpn.id} vpn={recordById.get(row.vpn.id)} />;
     // An integration's mesh is its own (M7): nothing to edit here.
@@ -182,7 +190,7 @@ export function SiteLinksSection({ site, overview, sites }: SiteLinksSectionProp
                       {hasMeshes && <td className={cn(td, "whitespace-nowrap")}><KindCell row={row} /></td>}
                       <td className={td}>{peersOf(row)}</td>
                       <td className={cn(td, "whitespace-nowrap")}><NameCell row={row} /></td>
-                      <td className={td}>{row.kind === "vpn" ? <VpnAddresses vpn={row.vpn} /> : <MeshDetails mesh={row.mesh} />}</td>
+                      <td className={td}>{row.kind === "vpn" ? <VpnAddresses vpn={row.vpn} gateway={gatewayOf(row.vpn)} /> : <MeshDetails mesh={row.mesh} />}</td>
                       {hasMeshes && <td className={cn(td, "whitespace-nowrap")}><StateCell row={row} /></td>}
                       <td className={cn(td, "text-right w-0")}>{actionsOf(row)}</td>
                     </tr>
@@ -207,7 +215,7 @@ export function SiteLinksSection({ site, overview, sites }: SiteLinksSectionProp
                     <Field label={t("vpn.peerSite")}>{peersOf(row)}</Field>
                     {row.kind === "vpn" ? (
                       <>
-                        <Field label={t("links.columns.thisPeer")}><VpnAddresses vpn={row.vpn} /></Field>
+                        <Field label={t("links.columns.thisPeer")}><VpnAddresses vpn={row.vpn} gateway={gatewayOf(row.vpn)} /></Field>
                         {row.vpn.name && <Field label={t("common:fields.name")}><NameCell row={row} /></Field>}
                       </>
                     ) : (
@@ -286,10 +294,15 @@ function NameCell({ row }: { row: Row }) {
   );
 }
 
-function VpnAddresses({ vpn }: { vpn: SiteOverviewVpn }) {
+function VpnAddresses({ vpn, gateway }: { vpn: SiteOverviewVpn; gateway?: NetworkAppliance }) {
   return (
     <span className={cn(mono, "text-foreground")}>
       {vpn.local_ip} <span className="text-default-400">↔</span> {vpn.peer_ip}
+      {gateway && (
+        <Link to={`/appliances/${gateway.id}`} className="block text-link hover:underline underline-offset-2">
+          {gateway.name} <span className="font-sans text-default-400">· {KIND_LABEL.vpngw}</span>
+        </Link>
+      )}
     </span>
   );
 }

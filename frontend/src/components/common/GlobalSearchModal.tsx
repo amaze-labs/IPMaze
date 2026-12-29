@@ -1,3 +1,4 @@
+import { isCloudKind } from "@/lib/cloud";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -377,7 +378,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     }
     for (const a of appliancesQuery.data ?? []) {
       const kindLabel = APPLIANCE_LABEL[a.kind];
-      const ips = [a.management_ip, ...a.addresses.map((x) => x.ip)].filter((ip): ip is string => !!ip);
+      const ips = [a.management_ip, ...a.addresses.map((x) => x.ip), ...a.public_addresses.map((x) => x.address), ...(a.ranges ?? [])].filter((ip): ip is string => !!ip);
       if (matches([kindLabel]) || matchesSearch(query, applianceSearchFields(a, siteName.get(a.site_id)))) {
         // Found by an address (#624): show that one, as for a host.
         const shownIp = (q ? ips.find((ip) => ip.toLowerCase().includes(q)) : undefined) ?? ips[0];
@@ -389,7 +390,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           icon: APPLIANCE_ICON[a.kind],
           secondary: (
             <>
-              {kindLabel} · {shownIp ? <Mono>{shownIp}</Mono> : a.model ?? t("search.noManagementIp")}
+              {kindLabel} · {shownIp ? <Mono>{shownIp}</Mono> : a.model ?? (isCloudKind(a.kind) ? "" : t("search.noManagementIp"))}
             </>
           ),
           to: `/appliances/${a.id}`,

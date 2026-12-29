@@ -21,6 +21,7 @@ from sqlmodel import Session, select
 from api_errors import ApiError, api_error
 from db_lock import lock_row
 from models import (
+    CLOUD_ADDRESS_KINDS,
     NETWORK_KIND_MESH,
     ApplianceAddress,
     AppliancePort,
@@ -47,6 +48,10 @@ from routers._router_pair import fronts
 
 # The lines of a site, the main one first.
 UPLINK_ROLE_ORDER = {"primary": 0, "balanced": 1, "failover": 2}
+
+# Whose list `set_machine_addresses` writes, and the column that says so.
+Machine = Interface | Vip | NetworkAppliance
+_HOLDER_COLUMN = {Interface: "interface_id", Vip: "vip_id", NetworkAppliance: "appliance_id"}
 
 _BITS = {4: 32, 6: 128}  # the length of an address, by IP version
 T = TypeVar("T")
@@ -143,8 +148,9 @@ class Recorded:
 
     @property
     def holder_id(self) -> Optional[UUID]:
-        """The interface, the VIP or the appliance's port that has it."""
-        return self.row.interface_id or self.row.vip_id or self.row.port_id
+        """The interface, the VIP, the appliance's port or the cloud component
+        that has it."""
+        return self.row.interface_id or self.row.vip_id or self.row.port_id or self.row.appliance_id
 
     @property
     def sort_key(self) -> tuple:
@@ -217,14 +223,15 @@ def addresses_by_site(session: Session, owner: Any) -> dict[UUID, list[str]]:
 
 
 def addresses_by(session: Session, column: Any, ids: Iterable[UUID]) -> dict[UUID, list[str]]:
-    """The values by the line, the interface or the VIP they are on: `column`
-    is that column of PublicAddress."""
+    """The values by the line, the interface, the VIP or the cloud component
+    they are on: `column` is that column of PublicAddress."""
     ids = list(ids)
     out: dict[UUID, list[tuple]] = defaultdict(list)
     if ids:
         for key, address, *holder in session.exec(
             select(
-                column, PublicAddress.address, PublicAddress.interface_id, PublicAddress.vip_id, PublicAddress.port_id
+                column, PublicAddress.address, PublicAddress.interface_id, PublicAddress.vip_id,
+                PublicAddress.port_id, PublicAddress.appliance_id,
             ).where(column.in_(ids))
         ).all():
             # On a line, what its router has comes first: it is the line's address.
@@ -251,7 +258,7 @@ def owner_kind(r: Recorded) -> str:
         return "host"
     if r.row.vip_id is not None:
         return "vip"
-    if r.row.port_id is not None:
+    if r.row.port_id is not None or r.row.appliance_id is not None:
         return "appliance"
     if r.line is not None:
         return "appliance" if r.line.appliance is not None else "host"
@@ -311,6 +318,8 @@ def _owns(session: Session, r: Recorded, who: Taker) -> bool:
         return who.vip_id == r.row.vip_id
     if r.row.port_id is not None:
         return who.appliance_id is not None and who.appliance_id == session.get(AppliancePort, r.row.port_id).appliance_id
+    if r.row.appliance_id is not None:
+        return who.appliance_id == r.row.appliance_id
     if r.line is None:
         return False
     if r.line.appliance is not None:
@@ -354,6 +363,11 @@ def _on_other_machine(session: Session, r: Recorded) -> ApiError:
         return api_error(
             "public_address_on_port", address=r.row.address,
             appliance=appliance.name, port=_port_name(session, appliance, port),
+        )
+    if r.row.appliance_id is not None:
+        return api_error(
+            "public_address_on_appliance", address=r.row.address,
+            appliance=session.get(NetworkAppliance, r.row.appliance_id).name,
         )
     interface = session.get(Interface, r.row.interface_id)
     return api_error(
@@ -443,13 +457,18 @@ def hold_places(
         lock_row(session, Site, site_id, key_share=True)
     for uplink_id in sorted({u for u in uplink_ids if u is not None}):
         lock_row(session, Uplink, uplink_id, key_share=True)
-    networks = {n for n in network_ids if n is not None}
-    ips = [address_sort_key(v) for v in values if "/" not in v]
-    for site_id in sites if ips else ():
-        at_site = _site_networks(session, site_id)
-        networks |= {n.id for ip in ips for n in at_site.around(ip)}
-    for network_id in sorted(networks):
+    for network_id in sorted({n for n in network_ids if n is not None} | networks_around(session, sites, values)):
         lock_row(session, Network, network_id)
+
+
+def networks_around(session: Session, site_ids: Iterable[UUID], values: Iterable[str]) -> set[UUID]:
+    """The sites' networks that one of these IPs is an address of."""
+    ips = [address_sort_key(v) for v in values if "/" not in v]
+    out: set[UUID] = set()
+    for site_id in site_ids if ips else ():
+        at_site = _site_networks(session, site_id)
+        out |= {n.id for ip in ips for n in at_site.around(ip)}
+    return out
 
 
 def machine_site(session: Session, network_id: Optional[UUID], host_id: Optional[UUID]) -> Optional[UUID]:
@@ -539,18 +558,21 @@ def _put_on_line(session, ctx, owned, line: Line, value: str, same: list[Recorde
 
 
 def set_machine_addresses(
-    session: Session, ctx: Any, owned: dict, machine: Interface | Vip, site_id: Optional[UUID], values: list[str],
+    session: Session, ctx: Any, owned: dict, machine: Machine, site_id: Optional[UUID], values: list[str],
+    own_ips: Optional[Iterable[str]] = None,
 ) -> None:
-    """An interface's or a VIP's list: replaces what it has. Taken off, an
-    address stays recorded, on nobody. The machine is already flushed and
-    its place held."""
-    column = "interface_id" if isinstance(machine, Interface) else "vip_id"
+    """An interface's, a VIP's or a cloud component's list: replaces what it
+    has. Taken off, an address stays recorded, on nobody. The machine is
+    already flushed and its place held. `own_ips`: the ones the save leaves
+    it, where they are not its `ip`."""
+    column = _HOLDER_COLUMN[type(machine)]
+    own_ips = set(own_ips if own_ips is not None else [machine.ip] if machine.ip is not None else [])
     has = load_recorded(session, ctx, getattr(PublicAddress, column) == machine.id)
     own = {r.row.address for r in has}
     kept = set(values)
     for r in has:
         # Its own IP stays its own, listed or not: it is one fact.
-        own_ip = machine.ip is not None and r.row.address == machine.ip and r.site_id == site_id
+        own_ip = r.row.address in own_ips and r.site_id == site_id
         if r.row.address not in kept and not own_ip:
             setattr(r.row, column, None)
             session.add(r.row)
@@ -702,7 +724,7 @@ def keep_line_addresses(session: Session, ctx: Any, uplink: Uplink) -> None:
     for r in recorded:
         own = _own_ip_holder(session, r, networks)
         r.row.site_id, r.row.uplink_id = line.site_id, None
-        r.row.interface_id = r.row.vip_id = r.row.port_id = None
+        r.row.interface_id = r.row.vip_id = r.row.port_id = r.row.appliance_id = None
         if own is not None:
             setattr(r.row, *own)
         session.add(r.row)
@@ -727,6 +749,8 @@ def _own_ip_holder(session: Session, r: Recorded, networks: Subnets[Network]) ->
         further = session.get(ApplianceAddress, (network.id, ip))
         if further is not None and further.port_id is not None:
             return "port_id", further.port_id
+        if further is not None and session.get(NetworkAppliance, further.appliance_id).kind in CLOUD_ADDRESS_KINDS:
+            return "appliance_id", further.appliance_id
         if r.row.port_id is not None:
             return "port_id", r.row.port_id
         # The router's own, with no port recorded on it: the line's port.

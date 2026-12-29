@@ -2,7 +2,7 @@ import base64 as _base64
 import binascii
 import hashlib
 import os
-from typing import Annotated, Any, ClassVar, Literal, Optional, List
+from typing import Annotated, Any, ClassVar, Literal, Mapping, Optional, List
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 from ipaddress import IPv4Address, IPv4Network, ip_address, ip_network
@@ -43,7 +43,7 @@ from db_types import UtcDateTime
 from page_links import PAGE_LINK_KINDS, bad_link
 import schema_doc
 import token_limits
-from schema_doc import SchemaDoc, enum_of
+from schema_doc import OrUnixTime, SchemaDoc, enum_of
 from ssh_options import SSH_OPTION_NAMES, SSH_OPTIONS_MAX, normalize_ssh_options
 
 
@@ -146,12 +146,47 @@ ALLOWED_OVERLAY_MEMBER_KINDS = {
 }
 OVERLAY_MEMBER_KIND_DEFAULT = OVERLAY_MEMBER_KIND_UNKNOWN
 
+# What a provider runs at a cloud site (#717): a virtual network, an Internet
+# gateway, a NAT gateway, a VPN gateway, a load balancer. Provider-agnostic,
+# like the overlays: nothing here or elsewhere names a provider. What each may
+# have is `APPLIANCE_FIELD_KINDS`; the rules between them are in
+# `routers/_cloud.py`.
+CLOUD_APPLIANCE_KINDS = {"vnet", "igw", "natgw", "vpngw", "lb"}
 # Network appliances (router / switch / access point) and their physical
 # ports. Speeds/media mirror common SFP & copper options; a port plays an
 # `access`, `uplink`, or `wan` role. `wan` is an external-facing port and is
 # only valid on a router (enforced in the appliances router / importer, not
 # in the per-field validator which has no access to the parent appliance).
-ALLOWED_APPLIANCE_KINDS = {"router", "switch", "ap"}
+BOX_APPLIANCE_KINDS = {"router", "switch", "ap"}
+ALLOWED_APPLIANCE_KINDS = BOX_APPLIANCE_KINDS | CLOUD_APPLIANCE_KINDS
+# What a subnet of a cloud site can go out through.
+WAY_OUT_KINDS = {"igw", "natgw", "router"}
+# The components that have addresses, public and private.
+CLOUD_ADDRESS_KINDS = {"natgw", "vpngw", "lb"}
+
+
+def is_cloud_kind(kind: str) -> bool:
+    return kind in CLOUD_APPLIANCE_KINDS
+
+
+# The appliance fields that only some kinds have (#717); one that is not here
+# is everybody's. What sets the boxes apart (a radio on a router, PoE on an
+# access point) has its own rules.
+APPLIANCE_FIELD_KINDS: dict[str, set[str]] = {
+    "ranges": {"vnet"},
+    "subnet_ids": {"vnet"},
+    "cloud_network_id": CLOUD_APPLIANCE_KINDS - {"vnet"},
+    "public_addresses": CLOUD_ADDRESS_KINDS,
+    "way_out_network_ids": WAY_OUT_KINDS,
+    "addresses": BOX_APPLIANCE_KINDS | CLOUD_ADDRESS_KINDS,
+    **dict.fromkeys((
+        "management_ip", "management_mac", "management_network_id", "poe_needed", "wireless_uplink_id",
+        "parent_host_id", "parent_host_ids", "integrated_ap", "wifi_ids", "panel_layout", "port_count",
+        "port_defaults",
+    ), BOX_APPLIANCE_KINDS),
+}
+# The ranges of ONE virtual network.
+CLOUD_RANGES_MAX = 100
 # How an interface gets its address. A CLOSED set, like `Host.kind`: the
 # validation branches on it. `static` = we own the address (it may still be
 # absent on legacy rows); `dhcp` = a server on the network hands it out, so the
@@ -1301,7 +1336,7 @@ def _check_last_seen(v: datetime) -> datetime:
     return v
 
 
-LastSeen = Annotated[datetime, AfterValidator(_check_last_seen)]
+LastSeen = Annotated[datetime, AfterValidator(_check_last_seen), OrUnixTime()]
 
 
 def _check_bandwidth(v):
@@ -1392,6 +1427,15 @@ SiteImage = Annotated[
 ]
 
 
+def _blank_to_none(v: Optional[str]) -> Optional[str]:
+    return (v or "").strip() or None
+
+
+# Where a cloud site is, as its provider calls it (#717): free text, checked
+# against no list, each without the other, and on any site.
+SitePlace = Annotated[Optional[str], AfterValidator(_blank_to_none)]
+
+
 def validate_site_position(latitude: Optional[float], longitude: Optional[float]) -> None:
     """A site's position is both coordinates or neither (#572), ONE copy: the
     create model's validator, which the import runs too, and the update route
@@ -1424,8 +1468,11 @@ class SiteBase(SQLModel):
     )
     # A cloud provider's region (#528): its machines run on infrastructure
     # nobody records, so a VM there has no node and a server no cable —
-    # not a gap. Nothing else branches on it.
+    # not a gap. It is also where a cloud component and the way out of a
+    # subnet can be recorded (#717, `routers/_cloud.py`).
     cloud: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+    region: SitePlace = Field(default=None, max_length=NAME_MAX)
+    zone: SitePlace = Field(default=None, max_length=NAME_MAX)
     # NULL only in a request (the router assigns `next_site_color`) or in
     # data written around the API; the SPA draws a missing one as slate.
     color: Optional[SiteColor] = Field(default=None, max_length=10)
@@ -1531,6 +1578,8 @@ class SiteUpdate(RefusesNull, SQLModel):
     # Omitted = unchanged; null is refused, so the schema doesn't offer it.
     speedtest_expected: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
     cloud: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
+    region: SitePlace = Field(default=None, max_length=NAME_MAX)
+    zone: SitePlace = Field(default=None, max_length=NAME_MAX)
     color: Optional[SiteColor] = Field(default=None, max_length=10)
 
     @field_validator("cloud")
@@ -1794,6 +1843,19 @@ class NetworkBase(SQLModel):
     dhcp_end: Optional[NetworkAddress] = Field(default=None, max_length=IP_MAX)
     dhcp_dns: Optional[DhcpDns] = None
     vlan: Optional[Vlan] = None
+    # The virtual network a subnet of a cloud site belongs to (#717). Chosen,
+    # never read off its address: private ranges repeat. NULL = not recorded.
+    cloud_network_id: Optional[UUID] = Field(
+        default=None, foreign_key="network_appliance.id", index=True, ondelete="SET NULL"
+    )
+    # How a subnet of a cloud site reaches the Internet (#717): through an
+    # Internet gateway, a NAT gateway or a router of its site. NULL with
+    # `no_way_out` off = not recorded; both set is a 422.
+    way_out_id: Optional[UUID] = Field(
+        default=None, foreign_key="network_appliance.id", index=True, ondelete="SET NULL"
+    )
+    # It has none, on purpose.
+    no_way_out: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
     # Generic external-ownership tag. Lets an external integration (e.g.
     # "omada") mirror this resource idempotently: it claims the rows it
     # created via (external_source, external_id) and never touches
@@ -1814,7 +1876,14 @@ class NetworkBase(SQLModel):
     @model_validator(mode="after")
     def _validate_coherence(self):
         assert_network_coherent(self.subnet, self.dhcp_start, self.dhcp_end, self.gateway)
+        validate_way_out(self.way_out_id, self.no_way_out)
         return self
+
+
+def validate_way_out(way_out_id: Optional[UUID], no_way_out: bool) -> None:
+    """Through something, or none: never both. Also on the merged row."""
+    if way_out_id is not None and no_way_out:
+        raise invalid("way_out_both")
 
 
 class Network(NetworkBase, table=True):
@@ -1899,7 +1968,8 @@ class NetworkCreate(NetworkBase):
                 v is not None
                 for v in (
                     self.site_id, self.gateway, self.dhcp_start, self.dhcp_end,
-                    self.dhcp_dns, self.vlan, self.wifi_id,
+                    self.dhcp_dns, self.vlan, self.wifi_id, self.cloud_network_id, self.way_out_id,
+                    self.no_way_out or None,
                 )
             ):
                 raise invalid("mesh_network_fields")
@@ -1920,7 +1990,7 @@ class NetworkRead(NetworkBase):
 
 
 class NetworkUpdate(RefusesNull, SQLModel):
-    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"subnet"})
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"subnet", "no_way_out"})
     subnet: Optional[Ipv4Subnet] = Field(default=None, max_length=SUBNET_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
     gateway: Optional[NetworkAddress] = Field(default=None, max_length=IP_MAX)
@@ -1933,6 +2003,12 @@ class NetworkUpdate(RefusesNull, SQLModel):
     wifi_ids: Optional[IdList] = None
     # The single Wi-Fi of before #576: a set of one, null = none.
     wifi_id: Optional[UUID] = None
+    # At a cloud site (#717): null = in no virtual network that is recorded.
+    cloud_network_id: Optional[UUID] = None
+    # At a cloud site (#717). Judged on the row the save leaves: from "no way
+    # out" to one, send both.
+    way_out_id: Optional[UUID] = None
+    no_way_out: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
     # External-ownership tag (see NetworkBase). exclude_unset semantics: omit
     # to leave untouched, send null to clear.
     external_source: Optional[str] = Field(default=None, max_length=32)
@@ -3228,6 +3304,15 @@ class NetworkApplianceBase(SQLModel):
     # A router that is an access point too (#630): it broadcasts Wi-Fis and
     # takes clients (`broadcasts`), and stays a router in everything else.
     integrated_ap: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+    # A virtual network's IPv4 ranges (#717), NULL on every other kind and
+    # when not recorded. A subnet names its virtual network; the ranges only
+    # say which ones fit, and two virtual networks may have the same.
+    ranges: Optional[List[Ipv4Subnet]] = None
+    # The virtual network a cloud component belongs to, at the same site.
+    # NULL = not recorded.
+    cloud_network_id: Optional[UUID] = Field(
+        default=None, foreign_key="network_appliance.id", index=True, ondelete="SET NULL"
+    )
     # Generic external-ownership tag. Lets an external integration (e.g.
     # "omada") mirror this resource idempotently: it claims the rows it
     # created via (external_source, external_id) and never touches
@@ -3244,6 +3329,18 @@ class NetworkApplianceBase(SQLModel):
         if v not in ALLOWED_APPLIANCE_KINDS:
             raise invalid("appliance_kind_invalid", allowed=sorted(ALLOWED_APPLIANCE_KINDS))
         return v
+
+    # First: a cloud component is told which field it can't have, not the rule
+    # of a box it would break.
+    @model_validator(mode="after")
+    def _validate_cloud(self):
+        validate_appliance_fields(self.kind, {
+            name: getattr(self, name) for name in APPLIANCE_FIELD_KINDS if hasattr(self, name)
+        } | {"managed": self.managed})
+        if is_cloud_kind(self.kind):
+            # The provider's, never a box of ours: whatever the caller says.
+            self.virtual = True
+        return self
 
     @model_validator(mode="after")
     def _validate_unmanaged(self):
@@ -3271,6 +3368,17 @@ class NetworkApplianceBase(SQLModel):
     def _validate_integrated_ap(self):
         validate_integrated_ap(self.kind, self.integrated_ap, self.virtual)
         return self
+
+
+def validate_appliance_fields(kind: str, values: Mapping[str, Any]) -> None:
+    """A kind has only its own fields (#717): the create model, the update route on what the row would
+    become, and the importer. An empty value is nobody's. Raises ValueError,
+    like `validate_unmanaged`."""
+    if is_cloud_kind(kind) and values.get("managed") is False:
+        raise invalid("appliance_cloud_field", field="managed", kind=kind)
+    for name, value in values.items():
+        if value and kind not in APPLIANCE_FIELD_KINDS.get(name, ALLOWED_APPLIANCE_KINDS):
+            raise invalid("appliance_cloud_field", field=name, kind=kind)
 
 
 def validate_integrated_ap(kind: str, integrated_ap: bool, virtual: bool) -> None:
@@ -3325,6 +3433,10 @@ class NetworkAppliance(NetworkApplianceBase, table=True):
     # A PanelLayout as JSON; NULL = the default drawing.
     panel_layout: Optional[dict] = Field(
         default=None, sa_column=Column("panel_layout", JSON, nullable=True)
+    )
+    # `none_as_null`: "no ranges" is NULL, never the JSON text `null`.
+    ranges: Optional[List[Ipv4Subnet]] = Field(
+        default=None, sa_column=Column("ranges", JSON(none_as_null=True), nullable=True)
     )
     site_id: UUID = Field(
         foreign_key="site.id", index=True, ondelete="CASCADE"
@@ -3904,8 +4016,15 @@ APPLIANCE_ADDRESS_LIST_MAX = 1000
 ApplianceAddressList = Annotated[List[ApplianceAddressWrite], MaxLen(APPLIANCE_ADDRESS_LIST_MAX), FailFast()]
 
 
+# An empty list is "not recorded", like none at all.
+CloudRanges = Annotated[
+    List[Ipv4Subnet], MaxLen(CLOUD_RANGES_MAX), FailFast(), AfterValidator(lambda ranges: ranges or None)
+]
+
+
 class NetworkApplianceCreate(NetworkApplianceBase):
     site_id: UUID
+    ranges: Optional[CloudRanges] = None
     # The Wi-Fis it broadcasts: an access point, or a router with
     # `integrated_ap`.
     wifi_ids: IdList = []
@@ -3922,6 +4041,15 @@ class NetworkApplianceCreate(NetworkApplianceBase):
     panel_layout: Optional[PanelLayout] = None
     # The nodes a virtual one may run on; `parent_host_id` is one of them.
     parent_host_ids: IdList = []
+    # A NAT gateway's, a VPN gateway's or a load balancer's public addresses
+    # (#717): recorded at its site when nobody has recorded them yet.
+    public_addresses: PublicAddressList = Field(default_factory=list)
+    # The subnets that go out through it: an Internet gateway, a NAT gateway
+    # or a router, at a cloud site. The other side of a network's `way_out_id`.
+    way_out_network_ids: IdList = []
+    # The subnets of a virtual network. The other side of a network's
+    # `cloud_network_id`.
+    subnet_ids: IdList = []
 
     @model_validator(mode="after")
     def _validate_placement(self):
@@ -3944,12 +4072,20 @@ class ApplianceRead(NetworkApplianceBase):
     parent_host_ids: List[UUID] = []
     # Besides the management one, by address.
     addresses: List[ApplianceAddressRead] = []
+    public_addresses: List[str] = []
+    way_out_network_ids: List[UUID] = []
+    subnet_ids: List[UUID] = []
     ports: List[AppliancePortRead] = []
     links: List[ApplianceLinkRead] = []
 
 
 class ApplianceUpdate(RefusesNull, SQLModel):
-    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "site_id", "managed", "virtual", "integrated_ap"})
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "kind", "site_id", "managed", "virtual", "integrated_ap"})
+    # Fixed when it is created, so this changes nothing. It is here to refuse
+    # a box made a cloud component, or the other way round (409).
+    kind: Annotated[Optional[str], enum_of(ALLOWED_APPLIANCE_KINDS), schema_doc.NOT_NULL] = Field(
+        default=None, max_length=10
+    )
     name: Optional[str] = Field(default=None, max_length=NAME_MAX)
     model: Optional[str] = Field(default=None, max_length=NAME_MAX)
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
@@ -3983,6 +4119,19 @@ class ApplianceUpdate(RefusesNull, SQLModel):
     addresses: Optional[ApplianceAddressList] = None
     # Like `addresses[].record_as_gateway`, for the management address.
     management_record_as_gateway: bool = False
+    # A virtual network's (#717): replaces the list, omit to leave as is.
+    ranges: Optional[CloudRanges] = None
+    # Omit to leave as is, null = the virtual network is not recorded.
+    cloud_network_id: Optional[UUID] = None
+    # Replaces the set, omitted or null keeps it. One taken off stays at the
+    # site, on nobody.
+    public_addresses: Optional[PublicAddressList] = None
+    # The subnets that go out through it: replaces the set, omitted or null
+    # keeps it. One left out goes back to "not recorded".
+    way_out_network_ids: Optional[IdList] = None
+    # The subnets of a virtual network: replaces the set, omitted or null
+    # keeps it. One left out is in no virtual network.
+    subnet_ids: Optional[IdList] = None
     # External-ownership tag (see NetworkApplianceBase). exclude_unset
     # semantics: omit to leave untouched, send null to clear.
     external_source: Optional[str] = Field(default=None, max_length=32)
@@ -4232,7 +4381,7 @@ class AccountDeletionRequest(BaseModel):
     # For an account that is needed until a known day, such as a handover: it
     # works as usual until then, and the wait starts there. At most 400 days
     # ahead.
-    active_until: Optional[AwareDatetime] = None
+    active_until: Optional[Annotated[AwareDatetime, OrUnixTime()]] = None
 
 
 class DeletionDates(BaseModel):
@@ -4759,7 +4908,7 @@ class UplinkRead(UplinkBase):
 # =====================================================================
 # PUBLIC ADDRESSES (#610) — an IP or a subnet a provider gives a site: it
 # comes in on one of the site's lines, or just at the site, and one interface,
-# VIP or appliance port may have it. Written once per site: nothing here is unique in the
+# VIP, appliance port or cloud component may have it. Written once per site: nothing here is unique in the
 # database, because a line's site is derived (`routers/_public_addresses.py`
 # checks it under the site's lock).
 # =====================================================================
@@ -4774,8 +4923,9 @@ class PublicAddress(SQLModel, table=True):
     __table_args__ = (
         CheckConstraint("(site_id IS NULL) <> (uplink_id IS NULL)", name="ck_public_address_site_or_uplink"),
         CheckConstraint(
-            "(interface_id IS NULL AND vip_id IS NULL) OR (interface_id IS NULL AND port_id IS NULL) "
-            "OR (vip_id IS NULL AND port_id IS NULL)",
+            "(CASE WHEN interface_id IS NULL THEN 0 ELSE 1 END) + (CASE WHEN vip_id IS NULL THEN 0 ELSE 1 END) "
+            "+ (CASE WHEN port_id IS NULL THEN 0 ELSE 1 END) + (CASE WHEN appliance_id IS NULL THEN 0 ELSE 1 END) "
+            "<= 1",
             name="ck_public_address_one_holder",
         ),
     )
@@ -4793,6 +4943,10 @@ class PublicAddress(SQLModel, table=True):
     port_id: Optional[UUID] = Field(
         default=None, foreign_key="appliance_port.id", index=True, ondelete="SET NULL"
     )
+    # A NAT gateway, a VPN gateway or a load balancer (#717): it has no ports.
+    appliance_id: Optional[UUID] = Field(
+        default=None, foreign_key="network_appliance.id", index=True, ondelete="SET NULL"
+    )
     user_id: Optional[UUID] = Field(default=None, foreign_key="user.id", index=True, ondelete="CASCADE")
     tenant_id: Optional[UUID] = Field(default=None, foreign_key="tenant.id", index=True, ondelete="CASCADE")
     created_by_token_id: Optional[UUID] = Field(
@@ -4802,13 +4956,13 @@ class PublicAddress(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
-def validate_public_address_links(site_id, uplink_id, interface_id, vip_id, port_id) -> None:
+def validate_public_address_links(site_id, uplink_id, *holders) -> None:
     """A record comes in at one place and is on one machine at most, ONE
     copy: the create model, the update route on the row it would store, and
     the importer's references."""
     if (site_id is None) == (uplink_id is None):
         raise invalid("public_address_place_required")
-    if sum(holder is not None for holder in (interface_id, vip_id, port_id)) > 1:
+    if sum(holder is not None for holder in holders) > 1:
         raise invalid("public_address_one_holder")
 
 
@@ -4818,10 +4972,14 @@ class PublicAddressCreate(PublicAddressBase):
     interface_id: Optional[UUID] = None
     vip_id: Optional[UUID] = None
     port_id: Optional[UUID] = None
+    # A NAT gateway, a VPN gateway or a load balancer.
+    appliance_id: Optional[UUID] = None
 
     @model_validator(mode="after")
     def _links(self):
-        validate_public_address_links(self.site_id, self.uplink_id, self.interface_id, self.vip_id, self.port_id)
+        validate_public_address_links(
+            self.site_id, self.uplink_id, self.interface_id, self.vip_id, self.port_id, self.appliance_id,
+        )
         return self
 
 
@@ -4836,6 +4994,7 @@ class PublicAddressUpdate(RefusesNull, SQLModel):
     interface_id: Optional[UUID] = None
     vip_id: Optional[UUID] = None
     port_id: Optional[UUID] = None
+    appliance_id: Optional[UUID] = None
 
 
 class PublicAddressRead(SQLModel):
@@ -4847,6 +5006,7 @@ class PublicAddressRead(SQLModel):
     interface_id: Optional[UUID] = None
     vip_id: Optional[UUID] = None
     port_id: Optional[UUID] = None
+    appliance_id: Optional[UUID] = None
     # The site it comes in at: `site_id`, or its line's.
     derived_site_id: Optional[UUID] = None
     user_id: Optional[UUID] = None

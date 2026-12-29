@@ -1,3 +1,4 @@
+import { isCloudKind } from "@/lib/cloud";
 import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { ArrowRight, Wifi } from "lucide-react";
@@ -19,6 +20,9 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
   const used = portsInUse(a);
   const up = uplinkPort(a);
   const air = airUplink(a);
+  // Something a provider runs (#717): no port, placement or management address.
+  const cloud = isCloudKind(a.kind);
+  const held = a.kind === "vnet" ? (a.ranges ?? []) : a.public_addresses.map((r) => r.address);
   const isAp = a.kind === "ap";
   const ip = applianceIp(a);
   // Its other addresses (#624), all of them on hover.
@@ -38,10 +42,14 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
           {a.external_source && <SyncedChip source={a.external_source} />}
           <KindChip kind={a.kind} />
           {a.integrated_ap && <KindChip kind="ap" />}
-          {a.virtual && <Chip>{t("virtual.chip")}</Chip>}
+          {a.virtual && !cloud && <Chip>{t("virtual.chip")}</Chip>}
         </span>
       </div>
-      <p className="-mt-1.5 truncate text-[12.5px] text-default-400">
+      {cloud ? (
+        <p className="-mt-1.5 truncate font-mono text-[12.5px] text-appliance-fg" title={held.join(", ")}>
+          {held.join(", ")}
+        </p>
+      ) : <p className="-mt-1.5 truncate text-[12.5px] text-default-400">
         {(a.model || !a.virtual) && `${a.model ?? "—"} · `}
         {ip ? (
           <>
@@ -55,7 +63,7 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
         ) : (
           t("card.noManagementIp")
         )}
-      </p>
+      </p>}
 
       {broadcasts(a) && (
         <div className="flex flex-wrap gap-1.5">
@@ -69,7 +77,7 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
         </div>
       )}
       {hasPanel && <FrontPanel appliance={a} size="sm" />}
-      {a.virtual && (
+      {a.virtual && !cloud && (
         <p className="truncate text-xs text-default-400">
           {a.parents.length === 0 ? (
             t("virtual.notRecorded")
@@ -85,7 +93,7 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
 
       {/* One line, always (#197): the far end's name gives way, truncated,
           with the whole name on hover. */}
-      <div className="mt-auto flex min-w-0 items-center gap-x-2.5 border-t border-foreground/[0.06] pt-2.5 text-xs text-default-400">
+      {!cloud && <div className="mt-auto flex min-w-0 items-center gap-x-2.5 border-t border-foreground/[0.06] pt-2.5 text-xs text-default-400">
         {a.virtual ? (
           <span>
             {a.ports.length} {t("virtual.count", { count: a.ports.length })}
@@ -133,7 +141,7 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
             )}
           </>
         )}
-      </div>
+      </div>}
     </Link>
   );
 }

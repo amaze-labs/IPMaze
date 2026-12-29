@@ -14,6 +14,8 @@ export interface MapSite {
   /** Both null for a site nobody placed (#572). */
   lat: number | null;
   lon: number | null;
+  /** Read off the region (#717): drawn differently. */
+  estimated: boolean;
   hosts: number | null;
   networks: number | null;
   color: SiteColor | null;

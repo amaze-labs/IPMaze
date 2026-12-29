@@ -98,7 +98,7 @@ function pinIcon(s: MapSite, side: LabelSide): L.DivIcon {
     iconAnchor: [18, 18],
     html:
       // The ring is the site's colour (#247), the one mark it has here.
-      `<div class="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 bg-content1 text-base text-default-500 shadow-md" style="border-color:${siteColorVar(s.color)}">` +
+      `<div class="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 bg-content1 text-base text-default-500 shadow-md${s.estimated ? " border-dashed" : ""}"${s.estimated ? ` title="${esc(i18n.t("sites:position.estimated"))}"` : ""} style="border-color:${siteColorVar(s.color)}">` +
       (s.emoji ? `<span aria-hidden="true">${esc(s.emoji)}</span>` : PIN_GLYPH) +
       `<span class="${LABEL} ${LABEL_SIDE[side]}">` +
       `${esc(s.name)}${counts && `<span class="${COUNTS}">${esc(counts)}</span>`}</span></div>`,

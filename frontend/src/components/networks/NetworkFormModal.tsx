@@ -1,12 +1,16 @@
+import i18n from "@/i18n";
+import { SelectInput, SelectItem } from "@/components/ui/fields";
+import { listAppliances } from "@/api/endpoints/appliances";
+import { standingAt } from "@/lib/cloud";
 import { Network as NetworkIcon, MapPin } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useForm, Controller, useWatch } from "react-hook-form";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useForm, Controller, useWatch, type Control } from "react-hook-form";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { locale } from "@/i18n";
 import { publicAddressesText } from "@/lib/publicAddresses";
-import { Network, NetworkCreate, Site, Wifi } from "@/api/schemas";
+import { Network, NetworkAppliance, NetworkCreate, Site, Wifi } from "@/api/schemas";
 import { createNetwork, updateNetwork } from "@/api/endpoints/networks";
 import { ChipInput, chipPreset } from "@/components/common/ChipInput";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -40,6 +44,9 @@ interface NetworkFormModalProps {
   /** Create mode: the Site picker starts on this site (e.g. the page's
    *  `?site=` scope). Ignored in edit mode and when it is not in `sites`. */
   defaultSiteId?: string | null;
+  /** Create mode, with `defaultSiteId` a cloud site: the virtual network the
+   *  new subnet starts in (#717). */
+  defaultCloudNetworkId?: string | null;
 }
 
 interface FormValues {
@@ -52,7 +59,13 @@ interface FormValues {
   vlan: string; // input type=number gives string; parse on submit
   site_id: string;
   wifi_ids: string[];
+  /** A cloud subnet's virtual network (#717), "" = not recorded. */
+  cloud_network_id: string;
+  /** A cloud subnet's way out (#717): an id, "none", or "" = not recorded. */
+  way_out: string;
 }
+
+const wayOutValue = (n: Network) => (n.no_way_out ? "none" : (n.way_out_id ?? ""));
 
 const emptyForm = (): FormValues => ({
   subnet: "",
@@ -64,6 +77,8 @@ const emptyForm = (): FormValues => ({
   vlan: "",
   site_id: "",
   wifi_ids: [],
+  cloud_network_id: "",
+  way_out: "",
 });
 
 const fromNetwork = (n: Network): FormValues => ({
@@ -77,6 +92,8 @@ const fromNetwork = (n: Network): FormValues => ({
   // Never opened on a mesh network (#343): it has no site to edit.
   site_id: n.site_id ?? "",
   wifi_ids: n.wifi_ids,
+  cloud_network_id: n.cloud_network_id ?? "",
+  way_out: wayOutValue(n),
 });
 
 function buildPayload(values: FormValues): NetworkCreate {
@@ -92,6 +109,52 @@ function buildPayload(values: FormValues): NetworkCreate {
     wifi_ids: values.wifi_ids,
   };
   return payload;
+}
+
+/** Only for a subnet of a cloud site (#717): the virtual network it is in, and
+ *  the gateway or router it goes out through, among those of that network. */
+function CloudPlacementFields({ control, sites }: { control: Control<FormValues>; sites: Site[] }) {
+  const { t } = useTranslation("appliances");
+  const [siteId, vnetId, value] = useWatch({ control, name: ["site_id", "cloud_network_id", "way_out"] });
+  const cloud = !!sites.find((s) => s.id === siteId)?.cloud;
+  const { data: appliances = [] } = useQuery({ queryKey: ["appliances"], queryFn: listAppliances, enabled: cloud });
+  if (!cloud) return null;
+  const vnets = appliances.filter((a) => a.kind === "vnet" && a.site_id === siteId);
+  const gateways = appliances.filter(
+    (a) =>
+      a.site_id === siteId &&
+      (a.kind === "igw" || a.kind === "natgw" || a.kind === "router") &&
+      (a.id === value || !a.cloud_network_id || !vnetId || a.cloud_network_id === vnetId),
+  );
+  const fields = [
+    { name: "cloud_network_id" as const, label: t("cloud.virtualNetwork"), options: vnets },
+    { name: "way_out" as const, label: t("cloud.wayOut"), options: [{ id: "none", name: t("cloud.noWayOut") }, ...gateways] },
+  ];
+  return fields.map(({ name, label, options }) => (
+    <Controller
+      key={name}
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <div>
+          <span className={fieldLabel}>{label}</span>
+          <SelectInput
+            aria-label={label}
+            placeholder={t("cloud.noneRecorded")}
+            value={field.value || null}
+            onChange={(v) => field.onChange(v == null ? "" : String(v))}
+            isClearable
+          >
+            {options.map((o) => (
+              <SelectItem key={o.id} id={o.id} textValue={o.name}>
+                {o.name}
+              </SelectItem>
+            ))}
+          </SelectInput>
+        </div>
+      )}
+    />
+  ));
 }
 
 const DNS_PRESETS = ["1.1.1.1", "8.8.8.8", "9.9.9.9"];
@@ -175,6 +238,7 @@ export function NetworkFormModal({
   wifis,
   onCreated,
   defaultSiteId = null,
+  defaultCloudNetworkId = null,
 }: NetworkFormModalProps) {
   const { t } = useTranslation(["networks", "common"]);
   const queryClient = useQueryClient();
@@ -205,12 +269,12 @@ export function NetworkFormModal({
   useEffect(() => {
     if (isOpen) {
       const siteId = defaultSiteId && sitesRef.current.some((s) => s.id === defaultSiteId) ? defaultSiteId : "";
-      reset(network ? fromNetwork(network) : { ...emptyForm(), site_id: siteId });
+      reset(network ? fromNetwork(network) : { ...emptyForm(), site_id: siteId, cloud_network_id: siteId ? (defaultCloudNetworkId ?? "") : "" });
       suggested.current = {};
       setLocallyCreatedSites([]);
       setLocallyCreatedWifis([]);
     }
-  }, [isOpen, network, reset, defaultSiteId]);
+  }, [isOpen, network, reset, defaultSiteId, defaultCloudNetworkId]);
 
   // Inline-created entities merged into the picker lists so a freshly created
   // site/Wi-Fi is selectable immediately, before the refetch propagates a new
@@ -263,6 +327,18 @@ export function NetworkFormModal({
       // The set replaces the stored one: sent only when changed here, or saving
       // another field would undo a link made elsewhere meanwhile (#576).
       if (network && sameIds(values.wifi_ids, network.wifi_ids)) delete payload.wifi_ids;
+      // Moved to another site, the virtual network and the way out of the old
+      // one don't follow.
+      const cloud = !!allSites.find((s) => s.id === values.site_id)?.cloud;
+      const appliances = queryClient.getQueryData<NetworkAppliance[]>(["appliances"]) ?? [];
+      const wayOut = !cloud ? "" : values.way_out === "none" ? "none" : (standingAt([values.way_out], appliances, values.site_id)[0] ?? "");
+      const vnetId = cloud ? (standingAt([values.cloud_network_id], appliances, values.site_id)[0] ?? "") : "";
+      // Sent only when they change, as for the Wi-Fis.
+      if (vnetId !== (network?.cloud_network_id ?? "")) payload.cloud_network_id = vnetId || null;
+      if (wayOut !== (network ? wayOutValue(network) : "")) {
+        payload.way_out_id = wayOut && wayOut !== "none" ? wayOut : null;
+        payload.no_way_out = wayOut === "none";
+      }
       return isEdit
         ? updateNetwork(network!.id, payload)
         : createNetwork(payload);
@@ -274,6 +350,8 @@ export function NetworkFormModal({
       // The hosts overview embeds each interface's network (subnet, VLAN,
       // site — the host's derived site follows it).
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      // Each gateway lists the networks that go out through it (#717).
+      queryClient.invalidateQueries({ queryKey: ["appliances"] });
       // Each Wi-Fi lists its networks (#576).
       queryClient.invalidateQueries({ queryKey: ["wifis"] });
       if (!isEdit) onCreated?.(data);
@@ -512,7 +590,7 @@ export function NetworkFormModal({
                               const p = sitePosition(s);
                               const parts = [
                                 publicAddressesText(s.public_addresses),
-                                p && `${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}`,
+                                p && (p.estimated ? `${p.place} · ${i18n.t("sites:position.estimated")}` : `${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}`),
                               ].filter(Boolean) as string[];
                               return parts.length > 0
                                 ? parts.join("  ·  ")
@@ -526,6 +604,8 @@ export function NetworkFormModal({
                         )}
                       />
                     </div>
+
+                    <CloudPlacementFields control={control} sites={allSites} />
 
                     {/* Wi-Fis (optional, several: #576) */}
                     <div>

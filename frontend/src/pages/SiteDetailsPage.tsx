@@ -21,6 +21,7 @@ import { section } from "@/components/common/Section";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { SiteDetailHeader } from "@/components/sites/detail/SiteDetailHeader";
 import { SiteFactTiles } from "@/components/sites/detail/SiteFactTiles";
+import { CloudMachinesSection, CloudNetworkSection } from "@/components/sites/detail/CloudSiteSections";
 import { SiteNetworksSection } from "@/components/sites/detail/SiteNetworksSection";
 import { SiteLivesHereSection } from "@/components/sites/detail/SiteLivesHereSection";
 import { SiteLinksSection } from "@/components/sites/detail/SiteLinksSection";
@@ -188,12 +189,24 @@ export function SiteDetailsPage() {
 
       <SiteFactTiles
         site={site}
+        overview={overview}
         canWrite={canWrite}
         onEdit={openEdit}
         now={now}
       />
 
-      {overview && (
+      {site.cloud && overview && (
+        <CloudNetworkSection
+          site={site}
+          overview={overview}
+          appliances={appliancesQuery.data ?? []}
+          sites={sitesQuery.data ?? NO_SITES}
+          networks={networks}
+        />
+      )}
+
+      {/* A cloud site has its subnets before its addresses. */}
+      {overview && !site.cloud && (
         <PublicAddressesSection
           uplinks={overview.uplinks}
           rows={overview.public_addresses}
@@ -210,8 +223,20 @@ export function SiteDetailsPage() {
         usageById={usageById}
         overlayRoutes={overview?.overlay_routes ?? []}
         overlays={overlaysQuery.data}
+        cloudSubnets={site.cloud ? overview?.subnets : undefined}
         error={networksError}
       />
+
+      {overview && site.cloud && (
+        <PublicAddressesSection
+          uplinks={overview.uplinks}
+          rows={overview.public_addresses}
+          detected={overview.detected}
+          subscription={site}
+          cloud
+          siteId={site.id}
+        />
+      )}
 
       {overviewQuery.isLoading ? (
         // What lives here + Links: hold their place (each ~200px at desktop
@@ -227,7 +252,7 @@ export function SiteDetailsPage() {
         </RetryNote>
       ) : null}
 
-      {overview && (
+      {overview && !site.cloud && (
         <SiteLivesHereSection
           siteId={site.id}
           overview={overview}
@@ -237,7 +262,9 @@ export function SiteDetailsPage() {
         />
       )}
 
-      {overview && <SiteLinksSection site={site} overview={overview} sites={sitesQuery.data ?? NO_SITES} />}
+      {overview && <SiteLinksSection site={site} overview={overview} sites={sitesQuery.data ?? NO_SITES} appliances={site.cloud ? appliancesQuery.data : undefined} />}
+
+      {overview && site.cloud && <CloudMachinesSection siteId={site.id} overview={overview} />}
 
       <SiteBandwidthSection site={site} />
 

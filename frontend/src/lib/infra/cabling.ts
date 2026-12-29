@@ -1,4 +1,5 @@
 import { isCellularMedia, type ApplianceOverview, type HostOverview, type OverviewPort, type PortPeer } from "@/api/schemas";
+import { isCloudKind } from "@/lib/cloud";
 import { airUplink, broadcasts, isAirPort, isCopper, peerLabel, portsInUse } from "@/lib/appliances";
 import i18n from "@/i18n";
 import { applianceKindLabel, COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
@@ -1141,7 +1142,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
   const drawnIn = new Set([...s.virtualByNode].flatMap(([node, list]) => (placedHost.has(node) ? list.map((a) => a.id) : [])));
   loose(i18n.t("infrastructure:cabling.vmsNodeNotDrawn"), [
     ...s.hosts.filter((h) => h.kind === "virtual" && !vmsOnShownNodes.has(h.id) && !placedHost.has(h.id) && !boxed.has(h.id)).map(chip),
-    ...s.appliances.filter((a) => a.virtual && !drawnIn.has(a.id) && !boxed.has(a.id)).map(applLook),
+    ...s.appliances.filter((a) => a.virtual && !isCloudKind(a.kind) && !drawnIn.has(a.id) && !boxed.has(a.id)).map(applLook),
   ]);
   // Left over: really uncabled, or (an AP on an AP) cabled to no column.
   // This row goes past those Internet wires.
@@ -1211,6 +1212,12 @@ function portCell(d: Drawing, x: number, y: number, p: Pick<OverviewPort, "peer"
   } else d.rect({ x, y, width: PW, height: PH, ...look, roundness: isCopper(p) ? { type: 3 } : null });
   if (p.poe) d.ellipse({ x: x + PW - 11, y: y + 4, width: 7, height: 7, strokeColor: COL.poe, backgroundColor: COL.poe });
   if (p.bond_id) d.line([[x + 3, y + PH + 6], [x + PW - 3, y + PH + 6]], { strokeColor: COL.lag, strokeWidth: 3 });
+}
+
+/** Whether Cabling has anything of a site to draw: a cloud site (#717) only
+ *  with hardware of ours on it, the provider's having no cables. */
+export function hasCabling(s: SiteModel): boolean {
+  return !s.site.cloud || s.appliances.some((a) => !a.virtual) || s.hostCables.length > 0 || s.hostLinks.length > 0;
 }
 
 /** The VLANs the cabling drawing colours something by (#216): the host

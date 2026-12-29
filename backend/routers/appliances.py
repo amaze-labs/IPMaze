@@ -14,6 +14,8 @@ Cross-resource uniqueness:
     (`_appliance_addresses.py`).
   - A virtual appliance (#584) runs on nodes, its ports on their bridges
     (`_appliance_placement.py`); it has no front panel, cable, bond or PoE.
+  - A cloud component (#717) is what a provider runs at a cloud site: no
+    ports at all, and the whole site is judged with it (`_cloud.py`).
   - A port (or host interface) is cabled at most once. The DB has unique
     backstops on each endpoint column; the broader "a port can't be both
     `port_id` and `peer_port_id` across rows" rule is enforced here.
@@ -29,10 +31,14 @@ from api_errors import api_error, from_value_error
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
-from db_lock import lock_row
+from db_lock import lock_row, lock_rows
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
+    CLOUD_ADDRESS_KINDS,
+    WAY_OUT_KINDS,
     broadcasts,
+    is_cloud_kind,
+    validate_appliance_fields,
     validate_integrated_ap,
     validate_unmanaged,
     ApplianceAddress,
@@ -56,6 +62,7 @@ from models import (
     NetworkApplianceCreate,
     ApplianceUpdate,
     PANEL_PORTS_MAX,
+    PublicAddress,
     Site,
     Wifi,
     poe_with_standard,
@@ -84,7 +91,25 @@ from routers._appliance_placement import (
     write_placement,
     write_port_bridges,
 )
-from routers._public_addresses import hold_kept_addresses, hold_line, keep_line_addresses, write_line
+from routers._cloud import (
+    check_stored_site,
+    cloud_subnet_ids,
+    hold_sites,
+    refuse_cloud_ports,
+    refuse_left_behind,
+    set_cloud_subnets,
+    set_way_out_networks,
+    way_out_network_ids,
+)
+from routers._public_addresses import (
+    addresses_by,
+    hold_kept_addresses,
+    hold_line,
+    keep_line_addresses,
+    networks_around,
+    set_machine_addresses,
+    write_line,
+)
 from routers._scope import owner_fields, scope_list, scoped_get
 from routers._wireless_uplink import check_wireless_uplink, hold_access_points, over_air, uplinked_to
 
@@ -164,9 +189,12 @@ def _serialize_appliances(session: Session, appliances: list[NetworkAppliance]) 
     addresses = load_appliance_addresses(session, ids)
     parents = load_parent_ids(session, ids)
     bridges = load_port_bridges(session, ids)
+    public = addresses_by(session, PublicAddress.appliance_id, ids)
+    ways_out, inside = way_out_network_ids(session, ids), cloud_subnet_ids(session, ids)
     return [
         _appliance_read(
-            a, [_port_read(p, bridges[p.id]) for p in ports[a.id]], links[a.id], wifis[a.id], addresses[a.id], parents[a.id]
+            a, [_port_read(p, bridges[p.id]) for p in ports[a.id]], links[a.id], wifis[a.id], addresses[a.id],
+            parents[a.id], public.get(a.id, []), ways_out.get(a.id, []), inside.get(a.id, []),
         )
         for a in appliances
     ]
@@ -186,7 +214,8 @@ def _serialize_port(session: Session, port: AppliancePort) -> AppliancePortRead:
 
 def _appliance_read(
     a: NetworkAppliance, ports: list[AppliancePortRead], links: list[ApplianceLink], wifi_ids: list[UUID],
-    addresses: list[ApplianceAddress], parent_host_ids: list[UUID],
+    addresses: list[ApplianceAddress], parent_host_ids: list[UUID], public_addresses: list[str],
+    way_outs: list[UUID], subnet_ids: list[UUID],
 ) -> dict:
     return {
         "id": a.id,
@@ -205,6 +234,11 @@ def _appliance_read(
         "parent_host_id": a.parent_host_id,
         "parent_host_ids": parent_host_ids,
         "panel_layout": a.panel_layout,
+        "ranges": a.ranges,
+        "cloud_network_id": a.cloud_network_id,
+        "public_addresses": public_addresses,
+        "way_out_network_ids": way_outs,
+        "subnet_ids": subnet_ids,
         "site_id": a.site_id,
         # An integration finds the rows it mirrored by these (#372).
         "external_source": a.external_source,
@@ -411,16 +445,39 @@ def _hold_appliance(
 ) -> NetworkAppliance:
     """The appliance an edit is about, held and read again, after the site it
     moves to, the networks the addresses it sends are on and the nodes it is
-    placed on (the one order): what it has besides what is sent decides too. Its management network changed by another edit
-    meanwhile, let go of everything and start again, like `hold_interface`."""
+    placed on (the one order): what it has besides what is sent decides too. Its site or its management network changed
+    by another edit meanwhile, let go of everything and start again, like `hold_interface`.
+
+    What a cloud site holds is judged whole (`_cloud.py`), so an edit of a
+    component, or of who goes out through a router, holds its site as well;
+    and one that moves holds the site it leaves, where something may name it."""
     while True:
         a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
-        if sent.get("site_id") not in (None, a.site_id):
-            hold_site(session, ctx, sent["site_id"])
+        sites = {a.site_id, sent.get("site_id") or a.site_id}
+        if len(sites) > 1 or is_cloud_kind(a.kind) or payload.way_out_network_ids is not None:
+            for site_id in sites:
+                scoped_get(session, Site, site_id, ctx, "site_not_found")
+            hold_sites(session, sites)
+            session.expire_all()
+            for site_id in sites:
+                scoped_get(session, Site, site_id, ctx, "site_not_found")
             a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+            if a.site_id not in sites:
+                session.rollback()
+                continue
         management_id = sent.get("management_network_id", a.management_network_id)
-        if _sends_addresses(payload, sent):
-            hold_networks(session, ctx, management_id, (x.network_id for x in payload.addresses or ()))
+        ways_out, inside = payload.way_out_network_ids, payload.subnet_ids
+        if (
+            _sends_addresses(payload, sent) or payload.public_addresses
+            or ways_out is not None or inside is not None
+        ):
+            further = {x.network_id for x in payload.addresses or ()}
+            further |= networks_around(session, {sent.get("site_id") or a.site_id}, payload.public_addresses or ())
+            if ways_out is not None:
+                further |= {*ways_out, *way_out_network_ids(session, [a.id]).get(a.id, ())}
+            if inside is not None:
+                further |= {*inside, *cloud_subnet_ids(session, [a.id]).get(a.id, ())}
+            hold_networks(session, ctx, management_id, further)
         hold_nodes(session, ctx, [*(payload.parent_host_ids or ()), payload.parent_host_id])
         if a.kind == "ap" and sent.get("wireless_uplink_id") is not None:
             hold_access_points(session, a, sent["wireless_uplink_id"])
@@ -433,6 +490,21 @@ def _hold_appliance(
         session.rollback()
 
 
+def _write_cloud(
+    session: Session, ctx: RequestContext, payload: NetworkApplianceCreate | ApplianceUpdate, a: NetworkAppliance,
+    moved: bool = False,
+) -> None:
+    """What goes out through it and what is inside it, then the whole site as the save leaves it.
+    The row is flushed and its site held."""
+    if payload.way_out_network_ids is not None and a.kind in WAY_OUT_KINDS:
+        set_way_out_networks(session, ctx, a, payload.way_out_network_ids)
+    if payload.subnet_ids is not None and a.kind == "vnet":
+        set_cloud_subnets(session, ctx, a, payload.subnet_ids)
+    if moved:
+        refuse_left_behind(session, a)
+    check_stored_site(session, session.get(Site, a.site_id))
+
+
 def _held_appliance(session: Session, ctx: RequestContext, appliance_id: UUID) -> NetworkAppliance:
     """The appliance whose ports are about to change, held before them: an
     edit of its addresses holds it first too, then the rows that name those
@@ -440,7 +512,9 @@ def _held_appliance(session: Session, ctx: RequestContext, appliance_id: UUID) -
     scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
     lock_row(session, NetworkAppliance, appliance_id, key_share=True)
     session.expire_all()
-    return scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+    a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+    refuse_cloud_ports(a)
+    return a
 
 
 @router.post("/api/appliances", status_code=201, response_model=ApplianceRead, tags=["appliances"])
@@ -455,7 +529,17 @@ def create_appliance(
     `virtual` is a router or a switch that runs as a VM, on
     `parent_host_ids` (physical hosts of one cluster), now on
     `parent_host_id` when that is known. `integrated_ap` is a router that is
-    an access point too: it broadcasts `wifi_ids` and takes clients."""
+    an access point too: it broadcasts `wifi_ids` and takes clients.
+
+    At a cloud site (`cloud` on the site) it can be what the provider runs
+    there: a virtual network (`vnet`, with its `subnet_ids` and, if you
+    record them, the `ranges` they must fit in), an Internet gateway
+    (`igw`), a NAT gateway (`natgw`), a VPN gateway (`vpngw`) or a load
+    balancer (`lb`). It is always `virtual`, whatever is sent, and has no port,
+    no management address and no Wi-Fi. `cloud_network_id` is the virtual
+    network it belongs to; `public_addresses` are the last three's, and
+    `way_out_network_ids` the subnets that go out through an Internet
+    gateway, a NAT gateway or a router."""
     require_write(ctx)
     if payload.virtual:
         if payload.panel_layout is not None:
@@ -474,7 +558,12 @@ def create_appliance(
         validate_unmanaged(payload.managed, None, None, None, bool(payload.addresses))
     except ValueError as exc:
         raise from_value_error(exc) from exc
-    hold_networks(session, ctx, management[0], (x.network_id for x in payload.addresses))
+    if payload.cloud_network_id is not None:
+        scoped_get(session, NetworkAppliance, payload.cloud_network_id, ctx, "cloud_network_not_found")
+    hold_networks(session, ctx, management[0], {
+        *(x.network_id for x in payload.addresses), *payload.way_out_network_ids, *payload.subnet_ids,
+        *networks_around(session, [payload.site_id], payload.public_addresses),
+    })
     validate_management_address(session, ctx, payload.management_ip, payload.management_network_id)
     refuse_same_address_twice(session, management, ((x.network_id, x.ip) for x in payload.addresses))
     hold_nodes(session, ctx, [*payload.parent_host_ids, payload.parent_host_id])
@@ -493,6 +582,8 @@ def create_appliance(
         wireless_uplink_id=payload.wireless_uplink_id,
         virtual=payload.virtual,
         integrated_ap=payload.integrated_ap,
+        ranges=payload.ranges,
+        cloud_network_id=payload.cloud_network_id,
         site_id=payload.site_id,
         external_source=payload.external_source,
         external_id=payload.external_id,
@@ -524,9 +615,16 @@ def create_appliance(
 
     for wid in set(payload.wifi_ids):
         session.add(ApplianceWifi(appliance_id=db.id, wifi_id=wid))
+    if payload.public_addresses:
+        set_machine_addresses(
+            session, ctx, owner_fields(ctx), db, db.site_id, payload.public_addresses,
+            own_ips=[x.ip for x in payload.addresses],
+        )
     replace_addresses(session, ctx, db.id, payload.addresses)
     _record_gateways(session, ctx, payload, management)
-    if payload.virtual:
+    if is_cloud_kind(db.kind) or payload.way_out_network_ids:
+        _write_cloud(session, ctx, payload, db)
+    if payload.virtual and not is_cloud_kind(db.kind):
         write_placement(session, ctx, db, payload.model_dump(
             include={"parent_host_ids", "parent_host_id"}, exclude_unset=True,
         ))
@@ -584,10 +682,32 @@ def update_appliance(
     cable or it has a bond; making it physical clears its placement, and its
     ports' MACs and bridges. Turning a router's `integrated_ap` off removes
     the Wi-Fis it broadcasts, and is refused while an interface joins it by
-    name or an access point is uplinked to it over the air."""
+    name or an access point is uplinked to it over the air.
+
+    `public_addresses`, `way_out_network_ids` and `subnet_ids` replace the
+    set, omitted or null keeps it: an address taken off stays at the site, on
+    nobody, and a subnet left out goes back to "way out not recorded", or to
+    no virtual network. A cloud component
+    can't leave its site while another one, or a subnet, names it (409
+    `cloud_component_in_use`)."""
     require_write(ctx)
-    data = payload.model_dump(exclude_unset=True, exclude={"addresses", "management_record_as_gateway"})
+    data = payload.model_dump(exclude_unset=True, exclude={
+        "addresses", "management_record_as_gateway", "public_addresses", "way_out_network_ids",
+        "subnet_ids", "kind",
+    })
     a = _hold_appliance(session, ctx, appliance_id, payload, data)
+    cloud = is_cloud_kind(a.kind)
+    if payload.kind not in (None, a.kind) and (cloud or is_cloud_kind(payload.kind)):
+        raise api_error("appliance_kind_cloud", name=a.name)
+    try:
+        validate_appliance_fields(a.kind, payload.model_dump(exclude_unset=True))
+    except ValueError as exc:
+        raise from_value_error(exc) from exc
+    if data.get("cloud_network_id") is not None:
+        scoped_get(session, NetworkAppliance, data["cloud_network_id"], ctx, "cloud_network_not_found")
+    moved = data.get("site_id", a.site_id) != a.site_id
+    if cloud:
+        data.pop("virtual", None)  # always, whatever is sent
     new_wifi_ids = data.pop("wifi_ids", None)
     placement = {k: data.pop(k) for k in ("virtual", "parent_host_ids", "parent_host_id") if k in data}
     integrated_ap = data.get("integrated_ap", a.integrated_ap)
@@ -658,6 +778,11 @@ def update_appliance(
         validate_management_address(session, ctx, management[1], management[0], a.id)
     if _sends_addresses(payload, data):
         refuse_same_address_twice(session, management, further)
+    if payload.public_addresses is not None and a.kind in CLOUD_ADDRESS_KINDS:
+        set_machine_addresses(
+            session, ctx, owner_fields(ctx), a, data.get("site_id", a.site_id), payload.public_addresses,
+            own_ips=[ip for _, ip in further],
+        )
     if payload.addresses is not None:
         replace_addresses(session, ctx, a.id, payload.addresses)
     _record_gateways(session, ctx, payload, management)
@@ -684,10 +809,13 @@ def update_appliance(
 
     for key, value in data.items():
         setattr(a, key, value)
-    if placement:
+    if placement and not cloud:
         write_placement(session, ctx, a, placement)
 
     session.add(a)
+    if cloud or moved or payload.way_out_network_ids is not None:
+        session.flush()
+        _write_cloud(session, ctx, payload, a, moved)
     session.commit()
     session.refresh(a)
     return _serialize_appliance(session, a)
@@ -700,9 +828,15 @@ def delete_appliance(
     ctx: RequestContext = Depends(get_context),
 ):
     """DB cascade removes the appliance's ports (and their links), its
-    addresses and its appliance_wifi rows."""
+    addresses and its appliance_wifi rows. The subnets that go out through it
+    go back to "way out not recorded", those of a virtual network stay in
+    none, and its public addresses stay at the site, on nobody."""
     require_write(ctx)
     a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+    # The subnets that name it change with it: the site first, like whoever
+    # writes a way out.
+    hold_sites(session, [a.site_id])
+    lock_rows(session, Network, or_(Network.way_out_id == a.id, Network.cloud_network_id == a.id))
     session.delete(a)
     session.commit()
     return {"message": "Appliance deleted"}
@@ -1193,6 +1327,7 @@ def create_link(
     once, and a virtual appliance's port never is."""
     require_write(ctx)
     a = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+    refuse_cloud_ports(a)
     port = _scoped_port_of_appliance(session, a, port_id)
     owners = {a.id}
     if payload.peer_port_id is not None:

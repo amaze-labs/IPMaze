@@ -10,6 +10,7 @@
  */
 import type { Site } from "@/api/schemas";
 import i18n from "@/i18n";
+import { regionPlaces } from "@/lib/cloudRegions";
 import { shortAgo } from "@/lib/shortAgo";
 
 /** Speeds at or above this many Mbit/s read in Gbit/s (spec §3.2). */
@@ -28,10 +29,29 @@ export function formatMbps(n: number, gbit: boolean = n >= GBIT_THRESHOLD_MBPS):
   return n < 10 ? `${+n.toFixed(1)}` : `${Math.round(n)}`;
 }
 
-/** Where the site is, or null when nobody placed it (#572): the one check
- *  before anything draws a map or prints coordinates. */
-export function sitePosition(site: Pick<Site, "latitude" | "longitude">): { lat: number; lon: number } | null {
-  return site.latitude == null || site.longitude == null ? null : { lat: site.latitude, lon: site.longitude };
+export interface SitePosition {
+  lat: number;
+  lon: number;
+  /** From a cloud site's region, not recorded: say so, never print it. */
+  estimated: boolean;
+  /** The city (or area) the estimate is in; null for a recorded position. */
+  place: string | null;
+}
+
+/** Where the site is, or null when nothing says (#572): the one check
+ *  before anything draws a map or prints coordinates. Recorded coordinates
+ *  win; a cloud site without them is at its region's city (#717), when that
+ *  region means one place. Computed here, never stored or sent. */
+export function sitePosition(
+  site: Pick<Site, "latitude" | "longitude" | "cloud" | "region">,
+): SitePosition | null {
+  if (site.latitude != null && site.longitude != null) {
+    return { lat: site.latitude, lon: site.longitude, estimated: false, place: null };
+  }
+  const places = site.cloud ? regionPlaces(site.region) : [];
+  if (places.length !== 1) return null;
+  const [{ city, lat, lon }] = places;
+  return { lat, lon, estimated: true, place: city };
 }
 
 /** `45.78 N 8.79 E` — two decimals is ~1 km, enough to say where; a copy
@@ -71,8 +91,9 @@ export interface LinkLine {
 export function linkLine(site: Site): LinkLine | null {
   const st = site.latest_speedtest;
   if (!st) return null;
-  const subDown = site.download_mbps ?? null;
-  const subUp = site.upload_mbps ?? null;
+  // A cloud site has no subscribed speed to compare with (#717).
+  const subDown = site.cloud ? null : (site.download_mbps ?? null);
+  const subUp = site.cloud ? null : (site.upload_mbps ?? null);
   const values = [st.download_mbps, st.upload_mbps, subDown ?? 0, subUp ?? 0];
   const gbit = Math.max(...values) >= GBIT_THRESHOLD_MBPS;
   const ping = st.ping_ms ?? null;

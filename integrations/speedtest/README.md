@@ -155,6 +155,18 @@ The first measurement runs at start-up, then one every
 Started with a required variable missing, the container exits with code 2
 and names it.
 
+## At a cloud site
+
+The agent measures from the machine it runs on. At a site of your own that is
+the site's line; at a cloud site it is what that one machine reaches, limited
+by its size and by the way out of its subnet. So IPMaze shows it there as
+"Measured from a machine here", names the machine or the gateway when the
+public IP reported with the test is recorded, and compares it with no
+subscribed speed.
+
+Run one agent for each cloud site, on a machine whose way out you want to
+know: the results of two would mix in one history.
+
 ## Environment variables
 
 | Variable                          | Required | Default                              | Notes                                                                                       |

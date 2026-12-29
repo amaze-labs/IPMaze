@@ -81,7 +81,7 @@ const printedOf = (s: Slot) => (s.kind === "hole" ? null : s.printed);
 const isNew = (s: Slot): s is Extract<Slot, { kind: "new" }> => s.kind === "new";
 
 /** How many ports to start a fresh appliance's presets from. */
-const START_COUNT: Record<ApplianceOverview["kind"], string> = { switch: "24", router: "5", ap: "0" };
+const START_COUNT: Partial<Record<ApplianceOverview["kind"], string>> = { switch: "24", router: "5", ap: "0" };
 
 /** A whole number typed into a small field. `live` commits every valid
  *  keystroke (a first number: renumbering is harmless); otherwise it commits
@@ -179,7 +179,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
     setUplink(uplinkOf(a.ports, saved, a.kind));
     setPreset(a.panel_layout || empty ? null : "default");
     setActive(null);
-    setStartCount(START_COUNT[a.kind]);
+    setStartCount((START_COUNT[a.kind] ?? "0"));
     setConfirmOpen(false);
     setSelected(null);
   }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps

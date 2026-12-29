@@ -40,6 +40,8 @@ export interface SiteLookFieldProps {
   mode: SiteLookMode;
   /** The site has a position, so the map mode has a map to show (#572). */
   placed: boolean;
+  /** A cloud site's map is around its region (#717). */
+  cloud?: boolean;
   onModeChange: (mode: SiteLookMode) => void;
   emoji: string | null;
   onEmojiChange: (emoji: string | null) => void;
@@ -54,6 +56,7 @@ export interface SiteLookFieldProps {
 export function SiteLookField({
   mode,
   placed,
+  cloud = false,
   onModeChange,
   emoji,
   onEmojiChange,
@@ -121,7 +124,7 @@ export function SiteLookField({
 
       {mode === "map" && (
         <p className="pl-1 text-xs text-default-400">
-          {placed ? t("form.look.mapHint") : t("form.look.noMapHint")}
+          {placed ? t(cloud ? "form.look.cloudMapHint" : "form.look.mapHint") : t("form.look.noMapHint")}
         </p>
       )}
 

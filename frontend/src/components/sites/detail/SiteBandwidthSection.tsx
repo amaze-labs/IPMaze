@@ -39,7 +39,7 @@ export interface SiteBandwidthSectionProps {
   /** The site: its id keys the history query, `download_mbps` /
    *  `upload_mbps` (the subscription) draw the dashed reference lines,
    *  `latest_speedtest` says whether there is any history to ask for. */
-  site: Pick<Site, "id" | "download_mbps" | "upload_mbps" | "latest_speedtest">;
+  site: Pick<Site, "id" | "cloud" | "download_mbps" | "upload_mbps" | "latest_speedtest">;
 }
 
 /**
@@ -110,8 +110,8 @@ function Body({
 }) {
   const { t } = useTranslation("sites");
   const { data, gaps, samples } = series;
-  const subDown = site.download_mbps ?? null;
-  const subUp = site.upload_mbps ?? null;
+  const subDown = site.cloud ? null : (site.download_mbps ?? null);
+  const subUp = site.cloud ? null : (site.upload_mbps ?? null);
   const y = useMemo(
     () => yScale(Math.max(subDown ?? 0, subUp ?? 0, ...samples.map((p) => Math.max(p.down ?? 0, p.up ?? 0)))),
     [samples, subDown, subUp]
@@ -124,6 +124,7 @@ function Body({
 
   return (
     <div className="space-y-3">
+      {site.cloud && <p className="text-[11px] text-default-500">{t("cloudPage.measuredHere")}</p>}
       <p className="text-[11px] text-default-400">
         <Trans
           t={t}

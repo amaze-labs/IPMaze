@@ -68,7 +68,7 @@ export function Counters({ items }: { items: Counter[] }) {
           <span className="mt-1.5 font-mono text-2xl font-semibold tabular-nums">
             {value == null ? "—" : value.toLocaleString(locale())}
           </span>
-          <span className="mt-0.5 truncate text-[11.5px] text-default-400">{value == null ? t("counters.notLoaded") : line}</span>
+          <span className="mt-0.5 line-clamp-2 text-[11.5px] text-default-400">{value == null ? t("counters.notLoaded") : line}</span>
         </Link>
       ))}
     </div>
@@ -282,7 +282,7 @@ export function SitesTable({ sites, overview }: { sites: Site[]; overview: Map<s
                 {o ? t("sitesTable.hostsCell", { hosts: o.hosts, vms: o.virtual }) : "—"}
               </Cell>
               <Cell label={t("common:entities.appliances")}>
-                {o ? t("sitesTable.appliancesCell", { total: appliances, sw: o.appliances.switch, ap: o.appliances.ap }) : "—"}
+                {o && !(s.cloud && appliances === 0) ? t("sitesTable.appliancesCell", { total: appliances, sw: o.appliances.switch, ap: o.appliances.ap }) : "—"}
               </Cell>
               <Cell label={t("sitesTable.tunnels")}>{tunnels == null ? "—" : `⇆ ${tunnels}`}</Cell>
             </div>

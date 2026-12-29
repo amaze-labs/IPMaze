@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Dropdown, Spinner } from "@heroui/react";
-import { Download, MapPin, Moon, Printer, RefreshCw, Share2, Sun, SunMoon } from "lucide-react";
+import { Cloud, Download, MapPin, Moon, Printer, RefreshCw, Share2, Sun, SunMoon } from "lucide-react";
 
 import { getAppVersion } from "@/api/endpoints/auth";
 import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
@@ -24,7 +24,7 @@ import { IpSheet } from "@/components/infrastructure/IpSheet";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
-import { cablingLegend, cablingLinkKinds, cablingVlans, drawCablingSite } from "@/lib/infra/cabling";
+import { cablingLegend, cablingLinkKinds, cablingVlans, drawCablingSite, hasCabling } from "@/lib/infra/cabling";
 import { CABLING_LAYOUTS, type CablingLayout } from "@/lib/infra/cablingFans";
 import { locale } from "@/i18n";
 import { Drawing, DRAWING_FONTS, hostKindLabel, vlanColor, type DrawingFont } from "@/lib/infra/draw";
@@ -173,8 +173,10 @@ export function InfrastructurePage() {
     } else if (view === "logical") {
       drawLogical(d, model, shownSites);
     } else {
-      drawSites(d, model, shownSites, (s) => drawCablingSite(d, model, s, layout), t("scene.cablingTitle"), layout);
-      cablingLegend(d, 1500, d.bbox().y + 20, cablingVlans(shownSites), cablingLinkKinds(shownSites));
+      const cabled = shownSites.filter(hasCabling);
+      if (!cabled.length) return { elements: [], answer: null };
+      drawSites(d, model, cabled, (s) => drawCablingSite(d, model, s, layout), t("scene.cablingTitle"), layout);
+      cablingLegend(d, 1500, d.bbox().y + 20, cablingVlans(cabled), cablingLinkKinds(cabled));
     }
     return { elements: d.els, answer };
     // The scene's words are drawn into it: a new language draws it again.
@@ -364,6 +366,14 @@ export function InfrastructurePage() {
               title={t("page.loadFailed")}
               description={error.message}
               action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => queries.forEach((q) => void q.refetch()) }}
+            />
+          ) : view === "cabling" && shownSites.length > 0 && !shownSites.some(hasCabling) ? (
+            <EmptyState
+              className="h-full"
+              icon={<Cloud size={22} aria-hidden />}
+              title={t("page.cloudNoCables")}
+              description={t("page.cloudNoCablesHint")}
+              action={{ label: t("page.openLogical"), onClick: () => patch({ view: "logical" }) }}
             />
           ) : view === "path" && !pathHost ? (
             <EmptyState

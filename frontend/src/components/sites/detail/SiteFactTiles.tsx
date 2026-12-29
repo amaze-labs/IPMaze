@@ -1,14 +1,17 @@
 import { ArrowDown, ArrowUp, Building2, Clock, Gauge } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type { Site } from "@/api/schemas";
+import type { Site, SiteOverview } from "@/api/schemas";
 import { FactTile } from "@/components/common/FactTile";
+import { measuredFrom } from "@/lib/cloud";
 import { GBIT_THRESHOLD_MBPS, formatMbps } from "@/lib/siteFormat";
 import { shortAgo } from "@/lib/shortAgo";
 import { locale } from "@/i18n";
 
 export interface SiteFactTilesProps {
   site: Site;
+  /** Names who a cloud site's measurement went out through. */
+  overview?: SiteOverview | null;
   /** Opens the site editor from the "Not recorded · add" hints (public
    *  address, subscription). Omitted, or without write access, the hints
    *  have no link. */
@@ -30,18 +33,24 @@ const inGbit = (...values: (number | null | undefined)[]) =>
  *  and "91% of 1000" (capped at a full bar — a burst past the plan is not an
  *  error). No subscription → says so instead of a meter against nothing.
  *  `gbit` is shared by both speed tiles, so they and their captions agree. */
-function SpeedTile({ label, up, measured, subscribed, gbit }: {
+function SpeedTile({ label, up, measured, subscribed, gbit, note }: {
   label: string; up?: boolean; measured: number; subscribed?: number | null; gbit: boolean;
+  /** Said instead of the comparison: a cloud site has no subscribed speed. */
+  note?: string;
 }) {
   const { t } = useTranslation("sites");
   const pct = subscribed ? Math.round((measured / subscribed) * 100) : null;
   return (
     <FactTile
       valueClassName={oneLine}
+      // A sentence wraps on a phone instead of being cut.
+      subClassName={note ? "whitespace-normal" : undefined}
       label={label}
       icon={up ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
       sub={
-        pct == null ? (
+        note ? (
+          note
+        ) : pct == null ? (
           t("tiles.noSubscription")
         ) : (
           <span className="flex items-center gap-2">
@@ -93,6 +102,7 @@ function NotRecorded({ onEdit, canWrite }: { onEdit?: () => void; canWrite: bool
  */
 export function SiteFactTiles({
   site,
+  overview,
   onEdit,
   canWrite = false,
   now = Date.now(),
@@ -132,15 +142,20 @@ export function SiteFactTiles({
     );
   }
 
-  const gbit = inGbit(st.download_mbps, st.upload_mbps, site.download_mbps, site.upload_mbps);
+  const subDown = site.cloud ? null : site.download_mbps;
+  const subUp = site.cloud ? null : site.upload_mbps;
+  const gbit = inGbit(st.download_mbps, st.upload_mbps, subDown, subUp);
+  const from = site.cloud ? measuredFrom(site, overview) : null;
+  const note = site.cloud ? t("cloudPage.measuredHere") : undefined;
+  const through = from ? t(from.via === "machine" ? "cloudPage.from" : "cloudPage.through", { name: from.name }) : undefined;
   const measured = measuredAge ? t("tiles.measuredAgo", { age: ago(measuredAge) }) : undefined;
   return (
     <div className="@container mb-[18px]">
       <div
         className={four ? "grid grid-cols-2 gap-2.5 @3xl:grid-cols-4" : "grid grid-cols-2 gap-2.5 @3xl:grid-cols-3"}
       >
-        <SpeedTile label={t("tiles.download")} measured={st.download_mbps} subscribed={site.download_mbps} gbit={gbit} />
-        <SpeedTile label={t("tiles.upload")} up measured={st.upload_mbps} subscribed={site.upload_mbps} gbit={gbit} />
+        <SpeedTile label={t("tiles.download")} measured={st.download_mbps} subscribed={subDown} note={note} gbit={gbit} />
+        <SpeedTile label={t("tiles.upload")} up measured={st.upload_mbps} subscribed={subUp} note={through ?? note} gbit={gbit} />
         {ping != null && (
           <FactTile valueClassName={oneLine} label={t("tiles.ping")} icon={<Gauge size={12} />} sub={st.server || undefined}>
             <span className="font-mono font-medium tabular-nums">{ping < 1 ? "<1" : Math.round(ping)}</span>

@@ -495,3 +495,9 @@ def test_the_site_then_the_networks_then_the_appliances(api, lab):
         ("DELETE", f"/api/sites/{lab['site']['id']}", None, ["site", "network", "network_appliance"]),
     ):
         assert _holds(api, method, path, json=body)[0] == order, (method, path)
+
+
+def test_a_topology_of_everything_names_no_network(api, lab):
+    """Its `meta` repeats the filters of the request, whatever is drawn."""
+    _router(api, lab, addresses=[_at(lab["lan"], "10.20.0.1"), _at(lab["iot"], "10.30.0.1")])
+    assert api.c.get("/api/topology").json()["meta"] == {"scope": "all", "site_id": None, "network_id": None}

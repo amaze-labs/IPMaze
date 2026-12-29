@@ -13,7 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from api_errors import api_error
 from token_limits import ROUTES, Limits, apply_limits, check_route, read_limits
-from token_writes import check_public, check_write, write_answer
+from token_writes import check_drops, check_public, check_write, write_answer
 
 STATE_KEY = "token_limits"
 
@@ -43,6 +43,7 @@ def limit_context(request: Request, session: Session, ctx: Any) -> None:
     if ctx.limits is not None and request.method != "GET":
         path = request.scope["route"].path_format
         check_public(session, ctx, request.method, path, request.path_params, _sent_body(request))
+        check_drops(session, ctx, request.method, path, request.path_params, _sent_body(request), request.query_params)
 
 
 def _sent_body(request: Request) -> Any:

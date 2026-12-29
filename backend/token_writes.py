@@ -12,9 +12,10 @@ change" would tell the value.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from typing import Any, Iterable, Iterator, Optional
+from typing import Any, Callable, Iterable, Iterator, Mapping, Optional
 from uuid import UUID
 
+from pydantic import TypeAdapter, ValidationError
 from sqlmodel import Session, select
 
 from token_limits import SHAPES, Limits, alias_of, apply_shape, apply_shaped, is_public
@@ -32,6 +33,7 @@ class Field:
     # What an answer shows this field with, when that isn't `needs[0]`.
     seen_with: tuple[str, ...] = ()
     address: bool = False  # a public one is a public address
+    flag: bool = False  # false takes away what true says
     fields: Optional[dict[str, "Field"]] = None  # of the object, or of a list's objects
 
     def hidden(self, limits: Limits) -> bool:
@@ -91,13 +93,16 @@ _GATEWAY = "networks.gateway"
 
 _SITE = {
     **own("sites", "name description latitude longitude image_base64 icon_emoji download_mbps"
-          " upload_mbps speedtest_expected cloud color"),
+          " upload_mbps speedtest_expected cloud region zone color"),
     "public_subnet": w(PUBLIC_ADDRESSES),
 }
 _NETWORK = {
     **own("networks", f"kind description vlan site_id wifi_ids {_EXTERNAL}"),
     **{f: ip(f"networks.{f}") for f in ("subnet", "gateway", "dhcp_start", "dhcp_end", "dhcp_dns")},
     "wifi_id": w("networks.wifi_ids"),
+    "cloud_network_id": w("networks.cloud_network_id"),
+    "way_out_id": w("networks.way_out_id"),
+    "no_way_out": w("networks.way_out_id", flag=True),
 }
 _BRIDGES = "interfaces.bridged_to_interface_id"
 # A node that changes cluster leaves the placements it no longer fits, and
@@ -119,7 +124,12 @@ _INTERFACE = {
 }
 _APPLIANCE = {
     **own("appliances", "kind name model description management_mac managed poe_needed"
-          f" wireless_uplink_id virtual integrated_ap site_id wifi_ids parent_host_ids {_EXTERNAL} panel_layout"),
+          f" wireless_uplink_id virtual integrated_ap site_id wifi_ids parent_host_ids {_EXTERNAL} panel_layout"
+          " cloud_network_id"),
+    "ranges": ip("appliances.ranges"),
+    "public_addresses": w(PUBLIC_ADDRESSES, "lines.appliance_id", seen_with=(PUBLIC_ADDRESSES, "lines.appliance_id")),
+    "way_out_network_ids": w("networks.way_out_id"),
+    "subnet_ids": w("networks.cloud_network_id"),
     "management_ip": ip("appliances.management_ip"),
     "management_network_id": w("appliances.network_ids"),
     "management_record_as_gateway": w(_GATEWAY),
@@ -171,6 +181,7 @@ _PUBLIC_ADDRESS = {
     "interface_id": w("lines.interface_id"),
     "vip_id": w("lines.interface_id"),
     "port_id": w("lines.port_id"),
+    "appliance_id": w("lines.appliance_id"),
 }
 _PAGE = own("pages", "title body")
 _OVERLAY = {
@@ -280,6 +291,8 @@ WRITES: dict[tuple[str, str], Write] = {
                      parent_host_id=_BRIDGES, parent_host_ids=_BRIDGES,
                      virtual="appliances.panel_layout appliances.parent_host_ids ports.speed ports.media ports.poe"
                              f" ports.poe_standard ports.poe_needed ports.mac {_BRIDGES}"),
+             # A cloud component keeps its kind, and the refusal says so.
+             "kind": w("appliances.kind"),
              # The address it copies may be the stored one.
              "management_record_as_gateway": w(
                  _GATEWAY, reads=("appliances.management_ip", "appliances.network_ids"))},
@@ -422,7 +435,7 @@ def check_write(
     if write.creates:  # nothing there yet to lose
         return
     for name, known, value in sent:
-        if known.needs and _empty(value) and known.hidden(limits):
+        if known.needs and (_empty(value) or known.flag and _false(value)) and known.hidden(limits):
             raise api_error("limited_token_empties", name=name)
         # A record's own alias, sent back as its name.
         named = write.named and known.needs[:1] == (write.named[0],) and known.needs[0] in limits.alias
@@ -474,13 +487,214 @@ def check_public(session: Session, ctx: Any, method: str, path: str, ids: dict[s
         return
     for name, value in body.items():
         if name == "addresses" and isinstance(value, list):
-            # The list replaces the stored one: what it leaves out goes.
-            sent = {str(a.get("ip")).strip() for a in value if isinstance(a, dict)}
-            drops = set(stored(name)) - sent
+            # The list replaces the stored one, and saying which of them it
+            # leaves out would tell what they are.
+            drops = stored(name)
         else:
             drops = write.fields[name].address and _empty(value) and stored(name)
         if drops:
             raise api_error("limited_token_empties", name=name)
+
+
+def check_drops(
+    session: Session, ctx: Any, method: str, path: str, ids: dict[str, Any], body: Any, query: Mapping[str, str],
+) -> None:
+    """422 for a write that would drop a recorded value the token isn't shown:
+    a list or a value that takes its place, a holder that takes it from
+    another, a line removed with its addresses. Whether what was sent is what is
+    recorded makes no difference: the answer would tell the value."""
+    from api_errors import api_error
+
+    drops = _DROPS.get((method, path))
+    if drops is None or method == "PUT" and not isinstance(body, dict):
+        return
+    if name := next(drops(session, ctx, ids, body if method == "PUT" else query), None):
+        raise api_error("limited_token_empties", name=name)
+
+
+def _record(session: Session, ctx: Any, model: Any, record_id: Any) -> Any:
+    """The record of the path; None = the route's 404."""
+    from routers._scope import ctx_owns
+
+    try:
+        row = session.get(model, UUID(str(record_id)))
+    except ValueError:
+        return None
+    return row if row is not None and ctx_owns(row, ctx) else None
+
+
+def _site_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Iterator[str]:
+    """The icon and the photo replace each other; the subnet of before #610
+    replaces the one recorded at the site."""
+    import models as m
+
+    if (row := _record(session, ctx, m.Site, ids["site_id"])) is None:
+        return
+    for name, other in (("icon_emoji", "image_base64"), ("image_base64", "icon_emoji")):
+        if _empty(body.get(name)) or getattr(row, other) is None:
+            continue
+        if f"sites.{other}" not in ctx.limits.write or not ctx.limits.has(f"sites.{other}"):
+            yield other
+    at_site = (m.PublicAddress.site_id == row.id, m.PublicAddress.uplink_id.is_(None))
+    if _replaces(session, ctx, body.get("public_subnet"), PUBLIC_ADDRESSES, *at_site):
+        yield "public_subnet"
+
+
+def _recorded(session: Session, *where: Any) -> set[str]:
+    import models as m
+
+    return set(session.exec(select(m.PublicAddress.address).where(*where)).all())
+
+
+def _replaces(session: Session, ctx: Any, value: Any, holder: str, *where: Any) -> bool:
+    """A list of public addresses, or the single one of before #610, takes the
+    place of what is recorded."""
+    return value is not None and bool(
+        ctx.limits.missing((PUBLIC_ADDRESSES, holder)) and _recorded(session, *where)
+    )
+
+
+def _interface_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Iterator[str]:
+    import models as m
+
+    row = _record(session, ctx, m.Interface, ids["interface_id"])
+    if row is not None and _replaces(
+        session, ctx, body.get("public_addresses"), "lines.interface_id", m.PublicAddress.interface_id == row.id
+    ):
+        yield "public_addresses"
+
+
+def _vip_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Iterator[str]:
+    import models as m
+
+    row = _record(session, ctx, m.Vip, ids["vip_id"])
+    if row is not None and _replaces(
+        session, ctx, body.get("public_addresses"), "lines.interface_id", m.PublicAddress.vip_id == row.id
+    ):
+        yield "public_addresses"
+
+
+def _line(session: Session, ctx: Any, ids: dict) -> Any:
+    """The Internet line of the path, a port's or an interface's."""
+    import models as m
+
+    if "port_id" not in ids:
+        nic = _record(session, ctx, m.Interface, ids["interface_id"])
+        return nic and session.exec(select(m.Uplink).where(m.Uplink.interface_id == nic.id)).first()
+    box = _record(session, ctx, m.NetworkAppliance, ids["appliance_id"])
+    try:
+        port_id = UUID(str(ids["port_id"]))
+    except ValueError:
+        return None
+    return box and session.exec(
+        select(m.Uplink).join(m.AppliancePort, m.AppliancePort.id == m.Uplink.port_id)
+        .where(m.AppliancePort.id == port_id, m.AppliancePort.appliance_id == box.id)
+    ).first()
+
+
+def _line_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Iterator[str]:
+    import models as m
+
+    if (line := _line(session, ctx, ids)) is None:
+        return
+    on_line = m.PublicAddress.uplink_id == line.id
+    if _replaces(session, ctx, body.get("public_addresses"), PUBLIC_ADDRESSES, on_line):
+        yield "public_addresses"
+    # The route reads it only without the list.
+    if body.get("public_addresses") is None and _replaces(session, ctx, body.get("public_address"), PUBLIC_ADDRESSES, on_line):
+        yield "public_address"
+
+
+def _takes_addresses(session: Session, ctx: Any, ids: dict) -> bool:
+    """Removing a line takes its public addresses with it."""
+    import models as m
+
+    if ctx.limits.has(PUBLIC_ADDRESSES) or (line := _line(session, ctx, ids)) is None:
+        return False
+    return bool(_recorded(session, m.PublicAddress.uplink_id == line.id))
+
+
+def _removed_line_drops(session: Session, ctx: Any, ids: dict, query: Mapping[str, str]) -> Iterator[str]:
+    if not _true(query.get("keep_addresses")) and _takes_addresses(session, ctx, ids):
+        yield "public_addresses"
+
+
+def _port_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Iterator[str]:
+    if _true(body.get("remove_uplink")) and _takes_addresses(session, ctx, ids):
+        yield "public_addresses"
+
+
+def _flag(value: Any) -> Optional[bool]:
+    """As the route reads a flag. What it can't read is its own to refuse."""
+    try:
+        return _FLAG.validate_python(value)
+    except ValidationError:
+        return None
+
+
+def _true(value: Any) -> bool:
+    return _flag(value) is True
+
+
+def _false(value: Any) -> bool:
+    return _flag(value) is False
+
+
+_FLAG = TypeAdapter(bool)
+
+
+def _appliance_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Iterator[str]:
+    """The lists of a cloud component (#717)."""
+    import models as m
+
+    networks = {"way_out_network_ids": "way_out_id", "subnet_ids": "cloud_network_id"}
+    lists = {f for f in ("ranges", "public_addresses", *networks) if body.get(f) is not None}
+    if not lists or (row := _record(session, ctx, m.NetworkAppliance, ids["appliance_id"])) is None:
+        return
+    limits = ctx.limits
+    if "ranges" in lists:
+        if any(not limits.has("appliances.ranges") or is_public(r) and not limits.has(PUBLIC_ADDRESSES)
+               for r in row.ranges or ()):
+            yield "ranges"
+    on_it = m.PublicAddress.appliance_id == row.id
+    if _replaces(session, ctx, body.get("public_addresses"), "lines.appliance_id", on_it):
+        yield "public_addresses"
+    for field, column in networks.items():
+        if field in lists and not limits.has(f"networks.{column}"):
+            if session.exec(select(m.Network.id).where(getattr(m.Network, column) == row.id)).first():
+                yield field
+
+
+_HOLDERS = {f: _PUBLIC_ADDRESS[f].needs[0] for f in ("interface_id", "vip_id", "port_id", "appliance_id")}
+
+
+def _holder_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Iterator[str]:
+    """A public address has one holder: the one sent takes it from the one
+    recorded, whichever that is."""
+    import models as m
+
+    to = next((f for f in _HOLDERS if body.get(f) is not None), None)
+    if to is None or (row := _record(session, ctx, m.PublicAddress, ids["address_id"])) is None:
+        return
+    has = next((f for f in _HOLDERS if getattr(row, f) is not None), None)
+    if has is None:
+        return
+    if _HOLDERS[has] not in ctx.limits.write or not ctx.limits.has(_HOLDERS[has]):
+        yield to
+
+
+_DROPS: dict[tuple[str, str], Callable[..., Iterator[str]]] = {
+    ("PUT", "/api/sites/{site_id}"): _site_drops,
+    ("PUT", "/api/interfaces/{interface_id}"): _interface_drops,
+    ("PUT", "/api/vips/{vip_id}"): _vip_drops,
+    ("PUT", "/api/appliances/{appliance_id}"): _appliance_drops,
+    ("PUT", "/api/public-addresses/{address_id}"): _holder_drops,
+    ("PUT", f"{_PORTS}/{{port_id}}"): _port_drops,
+    ("PUT", f"{_PORTS}/{{port_id}}/uplink"): _line_drops,
+    ("PUT", "/api/interfaces/{interface_id}/uplink"): _line_drops,
+    ("DELETE", f"{_PORTS}/{{port_id}}/uplink"): _removed_line_drops,
+    ("DELETE", "/api/interfaces/{interface_id}/uplink"): _removed_line_drops,
+}
 
 
 def write_answer(method: str, path: str, answer: Any, limits: Limits) -> Any:

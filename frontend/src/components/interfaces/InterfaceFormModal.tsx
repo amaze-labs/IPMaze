@@ -29,6 +29,7 @@ import { IpHint } from "@/components/networks/IpHint";
 import { Segmented } from "@/components/common/Segmented";
 import { PoeNeedSection } from "@/components/common/Poe";
 import { useTenant } from "@/auth/TenantContext";
+import { useSubnetCreate } from "@/components/networks/SubnetPicker";
 import type { PoeSupply } from "@/lib/poe";
 import { Button } from "@/components/ui/Button";
 import { TextInput, ToggleSwitch, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
@@ -48,6 +49,8 @@ interface InterfaceFormModalProps {
   hostId: string;
   iface?: Interface | null;
   networks: Network[];
+  /** The host's site: where a network created from here starts. */
+  siteId?: string | null;
 }
 
 interface FormValues {
@@ -125,6 +128,7 @@ export function InterfaceFormModal({
   hostId,
   iface,
   networks,
+  siteId = null,
 }: InterfaceFormModalProps) {
   const { t } = useTranslation(["hosts", "common"]);
   const queryClient = useQueryClient();
@@ -316,6 +320,7 @@ export function InterfaceFormModal({
   // Where each network row is: its site's name, or `mesh · <overlay>` for a
   // mesh VPN's range (#343). Cached across the app via React Query.
   const placeOf = useNetworkPlace();
+  const create = useSubnetCreate({ siteId, anySite: true });
 
   const searchNetwork = (n: Network) =>
     networkSearchText(n, placeOf(n));
@@ -347,6 +352,7 @@ export function InterfaceFormModal({
     );
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onOpenChange={(open) => {
@@ -383,13 +389,8 @@ export function InterfaceFormModal({
                     <Controller
                       control={control}
                       name="network_id"
-                      render={({ field }) => (
-                        <EntityAutocomplete<Network>
-                          id="iface-network"
-                          ariaLabel={t("common:fields.network")}
-                          items={networkItems}
-                          value={field.value}
-                          onChange={(id) => {
+                      render={({ field }) => {
+                        const pick = (id: string | null) => {
                             const nid = id ?? "";
                             field.onChange(nid);
                             setNetworkFull(false);
@@ -407,7 +408,16 @@ export function InterfaceFormModal({
                               clearErrors("ip");
                               setValue("ip", "", { shouldValidate: !reserved });
                             }
-                          }}
+                        };
+                        return (
+                        <EntityAutocomplete<Network>
+                          id="iface-network"
+                          ariaLabel={t("common:fields.network")}
+                          items={networkItems}
+                          value={field.value}
+                          onChange={pick}
+                          onCreateNew={create.createNew((n) => pick(n.id))}
+                          createLabel={create.createLabel}
                           getKey={(n) => n.id}
                           searchText={searchNetwork}
                           getLabel={networkLabel}
@@ -424,7 +434,8 @@ export function InterfaceFormModal({
                           placeholder={t("form.noNetwork")}
                           emptyPlaceholder={t("form.noNetworks")}
                         />
-                      )}
+                        );
+                      }}
                     />
                   </div>
 
@@ -752,5 +763,7 @@ export function InterfaceFormModal({
         </>
       )}
     </Modal>
+    {create.modal}
+    </>
   );
 }

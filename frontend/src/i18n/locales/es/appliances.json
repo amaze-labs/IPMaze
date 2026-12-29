@@ -119,12 +119,22 @@
   "kind": {
     "router": "Router",
     "switch": "Switch",
-    "ap": "AP"
+    "ap": "AP",
+    "vnet": "Red virtual",
+    "igw": "Puerta de enlace de Internet",
+    "natgw": "Puerta de enlace NAT",
+    "vpngw": "Puerta de enlace VPN",
+    "lb": "Balanceador de carga"
   },
   "kindPlural": {
     "router": "Routers",
     "switch": "Switches",
-    "ap": "AP"
+    "ap": "AP",
+    "vnet": "Redes virtuales",
+    "igw": "Puertas de enlace de Internet",
+    "natgw": "Puertas de enlace NAT",
+    "vpngw": "Puertas de enlace VPN",
+    "lb": "Balanceadores de carga"
   },
   "syncedFrom": "Sincronizado desde {{source}}",
   "address": {
@@ -247,7 +257,12 @@
     "kind": {
       "router": "router",
       "switch": "switch",
-      "ap": "ap"
+      "ap": "ap",
+      "vnet": "red virtual",
+      "igw": "puerta de enlace de Internet",
+      "natgw": "puerta de enlace NAT",
+      "vpngw": "puerta de enlace VPN",
+      "lb": "balanceador de carga"
     },
     "selectAppliance": "Selecciona un equipo",
     "noOtherAppliances": "No hay otros equipos",
@@ -317,7 +332,12 @@
     "kind": {
       "router": "Router",
       "switch": "Switch",
-      "ap": "Punto de acceso"
+      "ap": "Punto de acceso",
+      "vnet": "Red virtual",
+      "igw": "Puerta de enlace de Internet",
+      "natgw": "Puerta de enlace NAT",
+      "vpngw": "Puerta de enlace VPN",
+      "lb": "Balanceador de carga"
     },
     "selectSite": "Selecciona un sitio",
     "noSites": "Aún no hay sitios — crea uno primero",
@@ -484,5 +504,45 @@
     "count_one": "interfaz",
     "count_other": "interfaces",
     "notRecorded": "Sin registrar dónde se ejecuta"
+  },
+  "cloud": {
+    "virtualRouter": "Router virtual",
+    "hint": {
+      "vnet": "Una red virtual (VPC, VCN o VNet) es la red privada que tienes en el proveedor. Elige las subredes que contiene.",
+      "igw": "Una puerta de enlace de Internet permite que las máquinas con dirección pública lleguen a Internet y sean alcanzadas.",
+      "natgw": "Una puerta de enlace NAT permite que las máquinas privadas lleguen a Internet, y que nadie llegue a ellas.",
+      "vpngw": "Una puerta de enlace VPN es el extremo del proveedor de un túnel hacia otro sitio.",
+      "lb": "Un balanceador de carga pone una dirección pública delante de tus máquinas.",
+      "router": "Un router o cortafuegos que se ejecuta en una máquina tuya."
+    },
+    "routerInstead": "Elige Router virtual para un cortafuegos que se ejecuta en una máquina tuya.",
+    "newTitle": "Nuevo componente en la nube",
+    "editTitle": "Editar componente en la nube",
+    "context": "Algo que el proveedor gestiona por ti en {{site}}",
+    "create": "Crear {{kind}}",
+    "save": "Guardar cambios",
+    "nameRequired": "Ponle un nombre",
+    "ranges": "Rangos de direcciones",
+    "rangesHint": "Uno por línea, por ejemplo 10.60.0.0/16. Si los rellenas, sus subredes deben estar dentro.",
+    "createSubnet": "Crear subred",
+    "pickSubnets": "Busca una subred para añadir…",
+    "nowIn": "ahora en {{name}}",
+    "nowThrough": "ahora sale por {{name}}",
+    "noWayOutHidden_one": "{{count}} subred registrada sin salida no aparece en la lista.",
+    "noWayOutHidden_many": "{{count}} subredes registradas sin salida no aparecen en la lista.",
+    "noWayOutHidden_other": "{{count}} subredes registradas sin salida no aparecen en la lista.",
+    "virtualNetwork": "Red virtual",
+    "noneRecorded": "No registrado",
+    "subnet": "Subred",
+    "privateAddresses": "Direcciones privadas",
+    "addAddress": "Añadir dirección",
+    "subnetsThrough": "Subredes que salen por aquí",
+    "noSubnets": "Aún no hay subredes en este sitio.",
+    "noWayOut": "Sin salida",
+    "optional": "opcional",
+    "subnets": "Subredes",
+    "publicAddresses": "Direcciones públicas",
+    "tunnels": "Túneles",
+    "wayOut": "Salida"
   }
 }

@@ -128,12 +128,42 @@ def _inventory_label(s: Session):
     ).first()
 
 
+def add_cloud(client, headers=None) -> dict[str, str]:
+    """A cloud site with each kind of component (#717), in the scope of
+    `client`, and the ids of what it made."""
+    def new(path, **body):
+        r = client.post(f"/api/{path}", json=body, headers=headers)
+        assert r.status_code == 201, r.text
+        return r.json()["id"]
+
+    ids = {"site": new("sites", name="cloud-x", cloud=True, region="eu-north-9", zone="eu-north-9b"), "office": new("sites", name="office-x")}
+
+    def component(kind, **body):
+        ids[kind] = new("appliances", kind=kind, name=f"{kind}-x", site_id=ids["site"], **body)
+
+    component("vnet", ranges=["10.180.0.0/16", "10.181.0.0/16"])
+    inside = {"cloud_network_id": ids["vnet"]}
+    component("igw", **inside)
+    ids["app"] = new("networks", subnet="10.180.1.0/24", site_id=ids["site"], **inside)
+    ids["dmz"] = new("networks", subnet="10.180.2.0/24", site_id=ids["site"], **inside, way_out_id=ids["igw"])
+    ids["closed"] = new("networks", subnet="10.180.3.0/24", site_id=ids["site"], no_way_out=True)
+    component(
+        "natgw", **inside, public_addresses=["192.0.2.10", "192.0.2.11"], way_out_network_ids=[ids["app"]],
+        addresses=[{"network_id": ids["dmz"], "ip": "10.180.2.5"}],
+    )
+    component("vpngw", **inside, public_addresses=["192.0.2.20"])
+    component("lb", **inside, public_addresses=["192.0.2.30"])
+    ids["vpn"] = new("site-vpns", site_a_id=ids["site"], site_b_id=ids["office"], ip_a="192.0.2.20", ip_b="192.0.2.99")
+    return ids
+
+
 @pytest.fixture
 def limited(app, user_client, make_client):
     """The demo in alice's account, and a caller with a token whose limits the
     test sets: `read(limits)` = {route: answer} of every covered route."""
     r = user_client.post("/api/import", json=json.loads(DEMO.read_text()))
     assert r.status_code == 200, r.text
+    add_cloud(user_client)
     created = user_client.post("/api/users/me/api-tokens", json={"name": "limited", "scope": "read"})
     assert created.status_code == 201, created.text
     token, token_id = created.json()["token"], UUID(created.json()["id"])
@@ -207,6 +237,7 @@ OTHER = {
     "hosts.role": (m.Host, "role", lambda v, i: "server"),
     "hosts.ssh_options": (m.Host, "ssh_options", lambda v, i: f"User u{i}"),
     "appliances.management_mac": (m.NetworkAppliance, "management_mac", lambda v, i: f"02:00:00:01:00:{i:02x}"),
+    "appliances.ranges": (m.NetworkAppliance, "ranges", lambda v, i: [f"10.{200 + i}.0.0/16"]),
     "lines.download_mbps": (m.Uplink, "download_mbps", lambda v, i: 7000 + i),
     "wifis.band": (m.Wifi, "band", lambda v, i: "6 Ghz"),
 }
@@ -228,6 +259,7 @@ EMPTY |= {
     # Who has a public address.
     "lines.interface_id": (m.PublicAddress, "interface_id", lambda v, i: null()),
     "lines.port_id": (m.PublicAddress, "port_id", lambda v, i: null()),
+    "lines.appliance_id": (m.PublicAddress, "appliance_id", lambda v, i: null()),
 }
 
 
@@ -267,12 +299,13 @@ MADE_OF = {
 }
 
 
+# A row without one of these would be a broken one: a Wi-Fi's network has a
+# site, a password a security type, a virtual network a range.
+_NEVER_EMPTY = ("networks.site_id", "wifis.security", "appliances.ranges")
 CHANGES = {
     **{prop: (*where, lambda v, i: f"{i:04d}{MARK}") for prop, where in TEXT.items()},
     **OTHER,
-    # A row without these two would be a broken one: a Wi-Fi's network has a site,
-    # and a password a security type.
-    **{f"{prop} emptied": c for prop, c in EMPTY.items() if prop not in ("networks.site_id", "wifis.security")},
+    **{f"{prop} emptied": c for prop, c in EMPTY.items() if prop not in _NEVER_EMPTY},
 }
 
 
@@ -331,12 +364,16 @@ def _values(prop: str) -> set[str]:
         "networks.subnet": (m.Network, "subnet"), "interfaces.ip": (m.Interface, "ip"),
         "vips.ip": (m.Vip, "ip"), "vips.mac": (m.Vip, "mac"), "reservations.ip": (m.IpReservation, "ip"),
         "appliances.management_ip": (m.NetworkAppliance, "management_ip"),
+        "appliances.ranges": (m.NetworkAppliance, "ranges"),
         "appliances.addresses": (m.ApplianceAddress, "ip"), "lines.public_addresses": (m.PublicAddress, "address"),
         "overlays.overlay_ip": (m.OverlayMember, "overlay_ip"),
     }
     model, column = where[prop]
     with Session(_engine()) as s:
-        found = {str(v) for v in s.exec(select(getattr(model, column))).all() if v}
+        found = {
+            str(v) for value in s.exec(select(getattr(model, column))).all() if value
+            for v in (value if isinstance(value, list) else [value])
+        }
     assert found, f"the demo has no {prop}"
     return found
 
@@ -346,7 +383,7 @@ def test_no_address_is_left_when_all_are_hidden(limited):
     any answer, whatever record or sentence it could have come through."""
     props = [
         "networks.subnet", "interfaces.ip", "vips.ip", "reservations.ip", "appliances.management_ip",
-        "appliances.addresses", "lines.public_addresses", "overlays.overlay_ip",
+        "appliances.addresses", "appliances.ranges", "lines.public_addresses", "overlays.overlay_ip",
     ]
     hidden = without(
         *props, "networks.gateway", "networks.dhcp_start", "networks.dhcp_end", "networks.dhcp_dns",
@@ -400,6 +437,62 @@ def test_the_overlay_of_the_topology_has_its_own_data(limited):
     for id_, node in aliased.items():
         assert node["label"] == node["data"]["name"] == t.alias_of("overlays.name", id_.partition(":")[2])
         assert node["data"] == {**full[id_]["data"], "name": node["label"]}
+
+
+def test_the_topology_of_a_network_tells_no_hidden_link(limited):
+    """Its site, its way out and the virtual network it is in come with it,
+    for who reads that they are."""
+    with Session(_engine()) as s:
+        app = s.exec(select(m.Network).where(m.Network.subnet == "10.180.1.0/24")).one()
+        network_id, way_out = str(app.id), f"appliance:{app.way_out_id}"
+        site = f"site:{app.site_id}"
+        inside = s.exec(select(m.NetworkAppliance.id).where(m.NetworkAppliance.name == "vnet-x")).one()
+        inside = f"appliance:{inside}"
+
+    def nodes(limits):
+        r = limited.get("/api/topology", limits, network_id=network_id)
+        assert r.status_code == 200, r.text
+        return {n["id"] for n in r.json()["nodes"]}
+
+    full = nodes(None)
+    whole = {n["id"] for n in limited.user.get("/api/topology").json()["nodes"]}
+    assert {site, way_out, inside} <= full < whole and nodes(ALL) == full
+    assert nodes(without("networks.way_out_id")) == full - {way_out}
+    assert nodes(without("networks.site_id")) == full - {site}
+    assert nodes(without("networks.cloud_network_id")) == full - {inside}
+
+
+def test_a_filtered_topology_tells_no_hidden_overlay_or_vpn(limited):
+    """An overlay or the site at the other end comes with a site or a network
+    for who reads the member, the route or the VPN that links them."""
+    with Session(_engine()) as s:
+        focus = {
+            "site_id": s.exec(select(m.Site.id)).all(),
+            "network_id": s.exec(select(m.Network.id)).all(),
+        }
+
+    def linked(limits):
+        """What stands in each filtered graph next to the site asked for."""
+        found = {}
+        for param, ids in focus.items():
+            for id_ in map(str, ids):
+                r = limited.get("/api/topology", limits, **{param: id_})
+                assert r.status_code == 200, r.text
+                found[param, id_] = {
+                    n["id"] for n in r.json()["nodes"]
+                    if n["type"] == "overlay" or param == "site_id" and n["type"] == "site" and n["id"] != f"site:{id_}"
+                }
+        return found
+
+    links = {"overlays.members", "overlays.routes", "overlays.site_vpns"}
+    full = linked(None)
+    assert linked(ALL) == full
+    assert not any(linked(without(*links)).values())
+    for param in focus:  # each of the links brings something here
+        assert any(ids for (by, _), ids in full.items() if by == param)
+    for kept in links:
+        some = linked(without(*links - {kept}))
+        assert any(some.values()) and all(some[at] <= full[at] for at in full), kept
 
 
 def test_without_limits_nothing_changes(limited):

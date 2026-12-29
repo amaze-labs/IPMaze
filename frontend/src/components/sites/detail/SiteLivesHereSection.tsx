@@ -1,9 +1,11 @@
 import { useMemo, type ReactNode } from "react";
+import { KIND_ICON } from "@/components/appliances/parts";
 import { Link } from "react-router-dom";
-import { Layers, Network as NetworkIcon, Router, Server, Wifi } from "lucide-react";
+import { Layers, Router, Server } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
-import type { ApplianceKind, Network, NetworkAppliance, SiteOverview } from "@/api/schemas";
+import { BOX_APPLIANCE_KINDS, type Network, type NetworkAppliance, type SiteOverview } from "@/api/schemas";
+import { isCloudKind } from "@/lib/cloud";
 import { ClusterChip } from "@/components/common/ClusterChip";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { OpenInLink } from "./parts";
@@ -25,12 +27,8 @@ export interface SiteLivesHereSectionProps {
   hasOverlays?: boolean;
 }
 
-const KIND_ICON: Record<ApplianceKind, typeof Router> = {
-  router: Router,
-  switch: NetworkIcon,
-  ap: Wifi,
-};
-const KIND_ORDER: ApplianceKind[] = ["router", "switch", "ap"];
+type BoxKind = (typeof BOX_APPLIANCE_KINDS)[number];
+const KIND_ORDER = BOX_APPLIANCE_KINDS;
 
 
 /** A count, and what it is made of; a zero says nothing more ("0", not
@@ -84,10 +82,11 @@ export function SiteLivesHereSection({
   const here = useMemo(
     () =>
       appliances
-        .filter((a) => a.site_id === siteId)
+        // What the provider runs has its own section (#717).
+        .filter((a) => a.site_id === siteId && !isCloudKind(a.kind))
         .sort(
           (a, b) =>
-            KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||
+            KIND_ORDER.indexOf(a.kind as BoxKind) - KIND_ORDER.indexOf(b.kind as BoxKind) ||
             a.name.localeCompare(b.name, locale(), { numeric: true, sensitivity: "base" })
         ),
     [appliances, siteId]
@@ -192,7 +191,7 @@ export function SiteLivesHereSection({
                   <span className="truncate font-mono font-medium">{app.name}</span>
                 </span>
                 <span className="min-w-0 text-default-400 @3xl:truncate">
-                  <span className="font-medium text-default-500">{t(`livesHere.kind.${app.kind}`)}</span>
+                  <span className="font-medium text-default-500">{t(`livesHere.kind.${app.kind as BoxKind}`)}</span>
                   {app.model && <> · {app.model}</>}
                   {ip ? (
                     // The address copies itself, glyph after it (#205).

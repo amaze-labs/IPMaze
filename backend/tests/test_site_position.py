@@ -90,3 +90,63 @@ def test_half_a_position_stored_around_the_api_still_reads(user_client):
     r = user_client.get(f"/api/sites/{site['id']}")
     assert r.status_code == 200, r.text
     assert _position(r.json()) == (45.0, None)
+
+
+# ------------------------------------------------------- region and zone (#717)
+
+CLOUD = {"name": "cloud-a", "cloud": True, "region": "eu-north-9", "zone": "eu-north-9b"}
+
+
+def _place(site):
+    return site["region"], site["zone"]
+
+
+@pytest.mark.parametrize("sent, stored", [
+    ({}, (None, None)),
+    ({"region": "eu-north-9"}, ("eu-north-9", None)),
+    ({"zone": "eu-north-9b"}, (None, "eu-north-9b")),
+    ({"region": " eu-north-9 ", "zone": "eu-north-9b"}, ("eu-north-9", "eu-north-9b")),
+    ({"region": "", "zone": "   "}, (None, None)),
+    ({"region": None, "zone": None}, (None, None)),
+])
+@pytest.mark.parametrize("cloud", [True, False])
+def test_a_region_and_a_zone_are_each_optional_on_any_site(user_client, sent, stored, cloud):
+    created = user_client.post("/api/sites", json={"name": "site-a", "cloud": cloud, **sent})
+    assert created.status_code == 201 and _place(created.json()) == stored, created.text
+    other = user_client.post("/api/sites", json={**CLOUD, "cloud": cloud}).json()
+    # Omitted = unchanged, on an update.
+    r = user_client.put(f"/api/sites/{other['id']}", json=sent)
+    kept = tuple(new if key in sent else CLOUD[key] for key, new in zip(("region", "zone"), stored))
+    assert r.status_code == 200 and _place(r.json()) == kept, r.text
+    # Neither is a position: that is the two coordinates, never guessed at.
+    assert _position(r.json()) == (None, None)
+
+
+def test_a_region_too_long_is_refused(user_client):
+    site = user_client.post("/api/sites", json=CLOUD).json()
+    for field in ("region", "zone"):
+        assert user_client.post("/api/sites", json={"name": "b", field: "x" * 1000}).status_code == 422
+        assert user_client.put(f"/api/sites/{site['id']}", json={field: "x" * 1000}).status_code == 422
+
+
+def test_a_site_no_longer_a_cloud_one_keeps_its_region(user_client):
+    site = user_client.post("/api/sites", json=CLOUD).json()
+    r = user_client.put(f"/api/sites/{site['id']}", json={"cloud": False})
+    assert r.status_code == 200 and _place(r.json()) == ("eu-north-9", "eu-north-9b"), r.text
+
+
+def test_a_region_goes_there_and_back_and_an_older_document_has_none(user_client):
+    user_client.post("/api/sites", json=CLOUD)
+    user_client.post("/api/sites", json=PLACED)
+    doc = user_client.get("/api/export").json()
+    r = user_client.post("/api/import", json=doc)
+    assert r.status_code == 200, r.text
+    assert {s["name"]: _place(s) for s in user_client.get("/api/sites").json()} == {
+        "cloud-a": ("eu-north-9", "eu-north-9b"), "site-a": (None, None),
+    }
+    for site in doc["sites"]:
+        del site["region"], site["zone"]
+    doc["sites"][1]["region"] = " "
+    r = user_client.post("/api/import", json=doc)
+    assert r.status_code == 200, r.text
+    assert {_place(s) for s in user_client.get("/api/sites").json()} == {(None, None)}

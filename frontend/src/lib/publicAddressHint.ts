@@ -27,7 +27,7 @@ export interface PublicAddressContext {
    *  or one record (the dialog). Each may take different recorded values. */
   on: "line" | "machine" | "record";
   /** What has it already is never a conflict with itself. */
-  self?: { uplinkId?: string | null; interfaceId?: string | null; vipId?: string | null; addressId?: string | null };
+  self?: { uplinkId?: string | null; interfaceId?: string | null; vipId?: string | null; applianceId?: string | null; addressId?: string | null };
   /** The other values of the field. */
   listed?: string[];
 }
@@ -50,7 +50,7 @@ export function holderName(h: NonNullable<PublicAddressRow["holder"]>): string {
 
 /** The page of whoever has it. */
 export function holderHref(h: NonNullable<PublicAddressRow["holder"]>): string {
-  if (h.kind === "port") return `/appliances/${h.appliance_id}`;
+  if (h.kind === "port" || h.kind === "appliance") return `/appliances/${h.appliance_id ?? h.id}`;
   return h.kind === "vip" ? `/vips/${h.id}` : `/hosts/${h.host_id}`;
 }
 
@@ -94,7 +94,8 @@ export function publicAddressHint(
       return error(line ? i18n.t("publicAddresses:hint.onLine", { line: uplinkName(line) }) : i18n.t("publicAddresses:hint.exists"));
     }
     if (!holder) return muted(i18n.t("publicAddresses:hint.recorded"));
-    if (holder.id === (holder.kind === "vip" ? self.vipId : self.interfaceId)) return null;
+    const own = holder.kind === "vip" ? self.vipId : holder.kind === "appliance" ? self.applianceId : self.interfaceId;
+    if (holder.id === own) return null;
     return error(i18n.t("publicAddresses:hint.onHolder", { name: holderName(holder) }));
   }
 

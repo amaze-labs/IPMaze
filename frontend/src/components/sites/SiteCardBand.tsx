@@ -48,7 +48,7 @@ export function SiteCardBand({ site, now }: { site: Site; now: number }) {
       <div aria-hidden className="pointer-events-none absolute inset-0">
         {position ? (
           <Suspense fallback={<div className="h-full w-full animate-pulse bg-content2" />}>
-            <MiniMap latitude={position.lat} longitude={position.lon} zoom={12} />
+            <MiniMap latitude={position.lat} longitude={position.lon} estimated={position.estimated} zoom={12} />
           </Suspense>
         ) : (
           <div className="grid h-full w-full place-items-center text-[44px] leading-none text-default-400">

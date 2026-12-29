@@ -119,12 +119,22 @@
   "kind": {
     "router": "Routeur",
     "switch": "Switch",
-    "ap": "AP"
+    "ap": "AP",
+    "vnet": "Réseau virtuel",
+    "igw": "Passerelle Internet",
+    "natgw": "Passerelle NAT",
+    "vpngw": "Passerelle VPN",
+    "lb": "Répartiteur de charge"
   },
   "kindPlural": {
     "router": "Routeurs",
     "switch": "Switchs",
-    "ap": "AP"
+    "ap": "AP",
+    "vnet": "Réseaux virtuels",
+    "igw": "Passerelles Internet",
+    "natgw": "Passerelles NAT",
+    "vpngw": "Passerelles VPN",
+    "lb": "Répartiteurs de charge"
   },
   "syncedFrom": "Synchronisé depuis {{source}}",
   "address": {
@@ -247,7 +257,12 @@
     "kind": {
       "router": "routeur",
       "switch": "switch",
-      "ap": "ap"
+      "ap": "ap",
+      "vnet": "réseau virtuel",
+      "igw": "passerelle Internet",
+      "natgw": "passerelle NAT",
+      "vpngw": "passerelle VPN",
+      "lb": "répartiteur de charge"
     },
     "selectAppliance": "Sélectionne un équipement",
     "noOtherAppliances": "Aucun autre équipement",
@@ -317,7 +332,12 @@
     "kind": {
       "router": "Routeur",
       "switch": "Switch",
-      "ap": "Point d'accès"
+      "ap": "Point d'accès",
+      "vnet": "Réseau virtuel",
+      "igw": "Passerelle Internet",
+      "natgw": "Passerelle NAT",
+      "vpngw": "Passerelle VPN",
+      "lb": "Répartiteur de charge"
     },
     "selectSite": "Sélectionne un site",
     "noSites": "Aucun site pour l'instant — crées-en un d'abord",
@@ -484,5 +504,45 @@
     "count_one": "interface",
     "count_other": "interfaces",
     "notRecorded": "Emplacement d'exécution non enregistré"
+  },
+  "cloud": {
+    "virtualRouter": "Routeur virtuel",
+    "hint": {
+      "vnet": "Un réseau virtuel (VPC, VCN ou VNet) est le réseau privé que tu as chez le fournisseur. Choisis les sous-réseaux qu'il contient.",
+      "igw": "Une passerelle Internet permet aux machines avec une adresse publique d'atteindre Internet et d'être atteintes.",
+      "natgw": "Une passerelle NAT permet aux machines privées d'atteindre Internet, et à personne de les atteindre.",
+      "vpngw": "Une passerelle VPN est l'extrémité, chez le fournisseur, d'un tunnel vers un autre site.",
+      "lb": "Un répartiteur de charge place une adresse publique devant tes machines.",
+      "router": "Un routeur ou pare-feu qui tourne sur une de tes machines."
+    },
+    "routerInstead": "Choisis Routeur virtuel pour un pare-feu qui tourne sur une de tes machines.",
+    "newTitle": "Nouveau composant cloud",
+    "editTitle": "Modifier le composant cloud",
+    "context": "Quelque chose que le fournisseur fait tourner pour toi à {{site}}",
+    "create": "Créer : {{kind}}",
+    "save": "Enregistrer les modifications",
+    "nameRequired": "Donne-lui un nom",
+    "ranges": "Plages d'adresses",
+    "rangesHint": "Une par ligne, par exemple 10.60.0.0/16. Si vous les renseignez, ses sous-réseaux doivent en faire partie.",
+    "createSubnet": "Créer un sous-réseau",
+    "pickSubnets": "Rechercher un sous-réseau à ajouter…",
+    "nowIn": "actuellement dans {{name}}",
+    "nowThrough": "sort actuellement par {{name}}",
+    "noWayOutHidden_one": "{{count}} sous-réseau enregistré sans sortie n'est pas listé.",
+    "noWayOutHidden_many": "{{count}} sous-réseaux enregistrés sans sortie ne sont pas listés.",
+    "noWayOutHidden_other": "{{count}} sous-réseaux enregistrés sans sortie ne sont pas listés.",
+    "virtualNetwork": "Réseau virtuel",
+    "noneRecorded": "Non renseigné",
+    "subnet": "Sous-réseau",
+    "privateAddresses": "Adresses privées",
+    "addAddress": "Ajouter une adresse",
+    "subnetsThrough": "Sous-réseaux qui sortent par ici",
+    "noSubnets": "Aucun sous-réseau sur ce site pour l'instant.",
+    "noWayOut": "Aucune sortie",
+    "optional": "facultatif",
+    "subnets": "Sous-réseaux",
+    "publicAddresses": "Adresses publiques",
+    "tunnels": "Tunnels",
+    "wayOut": "Sortie"
   }
 }

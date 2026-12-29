@@ -74,7 +74,6 @@
   "form": {
     "editTitle": "Standort bearbeiten",
     "newTitle": "Neuer Standort",
-    "newContext": "Ein physischer Ort",
     "optional": "(optional)",
     "colour": {
       "label": "Farbe",
@@ -125,11 +124,66 @@
       "replacePhoto": "Foto ersetzen",
       "choosePhotoButton": "Foto wählen",
       "resized": "Auf 1280 px verkleinert, JPEG",
-      "photo": "Standortfoto"
+      "photo": "Standortfoto",
+      "cloudMapHint": "Der Standort zeigt die Karte um seine Region. Wähle ein Emoji oder ein Foto, um sie im Detailkopf zu ersetzen."
     },
-    "cloud": {
-      "label": "Cloud-Anbieter",
-      "hint": "Die VMs laufen auf den Knoten des Anbieters und die Server verkabelt der Anbieter: es fehlt nichts."
+    "type": {
+      "aria": "Art des Standorts",
+      "onPremises": "On-premises",
+      "cloud": "Cloud",
+      "onPremisesContext": "Ein eigener Ort mit eigener Hardware",
+      "cloudContext": "Maschinen und Netzwerke bei einem Anbieter"
+    },
+    "onlyOnPremises": "Nur ein On-premises-Standort hat",
+    "onlyCloud": "Nur ein Cloud-Standort hat",
+    "features": {
+      "hardware": {
+        "title": "Hardware mit Frontblende",
+        "text": "Router, Switches und Access Points, Port für Port"
+      },
+      "cabling": {
+        "title": "Kabel und PoE",
+        "text": "Was wo eingesteckt ist, gezeichnet unter Verkabelung"
+      },
+      "wifi": {
+        "title": "WLAN",
+        "text": "Welcher Access Point es ausstrahlt und wer sich verbindet"
+      },
+      "speed": {
+        "title": "Gebuchte Leitungsgeschwindigkeit",
+        "text": "Download und Upload der Internetleitung des Standorts"
+      },
+      "vnet": {
+        "title": "Virtuelles Netzwerk",
+        "text": "Die Bereiche, die du beim Anbieter hast, mit ihren Subnetzen"
+      },
+      "gateways": {
+        "title": "Internet-, NAT- und VPN-Gateways",
+        "text": "Über welchen Weg jedes Subnetz hinausgeht, oder dass es das nicht tut"
+      },
+      "lb": {
+        "title": "Load Balancer",
+        "text": "Die öffentliche Adresse vor deinen Maschinen"
+      },
+      "region": {
+        "title": "Region und Zone",
+        "text": "In den Worten des Anbieters, beides optional"
+      }
+    },
+    "region": "Region",
+    "regionHint": "So wie dein Anbieter sie nennt: Region, Standort, Rechenzentrum.",
+    "zone": "Zone",
+    "zoneHint": "Leer lassen, wenn dein Anbieter keine Zonen hat oder der Standort mehrere umfasst.",
+    "coordsHint": "Beide leer lassen, um zur Schätzung zurückzukehren.",
+    "map": {
+      "near": "Auf der Karte nahe {{city}}",
+      "estimated": "Aus der Region geschätzt",
+      "exact": "Genauen Punkt setzen",
+      "exactShort": "Genau setzen",
+      "none": "Nicht auf der Karte",
+      "unknown": "Wir wissen nicht, wo diese Region liegt",
+      "noRegion": "Gib die Region an oder setze den genauen Punkt",
+      "which": "Diese Region kann mehr als ein Ort sein. Welcher ist deiner?"
     }
   },
   "agent": {
@@ -139,7 +193,8 @@
     "copyKind": "Agent-Umgebung",
     "guide": "Einrichtungsanleitung",
     "warnLabel": "Warnen, wenn hier kein Agent meldet",
-    "warnHint": "Markiert den Standort, wenn er keinen Speedtest hat oder keinen in den letzten 2 Stunden."
+    "warnHint": "Markiert den Standort, wenn er keinen Speedtest hat oder keinen in den letzten 2 Stunden.",
+    "introCloud": "Optional. Starte den Sidecar <mono>ipmaze-speedtest</mono> auf einer Maschine an diesem Standort mit einem API-Token mit Lese- und Schreibrechten aus den Einstellungen. Er misst diese Maschine, mit den Grenzen ihrer Größe und ihres Wegs nach außen:"
   },
   "vpn": {
     "pickPeer": "Wähle einen Gegenstandort",
@@ -398,5 +453,31 @@
   "cloud": {
     "chip": "Cloud",
     "title": "Die Region eines Cloud-Anbieters: ihre VMs laufen auf Knoten, die wir nicht erfassen."
+  },
+  "cloudPage": {
+    "network": "Cloud-Netzwerk",
+    "networkHint": "Was der Anbieter für dich betreibt, anstelle von Routern und Switches",
+    "networkEmpty": "Noch nichts erfasst. Lege zuerst das virtuelle Netzwerk an, dann Gateways und Load Balancer.",
+    "addComponent": "Komponente hinzufügen",
+    "subnetCount_one": "{{count}} Subnetz",
+    "subnetCount_other": "{{count}} Subnetze",
+    "machineCount_one": "{{count}} Maschine",
+    "machineCount_other": "{{count}} Maschinen",
+    "wayOutOf": "Weg nach außen für {{subnets}}",
+    "tunnelTo": "Tunnel zu {{site}}",
+    "inside": "{{ip}} intern, in {{subnet}}",
+    "machines": "Maschinen",
+    "subnets": "Subnetze",
+    "wayOut": "Weg nach außen",
+    "public": "Öffentlich, {{name}}",
+    "private": "Privat, {{name}}",
+    "noWayOut": "Kein Weg nach außen",
+    "wayOutNotRecorded": "Weg nach außen nicht erfasst",
+    "measuredHere": "Von einer Maschine an diesem Standort gemessen",
+    "from": "von {{name}}",
+    "through": "über {{name}}"
+  },
+  "position": {
+    "estimated": "Aus der Region geschätzt"
   }
 }
