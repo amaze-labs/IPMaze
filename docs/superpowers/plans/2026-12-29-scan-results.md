@@ -301,5 +301,5 @@ func TestLogLines(t *testing.T)              // scan done: network, method, answ
 
 - [ ] Build both images. On a throwaway Docker network with an invented subnet: IPMaze with that network recorded, the scanner with a Scanner token, and three containers: one recorded with the right MAC, one recorded with another, one not recorded.
 - [ ] Check in the browser and over the API: three answers, one match, `different_device`, `not_recorded`; register the unknown one, the row goes; stop it and scan again, nothing says it is gone; ignore, list again; the same with the scanner behind a router (ping and TCP).
-- [ ] The API contract job locally (`.github/api-contract/run.sh`), the whole backend suite on SQLite and on PostgreSQL, the frontend build, the Go tests: in parallel where they don't share anything.
+- [ ] The API contract job locally (`.github/api-contract/run.sh`) on SQLite and on a throwaway `postgres:17-alpine`, as `verify-backend.yml` does, where the migration is tried too; the whole backend suite (SQLite only, like CI); the frontend build, the Go tests: in parallel where they don't share anything.
 - [ ] Remove the containers, the network and the images made for this.
