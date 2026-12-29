@@ -1,7 +1,7 @@
 import i18n from "@/i18n";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
 import { listAppliances } from "@/api/endpoints/appliances";
-import { cloudNetworkOf } from "@/lib/cloud";
+import { cloudNetworkOf, standingAt } from "@/lib/cloud";
 import { Network as NetworkIcon, MapPin } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, Controller, useWatch, type Control } from "react-hook-form";
@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 
 import { locale } from "@/i18n";
 import { publicAddressesText } from "@/lib/publicAddresses";
-import { Network, NetworkCreate, Site, Wifi } from "@/api/schemas";
+import { Network, NetworkAppliance, NetworkCreate, Site, Wifi } from "@/api/schemas";
 import { createNetwork, updateNetwork } from "@/api/endpoints/networks";
 import { ChipInput, chipPreset } from "@/components/common/ChipInput";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -311,10 +311,14 @@ export function NetworkFormModal({
       // The set replaces the stored one: sent only when changed here, or saving
       // another field would undo a link made elsewhere meanwhile (#576).
       if (network && sameIds(values.wifi_ids, network.wifi_ids)) delete payload.wifi_ids;
-      // Sent only when chosen here, as for the Wi-Fis.
-      if (values.way_out !== (network ? wayOutValue(network) : "")) {
-        payload.way_out_id = values.way_out && values.way_out !== "none" ? values.way_out : null;
-        payload.no_way_out = values.way_out === "none";
+      // Moved to another site, the way out of the old one doesn't follow.
+      const cloud = !!allSites.find((s) => s.id === values.site_id)?.cloud;
+      const gateways = queryClient.getQueryData<NetworkAppliance[]>(["appliances"]) ?? [];
+      const wayOut = !cloud ? "" : values.way_out === "none" ? "none" : (standingAt([values.way_out], gateways, values.site_id)[0] ?? "");
+      // Sent only when it changes, as for the Wi-Fis.
+      if (wayOut !== (network ? wayOutValue(network) : "")) {
+        payload.way_out_id = wayOut && wayOut !== "none" ? wayOut : null;
+        payload.no_way_out = wayOut === "none";
       }
       return isEdit
         ? updateNetwork(network!.id, payload)

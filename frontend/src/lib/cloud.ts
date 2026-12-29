@@ -19,6 +19,12 @@ export function cloudNetworkOf(
   );
 }
 
+/** Of the ids a form holds, those of records at its site: moved to another
+ *  one, what stays behind is neither shown nor saved. */
+export function standingAt(ids: string[], records: { id: string; site_id: string | null }[], siteId: string | null): string[] {
+  return ids.filter((id) => (records.find((r) => r.id === id) ?? { site_id: siteId }).site_id === siteId);
+}
+
 /** The component or router a subnet goes out through, when recorded. A null
  *  answer with `no_way_out` off means "not recorded", never "none". */
 export function wayOutOf(network: { way_out_id: string | null }, appliances: NetworkAppliance[]): NetworkAppliance | null {

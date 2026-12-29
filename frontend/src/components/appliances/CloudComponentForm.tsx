@@ -15,7 +15,7 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalColumns, ModalFooter, ModalHeader } from "@/components/ui/Modal";
-import { isCloudKind } from "@/lib/cloud";
+import { isCloudKind, standingAt } from "@/lib/cloud";
 import { invalidatePublicAddresses } from "@/lib/publicAddresses";
 
 const HAS_ADDRESSES: CloudApplianceKind[] = ["natgw", "vpngw", "lb"];
@@ -88,7 +88,7 @@ export function CloudComponentForm({ isOpen, onClose, appliance, sites, networks
   const mutation = useMutation({
     meta: { conflict: t("form.conflict") },
     mutationFn: async ({ values, publics }: { values: FormValues; publics: string[] }) => {
-      const ways = values.way_out_network_ids;
+      const ways = standingAt(values.way_out_network_ids, networks, siteId);
       const before = appliance?.way_out_network_ids ?? [];
       const waysChanged = ways.length !== before.length || ways.some((id) => !before.includes(id));
       const body = {
@@ -97,7 +97,7 @@ export function CloudComponentForm({ isOpen, onClose, appliance, sites, networks
         site_id: siteId,
         ...(kind === "vnet"
           ? { ranges: values.ranges.split(/[\s,;]+/).filter(Boolean) }
-          : { cloud_network_id: values.cloud_network_id || null }),
+          : { cloud_network_id: standingAt([values.cloud_network_id], appliances, siteId)[0] || null }),
         ...(HAS_ADDRESSES.includes(kind)
           ? {
               public_addresses: publics,

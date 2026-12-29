@@ -19,7 +19,7 @@ import { CloudComponentForm, type CloudDraft } from "@/components/appliances/Clo
 import { CloudKindTiles, type CloudTile } from "@/components/appliances/CloudKindTiles";
 import { WayOutNetworksField } from "@/components/appliances/WayOut";
 import { BOX_APPLIANCE_KINDS, type CloudApplianceKind } from "@/api/schemas";
-import { isCloudKind } from "@/lib/cloud";
+import { isCloudKind, standingAt } from "@/lib/cloud";
 import { createAppliance, updateAppliance } from "@/api/endpoints/appliances";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listHosts } from "@/api/endpoints/hosts";
@@ -372,8 +372,9 @@ function BoxForm({
       const poeNeeded = values.kind === "ap" && values.poe_needed !== "none" ? values.poe_needed : null;
 
       const before = appliance?.way_out_network_ids ?? [];
-      const waysChanged = ways.length !== before.length || ways.some((id) => !before.includes(id));
-      const wayBody = atCloud && values.kind === "router" && waysChanged ? { way_out_network_ids: ways } : {};
+      const waysHere = atCloud ? standingAt(ways, networks, values.site_id) : [];
+      const waysChanged = waysHere.length !== before.length || waysHere.some((id) => !before.includes(id));
+      const wayBody = values.kind === "router" && waysChanged ? { way_out_network_ids: waysHere } : {};
 
       if (isEdit) {
         return updateAppliance(appliance!.id, {
