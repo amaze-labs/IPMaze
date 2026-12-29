@@ -18,7 +18,7 @@
 - Never scan a real network: only a throwaway Docker network. Stop every process and container you started.
 - No route changes a record because of a scan. Findings, counts and `fix` are never stored.
 - Limits, exactly: IPv4 `/20` to `/30`; 4,094 answers; 8 MACs an answer; 100 exclusions; `name` cut at 253, `vendor` at 100, never refused for their length.
-- A scan older than 30 days is not returned by any route. The 24-hour warning is the page's.
+- `stale_at` = `scanned_at` + the larger of 24 hours and two intervals. A scan older than the larger of 30 days and three intervals is not returned by any route. No interval known: 24 hours and 30 days.
 - UI texts are i18next keys, in all ten languages by the end. The words on the screens are the ones quoted here.
 - The approved screens can be rebuilt from `.superpowers/sdd/2026-12-29-network-scanner/mockup-c.patch` (a mock on main `962fa2c3`, invented data in the code). It shows the look; none of its code is to be kept as it is.
 - Slow commands: run independent checks in parallel; the backend suite with `-n auto`.
@@ -56,8 +56,8 @@
 - Test: `backend/tests/test_scan_report.py`; in step: `test_status_codes.py`, `test_token_limits.py`, `test_token_writes.py`
 
 **Interfaces — produces:**
-- Tables `NetworkScan` (`network_id` primary key, `method`, `scanned_at`, `excluded` JSON list, `created_by_token_id` SET NULL), `NetworkScanAnswer` (`network_id` + `ip` the key, `macs` JSON `[{"mac", "vendor"}]`, `name`, `port`), `NetworkScanIgnore` (`id`, `network_id`, `mac`, `ip`, `note` `NAME_MAX`, `vendor`, `last_ip`, `last_seen_at`, `created_at`; a CHECK: exactly one of `mac`, `ip`; unique on `network_id, mac` and on `network_id, ip`), all CASCADE from the network, none in `OWNED_MODELS`. `Network.scan_ignores_pool` in `NetworkBase`, not null, server default `0`, in `NetworkUpdate.NOT_NULL`.
-- `POST /api/sites/{site_id}/agent/scan`, body `ScanReport{subnet, method, excluded, answers}`, 204.
+- Tables `NetworkScan` (`network_id` primary key, `method`, `scanned_at`, `interval_seconds` nullable, `excluded` JSON list, `created_by_token_id` SET NULL), `NetworkScanAnswer` (`network_id` + `ip` the key, `macs` JSON `[{"mac", "vendor"}]`, `name`, `port`), `NetworkScanIgnore` (`id`, `network_id`, `mac`, `ip`, `note` `NAME_MAX`, `vendor`, `last_ip`, `last_seen_at`, `created_at`; a CHECK: exactly one of `mac`, `ip`; unique on `network_id, mac` and on `network_id, ip`), all CASCADE from the network, none in `OWNED_MODELS`. `Network.scan_ignores_pool` in `NetworkBase`, not null, server default `0`, in `NetworkUpdate.NOT_NULL`.
+- `POST /api/sites/{site_id}/agent/scan`, body `ScanReport{subnet, method, interval_seconds?, excluded, answers}`, the interval 60 to 31,536,000, 204.
 - `SCAN_METHODS = ("arp", "ping")`.
 - Codes: `scan_network_not_found` 404, `scan_network_ambiguous` 409, `scan_subnet_size` 422, `scan_address_outside` 422, `scan_address_excluded` 422, `scan_address_twice` 422, `scan_mac_by_ping` 422, `scan_mac_missing` 422, `scan_port_by_arp` 422.
 - Token area `scans` with `report` (written only), `findings` (read only), `ignored`; a new `WRITE_ONLY = frozenset({"scans.report"})`, dropped from `show` in `read_limits` and served as `readable: false` in the catalogue; the area has no create or delete switch (`NO_RECORDS = frozenset({"scans"})`, `records: false`). Purpose `scanner`: `Limits(areas={"scans"}, write={"scans.report"})`. Of the other purposes only `monitoring` gets `scans.findings` and `scans.ignored`; `agent` and `sync` keep exactly what they had.
@@ -67,7 +67,7 @@
 - [ ] **Step 2: failing tests** in `test_scan_report.py`:
 
 ```python
-REPORT = {"subnet": "10.20.0.0/24", "method": "arp", "excluded": ["10.20.0.200/29"], "answers": [
+REPORT = {"subnet": "10.20.0.0/24", "method": "arp", "interval_seconds": 3600, "excluded": ["10.20.0.200/29"], "answers": [
     {"ip": "10.20.0.57", "macs": [{"mac": "00:00:5E:00:53:57", "vendor": "Example Devices, Inc."}], "name": "printer-02.lan"}]}
 
 def send(c, site, **over): return c.post(f"/api/sites/{site['id']}/agent/scan", json={**REPORT, **over})
@@ -125,7 +125,8 @@ NOTICES = frozenset(KINDS[-3:])
 
 class Party:      kind: str; id: UUID | None; name: str | None        # host appliance vip reservation gateway
 class Recorded:   mac: str | None; mac_unknowable: bool = False
-class Device:     party: Party; macs: set[str]; dhcp: bool; addrs: dict[IPv4Address, Recorded]
+class Device:     party: Party; macs: set[str]; dhcp: bool;  # or an appliance here with no address
+                  addrs: dict[IPv4Address, Recorded]
 class Inventory:  devices: dict[UUID, Device]; owners: dict[IPv4Address, Party]
                   gateway: IPv4Address | None; pool: tuple[IPv4Address, IPv4Address] | None
 class Answer:     ip: IPv4Address; macs: tuple[str, ...]; vendors: dict[str, str]; name: str | None; port: int | None
@@ -143,6 +144,8 @@ def compare(method: str, targets: list[IPv4Address], answers: list[Answer], inve
 ```python
 def test_a_physical_port_has_nowhere_to_record_a_mac(): ...   # mac_unknowable + an unknown MAC -> matched, no finding
 def test_a_dhcp_device_matches_at_any_address(): ...          # two scans, two addresses in the pool -> no finding
+def test_an_appliance_here_with_no_address(): ...
+    # inside the pool -> matched; outside it, or with no pool -> address_not_recorded
 def test_no_answers_and_no_targets(): ...                     # both methods, no exception
 ```
 
@@ -156,7 +159,7 @@ def test_no_answers_and_no_targets(): ...                     # both methods, no
 
 **Interfaces:**
 - Consumes `compare` and the tables.
-- Produces `load_inventories(session, ctx, networks: list[Network]) -> dict[UUID, Inventory]`, `scan_reads(session, ctx, networks) -> list[ScanRead]`, and the routes `GET /api/scans` → `list[ScanRead]` (by site name, then subnet) and `GET /api/networks/{network_id}/scan` → `ScanRead`, 404 `scan_not_found` when there is none or it is over `SCAN_SHOWN_DAYS = 30`.
+- Produces `load_inventories(session, ctx, networks: list[Network]) -> dict[UUID, Inventory]`, `scan_reads(session, ctx, networks) -> list[ScanRead]`, and the routes `GET /api/scans` → `list[ScanRead]` (by site name, then subnet) and `GET /api/networks/{network_id}/scan` → `ScanRead`, 404 `scan_not_found` when there is none or it is too old; `DELETE` of the same path → 200, 404 the same way, needs `scans.ignored`: it takes the scan and its answers and leaves the ignored devices and the switch.
 
 ```python
 class ScanFix(BaseModel):  kind: Literal["interface", "appliance", "port"]; id: UUID; appliance_id: UUID | None
@@ -164,7 +167,7 @@ class ScanParty(BaseModel): kind: str; id: UUID | None; name: str | None
 class ScanMac(BaseModel):  mac: str; vendor: str | None
 class ScanFinding(BaseModel): kind; ip; macs: list[ScanMac]; name; port; pool; hint; devices: list[ScanParty]
                               owner: ScanParty | None; recorded: list[str]; count; fix: ScanFix | None
-class ScanRead(BaseModel): network_id; subnet; site_id; scanned_at; method; answered; matched; leases; silent
+class ScanRead(BaseModel): network_id; subnet; site_id; scanned_at; stale_at; method; answered; matched; leases; silent
                            differences: int      # the findings below, less the notices
                            pool_hidden: int; ignored: list[ScanIgnoreRead]; findings: list[ScanFinding]
 ```
@@ -182,7 +185,10 @@ def test_fix_names_the_record(api): ...
     # two recorded addresses, or a public address record -> None
 def test_a_physical_port_is_a_match(api): ...
 def test_the_subnet_changed_after_the_scan(api): ...   # answers outside it left out, 200
-def test_an_old_scan_is_not_shown(api, rows): ...      # 29 days: shown; 31: absent from the list, 404 on its own
+def test_an_old_scan_is_not_shown(api, rows): ...
+    # 29 days: shown; 31: absent from the list, 404 on its own; with an interval of 14 days: shown at 41, not at 43
+def test_stale_at(api): ...                            # no interval and 3600: +24 h; 86400: +48 h
+def test_delete_a_scan(api): ...                       # gone, the ignored device and the switch stay, a new report brings it back; a viewer 403
 def test_the_queries_do_not_grow(api): ...             # one scanned network and ten: the same number of statements
 def test_scope(api, make_client): ...                  # another account 404 and []; a viewer reads
 def test_a_limited_token(api): ...                     # scans.findings alone: 403; with all of `needs`: 200, names hidden or aliased
@@ -233,6 +239,7 @@ def test_twice_in_a_document(api): ...                 # the same MAC twice on a
 - [ ] **Step 1: failing tests** against an `httptest` server:
 
 ```go
+func TestInterval(t *testing.T)              // sent as seconds; absent with SCAN_RUN_ONCE
 func TestReportBody(t *testing.T)            // exact JSON for ARP and for ping; excluded only what overlaps the network
 func TestOneRequestPerNetwork(t *testing.T)  // no GET at all; path /api/sites/{id}/agent/scan; extra headers and token sent
 func TestAFailedScanIsNotReported(t *testing.T)
@@ -259,16 +266,16 @@ func TestLogLines(t *testing.T)              // scan done: network, method, answ
 **Interfaces — produces:** `SCANS_KEY = ["networks", "scans"]`, under `["networks"]` so that every write that refreshes the networks refreshes the finds; `listScans()`, `ignoreDevice()`, `listAgain()`; `scanOf(scans, networkId)`; `offers(f: ScanFinding): "register" | "add-mac" | "change" | "update-address" | "open" | null`; `isPoolUnknown(f)`; `FindRows({ finds, scan, canWrite, onRegister })`.
 
 - [ ] **Step 1: check the refresh first.** Every write of a host, an interface, an appliance, a port, a VIP, a reservation and a public address must invalidate `["networks"]`; list the ones that don't and add it there.
-- [ ] **Step 2: the section.** Title "Found by the scan" with the count, "Last scan 5 minutes ago" (in the warning tone after 24 hours) and "2 ignored" on the right. Rows as in the mock. The row "DHCP pool 10.20.0.100 – .199" with the switch "List unknown devices" and, off, "2 not listed"; no such row when no pool is recorded or the scan is by ping. The three notices as one line each above the list. Absent when the network has no scan. A viewer sees no buttons and no switch, but "Open" stays.
+- [ ] **Step 2: the section.** Title "Found by the scan" with the count, "Last scan 5 minutes ago" (in the warning tone after `stale_at`), "2 ignored" and a menu with "Delete this scan" (asked again before it is done) on the right. Rows as in the mock. The row "DHCP pool 10.20.0.100 – .199" with the switch "List unknown devices" and, off, "2 not listed"; no such row when no pool is recorded or the scan is by ping. The three notices as one line each above the list. Absent when the network has no scan. A viewer sees no buttons and no switch, but "Open" stays.
 - [ ] **Step 3: the two dialogs**, "Ignore 10.20.0.143" with the optional note and, for a random MAC, the sentence of the mock; "Ignored devices" with "List again".
 - [ ] **Step 4: the map**: a ring in the warning colour and the legend "Seen, not recorded" on addresses of `not_recorded*` findings that are listed.
 - [ ] **Step 5: check.** `npm run typecheck`, `npm run build`; in a browser, light and dark, at 1440 and 390 pixels: a scan with every kind of finding, none, an old one, a viewer, offline. **Step 6: commit** `feat: show on a network's page what the scan found`.
 
 ### Task 7: Registering and correcting
 
-**Files:** create `src/components/scan/UpdateAddressDialog.tsx`; modify `HostFormModal.tsx`, `InterfaceFormModal.tsx`, `NetworksPage.tsx`, `src/lib/scanFinds.ts`.
+**Files:** create `src/components/scan/UpdateAddressDialog.tsx`; modify `HostFormModal.tsx`, `InterfaceFormModal.tsx`, `ApplianceFormModal.tsx`, `NetworksPage.tsx`, `src/lib/scanFinds.ts`.
 
-**Interfaces — produces:** `prefillOf(f: ScanFinding, scan: ScanRead): { hostname: string; network_id: string; ip: string | null; mac: string | null; addressing: Addressing; seenAt: string }`; `HostFormModal` and `InterfaceFormModal` take it as `found`.
+**Interfaces — produces:** `prefillOf(f: ScanFinding, scan: ScanRead): { hostname: string; network_id: string; ip: string | null; mac: string | null; addressing: Addressing; seenAt: string }`; `HostFormModal`, `InterfaceFormModal` and `ApplianceFormModal` take it as `found`.
 
 | Finding | `addressing` | `ip` |
 |---|---|---|
@@ -277,10 +284,10 @@ func TestLogLines(t *testing.T)              // scan done: network, method, answ
 | anything else | `static` | the address |
 
 - [ ] **Step 1: the form.** The line "Found by the scan: 10.20.0.114 · 00:00:5E:00:53:14 · Example Devices, Inc. · inside the DHCP pool"; the hostname is the first label of the name, empty without one; no interface name; Virtual when `hint` says so; under the address "Seen by the scan, not recorded" in place of "free".
-- [ ] **Step 2: "Add to a host you already have"** in that line: a host picker, then the interface form of the chosen host with the same `found`.
+- [ ] **Step 2: the two links of that line.** "It's an appliance" closes the host form and opens `ApplianceFormModal` with the site, the name, the management network, address and MAC; what was typed in the hostname goes with it. Inside the pool the address is empty, with "Seen at 10.20.0.114, inside the DHCP pool. Type it only if it never changes." "Add to one you already have" is one picker of hosts and appliances: a host opens its interface form with the same `found`; an appliance opens its own form with the empty management fields filled in, or, when it has a management address, one further address added.
 - [ ] **Step 3: Add MAC and Change to .73**: one `PUT` on `fix`, with no dialog. An error is shown and the row stays.
 - [ ] **Step 4: Update address**: the dialog of the mock. Dynamic sends `{addressing: "dhcp", ip: null}`, Reserved `{addressing: "reserved", ip}`.
-- [ ] **Step 5: check** as in Task 6, and that after each of these the row is gone without a new scan. Changing Dynamic to Reserved and back keeps what was typed. **Step 6: commit** `feat: register or correct a device from what the scan found`.
+- [ ] **Step 5: check** as in Task 6, and that after each of these the row is gone without a new scan. Changing Dynamic to Reserved and back keeps what was typed. An appliance registered with no address inside the pool leaves no finding. **Step 6: commit** `feat: register or correct a device from what the scan found`.
 
 ### Task 8: All the networks
 
@@ -288,7 +295,7 @@ func TestLogLines(t *testing.T)              // scan done: network, method, answ
 
 - [ ] **Step 1: the Home line** "9 differences found by the scan", next to the incomplete records; the sum of `differences`, absent at 0. A failed or offline read shows no line and no error.
 - [ ] **Step 2: `/found`**: a section per network with something to list, "Nothing differs from what is recorded." when none has, `Register several`.
-- [ ] **Step 3: Register several**: the findings `offers` calls `register`. Ticked when they have a name; a row without one can be ticked once a name is typed. The addressing column is the choice in the pool, Dynamic to start with (Reserved for `reserved_in_use`), else "Static". One after the other: `createHost`, `createInterface`; when the second is refused, `deleteHost`; when that fails too, the row says the host was left and links to it. At the end the refused rows stay with their reason, the others are gone.
+- [ ] **Step 3: Register several**: the findings `offers` calls `register`. Ticked when they have a name; a row without one can be ticked once a name is typed. The addressing column is the choice in the pool, Dynamic to start with (Reserved for `reserved_in_use`), else "Static". The kind column is one choice: Physical host, Virtual host, Switch, Router, Access point; for the last three the addressing column says "Management address", or "No address" inside the pool. One after the other: an appliance is one `createAppliance`; a host `createHost`, `createInterface`; when the second is refused, `deleteHost`; when that fails too, the row says the host was left and links to it. At the end the refused rows stay with their reason, the others are gone.
 - [ ] **Step 4: check** in the browser, with one address taken meanwhile by another tab. **Step 5: commit** `feat: list what the scan found on every network`.
 
 ### Task 9: Documentation and translations
@@ -303,3 +310,10 @@ func TestLogLines(t *testing.T)              // scan done: network, method, answ
 - [ ] Check in the browser and over the API: three answers, one match, `different_device`, `not_recorded`; register the unknown one, the row goes; stop it and scan again, nothing says it is gone; ignore, list again; the same with the scanner behind a router (ping and TCP).
 - [ ] The API contract job locally (`.github/api-contract/run.sh`) on SQLite and on a throwaway `postgres:17-alpine`, as `verify-backend.yml` does, where the migration is tried too; the whole backend suite (SQLite only, like CI); the frontend build, the Go tests: in parallel where they don't share anything.
 - [ ] Remove the containers, the network and the images made for this.
+
+### Task 11: On a real network, only when the human says so
+
+Not for an agent, and not part of what is finished without it.
+
+- [ ] A throwaway IPMaze on this machine with a copy of the human's inventory, the scanner on the network they name, both outside the repository. Their own instance is only read, once, for the copy.
+- [ ] Nothing of it in the repository, a commit, a report or a memory. At the end remove both, the copy and the token's file, and remind them to revoke the token.

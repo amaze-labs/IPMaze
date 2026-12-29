@@ -27,7 +27,7 @@ network, with the form already filled in.
 - Creating or changing a record without a person, whatever the token.
 - A history of scans, first / last seen, "silent for N days". Only the last scan
   of a network is kept.
-- Alerts, emails, a menu entry.
+- Alerts, emails, a menu entry. Registering what was found as a VIP. IPv6.
 - Saying that a device is gone. The silent addresses are a count, never a list.
 - Starting a scan from IPMaze: the scanner only makes outbound calls.
 
@@ -60,6 +60,7 @@ released.
 {
   "subnet": "10.20.0.0/24",
   "method": "arp",
+  "interval_seconds": 3600,
   "excluded": ["10.20.0.200/29"],
   "answers": [
     {"ip": "10.20.0.57", "macs": [{"mac": "00:00:5E:00:53:57", "vendor": "Example Devices, Inc."}],
@@ -75,6 +76,8 @@ released.
 - `method` is `arp` or `ping`. With `arp` every answer has a MAC and no port; with
   `ping` none has a MAC, and `port` says which one accepted when it was found by
   TCP. Anything else is a 422.
+- `interval_seconds` is how often the sender scans, 60 to a year; left out when it
+  doesn't know, like a scan started by cron.
 - An address outside the subnet, or excluded, or twice in the list is a 422.
 - `name` is cut at 253 characters, `vendor` at 100. Both are what a device or a
   list says: shown as text, never compared. A name becomes a hostname only when a
@@ -99,7 +102,7 @@ longer knows which are recorded: 10 at a time, 10 seconds for a network, as now.
 
 | Table | Row | |
 |---|---|---|
-| `network_scan` | one per network, `network_id` the key | `method`, `scanned_at`, `excluded`, the token that reported |
+| `network_scan` | one per network, `network_id` the key | `method`, `scanned_at`, `interval_seconds`, `excluded`, the token that reported |
 | `network_scan_answer` | one per network and address | `macs` (JSON, with the vendors), `name`, `port` |
 | `network_scan_ignore` | one per network and device | `mac` or `ip`, exactly one (a CHECK); `note`; `vendor`, `last_ip`, `last_seen_at` |
 | `network` | a new column | `scan_ignores_pool`, false |
@@ -117,20 +120,24 @@ and both kinds of ignored device.
 
 ## The comparison
 
-The two tables of the scanner's spec, unchanged, as one pure function
+The two tables of the scanner's spec, but for the two cases below, as one pure function
 (`backend/scan_compare.py`): recorded devices and the answers in, findings out.
 It runs when the findings are read. Its inventory is loaded once for all the
 networks asked for.
 
-One case is new: a further address of a physical appliance counts as having
+A further address of a physical appliance counts as having
 nowhere to record a MAC, port or no port, because IPMaze refuses a MAC on a front
 panel's port. An unknown MAC there is a match, unless the port still has one from
 before.
 
+Row 10 also holds for an appliance whose management network is this one with no
+management address: that is how IPMaze says "it is here, on an address that isn't
+recorded", and inside the pool any address is then a match.
+
 `GET /api/scans` (all the networks with a scan) and `GET /api/networks/{id}/scan`
 give the same object per network:
 
-- `scanned_at`, `method`, the counts, `pool_hidden` (how many the switch hides);
+- `scanned_at`, `stale_at`, `method`, the counts, `pool_hidden` (how many the switch hides);
 - `ignored`: the devices ignored, with their id;
 - `findings`: `kind` (a closed set), `ip`, `macs`, `name`, `vendor`, `port`,
   `pool`, the `devices` involved and the `owner` of the address by kind, id and
@@ -147,7 +154,7 @@ The rule is the server's, the page only draws the button:
 
 | Finding | Button | What it does |
 |---|---|---|
-| `not_recorded`, `not_recorded_local_mac` | Register | the host form, filled in |
+| `not_recorded`, `not_recorded_local_mac` | Register | the form of a host or of an appliance, filled in |
 | `reserved_in_use`, MAC unknown | Register | the same; saving uses the reservation up, as today |
 | `reserved_in_use`, MAC of a recorded device | Open | the device's page: registering it would make a second one |
 | `mac_missing` | Add MAC | writes the MAC on `fix` |
@@ -161,6 +168,20 @@ Every button uses the routes that exist (`POST /api/hosts`, `PUT` of an
 interface, an appliance, a port), with their checks. When one refuses, its error
 is shown and the finding stays. There is no "confirm" to store: once the record is
 right the comparison no longer finds the difference.
+
+### A host or an appliance
+
+The scan can't tell a switch from a server, so Register opens the host form, the
+usual case, and the line above it says what else it may be:
+
+- **It's an appliance** opens the appliance form instead, with the name, the site,
+  the management network, address and MAC. The person picks the kind.
+- **Add to one you already have** lists hosts and appliances. A host gets a new
+  interface, in its form, filled in. An appliance gets the management fields that
+  are empty, or a further address when it already has a management one.
+- An appliance can't be on DHCP in IPMaze: inside the pool the form has the MAC
+  and the network and no address, and says that one can be typed if it never
+  changes.
 
 ### A device inside the DHCP pool
 
@@ -227,7 +248,7 @@ DHCP pool .100 – .199                               List unknown devices  (on)
   .143  pixel · random MAC                 Not recorded        [Register] [Ignore]
 ```
 
-With the switch off the pool's row stays and says "1 not listed".
+The menu of the section has "Delete this scan". With the switch off the pool's row stays and says "1 not listed".
 
 - **Network page:** "Found by the scan" between the facts and the address map,
   only when the network has a scan. The pool's unknown devices are a group with
@@ -235,12 +256,17 @@ With the switch off the pool's row stays and says "1 not listed".
   seen and not recorded has a ring.
 - **Home:** one line, "9 differences found by the scan", only when there are any.
 - **`/found`:** the findings of every network, and "Register several": the
-  unknown devices, ticked when they have a name. It creates the hosts one by one
+  unknown devices, ticked when they have a name. Each row says what it is: physical
+  or virtual host, switch, router, access point. It creates them one by one
   and says which were refused and why; the others are created. When a host is
   created and its interface refused, the page deletes that host again, or a second
   try would make another; if it can't, it says so with a link to it.
-- **An old scan:** after 24 hours the time is shown as a warning. After 30 days a
-  scan is no longer shown, counted or drawn: the scanner was removed.
+- **An old scan:** the time is shown as a warning after two intervals without a new
+  one, never before 24 hours (`stale_at`). After three intervals, never before 30
+  days, a scan is no longer shown, counted or drawn: the scanner was removed.
+- **Delete this scan**, `DELETE /api/networks/{id}/scan`, for a scanner that was
+  removed or a scan that was wrong. It takes what was seen; the ignored devices and
+  the switch stay. The next report brings the section back.
 - A `viewer` sees the findings and no buttons.
 
 ## Token
@@ -255,7 +281,7 @@ property of `networks`, reporting would also have opened the list of networks.
   reservations, public addresses), and are refused as a whole without one:
   whether a finding exists would tell what the token can't read. Names are only
   shown, so each follows its own property, hidden or as an alias.
-- `scans.ignored`: the ignored devices and `scan_ignores_pool`. Who reports can't
+- `scans.ignored`: the ignored devices, `scan_ignores_pool` and deleting a scan. Who reports can't
   silence.
 
 A new purpose, **Scanner**: `scans.report` and nothing else. It needs a
@@ -265,7 +291,8 @@ send a false scan, which changes no record without a person.
 
 ## The scanner
 
-- `SCAN_NETWORKS`, `SCAN_EXCLUDE`, how it probes and when: unchanged.
+- `SCAN_NETWORKS`, `SCAN_EXCLUDE`, how it probes and when: unchanged. It sends
+  `SCAN_INTERVAL_SECONDS`, but not with `SCAN_RUN_ONCE`.
 - It makes one kind of request, the report. The version that only logged asked
   for a read token: that one is refused with 403, and the log says which token to
   make.
