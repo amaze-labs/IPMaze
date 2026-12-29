@@ -48,8 +48,8 @@ func openLink(n netip.Prefix) (link, error) {
 	s := &arpSocket{at: at, file: file, raw: raw}
 	buf := make([]byte, maxPacket)
 	s.receiver = receive(func() (arpReply, bool, error) {
-		size, err := s.read(buf)
-		if err != nil {
+		size, from, err := s.read(buf)
+		if err != nil || !meantForUs(from) {
 			return arpReply{}, false, err
 		}
 		r, ok := decodeARPReply(buf[:size])
@@ -60,21 +60,28 @@ func openLink(n netip.Prefix) (link, error) {
 
 // read waits for one packet. Not file.Read, which takes an empty one for the
 // end of the file.
-func (s *arpSocket) read(buf []byte) (int, error) {
+func (s *arpSocket) read(buf []byte) (int, syscall.Sockaddr, error) {
 	var size int
+	var from syscall.Sockaddr
 	var err error
 	closed := s.raw.Read(func(fd uintptr) bool {
 		for {
-			size, _, err = syscall.Recvfrom(int(fd), buf, 0)
+			size, from, err = syscall.Recvfrom(int(fd), buf, 0)
 			if err != syscall.EINTR {
 				return err != syscall.EAGAIN
 			}
 		}
 	})
 	if closed != nil {
-		return 0, closed
+		return 0, nil, closed
 	}
-	return size, os.NewSyscallError("recvfrom", err)
+	return size, from, os.NewSyscallError("recvfrom", err)
+}
+
+// meantForUs: a promiscuous card, or an unknown VLAN, also brings the ARP of others.
+func meantForUs(from syscall.Sockaddr) bool {
+	l, ok := from.(*syscall.SockaddrLinklayer)
+	return ok && l.Pkttype != syscall.PACKET_OTHERHOST
 }
 
 func (s *arpSocket) requestARP(target netip.Addr) error {
