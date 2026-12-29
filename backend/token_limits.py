@@ -1052,6 +1052,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "name": p("overlays.route_name"),
         "subnets": _ROUTE_SUBNET,
         "network_ids": p("overlays.routes"),
+        "router_member_ids": p("overlays.members"),
         "state": p("overlays.connected"),
         "redundant": p("overlays.routes"),
     },

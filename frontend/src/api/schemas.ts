@@ -2051,6 +2051,8 @@ export const MeshEntrySchema = z.object({
   name: z.string().nullable(),
   subnets: z.array(z.string()),
   network_ids: z.array(z.string().uuid()),
+  // Which of the site's routers advertise it (`member_id`).
+  router_member_ids: z.array(z.string().uuid()).optional(),
   state: z.enum(OVERLAY_ROUTE_STATES).nullable(),
   redundant: z.boolean(),
 });

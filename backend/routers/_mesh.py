@@ -159,6 +159,8 @@ class MeshEntryOut(BaseModel):
     name: Optional[str] = None
     subnets: list[str]
     network_ids: list[UUID]
+    # Which of the site's routers advertise it (`MeshRouterOut.member_id`).
+    router_member_ids: list[UUID]
     state: Optional[RouteSetState] = None
     redundant: bool
 
@@ -250,6 +252,7 @@ def _entries(routes: list[OverlayRoute], members_by_id: dict) -> list[MeshEntryO
             network_ids=sorted(
                 {r.network_id for r in rows if r.network_id is not None}, key=str
             ),
+            router_member_ids=sorted({r.router_member_id for r in rows}, key=str),
             state=worst_state(
                 route_set_state(by_subnet[s], members_by_id) for s in subnets
             ),
