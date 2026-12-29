@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-29T13:08:00.574466Z",
+  "exported_at": "2026-12-29T14:10:06.068159Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -3143,12 +3143,12 @@
   ],
   "host_links": [
     {
-      "interface_a_ref": "if_45",
-      "interface_b_ref": "if_46"
+      "interface_a_ref": "if_46",
+      "interface_b_ref": "if_45"
     },
     {
-      "interface_a_ref": "if_57",
-      "interface_b_ref": "if_56"
+      "interface_a_ref": "if_56",
+      "interface_b_ref": "if_57"
     },
     {
       "interface_a_ref": "if_58",

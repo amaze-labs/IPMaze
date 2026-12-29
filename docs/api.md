@@ -578,6 +578,11 @@ On the network itself the virtual network is `cloud_network_id`, by id, since tw
 virtual networks may use the same addresses. The way out is `way_out_id`, or `no_way_out: true`
 when it has none; neither means it isn't recorded.
 
+The same subnet can be recorded at two sites, or in two virtual networks of one
+site. Twice in one virtual network, or twice at a site with no virtual network
+named, is `409 subnet_exists`. A script that looks a network up by its subnet has
+to look at `site_id` and `cloud_network_id` too, or keep the network's id.
+
 A site also takes a `region` and a `zone`, as the provider calls them. They are
 free text, and never change `latitude` and `longitude`.
 
