@@ -238,7 +238,7 @@
     "title": "chemin de {{host}}"
   },
   "sheet": {
-    "components": "Fournis par le fournisseur",
+    "components": "Gérés par le fournisseur",
     "onTheSheet": "Sur la fiche",
     "options": {
       "vms": {

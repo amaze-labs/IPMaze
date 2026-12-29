@@ -221,7 +221,7 @@
     "title": "Pfad von {{host}}"
   },
   "sheet": {
-    "components": "Vom Anbieter bereitgestellt",
+    "components": "Vom Anbieter betrieben",
     "onTheSheet": "Auf der Liste",
     "options": {
       "vms": {

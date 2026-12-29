@@ -238,7 +238,7 @@
     "title": "caminho de {{host}}"
   },
   "sheet": {
-    "components": "Fornecidos pelo provedor",
+    "components": "Gerenciados pelo provedor",
     "onTheSheet": "Na folha",
     "options": {
       "vms": {

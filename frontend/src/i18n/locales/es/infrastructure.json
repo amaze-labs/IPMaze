@@ -238,7 +238,7 @@
     "title": "recorrido de {{host}}"
   },
   "sheet": {
-    "components": "Ofrecidos por el proveedor",
+    "components": "Gestionados por el proveedor",
     "onTheSheet": "En la hoja",
     "options": {
       "vms": {

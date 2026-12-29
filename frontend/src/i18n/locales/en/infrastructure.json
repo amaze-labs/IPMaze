@@ -221,7 +221,7 @@
     "title": "path of {{host}}"
   },
   "sheet": {
-    "components": "Provided by the provider",
+    "components": "Run by the provider",
     "onTheSheet": "On the sheet",
     "options": {
       "vms": {
