@@ -13,6 +13,7 @@ scripted.
 - [Addresses of a router](#addresses-of-a-router)
 - [A router that runs as a VM](#a-router-that-runs-as-a-vm)
 - [Public addresses](#public-addresses)
+- [Cloud sites](#cloud-sites)
 - [Documentation pages](#documentation-pages)
 - [Public IP of a site](#public-ip-of-a-site)
 - [Prometheus metrics](#prometheus-metrics)
@@ -534,8 +535,9 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
 
 An address a provider gives a site, one IP or a whole subnet, is recorded once,
 where it comes in: on one of the site's Internet lines (`uplink_id`) or on the
-site itself (`site_id`). When a machine, a VIP or a port of an appliance has it,
-the record names that too (`interface_id`, `vip_id` or `port_id`):
+site itself (`site_id`). When a machine, a VIP, a port of an appliance or a
+cloud gateway has it, the record names that too (`interface_id`, `vip_id`,
+`port_id` or `appliance_id`):
 
 ```bash
 curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
@@ -544,7 +546,7 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
 ```
 
 `GET /api/public-addresses?site_id=…` lists a site's. An Internet line, an
-interface and a VIP show their own as `public_addresses`: a save that sends the
+interface, a VIP and a cloud gateway show their own as `public_addresses`: a save that sends the
 list replaces it, one that leaves it out changes nothing. An address taken off a
 line is deleted, one taken off a machine stays recorded at the site. The one
 exception is a machine whose own IP is itself a recorded public address: it keeps
@@ -554,6 +556,30 @@ that record even when the list leaves it out.
 `"make_wan": true` sets up a line in one call: the port becomes `wan`, and an
 address the site already has on no line moves onto it. Deleting a line deletes
 its public addresses; add `?keep_addresses=true` to leave them at the site.
+
+## Cloud sites
+
+What a provider runs at a site with `"cloud": true` is recorded as an appliance
+of its own `kind`: `vnet` (a virtual network, with its `ranges`), `igw` and
+`natgw` (Internet and NAT gateway), `vpngw` (VPN gateway) and `lb` (load
+balancer). This records a virtual network, then a NAT gateway in it with its
+public address and the subnets that go out through it:
+
+```bash
+api() { curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" "$@"; }
+
+vnet=$(api "$IPMAZE_URL/api/appliances" \
+  -d "{\"kind\":\"vnet\",\"name\":\"vnet-main\",\"site_id\":\"$SITE_ID\",\"ranges\":[\"10.60.0.0/16\"]}" | jq -r .id)
+api "$IPMAZE_URL/api/appliances" -d "{\"kind\":\"natgw\",\"name\":\"nat-main\",\"site_id\":\"$SITE_ID\",
+  \"cloud_network_id\":\"$vnet\",\"public_addresses\":[\"203.0.113.60\"],\"way_out_network_ids\":[\"$NETWORK_ID\"]}"
+```
+
+A subnet is in the virtual network whose range contains it, with nothing to
+send. On the network itself the way out is `way_out_id`, or `no_way_out: true`
+when it has none; neither means it isn't recorded.
+
+A site also takes a `region` and a `zone`, as the provider calls them. They are
+free text, and never change `latitude` and `longitude`.
 
 ## Documentation pages
 
