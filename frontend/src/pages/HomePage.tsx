@@ -220,7 +220,7 @@ export function HomePage() {
             routers: t("counters.routers", { count: appl.router }),
             sw: appl.sw,
             ap: appl.ap,
-          }) + (components > 0 ? ` · ${t("counters.cloudComponents", { n: components })}` : ""),
+          }) + (components > 0 ? ` · ${t("counters.cloudComponents", { n: components }).replace(" ", "\u00a0")}` : ""),
     },
     {
       to: "/vips",

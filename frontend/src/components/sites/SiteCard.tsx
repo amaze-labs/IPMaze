@@ -241,8 +241,11 @@ export const SiteCard = memo(function SiteCard({ site, overview, peers, now }: S
               </span>
             )}
             {position && (
-              <span className="ml-auto shrink-0 whitespace-nowrap font-mono text-[11px] tabular-nums text-default-400">
-                {position.estimated ? t("position.estimated") : formatCoords(position.lat, position.lon)}
+              <span
+                className="ml-auto shrink-0 whitespace-nowrap font-mono text-[11px] tabular-nums text-default-400"
+                title={position.estimated ? t("position.estimated") : undefined}
+              >
+                {position.estimated ? `≈ ${position.place}` : formatCoords(position.lat, position.lon)}
               </span>
             )}
           </div>
