@@ -231,21 +231,6 @@
     "poeTakes": "Uno de estos puertos recibe PoE, así que no puede suministrarlo.",
     "apply": "Aplicar"
   },
-  "preview": {
-    "emptyHost": "Aún no hay conexiones. Cablea una interfaz o crea un bond para ver la vista previa.",
-    "emptyAppliance": "Aún no hay conexiones. Cablea un puerto o crea un bond para ver la vista previa.",
-    "aria": "Vista previa de las conexiones",
-    "kind": {
-      "host": "host",
-      "appliance": "equipo"
-    },
-    "otherInterfaces_one": "+ {{count}} interfaz más (no conectada)",
-    "otherInterfaces_other": "+ {{count}} interfaces más (no conectadas)",
-    "otherInterfaces_many": "+ {{count}} interfaces más (no conectadas)",
-    "otherPorts_one": "+ {{count}} puerto más (no conectado)",
-    "otherPorts_other": "+ {{count}} puertos más (no conectados)",
-    "otherPorts_many": "+ {{count}} puertos más (no conectados)"
-  },
   "connect": {
     "hostFallback": "host",
     "title": "Conectar puerto",
@@ -254,21 +239,8 @@
     "appliancePort": "Puerto de equipo",
     "selectInterface": "Selecciona una interfaz de host",
     "noFreeInterfaces": "No hay interfaces libres",
-    "kind": {
-      "router": "router",
-      "switch": "switch",
-      "ap": "ap",
-      "vnet": "red virtual",
-      "igw": "puerta de enlace de Internet",
-      "natgw": "puerta de enlace NAT",
-      "vpngw": "puerta de enlace VPN",
-      "lb": "balanceador de carga"
-    },
-    "selectAppliance": "Selecciona un equipo",
     "noOtherAppliances": "No hay otros equipos",
-    "selectPort": "Selecciona un puerto",
-    "noFreePorts": "No hay puertos libres en este equipo",
-    "hiddenNote": "Los puertos e interfaces ya conectados están ocultos.",
+    "hiddenNote": "Los puertos en uso están atenuados. Las interfaces ya conectadas no se muestran.",
     "onlySite": "Solo se lista {{site}}: un cable une dos cosas en un mismo sitio.",
     "apAir": "Punto de acceso, por radio",
     "ap": "Punto de acceso",

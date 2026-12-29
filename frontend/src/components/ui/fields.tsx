@@ -12,6 +12,7 @@ import {
   ComboBox,
   Description,
   FieldError,
+  Header,
   Input,
   InputGroup,
   Label,
@@ -453,6 +454,7 @@ export interface ToggleSwitchProps {
   isDisabled?: boolean;
   size?: "sm" | "md" | "lg";
   "aria-label"?: string;
+  "aria-describedby"?: string;
   /** Icon drawn inside the thumb. */
   thumbIcon?: (state: { isSelected: boolean }) => ReactNode;
   className?: string;
@@ -465,6 +467,7 @@ export function ToggleSwitch({
   isDisabled,
   size = "md",
   "aria-label": ariaLabel,
+  "aria-describedby": ariaDescribedby,
   thumbIcon,
   className,
   children,
@@ -478,6 +481,7 @@ export function ToggleSwitch({
       className={className}
       // Here, not on the content: only the field hands it to the input.
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedby}
     >
       <Switch.Content>
         <Switch.Control>
@@ -504,6 +508,11 @@ export interface ComboBoxInputProps<T extends object> {
   /** Fills the option's title slot; defaults to the label. */
   getTitle?: (item: T) => ReactNode;
   getDescription?: (item: T) => ReactNode | null | undefined;
+  /** What stands at the right end of an option (a badge). */
+  getEndContent?: (item: T) => ReactNode;
+  /** The heading an option goes under, null for the first ones, under none.
+   *  Items come in group order. */
+  getGroup?: (item: T) => string | null;
   selectedKey: string | null;
   onSelectionChange: (key: string | null) => void;
   /** Controlled text, for a picker that clears itself after a pick. */
@@ -561,6 +570,8 @@ export function ComboBoxInput<T extends object>({
   searchText,
   getTitle,
   getDescription,
+  getEndContent,
+  getGroup,
   selectedKey,
   onSelectionChange,
   inputValue,
@@ -585,12 +596,25 @@ export function ComboBoxInput<T extends object>({
     words.set(label, `${words.get(label) ?? ""} ${label} ${searchText?.(it) ?? ""}`);
   }
   const showClear = !!onClear && selectedKey != null && !isDisabled;
+  const option = (item: T) => (
+    <SelectItem
+      key={getKey(item)}
+      id={getKey(item)}
+      textValue={getLabel(item)}
+      description={getDescription?.(item) ?? undefined}
+      endContent={getEndContent?.(item)}
+      className={comboItemClass}
+    >
+      {getTitle ? getTitle(item) : getLabel(item)}
+    </SelectItem>
+  );
+  const groups = getGroup && [...new Set(items.map(getGroup))];
 
   return (
     <ComboBox
       id={id}
       aria-label={ariaLabel}
-      defaultItems={items}
+      defaultItems={groups ? undefined : items}
       selectedKey={selectedKey}
       onSelectionChange={(key) => onSelectionChange(key == null ? null : String(key))}
       inputValue={inputValue}
@@ -627,16 +651,14 @@ export function ComboBoxInput<T extends object>({
           className="max-h-64 overflow-y-auto p-2"
           renderEmptyState={() => <div className="px-3 py-2 text-sm text-default-500">{i18n.t("layout:picker.noMatches")}</div>}
         >
-          {(item: T) => (
-            <SelectItem
-              id={getKey(item)}
-              textValue={getLabel(item)}
-              description={getDescription?.(item) ?? undefined}
-              className={comboItemClass}
-            >
-              {getTitle ? getTitle(item) : getLabel(item)}
-            </SelectItem>
-          )}
+          {groups
+            ? groups.map((group) => (
+                <ListBox.Section key={group ?? ""} aria-label={group ? undefined : ariaLabel}>
+                  {group && <Header className="px-1 pt-2 text-xs font-medium text-default-500">{group}</Header>}
+                  {items.filter((it) => getGroup!(it) === group).map(option)}
+                </ListBox.Section>
+              ))
+            : option}
         </ListBox>
       </ComboBox.Popover>
     </ComboBox>

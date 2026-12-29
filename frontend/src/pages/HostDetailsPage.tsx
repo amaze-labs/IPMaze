@@ -24,9 +24,11 @@ import { MentionsSection } from "@/components/pages/MentionsSection";
 import { LinesGoNote } from "@/components/common/LinesGoNote";
 import { PublicAddressesSection } from "@/components/common/PublicAddressesSection";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
+import { HostConnections } from "@/components/hosts/HostConnections";
 import { HostInterfacesTable } from "@/components/hosts/parts/HostInterfacesTable";
 import { HostDetailHeader } from "@/components/hosts/detail/HostDetailHeader";
 import { PrintLabelModal } from "@/components/common/PrintLabelModal";
+import { hostConnections } from "@/lib/hostConnections";
 import { ROLE_META } from "@/lib/hostRoles";
 import { HostAnswer } from "@/components/hosts/detail/HostAnswer";
 import { HostPlacementSection } from "@/components/hosts/detail/HostPlacementSection";
@@ -61,10 +63,14 @@ const asConnectIface = (hostId: string, i: HostOverviewInterface): ConnectIface 
   name: i.name,
   label: i.label,
   ip: i.ip,
+  addressing: i.addressing,
   bond_id: i.bond_id,
   bridged_to_interface_id: i.bridged_to_interface_id,
   network_id: i.network?.id ?? null,
   wifi_id: i.wifi?.wifi_id ?? null,
+  represents_bond_id: i.represents_bond_id,
+  media: i.media,
+  speed: i.speed,
 });
 
 /** The far end the unplug confirm names: `sw-core · Port 5`, `nas-01 ·
@@ -343,6 +349,12 @@ export function HostDetailsPage() {
       />
 
       <div className="mb-[18px] flex flex-col gap-[18px]">
+        {hostConnections(row).length > 0 && (
+          <Section title={t("connections.title")}>
+            <HostConnections row={row} links />
+          </Section>
+        )}
+
         <Section title={t("inline.interfaces")} right={row.interfaces.length}>
           <HostInterfacesTable
             row={row}

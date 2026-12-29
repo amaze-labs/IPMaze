@@ -15,6 +15,7 @@ cleared.
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
+from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from db_lock import lock_rows
@@ -50,6 +51,12 @@ def _sync_host_membership(
     target_set: set[UUID] = set(target_host_ids)
     for hid in target_set:
         scoped_get(session, Host, hid, ctx, "host_ref_not_found", host_id=hid)
+
+    # Held before anything moves: a VM may be getting a bridge on a node that
+    # leaves its placement here (#726).
+    session.flush()
+    lock_rows(session, Host, or_(Host.id.in_(target_set), Host.cluster_id == cluster_id))
+    session.expire_all()
 
     # HA placement no longer depends on the VM's cluster (#133), so joining or
     # leaving a cluster costs a VM nothing. A physical NODE that moves can

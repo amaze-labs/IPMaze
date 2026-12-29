@@ -3,17 +3,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trans, useTranslation } from "react-i18next";
 import { Cable, Network as NetworkIcon, Server, Wifi as WifiIcon } from "lucide-react";
 
-import {
-  AppliancePort,
-  Host,
-  Interface,
-  NetworkAppliance,
-} from "@/api/schemas";
+import { Host, Interface, NetworkAppliance } from "@/api/schemas";
 import { linkPort } from "@/api/endpoints/appliances";
 import { updateInterface } from "@/api/endpoints/interfaces";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listWifis } from "@/api/endpoints/wifis";
 import { attachBridge, linkInterface } from "@/api/endpoints/hostLinks";
+import { AppliancePortPicker, HostInterfacePicker, useInterfaceWhere, type FreeInterface } from "@/components/common/CableEndPicker";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
@@ -30,7 +26,7 @@ import { locale } from "@/i18n";
 import { sameSiteOrUnknown, useCableSites } from "@/lib/cableSites";
 import { broadcasts } from "@/lib/appliances";
 import { networkWifis } from "@/lib/networks";
-import { portName, printedNumber, rankUnnumbered } from "@/lib/ports";
+import { typeAndSpeed } from "@/lib/portMedia";
 
 // The ways an interface can be connected. The first two are real
 // (point-to-point) cables, the third a logical Proxmox-style bridge, the
@@ -42,7 +38,18 @@ type ConnMode = "appliance" | "host" | "bridge" | "wifi";
  *  one built from a `/api/hosts/overview` row (the host detail page). */
 export type ConnectIface = Pick<
   Interface,
-  "id" | "host_id" | "name" | "ip" | "bond_id" | "bridged_to_interface_id" | "network_id" | "wifi_id"
+  | "id"
+  | "host_id"
+  | "name"
+  | "ip"
+  | "addressing"
+  | "bond_id"
+  | "represents_bond_id"
+  | "bridged_to_interface_id"
+  | "network_id"
+  | "wifi_id"
+  | "media"
+  | "speed"
 > & {
   /** What to call it on screen (#201) — required where `name` may be null. */
   label: string;
@@ -124,13 +131,16 @@ export function ConnectInterfaceModal({
       ? t("connectIface.everySite")
       : null;
 
+  const own = { media: sourceInterface?.media ?? null, speed: sourceInterface?.speed ?? null };
   const isVm = sourceHost?.kind === "virtual";
   // A VM is bridged and a bond member cabled: neither goes on the air.
   const canAir = !isVm && !sourceInterface?.bond_id;
+  // Nor does one with a port recorded (#726): it is said, never cleared here.
+  const hasPort = !!(own.media || own.speed);
 
   // An interface joins a Wi-Fi of its own network (#204); with several
   // (#576) the user says which.
-  const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks, enabled: isOpen && canAir });
+  const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks, enabled: isOpen });
   const wifisQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis, enabled: isOpen && canAir });
   const ifaceNetwork = networksQ.data?.find((n) => n.id === sourceInterface?.network_id);
   const airWifis = useMemo(() => networkWifis(ifaceNetwork, wifisQ.data ?? []), [ifaceNetwork, wifisQ.data]);
@@ -159,6 +169,7 @@ export function ConnectInterfaceModal({
     () => new Map(hosts.map((h) => [h.id, h])),
     [hosts],
   );
+  const interfaceWhere = useInterfaceWhere(networksQ.data);
 
   const parentIds = useMemo(
     () => new Set(sourceHost?.parent_host_ids ?? []),
@@ -166,29 +177,29 @@ export function ConnectInterfaceModal({
   );
 
   // ---- per-mode candidate lists ----
-  const applianceKind = appliances.find((a) => a.id === applianceId)?.kind;
-  const freePorts = useMemo(() => {
-    const appl = appliances.find((a) => a.id === applianceId);
-    if (!appl) return [] as AppliancePort[];
-    return rankUnnumbered(appl.ports, appl.kind)
-      .filter((p) => !connectedPortIds.has(p.id))
-      .sort((a, b) => a.number - b.number);
-  }, [appliances, applianceId, connectedPortIds]);
-
   // Host-to-host cable (#74): a free interface on ANOTHER host. Point-to-point,
-  // so already-cabled interfaces are excluded.
-  const hostCandidates = useMemo(() => {
+  // so already-cabled interfaces are excluded, and what has no socket: a VM's
+  // interface, a bond's own row.
+  const hostCandidates = useMemo((): FreeInterface[] => {
     if (!sourceInterface) return [];
     return interfaces.filter(
       (i) =>
+        !i.represents_bond_id &&
+        hostsById.get(i.host_id)?.kind !== "virtual" &&
         i.id !== sourceInterface.id &&
         i.host_id !== sourceInterface.host_id &&
         !connectedInterfaceIds.has(i.id) &&
         !i.wifi_id &&
         !sites.isTunnel(i) &&
         sameSiteOrUnknown(srcSite, sites.siteOf(i)),
-    );
-  }, [interfaces, sourceInterface, connectedInterfaceIds, srcSite, sites.siteOf, sites.isTunnel]);
+    ).map((i) => ({
+      id: i.id,
+      label: `${hostsById.get(i.host_id)?.hostname ?? t("detail.actions.fallbackHost")} · ${i.label}`,
+      where: interfaceWhere(i),
+      media: i.media,
+      speed: i.speed,
+    }));
+  }, [interfaces, sourceInterface, hostsById, interfaceWhere, connectedInterfaceIds, srcSite, sites.siteOf, sites.isTunnel, t]);
 
   // Virtual bridge (#75): same-host interfaces ("bridged to"), or — for VMs —
   // interfaces on the eligible parent nodes (many-to-many, minus existing).
@@ -210,9 +221,6 @@ export function ConnectInterfaceModal({
     const h = hostsById.get(i.host_id);
     return `${h?.hostname ?? t("detail.actions.fallbackHost")} · ${i.label}`;
   };
-  const ifaceDesc = (i: ConnectIface) =>
-    [i.ip ?? undefined].filter(Boolean).join("  ·  ");
-
   const bridgeTitle = (i: ConnectIface) =>
     i.host_id === sourceInterface?.host_id ? i.label : ifaceLabelWithHost(i);
   const bridgeDesc = (i: ConnectIface) =>
@@ -287,15 +295,11 @@ export function ConnectInterfaceModal({
             title={t("connectIface.title")}
             context={
               sourceInterface ? (
-                <>
-                  <span className="font-mono">{sourceInterface.label}</span>
-                  {sourceHost && (
-                    <>
-                      {" · "}
-                      <span className="font-mono">{sourceHost.hostname}</span>
-                    </>
-                  )}
-                </>
+                <span className="font-mono">
+                  {[sourceHost?.hostname, sourceInterface.label, typeAndSpeed(own.media, own.speed)]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
               ) : undefined
             }
           />
@@ -347,60 +351,18 @@ export function ConnectInterfaceModal({
               {/* --- Physical · appliance port --- */}
               {mode === "appliance" && (
                 <>
-                  <div>
-                    <label htmlFor="ci-appliance" className={fieldLabel}>
-                      {t("common:fields.appliance")}
-                    </label>
-                    <EntityAutocomplete<NetworkAppliance>
-                      id="ci-appliance"
-                      ariaLabel={t("common:fields.appliance")}
-                      items={siteAppliances}
-                      value={applianceId}
-                      onChange={(id) => {
-                        setApplianceId(id ?? "");
-                        setPortId("");
-                      }}
-                      getKey={(a) => a.id}
-                      searchText={(a) => a.name}
-                      sortBy={(a, b) =>
-                        a.name.localeCompare(b.name, locale(), {
-                          sensitivity: "base",
-                        })
-                      }
-                      getTitle={(a) => a.name}
-                      getDescription={(a) => a.kind}
-                      placeholder={t("connectIface.selectAppliance")}
-                      emptyPlaceholder={t("connectIface.noAppliances")}
-                    />
-                  </div>
-                  {applianceId && (
-                    <div>
-                      <label htmlFor="ci-port" className={fieldLabel}>
-                        {t("common:fields.port")}
-                      </label>
-                      <EntityAutocomplete<AppliancePort>
-                        id="ci-port"
-                        ariaLabel={t("common:fields.port")}
-                        items={freePorts}
-                        value={portId}
-                        onChange={(id) => setPortId(id ?? "")}
-                        getKey={(p) => p.id}
-                        searchText={(p) =>
-                          `${portName(p, applianceKind)} ${printedNumber(p) ?? p.media ?? ""} ${p.role}`
-                        }
-                        getLabel={(p) => portName(p, applianceKind)}
-                        sortBy={(a, b) => a.number - b.number}
-                        getTitle={(p) => <span>{portName(p, applianceKind)}</span>}
-                        getDescription={(p) =>
-                          [p.speed, p.media, p.role]
-                            .filter(Boolean)
-                            .join("  ·  ")
-                        }
-                        placeholder={t("connectIface.selectPort")}
-                        emptyPlaceholder={t("connectIface.noFreePorts")}
-                      />
-                    </div>
-                  )}
+                  <AppliancePortPicker
+                    own={own}
+                    appliances={siteAppliances}
+                    takenPortIds={connectedPortIds}
+                    applianceId={applianceId}
+                    portId={portId}
+                    onChange={(appliance, port) => {
+                      setApplianceId(appliance);
+                      setPortId(port);
+                    }}
+                    emptyPlaceholder={t("connectIface.noAppliances")}
+                  />
                   <p className="text-[11px] text-default-500 pl-1">
                     {t("connectIface.applianceHint")}
                     {siteNote && <> {siteNote}</>}
@@ -410,43 +372,21 @@ export function ConnectInterfaceModal({
 
               {/* --- Physical · host interface (host-to-host cable) --- */}
               {mode === "host" && (
-                <div>
-                  <label htmlFor="ci-host" className={fieldLabel}>
-                    {t("connectIface.peerHost")}
-                  </label>
-                  <EntityAutocomplete<ConnectIface>
-                    id="ci-host"
-                    ariaLabel={t("connectIface.peerHost")}
+                <>
+                  <HostInterfacePicker
+                    own={own}
                     items={hostCandidates}
                     value={hostPeerId}
-                    onChange={(id) => setHostPeerId(id ?? "")}
-                    getKey={(i) => i.id}
-                    searchText={(i) =>
-                      `${ifaceLabelWithHost(i)} ${ifaceDesc(i)}`
-                    }
-                    getLabel={ifaceLabelWithHost}
-                    inputClassName="font-mono"
-                    sortBy={(a, b) =>
-                      ifaceLabelWithHost(a).localeCompare(
-                        ifaceLabelWithHost(b),
-                        locale(),
-                        { sensitivity: "base" },
-                      )
-                    }
-                    getTitle={(i) => (
-                      <span className="font-mono">
-                        {ifaceLabelWithHost(i)}
-                      </span>
-                    )}
-                    getDescription={(i) => ifaceDesc(i)}
+                    onChange={setHostPeerId}
+                    label={t("connectIface.peerHost")}
                     placeholder={t("connectIface.selectHostIface")}
                     emptyPlaceholder={t("connectIface.noFreeIfaces")}
                   />
-                  <p className="text-[11px] text-default-500 pl-1 pt-1.5">
+                  <p className="text-[11px] text-default-500 pl-1">
                     {t("connectIface.hostHint")}
                     {siteNote && <> {siteNote}</>}
                   </p>
-                </div>
+                </>
               )}
 
               {/* --- Virtual · on another interface, a VM's node bridge included --- */}
@@ -492,7 +432,16 @@ export function ConnectInterfaceModal({
 
               {/* --- Wireless · Wi-Fi --- */}
               {mode === "wifi" &&
-                (airWifis.length ? (
+                (hasPort ? (
+                  <p className="text-[13px] text-default-500">
+                    <Trans
+                      t={t}
+                      i18nKey="connectIface.wifiHasPort"
+                      values={{ port: typeAndSpeed(own.media, own.speed) }}
+                      components={{ mono: <span className="font-mono" /> }}
+                    />
+                  </p>
+                ) : airWifis.length ? (
                   <>
                     {airWifis.length === 1 ? (
                       <div>

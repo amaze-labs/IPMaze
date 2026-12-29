@@ -151,6 +151,7 @@ from routers._appliance_addresses import load_appliance_addresses
 from routers._appliance_placement import load_parent_ids, load_port_bridges
 from routers._cloud import Component, Subnet, check_site
 from routers._iface_wifi import hold_wifi_links, interface_ap_ids, network_wifi_links
+from routers._port_name import port_name
 from routers._public_addresses import load_lines, place_of_old_value
 from routers._scope import owner_fields, scope_list
 
@@ -376,6 +377,9 @@ class InterfaceIn(BaseModel):
     addressing: Optional[Annotated[str, enum_of(_m.ALLOWED_INTERFACE_ADDRESSING)]] = None
     # The PoE it needs (#583); absent in older documents.
     poe_needed: Optional[Annotated[str, enum_of(_m.ALLOWED_POE_NEEDS)]] = None
+    # Its port's type and speed (#726); absent in older documents.
+    media: Optional[Annotated[str, enum_of(_m.ALLOWED_INTERFACE_MEDIA)]] = None
+    speed: Optional[Annotated[str, enum_of(_m.ALLOWED_PORT_SPEEDS)]] = None
     host_ref: _Ref
     # Optional — an interface need not be on a network (and with no network
     # there is no IP; both validated below, mirroring InterfaceCreate).
@@ -1063,6 +1067,8 @@ def export_all(
                 "tagged": bool(i.tagged),
                 "addressing": i.addressing,
                 "poe_needed": i.poe_needed,
+                "media": i.media,
+                "speed": i.speed,
                 "host_ref": host_ref.get(i.host_id),
                 "network_ref": network_ref.get(i.network_id),
                 "bridged_to_ref": interface_ref.get(i.bridged_to_interface_id)
@@ -1923,7 +1929,7 @@ def import_all(
             {
                 "name": iface.name, "ip": iface.ip,
                 "mac": iface.mac, "tagged": iface.tagged,
-                "poe_needed": iface.poe_needed,
+                "poe_needed": iface.poe_needed, "media": iface.media, "speed": iface.speed,
                 **(
                     {"addressing": iface.addressing}
                     if iface.addressing is not None
@@ -2521,11 +2527,28 @@ def import_all(
                 what, "appliance_cloud_field", field="public_addresses", kind=appliance_kind_by_ref[a.appliance_ref]
             )
 
+    hostname_by_ref = {h.ref: h.hostname for h in payload.hosts}
+
+    def _iface_name(ref: str) -> str:
+        i = iface_by_ref[ref]
+        return f"{hostname_by_ref[i.host_ref]} {i.name or '(unnamed interface)'}"
+
     # The intrinsic uplinks that are over the air (#580): they take no cable.
     air_ports = {
         p.ref for p in payload.appliance_ports
         if p.number == AP_UPLINK_PORT_NUMBER and air_uplink.get(p.appliance_ref) is not None
     }
+    import_ports = {p.ref: p for p in payload.appliance_ports}
+
+    def _port_of(ref: str) -> str:
+        p = import_ports[ref]
+        a = appliance_by_ref[p.appliance_ref]
+        return f"{a.name} {port_name(p, a.kind, None)}"
+
+    # One cable per end. Two requests at once could leave a second one before
+    # the ends were held (#726): the first is kept.
+    cabled_ends: set[tuple[str, str]] = set()
+    kept_links = []
     for idx, lk in enumerate(payload.appliance_links):
         if lk.port_ref in air_ports or lk.peer_port_ref in air_ports:
             raise api_error(
@@ -2556,12 +2579,18 @@ def import_all(
                     field="peer_interface_ref",
                     ref=lk.peer_interface_ref,
                 )
-
-    hostname_by_ref = {h.ref: h.hostname for h in payload.hosts}
-
-    def _iface_name(ref: str) -> str:
-        i = iface_by_ref[ref]
-        return f"{hostname_by_ref[i.host_ref]} {i.name or '(unnamed interface)'}"
+        far = ("port", lk.peer_port_ref) if has_port else ("interface", lk.peer_interface_ref)
+        link_ends = {("port", lk.port_ref), far}
+        if link_ends & cabled_ends:
+            far_name = _port_of(lk.peer_port_ref) if has_port else _iface_name(lk.peer_interface_ref)
+            warnings.add(
+                f"Cable between {_port_of(lk.port_ref)} and {far_name} dropped — "
+                "a port or an interface has one cable, and one of these has another"
+            )
+            continue
+        cabled_ends |= link_ends
+        kept_links.append(lk)
+    payload.appliance_links = kept_links
 
     # ---- Host-link cross-refs (#74) ----
     # "Cabled at most once" spans appliance_links + host_links: an interface
@@ -2679,7 +2708,7 @@ def import_all(
                 raise api_error("import_bond_device_other_host", **_row("bond", b.name), ref=b.interface_ref)
             if b.interface_ref in b.member_refs:
                 raise api_error("import_bond_device_is_member", **_row("bond", b.name), ref=b.interface_ref)
-    device_refs = [b.interface_ref for b in payload.bonds if b.interface_ref]
+    device_refs = [b.interface_ref for b in payload.bonds if b.interface_ref is not None]
     if len(set(device_refs)) != len(device_refs):
         raise api_error("import_bond_device_shared")
     member_refs_all = {m for b in payload.bonds for m in b.member_refs}
@@ -2694,6 +2723,16 @@ def import_all(
     ap_wifi_refs = {a.ref: set(a.wifi_refs) for a in payload.appliances}
     bond_device_refs = set(device_refs)
     bonded_refs = member_refs_all | bond_device_refs
+
+    def _drop_port(iface: InterfaceIn, why: str) -> None:
+        if iface.media is None and iface.speed is None:
+            return
+        warnings.add(
+            f"Interface {hostname_by_ref[iface.host_ref]} {iface.name or '(unnamed)'}: "
+            f"port type and speed dropped — {why}"
+        )
+        iface.media = iface.speed = None
+
     for idx, iface in enumerate(payload.interfaces):
         what = _row("interface", iface.name, idx)
         # Only a physical host's own port takes PoE (#583), as the API.
@@ -2701,6 +2740,12 @@ def import_all(
             host_kind_ref.get(iface.host_ref) == "virtual" or iface.ref in bond_device_refs
         ):
             raise api_error("import_row_invalid", **what, message="Only a physical host's network port takes PoE")
+        # Nor a type or a speed (#726): dropped, not refused, because the version
+        # before it can leave them on such a row while both are serving.
+        if host_kind_ref.get(iface.host_ref) == "virtual":
+            _drop_port(iface, "a VM has no port of its own")
+        elif iface.ref is not None and iface.ref in bond_device_refs:
+            _drop_port(iface, "a bond has the ports of its members")
         if iface.wifi_ref is None:
             if iface.wifi_ap_refs:
                 raise api_error("import_ap_without_wifi", **what)
@@ -2716,10 +2761,22 @@ def import_all(
             )
             iface.wifi_ref, iface.wifi_ap_refs = None, []
             continue
+        # Two requests at once could leave these (#726).
         if iface.ref is not None and iface.ref in bonded_refs:
-            raise api_error("import_wifi_on_bond", **what)
+            warnings.add(
+                f"Interface {_iface_name(iface.ref)}: "
+                "Wi-Fi dropped — a bond and its members are cabled, not on a Wi-Fi"
+            )
+            iface.wifi_ref, iface.wifi_ap_refs = None, []
+            continue
         if iface.ref is not None and (iface.ref in appliance_peer_iface_refs or iface.ref in seen_hostlink_iface_refs):
-            raise api_error("import_wifi_on_cabled", **what)
+            warnings.add(
+                f"Interface {_iface_name(iface.ref)}: "
+                "Wi-Fi dropped — it has a cable, and an interface has one or the other"
+            )
+            iface.wifi_ref, iface.wifi_ap_refs = None, []
+            continue
+        _drop_port(iface, "an interface on a Wi-Fi has none")
         for ap_ref in iface.wifi_ap_refs:
             ap = appliance_by_ref.get(ap_ref)
             if ap is None or not broadcasts(ap):
@@ -3004,6 +3061,8 @@ def import_all(
             mac=iface.mac,
             tagged=iface.tagged,
             poe_needed=iface.poe_needed,
+            media=iface.media,
+            speed=iface.speed,
             position=iface.position,
             addressing=(
                 iface.addressing

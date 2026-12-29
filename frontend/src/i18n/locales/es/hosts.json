@@ -212,7 +212,7 @@
     "addressing": "Direccionamiento",
     "bondBridge": "Vinculada a",
     "connectedTo": "Conectado a",
-    "cabledTo": "Cableado a",
+    "expectedSpeed": "Velocidad esperada",
     "vmBridges": "Puentes de VM",
     "actions": "Acciones"
   },
@@ -421,11 +421,8 @@
     "noInterface": "Sin interfaz",
     "title": "Conectar interfaz",
     "type": "Tipo de conexión",
-    "selectAppliance": "Selecciona un equipo",
     "noAppliances": "No hay equipos",
-    "selectPort": "Selecciona un puerto libre",
-    "noFreePorts": "No hay puertos libres en este equipo",
-    "applianceHint": "Un cable físico a un puerto de equipo. Los puertos ya conectados están ocultos.",
+    "applianceHint": "Un cable físico a un puerto de equipo. Los puertos en uso están atenuados.",
     "peerHost": "Interfaz del host remoto",
     "selectHostIface": "Selecciona una interfaz de host",
     "noFreeIfaces": "No hay interfaces libres en otros hosts",
@@ -446,6 +443,7 @@
     "onlyTheseAps_one": "Se conecta solo al AP marcado.",
     "onlyTheseAps_other": "Se conecta solo a estos {{count}} AP.",
     "noAp": "Aún no hay ningún punto de acceso registrado que la emita en el sitio de esta red.",
+    "wifiHasPort": "Esta interfaz tiene un puerto registrado: <mono>{{port}}</mono>. Una interfaz en una Wi-Fi no tiene: quita primero su tipo y su velocidad.",
     "notWifiNetwork": "<mono>{{subnet}}</mono> no es la red de una Wi-Fi. Una interfaz se conecta a la Wi-Fi de su red: asocia la red a una Wi-Fi, o pon la interfaz en una que lo esté.",
     "noNetwork": "Esta interfaz no tiene red. Una interfaz se conecta a la Wi-Fi de su red: asígnale una primero."
   },
@@ -496,6 +494,9 @@
     "taggedHint": "El tráfico llega con una etiqueta VLAN (802.1Q). Déjalo desactivado para tráfico sin etiquetar / de acceso.",
     "create": "Crear interfaz",
     "poeHint": "Alimentado por el cable de esta interfaz cuando el puerto del otro extremo suministra PoE.",
+    "speed": "Velocidad",
+    "portHint": "Qué puerto de red es y a qué velocidad funciona. Con el otro extremo del cable, dice qué es compatible y qué velocidad esperar.",
+    "portSpeedsHint": "Solo se muestran las velocidades de un puerto {{media}}. Ambos campos son opcionales.",
     "direct": {
       "label": "Conectada directamente a Internet",
       "hint": "Un servidor alquilado, o una máquina con su propia línea.",
@@ -511,6 +512,7 @@
     "inline": {
       "namePlaceholder": "Nombre de interfaz (opcional, p. ej. eth0)",
       "nameAria": "Nombre de la interfaz {{n}}",
+      "rowAria": "Interfaz {{n}}",
       "removeAria": "Quitar la interfaz {{n}}",
       "networkAria": "Red de la interfaz {{n}}",
       "noNetworks": "Aún no hay redes",
@@ -596,5 +598,11 @@
     "removeBondBody": "Se quita el bond y sus interfaces se desagrupan. Los cables de esas interfaces se mantienen.",
     "removeBond": "Quitar bond",
     "placedOnCluster": "«{{cluster}}» es un clúster de máquinas físicas: la VM se registra como ejecutándose en cualquiera de sus nodos, no como miembro."
+  },
+  "connections": {
+    "title": "Conexiones",
+    "bridge": "bridge",
+    "notConnected": "Sin conectar: <mono>{{names}}</mono>",
+    "empty": "Aún no hay conexiones. Cablea una interfaz o crea un bond para ver la vista previa."
   }
 }

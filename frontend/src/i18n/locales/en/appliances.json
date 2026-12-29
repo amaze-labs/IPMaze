@@ -226,19 +226,6 @@
     "poeTakes": "One of these ports takes PoE, so it can't supply it.",
     "apply": "Apply"
   },
-  "preview": {
-    "emptyHost": "No connections yet. Cable an interface or create a bond to see the preview.",
-    "emptyAppliance": "No connections yet. Cable a port or create a bond to see the preview.",
-    "aria": "Connection preview",
-    "kind": {
-      "host": "host",
-      "appliance": "appliance"
-    },
-    "otherInterfaces_one": "+ {{count}} other interface (not connected)",
-    "otherInterfaces_other": "+ {{count}} other interfaces (not connected)",
-    "otherPorts_one": "+ {{count}} other port (not connected)",
-    "otherPorts_other": "+ {{count}} other ports (not connected)"
-  },
   "connect": {
     "hostFallback": "host",
     "title": "Connect port",
@@ -247,21 +234,8 @@
     "appliancePort": "Appliance port",
     "selectInterface": "Select a host interface",
     "noFreeInterfaces": "No free interfaces",
-    "kind": {
-      "router": "router",
-      "switch": "switch",
-      "ap": "ap",
-      "vnet": "virtual network",
-      "igw": "Internet gateway",
-      "natgw": "NAT gateway",
-      "vpngw": "VPN gateway",
-      "lb": "load balancer"
-    },
-    "selectAppliance": "Select an appliance",
     "noOtherAppliances": "No other appliances",
-    "selectPort": "Select a port",
-    "noFreePorts": "No free ports on this appliance",
-    "hiddenNote": "Already-connected ports and interfaces are hidden.",
+    "hiddenNote": "Ports in use are dimmed. Interfaces already connected are not listed.",
     "onlySite": "Only {{site}} is listed: a cable joins two things at one site.",
     "apAir": "Access point, wireless",
     "ap": "Access point",

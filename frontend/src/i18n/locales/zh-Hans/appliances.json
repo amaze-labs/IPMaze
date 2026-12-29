@@ -218,17 +218,6 @@
     "poeTakes": "其中一个端口取用 PoE，因此不能供电。",
     "apply": "应用"
   },
-  "preview": {
-    "emptyHost": "还没有连接。给接口接线或创建链路聚合即可查看预览。",
-    "emptyAppliance": "还没有连接。给端口接线或创建链路聚合即可查看预览。",
-    "aria": "连接预览",
-    "kind": {
-      "host": "主机",
-      "appliance": "网络设备"
-    },
-    "otherInterfaces_other": "另有 {{count}} 个接口（未连接）",
-    "otherPorts_other": "另有 {{count}} 个端口（未连接）"
-  },
   "connect": {
     "hostFallback": "主机",
     "title": "连接端口",
@@ -237,21 +226,8 @@
     "appliancePort": "网络设备端口",
     "selectInterface": "选择主机接口",
     "noFreeInterfaces": "没有空闲接口",
-    "kind": {
-      "router": "路由器",
-      "switch": "交换机",
-      "ap": "ap",
-      "vnet": "虚拟网络",
-      "igw": "互联网网关",
-      "natgw": "NAT 网关",
-      "vpngw": "VPN 网关",
-      "lb": "负载均衡器"
-    },
-    "selectAppliance": "选择网络设备",
     "noOtherAppliances": "没有其他网络设备",
-    "selectPort": "选择端口",
-    "noFreePorts": "此网络设备上没有空闲端口",
-    "hiddenNote": "已连接的端口和接口不显示。",
+    "hiddenNote": "已占用的端口会变暗。已连接的接口不列出。",
     "onlySite": "只列出 {{site}}：线缆连接的是同一站点内的两样东西。",
     "apAir": "接入点（无线）",
     "ap": "接入点",

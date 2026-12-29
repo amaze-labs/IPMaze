@@ -2,10 +2,10 @@ import { isCellularMedia, type ApplianceOverview, type HostOverview, type Overvi
 import { isCloudKind } from "@/lib/cloud";
 import { airUplink, broadcasts, isAirPort, isCopper, peerLabel, portsInUse } from "@/lib/appliances";
 import i18n from "@/i18n";
-import { applianceKindLabel, COL, Drawing, textW, vlanColor } from "@/lib/infra/draw";
+import { applianceKindLabel, COL, Drawing, limitSub, textW, vlanColor } from "@/lib/infra/draw";
 import { BOXGAP, fanLevels, fanW, levelAmong, levelsH, levelY, placeFan, spareX, splitRows, stackFan, STUB, type CablingLayout, type FanBox, type Span, type TurnedWire } from "@/lib/infra/cablingFans";
 import { ICON } from "@/lib/infra/icons";
-import type { HostCable, HostLink, InfraModel, SiteModel, WifiClient } from "@/lib/infra/model";
+import { speedLimit, type HostCable, type HostLink, type InfraModel, type SiteModel, type WifiClient } from "@/lib/infra/model";
 import { lineHosts, nodeOf, portCarriers, routerClouds, runsOn, standsOn } from "@/lib/infra/routing";
 import { resolvePanel, type Cell } from "@/lib/panelLayout";
 import { cellMark, portName, portTag } from "@/lib/ports";
@@ -37,6 +37,8 @@ import { uplinkCloud, type WanCloud } from "@/lib/uplinks";
  * cables that run down there (`aside`). So a cable never
  * crosses a box, and its label has its own track: past the end of a run
  * shorter than it, and on a ground of its own where wires cross it all along.
+ * Whatever names a cable ends in "max 1G" when its ends run at different
+ * speeds (#726), and only then.
  * VMs have no port cable: they are drawn inside the node they are known to
  * run on. A host on a Wi-Fi (#204) has no cable either (#210): when it reaches the site through ONE
  * AP — the one it joins, or roaming on a Wi-Fi only that AP broadcasts on
@@ -160,10 +162,15 @@ function wanCloud(d: Drawing, wc: Pick<WanCloud, "uplink">, cx: number, y: numbe
   d.cloud(cx, y, look?.sub, { attach, toward, exit, title: look?.title, faint: look?.faint });
 }
 const vlanSub = (vlan: number | null) => (vlan != null ? ` · VLAN ${vlan}` : "");
-const cableSub = (c: HostCable) => `${c.port.role === "mgmt" && !c.port.label ? "MGMT" : portTag(c.port, i18n.t("infrastructure:cabling.portPrefix"))} · ${c.ifName}${vlanSub(c.vlan)}`;
+/** ` · max 1G` when the two ends of a port's cable run at different speeds. */
+const portLimit = (p: OverviewPort) => limitSub(speedLimit(p, p.peer));
+const cableSub = (c: HostCable) => `${c.port.role === "mgmt" && !c.port.label ? "MGMT" : portTag(c.port, i18n.t("infrastructure:cabling.portPrefix"))} · ${c.ifName}${vlanSub(c.vlan)}${portLimit(c.port)}`;
+
+/** Beside the cable from a panel to an appliance's box. */
+const linkText = (port: OverviewPort, far: OverviewPort) => `${portTag(port)} ⇄ ${portTag(far)}${portLimit(port)}`;
 
 /** A cable between two hosts, read from one of them. */
-const seenFrom = (l: HostLink, id: string) => (l.a.id === id ? { mine: l.aIf, far: l.b, farIf: l.bIf } : { mine: l.bIf, far: l.a, farIf: l.aIf });
+const seenFrom = (l: HostLink, id: string) => ({ limit: l.limit, ...(l.a.id === id ? { mine: l.aIf, far: l.b, farIf: l.bIf } : { mine: l.bIf, far: l.a, farIf: l.aIf }) });
 
 /** The way out of each port of a virtual appliance, from the records. */
 const portWays = (node: HostOverview, a: ApplianceOverview) =>
@@ -402,7 +409,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     (linksOf.get(h.id) ?? [])
       .filter((l) => !drawnLinks.has(l) && !inChannel.includes(l))
       .map((l) => seenFrom(l, h.id))
-      .map(({ mine, far, farIf }) => `${mine} ⇄ ${far.hostname} ${farIf}`);
+      .map(({ mine, far, farIf, limit }) => `${mine} ⇄ ${far.hostname} ${farIf}${limitSub(limit)}`);
 
   // ---- the Internet lines of the hosts (#597) and of the virtual routers
   // (#584), by the box they hang from
@@ -466,7 +473,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     const clouds = hung.get(host.id) ?? [];
     const kids = (beyond.get(host.id) ?? []).map(({ host: far, links }): HostKid => {
       const { farIf } = seenFrom(links[0], host.id);
-      const label = links.map((l) => seenFrom(l, host.id)).map((x) => `${x.mine} ⇄ ${x.farIf}`).join(" + ");
+      const label = links.map((l) => seenFrom(l, host.id)).map((x) => `${x.mine} ⇄ ${x.farIf}${limitSub(x.limit)}`).join(" + ");
       const tree = hostTreeOf(far, `${host.hostname} · ${farIf}${vlanSub(links[0].vlan)}`, links[0].vlan);
       // the label starts at the box's middle
       return { tree: { ...tree, r: Math.max(tree.r, textW(label, 13) + 14) }, label, cables: links.map((l) => ({ color: vlanColor(l.vlan) })) };
@@ -550,8 +557,10 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
           // access point the ones uplinked to it; a host's are in its tree
           const clouds = o.kind === "host" ? [] : routerClouds(m, o.appliance).map((wc) => ({ uplink: wc.uplink, tag: wanTags(wc.ports) }));
           const h = (hostTree ?? tree!).h;
-          // as wide on both sides: its box is in the slot's middle
-          const w = hostTree ? 2 * Math.max(hostTree.l, hostTree.r) : tree!.w;
+          // as wide on both sides: its box is in the slot's middle, and so
+          // is the start of what is said beside its cable
+          const said = o.kind === "appliance" && o.port && portLimit(c.port) ? textW(linkText(c.port, o.port), 13) + 14 : 0;
+          const w = 2 * Math.max(hostTree ? Math.max(hostTree.l, hostTree.r) : tree!.w / 2, said);
           const extra = clouds.length ? CLOUD.h + CLOUD.gap : h - size.h;
           const alone = clouds.length > 0 || (!!hostTree && withClouds(hostTree) > 0);
           return { o, port: c.port, edgeX: 0, up, w, h: size.h, extra, size, tree, hostTree, clouds, claim: Math.max(w, cloudsW(clouds.length)), alone, spare: spare.get(idOf(o)) ?? 0, x: 0, dy: 0, lane: null };
@@ -677,25 +686,25 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     const s0 = boxEnd(cable.host.id), e = portEnd(cable.appliance.id, cable.port.id);
     if (!s0 || !e) continue;
     if (s0.col === e.col && s0.up === e.up) direct.push({ col: e.col, port: e.port!, slot: s0.slot!, hx: s0.x, color: vlanColor(cable.vlan) });
-    else routes.push({ s: s0, e, color: vlanColor(cable.vlan), width: 2, label: `${cable.host.hostname} ${cable.ifName} → ${cable.appliance.name} ${portTag(cable.port)}` });
+    else routes.push({ s: s0, e, color: vlanColor(cable.vlan), width: 2, label: `${cable.host.hostname} ${cable.ifName} → ${cable.appliance.name} ${portTag(cable.port)}${portLimit(cable.port)}` });
   }
   for (const l of inChannel) {
     const from = boxEnd(l.a.id), to = boxEnd(l.b.id);
-    if (from && to) routes.push({ s: from, e: to, color: vlanColor(l.vlan), width: 2, label: `${l.a.hostname} ${l.aIf} ⇄ ${l.bIf} ${l.b.hostname}` });
+    if (from && to) routes.push({ s: from, e: to, color: vlanColor(l.vlan), width: 2, label: `${l.a.hostname} ${l.aIf} ⇄ ${l.bIf} ${l.b.hostname}${limitSub(l.limit)}` });
   }
   for (const l of s.links) {
     const lag = !!(l.aPort.bond_id && l.bPort.bond_id);
     const color = lag ? COL.lag : COL.ink, width = lag ? 4 : 3;
     const pa = portEnd(l.a.id, l.aPort.id), pb = portEnd(l.b.id, l.bPort.id);
     if (pa && pb) {
-      routes.push({ s: pa, e: pb, color, width, label: `${l.a.name} ${portTag(l.aPort)} ⇄ ${portTag(l.bPort)} ${l.b.name}` });
+      routes.push({ s: pa, e: pb, color, width, label: `${l.a.name} ${portTag(l.aPort)} ⇄ ${portTag(l.bPort)} ${l.b.name}${portLimit(l.aPort)}` });
       continue;
     }
     // a router or AP drawn at one column, cabled to another or once more to it
     for (const [appl, to, ap] of [[l.a, pb, l.aPort], [l.b, pa, l.bPort]] as const) {
       if (!to || !placedAppl.has(appl.id) || hangs(appl.id, l)) continue;
       const from = boxEnd(appl.id);
-      if (from) routes.push({ s: from, e: to, color, width, label: `${appl.name} ${portTag(ap)} ⇄ ${portTag(to.port!.cell.port)}` });
+      if (from) routes.push({ s: from, e: to, color, width, label: `${appl.name} ${portTag(ap)} ⇄ ${portTag(to.port!.cell.port)}${portLimit(ap)}` });
     }
   }
   // from an access point's uplink to the panel it goes through (#580)
@@ -944,7 +953,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
         const color = sl.o.kind === "host" ? vlanColor(sl.o.cable.vlan) : lag ? COL.lag : COL.ink;
         fanLine(c, c.ports.get(sl.port.id)!, sl, inX(sl), levelOf.get(sl)!, color, host ? 2 : lag ? 4 : 3);
         if (far) {
-          const text = `${portTag(sl.port)} ⇄ ${portTag(far)}`;
+          const text = linkText(sl.port, far);
           // where its cable comes in: at the box's side, or its near edge
           const x = (sl.lane ? boxL(c, sl) : hx) + 8, y = up ? nearY(c, sl) + sl.h + 2 : nearY(c, sl) - 19;
           labels.push(() => d.text({ x, y: c.y + y, text, size: 13, color: COL.mute }));

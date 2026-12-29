@@ -118,6 +118,9 @@ const ems = (text: string) => [...text].reduce((em, ch) => em + ADVANCE[font](ch
  */
 export const textW = (text: string, size: number) => Math.ceil(ems(text) * (font === "hand" ? 1 : 1.05) * size);
 
+/** Said after a cable's name when one end holds the other back (#726). */
+export const limitSub = (limit: string | null) => (limit ? ` · ${i18n.t("common:linkSpeed.max", { speed: limit })}` : "");
+
 /** Where the next text goes when it follows `text` on the same line: `textW`
  *  minus what it overcounts (in Excalifont ~0.3 em on spaces and commas), or
  *  the pieces drift apart. */

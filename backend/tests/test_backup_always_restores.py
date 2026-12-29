@@ -214,3 +214,74 @@ def test_an_old_backup_with_an_interface_cabled_twice_keeps_one_cable(api):
     out = _import(api, doc)
     assert (out["imported"]["appliance_links"], out["imported"]["host_links"]) == (1, 0)
     assert len(out["warnings"]) == 1
+
+
+@pytest.mark.parametrize("twice", ["same", "port", "interface", "host links"])
+def test_an_old_backup_with_two_cables_in_one_socket_keeps_the_first(api, twice):
+    """#726: two requests at once could each cable the same port, or the same
+    interface."""
+    site = api.site()
+    sw = api.appliance(site["id"], ports=3)
+    for name in ("srv-a", "srv-b", "srv-c"):
+        api.interface(api.host(name)["id"], "eth0")
+    ports = [p["id"] for p in api.c.get(f"/api/appliances/{sw['id']}").json()["ports"]]
+    r = api.c.post(f"/api/appliances/{sw['id']}/ports/{ports[0]}/link", json={"peer_port_id": ports[1]})
+    assert r.status_code == 201, r.text
+    doc = api.c.get("/api/export").json()
+    [first] = doc["appliance_links"]
+    spare = next(p["_ref"] for p in doc["appliance_ports"] if p["_ref"] not in (first["port_ref"], first["peer_port_ref"]))
+    nic, other, third = (i["_ref"] for i in doc["interfaces"])
+    to_nic = {**first, "peer_port_ref": None, "peer_interface_ref": nic}
+    if twice == "host links":
+        doc["appliance_links"] = []
+        doc["host_links"] = [{"interface_a_ref": nic, "interface_b_ref": other},
+                             {"interface_a_ref": other, "interface_b_ref": third}]
+    else:
+        doc["appliance_links"] = {
+            "same": [first, first],
+            # its peer in the first cable, its port in the second
+            "port": [first, {**to_nic, "port_ref": first["peer_port_ref"]}],
+            "interface": [to_nic, {**to_nic, "port_ref": spare}],
+        }[twice]
+    kept = (doc["appliance_links"] or doc["host_links"])[0]
+    out = _import(api, doc)
+    assert out["imported"]["appliance_links"] + out["imported"]["host_links"] == 1
+    assert len(out["warnings"]) == 1 and "able" in out["warnings"][0]
+    again = api.c.get("/api/export").json()
+    [cable] = again["appliance_links"] + again["host_links"]
+    # The two ends of a host link have no order.
+    assert {v for k, v in cable.items() if k.endswith("_ref")} == {v for k, v in kept.items() if k.endswith("_ref")}
+
+
+def test_an_old_backup_with_a_bond_member_on_a_wifi_keeps_the_bond(api):
+    """#726: the bond took it while it was joining the Wi-Fi."""
+    wifi = api._post("/api/wifis", {"ssid": "home-wifi"})
+    net = api.network(api.site()["id"], wifi_id=wifi["id"])
+    host = api.host("nas-01")["id"]
+    nics = [api.interface(host, n, network_id=net["id"], addressing="dhcp")["id"] for n in ("eth0", "eth1")]
+    api.bond(name="bond0", host_id=host, member_ids=nics)
+    doc = api.c.get("/api/export").json()
+    next(i for i in doc["interfaces"] if i["name"] == "eth0")["wifi_ref"] = doc["wifis"][0]["_ref"]
+    out = _import(api, doc)
+    assert len(out["warnings"]) == 1 and "Wi-Fi dropped" in out["warnings"][0]
+    nics = {i["name"]: i for i in api.c.get("/api/interfaces").json()}
+    assert nics["eth0"]["wifi_id"] is None and nics["eth0"]["bond_id"] is not None
+
+
+def test_an_old_backup_with_a_cable_and_a_wifi_keeps_the_cable(api):
+    """#726: the same two requests, one of them joining a Wi-Fi."""
+    site = api.site()
+    wifi = api._post("/api/wifis", {"ssid": "home-wifi"})
+    net = api.network(site["id"], wifi_id=wifi["id"])
+    sw = api.appliance(site["id"], ports=1)
+    port = api.c.get(f"/api/appliances/{sw['id']}").json()["ports"][0]
+    nic = api.interface(api.host("laptop-01")["id"], "eth0", network_id=net["id"], addressing="dhcp", speed="1G")
+    r = api.c.post(f"/api/appliances/{sw['id']}/ports/{port['id']}/link", json={"peer_interface_id": nic["id"]})
+    assert r.status_code == 201, r.text
+    doc = api.c.get("/api/export").json()
+    doc["interfaces"][0]["wifi_ref"] = doc["wifis"][0]["_ref"]
+    out = _import(api, doc)
+    assert out["imported"]["appliance_links"] == 1
+    assert len(out["warnings"]) == 1 and "laptop-01" in out["warnings"][0] and "Wi-Fi dropped" in out["warnings"][0]
+    [nic] = api.c.get("/api/interfaces").json()
+    assert (nic["wifi_id"], nic["speed"]) == (None, "1G")

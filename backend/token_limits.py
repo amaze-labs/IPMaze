@@ -49,7 +49,7 @@ AREAS: dict[str, dict[str, str]] = {
         links="site_id labels cluster_id parent_host_id parent_host_ids", ids=_EXTERNAL,
     ),
     "interfaces": _kinds(
-        private="ip", ids="mac", details="name addressing tagged poe_needed bond",
+        private="ip", ids="mac", details="name addressing tagged poe_needed media speed bond",
         links="host_id network_id wifi_id wifi_ap_ids bridged_to_interface_id",
     ),
     "appliances": _kinds(
@@ -452,6 +452,11 @@ _ALL_PUBLIC = (
 _PORT_NAME = ("ports.label", "ports.printed_number", "ports.media")
 _RANK = p("ports.media", "ports.printed_number")
 _POE_STATE = ("ports.links", "ports.poe", "ports.poe_standard", "ports.poe_needed", "appliances.poe_needed")
+# The end of a cable is a port or an interface; the speed to expect on it is
+# made of both (`routers/_link_speed.py`).
+_FAR_MEDIA = pick(_by("kind"), {"host": p("interfaces.media"), "appliance": p("ports.media")})
+_FAR_SPEED = pick(_by("kind"), {"host": p("interfaces.speed"), "appliance": p("ports.speed")})
+_LINK_SPEED = p("ports.links", "ports.speed", "interfaces.speed")
 _ROUTE_SUBNET = addr("overlays.routes", "networks.subnet")
 
 _FAR_PORT = {
@@ -711,10 +716,11 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "interface_id": p("interfaces.bond"),
     },
     "OverviewInterface": {
-        **own("interfaces", "name mac addressing tagged poe_needed bridged_to_interface_id"),
+        **own("interfaces", "name mac addressing tagged poe_needed media speed bridged_to_interface_id"),
         "label": label(),
         "ip": addr("interfaces.ip"),
         "poe_in": p("interfaces.poe_needed", "ports.links", "ports.poe", "ports.poe_standard"),
+        "link_speed": _LINK_SPEED,
         "network": p("interfaces.network_id", shape="OverviewNetwork"),
         "bond_id": p("interfaces.bond"),
         "represents_bond_id": p("interfaces.bond"),
@@ -730,7 +736,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
         **own("networks", "vlan description site_id"),
     },
     # No port id to make an alias from: the label itself, or nothing.
-    "CabledTo": {**_FAR_PORT, "kind": KEEP, "port_label": p("ports.label")},
+    "CabledTo": {**_FAR_PORT, "kind": KEEP, "port_label": p("ports.label"), "media": _FAR_MEDIA, "speed": _FAR_SPEED},
     "OverviewWifi": {
         "wifi_id": KEEP,
         "ssid": name("wifis.ssid", "wifi_id"),
@@ -743,7 +749,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "interface": label(),
     },
     "InterfaceRead": {
-        **own("interfaces", "mac name tagged addressing poe_needed network_id host_id"
+        **own("interfaces", "mac name tagged addressing poe_needed media speed network_id host_id"
               " bridged_to_interface_id wifi_id wifi_ap_ids"),
         "ip": addr("interfaces.ip"),
         "bond_id": p("interfaces.bond"),
@@ -874,6 +880,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
             "host": p("interfaces.poe_needed"),
             "appliance": p("ports.poe_needed", "appliances.poe_needed"),
         }),
+        "media": _FAR_MEDIA, "speed": _FAR_SPEED,
         "host_kind": p("hosts.kind", "interfaces.host_id"),
         "interface_ip": addr("interfaces.ip"),
         "interface_addressing": p("interfaces.addressing"),
@@ -888,6 +895,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "poe_needed": p("ports.poe_needed", "appliances.poe_needed"),
         "poe_out": p(*_POE_STATE, "interfaces.poe_needed"),
         "poe_in": p(*_POE_STATE),
+        "link_speed": _LINK_SPEED,
         "peer": p("ports.links", shape="PortPeer"),
         "uplink": p("lines.port_id", shape="UplinkRead"),
     },
@@ -1108,7 +1116,7 @@ _node("hosts", _node_name("hosts.hostname"), p("hosts.site_id"), {
     "interfaces": p("interfaces.host_id", shape="data:interface"),
 })
 SHAPES["data:interface"] = {
-    "name": label(), "ip": addr("interfaces.ip"), "network_id": p("interfaces.network_id"), **_TOPO_BOND,
+    "name": label(), "ip": addr("interfaces.ip"), **own("interfaces", "network_id speed"), **_TOPO_BOND,
 }
 _node("vips", _node_name("vips.hostname"), p("vips.network_id", "networks.site_id"), {
     "ip": addr("vips.ip"), "network_id": p("vips.network_id"),
@@ -1141,7 +1149,7 @@ _CABLE_END = {
 _SITE_SUBNETS = p("overlays.routes", shape="data:site-subnet")
 SHAPES |= {
     "data:membership": keep("network_id"),
-    "data:cable": _CABLE_END,
+    "data:cable": {**_CABLE_END, "link_speed": _LINK_SPEED},
     "data:wireless": {},
     "data:bridge": keep("source_interface_id target_interface_id"),
     "data:containment": {},
@@ -1317,7 +1325,7 @@ SHAPES |= {
     },
     "x:interface": {
         "_ref": KEEP,
-        **own("interfaces", "name mac tagged addressing poe_needed"),
+        **own("interfaces", "name mac tagged addressing poe_needed media speed"),
         "ip": addr("interfaces.ip"),
         "host_ref": p("interfaces.host_id"),
         "network_ref": p("interfaces.network_id"),

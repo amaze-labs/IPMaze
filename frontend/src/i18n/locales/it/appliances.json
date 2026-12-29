@@ -231,21 +231,6 @@
     "poeTakes": "Una di queste porte riceve PoE, quindi non può fornirlo.",
     "apply": "Applica"
   },
-  "preview": {
-    "emptyHost": "Ancora nessun collegamento. Cabla un'interfaccia o crea un bond per vedere l'anteprima.",
-    "emptyAppliance": "Ancora nessun collegamento. Cabla una porta o crea un bond per vedere l'anteprima.",
-    "aria": "Anteprima dei collegamenti",
-    "kind": {
-      "host": "host",
-      "appliance": "apparato"
-    },
-    "otherInterfaces_one": "+ {{count}} altra interfaccia (non collegata)",
-    "otherInterfaces_many": "+ altre {{count}} interfacce (non collegate)",
-    "otherInterfaces_other": "+ altre {{count}} interfacce (non collegate)",
-    "otherPorts_one": "+ {{count}} altra porta (non collegata)",
-    "otherPorts_many": "+ altre {{count}} porte (non collegate)",
-    "otherPorts_other": "+ altre {{count}} porte (non collegate)"
-  },
   "connect": {
     "hostFallback": "host",
     "title": "Collega porta",
@@ -254,21 +239,8 @@
     "appliancePort": "Porta di un apparato",
     "selectInterface": "Seleziona un'interfaccia host",
     "noFreeInterfaces": "Nessuna interfaccia libera",
-    "kind": {
-      "router": "router",
-      "switch": "switch",
-      "ap": "ap",
-      "vnet": "rete virtuale",
-      "igw": "gateway Internet",
-      "natgw": "gateway NAT",
-      "vpngw": "gateway VPN",
-      "lb": "bilanciatore di carico"
-    },
-    "selectAppliance": "Seleziona un apparato",
     "noOtherAppliances": "Nessun altro apparato",
-    "selectPort": "Seleziona una porta",
-    "noFreePorts": "Nessuna porta libera su questo apparato",
-    "hiddenNote": "Le porte e le interfacce già collegate sono nascoste.",
+    "hiddenNote": "Le porte in uso sono attenuate. Le interfacce già collegate non sono elencate.",
     "onlySite": "Solo {{site}} è elencato: un cavo unisce due cose nello stesso sito.",
     "apAir": "Access point, via radio",
     "ap": "Access point",

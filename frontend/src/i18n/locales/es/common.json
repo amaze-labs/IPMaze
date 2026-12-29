@@ -192,6 +192,13 @@
     "uncabled": "Necesita {{need}}, sin cable a ningún puerto.",
     "airUplink": "Necesita {{need}}: su uplink es por radio, así que ningún puerto lo alimenta."
   },
+  "linkSpeed": {
+    "expected": "Velocidad esperada: {{speed}}",
+    "thisEnd": "limitada por este extremo",
+    "otherEnd": "limitada por el otro extremo",
+    "hint": "La menor de las dos velocidades registradas, no una medida. Este extremo: {{own}}, otro extremo: {{far}}.",
+    "max": "máx. {{speed}}"
+  },
   "overTheAir": "por radio",
   "publicAddressNotRecorded": "{{address}} no se registró: {{reason}}",
   "publicWord": "público",
@@ -207,5 +214,28 @@
   "listSearch": {
     "label": "Buscar en esta lista",
     "placeholder": "Nombre, IP, MAC, sitio…"
+  },
+  "cable": {
+    "typeNotRecorded": "tipo no registrado",
+    "noAddress": "sin dirección",
+    "selectAppliance": "Selecciona un equipo",
+    "selectPort": "Selecciona un puerto",
+    "showAll": "Mostrar todos los puertos",
+    "showAllHint": "Para un transceptor, un adaptador o un cable breakout.",
+    "otherTypes": "Otros tipos de puerto",
+    "differentTypes": "Tipos de puerto distintos: hace falta un transceptor o un adaptador. Aun así puedes conectarlos.",
+    "fitCount_one": "{{count}} puerto libre compatible con {{media}}",
+    "fitCount_other": "{{count}} puertos libres compatibles con {{media}}",
+    "freeCount_one": "{{count}} puerto libre",
+    "freeCount_other": "{{count}} puertos libres",
+    "dimmed": "Los puertos atenuados están en uso o son de otro tipo.",
+    "dimmedInUse": "Los puertos atenuados están en uso.",
+    "noPortFree": "Ningún puerto libre en {{name}}",
+    "noPortFits": "Ningún puerto libre de {{name}} es compatible con {{media}}",
+    "noInterfaceFits": "Ninguna interfaz libre es compatible con {{media}}",
+    "otherPortsFree_one": "Tiene {{count}} puerto libre de otro tipo: {{types}}. Elige otro equipo, o muestra todos los puertos si usas un cable breakout o un adaptador.",
+    "otherPortsFree_other": "Tiene {{count}} puertos libres de otros tipos: {{types}}. Elige otro equipo, o muestra todos los puertos si usas un cable breakout o un adaptador.",
+    "otherInterfacesFree_one": "{{count}} interfaz libre es de otro tipo: {{types}}. Muestra todos los puertos si usas un cable breakout o un adaptador.",
+    "otherInterfacesFree_other": "{{count}} interfaces libres son de otros tipos: {{types}}. Muestra todos los puertos si usas un cable breakout o un adaptador."
   }
 }

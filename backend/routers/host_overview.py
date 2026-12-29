@@ -52,6 +52,7 @@ from routers._mesh import site_excluded_network_ids
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
 from routers._iface_order import first_own_address, interface_sort_key
+from routers._link_speed import link_speed
 from routers._poe import PoeState, poe_state
 from routers._port_name import load_unnumbered_indexes
 from routers._public_address_rows import PublicAddressLists, PublicAddressRow
@@ -95,6 +96,9 @@ class CabledTo(BaseModel):
     # The PoE the port supplies (#583); null for a host interface.
     port_poe: Optional[bool]
     port_poe_standard: Optional[str]
+    # The far end's own type and speed (#726), the port's or the interface's.
+    media: Optional[str]
+    speed: Optional[str]
     host_id: Optional[UUID]
     hostname: Optional[str]
     interface_id: Optional[UUID]
@@ -131,6 +135,11 @@ class OverviewInterface(BaseModel):
     # (null = needs none, or not cabled to an appliance).
     poe_needed: Optional[str]
     poe_in: Optional[PoeState]
+    # Its port's type and speed (#726), and the speed to expect on its cable:
+    # the lower of the two ends (null = not cabled, or an end's is not recorded).
+    media: Optional[str]
+    speed: Optional[str]
+    link_speed: Optional[str]
     network: Optional[OverviewNetwork]
     bond_id: Optional[UUID]
     represents_bond_id: Optional[UUID]
@@ -325,6 +334,8 @@ def read_hosts_overview(
                 port_unnumbered_index=rank.get(port.id),
                 port_poe=port.poe,
                 port_poe_standard=port.poe_standard,
+                media=port.media,
+                speed=port.speed,
                 host_id=None,
                 hostname=None,
                 interface_id=None,
@@ -374,6 +385,8 @@ def read_hosts_overview(
             port_unnumbered_index=None,
             port_poe=None,
             port_poe_standard=None,
+            media=peer.media,
+            speed=peer.speed,
             host_id=peer_host.id,
             hostname=peer_host.hostname,
             interface_id=peer.id,
@@ -451,6 +464,10 @@ def read_hosts_overview(
         # (`_replace_host_parents`), so the first one speaks for all.
         derived = _ref(all_hosts[parent_ids[0]].cluster_id) if parent_ids else None
         guests = sorted(guests_by_node[h.id], key=lambda g: (all_hosts[g].hostname, str(g)))
+        cabled_to = {
+            i.id: appliance_cable.get(i.id) or (_host_cable(host_peer[i.id]) if i.id in host_peer else None)
+            for i in ifaces_by_host[h.id]
+        }
         interfaces = [
             OverviewInterface(
                 id=i.id,
@@ -466,12 +483,14 @@ def read_hosts_overview(
                     if (cable := appliance_cable.get(i.id)) is not None
                     else None
                 ),
+                media=i.media,
+                speed=i.speed,
+                link_speed=link_speed(i.speed, far.speed) if (far := cabled_to[i.id]) is not None else None,
                 network=_network(i.network_id),
                 bond_id=i.bond_id,
                 represents_bond_id=i.represents_bond_id,
                 bridged_to_interface_id=i.bridged_to_interface_id,
-                cabled_to=appliance_cable.get(i.id)
-                or (_host_cable(host_peer[i.id]) if i.id in host_peer else None),
+                cabled_to=cabled_to[i.id],
                 wifi=_wifi(i),
                 bridges=bridges_by_iface.get(i.id, []),
                 uplink=uplink_of.get(i.id),

@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from api_errors import api_error
+from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from db_lock import lock_row
@@ -283,9 +284,10 @@ def update_host(
     host_db = scoped_get(session, Host, host_id, ctx, "host_not_found")
 
     update_data = host.model_dump(exclude_unset=True)
-    if {"kind", "cluster_id"} & update_data.keys():
+    if {"kind", "cluster_id", "parent_host_ids", "parent_host_id"} & update_data.keys():
         # Held before the checks below: something may be placed on this node
-        # meanwhile, by a request that holds it too (#584).
+        # meanwhile, by a request that holds it too (#584), or bridged to a
+        # node it is leaving (#726).
         lock_row(session, Host, host_id, key_share=True)
         session.expire(host_db)
         host_db = scoped_get(session, Host, host_id, ctx, "host_not_found")
@@ -372,6 +374,18 @@ def update_host(
         is not None
     ):
         raise api_error("host_takes_poe", hostname=host_db.hostname)
+    # Nor one with a port that has a type or a speed (#726): same reason.
+    if (
+        update_data.get("kind") == "virtual"
+        and host_db.kind == "physical"
+        and session.exec(
+            select(Interface.id).where(
+                Interface.host_id == host_db.id, or_(Interface.media.is_not(None), Interface.speed.is_not(None))
+            ).limit(1)
+        ).first()
+        is not None
+    ):
+        raise api_error("host_has_port", hostname=host_db.hostname)
 
     for key, value in update_data.items():
         setattr(host_db, key, value)

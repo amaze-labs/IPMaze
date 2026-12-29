@@ -11,8 +11,8 @@ import {
   Network,
   NetworkAppliance,
 } from "@/api/schemas";
-import { useSubnetPlace } from "@/lib/useSubnetLabel";
 import { APPLIANCES_OVERVIEW_KEY, linkPort, listAppliancesOverview, updateAppliance } from "@/api/endpoints/appliances";
+import { AppliancePortPicker, HostInterfacePicker, useInterfaceWhere } from "@/components/common/CableEndPicker";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
@@ -20,7 +20,8 @@ import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/common/Segmented";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { airUplink, broadcasts, peerLabel, uplinkPort } from "@/lib/appliances";
-import { isIntrinsicUplink, portName, printedNumber, rankUnnumbered } from "@/lib/ports";
+import { typeAndSpeed } from "@/lib/portMedia";
+import { isIntrinsicUplink, portName } from "@/lib/ports";
 import { interfaceLabel } from "@/lib/interfaces";
 import { sameSiteOrUnknown, useCableSites } from "@/lib/cableSites";
 import { fieldLabel } from "@/components/ui/fields";
@@ -114,16 +115,8 @@ export function ConnectPortModal({
     [appliances, applianceId, site],
   );
   const sourceKind = source?.kind;
-  const peerKind = appliances.find((a) => a.id === peerApplianceId)?.kind;
-
-  // Free ports of the selected peer appliance (excluding the source port).
-  const peerPorts = useMemo(() => {
-    const appl = appliances.find((a) => a.id === peerApplianceId);
-    if (!appl) return [];
-    return rankUnnumbered(appl.ports, appl.kind)
-      .filter((p) => !connectedPortIds.has(p.id) && p.id !== port?.id)
-      .sort((a, b) => a.number - b.number);
-  }, [appliances, peerApplianceId, connectedPortIds, port?.id]);
+  const own = { media: port?.media ?? null, speed: port?.speed ?? null };
+  const takenPortIds = useMemo(() => new Set([...connectedPortIds, ...(port ? [port.id] : [])]), [connectedPortIds, port]);
 
   // An access point's own uplink can also go over the air (#580): to another
   // access point of its site that doesn't itself go through this one, or to a
@@ -157,16 +150,7 @@ export function ConnectPortModal({
     return up?.peer ? t("connect.apCabled", { peer: peerLabel(up.peer) }) : t("card.uplinkNotConnected");
   };
 
-  const subnetPlace = useSubnetPlace();
-  const ifaceLabel = (i: Interface) => {
-    const host = hostsById.get(i.host_id);
-    const net = i.network_id ? networksById.get(i.network_id) : undefined;
-    return `${host?.hostname ?? t("connect.hostFallback")} · ${interfaceLabel(i, net)}`;
-  };
-  const ifaceDesc = (i: Interface) => {
-    const net = i.network_id ? networksById.get(i.network_id) : undefined;
-    return [i.ip, net?.subnet, net && subnetPlace(net)].filter(Boolean).join("  ·  ");
-  };
+  const interfaceWhere = useInterfaceWhere(networks);
 
   const mutation = useMutation({
     mutationFn: async (): Promise<unknown> => {
@@ -207,14 +191,9 @@ export function ConnectPortModal({
             title={t("connect.title")}
             context={
               port && (
-                <>
-                  {source && (
-                    <>
-                      <span className="font-mono">{source.name}</span> ·{" "}
-                    </>
-                  )}
-                  {portName(port, sourceKind)}
-                </>
+                <span className="font-mono">
+                  {[source?.name, portName(port, sourceKind), typeAndSpeed(own.media, own.speed)].filter(Boolean).join(" · ")}
+                </span>
               )
             }
           />
@@ -259,90 +238,34 @@ export function ConnectPortModal({
                   />
                 </div>
               ) : targetType === "interface" ? (
-                <div>
-                  <label htmlFor="connect-iface" className={fieldLabel}>
-                    {t("connect.hostInterface")}
-                  </label>
-                  <EntityAutocomplete<Interface>
-                    id="connect-iface"
-                    ariaLabel={t("connect.hostInterface")}
-                    items={freeInterfaces}
-                    value={interfaceId}
-                    onChange={(id) => setInterfaceId(id ?? "")}
-                    getKey={(i) => i.id}
-                    searchText={(i) =>
-                      `${ifaceLabel(i)} ${ifaceDesc(i)}`
-                    }
-                    sortBy={(a, b) =>
-                      ifaceLabel(a).localeCompare(ifaceLabel(b), undefined, {
-                        sensitivity: "base",
-                      })
-                    }
-                    getTitle={(i) => ifaceLabel(i)}
-                    getDescription={(i) => (
-                      <span className="font-mono">{ifaceDesc(i)}</span>
-                    )}
-                    placeholder={t("connect.selectInterface")}
-                    emptyPlaceholder={t("connect.noFreeInterfaces")}
-                  />
-                </div>
+                <HostInterfacePicker
+                  own={own}
+                  items={freeInterfaces.map((i) => ({
+                    id: i.id,
+                    label: `${hostsById.get(i.host_id)?.hostname ?? t("connect.hostFallback")} · ${interfaceLabel(i, networksById.get(i.network_id ?? ""))}`,
+                    where: interfaceWhere(i),
+                    media: i.media,
+                    speed: i.speed,
+                  }))}
+                  value={interfaceId}
+                  onChange={setInterfaceId}
+                  label={t("connect.hostInterface")}
+                  placeholder={t("connect.selectInterface")}
+                  emptyPlaceholder={t("connect.noFreeInterfaces")}
+                />
               ) : (
-                <div className="space-y-4">
-                  <div>
-                    <label htmlFor="connect-appl" className={fieldLabel}>
-                      {t("common:fields.appliance")}
-                    </label>
-                    <EntityAutocomplete<NetworkAppliance>
-                      id="connect-appl"
-                      ariaLabel={t("common:fields.appliance")}
-                      items={otherAppliances}
-                      value={peerApplianceId}
-                      onChange={(id) => {
-                        setPeerApplianceId(id ?? "");
-                        setPeerPortId("");
-                      }}
-                      getKey={(a) => a.id}
-                      searchText={(a) => a.name}
-                      sortBy={(a, b) =>
-                        a.name.localeCompare(b.name, undefined, {
-                          sensitivity: "base",
-                        })
-                      }
-                      getTitle={(a) => a.name}
-                      getDescription={(a) => t(`connect.kind.${a.kind}`)}
-                      placeholder={t("connect.selectAppliance")}
-                      emptyPlaceholder={t("connect.noOtherAppliances")}
-                    />
-                  </div>
-                  {peerApplianceId && (
-                    <div>
-                      <label htmlFor="connect-port" className={fieldLabel}>
-                        {t("common:fields.port")}
-                      </label>
-                      <EntityAutocomplete<AppliancePort>
-                        id="connect-port"
-                        ariaLabel={t("common:fields.port")}
-                        items={peerPorts}
-                        value={peerPortId}
-                        onChange={(id) => setPeerPortId(id ?? "")}
-                        getKey={(p) => p.id}
-                        searchText={(p) =>
-                          `${portName(p, peerKind)} ${printedNumber(p) ?? p.media ?? ""} ${p.role}`
-                        }
-                        getLabel={(p) => portName(p, peerKind)}
-                        sortBy={(a, b) => a.number - b.number}
-                        getTitle={(p) => <span>{portName(p, peerKind)}</span>}
-                        getDescription={(p) =>
-                          [p.speed, p.media, p.role]
-                            .filter(Boolean)
-                            .join("  ·  ")
-                        }
-                        placeholder={t("connect.selectPort")}
-                        emptyPlaceholder={t("connect.noFreePorts")}
-                      />
-                    </div>
-                  )}
-                </div>
+                <AppliancePortPicker
+                  own={own}
+                  appliances={otherAppliances}
+                  takenPortIds={takenPortIds}
+                  applianceId={peerApplianceId}
+                  portId={peerPortId}
+                  onChange={(appliance, picked) => {
+                    setPeerApplianceId(appliance);
+                    setPeerPortId(picked);
+                  }}
+                  emptyPlaceholder={t("connect.noOtherAppliances")}
+                />
               )}
 
               <p className="text-[11px] text-default-500 pl-1 inline-flex items-center gap-1.5">

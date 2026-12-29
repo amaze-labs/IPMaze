@@ -773,19 +773,6 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                               )}
                             </span>
                             <SelectInput
-                              aria-label={t("layout.block.newSpeed", { n })}
-                              size="sm"
-                              placeholder={t("portForm.speed")}
-                              value={b.defaults.speed || null}
-                              onChange={(k) => setDefaults({ speed: k == null ? "" : String(k) })}
-                              isClearable
-                              className="w-[110px]"
-                            >
-                              {speedItems.map((sp) => (
-                                <SelectItem key={sp} id={sp} textValue={sp} />
-                              ))}
-                            </SelectInput>
-                            <SelectInput
                               aria-label={t("layout.block.newMedia", { n })}
                               size="sm"
                               placeholder={t("inspector.media")}
@@ -809,6 +796,19 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                             >
                               {PORT_MEDIA.filter((m) => !isCellularMedia(m)).map((m) => (
                                 <SelectItem key={m} id={m} textValue={m} />
+                              ))}
+                            </SelectInput>
+                            <SelectInput
+                              aria-label={t("layout.block.newSpeed", { n })}
+                              size="sm"
+                              placeholder={t("portForm.speed")}
+                              value={b.defaults.speed || null}
+                              onChange={(k) => setDefaults({ speed: k == null ? "" : String(k) })}
+                              isClearable
+                              className="w-[110px]"
+                            >
+                              {speedItems.map((sp) => (
+                                <SelectItem key={sp} id={sp} textValue={sp} />
                               ))}
                             </SelectInput>
                             <PoeSelect

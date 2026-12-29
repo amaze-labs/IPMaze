@@ -99,6 +99,7 @@ import {
   ModalHeader,
   ModalSection,
 } from "@/components/ui/Modal";
+import { PortTypeFields, type PortTypeValue } from "@/components/interfaces/PortTypeFields";
 import { InterfaceFormModal } from "@/components/interfaces/InterfaceFormModal";
 import { useSubnetCreate } from "@/components/networks/SubnetPicker";
 import { BondFormModal } from "@/components/bonds/BondFormModal";
@@ -106,12 +107,11 @@ import { ConnectBondModal } from "@/components/bonds/ConnectBondModal";
 import { ConnectInterfaceModal } from "@/components/bonds/ConnectInterfaceModal";
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { portName, rankUnnumbered } from "@/lib/ports";
-import {
-  ConnectionPreview,
-  PreviewBond,
-  PreviewMember,
-} from "@/components/appliances/ConnectionPreview";
+import { PortTypeSpeed } from "@/components/common/PortType";
+import { HostConnections } from "@/components/hosts/HostConnections";
 import { ApplianceKindIcon } from "@/components/appliances/parts";
+import { hasSocket, takesConnection } from "@/lib/hostConnections";
+import { useVmBridges } from "@/lib/useVmBridges";
 import { isMeshNetwork, networkDetail, networkOrder, networkSearchText } from "@/lib/networks";
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
 import { useSubnetLabel } from "@/lib/useSubnetLabel";
@@ -176,7 +176,7 @@ type StagedIface = {
   network_id: string | null;
   tagged: boolean;
   addressing: Addressing;
-};
+} & PortTypeValue;
 
 /** Same modes as the full interface modal, and the same second choice on
  *  DHCP (#607), compact labels. */
@@ -249,10 +249,12 @@ function blankStaged(): StagedIface {
     network_id: null,
     tagged: false,
     addressing: "static",
+    media: "",
+    speed: "",
   };
 }
 
-const stagedPayload = (s: StagedIface, hostId: string): InterfaceCreate => ({
+const stagedPayload = (s: StagedIface, hostId: string, physical: boolean): InterfaceCreate => ({
   name: s.name.trim() || null,
   // No network ⇒ no IP, and only a static or reserved interface has one at all
   // (mirrors the staging contract).
@@ -261,13 +263,17 @@ const stagedPayload = (s: StagedIface, hostId: string): InterfaceCreate => ({
   network_id: s.network_id,
   tagged: s.tagged,
   addressing: s.addressing,
+  // A physical port's (#726): dropped if the host was switched to a VM.
+  media: (physical && s.media) || null,
+  speed: (physical && s.speed) || null,
   host_id: hostId,
 });
 
 // A staged interface counts as "real" (worth persisting) once it has any
 // content. Pre-added blank rows the user never touched are dropped on save.
-const stagedHasContent = (s: StagedIface) =>
-  !!(s.name.trim() || s.network_id || s.ip || s.mac);
+// The port's type and speed count on a physical host only: a VM's has none.
+const stagedHasContent = (s: StagedIface, physical: boolean) =>
+  !!(s.name.trim() || s.network_id || s.ip || s.mac || (physical && (s.media || s.speed)));
 
 /** A DHCP reservation is its address (#607): the API refuses one without. */
 const stagedLacksIp = (s: StagedIface) =>
@@ -325,6 +331,7 @@ function InlineInterfaceRow({
   placeOf,
   create,
   canWrite,
+  physical,
   onChange,
   onRemove,
 }: {
@@ -336,6 +343,8 @@ function InlineInterfaceRow({
   placeOf: (n: Network) => string | undefined;
   create: ReturnType<typeof useSubnetCreate>;
   canWrite: boolean;
+  /** The host is a machine with network ports of its own, not a VM. */
+  physical: boolean;
   onChange: (patch: Partial<StagedIface>) => void;
   onRemove: () => void;
 }) {
@@ -529,6 +538,17 @@ function InlineInterfaceRow({
         />
       </div>
 
+      {physical && (
+        <PortTypeFields
+          inline
+          media={row.media}
+          speed={row.speed}
+          onChange={onChange}
+          isDisabled={!canWrite}
+          ariaPrefix={t("hostForm.inline.rowAria", { n })}
+        />
+      )}
+
       <div className="flex items-center justify-between gap-3 px-1">
         <div className="leading-tight">
           <span className="text-xs font-medium">{t("ifaceCells.tagged")}</span>
@@ -648,6 +668,7 @@ export function HostFormModal({
       return next;
     });
 
+  const vmBridges = useVmBridges();
   // Persisted interfaces are only relevant when editing an existing host.
   const interfacesQuery = useQuery({
     queryKey: ["interfaces"],
@@ -669,6 +690,13 @@ export function HostFormModal({
     queryFn: () => getHostOverview(host!.id),
     enabled: isEdit && isOpen && (!!confirmDeleteIface || !!confirmDeleteBond),
     staleTime: 0,
+  });
+  // What the host is connected to, as its own page draws it, and which of its
+  // interfaces are on an Internet line of their own.
+  const { data: previewRow } = useQuery({
+    queryKey: ["hosts", "overview", host?.id],
+    queryFn: () => getHostOverview(host!.id),
+    enabled: isEdit && isOpen,
   });
   const lineOf = (ifaceId: string | null | undefined) =>
     linesQuery.data?.interfaces.find((i) => i.id === ifaceId)?.uplink ?? null;
@@ -911,78 +939,6 @@ export function HostFormModal({
     return `${host?.hostname ?? t("detail.actions.fallbackHost")} · ${b.name}`;
   };
 
-  // ---- Live connection-preview model (host side) --------------------
-  // Physical cables stay on the interface's own row; virtual connections
-  // (same-host "bridged to" + a VM's bridge attachments) are emitted as extra
-  // rows with dashed edges, so one interface can show several hops.
-  const previewMembers: PreviewMember[] = [];
-  for (const iface of hostInterfaces) {
-    const link = linkByInterface.get(iface.id);
-    const info = link ? portInfo.get(link.port_id) : undefined;
-    previewMembers.push({
-      id: iface.id,
-      label: labelOf(iface),
-      bondId: iface.bond_id,
-      peer: info
-        ? { deviceId: info.applianceId, deviceName: info.applianceName, portLabel: info.portName }
-        : null,
-    });
-    // Intra-host bridge pointer: vmbr0 → vlan69.
-    const bridgedTo = iface.bridged_to_interface_id
-      ? ifaceById.get(iface.bridged_to_interface_id)
-      : undefined;
-    if (bridgedTo) {
-      previewMembers.push({
-        id: `${iface.id}:bridged`,
-        label: labelOf(iface),
-        bondId: null,
-        peer: {
-          deviceId: bridgedTo.id,
-          deviceName: labelOf(bridgedTo),
-          portLabel: t("hostForm.bridgedTo"),
-          virtual: true,
-        },
-      });
-    }
-    // VM bridge attachments (#75): device → vmbr0 (node) [→ vlan69].
-    for (const bridgeIfaceId of bridgesByVmIface.get(iface.id) ?? []) {
-      const bridgeIface = ifaceById.get(bridgeIfaceId);
-      if (!bridgeIface) continue;
-      const node = hostsById.get(bridgeIface.host_id);
-      const chainEnd = bridgeIface.bridged_to_interface_id
-        ? ifaceById.get(bridgeIface.bridged_to_interface_id)
-        : undefined;
-      previewMembers.push({
-        id: `${iface.id}:bridge:${bridgeIfaceId}`,
-        label: labelOf(iface),
-        bondId: null,
-        peer: {
-          deviceId: bridgeIface.host_id,
-          deviceName: node?.hostname ?? t("hostForm.node"),
-          portLabel: `${labelOf(bridgeIface)}${chainEnd ? ` → ${labelOf(chainEnd)}` : ""}`,
-          virtual: true,
-        },
-      });
-    }
-  }
-  const previewBonds: PreviewBond[] = myBonds.map((b) => {
-    let peerDevice: PreviewBond["peerDevice"] = null;
-    for (const mid of b.member_ids) {
-      const m = previewMembers.find((x) => x.id === mid);
-      if (m?.peer) {
-        peerDevice = { id: m.peer.deviceId, name: m.peer.deviceName };
-        break;
-      }
-    }
-    return {
-      id: b.id,
-      name: b.name,
-      mode: b.mode,
-      memberIds: b.member_ids,
-      peerDevice,
-    };
-  });
-
   const ifaceDeleteMutation = useMutation({
     mutationFn: async (id: string) => deleteInterface(id),
     onSuccess: () => {
@@ -1111,10 +1067,12 @@ export function HostFormModal({
       // throw; the host already exists, so the next Save goes on from there
       // (#551): what was saved is updated, removed or left alone, never
       // created twice. onSettled still refreshes both lists.
-      if (created.current) created.current.host = await updateHost(created.current.host.id, payload);
-      else created.current = { host: await createHost(payload), ifaces: new Map() };
-      const { host: newHost, ifaces: saved } = created.current;
-      const rows = staged.filter(stagedHasContent);
+      // An error of the host's own is not one of an interface.
+      let hostSaved = !created.current;
+      created.current ??= { host: await createHost(payload), ifaces: new Map() };
+      const { ifaces: saved } = created.current;
+      const physical = values.kind === "physical";
+      const rows = staged.filter((s) => stagedHasContent(s, physical));
       try {
         // First what frees an address another row may be taking.
         for (const [tmpId, s] of [...saved]) {
@@ -1122,8 +1080,18 @@ export function HostFormModal({
           await deleteInterface(s.id);
           saved.delete(tmpId);
         }
+        // Then the ports' types and speeds: a host that has one can't become a
+        // VM (#726).
+        if (!physical && created.current.host.kind === "physical") {
+          for (const [tmpId, s] of saved) {
+            await updateInterface(s.id, { media: null, speed: null });
+            saved.set(tmpId, { id: s.id, sent: "" });
+          }
+        }
+        if (!hostSaved) created.current.host = await updateHost(created.current.host.id, payload);
+        hostSaved = true;
         for (const row of rows) {
-          const iface = stagedPayload(row, newHost.id);
+          const iface = stagedPayload(row, created.current.host.id, physical);
           const sent = JSON.stringify(iface);
           const before = saved.get(row.tmpId);
           if (before?.sent === sent) continue;
@@ -1131,10 +1099,10 @@ export function HostFormModal({
           saved.set(row.tmpId, { id, sent });
         }
       } catch (err) {
-        setStagedError(t("hostForm.partlySaved", { host: newHost.hostname }));
+        if (hostSaved) setStagedError(t("hostForm.partlySaved", { host: created.current.host.hostname }));
         throw err;
       }
-      return newHost;
+      return created.current.host;
     },
     onSuccess: () => {
       onClose();
@@ -1196,7 +1164,7 @@ export function HostFormModal({
                   // An interface needs no name (#201).
                   if (!isEdit) {
                     // Before the host is created, not after (#607).
-                    const n = staged.findIndex((s) => stagedHasContent(s) && stagedLacksIp(s)) + 1;
+                    const n = staged.findIndex((s) => stagedHasContent(s, values.kind === "physical") && stagedLacksIp(s)) + 1;
                     setStagedError(n ? t("hostForm.reservedNeedsIp", { n }) : null);
                     if (n) return;
                   }
@@ -1540,6 +1508,7 @@ export function HostFormModal({
                                 placeOf={placeOf}
                                 create={create}
                                 canWrite={canWrite}
+                                physical={watchedKind === "physical"}
                                 onChange={(patch) =>
                                   handleStagedChange(row.tmpId, patch)
                                 }
@@ -1590,10 +1559,16 @@ export function HostFormModal({
                                 ? ifaceById.get(hostPeerId)
                                 : undefined;
                               const hostPeerLabel = hostPeer
-                                ? `${hostsById.get(hostPeer.host_id)?.hostname ?? t("detail.actions.fallbackHost")} · ${hostPeer.name}`
+                                ? `${hostsById.get(hostPeer.host_id)?.hostname ?? t("detail.actions.fallbackHost")} · ${labelOf(hostPeer)}`
                                 : t("hostForm.anotherHost");
                               const cabled = !!link || !!hostPeerId;
                               const air = airOf(iface);
+                              // What a Disconnect here takes it off.
+                              const farEnd = air
+                                ? t("detail.actions.peerWifi", { conn: air })
+                                : linkPortInfo
+                                  ? `${linkPortInfo.applianceName} · ${linkPortInfo.portName}`
+                                  : hostPeerLabel;
                               // Virtual wiring: intra-host bridge pointer +
                               // (VMs) bridge attachments on parent nodes.
                               const bridgedToIface = iface?.bridged_to_interface_id
@@ -1673,6 +1648,9 @@ export function HostFormModal({
                                         <span className="font-mono text-xs text-foreground/90">
                                           {row.ip || "DHCP"}
                                         </span>
+                                      )}
+                                      {watchedKind === "physical" && iface && hasSocket(iface, { cabled, air: !!air, network, vmBridges }) && (
+                                        <PortTypeSpeed media={iface.media} speed={iface.speed} />
                                       )}
                                       {row.tagged && (
                                         <Chip uppercase tone="warning">
@@ -1825,7 +1803,8 @@ export function HostFormModal({
                                             );
                                           })}
                                         {!hasConnection &&
-                                          !iface?.represents_bond_id && (
+                                          !previewRow?.interfaces.find((i) => i.id === iface?.id)?.uplink &&
+                                          (!iface || takesConnection(iface, network, vmBridges)) && (
                                           <span className="text-default-400/60 italic text-[11px]">
                                             {t("hostForm.notConnected")}
                                           </span>
@@ -1853,22 +1832,22 @@ export function HostFormModal({
                                             onPress={() =>
                                               setUnplugging(
                                                 air
-                                                  ? { what: "wifi", iface, target: t("detail.actions.peerWifi", { conn: air }) }
+                                                  ? { what: "wifi", iface, target: farEnd }
                                                   : linkPortInfo
                                                   ? {
                                                       what: "cable",
                                                       iface,
-                                                      target: `${linkPortInfo.applianceName} · ${linkPortInfo.portName}`,
+                                                      target: farEnd,
                                                     }
                                                   : {
                                                       what: "hostlink",
                                                       iface,
-                                                      target: hostPeerLabel,
+                                                      target: farEnd,
                                                     }
                                               )
                                             }
                                             startContent={<Unplug size={13} />}
-                                            aria-label={`Disconnect ${row.label}`}
+                                            aria-label={t("detail.actions.disconnectAria", { name: row.label, peer: farEnd })}
                                           >
                                             <span className="text-[11px]">
                                               {t("common:actions.disconnect")}
@@ -2040,14 +2019,7 @@ export function HostFormModal({
                           )}
                           {t("hostForm.preview")}
                         </button>
-                        {previewOpen && (
-                          <ConnectionPreview
-                            focalName={host.hostname}
-                            focalKind="host"
-                            members={previewMembers}
-                            bonds={previewBonds}
-                          />
-                        )}
+                        {previewOpen && previewRow && <HostConnections row={previewRow} />}
                       </div>
                     )}
                   </div>

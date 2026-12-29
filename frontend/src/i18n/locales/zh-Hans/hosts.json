@@ -200,7 +200,7 @@
     "addressing": "寻址方式",
     "bondBridge": "关联到",
     "connectedTo": "连接到",
-    "cabledTo": "接线到",
+    "expectedSpeed": "预期速率",
     "vmBridges": "VM 网桥",
     "actions": "操作"
   },
@@ -385,11 +385,8 @@
     "noInterface": "无接口",
     "title": "连接接口",
     "type": "连接类型",
-    "selectAppliance": "选择网络设备",
     "noAppliances": "没有网络设备",
-    "selectPort": "选择空闲端口",
-    "noFreePorts": "此网络设备上没有空闲端口",
-    "applianceHint": "到网络设备端口的物理线缆。已连接的端口不显示。",
+    "applianceHint": "到网络设备端口的物理线缆。已占用的端口会变暗。",
     "peerHost": "对端主机接口",
     "selectHostIface": "选择主机接口",
     "noFreeIfaces": "其他主机上没有空闲接口",
@@ -409,6 +406,7 @@
     "anyApHint": "加入此站点上广播它的任意 AP。如果它只会连到其中一部分（例如位于两个 AP 之间的设备），请勾选这些 AP。",
     "onlyTheseAps_other": "只加入这 {{count}} 个 AP。",
     "noAp": "此网络所在站点尚未记录任何广播它的接入点。",
+    "wifiHasPort": "此接口已记录端口：<mono>{{port}}</mono>。Wi-Fi 上的接口没有端口：请先清除其类型和速率。",
     "notWifiNetwork": "<mono>{{subnet}}</mono> 不是任何 Wi-Fi 的网络。接口加入的是其网络的 Wi-Fi：请把网络关联到 Wi-Fi，或把接口放到已关联的网络上。",
     "noNetwork": "此接口没有网络。接口加入的是其网络的 Wi-Fi：请先为它指定网络。"
   },
@@ -459,6 +457,9 @@
     "taggedHint": "流量带 VLAN 标签（802.1Q）。无标签 / access 流量请保持关闭。",
     "create": "创建接口",
     "poeHint": "当对端端口提供 PoE 时，通过此接口的线缆供电。",
+    "speed": "速率",
+    "portHint": "此网络端口的类型和速率。结合线缆另一端，可以得知哪些端口匹配以及预期速率。",
+    "portSpeedsHint": "仅列出 {{media}} 端口支持的速率。两个字段均为可选。",
     "direct": {
       "label": "直接连接到互联网",
       "hint": "租用的服务器，或有独立线路的机器。",
@@ -474,6 +475,7 @@
     "inline": {
       "namePlaceholder": "接口名称（可选，例如 eth0）",
       "nameAria": "接口 {{n}} 名称",
+      "rowAria": "接口 {{n}}",
       "removeAria": "移除接口 {{n}}",
       "networkAria": "接口 {{n}} 网络",
       "noNetworks": "还没有网络",
@@ -555,5 +557,11 @@
     "removeBondBody": "链路聚合将被移除，其接口取消分组。这些接口上的线缆会保留。",
     "removeBond": "移除链路聚合",
     "placedOnCluster": "“{{cluster}}”是一个物理机集群：此 VM 记录为运行在其任一节点上，而不是其成员。"
+  },
+  "connections": {
+    "title": "连接",
+    "bridge": "网桥",
+    "notConnected": "未连接：<mono>{{names}}</mono>",
+    "empty": "还没有连接。给接口接线或创建链路聚合即可查看预览。"
   }
 }

@@ -59,6 +59,7 @@ from models import (
 )
 from routers._appliance_addresses import load_appliance_addresses
 from routers._iface_label import interface_label
+from routers._link_speed import link_speed
 from routers._port_name import unnumbered_indexes
 from routers._scope import scope_list, scoped_get
 from routers._host_site import derive_host_sites, public_address_sites, settle_host_sites
@@ -459,6 +460,7 @@ def get_topology(
                         "name": interface_label(i, networks_by_id.get(i.network_id)),
                         "ip": i.ip,
                         "network_id": str(i.network_id) if i.network_id else None,
+                        "speed": i.speed,
                         "bond_id": str(i.bond_id) if i.bond_id else None,
                         "bond_name": _bond_name(i.bond_id),
                     }
@@ -590,6 +592,9 @@ def get_topology(
                 str(peer_iface.bond_id) if peer_iface.bond_id else None
             )
             data["target_bond_name"] = _bond_name(peer_iface.bond_id)
+        # The speed to expect (#726), null while an end's is not recorded.
+        far = ports_by_id[ln.peer_port_id] if ln.peer_port_id is not None else ifaces_by_id[ln.peer_interface_id]
+        data["link_speed"] = link_speed(src_port.speed, far.speed)
         _add_edge(
             TopoEdge(
                 id=f"cable:{ln.id}",
@@ -635,6 +640,7 @@ def get_topology(
                         str(iface_b.bond_id) if iface_b.bond_id else None
                     ),
                     "target_bond_name": _bond_name(iface_b.bond_id),
+                    "link_speed": link_speed(iface_a.speed, iface_b.speed),
                 },
             )
         )

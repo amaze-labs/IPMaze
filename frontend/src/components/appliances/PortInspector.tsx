@@ -7,6 +7,7 @@ import { Cable, Layers, Pencil, Trash2, TriangleAlert, Unplug, Wifi, X, Zap } fr
 import { updatePortsPoe } from "@/api/endpoints/appliances";
 import { portPoeAllowed, type ApplianceOverview, type OverviewPort, type PoeState, type PortPeer } from "@/api/schemas";
 import { invalidateWiring } from "@/components/bonds/wiring";
+import { CableEnds } from "@/components/common/PortType";
 import { PoeSelect } from "@/components/common/Poe";
 import { ApplianceKindIcon, PeerAddressView } from "@/components/appliances/parts";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -293,6 +294,7 @@ export function PortInspector({
               {peer.bond_name && ` (${peer.bond_name})`}
             </span>
           )}
+          <CableEnds own={port} far={peer} speed={port.link_speed ?? null} className="my-1" />
           {port.poe_out && peer.poe_needed && (
             <PoeLine
               state={port.poe_out}

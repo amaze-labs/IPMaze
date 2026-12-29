@@ -14,6 +14,9 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "primary_parent_not_eligible": (422, "The primary parent must be one of the eligible nodes"),
     "host_on_wifi": (409, "{hostname} has an interface on a Wi-Fi: disconnect it before making the host virtual"),
     "host_takes_poe": (409, "{hostname} has an interface that takes PoE: clear it before making the host virtual"),
+    "host_has_port": (
+        409, "{hostname} has an interface with a port type or a speed: clear them before making the host virtual"
+    ),
     "host_runs_vms": (409, "VMs or virtual appliances run on {hostname}: move them to another node before making it virtual"),
     # ---- routers/interfaces.py --------------------------------------------
     "uplink_on_bond_member": (422, "This interface is in a bond: record the line on the bond's own interface"),
@@ -21,6 +24,9 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "bond_device_host_fixed": (422, "This interface is a bond's device and stays on the bond's host"),
     "bond_member_host_fixed": (422, "This interface is in a bond and stays on the bond's host: take it out of the bond first"),
     "interface_poe_not_physical": (422, "Only a physical host's network port takes PoE"),
+    "interface_port_not_physical": (
+        422, "Only a physical host's network port has a type and a speed; a bond's are on each of its members"
+    ),
     "bridge_target_interface_not_found": (404, "The interface to sit on was not found"),
     "bridge_to_self": (422, "An interface can't sit on itself"),
     "bridge_other_host": (422, "An interface can only sit on another interface of the same host"),
@@ -68,6 +74,9 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "wifi_ap_not_broadcasting": (422, "That access point does not broadcast this Wi-Fi"),
     "wifi_ap_other_site": (422, "That access point is on another site: it does not carry this network"),
     "wifi_interface_cabled": (409, "This interface is cabled: disconnect it before putting it on a Wi-Fi"),
+    "wifi_interface_port": (
+        409, "An interface on a Wi-Fi has no port type or speed: clear them, or disconnect the Wi-Fi, first"
+    ),
     # ---- routers/clusters.py ----------------------------------------------
     "host_ref_not_found": (404, "Host {host_id} not found"),
     "vip_ref_not_found": (404, "VIP {vip_id} not found"),

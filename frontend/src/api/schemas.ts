@@ -885,6 +885,37 @@ export type HostUpdate = z.infer<typeof HostUpdateSchema>;
 const macRegex =
   /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$|^[0-9A-Fa-f]{12}$/;
 
+// What a port or a host's interface runs at (#726), slowest first.
+export const PORT_SPEEDS = [
+  "10M",
+  "100M",
+  "1G",
+  "2.5G",
+  "5G",
+  "10G",
+  "25G",
+  "40G",
+  "100G",
+] as const;
+export type PortSpeed = (typeof PORT_SPEEDS)[number];
+
+export const PORT_MEDIA = [
+  "RJ45",
+  "SFP",
+  "SFP+",
+  "SFP28",
+  "QSFP",
+  "QSFP28",
+  "LTE",
+  "5G",
+  "USB",
+] as const;
+export type PortMedia = (typeof PORT_MEDIA)[number];
+/** What a host's interface can be (#726): a port's media without the
+ *  cellular ones. Twin of `ALLOWED_INTERFACE_MEDIA` in models.py. */
+export const INTERFACE_MEDIA = ["RJ45", "SFP", "SFP+", "SFP28", "QSFP", "QSFP28", "USB"] as const satisfies readonly PortMedia[];
+export type InterfaceMedia = (typeof INTERFACE_MEDIA)[number];
+
 // What a PoE port supplies, and what a device needs (#583): twins of
 // `ALLOWED_POE_STANDARDS` / `ALLOWED_POE_NEEDS` in models.py. `unknown` = it
 // takes PoE, the standard is not recorded.
@@ -906,6 +937,10 @@ export const InterfaceSchema = z.object({
   addressing: AddressingSchema.default("static"),
   // The PoE it takes over its cable (#583), a physical host's only.
   poe_needed: PoeNeedSchema.nullable().optional(),
+  // Its port's type and what it runs at (#726), a physical host's only, never
+  // on a Wi-Fi.
+  media: z.enum(INTERFACE_MEDIA).nullable().optional(),
+  speed: z.enum(PORT_SPEEDS).nullable().optional(),
   // The network is optional — an interface need not be on one (and with no
   // network there is no IP).
   network_id: z.string().uuid().nullable().optional(),
@@ -950,6 +985,8 @@ const InterfaceWriteObject = z.object({
   // none), which is what keeps older clients coherent.
   addressing: AddressingSchema.optional(),
   poe_needed: PoeNeedSchema.optional().nullable(),
+  media: z.enum(INTERFACE_MEDIA).optional().nullable(),
+  speed: z.enum(PORT_SPEEDS).optional().nullable(),
   // Optional — no network means no IP.
   network_id: z.string().uuid().optional().nullable(),
   host_id: z.string().uuid(),
@@ -1151,32 +1188,6 @@ export const APPLIANCE_KINDS = [...BOX_APPLIANCE_KINDS, ...CLOUD_APPLIANCE_KINDS
 export type ApplianceKind = (typeof APPLIANCE_KINDS)[number];
 export type CloudApplianceKind = (typeof CLOUD_APPLIANCE_KINDS)[number];
 
-export const PORT_SPEEDS = [
-  "10M",
-  "100M",
-  "1G",
-  "2.5G",
-  "5G",
-  "10G",
-  "25G",
-  "40G",
-  "100G",
-] as const;
-export type PortSpeed = (typeof PORT_SPEEDS)[number];
-
-export const PORT_MEDIA = [
-  "RJ45",
-  "SFP",
-  "SFP+",
-  "SFP28",
-  "QSFP",
-  "QSFP28",
-  "LTE",
-  "5G",
-  "USB",
-] as const;
-export type PortMedia = (typeof PORT_MEDIA)[number];
-
 // A cellular modem (#361): no line speed, no PoE, always a WAN port (the API
 // refuses it on any other role). Twin of `PORT_CELLULAR_MEDIA` in models.py.
 const PORT_CELLULAR_MEDIA: readonly PortMedia[] = ["LTE", "5G"];
@@ -1321,6 +1332,9 @@ export const PortPeerSchema = z.object({
   port_poe: z.boolean().nullable().optional(),
   port_poe_standard: z.enum(POE_STANDARDS).nullable().optional(),
   poe_needed: PoeNeedSchema.nullable().optional(),
+  // The far port's or interface's type and speed (#726); optional likewise.
+  media: z.enum(PORT_MEDIA).nullable().optional(),
+  speed: z.enum(PORT_SPEEDS).nullable().optional(),
   host_id: z.string().uuid().nullable(),
   hostname: z.string().nullable(),
   host_kind: z.enum(HOST_KINDS).nullable(),
@@ -1462,6 +1476,8 @@ export const OverviewPortSchema = AppliancePortSchema.extend({
   // through a port that takes PoE (#583). Null = no PoE device there.
   poe_out: PoeStateSchema.nullable().optional(),
   poe_in: PoeStateSchema.nullable().optional(),
+  // The lower of the two ends' speeds (#726); null = one is not recorded.
+  link_speed: z.enum(PORT_SPEEDS).nullable().optional(),
   uplink: UplinkSchema.nullable().optional(),
 });
 export type OverviewPort = z.infer<typeof OverviewPortSchema>;
@@ -1867,6 +1883,9 @@ export const CabledToSchema = z.object({
   // The PoE the port supplies (#583); optional for an offline copy.
   port_poe: z.boolean().nullable().optional(),
   port_poe_standard: z.enum(POE_STANDARDS).nullable().optional(),
+  // The far port's or interface's type and speed (#726); optional likewise.
+  media: z.enum(PORT_MEDIA).nullable().optional(),
+  speed: z.enum(PORT_SPEEDS).nullable().optional(),
   host_id: z.string().uuid().nullable(),
   hostname: z.string().nullable(),
   interface_id: z.string().uuid().nullable(),
@@ -1903,6 +1922,11 @@ export const HostOverviewInterfaceSchema = z.object({
   // What it needs, and how its port powers it (#583).
   poe_needed: PoeNeedSchema.nullable().optional(),
   poe_in: PoeStateSchema.nullable().optional(),
+  // Its port's type, what it runs at, and the lower of its cable's two ends
+  // (#726).
+  media: z.enum(INTERFACE_MEDIA).nullable().optional(),
+  speed: z.enum(PORT_SPEEDS).nullable().optional(),
+  link_speed: z.enum(PORT_SPEEDS).nullable().optional(),
   network: HostOverviewNetworkSchema.nullable(),
   bond_id: z.string().uuid().nullable(),
   represents_bond_id: z.string().uuid().nullable(),

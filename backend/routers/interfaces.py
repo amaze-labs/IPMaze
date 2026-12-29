@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
-from api_errors import api_error
+from api_errors import api_error, from_value_error
 from sqlmodel import Session, select
 
 from models import (
@@ -18,6 +18,7 @@ from models import (
     Uplink,
     UplinkRead,
     UplinkWrite,
+    port_combination_invalid,
 )
 from dependencies import get_session, get_context, require_write, RequestContext
 from routers._ha import drop_stale_bridges
@@ -66,6 +67,14 @@ def assert_interface_poe(host: Host, poe_needed: str | None, represents_bond_id:
         raise api_error("interface_poe_not_physical")
 
 
+def assert_interface_port(host: Host, has_port: bool, represents_bond_id: UUID | None = None) -> None:
+    """A port's type and speed (#726) are a physical host's own network
+    port's: a VM has no port, a bond's device row runs at what its members do.
+    That it is not on a Wi-Fi either is `validate_interface_wifi`'s."""
+    if has_port and (host.kind != "physical" or represents_bond_id is not None):
+        raise api_error("interface_port_not_physical")
+
+
 @router.post("/api/interfaces", status_code=201, response_model=InterfaceRead, tags=["interfaces"])
 def create_interface(
     interface: InterfaceCreate,
@@ -81,7 +90,9 @@ def create_interface(
     Wi-Fi (`wifi_id`, the network must be one of that Wi-Fi's), never both;
     `wifi_ap_ids` lists the APs it joins (each broadcasting the Wi-Fi on the
     network's site), empty for any of them. `poe_needed` is the PoE the device
-    takes over this interface's cable, on a physical host only. `public_addresses`
+    takes over this interface's cable, on a physical host only; `media` and
+    `speed` are its port's, there too, and never with a Wi-Fi: they agree like
+    an appliance port's, and PoE goes with RJ45 or with no media recorded. `public_addresses`
     are the public addresses and subnets it has: recorded at its site when they
     aren't yet."""
     require_write(ctx)
@@ -90,6 +101,8 @@ def create_interface(
         _hold_addresses(session, interface.network_id, interface.host_id, interface.public_addresses)
     host = hold_new_interface(session, ctx, interface.host_id, interface.network_id, set(interface.wifi_ap_ids))
     assert_interface_poe(host, interface.poe_needed)
+    has_port = interface.media is not None or interface.speed is not None
+    assert_interface_port(host, has_port)
 
     # Network optional; no network ⇒ no IP; with an IP: subnet + reserved
     # address checks and cross-table uniqueness. Shared with the bonds
@@ -101,7 +114,7 @@ def create_interface(
     validate_interface_wifi(
         session, ctx, interface_id=None, host_id=interface.host_id,
         network_id=interface.network_id, wifi_id=interface.wifi_id,
-        wifi_ap_ids=interface.wifi_ap_ids,
+        wifi_ap_ids=interface.wifi_ap_ids, has_port=has_port,
     )
 
     db_interface = Interface(
@@ -155,8 +168,11 @@ def update_interface(
     update_data = interface.model_dump(exclude_unset=True)
     # Its public addresses (#610): replaced when given, null keeps them too.
     addresses = update_data.pop("public_addresses", None)
+    # Its host too when it gets what only a physical one has (#583, #726, a
+    # Wi-Fi included): it could become virtual meanwhile.
+    physical_only = any(update_data.get(f) is not None for f in ("poe_needed", "media", "speed", "wifi_id"))
     interface_db = hold_interface(
-        session, ctx, interface_db, update_data, with_host=addresses is not None, with_aps=True,
+        session, ctx, interface_db, update_data, with_host=addresses is not None or physical_only, with_aps=True,
         first=None if addresses is None else lambda i: _hold_addresses(
             session, update_data.get("network_id", i.network_id), update_data.get("host_id", i.host_id), addresses,
         ),
@@ -182,6 +198,19 @@ def update_interface(
             update_data.get("poe_needed", interface_db.poe_needed),
             interface_db.represents_bond_id,
         )
+    final_media = update_data.get("media", interface_db.media)
+    final_speed = update_data.get("speed", interface_db.speed)
+    has_port = final_media is not None or final_speed is not None
+    if {"host_id", "media", "speed"} & update_data.keys():
+        assert_interface_port(host, has_port, interface_db.represents_bond_id)
+    # The combination it would store, like an appliance port's: judged only
+    # when the update touches it, an imported row still renames.
+    if {"media", "speed", "poe_needed"} & update_data.keys():
+        error = port_combination_invalid(
+            final_speed, final_media, None, poe_needed=update_data.get("poe_needed", interface_db.poe_needed)
+        )
+        if error:
+            raise from_value_error(error)
 
     # A bond's device interface (bond0) stays on the bond's host, and its
     # name IS the bond's name — renaming one renames the other so the pair
@@ -246,6 +275,7 @@ def update_interface(
         wifi_ap_ids=new_aps,
         bond_id=interface_db.bond_id,
         represents_bond_id=interface_db.represents_bond_id,
+        has_port=has_port,
     )
 
     # Intra-host bridge pointer (vmbr0 → vlan69): the target must be another

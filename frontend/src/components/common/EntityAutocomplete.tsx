@@ -54,6 +54,13 @@ interface EntityAutocompleteProps<T extends object> {
   /** Optional sub-label, fills the option's description slot. */
   getDescription?: (item: T) => ReactNode | string | null | undefined;
 
+  /** Optional badge at the option's right end. */
+  getEndContent?: (item: T) => ReactNode;
+
+  /** Optional heading an option goes under (null: under none); with `sortBy`
+   *  in group order. */
+  getGroup?: (item: T) => string | null;
+
   placeholder?: string;
   /** Text shown when `items` is empty. */
   emptyPlaceholder?: string;
@@ -98,6 +105,8 @@ export function EntityAutocomplete<T extends object>({
   getLabel,
   getTitle,
   getDescription,
+  getEndContent,
+  getGroup,
   placeholder,
   emptyPlaceholder,
   isInvalid,
@@ -131,6 +140,8 @@ export function EntityAutocomplete<T extends object>({
       searchText={getLabel ? searchText : undefined}
       getTitle={getTitle}
       getDescription={getDescription}
+      getEndContent={getEndContent}
+      getGroup={getGroup}
       selectedKey={value ? value : null}
       onSelectionChange={onChange}
       onClear={isClearable ? () => onChange(null) : undefined}

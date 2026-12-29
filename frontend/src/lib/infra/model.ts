@@ -1,4 +1,4 @@
-import type { ApplianceOverview, HostOverview, MeshEntry, MeshRouter, Network, OverviewPort, Site, SiteMesh, SiteOverview, SiteVpn, Vip, Wifi } from "@/api/schemas";
+import type { ApplianceOverview, HostOverview, MeshEntry, MeshRouter, Network, OverviewPort, PortSpeed, Site, SiteMesh, SiteOverview, SiteVpn, Vip, Wifi } from "@/api/schemas";
 import { currentNodeId } from "@/lib/hostTree";
 
 /**
@@ -31,6 +31,13 @@ export interface ApplianceLink {
   bPort: OverviewPort;
 }
 
+/** What the slower end of a cable holds it to (#726), read off one end and
+ *  its peer: null when the two agree, or one is not recorded. */
+export const speedLimit = (
+  end: { speed?: PortSpeed | null; link_speed?: PortSpeed | null },
+  far: { speed?: PortSpeed | null } | null,
+): PortSpeed | null => (far && end.speed !== far.speed ? end.link_speed ?? null : null);
+
 /** One cable between two hosts (#667), listed once. */
 export interface HostLink {
   a: HostOverview;
@@ -39,6 +46,8 @@ export interface HostLink {
   bIf: string;
   /** VLAN of the end that has one. */
   vlan: number | null;
+  /** The speed it is held to by the slower end. */
+  limit: PortSpeed | null;
 }
 
 /** A host interface on a Wi-Fi instead of a cable (#204). */
@@ -197,7 +206,7 @@ export function buildInfraModel(input: {
       const known = (...ids: (string | null)[]) => ids.filter((id) => id != null);
       const byNetwork = known(mine.siteId, theirs.siteId);
       hostLinks.push({
-        l: { a: h, aIf: mine.name, b: theirs.host, bIf: theirs.name, vlan: mine.vlan ?? theirs.vlan },
+        l: { a: h, aIf: mine.name, b: theirs.host, bIf: theirs.name, vlan: mine.vlan ?? theirs.vlan, limit: speedLimit(i, i.cabled_to) },
         at: new Set(byNetwork.length ? byNetwork : known(h.site_id, theirs.host.site_id)),
       });
     }

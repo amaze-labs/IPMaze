@@ -11,6 +11,7 @@ scripted.
 - [Export and import](#export-and-import)
 - [Ansible inventory and ssh_config](#ansible-inventory-and-ssh_config)
 - [Addresses of a router](#addresses-of-a-router)
+- [Port types and speeds](#port-types-and-speeds)
 - [A router that runs as a VM](#a-router-that-runs-as-a-vm)
 - [Public addresses](#public-addresses)
 - [Cloud sites](#cloud-sites)
@@ -485,6 +486,30 @@ curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: appl
   which VLAN, the interface's network says.
 - Both interfaces are on the same host, and they can't sit on each other in a
   loop. `null` removes the link and leaves both interfaces.
+
+## Port types and speeds
+
+An interface of a physical host has a port, like a switch has: `media` is its
+type (`RJ45`, `SFP`, `SFP+`, `SFP28`, `QSFP`, `QSFP28`, `USB`) and `speed` what
+it runs at. Both are optional, and nothing is filled in for you:
+
+```bash
+curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d '{"media":"SFP28","speed":"25G"}' \
+  "$IPMAZE_URL/api/interfaces/$INTERFACE_ID"
+```
+
+- The two have to go together: 25G on an `RJ45` port is a `422`, and so is
+  `poe_needed` with a type other than `RJ45`. With no type recorded, both are
+  accepted. The same rule holds for a switch port.
+- A VM's interface, a bond itself (its members have them) and an interface on a
+  Wi-Fi have neither.
+- You can connect two ports of different types: a transceiver, an adapter or a
+  breakout cable does it, so the API never refuses one. The app lists the ports
+  that fit first, the others when you ask for them.
+- `link_speed`, in `GET /api/hosts/overview` and `GET /api/appliances/overview`,
+  is the speed to expect from a cable: the lower of its two ends, `null` while
+  one of them is not recorded. It is worked out, never measured.
 
 ## A router that runs as a VM
 

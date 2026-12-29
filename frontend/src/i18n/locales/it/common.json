@@ -192,6 +192,13 @@
     "uncabled": "Richiede {{need}}, non cablato a una porta.",
     "airUplink": "Richiede {{need}}: il suo uplink è via radio, quindi nessuna porta lo alimenta."
   },
+  "linkSpeed": {
+    "expected": "Velocità attesa: {{speed}}",
+    "thisEnd": "limitata da questo capo",
+    "otherEnd": "limitata dall'altro capo",
+    "hint": "La più bassa delle due velocità registrate, non una misurata. Questo capo: {{own}}, altro capo: {{far}}.",
+    "max": "max {{speed}}"
+  },
   "overTheAir": "via radio",
   "publicAddressNotRecorded": "{{address}} non è stato registrato: {{reason}}",
   "publicWord": "pubblico",
@@ -207,5 +214,28 @@
   "listSearch": {
     "label": "Cerca in questo elenco",
     "placeholder": "Nome, IP, MAC, sito…"
+  },
+  "cable": {
+    "typeNotRecorded": "tipo non registrato",
+    "noAddress": "nessun indirizzo",
+    "selectAppliance": "Seleziona un apparato",
+    "selectPort": "Seleziona una porta",
+    "showAll": "Mostra tutte le porte",
+    "showAllHint": "Per un transceiver, un adattatore o un cavo breakout.",
+    "otherTypes": "Altri tipi di porta",
+    "differentTypes": "Tipi di porta diversi: serve un transceiver o un adattatore. Puoi collegarle comunque.",
+    "fitCount_one": "{{count}} porta libera compatibile con {{media}}",
+    "fitCount_other": "{{count}} porte libere compatibili con {{media}}",
+    "freeCount_one": "{{count}} porta libera",
+    "freeCount_other": "{{count}} porte libere",
+    "dimmed": "Le porte attenuate sono in uso o di un altro tipo.",
+    "dimmedInUse": "Le porte attenuate sono in uso.",
+    "noPortFree": "Nessuna porta libera su {{name}}",
+    "noPortFits": "Nessuna porta libera su {{name}} è compatibile con {{media}}",
+    "noInterfaceFits": "Nessuna interfaccia libera è compatibile con {{media}}",
+    "otherPortsFree_one": "Ha {{count}} porta libera di un altro tipo: {{types}}. Scegli un altro apparato, o mostra tutte le porte se usi un cavo breakout o un adattatore.",
+    "otherPortsFree_other": "Ha {{count}} porte libere di altri tipi: {{types}}. Scegli un altro apparato, o mostra tutte le porte se usi un cavo breakout o un adattatore.",
+    "otherInterfacesFree_one": "{{count}} interfaccia libera è di un altro tipo: {{types}}. Mostra tutte le porte se usi un cavo breakout o un adattatore.",
+    "otherInterfacesFree_other": "{{count}} interfacce libere sono di altri tipi: {{types}}. Mostra tutte le porte se usi un cavo breakout o un adattatore."
   }
 }

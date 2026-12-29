@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
-import { Addressing, Interface, InterfaceCreate, Network, hasOwnIp, isOnDhcp } from "@/api/schemas";
+import { Addressing, Interface, InterfaceCreate, type InterfaceUpdate, Network, type InterfaceMedia, type PortSpeed, hasOwnIp, isOnDhcp, portPoeAllowed } from "@/api/schemas";
 import {
   createInterface,
   deleteInterfaceUplink,
@@ -28,6 +28,7 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { UplinkFields } from "@/components/common/UplinkFields";
 import { IpHint } from "@/components/networks/IpHint";
 import { Segmented } from "@/components/common/Segmented";
+import { PortTypeFields } from "@/components/interfaces/PortTypeFields";
 import { PoeNeedSection } from "@/components/common/Poe";
 import { useTenant } from "@/auth/TenantContext";
 import { useSubnetCreate } from "@/components/networks/SubnetPicker";
@@ -62,6 +63,8 @@ interface FormValues {
   tagged: boolean;
   addressing: Addressing;
   poe_needed: PoeSupply;
+  media: InterfaceMedia | "";
+  speed: PortSpeed | "";
 }
 
 /** The modes of the picker, in order. A DHCP reservation is not one of them:
@@ -89,6 +92,8 @@ const emptyForm = (): FormValues => ({
   tagged: false,
   addressing: "static",
   poe_needed: "none",
+  media: "",
+  speed: "",
 });
 
 const fromInterface = (i: Interface): FormValues => ({
@@ -99,6 +104,8 @@ const fromInterface = (i: Interface): FormValues => ({
   tagged: !!i.tagged,
   addressing: i.addressing ?? "static",
   poe_needed: i.poe_needed ?? "none",
+  media: i.media ?? "",
+  speed: i.speed ?? "",
 });
 
 // No network ⇒ no IP, and only a static or reserved one carries one at all: the
@@ -120,7 +127,21 @@ function buildPayload(values: FormValues, hostId: string): InterfaceCreate {
     tagged: values.tagged,
     addressing: values.addressing,
     poe_needed: values.poe_needed === "none" ? null : values.poe_needed,
+    media: values.media || null,
+    speed: values.speed || null,
   };
+}
+
+/** An edit sends the port's own fields only when they were changed here: an
+ *  imported pair the rules refuse must not stop a rename, nor an old copy undo
+ *  somebody else's edit (#726). */
+function buildUpdate(values: FormValues, before: Interface): InterfaceUpdate {
+  const payload: InterfaceUpdate = buildPayload(values, before.host_id);
+  const shown = fromInterface(before);
+  for (const field of ["poe_needed", "media", "speed"] as const) {
+    if (values[field] === shown[field]) delete payload[field];
+  }
+  return payload;
 }
 
 export function InterfaceFormModal({
@@ -162,6 +183,8 @@ export function InterfaceFormModal({
   const reserved = addressingWatch === "reserved";
   const onDhcp = isOnDhcp(addressingWatch);
   const ipEditable = hasOwnIp(addressingWatch) && !!networkWatch;
+  const mediaWatch = useWatch({ control, name: "media" }) ?? "";
+  const speedWatch = useWatch({ control, name: "speed" }) ?? "";
   const ipWatch = useWatch({ control, name: "ip" }) ?? "";
 
   // Authoritative "next free IP" — auto-fills (overwriting) the IP on every
@@ -273,11 +296,14 @@ export function InterfaceFormModal({
   const mutation = useMutation({
     meta: { conflict: t("ifaceForm.conflict") },
     mutationFn: async ({ values, uplink, removeLine, list, record }: SaveInput) => {
-      const payload = { ...buildPayload(values, hostId), ...(list && { public_addresses: list }) };
+      const publics = list && { public_addresses: list };
+      const payload = { ...buildPayload(values, hostId), ...publics };
       const id = iface?.id ?? createdId.current;
       // Before the interface takes its addresses: the line lets them go.
       if (removeLine && id) await deleteInterfaceUplink(id, true);
-      const saved = id ? await updateInterface(id, payload) : await createInterface(payload);
+      const saved = id
+        ? await updateInterface(id, iface ? { ...buildUpdate(values, iface), ...publics } : payload)
+        : await createInterface(payload);
       if (!isEdit) createdId.current = saved.id;
       if (uplink) await setInterfaceUplink(saved.id, uplinkWrite(uplink));
       if (record) await recordPublicAddresses(queryClient, record.addresses, record.siteId, { interface_id: saved.id });
@@ -637,9 +663,23 @@ export function InterfaceFormModal({
                     />
                   </div>
 
+                  {/* The network port's own (#726): not a VM's, a bond's device's
+                      nor that of an interface on a Wi-Fi. */}
+                  {host?.kind === "physical" && !iface?.represents_bond_id && !iface?.wifi_id && (
+                    <PortTypeFields
+                      media={mediaWatch}
+                      speed={speedWatch}
+                      onChange={(next) => {
+                        setValue("media", next.media, { shouldDirty: true });
+                        setValue("speed", next.speed, { shouldDirty: true });
+                        if (!portPoeAllowed(next.media)) setValue("poe_needed", "none", { shouldDirty: true });
+                      }}
+                    />
+                  )}
+
                   {/* PoE comes down a cable (#583): not a VM's, nor a bond's
                       device — its members are the ports. */}
-                  {host?.kind === "physical" && !iface?.represents_bond_id && (
+                  {host?.kind === "physical" && !iface?.represents_bond_id && portPoeAllowed(mediaWatch) && (
                     <Controller
                       control={control}
                       name="poe_needed"
