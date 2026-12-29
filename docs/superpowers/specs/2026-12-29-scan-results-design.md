@@ -149,7 +149,7 @@ The rule is the server's, the page only draws the button:
 | `reserved_in_use`, MAC of a recorded device | Open | the device's page: registering it would make a second one |
 | `mac_missing` | Add MAC | writes the MAC on `fix` |
 | `address_changed` with `fix`, outside the pool | Change to .73 | writes the address on `fix` |
-| `address_changed` with `fix`, inside the pool | Change to .143 | asks dynamic or reserved first (below) |
+| `address_changed` with `fix`, inside the pool | Update address | asks dynamic or reserved first (below) |
 | `address_changed` without, `additional_address`, `address_not_recorded` | Open | the device's page |
 | `different_device`, `ip_conflict` | Open | the page of the address's owner, else of the device; none when neither is recorded |
 | `one_mac_many_addresses`, `every_address_answered`, `nothing_answered` | none | a notice above the list: the scan says little about this network |
@@ -181,7 +181,9 @@ Lease choice the interface form already has:
 - **Register several** has the same choice on each row that is in the pool,
   Dynamic to start with.
 - **A recorded host that now answers in the pool** gets the same question in a
-  small dialog: Dynamic clears its old address, DHCP reservation writes the new one.
+  small dialog, which shows what will be saved: Dynamic clears its old address, DHCP
+  reservation writes the new one.
+- Under an address the scan has seen, the form says so instead of "free".
 - Behind a router no MAC is seen, so the pool's addresses are only counted, never
   proposed: a lease couldn't be told from a device already recorded.
 
