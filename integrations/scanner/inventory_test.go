@@ -363,6 +363,18 @@ func TestWithheldListedOnceAndSorted(t *testing.T) {
 	}
 }
 
+// On a public segment IPMaze hides these from a token that does read them: the
+// message has to say what is really missing.
+func TestWithheldPublic(t *testing.T) {
+	for _, field := range []string{"subnet", "gateway", "dhcp_start", "dhcp_end"} {
+		a := small()
+		withhold(a["/api/networks"].([]obj)[0], field)
+		if _, err := read(t, a); err == nil || !strings.Contains(err.Error(), "lines.public_addresses") {
+			t.Errorf("%s withheld: got %v, want an error naming lines.public_addresses", field, err)
+		}
+	}
+}
+
 // Only the network that is scanned needs its pool and gateway, and a hidden
 // subnet that can't be it doesn't matter.
 func TestWithheldOnAnotherNetwork(t *testing.T) {

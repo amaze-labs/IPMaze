@@ -166,6 +166,12 @@ var rowOwners = map[string]struct {
 	"appliance": {"appliance_id", []string{"appliances.management_ip", "appliances.addresses"}},
 }
 
+// maybePublic are the properties that hold an address or a subnet.
+var maybePublic = []string{
+	"interfaces.ip", "appliances.management_ip", "appliances.addresses",
+	"networks.subnet", "networks.gateway", "networks.dhcp_start", "networks.dhcp_end",
+}
+
 // missing collects the properties the token may not read.
 type missing []string
 
@@ -188,9 +194,7 @@ func (m missing) err() error {
 	msg := "the token may not read " + strings.Join(list, ", ")
 	// IPMaze hides a public address from a token that reads the field but not
 	// the public addresses.
-	if slices.ContainsFunc(list, func(p string) bool {
-		return p == "interfaces.ip" || p == "appliances.management_ip" || p == "appliances.addresses"
-	}) {
+	if slices.ContainsFunc(list, func(p string) bool { return slices.Contains(maybePublic, p) }) {
 		msg += " (a public address also needs lines.public_addresses)"
 	}
 	return fmt.Errorf("%s", msg)
