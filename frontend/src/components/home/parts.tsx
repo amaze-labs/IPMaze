@@ -68,7 +68,7 @@ export function Counters({ items }: { items: Counter[] }) {
           <span className="mt-1.5 font-mono text-2xl font-semibold tabular-nums">
             {value == null ? "—" : value.toLocaleString(locale())}
           </span>
-          <span className="mt-0.5 truncate text-[11.5px] text-default-400">{value == null ? t("counters.notLoaded") : line}</span>
+          <span className="mt-0.5 line-clamp-2 text-[11.5px] text-default-400">{value == null ? t("counters.notLoaded") : line}</span>
         </Link>
       ))}
     </div>
