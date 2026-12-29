@@ -1,5 +1,8 @@
 {
   "page": {
+    "cloudNoCables": "Ein Cloud-Standort hat keine Kabel zu zeichnen",
+    "cloudNoCablesHint": "Die Hardware betreibt der Anbieter. Die logische Ansicht zeigt sein virtuelles Netz, Gateways, Subnetze und Maschinen. Sind alle Standorte gewählt, zeichnet die Verkabelung nur die physischen.",
+    "openLogical": "Logische Ansicht öffnen",
     "view": "Ansicht",
     "views": {
       "cabling": "Verkabelung",

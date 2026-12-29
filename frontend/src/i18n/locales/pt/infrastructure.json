@@ -1,5 +1,8 @@
 {
   "page": {
+    "cloudNoCables": "Um site na nuvem não tem cabos para desenhar",
+    "cloudNoCablesHint": "O hardware é operado pelo provedor. A visão Lógica mostra sua rede virtual, gateways, sub-redes e máquinas. Com todos os sites selecionados, Cabeamento desenha apenas os físicos.",
+    "openLogical": "Abrir Lógica",
     "view": "Visão",
     "views": {
       "cabling": "Cabeamento",

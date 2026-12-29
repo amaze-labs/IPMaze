@@ -1,5 +1,8 @@
 {
   "page": {
+    "cloudNoCables": "Un sito cloud non ha cavi da disegnare",
+    "cloudNoCablesHint": "L'hardware è gestito dal provider. La vista Logica mostra la sua rete virtuale, i gateway, le subnet e le macchine. Con tutti i siti selezionati, Cablaggio disegna solo quelli fisici.",
+    "openLogical": "Apri Logica",
     "view": "Vista",
     "views": {
       "cabling": "Cablaggio",

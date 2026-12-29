@@ -1,5 +1,8 @@
 {
   "page": {
+    "cloudNoCables": "A cloud site has no cables to draw",
+    "cloudNoCablesHint": "The provider runs the hardware. The Logical view shows its virtual network, gateways, subnets and machines. With all sites selected, Cabling draws the physical ones only.",
+    "openLogical": "Open Logical",
     "view": "View",
     "views": {
       "cabling": "Cabling",

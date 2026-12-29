@@ -1,5 +1,8 @@
 {
   "page": {
+    "cloudNoCables": "Un site cloud n'a pas de câbles à dessiner",
+    "cloudNoCablesHint": "Le matériel est géré par le fournisseur. La vue Logique montre son réseau virtuel, ses passerelles, ses sous-réseaux et ses machines. Avec tous les sites sélectionnés, Câblage ne dessine que les sites physiques.",
+    "openLogical": "Ouvrir Logique",
     "view": "Vue",
     "views": {
       "cabling": "Câblage",

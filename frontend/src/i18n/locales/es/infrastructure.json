@@ -1,5 +1,8 @@
 {
   "page": {
+    "cloudNoCables": "Un sitio en la nube no tiene cables que dibujar",
+    "cloudNoCablesHint": "El hardware lo gestiona el proveedor. La vista Lógica muestra su red virtual, puertas de enlace, subredes y máquinas. Con todos los sitios seleccionados, Cableado solo dibuja los físicos.",
+    "openLogical": "Abrir Lógica",
     "view": "Vista",
     "views": {
       "cabling": "Cableado",
