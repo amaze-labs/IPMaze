@@ -1,5 +1,8 @@
 {
   "page": {
+    "cloudNoCables": "云站点没有可绘制的线缆",
+    "cloudNoCablesHint": "硬件由提供商运行。“逻辑”视图显示其虚拟网络、网关、子网和机器。选择所有站点时，“布线”只绘制物理站点。",
+    "openLogical": "打开“逻辑”视图",
     "view": "视图",
     "views": {
       "cabling": "布线",
@@ -72,7 +75,12 @@
     "applianceKind": {
       "router": "路由器",
       "switch": "交换机",
-      "ap": "ap"
+      "ap": "ap",
+      "vnet": "虚拟网络",
+      "igw": "互联网网关",
+      "natgw": "NAT 网关",
+      "vpngw": "VPN 网关",
+      "lb": "负载均衡器"
     },
     "hostKind": {
       "physical": "物理机",
@@ -118,12 +126,28 @@
     "routedByName": "由 {{name}} 路由的网络",
     "routerNotRecorded": "未记录路由器",
     "noRouterRecorded": "未记录任何路由器",
-    "notCabledToRouter": "未记录到路由器的通路"
+    "notCabledToRouter": "未记录到路由器的通路",
+    "subnet": "子网",
+    "wayPublic": "公网，经由 {{name}}",
+    "wayPrivate": "私有，经由 {{name}} 出网",
+    "wayNone": "无出口",
+    "wayUnknown": "出口未记录",
+    "routes": "路由 {{range}}",
+    "publicAddress": "公网地址",
+    "noSubnet": "不在子网中",
+    "meshTo": "{{mesh}}，通往 {{sites}}"
   },
   "path": {
     "noAddress": "无地址",
     "dhcpOn": "DHCP · {{subnet}}",
     "note": {
+      "cloudIgw": "{{name}} 让它以自己的公网地址访问互联网。",
+      "cloudIgwNoAddress": "它经由 {{name}} 出网，自己没有公网地址。",
+      "cloudNat": "它经由 {{name}} 出网，使用网关的地址。",
+      "cloudRouter": "它经由 {{name}} 出网。",
+      "cloudNoWay": "其子网无出口。",
+      "cloudUnknown": "其子网的出口未记录。",
+      "cloudNoNetwork": "未记录其所在网络，因此没有可绘制的路径。",
       "nodeUnknown": "它当前所在节点未知，因此没有可追踪的线缆。",
       "noCable": "未记录它的线缆，因此无法绘制路径。",
       "hostCable": "仅接到 {{to}}。之后的部分未记录，因此无法绘制路径。",
@@ -177,6 +201,7 @@
     "title": "{{host}} 的路径"
   },
   "sheet": {
+    "components": "由提供商运行",
     "onTheSheet": "清单表内容",
     "options": {
       "vms": {
@@ -214,7 +239,12 @@
       "VIP": "VIP",
       "VM": "VM",
       "RES": "RES",
-      "PUB": "PUB"
+      "PUB": "PUB",
+      "VNET": "VNET",
+      "IGW": "IGW",
+      "NAT": "NAT",
+      "VPN": "VPN",
+      "LB": "LB"
     },
     "legend": {
       "GW": "网关",
@@ -224,9 +254,15 @@
       "VIP": "浮动地址",
       "VM": "虚拟机",
       "RES": "已预留",
-      "PUB": "公网地址"
+      "PUB": "公网地址",
+      "VNET": "虚拟网络",
+      "IGW": "互联网网关",
+      "NAT": "NAT 网关",
+      "VPN": "VPN 网关",
+      "LB": "负载均衡器"
     },
     "strip": {
+      "provider": "由提供商路由",
       "routers_other": "路由器",
       "gateways_other": "网关",
       "dns": "DNS",

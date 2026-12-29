@@ -114,12 +114,22 @@
   "kind": {
     "router": "路由器",
     "switch": "交换机",
-    "ap": "AP"
+    "ap": "AP",
+    "vnet": "虚拟网络",
+    "igw": "互联网网关",
+    "natgw": "NAT 网关",
+    "vpngw": "VPN 网关",
+    "lb": "负载均衡器"
   },
   "kindPlural": {
     "router": "路由器",
     "switch": "交换机",
-    "ap": "AP"
+    "ap": "AP",
+    "vnet": "虚拟网络",
+    "igw": "互联网网关",
+    "natgw": "NAT 网关",
+    "vpngw": "VPN 网关",
+    "lb": "负载均衡器"
   },
   "syncedFrom": "从 {{source}} 同步",
   "address": {
@@ -230,7 +240,12 @@
     "kind": {
       "router": "路由器",
       "switch": "交换机",
-      "ap": "ap"
+      "ap": "ap",
+      "vnet": "虚拟网络",
+      "igw": "互联网网关",
+      "natgw": "NAT 网关",
+      "vpngw": "VPN 网关",
+      "lb": "负载均衡器"
     },
     "selectAppliance": "选择网络设备",
     "noOtherAppliances": "没有其他网络设备",
@@ -300,7 +315,12 @@
     "kind": {
       "router": "路由器",
       "switch": "交换机",
-      "ap": "接入点"
+      "ap": "接入点",
+      "vnet": "虚拟网络",
+      "igw": "互联网网关",
+      "natgw": "NAT 网关",
+      "vpngw": "VPN 网关",
+      "lb": "负载均衡器"
     },
     "selectSite": "选择站点",
     "noSites": "还没有站点，请先创建一个",
@@ -455,5 +475,39 @@
     "deleteBody": "其网桥和互联网线路会一并删除。",
     "count_other": "个接口",
     "notRecorded": "未记录运行位置"
+  },
+  "cloud": {
+    "virtualRouter": "虚拟路由器",
+    "hint": {
+      "vnet": "虚拟网络包含你在提供商处的地址范围，其子网就是这些范围内的网络。",
+      "igw": "互联网网关让有公网地址的机器访问互联网，也能被访问。",
+      "natgw": "NAT 网关让私有机器访问互联网，但外部无法访问它们。",
+      "vpngw": "VPN 网关是通往另一个站点的隧道在提供商一侧的端点。",
+      "lb": "负载均衡器在你的机器前面提供一个公网地址。",
+      "router": "运行在你自己机器上的路由器或防火墙。"
+    },
+    "routerInstead": "如果防火墙运行在你自己的机器上，请选择“虚拟路由器”。",
+    "newTitle": "新建云组件",
+    "editTitle": "编辑云组件",
+    "context": "提供商在 {{site}} 为你运行的组件",
+    "create": "创建{{kind}}",
+    "save": "保存更改",
+    "nameRequired": "请填写名称",
+    "ranges": "地址范围",
+    "rangesHint": "每行一个，例如 10.60.0.0/16。",
+    "rangesRequired": "请至少填写一个范围",
+    "virtualNetwork": "虚拟网络",
+    "noneRecorded": "未记录",
+    "subnet": "子网",
+    "privateAddresses": "私有地址",
+    "addAddress": "添加地址",
+    "subnetsThrough": "经由它出网的子网",
+    "noSubnets": "该站点还没有子网。",
+    "noWayOut": "无出口",
+    "optional": "可选",
+    "subnets": "子网",
+    "publicAddresses": "公网地址",
+    "tunnels": "隧道",
+    "wayOut": "出口"
   }
 }

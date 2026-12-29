@@ -9,6 +9,7 @@
     "hostsLine": "{{physical}} 台物理机 · {{vms}}",
     "routers_other": "{{count}} 台路由器",
     "appliancesLine": "{{routers}} · {{sw}} 台交换机 · {{ap}} 个 AP",
+    "cloudComponents": "{{n}} 个云组件",
     "vipsLine": "位于 {{networks}}",
     "clients_other": "记录了 {{count}} 个客户端",
     "meshes_other": "{{count}} 个 Mesh"
