@@ -258,9 +258,12 @@ def get_topology(
             session, Network, network_id, ctx, "network_not_found"
         )
 
+        # Being in the graph says the link to this network: only for who reads
+        # it, as in the node's data.
+        reads = ctx.limits.has if ctx.limits is not None else lambda _: True
         inc_networks = {focus_net.id}
         inc_sites = (
-            {focus_net.site_id} if focus_net.site_id in sites_by_id else set()
+            {focus_net.site_id} if focus_net.site_id in sites_by_id and reads("networks.site_id") else set()
         )
         inc_interfaces = {
             i.id for i in interfaces if i.network_id == focus_net.id
@@ -286,8 +289,6 @@ def get_topology(
             ):
                 inc_appliances.add(ports_by_id[ln.port_id].appliance_id)
         # At a cloud site (#717): the virtual network it is in and its way out.
-        # Being here says the link: only for who reads it, as in the node's data.
-        reads = ctx.limits.has if ctx.limits is not None else lambda _: True
         linked = {focus_net.way_out_id} if reads("networks.way_out_id") else set()
         of = cloud_networks.of(focus_net.site_id, focus_net.subnet)
         if of and reads("networks.subnet") and reads("appliances.ranges"):
