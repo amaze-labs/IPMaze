@@ -27,7 +27,9 @@ function useFlag(key: keyof SheetOptions, fallback: boolean) {
 }
 
 const OPTIONS: (keyof SheetOptions)[] = ["vms", "vips", "dhcp", "mac"];
-const TAGS: Tag[] = ["GW", "RTR", "SW", "AP", "VIP", "VM", "RES", "PUB"];
+const TAGS: Tag[] = ["GW", "RTR", "SW", "AP", "VIP", "VM", "RES", "PUB", "VNET", "IGW", "NAT", "VPN", "LB"];
+/** Explained only on a sheet that has one. */
+const WHEN_USED: Tag[] = ["PUB", "VNET", "IGW", "NAT", "VPN", "LB"];
 
 const mm = (n: number) => `${n}mm`;
 /** A millimetre in CSS px: the preview scales the paper to the pane. */
@@ -97,7 +99,8 @@ export function IpSheet({ model, sites, version }: { model: InfraModel; sites: S
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const ready = !loading && !failed && networks.length > 0;
+  const listed = networks.length > 0 || sheets.some((s) => s.components.length > 0);
+  const ready = !loading && !failed && listed;
 
   return (
     <div className="mb-4 flex min-h-0 flex-1 flex-col gap-4 md:flex-row">
@@ -140,7 +143,7 @@ export function IpSheet({ model, sites, version }: { model: InfraModel; sites: S
             description={(failed.error as Error).message}
             action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => [wifisQ, ...addressQs].forEach((q) => void q.refetch()) }}
           />
-        ) : !networks.length ? (
+        ) : !listed ? (
           <EmptyState icon={<ListOrdered size={22} aria-hidden />} title={t("sheet.noNetworks")} description={t("sheet.noNetworksHint")} />
         ) : (
           <div className="mx-auto" style={{ width: MM.pageW * PX_PER_MM * scale, height: (total * (MM.pageH * PX_PER_MM + PAGE_GAP) - PAGE_GAP) * scale }}>
@@ -224,11 +227,18 @@ function Page({ sheet, page, n, of, printed, version, mac }: { sheet: SiteSheet;
 
       <footer className="flex shrink-0 items-end justify-between" style={{ height: mm(MM.foot), borderTop: "0.2mm solid #000", fontSize: mm(2.3), gap: mm(4) }}>
         <span>
-          {/* PUB is explained only on a sheet that has one. */}
-          {TAGS.filter((tag) => tag !== "PUB" || sheet.networks.some((net) => net.rows.some((r) => r.tag === "PUB"))).map((tag, i) => (
+          {/* A cloud site's legend holds its own tags only, to stay on two lines. */}
+          {TAGS.filter(
+            (tag) =>
+              (!sheet.site.cloud && !WHEN_USED.includes(tag)) ||
+              (tag === "GW" ? sheet.networks.some((net) => net.rows.some((r) => r.gateway)) : [...sheet.components, ...sheet.networks.flatMap((net) => net.rows)].some((r) => r.tag === tag)),
+          ).map((tag, i) => (
             <span key={tag}>
               {i > 0 && " · "}
-              <TagMark tag={tag} inverse={tag === "GW"} /> {t(`sheet.legend.${tag}`)}
+              {/* at a cloud site a tag never parts from its words */}
+              <span className={sheet.site.cloud ? "whitespace-nowrap" : undefined}>
+                <TagMark tag={tag} inverse={tag === "GW"} /> {t(`sheet.legend.${tag}`)}
+              </span>
             </span>
           ))}
         </span>
@@ -307,7 +317,7 @@ function WayOutStrip({ sheet }: { sheet: SiteSheet }) {
   if (reached.length) {
     const rows = reached.length > STRIP_ROWS ? [...reached.slice(0, STRIP_ROWS - 1), [`+${reached.length - STRIP_ROWS + 1}`, ""] as [string, string]] : reached;
     boxes.push({ key: "r", label: t("sheet.strip.routers", { count: w.routers.length }), ...(reached.length > 1 ? { rows } : { value: reached[0][0], line: reached[0][1] }) });
-  } else if (w.gateways.length) boxes.push({ key: "g", label: t("sheet.strip.gateways", { count: w.gateways.length }), value: compactAddresses(w.gateways), line: t("sheet.strip.noRouter") });
+  } else if (w.gateways.length) boxes.push({ key: "g", label: t("sheet.strip.gateways", { count: w.gateways.length }), value: compactAddresses(w.gateways), line: t(sheet.site.cloud ? "sheet.strip.provider" : "sheet.strip.noRouter") });
   if (w.dns.length) boxes.push({ key: "d", label: t("sheet.strip.dns"), value: compactAddresses(w.dns.map((d) => d.address)), line: w.dns.map((d) => d.name ?? "—").join(" · ") });
   if (w.wifis.length)
     boxes.push({
@@ -387,6 +397,16 @@ function SheetItem({ item, mac }: { item: Item; mac: boolean }) {
       return <NetHead net={item.net} />;
     case "cont":
       return <NetHead net={item.net} cont />;
+    case "components":
+      return (
+        <div style={{ paddingTop: mm(MM.netTop) }}>
+          <div className="flex items-center bg-black text-white" style={{ height: mm(MM.netBar), padding: `0 ${mm(1.8)}`, borderRadius: mm(1) }}>
+            <span className={`font-semibold ${nowrap}`} style={{ fontSize: mm(2.7) }}>
+              {[t("sheet.components"), item.cont ? t("sheet.cont") : null].filter(Boolean).join(" · ")}
+            </span>
+          </div>
+        </div>
+      );
     case "gap":
       return <div style={{ height: mm(item.h) }} />;
     case "empty":
@@ -432,7 +452,8 @@ function SheetItem({ item, mac }: { item: Item; mac: boolean }) {
             background: r.gateway ? "#eee" : undefined,
           }}
         >
-          <span className="font-mono" style={{ fontSize: mm(2.8) }}>
+          {/* an IPv4 fits; a longer range or IPv6 is set smaller, never cut */}
+          <span className="font-mono" style={{ fontSize: mm(r.ip.length > 15 ? 23 / (0.6 * r.ip.length) : 2.8) }}>
             {r.ip.slice(0, last + 1)}
             <b>{r.ip.slice(last + 1)}</b>
           </span>

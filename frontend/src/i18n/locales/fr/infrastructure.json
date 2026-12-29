@@ -238,6 +238,7 @@
     "title": "chemin de {{host}}"
   },
   "sheet": {
+    "components": "Fournis par le fournisseur",
     "onTheSheet": "Sur la fiche",
     "options": {
       "vms": {
@@ -304,6 +305,7 @@
       "LB": "répartiteur de charge"
     },
     "strip": {
+      "provider": "routé par le fournisseur",
       "routers_one": "Routeur",
       "routers_many": "Routeurs",
       "routers_other": "Routeurs",

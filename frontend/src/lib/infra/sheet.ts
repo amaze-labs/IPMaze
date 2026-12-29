@@ -1,6 +1,7 @@
 import type { ApplianceOverview, HostOverview, Network, NetworkAddress, Wifi } from "@/api/schemas";
 import { extraPublicAddresses, isUnassignedPublic, publicAddressesText } from "@/lib/publicAddresses";
 import i18n, { locale } from "@/i18n";
+import { isCloudKind } from "@/lib/cloud";
 import { applianceIp } from "@/lib/appliances";
 import { ROLE_META } from "@/lib/hostRoles";
 import { wifiConnection } from "@/lib/interfaces";
@@ -105,6 +106,7 @@ export type Item =
   | { kind: "cont"; net: SheetNetwork; h: number }
   | { kind: "row"; row: SheetRow; h: number }
   | { kind: "empty"; h: number }
+  | { kind: "components"; cont: boolean; h: number }
   | { kind: "dhcp"; lines: string[]; h: number }
   | { kind: "gap"; h: number };
 
@@ -117,6 +119,9 @@ export interface SiteSheet {
   site: SiteModel["site"];
   wayOut: WayOut;
   networks: SheetNetwork[];
+  /** What the provider runs at a cloud site (#717), one row per range or
+   *  public address. Their private addresses are in the networks' rows. */
+  components: SheetRow[];
   pages: SheetPage[];
   /** Addresses listed, for the options column. */
   rows: number;
@@ -223,6 +228,29 @@ function dhcpClients(network: Network, m: InfraModel, o: SheetOptions): string[]
   return names.sort((a, b) => a.localeCompare(b, locale(), { numeric: true, sensitivity: "base" }));
 }
 
+const COMPONENT_ORDER: readonly string[] = ["vnet", "igw", "natgw", "lb", "vpngw"];
+
+/** The provider's components of a site, each with its ranges (a virtual
+ *  network) or public addresses; one with none recorded is still listed. */
+function componentRows(s: SiteModel): SheetRow[] {
+  return s.appliances
+    .filter((a) => isCloudKind(a.kind))
+    .sort((a, b) => COMPONENT_ORDER.indexOf(a.kind) - COMPONENT_ORDER.indexOf(b.kind) || a.name.localeCompare(b.name, locale()))
+    .flatMap((a) => {
+      const addresses = a.kind === "vnet" ? (a.ranges ?? []) : [...new Set(a.public_addresses.map((r) => r.address.replace(/\/32$/, "")))];
+      return (addresses.length ? addresses : ["—"]).map((ip) => ({
+        ip,
+        name: a.name,
+        iface: null,
+        tag: APPLIANCE_TAG[a.kind],
+        gateway: false,
+        publicAddress: "",
+        note: "", // the tag says what it is, the legend says the tag
+        mac: null,
+      }));
+    });
+}
+
 function wayOut(s: SiteModel, m: InfraModel, nets: SheetNetwork[], wifis: Map<string, Wifi>): WayOut {
   const site = s.site;
   const address = s.publicAddress;
@@ -284,8 +312,17 @@ interface Block {
   tail: Item;
 }
 
-function blocks(nets: SheetNetwork[]): Block[] {
-  return nets.map((net) => {
+function blocks(nets: SheetNetwork[], components: SheetRow[]): Block[] {
+  const bar = MM.netTop + MM.netBar;
+  const first: Block[] = components.length
+    ? [{
+        head: { kind: "components", cont: false, h: bar },
+        cont: { kind: "components", cont: true, h: bar },
+        rows: components.map((row): Item => ({ kind: "row", row, h: MM.row })),
+        tail: { kind: "gap", h: MM.gap },
+      }]
+    : [];
+  return [...first, ...nets.map((net): Block => {
     const lines = net.dhcp.length ? wrapNames(net.dhcp) : [];
     return {
       head: { kind: "head", net, h: MM.netTop + MM.netBar + MM.netMeta },
@@ -293,7 +330,7 @@ function blocks(nets: SheetNetwork[]): Block[] {
       rows: net.rows.length ? net.rows.map((row): Item => ({ kind: "row", row, h: MM.row })) : [{ kind: "empty", h: MM.row }],
       tail: lines.length ? { kind: "dhcp", lines, h: MM.dhcpTop + MM.dhcpBottom + lines.length * MM.dhcpLine } : { kind: "gap", h: MM.gap },
     };
-  });
+  })];
 }
 
 const EPS = 0.01;
@@ -351,8 +388,8 @@ function flow(bs: Block[], cap: { page: number; h: number } | null, keep = 2): S
 
 /** Pages, the last one balanced: the shortest column height that still
  *  keeps the same number of pages. */
-function paginate(nets: SheetNetwork[]): SheetPage[] {
-  const bs = blocks(nets);
+function paginate(nets: SheetNetwork[], components: SheetRow[]): SheetPage[] {
+  const bs = blocks(nets, components);
   const pages = flow(bs, null);
   const last = pages.length - 1;
   if (pages[last].columns.every((c) => c.length)) return pages;
@@ -375,12 +412,14 @@ export function buildSiteSheet(s: SiteModel, m: InfraModel, addresses: Map<strin
       dhcp: dhcpClients(network, m, o),
     })
   );
+  const components = componentRows(s);
   return {
     site: s.site,
     wayOut: wayOut(s, m, networks, wifis),
     networks,
-    pages: paginate(networks),
-    rows: networks.reduce((t, n) => t + n.rows.length, 0),
+    components,
+    pages: paginate(networks, components),
+    rows: networks.reduce((t, n) => t + n.rows.length, 0) + components.filter((r) => r.ip !== "—").length,
   };
 }
 

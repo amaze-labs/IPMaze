@@ -238,6 +238,7 @@
     "title": "percorso di {{host}}"
   },
   "sheet": {
+    "components": "Forniti dal provider",
     "onTheSheet": "Sul foglio",
     "options": {
       "vms": {
@@ -304,6 +305,7 @@
       "LB": "bilanciatore di carico"
     },
     "strip": {
+      "provider": "instradato dal provider",
       "routers_one": "Router",
       "routers_many": "Router",
       "routers_other": "Router",

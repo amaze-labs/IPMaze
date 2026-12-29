@@ -238,6 +238,7 @@
     "title": "recorrido de {{host}}"
   },
   "sheet": {
+    "components": "Ofrecidos por el proveedor",
     "onTheSheet": "En la hoja",
     "options": {
       "vms": {
@@ -304,6 +305,7 @@
       "LB": "balanceador de carga"
     },
     "strip": {
+      "provider": "lo enruta el proveedor",
       "routers_one": "Router",
       "routers_other": "Routers",
       "routers_many": "Routers",

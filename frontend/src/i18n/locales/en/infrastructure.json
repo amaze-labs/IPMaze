@@ -221,6 +221,7 @@
     "title": "path of {{host}}"
   },
   "sheet": {
+    "components": "Provided by the provider",
     "onTheSheet": "On the sheet",
     "options": {
       "vms": {
@@ -284,6 +285,7 @@
       "LB": "load balancer"
     },
     "strip": {
+      "provider": "routed by the provider",
       "routers_one": "Router",
       "routers_other": "Routers",
       "gateways_one": "Gateway",
