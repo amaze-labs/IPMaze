@@ -119,12 +119,22 @@
   "kind": {
     "router": "Roteador",
     "switch": "Switch",
-    "ap": "AP"
+    "ap": "AP",
+    "vnet": "Rede virtual",
+    "igw": "Gateway de Internet",
+    "natgw": "Gateway NAT",
+    "vpngw": "Gateway VPN",
+    "lb": "Balanceador de carga"
   },
   "kindPlural": {
     "router": "Roteadores",
     "switch": "Switches",
-    "ap": "APs"
+    "ap": "APs",
+    "vnet": "Redes virtuais",
+    "igw": "Gateways de Internet",
+    "natgw": "Gateways NAT",
+    "vpngw": "Gateways VPN",
+    "lb": "Balanceadores de carga"
   },
   "syncedFrom": "Sincronizado de {{source}}",
   "address": {
@@ -247,7 +257,12 @@
     "kind": {
       "router": "roteador",
       "switch": "switch",
-      "ap": "ap"
+      "ap": "ap",
+      "vnet": "rede virtual",
+      "igw": "gateway de Internet",
+      "natgw": "gateway NAT",
+      "vpngw": "gateway VPN",
+      "lb": "balanceador de carga"
     },
     "selectAppliance": "Selecione um equipamento",
     "noOtherAppliances": "Nenhum outro equipamento",
@@ -317,7 +332,12 @@
     "kind": {
       "router": "Roteador",
       "switch": "Switch",
-      "ap": "Access point"
+      "ap": "Access point",
+      "vnet": "Rede virtual",
+      "igw": "Gateway de Internet",
+      "natgw": "Gateway NAT",
+      "vpngw": "Gateway VPN",
+      "lb": "Balanceador de carga"
     },
     "selectSite": "Selecione um site",
     "noSites": "Nenhum site ainda — crie um primeiro",

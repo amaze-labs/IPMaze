@@ -253,6 +253,10 @@ export const SiteSchema = z.object({
   // A cloud provider's region (#528): its VMs have no node, its servers no
   // cable, and the Gaps checks don't ask for them. `catch`: older backend.
   cloud: z.boolean().catch(false),
+  // The provider's own words for where a cloud site is (#717). Optional:
+  // an offline copy from before has neither.
+  region: z.string().nullable().optional(),
+  zone: z.string().nullable().optional(),
   // `catch`: an older backend (no field) or a row written around the API
   // draws as slate (`siteColorVar`).
   color: z.enum(SITE_COLORS).nullable().catch(null),
@@ -321,6 +325,8 @@ export const SiteCreateSchema = z.object({
   speedtest_expected: z.boolean().optional(),
   // Omitted = the API's default (false). Never null.
   cloud: z.boolean().optional(),
+  region: z.string().max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }).optional().nullable(),
+  zone: z.string().max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }).optional().nullable(),
   // Omitted on create = the API picks the least-used one.
   color: z.enum(SITE_COLORS).optional(),
 });
@@ -599,6 +605,10 @@ export const NetworkSchema = z.object({
   site_id: z.string().uuid().nullable(),
   // One VLAN behind several SSIDs is common (#576).
   wifi_ids: z.array(z.string().uuid()).default([]),
+  // A cloud site's subnet (#717): what it goes out through, or that it has
+  // no way out. Neither = not recorded.
+  way_out_id: z.string().uuid().nullable().default(null),
+  no_way_out: z.boolean().default(false),
   external_source: z.string().nullable().optional(),
   external_id: z.string().nullable().optional(),
   user_id: z.string().uuid().nullable(),
@@ -635,6 +645,8 @@ export const NetworkCreateSchema = z.object({
     .nullable(),
   site_id: z.string().uuid({ error: () => i18n.t("validation:siteRequired") }),
   wifi_ids: z.array(z.string().uuid()).optional(),
+  way_out_id: z.string().uuid().optional().nullable(),
+  no_way_out: z.boolean().optional(),
 });
 
 export const NetworkUpdateSchema = NetworkCreateSchema.partial();
@@ -1129,8 +1141,13 @@ export type SiteVpnUpdate = z.infer<typeof SiteVpnUpdateSchema>;
 // NETWORK APPLIANCE (router / switch / access point) + ports + links
 // =====================================================================
 
-export const APPLIANCE_KINDS = ["router", "switch", "ap"] as const;
+// The boxes of your own, and what a provider runs at a cloud site (#717): no
+// front panel, port, cable or Wi-Fi. Twins of models.py.
+export const BOX_APPLIANCE_KINDS = ["router", "switch", "ap"] as const;
+export const CLOUD_APPLIANCE_KINDS = ["vnet", "igw", "natgw", "vpngw", "lb"] as const;
+export const APPLIANCE_KINDS = [...BOX_APPLIANCE_KINDS, ...CLOUD_APPLIANCE_KINDS] as const;
 export type ApplianceKind = (typeof APPLIANCE_KINDS)[number];
+export type CloudApplianceKind = (typeof CLOUD_APPLIANCE_KINDS)[number];
 
 export const PORT_SPEEDS = [
   "10M",
@@ -1330,6 +1347,8 @@ export const PublicAddressSchema = z.object({
   interface_id: z.string().uuid().nullable(),
   vip_id: z.string().uuid().nullable(),
   port_id: z.string().uuid().nullable().default(null),
+  // A cloud component's (#717): a NAT gateway, a VPN gateway, a load balancer.
+  appliance_id: z.string().uuid().nullable().default(null),
   description: z.string().nullable(),
   derived_site_id: z.string().uuid().nullable(),
 });
@@ -1342,6 +1361,7 @@ export interface PublicAddressCreate {
   interface_id?: string | null;
   vip_id?: string | null;
   port_id?: string | null;
+  appliance_id?: string | null;
   description?: string | null;
 }
 /** Omitted keeps; a null holder = nobody; a site clears the line and the reverse. */
@@ -1365,7 +1385,7 @@ export const PublicAddressRowSchema = z.object({
   // one (it may be this very address).
   holder: z
     .object({
-      kind: z.enum(["interface", "vip", "port"]),
+      kind: z.enum(["interface", "vip", "port", "appliance"]),
       id: z.string().uuid(),
       name: z.string(),
       label: z.string().nullable(),
@@ -1373,7 +1393,7 @@ export const PublicAddressRowSchema = z.object({
       host_id: z.string().uuid().nullable(),
       site_id: z.string().uuid().nullable(),
       site_name: z.string().nullable(),
-      // A port's: its appliance, and what its name needs.
+      // A port's or a component's: its appliance; a port's: what its name needs.
       appliance_id: z.string().uuid().nullable().optional(),
       appliance_name: z.string().nullable().optional(),
       port_id: z.string().uuid().nullable().optional(),
@@ -1446,6 +1466,22 @@ export type OverviewPort = z.infer<typeof OverviewPortSchema>;
 
 /** An access point on the way of a wireless uplink (#580). */
 const AirHopSchema = z.object({ id: z.string().uuid(), name: z.string(), model: z.string().nullable() });
+
+const CloudRefSchema = z.object({ id: z.string().uuid(), name: z.string() });
+
+// A subnet of a cloud site (#717): the virtual network whose range contains it
+// (derived) and what it goes out through. No `way_out` and `no_way_out` off =
+// not recorded.
+export const CloudSubnetSchema = z.object({
+  id: z.string().uuid(),
+  subnet: z.string(),
+  vlan: z.number().int().nullable(),
+  description: z.string().nullable(),
+  cloud_network: CloudRefSchema.nullable(),
+  way_out: CloudRefSchema.extend({ kind: z.enum(APPLIANCE_KINDS) }).nullable(),
+  no_way_out: z.boolean(),
+});
+export type CloudSubnet = z.infer<typeof CloudSubnetSchema>;
 
 export const ApplianceOverviewSchema = z.object({
   id: z.string().uuid(),
@@ -1528,6 +1564,24 @@ export const ApplianceOverviewSchema = z.object({
   ),
   // The addresses listed with its lines (#610).
   public_addresses: publicAddressRows,
+  // A cloud component's (#717): a virtual network's ranges and subnets, the
+  // virtual network the others belong to, the subnets that go out through it
+  // (a router's too), a VPN gateway's tunnels. Defaults: an older copy.
+  ranges: z.array(z.string()).nullable().default(null),
+  cloud_network: CloudRefSchema.nullable().default(null),
+  subnets: z.array(CloudSubnetSchema).default([]),
+  way_out_of: z.array(CloudSubnetSchema).default([]),
+  tunnels: z
+    .array(
+      z.object({
+        vpn_id: z.string().uuid(),
+        site_id: z.string().uuid(),
+        site_name: z.string(),
+        local_ip: z.string(),
+        peer_ip: z.string(),
+      }),
+    )
+    .default([]),
 });
 export type ApplianceOverview = z.infer<typeof ApplianceOverviewSchema>;
 
@@ -1596,6 +1650,10 @@ export const NetworkApplianceSchema = z.object({
   external_source: z.string().nullable().optional(),
   external_id: z.string().nullable().optional(),
   panel_layout: PanelLayoutSchema.nullable().optional(),
+  ranges: z.array(z.string()).nullable().default(null),
+  cloud_network_id: z.string().uuid().nullable().default(null),
+  public_addresses: z.array(z.string()).default([]),
+  way_out_network_ids: z.array(z.string().uuid()).default([]),
 });
 
 const AppliancePortDefaultsSchema = z.object({
@@ -1641,6 +1699,11 @@ export const ApplianceCreateSchema = z.object({
   wifi_ids: z.array(z.string().uuid()).default([]),
   port_count: z.number().int().min(1).max(1024).optional().nullable(),
   port_defaults: AppliancePortDefaultsSchema.optional().nullable(),
+  // A cloud component's (#717). Lists replace the set, omitted keeps it.
+  ranges: z.array(z.string()).optional(),
+  cloud_network_id: z.string().uuid().optional().nullable(),
+  public_addresses: z.array(z.string()).optional(),
+  way_out_network_ids: z.array(z.string().uuid()).optional(),
 });
 
 export const ApplianceUpdateSchema = z.object({
@@ -1668,6 +1731,10 @@ export const ApplianceUpdateSchema = z.object({
   poe_needed: PoeNeedSchema.optional().nullable(),
   wifi_ids: z.array(z.string().uuid()).optional(),
   panel_layout: PanelLayoutSchema.optional().nullable(),
+  ranges: z.array(z.string()).optional(),
+  cloud_network_id: z.string().uuid().optional().nullable(),
+  public_addresses: z.array(z.string()).optional(),
+  way_out_network_ids: z.array(z.string().uuid()).optional(),
 });
 
 // PUT /api/appliances/{id}/panel (#177): the layout AND the ports it draws,
@@ -2074,6 +2141,8 @@ export const SiteOverviewSchema = z.object({
   main_public_address: z.string().nullable().default(null),
   more_public_addresses: z.number().int().default(0),
   public_addresses: publicAddressRows,
+  // A cloud site's subnets (#717); empty elsewhere.
+  subnets: z.array(CloudSubnetSchema).default([]),
   // What the agent reports; `covered` = a row of the list already says it.
   detected: z
     .object({ address: z.string(), at: z.string().nullable(), covered: z.boolean() })

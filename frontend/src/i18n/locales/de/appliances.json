@@ -118,12 +118,22 @@
   "kind": {
     "router": "Router",
     "switch": "Switch",
-    "ap": "AP"
+    "ap": "AP",
+    "vnet": "Virtuelles Netzwerk",
+    "igw": "Internet-Gateway",
+    "natgw": "NAT-Gateway",
+    "vpngw": "VPN-Gateway",
+    "lb": "Load Balancer"
   },
   "kindPlural": {
     "router": "Router",
     "switch": "Switches",
-    "ap": "APs"
+    "ap": "APs",
+    "vnet": "Virtuelle Netzwerke",
+    "igw": "Internet-Gateways",
+    "natgw": "NAT-Gateways",
+    "vpngw": "VPN-Gateways",
+    "lb": "Load Balancer"
   },
   "syncedFrom": "Synchronisiert von {{source}}",
   "address": {
@@ -240,7 +250,12 @@
     "kind": {
       "router": "Router",
       "switch": "Switch",
-      "ap": "AP"
+      "ap": "AP",
+      "vnet": "Virtuelles Netzwerk",
+      "igw": "Internet-Gateway",
+      "natgw": "NAT-Gateway",
+      "vpngw": "VPN-Gateway",
+      "lb": "Load Balancer"
     },
     "selectAppliance": "Netzwerkgerät wählen",
     "noOtherAppliances": "Keine anderen Netzwerkgeräte",
@@ -310,7 +325,12 @@
     "kind": {
       "router": "Router",
       "switch": "Switch",
-      "ap": "Access Point"
+      "ap": "Access Point",
+      "vnet": "Virtuelles Netzwerk",
+      "igw": "Internet-Gateway",
+      "natgw": "NAT-Gateway",
+      "vpngw": "VPN-Gateway",
+      "lb": "Load Balancer"
     },
     "selectSite": "Standort wählen",
     "noSites": "Noch keine Standorte — erstelle zuerst einen",

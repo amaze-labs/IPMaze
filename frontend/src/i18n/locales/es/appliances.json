@@ -119,12 +119,22 @@
   "kind": {
     "router": "Router",
     "switch": "Switch",
-    "ap": "AP"
+    "ap": "AP",
+    "vnet": "Red virtual",
+    "igw": "Puerta de enlace de Internet",
+    "natgw": "Puerta de enlace NAT",
+    "vpngw": "Puerta de enlace VPN",
+    "lb": "Balanceador de carga"
   },
   "kindPlural": {
     "router": "Routers",
     "switch": "Switches",
-    "ap": "AP"
+    "ap": "AP",
+    "vnet": "Redes virtuales",
+    "igw": "Puertas de enlace de Internet",
+    "natgw": "Puertas de enlace NAT",
+    "vpngw": "Puertas de enlace VPN",
+    "lb": "Balanceadores de carga"
   },
   "syncedFrom": "Sincronizado desde {{source}}",
   "address": {
@@ -247,7 +257,12 @@
     "kind": {
       "router": "router",
       "switch": "switch",
-      "ap": "ap"
+      "ap": "ap",
+      "vnet": "red virtual",
+      "igw": "puerta de enlace de Internet",
+      "natgw": "puerta de enlace NAT",
+      "vpngw": "puerta de enlace VPN",
+      "lb": "balanceador de carga"
     },
     "selectAppliance": "Selecciona un equipo",
     "noOtherAppliances": "No hay otros equipos",
@@ -317,7 +332,12 @@
     "kind": {
       "router": "Router",
       "switch": "Switch",
-      "ap": "Punto de acceso"
+      "ap": "Punto de acceso",
+      "vnet": "Red virtual",
+      "igw": "Puerta de enlace de Internet",
+      "natgw": "Puerta de enlace NAT",
+      "vpngw": "Puerta de enlace VPN",
+      "lb": "Balanceador de carga"
     },
     "selectSite": "Selecciona un sitio",
     "noSites": "Aún no hay sitios — crea uno primero",

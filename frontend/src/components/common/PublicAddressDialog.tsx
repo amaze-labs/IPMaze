@@ -64,7 +64,7 @@ export function PublicAddressDialog({
   const [entered, setEntered] = useState(false);
   // Undefined = not chosen by hand: the address says it.
   const [chosen, setChosen] = useState<string | null | undefined>(row ? row.uplink_id : undefined);
-  const initialHolder = row?.holder ? `${({ interface: "i", vip: "v", port: "p" } as const)[row.holder.kind]}:${row.holder.id}` : null;
+  const initialHolder = row?.holder ? `${({ interface: "i", vip: "v", port: "p", appliance: "a" } as const)[row.holder.kind]}:${row.holder.id}` : null;
   const [holder, setHolder] = useState<string | null>(initialHolder);
   const [note, setNote] = useState(row?.description ?? "");
 

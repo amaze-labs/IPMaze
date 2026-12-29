@@ -62,7 +62,7 @@ const FIRST_H = BODY_H - MM.strip - MM.stripGap;
 /** JetBrains Mono advances 0.6 em; a few characters of margin on top. */
 const DHCP_CHARS = Math.floor((COL_W - 3.6) / (MM.dhcpFont * 0.6)) - 3;
 
-export type Tag = "GW" | "RTR" | "SW" | "AP" | "VIP" | "VM" | "RES" | "PUB";
+export type Tag = "GW" | "RTR" | "SW" | "AP" | "VIP" | "VM" | "RES" | "PUB" | "VNET" | "IGW" | "NAT" | "VPN" | "LB";
 
 export interface SheetRow {
   ip: string;
@@ -122,7 +122,16 @@ export interface SiteSheet {
   rows: number;
 }
 
-const APPLIANCE_TAG = { router: "RTR", switch: "SW", ap: "AP" } as const;
+const APPLIANCE_TAG = {
+  router: "RTR",
+  switch: "SW",
+  ap: "AP",
+  vnet: "VNET",
+  igw: "IGW",
+  natgw: "NAT",
+  vpngw: "VPN",
+  lb: "LB",
+} as const;
 
 /** A machine's public addresses next to the row's own (#610). No word before
  *  them: the note column has room for the address alone. */

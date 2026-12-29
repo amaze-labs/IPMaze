@@ -30,7 +30,7 @@ import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Segmented } from "@/components/common/Segmented";
-import { KindChip } from "@/components/appliances/parts";
+import { KindChip, KIND_ICON } from "@/components/appliances/parts";
 import { PoeNeedSection } from "@/components/common/Poe";
 import { useTenant } from "@/auth/TenantContext";
 import i18n from "@/i18n";
@@ -70,12 +70,6 @@ interface ApplianceFormModalProps {
 }
 
 const ADD_ADDRESS_ID = "appliance-add-address";
-
-const KIND_ICON: Record<ApplianceKind, typeof Router> = {
-  router: Router,
-  switch: NetworkIcon,
-  ap: WifiIcon,
-};
 
 const macRegex = /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$|^[0-9A-Fa-f]{12}$/;
 

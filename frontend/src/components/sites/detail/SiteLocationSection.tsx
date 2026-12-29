@@ -14,7 +14,7 @@ const MiniMap = lazy(() =>
 );
 
 export interface SiteLocationSectionProps {
-  site: Pick<Site, "latitude" | "longitude">;
+  site: Pick<Site, "latitude" | "longitude" | "cloud" | "region">;
 }
 
 /** "45.78 N, 8.79 E" — hemisphere letters instead of signs. */

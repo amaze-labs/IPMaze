@@ -119,12 +119,22 @@
   "kind": {
     "router": "Routeur",
     "switch": "Switch",
-    "ap": "AP"
+    "ap": "AP",
+    "vnet": "Réseau virtuel",
+    "igw": "Passerelle Internet",
+    "natgw": "Passerelle NAT",
+    "vpngw": "Passerelle VPN",
+    "lb": "Répartiteur de charge"
   },
   "kindPlural": {
     "router": "Routeurs",
     "switch": "Switchs",
-    "ap": "AP"
+    "ap": "AP",
+    "vnet": "Réseaux virtuels",
+    "igw": "Passerelles Internet",
+    "natgw": "Passerelles NAT",
+    "vpngw": "Passerelles VPN",
+    "lb": "Répartiteurs de charge"
   },
   "syncedFrom": "Synchronisé depuis {{source}}",
   "address": {
@@ -247,7 +257,12 @@
     "kind": {
       "router": "routeur",
       "switch": "switch",
-      "ap": "ap"
+      "ap": "ap",
+      "vnet": "réseau virtuel",
+      "igw": "passerelle Internet",
+      "natgw": "passerelle NAT",
+      "vpngw": "passerelle VPN",
+      "lb": "répartiteur de charge"
     },
     "selectAppliance": "Sélectionne un équipement",
     "noOtherAppliances": "Aucun autre équipement",
@@ -317,7 +332,12 @@
     "kind": {
       "router": "Routeur",
       "switch": "Switch",
-      "ap": "Point d'accès"
+      "ap": "Point d'accès",
+      "vnet": "Réseau virtuel",
+      "igw": "Passerelle Internet",
+      "natgw": "Passerelle NAT",
+      "vpngw": "Passerelle VPN",
+      "lb": "Répartiteur de charge"
     },
     "selectSite": "Sélectionne un site",
     "noSites": "Aucun site pour l'instant — crées-en un d'abord",

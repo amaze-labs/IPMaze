@@ -76,7 +76,12 @@
     "applianceKind": {
       "router": "roteador",
       "switch": "switch",
-      "ap": "ap"
+      "ap": "ap",
+      "vnet": "rede virtual",
+      "igw": "gateway de Internet",
+      "natgw": "gateway NAT",
+      "vpngw": "gateway VPN",
+      "lb": "balanceador de carga"
     },
     "hostKind": {
       "physical": "físico",
@@ -257,7 +262,12 @@
       "VIP": "VIP",
       "VM": "VM",
       "RES": "RES",
-      "PUB": "PUB"
+      "PUB": "PUB",
+      "VNET": "VNET",
+      "IGW": "IGW",
+      "NAT": "NAT",
+      "VPN": "VPN",
+      "LB": "LB"
     },
     "legend": {
       "GW": "gateway",
@@ -267,7 +277,12 @@
       "VIP": "flutuante",
       "VM": "máquina virtual",
       "RES": "reservado",
-      "PUB": "endereço público"
+      "PUB": "endereço público",
+      "VNET": "rede virtual",
+      "IGW": "gateway de Internet",
+      "NAT": "gateway NAT",
+      "VPN": "gateway VPN",
+      "LB": "balanceador de carga"
     },
     "strip": {
       "routers_one": "Roteador",
