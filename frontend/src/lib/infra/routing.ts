@@ -1,5 +1,6 @@
 import type { ApplianceOverview, HostOverview, HostOverviewInterface, Network, OverviewPort, Uplink } from "@/api/schemas";
 import i18n from "@/i18n";
+import { cloudNetworkOf, isCloudKind } from "@/lib/cloud";
 import { currentNodeId } from "@/lib/hostTree";
 import type { HostCable, InfraModel, SiteModel } from "@/lib/infra/model";
 import { byUplinkRole, wanClouds, type WanCloud } from "@/lib/uplinks";
@@ -14,10 +15,12 @@ import { byUplinkRole, wanClouds, type WanCloud } from "@/lib/uplinks";
  *    switch that routes too —, else the router whose management IP it is;
  * 2. a VIP on the gateway, of no cluster: the site's routers with an address
  *    on that network. Several are a pair, and nothing says which is active;
- * 3. the site's only router — one with only its management address recorded
+ * 3. at a cloud site (#717), the virtual network the subnet is in, when no
+ *    router or VIP is recorded on the gateway: the provider routes it;
+ * 4. the site's only router — one with only its management address recorded
  *    reaches the site's other networks through here. Never a transit network,
  *    one an Internet line stands on: its gateway is the carrier's;
- * 4. nobody recorded: an empty list.
+ * 5. nobody recorded: an empty list.
  */
 export function routerOf(m: InfraModel, n: Network): ApplianceOverview[] {
   const s = m.sites.find((x) => x.site.id === n.site_id);
@@ -32,6 +35,9 @@ export function routerOf(m: InfraModel, n: Network): ApplianceOverview[] {
     const behind = vip ? routers.filter((a) => legOn(a, n)?.ip) : [];
     if (behind.length) return behind;
   }
+  const vnet = cloudNetworkOf(n, s.appliances) as ApplianceOverview | null;
+  const owned = !!n.gateway && (heldElsewhere(m, n) || m.vips.some((v) => v.network_id === n.id && v.ip === n.gateway));
+  if (vnet && !owned) return [vnet];
   return routers.length === 1 && !isTransit(m, n) && !heldElsewhere(m, n) ? routers : [];
 }
 
@@ -85,7 +91,8 @@ export function onwardRouter(m: InfraModel, a: ApplianceOverview): { network: Ne
   const routed = [...nets].flatMap((id) => {
     const network = m.networkById.get(id);
     const routers = network ? routerOf(m, network) : [];
-    return network && routers.length && !routers.some((x) => x.id === a.id) ? [{ network, routers }] : [];
+    // a virtual network is the provider's, not a router to go on through
+    return network && routers.length && !routers.some((x) => x.id === a.id || x.kind === "vnet") ? [{ network, routers }] : [];
   });
   return routed.length === 1 ? routed[0] : null;
 }
@@ -201,7 +208,8 @@ export const cabledTo = (m: InfraModel, s: SiteModel, a: ApplianceOverview): App
 
 /** Where a virtual appliance runs, said beside its name; null for a box. */
 export function runsOn(m: InfraModel, a: ApplianceOverview): string | null {
-  if (!a.virtual) return null;
+  // a cloud component is virtual and runs on no node of ours
+  if (!a.virtual || isCloudKind(a.kind)) return null;
   const node = nodeOf(m, a);
   return node ? i18n.t("infrastructure:sheet.rows.on", { node: node.hostname }) : i18n.t("infrastructure:scene.nodeUnknown");
 }
