@@ -333,12 +333,15 @@ func TestWithheldFields(t *testing.T) {
 func TestWithheldListedOnceAndSorted(t *testing.T) {
 	a := small()
 	a["/api/hosts/overview"] = []obj{
-		{"id": "h1", "interfaces": []obj{{"_withheld": []string{"mac", "addressing"}}, {"_withheld": []string{"mac"}}}},
+		{"id": "h1", "interfaces": []obj{
+			{"_withheld": []string{"mac", "network"}},
+			{"_withheld": []string{"mac"}},
+		}},
 	}
 	app := a["/api/appliances/overview"].([]obj)[0]
 	withhold(app, "management_mac")
 	_, err := read(t, a)
-	want := "the token may not read appliances.management_mac, interfaces.addressing, interfaces.mac"
+	want := "the token may not read appliances.management_mac, interfaces.mac, interfaces.network_id"
 	if err == nil || err.Error() != want {
 		t.Errorf("got %v, want %s", err, want)
 	}
@@ -354,6 +357,30 @@ func TestWithheldOnAnotherNetwork(t *testing.T) {
 	withhold(far, "gateway")
 	a["/api/networks"] = append(a["/api/networks"].([]obj), public, far)
 	mustRead(t, a)
+}
+
+// A limited token without lines.public_addresses reads no public IP: one that
+// isn't on the scanned network doesn't matter, its MAC still does.
+func TestHiddenAddressElsewhere(t *testing.T) {
+	a := small()
+	far := iface("net-w", "", "00:00:5E:00:53:40", "")
+	far["_withheld"] = []string{"ip", "addressing"}
+	// On no network at all, a line of its own.
+	loose := obj{"mac": "00:00:5E:00:53:41", "ip": nil, "addressing": "static", "network": nil,
+		"_withheld": []string{"ip"}}
+	a["/api/hosts/overview"] = []obj{{"id": "h1", "hostname": "nas-01", "interfaces": []obj{far, loose}}}
+	a["/api/appliances/overview"] = []obj{{
+		"id": "a1", "name": "gw-01", "management_ip": nil, "management_mac": "00:00:5E:00:53:01",
+		"management_network": obj{"id": "net-w"}, "_withheld": []string{"management_ip"},
+		"ports":     []obj{},
+		"addresses": []obj{{"network": obj{"id": "net-w"}, "ip": nil, "port_id": nil, "_withheld": []string{"ip"}}},
+	}}
+	inv := mustRead(t, a)
+	for _, s := range []string{"00:00:5E:00:53:40", "00:00:5E:00:53:41"} {
+		if !inv.devices["h1"].macs[mustMAC(s)] {
+			t.Errorf("%s is not in the host's macs", s)
+		}
+	}
 }
 
 func TestFailedAnswers(t *testing.T) {

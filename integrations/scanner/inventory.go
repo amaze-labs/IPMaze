@@ -133,20 +133,23 @@ type apiAddress struct {
 // name, a note) may stay hidden.
 var (
 	hostFields      = map[string]string{"interfaces": "interfaces.host_id"}
-	interfaceFields = map[string]string{
-		"ip": "interfaces.ip", "mac": "interfaces.mac",
-		"addressing": "interfaces.addressing", "network": "interfaces.network_id",
-	}
+	interfaceFields = map[string]string{"mac": "interfaces.mac", "network": "interfaces.network_id"}
 	applianceFields = map[string]string{
-		"management_ip": "appliances.management_ip", "management_mac": "appliances.management_mac",
+		"management_mac":     "appliances.management_mac",
 		"management_network": "appliances.network_ids", "addresses": "appliances.addresses",
 		// Any property of a port gives the list; the MAC is the one needed.
 		"ports": "ports.mac",
 	}
-	addressFields = map[string]string{
-		"ip": "appliances.addresses", "network": "appliances.network_ids", "port_id": "ports.mac",
-	}
-	portFields = map[string]string{"mac": "ports.mac"}
+	addressFields = map[string]string{"network": "appliances.network_ids", "port_id": "ports.mac"}
+	portFields    = map[string]string{"mac": "ports.mac"}
+)
+
+// Needed only of what is on the scanned network: a public address elsewhere is
+// hidden from most tokens and changes nothing there.
+var (
+	scannedInterfaceFields = map[string]string{"ip": "interfaces.ip", "addressing": "interfaces.addressing"}
+	scannedApplianceFields = map[string]string{"management_ip": "appliances.management_ip"}
+	scannedAddressFields   = map[string]string{"ip": "appliances.addresses"}
 )
 
 // missing collects the properties the token may not read.
@@ -272,7 +275,8 @@ func (c *client) load(ctx context.Context) (snapshot, error) {
 		return s, err
 	}
 	// Anywhere in the answers, not only on a scanned network: the MACs of a
-	// device come from all of it.
+	// device come from all of it, and without the network of a thing nothing
+	// says whether it is on the scanned one.
 	var m missing
 	for _, n := range s.networks {
 		// Without it no network can be told to be the site's.
@@ -337,9 +341,6 @@ func (c *client) inventory(ctx context.Context, s snapshot, n netip.Prefix) (inv
 		// would look unrecorded.
 		"gateway": "networks.gateway", "dhcp_start": "networks.dhcp_start", "dhcp_end": "networks.dhcp_end",
 	}, net.Withheld)
-	if err := m.err(); err != nil {
-		return inv, fmt.Errorf("%s: %w", n, err)
-	}
 	start, errStart := netip.ParseAddr(net.DHCPStart)
 	end, errEnd := netip.ParseAddr(net.DHCPEnd)
 	if errStart == nil && errEnd == nil {
@@ -353,6 +354,7 @@ func (c *client) inventory(ctx context.Context, s snapshot, n netip.Prefix) (inv
 			if i.Network == nil || i.Network.ID != net.ID {
 				continue
 			}
+			m.add(scannedInterfaceFields, i.Withheld)
 			if i.Addressing == "dhcp" {
 				d.dhcp = true
 			}
@@ -368,14 +370,20 @@ func (c *client) inventory(ctx context.Context, s snapshot, n netip.Prefix) (inv
 			ports[p.ID] = d.addMAC(p.MAC)
 		}
 		if a.ManagementNetwork != nil && a.ManagementNetwork.ID == net.ID {
+			m.add(scannedApplianceFields, a.Withheld)
 			d.addAddr(a.ManagementIP, recorded{mac: management})
 		}
 		for _, x := range a.Addresses {
 			if x.Network != nil && x.Network.ID == net.ID {
+				m.add(scannedAddressFields, x.Withheld)
 				d.addAddr(x.IP, recorded{mac: ports[x.PortID], macUnknowable: x.PortID == ""})
 			}
 		}
 		inv.devices[d.id] = d
+	}
+
+	if err := m.err(); err != nil {
+		return inv, fmt.Errorf("%s: %w", n, err)
 	}
 
 	var rows []apiAddress
