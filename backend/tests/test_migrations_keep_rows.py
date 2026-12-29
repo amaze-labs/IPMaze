@@ -1198,17 +1198,18 @@ def test_a_personal_subnet_may_repeat_after_the_upgrade(tmp_path):
 
 
 def test_the_routers_shown_behind_a_vip_are_recorded(tmp_path):
-    """#664: they were deduced until here. Once, and only where they were
-    shown, or let share a line's address."""
+    """#664: they were deduced until here. Once, only where they were shown, or
+    let share a line's address, and never when they are three or more."""
     db = tmp_path / "vips.db"
     _alembic(db, "upgrade", "9f9995d403df")
     con = sqlite3.connect(db)
-    site, other, lan, dmz, wan, far, cluster = (uuid.uuid4().hex for _ in range(7))
+    site, other, lan, dmz, wan, far, busy, cluster = (uuid.uuid4().hex for _ in range(8))
     for id_ in (site, other):
         _insert(con, "site", id=id_, name=id_)
     for id_, site_id, subnet, gateway in (
         (lan, site, "10.0.0.0/24", "10.0.0.1"), (dmz, site, "10.0.9.0/24", "10.0.9.1"),
         (wan, site, "198.51.100.24/29", "198.51.100.30"), (far, other, "10.0.0.0/24", "10.0.0.1"),
+        (busy, site, "10.0.7.0/24", "10.0.7.1"),
     ):
         _insert(con, "network", id=id_, site_id=site_id, subnet=subnet, gateway=gateway, kind="site")
     _insert(con, "cluster", id=cluster, name="k8s-a")
@@ -1223,8 +1224,11 @@ def test_the_routers_shown_behind_a_vip_are_recorded(tmp_path):
         boxes[name] = uuid.uuid4().hex
         _insert(con, "network_appliance", id=boxes[name], site_id=site_id, name=name, kind=kind,
                 management_network_id=network, management_ip=ip)
-    for network, ip in ((lan, "10.0.0.3"), (dmz, "10.0.9.3")):  # among the further ones
-        _insert(con, "appliance_address", appliance_id=boxes["fw-b"], network_id=network, ip=ip)
+    for name, network, ip in (  # among the further ones
+        ("fw-b", lan, "10.0.0.3"), ("fw-b", dmz, "10.0.9.3"),
+        ("fw-a", busy, "10.0.7.2"), ("fw-b", busy, "10.0.7.3"), ("edge-a", busy, "10.0.7.4"),
+    ):
+        _insert(con, "appliance_address", appliance_id=boxes[name], network_id=network, ip=ip)
 
     port, line = uuid.uuid4().hex, uuid.uuid4().hex
     _insert(con, "appliance_port", id=port, appliance_id=boxes["edge-a"], number=1, role="wan")
@@ -1234,6 +1238,7 @@ def test_the_routers_shown_behind_a_vip_are_recorded(tmp_path):
     for name, network, ip, held_by in (
         ("gateway", lan, "10.0.0.1", None), ("not-the-gateway", lan, "10.0.0.50", None),
         ("cluster", dmz, "10.0.9.1", cluster), ("wan", wan, "198.51.100.25", None), ("far", far, "10.0.0.1", None),
+        ("three", busy, "10.0.7.1", None),
     ):
         _insert(con, "vip", hostname=name, network_id=network, ip=ip, cluster_id=held_by)
     con.commit()
@@ -1248,6 +1253,6 @@ def test_the_routers_shown_behind_a_vip_are_recorded(tmp_path):
     con.close()
     _alembic(db, "downgrade", "9f9995d403df")
     con = sqlite3.connect(db)
-    assert con.execute("SELECT count(*) FROM vip").fetchone() == (5,)
+    assert con.execute("SELECT count(*) FROM vip").fetchone() == (6,)
     assert con.execute("SELECT count(*) FROM network_appliance").fetchone() == (7,)
     con.close()

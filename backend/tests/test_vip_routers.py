@@ -233,7 +233,12 @@ def test_a_round_trip_keeps_them(api, lab, wan):
 
 
 def test_a_document_from_before_gets_what_was_deduced(api, lab, wan):
-    """Once: with the key, an empty set stays empty (above)."""
+    """Once: with the key, an empty set stays empty (above). Of three routers
+    nobody can say which ones hold it: none, never all of them."""
+    guest = api.network(lab["site"]["id"], "10.0.8.0/24", gateway="10.0.8.1")
+    for i, name in enumerate(("fw-d", "fw-e"), 2):
+        _router(api, lab["site"], name, (guest, f"10.0.8.{i}"))
+    _vip(api, guest, ip="10.0.8.1", name="guest-vip")
     _vip(api, lab["lan"], lab["a"])
     _vip(api, lab["lan"], ip="10.0.0.50", name="not-the-gateway")
     _vip(api, lab["dmz"], ip="10.0.9.1", name="k8s", cluster_id=lab["cluster"]["id"])
@@ -243,7 +248,7 @@ def test_a_document_from_before_gets_what_was_deduced(api, lab, wan):
         del vip["appliance_refs"]
     assert _import(api, doc) == []
     assert _held(api) == {
-        "fw-vip": ["fw-a", "fw-b", "fw-c"], "not-the-gateway": [], "k8s": [], "wan-vip": ["edge-a"]}
+        "fw-vip": [], "guest-vip": ["fw-d", "fw-e"], "not-the-gateway": [], "k8s": [], "wan-vip": ["edge-a"]}
     # and what it restored saves again
     for vip in api.c.get("/api/vips").json():
         body = {k: vip[k] for k in ("hostname", "ip", "network_id", "cluster_id", "appliance_ids")}

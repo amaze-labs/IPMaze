@@ -547,6 +547,9 @@ curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: appl
 
 - `appliance_ids` replaces the set; omitted or null keeps it, `[]` empties it.
   Empty means "not recorded": nothing is read off the network's other routers.
+- The upgrade that brought this, and the import of an older backup, record the
+  routers of a VIP on its network's gateway when the network has one or two.
+  With three or more they record none: choose them on the VIP.
 - Each one is a router, a box or a virtual one, with an address on the VIP's
   network. While it is recorded there, an edit that would leave it without one
   is a `409 appliance_holds_vip`.

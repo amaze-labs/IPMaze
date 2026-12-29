@@ -7,7 +7,7 @@ pair, on whatever network it is; their Internet line is recorded once, on one
 of them.
 """
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import Any, Iterable, Optional
 from uuid import UUID
 
@@ -130,8 +130,9 @@ def record_deduced_routers(session: Session, ctx: RequestContext, vip_ids: Itera
     """What was deduced before #664, recorded once for the VIPs of an older
     document: what the upgrade does (`24a33255d725`), change both together.
     For a VIP of no cluster:
-    - it is its network's gateway: every router of the site with an address
-      on the network;
+    - it is its network's gateway: the routers of the site with an address on
+      the network, when they are at most two. Of more nobody can say which
+      ones hold it: none is recorded;
     - its IP is also the public address of a router's line, on nobody: that
       router, when it has an address on the VIP's network. Only the router
       itself: who its partner is was never shown.
@@ -139,18 +140,23 @@ def record_deduced_routers(session: Session, ctx: RequestContext, vip_ids: Itera
     ids = set(vip_ids)
     if not ids:
         return
-    routers = (
-        select(Vip.id, NetworkAppliance.id)
-        .join(Network, Network.id == Vip.network_id)
-        .join(NetworkAppliance, NetworkAppliance.site_id == Network.site_id)
-        .where(Vip.cluster_id.is_(None), NetworkAppliance.kind == "router", _on_network(Network.id))
-    )
     line = exists().where(
         PublicAddress.address == Vip.ip, PublicAddress.uplink_id == Uplink.id,
         Uplink.port_id == AppliancePort.id, AppliancePort.appliance_id == NetworkAppliance.id,
         PublicAddress.interface_id.is_(None), PublicAddress.vip_id.is_(None),
         PublicAddress.port_id.is_(None), PublicAddress.appliance_id.is_(None),
     )
-    found = session.exec(scope_list(routers.where(or_(Vip.ip == Network.gateway, line)), Vip, ctx)).all()
-    session.add_all(VipAppliance(vip_id=v, appliance_id=a) for v, a in found if v in ids)
+    there = (
+        select(Vip.id, NetworkAppliance.id, Vip.ip == Network.gateway, line)
+        .join(Network, Network.id == Vip.network_id)
+        .join(NetworkAppliance, NetworkAppliance.site_id == Network.site_id)
+        .where(Vip.cluster_id.is_(None), NetworkAppliance.kind == "router", _on_network(Network.id))
+    )
+    found = [row for row in session.exec(scope_list(there, Vip, ctx)).all() if row[0] in ids]
+    routers = Counter(vip_id for vip_id, *_ in found)
+    session.add_all(
+        VipAppliance(vip_id=vip_id, appliance_id=appliance_id)
+        for vip_id, appliance_id, gateway, on_line in found
+        if on_line or (gateway and routers[vip_id] <= 2)
+    )
     session.flush()

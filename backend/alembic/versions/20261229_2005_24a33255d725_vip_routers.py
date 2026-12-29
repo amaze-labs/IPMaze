@@ -1,7 +1,8 @@
 """the routers that hold a VIP
 
 Recorded per VIP (#664) instead of deduced. What was deduced until now is
-recorded once, so nobody's pair is gone after the upgrade. An older document
+recorded once, where it leaves no doubt: of three routers or more nobody can
+say which ones hold the VIP, so it has none and says so. An older document
 gets the same at its import (`record_deduced_routers`,
 `routers/_router_pair.py`): change both together.
 
@@ -29,30 +30,33 @@ depends_on: Union[str, Sequence[str], None] = None
 
 # A VIP of no cluster and a router of its network's site with an address on
 # that network, when the VIP
-# - is the network's gateway: all of them were shown as a pair;
+# - is the network's gateway, and they are at most two. With more they were all
+#   shown as a pair, a router that has nothing to do with it included;
 # - or has as its IP the public address, on nobody, of that router's line: the
 #   two were let share it. Only the line's router: its partner was never shown.
 _DEDUCED = """
 INSERT INTO vip_appliance (vip_id, appliance_id)
-SELECT v.id, a.id
-FROM vip v
-JOIN network n ON n.id = v.network_id
-JOIN network_appliance a ON a.site_id = n.site_id
-WHERE v.cluster_id IS NULL
-  AND a.kind = 'router'
-  AND (
-    (a.management_network_id = n.id AND a.management_ip IS NOT NULL)
-    OR EXISTS (SELECT 1 FROM appliance_address x WHERE x.appliance_id = a.id AND x.network_id = n.id)
-  )
-  AND (
-    v.ip = n.gateway
-    OR EXISTS (
-      SELECT 1 FROM public_address p
-      JOIN uplink u ON u.id = p.uplink_id
-      JOIN appliance_port t ON t.id = u.port_id
-      WHERE t.appliance_id = a.id AND p.address = v.ip
-        AND p.interface_id IS NULL AND p.vip_id IS NULL AND p.port_id IS NULL AND p.appliance_id IS NULL
+SELECT c.vip_id, c.appliance_id
+FROM (
+  SELECT v.id AS vip_id, v.ip AS ip, n.gateway AS gateway, a.id AS appliance_id,
+    count(*) OVER (PARTITION BY v.id) AS routers
+  FROM vip v
+  JOIN network n ON n.id = v.network_id
+  JOIN network_appliance a ON a.site_id = n.site_id
+  WHERE v.cluster_id IS NULL
+    AND a.kind = 'router'
+    AND (
+      (a.management_network_id = n.id AND a.management_ip IS NOT NULL)
+      OR EXISTS (SELECT 1 FROM appliance_address x WHERE x.appliance_id = a.id AND x.network_id = n.id)
     )
+) c
+WHERE (c.ip = c.gateway AND c.routers <= 2)
+  OR EXISTS (
+    SELECT 1 FROM public_address p
+    JOIN uplink u ON u.id = p.uplink_id
+    JOIN appliance_port t ON t.id = u.port_id
+    WHERE t.appliance_id = c.appliance_id AND p.address = c.ip
+      AND p.interface_id IS NULL AND p.vip_id IS NULL AND p.port_id IS NULL AND p.appliance_id IS NULL
   )
 """
 
