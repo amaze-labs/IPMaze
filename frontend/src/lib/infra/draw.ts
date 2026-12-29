@@ -78,13 +78,16 @@ const NUNITO = [
   95, 73, 68, 68, 75, 59, 55, 73, 76, 26, 33, 63, 55, 86, 74, 77, 64, 77, 67, 62, 61, 73, 69, 110, 66, 60, 59, 32, 29, 32, 60, 50,
   36, 53, 59, 46, 59, 53, 34, 59, 57, 24, 24, 51, 30, 86, 57, 56, 59, 59, 36, 48, 36, 56, 52, 84, 53, 52, 47, 36, 27, 36, 60,
 ];
+/** CJK characters, kana and full-width punctuation: no drawing font has them,
+ *  and the system font that draws them does it 1 em wide. */
+export const WIDE = /[\u2e80-\u9fff\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6\u{20000}-\u{3ffff}]/u;
 /** One character's advance in em. Excalifont's is estimated per class, rounded
  *  up from the measured ones (lowercase ~0.52, digits ~0.61, uppercase ~0.69
  *  up to 0.79 for W, symbols such as · — → ⇄ ~0.81): a flat 0.6 undersized
  *  all-caps names and the symbols. The other two are the fonts' real ones; a
  *  symbol they lack comes from another font, up to 1 em wide. */
 const ADVANCE: Record<DrawingFont, (ch: string) => number> = {
-  hand: (ch) => (ch > "\u007f" ? 0.85 : ch >= "A" && ch <= "Z" ? 0.75 : 0.6),
+  hand: (ch) => (WIDE.test(ch) ? 1.05 : ch > "\u007f" ? 0.85 : ch >= "A" && ch <= "Z" ? 0.75 : 0.6),
   sans: (ch) => (ch === "·" ? 23 : (NUNITO[ch.charCodeAt(0) - 32] ?? (ch <= "\u024f" ? 75 : 100))) / 100,
   mono: (ch) => (ch <= "\u024f" || "—→…".includes(ch) ? 0.586 : 1),
 };
