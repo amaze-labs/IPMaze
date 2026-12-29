@@ -87,6 +87,13 @@ func TestReportRouted(t *testing.T) {
 	done := `level=INFO msg="scan done" network=10.20.0.0/24 method=ping answered=0 match=0 leases=0 differences=0 silent=0`
 	check(nothing, done, `level=WARN msg="nothing answered" network=10.20.0.0/24`)
 	check(nothing, done)
+	// One difference, and the same one with another number of addresses.
+	all := func(n int) result {
+		return result{method: "ping", answered: n, findings: []finding{{kind: "every address answered", level: slog.LevelWarn, count: n}}}
+	}
+	done = `level=INFO msg="scan done" network=10.20.0.0/24 method=ping answered=254 match=0 leases=0 differences=1 silent=0`
+	check(all(254), done, `level=WARN msg="every address answered" network=10.20.0.0/24 addresses=254`)
+	check(all(250), strings.Replace(done, "254", "250", 1))
 }
 
 func TestReportAttributeOrder(t *testing.T) {

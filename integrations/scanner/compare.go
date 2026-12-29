@@ -28,7 +28,7 @@ type finding struct {
 	recorded []netip.Addr // where an "address changed" device should be
 	pool     string       // inside, outside, unknown; "" = doesn't apply
 	hint     string
-	count    int // addresses, for "one MAC on many addresses"
+	count    int // addresses, for the two findings about many
 }
 
 // The findings that are no difference with what is recorded.
@@ -97,12 +97,16 @@ func compare(inv inventory, targets []netip.Addr, seen map[netip.Addr]sighting) 
 	return r
 }
 
+// answeringAddresses is how many of nobody's addresses there have to be, when
+// every one asked answers, to say that something answers in their place.
+const answeringAddresses = 10
+
 // compareRouted is compare for a network behind a router, where no MAC is seen:
 // it only says which addresses answer. Its rows are those of the spec's second
 // table.
 func compareRouted(inv inventory, targets []netip.Addr, answered map[netip.Addr]bool) result {
 	r := result{method: methodPing}
-	var quiet []finding
+	var unrecorded, quiet []finding
 	for _, a := range targets {
 		if !answered[a] {
 			quiet = append(quiet, silent(inv, a)...)
@@ -124,15 +128,19 @@ func compareRouted(inv inventory, targets []netip.Addr, answered map[netip.Addr]
 			if pool == "unknown" {
 				level = slog.LevelInfo // it may be a lease as well
 			}
-			r.findings = append(r.findings, finding{kind: "not recorded", level: level, ip: a, pool: pool})
+			unrecorded = append(unrecorded, finding{kind: "not recorded", level: level, ip: a, pool: pool})
 		}
 	}
-	if r.answered == 0 {
+	switch {
+	case len(targets) == 0:
+	case r.answered == 0:
 		// A firewall or a missing route, more likely than everybody away.
-		r.findings = []finding{{kind: nothingAnswered, level: slog.LevelWarn}}
-		return r
+		quiet = []finding{{kind: nothingAnswered, level: slog.LevelWarn}}
+	case r.answered == len(targets) && len(unrecorded)+r.leases >= answeringAddresses:
+		// A firewall or a VPN answering for all, more likely than a full network.
+		unrecorded = []finding{{kind: "every address answered", level: slog.LevelWarn, count: r.answered}}
 	}
-	r.findings = append(r.findings, quiet...)
+	r.findings = slices.Concat(r.findings, unrecorded, quiet)
 	slices.SortFunc(r.findings, func(a, b finding) int { return a.ip.Compare(b.ip) })
 	return r
 }

@@ -270,16 +270,17 @@ In the request from the start, left out of the design by mistake.
 ```go
 var errNoInterface error // from openLink: behind a router, so ping alone
 func openRoutedPinger() (pinger, error) // the source address is the system's choice
-func pingAll(ctx context.Context, p pinger, targets []netip.Addr, passes, rate int, wait time.Duration) (map[netip.Addr]bool, error)
+func pingAll(ctx context.Context, p pinger, targets []netip.Addr, passes int, gap, wait time.Duration) (map[netip.Addr]bool, error)
 func compareRouted(inv inventory, targets []netip.Addr, answered map[netip.Addr]bool) result
 type result struct { method string; answered, matched, leases int; findings []finding }
 ```
 
 - [x] Tests:
-  - one subtest per row of the spec's second table, the pool's two ends, `nothing answered` alone when nobody does;
+  - one subtest per row of the spec's second table, the pool's two ends, `nothing answered` alone when nobody does, `every address answered` when all do;
   - the method: no interface → ping; no link, down, no MAC or no socket → an error, never the ping; `SCAN_PING=false` → `10.20.0.0/24 is behind a router and SCAN_PING is false`;
   - the second pass asks only the silent ones; a reply from another address than the one asked doesn't count;
-  - the ping at half the rate on a local segment (never 0), at the full one behind a router;
+  - a ping gets the time of two packets on a local segment, of one behind a router;
+  - an address that goes away between two cycles → an error, never the ping;
   - `method` right after `network` in the summary, `leases` only with `method=ping`.
 - [x] Red, implement, green, vet for both architectures.
 - [x] On throwaway Docker networks: a router container between two bridges, the scanner on the first, devices on the second, one dropping ICMP. Nothing but ICMP goes to the second network, within the rate.

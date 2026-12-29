@@ -197,6 +197,11 @@ func set(targets []netip.Addr) map[netip.Addr]bool {
 // conflict.
 const maxMACs = 16
 
+// timeOf is how long the rate gives to so many packets.
+func timeOf(packets, rate int) time.Duration {
+	return time.Duration(packets) * time.Second / time.Duration(rate)
+}
+
 // sweep asks for every target, then again for the silent ones, and returns the
 // MACs each one answered with. More than one is an IP conflict.
 func sweep(ctx context.Context, l link, targets []netip.Addr, rate int, wait time.Duration) (map[netip.Addr][]mac, error) {
@@ -213,7 +218,7 @@ func sweep(ctx context.Context, l link, targets []netip.Addr, rate int, wait tim
 		take(arpReply{a, m})
 	}
 
-	p := probe[arpReply]{ctx: ctx, gap: time.Second / time.Duration(rate), in: l.replies(), take: take, broken: l.err}
+	p := probe[arpReply]{ctx: ctx, gap: timeOf(1, rate), in: l.replies(), take: take, broken: l.err}
 	for pass := range 2 {
 		for _, a := range targets {
 			if _, ours := own[a]; ours || pass > 0 && found[a] != nil {
@@ -233,14 +238,14 @@ func sweep(ctx context.Context, l link, targets []netip.Addr, rate int, wait tim
 // pingAll sends an echo to each target, in every further pass only to the
 // silent ones, and returns those that answered: a reply counts only from the
 // very address its echo was sent to.
-func pingAll(ctx context.Context, pg pinger, targets []netip.Addr, passes, rate int, wait time.Duration) (map[netip.Addr]bool, error) {
+func pingAll(ctx context.Context, pg pinger, targets []netip.Addr, passes int, gap, wait time.Duration) (map[netip.Addr]bool, error) {
 	found := map[netip.Addr]bool{}
 	take := func(r pingReply) {
 		if i := int(r.seq); i < len(targets) && targets[i] == r.ip {
 			found[r.ip] = true
 		}
 	}
-	p := probe[pingReply]{ctx: ctx, gap: time.Second / time.Duration(rate), in: pg.answers(), take: take, broken: pg.err}
+	p := probe[pingReply]{ctx: ctx, gap: gap, in: pg.answers(), take: take, broken: pg.err}
 	for range passes {
 		for i, a := range targets { // 4094 at most, so i fits
 			if found[a] {

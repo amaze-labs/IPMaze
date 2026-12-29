@@ -644,6 +644,59 @@ func TestRoutedNothingAnswered(t *testing.T) {
 	expect(t, got, 0, 0, `WARN nothing answered ip=invalid IP`)
 }
 
+// With the whole network excluded nobody was asked.
+func TestRoutedNothingAsked(t *testing.T) {
+	b := newBook()
+	b.at(b.host("nas-01"), ip(10), recorded{})
+	expect(t, compareRouted(b.inventory, nil, nil), 0, 0)
+}
+
+// Something on the way answers in everybody's place, or so it seems.
+func TestRoutedEveryAddressAnswered(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		outside  int // nobody's addresses outside the pool, from .20
+		silent   []netip.Addr
+		answered int
+		want     []string
+	}{
+		{"10 are nobody's, the leases too", 8, nil, 12, []string{
+			`WARN every address answered ip=invalid IP count=12`,
+			`WARN reserved but in use ip=10.20.0.3`,
+		}},
+		{"9 are", 7, nil, 11, []string{
+			`WARN reserved but in use ip=10.20.0.3`,
+			`WARN not recorded ip=10.20.0.20 pool="outside"`, `WARN not recorded ip=10.20.0.21 pool="outside"`,
+			`WARN not recorded ip=10.20.0.22 pool="outside"`, `WARN not recorded ip=10.20.0.23 pool="outside"`,
+			`WARN not recorded ip=10.20.0.24 pool="outside"`, `WARN not recorded ip=10.20.0.25 pool="outside"`,
+			`WARN not recorded ip=10.20.0.26 pool="outside"`,
+		}},
+		{"10 are, and one target is silent", 8, ips(40), 12, []string{
+			`WARN reserved but in use ip=10.20.0.3`,
+			`WARN not recorded ip=10.20.0.20 pool="outside"`, `WARN not recorded ip=10.20.0.21 pool="outside"`,
+			`WARN not recorded ip=10.20.0.22 pool="outside"`, `WARN not recorded ip=10.20.0.23 pool="outside"`,
+			`WARN not recorded ip=10.20.0.24 pool="outside"`, `WARN not recorded ip=10.20.0.25 pool="outside"`,
+			`WARN not recorded ip=10.20.0.26 pool="outside"`, `WARN not recorded ip=10.20.0.27 pool="outside"`,
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := newBook()
+			b.owners[ip(2)] = owner{kind: "appliance", name: "sw-core"}
+			b.owners[ip(3)] = owner{kind: "reservation"}
+			targets := ips(2, 3, 100, 101) // two leases
+			for i := range tc.outside {
+				targets = append(targets, ip(20+i))
+			}
+			answered := set(targets)
+			got := compareRouted(b.inventory, append(targets, tc.silent...), answered)
+			expect(t, got, tc.answered, 1, tc.want...)
+			if got.leases != 2 {
+				t.Errorf("leases=%d, want 2", got.leases)
+			}
+		})
+	}
+}
+
 // An excluded address wasn't asked, so its silence says nothing.
 func TestRoutedExcluded(t *testing.T) {
 	b := newBook()

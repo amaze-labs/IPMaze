@@ -74,8 +74,17 @@ those that answered, compares and writes the report. Behind a router it only
 pings, every usable address, twice for the silent ones. A network is the one with
 that subnet at `IPMAZE_SITE_ID`.
 
-An interface with an address in the network but no link, or down, is an error for
-that network, never a scan by ping in its place.
+An interface with an address in the network but no link, no MAC, or down, is an
+error for that network, never a scan by ping in its place. So is an address that
+goes away after a first scan by ARP (some systems drop it with the link):
+`this machine no longer has an address in 10.20.0.0/24`. After a restart, or with
+`SCAN_RUN_ONCE`, the scanner can't know that it had one, and scans by ping:
+`method` in the summary shows it. If you moved the machine off the network on
+purpose, restart the scanner.
+
+What counts is the subnet as you list it. A machine whose own address is outside
+it scans it by ping even when a wider mask puts both on one segment: at
+`10.20.0.5/16`, `10.20.5.0/24` is scanned by ping.
 
 ## The report
 
@@ -117,10 +126,12 @@ memory: a restart writes the whole list.
 | `IP conflict` | WARN | Two or more MACs answer for one address | Find who has the same address and move it |
 | `one MAC on many addresses` | WARN | One MAC answers on 10 or more unrecorded addresses: a router doing proxy ARP | Turn proxy ARP off on the router if you don't want it |
 | `did not answer` | INFO | A recorded address stayed silent | Nothing by itself: it is **not** "gone". The device may be off or asleep. With `method=ping` it says even less: many devices, and the firewalls before them, ignore a ping |
-| `nothing answered` | WARN | Only with `method=ping`: not one address of the network answered, so its `did not answer` lines are left out | Look for a firewall that drops the ping, or a missing route |
+| `nothing answered` | WARN | Only with `method=ping`: not one address of the network answered, so its `did not answer` lines are left out. It counts neither in `differences` nor in `silent` | Look for a firewall that drops the ping, or a missing route |
+| `every address answered` | WARN | Only with `method=ping`: every address asked answered, 10 or more of them nobody's, so its `not recorded` lines are left out. `addresses` is how many were asked | Look for a firewall or a VPN that answers the ping for everybody: this scan says nothing about the network |
 
-With `method=ping` only `not recorded`, `reserved but in use`, `did not answer`
-and `nothing answered` are possible: the others need the MAC.
+With `method=ping` only `not recorded`, `reserved but in use`, `did not answer`,
+`nothing answered` and `every address answered` are possible: the others need the
+MAC.
 
 `SCAN_LOG_LEVEL=WARN` hides the `INFO` findings and the summary.
 

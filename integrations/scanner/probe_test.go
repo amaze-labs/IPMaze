@@ -158,7 +158,8 @@ func itself(t netip.Addr, _ int) []arpReply {
 func nobody(netip.Addr, int) []arpReply { return nil }
 
 const (
-	fast  = 1000
+	fast  = 1000             // packets a second
+	quick = time.Millisecond // the same, as a gap
 	short = 20 * time.Millisecond
 )
 
@@ -411,9 +412,25 @@ func (f *fakePinger) echo(t netip.Addr, seq uint16) error {
 	return nil
 }
 
+// The rate is a ceiling, at one a second and at odd values too.
+func TestTimeOf(t *testing.T) {
+	for _, c := range []struct {
+		packets, rate int
+		want          time.Duration
+	}{
+		{1, 50, 20 * time.Millisecond}, {2, 50, 40 * time.Millisecond},
+		{1, 1, time.Second}, {2, 1, 2 * time.Second},
+		{2, 5, 400 * time.Millisecond}, {2, 1000, 2 * time.Millisecond},
+	} {
+		if got := timeOf(c.packets, c.rate); got != c.want {
+			t.Errorf("%d packets at %d a second: %s, want %s", c.packets, c.rate, got, c.want)
+		}
+	}
+}
+
 func TestPingAll(t *testing.T) {
 	p := &fakePinger{silent: ip(2), ch: make(chan pingReply, 100)}
-	got, err := pingAll(context.Background(), p, ips(1, 2, 3), 1, fast, short)
+	got, err := pingAll(context.Background(), p, ips(1, 2, 3), 1, quick, short)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -434,7 +451,7 @@ func TestPingAllAsksTheSilentOnesAgain(t *testing.T) {
 		}
 		return []pingReply{{a, seq}}
 	}
-	got, err := pingAll(context.Background(), p, ips(1, 2, 3, 4), 2, fast, short)
+	got, err := pingAll(context.Background(), p, ips(1, 2, 3, 4), 2, quick, short)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -453,7 +470,7 @@ func TestPingAllOnlyTheAddressAsked(t *testing.T) {
 	p.answer = func(_ netip.Addr, seq uint16, _ int) []pingReply {
 		return []pingReply{{ip(1), seq}, {ip(77), seq}, {ip(2), 900}}
 	}
-	got, err := pingAll(context.Background(), p, ips(3, 2, 1), 1, fast, short)
+	got, err := pingAll(context.Background(), p, ips(3, 2, 1), 1, quick, short)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -461,7 +478,7 @@ func TestPingAllOnlyTheAddressAsked(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 	// .1 is asked last, and its replies to the others' echoes don't count.
-	got, err = pingAll(context.Background(), p, ips(3, 2), 1, fast, short)
+	got, err = pingAll(context.Background(), p, ips(3, 2), 1, quick, short)
 	if err != nil || len(got) != 0 {
 		t.Errorf("got %v %v, want nobody", got, err)
 	}
@@ -469,18 +486,18 @@ func TestPingAllOnlyTheAddressAsked(t *testing.T) {
 
 func TestPingAllErrors(t *testing.T) {
 	p := &fakePinger{fail: syscall.EPERM, ch: make(chan pingReply)}
-	if got, err := pingAll(context.Background(), p, ips(1, 2), 1, fast, short); !errors.Is(err, syscall.EPERM) || got != nil {
+	if got, err := pingAll(context.Background(), p, ips(1, 2), 1, quick, short); !errors.Is(err, syscall.EPERM) || got != nil {
 		t.Errorf("every send failed: got %v %v", got, err)
 	}
 	p = &fakePinger{silent: ip(1), broken: syscall.ENETDOWN, ch: make(chan pingReply)}
 	close(p.ch)
-	if got, err := pingAll(context.Background(), p, ips(1), 1, fast, 0); !errors.Is(err, syscall.ENETDOWN) || got != nil {
+	if got, err := pingAll(context.Background(), p, ips(1), 1, quick, 0); !errors.Is(err, syscall.ENETDOWN) || got != nil {
 		t.Errorf("broken socket: got %v %v", got, err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	p = &fakePinger{silent: ip(1), ch: make(chan pingReply)}
-	if got, err := pingAll(ctx, p, ips(1), 1, fast, 0); !errors.Is(err, context.Canceled) || got != nil {
+	if got, err := pingAll(ctx, p, ips(1), 1, quick, 0); !errors.Is(err, context.Canceled) || got != nil {
 		t.Errorf("cancelled: got %v %v", got, err)
 	}
 }

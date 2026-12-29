@@ -245,13 +245,63 @@ func TestCyclePingRate(t *testing.T) {
 	if got := gaps(r); len(got) != 25 || slices.Min(got) < 19*time.Millisecond || slices.Min(got) >= 39*time.Millisecond {
 		t.Errorf("behind a router, 50 a second: %v, want 20 ms", got)
 	}
+}
 
-	// Half of one packet a second is still one.
-	ctx, cancel := context.WithTimeout(context.Background(), short)
-	defer cancel()
-	r.agent.c.rate = 1
-	if _, err := r.agent.ping(ctx, first, ips(1)); !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("1 a second: %v", err)
+// systemd-networkd, say, takes the address away with the link: a pulled cable
+// must not turn into a scan by ping.
+func TestCycleAddressLost(t *testing.T) {
+	r := newRig(t, twoNetworks())
+	r.agent.c.networks = []netip.Prefix{first}
+	there := r.agent.openLink
+	cycle := func() ([]string, error) {
+		err := r.agent.cycle(context.Background())
+		return r.lines(), err
+	}
+	if _, err := cycle(); err != nil {
+		t.Fatal(err)
+	}
+	r.behindRouter()
+	for range 2 {
+		got, err := cycle()
+		if err == nil || len(got) != 1 ||
+			line(got, "level=ERROR", `error="this machine no longer has an address in 10.20.0.0/28"`) == "" {
+			t.Errorf("lost: %v, %q", err, got)
+		}
+	}
+	if r.routed != 0 {
+		t.Error("scanned by ping instead")
+	}
+	r.agent.openLink = there
+	if got, err := cycle(); err != nil || line(got, "scan done", "method=arp") == "" {
+		t.Errorf("back: %v, %q", err, got)
+	}
+
+	// One that was never here goes on by ping, cycle after cycle.
+	r = newRig(t, twoNetworks())
+	r.behindRouter()
+	for range 2 {
+		if got, err := cycle(); err != nil || line(got, "network=10.20.0.0/28", "method=ping") == "" {
+			t.Errorf("behind a router: %v, %q", err, got)
+		}
+	}
+}
+
+// The cable goes during the first sweep: the machine was on the network.
+func TestCycleAddressLostInTheFirstSweep(t *testing.T) {
+	r := newRig(t, twoNetworks())
+	r.agent.c.networks = []netip.Prefix{first}
+	open := r.agent.openLink
+	r.agent.openLink = func(n netip.Prefix) (link, error) {
+		l, err := open(n)
+		r.link.send = func(netip.Addr) error { return syscall.ENETDOWN }
+		return l, err
+	}
+	if err := r.agent.cycle(context.Background()); !errors.Is(err, syscall.ENETDOWN) {
+		t.Fatalf("got %v, want ENETDOWN", err)
+	}
+	r.behindRouter()
+	if err := r.agent.cycle(context.Background()); err == nil || r.routed != 0 {
+		t.Errorf("got %v, %d pings behind a router", err, r.routed)
 	}
 }
 
@@ -412,6 +462,10 @@ func TestCycleCancelled(t *testing.T) {
 		cancel()
 		if got := r.lines(); len(got) != 0 {
 			t.Errorf("%s: logged %q", name, got)
+		}
+		r.closedOnce(t, name)
+		if name == "during a routed ping" && len(r.openedPingers) != 1 {
+			t.Errorf("%s: %d pingers opened", name, len(r.openedPingers))
 		}
 		if len(r.links)+r.routed > 1 {
 			t.Errorf("%s: went on to %v", name, r.links)

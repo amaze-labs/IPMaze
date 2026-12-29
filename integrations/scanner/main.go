@@ -29,6 +29,7 @@ type agent struct {
 	openPinger       func(netip.Prefix) (pinger, error)
 	openRoutedPinger func() (pinger, error) // for a network behind a router
 	wait             time.Duration
+	local            map[netip.Prefix]bool // the networks this machine was seen on
 }
 
 // cycle scans every network once. It logs what failed; the returned error is
@@ -65,11 +66,19 @@ func (a *agent) scan(ctx context.Context, snap snapshot, n netip.Prefix) error {
 	}
 	l, err := a.openLink(n)
 	if errors.Is(err, errNoInterface) {
+		// Some systems take the address away with the link.
+		if a.local[n] {
+			return fmt.Errorf("this machine no longer has an address in %s", n)
+		}
 		return a.scanRouted(ctx, inv, n)
 	}
 	if err != nil {
 		return err
 	}
+	if a.local == nil {
+		a.local = map[netip.Prefix]bool{}
+	}
+	a.local[n] = true
 	targets := a.c.targets(n)
 	found, err := sweep(ctx, l, targets, a.c.rate, a.wait)
 	own := l.own()
@@ -120,7 +129,7 @@ func (a *agent) scanRouted(ctx context.Context, inv inventory, n netip.Prefix) e
 	defer pg.close()
 	targets := a.c.targets(n)
 	// Twice: the first packet is often lost while the router resolves.
-	answered, err := pingAll(ctx, pg, targets, 2, a.c.rate, a.wait)
+	answered, err := pingAll(ctx, pg, targets, 2, timeOf(1, a.c.rate), a.wait)
 	if err != nil {
 		return err
 	}
@@ -129,14 +138,14 @@ func (a *agent) scanRouted(ctx context.Context, inv inventory, n netip.Prefix) e
 }
 
 // ping asks devices of the segment this machine is on. The kernel may send an
-// ARP request of its own before an echo, so each counts as two packets.
+// ARP request of its own before an echo, so each gets the time of two packets.
 func (a *agent) ping(ctx context.Context, n netip.Prefix, targets []netip.Addr) (map[netip.Addr]bool, error) {
 	pg, err := a.openPinger(n)
 	if err != nil {
 		return nil, err
 	}
 	defer pg.close()
-	return pingAll(ctx, pg, targets, 1, max(1, a.c.rate/2), a.wait)
+	return pingAll(ctx, pg, targets, 1, timeOf(2, a.c.rate), a.wait)
 }
 
 func parseLogLevel(s string) slog.Level {

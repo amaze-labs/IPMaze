@@ -45,7 +45,10 @@ The method is chosen for each network: this machine has an interface with an
 address in it → ARP, then ping; none → ping alone, the network is behind a
 router. An interface that has an address there and can't be used (no link, down,
 no MAC, no ARP socket) is an error for that network: a pulled cable must not turn
-into a weaker scan.
+into a weaker scan. Some systems drop the address with the link, so a network the
+scanner already scanned by ARP is an error too when the address is gone:
+`this machine no longer has an address in 10.20.0.0/24`. This is kept in memory: a
+restart, or `SCAN_RUN_ONCE`, can't know it.
 
 1. Read IPMaze: `GET /api/networks`, `/api/hosts/overview`,
    `/api/appliances/overview`, and `/api/networks/{id}/addresses` for each
@@ -58,7 +61,7 @@ into a weaker scan.
    With `SCAN_PING`, one ICMP echo to each address that answered. It only adds
    `ping=yes|no` to a line: a device that ignores it is still there. The kernel
    may send an ARP request of its own before an echo, so each counts as two
-   packets: the ping goes at half of `SCAN_RATE` (at least 1).
+   packets: at `SCAN_RATE` it gets the time of two.
 3. For each network behind a router: one ICMP echo to every usable address less
    `SCAN_EXCLUDE`, at `SCAN_RATE`; a second pass for the silent ones, because the
    first packet is often lost while the router resolves; the same wait after each.
@@ -137,7 +140,11 @@ own. The first row that applies:
 - These lines have no `mac`, and no `ping`: answering it is how they were seen.
 - When nothing at all answered there is no `did not answer`, only one
   `nothing answered`, WARN: a firewall or a missing route is likelier than an
-  empty network.
+  empty network. With every address excluded nothing was asked, and there is none.
+- When every address asked answered and 10 or more of them are nobody's (the
+  leases too), one `every address answered`, WARN, takes the place of the
+  `not recorded`: some firewalls and VPNs answer every ping. It says how many in
+  `addresses` and counts as one difference.
 
 Whoever reads the report corrects IPMaze; the next cycle no longer finds the
 difference.
@@ -150,7 +157,7 @@ cycle, INFO:
 ```
 level=INFO msg="scan done" network=10.20.0.0/24 method=arp answered=41 match=38 differences=3 silent=5
 level=WARN msg="not recorded" network=10.20.0.0/24 ip=10.20.0.57 mac=00:00:5E:00:53:57 pool=outside ping=yes
-level=WARN msg="address changed" network=10.20.0.0/24 ip=10.20.0.18 mac=00:00:5E:00:53:18 device=nas-01 recorded=10.20.0.15
+level=WARN msg="address changed" network=10.20.0.0/24 ip=10.20.0.18 mac=00:00:5E:00:53:18 device=nas-01 recorded=10.20.0.15 ping=yes
 level=INFO msg="scan done" network=10.20.1.0/24 method=ping answered=20 match=12 leases=7 differences=1 silent=3
 level=WARN msg="not recorded" network=10.20.1.0/24 ip=10.20.1.57 pool=outside
 ```
