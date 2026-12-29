@@ -1,0 +1,144 @@
+package main
+
+import (
+	"bytes"
+	"log/slog"
+	"net/netip"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+)
+
+// buffered is a logger like main's, with no time, and its lines.
+func buffered() (*slog.Logger, func() []string) {
+	var b bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&b, &slog.HandlerOptions{
+		ReplaceAttr: func(_ []string, a slog.Attr) slog.Attr {
+			if a.Key == slog.TimeKey {
+				return slog.Attr{}
+			}
+			return a
+		},
+	}))
+	// The lines written since the last call.
+	return log, func() []string {
+		s := strings.TrimSuffix(b.String(), "\n")
+		b.Reset()
+		if s == "" {
+			return nil
+		}
+		return strings.Split(s, "\n")
+	}
+}
+
+// sample is the result the spec's lines come from.
+func sample() result {
+	yes := true
+	r := result{answered: 41, matched: 38, findings: []finding{
+		{kind: "not recorded", level: slog.LevelWarn, ip: ip(57), macs: []mac{hw(0x57)}, pool: "outside", ping: &yes},
+		{kind: "address changed", level: slog.LevelWarn, ip: ip(18), macs: []mac{hw(0x18)}, device: "nas-01", recorded: ips(15)},
+		{kind: "MAC missing", level: slog.LevelInfo, ip: ip(20), macs: []mac{hw(0x20)}, owner: "nas-02"},
+	}}
+	for n := range 5 {
+		r.findings = append(r.findings, finding{kind: "did not answer", level: slog.LevelInfo, ip: ip(60 + n), device: "nas-03"})
+	}
+	return r
+}
+
+const summary = `level=INFO msg="scan done" network=10.20.0.0/24 answered=41 match=38 differences=3 silent=5`
+
+func TestReportLines(t *testing.T) {
+	log, lines := buffered()
+	r := &reporter{log: log, now: time.Now}
+	r.write(scanned, sample())
+	got := lines()
+	want := []string{
+		summary,
+		`level=WARN msg="not recorded" network=10.20.0.0/24 ip=10.20.0.57 mac=00:00:5E:00:53:57 pool=outside ping=yes`,
+		`level=WARN msg="address changed" network=10.20.0.0/24 ip=10.20.0.18 mac=00:00:5E:00:53:18 device=nas-01 recorded=10.20.0.15`,
+		`level=INFO msg="MAC missing" network=10.20.0.0/24 ip=10.20.0.20 mac=00:00:5E:00:53:20 owner=nas-02`,
+		`level=INFO msg="did not answer" network=10.20.0.0/24 ip=10.20.0.60 device=nas-03`,
+	}
+	if len(got) != 9 || !reflect.DeepEqual(got[:5], want) {
+		t.Errorf("got\n%s", strings.Join(got, "\n"))
+	}
+}
+
+func TestReportAttributeOrder(t *testing.T) {
+	log, lines := buffered()
+	r := &reporter{log: log, now: time.Now}
+	no := false
+	r.write(scanned, result{findings: []finding{{
+		kind: "everything", level: slog.LevelWarn, ip: ip(9), macs: []mac{hw(1), hw(2)}, device: "nas-01",
+		owner: "nas-02", recorded: ips(3, 4), count: 12, pool: "inside", hint: "virtual machine or container", ping: &no,
+	}}})
+	want := `level=WARN msg=everything network=10.20.0.0/24 ip=10.20.0.9 mac=00:00:5E:00:53:01,00:00:5E:00:53:02 device=nas-01` +
+		` owner=nas-02 recorded=10.20.0.3,10.20.0.4 addresses=12 pool=inside hint="virtual machine or container" ping=no`
+	if got := lines(); len(got) != 2 || got[1] != want {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestReportWritesAFindingOnce(t *testing.T) {
+	log, lines := buffered()
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	r := &reporter{log: log, now: func() time.Time { return clock }}
+	one := result{findings: []finding{{kind: "not recorded", level: slog.LevelWarn, ip: ip(9), macs: []mac{hw(9)}}}}
+	// written is how many lines the report has, the summary included.
+	written := func(after time.Duration, res result) int {
+		clock = clock.Add(after)
+		r.write(scanned, res)
+		return len(lines())
+	}
+	check := func(what string, got, want int) {
+		t.Helper()
+		if got != want {
+			t.Errorf("%s: %d lines, want %d", what, got, want)
+		}
+	}
+	check("first", written(0, one), 2)
+	check("again", written(time.Hour, one), 1)
+	// Another answer to ping is the same finding.
+	yes := true
+	same := result{findings: []finding{one.findings[0]}}
+	same.findings[0].ping = &yes
+	check("with ping", written(time.Hour, same), 1)
+	other := result{findings: []finding{one.findings[0]}}
+	other.findings[0].macs = []mac{hw(8)}
+	check("another MAC", written(time.Hour, other), 2)
+
+	check("found all along", written(20*time.Hour, one), 1)
+	check("found all along, past a day", written(20*time.Hour, one), 1)
+	check("gone", written(time.Hour, result{}), 1)
+	check("back after 23 h", written(22*time.Hour, one), 1)
+	check("gone again", written(time.Hour, result{}), 1)
+	check("back after 25 h", written(24*time.Hour, one), 2)
+
+	written(25*time.Hour, result{})
+	if len(r.last) != 0 {
+		t.Errorf("still kept: %v", r.last)
+	}
+}
+
+func TestReportKeepsNetworksApart(t *testing.T) {
+	log, lines := buffered()
+	r := &reporter{log: log, now: time.Now}
+	one := result{findings: []finding{{kind: "not recorded", level: slog.LevelWarn, ip: ip(9), macs: []mac{hw(9)}}}}
+	r.write(scanned, one)
+	lines()
+	r.write(netip.MustParsePrefix("10.20.1.0/24"), one)
+	if got := lines(); len(got) != 2 {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestReportKeepsANameOnOneLine(t *testing.T) {
+	log, lines := buffered()
+	r := &reporter{log: log, now: time.Now}
+	r.write(scanned, result{findings: []finding{{kind: "did not answer", ip: ip(9), device: "nas-01\nlevel=ERROR msg=forged"}}})
+	got := lines()
+	if len(got) != 2 || !strings.Contains(got[1], `device="nas-01\nlevel=ERROR msg=forged"`) {
+		t.Errorf("got %q", got)
+	}
+}

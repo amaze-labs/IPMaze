@@ -1,0 +1,82 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"maps"
+	"net/netip"
+	"strings"
+	"time"
+)
+
+// forget is how long a finding has to be gone to be written again.
+const forget = 24 * time.Hour
+
+// reporter writes what a comparison found: a summary every time, a finding only
+// when it is new. It remembers in memory: a restart writes the whole list.
+type reporter struct {
+	log  *slog.Logger
+	now  func() time.Time
+	last map[string]time.Time // when each finding was last found
+}
+
+func (r *reporter) write(n netip.Prefix, res result) {
+	silent := 0
+	for _, f := range res.findings {
+		if f.kind == "did not answer" {
+			silent++
+		}
+	}
+	r.log.Info("scan done", "network", n.String(), "answered", res.answered, "match", res.matched,
+		"differences", len(res.findings)-silent, "silent", silent)
+
+	now := r.now()
+	if r.last == nil {
+		r.last = map[string]time.Time{}
+	}
+	// Also so that a device with random MACs doesn't make it grow for ever.
+	maps.DeleteFunc(r.last, func(_ string, t time.Time) bool { return now.Sub(t) > forget })
+	for _, f := range res.findings {
+		// Not the ping: a device that answers it only now is no news.
+		key := fmt.Sprint(n, "|", f.kind, "|", f.ip, "|", f.macs)
+		if _, known := r.last[key]; !known {
+			r.log.LogAttrs(context.Background(), f.level, f.kind, attributes(n, f)...)
+		}
+		r.last[key] = now
+	}
+}
+
+// attributes of a finding's line, each only when it applies.
+func attributes(n netip.Prefix, f finding) []slog.Attr {
+	out := []slog.Attr{slog.String("network", n.String())}
+	add := func(key, value string) {
+		if value != "" {
+			out = append(out, slog.String(key, value))
+		}
+	}
+	if f.ip.IsValid() {
+		add("ip", f.ip.String())
+	}
+	add("mac", joined(f.macs))
+	add("device", f.device)
+	add("owner", f.owner)
+	add("recorded", joined(f.recorded))
+	if f.count > 0 {
+		out = append(out, slog.Int("addresses", f.count))
+	}
+	add("pool", f.pool)
+	add("hint", f.hint)
+	if f.ping != nil {
+		add("ping", map[bool]string{true: "yes", false: "no"}[*f.ping])
+	}
+	return out
+}
+
+func joined[T fmt.Stringer](values []T) string {
+	s := make([]string, len(values))
+	for i, v := range values {
+		s[i] = v.String()
+	}
+	return strings.Join(s, ",")
+}

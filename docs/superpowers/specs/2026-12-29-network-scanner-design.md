@@ -53,8 +53,9 @@ the ping needs the capability anyway on the host's network. Rejected.
 A network is found by its subnet **and** `IPMAZE_SITE_ID`: the same subnet may
 be recorded at two sites (#724). No match, or more than one, is an error for
 that network and the others go on. So is a network this machine has no address
-in: that is what keeps routed networks out. The machine's own address counts as
-seen, with its interface's MAC (it doesn't answer its own ARP).
+in: that is what keeps routed networks out. Every address the machine has in the
+network counts as seen, with that interface's MAC (it doesn't answer its own
+ARP).
 
 ## Comparison
 
