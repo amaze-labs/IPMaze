@@ -18,6 +18,7 @@
     "routers_many": "{{count}} маршрутизаторов",
     "routers_other": "{{count}} маршрутизатора",
     "appliancesLine": "{{routers}} · комм.: {{sw}} · AP: {{ap}}",
+    "cloudComponents": "облако: {{n}}",
     "vipsLine": "в {{networks}}",
     "clients_one": "{{count}} клиент записан",
     "clients_few": "{{count}} клиента записано",
