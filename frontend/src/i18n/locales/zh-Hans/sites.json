@@ -1,10 +1,10 @@
 {
   "format": {
     "compass": {
-      "n": "北",
-      "s": "南",
-      "e": "东",
-      "w": "西"
+      "n": "N",
+      "s": "S",
+      "e": "E",
+      "w": "W"
     },
     "ping": "{{ms}} ms",
     "pingUnder1": "<1 ms",
@@ -214,7 +214,7 @@
       "state": "状态",
       "actions": "操作",
       "thisPeer": "本端 ↔ 对端",
-      "addressesMeshes": "地址 / 路由器 · 公开项"
+      "addressesMeshes": "地址 / 路由器 · 发布项"
     },
     "kind": {
       "vpn": "站点间 VPN",
@@ -279,8 +279,8 @@
       "utilization": "使用率",
       "nextFree": "下一个空闲"
     },
-    "supernetTitle": "公开在 {{name}} 上：是一条路由，而不是网络。其下的网络按包含关系匹配。",
-    "supernet": "公开于 <b>{{name}}</b>",
+    "supernetTitle": "发布在 {{name}} 上：是一条路由，而不是网络。其下的网络按包含关系匹配。",
+    "supernet": "发布于 <b>{{name}}</b>",
     "supernetInside": "· 内含{{networks}} · 是路由，不是一条网络记录",
     "legend": {
       "used": "已用",
@@ -315,9 +315,9 @@
   "mesh": {
     "routers_other": "{{count}} 台路由器",
     "routersLabel": "路由器",
-    "exposedLabel": "公开项",
+    "exposedLabel": "发布项",
     "noRouter": "没有路由节点",
-    "nothingExposed": "没有公开项",
+    "nothingExposed": "没有发布项",
     "edit": "编辑 Mesh",
     "leave": "退出 Mesh",
     "leaveConfirm": "退出",
@@ -330,7 +330,7 @@
       "sections": {
         "mesh": "Mesh",
         "peers": "路由节点",
-        "exposed": "公开项"
+        "exposed": "发布项"
       },
       "pick": "Mesh",
       "pickPlaceholder": "选择一个 Mesh",
@@ -352,7 +352,7 @@
       "addEntry": "添加条目",
       "removeEntry": "移除条目",
       "siteNetworks": "此站点的网络",
-      "nothingYet": "尚未公开任何内容。",
+      "nothingYet": "尚未发布任何内容。",
       "errors": {
         "pickMesh": "请选择一个 Mesh 或新建一个。",
         "name": "请为 Mesh 命名。",
@@ -365,7 +365,7 @@
         "duplicateCidr": "{{cidr}} 列出了两次。",
         "duplicateIp": "{{ip}} 分配给了两个对端。",
         "rangeFull": "Mesh 地址范围内已没有空闲地址。",
-        "entriesNeedPeer": "请至少选择一个路由节点才能公开条目。"
+        "entriesNeedPeer": "请至少选择一个路由节点才能发布条目。"
       },
       "rangeFullHint": "Mesh 地址范围内没有剩余地址：请手动输入，或扩大范围。",
       "applianceIp": "Mesh 上的地址",

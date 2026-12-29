@@ -87,7 +87,7 @@
     "mirroredBy": "由 {{source}} 镜像"
   },
   "utilization": {
-    "usedOf": "个可用地址中已用（共 <mono>{{usable}}</mono>）",
+    "usedOf": "已用（共 <mono>{{usable}}</mono> 个可用地址）",
     "ariaUsed": "可用地址 {{usable}} 个，已用 {{pct}}%",
     "segmentTitle": "{{n}} {{label}}",
     "hosts_other": "台主机",
@@ -196,7 +196,7 @@
   },
   "list": {
     "sort": {
-      "site": "按站点，再按前缀",
+      "site": "站点、前缀",
       "prefix": "前缀",
       "vlan": "VLAN",
       "utilization": "使用率"
@@ -212,8 +212,8 @@
     "addFirst": "添加网络即可开始跟踪其地址。",
     "add": "添加网络",
     "groupSummary": "{{networks}}，已用 {{percent}}%",
-    "supernetTitle": "公开在 {{overlay}} 上：是一条路由，而不是网络。其下的网络按包含关系匹配。",
-    "supernet": "公开于 {{overlay}}",
+    "supernetTitle": "发布在 {{overlay}} 上：是一条路由，而不是网络。其下的网络按包含关系匹配。",
+    "supernet": "发布于 {{overlay}}",
     "inside_other": "内含 {{count}} 个",
     "filterSite": "按站点筛选",
     "allSites": "所有站点",

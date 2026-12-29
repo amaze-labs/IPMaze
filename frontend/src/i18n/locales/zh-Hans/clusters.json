@@ -40,7 +40,7 @@
     "noCluster": "无集群",
     "nodes_other": "{{count}} 个节点",
     "guests_other": "{{count}} 台虚拟机",
-    "noVmHere": "未知有什么运行在此",
+    "noVmHere": "没有已知在此运行的虚拟机",
     "unknownNode": "当前节点未知 · 可运行于 {{nodes}}",
     "notANode": "成员中的 VM，不属于节点",
     "noSite": "无站点",

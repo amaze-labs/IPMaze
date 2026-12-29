@@ -78,7 +78,7 @@ Use these renderings everywhere. "as is" = never translated.
 | mesh (an overlay VPN; plural) | mesh, f. (mesh) | Mesh, n. (Meshes) | mesh, m. (meshs) | mesh, f. (mesh) | mesh, f. (meshes) | Mesh 网络 |
 | routing peer | peer di routing | Routing-Peer | pair de routage | par de enrutamiento | par de roteamento | 路由节点 |
 | range (a mesh's CIDR) | intervallo | Bereich | plage | rango | faixa | 地址范围 |
-| exposed (an entry a mesh advertises) | esposta | freigegeben | exposé | expuesta | exposta | 公开 |
+| exposed (an entry a mesh advertises) | esposta | freigegeben | exposé | expuesta | exposta | 发布 |
 | entry (named exposed CIDR) | voce | Eintrag | entrée | entrada | entrada | 条目 |
 | sign in / sign out | accedi / esci | anmelden / abmelden | se connecter / se déconnecter | iniciar sesión / cerrar sesión | entrar / sair | 登录 / 退出登录 |
 | settings | impostazioni | Einstellungen | paramètres | ajustes | configurações | 设置 |
