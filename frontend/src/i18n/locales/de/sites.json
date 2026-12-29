@@ -476,5 +476,8 @@
     "measuredHere": "Von einer Maschine an diesem Standort gemessen",
     "from": "von {{name}}",
     "through": "über {{name}}"
+  },
+  "position": {
+    "estimated": "Aus der Region geschätzt"
   }
 }

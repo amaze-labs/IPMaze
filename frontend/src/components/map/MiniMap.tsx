@@ -13,6 +13,9 @@ interface MiniMapProps {
   latitude: number;
   longitude: number;
   zoom?: number;
+  /** A position read off the region (#717): another marker, and the map is
+   *  zoomed out to the city. */
+  estimated?: boolean;
   /**
    * Render the basemap credit over the map. Off by default.
    *
@@ -48,6 +51,14 @@ const PIN_SVG = `
 </svg>
 `;
 
+/** A dashed circle: somewhere in here, not at a point. */
+const ESTIMATE_SVG = `
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+  <circle cx="20" cy="20" r="15" fill="var(--accent-500, #6D28D9)" fill-opacity="0.18" stroke="var(--accent-500, #6D28D9)" stroke-width="2" stroke-dasharray="4 4"/>
+</svg>
+`;
+const CITY_ZOOM = 9;
+
 export const LIGHT_STYLE = "https://tiles.openfreemap.org/styles/positron";
 export const DARK_STYLE = "https://tiles.openfreemap.org/styles/dark";
 
@@ -75,26 +86,28 @@ export function MiniMap({
   latitude,
   longitude,
   zoom = 11,
+  estimated = false,
   showAttribution = false,
 }: MiniMapProps) {
+  const level = estimated ? CITY_ZOOM : zoom;
   const { isDark } = useTheme();
 
   const icon = useMemo(
     () =>
       L.divIcon({
-        html: PIN_SVG,
+        html: estimated ? ESTIMATE_SVG : PIN_SVG,
         className: "ipmaze-marker",
         iconSize: [40, 40],
         iconAnchor: [20, 20],
       }),
-    []
+    [estimated]
   );
 
   return (
     <div className="relative z-0 isolate h-full w-full">
       <LeafletMap
         center={[latitude, longitude]}
-        zoom={zoom}
+        zoom={level}
         options={{
           zoomControl: false,
           dragging: false,
@@ -109,7 +122,7 @@ export function MiniMap({
             `positron` / `dark` are native light and dark styles — no CSS
             filter hack needed to follow the theme. */}
         <MapLibreTileLayer styleUrl={isDark ? DARK_STYLE : LIGHT_STYLE} />
-        <MapRecenterer latitude={latitude} longitude={longitude} zoom={zoom} />
+        <MapRecenterer latitude={latitude} longitude={longitude} zoom={level} />
         <LeafletMarker position={[latitude, longitude]} icon={icon} />
       </LeafletMap>
       {/* attributionControl is off on both Leaflet and MapLibre, so the

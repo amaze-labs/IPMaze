@@ -36,6 +36,25 @@ export function SiteLocationSection({ site }: SiteLocationSectionProps) {
   const decimal = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
   const osm = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=13/${lat}/${lon}`;
 
+  const map = (
+    <div className="isolate aspect-[4/3] w-full overflow-hidden rounded-2xl [clip-path:inset(0_round_1rem)] bg-content2 @md:aspect-[16/7]">
+      <Suspense fallback={<div className="h-full w-full bg-content2/40 animate-pulse" />}>
+        <MiniMap latitude={lat} longitude={lon} estimated={position.estimated} showAttribution />
+      </Suspense>
+    </div>
+  );
+  // An estimate has no coordinates to print, copy or look up (#717).
+  if (position.estimated) {
+    return (
+      <Section title={t("form.location")} className="@container mb-[18px]">
+        <p className="mb-2 text-[13px] text-default-500">
+          {position.place} · {t("position.estimated")}
+        </p>
+        {map}
+      </Section>
+    );
+  }
+
   return (
     <Section
       title={t("form.location")}
@@ -53,11 +72,7 @@ export function SiteLocationSection({ site }: SiteLocationSectionProps) {
     >
       <div className="grid gap-4 @2xl:grid-cols-[minmax(0,1fr)_16rem]">
         {/* Clipped, not only rounded: the tiles are positioned layers. */}
-        <div className="isolate aspect-[4/3] w-full overflow-hidden rounded-2xl [clip-path:inset(0_round_1rem)] bg-content2 @md:aspect-[16/7]">
-          <Suspense fallback={<div className="h-full w-full bg-content2/40 animate-pulse" />}>
-            <MiniMap latitude={lat} longitude={lon} showAttribution />
-          </Suspense>
-        </div>
+        {map}
         <div>
           <div className={`mb-1 ${tableHead}`}>{t("location.coordinates")}</div>
           <CopyableValue value={decimal} kind={t("copyKinds.coordinates")} className="font-mono tabular-nums text-[13px] text-foreground">

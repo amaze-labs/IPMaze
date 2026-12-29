@@ -26,6 +26,7 @@ import { AddressSpace, Counters, Failed, RolesBars, SitesTable, type Counter } f
 import { Segmented } from "@/components/common/Segmented";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
 import { section } from "@/components/common/Section";
+import { sitePosition } from "@/lib/siteFormat";
 import { isPlaced, type MapLink, type MapSite } from "@/lib/homeSites";
 import { cloudSiteIds, computeGaps, gapObjects } from "@/lib/gaps";
 import { isMeshNetwork } from "@/lib/networks";
@@ -94,13 +95,15 @@ export function HomePage() {
     () =>
       sites.map((s): MapSite => {
         const o = overview?.get(s.id);
+        const position = sitePosition(s);
         return {
           id: s.id,
           name: s.name,
           emoji: s.icon_emoji ?? null,
           color: s.color,
-          lat: s.latitude,
-          lon: s.longitude,
+          lat: position?.lat ?? null,
+          lon: position?.lon ?? null,
+          estimated: position?.estimated ?? false,
           hosts: o?.hosts ?? null,
           networks: o?.networks ?? null,
         };

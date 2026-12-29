@@ -69,7 +69,7 @@ function SiteThumb({ site }: { site: Site }) {
   return (
     <div aria-hidden className="pointer-events-none h-full w-full">
       <Suspense fallback={<div className="h-full w-full animate-pulse bg-content2" />}>
-        <MiniMap latitude={position.lat} longitude={position.lon} zoom={11} />
+        <MiniMap latitude={position.lat} longitude={position.lon} estimated={position.estimated} zoom={11} />
       </Suspense>
     </div>
   );
@@ -140,7 +140,14 @@ export function SiteDetailHeader({
               </Chip>
             )}
 
-            {position && (
+            {position?.estimated && (
+              <Chip title={position.place ?? undefined}>
+                <MapPin size={11} aria-hidden className="text-default-400" />
+                {t("position.estimated")}
+              </Chip>
+            )}
+
+            {position && !position.estimated && (
               <CopyChip value={`${position.lat}, ${position.lon}`} kind={t("copyKinds.coordinates")}>
                 <MapPin size={11} aria-hidden className="text-default-400" />
                 {formatCoords(position.lat, position.lon)}

@@ -491,5 +491,8 @@
     "through": "par {{name}}",
     "subnetCount_many": "{{count}} sous-réseaux",
     "machineCount_many": "{{count}} machines"
+  },
+  "position": {
+    "estimated": "Estimée d'après la région"
   }
 }

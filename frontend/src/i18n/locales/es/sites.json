@@ -491,5 +491,8 @@
     "through": "a través de {{name}}",
     "subnetCount_many": "{{count}} subredes",
     "machineCount_many": "{{count}} máquinas"
+  },
+  "position": {
+    "estimated": "Estimada a partir de la región"
   }
 }

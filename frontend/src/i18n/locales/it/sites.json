@@ -491,5 +491,8 @@
     "through": "tramite {{name}}",
     "subnetCount_many": "{{count}} subnet",
     "machineCount_many": "{{count}} macchine"
+  },
+  "position": {
+    "estimated": "Stimata dalla regione"
   }
 }

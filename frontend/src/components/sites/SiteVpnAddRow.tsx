@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { useMemo, useState } from "react";
 import { Plus, ArrowLeftRight } from "lucide-react";
 import {
@@ -36,6 +37,7 @@ const compactInputClass =
 const siteSub = (s: Site, address: string | null | undefined) => {
   if (address) return address;
   const p = sitePosition(s);
+  if (p?.estimated) return `${p.place} · ${i18n.t("sites:position.estimated")}`;
   return p ? `${p.lat.toFixed(2)}, ${p.lon.toFixed(2)}` : undefined;
 };
 

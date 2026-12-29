@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { Network as NetworkIcon, MapPin } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, Controller, useWatch } from "react-hook-form";
@@ -512,7 +513,7 @@ export function NetworkFormModal({
                               const p = sitePosition(s);
                               const parts = [
                                 publicAddressesText(s.public_addresses),
-                                p && `${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}`,
+                                p && (p.estimated ? `${p.place} · ${i18n.t("sites:position.estimated")}` : `${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}`),
                               ].filter(Boolean) as string[];
                               return parts.length > 0
                                 ? parts.join("  ·  ")
