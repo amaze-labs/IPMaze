@@ -90,3 +90,14 @@ Use these renderings everywhere. "as is" = never translated.
 | audit log | registro attività | Audit-Log | journal d'audit | registro de auditoría | log de auditoria | 审计日志 | 監査ログ | журнал аудита |
 | documentation / page (#639) | documentazione / pagina | Dokumentation / Seite | documentation / page | documentación / página | documentação / página | 文档 / 页面 | ドキュメント / ページ | документация / страница |
 | record (what a page links to) | scheda | Eintrag | fiche | ficha | registro | 记录 | レコード | запись |
+| on-premises (kind of site) | on-premises | On-premises | sur site | local | local | 本地 | オンプレミス | локальная |
+| cloud (kind of site) | cloud | Cloud | cloud | nube | nuvem | 云 | クラウド | облачная |
+| virtual network | rete virtuale | Virtuelles Netzwerk | réseau virtuel | red virtual | rede virtual | 虚拟网络 | 仮想ネットワーク | виртуальная сеть |
+| Internet gateway | Gateway Internet | Internet-Gateway | Passerelle Internet | Puerta de enlace de Internet | Gateway de Internet | 互联网网关 | インターネットゲートウェイ | Интернет-шлюз |
+| NAT gateway | Gateway NAT | NAT-Gateway | Passerelle NAT | Puerta de enlace NAT | Gateway NAT | NAT 网关 | NAT ゲートウェイ | NAT-шлюз |
+| VPN gateway | Gateway VPN | VPN-Gateway | Passerelle VPN | Puerta de enlace VPN | Gateway VPN | VPN 网关 | VPN ゲートウェイ | VPN-шлюз |
+| load balancer | bilanciatore di carico | Load Balancer | répartiteur de charge | balanceador de carga | balanceador de carga | 负载均衡器 | ロードバランサー | балансировщик |
+| way out (of a subnet) | uscita | Ausgang | sortie | salida | saída | 出口 | 出口 | выход наружу |
+| no way out | nessuna uscita | Kein Weg nach außen | aucune sortie | sin salida | sem saída | 无出口 | 出口なし | без выхода |
+| region | regione | Region | région | región | região | 区域 | リージョン | регион |
+| zone | zona | Zone | zone | zona | zona | 可用区 | ゾーン | зона |
