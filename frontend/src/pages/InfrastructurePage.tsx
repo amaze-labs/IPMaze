@@ -57,8 +57,8 @@ const CANVAS_THEMES = [
 ] as const;
 type CanvasTheme = (typeof CANVAS_THEMES)[number]["id"];
 /** Export (a drawing) and Print (the sheet) share one slot: one width, so
- *  switching the view moves nothing. */
-const ACTION_W = "w-28";
+ *  switching the view moves nothing. A longer word widens it, never wraps. */
+const ACTION_W = "min-w-28 whitespace-nowrap";
 const CANVAS_THEME_IDS = CANVAS_THEMES.map((t) => t.id);
 
 const narrowQuery = typeof window !== "undefined" ? window.matchMedia("(max-width: 767px)") : null;

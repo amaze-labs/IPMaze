@@ -1,0 +1,276 @@
+{
+  "page": {
+    "view": "表示",
+    "views": {
+      "cabling": "配線図",
+      "logical": "論理図",
+      "path": "経路",
+      "sheet": "一覧表"
+    },
+    "exports": {
+      "png-light": "PNG · ライト",
+      "png-dark": "PNG · ダーク",
+      "svg-light": "SVG · ライト",
+      "svg-dark": "SVG · ダーク",
+      "excalidraw": ".excalidraw ファイル"
+    },
+    "canvasTheme": "キャンバスのテーマ",
+    "canvasThemes": {
+      "app": "キャンバス：アプリのテーマに合わせる",
+      "light": "キャンバス：ライト",
+      "dark": "キャンバス：ダーク"
+    },
+    "sheetAlwaysLight": "一覧表は紙に印刷するため、常にライトです",
+    "drawingFont": "図のフォント",
+    "drawingFonts": {
+      "hand": "フォント：手書き風",
+      "sans": "フォント：サンセリフ",
+      "mono": "フォント：等幅"
+    },
+    "layout": "配線図のレイアウト",
+    "layouts": {
+      "compact": "コンパクト",
+      "wide": "ワイド"
+    },
+    "sheetOwnFont": "一覧表は常に専用のフォントで印刷されます",
+    "exportDrawing": "図をエクスポート",
+    "export": "エクスポート",
+    "exportAs": "形式を選んでエクスポート",
+    "pathOfAHost": "ホストの経路",
+    "findHost": "ホストを検索",
+    "allSites": "すべての拠点",
+    "sheetHint": "登録済みの全アドレスを A4 の一覧にします。印刷してラックのそばに置けます",
+    "drawingHint": "読み取り専用。台帳から描画されます · 名前をクリックすると開きます",
+    "answer": {
+      "address": "アドレス",
+      "network": "ネットワーク",
+      "gateway": "ゲートウェイ",
+      "hops_other": "ホップでインターネットへ",
+      "vmOn": "{{node}} 上の VM です。"
+    },
+    "loadFailed": "台帳を読み込めませんでした",
+    "pickHost": "ホストを選択",
+    "pickHostHint": "インターネットまでの経路がここに描かれます：ケーブル、途中のすべてのスイッチ、ルーター、WAN。"
+  },
+  "canvas": {
+    "pngTooLarge": "図が大きすぎて PNG でエクスポートできません。",
+    "loadFailed": "図を読み込めませんでした",
+    "loadFailedHint": "描画ツールは接続中にダウンロードされ、その後はオフラインでも動作します。オンラインに戻ってから再試行してください。"
+  },
+  "scene": {
+    "internet": "インターネット",
+    "madeWith": "IPMaze {{version}} で作成 · {{url}}",
+    "madeWithNoVersion": "IPMaze で作成 · {{url}}",
+    "fromInventory": "{{facts}} · 読み取り専用、台帳より",
+    "nothingYet": "ここにはまだ何も登録されていません。",
+    "siteVpn": "拠点間 VPN",
+    "siteVpnIps": "拠点間 VPN\n{{ips}}",
+    "siteVpns_other": "拠点間 VPN {{count}} 件",
+    "noVlan": "VLAN なし",
+    "cablingTitle": "インフラストラクチャ · 配線図",
+    "logicalTitle": "インフラストラクチャ · 論理図",
+    "applianceKind": {
+      "router": "ルーター",
+      "switch": "スイッチ",
+      "ap": "AP"
+    },
+    "hostKind": {
+      "physical": "物理",
+      "virtual": "仮想"
+    },
+    "meshes_other": "メッシュ {{count}}",
+    "nodeUnknown": "ノード不明"
+  },
+  "cabling": {
+    "portPrefix": "p",
+    "portsInUse": "ポート {{used}}/{{total}} 使用中",
+    "panelAsDrawn": "ページに表示されるとおりのパネル",
+    "notCabled": "未配線",
+    "wifiHead": "Wi-Fi {{ssids}} · {{n}}",
+    "alsoVia": "{{aps}} 経由も可",
+    "roamsAcross": "{{ssid}} · {{aps}} 間をローミング",
+    "onWifi": "Wi-Fi {{ssid}} 上 · {{ap}}",
+    "noApRecorded": "AP 未登録",
+    "noCable": "ケーブル未登録",
+    "hostsOnly": "他のホストにのみ接続",
+    "vmsNodeNotDrawn": "ノードがここに描かれていない VM と仮想機器",
+    "cables_other": "ケーブル {{count}} 本",
+    "summary_other": "{{appliances}} · {{hosts}} — {{count}} 台を{{cables}}で接続",
+    "summaryMulti_other": "{{appliances}} · {{hosts}} — {{count}} 台を{{cables}}で接続（うち {{multi}} 台は複数本）",
+    "legend": {
+      "toHost": "ホストへ",
+      "toAppliance": "ネットワーク機器へ",
+      "free": "空き",
+      "poe": "PoE",
+      "lag": "LAG",
+      "wan": "WAN",
+      "link": "機器 ⇄ 機器",
+      "air": "無線のアクセスポイント",
+      "linkLag": "機器 ⇄ 機器、LAG"
+    },
+    "airUplink": "無線アップリンク → {{name}}",
+    "airLabel": "{{a}} → {{b}}、無線"
+  },
+  "logical": {
+    "gw": "GW {{gw}}",
+    "routedHere": "ここでルーティングされるネットワーク",
+    "routedByPair": "このペアがルーティングするネットワーク（どちらがアクティブかは未登録）",
+    "routedByName": "{{name}} がルーティングするネットワーク",
+    "routerNotRecorded": "ルーター未登録",
+    "noRouterRecorded": "ルーターが登録されていません",
+    "notCabledToRouter": "ルーターまでの接続は未登録"
+  },
+  "path": {
+    "noAddress": "アドレスなし",
+    "dhcpOn": "DHCP · {{subnet}}",
+    "note": {
+      "nodeUnknown": "現在のノードが不明なため、たどるケーブルがありません。",
+      "noCable": "ケーブルが登録されていないため、経路を描けません。",
+      "hostCable": "{{to}} にのみ接続されています。その先は未登録のため、経路を描けません。",
+      "independent_other": "独立した経路 {{count}} 本。",
+      "independentMeet_other": "独立した経路 {{count}} 本。{{name}} で合流します。",
+      "chainBond": "{{chain}}（{{members}}のボンド）",
+      "through": "{{chain}} を経由",
+      "throughShare_other": "{{chain}} を経由（{{count}} 本中 {{n}} 本）",
+      "throughShareNode_other": "{{chain}} を経由（ノードの {{count}} 本中 {{n}} 本）",
+      "links_other": "ここから {{count}} 本のリンク",
+      "linksNode_other": "ノードから {{count}} 本のリンク",
+      "linksBond_other": "ここから {{count}} 本のリンク（ボンド）",
+      "linksNodeBond_other": "ノードから {{count}} 本のリンク（ボンド）",
+      "whichCarries": "どれがアドレスを持つかは未登録",
+      "noRouterBeyond": "その先のルーターは未登録",
+      "end": "{{text}}。",
+      "airJoins_other": "Wi-Fi {{ssid}} 上、{{aps}} に接続",
+      "airAny_other": "Wi-Fi {{ssid}} 上、{{aps}} のいずれか経由",
+      "airNoAp": "Wi-Fi {{ssid}} 上ですが、ここで発信している AP は登録されていません",
+      "meetAt": "{{name}} で合流",
+      "itsWayOut": "専用のインターネット回線があり、これが外への経路です。",
+      "routedOn": "{{node}} 上の {{name}} が、そのネットワークをルーティングしています。",
+      "pair": "{{names}} が共同でそのネットワークをルーティングしています。どちらがアクティブかは未登録です。",
+      "staysOnNode": "{{node}} を出ることなく、{{bridge}} 経由で {{name}} に到達します。",
+      "sameNodeNoBridge": "{{name}} も {{node}} 上にありますが、両者の間のブリッジは未登録です。",
+      "routerNodeUnknown": "{{name}} が実行されているノードが不明なため、経路はそこで途切れます。",
+      "routerNoBridge": "{{node}} 上で {{name}} が使うブリッジが未登録のため、経路はそこで途切れます。",
+      "itsNodeUnknown": "実行されているノードが不明です。",
+      "routerNotReached": "{{name}} までのケーブルがすべては登録されていません。",
+      "onward": "そこから {{name}} を通って外に出ます。",
+      "onwardPair": "そこから {{names}} を通って外に出ます。どちらがアクティブかは未登録です。",
+      "noWayOut": "{{name}} から外への経路は未登録です。"
+    },
+    "physicalNode": "物理 · 実行先のノード",
+    "via": "経由：",
+    "nodeCables_other": "ケーブル {{count}} 本：",
+    "noneRecorded": "登録なし",
+    "nics": "NIC：",
+    "portsOnPath": "この経路のポート：",
+    "gateway": "ゲートウェイ {{gw}}",
+    "gatewayVlan": "ゲートウェイ {{gw}} · VLAN {{vlan}}",
+    "offPath": "{{cable}} · この経路外",
+    "bondLinks_other": "ボンド · リンク {{count}} 本",
+    "lagLinks_other": "LAG · リンク {{count}} 本",
+    "links_other": "リンク {{count}} 本",
+    "toProvider": "プロバイダーへ",
+    "overTheAir": "無線",
+    "wirelessUplink": "無線アップリンク",
+    "sameNode": "同じノード",
+    "bridgeNotRecorded": "ブリッジ未登録",
+    "title": "{{host}} の経路"
+  },
+  "sheet": {
+    "onTheSheet": "一覧表に載せる項目",
+    "options": {
+      "vms": {
+        "label": "仮想マシン",
+        "hint": "実行先のノードと一緒に掲載します。"
+      },
+      "vips": {
+        "label": "VIP",
+        "hint": "仮想アドレスを、そのクラスタと一緒に掲載します。"
+      },
+      "dhcp": {
+        "label": "DHCP クライアント",
+        "hint": "名前のみ：アドレスは DHCP サーバーが管理します。"
+      },
+      "mac": {
+        "label": "MAC アドレス",
+        "hint": "DHCP 予約を作り直すためのものです。壁に貼った一覧は誰でも見られます。"
+      }
+    },
+    "summary_other": "A4 <mono>{{count}}</mono> ページ · <mono>{{rows}}</mono> 件のアドレスを、ネットワークごとにアドレス順で掲載します。印刷ダイアログで A4、余白なしを選んでください。",
+    "loadFailed": "アドレスを読み込めませんでした",
+    "noNetworks": "ここにはネットワークがありません",
+    "noNetworksHint": "一覧表には、拠点のネットワークのアドレスが掲載されます。",
+    "heading_other": "IP アドレス · ネットワーク {{count}} 件",
+    "headingCont_other": "IP アドレス · ネットワーク {{count}} 件 · 続き",
+    "printed": "印刷日 <b>{{date}}</b>",
+    "pageOf": "{{n}} / {{of}} ページ",
+    "scan": "スキャンして拠点を開く →",
+    "cont": "続き",
+    "tags": {
+      "GW": "GW",
+      "RTR": "RTR",
+      "SW": "SW",
+      "AP": "AP",
+      "VIP": "VIP",
+      "VM": "VM",
+      "RES": "RES",
+      "PUB": "PUB"
+    },
+    "legend": {
+      "GW": "ゲートウェイ",
+      "RTR": "ルーター",
+      "SW": "スイッチ",
+      "AP": "アクセスポイント",
+      "VIP": "仮想アドレス",
+      "VM": "仮想マシン",
+      "RES": "予約済み",
+      "PUB": "パブリックアドレス"
+    },
+    "strip": {
+      "routers_other": "ルーター",
+      "gateways_other": "ゲートウェイ",
+      "dns": "DNS",
+      "noRouter": "ルーター未登録",
+      "wayOut": "外への経路",
+      "nothing": "パブリックアドレス、ルーター、ゲートウェイ、DNS はいずれも未登録",
+      "open": "オープン",
+      "ghz": "{{bands}} GHz",
+      "speed": "{{down}} ↓ / {{up}} ↑ Mbit/s",
+      "meshes_other": "メッシュ"
+    },
+    "net": {
+      "gw": "GW <b>{{gw}}</b>",
+      "noGateway": "ゲートウェイなし",
+      "dns": "DNS {{list}}",
+      "dhcp": "DHCP {{from}}–{{to}}",
+      "wifi": "Wi-Fi <b>{{ssid}}</b>",
+      "noAddress": "アドレスの登録なし"
+    },
+    "rows": {
+      "gateway": "ゲートウェイ",
+      "reserved": "予約済み",
+      "on": "{{node}} 上",
+      "aNode": "ノード",
+      "anyOf_other": "{{count}} ノードのいずれか",
+      "wifi": "Wi-Fi {{conn}}",
+      "publicAddress": "パブリックアドレス"
+    },
+    "onDhcp": "DHCP · {{n}}"
+  },
+  "printLabel": {
+    "title": "ラベルを印刷",
+    "size": "ラベルのサイズ",
+    "sizeLine": "{{w}} × {{h}} mm · {{hint}}",
+    "sizeHints": {
+      "brother": "Brother QL ダイカット",
+      "dymo": "Dymo"
+    },
+    "onLabel": "ラベルに印字する内容",
+    "qr": "このページへの QR コード",
+    "help": "ブラウザーで印刷します。印刷ダイアログでラベルプリンターとこのサイズを選んでください。QR コードはこのページを開きます。"
+  },
+  "mesh": {
+    "noRouter": "ルーター未登録",
+    "exposes": "公開"
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "title": "パブリックアドレス",
+  "field": {
+    "placeholder": "IP またはサブネット",
+    "remove": "{{address}} を除去",
+    "lineHint": "この回線に届くすべての IP とサブネットです（機器が使うものも含む）。Enter で追加します。",
+    "machineHint": "機器自身の IP 以外で、この機器に届くパブリックアドレスです。Enter で追加します。",
+    "site": "パブリックアドレスの拠点",
+    "siteHint": "どの拠点かを示すネットワークがありません。",
+    "siteMissing": "これらのアドレスを保存するには拠点を選んでください。",
+    "takeOffTitle": "{{address}} を回線から外しますか？",
+    "takeOffText": "{{name}} が使用しており、このアドレスがなくなります。",
+    "takeOffAny": "使用している機器があれば、このアドレスがなくなります。",
+    "takeOff": "外す",
+    "keep": "残す"
+  },
+  "hint": {
+    "invalid": "IP でもサブネットでもありません",
+    "hostBits": "{{ip}} は {{subnet}} 内のアドレスです。どちらか一方を入力してください",
+    "both": "両方を追加します：{{subnet}} と {{ip}}",
+    "listed": "すでにこの一覧にあります",
+    "onHolder": "すでに {{name}} にあります",
+    "onLine": "すでに回線 {{line}} にあります",
+    "recorded": "ここに登録済み、未割り当て",
+    "movesHere": "拠点に登録済み。この回線に移動します",
+    "exists": "この拠点にすでに登録されています",
+    "private": "プライベート：そのまま登録し、プライベートとして表示します",
+    "insideLine": "{{subnet}} 内、回線 {{line}}",
+    "inside": "{{subnet}} 内",
+    "free": "空き：未登録"
+  },
+  "row": {
+    "unassigned": "未割り当て",
+    "vip": "VIP",
+    "private": "プライベート",
+    "seen": "エージェントが検出",
+    "edit": "{{address}} を編集",
+    "delete": "{{address}} を削除",
+    "network_other": "ネットワーク · 使用中 {{count}}",
+    "router": "ルーターが使用"
+  },
+  "line": {
+    "none": "パブリックアドレスなし",
+    "add": "アドレスを追加",
+    "noLine": "拠点に直接、回線なし"
+  },
+  "empty": "未登録",
+  "detected": {
+    "age": "{{ago}}に検出、未登録",
+    "plain": "検出済み、未登録",
+    "record": "登録",
+    "addTo": "{{line}} に追加"
+  },
+  "delete": {
+    "title": "このアドレスを削除しますか？",
+    "holder": "{{name}} が使用しており、このパブリック IP がなくなります。機器とそのインターフェースは変わりません。",
+    "own": "{{name}} は自身の IP として引き続き保持します。",
+    "line": "回線 {{line}} から外れます。回線は残ります。",
+    "nobody": "使用しているものはありません。",
+    "inside": "内側の IP は登録されたままです。"
+  },
+  "dialog": {
+    "editTitle": "パブリックアドレスを編集",
+    "recordTitle": "パブリックアドレスを登録",
+    "addTitle": "パブリックアドレスを追加",
+    "address": "アドレス（IP またはサブネット）",
+    "line": "届く先",
+    "noLine": "拠点に直接、回線なし",
+    "holder": "使用者",
+    "nobody": "特になし",
+    "note": "メモ（任意）",
+    "notePlaceholder": "例：送信メール",
+    "fromAddress": "アドレスから自動選択：回線のサブネット内にあります。",
+    "otherSite": "機器は {{there}} にありますが、アドレスは {{here}} に残ります。",
+    "routers": "機器を指定しない場合は、回線のルーター {{name}} のものになります。",
+    "stays": "拠点に残り、未割り当てになります。",
+    "lineRouter": "回線のルーター、{{name}}",
+    "showAll": "拠点の他の機器も表示"
+  },
+  "internet": {
+    "title": "インターネット",
+    "noLine": "回線の登録なし",
+    "question": "エージェントは <ip>{{ip}}</ip> を検出しています。ルーターのどのポートに届いていますか？",
+    "recordOnly": "アドレスだけを登録",
+    "cloudEmpty": "パブリックアドレスの登録なし",
+    "cloudQuestion": "エージェントは <ip>{{ip}}</ip> を検出しています。どの機器が持っていますか？",
+    "cloudPick": "機器を選択"
+  },
+  "setUp": {
+    "title": "回線を設定",
+    "router": "ルーター",
+    "pickRouter": "ルーターを選択",
+    "port": "ポート",
+    "pickPort": "ポートを選択",
+    "becomesWan": "WAN になります",
+    "noPort": "このルーターに空きポートはありません。ルーターのページで追加してください。",
+    "noRouter": "この拠点にはルーターが登録されていません。",
+    "appliances": "ネットワーク機器へ移動"
+  }
+}

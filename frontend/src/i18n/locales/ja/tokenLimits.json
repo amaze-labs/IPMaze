@@ -1,0 +1,250 @@
+{
+  "title": {
+    "new": "新しいトークン",
+    "edit": "このトークンでできること"
+  },
+  "view": {
+    "label": "表示",
+    "guided": "ガイド",
+    "advanced": "詳細設定",
+    "map": "マップ",
+    "json": "JSON"
+  },
+  "name": "名前",
+  "namePlaceholder": "名前（例：home-agent）",
+  "access": {
+    "label": "アクセス",
+    "read": "読み取り",
+    "write": "読み書き"
+  },
+  "purpose": "用途",
+  "purposes": {
+    "agent": {
+      "title": "AI エージェント・アシスタント",
+      "hint": "ネットワークの構成は理解できますが、誰のものか、どこにあるかはわかりません"
+    },
+    "free": {
+      "title": "空きアドレスの検索",
+      "hint": "ネットワークと使用中のアドレスのみで、機器の情報は含みません"
+    },
+    "inventory": {
+      "title": "Ansible や SSH 向けのインベントリ",
+      "hint": "実際のホスト名、アドレス、ラベル、SSH オプション。Playbook や ssh で接続できます"
+    },
+    "monitoring": {
+      "title": "監視",
+      "hint": "名前、アドレス、回線、ポート。メモとパスワードは含みません"
+    },
+    "sync": {
+      "title": "他システムからの同期",
+      "hint": "名前、メモ、ハードウェア識別子、詳細、関連を読み書きします。レコードは作成しますが、削除はしません。SSH オプションは対象外です"
+    },
+    "everything": {
+      "title": "すべて",
+      "hint": "制限なしの読み取りトークンが読めるすべて（Wi-Fi パスワードを含む）",
+      "hintWrites": "制限なしの読み書きトークンができるすべて（Wi-Fi パスワードを含む）"
+    },
+    "custom": "カスタム"
+  },
+  "editHint": "変更はトークンの次のリクエストから反映されます。トークン自体は変わりません。",
+  "oftenPrivate": "非公開にすることが多い",
+  "usuallyNeeded": "通常は必要",
+  "kinds": {
+    "names": {
+      "title": "名前",
+      "hint": "ホスト名、SSID、拠点名、ページのタイトル",
+      "short": "名前"
+    },
+    "notes": {
+      "title": "メモとドキュメント",
+      "hint": "説明、予約のメモ、SSH オプション、ページの本文",
+      "short": "メモ"
+    },
+    "location": {
+      "title": "所在地",
+      "hint": "座標、拠点の写真、速度テストサーバー",
+      "short": "所在地"
+    },
+    "ids": {
+      "title": "ハードウェア識別子",
+      "hint": "MAC アドレス、型番、他システムの ID",
+      "short": "ハードウェア"
+    },
+    "public": {
+      "title": "パブリックアドレス",
+      "hint": "インターネットから見た拠点の姿",
+      "short": "パブリック IP"
+    },
+    "secrets": {
+      "title": "Wi-Fi パスワード",
+      "hint": "パスフレーズで暗号化していなければ平文です",
+      "write": "書き込みは新しいパスワードを設定するだけで、以前のものは表示しません。",
+      "short": "Wi-Fi キー"
+    },
+    "private": {
+      "title": "プライベートアドレス",
+      "hint": "IP、サブネット、ゲートウェイ、DHCP の範囲",
+      "short": "プライベート IP"
+    },
+    "details": {
+      "title": "技術情報",
+      "hint": "種類、ロール、VLAN、速度、セキュリティ方式",
+      "short": "詳細"
+    },
+    "links": {
+      "title": "接続関係",
+      "hint": "ケーブル、クラスタ、ラベル、VM の実行先",
+      "short": "関連"
+    }
+  },
+  "areas": {
+    "sites": "拠点",
+    "networks": "ネットワーク",
+    "hosts": "ホスト",
+    "interfaces": "インターフェース",
+    "appliances": "ネットワーク機器",
+    "ports": "ポート",
+    "lines": "インターネット回線",
+    "wifis": "Wi-Fi",
+    "vips": "VIP",
+    "reservations": "予約",
+    "groups": "ラベル",
+    "overlays": "オーバーレイ",
+    "pages": "ドキュメント"
+  },
+  "modes": {
+    "none": "アクセスなし",
+    "read": "読み取り",
+    "write": "書き込みのみ",
+    "both": "読み書き",
+    "mixed": "混在",
+    "noAccess": "非公開",
+    "letters": {
+      "none": "–",
+      "read": "R",
+      "write": "W",
+      "both": "RW"
+    }
+  },
+  "alias": {
+    "label": "別名",
+    "hint": "毎回同じ代わりの名前が渡され、実際の名前は渡されません"
+  },
+  "legend": {
+    "alias": "名前の代わりに別名",
+    "nothing": "何もなし",
+    "fixed": "IPMaze が算出する値で、書き込むことはできません"
+  },
+  "records": {
+    "title": "レコード全体",
+    "create": {
+      "title": "レコードの作成",
+      "hint": "書き込めるプロパティだけを送ります",
+      "short": "作成",
+      "in": "{{area}}で作成"
+    },
+    "delete": {
+      "title": "レコードの削除",
+      "hint": "非公開のプロパティを含め、内容がすべて削除されます",
+      "short": "削除",
+      "in": "{{area}}で削除"
+    },
+    "missing": "作成にはこれらも必要ですが、このトークンは書き込めません："
+  },
+  "preview": {
+    "title": "このトークンが受け取る内容",
+    "withheld": "非公開",
+    "noRecord": "まだ何も登録されていません",
+    "failed": "プレビューを読み込めませんでした。",
+    "labels_other": "ラベル {{count}} 件",
+    "fields": {
+      "name": "名前",
+      "ssid": "SSID",
+      "address": "アドレス",
+      "mac": "MAC",
+      "description": "説明",
+      "ssh_options": "SSH オプション",
+      "subnet": "サブネット",
+      "vlan": "VLAN",
+      "gateway": "ゲートウェイ",
+      "dhcp": "DHCP",
+      "position": "位置",
+      "publicIp": "パブリック IP",
+      "password": "パスワード",
+      "security": "セキュリティ",
+      "band": "周波数帯"
+    }
+  },
+  "map": {
+    "help": "1 マスが 1 つのプロパティです。セルや列をクリックすると変更、領域をクリックすると展開します。",
+    "area": "領域",
+    "wholeRow": "行全体",
+    "wholeArea": "{{area}}のすべて",
+    "setAll": "すべて設定",
+    "change": "{{what}}：{{mode}}。変更",
+    "cell": "{{area}}、{{kind}}：{{mode}}。変更",
+    "search": "すべての領域からプロパティを検索（mac、description など）",
+    "noMatch": "その名前のプロパティはありません。"
+  },
+  "json": {
+    "help": "他の表示と同じ選択内容です。貼り付けたり、編集したり、リポジトリで管理したりできます。記載のないものは非公開のままです。",
+    "helpWrites": "他の表示と同じ選択内容です。貼り付けたり、編集したり、リポジトリで管理したりできます。記載のない領域は非公開です。write にあって show にないプロパティは書き込みのみになります。",
+    "label": "制限（JSON）",
+    "valid": "有効です。",
+    "everything": "このトークンに制限はありません。設定するには一覧を編集してください。",
+    "errors": {
+      "syntax": "まだ有効な JSON ではありません。",
+      "areas": "\"areas\" オブジェクトが必要です。",
+      "version": "このバージョンには対応していません。",
+      "empty": "少なくとも 1 つの領域を選んでください。",
+      "area": "{{name}} という領域はありません。",
+      "list": "{{name}} はプロパティの一覧である必要があります。",
+      "property": "{{name}} というプロパティはありません。",
+      "alias": "{{name}} は別名にできません。別名にできるのは名前だけで、表示しない場合に限ります。",
+      "readOnly": "このトークンは読み取り専用のため、{{name}} は指定できません。",
+      "notWritable": "{{name}} は IPMaze が算出する値で、書き込むことはできません。",
+      "flag": "{{name}} は true か false です。"
+    }
+  },
+  "summary": {
+    "reads": "<b>{{total}} 件中 {{shown}} 件</b>のプロパティを読み取ります。",
+    "readsAndWrites": "<b>{{total}} 件中 {{shown}} 件</b>のプロパティを読み取り、<b>{{written}}</b> 件を書き込みます。",
+    "everything": "<b>すべて</b>を読み取ります。今後 IPMaze に追加されるものも含みます。",
+    "everythingWritten": "<b>すべて</b>を読み書きします。今後 IPMaze に追加されるものも含みます。",
+    "neverBoth": "レコードの作成や削除はしません。",
+    "createsAndDeletes": "作成と削除：{{what}}。",
+    "creates": "作成：{{what}}。",
+    "deletes": "削除：{{what}}。",
+    "neverCreates": "レコードは作成しません。",
+    "neverDeletes": "削除はしません。",
+    "kinds_other": "{{count}} 種類のレコード",
+    "later": "今後 IPMaze に追加されるものは非公開のままです。",
+    "nothing": "少なくとも 1 つの領域を選んでください。"
+  },
+  "list": {
+    "edit": "できること",
+    "editToken": "{{name}} でできること"
+  },
+  "create": "トークンを作成",
+  "loadFailed": "トークンでできることを読み込めませんでした。",
+  "createFailed": "トークンを作成できませんでした。",
+  "saveFailed": "トークンでできることを保存できませんでした。",
+  "reset": "「{{purpose}}」に戻す",
+  "undo": "変更を元に戻す",
+  "usage": {
+    "created": "作成 {{date}}",
+    "never": "未使用",
+    "last": "最終使用 {{when}}",
+    "lastFrom": "最終使用 {{when}}、<mono>{{ip}}</mono> から",
+    "whereFrom": "{{name}} の使用元",
+    "loadFailed": "アドレスを読み込めませんでした。",
+    "loading": "アドレスを読み込み中…",
+    "none": "アドレスはまだ記録されていません。次のリクエストで追加されます。",
+    "address": "アドレス",
+    "inIpmaze": "IPMaze 内の情報",
+    "first": "初回",
+    "lastSeen": "最終",
+    "notRecorded": "登録されていないアドレス",
+    "proxy": "すべて同じアドレスで、プロキシのものですか？ <code>FORWARDED_ALLOW_IPS</code> を設定してください：<anchor>リバースプロキシの背後で使う</anchor>。"
+  }
+}

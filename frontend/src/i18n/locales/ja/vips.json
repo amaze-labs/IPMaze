@@ -1,0 +1,76 @@
+{
+  "vip": "VIP",
+  "count_other": "VIP {{count}} 件",
+  "vlan": "VLAN {{vlan}}",
+  "listLabel": "VIP 一覧",
+  "page": {
+    "loadError": "VIP を読み込めませんでした",
+    "delete": {
+      "title": "<mono>{{name}}</mono> を削除しますか？",
+      "description": "<mono>{{ip}}</mono> をネットワークから削除します。クラスタとそのホストは変更されません。この操作は元に戻せません。",
+      "confirm": "VIP を削除"
+    }
+  },
+  "form": {
+    "editTitle": "VIP の編集",
+    "newTitle": "新しい VIP",
+    "newContext": "1 つのネットワーク上の仮想（フローティング）アドレス",
+    "hostname": "ホスト名",
+    "hostnameRequired": "ホスト名は必須です",
+    "maxLength": "{{max}} 文字以内",
+    "optional": "（任意）",
+    "networkRequired": "ネットワークは必須です",
+    "createNetwork": "ネットワークを新規作成",
+    "selectNetwork": "ネットワークを選択",
+    "noNetworks": "ネットワークがまだありません。先に作成してください",
+    "outsideAll": "この IP はどの既存ネットワークにも含まれません。",
+    "ip": "IP アドレス",
+    "ipRequired": "IP は必須です",
+    "ipPattern": "有効な IPv4 を指定してください",
+    "macAria": "MAC アドレス",
+    "createCluster": "クラスタを新規作成",
+    "noCluster": "クラスタなし",
+    "noClusters": "クラスタがまだありません。先に作成してください",
+    "saveChanges": "変更を保存",
+    "create": "VIP を作成"
+  },
+  "detail": {
+    "select": "VIP を選択",
+    "back": "VIP 一覧に戻る",
+    "fromNetwork": "ネットワークから",
+    "noSite": "拠点なし",
+    "canHold_other": "{{count}} 台のホストが保持できます",
+    "notTied": "特定のクラスタに紐付いていません",
+    "recorded": "登録済み",
+    "noneRecorded": "登録なし",
+    "heldBy": "保持するホスト",
+    "membersOf": "{{cluster}} のメンバーで、{{subnet}} にアドレスを持つもの",
+    "notTiedLong": "クラスタに紐付いていないため、どのホストが保持するかはここではわかりません。クラスタを選ぶと一覧表示されます。",
+    "noMember": "<chip></chip> のメンバーで、このネットワークにアドレスを持つものはありません。",
+    "othersNoAddress_other": "{{cluster}} の他の {{count}} 台のメンバーは、このネットワークにアドレスを持っていません。",
+    "onMap": "アドレスマップ上",
+    "openInNetworks": "ネットワークで開く",
+    "hostKinds": {
+      "physical": "物理",
+      "virtual": "仮想"
+    },
+    "legend": {
+      "this": "この VIP",
+      "holders": "保持できるホスト",
+      "others": "他の VIP",
+      "gateway": "ゲートウェイ",
+      "reserved": "予約済み"
+    }
+  },
+  "list": {
+    "add": "VIP を追加",
+    "filterSite": "拠点で絞り込み",
+    "allSites": "すべての拠点",
+    "noneInSite": "{{site}} に VIP はありません",
+    "noneInThisSite": "この拠点に VIP はありません",
+    "noneOnSite": "この拠点のネットワークに VIP はありません。",
+    "siteGone": "この拠点は存在しなくなりました。",
+    "showAllSites": "すべての拠点を表示",
+    "empty": "VIP はまだありません。"
+  }
+}
