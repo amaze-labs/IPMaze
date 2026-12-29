@@ -111,6 +111,8 @@ For each address that answered, the first row that applies:
   even when one is a proxy's.
 - An address left with no MAC after row 1 counts as silent.
 - 6 names every device the MAC is recorded on.
+- 4 says in `owner` what the address is kept for: the reservation's note, or the
+  description of a public address nobody has.
 - "A MAC recorded" in 7 and 8 is the one of **that address**: the interface's,
   the management MAC, the port's a further address names. A router's further
   address with no port, or a public address recorded on a device, has nowhere
@@ -185,7 +187,8 @@ A read-only token that reads the scanned data. A limited token (#688) returns a
 hidden field as `null` and names it in `_withheld`: taken for "not recorded", it
 would turn into false findings. So a field the comparison needs that is withheld
 fails the cycle with an error naming it. A hidden or aliased **name** is fine:
-the alias is shown, or the id. The README lists the properties to allow.
+the alias is shown, or the id. So is what a reserved address is kept for: `owner`
+is then left out. The README lists the properties to allow.
 
 ## Configuration
 

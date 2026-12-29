@@ -55,7 +55,7 @@ type recorded struct {
 
 type owner struct {
 	kind     string // host, appliance, vip, reservation, gateway, hidden
-	name     string
+	name     string // of a reservation, what the address is kept for
 	deviceID string // host and appliance only
 }
 
@@ -134,6 +134,7 @@ type apiAppliance struct {
 type apiAddress struct {
 	IP          string   `json:"ip"`
 	Kind        string   `json:"kind"`
+	Label       string   `json:"label"` // of a reservation: what it is for
 	Hostname    string   `json:"hostname"`
 	HostID      string   `json:"host_id"`
 	ApplianceID string   `json:"appliance_id"`
@@ -451,7 +452,10 @@ func (inv inventory) owner(r apiAddress) owner {
 			o.name = r.VIPID
 		}
 		return o
-	case "reservation", "gateway":
+	case "reservation":
+		o.name = r.Label // empty when the token doesn't read it
+		return o
+	case "gateway":
 		return o
 	case "host":
 		o.deviceID = r.HostID

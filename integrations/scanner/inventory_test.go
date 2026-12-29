@@ -260,13 +260,16 @@ func TestOwners(t *testing.T) {
 	a := small()
 	a["/api/networks/net-a/addresses"] = []obj{
 		{"ip": "10.20.0.0", "kind": "reserved", "label": "Network address"},
-		{"ip": "10.20.0.1", "kind": "gateway"},
+		{"ip": "10.20.0.1", "kind": "gateway", "label": "Gateway"},
 		{"ip": "10.20.0.2", "kind": "appliance", "hostname": "sw-core", "appliance_id": "a1"},
 		{"ip": "10.20.0.10", "kind": "host", "hostname": "nas-01", "host_id": "h1"},
 		{"ip": "10.20.0.20", "kind": "vip", "hostname": "vip-web", "vip_id": "v1"},
 		// The token doesn't read the VIP's name.
 		{"ip": "10.20.0.21", "kind": "vip", "hostname": nil, "vip_id": "v2", "_withheld": []string{"hostname"}},
 		{"ip": "10.20.0.30", "kind": "reservation", "label": "printer"},
+		// The token doesn't read the notes; a public address with no description.
+		{"ip": "10.20.0.31", "kind": "reservation", "label": nil, "_withheld": []string{"label"}},
+		{"ip": "10.20.0.32", "kind": "reservation", "label": nil},
 		{"ip": "10.20.0.40", "kind": "member", "hostname": "laptop"},
 		{"ip": "10.20.0.41", "kind": "something new"},
 		{"ip": "10.20.0.42", "kind": nil, "_withheld": []string{"kind", "hostname"}},
@@ -280,7 +283,9 @@ func TestOwners(t *testing.T) {
 		"10.20.0.10": {kind: "host", name: "nas-01", deviceID: "h1"},
 		"10.20.0.20": {kind: "vip", name: "vip-web"},
 		"10.20.0.21": {kind: "vip", name: "v2"},
-		"10.20.0.30": {kind: "reservation"},
+		"10.20.0.30": {kind: "reservation", name: "printer"},
+		"10.20.0.31": {kind: "reservation"},
+		"10.20.0.32": {kind: "reservation"},
 		"10.20.0.40": {kind: "hidden", name: "laptop"},
 		"10.20.0.41": {kind: "hidden"},
 		"10.20.0.42": {kind: "hidden"},

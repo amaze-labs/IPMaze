@@ -106,7 +106,8 @@ the address was seen.
 
 `device` is who the MAC (or the silent address) is recorded on; `owner` is who
 the address is recorded on, left out when that is `device`. With a MAC nobody
-has recorded there is only `owner` (`MAC missing`, `different device`).
+has recorded there is only `owner` (`MAC missing`, `different device`). For a
+reserved address `owner` is what it is kept for, when the token may read it.
 `ping=no` only says the device didn't answer a ping. The scanner's own address
 is compared like any other but not pinged, so its line has no `ping`.
 
@@ -170,8 +171,10 @@ further, it must read the hosts area and:
 
 Names are optional (`hosts.hostname`, `appliances.name`, `vips.hostname` with
 `vips.ip`): without them an alias or the id is shown (a VIP's id needs
-`vips.ip` too). When a property that is needed is missing, the cycle fails with
-an error naming it.
+`vips.ip` too). So is what a reserved address is kept for: `reservations.note`, or
+`lines.description` for a public address nobody has. Without it the line has no
+`owner`; the *Monitoring* purpose hides both. When a property that is needed is
+missing, the cycle fails with an error naming it.
 
 ## Sensitive networks
 
