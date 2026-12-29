@@ -93,7 +93,9 @@ type comparison struct {
 }
 
 // dropProxies is row 1. A router answering for others says nothing about who
-// is at an address, so its MAC only stays where its own device is recorded.
+// is at an address, so its MAC only stays where the router itself may be: on
+// its own device's addresses, on a VIP, and on the gateway, where a router with
+// no MAC recorded, or an old one, is still found.
 func (c comparison) dropProxies() []finding {
 	unrecorded := map[mac][]netip.Addr{}
 	for a, macs := range c.macs {
@@ -115,7 +117,11 @@ func (c comparison) dropProxies() []finding {
 		})
 	}
 	for a, macs := range c.macs {
-		d := c.inv.devices[c.inv.owners[a].deviceID]
+		o := c.inv.owners[a]
+		if o.kind == "vip" || a == c.inv.gateway {
+			continue
+		}
+		d := c.inv.devices[o.deviceID]
 		c.macs[a] = slices.DeleteFunc(macs, func(m mac) bool {
 			_, proxy := unrecorded[m]
 			return proxy && (d == nil || !d.macs[m])
@@ -154,11 +160,12 @@ func (c comparison) judgeRecorded(a netip.Addr, o owner, who []*device) *finding
 	if slices.Contains(who, d) {
 		return nil
 	}
-	here := d.addrs[a]
+	// Not among its addresses: a public address record, with no place for a MAC.
+	here, own := d.addrs[a]
 	switch {
 	case len(who) > 0 || here.mac != nil:
 		return newFinding("different device", slog.LevelWarn, who, o)
-	case here.macUnknowable:
+	case here.macUnknowable || !own:
 		return nil
 	}
 	return newFinding("MAC missing", slog.LevelInfo, nil, o)

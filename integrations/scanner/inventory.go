@@ -62,6 +62,7 @@ type owner struct {
 // inventory is what IPMaze records about one network.
 type inventory struct {
 	network            netip.Prefix
+	gateway            netip.Addr // zero = none recorded
 	dhcpStart, dhcpEnd netip.Addr // zero = no pool recorded
 	owners             map[netip.Addr]owner
 	devices            map[string]*device
@@ -76,6 +77,7 @@ type apiNetwork struct {
 	Subnet    string   `json:"subnet"`
 	Kind      string   `json:"kind"`
 	SiteID    string   `json:"site_id"`
+	Gateway   string   `json:"gateway"`
 	DHCPStart string   `json:"dhcp_start"`
 	DHCPEnd   string   `json:"dhcp_end"`
 	Withheld  []string `json:"_withheld"`
@@ -352,6 +354,9 @@ func (c *client) inventory(ctx context.Context, s snapshot, n netip.Prefix) (inv
 		// would look unrecorded.
 		"gateway": "networks.gateway", "dhcp_start": "networks.dhcp_start", "dhcp_end": "networks.dhcp_end",
 	}, net.Withheld)
+	if gw, err := netip.ParseAddr(net.Gateway); err == nil {
+		inv.gateway = gw
+	}
 	start, errStart := netip.ParseAddr(net.DHCPStart)
 	end, errEnd := netip.ParseAddr(net.DHCPEnd)
 	if errStart == nil && errEnd == nil {

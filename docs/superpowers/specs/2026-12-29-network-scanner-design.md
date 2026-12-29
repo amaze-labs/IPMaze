@@ -82,12 +82,14 @@ For each address that answered, the first row that applies:
 | 14 | nobody's address, unknown MAC, locally administered | `not recorded, local MAC` | INFO |
 | 15 | nobody's address, unknown MAC | `not recorded` | WARN |
 
-- A MAC caught by row 1 is then ignored on every address that isn't recorded as
-  its device's own: a router answering for others is no conflict with them.
+- A MAC caught by row 1 is then ignored everywhere but on its own device's
+  addresses, on VIPs and on the network's recorded gateway: a router answering
+  for others is no conflict with them. Kept on the gateway, it still shows a
+  router whose MAC is missing or old.
 - "A MAC recorded" in 7 and 8 is the one of **that address**: the interface's,
   the management MAC, the port's a further address names. A router's further
-  address with no port has nowhere to record one, so an unknown MAC there is a
-  match, not 8.
+  address with no port, or a public address recorded on a device, has nowhere
+  to record one, so an unknown MAC there is a match, not 8.
 - In 12, a recorded address counts as answering only with a MAC of the device.
 - A MAC recorded on several devices: 5 and 10 hold if they do for any of them;
   otherwise 13, naming all.

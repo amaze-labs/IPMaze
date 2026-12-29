@@ -191,6 +191,26 @@ func TestRows(t *testing.T) {
 			answers{ip(1): saw(hw(9))}, 1, nil,
 		},
 		{
+			// A public address record: the interface has a MAC, the address no
+			// place for one.
+			"8 a device's address that is none of its interfaces'",
+			func(b book) {
+				b.at(b.host("nas-01", hw(10)), ip(10), with(hw(10)))
+				b.owners[ip(30)] = owner{kind: "host", name: "nas-01", deviceID: "id-nas-01"}
+			},
+			answers{ip(10): saw(hw(10)), ip(30): saw(hw(9))}, 2, nil,
+		},
+		{
+			"6 another device on such an address",
+			func(b book) {
+				b.host("nas-01", hw(10))
+				b.owners[ip(30)] = owner{kind: "host", name: "nas-01", deviceID: "id-nas-01"}
+				b.host("pc-01", hw(9))
+			},
+			answers{ip(30): saw(hw(9))}, 0,
+			[]string{`WARN different device ip=10.20.0.30 mac=[00:00:5E:00:53:09] device="pc-01" owner="nas-01"`},
+		},
+		{
 			"9 the gateway, on nobody",
 			func(b book) { b.owners[ip(1)] = owner{kind: "gateway"} },
 			answers{ip(1): saw(hw(1))}, 1, nil,
@@ -332,15 +352,48 @@ func TestRow1ManyAddresses(t *testing.T) {
 		expect(t, compare(b.inventory, everyone(), seen), 1, 1, proxied+" count=10")
 	})
 
-	t.Run("alone on a recorded address, a reserved one and the gateway", func(t *testing.T) {
+	// A silent host behind the router is still silent.
+	t.Run("alone on a recorded address and a reserved one", func(t *testing.T) {
 		b := newBook()
 		b.at(b.host("nas-01", hw(10)), ip(10), with(hw(10)))
 		b.owners[ip(20)] = owner{kind: "reservation"}
-		b.owners[ip(1)] = owner{kind: "gateway"}
+		b.gateway = ip(1)
 		seen := on(hw(1), 10)
-		seen[ip(10)], seen[ip(20)], seen[ip(1)] = saw(hw(1)), saw(hw(1)), saw(hw(1))
+		seen[ip(10)], seen[ip(20)] = saw(hw(1)), saw(hw(1))
 		expect(t, compare(b.inventory, everyone(), seen), 0, 0,
 			`INFO did not answer ip=10.20.0.10 device="nas-01"`, proxied+" count=10")
+	})
+
+	// The router itself is at the gateway, whatever is recorded of its MAC.
+	for _, tc := range []struct {
+		name     string
+		record   func(b book)
+		matched  int
+		findings []string
+	}{
+		{"the gateway on nobody", func(b book) { b.owners[ip(1)] = owner{kind: "gateway"} }, 1, nil},
+		{"a router with no MAC", func(b book) { b.at(b.host("gw-01"), ip(1), recorded{}) }, 0,
+			[]string{`INFO MAC missing ip=10.20.0.1 mac=[00:00:5E:00:53:01] owner="gw-01"`}},
+		{"a router with an old MAC", func(b book) { b.at(b.host("gw-01", hw(9)), ip(1), with(hw(9))) }, 0,
+			[]string{`WARN different device ip=10.20.0.1 mac=[00:00:5E:00:53:01] owner="gw-01"`}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := newBook()
+			b.gateway = ip(1)
+			tc.record(b)
+			seen := on(hw(1), 10)
+			seen[ip(1)] = saw(hw(1))
+			expect(t, compare(b.inventory, everyone(), seen), 1, tc.matched, append(tc.findings, proxied+" count=10")...)
+		})
+	}
+
+	t.Run("a VIP it holds", func(t *testing.T) {
+		b := newBook()
+		b.at(b.host("gw-01", hw(1)), ip(2), with(hw(1)))
+		b.owners[ip(5)] = owner{kind: "vip", name: "vip-web"}
+		seen := on(hw(1), 10)
+		seen[ip(2)], seen[ip(5)] = saw(hw(1)), saw(hw(1))
+		expect(t, compare(b.inventory, everyone(), seen), 2, 2, proxied+` device="gw-01" count=10`)
 	})
 
 	// The router answers for the address the host left: that is not the host.

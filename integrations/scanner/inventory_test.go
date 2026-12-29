@@ -146,6 +146,19 @@ func TestNoPool(t *testing.T) {
 	}
 }
 
+func TestGateway(t *testing.T) {
+	if got := mustRead(t, small()).gateway; got != netip.MustParseAddr("10.20.0.1") {
+		t.Errorf("gateway %v", got)
+	}
+	a := small()
+	n := network("net-a", "10.20.0.0/24", "site", testSite)
+	n["gateway"] = nil
+	a["/api/networks"] = []obj{n}
+	if got := mustRead(t, a).gateway; got.IsValid() {
+		t.Errorf("gateway %v, want none", got)
+	}
+}
+
 func TestNetworkNotFoundOrTwice(t *testing.T) {
 	for name, networks := range map[string][]obj{
 		"none": {network("net-b", "10.20.0.0/24", "site", otherSite)},
