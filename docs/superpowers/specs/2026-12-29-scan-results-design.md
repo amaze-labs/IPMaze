@@ -63,8 +63,7 @@ released.
   "excluded": ["10.20.0.200/29"],
   "answers": [
     {"ip": "10.20.0.57", "macs": [{"mac": "00:00:5E:00:53:57", "vendor": "Example Devices, Inc."}],
-     "name": "printer-02.lan"},
-    {"ip": "10.20.0.100", "macs": [], "port": 443}
+     "name": "printer-02.lan"}
   ]
 }
 ```
@@ -73,7 +72,9 @@ released.
   error that says so (404 `scan_network_not_found`, 409 `scan_network_ambiguous`).
   So a token that can report can find out which subnets a site has: accepted,
   because without it a wrong configuration couldn't be told from an empty network.
-- `method` is `arp` or `ping`. With `ping` there are no MACs: one is a 422.
+- `method` is `arp` or `ping`. With `arp` every answer has a MAC and no port; with
+  `ping` none has a MAC, and `port` says which one accepted when it was found by
+  TCP. Anything else is a 422.
 - An address outside the subnet, or excluded, or twice in the list is a 422.
 - `name` is cut at 253 characters, `vendor` at 100. Both are what a device or a
   list says: shown as text, never compared. A name becomes a hostname only when a
@@ -85,6 +86,8 @@ released.
 - It replaces the network's previous scan, whoever sent it, in one transaction,
   with the network's row held. The time is the server's. An empty list is a valid
   scan.
+- A report that is accepted isn't in a workspace's activity log: one line per
+  network and hour would bury what people did. A refused one is.
 - A network that couldn't be scanned (cable out, no interface) isn't reported:
   the last scan stays, with its age, and the reason is in the scanner's log.
 
