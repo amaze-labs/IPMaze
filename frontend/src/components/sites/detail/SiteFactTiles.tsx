@@ -89,7 +89,7 @@ function NotRecorded({ onEdit, canWrite }: { onEdit?: () => void; canWrite: bool
  * tile. Without a speedtest — speedtest data is shown only when it exists
  * (#190), never four zeros that read like an outage, never a set-up prompt
  * (that lives in the site editor) — the subscription alone, "Not recorded ·
- * add" when empty. Public addresses have a section of their own (#610).
+ * add" when empty (nothing at a cloud site). Public addresses have a section of their own (#610).
  */
 export function SiteFactTiles({
   site,
@@ -113,6 +113,8 @@ export function SiteFactTiles({
     const subGbit = inGbit(down, upMbps);
     const fmt = (v: number | null) => (v == null ? "—" : formatMbps(v, subGbit));
     const sub = down != null || upMbps != null ? `${fmt(down)}↓ / ${fmt(upMbps)}↑` : null;
+    // Nobody subscribes to a line in a cloud: one written there anyway still shows.
+    if (site.cloud && !sub) return null;
     return (
       <div className="@container mb-[18px]">
         <div>

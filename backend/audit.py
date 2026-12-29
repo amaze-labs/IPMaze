@@ -124,15 +124,17 @@ def record_account_event(
 def prune_audit(
     session: Session, retention_days: int = AUDIT_RETENTION_DAYS
 ) -> None:
-    """Delete audit rows older than `retention_days`. Best-effort; the DELETE
+    """Delete audit rows older than `retention_days`, and the addresses no
+    token was used from since (#688). Best-effort; the DELETE
     is staged on `session` and committed alongside the caller's transaction."""
-    from models import AuditEvent
+    from models import AuditEvent, TokenAddress
 
     try:
         cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
         session.exec(
             sql_delete(AuditEvent).where(AuditEvent.created_at < cutoff)
         )
+        session.exec(sql_delete(TokenAddress).where(TokenAddress.last_seen_at < cutoff))
     except Exception:
         log.warning("Audit prune failed", exc_info=True)
 

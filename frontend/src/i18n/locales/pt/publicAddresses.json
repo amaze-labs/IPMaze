@@ -83,7 +83,10 @@
     "title": "Internet",
     "noLine": "Nenhum link registrado",
     "question": "O agente vê <ip>{{ip}}</ip>: por qual porta do roteador ele chega?",
-    "recordOnly": "Registrar só o endereço"
+    "recordOnly": "Registrar só o endereço",
+    "cloudEmpty": "Nenhum endereço público registrado",
+    "cloudQuestion": "O agente vê <ip>{{ip}}</ip>: qual máquina o tem?",
+    "cloudPick": "Escolher a máquina"
   },
   "setUp": {
     "title": "Configurar o link",

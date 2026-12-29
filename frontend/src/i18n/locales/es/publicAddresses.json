@@ -83,7 +83,10 @@
     "title": "Internet",
     "noLine": "Ninguna línea registrada",
     "question": "El agente ve <ip>{{ip}}</ip>: ¿por qué puerto del router llega?",
-    "recordOnly": "Registrar solo la dirección"
+    "recordOnly": "Registrar solo la dirección",
+    "cloudEmpty": "Ninguna dirección pública registrada",
+    "cloudQuestion": "El agente ve <ip>{{ip}}</ip>: ¿qué máquina la tiene?",
+    "cloudPick": "Elegir la máquina"
   },
   "setUp": {
     "title": "Configurar la línea",

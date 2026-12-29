@@ -1,0 +1,254 @@
+{
+  "title": {
+    "new": "Nuevo token",
+    "edit": "Qué puede hacer este token"
+  },
+  "view": {
+    "label": "Vista",
+    "guided": "Guiada",
+    "advanced": "Avanzada",
+    "map": "Mapa",
+    "json": "JSON"
+  },
+  "name": "Nombre",
+  "namePlaceholder": "Nombre (p. ej. home-agent)",
+  "access": {
+    "label": "Acceso",
+    "read": "Lectura",
+    "write": "Lectura y escritura"
+  },
+  "purpose": "¿Para qué es?",
+  "purposes": {
+    "agent": {
+      "title": "Agente o asistente de IA",
+      "hint": "Entiende cómo es tu red, no de quién es ni dónde está"
+    },
+    "free": {
+      "title": "Encontrar una dirección libre",
+      "hint": "Redes y direcciones ocupadas, nada sobre los dispositivos"
+    },
+    "inventory": {
+      "title": "Inventario para Ansible o SSH",
+      "hint": "Nombres de host reales, direcciones, etiquetas y opciones SSH, para que los playbooks y ssh se conecten"
+    },
+    "monitoring": {
+      "title": "Monitorización",
+      "hint": "Nombres, direcciones, líneas y puertos, sin notas ni contraseñas"
+    },
+    "sync": {
+      "title": "Sincronizar desde otro sistema",
+      "hint": "Lee y escribe nombres, notas, identificadores de hardware, detalles y conexiones. Crea registros y nunca elimina ninguno. Deja fuera las opciones SSH"
+    },
+    "everything": {
+      "title": "Todo",
+      "hint": "Lo que lee un token de lectura sin límites, contraseñas Wi-Fi incluidas",
+      "hintWrites": "Lo que hace un token de lectura y escritura sin límites, contraseñas Wi-Fi incluidas"
+    },
+    "custom": "Personalizado"
+  },
+  "editHint": "Los cambios se aplican desde la próxima petición del token. El token sigue siendo el mismo.",
+  "oftenPrivate": "A menudo privado",
+  "usuallyNeeded": "Normalmente necesario",
+  "kinds": {
+    "names": {
+      "title": "Nombres",
+      "hint": "Nombres de host, SSID, títulos de sitios y páginas",
+      "short": "Nombres"
+    },
+    "notes": {
+      "title": "Notas y documentación",
+      "hint": "Descripciones, notas de las reservas, opciones SSH, texto de las páginas",
+      "short": "Notas"
+    },
+    "location": {
+      "title": "Ubicación",
+      "hint": "Coordenadas, fotos de los sitios, servidores de speedtest",
+      "short": "Ubicación"
+    },
+    "ids": {
+      "title": "Identificadores de hardware",
+      "hint": "Direcciones MAC, modelos, ids de otros sistemas",
+      "short": "Hard­ware"
+    },
+    "public": {
+      "title": "Direcciones públicas",
+      "hint": "Cómo se ven tus sitios desde Internet",
+      "short": "IP pú­blicas"
+    },
+    "secrets": {
+      "title": "Contraseñas Wi-Fi",
+      "hint": "En claro, salvo que estén cifradas con una frase de contraseña",
+      "write": "Al escribir se define una nueva y nunca se muestra la anterior.",
+      "short": "Claves Wi-Fi"
+    },
+    "private": {
+      "title": "Direcciones privadas",
+      "hint": "IP, subredes, puertas de enlace, rangos DHCP",
+      "short": "IP pri­vadas"
+    },
+    "details": {
+      "title": "Detalles técnicos",
+      "hint": "Tipo, rol, VLAN, velocidad, tipo de seguridad",
+      "short": "Detalles"
+    },
+    "links": {
+      "title": "Conexiones",
+      "hint": "Cables, clústeres, etiquetas, dónde se ejecuta cada VM",
+      "short": "Enlaces"
+    }
+  },
+  "areas": {
+    "sites": "Sitios",
+    "networks": "Redes",
+    "hosts": "Hosts",
+    "interfaces": "Interfaces",
+    "appliances": "Equipos",
+    "ports": "Puertos",
+    "lines": "Líneas de Internet",
+    "wifis": "Wi-Fi",
+    "vips": "VIP",
+    "reservations": "Reservas",
+    "groups": "Etiquetas",
+    "overlays": "Overlays",
+    "pages": "Documentación"
+  },
+  "modes": {
+    "none": "Sin acceso",
+    "read": "Lectura",
+    "write": "Solo escritura",
+    "both": "Lectura y escritura",
+    "mixed": "Mixto",
+    "noAccess": "Cerrada",
+    "letters": {
+      "none": "–",
+      "read": "R",
+      "write": "W",
+      "both": "RW"
+    }
+  },
+  "alias": {
+    "label": "Alias",
+    "hint": "Recibe un nombre sustituto, siempre el mismo, y nunca el real"
+  },
+  "legend": {
+    "alias": "Alias en lugar del nombre",
+    "nothing": "Nada",
+    "fixed": "Calculada por IPMaze, nadie la escribe"
+  },
+  "records": {
+    "title": "Registros enteros",
+    "create": {
+      "title": "Crear registros",
+      "hint": "Envía solo las propiedades que puede escribir",
+      "short": "Crear",
+      "in": "Crear en {{area}}"
+    },
+    "delete": {
+      "title": "Eliminar registros",
+      "hint": "Con todo lo que contienen, propiedades ocultas incluidas",
+      "short": "Eliminar",
+      "in": "Eliminar en {{area}}"
+    },
+    "missing": "Para crear también hacen falta estas, y este token no puede escribirlas:"
+  },
+  "preview": {
+    "title": "Qué recibe este token",
+    "withheld": "no mostrado",
+    "noRecord": "Aún no hay nada registrado",
+    "failed": "No se pudo cargar la vista previa.",
+    "labels_one": "{{count}} etiqueta",
+    "labels_many": "{{count}} etiquetas",
+    "labels_other": "{{count}} etiquetas",
+    "fields": {
+      "name": "Nombre",
+      "ssid": "SSID",
+      "address": "Dirección",
+      "mac": "MAC",
+      "description": "Descripción",
+      "ssh_options": "Opciones SSH",
+      "subnet": "Subred",
+      "vlan": "VLAN",
+      "gateway": "Puerta de enlace",
+      "dhcp": "DHCP",
+      "position": "Ubicación",
+      "publicIp": "IP públicas",
+      "password": "Contraseña",
+      "security": "Seguridad",
+      "band": "Banda"
+    }
+  },
+  "map": {
+    "help": "Un cuadrado es una propiedad. Haz clic en una celda o una columna para cambiarla, en un área para abrirla.",
+    "area": "Área",
+    "wholeRow": "Fila entera",
+    "wholeArea": "Todo en {{area}}",
+    "setAll": "Definir todas",
+    "change": "{{what}}: {{mode}}. Cambiar",
+    "cell": "{{area}}, {{kind}}: {{mode}}. Cambiar",
+    "search": "Busca una propiedad en todas las áreas, como mac o description",
+    "noMatch": "Ninguna propiedad tiene ese nombre."
+  },
+  "json": {
+    "help": "Las mismas opciones que en las otras vistas. Pégalo, edítalo o guárdalo en tu repositorio. Lo que no nombra queda oculto.",
+    "helpWrites": "Las mismas opciones que en las otras vistas. Pégalo, edítalo o guárdalo en tu repositorio. Un área que no se nombra está cerrada; una propiedad en write pero no en show es de solo escritura.",
+    "label": "Límites en JSON",
+    "valid": "Válido.",
+    "everything": "Este token no tiene límites. Edita la lista para definirlos.",
+    "errors": {
+      "syntax": "Todavía no es un JSON válido.",
+      "areas": "Necesita un objeto \"areas\".",
+      "version": "Esta versión no es compatible.",
+      "empty": "Elige al menos un área.",
+      "area": "No hay ningún área llamada {{name}}.",
+      "list": "{{name}} es una lista de propiedades.",
+      "property": "No hay ninguna propiedad llamada {{name}}.",
+      "alias": "{{name}} no puede ser un alias: solo un nombre puede serlo, y solo cuando no está visible.",
+      "readOnly": "Este token solo lee: {{name}} no puede estar aquí.",
+      "notWritable": "{{name}} la calcula IPMaze: nadie la escribe.",
+      "flag": "{{name}} es true o false."
+    }
+  },
+  "summary": {
+    "reads": "Lee <b>{{shown}} de {{total}}</b> propiedades.",
+    "readsAndWrites": "Lee <b>{{shown}} de {{total}}</b> propiedades y escribe <b>{{written}}</b>.",
+    "everything": "Lee <b>todo</b>, también lo que IPMaze añada más adelante.",
+    "everythingWritten": "Lee y escribe <b>todo</b>, también lo que IPMaze añada más adelante.",
+    "neverBoth": "Nunca crea ni elimina un registro.",
+    "createsAndDeletes": "Crea y elimina: {{what}}.",
+    "creates": "Crea: {{what}}.",
+    "deletes": "Elimina: {{what}}.",
+    "neverCreates": "Nunca crea un registro.",
+    "neverDeletes": "Nunca elimina ninguno.",
+    "kinds_one": "{{count}} tipo de registro",
+    "kinds_many": "{{count}} tipos de registros",
+    "kinds_other": "{{count}} tipos de registros",
+    "later": "Lo que IPMaze añada más adelante queda cerrado.",
+    "nothing": "Elige al menos un área."
+  },
+  "list": {
+    "edit": "Qué puede hacer",
+    "editToken": "Qué puede hacer {{name}}"
+  },
+  "create": "Crear token",
+  "loadFailed": "No se pudo cargar lo que puede hacer un token.",
+  "createFailed": "No se pudo crear el token.",
+  "saveFailed": "No se pudo guardar lo que puede hacer el token.",
+  "reset": "Volver a «{{purpose}}»",
+  "undo": "Deshacer los cambios",
+  "usage": {
+    "created": "Creado el {{date}}",
+    "never": "Nunca usado",
+    "last": "Último uso {{when}}",
+    "lastFrom": "Último uso {{when}} desde <mono>{{ip}}</mono>",
+    "whereFrom": "Desde dónde se usa {{name}}",
+    "loadFailed": "No se pudieron cargar las direcciones.",
+    "loading": "Cargando direcciones…",
+    "none": "Aún no hay ninguna dirección registrada. La próxima petición añade una.",
+    "address": "Dirección",
+    "inIpmaze": "En IPMaze",
+    "first": "Primera vez",
+    "lastSeen": "Última vez",
+    "notRecorded": "Dirección no registrada",
+    "proxy": "¿Siempre la misma dirección, la de tu proxy? Define <code>FORWARDED_ALLOW_IPS</code>: <anchor>detrás de un proxy inverso</anchor>."
+  }
+}

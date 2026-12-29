@@ -15,6 +15,9 @@ import {
   TenantTokenCreate,
   TenantTokenCreated,
   TenantTokenCreatedSchema,
+  TokenAddress,
+  TokenAddressSchema,
+  TokenLimits,
   InvitationCreate,
   TenantInvitation,
   TenantInvitationSchema,
@@ -152,6 +155,27 @@ export async function createTenantToken(
     json: input,
   });
   return TenantTokenCreatedSchema.parse(data);
+}
+
+// PATCH /api/tenants/{id}/tokens/{tokenId} — admin-only. What a token reads
+// and, a manager one, changes (#688); null = everything.
+export async function limitTenantToken(
+  tenantId: string,
+  tokenId: string,
+  limits: TokenLimits | null,
+): Promise<TenantToken> {
+  const data = await apiFetch<unknown>(`/api/tenants/${tenantId}/tokens/${tokenId}`, {
+    method: "PATCH",
+    json: { limits },
+  });
+  return TenantTokenSchema.parse(data);
+}
+
+// GET /api/tenants/{id}/tokens/{tokenId}/addresses — admin-only. Where a token
+// was used from (#688), the last one first.
+export async function listTenantTokenAddresses(tenantId: string, tokenId: string): Promise<TokenAddress[]> {
+  const data = await apiFetch<unknown>(`/api/tenants/${tenantId}/tokens/${tokenId}/addresses`);
+  return z.array(TokenAddressSchema).parse(data);
 }
 
 // DELETE /api/tenants/{id}/tokens/{tokenId} — admin-only. Revoke a token.

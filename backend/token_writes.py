@@ -1,0 +1,503 @@
+"""What a limited token may change (#688).
+
+The table of every route that writes, and what each field of its body belongs
+to. It is checked when the token is resolved, before the route runs, so a
+refused request changes nothing. A route, a field or a query parameter that
+isn't here is closed (`tests/test_token_writes.py` names what is missing).
+Spec: `docs/superpowers/specs/2026-12-28-limited-write-tokens-design.md`.
+
+A field counts because it was sent, not because it differs: "nothing would
+change" would tell the value.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from typing import Any, Iterable, Iterator, Optional
+from uuid import UUID
+
+from sqlmodel import Session, select
+
+from token_limits import SHAPES, Limits, alias_of, apply_shape, apply_shaped, is_public
+
+PUBLIC_ADDRESSES = "lines.public_addresses"
+# In a refusal, a name the caller sent.
+_NAME_MAX = 64
+
+
+@dataclass(frozen=True)
+class Field:
+    needs: tuple[str, ...]  # what the token must write
+    # What it must read: the route copies it where the token may read it.
+    reads: tuple[str, ...] = ()
+    # What an answer shows this field with, when that isn't `needs[0]`.
+    seen_with: tuple[str, ...] = ()
+    address: bool = False  # a public one is a public address
+    fields: Optional[dict[str, "Field"]] = None  # of the object, or of a list's objects
+
+    def hidden(self, limits: Limits) -> bool:
+        return bool(limits.missing(self.seen_with or self.needs[:1]))
+
+
+@dataclass(frozen=True)
+class Write:
+    # A property to write ("ports.links"), or "ports:create" / "ports:delete".
+    needs: tuple[str, ...] = ()
+    fields: dict[str, Field] = field(default_factory=dict)
+    reads: tuple[str, ...] = ()
+    # Of the record the route answers with; None = a fixed sentence.
+    shape: Optional[str] = None
+    # What the token must read to be told more than the id.
+    shown: tuple[str, ...] = ()
+    # Fields that are emptied when they are left out.
+    whole: tuple[str, ...] = ()
+    # The property that names the record, and its id in the path.
+    named: Optional[tuple[str, str]] = None
+    query: tuple[str, ...] = ()  # says how, never what
+
+    @property
+    def creates(self) -> bool:
+        return self.named is None and not self.whole
+
+
+def w(*needs: str, **more: Any) -> Field:
+    return Field(needs, **more)
+
+
+def ip(*needs: str) -> Field:
+    return Field(needs, address=True)
+
+
+FREE = Field(())  # an id the caller knows, or a flag that tells nothing
+
+
+def own(area: str, fields: str) -> dict[str, Field]:
+    """Fields called like their property."""
+    return {f: w(f"{area}.{f}") for f in fields.split()}
+
+
+def _also(fields: dict[str, Field], **needs: str) -> dict[str, Field]:
+    """`fields`, where changing one also drops something of the same record."""
+    return {**fields, **{f: replace(fields[f], needs=(*fields[f].needs, *also.split())) for f, also in needs.items()}}
+
+
+def _drop(fields: dict[str, Field], *names: str) -> dict[str, Field]:
+    return {f: spec for f, spec in fields.items() if f not in names}
+
+
+# ------------------------------------------------------------------- fields
+
+_EXTERNAL = "external_source external_id"
+_GATEWAY = "networks.gateway"
+
+_SITE = {
+    **own("sites", "name description latitude longitude image_base64 icon_emoji download_mbps"
+          " upload_mbps speedtest_expected cloud color"),
+    "public_subnet": w(PUBLIC_ADDRESSES),
+}
+_NETWORK = {
+    **own("networks", f"kind description vlan site_id wifi_ids {_EXTERNAL}"),
+    **{f: ip(f"networks.{f}") for f in ("subnet", "gateway", "dhcp_start", "dhcp_end", "dhcp_dns")},
+    "wifi_id": w("networks.wifi_ids"),
+}
+_BRIDGES = "interfaces.bridged_to_interface_id"
+# A node that changes cluster leaves the placements it no longer fits, and
+# whatever leaves a placement leaves its bridges (`routers/_ha.py`).
+_NODE_MOVES = f"hosts.parent_host_id hosts.parent_host_ids appliances.parent_host_ids {_BRIDGES}"
+_HOST = {
+    **own("hosts", "hostname description ssh_options kind role cluster_id parent_host_id parent_host_ids"
+          f" {_EXTERNAL}"),
+    # Alone, it is the whole placement.
+    "parent_host_id": w("hosts.parent_host_id", "hosts.parent_host_ids"),
+    "label_ids": w("hosts.labels"),
+}
+_INTERFACE = {
+    **own("interfaces", "mac name tagged addressing poe_needed network_id host_id"
+          " bridged_to_interface_id wifi_id wifi_ap_ids"),
+    "ip": ip("interfaces.ip"),
+    "wifi_ap_id": w("interfaces.wifi_ap_ids"),
+    "public_addresses": w(PUBLIC_ADDRESSES, "lines.interface_id"),
+}
+_APPLIANCE = {
+    **own("appliances", "kind name model description management_mac managed poe_needed"
+          f" wireless_uplink_id virtual integrated_ap site_id wifi_ids parent_host_ids {_EXTERNAL} panel_layout"),
+    "management_ip": ip("appliances.management_ip"),
+    "management_network_id": w("appliances.network_ids"),
+    "management_record_as_gateway": w(_GATEWAY),
+    "parent_host_id": w("appliances.parent_host_ids"),
+    "addresses": w("appliances.addresses", fields={
+        "network_id": w("appliances.network_ids"),
+        "ip": ip("appliances.addresses"),
+        "port_id": w("appliances.addresses", seen_with=("ports",)),
+        "record_as_gateway": w(_GATEWAY),
+    }),
+}
+_PORT_DEFAULTS = own("ports", "speed media poe poe_standard")
+_PORT = {
+    **own("ports", "number printed_number label poe_needed role mac"),
+    **_PORT_DEFAULTS,
+    "bridge_interface_ids": w("interfaces.bridged_to_interface_id"),
+}
+_LINE = {
+    **own("lines", "kind role carrier download_mbps upload_mbps public_addresses"),
+    "public_address": w(PUBLIC_ADDRESSES),
+}
+_LINE_WHOLE = ("role", "carrier", "download_mbps", "upload_mbps")
+_BONDS = ("interfaces.bond", "ports.bond")
+_BOND = {
+    "name": w("interfaces.name", *_BONDS, seen_with=("interfaces.name", *_BONDS)),
+    "mode": w(*_BONDS, seen_with=_BONDS),
+    "member_ids": w(*_BONDS, seen_with=_BONDS),
+    "network_id": w("interfaces.network_id"),
+    "ip": ip("interfaces.ip"),
+}
+_LABEL = own("groups", "name description")
+_CLUSTER = {
+    **_LABEL,
+    "host_ids": w("hosts.cluster_id", *_NODE_MOVES.split()),
+    "vip_ids": w("vips.cluster_id"),
+}
+_WIFI = own("wifis", "ssid description password band security network_ids")
+_VIP = {
+    **own("vips", f"hostname description mac cluster_id network_id {_EXTERNAL}"),
+    "ip": ip("vips.ip"),
+    "public_addresses": w(PUBLIC_ADDRESSES, "lines.interface_id"),
+}
+_RESERVATION = {**own("reservations", "note network_id"), "ip": ip("reservations.ip")}
+_PUBLIC_ADDRESS = {
+    "address": w(PUBLIC_ADDRESSES),
+    "description": w("lines.description"),
+    "site_id": w(PUBLIC_ADDRESSES, seen_with=("lines.site_id",)),
+    "uplink_id": w(PUBLIC_ADDRESSES),
+    "interface_id": w("lines.interface_id"),
+    "vip_id": w("lines.interface_id"),
+    "port_id": w("lines.port_id"),
+}
+_PAGE = own("pages", "title body")
+_OVERLAY = {
+    **own("overlays", f"name provider topology description {_EXTERNAL}"),
+    # The range of a mesh is a network of its own.
+    "subnet": ip("overlays.subnet", "networks.subnet", "networks:create"),
+    # The overlay takes the network's subnet as its own.
+    "network_id": w("overlays.network_id", reads=("networks.subnet",)),
+}
+_MEMBER = {
+    **own("overlays", f"connected last_seen client_version {_EXTERNAL}"),
+    "name": w("overlays.member_name"),
+    "kind": w("overlays.member_kind"),
+    "overlay_ip": ip("overlays.overlay_ip"),
+    "is_router": w("overlays.routes"),
+    "host_id": w("overlays.members"),
+    "appliance_id": w("overlays.members"),
+}
+# Matched with the networks of the site, and the answer says which one it is.
+_ROUTE_SUBNET = Field(
+    ("overlays.routes",), reads=("networks.subnet",), seen_with=("overlays.routes", "networks.subnet"), address=True,
+)
+_ROUTE = {
+    **own("overlays", _EXTERNAL),
+    "name": w("overlays.route_name"),
+    "subnet": _ROUTE_SUBNET,
+    **dict.fromkeys(("site_id", "metric", "masquerade", "enabled"), w("overlays.routes")),
+    "network_id": w("overlays.routes", reads=("networks.subnet",)),
+    "router_member_id": w("overlays.routes", "overlays.members", seen_with=("overlays.members",)),
+}
+_MESH_ADDRESS = ("overlays.overlay_ip", "interfaces.ip")
+_MESH_SITE = {
+    "routers": w("overlays.members", fields={
+        **dict.fromkeys(("host_id", "appliance_id", "interface_id"), w("overlays.members")),
+        "ip": ip(*_MESH_ADDRESS),
+        "interface": w("interfaces:create", "interfaces.host_id", "interfaces.network_id",
+                       seen_with=("interfaces",), fields={
+            "name": w("interfaces.name"), "ip": ip("interfaces.ip"),
+        }),
+    }),
+    "entries": w("overlays.routes", fields={
+        "name": w("overlays.route_name"),
+        "subnet": _ROUTE_SUBNET,
+    }),
+}
+_SITE_VPN = {
+    **dict.fromkeys(("site_a_id", "site_b_id"), w("overlays.site_vpns")),
+    **dict.fromkeys(("ip_a", "ip_b"), ip("overlays.tunnel_ip")),
+}
+
+# ------------------------------------------------------------------- routes
+
+_PORTS = "/api/appliances/{appliance_id}/ports"
+_MESH = "/api/overlays/{overlay_id}"
+
+
+def _crud(
+    path: str, record: str, area: str, shape: str, new: dict[str, Field], change: dict[str, Field],
+    named: str, *, needs: tuple[str, ...] = (), shown: tuple[str, ...] = (),
+) -> dict[tuple[str, str], Write]:
+    """The three routes of a record. `needs` is for all of them: what the
+    record is, when it isn't an area of its own."""
+    one = f"{path}/{{{record}}}"
+    return {
+        ("POST", path): Write((f"{area}:create", *needs), new, shape=shape, shown=shown),
+        ("PUT", one): Write(needs, change, shape=shape, shown=shown, named=(named, record)),
+        ("DELETE", one): Write((f"{area}:delete",)),
+    }
+
+
+WRITES: dict[tuple[str, str], Write] = {
+    **_crud("/api/sites", "site_id", "sites", "SiteRead", _SITE, _SITE, "sites.name"),
+    **_crud("/api/networks", "network_id", "networks", "NetworkRead", _NETWORK, _drop(_NETWORK, "kind"),
+            "networks.subnet"),
+    **_crud("/api/hosts", "host_id", "hosts", "HostRead", _HOST,
+            _also(_HOST, kind=f"hosts.parent_host_id hosts.parent_host_ids {_BRIDGES}", cluster_id=_NODE_MOVES,
+                  parent_host_id=_BRIDGES, parent_host_ids=f"hosts.parent_host_id {_BRIDGES}"), "hosts.hostname"),
+    ("PUT", "/api/hosts/{host_id}/interfaces/order"): Write(
+        fields={"interface_ids": w("interfaces.host_id")}, shape="InterfaceRead", named=("hosts.hostname", "host_id"),
+    ),
+    # -- interfaces
+    **_crud("/api/interfaces", "interface_id", "interfaces", "InterfaceRead",
+            _drop(_INTERFACE, "bridged_to_interface_id"),
+            _also(_INTERFACE, host_id="interfaces.bridged_to_interface_id", wifi_id="interfaces.wifi_ap_ids"),
+            "interfaces.name"),
+    ("POST", "/api/interfaces/{interface_id}/link"): Write(
+        ("ports.links",), {"peer_interface_id": FREE}, shape="HostLinkRead", shown=("ports.links", "interfaces"),
+    ),
+    ("DELETE", "/api/interfaces/{interface_id}/link"): Write(("ports.links",)),
+    ("PUT", "/api/interfaces/{interface_id}/uplink"): Write(
+        ("lines:create", "lines.interface_id"), _LINE, shape="UplinkRead", whole=_LINE_WHOLE,
+    ),
+    ("DELETE", "/api/interfaces/{interface_id}/uplink"): Write(("lines:delete",), query=("keep_addresses",)),
+    ("POST", "/api/interfaces/{vm_interface_id}/bridge"): Write(
+        ("interfaces.bridged_to_interface_id",), {"bridge_interface_id": FREE},
+        shape="InterfaceBridgeRead", shown=("interfaces.bridged_to_interface_id",),
+    ),
+    ("DELETE", "/api/interfaces/{vm_interface_id}/bridge/{bridge_interface_id}"): Write(
+        ("interfaces.bridged_to_interface_id",),
+    ),
+    # -- appliances and their ports
+    **_crud("/api/appliances", "appliance_id", "appliances", "ApplianceRead",
+            {**_APPLIANCE,
+             "port_count": w("ports.number", "ports:create"),
+             "port_defaults": w("ports:create", fields=_PORT_DEFAULTS, seen_with=("ports",))},
+            {**_also(_drop(_APPLIANCE, "kind"), integrated_ap="appliances.wifi_ids",
+                     parent_host_id=_BRIDGES, parent_host_ids=_BRIDGES,
+                     virtual="appliances.panel_layout appliances.parent_host_ids ports.speed ports.media ports.poe"
+                             f" ports.poe_standard ports.poe_needed ports.mac {_BRIDGES}"),
+             # The address it copies may be the stored one.
+             "management_record_as_gateway": w(
+                 _GATEWAY, reads=("appliances.management_ip", "appliances.network_ids"))},
+            "appliances.name"),
+    # The ports outside the new drawing go, the missing ones are made.
+    ("PUT", "/api/appliances/{appliance_id}/panel"): Write(
+        ("ports:create", "ports:delete"),
+        {
+            "panel_layout": w("appliances.panel_layout"),
+            "port_defaults": w("ports:create", fields=_PORT_DEFAULTS, seen_with=("ports",)),
+            "range_defaults": w("ports:create", seen_with=("ports",),
+                                fields={"first": FREE, "last": FREE, **_PORT_DEFAULTS}),
+            "port_numbers": w("ports.number", fields={"port_id": FREE, "number": w("ports.number")}),
+            "printed_numbers": w("ports.printed_number", fields={
+                "number": FREE, "printed_number": w("ports.printed_number"),
+            }),
+        },
+        shape="ApplianceRead", named=("appliances.name", "appliance_id"),
+    ),
+    ("PUT", "/api/appliances/{appliance_id}/ports-poe"): Write(
+        fields={"port_ids": FREE, **own("ports", "poe poe_standard")},
+        shape="ApplianceRead", named=("appliances.name", "appliance_id"),
+    ),
+    **_crud(_PORTS, "port_id", "ports", "AppliancePortRead", _PORT,
+            {**_PORT, "remove_uplink": w("lines:delete")}, "ports.label"),
+    ("POST", f"{_PORTS}/{{port_id}}/link"): Write(
+        ("ports.links",), {"peer_port_id": FREE, "peer_interface_id": FREE},
+        shape="ApplianceLinkRead", shown=("ports.links",),
+    ),
+    ("DELETE", f"{_PORTS}/{{port_id}}/link"): Write(("ports.links",)),
+    ("PUT", f"{_PORTS}/{{port_id}}/uplink"): Write(
+        ("lines:create", "lines.port_id"), {**_LINE, "make_wan": w("ports.role")},
+        shape="UplinkRead", whole=_LINE_WHOLE,
+    ),
+    ("DELETE", f"{_PORTS}/{{port_id}}/uplink"): Write(("lines:delete",), query=("keep_addresses",)),
+    # -- bonds: of a host's interfaces or of a device's ports, said by the row
+    ("POST", "/api/bonds"): Write(
+        _BONDS, {**_BOND, "appliance_id": FREE, "host_id": w("interfaces:create", "interfaces.host_id")},
+        shape="BondRead", shown=_BONDS,
+    ),
+    ("PUT", "/api/bonds/{bond_id}"): Write(
+        _BONDS, _BOND, shape="BondRead", shown=_BONDS, named=("interfaces.name", "bond_id"),
+    ),
+    ("DELETE", "/api/bonds/{bond_id}"): Write((*_BONDS, "interfaces:delete")),
+    ("POST", "/api/bonds/{bond_id}/connect"): Write(
+        ("ports.links",), {"peer_bond_id": FREE}, shape="BondConnect", shown=("ports.links", *_BONDS),
+    ),
+    # -- groups
+    **_crud("/api/clusters", "cluster_id", "groups", "ClusterRead", _CLUSTER, _CLUSTER, "groups.name"),
+    **_crud("/api/labels", "label_id", "groups", "LabelRead", _LABEL, _LABEL, "groups.name"),
+    # -- the rest
+    **_crud("/api/wifis", "wifi_id", "wifis", "WifiRead", _WIFI, _WIFI, "wifis.ssid"),
+    **_crud("/api/vips", "vip_id", "vips", "VipRead", _VIP, _VIP, "vips.hostname"),
+    **_crud("/api/reservations", "reservation_id", "reservations", "IpReservationRead", _RESERVATION,
+            _drop(_RESERVATION, "ip", "network_id"), "reservations.ip"),
+    **_crud("/api/public-addresses", "address_id", "lines", "PublicAddressRead", _PUBLIC_ADDRESS, _PUBLIC_ADDRESS,
+            PUBLIC_ADDRESSES, needs=(PUBLIC_ADDRESSES,), shown=(PUBLIC_ADDRESSES,)),
+    **_crud("/api/pages", "page_id", "pages", "PageRead", _PAGE, {**_PAGE, "revision": FREE}, "pages.title"),
+    # -- overlays
+    **_crud("/api/overlays", "overlay_id", "overlays", "OverlayRead", _OVERLAY, _OVERLAY, "overlays.name"),
+    **_crud(f"{_MESH}/members", "member_id", "overlays", "OverlayMemberRead", _MEMBER, _MEMBER,
+            "overlays.member_name"),
+    **_crud(f"{_MESH}/routes", "route_id", "overlays", "OverlayRouteRead", _ROUTE, _ROUTE, "overlays.route_name",
+            needs=("overlays.routes",), shown=("overlays.routes",)),
+    # A site's whole part of a mesh: what is left out goes. A new member is
+    # called like its host or its appliance.
+    ("PUT", f"{_MESH}/sites/{{site_id}}"): Write(
+        ("overlays:create", "overlays:delete", "overlays.members", "overlays.routes", "overlays.member_name"),
+        _MESH_SITE, reads=("hosts.hostname", "appliances.name"),
+        shape="MeshSiteOut", shown=("overlays.members", "overlays.routes"),
+        whole=("routers", "entries"),
+    ),
+    ("DELETE", f"{_MESH}/sites/{{site_id}}"): Write(("overlays:delete",)),
+    **_crud("/api/site-vpns", "vpn_id", "overlays", "SiteVpnRead", _SITE_VPN, _SITE_VPN, "overlays.site_vpns",
+            needs=("overlays.site_vpns",), shown=("overlays.site_vpns",)),
+}
+
+SHAPES["BondConnect"] = {}  # its lists are written by `write_answer`
+
+
+# -------------------------------------------------------------------- check
+
+def _allowed(need: str, limits: Limits) -> bool:
+    area, _, verb = need.partition(":")
+    if verb:
+        return area in (limits.create if verb == "create" else limits.delete)
+    return need in limits.write
+
+
+def _public(value: Any) -> bool:
+    return is_public([v for v in value if v]) if isinstance(value, list) else bool(value) and is_public(value)
+
+
+def _sent(
+    body: dict, fields: dict[str, Field], whole: Iterable[str] = (), path: str = "",
+) -> Iterator[tuple[str, Optional[Field], Any]]:
+    """Every field of the body, those inside it included: its name, what it
+    is, its value. A field left out that would be emptied was sent as null."""
+    for name, value in {**dict.fromkeys(whole), **body}.items():
+        known = fields.get(name)
+        yield f"{path}{name}"[:_NAME_MAX], known, value
+        if known is not None and known.fields is not None:
+            for item in value if isinstance(value, list) else [value]:
+                if isinstance(item, dict):
+                    yield from _sent(item, known.fields, path=f"{path}{name}.")
+
+
+def _empty(value: Any) -> bool:
+    return value is None or value == [] or (isinstance(value, str) and not value.strip())
+
+
+def check_write(
+    method: str, path: Optional[str], query: Iterable[str], ids: dict[str, Any], body: Any, limits: Limits,
+) -> None:
+    """403 for a write a limited token can't make, 422 for one that would
+    empty what it doesn't read. A body that isn't an object is the route's to
+    refuse."""
+    from api_errors import api_error
+
+    write = WRITES.get((method, path or ""))
+    if write is None or set(query) - set(write.query):
+        raise api_error("limited_token_route")
+    sent = list(_sent(body if isinstance(body, dict) else {}, write.fields, write.whole))
+
+    needs = list(write.needs)
+    reads = list(write.reads)
+    for name, known, value in sent:
+        if known is None:
+            needs.append(name)
+            continue
+        needs.extend(known.needs)
+        reads.extend(known.reads)
+        if known.address and _public(value):
+            needs.append(PUBLIC_ADDRESSES)
+    if missing := [n for n in dict.fromkeys(needs) if not _allowed(n, limits)]:
+        raise api_error("limited_token_write", needs=", ".join(missing))
+    if missing := limits.missing(dict.fromkeys(reads)):
+        raise api_error("limited_token_needs", needs=", ".join(missing))
+
+    if write.creates:  # nothing there yet to lose
+        return
+    for name, known, value in sent:
+        if known.needs and _empty(value) and known.hidden(limits):
+            raise api_error("limited_token_empties", name=name)
+        # A record's own alias, sent back as its name.
+        named = write.named and known.needs[:1] == (write.named[0],) and known.needs[0] in limits.alias
+        if named and isinstance(value, str):
+            if value.strip().casefold() == alias_of(known.needs[0], ids.get(write.named[1])):
+                raise api_error("limited_token_own_alias", name=name)
+
+
+def _stored_addresses(session: Session, ctx: Any, name: str, param: str, record_id: Any) -> list[Optional[str]]:
+    """What the address field `name` holds now, in the record of the path."""
+    import models as m
+    from routers._scope import ctx_owns
+
+    model = {
+        "network_id": m.Network, "interface_id": m.Interface, "appliance_id": m.NetworkAppliance, "vip_id": m.Vip,
+        "bond_id": m.Bond, "overlay_id": m.Overlay, "member_id": m.OverlayMember, "vpn_id": m.SiteVpn,
+    }[param]
+    try:
+        row = session.get(model, UUID(str(record_id)))
+    except ValueError:
+        return []
+    if row is None or not ctx_owns(row, ctx):
+        return []  # the route's 404
+    if model is m.Bond:
+        return list(session.exec(select(m.Interface.ip).where(m.Interface.represents_bond_id == row.id)).all())
+    if name == "addresses":
+        return list(session.exec(select(m.ApplianceAddress.ip).where(m.ApplianceAddress.appliance_id == row.id)).all())
+    return [getattr(row, name)]
+
+
+def check_public(session: Session, ctx: Any, method: str, path: str, ids: dict[str, Any], body: Any) -> None:
+    """The rest of `check_write`, which needs the record as it is: 422 for a
+    write that would drop a public address the token isn't shown, 403 for one
+    that copies a public address it can't write."""
+    from api_errors import api_error
+
+    write = WRITES[method, path]
+    if write.named is None or not isinstance(body, dict):
+        return
+    param = write.named[1]
+
+    def stored(name: str) -> list[Optional[str]]:
+        return [a for a in _stored_addresses(session, ctx, name, param, ids.get(param)) if a and is_public(a)]
+
+    if body.get("management_record_as_gateway") and "management_ip" not in body:
+        if PUBLIC_ADDRESSES not in ctx.limits.write and stored("management_ip"):
+            raise api_error("limited_token_write", needs=PUBLIC_ADDRESSES)
+    if ctx.limits.has(PUBLIC_ADDRESSES):
+        return
+    for name, value in body.items():
+        if name == "addresses" and isinstance(value, list):
+            # The list replaces the stored one: what it leaves out goes.
+            sent = {str(a.get("ip")).strip() for a in value if isinstance(a, dict)}
+            drops = set(stored(name)) - sent
+        else:
+            drops = write.fields[name].address and _empty(value) and stored(name)
+        if drops:
+            raise api_error("limited_token_empties", name=name)
+
+
+def write_answer(method: str, path: str, answer: Any, limits: Limits) -> Any:
+    """What a write answered, as this token may see it: like a read."""
+    write = WRITES[method, path]
+    if write.shape is None:
+        return answer
+    if limits.missing(write.shown):
+        return _only_ids(answer)
+    if write.shape == "BondConnect":
+        return {
+            "created": [apply_shape("ApplianceLinkRead", link, limits) for link in answer["created"]],
+            "skipped": answer["skipped"],
+        }
+    return apply_shaped(write.shape, answer, limits)
+
+
+def _only_ids(answer: dict) -> dict:
+    kept = {k: answer[k] for k in ("id", "created_at", "updated_at") if k in answer}
+    return {**kept, "_withheld": sorted(answer.keys() - kept.keys())}

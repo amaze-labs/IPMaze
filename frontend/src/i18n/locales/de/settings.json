@@ -145,7 +145,7 @@
   },
   "apiTokens": {
     "title": "API-Tokens",
-    "intro": "Sende eins im Header <code>Authorization: Bearer</code>, um die IPMaze-API aus Skripten und CLIs aufzurufen. Ein <b>read</b>-Token kann nur lesen; ein <b>read-write</b>-Token kann, was du kannst.",
+    "intro": "Sende eins im Header <code>Authorization: Bearer</code>, um die IPMaze-API aus Skripten und CLIs aufzurufen. Du wählst, was jedes liest und ändert, und keines kann mehr als du.",
     "ready": "<b>{{name}}</b> ist bereit. Kopiere es jetzt — du siehst es nicht noch einmal.",
     "copyKind": "API-Token",
     "loading": "Tokens werden geladen…",
@@ -155,27 +155,16 @@
     "cancelRename": "Umbenennen abbrechen",
     "rename": "{{name}} umbenennen",
     "revoke": "{{name}} widerrufen",
-    "usage": "Erstellt {{created}} · Zuletzt genutzt {{lastUsed}}",
-    "never": "nie",
-    "nameLabel": "Token-Name",
-    "namePlaceholder": "Name (z. B. backup-cron)",
-    "scopeLabel": "Token-Umfang",
-    "new": "Neues Token",
     "revokeTitle": "<mono>{{name}}</mono> widerrufen?",
     "revokeBody": "Alles, was dieses Token nutzt, funktioniert sofort nicht mehr. Deine anderen Tokens sind nicht betroffen. Das kann nicht rückgängig gemacht werden.",
     "revokeConfirm": "Token widerrufen",
-    "createFailed": "Das Token konnte nicht erstellt werden.",
     "renameFailed": "Das Token konnte nicht umbenannt werden.",
     "revokeFailed": "Das Token konnte nicht widerrufen werden.",
     "makeReadOnly": "{{name}} schreibgeschützt machen",
     "readOnlyTitle": "<mono>{{name}}</mono> schreibgeschützt machen?",
     "readOnlyBody": "Das Token funktioniert weiter zum Lesen; jeder Schreibzugriff wird ab jetzt abgelehnt. Für Lesen und Schreiben braucht es danach ein neues Token.",
     "readOnlyConfirm": "Schreibgeschützt machen",
-    "readOnlyFailed": "Der Scope des Tokens konnte nicht geändert werden.",
-    "scopes": {
-      "read": "Lesen",
-      "readWrite": "Lesen & Schreiben"
-    }
+    "readOnlyFailed": "Der Scope des Tokens konnte nicht geändert werden."
   },
   "mfa": {
     "title": "Zwei-Faktor-Authentifizierung",

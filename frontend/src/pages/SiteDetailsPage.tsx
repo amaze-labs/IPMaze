@@ -199,6 +199,7 @@ export function SiteDetailsPage() {
           rows={overview.public_addresses}
           detected={overview.detected}
           subscription={site}
+          cloud={site.cloud}
           siteId={site.id}
         />
       )}

@@ -112,6 +112,79 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" "$IPMAZE_URL/api/sites"
 Only API tokens are accepted in that header. The web app's session lives in
 a cookie and can't be used as a bearer token.
 
+### What a limited token gets
+
+A [limited token](authentication.md#limited-tokens) uses the same endpoints,
+and gets the same answers with something missing:
+
+```json
+{
+  "id": "0b6f…",
+  "hostname": "host-7c1e9a42",
+  "description": null,
+  "role": "server",
+  "user_id": null,
+  "_withheld": ["description", "user_id"]
+}
+```
+
+- A hidden field is `null`, and its name is in `_withheld`, on the object it
+  belongs to. An object with nothing hidden has no `_withheld`. A `null` that
+  isn't listed there is a value nobody recorded.
+- So a field the [reference](#api-reference) calls required can be `null` for
+  these tokens.
+- An alias is not listed: it is a name to use. It never changes for the same
+  record, and it can't be searched for.
+- Who created or changed a record is always hidden. `id`, `created_at` and
+  `updated_at` never are.
+- A list is not in its usual order when what it is sorted by is hidden.
+
+| `403` code | Meaning |
+|---|---|
+| `limited_token_needs` | the endpoint, or a filter in the query, needs something the token doesn't read: `params.needs` names it (`hosts.hostname, sites.name`) |
+| `limited_token_write` | the request changes something the token doesn't write: `params.needs` names all of it (`hosts.role`, `hosts:delete`). Nothing was changed |
+| `limited_token_route` | no limited token can use this endpoint |
+
+| `422` code | Meaning |
+|---|---|
+| `limited_token_empties` | the request would empty or drop a value the token doesn't read |
+| `limited_token_own_alias` | the name sent is the record's own alias |
+
+Any other error keeps its status and its `code`, but `params` is empty and
+`detail` repeats the code: the usual sentence could name a hidden record.
+
+The [inventories](#ansible-inventory-and-ssh_config) and the
+[metrics](#prometheus-metrics) are text, with no place to say what is missing:
+they need everything they print, or answer `limited_token_needs`. For the
+inventories that means real host names, not aliases; a host whose address is
+hidden, as a public one is without *Public addresses*, is left out. The hosts'
+[SSH options](#ssh-options-of-a-host) are the exception: without them the `ssh_config` is
+still written, and a comment at its top says that they are left out.
+`GET /api/networks/{id}/next-ip` needs the network's gateway and DHCP range.
+
+An [export](#export-and-import) made with a limited token is not a backup: its
+`$schema` is `ipmaze-limited-export-v1`, and the import refuses it.
+
+#### Writing with a limited token
+
+- **Send only the fields you change.** Each field in the body must be one the
+  token writes, even if its value stays the same. A field the API doesn't know
+  is refused too.
+- The answer to a write hides what the token doesn't read, like any other.
+- Don't send a record back as you read it: a `null` that stands for a hidden
+  value is refused, it would empty it. Leave the field out.
+- A `PUT` that sets something whole, such as a line
+  (`…/ports/{port_id}/uplink`), needs every field from a token that doesn't
+  read them all: leaving one out would empty it.
+- A write that changes something else as well needs that too: `ports.links`
+  for the far end of a cable, `networks.gateway` to record an address as the
+  gateway, both `interfaces.bond` and `ports.bond` for a bond.
+- Creating a record needs `create` in its area, and every required field to be
+  one the token writes.
+
+The limits themselves are chosen in the web app, never with a token.
+`GET /api/token-limits` lists every area and property they are made of.
+
 ## Workspaces in the API
 
 A personal token works on your personal workspace. To work in a

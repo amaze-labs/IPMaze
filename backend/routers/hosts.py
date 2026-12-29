@@ -250,7 +250,6 @@ def create_host(
         role=host.role,
         ssh_options=host.ssh_options,
         cluster_id=host.cluster_id,
-        parent_host_id=primary,
         external_source=host.external_source,
         external_id=host.external_id,
         tenant_id=ctx.tenant_id,
@@ -266,6 +265,7 @@ def create_host(
     _replace_host_parents(
         session, db_host.id, ctx, eff_set or [], host.kind, db_host.id
     )
+    db_host.parent_host_id = primary  # after its check: an unknown one is a 404
 
     session.commit()
     session.refresh(db_host)

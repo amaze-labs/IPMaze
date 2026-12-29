@@ -1,31 +1,28 @@
 import { useState } from "react";
 import { Chip, Spinner } from "@heroui/react";
-import { useForm, Controller } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { format, formatDistanceToNow } from "date-fns";
 import { Plus, Trash2, Key } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
   TenantToken,
-  TenantTokenCreate,
   TenantTokenCreated,
-  TenantTokenCreateSchema,
-  TOKEN_ROLES,
-  TokenRole,
+  TokenLimits,
 } from "@/api/schemas";
 import {
   listTenantTokens,
   createTenantToken,
   deleteTenantToken,
+  limitTenantToken,
+  listTenantTokenAddresses,
 } from "@/api/endpoints/tenants";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CopyableValue } from "@/components/common/CopyableValue";
+import { LimitButton, TokenReach } from "@/components/tokens/LimitButton";
+import { TokenUsage } from "@/components/tokens/TokenUsage";
+import { TokenWindow } from "@/components/tokens/TokenWindow";
 import { ModalSection } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
-import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
-import { dateFnsLocale } from "@/lib/dateLocale";
 
 interface TenantTokensSectionProps {
   tenantId: string;
@@ -38,8 +35,7 @@ interface TenantTokensSectionProps {
  * by its hint. The parent gates rendering on the caller's admin role.
  */
 export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
-  const { t } = useTranslation(["tenants", "common"]);
-  const roleLabel = (r: TokenRole) => t(`roles.${r}`);
+  const { t } = useTranslation(["tenants", "common", "tokenLimits"]);
   const queryClient = useQueryClient();
   const tokensQuery = useQuery({
     queryKey: ["tenant", tenantId, "tokens"],
@@ -52,27 +48,33 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
   const [created, setCreated] = useState<TenantTokenCreated | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<TenantToken | null>(null);
 
+  // The window makes a token, or changes what one can do (#688).
+  const [editing, setEditing] = useState<{ token?: TenantToken } | null>(null);
+  const [windowError, setWindowError] = useState<string | null>(null);
+  const openWindow = (token?: TenantToken) => {
+    setWindowError(null);
+    setEditing({ token });
+  };
 
-  const {
-    control,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<TenantTokenCreate>({
-    resolver: zodResolver(TenantTokenCreateSchema),
-    defaultValues: { name: "", role: "manager" },
-  });
-
-  const createMutation = useMutation({
-    mutationFn: (input: TenantTokenCreate) =>
-      createTenantToken(tenantId, input),
-    onSuccess: (created) => {
-      reset({ name: "", role: "manager" });
-      setCreated(created);
+  const saveMutation = useMutation({
+    meta: { errorToast: false }, // shown in the window
+    mutationFn: async ({ name, readOnly, limits }: { name: string; readOnly: boolean; limits: TokenLimits | null }) => {
+      const token = editing?.token;
+      if (token) return void (await limitTenantToken(tenantId, token.id, limits));
+      setCreated(await createTenantToken(tenantId, { name, role: readOnly ? "viewer" : "manager", ...(limits && { limits }) }));
+    },
+    onSuccess: () => {
+      setEditing(null);
       queryClient.invalidateQueries({
         queryKey: ["tenant", tenantId, "tokens"],
       });
     },
+    onError: (err) =>
+      setWindowError(
+        err instanceof Error
+          ? err.message
+          : t(editing?.token ? "tokenLimits:saveFailed" : "tokenLimits:createFailed"),
+      ),
   });
 
   const revokeMutation = useMutation({
@@ -90,65 +92,25 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
   return (
     <ModalSection
       icon={Key}
-      title={t("tokens.title")}
-      right={tokens.length > 0 ? <span className="text-xs text-default-400">{tokens.length}</span> : undefined}
+      title={
+        <>
+          {t("tokens.title")}
+          {tokens.length > 0 && <span className="ml-2 text-default-400">{tokens.length}</span>}
+        </>
+      }
+      right={
+        <Button type="button" variant="primary" size="sm" className="font-medium" startContent={<Plus size={14} />} onPress={() => openWindow()}>
+          {t("tokenLimits:create")}
+        </Button>
+      }
     >
-      <p className="-mt-2 text-xs leading-relaxed text-default-500">
+      <p className="text-xs leading-relaxed text-default-500">
         <Trans
           t={t}
           i18nKey="tokens.intro"
           components={{ b: <span className="text-foreground font-medium" /> }}
         />
       </p>
-
-      {/* Create token */}
-      <form
-        onSubmit={handleSubmit((data) => createMutation.mutate(data))}
-        className="flex flex-col sm:flex-row gap-2"
-      >
-        <div className="flex-1">
-          <Controller
-            control={control}
-            name="name"
-            render={({ field }) => (
-              <TextInput
-                {...field}
-                aria-label={t("tokens.nameLabel")}
-                placeholder={t("tokens.namePlaceholder")}
-                isInvalid={!!errors.name}
-                errorMessage={errors.name?.message}
-              />
-            )}
-          />
-        </div>
-        <Controller
-          control={control}
-          name="role"
-          render={({ field }) => (
-            <SelectInput
-              aria-label={t("tokens.roleLabel")}
-              className="sm:w-40"
-              value={field.value}
-              onChange={(k) => field.onChange(k == null ? "" : String(k))}
-            >
-              {TOKEN_ROLES.map((r) => (
-                <SelectItem key={r} id={r} textValue={roleLabel(r)}>
-                  {roleLabel(r)}
-                </SelectItem>
-              ))}
-            </SelectInput>
-          )}
-        />
-        <Button
-          type="submit"
-          variant="outline"
-          className="font-medium"
-          startContent={<Plus size={15} />}
-          isLoading={createMutation.isPending}
-        >
-          {t("tokens.create")}
-        </Button>
-      </form>
 
       {created && (
         <div className="space-y-2.5 rounded-2xl border border-success/25 bg-success/10 px-4 py-3">
@@ -202,25 +164,15 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
                         className="rounded-full"
                       >
                         <Chip.Label className="text-[10px] font-medium">
-                          {roleLabel(tok.role)}
+                          {t(tok.role === "viewer" ? "tokenLimits:access.read" : "tokenLimits:access.write")}
                         </Chip.Label>
                       </Chip>
                       <span className="font-mono text-[11px] text-default-500">
                         ipmzt_…{tok.hint}
                       </span>
                     </div>
-                    <p className="text-[11px] text-default-500 mt-0.5">
-                      {t("tokens.meta", {
-                        created: format(new Date(tok.created_at), "PP", { locale: dateFnsLocale() }),
-                        lastUsed: tok.last_used_at
-                          ? formatDistanceToNow(new Date(tok.last_used_at), {
-                              addSuffix: true,
-                              locale: dateFnsLocale(),
-                            })
-                          : t("tokens.never"),
-                      })}
-                    </p>
                   </div>
+                  <LimitButton token={tok} onPress={() => openWindow(tok)} />
                   <Button
                     isIconOnly
                     size="sm"
@@ -236,12 +188,31 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
                     <Trash2 size={15} />
                   </Button>
                 </div>
-
+                <TokenReach limits={tok.limits} readOnly={tok.role === "viewer"} />
+                <TokenUsage
+                  token={tok}
+                  addresses={{
+                    queryKey: ["tenant", tenantId, "tokens", tok.id, "addresses"],
+                    queryFn: () => listTenantTokenAddresses(tenantId, tok.id),
+                  }}
+                />
               </li>
             );
           })}
         </ul>
       )}
+
+      {/* Keyed: every opening starts from its own token, or from none. */}
+      <TokenWindow
+        key={editing ? (editing.token?.id ?? "new") : "closed"}
+        isOpen={!!editing}
+        onClose={() => setEditing(null)}
+        token={editing?.token && { ...editing.token, readOnly: editing.token.role === "viewer" }}
+        tenant={tenantId}
+        isPending={saveMutation.isPending}
+        error={windowError}
+        onSubmit={(value) => saveMutation.mutate(value)}
+      />
 
       <ConfirmDialog
         isOpen={!!confirmRevoke}

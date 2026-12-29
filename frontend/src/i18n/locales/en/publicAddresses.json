@@ -82,7 +82,10 @@
     "title": "Internet",
     "noLine": "No line recorded",
     "question": "The agent sees <ip>{{ip}}</ip>: which port of the router does it come in on?",
-    "recordOnly": "Record the address only"
+    "recordOnly": "Record the address only",
+    "cloudEmpty": "No public address recorded",
+    "cloudQuestion": "The agent sees <ip>{{ip}}</ip>: which machine has it?",
+    "cloudPick": "Choose the machine"
   },
   "setUp": {
     "title": "Set up the line",

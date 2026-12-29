@@ -6,6 +6,9 @@ import {
   ApiTokenCreated,
   ApiTokenCreatedSchema,
   ApiTokenSchema,
+  TokenAddress,
+  TokenAddressSchema,
+  TokenLimits,
   User,
   UserSchema,
 } from "@/api/schemas";
@@ -93,6 +96,21 @@ export async function makeApiTokenReadOnly(id: string): Promise<ApiToken> {
     json: { scope: "read" },
   });
   return ApiTokenSchema.parse(data);
+}
+
+// What a token reads and, a read-write one, changes (#688); null = everything.
+export async function limitApiToken(id: string, limits: TokenLimits | null): Promise<ApiToken> {
+  const data = await apiFetch<unknown>(`/api/users/me/api-tokens/${id}`, {
+    method: "PATCH",
+    json: { limits },
+  });
+  return ApiTokenSchema.parse(data);
+}
+
+// Where a token was used from (#688), the last one first.
+export async function listApiTokenAddresses(id: string): Promise<TokenAddress[]> {
+  const data = await apiFetch<unknown>(`/api/users/me/api-tokens/${id}/addresses`);
+  return z.array(TokenAddressSchema).parse(data);
 }
 
 export async function revokeApiToken(id: string): Promise<void> {

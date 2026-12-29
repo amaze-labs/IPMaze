@@ -1,21 +1,17 @@
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { format, formatDistanceToNow } from "date-fns";
 import { Check, Pencil, Plus, ShieldMinus, Trash2, X, Key } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
-  API_TOKEN_SCOPES,
   ApiToken,
-  ApiTokenCreate,
-  ApiTokenCreateSchema,
   ApiTokenCreated,
-  ApiTokenScope,
+  TokenLimits,
 } from "@/api/schemas";
 import {
   createApiToken,
+  limitApiToken,
+  listApiTokenAddresses,
   listApiTokens,
   makeApiTokenReadOnly,
   renameApiToken,
@@ -24,17 +20,14 @@ import {
 import { Chip } from "@/components/common/Chip";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { LimitButton, TokenReach } from "@/components/tokens/LimitButton";
+import { TokenUsage } from "@/components/tokens/TokenUsage";
+import { TokenWindow } from "@/components/tokens/TokenWindow";
 import { Button } from "@/components/ui/Button";
-import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
+import { TextInput } from "@/components/ui/fields";
 import { ModalSection } from "@/components/ui/Modal";
-import { dateFnsLocale } from "@/lib/dateLocale";
 
 const KEY = ["api-tokens"];
-
-const SCOPE_LABEL = {
-  read: "apiTokens.scopes.read",
-  "read-write": "apiTokens.scopes.readWrite",
-} as const satisfies Record<ApiTokenScope, string>;
 
 const errText = (err: unknown, fallback: string) =>
   err instanceof Error ? err.message : fallback;
@@ -43,7 +36,7 @@ const errText = (err: unknown, fallback: string) =>
  *  tokens. Only a hash is stored, so a token is shown once — in the
  *  callout right after it is created — and the list says it by its hint. */
 export function ApiTokensSection() {
-  const { t } = useTranslation(["settings", "common"]);
+  const { t } = useTranslation(["settings", "common", "tokenLimits"]);
   const queryClient = useQueryClient();
   const tokensQuery = useQuery({ queryKey: KEY, queryFn: listApiTokens });
   const tokens = tokensQuery.data ?? [];
@@ -54,28 +47,30 @@ export function ApiTokensSection() {
   const [confirmRevoke, setConfirmRevoke] = useState<ApiToken | null>(null);
   const [confirmReadOnly, setConfirmReadOnly] = useState<ApiToken | null>(null);
 
-  const {
-    control,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<ApiTokenCreate>({
-    resolver: zodResolver(ApiTokenCreateSchema),
-    defaultValues: { name: "", scope: "read" },
-  });
+  // The window makes a token, or changes what one can do (#688).
+  const [editing, setEditing] = useState<{ token?: ApiToken } | null>(null);
+  const [windowError, setWindowError] = useState<string | null>(null);
+  const openWindow = (token?: ApiToken) => {
+    setWindowError(null);
+    setEditing({ token });
+  };
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: KEY });
 
-  const createMutation = useMutation({
-    meta: { errorToast: false }, // shown in the section (#287)
-    mutationFn: createApiToken,
-    onSuccess: (tok) => {
+  const saveMutation = useMutation({
+    meta: { errorToast: false }, // shown in the window
+    mutationFn: async ({ name, readOnly, limits }: { name: string; readOnly: boolean; limits: TokenLimits | null }) => {
+      const token = editing?.token;
+      if (token) return void (await limitApiToken(token.id, limits));
+      setCreated(await createApiToken({ name, scope: readOnly ? "read" : "read-write", ...(limits && { limits }) }));
+    },
+    onSuccess: () => {
       setError(null);
-      setCreated(tok);
-      reset({ name: "", scope: "read" });
+      setEditing(null);
       void invalidate();
     },
-    onError: (err) => setError(errText(err, t("apiTokens.createFailed"))),
+    onError: (err) =>
+      setWindowError(errText(err, t(editing?.token ? "tokenLimits:saveFailed" : "tokenLimits:createFailed"))),
   });
 
   const renameMutation = useMutation({
@@ -128,14 +123,21 @@ export function ApiTokensSection() {
 
 
   return (
-    <ModalSection icon={Key} title={t("apiTokens.title")}>
-      <p className="-mt-2 text-xs leading-relaxed text-default-500">
+    <ModalSection
+      icon={Key}
+      title={t("apiTokens.title")}
+      right={
+        <Button type="button" variant="primary" size="sm" className="font-medium" startContent={<Plus size={14} />} onPress={() => openWindow()}>
+          {t("tokenLimits:create")}
+        </Button>
+      }
+    >
+      <p className="text-xs leading-relaxed text-default-500">
         <Trans
           t={t}
           i18nKey="apiTokens.intro"
           components={{
             code: <code className="font-mono text-default-400" />,
-            b: <span className="text-foreground" />,
           }}
         />
       </p>
@@ -183,157 +185,116 @@ export function ApiTokensSection() {
         tokens.length > 0 && (
           <ul className="divide-y divide-foreground/[0.06] rounded-2xl border border-foreground/[0.06]">
             {tokens.map((tok) => (
-              <li key={tok.id} className="flex items-start gap-3 px-3.5 py-3">
-                <div className="min-w-0 flex-1">
-                  {renaming?.id === tok.id ? (
-                    <form
-                      className="flex items-center gap-1.5"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        submitRename();
-                      }}>
-                      <TextInput
-                        aria-label={t("apiTokens.newName", { name: tok.name })}
-                        size="sm"
-                        className="flex-1"
-                        value={renaming.name}
-                        onValueChange={(name) => setRenaming({ id: tok.id, name })}
-                        autoFocus
-                      />
+              <li key={tok.id} className="px-3.5 py-3">
+                <div className="flex items-start gap-3">
+                  <div className="min-w-0 flex-1">
+                    {renaming?.id === tok.id ? (
+                      <form
+                        className="flex items-center gap-1.5"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          submitRename();
+                        }}>
+                        <TextInput
+                          aria-label={t("apiTokens.newName", { name: tok.name })}
+                          size="sm"
+                          className="flex-1"
+                          value={renaming.name}
+                          onValueChange={(name) => setRenaming({ id: tok.id, name })}
+                          autoFocus
+                        />
+                        <Button
+                          type="submit"
+                          isIconOnly
+                          size="sm"
+                          variant="ghost"
+                          aria-label={t("apiTokens.saveName")}
+                          isLoading={renameMutation.isPending}
+                          isDisabled={!renaming.name.trim()}>
+                          <Check size={14} />
+                        </Button>
+                        <Button
+                          type="button"
+                          isIconOnly
+                          size="sm"
+                          variant="ghost"
+                          aria-label={t("apiTokens.cancelRename")}
+                          onPress={() => setRenaming(null)}>
+                          <X size={14} />
+                        </Button>
+                      </form>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-sm font-medium">{tok.name}</p>
+                        <Chip uppercase tone={tok.scope === "read" ? "neutral" : "warning"}>
+                          {t(tok.scope === "read" ? "tokenLimits:access.read" : "tokenLimits:access.write")}
+                        </Chip>
+                        <span className="font-mono text-[11px] text-default-500">
+                          ipmz_…{tok.hint}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  {renaming?.id !== tok.id && (
+                    <div className="flex shrink-0 gap-0.5">
                       <Button
-                        type="submit"
                         isIconOnly
                         size="sm"
                         variant="ghost"
-                        aria-label={t("apiTokens.saveName")}
-                        isLoading={renameMutation.isPending}
-                        isDisabled={!renaming.name.trim()}>
-                        <Check size={14} />
+                        aria-label={t("apiTokens.rename", { name: tok.name })}
+                        onPress={() => setRenaming({ id: tok.id, name: tok.name })}>
+                        <Pencil size={14} />
                       </Button>
+                      {/* Worded, not a bare glyph: a shield says nothing on its own,
+                          and a Tooltip trigger is already a role="button" — a button
+                          nested in it would be two tab stops. On a phone the words
+                          would squeeze the token's name: glyph only there, the
+                          aria-label still says it. */}
+                      {tok.scope === "read-write" && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="min-w-0 gap-1.5 px-2 font-medium"
+                          aria-label={t("apiTokens.makeReadOnly", { name: tok.name })}
+                          onPress={() => setConfirmReadOnly(tok)}>
+                          <ShieldMinus size={14} className="shrink-0" />
+                          <span className="hidden sm:inline">{t("apiTokens.readOnlyConfirm")}</span>
+                        </Button>
+                      )}
+                      <LimitButton token={tok} onPress={() => openWindow(tok)} />
                       <Button
-                        type="button"
                         isIconOnly
                         size="sm"
                         variant="ghost"
-                        aria-label={t("apiTokens.cancelRename")}
-                        onPress={() => setRenaming(null)}>
-                        <X size={14} />
+                        className="text-danger"
+                        aria-label={t("apiTokens.revoke", { name: tok.name })}
+                        onPress={() => setConfirmRevoke(tok)}>
+                        <Trash2 size={14} />
                       </Button>
-                    </form>
-                  ) : (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-sm font-medium">{tok.name}</p>
-                      <Chip uppercase tone={tok.scope === "read" ? "neutral" : "warning"}>
-                        {t(SCOPE_LABEL[tok.scope])}
-                      </Chip>
-                      <span className="font-mono text-[11px] text-default-500">
-                        ipmz_…{tok.hint}
-                      </span>
                     </div>
                   )}
-                  <p className="mt-1 text-[11px] text-default-500">
-                    {t("apiTokens.usage", {
-                      created: format(new Date(tok.created_at), "PP", { locale: dateFnsLocale() }),
-                      lastUsed: tok.last_used_at
-                        ? formatDistanceToNow(new Date(tok.last_used_at), {
-                            addSuffix: true,
-                            locale: dateFnsLocale(),
-                          })
-                        : t("apiTokens.never"),
-                    })}
-                  </p>
                 </div>
-                {renaming?.id !== tok.id && (
-                  <div className="flex shrink-0 gap-0.5">
-                    <Button
-                      isIconOnly
-                      size="sm"
-                      variant="ghost"
-                      aria-label={t("apiTokens.rename", { name: tok.name })}
-                      onPress={() => setRenaming({ id: tok.id, name: tok.name })}>
-                      <Pencil size={14} />
-                    </Button>
-                    {/* Worded, not a bare glyph: a shield says nothing on its own,
-                        and a Tooltip trigger is already a role="button" — a button
-                        nested in it would be two tab stops. On a phone the words
-                        would squeeze the token's name: glyph only there, the
-                        aria-label still says it. */}
-                    {tok.scope === "read-write" && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="min-w-0 gap-1.5 px-2 font-medium"
-                        aria-label={t("apiTokens.makeReadOnly", { name: tok.name })}
-                        onPress={() => setConfirmReadOnly(tok)}>
-                        <ShieldMinus size={14} className="shrink-0" />
-                        <span className="hidden sm:inline">{t("apiTokens.readOnlyConfirm")}</span>
-                      </Button>
-                    )}
-                    <Button
-                      isIconOnly
-                      size="sm"
-                      variant="ghost"
-                      className="text-danger"
-                      aria-label={t("apiTokens.revoke", { name: tok.name })}
-                      onPress={() => setConfirmRevoke(tok)}>
-                      <Trash2 size={14} />
-                    </Button>
-                  </div>
-                )}
+                <TokenReach limits={tok.limits} readOnly={tok.scope === "read"} />
+                <TokenUsage
+                  token={tok}
+                  addresses={{ queryKey: [...KEY, tok.id, "addresses"], queryFn: () => listApiTokenAddresses(tok.id) }}
+                />
               </li>
             ))}
           </ul>
         )
       )}
 
-      {/* New token: the button alone says "none yet" when the list is empty. */}
-      <form
-        onSubmit={handleSubmit((data) => createMutation.mutate(data))}
-        className="flex flex-col gap-2 sm:flex-row">
-        <div className="flex-1">
-          <Controller
-            control={control}
-            name="name"
-            render={({ field }) => (
-              <TextInput
-                {...field}
-                aria-label={t("apiTokens.nameLabel")}
-                placeholder={t("apiTokens.namePlaceholder")}
-                size="sm"
-                isInvalid={!!errors.name}
-                errorMessage={errors.name?.message}
-              />
-            )}
-          />
-        </div>
-        <Controller
-          control={control}
-          name="scope"
-          render={({ field }) => (
-            <SelectInput
-              aria-label={t("apiTokens.scopeLabel")}
-              size="sm"
-              className="sm:w-36"
-              value={field.value}
-              onChange={(k) => field.onChange(k == null ? "read" : String(k))}>
-              {API_TOKEN_SCOPES.map((s) => (
-                <SelectItem key={s} id={s} textValue={t(SCOPE_LABEL[s])}>
-                  {t(SCOPE_LABEL[s])}
-                </SelectItem>
-              ))}
-            </SelectInput>
-          )}
-        />
-        <Button
-          type="submit"
-          variant="outline"
-          size="sm"
-          className="font-medium"
-          startContent={<Plus size={14} />}
-          isLoading={createMutation.isPending}>
-          {t("apiTokens.new")}
-        </Button>
-      </form>
+      {/* Keyed: every opening starts from its own token, or from none. */}
+      <TokenWindow
+        key={editing ? (editing.token?.id ?? "new") : "closed"}
+        isOpen={!!editing}
+        onClose={() => setEditing(null)}
+        token={editing?.token && { ...editing.token, readOnly: editing.token.scope === "read" }}
+        isPending={saveMutation.isPending}
+        error={windowError}
+        onSubmit={(value) => saveMutation.mutate(value)}
+      />
 
       <ConfirmDialog
         isOpen={!!confirmRevoke}

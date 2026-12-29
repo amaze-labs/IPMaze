@@ -145,7 +145,7 @@
   },
   "apiTokens": {
     "title": "Tokens API",
-    "intro": "Envoie-en un dans l'en-tête <code>Authorization: Bearer</code> pour appeler l'API IPMaze depuis des scripts et des CLI. Un token <b>lecture</b> ne peut que lire ; un token <b>lecture-écriture</b> peut faire ce que tu peux faire.",
+    "intro": "Envoie-en un dans l'en-tête <code>Authorization: Bearer</code> pour appeler l'API IPMaze depuis des scripts et des CLI. Tu choisis ce que chacun lit et modifie, et aucun ne peut faire plus que toi.",
     "ready": "<b>{{name}}</b> est prêt. Copie-le maintenant — tu ne le reverras plus.",
     "copyKind": "token API",
     "loading": "Chargement des tokens…",
@@ -155,27 +155,16 @@
     "cancelRename": "Annuler le renommage",
     "rename": "Renommer {{name}}",
     "revoke": "Révoquer {{name}}",
-    "usage": "Créé {{created}} · Dernière utilisation {{lastUsed}}",
-    "never": "jamais",
-    "nameLabel": "Nom du token",
-    "namePlaceholder": "Nom (ex. backup-cron)",
-    "scopeLabel": "Portée du token",
-    "new": "Nouveau token",
     "revokeTitle": "Révoquer <mono>{{name}}</mono> ?",
     "revokeBody": "Tout ce qui utilise ce token cesse immédiatement de fonctionner. Tes autres tokens ne sont pas touchés. C'est irréversible.",
     "revokeConfirm": "Révoquer le token",
-    "createFailed": "Impossible de créer le token.",
     "renameFailed": "Impossible de renommer le token.",
     "revokeFailed": "Impossible de révoquer le token.",
     "makeReadOnly": "Passer {{name}} en lecture seule",
     "readOnlyTitle": "Passer <mono>{{name}}</mono> en lecture seule ?",
     "readOnlyBody": "Le token continue de fonctionner en lecture ; toute écriture est désormais refusée. Pour revenir en lecture-écriture, il faut un nouveau token.",
     "readOnlyConfirm": "Passer en lecture seule",
-    "readOnlyFailed": "Impossible de changer la portée du token.",
-    "scopes": {
-      "read": "Lecture",
-      "readWrite": "Lecture-écriture"
-    }
+    "readOnlyFailed": "Impossible de changer la portée du token."
   },
   "mfa": {
     "title": "Authentification à deux facteurs",

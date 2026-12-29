@@ -20,6 +20,7 @@ import publicAddresses from "./locales/en/publicAddresses.json";
 import settings from "./locales/en/settings.json";
 import sites from "./locales/en/sites.json";
 import tenants from "./locales/en/tenants.json";
+import tokenLimits from "./locales/en/tokenLimits.json";
 import validation from "./locales/en/validation.json";
 import vips from "./locales/en/vips.json";
 import wifis from "./locales/en/wifis.json";
@@ -42,6 +43,7 @@ export const en = {
   settings,
   sites,
   tenants,
+  tokenLimits,
   validation,
   vips,
   wifis,

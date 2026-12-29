@@ -7,6 +7,7 @@ from sqlalchemy import and_, or_
 from sqlmodel import Session, select, func
 
 from models import (
+    ROLE_VIEWER,
     ROLE_ADMIN,
     AuditEvent,
     AuditEventRead,
@@ -23,6 +24,7 @@ from models import (
     TenantTokenCreated,
     TenantTokenRead,
     TenantTokenUpdate,
+    TokenAddressRead,
     InvitationCreate,
     TenantInvitation,
     TenantInvitationRead,
@@ -46,11 +48,13 @@ from dependencies import (
 from account_deletion import refuse_if_scheduled
 from api_errors import api_error
 import rate_limit
+import token_addresses
 from account_schedule import closing_fields, closing_workspaces, other_admins, tenant_read
 from logging_config import get_logger
 from rate_limit import enforce, invitation_create_limiter
 from audit import record_audit, request_fields
 from routers._iface_wifi import hold_wifi_links
+from routers._token_limits import settle_limits
 
 # Every endpoint requires an authenticated caller. Note: tenant-management
 # routes resolve the tenant from the URL PATH and explicitly do NOT consult
@@ -600,6 +604,11 @@ def _load_token(
     return token
 
 
+def _token_read(token: TenantToken, used_from: Optional[str] = None) -> TenantTokenRead:
+    read = TenantTokenRead.model_validate(token, from_attributes=True)
+    return read.model_copy(update={"last_used_from": used_from})
+
+
 @router.post(
     "/api/tenants/{tenant_id}/tokens", status_code=201,
     response_model=TenantTokenCreated,
@@ -618,11 +627,13 @@ def create_token(
     is returned here ONCE: only its hash is stored (#323)."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
 
+    limits = settle_limits(None, payload, can_write=payload.role != ROLE_VIEWER)
     value = generate_tenant_token()
     token = TenantToken(
         tenant_id=tenant_id,
         name=payload.name,
         role=payload.role,
+        limits=limits,
         token_hash=hash_api_token(value),
         hint=value[-4:],
         created_by=user_data["user_id"],
@@ -633,13 +644,12 @@ def create_token(
         request, session, user_data,
         action="tenant_token.create", tenant_id=tenant_id,
         target_type="tenant_token", target_id=str(token.id),
-        target_label=token.name, metadata={"role": token.role},
+        target_label=token.name, metadata={"role": token.role, **({"limits": limits} if limits else {})},
     )
     session.commit()
     session.refresh(token)
     return TenantTokenCreated(
-        **TenantTokenRead.model_validate(token, from_attributes=True).model_dump(),
-        token=value,
+        **_token_read(token).model_dump(), token=value,
     )
 
 
@@ -659,11 +669,36 @@ def list_tokens(
     hint and last use — never the token, which only the create response
     carries (#323)."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
-    return session.exec(
+    rows = session.exec(
         select(TenantToken)
         .where(TenantToken.tenant_id == tenant_id)
         .order_by(TenantToken.created_at)
     ).all()
+    used_from = token_addresses.last_used_from(session, rows)
+    return [_token_read(t, used_from.get(t.id)) for t in rows]
+
+
+@router.get(
+    "/api/tenants/{tenant_id}/tokens/{token_id}/addresses",
+    response_model=list[TokenAddressRead],
+    tags=["tenants"],
+    dependencies=[Depends(workspace_admin_session)],
+)
+def list_token_addresses(
+    tenant_id: UUID,
+    token_id: UUID,
+    request: Request,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Admin-only. Which addresses a service token was used from (#688), the
+    last call first: at most 50, kept as long as the audit log. `matches` are
+    the workspace's records with that address."""
+    _require_admin(request, session, tenant_id, user_data["user_id"])
+    token = _load_token(session, tenant_id, token_id)
+    if token is None:
+        raise api_error("tenant_token_not_found")
+    return token_addresses.addresses_of(session, token)
 
 
 @router.patch(
@@ -680,17 +715,23 @@ def update_token(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Admin-only. Rename and/or switch the role (manager<->viewer). The
-    token value itself is immutable. 404 if the token is missing or belongs
-    to another tenant."""
+    """Admin-only. Rename and/or switch the role (manager<->viewer), and
+    change what it reads and writes (#688; null = everything its role allows).
+    A manager with limits that becomes a viewer keeps what it reads; a viewer
+    that becomes a manager writes nothing until its limits say it. The token
+    value itself is immutable. 404 if the
+    token is missing or belongs to another tenant."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
 
     token = _load_token(session, tenant_id, token_id)
     if token is None:
         raise api_error("tenant_token_not_found")
 
-    previous_role = token.role
-    for key, value in payload.model_dump(exclude_unset=True).items():
+    previous_role, previous_limits = token.role, token.limits
+    token.limits = settle_limits(
+        token.limits, payload, can_write=(payload.role or token.role) != ROLE_VIEWER
+    )
+    for key, value in payload.model_dump(exclude_unset=True, exclude={"limits"}).items():
         setattr(token, key, value)
     session.add(token)
     # A viewer token turned manager writes from then on: audited like its
@@ -703,9 +744,17 @@ def update_token(
             target_label=token.name,
             metadata={"role": token.role, "previous_role": previous_role},
         )
+    if token.limits != previous_limits:
+        _audit_tenant_event(
+            request, session, user_data,
+            action="tenant_token.limits", tenant_id=tenant_id,
+            target_type="tenant_token", target_id=str(token.id),
+            target_label=token.name,
+            metadata={"limits": token.limits, "previous_limits": previous_limits},
+        )
     session.commit()
     session.refresh(token)
-    return token
+    return _token_read(token, token_addresses.last_used_from(session, [token]).get(token.id))
 
 
 @router.delete(

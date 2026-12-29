@@ -447,8 +447,11 @@ def read_network_addresses(
         rows.setdefault(ip, AddressRow(ip=ip, kind="reservation", label=r.note, reservation_id=r.id))
 
     public = used_public_ips(load_recorded(session, ctx), net)
+    # A token that doesn't read the gateway (#688) gets the row any other
+    # recorded address has: left out, it would be the one that is missing.
+    gateway = net.gateway if ctx.limits is None or ctx.limits.has("networks.gateway") else None
     for ip, r in public.items():
-        if ip in rows or ip == net.gateway:
+        if ip in rows or ip == gateway:
             continue
         rows[ip] = _public_address_row(session, net, ip, r, cluster_ref)
 

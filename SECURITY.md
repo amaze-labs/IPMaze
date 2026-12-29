@@ -37,6 +37,15 @@ These are deliberate and documented, not vulnerabilities:
   database, not a server somebody else controls. API tokens (`ipmz_…`,
   `ipmzt_…`) and recovery codes are hashed.
 - API tokens skip two-factor authentication: they are for scripts.
+- A [limited token](docs/authentication.md#limited-tokens) hides values, not
+  that a record exists: totals count every record, an alias is the same for the
+  same record, and roles and connections it may read can tell which machine it
+  is. A token that writes an address or a name without reading it can find out
+  which ones are taken: a duplicate is refused. A hidden value that does come
+  out, or a change the token's limits don't allow, is a vulnerability: report
+  it.
+- The addresses an API token is used from are as true as the proxy in front:
+  with `FORWARDED_ALLOW_IPS` set to `*`, a client chooses its own.
 - A [passkey](docs/authentication.md#passkeys) is one more way to sign in, it
   doesn't switch the password off: an account with a passkey and no two-factor
   still opens with the password alone (a workspace that requires two-factor

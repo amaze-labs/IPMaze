@@ -1,0 +1,252 @@
+{
+  "title": {
+    "new": "New token",
+    "edit": "What this token can do"
+  },
+  "view": {
+    "label": "View",
+    "guided": "Guided",
+    "advanced": "Advanced",
+    "map": "Map",
+    "json": "JSON"
+  },
+  "name": "Name",
+  "namePlaceholder": "Name (e.g. home-agent)",
+  "access": {
+    "label": "Access",
+    "read": "Read",
+    "write": "Read and write"
+  },
+  "purpose": "What is it for?",
+  "purposes": {
+    "agent": {
+      "title": "AI agent or assistant",
+      "hint": "Understands the layout of your network, not whose it is or where"
+    },
+    "free": {
+      "title": "Find a free address",
+      "hint": "Networks and which addresses are taken, nothing about the devices"
+    },
+    "inventory": {
+      "title": "Inventory for Ansible or SSH",
+      "hint": "Real host names, addresses, labels and SSH options, so playbooks and ssh can connect"
+    },
+    "monitoring": {
+      "title": "Monitoring",
+      "hint": "Names, addresses, lines and ports, no notes and no passwords"
+    },
+    "sync": {
+      "title": "Sync from another system",
+      "hint": "Reads and writes names, notes, hardware identifiers, details and links. It creates records and never deletes one. It leaves the SSH options out"
+    },
+    "everything": {
+      "title": "Everything",
+      "hint": "What a read token reads without limits, Wi-Fi passwords included",
+      "hintWrites": "What a read-write token does without limits, Wi-Fi passwords included"
+    },
+    "custom": "Custom"
+  },
+  "editHint": "Changes count from the token's next request. The token itself stays the same.",
+  "oftenPrivate": "Often private",
+  "usuallyNeeded": "Usually needed",
+  "kinds": {
+    "names": {
+      "title": "Names",
+      "hint": "Host names, SSIDs, site and page titles",
+      "short": "Names"
+    },
+    "notes": {
+      "title": "Notes and documentation",
+      "hint": "Descriptions, reservation notes, SSH options, page text",
+      "short": "Notes"
+    },
+    "location": {
+      "title": "Location",
+      "hint": "Coordinates, site photos, speedtest servers",
+      "short": "Location"
+    },
+    "ids": {
+      "title": "Hardware identifiers",
+      "hint": "MAC addresses, models, ids from other systems",
+      "short": "Hard­ware"
+    },
+    "public": {
+      "title": "Public addresses",
+      "hint": "What your sites look like from the Internet",
+      "short": "Public IPs"
+    },
+    "secrets": {
+      "title": "Wi-Fi passwords",
+      "hint": "In clear, unless they are encrypted with a passphrase",
+      "write": "Writing sets a new one and never shows the old one.",
+      "short": "Wi-Fi keys"
+    },
+    "private": {
+      "title": "Private addresses",
+      "hint": "IPs, subnets, gateways, DHCP ranges",
+      "short": "Private IPs"
+    },
+    "details": {
+      "title": "Technical details",
+      "hint": "Kind, role, VLAN, speed, security type",
+      "short": "Details"
+    },
+    "links": {
+      "title": "Connections",
+      "hint": "Cables, clusters, labels, which VM runs where",
+      "short": "Links"
+    }
+  },
+  "areas": {
+    "sites": "Sites",
+    "networks": "Networks",
+    "hosts": "Hosts",
+    "interfaces": "Interfaces",
+    "appliances": "Appliances",
+    "ports": "Ports",
+    "lines": "Internet lines",
+    "wifis": "Wi-Fi",
+    "vips": "VIPs",
+    "reservations": "Reservations",
+    "groups": "Labels",
+    "overlays": "Overlays",
+    "pages": "Documentation"
+  },
+  "modes": {
+    "none": "No access",
+    "read": "Read",
+    "write": "Write only",
+    "both": "Read and write",
+    "mixed": "Mixed",
+    "noAccess": "Closed",
+    "letters": {
+      "none": "–",
+      "read": "R",
+      "write": "W",
+      "both": "RW"
+    }
+  },
+  "alias": {
+    "label": "Alias",
+    "hint": "It gets a stand-in, the same every time, and never the real name"
+  },
+  "legend": {
+    "alias": "Alias in place of the name",
+    "nothing": "Nothing",
+    "fixed": "Worked out by IPMaze, nobody writes it"
+  },
+  "records": {
+    "title": "Whole records",
+    "create": {
+      "title": "Create records",
+      "hint": "It sends only the properties it can write",
+      "short": "Create",
+      "in": "Create in {{area}}"
+    },
+    "delete": {
+      "title": "Delete records",
+      "hint": "With all they hold, hidden properties included",
+      "short": "Delete",
+      "in": "Delete in {{area}}"
+    },
+    "missing": "Creating needs these too, and this token can't write them:"
+  },
+  "preview": {
+    "title": "What this token gets",
+    "withheld": "withheld",
+    "noRecord": "Nothing recorded yet",
+    "failed": "Could not load the preview.",
+    "labels_one": "{{count}} label",
+    "labels_other": "{{count}} labels",
+    "fields": {
+      "name": "Name",
+      "ssid": "SSID",
+      "address": "Address",
+      "mac": "MAC",
+      "description": "Description",
+      "ssh_options": "SSH options",
+      "subnet": "Subnet",
+      "vlan": "VLAN",
+      "gateway": "Gateway",
+      "dhcp": "DHCP",
+      "position": "Position",
+      "publicIp": "Public IPs",
+      "password": "Password",
+      "security": "Security",
+      "band": "Band"
+    }
+  },
+  "map": {
+    "help": "One square is one property. Click a cell or a column to change it, an area to open it.",
+    "area": "Area",
+    "wholeRow": "Whole row",
+    "wholeArea": "All of {{area}}",
+    "setAll": "Set them all",
+    "change": "{{what}}: {{mode}}. Change",
+    "cell": "{{area}}, {{kind}}: {{mode}}. Change",
+    "search": "Search a property in every area, such as mac or description",
+    "noMatch": "No property has that name."
+  },
+  "json": {
+    "help": "The same choices as the other views. Paste it, edit it, or keep it in your repository. What it doesn't name stays hidden.",
+    "helpWrites": "The same choices as the other views. Paste it, edit it, or keep it in your repository. An area that isn't named is closed; a property under write but not under show is write only.",
+    "label": "Limits as JSON",
+    "valid": "Valid.",
+    "everything": "This token has no limits. Edit the list to set some.",
+    "errors": {
+      "syntax": "This is not valid JSON yet.",
+      "areas": "It needs an \"areas\" object.",
+      "version": "This version is not supported.",
+      "empty": "Choose at least one area.",
+      "area": "There is no area called {{name}}.",
+      "list": "{{name}} is a list of properties.",
+      "property": "There is no property called {{name}}.",
+      "alias": "{{name}} can't be an alias: only a name can, and only when it isn't shown.",
+      "readOnly": "This token only reads: {{name}} can't be here.",
+      "notWritable": "{{name}} is worked out by IPMaze: nobody writes it.",
+      "flag": "{{name}} is true or false."
+    }
+  },
+  "summary": {
+    "reads": "Reads <b>{{shown}} of {{total}}</b> properties.",
+    "readsAndWrites": "Reads <b>{{shown}} of {{total}}</b> properties and writes <b>{{written}}</b>.",
+    "everything": "Reads <b>everything</b>, and anything IPMaze adds later.",
+    "everythingWritten": "Reads and writes <b>everything</b>, and anything IPMaze adds later.",
+    "neverBoth": "Never creates or deletes a record.",
+    "createsAndDeletes": "Creates and deletes: {{what}}.",
+    "creates": "Creates: {{what}}.",
+    "deletes": "Deletes: {{what}}.",
+    "neverCreates": "Never creates a record.",
+    "neverDeletes": "Never deletes one.",
+    "kinds_one": "{{count}} kind of record",
+    "kinds_other": "{{count}} kinds of records",
+    "later": "Anything IPMaze adds later stays closed.",
+    "nothing": "Choose at least one area."
+  },
+  "list": {
+    "edit": "What it can do",
+    "editToken": "What {{name}} can do"
+  },
+  "create": "Create token",
+  "loadFailed": "Could not load what a token can do.",
+  "createFailed": "Could not create the token.",
+  "saveFailed": "Could not save what the token can do.",
+  "reset": "Reset to “{{purpose}}”",
+  "undo": "Undo changes",
+  "usage": {
+    "created": "Created {{date}}",
+    "never": "Never used",
+    "last": "Last used {{when}}",
+    "lastFrom": "Last used {{when}} from <mono>{{ip}}</mono>",
+    "whereFrom": "Where {{name}} is used from",
+    "loadFailed": "Could not load the addresses.",
+    "loading": "Loading addresses…",
+    "none": "No address recorded yet. The next request adds one.",
+    "address": "Address",
+    "inIpmaze": "In IPMaze",
+    "first": "First seen",
+    "lastSeen": "Last seen",
+    "notRecorded": "Not a recorded address",
+    "proxy": "All the same address, your proxy's? Set <code>FORWARDED_ALLOW_IPS</code>: <anchor>behind a reverse proxy</anchor>."
+  }
+}

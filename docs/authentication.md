@@ -342,8 +342,9 @@ curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
 ```
 
 - **Personal tokens** (`ipmz_…`) — *Settings → API tokens*, as
-  many as you like, each with a name (`prometheus`, `backup-cron`) and a
-  scope:
+  many as you like. *Create token* asks for its name (`prometheus`,
+  `backup-cron`), whether it only reads or writes too, and
+  [what it can reach](#limited-tokens). Its scope in the API:
   - `read` — can only read (`GET`); anything else answers `403`. The right
     one for a scraper, an inventory export or a backup.
   - `read-write` — acts as you. In a shared workspace it never goes beyond
@@ -366,8 +367,9 @@ curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
   workspace (members and roles, service tokens, deleting or converting it). A
   token that leaks with a script can't take the account or a workspace over.
 - **Service token** (`ipmzt_…`) — created in a shared workspace's settings
-  under *Service accounts & API tokens*, with the role `manager` (read and
-  write) or `viewer` (read only). It belongs to the workspace, not to a
+  under *Service accounts & API tokens*, in the same window: *Read* (the role
+  `viewer` in the API) or *Read and write* (`manager`), and
+  [what it can reach](#limited-tokens). It belongs to the workspace, not to a
   person, so it keeps working when people leave; this is the right token for
   an integration. The list shows when each one was last used.
 
@@ -376,6 +378,81 @@ IPMaze keeps only a hash of it, so copy it then — a lost one is revoked and
 replaced, never recovered. (Tokens created before that are hashed too and
 keep working, but can't be shown again; a personal one from before several
 tokens existed became one named `API token`, scope `read-write`.)
+
+### Limited tokens
+
+A token can be limited to part of what you recorded: for an AI assistant, a
+dashboard somebody else runs, or a script that changes one thing. When you
+create it, say what it is for:
+
+| Purpose | Reads |
+|---|---|
+| AI agent or assistant | the structure of the network, with made-up names; no notes, location, hardware identifiers, public addresses or passwords |
+| Find a free address | networks, interfaces, VIPs and reservations: addresses only |
+| Inventory for Ansible or SSH | hosts, networks, sites and labels, with their real names, and the hosts' SSH options |
+| Monitoring | everything except pages, notes, location and passwords |
+| Sync from another system (tokens that write) | names, notes, hardware identifiers, details and links, and writes them too; it creates records and never deletes one. Not the hosts' SSH options: a jump host there decides where a connection goes |
+| Everything | all of it, Wi-Fi passwords included, and whatever IPMaze adds later: a token without limits |
+
+Then change it as you like, one kind of information at a time: names, notes,
+location, hardware identifiers, public addresses, Wi-Fi passwords, private
+addresses, technical details, connections. Each is **No access**, **Read**,
+**Write only** or **Read and write** (a token that only reads has the first
+two). A name can also be replaced by an **alias** that is always the same for
+the same record. The preview shows some of your own records as the token would
+get them. **Advanced** has the same choice property by property, as a map or
+as JSON.
+
+- **Tokens from before this existed** are *Everything*: they keep doing exactly
+  what they did, until you narrow them from the list.
+- **You can change it later**, from the list: allow more, allow less, limit a
+  token that had no limits, or take them off with *Everything*. The token
+  stays the same, and the change counts from its next request.
+- **What IPMaze adds later stays closed** to a limited token, until you
+  open it.
+- A hidden value is hidden wherever it would appear: at the other end of a
+  cable, in the topology, in an export. Lists and searches don't give it away
+  either.
+- Totals are made of all the records: a token that reads how full a network is
+  counts the hosts it can't see.
+- An alias hides the name, not the machine: whoever knows your network may
+  recognise a host by its role or its connections.
+- Taking the database back to a version without this feature disables the
+  limited tokens, so that they never become tokens that read everything.
+
+For a token that writes:
+
+- **Creating and deleting records** are two switches of their own, for each
+  area. Deleting a record takes what it holds with it, hidden values included.
+- **Write only** sets a value and never reads it back, not even its own. It
+  can still find out that an address or a name is *taken*, because a
+  duplicate is refused.
+- **What a change does elsewhere counts too**: connecting a cable changes two
+  ends, moving a VM to another node drops its bridges. The token needs to
+  write all of it, or the whole request is refused.
+- **A hidden value is never emptied by accident**: a request that would clear
+  or drop a value the token can't read is refused.
+- A person's token still never goes beyond their role in a workspace. Import,
+  the Wi-Fi passphrase, the account and the administration of a workspace are
+  closed to every limited token.
+
+What a client gets is in [API](api.md#what-a-limited-token-gets).
+
+### Where a token is used from
+
+The list says when a token was last used and **from which address**; open the
+row for all of them, each with its first and last time. An address you have
+recorded shows whose it is (a host, a virtual IP, an appliance, a site's public
+address). One that isn't is marked *Not a recorded address*: worth a look, not
+necessarily a problem.
+
+- Refused requests count too.
+- It is a list of addresses, not of calls: at most 50 for each token, kept as
+  long as the audit log (`AUDIT_RETENTION_DAYS`).
+- You see it for your own tokens, a workspace's admins for its service tokens.
+- If every address is your reverse proxy's, IPMaze doesn't trust it yet: set
+  `FORWARDED_ALLOW_IPS`
+  ([behind a reverse proxy](installation.md#behind-a-reverse-proxy)).
 
 ## Shared workspaces
 

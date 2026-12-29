@@ -43,6 +43,7 @@ from . import (
     pydantic_builtins,
     sites,
     tenants,
+    token_limits,
     transfer,
     validation,
     wifis,
@@ -51,7 +52,7 @@ from . import (
 # code -> (status, English template). status None = never raised by us: a
 # pydantic built-in type kept here only so the SPA can translate it.
 REGISTRY: dict[str, tuple[Optional[int], str]] = {}
-for _module in (core, auth, tenants, transfer, networks, sites, hosts, appliances, overlays, validation, wifis, public_addresses, pages, pydantic_builtins):
+for _module in (core, auth, tenants, transfer, networks, sites, hosts, appliances, overlays, validation, wifis, public_addresses, pages, token_limits, pydantic_builtins):
     for _code, _entry in _module.ERRORS.items():
         if _code in REGISTRY:
             raise RuntimeError(f"api_errors: code {_code!r} defined twice ({_module.__name__})")

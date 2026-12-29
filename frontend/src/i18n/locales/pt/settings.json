@@ -145,7 +145,7 @@
   },
   "apiTokens": {
     "title": "Tokens de API",
-    "intro": "Envie um no cabeçalho <code>Authorization: Bearer</code> para chamar a API do IPMaze a partir de scripts e CLIs. Um token <b>read</b> só pode ler; um <b>read-write</b> pode fazer o que você pode.",
+    "intro": "Envie um no cabeçalho <code>Authorization: Bearer</code> para chamar a API do IPMaze a partir de scripts e CLIs. Você escolhe o que cada um lê e altera, e nenhum pode fazer mais do que você.",
     "ready": "<b>{{name}}</b> está pronto. Copie-o agora — você não o verá de novo.",
     "copyKind": "token de API",
     "loading": "Carregando tokens…",
@@ -155,27 +155,16 @@
     "cancelRename": "Cancelar renomeação",
     "rename": "Renomear {{name}}",
     "revoke": "Revogar {{name}}",
-    "usage": "Criado {{created}} · Último uso {{lastUsed}}",
-    "never": "nunca",
-    "nameLabel": "Nome do token",
-    "namePlaceholder": "Nome (ex.: backup-cron)",
-    "scopeLabel": "Escopo do token",
-    "new": "Novo token",
     "revokeTitle": "Revogar <mono>{{name}}</mono>?",
     "revokeBody": "Tudo o que usa este token para de funcionar imediatamente. Seus outros tokens não são afetados. Isto não pode ser desfeito.",
     "revokeConfirm": "Revogar token",
-    "createFailed": "Não foi possível criar o token.",
     "renameFailed": "Não foi possível renomear o token.",
     "revokeFailed": "Não foi possível revogar o token.",
     "makeReadOnly": "Tornar {{name}} somente leitura",
     "readOnlyTitle": "Tornar <mono>{{name}}</mono> somente leitura?",
     "readOnlyBody": "O token continua funcionando para leituras; toda escrita feita com ele será recusada a partir de agora. Para voltar a leitura e escrita, será preciso um novo token.",
     "readOnlyConfirm": "Tornar somente leitura",
-    "readOnlyFailed": "Não foi possível alterar o escopo do token.",
-    "scopes": {
-      "read": "Leitura",
-      "readWrite": "Leitura e escrita"
-    }
+    "readOnlyFailed": "Não foi possível alterar o escopo do token."
   },
   "mfa": {
     "title": "Autenticação de dois fatores",

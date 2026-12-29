@@ -31,6 +31,7 @@ from routers._mesh import site_excluded_network_ids
 from routers._iface_order import first_own_address
 from routers._scope import scope_list
 from ssh_options import safe_ssh_option_lines
+from token_limits import is_public
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -97,12 +98,16 @@ def _collect(session: Session, ctx: RequestContext, label: str):
     for i in ifaces:
         ifaces_by_host[i.host_id].append(i)
 
+    hide_public = ctx.limits is not None and not ctx.limits.has("lines.public_addresses")
     skipped: list[str] = []
     by_name: dict[str, list[tuple[Host, str]]] = defaultdict(list)
     for h in hosts:
         ip = first_own_address(ifaces_by_host[h.id], overlay_nets)
         if ip is None:
             continue  # no fixed address: not reachable by one, not listed
+        if hide_public and is_public(ip):
+            skipped.append(f'"{_one_line(h.hostname)}" (its address is public: this token doesn\'t read those)')
+            continue
         name = dns_label(h.hostname)
         if name is None:
             skipped.append(f'"{_one_line(h.hostname)}" (not a usable name)')
@@ -134,12 +139,17 @@ def ssh_config(
     host goes in your own `Host *` after the `Include`."""
     _, rows, skipped, _ = _collect(session, ctx, label)
     blocks: list[str] = []
+    # Said whether a host has some or not: that is hidden too.
+    hide_options = ctx.limits is not None and not ctx.limits.has("hosts.ssh_options")
     for name, h, ip in rows:
-        options, left_out = safe_ssh_option_lines(h.ssh_options)
+        options, left_out = safe_ssh_option_lines(None if hide_options else h.ssh_options)
         if left_out:
             skipped.append(f"{name} (an SSH option that is not allowed)")
         blocks += ["", f"Host {name}", f"    HostName {ip}", *(f"    {o}" for o in options)]
-    lines = _header("ssh_config", label, len(rows), skipped) + blocks
+    lines = _header("ssh_config", label, len(rows), skipped)
+    if hide_options:
+        lines.append("# the hosts' SSH options are left out: this token doesn't read them")
+    lines += blocks
     return PlainTextResponse("\n".join(lines) + "\n")
 
 

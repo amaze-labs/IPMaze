@@ -20,6 +20,7 @@ from fastapi import Depends, Header, Request, Response
 from api_errors import REGISTRY, api_error
 from env_secrets import check_secret_files, env_secret
 import schema_doc
+from token_limits import Limits
 from fastapi.security import (
     APIKeyCookie,
     HTTPAuthorizationCredentials,
@@ -589,29 +590,17 @@ def _throttle_invalid_token(request: Request) -> None:
     enforce(invalid_token_limiter, f"badtok:{rate_key(request)}")
 
 
-def touch_last_used(session: Session, tok) -> None:
-    """Record that a token (a `UserApiToken` or a `TenantToken`) just
-    authenticated a request — at most once per
-    `API_TOKEN_LAST_USED_RESOLUTION`, so a 15 s scraper doesn't turn every
-    read into a write."""
-    now = datetime.now(timezone.utc)
-    if (
-        tok.last_used_at is None
-        or now - tok.last_used_at >= API_TOKEN_LAST_USED_RESOLUTION
-    ):
-        tok.last_used_at = now
-        session.add(tok)
-        session.commit()
-
-
 def resolve_api_token(request: Request, session: Session, token: str):
     """The (User, UserApiToken) behind an `ipmz_` token, shared by
     `verify_jwt` and `get_context`. 401 (throttled) for an unknown token,
     403 for a `read` token on a non-safe method, or when the account is
-    suspended (#681): it works again after a cancel. Records `last_used_at`,
-    at most once per `API_TOKEN_LAST_USED_RESOLUTION`."""
+    suspended (#681): it works again after a cancel. Records its last use and
+    from which address, at most once per `API_TOKEN_LAST_USED_RESOLUTION`. A token with limits
+    (#688) is a 403 on a route that doesn't know how to apply them."""
     from account_schedule import is_suspended
+    from limited_answers import limit_request
     from models import API_TOKEN_SCOPE_READ, User, UserApiToken
+    from token_addresses import record_use
 
     tok = session.exec(
         select(UserApiToken).where(
@@ -626,9 +615,10 @@ def resolve_api_token(request: Request, session: Session, token: str):
         raise api_error("invalid_token")
     if is_suspended(user):
         raise api_error("account_suspended")
-    touch_last_used(session, tok)
+    record_use(request, session, tok, API_TOKEN_LAST_USED_RESOLUTION)
     if tok.scope == API_TOKEN_SCOPE_READ and request.method not in SAFE_METHODS:
         raise api_error("read_only_token")
+    limit_request(request, tok.limits)
     return user, tok
 
 
@@ -905,6 +895,10 @@ class RequestContext:
     # "passkey" when that opened this session (#663), else None: see
     # `verify_jwt`.
     signed_in_with: Optional[str] = None
+    # What the token may see (#688), None for a caller without limits. Applied
+    # to the answer by `LimitedAnswerMiddleware`: a route needs it only when it
+    # writes text.
+    limits: Optional[Limits] = None
 
 
 def get_context(
@@ -938,6 +932,7 @@ def get_context(
     the caller belongs to (403 otherwise). Either way a write is a 403 in a
     workspace whose admins are all suspended (#681)."""
     from account_schedule import refuse_if_read_only
+    from limited_answers import STATE_KEY, limit_context, limit_request
 
     request.state.signed_in_with = None  # `verify_jwt` sets it for a session
     # ---- Tenant service-account token path (ipmzt_) ----
@@ -947,6 +942,7 @@ def get_context(
         # Lazy import keeps this module importable before models is fully
         # loaded (same pattern as verify_jwt).
         from models import TenantToken
+        from token_addresses import record_use
 
         # Looked up by hash, like a personal token (#323).
         tok = session.exec(
@@ -959,19 +955,22 @@ def get_context(
             # tokens gets 429s, whichever prefix it tries.
             _throttle_invalid_token(request)
             raise api_error("invalid_token")
-        touch_last_used(session, tok)
+        record_use(request, session, tok, API_TOKEN_LAST_USED_RESOLUTION)
         if request.method not in SAFE_METHODS:
             refuse_if_read_only(session, tok.tenant_id)
+        limits = limit_request(request, tok.limits)
         ctx = RequestContext(
             user_id=None,
             username=f"svc:{tok.name}",
             tenant_id=tok.tenant_id,
             role=tok.role,
             service_account_id=tok.id,
+            limits=limits,
         )
         # Stash the resolved context so the post-response audit middleware
         # knows the actor + tenant without redoing auth.
         request.state.audit_ctx = ctx
+        limit_context(request, session, ctx)
         return ctx
 
     # ---- User path: an ipmz_ token (resolved here, to keep its scope) or
@@ -991,13 +990,15 @@ def get_context(
         user_id = user_data["user_id"]
         username = user_data["username"]
     signed_in_with = request.state.signed_in_with
+    limits = getattr(request.state, STATE_KEY, None)
 
     if x_tenant_id is None:
         ctx = RequestContext(
             user_id=user_id, username=username, tenant_id=None, role=None,
-            token_scope=token_scope, signed_in_with=signed_in_with,
+            token_scope=token_scope, signed_in_with=signed_in_with, limits=limits,
         )
         request.state.audit_ctx = ctx
+        limit_context(request, session, ctx)
         return ctx
 
     try:
@@ -1028,8 +1029,10 @@ def get_context(
         role=membership.role,
         token_scope=token_scope,
         signed_in_with=signed_in_with,
+        limits=limits,
     )
     request.state.audit_ctx = ctx
+    limit_context(request, session, ctx)
     return ctx
 
 
