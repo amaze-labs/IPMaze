@@ -530,5 +530,20 @@
   "ssh_option_not_allowed": "Ligne {{line}} : {{option}} n'est pas autorisée ici, seulement {{allowed}}",
   "ssh_option_repeated": "Ligne {{line}} : {{option}} est présente trop de fois",
   "ssh_option_value_invalid": "Ligne {{line}} : {{option}} a une valeur non autorisée",
-  "ssh_options_too_long": "Les options SSH peuvent contenir au maximum {{max}} caractères"
+  "ssh_options_too_long": "Les options SSH peuvent contenir au maximum {{max}} caractères",
+  "appliance_cloud_field": "Un équipement de type {{kind}} n'a pas de {{field}}",
+  "appliance_cloud_port": "{{name}} est un composant cloud : il n'a ni ports, ni câbles, ni bonds",
+  "appliance_kind_cloud": "{{name}} ne peut pas passer de composant cloud à appareil ou inversement : ajoutez-en un nouveau",
+  "cloud_component_in_use": "{{name}} ne peut pas quitter son site : {{user}} le désigne encore. Modifiez d'abord cela",
+  "cloud_network_invalid": "{{name}} n'est pas un réseau virtuel de ce site",
+  "cloud_network_not_found": "Réseau virtuel introuvable",
+  "cloud_ranges_overlap": "{{range}} chevauche {{other}}, une plage de {{name}}",
+  "cloud_ranges_required": "Un réseau virtuel a besoin d'au moins une plage IPv4",
+  "cloud_site_required": "{{site}} n'est pas un site cloud : composants cloud et sorties n'existent que là",
+  "public_address_on_appliance": "{{address}} est déjà sur {{appliance}}.",
+  "site_cloud_in_use": "{{name}} a des composants cloud ou des sous-réseaux avec une sortie : supprimez-les avant qu'il cesse d'être un site cloud",
+  "way_out_both": "Un sous-réseau sort par quelque chose ou n'a pas de sortie, pas les deux",
+  "way_out_invalid": "{{subnet}} ne peut pas sortir par {{name}} : il faut une passerelle Internet, une passerelle NAT ou un routeur de son site",
+  "way_out_not_found": "Sortie introuvable",
+  "way_out_other_network": "{{subnet}} est dans le réseau virtuel {{network}} et {{name}} dans {{other}} : un sous-réseau sort par le sien"
 }

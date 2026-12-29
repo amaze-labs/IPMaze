@@ -530,5 +530,20 @@
   "ssh_option_not_allowed": "Línea {{line}}: {{option}} no está permitida aquí, solo {{allowed}}",
   "ssh_option_repeated": "Línea {{line}}: {{option}} aparece demasiadas veces",
   "ssh_option_value_invalid": "Línea {{line}}: {{option}} tiene un valor no permitido",
-  "ssh_options_too_long": "Las opciones SSH pueden tener como máximo {{max}} caracteres"
+  "ssh_options_too_long": "Las opciones SSH pueden tener como máximo {{max}} caracteres",
+  "appliance_cloud_field": "Un equipo de tipo {{kind}} no tiene {{field}}",
+  "appliance_cloud_port": "{{name}} es un componente en la nube: no tiene puertos, cables ni bonds",
+  "appliance_kind_cloud": "{{name}} no puede cambiar entre componente en la nube y dispositivo: añade uno nuevo",
+  "cloud_component_in_use": "{{name}} no puede salir de su sitio: {{user}} todavía lo indica. Cambia eso primero",
+  "cloud_network_invalid": "{{name}} no es una red virtual de este sitio",
+  "cloud_network_not_found": "Red virtual no encontrada",
+  "cloud_ranges_overlap": "{{range}} se solapa con {{other}}, un rango de {{name}}",
+  "cloud_ranges_required": "Una red virtual necesita al menos un rango IPv4",
+  "cloud_site_required": "{{site}} no es un sitio en la nube: los componentes en la nube y las salidas solo existen allí",
+  "public_address_on_appliance": "{{address}} ya está en {{appliance}}.",
+  "site_cloud_in_use": "{{name}} tiene componentes en la nube o subredes con salida: quítalos antes de que deje de ser un sitio en la nube",
+  "way_out_both": "Una subred sale por algo o no tiene salida, no ambas cosas",
+  "way_out_invalid": "{{subnet}} no puede salir por {{name}}: hace falta una puerta de enlace de Internet, una puerta de enlace NAT o un router de su sitio",
+  "way_out_not_found": "Salida no encontrada",
+  "way_out_other_network": "{{subnet}} está en la red virtual {{network}} y {{name}} en {{other}}: una subred sale por la suya"
 }
