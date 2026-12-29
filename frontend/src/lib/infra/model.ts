@@ -100,7 +100,7 @@ export interface InfraModel {
   ssidById: Map<string, string>;
   /** The VIPs a pair of routers holds a gateway with: who routes what is
    *  `routing.ts`. */
-  vips: Pick<Vip, "id" | "ip" | "network_id" | "cluster_id" | "public_addresses">[];
+  vips: Pick<Vip, "id" | "ip" | "network_id" | "cluster_id" | "appliance_ids" | "public_addresses">[];
   /** The public addresses an appliance's port has (#584), by port id. */
   publicByPort: Map<string, string[]>;
 }

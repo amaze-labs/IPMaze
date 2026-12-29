@@ -546,5 +546,10 @@
   "way_out_both": "Una subnet esce attraverso qualcosa oppure non ha uscita, non entrambe le cose",
   "way_out_invalid": "{{subnet}} non può uscire attraverso {{name}}: serve un gateway Internet, un gateway NAT o un router del suo sito",
   "way_out_not_found": "Uscita non trovata",
-  "way_out_other_network": "{{subnet}} è nella rete virtuale {{network}} e {{name}} è in {{other}}: una subnet esce dalla propria"
+  "way_out_other_network": "{{subnet}} è nella rete virtuale {{network}} e {{name}} è in {{other}}: una subnet esce dalla propria",
+  "appliance_holds_vip": "{{name}} tiene il VIP {{vip}} e resterebbe senza un indirizzo sulla sua rete: toglilo prima dal VIP",
+  "vip_cluster_and_routers": "Un VIP è tenuto da un cluster o da router, non da entrambi",
+  "vip_held_by_routers": "Il VIP {{vip}} è tenuto da router: toglili prima dal VIP",
+  "vip_router_no_address": "{{name}} non ha un indirizzo sulla rete del VIP",
+  "vip_router_only": "{{name}} non è un router: solo un router può tenere un VIP"
 }

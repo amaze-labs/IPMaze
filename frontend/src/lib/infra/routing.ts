@@ -8,13 +8,13 @@ import { byUplinkRole, wanClouds, type WanCloud } from "@/lib/uplinks";
 /**
  * Who routes what (#598), the one rule every Infrastructure view reads. A
  * router is an appliance, a box or a virtual one on a node (#584). Which one
- * routes a network is NOT stored, so it is read off the gateway address,
- * never guessed; first match wins:
+ * routes a network is NOT stored, so it is read off who holds the gateway
+ * address, never guessed; first match wins:
  *
  * 1. the appliance with an address of its own on the gateway (#624) — a
  *    switch that routes too —, else the router whose management IP it is;
- * 2. a VIP on the gateway, of no cluster: the site's routers with an address
- *    on that network. Several are a pair, and nothing says which is active;
+ * 2. a VIP on the gateway: the routers recorded on it (#664), never the others
+ *    with an address there. Several are a pair, nothing says which is active;
  * 3. at a cloud site (#717), the virtual network the subnet is in, when no
  *    router or VIP is recorded on the gateway: the provider routes it;
  * 4. the site's only router — one with only its management address recorded
@@ -31,9 +31,8 @@ export function routerOf(m: InfraModel, n: Network): ApplianceOverview[] {
       s.appliances.find((a) => a.addresses.some((x) => x.network.id === n.id && x.ip === n.gateway)) ??
       routers.find((a) => a.management_ip === n.gateway);
     if (own) return [own];
-    const vip = m.vips.some((v) => v.network_id === n.id && v.ip === n.gateway && !v.cluster_id);
-    const behind = vip ? routers.filter((a) => legOn(a, n)?.ip) : [];
-    if (behind.length) return behind;
+    const vip = m.vips.find((v) => v.network_id === n.id && v.ip === n.gateway);
+    if (vip?.appliance_ids.length) return routers.filter((a) => vip.appliance_ids.includes(a.id));
   }
   const vnet = cloudNetworkOf(n, s.appliances);
   const owned = !!n.gateway && (heldElsewhere(m, n) || m.vips.some((v) => v.network_id === n.id && v.ip === n.gateway));
@@ -67,7 +66,7 @@ const heldElsewhere = (m: InfraModel, n: Network) =>
       (a.addresses.some((x) => x.network.id === n.id && x.ip === n.gateway) || (a.management_network?.id === n.id && a.management_ip === n.gateway))
   );
 
-/** A router with the ones behind the same gateway VIP (`pair`), by name: the
+/** A router with the ones recorded on the same VIP (`pair`), by name: the
  *  line of one is the line of them all. */
 export function pairOf(m: InfraModel, a: ApplianceOverview): ApplianceOverview[] {
   const peers = a.pair.flatMap((p) => m.applianceById.get(p.id) ?? []);
