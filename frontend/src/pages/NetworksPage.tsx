@@ -13,7 +13,7 @@ import { getSiteOverview, listSites, siteOverviewKey } from "@/api/endpoints/sit
 import { listWifis } from "@/api/endpoints/wifis";
 import { listLabels } from "@/api/endpoints/labels";
 import { listClusters } from "@/api/endpoints/clusters";
-import type { Network, NetworkUsage, Overlay, OverlayRoute } from "@/api/schemas";
+import type { Addressing, Network, NetworkUsage, Overlay, OverlayRoute } from "@/api/schemas";
 import { NetworkListPane, type NetworkSort } from "@/components/networks/split/NetworkListPane";
 import NetworkDetailPane from "@/components/networks/split/NetworkDetailPane";
 import MeshDetailPane from "@/components/networks/split/MeshDetailPane";
@@ -33,7 +33,7 @@ import { looksLikeIp } from "@/lib/ipSearch";
 import { ipInCidr } from "@/lib/ip";
 import { intToIp, ipToInt } from "@/lib/subnet";
 import { aggregateUsage } from "@/lib/utilization";
-import { isMeshNetwork, networkWifis } from "@/lib/networks";
+import { inDhcpPool, isMeshNetwork, networkWifis } from "@/lib/networks";
 import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds } from "@/lib/overlaySupernets";
 import { usePageTitle } from "@/lib/pageTitle";
 
@@ -201,7 +201,7 @@ export function NetworksPage() {
   const [editing, setEditing] = useState<Network | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   // State, never an inline literal: HostFormModal re-seeds on a new object.
-  const [addHost, setAddHost] = useState<{ network_id: string; ip: string | null } | null>(null);
+  const [addHost, setAddHost] = useState<{ network_id: string; ip: string | null; addressing?: Addressing } | null>(null);
   // Fetched lazily, when "Add host here" first opens the form (the cache
   // keeps them afterwards).
   const labelsQ = useQuery({ queryKey: ["labels"], queryFn: listLabels, enabled: !!addHost });
@@ -278,7 +278,10 @@ export function NetworksPage() {
   const onAddHostAtList = useCallback((n: Network, ip: string | null) => setAddHost({ network_id: n.id, ip }), []);
   const onAddHostAtDetail = useCallback(
     (ip: string | null) => {
-      if (selected) setAddHost({ network_id: selected.id, ip });
+      if (!selected) return;
+      // In the pool the server hands the address out: a host that always has
+      // it is on a DHCP reservation (#715).
+      setAddHost({ network_id: selected.id, ip, addressing: ip && inDhcpPool(selected, ip) ? "reserved" : "static" });
     },
     [selected]
   );

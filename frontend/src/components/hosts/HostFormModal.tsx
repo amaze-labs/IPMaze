@@ -139,8 +139,9 @@ interface HostFormModalProps {
   labels: Label[];
   clusters: Cluster[];
   /** Create mode only: seed the first staged interface with this network
-   *  and address ("Add host here" from a network's next-free card). */
-  initialInterface?: { network_id: string; ip: string | null } | null;
+   *  and address ("Add host here" from a network's next-free card or its
+   *  address map). `addressing` omitted is "static". */
+  initialInterface?: { network_id: string; ip: string | null; addressing?: Addressing } | null;
   /** Create mode only: the site the page is filtered to. Its networks lead
    *  the interface pickers (#191). */
   preferredSiteId?: string | null;
@@ -1030,8 +1031,9 @@ export function HostFormModal({
                 name: initialInterface ? "eth0" : "",
                 network_id: initialInterface?.network_id ?? null,
                 ip: initialInterface?.ip ?? null,
-                // addressing stays blankStaged()'s "static": a preset with no
-                // IP (full network) keeps the field open for a manual entry.
+                // A preset with no IP (full network) is "static" too: it keeps
+                // the field open for a manual entry.
+                addressing: initialInterface?.addressing ?? "static",
               },
             ]
       );

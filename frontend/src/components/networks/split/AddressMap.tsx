@@ -45,7 +45,7 @@ export interface AddressMapProps {
   /** Index of the /24 block drawn. */
   block: number;
   onBlockChange: (block: number) => void;
-  /** Enables the readout's "Add host here" on a free address. */
+  /** Enables the readout's "Add host here" on an address nobody owns. */
   onAddHostAt?: (ip: string | null) => void;
   canWrite?: boolean;
   /** Addresses still loading: an unowned cell is "checking…", never free. */
@@ -670,8 +670,9 @@ function Readout({
       )}
 
       <div className="mt-2.5 flex gap-1.5 flex-wrap">
-        {/* A reservation is what "Add host here" is for: the host uses it up. */}
-        {((!row && !checking && !inPool) || row?.kind === "reservation") && onAddHostAt && (
+        {/* A reservation is what "Add host here" is for: the host uses it up.
+            In the pool the form starts on a DHCP reservation (#715). */}
+        {((!row && !checking) || row?.kind === "reservation") && onAddHostAt && (
           <ReadOnlyTooltip show={!canWrite}>
             <Button
               variant="primary"
@@ -684,7 +685,8 @@ function Readout({
             </Button>
           </ReadOnlyTooltip>
         )}
-        {/* A mesh range (#343) takes no reservation: the API refuses it. */}
+        {/* Not in the pool: the server could still lease it. A mesh range
+            (#343) takes no reservation: the API refuses it. */}
         {!row && !checking && !inPool && !isMeshNetwork(network) && (
           <ReserveButton network={network} ip={highlightIp} canWrite={canWrite} />
         )}
