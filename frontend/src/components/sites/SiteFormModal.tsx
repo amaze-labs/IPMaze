@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/Button";
 import {
   NumberInput,
   TextAreaInput,
-  ToggleSwitch,
   TextInput,
   fieldLabel,
   fieldLabelSuffix,
@@ -27,6 +26,9 @@ import {
   ModalHeader,
   ModalSection,
 } from "@/components/ui/Modal";
+import { sitePosition } from "@/lib/siteFormat";
+import { SiteCloudPosition } from "./SiteCloudPosition";
+import { SiteTypeChoice } from "./SiteTypeChoice";
 import { SiteLookField, siteLookMode, type SiteLookMode } from "./SiteLookField";
 import { SiteSpeedtestAgentSection } from "./SiteSpeedtestAgentSection";
 
@@ -56,6 +58,7 @@ export function SiteFormModal({
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<SiteCreate>({
     resolver: zodResolver(SiteFormSchema),
@@ -66,7 +69,11 @@ export function SiteFormModal({
     } as Partial<SiteCreate> as SiteCreate,
   });
 
-  const [lat, lon] = useWatch({ control, name: ["latitude", "longitude"] });
+  const [lat, lon, cloud, region] = useWatch({ control, name: ["latitude", "longitude", "cloud", "region"] });
+  // A cloud site's coordinates open on request, or when it already has them.
+  const [exact, setExact] = useState(false);
+  const showCoords = !cloud || exact || lat != null || lon != null;
+  const position = sitePosition({ latitude: lat ?? null, longitude: lon ?? null, cloud: cloud ?? false, region });
 
   // The look lives outside RHF: three exclusive modes. Switching mode keeps
   // both values, so going back finds them again; the payload is built from
@@ -94,6 +101,7 @@ export function SiteFormModal({
       setLookError(null);
       setLookNonce((n) => n + 1);
       setAgentOpen(false);
+      setExact(false);
       reset(
         site
           ? {
@@ -105,6 +113,8 @@ export function SiteFormModal({
               upload_mbps: site.upload_mbps ?? undefined,
               speedtest_expected: site.speedtest_expected,
               cloud: site.cloud,
+              region: site.region ?? "",
+              zone: site.zone ?? "",
               color: site.color ?? undefined,
             }
           : ({
@@ -142,7 +152,10 @@ export function SiteFormModal({
       look = { icon_emoji: null, image_base64: null };
     }
     setLookError(null);
-    mutation.mutate({ ...data, ...look });
+    // An empty text is "not recorded".
+    const region = data.region?.trim() || null;
+    const zone = data.zone?.trim() || null;
+    mutation.mutate({ ...data, ...look, region, zone });
   };
 
   return (
@@ -158,7 +171,7 @@ export function SiteFormModal({
           <ModalHeader
             icon={MapPin}
             title={isEdit ? t("form.editTitle") : t("form.newTitle")}
-            context={isEdit ? site!.name : t("form.newContext")}
+            context={isEdit ? site!.name : t(cloud ? "form.type.cloudContext" : "form.type.onPremisesContext")}
           />
 
           <ModalBody className="gap-5 py-5">
@@ -167,6 +180,12 @@ export function SiteFormModal({
               onSubmit={handleSubmit(onSubmit)}
               className="flex flex-col gap-5"
             >
+              <Controller
+                control={control}
+                name="cloud"
+                render={({ field }) => <SiteTypeChoice cloud={field.value ?? false} onChange={field.onChange} />}
+              />
+
               <ModalColumns at="sm">
                 <div className="flex min-w-0 flex-col gap-5">
                   <div>
@@ -230,7 +249,8 @@ export function SiteFormModal({
                   <SiteLookField
                     key={lookNonce}
                     mode={lookMode}
-                    placed={lat != null && lon != null}
+                    placed={position != null}
+                    cloud={cloud ?? false}
                     onModeChange={onLookModeChange}
                     emoji={emoji}
                     onEmojiChange={(e) => {
@@ -249,6 +269,53 @@ export function SiteFormModal({
 
                 <div className="flex min-w-0 flex-col gap-5">
                   <ModalSection icon={MapPin} title={t("form.location")}>
+                    {cloud && (
+                      <>
+                        <div>
+                          <label htmlFor="site-region" className={fieldLabel}>
+                            {t("form.region")} <span className={fieldLabelSuffix}>{t("form.optional")}</span>
+                          </label>
+                          <Controller
+                            control={control}
+                            name="region"
+                            render={({ field }) => (
+                              <TextInput
+                                {...field}
+                                id="site-region"
+                                aria-label={t("form.region")}
+                                value={field.value ?? ""}
+                                isInvalid={!!errors.region}
+                                errorMessage={errors.region?.message}
+                              />
+                            )}
+                          />
+                          <p className="mt-1.5 text-xs text-default-400">{t("form.regionHint")}</p>
+                        </div>
+                        <div>
+                          <label htmlFor="site-zone" className={fieldLabel}>
+                            {t("form.zone")} <span className={fieldLabelSuffix}>{t("form.optional")}</span>
+                          </label>
+                          <Controller
+                            control={control}
+                            name="zone"
+                            render={({ field }) => (
+                              <TextInput
+                                {...field}
+                                id="site-zone"
+                                aria-label={t("form.zone")}
+                                value={field.value ?? ""}
+                                isInvalid={!!errors.zone}
+                                errorMessage={errors.zone?.message}
+                              />
+                            )}
+                          />
+                          <p className="mt-1.5 text-xs text-default-400">{t("form.zoneHint")}</p>
+                        </div>
+                      </>
+                    )}
+
+                    {showCoords ? (
+                      <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label htmlFor="site-lat" className={fieldLabel}>
@@ -296,24 +363,22 @@ export function SiteFormModal({
                         />
                       </div>
                     </div>
-                    <p className="-mt-1 text-xs text-default-400">{t("form.positionHint")}</p>
-
-                    <Controller
-                      control={control}
-                      name="cloud"
-                      render={({ field }) => (
-                        // A provider's region (#528): the text is the switch's
-                        // own label, it names it and takes the click.
-                        <ToggleSwitch isSelected={field.value ?? false} onValueChange={field.onChange} className="w-full py-1 [&>*]:w-full [&>*]:flex-row-reverse [&>*]:justify-between">
-                          <span className="flex min-w-0 flex-col">
-                            <span className="text-sm font-medium">{t("form.cloud.label")}</span>
-                            <span className="text-xs text-default-400">{t("form.cloud.hint")}</span>
-                          </span>
-                        </ToggleSwitch>
-                      )}
-                    />
+                        <p className="-mt-1 text-xs text-default-400">
+                          {cloud && sitePosition({ latitude: null, longitude: null, cloud: true, region })
+                            ? t("form.coordsHint")
+                            : t("form.positionHint")}
+                        </p>
+                      </>
+                    ) : (
+                      <SiteCloudPosition
+                        region={region ?? ""}
+                        onRegionChange={(r) => setValue("region", r, { shouldDirty: true })}
+                        onSetExact={() => setExact(true)}
+                      />
+                    )}
                   </ModalSection>
 
+                  {!cloud && (
                   <ModalSection icon={Gauge} title={t("form.uplink")}>
                     {/* Bandwidth */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -365,6 +430,7 @@ export function SiteFormModal({
                       </div>
                     </div>
                   </ModalSection>
+                  )}
                 </div>
               </ModalColumns>
 

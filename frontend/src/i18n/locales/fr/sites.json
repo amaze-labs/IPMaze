@@ -75,7 +75,6 @@
   "form": {
     "editTitle": "Modifier le site",
     "newTitle": "Nouveau site",
-    "newContext": "Un lieu physique",
     "optional": "(facultatif)",
     "colour": {
       "label": "Couleur",
@@ -126,11 +125,66 @@
       "replacePhoto": "Remplacer la photo",
       "choosePhotoButton": "Choisir une photo",
       "resized": "Redimensionnée à 1280 px, JPEG",
-      "photo": "Photo du site"
+      "photo": "Photo du site",
+      "cloudMapHint": "Le site montre la carte autour de sa région. Choisis un emoji ou une photo pour la remplacer dans l'en-tête du détail."
     },
-    "cloud": {
-      "label": "Fournisseur cloud",
-      "hint": "Les VM tournent sur les nœuds du fournisseur et ses serveurs sont câblés par le fournisseur : rien ne manque."
+    "type": {
+      "aria": "Type de site",
+      "onPremises": "Sur site",
+      "cloud": "Cloud",
+      "onPremisesContext": "Un lieu à toi, avec son matériel",
+      "cloudContext": "Des machines et des réseaux chez un fournisseur"
+    },
+    "onlyOnPremises": "Seul un site sur site a",
+    "onlyCloud": "Seul un site cloud a",
+    "features": {
+      "hardware": {
+        "title": "Matériel avec façade",
+        "text": "Routeurs, switchs et points d'accès, port par port"
+      },
+      "cabling": {
+        "title": "Câbles et PoE",
+        "text": "Ce qui est branché où, dessiné dans Câblage"
+      },
+      "wifi": {
+        "title": "Wi-Fi",
+        "text": "Quel point d'accès le diffuse et qui s'y connecte"
+      },
+      "speed": {
+        "title": "Débit souscrit",
+        "text": "Débits descendant et montant de la ligne Internet du site"
+      },
+      "vnet": {
+        "title": "Réseau virtuel",
+        "text": "Les plages que tu as chez le fournisseur, avec leurs sous-réseaux"
+      },
+      "gateways": {
+        "title": "Passerelles Internet, NAT et VPN",
+        "text": "Par où sort chaque sous-réseau, ou qu'il ne sort pas"
+      },
+      "lb": {
+        "title": "Répartiteurs de charge",
+        "text": "L'adresse publique devant tes machines"
+      },
+      "region": {
+        "title": "Région et zone",
+        "text": "Avec les mots du fournisseur, toutes deux facultatives"
+      }
+    },
+    "region": "Région",
+    "regionHint": "Comme l'appelle ton fournisseur : une région, un emplacement, un centre de données.",
+    "zone": "Zone",
+    "zoneHint": "Laisse vide si ton fournisseur n'a pas de zones, ou si le site en couvre plusieurs.",
+    "coordsHint": "Laisse les deux vides pour revenir à l'estimation.",
+    "map": {
+      "near": "Sur la carte près de {{city}}",
+      "estimated": "Estimée d'après la région",
+      "exact": "Placer le point exact",
+      "exactShort": "Point exact",
+      "none": "Pas sur la carte",
+      "unknown": "Nous ne savons pas où se trouve cette région",
+      "noRegion": "Indique la région, ou place le point exact",
+      "which": "Cette région peut désigner plusieurs lieux. Lequel est le tien ?"
     }
   },
   "agent": {
