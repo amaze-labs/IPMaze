@@ -1,11 +1,11 @@
 # IPMaze network scanner
 
-Scans your networks with ARP and ping, compares what answers with what IPMaze
+Scans your networks with ARP, ping and TCP, compares what answers with what IPMaze
 records, and writes the differences in its log. It **only reads** from IPMaze:
 nothing there ever changes. You read the report and correct the inventory; the
 next cycle no longer finds the difference.
 
-It doesn't read names, scan ports or listen passively.
+It doesn't read names, look for open services or listen passively.
 
 Image: `ghcr.io/amaze-labs/ipmaze-scanner:latest` (or a release version, e.g.
 `:1.2.3`), published by the **Release** workflow. A static Go binary on Alpine,
@@ -14,13 +14,13 @@ for `linux/amd64` and `linux/arm64`.
 ## Where to run it
 
 **Inside the segment if you can**: there the scanner sees everything. Behind a
-router it sees only the addresses that answer a ping. The method is chosen for
-each network, and the report says it:
+router it sees only the addresses that answer a ping or accept a TCP connection.
+The method is chosen for each network, and the report says it:
 
 | | `method=arp` | `method=ping` |
 | --- | --- | --- |
 | When | This machine has an address in the network | It has none: the network is behind a router |
-| Finds | Every device that is on, whatever its firewall | Only the devices that answer a ping, and only if the routers and firewalls on the way let it through |
+| Finds | Every device that is on, whatever its firewall | Only the devices that answer a ping, or accept a connection on one of `SCAN_TCP_PORTS`, and only if the routers and firewalls on the way let it through |
 | Tells | Which device it is, by its MAC: one that moved, one in another's place, two with the same address | Only that somebody is at the address, not who |
 | DHCP pool | A recorded DHCP device is recognized by its MAC | Nothing tells it from a stranger: unrecorded addresses there are only counted (`leases`) |
 
@@ -75,8 +75,9 @@ container doesn't start, and Docker only says
 
 Every `SCAN_INTERVAL_SECONDS` (default an hour) it reads IPMaze, then for each
 network asks every usable address by ARP (twice for the silent ones), pings
-those that answered, compares and writes the report. Behind a router it only
-pings, every usable address, twice for the silent ones. A network is the one with
+those that answered, compares and writes the report. Behind a router it pings
+every usable address, twice for the silent ones, then tries those still silent
+[by TCP](#devices-that-ignore-the-ping). A network is the one with
 that subnet at `IPMAZE_SITE_ID`.
 
 An interface with an address in the network but no link, no MAC, or down, is an
@@ -93,6 +94,29 @@ it scans it by ping even when a wider mask puts both on one segment: at
 `10.20.0.5/16`, `10.20.5.0/24` is scanned by ping. There the system adds ARP
 requests of its own to the pings, so `SCAN_RATE` isn't a ceiling: set it lower.
 
+### Devices that ignore the ping
+
+Many devices, and the firewalls before them, drop a ping and still serve a page.
+So on a network behind a router every address that stayed silent, recorded or
+not, is also tried by TCP, on each port of `SCAN_TCP_PORTS` (default `443,80,22`)
+in that order, until it accepts on one. Such an address counts like one that
+answered the ping, and its lines say the `port`.
+
+- Only a completed connection counts. A refusal doesn't, because some firewalls
+  send one for every address: a device that is on, ignores the ping and has none
+  of these ports open stays silent.
+- The connection is closed at once and nothing is sent. The device sees it
+  anyway: an SSH server, or an intrusion detector, may log one from the scanner
+  at every cycle. To leave port 22 out, set `SCAN_TCP_PORTS=443,80`; `off` turns
+  all of it off.
+- It makes the scan longer: the silent addresses × the ports ÷ `SCAN_RATE`, in
+  seconds. A silent `/24` takes about 15 seconds more, at 50 a second with three
+  ports.
+- When the scanner itself can't start any (no route, too many open files), it
+  says `tcp failed` and writes the report with what it had found.
+
+On its own segment it isn't needed: ARP already finds every device.
+
 ## The report
 
 One summary per network and cycle, then one line per finding:
@@ -102,13 +126,14 @@ level=INFO msg="scan done" network=10.20.0.0/24 method=arp answered=41 match=38 
 level=WARN msg="not recorded" network=10.20.0.0/24 ip=10.20.0.57 mac=00:00:5E:00:53:57 pool=outside ping=yes
 level=WARN msg="address changed" network=10.20.0.0/24 ip=10.20.0.18 mac=00:00:5E:00:53:18 device=nas-01 recorded=10.20.0.15 ping=yes
 level=INFO msg="scan done" network=10.20.1.0/24 method=ping answered=20 match=12 leases=7 differences=1 silent=3
-level=WARN msg="not recorded" network=10.20.1.0/24 ip=10.20.1.57 pool=outside
+level=WARN msg="not recorded" network=10.20.1.0/24 ip=10.20.1.57 pool=outside port=443
 ```
 
 `leases`, only with `method=ping`, counts the addresses that answered inside the
 DHCP pool and that nobody has recorded: they may well be the leases of recorded
 DHCP devices. There, lines have no `mac` and no `ping`: answering the ping is how
-the address was seen.
+the address was seen, unless `port` says that it accepted a TCP connection on
+that one.
 
 `device` is who the MAC (or the silent address) is recorded on; `owner` is who
 the address is recorded on, left out when that is `device`. With a MAC nobody
@@ -134,9 +159,9 @@ memory: a restart writes the whole list.
 | `reserved but in use` | WARN | An address kept for later answers | Record the device, or take it off that address |
 | `IP conflict` | WARN | Two or more MACs answer for one address | Find who has the same address and move it |
 | `one MAC on many addresses` | WARN | One MAC answers on 10 or more unrecorded addresses: a router doing proxy ARP. `addresses` is how many, `ip` the lowest of them | Turn proxy ARP off on the router if you don't want it |
-| `did not answer` | INFO | A recorded address stayed silent | Nothing by itself: it is **not** "gone". The device may be off or asleep. With `method=ping` it says even less: many devices, and the firewalls before them, ignore a ping |
-| `nothing answered` | WARN | Only with `method=ping`: nobody answered, or only the gateway while a recorded address stayed silent (`answered=1`: a router answers for itself even when its firewall drops the rest), so the network's `did not answer` lines are left out. It counts neither in `differences` nor in `silent` | Look for a firewall that drops the ping, or a missing route |
-| `every address answered` | WARN | Only with `method=ping`: at least 95 % of the addresses asked answered (a few replies may be lost; on a small network it takes all of them), 10 or more of them nobody's. It is then the network's only finding. `addresses` is how many answered | Look for a firewall or a VPN that answers the ping for everybody: this scan says nothing about the network |
+| `did not answer` | INFO | A recorded address stayed silent | Nothing by itself: it is **not** "gone". The device may be off or asleep. With `method=ping` it says even less: the device, or a firewall before it, may ignore the ping and have none of `SCAN_TCP_PORTS` open |
+| `nothing answered` | WARN | Only with `method=ping`: nobody answered, or only the gateway while a recorded address stayed silent (`answered=1`: a router answers for itself even when its firewall drops the rest), so the network's `did not answer` lines are left out. It counts neither in `differences` nor in `silent` | Look for a firewall that drops everything, or a missing route |
+| `every address answered` | WARN | Only with `method=ping`: at least 95 % of the addresses asked answered (a few replies may be lost; on a small network it takes all of them), 10 or more of them nobody's. It is then the network's only finding. `addresses` is how many answered | Look for a firewall or a VPN that answers the ping, or accepts connections, for everybody: this scan says nothing about the network |
 
 With `method=ping` only `not recorded`, `reserved but in use`, `did not answer`,
 `nothing answered` and `every address answered` are possible: the others need the
@@ -160,8 +185,8 @@ Two limits:
 - On a small segment, or a fully recorded one, a router doing proxy ARP may
   have fewer than 10 addresses to answer on: it then shows as `IP conflict`,
   `different device` and `additional address` lines.
-- A device whose firewall ignores ping is still found by ARP, but not behind a
-  router.
+- A device whose firewall ignores the ping is still found by ARP, but behind a
+  router only if it accepts a connection on one of `SCAN_TCP_PORTS`.
 
 ## Token
 
@@ -193,12 +218,13 @@ missing, the cycle fails with an error naming it.
 
 ## Sensitive networks
 
-- `SCAN_RATE` lowers the packets sent per second.
+- `SCAN_RATE` lowers the packets sent per second, and the connections.
 - `SCAN_EXCLUDE` lists addresses never probed.
 - `SCAN_PING=false` turns the ping off. A network behind a router then can't be
   scanned, and fails.
+- `SCAN_TCP_PORTS=off` opens no connection.
 
-ARP requests and pings are active probes: **on a network where nothing may be
+ARP requests, pings and connections are active probes: **on a network where nothing may be
 probed, don't run it**.
 
 ## Configuration
@@ -208,12 +234,13 @@ probed, don't run it**.
 | `IPMAZE_URL` | required | Base URL of IPMaze |
 | `IPMAZE_SITE_ID` | required | UUID of the site the networks are at |
 | `IPMAZE_TOKEN` | required | See [Token](#token) |
-| `SCAN_NETWORKS` | required | CIDRs separated by commas, IPv4, `/20` to `/30`: network addresses, no host bits. The ones this machine has no address in are scanned by ping alone |
+| `SCAN_NETWORKS` | required | CIDRs separated by commas, IPv4, `/20` to `/30`: network addresses, no host bits. The ones this machine has no address in are scanned by ping and TCP |
 | `IPMAZE_EXTRA_HEADERS` | none | Headers for the IPMaze requests, one line of JSON, e.g. the credentials of an access gateway (as in the [speedtest agent](../speedtest/README.md)). `Authorization`, `Content-Type`, `Host` and `Content-Length` are refused; values are never logged |
 | `SCAN_EXCLUDE` | none | Addresses or CIDRs, never probed nor reported |
 | `SCAN_INTERVAL_SECONDS` | `3600` | Between two cycles, 60 to 604800 |
-| `SCAN_RATE` | `50` | Packets a second, 1 to 1000, ARP and ping together. On its own segment a ping counts as two, because the system may send an ARP request before it |
+| `SCAN_RATE` | `50` | Packets a second, 1 to 1000, ARP and ping together. On its own segment a ping counts as two, because the system may send an ARP request before it. Also the TCP connections started a second |
 | `SCAN_PING` | `true` | `false`: ARP only, and a network behind a router fails |
+| `SCAN_TCP_PORTS` | `443,80,22` | Behind a router, the ports tried on what doesn't answer the ping, in this order: 1 to 65535, no duplicates, at most 10. `off` for none. See [above](#devices-that-ignore-the-ping) |
 | `SCAN_RUN_ONCE` | `false` | One cycle, then exit 0 (done) or 1 (something failed). A ping that fails after the ARP doesn't count: the report is written and a warning says it |
 | `SCAN_HTTP_TIMEOUT_SECONDS` | `20` | One request to IPMaze, 1 to 604800 |
 | `SCAN_LOG_LEVEL` | `INFO` | `DEBUG` (also every address that answered), `INFO`, `WARN`, `ERROR` |

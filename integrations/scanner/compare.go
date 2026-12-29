@@ -28,7 +28,8 @@ type finding struct {
 	recorded []netip.Addr // where an "address changed" device should be, sorted
 	pool     string       // inside, outside, unknown; "" = doesn't apply
 	hint     string
-	count    int // addresses, for the two findings about many
+	port     uint16 // found by TCP, on this port; 0 = by ARP or ping
+	count    int    // addresses, for the two findings about many
 }
 
 // The findings that are no difference with what is recorded.
@@ -37,7 +38,8 @@ const (
 	nothingAnswered = "nothing answered"
 )
 
-// How a network is scanned: by ARP, which only works on it, or by ping alone.
+// How a network is scanned: by ARP, which only works on it, or by ping, with TCP
+// for what ignores it.
 const (
 	methodARP  = "arp"
 	methodPing = "ping"
@@ -49,6 +51,15 @@ type result struct {
 	leases            int       // by ping only: unrecorded addresses inside the DHCP pool
 	findings          []finding // by address
 	found             []finding // everything that answered, by address
+}
+
+// byTCP says on which port each address found by TCP accepted.
+func (r *result) byTCP(ports map[netip.Addr]uint16) {
+	for _, list := range [][]finding{r.findings, r.found} {
+		for i, f := range list {
+			list[i].port = ports[f.ip]
+		}
+	}
 }
 
 // sighted adds an address that answered to what was found.
@@ -122,7 +133,7 @@ const (
 )
 
 // compareRouted is compare for a network behind a router, where no MAC is seen:
-// it only says which addresses answer. Its rows are those of the spec's second
+// it only says which addresses answer, a ping or a TCP connection. Its rows are those of the spec's second
 // table.
 func compareRouted(inv inventory, targets []netip.Addr, answered map[netip.Addr]bool) result {
 	r := result{method: methodPing}

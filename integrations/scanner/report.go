@@ -64,8 +64,8 @@ func (r *reporter) write(n netip.Prefix, res result) {
 }
 
 // identity is what makes a finding the same as one already written: where it is
-// and what it says. Not the ping, nor the hint: a device that answers a ping
-// only now is no news. The lists come sorted.
+// and what it says. Not the ping, the port, nor the hint: a device that answers a
+// ping only now is no news. The lists come sorted.
 func identity(n netip.Prefix, f finding) string {
 	ip := f.ip
 	if f.count > 0 {
@@ -96,16 +96,19 @@ func attributes(n netip.Prefix, f finding) []slog.Attr {
 	}
 	add("pool", f.pool)
 	add("hint", f.hint)
+	if f.port != 0 {
+		out = append(out, slog.Int("port", int(f.port)))
+	}
 	if f.ping != nil {
 		add("ping", map[bool]string{true: "yes", false: "no"}[*f.ping])
 	}
 	return out
 }
 
-func joined[T fmt.Stringer](values []T) string {
+func joined[T any](values []T) string {
 	s := make([]string, len(values))
 	for i, v := range values {
-		s[i] = v.String()
+		s[i] = fmt.Sprint(v)
 	}
 	return strings.Join(s, ",")
 }

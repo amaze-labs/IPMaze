@@ -105,10 +105,10 @@ func TestReportAttributeOrder(t *testing.T) {
 	no := false
 	r.write(scanned, result{findings: []finding{{
 		kind: "everything", level: slog.LevelWarn, ip: ip(9), macs: []mac{hw(1), hw(2)}, device: "nas-01",
-		owner: "nas-02", recorded: ips(3, 4), count: 12, pool: "inside", hint: "virtual machine or container", ping: &no,
+		owner: "nas-02", recorded: ips(3, 4), count: 12, pool: "inside", hint: "virtual machine or container", port: 443, ping: &no,
 	}}})
 	want := `level=WARN msg=everything network=10.20.0.0/24 ip=10.20.0.9 mac=00:00:5E:00:53:01,00:00:5E:00:53:02 device=nas-01` +
-		` owner=nas-02 recorded=10.20.0.3,10.20.0.4 addresses=12 pool=inside hint="virtual machine or container" ping=no`
+		` owner=nas-02 recorded=10.20.0.3,10.20.0.4 addresses=12 pool=inside hint="virtual machine or container" port=443 ping=no`
 	if got := lines(); len(got) != 2 || got[1] != want {
 		t.Errorf("got %q", got)
 	}
@@ -168,6 +168,7 @@ func TestReportWritesAChangedFindingAgain(t *testing.T) {
 	}{
 		{"nothing", func(*finding) {}, false},
 		{"ping", func(f *finding) { f.ping = &yes }, false},
+		{"port", func(f *finding) { f.port = 443 }, false},
 		{"hint", func(f *finding) { f.hint = "virtual machine or container" }, false},
 		{"level", func(f *finding) { f.level = slog.LevelWarn }, true},
 		{"device", func(f *finding) { f.device = "nas-03" }, true},

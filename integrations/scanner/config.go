@@ -1,4 +1,4 @@
-// IPMaze network scanner (#595): scans networks with ARP and ping and logs how
+// IPMaze network scanner (#595): scans networks with ARP, ping and TCP and logs how
 // they differ from what IPMaze records. It only reads from IPMaze.
 package main
 
@@ -22,7 +22,8 @@ type config struct {
 	extraHeaders             map[string]string
 	networks, exclude        []netip.Prefix // a single excluded address is a /32
 	interval, httpTimeout    time.Duration
-	rate                     int // packets a second, ARP and ping together
+	rate                     int      // packets a second, ARP and ping together, and TCP connections
+	tcpPorts                 []uint16 // tried behind a router, in this order; none = no TCP
 	ping, runOnce            bool
 }
 
@@ -158,6 +159,30 @@ func parseExclude(items []string) ([]netip.Prefix, error) {
 	return out, nil
 }
 
+// Each port costs a pass on every silent address.
+const maxPorts = 10
+
+func parsePorts(items []string) ([]uint16, error) {
+	var out []uint16
+	for _, s := range items {
+		n, err := strconv.ParseUint(s, 10, 16)
+		if err != nil || n == 0 {
+			return nil, fmt.Errorf("%q is not a port, 1 to 65535", s)
+		}
+		if slices.Contains(out, uint16(n)) {
+			return nil, fmt.Errorf("%d given twice", n)
+		}
+		out = append(out, uint16(n))
+	}
+	if len(out) == 0 || len(out) > maxPorts {
+		return nil, fmt.Errorf("from 1 to %d ports, or off", maxPorts)
+	}
+	return out, nil
+}
+
+// defaultPorts are what most devices with a page or a shell accept.
+var defaultPorts = []uint16{443, 80, 22}
+
 var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 func loadConfig(get env) (config, error) {
@@ -206,6 +231,14 @@ func loadConfig(get env) (config, error) {
 	}
 	if c.ping, err = get.bool("SCAN_PING", true); err != nil {
 		return c, err
+	}
+	switch v := get.str("SCAN_TCP_PORTS"); {
+	case v == "":
+		c.tcpPorts = slices.Clone(defaultPorts)
+	case !strings.EqualFold(v, "off"):
+		if c.tcpPorts, err = parsePorts(get.list("SCAN_TCP_PORTS")); err != nil {
+			return c, configError{"SCAN_TCP_PORTS", err.Error()}
+		}
 	}
 	if c.runOnce, err = get.bool("SCAN_RUN_ONCE", false); err != nil {
 		return c, err

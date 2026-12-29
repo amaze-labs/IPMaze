@@ -12,7 +12,7 @@ anything, we want to see how well the matching works on real networks.
 ## Goals
 
 - A scanner on the segment sees everything; one behind a router still sees which
-  addresses answer a ping. It only makes outbound HTTP(S) calls to the API, so
+  addresses answer a ping or accept a TCP connection. It only makes outbound HTTP(S) calls to the API, so
   IPMaze never needs to reach the networks.
 - A report a person can act on: few lines, each one a real difference.
 - Silence is never reported as absence.
@@ -20,15 +20,16 @@ anything, we want to see how well the matching works on real networks.
 ## Non-goals
 
 - Writing to IPMaze, or any change to the core.
-- Names (reverse DNS, mDNS), passive discovery, port scans.
+- Names (reverse DNS, mDNS), passive discovery, port scans: the few ports tried
+  by TCP only tell whether somebody is there.
 - First / last seen, the scanner's own status in IPMaze.
 
 ## Approaches
 
 **A — our own ARP and ping, Go standard library.** One static binary like the
 speedtest and position agents, every reply seen, the rate ours to hold. We
-write two small packet formats ourselves. ARP doesn't cross a router: there the
-same ping works alone, on addresses only.
+write two small packet formats ourselves. ARP doesn't cross a router: there a
+ping, or a TCP connection, still tells which addresses are in use.
 
 **B — run `nmap` or `arp-scan`.** Less code, but another program in the image,
 its licence to carry, and its text output to parse. Rejected.
@@ -42,8 +43,8 @@ the ping needs the capability anyway on the host's network. Rejected.
 ## A cycle
 
 The method is chosen for each network: this machine has an interface with an
-address in it → ARP, then ping; none → ping alone, the network is behind a
-router. An interface that has an address there and can't be used (no link, down,
+address in it → ARP, then ping; none → ping, then TCP for the silent ones, the
+network is behind a router. An interface that has an address there and can't be used (no link, down,
 no MAC, no ARP socket) is an error for that network: a pulled cable must not turn
 into a weaker scan. Some systems drop the address with the link, so a network where
 the scanner has once found an address of this machine, on an interface it could use
@@ -70,6 +71,16 @@ restart, or `SCAN_RUN_ONCE`, can't know it.
    The source address is the system's choice, by its routes. A reply counts only
    from the very address asked. With `SCAN_PING=false` the network fails:
    `10.20.0.0/24 is behind a router and SCAN_PING is false`.
+   Then TCP, for the devices that ignore a ping: every address still silent,
+   recorded or not, is tried on each of `SCAN_TCP_PORTS`, in that order, one pass
+   per port, each only on the addresses the one before left silent. Connections
+   start at `SCAN_RATE` a second and get 1 second each. Only a completed one
+   counts, and it is closed at once with nothing sent. A refusal (RST) doesn't:
+   some firewalls send one in the target's place, for every address. When this
+   machine could start no connection of a pass (no route, too many open files),
+   that is not silence: one `tcp failed`, WARN, and the report goes on with what
+   was found until then. Not on a local segment, where ARP already finds every
+   device, whatever its firewall.
 4. Compare, then write the report.
 
 A network is found by its subnet **and** `IPMAZE_SITE_ID`: the same subnet may
@@ -130,7 +141,8 @@ For each address that answered, the first row that applies:
   their silence isn't reported.
 
 Behind a router no MAC is seen, so only addresses are compared, by a table of its
-own. The first row that applies:
+own. An address that accepted a TCP connection counts as one that answered the
+ping. The first row that applies:
 
 | Seen | Finding | Level |
 |---|---|---|
@@ -142,6 +154,7 @@ own. The first row that applies:
 | a recorded address (host, appliance, VIP) that stayed silent | `did not answer` | INFO |
 
 - These lines have no `mac`, and no `ping`: answering it is how they were seen.
+  The ones about an address found by TCP say on which port, `port=443`.
 - When nobody answered, or only the gateway while a recorded address stayed
   silent, there is no `did not answer`, only one `nothing answered`, WARN: a
   firewall or a missing route is likelier than an empty network, and a router
@@ -151,7 +164,7 @@ own. The first row that applies:
 - When at least 95 % of the addresses asked answered, rounded up, and 10 or more
   of them are nobody's (the leases too), one `every address answered`, WARN, takes
   the place of every other finding of the network: some firewalls and VPNs answer
-  every ping, and then the scan tells nothing about any address. Not all of them,
+  every ping, or accept every connection, and then the scan tells nothing about any address. Not all of them,
   because a reply may be lost; a /28 still needs its 14. It says how many answered
   in `addresses` and counts as one difference.
 
@@ -168,22 +181,22 @@ level=INFO msg="scan done" network=10.20.0.0/24 method=arp answered=41 match=38 
 level=WARN msg="not recorded" network=10.20.0.0/24 ip=10.20.0.57 mac=00:00:5E:00:53:57 pool=outside ping=yes
 level=WARN msg="address changed" network=10.20.0.0/24 ip=10.20.0.18 mac=00:00:5E:00:53:18 device=nas-01 recorded=10.20.0.15 ping=yes
 level=INFO msg="scan done" network=10.20.1.0/24 method=ping answered=20 match=12 leases=7 differences=1 silent=3
-level=WARN msg="not recorded" network=10.20.1.0/24 ip=10.20.1.57 pool=outside
+level=WARN msg="not recorded" network=10.20.1.0/24 ip=10.20.1.57 pool=outside port=443
 ```
 
-`method` is `arp` or `ping`; only `ping` has `leases`. `differences` counts the
+`method` is `arp` or `ping`, which TCP is part of; only `ping` has `leases`. `differences` counts the
 findings of the tables; `silent` the `did not answer`; `nothing answered` is in
 neither.
 A finding is written when it first appears, and again only if it comes back
 after 24 hours without it, or after two intervals when that is longer. One with
 another MAC, level, `device`, `owner` or `recorded` is another finding, so with
-`SCAN_LOG_LEVEL=WARN` an INFO that becomes a WARN is seen; `ping`, `pool`, `hint`
+`SCAN_LOG_LEVEL=WARN` an INFO that becomes a WARN is seen; `ping`, `port`, `pool`, `hint`
 and, in the findings about many addresses, which and how many they are don't
 count. This is kept in memory: a restart, or `SCAN_RUN_ONCE`, writes the whole list.
 
 With `SCAN_LOG_LEVEL=DEBUG` every address that answered, a match or not, also gets
-a `found` line, at every scan: `ip`, `mac`, `device` when known, `ping`; by ping
-alone, `pool=inside` for a lease. Without it the matches are only counted.
+a `found` line, at every scan: `ip`, `mac`, `device` when known, `ping`; behind a
+router, `pool=inside` for a lease, and `port` when it was found by TCP. Without it the matches are only counted.
 
 ## Token
 
@@ -205,8 +218,9 @@ is then left out. The README lists the properties to allow.
 | `IPMAZE_EXTRA_HEADERS` | none | as in the other agents (#497) |
 | `SCAN_EXCLUDE` | none | addresses or CIDRs, never probed nor reported |
 | `SCAN_INTERVAL_SECONDS` | `3600` | at least 60 |
-| `SCAN_RATE` | `50` | packets a second, 1 to 1000, ARP and ping together; on a local segment a ping counts as two |
+| `SCAN_RATE` | `50` | packets a second, 1 to 1000, ARP and ping together, and TCP connections started a second; on a local segment a ping counts as two |
 | `SCAN_PING` | `true` | `false`: a network behind a router fails |
+| `SCAN_TCP_PORTS` | `443,80,22` | tried behind a router on what doesn't answer the ping: 1 to 65535, no duplicates, at most 10; `off` for none |
 | `SCAN_RUN_ONCE` | `false` | one cycle, then exit: 0 done, 1 anything failed. A ping that fails after the ARP doesn't count: the report is written and a warning says it |
 | `SCAN_HTTP_TIMEOUT_SECONDS` | `20` | |
 | `SCAN_LOG_LEVEL` | `INFO` | |
@@ -218,7 +232,7 @@ once.
 
 `integrations/scanner/`, image `ghcr.io/amaze-labs/ipmaze-scanner`. It needs an
 interface on the segment (`network_mode: host`, or a macvlan network), or just a
-route to a network it scans by ping alone, and `NET_RAW` in both cases. It runs as uid 1000 with `cap_net_raw=ep` on the binary, so the
+route to a network behind a router, and `NET_RAW` in both cases. It runs as uid 1000 with `cap_net_raw=ep` on the binary, so the
 example drops every other capability and must not set `no-new-privileges`, which
 can disable it. The image is published with the others from the next release.
 
@@ -229,3 +243,6 @@ can disable it. The image is published with the others from the next release.
 - Routed networks by ping were in the request and had been left out by mistake:
   they are in, with a comparison of their own.
 - Row 1 (proxy ARP) and rows 13 and 14's hint were added while writing.
+- TCP behind a router was added after a test on a real network, where recorded
+  addresses with port 443 open showed as `did not answer`: their firewalls drop
+  the ping.

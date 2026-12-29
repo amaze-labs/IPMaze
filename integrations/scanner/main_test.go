@@ -45,6 +45,7 @@ type rig struct {
 	openedLinks   []*fakeLink
 	openedPingers []*countedPinger // the routed ones too
 	routed        int              // how many of them
+	tcp           *fakeTCP         // nobody accepts, and SCAN_TCP_PORTS is off
 }
 
 // countedPinger is one opening of the rig's pinger.
@@ -75,13 +76,14 @@ func (r *rig) closedOnce(t *testing.T, name string) {
 func newRig(t *testing.T, a answers) *rig {
 	t.Helper()
 	log, lines := buffered()
-	r := &rig{lines: lines, pinger: &fakePinger{silent: ip(9), ch: make(chan pingReply, 100)}}
+	r := &rig{lines: lines, pinger: &fakePinger{silent: ip(9), ch: make(chan pingReply, 100)}, tcp: &fakeTCP{}}
 	there := map[netip.Addr]mac{ip(2): hw(0x02), ip(10): hw(0x10), ip(9): hw(0x09)}
 	r.agent = &agent{
-		c:    config{networks: []netip.Prefix{first, second}, rate: fast, ping: true},
-		api:  serve(t, a),
-		rep:  &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)},
-		wait: short,
+		c:       config{networks: []netip.Prefix{first, second}, rate: fast, ping: true},
+		api:     serve(t, a),
+		rep:     &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)},
+		wait:    short,
+		connect: r.tcp.connect,
 		openLink: func(n netip.Prefix) (link, error) {
 			r.links = append(r.links, n)
 			r.link = newFakeLink(func(a netip.Addr, _ int) []arpReply {
@@ -185,6 +187,71 @@ func TestCycleBehindARouter(t *testing.T) {
 	// found nobody to ping.
 	if len(r.pinger.asked) != 14+12 {
 		t.Errorf("%d echoes, want 26", len(r.pinger.asked))
+	}
+}
+
+// What ignores the ping may accept a connection, and then it is there like the
+// others.
+func TestCycleTCP(t *testing.T) {
+	a := twoNetworks()
+	a["/api/networks/net-a/addresses"] = append(a["/api/networks/net-a/addresses"].([]obj),
+		obj{"ip": "10.20.0.3", "kind": "reservation", "label": "printer"},
+		obj{"ip": "10.20.0.4", "kind": "vip", "vip_id": "v1", "hostname": "vip-web"})
+	r := newRig(t, a)
+	log, lines := bufferedFrom(slog.LevelDebug)
+	r.agent.rep.log = log
+	r.agent.c.tcpPorts = []uint16{443, 22}
+	r.behindRouter()
+	r.tcp.open = map[netip.Addr]uint16{ip(3): 443, ip(10): 443, ip(11): 22}
+	if err := r.agent.cycle(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		`level=INFO msg="scan done" network=10.20.0.0/28 method=ping answered=5 match=2 leases=0 differences=3 silent=1`,
+		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.2 device=sw-core`,
+		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.3 port=443`,
+		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.9`,
+		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.10 device=nas-01 port=443`,
+		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.11 port=22`,
+		`level=WARN msg="reserved but in use" network=10.20.0.0/28 ip=10.20.0.3 owner=printer port=443`,
+		`level=INFO msg="did not answer" network=10.20.0.0/28 ip=10.20.0.4 device=vip-web`,
+		`level=WARN msg="not recorded" network=10.20.0.0/28 ip=10.20.0.9 pool=outside`,
+		`level=WARN msg="not recorded" network=10.20.0.0/28 ip=10.20.0.11 pool=outside port=22`,
+	}
+	// The second network is this machine's own: ARP finds everybody there.
+	if got := lines(); len(got) != len(want)+1 || !slices.Equal(got[:len(want)], want) {
+		t.Errorf("got\n%s", strings.Join(got, "\n"))
+	}
+	// The 12 silent to the ping, then the 10 that were to 443 too.
+	if len(r.tcp.asked) != 12+10 {
+		t.Errorf("%d connections, want 22: %v", len(r.tcp.asked), r.tcp.asked)
+	}
+	for _, x := range r.tcp.asked {
+		if a := x.Addr(); a == ip(2) || a == ip(9) || !first.Contains(a) {
+			t.Errorf("connected to %s", x)
+		}
+	}
+}
+
+// The ping's report is still worth writing.
+func TestCycleTCPFails(t *testing.T) {
+	r := newRig(t, twoNetworks())
+	r.agent.c.networks = []netip.Prefix{first}
+	r.agent.c.tcpPorts = []uint16{443, 80}
+	r.behindRouter()
+	r.tcp.fail = func(netip.AddrPort) error { return syscall.EMFILE }
+	if err := r.agent.cycle(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		`level=WARN msg="tcp failed" network=10.20.0.0/28 error="no connection could be started: too many open files"`,
+		`level=INFO msg="scan done" network=10.20.0.0/28 method=ping answered=2 match=1 leases=0 differences=1 silent=1`,
+	}
+	if got := r.lines(); len(got) != 4 || !slices.Equal(got[:2], want) {
+		t.Errorf("got\n%s", strings.Join(got, "\n"))
+	}
+	if len(r.tcp.asked) != 12 {
+		t.Errorf("%d connections, want one pass", len(r.tcp.asked))
 	}
 }
 
@@ -497,6 +564,11 @@ func TestCycleCancelled(t *testing.T) {
 		"during a routed ping": func(r *rig, cancel context.CancelFunc) {
 			r.behindRouter()
 			r.pinger.answer = func(netip.Addr, uint16, int) []pingReply { cancel(); return nil }
+		},
+		"during the TCP": func(r *rig, cancel context.CancelFunc) {
+			r.behindRouter()
+			r.agent.c.tcpPorts = []uint16{443, 80}
+			r.tcp.fail = func(netip.AddrPort) error { cancel(); return nil }
 		},
 	} {
 		r := newRig(t, twoNetworks())

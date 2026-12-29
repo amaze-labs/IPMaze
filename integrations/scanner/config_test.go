@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/netip"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -61,6 +62,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 		httpTimeout: 20 * time.Second,
 		rate:        50,
 		ping:        true,
+		tcpPorts:    []uint16{443, 80, 22},
 	}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("got %+v, want %+v", c, want)
@@ -130,6 +132,13 @@ func TestLoadConfigRefused(t *testing.T) {
 		// Large enough to overflow a time.Duration.
 		{"SCAN_HTTP_TIMEOUT_SECONDS", "10000000000000"},
 		{"SCAN_PING", "maybe"},
+		{"SCAN_TCP_PORTS", "0"},
+		{"SCAN_TCP_PORTS", "65536"},
+		{"SCAN_TCP_PORTS", "https"},
+		{"SCAN_TCP_PORTS", "443,80,443"},
+		{"SCAN_TCP_PORTS", "443,off"},
+		{"SCAN_TCP_PORTS", ","},
+		{"SCAN_TCP_PORTS", "1,2,3,4,5,6,7,8,9,10,11"},
 		{"SCAN_RUN_ONCE", "2"},
 		{"IPMAZE_SITE_ID", "site-a"},
 		{"IPMAZE_URL", "ipmaze.example.org"},
@@ -203,6 +212,19 @@ func TestTargets(t *testing.T) {
 		}
 		if !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s less %v: got %v, want %v", tc.network, tc.exclude, got, tc.want)
+		}
+	}
+}
+
+func TestLoadConfigTCPPorts(t *testing.T) {
+	for v, want := range map[string][]uint16{
+		"": {443, 80, 22}, "  ": {443, 80, 22}, "off": nil, " OFF ": nil,
+		"8443": {8443}, " 22, 65535,1, ": {22, 65535, 1},
+		"1,2,3,4,5,6,7,8,9,10": {1, 2, 3, 4, 5, 6, 7, 8, 9, 10},
+	} {
+		c, err := loadConfig(base(map[string]string{"SCAN_TCP_PORTS": v}))
+		if err != nil || !slices.Equal(c.tcpPorts, want) {
+			t.Errorf("%q: got %v %v, want %v", v, c.tcpPorts, err, want)
 		}
 	}
 }

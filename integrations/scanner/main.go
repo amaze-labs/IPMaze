@@ -28,6 +28,7 @@ type agent struct {
 	openLink         func(netip.Prefix) (link, error)
 	openPinger       func(netip.Prefix) (pinger, error)
 	openRoutedPinger func() (pinger, error) // for a network behind a router
+	connect          connector              // there too
 	wait             time.Duration
 	local            map[netip.Prefix]bool // the networks this machine was seen to have an address in
 }
@@ -118,8 +119,8 @@ func (a *agent) scan(ctx context.Context, snap snapshot, n netip.Prefix) error {
 	return nil
 }
 
-// scanRouted is scan for a network behind a router: no ARP there, so the ping
-// is all there is.
+// scanRouted is scan for a network behind a router: no ARP there, so what counts
+// is who answers the ping, or accepts a connection.
 func (a *agent) scanRouted(ctx context.Context, inv inventory, n netip.Prefix) error {
 	if !a.c.ping {
 		return fmt.Errorf("%s is behind a router and SCAN_PING is false", n)
@@ -135,7 +136,26 @@ func (a *agent) scanRouted(ctx context.Context, inv inventory, n netip.Prefix) e
 	if err != nil {
 		return err
 	}
-	a.rep.write(n, compareRouted(inv, targets, answered))
+	var silent []netip.Addr
+	for _, ip := range targets {
+		if !answered[ip] {
+			silent = append(silent, ip)
+		}
+	}
+	ports, err := connectAll(ctx, a.connect, silent, a.c.tcpPorts, a.c.rate)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err != nil {
+		// What was found until then is still worth writing.
+		a.rep.log.Warn("tcp failed", "network", n.String(), "error", err)
+	}
+	for ip := range ports {
+		answered[ip] = true
+	}
+	res := compareRouted(inv, targets, answered)
+	res.byTCP(ports)
+	a.rep.write(n, res)
 	return nil
 }
 
@@ -183,10 +203,10 @@ func main() {
 	defer stop()
 
 	a := &agent{c: c, api: newClient(c), rep: &reporter{log: slog.Default(), now: time.Now, forget: forgetAfter(c.interval)},
-		openLink: openLink, openPinger: openPinger, openRoutedPinger: openRoutedPinger, wait: replyWait}
+		openLink: openLink, openPinger: openPinger, openRoutedPinger: openRoutedPinger, connect: connectTCP, wait: replyWait}
 	slog.Info("IPMaze network scanner starting",
 		"target", c.ipmazeURL, "site", c.siteID, "networks", joined(c.networks),
-		"interval", c.interval.String(), "rate", c.rate, "ping", c.ping,
+		"interval", c.interval.String(), "rate", c.rate, "ping", c.ping, "tcp_ports", joined(c.tcpPorts),
 		"extra_headers", strings.Join(slices.Sorted(maps.Keys(c.extraHeaders)), ","))
 
 	for {
