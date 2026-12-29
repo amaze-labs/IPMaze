@@ -57,8 +57,9 @@ for (const lang of langs) {
       continue;
     }
     have.add(b);
-    // Compare with the English form of the same plural category, else any.
-    const ref = en[k] ?? enBase.get(b);
+    // Compare with the English form of the same plural category; one English
+    // doesn't have (`_few`, `_many`) with `_other`, which carries the count.
+    const ref = en[k] ?? en[`${b}_other`] ?? enBase.get(b);
     if (tokens(v) !== tokens(ref)) errors.push(`${lang} ${k}: placeholders/tags "${tokens(v)}" ≠ English "${tokens(ref)}"`);
   }
   const missing = [...enBase.keys()].filter((b) => !have.has(b));
