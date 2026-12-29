@@ -1,0 +1,260 @@
+package main
+
+import (
+	"bytes"
+	"cmp"
+	"log/slog"
+	"maps"
+	"net/netip"
+	"slices"
+	"strings"
+)
+
+// sighting is what answered at one address.
+type sighting struct {
+	macs []mac // distinct, in the order they came
+	ping *bool // nil = not asked
+}
+
+// finding is one difference between the network and IPMaze.
+type finding struct {
+	kind     string // the spec's words: "address changed", "did not answer", …
+	level    slog.Level
+	ip       netip.Addr
+	macs     []mac // sorted: the same answers in another order are the same finding
+	ping     *bool
+	device   string       // who the MAC or the silent address is recorded on
+	owner    string       // who the address is recorded on, when somebody else
+	recorded []netip.Addr // where an "address changed" device should be
+	pool     string       // inside, outside, unknown; "" = doesn't apply
+	hint     string
+	count    int // addresses, for "one MAC on many addresses"
+}
+
+type result struct {
+	answered, matched int
+	findings          []finding // by address
+}
+
+// proxyAddresses is how many unrecorded addresses one MAC answers on before it
+// is taken for a router doing proxy ARP.
+const proxyAddresses = 10
+
+// compare says how what answered differs from what is recorded. The rows are
+// those of the spec's table: the first that applies wins.
+func compare(inv inventory, targets []netip.Addr, seen map[netip.Addr]sighting) result {
+	c := comparison{inv: inv, macs: map[netip.Addr][]mac{}, holders: map[mac][]*device{}}
+	for _, d := range inv.devices {
+		for m := range d.macs {
+			c.holders[m] = append(c.holders[m], d)
+		}
+	}
+	for _, a := range targets {
+		c.macs[a] = slices.SortedFunc(slices.Values(seen[a].macs), compareMACs)
+	}
+
+	r := result{findings: c.dropProxies()}
+	moved := map[netip.Addr]bool{} // already in an "address changed"
+	for _, a := range targets {
+		if len(c.macs[a]) == 0 {
+			continue
+		}
+		r.answered++
+		f := c.judge(a)
+		if f == nil {
+			r.matched++
+			continue
+		}
+		f.ip, f.macs, f.ping = a, c.macs[a], seen[a].ping
+		r.findings = append(r.findings, *f)
+		for _, old := range f.recorded {
+			moved[old] = true
+		}
+	}
+	for _, a := range targets {
+		if len(c.macs[a]) > 0 || moved[a] {
+			continue
+		}
+		switch o := inv.owners[a]; o.kind {
+		case "host", "appliance", "vip":
+			r.findings = append(r.findings, finding{kind: "did not answer", level: slog.LevelInfo, ip: a, device: o.name})
+		}
+	}
+	slices.SortFunc(r.findings, func(a, b finding) int {
+		return cmp.Or(a.ip.Compare(b.ip), strings.Compare(a.kind, b.kind), slices.CompareFunc(a.macs, b.macs, compareMACs))
+	})
+	return r
+}
+
+type comparison struct {
+	inv     inventory
+	macs    map[netip.Addr][]mac // by probed address, empty = silent
+	holders map[mac][]*device    // the devices a MAC is recorded on
+}
+
+// dropProxies is row 1. A router answering for others says nothing about who
+// is at an address, so its MAC only stays where its own device is recorded.
+func (c comparison) dropProxies() []finding {
+	unrecorded := map[mac][]netip.Addr{}
+	for a, macs := range c.macs {
+		if _, ok := c.inv.owners[a]; ok {
+			continue
+		}
+		for _, m := range macs {
+			unrecorded[m] = append(unrecorded[m], a)
+		}
+	}
+	maps.DeleteFunc(unrecorded, func(_ mac, addrs []netip.Addr) bool { return len(addrs) < proxyAddresses })
+
+	var out []finding
+	for m, addrs := range unrecorded {
+		out = append(out, finding{
+			kind: "one MAC on many addresses", level: slog.LevelWarn,
+			ip: slices.MinFunc(addrs, netip.Addr.Compare), macs: []mac{m},
+			device: names(c.holders[m]), count: len(addrs),
+		})
+	}
+	for a, macs := range c.macs {
+		d := c.inv.devices[c.inv.owners[a].deviceID]
+		c.macs[a] = slices.DeleteFunc(macs, func(m mac) bool {
+			_, proxy := unrecorded[m]
+			return proxy && (d == nil || !d.macs[m])
+		})
+	}
+	return out
+}
+
+// judge is rows 2 to 15 for an address that answered; nil is a match.
+func (c comparison) judge(a netip.Addr) *finding {
+	macs := c.macs[a]
+	o, taken := c.inv.owners[a]
+	if o.kind == "vip" || o.kind == "hidden" {
+		return nil
+	}
+	who := c.holdersOfAll(macs)
+	if len(who) == 0 && len(macs) > 1 {
+		return newFinding("IP conflict", slog.LevelWarn, c.holdersOfAny(macs), o)
+	}
+	switch {
+	case o.kind == "reservation":
+		return newFinding("reserved but in use", slog.LevelWarn, who, o)
+	case o.kind == "gateway":
+		return nil
+	case taken:
+		return c.judgeRecorded(a, o, who)
+	case len(who) > 0:
+		return c.judgeDevice(who)
+	}
+	return c.judgeUnknown(a, macs[0])
+}
+
+// judgeRecorded: the address is a device's (rows 5 to 8).
+func (c comparison) judgeRecorded(a netip.Addr, o owner, who []*device) *finding {
+	d := c.inv.devices[o.deviceID]
+	if slices.Contains(who, d) {
+		return nil
+	}
+	here := d.addrs[a]
+	switch {
+	case len(who) > 0 || here.mac != nil:
+		return newFinding("different device", slog.LevelWarn, who, o)
+	case here.macUnknowable:
+		return nil
+	}
+	return newFinding("MAC missing", slog.LevelInfo, nil, o)
+}
+
+// judgeDevice: nobody's address, the MAC of recorded devices (rows 10 to 13).
+func (c comparison) judgeDevice(who []*device) *finding {
+	if slices.ContainsFunc(who, func(d *device) bool { return d.dhcp }) {
+		return nil
+	}
+	if len(who) > 1 || len(who[0].addrs) == 0 {
+		return newFinding("address not recorded", slog.LevelInfo, who, owner{})
+	}
+	if c.answers(who[0]) {
+		return newFinding("additional address", slog.LevelInfo, who, owner{})
+	}
+	f := newFinding("address changed", slog.LevelWarn, who, owner{})
+	f.recorded = slices.SortedFunc(maps.Keys(who[0].addrs), netip.Addr.Compare)
+	return f
+}
+
+// answers: the device is at one of its recorded addresses, or at one that
+// wasn't probed, where nothing says it isn't.
+func (c comparison) answers(d *device) bool {
+	for a := range d.addrs {
+		macs, probed := c.macs[a]
+		if !probed || slices.ContainsFunc(macs, func(m mac) bool { return d.macs[m] }) {
+			return true
+		}
+	}
+	return false
+}
+
+// judgeUnknown: nobody's address, nobody's MAC (rows 14 and 15).
+func (c comparison) judgeUnknown(a netip.Addr, m mac) *finding {
+	f := newFinding("not recorded", slog.LevelWarn, nil, owner{})
+	if m.local() {
+		f = newFinding("not recorded, local MAC", slog.LevelInfo, nil, owner{})
+		// What QEMU and Docker give; any other may be a phone's random one.
+		if bytes.HasPrefix(m[:], []byte{0x52, 0x54, 0x00}) || bytes.HasPrefix(m[:], []byte{0x02, 0x42}) {
+			f.hint = "virtual machine or container"
+		}
+	}
+	switch {
+	case !c.inv.dhcpStart.IsValid():
+		f.pool = "unknown"
+	case a.Compare(c.inv.dhcpStart) >= 0 && a.Compare(c.inv.dhcpEnd) <= 0:
+		f.pool = "inside"
+	default:
+		f.pool = "outside"
+	}
+	return f
+}
+
+// holdersOfAll are the devices every one of these MACs is recorded on: several
+// MACs of one device are that device.
+func (c comparison) holdersOfAll(macs []mac) []*device {
+	var out []*device
+	for _, d := range c.holders[macs[0]] {
+		if !slices.ContainsFunc(macs, func(m mac) bool { return !d.macs[m] }) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+func (c comparison) holdersOfAny(macs []mac) []*device {
+	var out []*device
+	for _, m := range macs {
+		for _, d := range c.holders[m] {
+			if !slices.Contains(out, d) {
+				out = append(out, d)
+			}
+		}
+	}
+	return out
+}
+
+// newFinding names who the MACs are recorded on, and the address's owner
+// unless that is the one device already named.
+func newFinding(kind string, level slog.Level, who []*device, o owner) *finding {
+	f := &finding{kind: kind, level: level, device: names(who)}
+	if len(who) != 1 || who[0].id != o.deviceID {
+		f.owner = o.name
+	}
+	return f
+}
+
+// names is sorted, and says a name twice when two devices have it.
+func names(who []*device) string {
+	var out []string
+	for _, d := range who {
+		out = append(out, d.name)
+	}
+	slices.Sort(out)
+	return strings.Join(out, ", ")
+}
+
+func compareMACs(a, b mac) int { return bytes.Compare(a[:], b[:]) }
