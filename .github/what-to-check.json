@@ -13,6 +13,10 @@
       "paths": ["integrations/position"]
     },
     {
+      "key": "scanner", "name": "ipmaze-scanner", "context": "integrations/scanner",
+      "paths": ["integrations/scanner"]
+    },
+    {
       "key": "mazedns", "name": "ipmaze-mazedns", "context": "integrations/mazedns",
       "paths": ["integrations/mazedns"]
     }
@@ -37,6 +41,10 @@
     {
       "key": "position",
       "paths": ["integrations/position", ".github/workflows/verify-position.yml"]
+    },
+    {
+      "key": "scanner",
+      "paths": ["integrations/scanner", ".github/workflows/verify-scanner.yml"]
     },
     {
       "key": "mazedns",

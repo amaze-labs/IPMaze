@@ -103,6 +103,7 @@ API with an API token. None is needed: the app is complete without them.
 | --- | --- |
 | [Speedtest agent](integrations/speedtest/README.md) | Measures a site's bandwidth and public IP on a schedule. |
 | [Position agent](integrations/position/README.md) | Keeps a mobile site's map position current from a GPS source (Signal K, gpsd, NMEA 0183, any JSON API). |
+| [Network scanner](integrations/scanner/README.md) | Scans a network segment with ARP and ping and logs how it differs from what IPMaze records. Read-only. |
 | [MazeDNS](integrations/mazedns/README.md) | Publishes hosts, appliances and VIPs as local DNS records. |
 | [Ansible inventory plugin](integrations/ansible/README.md) | Gives Ansible the hosts that carry a label, read at every run. Not a container: one file, copied next to your playbooks. |
 

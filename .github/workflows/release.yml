@@ -5,8 +5,8 @@
 #   2. compute the version from the latest semver tag plus the commits after
 #      it (type!: major, feat: minor, anything else: patch — see
 #      .github/scripts/next-version.sh), and stop when no image changed;
-#   3. publish ALL FOUR images (API, speedtest, position, mazedns) as
-#      <version> and latest. Each one is rebuilt when something that ends up
+#   3. publish ALL FIVE images (API, speedtest, position, scanner, mazedns)
+#      as <version> and latest. Each one is rebuilt when something that ends up
 #      in it changed since the previous release, otherwise the previous
 #      release is retagged;
 #   4. only once every image is published, create and push the git tag

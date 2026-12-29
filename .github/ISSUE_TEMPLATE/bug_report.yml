@@ -49,6 +49,7 @@ body:
         - API
         - Speedtest agent
         - Position agent
+        - Network scanner
         - MazeDNS sync
         - Ansible inventory plugin
         - Documentation

@@ -129,18 +129,19 @@ patch. Pull request titles are checked for the same format.
 (`.github/workflows/release.yml`). A merge publishes nothing. The release takes
 everything merged since the previous one: the version is computed from the
 commits since the last tag, one after the other, so it can skip numbers (from
-1.2.3, two `feat:` and a `fix:` make 1.4.1). The four images are published to
+1.2.3, two `feat:` and a `fix:` make 1.4.1). The five images are published to
 GHCR under that version and `latest`:
 
 ```
 ghcr.io/amaze-labs/ipmaze
 ghcr.io/amaze-labs/ipmaze-speedtest
 ghcr.io/amaze-labs/ipmaze-position
+ghcr.io/amaze-labs/ipmaze-scanner
 ghcr.io/amaze-labs/ipmaze-mazedns
 ```
 
 An image whose files didn't change is retagged rather than rebuilt, so all
-four always share a version. The git tag (`1.2.3`, no `v`) is pushed last,
+five always share a version. The git tag (`1.2.3`, no `v`) is pushed last,
 once every image is out.
 
 The release runs no test itself: it refuses a commit of `main` whose *Checks*

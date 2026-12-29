@@ -1,0 +1,100 @@
+name: Verify network scanner
+
+# Publishes nothing. This proves
+# the Go scanner still vets and passes its tests, and that its image still
+# builds and starts.
+on:
+  # Called by checks.yml, on a pull request and on main, when something in
+  # its paths changed (.github/what-to-check.json).
+  workflow_call: {}
+
+concurrency:
+  group: verify-scanner-${{ github.event_name }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  verify:
+    name: Vet and build (${{ matrix.arch }})
+    strategy:
+      # Every published architecture, each on a runner of its own (#596).
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Vet and test
+        # Run inside the SAME toolchain image the Dockerfile builds with, read
+        # from its builder stage, so the Go version is pinned by the
+        # Dockerfile alone (a hard-coded copy here drifted, #279) rather than
+        # by whatever the runner happens to preinstall — and no marketplace
+        # action needs a SHA.
+        run: |
+          set -eu
+          image=$(sed -n 's/^FROM .*\(golang:[^ ]*\) AS builder$/\1/p' integrations/scanner/Dockerfile)
+          [ -n "$image" ] || { echo "::error::no golang builder image in integrations/scanner/Dockerfile"; exit 1; }
+          echo "Vetting and testing with ${image}"
+          docker run --rm -v "$PWD/integrations/scanner:/src" -w /src "$image" \
+            sh -c 'go vet ./... && go test ./...'
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build (no push)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./integrations/scanner
+          platforms: linux/${{ matrix.arch }}
+          push: false
+          load: true
+          tags: ipmaze-scanner:ci
+          provenance: false
+          sbom: false
+
+      - name: Smoke-test the image
+        # With no configuration the scanner must fail fast with exit code 2 and
+        # name the variables it wants. Proves the static binary actually runs
+        # in the runtime image, with the capability set on it.
+        run: |
+          set +e
+          output=$(docker run --rm ipmaze-scanner:ci 2>&1)
+          status=$?
+          echo "$output"
+          if [ "$status" -ne 2 ]; then
+            echo "::error::expected exit code 2 (configuration error), got $status"
+            exit 1
+          fi
+          case "$output" in
+            *IPMAZE_URL*SCAN_NETWORKS*) echo "Scanner starts and reports its requirements." ;;
+            *) echo "::error::config error did not name IPMAZE_URL and SCAN_NETWORKS"; exit 1 ;;
+          esac
+
+      - name: Smoke-test a network it can't scan
+        # Everything required set, but no segment in SCAN_NETWORKS: exit code 2, the variable named.
+        run: |
+          set +e
+          output=$(docker run --rm -e IPMAZE_URL=https://ipmaze.example.com \
+            -e IPMAZE_SITE_ID=00000000-0000-0000-0000-000000000000 \
+            -e IPMAZE_TOKEN=ipmz_ci -e SCAN_NETWORKS=10.20.0.0/8 ipmaze-scanner:ci 2>&1)
+          status=$?
+          echo "$output"
+          if [ "$status" -ne 2 ]; then
+            echo "::error::expected exit code 2 for a /8, got $status"
+            exit 1
+          fi
+          case "$output" in
+            *SCAN_NETWORKS*) echo "A network it can't scan is refused." ;;
+            *) echo "::error::refusal did not name SCAN_NETWORKS"; exit 1 ;;
+          esac

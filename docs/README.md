@@ -16,6 +16,7 @@ gets it running in two commands. These guides cover the rest.
 The integrations each have their own guide:
 [Speedtest agent](../integrations/speedtest/README.md) ·
 [Position agent](../integrations/position/README.md) ·
+[Network scanner](../integrations/scanner/README.md) ·
 [MazeDNS](../integrations/mazedns/README.md) ·
 [Ansible inventory plugin](../integrations/ansible/README.md).
 

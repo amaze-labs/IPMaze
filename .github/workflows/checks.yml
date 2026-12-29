@@ -102,6 +102,12 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.verify || '[]'), 'position')
     uses: ./.github/workflows/verify-position.yml
 
+  scanner:
+    name: Scanner
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.verify || '[]'), 'scanner')
+    uses: ./.github/workflows/verify-scanner.yml
+
   mazedns:
     name: MazeDNS
     needs: changes
@@ -122,7 +128,7 @@ jobs:
 
   ready:
     name: ${{ github.event_name == 'pull_request' && 'Ready to merge' || 'Ready to release' }}
-    needs: [changes, secrets, backend, frontend, image, speedtest, position, mazedns, ansible, rehearsal]
+    needs: [changes, secrets, backend, frontend, image, speedtest, position, scanner, mazedns, ansible, rehearsal]
     # always(), not !cancelled(): GitHub counts a skipped required check as
     # passed, so a cancelled run would open the way to `main`.
     if: always()
