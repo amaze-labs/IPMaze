@@ -1,0 +1,85 @@
+{
+  "vip": "VIP",
+  "count_one": "{{count}} VIP",
+  "count_few": "{{count}} VIP",
+  "count_many": "{{count}} VIP",
+  "count_other": "{{count}} VIP",
+  "vlan": "VLAN {{vlan}}",
+  "listLabel": "Список VIP",
+  "page": {
+    "loadError": "Не удалось загрузить VIP",
+    "delete": {
+      "title": "Удалить <mono>{{name}}</mono>?",
+      "description": "<mono>{{ip}}</mono> будет убран из своей сети. Кластер и его хосты не изменятся. Это действие необратимо.",
+      "confirm": "Удалить VIP"
+    }
+  },
+  "form": {
+    "editTitle": "Изменить VIP",
+    "newTitle": "Новый VIP",
+    "newContext": "Плавающий адрес в одной сети",
+    "hostname": "Имя хоста",
+    "hostnameRequired": "Укажите имя хоста",
+    "maxLength": "Не более {{max}} символов",
+    "optional": "(необязательно)",
+    "networkRequired": "Укажите сеть",
+    "createNetwork": "Создать новую сеть",
+    "selectNetwork": "Выберите сеть",
+    "noNetworks": "Сетей пока нет: сначала создайте",
+    "outsideAll": "IP не входит ни в одну из существующих сетей.",
+    "ip": "IP-адрес",
+    "ipRequired": "Укажите IP",
+    "ipPattern": "Должен быть корректный IPv4",
+    "macAria": "MAC-адрес",
+    "createCluster": "Создать новый кластер",
+    "noCluster": "Без кластера",
+    "noClusters": "Кластеров пока нет: сначала создайте",
+    "saveChanges": "Сохранить изменения",
+    "create": "Создать VIP"
+  },
+  "detail": {
+    "select": "Выберите VIP",
+    "back": "Назад к VIP",
+    "fromNetwork": "от своей сети",
+    "noSite": "Без площадки",
+    "canHold_one": "{{count}} хост может его держать",
+    "canHold_few": "{{count}} хоста могут его держать",
+    "canHold_many": "{{count}} хостов могут его держать",
+    "canHold_other": "{{count}} хоста могут его держать",
+    "notTied": "не привязан",
+    "recorded": "записан",
+    "noneRecorded": "не записан",
+    "heldBy": "Держат",
+    "membersOf": "участники {{cluster}} с адресом в {{subnet}}",
+    "notTiedLong": "Не привязан к кластеру: здесь не сказано, какие хосты его несут. Выберите кластер, чтобы увидеть их список.",
+    "noMember": "Ни у одного участника <chip></chip> нет адреса в этой сети.",
+    "othersNoAddress_one": "Ещё {{count}} участник {{cluster}} не имеет адреса в этой сети.",
+    "othersNoAddress_few": "Ещё {{count}} участника {{cluster}} не имеют адреса в этой сети.",
+    "othersNoAddress_many": "Ещё {{count}} участников {{cluster}} не имеют адреса в этой сети.",
+    "othersNoAddress_other": "Ещё {{count}} участника {{cluster}} не имеют адреса в этой сети.",
+    "onMap": "На карте адресов",
+    "openInNetworks": "Открыть в «Сетях»",
+    "hostKinds": {
+      "physical": "физические",
+      "virtual": "виртуальные"
+    },
+    "legend": {
+      "this": "этот VIP",
+      "holders": "хосты, которые могут его держать",
+      "others": "другие VIP",
+      "gateway": "шлюз",
+      "reserved": "зарезервированные"
+    }
+  },
+  "list": {
+    "add": "Добавить VIP",
+    "filterSite": "Фильтр по площадке",
+    "allSites": "Все площадки",
+    "noneInSite": "На площадке {{site}} нет VIP",
+    "noneInThisSite": "На этой площадке нет VIP",
+    "noneOnSite": "В сетях этой площадки нет ни одного VIP.",
+    "siteGone": "Этой площадки больше нет.",
+    "showAllSites": "Показать все площадки",
+    "empty": "VIP пока нет."
+  }
+}

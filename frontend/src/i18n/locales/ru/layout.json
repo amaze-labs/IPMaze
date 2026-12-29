@@ -1,0 +1,138 @@
+{
+  "errors": {
+    "unknown": "Неизвестная ошибка",
+    "unauthorized": "Нет доступа",
+    "requestFailed": "Запрос завершился ошибкой со статусом {{status}}"
+  },
+  "auth": {
+    "passwordLoginOidc": "Вход по паролю недоступен в режиме OIDC",
+    "registrationOidc": "Регистрация недоступна в режиме OIDC",
+    "signOutFailed": "Вы всё ещё в системе: выйти не удалось. {{reason}}"
+  },
+  "offline": {
+    "banner": "IPMaze недоступен: показана копия, сохранённая на этом устройстве. Для изменений нужно подключение.",
+    "bannerAge": "IPMaze недоступен: показана копия, сохранённая на этом устройстве<mono> {{ago}}</mono>. Для изменений нужно подключение."
+  },
+  "deletion": {
+    "account": "Ваша учётная запись будет приостановлена {{suspended}} и удалена {{deleted}}.",
+    "accountOnce": "Ваша учётная запись будет удалена {{deleted}}.",
+    "workspace": "Это рабочее пространство будет удалено {{deleted}}, с {{readOnly}} — только чтение.",
+    "workspaceOnce": "Это рабочее пространство будет удалено {{deleted}}.",
+    "workspaceReadOnly": "Это рабочее пространство будет удалено {{deleted}}. Оно только для чтения.",
+    "cancel": "Отменить удаление",
+    "cancelled": "Удаление отменено"
+  },
+  "shell": {
+    "openMenu": "Открыть меню",
+    "home": "Главная IPMaze",
+    "logoAlt": "Логотип IPMaze",
+    "openSearch": "Открыть глобальный поиск",
+    "closeMenu": "Закрыть меню"
+  },
+  "sidebar": {
+    "dashboard": "Обзор",
+    "inventory": "Инвентарь",
+    "anonymous": "без имени",
+    "openSettings": "Открыть настройки — вы вошли как {{user}}"
+  },
+  "roles": {
+    "admin": "Admin",
+    "manager": "Manager",
+    "viewer": "Viewer"
+  },
+  "tenantSwitcher": {
+    "switch": "Сменить рабочее пространство",
+    "manage": "Управление тенантом",
+    "create": "Создать тенант",
+    "pendingBadge_one": "{{count}} ожидающее приглашение",
+    "pendingBadge_few": "{{count}} ожидающих приглашения",
+    "pendingBadge_many": "{{count}} ожидающих приглашений",
+    "pendingBadge_other": "{{count}} ожидающих приглашения",
+    "pendingItem_one": "Ожидающее приглашение · {{count}}",
+    "pendingItem_few": "Ожидающие приглашения · {{count}}",
+    "pendingItem_many": "Ожидающие приглашения · {{count}}",
+    "pendingItem_other": "Ожидающие приглашения · {{count}}",
+    "mfaLocked": "Нужна двухфакторная аутентификация или ключ доступа",
+    "mfaLockedHint": "Это рабочее пространство требует два фактора. Чтобы открыть его, войдите с ключом доступа или включите двухфакторную аутентификацию в «Настройки → Безопасность»."
+  },
+  "form": {
+    "optional": "(необязательно)"
+  },
+  "createTenant": {
+    "title": "Новый тенант",
+    "context": "Общее рабочее пространство, куда можно пригласить других. Вы будете его первым admin."
+  },
+  "convertTenant": {
+    "title": "Преобразовать в тенант",
+    "context": "Ваше личное рабочее пространство",
+    "body": "<b>Все</b> ваши личные площадки, сети, Wi-Fi, хосты, интерфейсы, метки и кластеры переносятся в новый общий тенант, где вы будете admin. Ваше личное рабочее пространство останется пустым."
+  },
+  "noMatches": {
+    "title": "Не найдено: {{plural}}",
+    "clear": "Сбросить фильтры"
+  },
+  "notFound": {
+    "title": "{{what}}: не найдено",
+    "copy": "Возможно, это удалено, находится вне текущей области или ссылка устарела."
+  },
+  "errorBoundary": {
+    "title": "Что-то пошло не так",
+    "body": "Страница аварийно завершила работу. Можно повторить или перезагрузить IPMaze целиком, если ошибка повторяется.",
+    "reload": "Перезагрузить"
+  },
+  "timestamps": {
+    "created": "Создано",
+    "updated": "Обновлено"
+  },
+  "copy": {
+    "copied": "Скопировано в буфер обмена",
+    "clickToCopy": "Нажмите, чтобы скопировать",
+    "clickToCopyKind": "Нажмите, чтобы скопировать: {{kind}}",
+    "value": "значение",
+    "copyKind": "Копировать: {{kind}}",
+    "copyKindValue": "Копировать: {{kind}} {{value}}",
+    "kindCopied": "Скопировано: {{kind}}",
+    "id": "id"
+  },
+  "search": {
+    "trigger": "Нажмите <kbd>/</kbd> для поиска",
+    "title": "Глобальный поиск",
+    "placeholder": "Поиск по именам, адресам, описаниям…",
+    "close": "Закрыть поиск",
+    "noMatches": "Ничего не найдено.",
+    "startTyping": "Начните вводить для поиска.",
+    "navigate": "перемещение",
+    "open": "открыть",
+    "results_one": "{{count}} результат",
+    "results_few": "{{count}} результата",
+    "results_many": "{{count}} результатов",
+    "results_other": "{{count}} результата",
+    "wifis": "Wi-Fi",
+    "ownsIn": "владеет <mono>{{ip}}</mono> · в <mono>{{subnet}}</mono>",
+    "publicOf": "<mono>{{ip}}</mono> публичный · {{site}}",
+    "publicLine": "<mono>{{ip}}</mono> · {{line}}",
+    "publicFree": "<mono>{{ip}}</mono> не назначен",
+    "publicSeen": "<mono>{{ip}}</mono> виден агентом",
+    "holds": "содержит <mono>{{ip}}</mono>",
+    "holdsVlan": "содержит <mono>{{ip}}</mono> · VLAN {{vlan}}",
+    "vlan": "VLAN {{vlan}}",
+    "gateway": "шлюз <mono>{{gateway}}</mono>",
+    "noManagementIp": "нет IP управления",
+    "hostKinds": {
+      "physical": "физический",
+      "virtual": "виртуальный"
+    }
+  },
+  "readOnly": "Только чтение (роль viewer)",
+  "picker": {
+    "createNew": "Создать",
+    "noItems": "Нет доступных элементов",
+    "allSelected": "Все элементы выбраны",
+    "noMatches": "Нет совпадений"
+  },
+  "reorder": {
+    "up": "Переместить {{name}} выше",
+    "down": "Переместить {{name}} ниже",
+    "drag": "Перетащите, чтобы изменить порядок"
+  }
+}

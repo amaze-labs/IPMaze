@@ -1,0 +1,622 @@
+{
+  "roles": {
+    "server": {
+      "label": "Сервер",
+      "group": "Серверы",
+      "hint": "Выполняет службы: узел гипервизора, устройство-приставка, служебный хост"
+    },
+    "storage": {
+      "label": "Хранилище",
+      "group": "Хранилища",
+      "hint": "NAS или массив хранения"
+    },
+    "power": {
+      "label": "Электропитание",
+      "group": "Электропитание",
+      "hint": "ИБП или PDU"
+    },
+    "workstation": {
+      "label": "Рабочая станция",
+      "group": "Рабочие станции",
+      "hint": "Настольный компьютер или ноутбук"
+    },
+    "printer": {
+      "label": "Принтер",
+      "group": "Принтеры",
+      "hint": "Принтер или сканер"
+    },
+    "media": {
+      "label": "Мультимедиа",
+      "group": "Мультимедиа",
+      "hint": "Телевизор, медиаплеер или колонка"
+    },
+    "surveillance": {
+      "label": "Видеонаблюдение",
+      "group": "Видеонаблюдение",
+      "hint": "Камера, видеорегистратор или видеодомофон"
+    },
+    "smart_home": {
+      "label": "Умный дом",
+      "group": "Умный дом",
+      "hint": "Розетка, выключатель, датчик, мост"
+    },
+    "mobile": {
+      "label": "Мобильное устройство",
+      "group": "Мобильные устройства",
+      "hint": "Телефон или планшет"
+    },
+    "other": {
+      "label": "Другое",
+      "group": "Другое",
+      "hint": "Всё остальное"
+    }
+  },
+  "iface": {
+    "nic": "NIC",
+    "nicMac": "NIC {{mac}}",
+    "anyAp": "любая AP"
+  },
+  "tree": {
+    "unplaced": "Без размещения",
+    "standalone": "Отдельные",
+    "roleNotSet": "Не задана",
+    "anyOf": "любой из: {{nodes}}",
+    "unknownSite": "Неизвестная площадка",
+    "allHosts": "Все хосты",
+    "noDerivedSite": "площадка не определена",
+    "noCluster": "без кластера",
+    "nodeSubHa": "{{vms}} · +{{failover}} HA",
+    "currentNodeUnknown": "текущий узел неизвестен",
+    "nodeNotShown": "Узел не показан",
+    "notOnHypervisor": "Не на гипервизоре"
+  },
+  "bits": {
+    "kind": {
+      "physical": "Физический",
+      "virtual": "Виртуальный"
+    },
+    "kindWord": {
+      "physical": "физический",
+      "virtual": "виртуальный"
+    },
+    "mirroredBy": "Зеркалируется из {{source}}",
+    "runsOnNodesOf": "Работает на узлах {{cluster}}",
+    "runsOnNodesOfSr": "<sr>работает на узлах </sr>{{cluster}}",
+    "noInterfaces": "нет интерфейсов",
+    "runsOn": {
+      "placed_one": "Здесь размещена {{count}} VM",
+      "placed_few": "Здесь размещены {{count}} VM",
+      "placed_many": "Здесь размещено {{count}} VM",
+      "placed_other": "Здесь размещены {{count}} VM",
+      "placedHa_one": "Здесь размещена {{count}} VM, ещё {{more}} могут переехать сюда при отказе",
+      "placedHa_few": "Здесь размещены {{count}} VM, ещё {{more}} могут переехать сюда при отказе",
+      "placedHa_many": "Здесь размещено {{count}} VM, ещё {{more}} могут переехать сюда при отказе",
+      "placedHa_other": "Здесь размещены {{count}} VM, ещё {{more}} могут переехать сюда при отказе",
+      "node_one": "узел · {{count}} VM",
+      "node_few": "узел · {{count}} VM",
+      "node_many": "узел · {{count}} VM",
+      "node_other": "узел · {{count}} VM",
+      "haMore": "· +{{n}} HA",
+      "unknownTitle": "Текущий узел неизвестен — возможные: {{names}}",
+      "anyOf": "любой из {{n}}",
+      "unknownNode": "неизвестный узел",
+      "haTitle": "HA — возможные узлы: {{names}}",
+      "ha": "HA {{n}}"
+    }
+  },
+  "flat": {
+    "card": {
+      "site": "Площадка · {{site}}"
+    },
+    "row": {
+      "copyHostname": "Копировать имя хоста",
+      "openNetworkOf": "Открыть сеть хоста {{host}}",
+      "noNetwork": "Нет сети",
+      "noNetworkAria": "Нет сети, которую можно открыть",
+      "opening": "Открытие…",
+      "readOnly": "Только чтение (роль viewer)",
+      "unplacedTitle": "Без размещения — площадка не определена"
+    },
+    "col": {
+      "hostname": "Имя хоста",
+      "runsOn": "Работает на"
+    },
+    "anyOfAgg": "{{vms}} · HA",
+    "empty": "Нет хостов для показа.",
+    "legend": {
+      "mirrored": "зеркалируется интеграцией",
+      "derived": "производный кластер гипервизоров"
+    }
+  },
+  "split": {
+    "detail": {
+      "physical_one": "{{count}} физический",
+      "physical_few": "{{count}} физических",
+      "physical_many": "{{count}} физических",
+      "physical_other": "{{count}} физических",
+      "networksSub": "с хостом в них",
+      "dhcpSub": "выданы сервером",
+      "noAddress": "Без адреса",
+      "noAddressSub": "без IP и без DHCP",
+      "static": "Статические",
+      "staticSub": "с записанным адресом",
+      "openNetwork": "Открыть сеть"
+    },
+    "nav": {
+      "aria": "Площадки и сети",
+      "closeSite": "Свернуть {{site}}",
+      "openSite": "Развернуть {{site}}",
+      "noNetwork": "Нет сети"
+    }
+  },
+  "detail": {
+    "bonds": {
+      "title": "Бонды",
+      "noMembers": "нет участников",
+      "primary": "основной",
+      "noAddress": "нет адреса",
+      "bridgedBy": "под {{names}}"
+    },
+    "actions": {
+      "connectAria": "Подключить {{name}}",
+      "peerWifi": "Wi-Fi {{conn}}",
+      "fallbackHost": "хост",
+      "fallbackInterface": "интерфейс",
+      "fallbackAppliance": "устройство",
+      "disconnectAria": "Отключить {{name}} от {{peer}}",
+      "detachAria": "Отсоединить {{name}} от {{host}} · {{iface}}"
+    },
+    "neighbours": {
+      "title": "В тех же сетях",
+      "count_one": "{{count}} сосед",
+      "count_few": "{{count}} соседа",
+      "count_many": "{{count}} соседей",
+      "count_other": "{{count}} соседа",
+      "more": "ещё {{n}} на странице сети"
+    },
+    "header": {
+      "copyHostname": "имя хоста",
+      "memberOf": "Участник {{cluster}}",
+      "mirrored": "Зеркалируется из {{source}}: ручные изменения будут перезаписаны при следующей синхронизации.",
+      "mirroredId": "Зеркалируется из {{source}} (<mono>{{id}}</mono>): ручные изменения будут перезаписаны при следующей синхронизации.",
+      "printLabel": "Печать этикетки",
+      "dismiss": "Скрыть"
+    },
+    "ssh": {
+      "button": "SSH",
+      "title": "Подключиться по SSH",
+      "copyKind": "команда",
+      "openInTerminal": "Открыть в терминале",
+      "unavailable": {
+        "no_options": "У этого хоста нет параметров SSH. Добавьте их в «Изменить».",
+        "no_address": "У этого хоста нет постоянного адреса.",
+        "options_invalid": "Один из параметров SSH неверен. Проверьте их в «Изменить».",
+        "user_only_in_file": "Пользователя вида DOMAIN\\name SSH берёт только из файла ssh_config."
+      }
+    },
+    "placement": {
+      "current": "текущий",
+      "haUnknownTitle": "Возможных узлов: {{n}}, текущий неизвестен",
+      "haTitle": "HA: возможных узлов: {{n}}",
+      "runsOnThisNode": "Работает на этом узле",
+      "noVm": "Сведений о VM, работающих здесь сейчас, нет.",
+      "canFailOver": "Могут переехать сюда при отказе",
+      "onNode": "на {{node}}",
+      "anotherNode": "другой узел",
+      "nodeUnknown": "узел неизвестен",
+      "title": "Размещение",
+      "nodesOf_one": "узел <chip/>",
+      "nodesOf_few": "узлы <chip/>",
+      "nodesOf_many": "узлы <chip/>",
+      "nodesOf_other": "узлы <chip/>",
+      "eligibleNote": "Набор возможных узлов — это то, что разрешает группа HA; IPMaze не угадывает, на каком узле сейчас работает VM: при переезде после отказа догадка стала бы неверной.",
+      "loading": "Загрузка размещения"
+    }
+  },
+  "ifaceTable": {
+    "empty": "Для этого хоста не записано ни одного интерфейса.",
+    "addressing": "Адресация",
+    "bondBridge": "Связан с",
+    "connectedTo": "Подключён к",
+    "cabledTo": "Кабель к",
+    "vmBridges": "Мосты VM",
+    "actions": "Действия"
+  },
+  "ifaceCells": {
+    "noName": "Имя интерфейса не записано",
+    "bond": "бонд",
+    "tagged": "С тегом",
+    "addressing": {
+      "static": "статика",
+      "dhcp": "dhcp",
+      "reserved": "резервирование DHCP",
+      "none": "нет"
+    },
+    "activeBackupTitle": "active-backup — первый является основным",
+    "memberOfBond": "Участник этого бонда",
+    "bridgeOn": "<sub>на </sub><mono>{{name}}</mono>",
+    "anotherInterface": "другом интерфейсе",
+    "bridgedBy": "под"
+  },
+  "treeView": {
+    "collapse": "Свернуть {{name}}",
+    "expand": "Развернуть {{name}}",
+    "copyHostname": "Копировать имя хоста {{name}}",
+    "openNetwork": "Открыть сеть {{subnet}}",
+    "openTitle": "Открыть {{name}}",
+    "edit": "Изменить {{name}}",
+    "vmsWhoseNode": "VM, текущий узел которых — {{host}}",
+    "nodes_one": "{{count}} узел",
+    "nodes_few": "{{count}} узла",
+    "nodes_many": "{{count}} узлов",
+    "nodes_other": "{{count}} узла",
+    "anyOfAgg": "{{vms}} · HA, текущий узел неизвестен",
+    "head": {
+      "path": "Площадка · Кластер · Узел · VM",
+      "addresses": "Адреса",
+      "updated": "Обновлён"
+    },
+    "aria": "Хосты по площадке, кластеру и узлу"
+  },
+  "inline": {
+    "noPlacement": "Размещение не записано.",
+    "openDetails": "Открыть подробности",
+    "interfaces": "Интерфейсы"
+  },
+  "toolbar": {
+    "view": "Вид",
+    "tree": "Дерево",
+    "split": "Две панели",
+    "expandAll": "Развернуть всё",
+    "collapseAll": "Свернуть всё",
+    "compactRows": "Компактные строки: по одному адресу",
+    "filterBySite": "Фильтр по площадке",
+    "allSites": "Все площадки",
+    "kind": "Тип",
+    "integrationOwned": "Ведутся интеграцией"
+  },
+  "answer": {
+    "modeStatic": "статика",
+    "aHost": "хост",
+    "anAppliance": "сетевое устройство",
+    "lagPorts": "порт {{ports}}",
+    "addr": "<mono>{{ip}}</mono>",
+    "addrOn": "<mono>{{ip}}</mono> в <sub>{{subnet}}</sub>",
+    "lease": "Аренда DHCP",
+    "leaseOn": "Аренда DHCP в <sub>{{subnet}}</sub>",
+    "via": "через <mono>{{name}}</mono>",
+    "viaBond": "через <mono>{{name}}</mono> ({{mode}})",
+    "viaBondTo": "через <mono>{{name}}</mono> ({{mode}} к <mono>{{appliance}}</mono> {{ports}})",
+    "viaCable": "через <mono>{{name}}</mono> к <mono>{{peer}}</mono>",
+    "viaWifi": "через <mono>{{name}}</mono> по Wi-Fi <mono>{{conn}}</mono>",
+    "viaBridge": "через <mono>{{name}}</mono>, подключён мостом к <mono>{{bridge}}</mono>",
+    "viaBridges_one": "через <mono>{{name}}</mono>, подключён мостом на {{count}} узле",
+    "viaBridges_few": "через <mono>{{name}}</mono>, подключён мостом на {{count}} узлах",
+    "viaBridges_many": "через <mono>{{name}}</mono>, подключён мостом на {{count}} узлах",
+    "viaBridges_other": "через <mono>{{name}}</mono>, подключён мостом на {{count}} узла",
+    "viaOn": "через <mono>{{name}}</mono> на <mono>{{target}}</mono>",
+    "viaOnTo": "через <mono>{{name}}</mono> на <mono>{{target}}</mono> к <mono>{{peer}}</mono>",
+    "noNode": "узел не записан",
+    "unknownNode": "неизвестный узел",
+    "runsOn": "работает на <mono>{{node}}</mono>",
+    "runsOnHa": "работает на <mono>{{node}}</mono> (HA, возможных узлов: {{n}})",
+    "runsOnHaCluster": "работает на <mono>{{node}}</mono> (HA, возможных узлов <mono>{{cluster}}</mono>: {{n}})",
+    "runsOnAnyOf": "работает на <warn>одном из {{n}}</warn> узлов, текущий неизвестен",
+    "runsOnAnyOfCluster": "работает на <warn>одном из {{n}}</warn> узлов <mono>{{cluster}}</mono>, текущий неизвестен",
+    "plusMore_one": ", и ещё {{count}} адрес",
+    "plusMore_few": ", и ещё {{count}} адреса",
+    "plusMore_many": ", и ещё {{count}} адресов",
+    "plusMore_other": ", и ещё {{count}} адреса",
+    "noInterfaces": "Интерфейсы не записаны",
+    "interfacesNoAddress_one": "{{count}} интерфейс, нет адреса",
+    "interfacesNoAddress_few": "{{count}} интерфейса, нет адреса",
+    "interfacesNoAddress_many": "{{count}} интерфейсов, нет адреса",
+    "interfacesNoAddress_other": "{{count}} интерфейса, нет адреса",
+    "runsVms_one": "на нём работает {{count}} VM",
+    "runsVms_few": "на нём работают {{count}} VM",
+    "runsVms_many": "на нём работает {{count}} VM",
+    "runsVms_other": "на нём работают {{count}} VM",
+    "runsVmsHa_one": "на нём работает {{count}} VM (ещё {{more}} могут переехать сюда при отказе)",
+    "runsVmsHa_few": "на нём работают {{count}} VM (ещё {{more}} могут переехать сюда при отказе)",
+    "runsVmsHa_many": "на нём работает {{count}} VM (ещё {{more}} могут переехать сюда при отказе)",
+    "runsVmsHa_other": "на нём работают {{count}} VM (ещё {{more}} могут переехать сюда при отказе)",
+    "noAddress": "нет адреса",
+    "bridged": "через мост",
+    "cabled": "кабель",
+    "onWifi": "по Wi-Fi",
+    "countVms_one": "VM",
+    "countVms_few": "VM",
+    "countVms_many": "VM",
+    "countVms_other": "VM",
+    "noSingleSite": "Его сети не позволяют отнести его к одной площадке.",
+    "publicOnly": "Публичный адрес {{address}}"
+  },
+  "page": {
+    "showAllSites": "Показать все площадки",
+    "loadError": "Не удалось загрузить хосты",
+    "emptyTitle": "Хостов пока нет",
+    "emptyHint": "Добавьте первый хост, чтобы начать учёт серверов, устройств и виртуальных машин.",
+    "addHost": "Добавить хост",
+    "noHostsIn": "На площадке {{site}} нет хостов",
+    "noHostsInThisSite": "На этой площадке нет хостов",
+    "scopedHint": "Список ограничен этой площадкой. На других площадках хосты могут быть.",
+    "siteGone": "Этой площадки больше нет.",
+    "matchesNoun": "хосты",
+    "noMatchHint": "Под эти фильтры ничего не подходит.",
+    "clearFilters": "Сбросить фильтры",
+    "onlyUnplacedIn": "На площадке {{site}} нет хостов: только «Без размещения», они видны при любом фильтре площадки.",
+    "onlyUnplaced": "На этой площадке нет хостов: только «Без размещения», они видны при любом фильтре площадки.",
+    "noMatchHere": "Здесь ничего не подходит под эти фильтры.",
+    "nothingHere": "Здесь ничего не записано.",
+    "showAllHosts": "Показать все хосты",
+    "openSite": "Открыть площадку",
+    "openInClusters": "Открыть в «Кластерах»"
+  },
+  "detailPage": {
+    "itsBridge": "его мост",
+    "itsPeer": "другой конец",
+    "editError": "Не удалось открыть редактор: {{message}}",
+    "unknownError": "неизвестная ошибка",
+    "portNotFound": "Порт устройства для этого кабеля не найден.",
+    "loadError": "Не удалось загрузить этот хост",
+    "printCluster": "кластер {{cluster}}",
+    "detachTitle": "Отсоединить <mono>{{name}}</mono>?",
+    "disconnectTitle": "Отключить <mono>{{name}}</mono>?",
+    "unplugBridge": "Мост к <mono>{{target}}</mono> будет убран. Оба конца останутся, исчезнет только подключение.",
+    "unplugOn": "Он больше не будет находиться на <mono>{{target}}</mono>. Оба интерфейса останутся, исчезнет только связь между ними.",
+    "unplugWifi": "Подключение к <mono>{{target}}</mono> будет убрано. Оба конца останутся, исчезнет только подключение.",
+    "unplugCable": "Кабель к <mono>{{target}}</mono> будет убран. Оба конца останутся, исчезнет только связь.",
+    "detach": "Отсоединить",
+    "deleteTitle": "Удалить <mono>{{name}}</mono>?",
+    "deleteBody": "Хост будет удалён безвозвратно вместе со <b>всеми</b> его интерфейсами. Это действие необратимо.",
+    "deleteHost": "Удалить хост"
+  },
+  "connectBond": {
+    "noBond": "Без бонда",
+    "title": "Подключить бонд",
+    "peer": "Ответный бонд",
+    "peerDescription_one": "{{count}} участник · {{mode}}",
+    "peerDescription_few": "{{count}} участника · {{mode}}",
+    "peerDescription_many": "{{count}} участников · {{mode}}",
+    "peerDescription_other": "{{count}} участника · {{mode}}",
+    "placeholder": "Выберите бонд для подключения",
+    "empty": "Нет совместимых бондов",
+    "hint": "Участники соединяются кабелями попарно; уже подключённые концы пропускаются.",
+    "created_one": "Создан {{count}} кабель.",
+    "created_few": "Создано {{count}} кабеля.",
+    "created_many": "Создано {{count}} кабелей.",
+    "created_other": "Создано {{count}} кабеля.",
+    "createdSkipped_one": "Создан {{count}} кабель, пропущено: {{skipped}}.",
+    "createdSkipped_few": "Создано {{count}} кабеля, пропущено: {{skipped}}.",
+    "createdSkipped_many": "Создано {{count}} кабелей, пропущено: {{skipped}}.",
+    "createdSkipped_other": "Создано {{count}} кабеля, пропущено: {{skipped}}."
+  },
+  "bondForm": {
+    "mode": {
+      "static": "Static",
+      "active-backup": "Active-backup"
+    },
+    "conflict": "Здесь уже есть бонд с таким именем.",
+    "editTitle": "Изменить бонд",
+    "newTitle": "Новый бонд",
+    "oneLink": "{{members}} в одном логическом канале",
+    "nameAria": "Имя бонда",
+    "namePlaceholder": "например, bond0 / lag1",
+    "modeLabel": "Режим",
+    "modeAria": "Режим бонда",
+    "networkAria": "Сеть бонда",
+    "ipAria": "IP-адрес бонда",
+    "reservedHint": "При резервировании DHCP: введите адрес, который сервер всегда ему выдаёт",
+    "failoverOrder": "Порядок переключения",
+    "members": "Участники",
+    "membersAria": "Участники бонда по порядку",
+    "primary": "Основной",
+    "backup": "Резервный {{n}}",
+    "moveUp": "Переместить {{name}} выше",
+    "moveDown": "Переместить {{name}} ниже",
+    "activeBackupHintIface": "Трафик идёт через первый интерфейс; остальные включаются в этом порядке.",
+    "activeBackupHintPort": "Трафик идёт через первый порт; остальные включаются в этом порядке.",
+    "pairHint": "Когда бонд соединяют кабелями с другим бондом, участники образуют пары в этом порядке.",
+    "groupingIfaces_one": "Объединяется <b>{{count}}</b> интерфейс в один логический канал.",
+    "groupingIfaces_few": "Объединяются <b>{{count}}</b> интерфейса в один логический канал.",
+    "groupingIfaces_many": "Объединяются <b>{{count}}</b> интерфейсов в один логический канал.",
+    "groupingIfaces_other": "Объединяются <b>{{count}}</b> интерфейса в один логический канал.",
+    "groupingPorts_one": "Объединяется <b>{{count}}</b> порт в один логический канал.",
+    "groupingPorts_few": "Объединяются <b>{{count}}</b> порта в один логический канал.",
+    "groupingPorts_many": "Объединяются <b>{{count}}</b> портов в один логический канал.",
+    "groupingPorts_other": "Объединяются <b>{{count}}</b> порта в один логический канал.",
+    "create": "Создать бонд"
+  },
+  "connectIface": {
+    "mode": {
+      "appliance": "Физическое — порт устройства",
+      "host": "Физическое — интерфейс хоста",
+      "bridge": "Виртуальное — на другом интерфейсе",
+      "wifi": "Беспроводное — Wi-Fi"
+    },
+    "bridgedThisHost": "этот хост",
+    "bridgeParentNode": "виртуальный мост · родительский узел",
+    "noInterface": "Без интерфейса",
+    "title": "Подключить интерфейс",
+    "type": "Тип подключения",
+    "selectAppliance": "Выберите устройство",
+    "noAppliances": "Нет устройств",
+    "selectPort": "Выберите свободный порт",
+    "noFreePorts": "На этом устройстве нет свободных портов",
+    "applianceHint": "Физический кабель к порту устройства. Уже занятые порты скрыты.",
+    "peerHost": "Интерфейс другого хоста",
+    "selectHostIface": "Выберите интерфейс хоста",
+    "noFreeIfaces": "На других хостах нет свободных интерфейсов",
+    "hostHint": "Прямой физический кабель к интерфейсу другого хоста. Уже подключённые кабелем интерфейсы скрыты.",
+    "onlySite": "Показана только площадка {{site}}: кабель соединяет два объекта на одной площадке.",
+    "everySite": "Его площадка ещё не записана, поэтому показаны все площадки.",
+    "bridgeIface": "Интерфейс, на котором он находится",
+    "bridgePlaceholder": "Выберите интерфейс",
+    "noBridgeVm": "Нет интерфейсов на этом хосте и его родительских узлах",
+    "noBridge": "На этом хосте нет других интерфейсов",
+    "bridgeHintVm": "Он находится на другом интерфейсе этой VM (например, VLAN: eth0.20 на eth0) или подключён к мосту родительского узла (например, vmbr0).",
+    "bridgeHint": "Он находится на другом интерфейсе этого хоста и использует его кабель: VLAN (eth0.20 на eth0) или мост (vmbr0 на eth0).",
+    "wifiOf": "Wi-Fi сети <mono>{{subnet}}</mono>",
+    "pickWifi": "Выберите Wi-Fi",
+    "severalWifis": "У <mono>{{subnet}}</mono> несколько Wi-Fi: выберите, к какому подключается этот интерфейс.",
+    "aps": "Точки доступа",
+    "anyApHint": "Подключается к любой AP на этой площадке, которая вещает этот Wi-Fi. Отметьте конкретные, если он достаёт только до некоторых (устройство между двумя AP).",
+    "onlyTheseAps_one": "Подключается только к отмеченной AP.",
+    "onlyTheseAps_few": "Подключается только к этим {{count}} AP.",
+    "onlyTheseAps_many": "Подключается только к этим {{count}} AP.",
+    "onlyTheseAps_other": "Подключается только к этим {{count}} AP.",
+    "noAp": "Пока не записано, что какая-либо точка доступа на площадке этой сети его вещает.",
+    "notWifiNetwork": "<mono>{{subnet}}</mono> не является сетью какого-либо Wi-Fi. Интерфейс подключается к Wi-Fi своей сети: свяжите сеть с Wi-Fi или поместите интерфейс в сеть, которая уже связана.",
+    "noNetwork": "У этого интерфейса нет сети. Интерфейс подключается к Wi-Fi своей сети: сначала задайте её."
+  },
+  "form": {
+    "optional": "(необязательно)",
+    "ipLabel": "IP-адрес",
+    "ipInvalid": "Должен быть корректный IPv4",
+    "selectNetworkFirst": "Сначала выберите сеть",
+    "networkFull": "Нет свободных статических адресов — введите IP вручную.",
+    "noNetwork": "Без сети",
+    "noNetworks": "Сетей пока нет: сначала создайте",
+    "saveChanges": "Сохранить изменения"
+  },
+  "ifaceForm": {
+    "addressing": {
+      "static": {
+        "label": "Статика",
+        "hint": "Адрес назначаете вы"
+      },
+      "dhcp": {
+        "label": "DHCP"
+      },
+      "none": {
+        "label": "Без адреса",
+        "hint": "Участник моста, аплинк, транк"
+      }
+    },
+    "lease": {
+      "label": "Аренда",
+      "dhcp": {
+        "label": "Динамическая",
+        "hint": "Адрес выбирает сервер, и он может меняться"
+      },
+      "reserved": {
+        "label": "Зарезервированная",
+        "hint": "Сервер всегда выдаёт этому устройству один и тот же адрес"
+      }
+    },
+    "reservedNeedsIp": "Введите адрес, который сервер для него резервирует",
+    "conflict": "В этой сети уже есть интерфейс с таким IP.",
+    "context": "Сетевой интерфейс",
+    "editTitle": "Изменить интерфейс",
+    "newTitle": "Новый интерфейс",
+    "maxName": "Не более 120 символов",
+    "namePlaceholder": "например, eth0 — оставьте пустым, если устройство не сообщает",
+    "assignedByDhcp": "Назначается по DHCP",
+    "macAria": "MAC-адрес",
+    "taggedHint": "Трафик приходит с тегом VLAN (802.1Q). Не включайте для нетегированного / access-трафика.",
+    "create": "Создать интерфейс",
+    "poeHint": "Получает питание по кабелю этого интерфейса, когда порт на другом конце подаёт PoE.",
+    "direct": {
+      "label": "Подключён напрямую к Интернету",
+      "hint": "Арендованный сервер или машина на собственном канале.",
+      "noLine": "Без канала (арендованный сервер)",
+      "needs": "Выберите тип канала или добавьте публичный адрес.",
+      "forwarded": "Маршрутизатор перенаправляет {{addresses}} на этот интерфейс. <anchor>Изменить на странице площадки</anchor>",
+      "offTitle": "Убрать прямое подключение?",
+      "offBody": "Канал будет удалён. Его публичные адреса останутся записанными на площадке, ни за кем.",
+      "offConfirm": "Убрать"
+    }
+  },
+  "hostForm": {
+    "inline": {
+      "namePlaceholder": "Имя интерфейса (необязательно, например eth0)",
+      "nameAria": "Имя интерфейса {{n}}",
+      "removeAria": "Убрать интерфейс {{n}}",
+      "networkAria": "Сеть интерфейса {{n}}",
+      "noNetworks": "Сетей пока нет",
+      "addressingAria": "Адресация интерфейса {{n}}",
+      "leaseAria": "Аренда DHCP интерфейса {{n}}",
+      "ipAria": "IP интерфейса {{n}}",
+      "nextFree": "следующий свободный: {{ip}}",
+      "macPlaceholder": "MAC (необязательно)",
+      "macAria": "MAC интерфейса {{n}}",
+      "taggedHint": "С тегом VLAN (802.1Q)",
+      "taggedAria": "Тег на интерфейсе {{n}}"
+    },
+    "siteMoveLost_one": "{{count}} другой интерфейс будет отсоединён от своей сети",
+    "siteMoveLost_few": "{{count}} других интерфейса будут отсоединены от своих сетей",
+    "siteMoveLost_many": "{{count}} других интерфейсов будут отсоединены от своих сетей",
+    "siteMoveLost_other": "{{count}} других интерфейса будут отсоединены от своих сетей",
+    "anAp": "AP",
+    "bridgedTo": "на",
+    "node": "узле",
+    "unnamed": "без имени",
+    "partlySaved": "Хост {{host}} сохранён, но не все его интерфейсы. Исправьте отклонённый и сохраните снова.",
+    "reservedNeedsIp": "Интерфейс {{n}}: резервированию DHCP нужны сеть и адрес.",
+    "editTitle": "Изменить хост",
+    "newTitle": "Новый хост",
+    "openPage": "Открыть страницу",
+    "context": "Машина и её интерфейсы",
+    "hostnameRequired": "Укажите имя хоста",
+    "maxHostname": "Не более 64 символов",
+    "labelsSuffix": "(необязательно, можно выбрать несколько)",
+    "createLabel": "Создать новую метку",
+    "addLabel": "Добавить метку…",
+    "noLabels": "Меток пока нет",
+    "sshOptions": {
+      "title": "Параметры SSH",
+      "count_one": "{{count}} параметр",
+      "count_few": "{{count}} параметра",
+      "count_many": "{{count}} параметров",
+      "count_other": "{{count}} параметра",
+      "hint": "По одному в строке; добавляются к этому хосту в файле ssh_config его меток.",
+      "allowed": "Разрешены: {{options}}."
+    },
+    "createCluster": "Создать новый кластер",
+    "noCluster": "Без кластера",
+    "noClusters": "Кластеров пока нет: сначала создайте",
+    "type": "Тип",
+    "virtualHint": "Работает на гипервизоре или в контейнере",
+    "physicalHint": "Физическая машина",
+    "placementNodes": "Узлы размещения",
+    "placementSuffix": "(необязательно, возможные узлы HA)",
+    "noPhysical": "Физических хостов пока нет: создайте хост, чтобы записать, где работает эта VM.",
+    "addPlacement": "Добавить узел размещения…",
+    "noPhysicalAvailable": "Нет доступных физических хостов",
+    "primaryNode": "Основной узел",
+    "primaryHint": "Узел, на котором VM работает сейчас; остальные — кандидаты на случай отказа. Оставьте «неизвестен», если решает HA.",
+    "unknownHa": "Неизвестен / решает HA",
+    "bondN": "Бонд {{n}}",
+    "addInterface": "Добавить интерфейс",
+    "createNetworkFirst": "Чтобы добавлять интерфейсы, сначала создайте сеть.",
+    "noStaged": "Интерфейсов пока нет: добавьте, чтобы подключить хост к сети.",
+    "loadingInterfaces": "Загрузка интерфейсов…",
+    "noIfacesOnHost": "На этом хосте пока нет интерфейсов",
+    "noIfacesAdded": "Интерфейсы пока не добавлены",
+    "anotherHost": "другой хост",
+    "selectIface": "Выбрать {{name}}",
+    "tagged": "с тегом",
+    "bondDeviceTitle": "Этот интерфейс и есть бонд: его IP задаётся на бонде; чтобы удалить интерфейс, удалите бонд.",
+    "bridgedToName": "на {{name}}",
+    "removeBridge": "Убрать из {{name}}",
+    "virtuallyConnected": "виртуально подключён к {{name}}",
+    "detachBridge": "Отсоединить мост",
+    "notConnected": "Не подключён",
+    "deleteAria": "Удалить {{name}}",
+    "bondPrimary": "основной <mono>{{name}}</mono>",
+    "editBondAria": "Изменить бонд {{name}}",
+    "removeBondAria": "Убрать бонд {{name}}",
+    "preview": "Предпросмотр",
+    "create": "Создать хост",
+    "deleteIfaceTitle": "Удалить интерфейс «{{name}}»?",
+    "deleteIfaceTitleBare": "Удалить интерфейс?",
+    "deleteIfaceBodyIp": "Интерфейс <mono>{{ip}}</mono> будет удалён безвозвратно. Это действие необратимо.",
+    "deleteIfaceBody": "Интерфейс будет удалён безвозвратно. Это действие необратимо.",
+    "deleteIface": "Удалить интерфейс",
+    "removeBondTitle": "Убрать бонд «{{name}}»?",
+    "removeBondTitleBare": "Убрать бонд?",
+    "removeBondBody": "Бонд будет удалён, а его интерфейсы разгруппированы. Кабели на этих интерфейсах сохранятся.",
+    "removeBond": "Убрать бонд",
+    "placedOnCluster": "«{{cluster}}» — кластер физических машин: эта VM записывается как работающая на любом из его узлов, а не как участник."
+  }
+}
