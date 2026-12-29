@@ -325,7 +325,7 @@
   "peer_interface_not_found": "Interfaccia all'altro capo non trovata",
   "peer_port_already_connected": "La porta all'altro capo è già collegata",
   "peer_port_not_found": "Porta all'altro capo non trovata",
-  "personal_workspace_missing": "Non hai un workspace personale: creane uno, oppure indica un workspace con l'header X-Tenant-ID",
+  "personal_workspace_missing": "Non hai un workspace personale: creane uno, oppure indica un workspace condiviso con l'header X-Tenant-ID",
   "personal_workspace_not_empty": "Prima svuota il tuo workspace personale",
   "personal_workspace_not_empty_convert": "Svuota il tuo workspace personale prima della conversione",
   "placement_mixed_clusters": "Tutti i nodi del posizionamento devono appartenere allo stesso cluster",

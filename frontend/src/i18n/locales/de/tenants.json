@@ -51,9 +51,9 @@
     },
     "convert": {
       "title": "In persönlichen umwandeln",
-      "hint": "Verschiebt alle Daten in deinen persönlichen Arbeitsbereich und löst diesen auf. Dein persönlicher Arbeitsbereich muss leer sein.",
+      "hint": "Verschiebt alle Daten in deinen persönlichen Arbeitsbereich und löst den gemeinsamen auf. Dein persönlicher Arbeitsbereich muss leer sein.",
       "confirmTitle": "{{name}} in persönlichen umwandeln?",
-      "confirmDescription": "Alle Daten dieses Arbeitsbereichs wandern in <b>deinen persönlichen Arbeitsbereich</b>, dann wird er aufgelöst: <b>alle anderen Mitglieder werden entfernt und alle Service-Account-Tokens gelöscht</b>. Dein persönlicher Arbeitsbereich muss vorher leer sein. Das kann nicht rückgängig gemacht werden."
+      "confirmDescription": "Alle Daten dieses Arbeitsbereichs wandern in <b>deinen persönlichen Arbeitsbereich</b>, dann wird der gemeinsame Arbeitsbereich aufgelöst: <b>alle anderen Mitglieder werden entfernt und alle Service-Account-Tokens gelöscht</b>. Dein persönlicher Arbeitsbereich muss vorher leer sein. Das kann nicht rückgängig gemacht werden."
     },
     "delete": {
       "title": "Diesen Arbeitsbereich löschen",

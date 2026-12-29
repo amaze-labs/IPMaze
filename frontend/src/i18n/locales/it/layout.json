@@ -43,7 +43,7 @@
   "tenantSwitcher": {
     "switch": "Cambia workspace",
     "manage": "Gestisci workspace",
-    "create": "Crea workspace",
+    "create": "Crea workspace condiviso",
     "createPersonal": "Crea workspace personale",
     "pendingBadge_one": "{{count}} invito in sospeso",
     "pendingBadge_many": "{{count}} inviti in sospeso",
@@ -58,7 +58,7 @@
     "optional": "(facoltativo)"
   },
   "createTenant": {
-    "title": "Nuovo workspace",
+    "title": "Nuovo workspace condiviso",
     "context": "Un workspace condiviso in cui puoi invitare altre persone. Ne sarai il primo admin."
   },
   "convertTenant": {

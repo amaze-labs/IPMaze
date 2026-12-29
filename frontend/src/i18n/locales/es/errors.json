@@ -325,7 +325,7 @@
   "peer_interface_not_found": "Interfaz del otro extremo no encontrada",
   "peer_port_already_connected": "El puerto del otro extremo ya está conectado",
   "peer_port_not_found": "Puerto del otro extremo no encontrado",
-  "personal_workspace_missing": "No tienes un espacio de trabajo personal: crea uno o indica un espacio de trabajo con la cabecera X-Tenant-ID",
+  "personal_workspace_missing": "No tienes un espacio de trabajo personal: crea uno o indica un espacio de trabajo compartido con la cabecera X-Tenant-ID",
   "personal_workspace_not_empty": "Vacía primero tu espacio de trabajo personal",
   "personal_workspace_not_empty_convert": "Vacía tu espacio de trabajo personal antes de convertirlo",
   "placement_mixed_clusters": "Todos los nodos de la ubicación deben pertenecer al mismo clúster",

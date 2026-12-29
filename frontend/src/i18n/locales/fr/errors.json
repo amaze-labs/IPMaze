@@ -325,7 +325,7 @@
   "peer_interface_not_found": "Interface paire introuvable",
   "peer_port_already_connected": "Le port pair est déjà connecté",
   "peer_port_not_found": "Port pair introuvable",
-  "personal_workspace_missing": "Tu n'as pas d'espace de travail personnel : crées-en un ou indique un espace de travail avec l'en-tête X-Tenant-ID",
+  "personal_workspace_missing": "Tu n'as pas d'espace de travail personnel : crées-en un ou indique un espace partagé avec l'en-tête X-Tenant-ID",
   "personal_workspace_not_empty": "Vide d'abord ton espace de travail personnel",
   "personal_workspace_not_empty_convert": "Vide ton espace de travail personnel avant la conversion",
   "placement_mixed_clusters": "Tous les nœuds de placement doivent appartenir au même cluster",

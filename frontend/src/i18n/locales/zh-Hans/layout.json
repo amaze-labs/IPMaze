@@ -43,7 +43,7 @@
   "tenantSwitcher": {
     "switch": "切换工作区",
     "manage": "管理工作区",
-    "create": "创建工作区",
+    "create": "创建共享工作区",
     "createPersonal": "创建个人工作区",
     "pendingBadge_other": "{{count}} 个待处理邀请",
     "pendingItem_other": "待处理邀请 · {{count}}",
@@ -54,7 +54,7 @@
     "optional": "（可选）"
   },
   "createTenant": {
-    "title": "新建工作区",
+    "title": "新建共享工作区",
     "context": "可邀请他人加入的共享工作区。你将是它的第一个 admin。"
   },
   "convertTenant": {

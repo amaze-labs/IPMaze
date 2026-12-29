@@ -43,7 +43,7 @@
   "tenantSwitcher": {
     "switch": "Cambiar de espacio de trabajo",
     "manage": "Gestionar espacio de trabajo",
-    "create": "Crear espacio de trabajo",
+    "create": "Crear espacio de trabajo compartido",
     "createPersonal": "Crear espacio de trabajo personal",
     "pendingBadge_one": "{{count}} invitación pendiente",
     "pendingBadge_many": "{{count}} invitaciones pendientes",
@@ -58,7 +58,7 @@
     "optional": "(opcional)"
   },
   "createTenant": {
-    "title": "Nuevo espacio de trabajo",
+    "title": "Nuevo espacio de trabajo compartido",
     "context": "Un espacio de trabajo compartido al que puedes invitar a otros. Serás su primer admin."
   },
   "convertTenant": {

@@ -53,7 +53,7 @@
       "title": "Convertir en personal",
       "hint": "Mueve todos los datos a tu espacio de trabajo personal y disuelve el espacio compartido. Requiere un espacio de trabajo personal vacío.",
       "confirmTitle": "¿Convertir {{name}} en personal?",
-      "confirmDescription": "Todos los datos de este espacio de trabajo se mueven a <b>tu espacio de trabajo personal</b> y luego se disuelve: <b>se quitan todos los demás miembros y se eliminan todos los tokens de cuentas de servicio</b>. Tu espacio de trabajo personal debe estar vacío antes. No se puede deshacer."
+      "confirmDescription": "Todos los datos de este espacio de trabajo se mueven a <b>tu espacio de trabajo personal</b> y luego se disuelve el espacio compartido: <b>se quitan todos los demás miembros y se eliminan todos los tokens de cuentas de servicio</b>. Tu espacio de trabajo personal debe estar vacío antes. No se puede deshacer."
     },
     "delete": {
       "title": "Eliminar este espacio de trabajo",

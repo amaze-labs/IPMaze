@@ -51,9 +51,9 @@
     },
     "convert": {
       "title": "Converter em pessoal",
-      "hint": "Move todos os dados para o seu espaço de trabalho pessoal e dissolve este. Exige um espaço de trabalho pessoal vazio.",
+      "hint": "Move todos os dados para o seu espaço de trabalho pessoal e dissolve o compartilhado. Exige um espaço de trabalho pessoal vazio.",
       "confirmTitle": "Converter {{name}} em pessoal?",
-      "confirmDescription": "Todos os dados deste espaço de trabalho vão para <b>o seu espaço de trabalho pessoal</b>, e depois ele é dissolvido: <b>todos os outros membros são removidos e todos os tokens de contas de serviço são excluídos</b>. Seu espaço de trabalho pessoal precisa estar vazio antes. Isto não pode ser desfeito."
+      "confirmDescription": "Todos os dados deste espaço de trabalho vão para <b>o seu espaço de trabalho pessoal</b>, e depois o espaço compartilhado é dissolvido: <b>todos os outros membros são removidos e todos os tokens de contas de serviço são excluídos</b>. Seu espaço de trabalho pessoal precisa estar vazio antes. Isto não pode ser desfeito."
     },
     "delete": {
       "title": "Excluir este espaço de trabalho",
