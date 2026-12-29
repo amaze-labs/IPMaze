@@ -9,6 +9,7 @@
     "hostsLine": "物理 {{physical}} · {{vms}}",
     "routers_other": "ルーター {{count}}",
     "appliancesLine": "{{routers}} · SW {{sw}} · AP {{ap}}",
+    "cloudComponents": "クラウド {{n}}",
     "vipsLine": "ネットワーク：{{networks}}",
     "clients_other": "登録済みクライアント {{count}}",
     "meshes_other": "メッシュ {{count}}"
