@@ -1,0 +1,52 @@
+{
+  "counts": {
+    "labels_other": "ラベル {{count}} 件"
+  },
+  "form": {
+    "editTitle": "ラベルの編集",
+    "newTitle": "新しいラベル",
+    "newContext": "ホスト用のタグ",
+    "optional": "（任意）",
+    "saveChanges": "変更を保存",
+    "create": "ラベルを作成"
+  },
+  "page": {
+    "listLabel": "ラベル一覧",
+    "loadError": "ラベルを読み込めませんでした",
+    "deleteTitle": "<mono>{{name}}</mono> を削除しますか？",
+    "deleteDescription": "このラベルを使っているホストは<b>ラベルが外れます</b>が、削除はされません。この操作は元に戻せません。",
+    "deleteConfirm": "ラベルを削除"
+  },
+  "list": {
+    "add": "ラベルを追加",
+    "empty": "ラベルはまだありません。"
+  },
+  "detail": {
+    "notFound": "ラベル",
+    "selectTitle": "ラベルを選択",
+    "selectDescription": "{{hosts}}に {{labels}}",
+    "noSite": "拠点なし",
+    "back": "ラベル一覧に戻る",
+    "noDescription": "説明はありません",
+    "share": "全ホストの {{share}}%",
+    "kindMix": "物理 · VM",
+    "bareMetalOnly": "物理のみ",
+    "vmsOnly": "VM のみ",
+    "mixed": "混在",
+    "noClusters": "なし",
+    "carrying": "このラベルを持つホスト",
+    "bySiteThenCluster": "拠点別、クラスタ別",
+    "openInHosts": "ホストで開く",
+    "notOnAnyHost": "まだどのホストにも付いていません。ホストの編集画面でチェックするか、使わないなら削除してください。",
+    "noCluster": "クラスタなし",
+    "together": "よく一緒に使われるラベル",
+    "togetherHint_other": "この {{count}} 台のホストに占める割合",
+    "neverCombined": "他のラベルと組み合わされたことはありません。",
+    "togetherCount": "{{total}} 中 {{n}}"
+  },
+  "export": {
+    "title": "エクスポート",
+    "hint": "固定または DHCP 予約のアドレスを持つホスト（先頭のアドレス）",
+    "ansible": "Ansible インベントリ"
+  }
+}

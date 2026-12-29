@@ -1,0 +1,62 @@
+{
+  "page": {
+    "loadError": "台帳を読み込めませんでした",
+    "intro": "台帳で記録が中途半端な項目です。ネットワーク自体の状態を示すものではありません。",
+    "emptyTitle": "不足している項目はありません",
+    "emptyDescription": "すべてのホスト、ネットワーク機器、Wi-Fi に、他のページが必要とする情報がそろっています。",
+    "showAll": "すべて表示（{{n}}）"
+  },
+  "units": {
+    "macs_other": "{{count}} 個の MAC",
+    "wifis_other": "{{count}} 件の Wi-Fi"
+  },
+  "checks": {
+    "hostSite": {
+      "title": "拠点のないホスト",
+      "why": "拠点別のどの画面にも表示されません：ホーム、拠点、?site= による絞り込み。"
+    },
+    "vmPlacement": {
+      "title": "ノードのない VM",
+      "why": "どこで実行されているかが登録されていません。ノードがあり現在のノードがない VM は、不足とはみなしません。"
+    },
+    "staticNoIp": {
+      "title": "アドレスのない固定インターフェース",
+      "why": "固定なのに IP がありません。予約も公開もされず、アドレスでは見つかりません。"
+    },
+    "hostNoAddress": {
+      "title": "アドレスのないホスト",
+      "why": "固定 IP も DHCP インターフェースもないため、MazeDNS、インベントリ、IP 検索の対象外になります。"
+    },
+    "physicalUnconnected": {
+      "title": "接続のない物理ホスト",
+      "why": "ケーブルも Wi-Fi も登録されていないため、配線図と経路がそこで途切れます。"
+    },
+    "sharedMac": {
+      "title": "2 台のホストに同じ MAC",
+      "why": "MAC はスキーマ上で一意ではないため、コピー＆ペーストの誤りは拒否されません。"
+    },
+    "applianceMgmt": {
+      "title": "管理 IP のない機器",
+      "why": "公開されず、アドレスでは見つかりません。"
+    },
+    "appliancePlacement": {
+      "title": "ノードのない仮想機器",
+      "why": "どこで実行されているかが登録されていません。ノードがあり現在のノードがないものは、不足とはみなしません。"
+    },
+    "wifiNoSite": {
+      "title": "どの拠点にも届かない Wi-Fi",
+      "why": "使うネットワークも発信する AP もないため、どの拠点にも表示されません。"
+    }
+  },
+  "detail": {
+    "noNetworkInterface": "ネットワーク上のインターフェースがありません",
+    "onlyOverlay": "オーバーレイネットワーク上のみ",
+    "networksAtSites_other": "{{count}} か所の拠点にまたがるネットワーク",
+    "noEligibleNode": "対象ノードがありません",
+    "noInterfaces": "インターフェースが未登録",
+    "noIpNoDhcp": "IP も DHCP もありません",
+    "noCableNoWifi": "ケーブルも Wi-Fi もありません",
+    "noManagementIp": "管理 IP がありません",
+    "noNetworkNoAp": "ネットワークも AP もありません"
+  }
+}
