@@ -525,6 +525,7 @@
     "optional": "optional",
     "subnets": "Subnets",
     "publicAddresses": "Public addresses",
-    "tunnels": "Tunnels"
+    "tunnels": "Tunnels",
+    "wayOut": "Way out"
   }
 }

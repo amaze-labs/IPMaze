@@ -1,3 +1,7 @@
+import { listAppliances } from "@/api/endpoints/appliances";
+import { useQuery } from "@tanstack/react-query";
+import { WayOutChip } from "@/components/appliances/WayOut";
+import { wayOutOf } from "@/lib/cloud";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, MapPin, Network as NetworkIcon, Pencil, Trash2, Wifi as WifiIcon } from "lucide-react";
@@ -167,6 +171,7 @@ function NetworkDetail({
                   {site.name}
                 </Link>
               )}
+              {site?.cloud && <CloudWayOut network={network} />}
               {overlay && <Pill className="border-secondary/40 text-secondary">{t("pills.overlay")}</Pill>}
               {advertised && <Pill className="border-primary/40 text-primary">{t("pills.advertised")}</Pill>}
               {wifis.map((w) => (
@@ -261,4 +266,12 @@ function Pill({ className, children }: { className: string; children: string | s
       {children}
     </span>
   );
+}
+
+/** How a cloud subnet goes out (#717). Nothing while it isn't recorded. */
+function CloudWayOut({ network }: { network: Network }) {
+  const { data: appliances = [] } = useQuery({ queryKey: ["appliances"], queryFn: listAppliances });
+  const wayOut = wayOutOf(network, appliances);
+  const chip = <WayOutChip wayOut={wayOut} none={network.no_way_out} />;
+  return wayOut ? <Link to={`/appliances/${wayOut.id}`}>{chip}</Link> : chip;
 }

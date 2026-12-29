@@ -536,6 +536,7 @@
     "optional": "opcional",
     "subnets": "Subredes",
     "publicAddresses": "Direcciones públicas",
-    "tunnels": "Túneles"
+    "tunnels": "Túneles",
+    "wayOut": "Salida"
   }
 }

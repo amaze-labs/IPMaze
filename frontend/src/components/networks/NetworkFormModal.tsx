@@ -1,8 +1,11 @@
 import i18n from "@/i18n";
+import { SelectInput, SelectItem } from "@/components/ui/fields";
+import { listAppliances } from "@/api/endpoints/appliances";
+import { cloudNetworkOf } from "@/lib/cloud";
 import { Network as NetworkIcon, MapPin } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useForm, Controller, useWatch } from "react-hook-form";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useForm, Controller, useWatch, type Control } from "react-hook-form";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { locale } from "@/i18n";
@@ -53,7 +56,11 @@ interface FormValues {
   vlan: string; // input type=number gives string; parse on submit
   site_id: string;
   wifi_ids: string[];
+  /** A cloud subnet's way out (#717): an id, "none", or "" = not recorded. */
+  way_out: string;
 }
+
+const wayOutValue = (n: Network) => (n.no_way_out ? "none" : (n.way_out_id ?? ""));
 
 const emptyForm = (): FormValues => ({
   subnet: "",
@@ -65,6 +72,7 @@ const emptyForm = (): FormValues => ({
   vlan: "",
   site_id: "",
   wifi_ids: [],
+  way_out: "",
 });
 
 const fromNetwork = (n: Network): FormValues => ({
@@ -78,6 +86,7 @@ const fromNetwork = (n: Network): FormValues => ({
   // Never opened on a mesh network (#343): it has no site to edit.
   site_id: n.site_id ?? "",
   wifi_ids: n.wifi_ids,
+  way_out: wayOutValue(n),
 });
 
 function buildPayload(values: FormValues): NetworkCreate {
@@ -93,6 +102,44 @@ function buildPayload(values: FormValues): NetworkCreate {
     wifi_ids: values.wifi_ids,
   };
   return payload;
+}
+
+/** Only for a subnet of a cloud site (#717): the gateway or router it goes
+ *  out through, among those of its virtual network. */
+function CloudWayOutSelect({ control, sites }: { control: Control<FormValues>; sites: Site[] }) {
+  const { t } = useTranslation("appliances");
+  const [siteId, subnet, value] = useWatch({ control, name: ["site_id", "subnet", "way_out"] });
+  const cloud = !!sites.find((s) => s.id === siteId)?.cloud;
+  const { data: appliances = [] } = useQuery({ queryKey: ["appliances"], queryFn: listAppliances, enabled: cloud });
+  if (!cloud) return null;
+  const vnet = cloudNetworkOf({ subnet: subnet.trim(), site_id: siteId }, appliances);
+  const gateways = appliances.filter(
+    (a) =>
+      a.site_id === siteId &&
+      (a.kind === "igw" || a.kind === "natgw" || a.kind === "router") &&
+      (a.id === value || !a.cloud_network_id || !vnet || a.cloud_network_id === vnet.id),
+  );
+  return (
+    <Controller
+      control={control}
+      name="way_out"
+      render={({ field }) => (
+        <SelectInput
+          label={t("cloud.wayOut")}
+          placeholder={t("cloud.noneRecorded")}
+          value={field.value || null}
+          onChange={(v) => field.onChange(v == null ? "" : String(v))}
+          isClearable
+        >
+          {[{ id: "none", name: t("cloud.noWayOut") }, ...gateways].map((o) => (
+            <SelectItem key={o.id} id={o.id} textValue={o.name}>
+              {o.name}
+            </SelectItem>
+          ))}
+        </SelectInput>
+      )}
+    />
+  );
 }
 
 const DNS_PRESETS = ["1.1.1.1", "8.8.8.8", "9.9.9.9"];
@@ -264,6 +311,11 @@ export function NetworkFormModal({
       // The set replaces the stored one: sent only when changed here, or saving
       // another field would undo a link made elsewhere meanwhile (#576).
       if (network && sameIds(values.wifi_ids, network.wifi_ids)) delete payload.wifi_ids;
+      // Sent only when chosen here, as for the Wi-Fis.
+      if (values.way_out !== (network ? wayOutValue(network) : "")) {
+        payload.way_out_id = values.way_out && values.way_out !== "none" ? values.way_out : null;
+        payload.no_way_out = values.way_out === "none";
+      }
       return isEdit
         ? updateNetwork(network!.id, payload)
         : createNetwork(payload);
@@ -527,6 +579,8 @@ export function NetworkFormModal({
                         )}
                       />
                     </div>
+
+                    <CloudWayOutSelect control={control} sites={allSites} />
 
                     {/* Wi-Fis (optional, several: #576) */}
                     <div>
