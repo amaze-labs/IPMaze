@@ -144,6 +144,15 @@ MAC.
 
 `SCAN_LOG_LEVEL=WARN` hides the `INFO` findings and the summary.
 
+The devices in order are only counted (`match`). To see everything that answered,
+set `SCAN_LOG_LEVEL=DEBUG`: every scan then also writes one `found` line per
+address, the recorded ones and the others, with the `device` when it is known:
+
+```
+level=DEBUG msg=found network=10.20.0.0/24 ip=10.20.0.10 mac=00:00:5E:00:53:0A device=nas-02 ping=yes
+level=DEBUG msg=found network=10.20.1.0/24 ip=10.20.1.150 pool=inside
+```
+
 DHCP devices have no recorded address, so their silence isn't reported.
 
 Two limits:
@@ -207,7 +216,7 @@ probed, don't run it**.
 | `SCAN_PING` | `true` | `false`: ARP only, and a network behind a router fails |
 | `SCAN_RUN_ONCE` | `false` | One cycle, then exit 0 (done) or 1 (something failed). A ping that fails after the ARP doesn't count: the report is written and a warning says it |
 | `SCAN_HTTP_TIMEOUT_SECONDS` | `20` | One request to IPMaze, 1 to 604800 |
-| `SCAN_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARN`, `ERROR` |
+| `SCAN_LOG_LEVEL` | `INFO` | `DEBUG` (also every address that answered), `INFO`, `WARN`, `ERROR` |
 
 A configuration error (a missing or invalid variable) exits with code 2 and
 names the variable.

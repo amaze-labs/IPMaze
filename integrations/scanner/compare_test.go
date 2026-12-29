@@ -809,3 +809,41 @@ func TestSameEveryRun(t *testing.T) {
 		}
 	}
 }
+
+func found(r result) []string {
+	var out []string
+	for _, f := range r.found {
+		out = append(out, text(f))
+	}
+	return out
+}
+
+func TestFoundIsEverythingThatAnswered(t *testing.T) {
+	b := newBook()
+	b.at(b.host("nas-01", hw(10)), ip(10), with(hw(10)))
+	b.at(b.host("nas-02", hw(11)), ip(11), with(hw(11)))
+	dhcp := b.host("pc-01", hw(9))
+	dhcp.dhcp = true
+
+	got := compare(b.inventory, everyone(), map[netip.Addr]sighting{
+		ip(57): saw(hw(0x57)), ip(10): saw(hw(10)), ip(58): saw(hw(9)),
+	})
+	want := []string{
+		`DEBUG found ip=10.20.0.10 mac=[00:00:5E:00:53:0A] device="nas-01"`,
+		`DEBUG found ip=10.20.0.57 mac=[00:00:5E:00:53:57]`,
+		`DEBUG found ip=10.20.0.58 mac=[00:00:5E:00:53:09] device="pc-01"`,
+	}
+	if !slices.Equal(found(got), want) || got.answered != len(want) {
+		t.Errorf("arp: got %q", found(got))
+	}
+
+	got = compareRouted(b.inventory, everyone(), set(ips(10, 57, 150)))
+	want = []string{
+		`DEBUG found ip=10.20.0.10 device="nas-01"`,
+		`DEBUG found ip=10.20.0.57`,
+		`DEBUG found ip=10.20.0.150 pool="inside"`,
+	}
+	if !slices.Equal(found(got), want) || got.answered != len(want) {
+		t.Errorf("ping: got %q", found(got))
+	}
+}

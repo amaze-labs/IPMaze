@@ -286,3 +286,24 @@ func TestReportKeepsANameOnOneLine(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// What was found is the whole picture of each scan, so it is written every
+// time, but only when asked for.
+func TestReportFound(t *testing.T) {
+	yes := true
+	res := result{method: "arp", answered: 1, matched: 1, found: []finding{
+		{kind: "found", level: slog.LevelDebug, ip: ip(10), macs: []mac{hw(10)}, device: "nas-01", ping: &yes},
+	}}
+	done := `level=INFO msg="scan done" network=10.20.0.0/24 method=arp answered=1 match=1 differences=0 silent=0`
+	line := `level=DEBUG msg=found network=10.20.0.0/24 ip=10.20.0.10 mac=00:00:5E:00:53:0A device=nas-01 ping=yes`
+	for level, want := range map[slog.Level][]string{slog.LevelDebug: {done, line}, slog.LevelInfo: {done}} {
+		log, lines := bufferedFrom(level)
+		r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
+		for range 2 {
+			r.write(scanned, res)
+			if got := lines(); !reflect.DeepEqual(got, want) {
+				t.Errorf("%s: got %q", level, got)
+			}
+		}
+	}
+}

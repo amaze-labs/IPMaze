@@ -181,6 +181,10 @@ another MAC, level, `device`, `owner` or `recorded` is another finding, so with
 and, in the findings about many addresses, which and how many they are don't
 count. This is kept in memory: a restart, or `SCAN_RUN_ONCE`, writes the whole list.
 
+With `SCAN_LOG_LEVEL=DEBUG` every address that answered, a match or not, also gets
+a `found` line, at every scan: `ip`, `mac`, `device` when known, `ping`; by ping
+alone, `pool=inside` for a lease. Without it the matches are only counted.
+
 ## Token
 
 A read-only token that reads the scanned data. A limited token (#688) returns a

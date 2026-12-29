@@ -48,6 +48,13 @@ type result struct {
 	answered, matched int
 	leases            int       // by ping only: unrecorded addresses inside the DHCP pool
 	findings          []finding // by address
+	found             []finding // everything that answered, by address
+}
+
+// sighted adds an address that answered to what was found.
+func (r *result) sighted(f finding) {
+	f.kind, f.level = "found", slog.LevelDebug
+	r.found = append(r.found, f)
 }
 
 // proxyAddresses is how many unrecorded addresses one MAC answers on before it
@@ -75,6 +82,15 @@ func compare(inv inventory, targets []netip.Addr, seen map[netip.Addr]sighting) 
 		}
 		r.answered++
 		f := c.judge(a)
+		here := finding{ip: a, macs: c.macs[a], ping: seen[a].ping}
+		if f != nil {
+			here.device = f.device
+		} else if o, taken := inv.owners[a]; taken {
+			here.device = o.name
+		} else {
+			here.device = names(c.holdersOfAll(c.macs[a]))
+		}
+		r.sighted(here)
 		if f == nil {
 			r.matched++
 			continue
@@ -119,14 +135,17 @@ func compareRouted(inv inventory, targets []netip.Addr, answered map[netip.Addr]
 		r.answered++
 		o, taken := inv.owners[a]
 		pool := inv.pool(a)
+		here := finding{ip: a}
 		switch {
 		case o.kind == "reservation":
 			r.findings = append(r.findings, finding{kind: "reserved but in use", level: slog.LevelWarn, ip: a, owner: o.name})
 		case taken:
 			r.matched++
+			here.device = o.name
 		case pool == "inside":
 			// Maybe a recorded DHCP device: with no MAC nothing tells.
 			r.leases++
+			here.pool = pool
 		default:
 			level := slog.LevelWarn
 			if pool == "unknown" {
@@ -134,6 +153,7 @@ func compareRouted(inv inventory, targets []netip.Addr, answered map[netip.Addr]
 			}
 			unrecorded = append(unrecorded, finding{kind: "not recorded", level: level, ip: a, pool: pool})
 		}
+		r.sighted(here)
 	}
 	switch {
 	case len(targets) == 0:

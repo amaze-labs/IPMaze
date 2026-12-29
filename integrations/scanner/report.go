@@ -43,6 +43,10 @@ func (r *reporter) write(n netip.Prefix, res result) {
 		summary = append(summary, "leases", res.leases)
 	}
 	r.log.Info("scan done", append(summary, "differences", differences, "silent", silent)...)
+	// The whole picture of this scan, for who asks for it: every time.
+	for _, f := range res.found {
+		r.log.LogAttrs(context.Background(), f.level, f.kind, attributes(n, f)...)
+	}
 
 	now := r.now()
 	if r.last == nil {
