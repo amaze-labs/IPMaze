@@ -651,49 +651,98 @@ func TestRoutedNothingAsked(t *testing.T) {
 	expect(t, compareRouted(b.inventory, nil, nil), 0, 0)
 }
 
-// Something on the way answers in everybody's place, or so it seems.
+// A router answers for itself even when its firewall drops what it forwards.
+func TestRoutedOnlyTheGatewayAnswered(t *testing.T) {
+	nothing, quiet := `WARN nothing answered ip=invalid IP`, `INFO did not answer ip=10.20.0.10 device="nas-01"`
+	gateway := func(b *book, o owner) { b.gateway, b.owners[ip(1)] = ip(1), o }
+	nas := func(b *book) { b.at(b.host("nas-01", hw(10)), ip(10), with(hw(10))) }
+	for _, tc := range []struct {
+		name    string
+		record  func(b *book)
+		seen    []int
+		matched int
+		want    []string
+	}{
+		{"on nobody", func(b *book) { gateway(b, owner{kind: "gateway"}); nas(b) }, []int{1}, 1, []string{nothing}},
+		{"an appliance's", func(b *book) { gateway(b, owner{kind: "appliance", name: "gw-01"}); nas(b) }, []int{1}, 1, []string{nothing}},
+		{"nobody else is recorded", func(b *book) { gateway(b, owner{kind: "gateway"}) }, []int{1}, 1, nil},
+		{"and a lease", func(b *book) { gateway(b, owner{kind: "gateway"}); nas(b) }, []int{1, 150}, 1, []string{quiet}},
+		{"another address, not the gateway", func(b *book) {
+			gateway(b, owner{kind: "gateway"})
+			nas(b)
+			b.owners[ip(2)] = owner{kind: "vip", name: "vip-web"}
+		}, []int{2}, 1, []string{quiet}},
+		{"no gateway recorded", func(b *book) { nas(b); b.owners[ip(1)] = owner{kind: "vip", name: "vip-web"} }, []int{1}, 1, []string{quiet}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := newBook()
+			tc.record(&b)
+			got := compareRouted(b.inventory, everyone(), set(ips(tc.seen...)))
+			expect(t, got, len(tc.seen), tc.matched, tc.want...)
+		})
+	}
+}
+
+// Something on the way answers in everybody's place, or so it seems: then the
+// scan tells nothing about the network, and accuses no address.
 func TestRoutedEveryAddressAnswered(t *testing.T) {
 	for _, tc := range []struct {
-		name     string
-		outside  int // nobody's addresses outside the pool, from .20
-		silent   []netip.Addr
-		answered int
-		want     []string
+		name    string
+		outside int // nobody's addresses outside the pool, from .20
+		silent  []netip.Addr
+		many    bool
 	}{
-		{"10 are nobody's, the leases too", 8, nil, 12, []string{
-			`WARN every address answered ip=invalid IP count=12`,
-			`WARN reserved but in use ip=10.20.0.3`,
-		}},
-		{"9 are", 7, nil, 11, []string{
-			`WARN reserved but in use ip=10.20.0.3`,
-			`WARN not recorded ip=10.20.0.20 pool="outside"`, `WARN not recorded ip=10.20.0.21 pool="outside"`,
-			`WARN not recorded ip=10.20.0.22 pool="outside"`, `WARN not recorded ip=10.20.0.23 pool="outside"`,
-			`WARN not recorded ip=10.20.0.24 pool="outside"`, `WARN not recorded ip=10.20.0.25 pool="outside"`,
-			`WARN not recorded ip=10.20.0.26 pool="outside"`,
-		}},
-		{"10 are, and one target is silent", 8, ips(40), 12, []string{
-			`WARN reserved but in use ip=10.20.0.3`,
-			`WARN not recorded ip=10.20.0.20 pool="outside"`, `WARN not recorded ip=10.20.0.21 pool="outside"`,
-			`WARN not recorded ip=10.20.0.22 pool="outside"`, `WARN not recorded ip=10.20.0.23 pool="outside"`,
-			`WARN not recorded ip=10.20.0.24 pool="outside"`, `WARN not recorded ip=10.20.0.25 pool="outside"`,
-			`WARN not recorded ip=10.20.0.26 pool="outside"`, `WARN not recorded ip=10.20.0.27 pool="outside"`,
-		}},
+		{"10 are nobody's, the leases too", 8, nil, true},
+		{"9 are", 7, nil, false},
+		{"19 of 20 answered", 15, ips(10), true},
+		{"18 of 20", 14, ips(10, 90), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := newBook()
 			b.owners[ip(2)] = owner{kind: "appliance", name: "sw-core"}
 			b.owners[ip(3)] = owner{kind: "reservation"}
-			targets := ips(2, 3, 100, 101) // two leases
-			for i := range tc.outside {
-				targets = append(targets, ip(20+i))
+			b.at(b.host("nas-01"), ip(10), recorded{})
+			answering := ips(2, 3, 100, 101) // two leases
+			want := []string{`WARN reserved but in use ip=10.20.0.3`}
+			if tc.silent != nil {
+				want = append(want, `INFO did not answer ip=10.20.0.10 device="nas-01"`)
 			}
-			answered := set(targets)
-			got := compareRouted(b.inventory, append(targets, tc.silent...), answered)
-			expect(t, got, tc.answered, 1, tc.want...)
+			for i := range tc.outside {
+				answering = append(answering, ip(20+i))
+				want = append(want, fmt.Sprintf(`WARN not recorded ip=10.20.0.%d pool="outside"`, 20+i))
+			}
+			if tc.many {
+				want = []string{fmt.Sprintf(`WARN every address answered ip=invalid IP count=%d`, len(answering))}
+			}
+			got := compareRouted(b.inventory, slices.Concat(answering, tc.silent), set(answering))
+			expect(t, got, len(answering), 1, want...)
 			if got.leases != 2 {
 				t.Errorf("leases=%d, want 2", got.leases)
 			}
 		})
+	}
+}
+
+// 95 % of the addresses asked, rounded up: a reply or two may be lost, but not
+// on a small network.
+func TestRoutedEveryAddressThreshold(t *testing.T) {
+	for _, tc := range []struct {
+		network  string
+		answered int
+		many     bool
+	}{
+		{"10.20.0.0/24", 254, true},
+		{"10.20.0.0/24", 242, true},
+		{"10.20.0.0/24", 241, false},
+		{"10.20.0.0/28", 14, true},
+		{"10.20.0.0/28", 13, false},
+	} {
+		targets := config{}.targets(netip.MustParsePrefix(tc.network))
+		got := compareRouted(newBook().inventory, targets, set(targets[:tc.answered]))
+		many := len(got.findings) == 1 && got.findings[0].kind == "every address answered" && got.findings[0].count == tc.answered
+		if many != tc.many {
+			t.Errorf("%d of %s: %d findings, the first %q", tc.answered, tc.network, len(got.findings), text(got.findings[0]))
+		}
 	}
 }
 

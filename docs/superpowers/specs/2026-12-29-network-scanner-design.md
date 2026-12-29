@@ -138,13 +138,18 @@ own. The first row that applies:
 | a recorded address (host, appliance, VIP) that stayed silent | `did not answer` | INFO |
 
 - These lines have no `mac`, and no `ping`: answering it is how they were seen.
-- When nothing at all answered there is no `did not answer`, only one
-  `nothing answered`, WARN: a firewall or a missing route is likelier than an
-  empty network. With every address excluded nothing was asked, and there is none.
-- When every address asked answered and 10 or more of them are nobody's (the
-  leases too), one `every address answered`, WARN, takes the place of the
-  `not recorded`: some firewalls and VPNs answer every ping. It says how many in
-  `addresses` and counts as one difference.
+- When nobody answered, or only the gateway while a recorded address stayed
+  silent, there is no `did not answer`, only one `nothing answered`, WARN: a
+  firewall or a missing route is likelier than an empty network, and a router
+  answers for its own address even when it drops what it forwards. The summary's
+  `answered=1` tells the two apart. A network with no recorded gateway has only
+  the first case. With every address excluded nothing was asked, and there is none.
+- When at least 95 % of the addresses asked answered, rounded up, and 10 or more
+  of them are nobody's (the leases too), one `every address answered`, WARN, takes
+  the place of every other finding of the network: some firewalls and VPNs answer
+  every ping, and then the scan tells nothing about any address. Not all of them,
+  because a reply may be lost; a /28 still needs its 14. It says how many answered
+  in `addresses` and counts as one difference.
 
 Whoever reads the report corrects IPMaze; the next cycle no longer finds the
 difference.

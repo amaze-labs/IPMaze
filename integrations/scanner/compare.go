@@ -97,9 +97,13 @@ func compare(inv inventory, targets []netip.Addr, seen map[netip.Addr]sighting) 
 	return r
 }
 
-// answeringAddresses is how many of nobody's addresses there have to be, when
-// every one asked answers, to say that something answers in their place.
-const answeringAddresses = 10
+// Something is taken to answer in everybody's place when this much of the
+// addresses asked answers (all of a small network, but a reply or two may be
+// lost on a larger one) and at least so many of them are nobody's.
+const (
+	answeringPercent   = 95
+	answeringAddresses = 10
+)
 
 // compareRouted is compare for a network behind a router, where no MAC is seen:
 // it only says which addresses answer. Its rows are those of the spec's second
@@ -133,12 +137,15 @@ func compareRouted(inv inventory, targets []netip.Addr, answered map[netip.Addr]
 	}
 	switch {
 	case len(targets) == 0:
-	case r.answered == 0:
-		// A firewall or a missing route, more likely than everybody away.
+	case r.answered == 0, r.answered == 1 && answered[inv.gateway] && len(quiet) > 0:
+		// A firewall or a missing route, more likely than everybody away. A
+		// router answers for itself even when it drops what it forwards.
 		quiet = []finding{{kind: nothingAnswered, level: slog.LevelWarn}}
-	case r.answered == len(targets) && len(unrecorded)+r.leases >= answeringAddresses:
-		// A firewall or a VPN answering for all, more likely than a full network.
-		unrecorded = []finding{{kind: "every address answered", level: slog.LevelWarn, count: r.answered}}
+	case r.answered*100 >= len(targets)*answeringPercent && len(unrecorded)+r.leases >= answeringAddresses:
+		// A firewall or a VPN answering for all, more likely than a full
+		// network: the scan says nothing about any single address.
+		r.findings = []finding{{kind: "every address answered", level: slog.LevelWarn, count: r.answered}}
+		return r
 	}
 	r.findings = slices.Concat(r.findings, unrecorded, quiet)
 	slices.SortFunc(r.findings, func(a, b finding) int { return a.ip.Compare(b.ip) })
