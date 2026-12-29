@@ -98,8 +98,13 @@ def _sync_vip_membership(
     target_set: set[UUID] = set(target_vip_ids)
     for vid in target_set:
         scoped_get(session, Vip, vid, ctx, "vip_ref_not_found", vip_id=vid)
-    # Its routers are the alternative to a cluster (#664): held, then read.
-    lock_rows(session, Vip, Vip.id.in_(target_set))
+    # The ones that come and the ones that go, held together: two clusters may
+    # be exchanging theirs. Then read again.
+    session.flush()
+    lock_rows(session, Vip, or_(Vip.id.in_(target_set), Vip.cluster_id == cluster_id))
+    session.expire_all()
+    incoming = [scoped_get(session, Vip, vid, ctx, "vip_ref_not_found", vip_id=vid) for vid in target_set]
+    # A VIP's routers are the alternative to a cluster (#664).
     if held := [v for v, routers in vip_router_ids(session, target_set).items() if routers]:
         raise api_error("vip_held_by_routers", vip=session.get(Vip, held[0]).hostname)
 
@@ -110,10 +115,8 @@ def _sync_vip_membership(
         if v.id not in target_set:
             v.cluster_id = None
 
-    for vid in target_set:
-        vip = session.get(Vip, vid)
-        if vip is not None:
-            vip.cluster_id = cluster_id
+    for vip in incoming:
+        vip.cluster_id = cluster_id
 
 
 # ---------------------------------------------------------------------------
@@ -211,7 +214,9 @@ def delete_cluster(
     cluster_db = scoped_get(session, Cluster, cluster_id, ctx, "cluster_not_found")
 
     # The members first, by id: the delete itself would take them in any
-    # order, against a save that holds two of them as nodes (#584).
+    # order, against a save that holds two of them as nodes (#584). The VIPs
+    # before the hosts, like a save of the cluster.
+    lock_rows(session, Vip, cluster_id=cluster_id)
     lock_rows(session, Host, cluster_id=cluster_id)
     session.delete(cluster_db)
     session.commit()
