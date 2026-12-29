@@ -262,6 +262,8 @@ func TestOwners(t *testing.T) {
 		{"ip": "10.20.0.2", "kind": "appliance", "hostname": "sw-core", "appliance_id": "a1"},
 		{"ip": "10.20.0.10", "kind": "host", "hostname": "nas-01", "host_id": "h1"},
 		{"ip": "10.20.0.20", "kind": "vip", "hostname": "vip-web", "vip_id": "v1"},
+		// The token doesn't read the VIP's name.
+		{"ip": "10.20.0.21", "kind": "vip", "hostname": nil, "vip_id": "v2", "_withheld": []string{"hostname"}},
 		{"ip": "10.20.0.30", "kind": "reservation", "label": "printer"},
 		{"ip": "10.20.0.40", "kind": "member", "hostname": "laptop"},
 		{"ip": "10.20.0.41", "kind": "something new"},
@@ -275,6 +277,7 @@ func TestOwners(t *testing.T) {
 		"10.20.0.2":  {kind: "appliance", name: "sw-core", deviceID: "a1"},
 		"10.20.0.10": {kind: "host", name: "nas-01", deviceID: "h1"},
 		"10.20.0.20": {kind: "vip", name: "vip-web"},
+		"10.20.0.21": {kind: "vip", name: "v2"},
 		"10.20.0.30": {kind: "reservation"},
 		"10.20.0.40": {kind: "hidden", name: "laptop"},
 		"10.20.0.41": {kind: "hidden"},

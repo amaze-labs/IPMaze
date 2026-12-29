@@ -67,25 +67,29 @@ level=WARN msg="not recorded" network=10.20.0.0/24 ip=10.20.0.57 mac=00:00:5E:00
 level=WARN msg="address changed" network=10.20.0.0/24 ip=10.20.0.18 mac=00:00:5E:00:53:18 device=nas-01 recorded=10.20.0.15
 ```
 
-`device` is who the MAC (or the silent address) is recorded on, `owner` who the
-address is recorded on when that is somebody else. `ping=no` only says the
-device didn't answer a ping. A finding is written when it first appears, and
-again only if it comes back after 24 hours without it (two intervals when that
-is longer). This is kept in memory: a restart writes the whole list.
+`device` is who the MAC (or the silent address) is recorded on; `owner` is who
+the address is recorded on, left out when that is `device`. With a MAC nobody
+has recorded there is only `owner` (`MAC missing`, `different device`).
+`ping=no` only says the device didn't answer a ping. A finding is written when
+it first appears, and again only if it comes back after 24 hours without it
+(two intervals when that is longer). This is kept in memory: a restart writes
+the whole list.
 
-| Finding | It means | What to do |
-| --- | --- | --- |
-| `not recorded` | An address and a MAC nobody has. `pool` says whether it is in the DHCP pool | Find the device and record it |
-| `not recorded, local MAC` | The same, with a MAC made up by software: a virtual machine or container (see `hint`), or a phone using a random one | Record it if it should be there |
-| `address changed` | A recorded device answers here, not at its recorded address (`recorded`) | Correct the address, or give the device the recorded one |
-| `additional address` | A recorded device answers at its address and at this one too | Record the second address if it is meant to be there |
-| `address not recorded` | A recorded device with no address on this network answers here | Record the address |
-| `different device` | The address is recorded on one device, another answers | See which of the two is right: the address, or the MAC recorded |
-| `MAC missing` | The recorded device has no MAC for this address | Copy the MAC into IPMaze, after checking it is that device |
-| `reserved but in use` | An address kept for later answers | Record the device, or take it off that address |
-| `IP conflict` | Two or more MACs answer for one address | Find who has the same address and move it |
-| `one MAC on many addresses` | One MAC answers on 10 or more unrecorded addresses: a router doing proxy ARP | Turn proxy ARP off on the router if you don't want it |
-| `did not answer` | A recorded address stayed silent | Nothing by itself: it is **not** "gone". The device may be off or asleep |
+| Finding | Level | It means | What to do |
+| --- | --- | --- | --- |
+| `not recorded` | WARN | An address and a MAC nobody has. `pool` says whether it is in the DHCP pool | Find the device and record it |
+| `not recorded, local MAC` | INFO | The same, with a MAC made up by software: a virtual machine or container (see `hint`), or a phone using a random one | Record it if it should be there |
+| `address changed` | WARN | A recorded device answers here, not at its recorded address (`recorded`) | Correct the address, or give the device the recorded one |
+| `additional address` | INFO | A recorded device answers at its address and at this one too | Record the second address if it is meant to be there |
+| `address not recorded` | INFO | A recorded device with no address on this network answers here | Record the address |
+| `different device` | WARN | The address is recorded on one device, another answers | See which of the two is right: the address, or the MAC recorded |
+| `MAC missing` | INFO | The recorded device has no MAC for this address | Copy the MAC into IPMaze, after checking it is that device |
+| `reserved but in use` | WARN | An address kept for later answers | Record the device, or take it off that address |
+| `IP conflict` | WARN | Two or more MACs answer for one address | Find who has the same address and move it |
+| `one MAC on many addresses` | WARN | One MAC answers on 10 or more unrecorded addresses: a router doing proxy ARP | Turn proxy ARP off on the router if you don't want it |
+| `did not answer` | INFO | A recorded address stayed silent | Nothing by itself: it is **not** "gone". The device may be off or asleep |
+
+`SCAN_LOG_LEVEL=WARN` hides the `INFO` findings and the summary.
 
 DHCP devices have no recorded address, so their silence isn't reported.
 
@@ -118,8 +122,9 @@ further, it must read the hosts area and:
 | lines, only when the scanned segment itself is public | `public_addresses`, `interface_id`, `port_id`, `appliance_id` |
 
 Names are optional (`hosts.hostname`, `appliances.name`, `vips.hostname` with
-`vips.ip`): without them an alias or the id is shown. When a property that is
-needed is missing, the cycle fails with an error naming it.
+`vips.ip`): without them an alias or the id is shown (a VIP's id needs
+`vips.ip` too). When a property that is needed is missing, the cycle fails with
+an error naming it.
 
 ## Sensitive networks
 
@@ -137,14 +142,14 @@ probed, don't run it**.
 | `IPMAZE_URL` | required | Base URL of IPMaze |
 | `IPMAZE_SITE_ID` | required | UUID of the site this segment is at |
 | `IPMAZE_TOKEN` | required | See [Token](#token) |
-| `SCAN_NETWORKS` | required | CIDRs separated by commas, IPv4, `/20` to `/30` |
-| `IPMAZE_EXTRA_HEADERS` | none | Headers for the IPMaze requests, one line of JSON, e.g. the credentials of an access gateway (as in the [speedtest agent](../speedtest/README.md)). `Authorization` and `Content-Type` are refused; values are never logged |
+| `SCAN_NETWORKS` | required | CIDRs separated by commas, IPv4, `/20` to `/30`: network addresses, no host bits |
+| `IPMAZE_EXTRA_HEADERS` | none | Headers for the IPMaze requests, one line of JSON, e.g. the credentials of an access gateway (as in the [speedtest agent](../speedtest/README.md)). `Authorization`, `Content-Type`, `Host` and `Content-Length` are refused; values are never logged |
 | `SCAN_EXCLUDE` | none | Addresses or CIDRs, never probed nor reported |
-| `SCAN_INTERVAL_SECONDS` | `3600` | Between two cycles, at least 60 |
+| `SCAN_INTERVAL_SECONDS` | `3600` | Between two cycles, 60 to 604800 |
 | `SCAN_RATE` | `50` | Packets a second, 1 to 1000, ARP and ping together |
 | `SCAN_PING` | `true` | |
 | `SCAN_RUN_ONCE` | `false` | One cycle, then exit 0 (done) or 1 (something failed). A ping that fails doesn't count: the report is written and a warning says it |
-| `SCAN_HTTP_TIMEOUT_SECONDS` | `20` | One request to IPMaze |
+| `SCAN_HTTP_TIMEOUT_SECONDS` | `20` | One request to IPMaze, 1 to 604800 |
 | `SCAN_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARN`, `ERROR` |
 
 A configuration error (a missing or invalid variable) exits with code 2 and

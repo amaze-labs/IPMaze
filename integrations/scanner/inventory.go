@@ -126,6 +126,7 @@ type apiAddress struct {
 	Hostname    string   `json:"hostname"`
 	HostID      string   `json:"host_id"`
 	ApplianceID string   `json:"appliance_id"`
+	VIPID       string   `json:"vip_id"`
 	Withheld    []string `json:"_withheld"`
 }
 
@@ -428,7 +429,13 @@ func (c *client) inventory(ctx context.Context, s snapshot, n netip.Prefix) (inv
 func (inv inventory) owner(r apiAddress) owner {
 	o := owner{kind: r.Kind, name: r.Hostname}
 	switch r.Kind {
-	case "vip", "reservation", "gateway":
+	case "vip":
+		// As for a device: a name the token doesn't read is replaced by the id.
+		if o.name == "" {
+			o.name = r.VIPID
+		}
+		return o
+	case "reservation", "gateway":
 		return o
 	case "host":
 		o.deviceID = r.HostID

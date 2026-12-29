@@ -71,8 +71,8 @@ jobs:
             'apk add -q --no-cache libcap >/dev/null && getcap /usr/local/bin/ipmaze-scanner')
           echo "$caps"
           case "$caps" in
-            *cap_net_raw*) echo "The binary can open raw sockets." ;;
-            *) echo "::error::the binary in the image has no cap_net_raw"; exit 1 ;;
+            *cap_net_raw=ep*) echo "The binary can open raw sockets." ;;
+            *) echo "::error::the binary in the image has no cap_net_raw=ep"; exit 1 ;;
           esac
 
       - name: Smoke-test the image
@@ -93,13 +93,13 @@ jobs:
             *) echo "::error::config error did not name IPMAZE_URL and SCAN_NETWORKS"; exit 1 ;;
           esac
 
-      - name: Smoke-test a network it can't scan
-        # Everything required set, but no segment in SCAN_NETWORKS: exit code 2, the variable named.
+      - name: Smoke-test a network that is too large
+        # Everything required set, but not a segment: exit code 2, the variable named.
         run: |
           set +e
           output=$(docker run --rm -e IPMAZE_URL=https://ipmaze.example.com \
             -e IPMAZE_SITE_ID=00000000-0000-0000-0000-000000000000 \
-            -e IPMAZE_TOKEN=ipmz_ci -e SCAN_NETWORKS=10.20.0.0/8 ipmaze-scanner:ci 2>&1)
+            -e IPMAZE_TOKEN=ipmz_ci -e SCAN_NETWORKS=10.0.0.0/8 ipmaze-scanner:ci 2>&1)
           status=$?
           echo "$output"
           if [ "$status" -ne 2 ]; then
@@ -107,6 +107,6 @@ jobs:
             exit 1
           fi
           case "$output" in
-            *SCAN_NETWORKS*) echo "A network it can't scan is refused." ;;
+            *SCAN_NETWORKS*) echo "A network that is too large is refused." ;;
             *) echo "::error::refusal did not name SCAN_NETWORKS"; exit 1 ;;
           esac
