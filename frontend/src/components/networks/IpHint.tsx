@@ -13,6 +13,7 @@ import { listNetworkAddresses } from "@/api/endpoints/networks";
 import type { Network, NetworkAddress } from "@/api/schemas";
 import i18n from "@/i18n";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
+import { inDhcpPool } from "@/lib/networks";
 import { isUnassignedPublic } from "@/lib/publicAddresses";
 import { ipToInt, parseSubnet } from "@/lib/subnet";
 import { cn } from "@/lib/utils";
@@ -86,14 +87,11 @@ function ipHint(
       ? { tone: "error", text: i18n.t("networks:ipHint.gatewayInterface") }
       : { tone: "muted", text: i18n.t("networks:ipHint.gateway") };
   }
-  if (!self.reserved && net.dhcp_start && net.dhcp_end && ip.includes(".")) {
-    const n = ipToInt(ip);
-    if (n >= ipToInt(net.dhcp_start) && n <= ipToInt(net.dhcp_end)) {
-      return {
-        tone: "warning",
-        text: i18n.t("networks:ipHint.inPool", { start: net.dhcp_start, end: net.dhcp_end }),
-      };
-    }
+  if (!self.reserved && inDhcpPool(net, ip)) {
+    return {
+      tone: "warning",
+      text: i18n.t("networks:ipHint.inPool", { start: net.dhcp_start, end: net.dhcp_end }),
+    };
   }
   return mine ? null : { tone: "muted", text: i18n.t("networks:ipHint.free") };
 }

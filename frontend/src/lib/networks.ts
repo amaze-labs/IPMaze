@@ -1,5 +1,6 @@
 import type { Network, Wifi } from "@/api/schemas";
 import i18n, { locale } from "@/i18n";
+import { ipToInt } from "@/lib/subnet";
 
 const vlanText = (vlan: number) => i18n.t("networks:vlan", { vlan });
 
@@ -24,6 +25,13 @@ export function networkSearchText(n: Network, siteName?: string): string {
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+/** Whether an address is inside the network's DHCP pool. */
+export function inDhcpPool(net: Pick<Network, "dhcp_start" | "dhcp_end">, ip: string): boolean {
+  if (!net.dhcp_start || !net.dhcp_end || !ip.includes(".")) return false;
+  const n = ipToInt(ip);
+  return n >= ipToInt(net.dhcp_start) && n <= ipToInt(net.dhcp_end);
 }
 
 /** What a network picker shows once a network is picked: `10.10.0.0/24 ·
