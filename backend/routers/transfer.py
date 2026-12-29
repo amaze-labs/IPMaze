@@ -44,7 +44,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from account_schedule import closing_workspaces
-from api_errors import api_error, cut, invalid
+from api_errors import ApiError, api_error, cut, invalid
 from db_lock import read_snapshot
 from dependencies import (
     RequestContext,
@@ -134,10 +134,13 @@ from models import (
     WifiBase,
     assert_network_coherent,
     find_ip_collision_in_network,
+    is_cloud_kind,
     next_site_color,
     normalize_public_address,
     split_public_address,
+    validate_appliance_fields,
     validate_public_address_links,
+    validate_way_out,
 )
 from page_links import to_ids, to_refs
 from appliance_maintenance import intrinsic_uplink_values
@@ -146,6 +149,7 @@ from routers._import_document import IMPORT_TURN, DocumentReader
 from routers._wifi_vault import get_vault, set_vault
 from routers._appliance_addresses import load_appliance_addresses
 from routers._appliance_placement import load_parent_ids, load_port_bridges
+from routers._cloud import Component, Subnet, check_site
 from routers._iface_wifi import hold_wifi_links, interface_ap_ids, network_wifi_links
 from routers._public_addresses import load_lines, place_of_old_value
 from routers._scope import owner_fields, scope_list
@@ -304,6 +308,16 @@ class NetworkIn(BaseModel):
     wifi_refs: List[_Ref] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     # Documents before #576: the one Wi-Fi a network had.
     wifi_ref: Optional[_Ref] = None
+    # At a cloud site (#717): the appliance it goes out through, or none at
+    # all. Absent in older documents.
+    way_out_ref: Optional[_Ref] = None
+    no_way_out: bool = False
+
+    @field_validator("no_way_out", mode="before")
+    @classmethod
+    def _way_out_not_recorded(cls, v):
+        return False if v is None else v
+
     # Generic external-ownership tag (round-tripped verbatim so a mirrored
     # backup re-imports as still-owned by its integration).
     external_source: Optional[str] = None
@@ -521,6 +535,10 @@ class ApplianceIn(BaseModel):
     parent_ref: Optional[_Ref] = None
     # A router that is an access point too (#630); absent in older documents.
     integrated_ap: bool = False
+    # A virtual network's ranges, and the virtual network another cloud
+    # component is in (#717); absent in older documents.
+    ranges: Optional[Annotated[List[_Ipv4Cidr], MaxLen(_m.CLOUD_RANGES_MAX), FailFast()]] = None
+    cloud_network_ref: Optional[_Ref] = None
     # The Wifis it broadcasts: an access point, or a router with
     # `integrated_ap`.
     wifi_refs: List[_Ref] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
@@ -588,7 +606,8 @@ class UplinkIn(BaseModel):
 
 class PublicAddressIn(BaseModel):
     """A public address (#610): at a site or on a line, exactly one of the
-    two, and on an interface, a VIP or an appliance's port, at most one."""
+    two, and on an interface, a VIP, an appliance's port or a cloud component,
+    at most one."""
     model_config = _COMMON_CFG
     # No `_ref` — leaf record.
     address: Annotated[str, schema_doc.PUBLIC_ADDRESS_IMPORTED] = Field(max_length=SUBNET_MAX)
@@ -597,6 +616,7 @@ class PublicAddressIn(BaseModel):
     interface_ref: Optional[_Ref] = None
     vip_ref: Optional[_Ref] = None
     port_ref: Optional[_Ref] = None
+    appliance_ref: Optional[_Ref] = None
     description: Optional[str] = Field(default=None, max_length=DESCRIPTION_MAX)
 
 
@@ -1002,6 +1022,8 @@ def export_all(
                 "kind": n.kind,
                 "site_ref": site_ref.get(n.site_id) if n.site_id else None,
                 "wifi_refs": sorted(wifi_ref[w] for w in wifis_of[n.id] if w in wifi_ref),
+                "way_out_ref": appliance_ref.get(n.way_out_id),
+                "no_way_out": n.no_way_out,
                 "external_source": n.external_source,
                 "external_id": n.external_id,
             }
@@ -1151,6 +1173,8 @@ def export_all(
                 "parent_refs": [host_ref[n] for n in appliance_nodes.get(a.id, ()) if n in host_ref],
                 "parent_ref": host_ref.get(a.parent_host_id),
                 "integrated_ap": a.integrated_ap,
+                "ranges": a.ranges,
+                "cloud_network_ref": appliance_ref.get(a.cloud_network_id),
                 "wifi_refs": sorted(appliance_wifi_refs.get(a.id, [])),
                 "external_source": a.external_source,
                 "external_id": a.external_id,
@@ -1200,6 +1224,7 @@ def export_all(
                 "interface_ref": interface_ref.get(a.interface_id),
                 "vip_ref": vip_ref.get(a.vip_id),
                 "port_ref": port_ref.get(a.port_id),
+                "appliance_ref": appliance_ref.get(a.appliance_id),
                 "description": a.description,
             }
             for a in public_addresses
@@ -1451,7 +1476,7 @@ def _imported_address(value: str, row: dict, warnings: "_Warnings", *, old: bool
 def _insert_public_addresses(
     session: Session, ctx: RequestContext, payload: "ImportPayload", warnings: "_Warnings",
     sites: dict[str, UUID], uplinks: list[UUID], interfaces: dict[str, UUID], vips: dict[str, UUID],
-    ports: dict[str, UUID],
+    ports: dict[str, UUID], appliances: dict[str, UUID],
 ) -> int:
     """The document's public addresses, and the single fields of an older one
     by the rules of the #610 upgrade: a line's on that line, a site's on the
@@ -1479,6 +1504,7 @@ def _insert_public_addresses(
             interface_id=interfaces[a.interface_ref] if a.interface_ref is not None else None,
             vip_id=vips[a.vip_ref] if a.vip_ref is not None else None,
             port_id=ports[a.port_ref] if a.port_ref is not None else None,
+            appliance_id=appliances[a.appliance_ref] if a.appliance_ref is not None else None,
         )
     old_lines = [(i, u) for i, u in enumerate(payload.uplinks) if (u.public_address or "").strip()]
     old_sites = [s for s in payload.sites if (s.public_subnet or "").strip()]
@@ -1599,6 +1625,73 @@ def _check_virtual_appliances(payload: "ImportPayload", warnings: "_Warnings") -
     for b in payload.bonds:
         if b.appliance_ref in appliances and appliances[b.appliance_ref].virtual:
             raise _refused(_row("bond", b.name), "port_virtual")
+
+
+def _check_cloud(payload: "ImportPayload") -> None:
+    """The API's rules for what a provider runs at a cloud site (#717): what
+    each kind has, then every site as the document would leave it."""
+    appliances = {a.ref: a for a in payload.appliances}
+    components: dict[str, dict[str, Component]] = defaultdict(dict)
+    for a in payload.appliances:
+        what = _row("appliance", a.name)
+        try:
+            validate_appliance_fields(a.kind, {
+                "ranges": a.ranges, "cloud_network_id": a.cloud_network_ref, "managed": a.managed,
+                "management_network_id": a.management_network_ref, "addresses": a.addresses,
+                "wireless_uplink_id": a.wireless_uplink_ref, "integrated_ap": a.integrated_ap,
+                "wifi_ids": a.wifi_refs, "parent_host_ids": a.parent_refs, "parent_host_id": a.parent_ref,
+                "panel_layout": a.panel_layout is not None,
+            })
+        except ValueError as exc:
+            raise api_error("import_row_invalid", **what, message=exc.message()) from exc
+        if is_cloud_kind(a.kind):
+            a.virtual = True
+        if a.cloud_network_ref is not None and a.cloud_network_ref not in appliances:
+            raise api_error(
+                "import_appliance_ref_not_found", **what, field="cloud_network_ref", ref=a.cloud_network_ref
+            )
+        components[a.site_ref][a.ref] = Component(
+            a.ref, a.kind, a.name, a.site_ref, tuple(a.ranges or ()), a.cloud_network_ref
+        )
+    subnets: dict[str, list[Subnet]] = defaultdict(list)
+    for n in payload.networks:
+        what = _row("network", n.subnet)
+        try:
+            validate_way_out(n.way_out_ref, n.no_way_out)
+        except ValueError as exc:
+            raise api_error("import_row_invalid", **what, message=exc.message()) from exc
+        if n.way_out_ref is not None and n.way_out_ref not in appliances:
+            raise api_error("import_appliance_ref_not_found", **what, field="way_out_ref", ref=n.way_out_ref)
+        if n.way_out_ref is not None or n.no_way_out:
+            if n.site_ref is None:
+                raise _refused(what, "mesh_network_fields")
+            subnets[n.site_ref].append(Subnet(n.subnet, n.way_out_ref, n.no_way_out))
+    everything = {ref: c for here in components.values() for ref, c in here.items()}
+    for s in payload.sites:
+        # Its own, and what they name wherever that is: a document of many
+        # sites is read once, not once per site.
+        here = components[s.ref]
+        named = {x.way_out for x in subnets[s.ref]} | {c.cloud_network for c in here.values()}
+        named |= {everything[ref].cloud_network for ref in named if ref is not None}
+        try:
+            check_site(
+                s.ref, s.name, s.cloud,
+                here | {ref: everything[ref] for ref in named if ref is not None}, subnets[s.ref],
+            )
+        except ApiError as exc:
+            raise api_error("import_row_invalid", **_row("site", s.name), message=exc.detail) from exc
+    for p in payload.appliance_ports:
+        if is_cloud_kind(appliances[p.appliance_ref].kind):
+            raise api_error(
+                "import_row_invalid", **_row("appliance_port", p.ref),
+                message=api_error("appliance_cloud_port", name=appliances[p.appliance_ref].name).detail,
+            )
+    for b in payload.bonds:
+        if b.appliance_ref in appliances and is_cloud_kind(appliances[b.appliance_ref].kind):
+            raise api_error(
+                "import_row_invalid", **_row("bond", b.name),
+                message=api_error("appliance_cloud_port", name=appliances[b.appliance_ref].name).detail,
+            )
 
 
 def _check_mesh_networks(payload: "ImportPayload") -> None:
@@ -1892,6 +1985,7 @@ def import_all(
                 "management_mac": a.management_mac,
                 "managed": a.managed,
                 "poe_needed": a.poe_needed,
+                "ranges": a.ranges,
                 "external_source": a.external_source,
                 "external_id": a.external_id,
             },
@@ -2358,6 +2452,7 @@ def import_all(
                 **_row("appliance_port", p.ref),
                 message="An access point records the PoE it needs on itself, not on a port",
             )
+    _check_cloud(payload)
     _check_virtual_appliances(payload, warnings)
 
     # Uplinks: one per WAN port (#361) or host's interface (#597), as the API.
@@ -2401,17 +2496,22 @@ def import_all(
         "interface_ref": ("import_interface_ref_not_found", iface_by_ref),
         "vip_ref": ("import_vip_ref_not_found", {v.ref for v in payload.vips}),
         "port_ref": ("import_port_ref_not_found", port_refs),
+        "appliance_ref": ("import_appliance_ref_not_found", appliance_refs),
     }
     for idx, a in enumerate(payload.public_addresses):
         what = _row("public_address", index=idx)
         try:
-            validate_public_address_links(a.site_ref, a.uplink_ref, a.interface_ref, a.vip_ref, a.port_ref)
+            validate_public_address_links(a.site_ref, a.uplink_ref, a.interface_ref, a.vip_ref, a.port_ref, a.appliance_ref)
         except ValueError as exc:
             raise api_error("import_row_invalid", **what, message=str(exc))
         for field, (code, known) in address_links.items():
             ref = getattr(a, field)
             if ref is not None and ref not in known:
                 raise api_error(code, **what, field=field, ref=ref)
+        if a.appliance_ref is not None and appliance_kind_by_ref[a.appliance_ref] not in _m.CLOUD_ADDRESS_KINDS:
+            raise _refused(
+                what, "appliance_cloud_field", field="public_addresses", kind=appliance_kind_by_ref[a.appliance_ref]
+            )
 
     # The intrinsic uplinks that are over the air (#580): they take no cable.
     air_ports = {
@@ -2823,6 +2923,7 @@ def import_all(
             site_id=site_uuid[n.site_ref] if n.site_ref is not None else None,
             external_source=n.external_source,
             external_id=n.external_id,
+            no_way_out=n.no_way_out,
         )
         add(row)
         network_uuid[n.ref] = row.id
@@ -2978,6 +3079,7 @@ def import_all(
             external_id=a.external_id,
             virtual=a.virtual,
             integrated_ap=a.integrated_ap,
+            ranges=a.ranges or None,
             parent_host_id=host_uuid[a.parent_ref] if a.parent_ref is not None else None,
             panel_layout=a.panel_layout.model_dump() if a.panel_layout else None,
         )
@@ -2989,6 +3091,12 @@ def import_all(
     for a in payload.appliances:
         if a.wireless_uplink_ref is not None:
             appliance_rows[a.ref].wireless_uplink_id = appliance_uuid[a.wireless_uplink_ref]
+        if a.cloud_network_ref is not None:
+            appliance_rows[a.ref].cloud_network_id = appliance_uuid[a.cloud_network_ref]
+    _update_by_id(session, Network, [
+        {"id": network_uuid[n.ref], "way_out_id": appliance_uuid[n.way_out_ref]}
+        for n in payload.networks if n.way_out_ref is not None
+    ])
     for a in payload.appliances:
         for ref in a.parent_refs:
             add(ApplianceParent(appliance_id=appliance_uuid[a.ref], host_id=host_uuid[ref]))
@@ -3238,7 +3346,7 @@ def import_all(
     # After everything a line's site is derived from.
     session.flush()
     address_count = _insert_public_addresses(
-        session, ctx, payload, warnings, site_uuid, uplink_ids, interface_uuid, vip_uuid, port_uuid
+        session, ctx, payload, warnings, site_uuid, uplink_ids, interface_uuid, vip_uuid, port_uuid, appliance_uuid
     )
 
     imported = {
