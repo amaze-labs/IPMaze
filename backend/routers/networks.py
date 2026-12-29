@@ -25,7 +25,6 @@ from models import (
     OverlayMember,
     OverlayRoute,
     Site,
-    Tenant,
     Vip,
     assert_network_coherent,
     validate_way_out,
@@ -40,6 +39,7 @@ from routers._ip_validation import load_addresses_in_use, load_used_ips, network
 from routers._public_addresses import Recorded, load_recorded, owner_kind, used_public_ips
 from routers._port_name import load_unnumbered_indexes, port_name
 from routers._scope import owner_fields, scope_list, scoped_get
+from routers._subnet_place import refuse_subnet_twice
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -78,6 +78,11 @@ def _drop_ended_route_links(session: Session, network: Network) -> None:
         session.add(route)
 
 
+def _place(network: Network) -> tuple:
+    """A subnet and where it is: unique together (`routers/_subnet_place.py`)."""
+    return network.subnet, network.site_id, network.cloud_network_id
+
+
 def _find_cloud_refs(
     session: Session, ctx: RequestContext, cloud_network_id: Optional[UUID], way_out_id: Optional[UUID]
 ) -> None:
@@ -103,27 +108,13 @@ def create_network(
     # too: `set_network_wifis`.
     scoped_get(session, Site, network.site_id, ctx, "site_not_found")
 
-    # Tenant subnet uniqueness is enforced here (no DB partial index for it —
-    # a CIDR can't be auto-renamed at migration time). Personal scope is
-    # covered by the uq_network_personal_subnet partial index.
-    if ctx.tenant_id is not None:
-        # Held while the subnet is checked and written (#466, #542).
-        lock_row(session, Tenant, ctx.tenant_id, key_share=True)
-        dup = session.exec(
-            scope_list(select(Network), Network, ctx).where(
-                Network.subnet == network.subnet,
-                Network.kind == NETWORK_KIND_SITE,
-            )
-        ).first()
-        if dup is not None:
-            raise api_error("subnet_exists")
-
     in_cloud = network.cloud_network_id is not None or network.way_out_id is not None or network.no_way_out
     if in_cloud:
         _find_cloud_refs(session, ctx, network.cloud_network_id, network.way_out_id)
-        hold_sites(session, [network.site_id])
-        session.expire_all()
-        scoped_get(session, Site, network.site_id, ctx, "site_not_found")
+    # Held while the subnet is checked and written (#466, #542, #724).
+    hold_sites(session, [network.site_id])
+    session.expire_all()
+    scoped_get(session, Site, network.site_id, ctx, "site_not_found")
     db_network = Network(
         **network.model_dump(exclude={"wifi_ids", "wifi_id"}), tenant_id=ctx.tenant_id, **owner_fields(ctx)
     )
@@ -133,6 +124,7 @@ def create_network(
         set_network_wifis(session, ctx, db_network, network.wifi_ids)
     if in_cloud:
         check_stored_site(session, session.get(Site, db_network.site_id))
+    refuse_subnet_twice(session, [db_network])
     session.commit()
     session.refresh(db_network)
     return _read(db_network, network_wifi_ids(session, db_network.id))
@@ -172,25 +164,6 @@ def update_network(
             if n:
                 raise api_error("network_ap_pinned_interfaces" if n > 1 else "network_ap_pinned_interface", count=n)
 
-    # Tenant subnet uniqueness (see create_network) — only when the subnet is
-    # actually changing. Personal scope is handled by the DB partial index.
-    if (
-        ctx.tenant_id is not None
-        and "subnet" in update_data
-        and update_data["subnet"] != network_db.subnet
-    ):
-        # Held while the subnet is checked and written (#466, #542).
-        lock_row(session, Tenant, ctx.tenant_id, key_share=True)
-        dup = session.exec(
-            scope_list(select(Network), Network, ctx).where(
-                Network.subnet == update_data["subnet"],
-                Network.kind == NETWORK_KIND_SITE,
-                Network.id != network_db.id,
-            )
-        ).first()
-        if dup is not None:
-            raise api_error("subnet_exists")
-
     # What a cloud site holds is judged whole, under its lock.
     in_cloud = update_data.keys() & {"cloud_network_id", "way_out_id", "no_way_out", "subnet", "site_id"}
     if in_cloud:
@@ -224,10 +197,11 @@ def update_network(
     except ValueError as e:
         raise from_value_error(e) from e
 
-    # After the workspace's lock above: always workspace first, then network.
+    # After the sites' lock above: always the site first, then the network.
     if wifi_ids is not None:
         set_network_wifis(session, ctx, network_db, wifi_ids)
 
+    place = _place(network_db)
     for key, value in update_data.items():
         setattr(network_db, key, value)
 
@@ -237,6 +211,10 @@ def update_network(
         network_db.cloud_network_id is not None or network_db.way_out_id is not None or network_db.no_way_out
     ):
         check_stored_site(session, session.get(Site, network_db.site_id))
+    # A save that moves nothing judges nothing: a duplicate older than the
+    # rule can still be renamed.
+    if _place(network_db) != place:
+        refuse_subnet_twice(session, [network_db])
     session.commit()
     session.refresh(network_db)
     return _read(network_db, network_wifi_ids(session, network_db.id))

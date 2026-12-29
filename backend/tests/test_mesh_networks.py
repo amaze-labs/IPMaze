@@ -124,6 +124,7 @@ def test_two_meshes_may_share_a_range_personal(api):
     api.network(site["id"], "10.20.0.0/24")
     r = api.c.post("/api/networks", json={"site_id": site["id"], "subnet": "10.20.0.0/24"})
     assert r.status_code == 409
+    assert _code_of(r) == "subnet_exists"
 
 
 def test_two_meshes_may_share_a_range_tenant(api):

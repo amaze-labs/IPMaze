@@ -807,15 +807,11 @@ def test_a_set_nobody_reports_on_is_untracked(api):
 def test_the_same_cidr_at_two_sites_stays_two_sets(api):
     """Site is part of the group key, so one advertised CIDR reaching two
     sites is two independent sets — and each fans out only to its OWN
-    site's networks.
-
-    (A Network cannot be duplicated across sites: uq_network_personal_subnet
-    is unique on (user_id, subnet). So the two ends hold different networks
-    inside the same advertised supernet, which is the realistic shape.)"""
+    site's networks, even when the two sites have the same subnet (#724)."""
     a = api.site("alpha")
     b = api.site("bravo")
     net_a = api.network(a["id"], subnet="10.1.0.0/24")
-    net_b = api.network(b["id"], subnet="10.2.0.0/24")
+    net_b = api.network(b["id"], subnet="10.1.0.0/24")
     o = _overlay(api)
     m1 = _router_member(api, o["id"], hostname="gw-a")
     m2 = _router_member(api, o["id"], hostname="gw-b")

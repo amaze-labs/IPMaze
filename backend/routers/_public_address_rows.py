@@ -137,8 +137,14 @@ def compose_site(
         # one that says who has it.
         if r.row.address not in records or (r.held and not records[r.row.address].held):
             records[r.row.address] = r
-    # Written like a record: a network of one address is that address.
-    by_value = {split_public_address(n.subnet)[0]: (n, used) for n, used in networks}
+    # Written like a record: a network of one address is that address. Two
+    # virtual networks of the site with one range (#724) are one row: the one
+    # in use names it, and it counts both.
+    by_value: dict[str, tuple[Network, int]] = {}
+    for n, used in sorted(networks, key=lambda x: (-x[1], str(x[0].id))):
+        value = split_public_address(n.subnet)[0]
+        first, before = by_value.get(value, (n, 0))
+        by_value[value] = (first, before + used)
 
     rows: dict[str, PublicAddressRow] = {}
     rank: dict[str, int] = {}

@@ -221,10 +221,7 @@ def convert_tenant_to_personal(
 
     Name/label collisions can no longer occur: per-scope uniqueness
     guarantees the tenant has no internal duplicates, and the empty-personal
-    guard means nothing is there to clash with. The one case the DB can't
-    rename is subnets (a CIDR isn't auto-renamable and has no tenant index),
-    so we pre-scan for in-tenant duplicate subnets (legacy data) and refuse
-    with a clear 409 rather than failing mid-transaction.
+    guard means nothing is there to clash with.
     """
     user_id: UUID = user_data["user_id"]
 
@@ -251,20 +248,6 @@ def convert_tenant_to_personal(
     # it, and mixing would risk silent unique-constraint collisions.
     if not personal_workspace_is_empty(session, user_id):
         raise api_error("personal_workspace_not_empty_convert")
-
-    # Subnet pre-scan: tenant subnet uniqueness is NOT DB-enforced (a CIDR
-    # can't be auto-renamed), so legacy data may hold in-tenant duplicate
-    # subnets. Collapsed into personal scope they'd hit
-    # uq_network_personal_subnet. Detect up front and refuse with a clear
-    # message instead of a generic mid-transaction 409.
-    subnets = session.exec(
-        select(Network.subnet).where(
-            Network.tenant_id == tenant_id, Network.kind == NETWORK_KIND_SITE
-        )
-    ).all()
-    dup_subnets = sorted({s for s in subnets if subnets.count(s) > 1})
-    if dup_subnets:
-        raise api_error("tenant_duplicate_subnets", subnets=", ".join(dup_subnets))
 
     # Reassign every tenant row to the caller's personal scope. With the
     # guards above, no per-scope unique index can be violated here.

@@ -463,7 +463,9 @@ def test_a_networks_wifi_becomes_a_set_and_back(tmp_path):
     con = sqlite3.connect(db)
     assert set(con.execute("SELECT network_id, wifi_id FROM network_wifi")) == {(lan, home), (iot, home)}
     assert "wifi_id" not in {c[1] for c in con.execute("PRAGMA table_info(network)")}
-    assert (indexes(), children()) == (before, [3, 1, 1, 1])
+    # #724 dropped this one since.
+    assert indexes() == [i for i in before if i[0] != "uq_network_personal_subnet"]
+    assert children() == [3, 1, 1, 1]
     # a second Wi-Fi, and the interface moves to it
     _insert(con, "network_wifi", network_id=lan, wifi_id=guest)
     con.execute("UPDATE interface SET wifi_id = ?", [guest])
@@ -1150,4 +1152,46 @@ def test_a_subnet_records_the_virtual_network_it_was_in(tmp_path):
     con = sqlite3.connect(db)
     assert {row[0] for row in con.execute("SELECT subnet FROM network")} == set(expected)
     assert con.execute("SELECT count(*) FROM network_appliance").fetchone() == (2,)
+    con.close()
+
+
+def test_a_personal_subnet_may_repeat_after_the_upgrade(tmp_path):
+    """#724: only the unique index goes. The way back brings it again, and
+    stops before it changes anything while an account has a subnet twice."""
+    db = tmp_path / "subnets.db"
+    _alembic(db, "upgrade", "4be1d7c06a52")
+    con = sqlite3.connect(db)
+    user, site_a, site_b, second = (uuid.uuid4().hex for _ in range(4))
+    _insert(con, "user", id=user, username="subnet-probe")
+    for site, name in ((site_a, "site-a"), (site_b, "site-b")):
+        _insert(con, "site", id=site, name=name, user_id=user)
+    _insert(con, "network", site_id=site_a, user_id=user, subnet="10.20.0.0/24", kind="site")
+
+    def indexes():
+        return dict(con.execute("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'network'"
+                                " AND sql IS NOT NULL").fetchall())
+
+    con.commit()
+    before = indexes()
+    con.close()
+
+    _alembic(db, "upgrade", "9d3e5b1f7a24")
+    con = sqlite3.connect(db)
+    assert before.keys() - indexes().keys() == {"uq_network_personal_subnet"}
+    _insert(con, "network", id=second, site_id=site_b, user_id=user, subnet="10.20.0.0/24", kind="site")
+    con.commit()
+    con.close()
+
+    with pytest.raises(subprocess.CalledProcessError) as refused:
+        _alembic(db, "downgrade", "4be1d7c06a52")
+    assert b"recorded more than once in a personal workspace" in refused.value.stderr
+    con = sqlite3.connect(db)
+    assert con.execute("SELECT count(*) FROM network").fetchone() == (2,)
+    con.execute("DELETE FROM network WHERE id = ?", [second])
+    con.commit()
+    con.close()
+
+    _alembic(db, "downgrade", "4be1d7c06a52")
+    con = sqlite3.connect(db)
+    assert indexes() == before
     con.close()

@@ -2050,18 +2050,17 @@ def import_all(
     # becomes a mesh network when it is clean, as the migration did.
     _resolve_network_kinds(payload)
     _check_mesh_networks(payload)
-    # One subnet once among the site networks (#466), in every scope: a
-    # workspace has no index for it (the create route checks it) and
-    # Personal's index only answered a bare 409. Mesh ranges are exempt,
-    # as in that index (#343 M13). The import replaces the scope, so the
+    # A subnet once in each place (#466, #724), the rule of
+    # `routers/_subnet_place.py`. The import replaces the scope, so the
     # document is the whole of it.
-    seen_subnets: set[str] = set()
+    seen_subnets: set[tuple] = set()
     for n in payload.networks:
         if n.kind != NETWORK_KIND_SITE:
             continue
-        if n.subnet in seen_subnets:
+        place = (n.subnet, n.site_ref, n.cloud_network_ref)
+        if place in seen_subnets:
             raise api_error("import_duplicate_subnet", **_row("network", n.subnet), subnet=n.subnet)
-        seen_subnets.add(n.subnet)
+        seen_subnets.add(place)
 
     # --------------------------------------------------------------
     # 1. Cross-ref validation (pure in-memory, no DB calls yet)

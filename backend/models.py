@@ -1887,22 +1887,9 @@ def validate_way_out(way_out_id: Optional[UUID], no_way_out: bool) -> None:
 
 
 class Network(NetworkBase, table=True):
-    # Personal scope only gets a DB-enforced partial unique index. Tenant
-    # subnet uniqueness is enforced in the router instead: a CIDR can't be
-    # auto-renamed, so a hard tenant index could break the data migration on
-    # legacy duplicate subnets. See networks.py and the convert-to-personal
-    # subnet pre-scan in workspace.py.
-    __table_args__ = (
-        Index(
-            "uq_network_personal_subnet", "user_id", "subnet",
-            unique=True,
-            # A mesh range is exempt (#343 M13): two meshes in one homelab
-            # both default to 100.64.0.0/10.
-            sqlite_where=text("tenant_id IS NULL AND kind = 'site'"),
-            postgresql_where=text("tenant_id IS NULL AND kind = 'site'"),
-        ),
-        Index("ix_network_external", "external_source", "external_id"),
-    )
+    # A subnet is unique in its place, which no index says: a workspace may
+    # hold duplicates older than the rule. See routers/_subnet_place.py.
+    __table_args__ = (Index("ix_network_external", "external_source", "external_id"),)
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     # Override dhcp_dns to use a JSON column type for storage.
     dhcp_dns: Optional[DhcpDns] = Field(
