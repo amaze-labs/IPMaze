@@ -5,6 +5,11 @@ recorded once, so nobody's pair is gone after the upgrade. An older document
 gets the same at its import (`record_deduced_routers`,
 `routers/_router_pair.py`): change both together.
 
+During a rolling update the version before doesn't know the table, and may put
+in a cluster a VIP that has routers here: on PostgreSQL a trigger drops them,
+that choice wins (on SQLite two versions never run at once). The next release
+drops the trigger.
+
 Revision ID: 24a33255d725
 Revises: 9f9995d403df
 Create Date: 2026-12-29 20:05:19.281642
@@ -51,10 +56,22 @@ WHERE v.cluster_id IS NULL
   )
 """
 
+FOLLOW = (
+    """CREATE FUNCTION vip_appliance_yield_to_cluster() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+        DELETE FROM vip_appliance WHERE vip_id = NEW.id;
+        RETURN NULL;
+    END $$""",
+    """CREATE TRIGGER vip_appliance_yield_to_cluster AFTER UPDATE OF cluster_id ON vip
+    FOR EACH ROW WHEN (NEW.cluster_id IS NOT NULL AND OLD.cluster_id IS DISTINCT FROM NEW.cluster_id)
+    EXECUTE FUNCTION vip_appliance_yield_to_cluster()""",
+)
+
 
 def upgrade() -> None:
     """Upgrade schema."""
-    if op.get_bind().dialect.name == 'postgresql':
+    postgresql = op.get_bind().dialect.name == 'postgresql'
+    if postgresql:
         # Every lock before the first change. Reads go on.
         op.execute(
             'LOCK TABLE network, vip, network_appliance, appliance_address, appliance_port, uplink, public_address '
@@ -73,6 +90,9 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_vip_appliance_appliance_id'), 'vip_appliance', ['appliance_id'], unique=False)
     op.execute(_DEDUCED)
+    if postgresql:
+        for statement in FOLLOW:
+            op.execute(statement)
 
 
 def downgrade() -> None:
@@ -80,4 +100,6 @@ def downgrade() -> None:
 
     The version before works the pairs out by itself: only a choice that
     differs from its rule is lost."""
+    if op.get_bind().dialect.name == 'postgresql':
+        op.execute('DROP FUNCTION vip_appliance_yield_to_cluster CASCADE')
     op.drop_table('vip_appliance')
