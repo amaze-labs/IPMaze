@@ -76,6 +76,8 @@ export function PublicAddressDialog({
   const appliancesQuery = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview });
   const sites = useCableSites(true);
   const [showAll, setShowAll] = useState(false);
+  // In a cloud any machine can have one: all are offered, the hosts first.
+  const cloud = !!siteQuery.data?.cloud;
 
   const site = overviewQuery.data?.find((s) => s.site_id === siteId) ?? null;
   const options = (site?.uplinks ?? lines).filter((u) => u.id);
@@ -119,9 +121,10 @@ export function PublicAddressDialog({
       }));
   });
   const byName = (a: HolderOption, b: HolderOption) => a.name.localeCompare(b.name);
+  ports.sort((a, b) => Number(b.wan) - Number(a.wan) || byName(a, b));
+  hostIfaces.sort(byName);
   const holders: HolderOption[] = [
-    ...ports.sort((a, b) => Number(b.wan) - Number(a.wan) || byName(a, b)),
-    ...hostIfaces.sort(byName),
+    ...(cloud ? [...hostIfaces, ...ports] : [...ports, ...hostIfaces]),
     ...(vipsQuery.data ?? [])
       .map((v) => ({
         key: `v:${v.id}`,
@@ -133,7 +136,7 @@ export function PublicAddressDialog({
       .sort(byName),
   ];
   // Without a site nothing is narrowed. What has it already stays shown.
-  const offered = holders.filter((h) => h.key === holder || !siteId || (sameSiteOrUnknown(h.siteId, siteId) && (showAll || h.first)));
+  const offered = holders.filter((h) => h.key === holder || !siteId || (sameSiteOrUnknown(h.siteId, siteId) && (cloud || showAll || h.first)));
   const held = holders.find((h) => h.key === holder) ?? null;
   const siteName = siteQuery.data?.name;
   const heldAt = held?.siteId && held.siteId !== siteId ? overviewQuery.data && held.siteId : null;
@@ -205,29 +208,31 @@ export function PublicAddressDialog({
                 {/* An empty field still says so once Save was tried. */}
                 {!unchanged && <PublicAddressHint value={address || (entered ? "-" : "")} context={context} entered={entered} />}
               </div>
-              <div>
-                <SelectInput
-                  label={t("dialog.line")}
-                  value={lineId ?? NO_LINE}
-                  onChange={(key) => setChosen(key == null || key === NO_LINE ? null : String(key))}
-                >
-                  {[
-                    ...options.map((u) => (
-                      <SelectItem key={u.id!} id={u.id!} textValue={`${uplinkName(u)}, ${uplinkKind(u)}`} description={`${uplinkKind(u)}, ${uplinkRole(u)}`}>
-                        {uplinkName(u)}
-                      </SelectItem>
-                    )),
-                    ...(siteId
-                      ? [
-                          <SelectItem key={NO_LINE} id={NO_LINE} textValue={t("dialog.noLine")}>
-                            {t("dialog.noLine")}
-                          </SelectItem>,
-                        ]
-                      : []),
-                  ]}
-                </SelectInput>
-                {lineHint && <p className="mt-1 pl-1 text-xs text-default-400">{lineHint}</p>}
-              </div>
+              {(!cloud || options.length > 0) && (
+                <div>
+                  <SelectInput
+                    label={t("dialog.line")}
+                    value={lineId ?? NO_LINE}
+                    onChange={(key) => setChosen(key == null || key === NO_LINE ? null : String(key))}
+                  >
+                    {[
+                      ...options.map((u) => (
+                        <SelectItem key={u.id!} id={u.id!} textValue={`${uplinkName(u)}, ${uplinkKind(u)}`} description={`${uplinkKind(u)}, ${uplinkRole(u)}`}>
+                          {uplinkName(u)}
+                        </SelectItem>
+                      )),
+                      ...(siteId
+                        ? [
+                            <SelectItem key={NO_LINE} id={NO_LINE} textValue={t("dialog.noLine")}>
+                              {t("dialog.noLine")}
+                            </SelectItem>,
+                          ]
+                        : []),
+                    ]}
+                  </SelectInput>
+                  {lineHint && <p className="mt-1 pl-1 text-xs text-default-400">{lineHint}</p>}
+                </div>
+              )}
               <div>
                 <p id="public-address-holder" className="mb-1 text-sm">
                   {t("dialog.holder")}
@@ -245,7 +250,7 @@ export function PublicAddressDialog({
                   placeholder={router ? t("dialog.lineRouter", { name: router }) : t("dialog.nobody")}
                 />
                 {holderHint && <p className="mt-1 pl-1 text-xs text-default-400">{holderHint}</p>}
-                {siteId && (
+                {siteId && !cloud && (
                   <ToggleSwitch size="sm" className="mt-2" isSelected={showAll} onValueChange={setShowAll}>
                     <span className="text-xs text-default-500">{t("dialog.showAll")}</span>
                   </ToggleSwitch>

@@ -82,7 +82,10 @@
     "title": "Internet",
     "noLine": "Keine Leitung erfasst",
     "question": "Der Agent sieht <ip>{{ip}}</ip>: An welchem Port des Routers kommt sie an?",
-    "recordOnly": "Nur die Adresse erfassen"
+    "recordOnly": "Nur die Adresse erfassen",
+    "cloudEmpty": "Keine öffentliche Adresse erfasst",
+    "cloudQuestion": "Der Agent sieht <ip>{{ip}}</ip>: Welche Maschine hat sie?",
+    "cloudPick": "Maschine wählen"
   },
   "setUp": {
     "title": "Leitung einrichten",

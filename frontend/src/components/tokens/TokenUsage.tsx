@@ -7,6 +7,7 @@ import { Trans, useTranslation } from "react-i18next";
 import type { TokenAddress } from "@/api/schemas";
 import { tableHead } from "@/components/common/Section";
 import { dateFnsLocale } from "@/lib/dateLocale";
+import { isPrivateAddress } from "@/lib/publicAddresses";
 import { cn } from "@/lib/utils";
 
 const PROXY_GUIDE = "https://github.com/amaze-labs/IPMaze/blob/main/docs/installation.md#behind-a-reverse-proxy";
@@ -98,16 +99,19 @@ function Addresses({ query }: { query: AddressesQuery }) {
           </tbody>
         </table>
       </div>
-      <p className="leading-relaxed">
-        <Trans
-          t={t}
-          i18nKey="usage.proxy"
-          components={{
-            code: <code className="font-mono" />,
-            anchor: <a href={PROXY_GUIDE} target="_blank" rel="noreferrer" className="text-primary hover:underline" />,
-          }}
-        />
-      </p>
+      {/* A public address is not a proxy next to the app: nothing to set. */}
+      {data.length === 1 && isPrivateAddress(data[0].ip) && (
+        <p className="leading-relaxed">
+          <Trans
+            t={t}
+            i18nKey="usage.proxy"
+            components={{
+              code: <code className="font-mono" />,
+              anchor: <a href={PROXY_GUIDE} target="_blank" rel="noreferrer" className="text-primary hover:underline" />,
+            }}
+          />
+        </p>
+      )}
     </div>
   );
 }

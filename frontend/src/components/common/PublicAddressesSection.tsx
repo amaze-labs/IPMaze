@@ -31,6 +31,8 @@ export interface PublicAddressesSectionProps {
   siteId?: string | null;
   /** The site page: what a first primary line starts with. */
   subscription?: Subscription;
+  /** The site page of a cloud site: a machine has the address, no router's port. */
+  cloud?: boolean;
   /** On a host's page: its own lines name only the interface. */
   hostId?: string;
   /** On an appliance's page: a line opens its port in the inspector. */
@@ -45,7 +47,7 @@ const iconButton = "size-10 min-w-10 sm:size-7 sm:min-w-7";
  * speedtest agent reports and nothing records. The API composes and orders the
  * rows; this only draws them. Also the router's page, with its own lines.
  */
-export function PublicAddressesSection({ uplinks, rows, detected, siteId = null, subscription, hostId, onSelectPort }: PublicAddressesSectionProps) {
+export function PublicAddressesSection({ uplinks, rows, detected, siteId = null, subscription, cloud = false, hostId, onSelectPort }: PublicAddressesSectionProps) {
   const { t } = useTranslation(["publicAddresses", "sites", "common"]);
   const [settingUp, setSettingUp] = useState(false);
   const { canWrite } = useTenant();
@@ -72,6 +74,7 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
 
   const lines = uplinks.filter((u) => u.id);
   const noLine = sitePage && uplinks.length === 0;
+  const cloudOnly = cloud && noLine;
 
   const renderRows = (list: PublicAddressRow[], routed = false) =>
     list.length > 0 && (
@@ -204,7 +207,25 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
       }
     >
       <div id="public-addresses" className="flex scroll-mt-24 flex-col divide-y divide-foreground/[0.06]">
-        {noLine && (
+        {cloudOnly && unrecorded && (
+          <div className="flex flex-col items-start gap-2 py-2 text-[13px] first:pt-0">
+            <p>
+              <Trans
+                t={t}
+                i18nKey="internet.cloudQuestion"
+                values={{ ip: unrecorded.address }}
+                components={{ ip: <span className="font-mono tabular-nums" /> }}
+              />
+            </p>
+            {canWrite && siteId && (
+              <Button variant="primary" size="sm" className="min-h-10 sm:min-h-8" onPress={() => setDraft({ address: unrecorded.address })}>
+                {t("internet.cloudPick")}
+              </Button>
+            )}
+          </div>
+        )}
+        {cloudOnly && !unrecorded && !loose.length && <p className="text-[13px] text-default-400">{t("internet.cloudEmpty")}</p>}
+        {noLine && !cloud && (
           <div className="py-2 first:pt-0">
             <div className="flex flex-col gap-2 text-[13px]">
               <p className="text-default-500">{t("internet.noLine")}</p>
@@ -242,7 +263,7 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
         })}
         {loose.length > 0 && (
           <div className="py-2 first:pt-0">
-            {sitePage && <h3 className="text-[13px] font-medium text-default-500">{t("line.noLine")}</h3>}
+            {sitePage && !cloudOnly && <h3 className="text-[13px] font-medium text-default-500">{t("line.noLine")}</h3>}
             {renderRows(loose)}
           </div>
         )}
