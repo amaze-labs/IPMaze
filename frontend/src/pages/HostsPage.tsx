@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
 import { Layers, MapPin, Plus, RefreshCw, Server } from "lucide-react";
 
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import { listLabels } from "@/api/endpoints/labels";
 import { listClusters } from "@/api/endpoints/clusters";
@@ -383,7 +384,12 @@ export function HostsPage() {
       splitDetail =
         net && shown.length > 0 ? (
           <HostSplitDetail
-            title={<span className="font-mono">{net.subnet}</span>}
+            title={
+              <>
+                <span className="font-mono">{net.subnet}</span>
+                <SubnetPlace id={net.id} siteShown />
+              </>
+            }
             context={context}
             open={{ to: `/networks/${net.id}`, label: t("split.detail.openNetwork") }}
             rows={shown}

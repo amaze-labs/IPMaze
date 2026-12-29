@@ -1,3 +1,5 @@
+import { repeatedSubnets } from "@/lib/networks";
+import { useNetworkPlace } from "@/lib/useNetworkPlace";
 import { isCloudKind } from "@/lib/cloud";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -21,6 +23,7 @@ import { Trans, useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 import { listSites, listSitesOverview, SITES_OVERVIEW_KEY } from "@/api/endpoints/sites";
 import { listNetworks } from "@/api/endpoints/networks";
+import type { Network } from "@/api/schemas";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
 import { listVips } from "@/api/endpoints/vips";
@@ -36,7 +39,7 @@ import { ipInCidr, looksLikeIp } from "@/lib/ip";
 import { normalizeMac } from "@/lib/hostSearch";
 import { applianceSearchFields, hostSearchFields, matchesSearch } from "@/lib/inventorySearch";
 import { addressContains } from "@/lib/publicAddresses";
-import { findPublicAddress, findSiteForIp } from "@/lib/siteSearch";
+import { findPublicAddress, findSitesForIp } from "@/lib/siteSearch";
 import { uplinkKind } from "@/lib/uplinks";
 import { lineWith } from "@/lib/pageText";
 import { siteLabel } from "@/lib/siteEmoji";
@@ -169,6 +172,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     queryFn: listNetworks,
     enabled: isOpen,
   });
+  const placeOf = useNetworkPlace(isOpen);
   // Where the public addresses are (#610).
   const overviewsQuery = useQuery({
     queryKey: SITES_OVERVIEW_KEY,
@@ -272,10 +276,17 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
       });
     }
 
-    const owner = ip ? findSiteForIp(ip, sites, networksQuery.data ?? [], overviews) : null;
+    const networks = networksQuery.data ?? [];
+    const repeated = repeatedSubnets(networks);
+    // At one site, a subnet it has twice is told by its virtual network.
+    const inSite = (n: Network) => {
+      const vnet = repeated.get(n.id) === "here" ? placeOf({ ...n, site_id: null }) : undefined;
+      return vnet ? `${n.subnet} (${vnet})` : n.subnet;
+    };
+    const owners = ip ? findSitesForIp(ip, sites, networks, overviews) : [];
     // With a machine to open, the site is not a hit for its public address.
-    const siteHit = owner && !(owner.public && holder) ? owner : null;
-    if (siteHit) {
+    const siteHits = owners.filter((o) => !(o.public && holder));
+    for (const siteHit of siteHits) {
       const row = siteHit.public?.row;
       const line = row && overviewBySite.get(siteHit.site.id)?.uplinks.find((u) => u.id === row.listed_uplink_id);
       out.site.push({
@@ -283,8 +294,8 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
         id: siteHit.site.id,
         primary: siteLabel(siteHit.site),
         mono: false,
-        secondary: siteHit.network ? (
-          <Trans t={t} i18nKey="search.ownsIn" values={{ ip, subnet: siteHit.network.subnet }} components={MONO} />
+        secondary: siteHit.networks ? (
+          <Trans t={t} i18nKey="search.ownsIn" values={{ ip, subnet: siteHit.networks.map(inSite).join(", ") }} components={MONO} />
         ) : (
           <Trans
             t={t}
@@ -297,7 +308,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
       });
     }
     for (const s of sites) {
-      if (s.id === siteHit?.site.id) continue;
+      if (siteHits.some((h) => h.site.id === s.id)) continue;
       const overview = overviewBySite.get(s.id);
       const main = overview?.main_public_address;
       // Also by an address recorded there that nobody has (#610); one a
@@ -316,7 +327,8 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
         });
       }
     }
-    for (const n of networksQuery.data ?? []) {
+    for (const n of networks) {
+      const place = repeated.has(n.id) ? placeOf(n) : undefined;
       const holds = !!ip && ipInCidr(ip, n.subnet);
       if (matches([n.subnet, n.gateway, String(n.vlan ?? "")]) || holds) {
         out.network.push({
@@ -324,19 +336,25 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           id: n.id,
           primary: n.subnet,
           mono: true,
-          secondary: holds ? (
-            <Trans
-              t={t}
-              i18nKey={n.vlan != null ? "search.holdsVlan" : "search.holds"}
-              values={{ ip, vlan: n.vlan }}
-              components={MONO}
-            />
-          ) :
-            n.vlan != null || n.gateway ? (
+          secondary:
+            holds || place || n.vlan != null || n.gateway ? (
               <>
-                {n.vlan != null && t("search.vlan", { vlan: n.vlan })}
-                {n.vlan != null && n.gateway && " · "}
-                {n.gateway && <Trans t={t} i18nKey="search.gateway" values={{ gateway: n.gateway }} components={MONO} />}
+                {place}
+                {place && (holds || n.vlan != null || n.gateway) && " · "}
+                {holds ? (
+                  <Trans
+                    t={t}
+                    i18nKey={n.vlan != null ? "search.holdsVlan" : "search.holds"}
+                    values={{ ip, vlan: n.vlan }}
+                    components={MONO}
+                  />
+                ) : (
+                  <>
+                    {n.vlan != null && t("search.vlan", { vlan: n.vlan })}
+                    {n.vlan != null && n.gateway && " · "}
+                    {n.gateway && <Trans t={t} i18nKey="search.gateway" values={{ gateway: n.gateway }} components={MONO} />}
+                  </>
+                )}
               </>
             ) : undefined,
           // found by an address: the network page points at it (#206)
@@ -468,6 +486,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     sitesQuery.data,
     overviewsQuery.data,
     networksQuery.data,
+    placeOf,
     hostsQuery.data,
     appliancesQuery.data,
     vipsQuery.data,

@@ -424,6 +424,8 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
   const addEntry = (name = "", subnet = "") =>
     setEntries((prev) => [...prev, { key: entryKey.current++, name, subnet }]);
   const listed = new Set(entries.map((e) => e.subnet.trim()));
+  // A subnet two of the site's virtual networks have (#724) is one entry.
+  const offered = siteNetworks.filter((n, i) => !listed.has(n.subnet) && siteNetworks.findIndex((o) => o.subnet === n.subnet) === i);
   const mono = "font-mono tabular-nums";
 
   return (
@@ -643,12 +645,10 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
                   <Button size="sm" variant="ghost" className="text-link" startContent={<Plus size={14} />} onPress={() => addEntry()}>
                     {t("mesh.dialog.addEntry")}
                   </Button>
-                  {siteNetworks.filter((n) => !listed.has(n.subnet)).length > 0 && (
+                  {offered.length > 0 && (
                     <span className="ml-1 text-xs text-default-400">{t("mesh.dialog.siteNetworks")}</span>
                   )}
-                  {siteNetworks
-                    .filter((n) => !listed.has(n.subnet))
-                    .map((n) => (
+                  {offered.map((n) => (
                       <button
                         key={n.id}
                         type="button"

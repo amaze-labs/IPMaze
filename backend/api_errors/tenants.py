@@ -27,9 +27,4 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "invitation_cannot_register": (400, "This invitation can't create an account"),
     # ---- routers/workspace.py ---------------------------------------------
     "personal_workspace_not_empty_convert": (409, "Empty your personal workspace before converting"),
-    "tenant_duplicate_subnets": (
-        409,
-        "This tenant has duplicate subnets that can't be merged into your personal workspace. "
-        "Resolve them first: {subnets}",
-    ),
 }

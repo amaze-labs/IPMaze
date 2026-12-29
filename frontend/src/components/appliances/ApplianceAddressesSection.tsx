@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import type { ApplianceOverview } from "@/api/schemas";
 import { Chip } from "@/components/common/Chip";
 import { CopyableValue } from "@/components/common/CopyableValue";
@@ -53,6 +54,7 @@ export function ApplianceAddressesSection({ a, onSelectPort }: { a: ApplianceOve
                   <Link to={`/networks/${r.network.id}`} className="font-mono hover:text-link">
                     {networkLabel(r.network)}
                   </Link>
+                  <SubnetPlace id={r.network.id} />
                   {r.network.description && <> · {r.network.description}</>}
                 </span>
               )}

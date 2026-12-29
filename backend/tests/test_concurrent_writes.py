@@ -177,18 +177,26 @@ def test_a_workspace_with_a_new_admin_does_not_go_with_the_account(alice_and_bob
     assert len(alice.get(f"/api/tenants/{tenant_id}/members").json()) == 2
 
 
-def test_a_workspace_subnet_is_never_stored_twice(make_client):
-    from models import Network
+@pytest.mark.parametrize("workspace", [False, True])
+def test_a_subnet_is_never_stored_twice_at_one_site(make_client, workspace):
+    from db_lock import lock_row
+    from models import Network, Site
 
     c = make_client()
     register(c, "alice")
     login(c, "alice")
-    tenant = c.post("/api/tenants", json={"name": "team"}).json()
-    c.headers["X-Tenant-ID"] = tenant["id"]
+    if workspace:
+        c.headers["X-Tenant-ID"] = c.post("/api/tenants", json={"name": "team"}).json()["id"]
     api = Api(c)
     site = api.site()
+
+    def written_first(s):
+        lock_row(s, Site, UUID(site["id"]), key_share=True)
+        at = s.get(Site, UUID(site["id"]))
+        s.add(Network(subnet="10.0.0.0/24", kind="site", site_id=at.id, tenant_id=at.tenant_id, user_id=at.user_id))
+
     r = _while_another_writes(
-        lambda s: s.add(Network(subnet="10.0.0.0/24", kind="site", site_id=UUID(site["id"]), tenant_id=UUID(tenant["id"]))),
+        written_first,
         lambda: c.post("/api/networks", json={"site_id": site["id"], "subnet": "10.0.0.0/24"}),
     )
     assert r.status_code == 409, r.text

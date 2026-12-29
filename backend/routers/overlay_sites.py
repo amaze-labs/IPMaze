@@ -172,15 +172,17 @@ def _reconcile(
     }
     former = site_router_member_ids(members, routes, host_sites, site_id, appliance_sites)
 
-    # `network_id` only on an exact CIDR match with a site network here (D5).
-    site_nets = {
-        n.subnet: n.id
-        for n in session.exec(
-            scope_list(select(Network), Network, ctx).where(
-                Network.site_id == site_id, Network.kind == NETWORK_KIND_SITE
-            )
-        ).all()
-    }
+    # `network_id` only on an exact CIDR match with a site network here (D5),
+    # and only with ONE: two virtual networks of the site may have the subnet
+    # (#724), and which of them the router reaches isn't recorded.
+    here: dict[str, list[UUID]] = {}
+    for n in session.exec(
+        scope_list(select(Network), Network, ctx).where(
+            Network.site_id == site_id, Network.kind == NETWORK_KIND_SITE
+        )
+    ).all():
+        here.setdefault(n.subnet, []).append(n.id)
+    site_nets = {subnet: ids[0] for subnet, ids in here.items() if len(ids) == 1}
     wanted = {
         (e.subnet, mid): e.name for e in entries for mid in member_ids
     }

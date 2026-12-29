@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Layers, MapPin, Network as NetworkIcon, Plus, Waypoints } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import type { Cluster, Network, Site, Vip } from "@/api/schemas";
 import { ClusterChip } from "@/components/common/ClusterChip";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -128,6 +129,7 @@ export function VipListPane(p: VipListPaneProps) {
                         <div className="flex items-center gap-1.5 px-4 pb-1 pt-1.5 pl-[30px] font-mono text-xs text-default-400">
                           <NetworkIcon size={12} aria-hidden />
                           {net.subnet}
+                          <SubnetPlace id={net.id} siteShown />
                           {net.vlan != null && <span>· {t("vlan", { vlan: net.vlan })}</span>}
                         </div>
                         {[...vs]

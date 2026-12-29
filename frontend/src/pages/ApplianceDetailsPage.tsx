@@ -1,3 +1,4 @@
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import { isCloudKind } from "@/lib/cloud";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -472,6 +473,7 @@ export function ApplianceDetailsPage() {
           )}
           <span className="text-[13px] text-default-400">
             {ipNetwork?.subnet ?? (ip ? "" : t(a.managed === false ? "card.unmanaged" : "card.noManagementIp"))}
+            {ipNetwork && <SubnetPlace id={ipNetwork.id} siteShown />}
           </span>
           {/* Only when recorded (#195): no MAC, no placeholder. */}
           {a.management_mac && (

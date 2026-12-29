@@ -2,6 +2,7 @@ import type { ReactNode, Ref } from "react";
 import { Check, Copy, CopyPlus, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import type { Network, NetworkUsage, Site } from "@/api/schemas";
 import { locale } from "@/i18n";
 import { useCopyOnClick } from "@/components/common/CopyableValue";
@@ -133,6 +134,7 @@ export function NetworkListRow({
         <span className="flex min-h-5 min-w-0 items-center gap-1.5 pr-20">
           <span className="truncate font-mono text-[13px] font-medium tabular-nums tracking-tight text-foreground">
             {network.subnet}
+            <SubnetPlace id={network.id} siteShown />
           </span>
           {network.vlan != null && (
             <Pill className="border-foreground/[0.1] font-mono tabular-nums text-default-400">

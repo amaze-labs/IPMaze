@@ -3,6 +3,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { Check, Copy, KeyRound, LaptopMinimal, Lock, LockOpen, MapPin, Network as NetworkIcon, Pencil, QrCode, Router, TriangleAlert } from "lucide-react";
 
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import type { WifiOverview } from "@/api/schemas";
 import type { OpenWifi } from "@/auth/WifiVaultContext";
 import { card } from "@/components/common/Section";
@@ -54,6 +55,7 @@ function Networks({ o }: { o: WifiOverview }) {
         <span key={n.id}>
           {i > 0 && <span className="text-default-400">, </span>}
           <span className="font-mono text-xs text-foreground">{n.subnet}</span>
+          <SubnetPlace id={n.id} />
           {n.description && <span className="text-default-400"> {n.description}</span>}
         </span>
       ))}

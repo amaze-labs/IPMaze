@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import type { HostOverview, HostOverviewInterface, HostOverviewNetwork } from "@/api/schemas";
 import { Section } from "@/components/common/Section";
 import { useHostHref } from "@/components/hosts/parts/HostBits";
@@ -85,6 +86,7 @@ export function HostNeighboursSection({
                   className="font-mono tabular-nums text-[13px] font-medium text-link hover:underline underline-offset-2"
                 >
                   {net.subnet}
+                  <SubnetPlace id={net.id} siteShown />
                 </Link>
                 {meta.length > 0 && <span className="text-xs text-default-400">{meta.join(" · ")}</span>}
                 <span className="ml-auto text-[11px] text-default-400">

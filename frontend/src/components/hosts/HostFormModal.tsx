@@ -62,6 +62,7 @@ import {
   listInterfaceBridges,
   unlinkInterface,
 } from "@/api/endpoints/hostLinks";
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import { listBonds, deleteBond } from "@/api/endpoints/bonds";
 import { listNetworks, getNextIp } from "@/api/endpoints/networks";
 import { listWifis } from "@/api/endpoints/wifis";
@@ -111,8 +112,9 @@ import {
   PreviewMember,
 } from "@/components/appliances/ConnectionPreview";
 import { ApplianceKindIcon } from "@/components/appliances/parts";
-import { isMeshNetwork, networkDetail, networkLabel, networkOrder, networkSearchText } from "@/lib/networks";
+import { isMeshNetwork, networkDetail, networkOrder, networkSearchText } from "@/lib/networks";
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
+import { useSubnetLabel } from "@/lib/useSubnetLabel";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { PlacementFields } from "@/components/common/PlacementFields";
@@ -337,6 +339,7 @@ function InlineInterfaceRow({
   onChange: (patch: Partial<StagedIface>) => void;
   onRemove: () => void;
 }) {
+  const subnetLabel = useSubnetLabel();
   const { t } = useTranslation("hosts");
   const [suggestedIp, setSuggestedIp] = useState<string | null>(null);
   const [networkFull, setNetworkFull] = useState(false);
@@ -427,7 +430,7 @@ function InlineInterfaceRow({
         createLabel={create.createLabel}
         getKey={(n) => n.id}
         searchText={(n) => networkSearchText(n, placeOf(n))}
-        getLabel={networkLabel}
+        getLabel={subnetLabel}
         inputClassName="font-mono"
         sortBy={networkOrder(preferredSiteId)}
         getTitle={(n) => <span className="font-mono">{n.subnet}</span>}
@@ -1702,6 +1705,7 @@ export function HostFormModal({
                                         <ArrowRight size={11} className="shrink-0" />
                                         <span className="font-mono text-xs break-all">
                                           {network.subnet}
+                                          <SubnetPlace id={network.id} />
                                         </span>
                                       </div>
                                     )}

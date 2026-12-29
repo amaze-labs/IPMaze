@@ -1,7 +1,9 @@
-"""A document can't hold one subnet twice among its site networks (#466).
-Personal scope had a unique index for it (a generic 409 from the database);
-a workspace has only the create route's check, which the importer skipped:
-both networks were stored."""
+"""A document can't hold one subnet twice in one place (#466, #724): the rule
+of `routers/_subnet_place.py`, on the whole document."""
+
+import copy
+
+import pytest
 
 DOC = {
     "$schema": "ipmaze-export-v1",
@@ -11,7 +13,7 @@ DOC = {
     ],
     "networks": [
         {"_ref": "n0", "site_ref": "s0", "subnet": "10.20.0.0/24"},
-        {"_ref": "n1", "site_ref": "s1", "subnet": "10.20.0.0/24"},
+        {"_ref": "n1", "site_ref": "s0", "subnet": "10.20.0.0/24"},
     ],
 }
 
@@ -31,6 +33,34 @@ def test_a_workspace_import_refuses_a_subnet_twice(user_client):
 
 def test_a_personal_import_says_which_subnet(user_client):
     _check(user_client, {})
+
+
+@pytest.mark.parametrize("workspace", [False, True])
+def test_a_subnet_at_two_sites_and_in_two_virtual_networks_comes_back(user_client, workspace):
+    c = user_client
+    if workspace:
+        c.headers["X-Tenant-ID"] = c.post("/api/tenants", json={"name": "acme"}).json()["id"]
+    doc = copy.deepcopy(DOC)
+    doc["networks"][1]["site_ref"] = "s1"
+    doc["sites"].append({"_ref": "s2", "name": "cloud-a", "cloud": True})
+    doc["appliances"] = [
+        {"_ref": f"a{i}", "name": f"vnet-{i}", "kind": "vnet", "site_ref": "s2"} for i in range(2)
+    ]
+    doc["networks"] += [
+        {"_ref": f"c{i}", "site_ref": "s2", "subnet": "10.20.0.0/24", "cloud_network_ref": ref}
+        for i, ref in enumerate(("a0", "a1", None))
+    ]
+    assert c.post("/api/import", json=doc).status_code == 200
+    out = c.get("/api/export").json()
+    assert len(out["networks"]) == 5
+    r = c.post("/api/import", json=out)
+    assert r.status_code == 200, r.text
+    assert len(c.get("/api/networks").json()) == 5
+
+    # The same virtual network twice is still refused.
+    next(n for n in out["networks"] if n.get("cloud_network_ref"))["cloud_network_ref"] = next(
+        n["cloud_network_ref"] for n in reversed(out["networks"]) if n.get("cloud_network_ref"))
+    assert c.post("/api/import", json=out).json()["code"] == "import_duplicate_subnet"
 
 
 def test_two_meshes_may_share_a_range(user_client):

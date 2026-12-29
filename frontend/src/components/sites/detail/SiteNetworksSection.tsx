@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronRight, Route } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import type { CloudSubnet, Network, NetworkUsage, Overlay, SiteOverviewOverlayRoute } from "@/api/schemas";
 import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds, supernetOwners, type RouteLike } from "@/lib/overlaySupernets";
 import { parseSubnet } from "@/lib/subnet";
@@ -91,7 +92,10 @@ function Row({ network, usage, nested, routeNames, isOverlay, way }: {
       )}
     >
       <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <span className="font-mono text-[13px] font-medium tabular-nums transition-colors group-hover:text-link">{network.subnet}</span>
+        <span className="font-mono text-[13px] font-medium tabular-nums transition-colors group-hover:text-link">
+          {network.subnet}
+          <SubnetPlace id={network.id} siteShown />
+        </span>
         {network.vlan != null && (
           <span className={cn(PILL, "border-foreground/[0.1] font-mono tabular-nums text-default-400")}>{t("networks.vlan", { vlan: network.vlan })}</span>
         )}

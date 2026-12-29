@@ -16,10 +16,11 @@ import { getHostOverview, listHosts } from "@/api/endpoints/hosts";
 import { getNextIp } from "@/api/endpoints/networks";
 import { ApiError } from "@/api/client";
 import { locale } from "@/i18n";
-import { isMeshNetwork, networkDetail, networkSearchText, networkLabel } from "@/lib/networks";
+import { isMeshNetwork, networkDetail, networkSearchText } from "@/lib/networks";
 import { extraPublicAddresses, invalidatePublicAddresses } from "@/lib/publicAddresses";
 import { uplinkDraft, uplinkWrite, type UplinkDraft } from "@/lib/uplinks";
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
+import { useSubnetLabel } from "@/lib/useSubnetLabel";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { PublicAddressesField, recordPublicAddresses, splitPublicAddresses, type PublicAddressesHandle } from "@/components/common/PublicAddressesField";
@@ -320,6 +321,7 @@ export function InterfaceFormModal({
   // Where each network row is: its site's name, or `mesh · <overlay>` for a
   // mesh VPN's range (#343). Cached across the app via React Query.
   const placeOf = useNetworkPlace();
+  const subnetLabel = useSubnetLabel();
   const create = useSubnetCreate({ siteId, anySite: true });
 
   const searchNetwork = (n: Network) =>
@@ -420,7 +422,7 @@ export function InterfaceFormModal({
                           createLabel={create.createLabel}
                           getKey={(n) => n.id}
                           searchText={searchNetwork}
-                          getLabel={networkLabel}
+                          getLabel={subnetLabel}
                           inputClassName="font-mono"
                           sortBy={(a, b) =>
                             a.subnet.localeCompare(b.subnet, locale(), {

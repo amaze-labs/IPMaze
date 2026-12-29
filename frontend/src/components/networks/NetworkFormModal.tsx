@@ -1,3 +1,4 @@
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import i18n from "@/i18n";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
 import { listAppliances } from "@/api/endpoints/appliances";
@@ -381,6 +382,7 @@ export function NetworkFormModal({
                   <>
                     {siteName && <>{siteName} · </>}
                     <span className="font-mono">{network.subnet}</span>
+                    <SubnetPlace id={network.id} siteShown />
                   </>
                 ) : (
                   t("form.newContext")

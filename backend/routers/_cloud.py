@@ -34,6 +34,7 @@ from models import (
 )
 from routers._public_addresses import address_sort_key
 from routers._scope import scoped_get
+from routers._subnet_place import refuse_subnet_twice
 
 
 @dataclass(frozen=True)
@@ -259,16 +260,21 @@ def set_cloud_subnets(session: Session, ctx: Any, appliance: NetworkAppliance, n
     here, as `cloud_network_id` on the network would; one left out is in none.
     The networks are held."""
     wanted = set(network_ids)
+    moved: list[Network] = []
     for network_id in sorted(wanted):
         network = scoped_get(session, Network, network_id, ctx, "network_not_found")
         if network.site_id != appliance.site_id:
             raise api_error("cloud_network_invalid", name=appliance.name)
-        network.cloud_network_id = appliance.id
-        session.add(network)
+        if network.cloud_network_id != appliance.id:
+            network.cloud_network_id = appliance.id
+            session.add(network)
+            moved.append(network)
     for network in _networks(session, Network.cloud_network_id == appliance.id):
         if network.id not in wanted:
             network.cloud_network_id = None
             session.add(network)
+            moved.append(network)
+    refuse_subnet_twice(session, moved)
 
 
 def hold_sites(session: Session, site_ids: Iterable[Optional[UUID]]) -> None:

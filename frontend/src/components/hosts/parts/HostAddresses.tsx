@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { SubnetPlace } from "@/components/common/SubnetPlace";
 import type { HostOverview, HostOverviewInterface } from "@/api/schemas";
 import { PublicOf } from "@/components/common/PublicAddressesField";
 import { extraPublicAddresses, publicAddressesText } from "@/lib/publicAddresses";
@@ -16,6 +17,7 @@ function NetTag({ network }: { network: NonNullable<HostOverviewInterface["netwo
   return (
     <span className="min-w-0 truncate font-mono tabular-nums text-[11px] text-default-400">
       {network.vlan !== null ? `VLAN ${network.vlan}` : network.subnet}
+      {network.vlan === null && <SubnetPlace id={network.id} siteShown />}
     </span>
   );
 }

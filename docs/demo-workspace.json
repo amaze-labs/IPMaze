@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-29T13:08:00.574466Z",
+  "exported_at": "2026-12-29T14:10:06.068159Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -522,6 +522,42 @@
       "cloud_network_ref": "ap_25",
       "way_out_ref": null,
       "no_way_out": false,
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_17",
+      "subnet": "10.60.9.0/24",
+      "description": "Restore tests: the databases, on the addresses they have at the main site",
+      "gateway": null,
+      "dhcp_start": null,
+      "dhcp_end": null,
+      "dhcp_dns": null,
+      "vlan": null,
+      "kind": "site",
+      "site_ref": "s_5",
+      "wifi_refs": [],
+      "cloud_network_ref": "ap_26",
+      "way_out_ref": null,
+      "no_way_out": true,
+      "external_source": null,
+      "external_id": null
+    },
+    {
+      "_ref": "n_18",
+      "subnet": "10.70.0.0/24",
+      "description": "Restore tests: a copy of the backup network",
+      "gateway": null,
+      "dhcp_start": null,
+      "dhcp_end": null,
+      "dhcp_dns": null,
+      "vlan": null,
+      "kind": "site",
+      "site_ref": "s_5",
+      "wifi_refs": [],
+      "cloud_network_ref": "ap_26",
+      "way_out_ref": null,
+      "no_way_out": true,
       "external_source": null,
       "external_id": null
     }
@@ -7115,6 +7151,34 @@
       "external_source": null,
       "external_id": null,
       "panel_layout": null
+    },
+    {
+      "_ref": "ap_26",
+      "kind": "vnet",
+      "name": "vnet-restore",
+      "model": null,
+      "description": null,
+      "site_ref": "s_5",
+      "management_ip": null,
+      "management_mac": null,
+      "management_network_ref": null,
+      "addresses": [],
+      "managed": true,
+      "poe_needed": null,
+      "wireless_uplink_ref": null,
+      "virtual": true,
+      "parent_refs": [],
+      "parent_ref": null,
+      "integrated_ap": false,
+      "ranges": [
+        "10.60.0.0/16",
+        "10.70.0.0/16"
+      ],
+      "cloud_network_ref": null,
+      "wifi_refs": [],
+      "external_source": null,
+      "external_id": null,
+      "panel_layout": null
     }
   ],
   "appliance_ports": [
@@ -9357,12 +9421,12 @@
   ],
   "host_links": [
     {
-      "interface_a_ref": "if_144",
-      "interface_b_ref": "if_145"
+      "interface_a_ref": "if_145",
+      "interface_b_ref": "if_144"
     },
     {
-      "interface_a_ref": "if_167",
-      "interface_b_ref": "if_166"
+      "interface_a_ref": "if_166",
+      "interface_b_ref": "if_167"
     },
     {
       "interface_a_ref": "if_168",

@@ -10,7 +10,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "mesh_network_locked": (422, "Only the description of a mesh network can be changed here; edit its overlay"),
     "mesh_network_delete_via_overlay": (409, "This network is a mesh's range; delete the mesh instead"),
     "not_on_mesh_network": (422, "A VIP, an appliance's address or a reservation can't use a mesh network"),
-    "subnet_exists": (409, "Subnet already exists in this tenant"),
+    "subnet_exists": (409, "{place} already has the subnet {subnet}"),
     "subnet_address_outside": (
         409,
         "{ip} is recorded in this network and would be outside {subnet} (addresses left outside: {count}). Move or remove it first",
