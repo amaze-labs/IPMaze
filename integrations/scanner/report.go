@@ -44,7 +44,13 @@ func (r *reporter) write(n netip.Prefix, res result) {
 	maps.DeleteFunc(r.last, func(_ string, t time.Time) bool { return now.Sub(t) > r.forget })
 	for _, f := range res.findings {
 		// Not the ping: a device that answers it only now is no news.
-		key := fmt.Sprint(n, "|", f.kind, "|", f.ip, "|", f.macs)
+		ip := f.ip
+		if f.count > 0 {
+			// A line about many addresses names the lowest, which changes with
+			// who is there: the MAC is what was found.
+			ip = netip.Addr{}
+		}
+		key := fmt.Sprint(n, "|", f.kind, "|", ip, "|", f.macs)
 		if _, known := r.last[key]; !known {
 			r.log.LogAttrs(context.Background(), f.level, f.kind, attributes(n, f)...)
 		}

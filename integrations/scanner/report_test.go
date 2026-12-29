@@ -121,6 +121,22 @@ func TestReportWritesAFindingOnce(t *testing.T) {
 	}
 }
 
+// The lowest address a proxying router answers on changes with who is there.
+func TestReportProxyRouterOnce(t *testing.T) {
+	log, lines := buffered()
+	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
+	proxy := func(lowest int) result {
+		return result{findings: []finding{{kind: "one MAC on many addresses", level: slog.LevelWarn,
+			ip: ip(lowest), macs: []mac{hw(1)}, count: 40}}}
+	}
+	r.write(scanned, proxy(20))
+	lines()
+	r.write(scanned, proxy(21))
+	if got := lines(); len(got) != 1 {
+		t.Errorf("written again: %q", got)
+	}
+}
+
 // Cycles far apart must not find everything forgotten in between.
 func TestReportLongInterval(t *testing.T) {
 	for _, interval := range []time.Duration{24 * time.Hour, 7 * 24 * time.Hour} {

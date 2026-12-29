@@ -38,6 +38,32 @@ type rig struct {
 	pinger  *fakePinger
 	links   []netip.Prefix
 	pingers int
+
+	openedLinks   []*fakeLink
+	openedPingers []*countedPinger
+}
+
+// countedPinger is one opening of the rig's pinger.
+type countedPinger struct {
+	*fakePinger
+	closes int
+}
+
+func (p *countedPinger) close() error { p.closes++; return nil }
+
+// closedOnce: every socket that was opened was closed, once.
+func (r *rig) closedOnce(t *testing.T, name string) {
+	t.Helper()
+	for i, l := range r.openedLinks {
+		if l.closes != 1 {
+			t.Errorf("%s: link %d closed %d times", name, i, l.closes)
+		}
+	}
+	for i, p := range r.openedPingers {
+		if p.closes != 1 {
+			t.Errorf("%s: pinger %d closed %d times", name, i, p.closes)
+		}
+	}
 }
 
 // newRig is an agent over fakes: on the first network the appliance, the host
@@ -60,11 +86,14 @@ func newRig(t *testing.T, a answers) *rig {
 				}
 				return nil
 			})
+			r.openedLinks = append(r.openedLinks, r.link)
 			return r.link, nil
 		},
 		openPinger: func(netip.Prefix) (pinger, error) {
 			r.pingers++
-			return r.pinger, nil
+			p := &countedPinger{fakePinger: r.pinger}
+			r.openedPingers = append(r.openedPingers, p)
+			return p, nil
 		},
 	}
 	return r
@@ -143,6 +172,10 @@ func TestCyclePingFails(t *testing.T) {
 		if err := r.agent.cycle(context.Background()); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
+		r.closedOnce(t, name)
+		if len(r.openedLinks) != 1 || name == "to send" && len(r.openedPingers) != 1 {
+			t.Errorf("%s: %d links, %d pingers", name, len(r.openedLinks), len(r.openedPingers))
+		}
 		got := r.lines()
 		if line(got, "level=WARN", "ping", "network=10.20.0.0/28", "not allowed") == "" ||
 			line(got, `msg="not recorded"`, "ip=10.20.0.9 ") == "" || line(got, "ping=") != "" {
@@ -193,6 +226,12 @@ func TestCycleOneNetworkFails(t *testing.T) {
 		err := r.agent.cycle(context.Background())
 		if err == nil || !strings.Contains(err.Error(), first.String()) || strings.Contains(err.Error(), second.String()) {
 			t.Errorf("%s: %v", name, err)
+		}
+		r.closedOnce(t, name)
+		// The broken socket was opened too.
+		want := map[string]int{"no interface": 1, "a broken socket": 2}[name]
+		if len(r.openedLinks) != want || len(r.openedPingers) != 1 {
+			t.Errorf("%s: %d links, %d pingers", name, len(r.openedLinks), len(r.openedPingers))
 		}
 		got := r.lines()
 		if line(got, "level=ERROR", "network=10.20.0.0/28", "no interface of this machine") == "" ||

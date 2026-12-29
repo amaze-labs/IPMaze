@@ -148,7 +148,7 @@ the alias is shown, or the id. The README lists the properties to allow.
 | `SCAN_INTERVAL_SECONDS` | `3600` | at least 60 |
 | `SCAN_RATE` | `50` | packets a second, 1 to 1000, ARP and ping together |
 | `SCAN_PING` | `true` | |
-| `SCAN_RUN_ONCE` | `false` | one cycle, then exit: 0 done, 1 anything failed |
+| `SCAN_RUN_ONCE` | `false` | one cycle, then exit: 0 done, 1 anything failed. A ping that fails doesn't count: the report is written and a warning says it |
 | `SCAN_HTTP_TIMEOUT_SECONDS` | `20` | |
 | `SCAN_LOG_LEVEL` | `INFO` | |
 

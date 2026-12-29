@@ -120,6 +120,7 @@ type fakeLink struct {
 	at     []time.Time
 	ch     chan arpReply
 	broken error
+	closes int
 }
 
 func newFakeLink(answer func(netip.Addr, int) []arpReply) *fakeLink {
@@ -129,7 +130,7 @@ func newFakeLink(answer func(netip.Addr, int) []arpReply) *fakeLink {
 func (f *fakeLink) own() map[netip.Addr]mac  { return f.mine }
 func (f *fakeLink) replies() <-chan arpReply { return f.ch }
 func (f *fakeLink) err() error               { return f.broken }
-func (f *fakeLink) close() error             { return nil }
+func (f *fakeLink) close() error             { f.closes++; return nil }
 func (f *fakeLink) requestARP(t netip.Addr) error {
 	f.asked = append(f.asked, t)
 	f.at = append(f.at, time.Now())
