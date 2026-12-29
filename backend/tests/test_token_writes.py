@@ -320,6 +320,8 @@ def test_a_public_address_that_is_withheld_is_never_emptied(writer):
         ("/api/appliances/{appliance_id}", {"addresses": []}),
         # A list that leaves it out drops it too.
         ("/api/appliances/{appliance_id}", {"addresses": [{"network_id": ids["network_id"], "ip": "10.99.0.9"}]}),
+        # So does one that has it, or the answer would tell what it is.
+        ("/api/appliances/{appliance_id}", {"addresses": [{"network_id": ids["network_id"], "ip": "198.51.100.9"}]}),
         ("/api/networks/{network_id}", {"gateway": None}),
     ]
     writer(limits(show=t.PROPERTIES.keys() - {tw.PUBLIC_ADDRESSES}))
@@ -431,14 +433,12 @@ def test_a_list_of_a_component_never_drops_what_is_hidden(writer, cloud, kind, f
     before = _data()
     for prop in hidden:
         writer(limits(show=t.PROPERTIES.keys() - {prop}))
-        for sent in ([], short):
+        # With all that is there or without: the answer would tell what it is.
+        for sent in ([], short, whole):
             r = writer.call("PUT", APPLIANCE, {field: sent}, **ids)
             assert _code(r) == (422, "limited_token_empties"), (prop, sent, r.text)
             assert r.json()["params"] == {"name": field}
     assert _data() == before
-    # One that keeps what is there adds to it, and one that reads it replaces it.
-    r = writer.call("PUT", APPLIANCE, {field: whole}, **ids)
-    assert r.status_code == 200 and field in r.json()["_withheld"], r.text
     writer(limits())
     r = writer.call("PUT", APPLIANCE, {field: short}, **ids)
     assert r.status_code == 200 and r.json()[field] == short, r.text
@@ -450,8 +450,9 @@ def test_a_public_range_needs_public_addresses(writer, cloud):
         s.get(m.NetworkAppliance, UUID(cloud["vnet"])).ranges = ["10.180.0.0/16", "192.0.2.0/24"]
         s.commit()
     writer(limits(show=t.PROPERTIES.keys() - {tw.PUBLIC_ADDRESSES}))
-    r = writer.call("PUT", APPLIANCE, {"ranges": ["10.180.0.0/16"]}, **ids)
-    assert _code(r) == (422, "limited_token_empties"), r.text
+    for sent in (["10.180.0.0/16"], ["10.180.0.0/16", "192.0.2.0/24"]):
+        r = writer.call("PUT", APPLIANCE, {"ranges": sent}, **ids)
+        assert _code(r) == (422, "limited_token_empties"), r.text
 
 
 @pytest.mark.parametrize("network, body", [
@@ -459,6 +460,8 @@ def test_a_public_range_needs_public_addresses(writer, cloud):
     ("closed", {"no_way_out": False}), ("closed", {"no_way_out": False, "way_out_id": "igw"}),
     # Not said to be there or not: the answer is the same.
     ("app", {"no_way_out": False}),
+    # As the route reads a flag.
+    *(("closed", {"no_way_out": off}) for off in (0, "0", "false", "off", "no", "F")),
 ])
 def test_a_way_out_that_is_hidden_is_never_dropped(writer, cloud, network, body):
     if body.get("way_out_id"):
@@ -470,7 +473,8 @@ def test_a_way_out_that_is_hidden_is_never_dropped(writer, cloud, network, body)
     assert _data() == before
     writer(limits())
     r = writer.call("PUT", path, body, **ids)
-    assert r.status_code == 200 and {k: r.json()[k] for k in body} == body, r.text
+    said = {k: False if k == "no_way_out" and v is not True else v for k, v in body.items()}
+    assert r.status_code == 200 and {k: r.json()[k] for k in body} == said, r.text
 
 
 def test_a_hidden_holder_keeps_its_public_address(writer, cloud, user_client):
@@ -498,6 +502,26 @@ def test_a_hidden_holder_keeps_its_public_address(writer, cloud, user_client):
     for address, body in (("192.0.2.10", {"interface_id": nic}), ("192.0.2.40", {"appliance_id": cloud["lb"]})):
         r = writer.call("PUT", path, body, address_id=at[address])
         assert r.status_code == 200 and r.json().items() >= body.items(), r.text
+
+
+def test_a_public_address_moved_leaves_a_holder_the_token_sees_and_writes(writer, holders):
+    """Between a machine and a router's port as well."""
+    path, port_id = "/api/public-addresses/{address_id}", holders["port"][1]["port_id"]
+    with Session(_engine()) as s:
+        row = s.exec(select(m.PublicAddress).where(m.PublicAddress.address == HAS["interface"][0])).one()
+        address_id, nic = str(row.id), str(row.interface_id)
+    at = {"interface_id": nic}
+    for body, prop in (({"port_id": port_id}, "lines.interface_id"), ({"interface_id": nic}, "lines.port_id")):
+        before = _data()
+        for chosen in (limits(show=t.PROPERTIES.keys() - {prop}), limits(less=[prop])):
+            writer(chosen)
+            r = writer.call("PUT", path, body, address_id=address_id)
+            assert _code(r) == (422, "limited_token_empties"), (at, body, r.text)
+        assert _data() == before
+        writer(limits())
+        r = writer.call("PUT", path, body, address_id=address_id)
+        assert r.status_code == 200 and r.json().items() >= body.items(), r.text
+        at = body
 
 
 def test_a_token_from_before_reads_and_writes_none_of_it(writer, cloud):
@@ -528,14 +552,15 @@ LOOK = {"icon_emoji": "🏠", "image_base64": PIXEL}
 
 
 @pytest.mark.parametrize("field, other", [("icon_emoji", "image_base64"), ("image_base64", "icon_emoji")])
-def test_a_site_keeps_a_look_that_is_hidden(writer, user_client, field, other):
-    """The icon and the photo replace each other."""
+def test_a_site_keeps_a_look_the_token_does_not_read_and_write(writer, user_client, field, other):
+    """The icon and the photo replace each other: it takes both to be written."""
     path = "/api/sites/{site_id}"
     has = _made(user_client, writer, "POST", "sites", name="site-a", **{other: LOOK[other]})
     bare = _made(user_client, writer, "POST", "sites", name="site-b")
     before = _data()
-    for less in ([], [f"sites.{other}"]):
-        writer(limits(show=t.PROPERTIES.keys() - {f"sites.{other}"}, less=less))
+    hidden, unwritten = {f"sites.{other}"}, [f"sites.{other}"]
+    for hide, less in ((hidden, []), (hidden, unwritten), (set(), unwritten)):
+        writer(limits(show=t.PROPERTIES.keys() - hide, less=less))
         r = writer.call("PUT", path, {field: LOOK[field]}, site_id=has)
         assert _code(r) == (422, "limited_token_empties") and r.json()["params"] == {"name": other}, r.text
         assert _data() == before
@@ -593,15 +618,16 @@ def test_a_list_of_public_addresses_never_drops_what_is_hidden(writer, holders, 
     (path, ids, body), has = holders[who], HAS[who]
     before = _data()
     writer(limits(show=t.PROPERTIES.keys() - {hidden}))
-    for sent in ([], has[:1], ["192.0.2.50"]):
+    # With all that is there or without: the answer would tell what it is.
+    for sent in ([], has[:1], ["192.0.2.50"], has, [*has, "192.0.2.50"]):
         r = writer.call("PUT", path, {**body, "public_addresses": sent}, **ids)
         assert _code(r) == (422, "limited_token_empties"), (sent, r.text)
         assert r.json()["params"] == {"name": "public_addresses"}
     assert _data() == before
-    # One that keeps what is there adds to it, and what isn't sent stays.
-    for sent in ({"public_addresses": [*has, "192.0.2.50"]}, {}):
-        r = writer.call("PUT", path, {**body, **sent}, **ids)
-        assert r.status_code == 200 and "public_addresses" in r.json()["_withheld"], r.text
+    # What isn't sent stays.
+    r = writer.call("PUT", path, body, **ids)
+    assert r.status_code == 200 and "public_addresses" in r.json()["_withheld"], r.text
+    assert _data()["public_address"] == before["public_address"]
     # Who reads it replaces it, limited or not.
     for reach, sent in ((limits(), has[:1]), (None, has[1:])):
         writer(reach)
@@ -617,10 +643,10 @@ def test_the_single_public_address_of_a_line_never_replaces_a_hidden_one(writer,
     assert r.status_code == 200, r.text
     before = _data()
     writer(UNREAD)
-    r = writer.call("PUT", path, {**body, "public_address": "192.0.2.50"}, **ids)
-    assert _code(r) == (422, "limited_token_empties") and r.json()["params"] == {"name": "public_address"}, r.text
+    for sent in ("192.0.2.50", kept):
+        r = writer.call("PUT", path, {**body, "public_address": sent}, **ids)
+        assert _code(r) == (422, "limited_token_empties") and r.json()["params"] == {"name": "public_address"}, r.text
     assert _data() == before
-    assert writer.call("PUT", path, {**body, "public_address": kept}, **ids).status_code == 200
     for reach, sent in ((limits(), "192.0.2.50"), (None, "192.0.2.51")):
         writer(reach)
         r = writer.call("PUT", path, {**body, "public_address": sent}, **ids)
@@ -632,10 +658,10 @@ def test_the_public_subnet_of_a_site_never_replaces_a_hidden_one(writer, user_cl
     site = _made(user_client, writer, "POST", "sites", name="site-a", public_subnet="192.0.2.0/29")
     before = _data()
     writer(UNREAD)
-    r = writer.call("PUT", path, {"public_subnet": "192.0.2.64/29"}, site_id=site)
-    assert _code(r) == (422, "limited_token_empties") and r.json()["params"] == {"name": "public_subnet"}, r.text
+    for sent in ("192.0.2.64/29", "192.0.2.0/29"):
+        r = writer.call("PUT", path, {"public_subnet": sent}, site_id=site)
+        assert _code(r) == (422, "limited_token_empties") and r.json()["params"] == {"name": "public_subnet"}, r.text
     assert _data() == before
-    assert writer.call("PUT", path, {"public_subnet": "192.0.2.0/29"}, site_id=site).status_code == 200
     writer(limits())
     r = writer.call("PUT", path, {"public_subnet": "192.0.2.64/29"}, site_id=site)
     assert r.status_code == 200 and r.json()["public_addresses"] == ["192.0.2.64/29"], r.text

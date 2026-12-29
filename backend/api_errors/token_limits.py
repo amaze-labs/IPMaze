@@ -7,7 +7,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "limited_token_route": (403, "This token is limited to part of the data and can't use this endpoint"),
     "limited_token_needs": (403, "This token is limited to part of the data and doesn't read: {needs}"),
     "limited_token_write": (403, "This token is limited to part of the data and doesn't write: {needs}"),
-    "limited_token_empties": (422, "This token doesn't read {name}, so it can replace it but not empty it"),
+    "limited_token_empties": (422, "This token doesn't read {name}, so it can't take away what is recorded there"),
     "limited_token_own_alias": (422, "{name} is the alias this token is given instead of the name: leave it out to keep the name"),
     "token_limits_browser_only": (403, "What a token reads and writes is chosen from a browser session, not with an API token"),
     "token_limits_read_only": (422, "This token only reads: its limits can't say what it writes, creates or deletes"),

@@ -223,7 +223,7 @@
   "latitude_out_of_range": "La latitudine deve essere tra -90 e 90",
   "less_than": "Deve essere minore di {{lt}}",
   "less_than_equal": "Deve essere minore o uguale a {{le}}",
-  "limited_token_empties": "Questo token non legge {{name}}: può sostituirlo ma non svuotarlo",
+  "limited_token_empties": "Questo token non legge {{name}}: non può togliere ciò che vi è registrato",
   "limited_token_needs": "Questo token è limitato a una parte dei dati e non legge: {{needs}}",
   "limited_token_own_alias": "{{name}} è l'alias che questo token riceve al posto del nome: non inviarlo per mantenere il nome",
   "limited_token_route": "Questo token è limitato a una parte dei dati e non può usare questo endpoint",

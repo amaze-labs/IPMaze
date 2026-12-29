@@ -255,7 +255,7 @@
   "latitude_out_of_range": "Latitude must be between -90 and 90",
   "less_than": "Should be less than {{lt}}",
   "less_than_equal": "Should be less than or equal to {{le}}",
-  "limited_token_empties": "This token doesn't read {{name}}, so it can replace it but not empty it",
+  "limited_token_empties": "This token doesn't read {{name}}, so it can't take away what is recorded there",
   "limited_token_needs": "This token is limited to part of the data and doesn't read: {{needs}}",
   "limited_token_own_alias": "{{name}} is the alias this token is given instead of the name: leave it out to keep the name",
   "limited_token_route": "This token is limited to part of the data and can't use this endpoint",

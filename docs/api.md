@@ -148,7 +148,7 @@ and gets the same answers with something missing:
 
 | `422` code | Meaning |
 |---|---|
-| `limited_token_empties` | the request would empty or drop a value the token doesn't read |
+| `limited_token_empties` | the request would empty, drop or replace a value the token doesn't read. A list of addresses, ranges or networks is refused whatever it holds, as soon as something hidden is recorded there |
 | `limited_token_own_alias` | the name sent is the record's own alias |
 
 Any other error keeps its status and its `code`, but `params` is empty and

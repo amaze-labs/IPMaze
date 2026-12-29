@@ -220,7 +220,7 @@
   "latitude_out_of_range": "Der Breitengrad muss zwischen -90 und 90 liegen",
   "less_than": "Muss kleiner als {{lt}} sein",
   "less_than_equal": "Muss kleiner oder gleich {{le}} sein",
-  "limited_token_empties": "Dieses Token liest {{name}} nicht: Es kann den Wert ersetzen, aber nicht leeren",
+  "limited_token_empties": "Dieses Token liest {{name}} nicht: Es kann nicht entfernen, was dort erfasst ist",
   "limited_token_needs": "Dieses Token ist auf einen Teil der Daten eingeschränkt und liest nicht: {{needs}}",
   "limited_token_own_alias": "{{name}} ist der Alias, den dieses Token statt des Namens erhält: Lass ihn weg, um den Namen zu behalten",
   "limited_token_route": "Dieses Token ist auf einen Teil der Daten eingeschränkt und kann diesen Endpunkt nicht nutzen",
