@@ -126,6 +126,9 @@ func TestLoadConfigRefused(t *testing.T) {
 		{"SCAN_RATE", "fast"},
 		{"SCAN_INTERVAL_SECONDS", "59"},
 		{"SCAN_HTTP_TIMEOUT_SECONDS", "0"},
+		{"SCAN_INTERVAL_SECONDS", "604801"},
+		// Large enough to overflow a time.Duration.
+		{"SCAN_HTTP_TIMEOUT_SECONDS", "10000000000000"},
 		{"SCAN_PING", "maybe"},
 		{"SCAN_RUN_ONCE", "2"},
 		{"IPMAZE_SITE_ID", "site-a"},
@@ -136,6 +139,47 @@ func TestLoadConfigRefused(t *testing.T) {
 		var ce configError
 		if !errors.As(err, &ce) || ce.key != tc.key {
 			t.Errorf("%s=%q: got %v, want a configError on %s", tc.key, tc.value, err, tc.key)
+		}
+	}
+}
+
+// The API writes UUIDs in lower case, and the site id is compared with its.
+func TestLoadConfigSiteIDLowercased(t *testing.T) {
+	c, err := loadConfig(base(map[string]string{"IPMAZE_SITE_ID": "ABCDEF00-0000-4000-8000-00000000000A"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "abcdef00-0000-4000-8000-00000000000a"; c.siteID != want {
+		t.Errorf("got %s, want %s", c.siteID, want)
+	}
+}
+
+func TestLoadConfigLongestInterval(t *testing.T) {
+	c, err := loadConfig(base(map[string]string{"SCAN_INTERVAL_SECONDS": "604800"}))
+	if err != nil || c.interval != 7*24*time.Hour {
+		t.Fatalf("got %v, %v, want a week", c.interval, err)
+	}
+	_, err = loadConfig(base(map[string]string{"SCAN_INTERVAL_SECONDS": "604801"}))
+	if err == nil || !strings.Contains(err.Error(), "604800") {
+		t.Errorf("got %v, want the bound named", err)
+	}
+}
+
+func TestExtraHeadersErrorsHideValues(t *testing.T) {
+	for _, raw := range []string{
+		`{"bad name":"s3cret"}`,
+		`{"Authorization":"s3cret"}`,
+		`{"x-name":"s3cret","X-Name":"s3cret"}`,
+		`{"x-name":"s3cret\n"}`,
+		`{"x-name":"s3cret","x-other":1}`,
+		`{"x-name":"s3cret"`,
+		`"s3cret"`,
+	} {
+		_, err := loadConfig(base(map[string]string{"IPMAZE_EXTRA_HEADERS": raw}))
+		if err == nil {
+			t.Errorf("%s: loaded", raw)
+		} else if strings.Contains(err.Error(), "s3cret") {
+			t.Errorf("%s: the error quotes the value: %v", raw, err)
 		}
 	}
 }

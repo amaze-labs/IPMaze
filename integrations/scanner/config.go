@@ -59,24 +59,24 @@ type env func(string) string
 
 func (g env) str(key string) string { return strings.TrimSpace(g(key)) }
 
-// number reads a whole number from min to max; max 0 means no upper limit.
+// number reads a whole number from min to max.
 func (g env) number(key string, def, min, max int) (int, error) {
 	v := g.str(key)
 	if v == "" {
 		return def, nil
 	}
 	n, err := strconv.Atoi(v)
-	if err != nil || n < min || (max > 0 && n > max) {
-		if max > 0 {
-			return 0, configError{key, fmt.Sprintf("a whole number from %d to %d", min, max)}
-		}
-		return 0, configError{key, fmt.Sprintf("a whole number, at least %d", min)}
+	if err != nil || n < min || n > max {
+		return 0, configError{key, fmt.Sprintf("a whole number from %d to %d", min, max)}
 	}
 	return n, nil
 }
 
+// maxSeconds, a week, keeps a huge value from overflowing time.Duration.
+const maxSeconds = 604800
+
 func (g env) seconds(key string, def, min int) (time.Duration, error) {
-	n, err := g.number(key, def, min, 0)
+	n, err := g.number(key, def, min, maxSeconds)
 	return time.Duration(n) * time.Second, err
 }
 
@@ -173,7 +173,7 @@ func loadConfig(get env) (config, error) {
 		return v
 	}
 	c.ipmazeURL = strings.TrimRight(need("IPMAZE_URL"), "/")
-	c.siteID = need("IPMAZE_SITE_ID")
+	c.siteID = strings.ToLower(need("IPMAZE_SITE_ID")) // as the API writes it
 	c.token = need("IPMAZE_TOKEN")
 	need("SCAN_NETWORKS")
 	if len(missing) > 0 {
