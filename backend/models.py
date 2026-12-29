@@ -2353,8 +2353,21 @@ class Vip(VipBase, table=True):
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
+class VipAppliance(SQLModel, table=True):
+    """A router that holds a VIP (#664): recorded, never deduced; which one is
+    active is not. No owner columns: it is its VIP's, scope included. The
+    rules: `routers/_router_pair.py`."""
+    __tablename__ = "vip_appliance"
+    vip_id: UUID = Field(foreign_key="vip.id", primary_key=True, ondelete="CASCADE")
+    appliance_id: UUID = Field(
+        foreign_key="network_appliance.id", primary_key=True, index=True, ondelete="CASCADE"
+    )
+
+
 class VipCreate(VipBase):
     network_id: UUID
+    # The routers that hold it (#664), instead of a cluster.
+    appliance_ids: IdList = Field(default_factory=list)
     # The public addresses this VIP has (#610).
     public_addresses: PublicAddressList = Field(default_factory=list)
 
@@ -2362,6 +2375,8 @@ class VipCreate(VipBase):
 class VipRead(VipBase):
     id: UUID
     network_id: UUID
+    # Empty = not recorded.
+    appliance_ids: List[UUID] = Field(default_factory=list)
     public_addresses: List[str] = Field(default_factory=list)
     user_id: Optional[UUID] = None
     tenant_id: Optional[UUID] = None
@@ -2380,6 +2395,8 @@ class VipUpdate(RefusesNull, SQLModel):
     # Send `null` to detach from any cluster; omit the field to leave it
     # untouched (Pydantic exclude_unset distinguishes the two).
     cluster_id: Optional[UUID] = None
+    # Replaces the set (#664); omitted or null keeps it.
+    appliance_ids: Optional[IdList] = None
     # Replaces the set (#610), like InterfaceUpdate's.
     public_addresses: Optional[PublicAddressList] = Field(default=None)
     # Omit to leave untouched, send null to clear, as on a host.

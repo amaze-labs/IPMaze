@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
+from api_errors import api_error
 from db_lock import lock_rows
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
@@ -29,6 +30,7 @@ from models import (
     Vip,
 )
 from routers._ha import prune_inconsistent_parents
+from routers._router_pair import vip_router_ids
 from routers._scope import owner_fields, scope_list, scoped_get
 
 
@@ -96,6 +98,10 @@ def _sync_vip_membership(
     target_set: set[UUID] = set(target_vip_ids)
     for vid in target_set:
         scoped_get(session, Vip, vid, ctx, "vip_ref_not_found", vip_id=vid)
+    # Its routers are the alternative to a cluster (#664): held, then read.
+    lock_rows(session, Vip, Vip.id.in_(target_set))
+    if held := [v for v, routers in vip_router_ids(session, target_set).items() if routers]:
+        raise api_error("vip_held_by_routers", vip=session.get(Vip, held[0]).hostname)
 
     current_members = session.exec(
         select(Vip).where(Vip.cluster_id == cluster_id)
@@ -129,10 +135,11 @@ def create_cluster(
     session.add(db_cluster)
     session.flush()  # populate id
 
-    if host_ids is not None:
-        _sync_host_membership(session, db_cluster.id, ctx, host_ids)
+    # The VIPs before the hosts: the order rows are held in.
     if vip_ids is not None:
         _sync_vip_membership(session, db_cluster.id, ctx, vip_ids)
+    if host_ids is not None:
+        _sync_host_membership(session, db_cluster.id, ctx, host_ids)
 
     session.commit()
     session.refresh(db_cluster)
@@ -158,10 +165,10 @@ def update_cluster(
     for key, value in update_data.items():
         setattr(cluster_db, key, value)
 
-    if new_host_ids is not None:
-        _sync_host_membership(session, cluster_id, ctx, new_host_ids)
     if new_vip_ids is not None:
         _sync_vip_membership(session, cluster_id, ctx, new_vip_ids)
+    if new_host_ids is not None:
+        _sync_host_membership(session, cluster_id, ctx, new_host_ids)
 
     session.add(cluster_db)
     session.commit()

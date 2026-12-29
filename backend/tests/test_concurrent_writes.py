@@ -599,6 +599,29 @@ def test_a_vip_moved_to_another_network_meanwhile_is_held_from_the_start(api, la
     assert [v.ip for v in _rows(Vip)] == ["10.0.9.5"] and not _rows(PublicAddress)
 
 
+@pytest.mark.parametrize("save", ["add", "edit"])
+def test_a_router_losing_its_address_meanwhile_does_not_get_the_vip(api, lan, save):
+    """#664: its address on the VIP's network is read once it is held."""
+    from db_lock import lock_row
+    from models import NetworkAppliance, VipAppliance
+
+    fw = api._post("/api/appliances", {
+        "site_id": lan["site_id"], "name": "fw-a", "kind": "router", "management_network_id": lan["id"],
+        "management_ip": "10.0.0.2"})
+    body = {"hostname": "vip-a", "ip": "10.0.0.1", "network_id": lan["id"]}
+    vip = api._post("/api/vips", body) if save == "edit" else None
+
+    def leave(s):
+        lock_row(s, NetworkAppliance, UUID(fw["id"]))
+        s.get(NetworkAppliance, UUID(fw["id"])).management_ip = None
+
+    r = _while_another_writes(leave, lambda: (
+        api.c.put(f"/api/vips/{vip['id']}", json={"appliance_ids": [fw["id"]]}) if vip
+        else api.c.post("/api/vips", json={**body, "appliance_ids": [fw["id"]]})))
+    assert (r.status_code, r.json()["code"]) == (422, "vip_router_no_address"), r.text
+    assert not _rows(VipAppliance)
+
+
 def test_a_whole_scope_is_held_in_the_one_order(api, monkeypatch):
     """The sites come before the networks, like for who records a public
     address (#610), and the hosts before the appliances, like for who places

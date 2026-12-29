@@ -168,7 +168,7 @@ _CLUSTER = {
 }
 _WIFI = own("wifis", "ssid description password band security network_ids")
 _VIP = {
-    **own("vips", f"hostname description mac cluster_id network_id {_EXTERNAL}"),
+    **own("vips", f"hostname description mac cluster_id network_id appliance_ids {_EXTERNAL}"),
     "ip": ip("vips.ip"),
     "public_addresses": w(PUBLIC_ADDRESSES, "lines.interface_id"),
 }
@@ -572,6 +572,9 @@ def _vip_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Iterator[st
         session, ctx, body.get("public_addresses"), "lines.interface_id", m.PublicAddress.vip_id == row.id
     ):
         yield "public_addresses"
+    if row is not None and body.get("appliance_ids") is not None and not ctx.limits.has("vips.appliance_ids"):
+        if session.exec(select(m.VipAppliance.vip_id).where(m.VipAppliance.vip_id == row.id)).first():
+            yield "appliance_ids"
 
 
 def _line(session: Session, ctx: Any, ids: dict) -> Any:
