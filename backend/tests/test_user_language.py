@@ -24,3 +24,8 @@ def test_unknown_language_is_refused(api):
     r = _put(api, language="xx")
     assert r.status_code == 422
     assert _me(api)["language"] is None
+
+
+def test_a_language_with_a_script_in_its_code(api):
+    assert _put(api, language="zh-Hans").status_code == 200
+    assert _me(api)["language"] == "zh-Hans"

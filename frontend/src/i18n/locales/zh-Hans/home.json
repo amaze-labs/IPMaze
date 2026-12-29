@@ -1,0 +1,76 @@
+{
+  "title": "首页",
+  "gaps_other": "有 {{count}} 条记录不完整",
+  "counters": {
+    "notLoaded": "未加载",
+    "siteVpns_other": "{{count}} 条站点间 VPN",
+    "full": "{{count}} 个已满",
+    "noneFull": "没有已满的 · 最满 {{pct}}%",
+    "hostsLine": "{{physical}} 台物理机 · {{vms}}",
+    "routers_other": "{{count}} 台路由器",
+    "appliancesLine": "{{routers}} · {{sw}} 台交换机 · {{ap}} 个 AP",
+    "vipsLine": "位于 {{networks}}",
+    "clients_other": "记录了 {{count}} 个客户端",
+    "meshes_other": "{{count}} 个 Mesh"
+  },
+  "failed": {
+    "line": "无法加载{{what}}。",
+    "what": {
+      "totals": "站点汇总",
+      "networks": "网络",
+      "usage": "网络使用情况",
+      "hosts": "主机",
+      "vips": "VIP",
+      "wifi": "Wi-Fi",
+      "addressSpace": "地址空间"
+    }
+  },
+  "space": {
+    "title": "地址空间",
+    "vlan": "VLAN {{vlan}}",
+    "columnUsage": "：静态 {{static}}，DHCP 客户端 {{leased}}，空闲租约 {{pool}}，空闲 {{free}} / 可用 {{usable}}",
+    "noNetworks": "没有网络",
+    "segments": {
+      "static": "静态",
+      "leased": "DHCP 客户端",
+      "pool": "DHCP 地址池剩余",
+      "free": "空闲"
+    },
+    "staticFree": "个静态地址空闲",
+    "leasesFree": "个 DHCP 租约空闲",
+    "noStatic_other": "{{count}} 个网络在 DHCP 地址池外已没有空闲静态地址"
+  },
+  "sitesTable": {
+    "link": "链路",
+    "tunnels": "隧道",
+    "hostsCell": "{{hosts}} · {{vms}} 台 VM",
+    "appliancesCell": "{{total}} · {{sw}} 台交换机 · {{ap}} 个 AP"
+  },
+  "roles": {
+    "unset": "未设置",
+    "title": "网络上有什么",
+    "right": "按角色统计主机"
+  },
+  "map": {
+    "nets_other": "{{count}} 个网络",
+    "yourNetwork": "你的网络",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "legendVpn": "站点间 VPN",
+    "legendOverlay": "叠加网络",
+    "namesAndMore": "{{names}} 另有 {{n}} 个",
+    "vpnCount_other": "{{count}} 条 VPN",
+    "km": "{{km}} 公里",
+    "viewNearby": "附近 · {{n}}",
+    "viewAll": "所有站点 · {{n}}",
+    "outOfView_other": "{{count}} 个站点在视野外",
+    "showSites": "在地图上显示 {{names}}",
+    "view": "首页视图",
+    "viewMap": "地图",
+    "viewLogical": "逻辑图",
+    "diagram": "站点及其之间的链路",
+    "links": "站点之间的链路",
+    "linkItem": "{{a}} 与 {{b}}：{{kind}}",
+    "unplaced_other": "{{count}} 个站点没有位置"
+  }
+}

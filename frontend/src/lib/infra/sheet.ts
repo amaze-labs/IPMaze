@@ -7,6 +7,7 @@ import { ROLE_META } from "@/lib/hostRoles";
 import { wifiConnection } from "@/lib/interfaces";
 import { networkWifis } from "@/lib/networks";
 import { byUplinkRole, uplinkCloud, uplinkSpeed, wanClouds } from "@/lib/uplinks";
+import { WIDE } from "@/lib/infra/draw";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
 import { lineHosts, nodeOf, routerOf } from "@/lib/infra/routing";
 
@@ -288,6 +289,9 @@ function wayOut(s: SiteModel, m: InfraModel, nets: SheetNetwork[], wifis: Map<st
   };
 }
 
+/** A text's length in mono characters: a CJK one takes two. */
+const columns = (s: string) => [...s].reduce((n, ch) => n + (WIDE.test(ch) ? 2 : 1), 0);
+
 /** The DHCP names after "On DHCP · N", wrapped at a character count (the
  *  line is mono, so the count is exact). */
 function wrapNames(names: string[], chars = DHCP_CHARS): string[] {
@@ -295,7 +299,7 @@ function wrapNames(names: string[], chars = DHCP_CHARS): string[] {
   let line = `${i18n.t("infrastructure:sheet.onDhcp", { n: names.length })}  `;
   names.forEach((n, i) => {
     const word = n + (i < names.length - 1 ? ", " : "");
-    if (line.length + word.length > chars && line.trim().length) {
+    if (columns(line) + columns(word) > chars && line.trim().length) {
       lines.push(line.trimEnd());
       line = "";
     }

@@ -1,0 +1,76 @@
+{
+  "vip": "VIP",
+  "count_other": "{{count}} 个 VIP",
+  "vlan": "VLAN {{vlan}}",
+  "listLabel": "VIP 列表",
+  "page": {
+    "loadError": "无法加载 VIP",
+    "delete": {
+      "title": "删除 <mono>{{name}}</mono>？",
+      "description": "这会从其网络中移除 <mono>{{ip}}</mono>。集群及其主机不受影响。此操作无法撤销。",
+      "confirm": "删除 VIP"
+    }
+  },
+  "form": {
+    "editTitle": "编辑 VIP",
+    "newTitle": "新建 VIP",
+    "newContext": "某个网络上的浮动地址",
+    "hostname": "主机名",
+    "hostnameRequired": "必须填写主机名",
+    "maxLength": "最多 {{max}} 个字符",
+    "optional": "（可选）",
+    "networkRequired": "必须选择网络",
+    "createNetwork": "新建网络",
+    "selectNetwork": "选择网络",
+    "noNetworks": "还没有网络，请先创建一个",
+    "outsideAll": "该 IP 不在任何现有网络中。",
+    "ip": "IP 地址",
+    "ipRequired": "必须填写 IP",
+    "ipPattern": "必须是有效的 IPv4",
+    "macAria": "MAC 地址",
+    "createCluster": "新建集群",
+    "noCluster": "无集群",
+    "noClusters": "还没有集群，请先创建一个",
+    "saveChanges": "保存更改",
+    "create": "创建 VIP"
+  },
+  "detail": {
+    "select": "选择一个 VIP",
+    "back": "返回 VIP 列表",
+    "fromNetwork": "取自其网络",
+    "noSite": "无站点",
+    "canHold_other": "{{count}} 台主机可持有它",
+    "notTied": "未绑定",
+    "recorded": "已记录",
+    "noneRecorded": "无记录",
+    "heldBy": "持有者",
+    "membersOf": "在 {{subnet}} 上有地址的 {{cluster}} 成员",
+    "notTiedLong": "未绑定到集群：这里无法看出哪些主机承载它。选择其集群即可列出。",
+    "noMember": "<chip></chip> 没有成员在此网络上有地址。",
+    "othersNoAddress_other": "{{cluster}} 的另外 {{count}} 个成员在此网络上没有地址。",
+    "onMap": "在地址图上",
+    "openInNetworks": "在“网络”中打开",
+    "hostKinds": {
+      "physical": "物理机",
+      "virtual": "虚拟机"
+    },
+    "legend": {
+      "this": "此 VIP",
+      "holders": "可持有它的主机",
+      "others": "其他 VIP",
+      "gateway": "网关",
+      "reserved": "已预留"
+    }
+  },
+  "list": {
+    "add": "添加 VIP",
+    "filterSite": "按站点筛选",
+    "allSites": "所有站点",
+    "noneInSite": "{{site}} 中没有 VIP",
+    "noneInThisSite": "此站点中没有 VIP",
+    "noneOnSite": "此站点的网络上没有任何 VIP。",
+    "siteGone": "该站点已不存在。",
+    "showAllSites": "显示所有站点",
+    "empty": "还没有 VIP。"
+  }
+}

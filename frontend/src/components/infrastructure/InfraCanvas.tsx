@@ -4,7 +4,7 @@ import { Excalidraw, exportToSvg, getCommonBounds, serializeAsJSON, viewportCoor
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import "@excalidraw/excalidraw/index.css";
 
-import i18n from "@/i18n";
+import i18n, { locale } from "@/i18n";
 import { LOGO_FILE_ID, type El } from "@/lib/infra/draw";
 import { darkColor, darkElements, darkFile, lightElements } from "@/lib/infra/dark";
 import { iconSvgs } from "@/lib/infra/icons";
@@ -117,6 +117,12 @@ export default function InfraCanvas({
       live = false;
     };
   }, []);
+
+  // Excalidraw starts by declaring the whole page English. The browser picks
+  // the shape of a Chinese or Japanese character by that attribute.
+  useEffect(() => {
+    if (api) document.documentElement.lang = locale();
+  }, [api]);
 
   // Excalidraw loads `initialData` asynchronously after mount and then
   // REPLACES the scene with it. A scene pushed before that is wiped: an empty
