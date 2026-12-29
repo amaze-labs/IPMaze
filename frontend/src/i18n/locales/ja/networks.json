@@ -87,7 +87,7 @@
     "mirroredBy": "{{source}} からミラー"
   },
   "utilization": {
-    "usedOf": "使用可能な <mono>{{usable}}</mono> アドレス中の使用数",
+    "usedOf": "使用中（使用可能な <mono>{{usable}}</mono> アドレス中）",
     "ariaUsed": "使用可能な {{usable}} アドレスの {{pct}}% を使用中",
     "segmentTitle": "{{label}} {{n}}",
     "hosts_other": "ホスト",
@@ -196,7 +196,7 @@
   },
   "list": {
     "sort": {
-      "site": "拠点順、次にプレフィックス",
+      "site": "拠点順",
       "prefix": "プレフィックス",
       "vlan": "VLAN",
       "utilization": "使用率"
