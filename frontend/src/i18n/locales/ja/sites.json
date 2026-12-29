@@ -1,0 +1,389 @@
+{
+  "format": {
+    "compass": {
+      "n": "北",
+      "s": "南",
+      "e": "東",
+      "w": "西"
+    },
+    "ping": "{{ms}} ms",
+    "pingUnder1": "<1 ms",
+    "gapMinutes": "{{n}} 分",
+    "gapHours": "{{n}} 時間"
+  },
+  "speedtest": {
+    "chip": {
+      "missing": "速度テストはまだありません",
+      "reportedJustNow": "ただいま報告",
+      "reported": "{{age}}前に報告"
+    },
+    "title": {
+      "missing": "ここにはエージェントがあるはずですが、速度テストがまだ報告されていません",
+      "latestJustNow": "最新の速度テスト：ただいま",
+      "latest": "最新の速度テスト：{{age}}前",
+      "stale": "{{when}}：2 時間以上前です。ここにはエージェントがあるはずです"
+    }
+  },
+  "supernets": {
+    "overlayFallback": "オーバーレイ"
+  },
+  "scope": {
+    "showAllSites": "すべての拠点を表示",
+    "moveTo": "{{site}} に移動しますか？",
+    "changeSite": "拠点を変更しますか？",
+    "clearsSelections": "拠点を変更すると、現在の拠点に属する選択が解除されます：",
+    "moveAndClear": "移動して解除",
+    "keepCurrentSite": "現在の拠点のままにする"
+  },
+  "card": {
+    "subscription": "契約 {{down}}↓ / {{up}}↑",
+    "linkTitle": "最新の速度テストと契約速度の比較、{{unit}}",
+    "space": {
+      "noNetworks": "ネットワークなし",
+      "title": "{{networks}}の使用可能 {{usable}} 中、使用中 {{used}}、空き {{free}}",
+      "titlePools": "{{networks}}の使用可能 {{usable}} 中、使用中 {{used}}、DHCP プール {{pool}}（DHCP クライアント {{clients}}、空きリース {{leasesFree}}）、空き {{free}}",
+      "full": "{{count}} 件が満杯"
+    },
+    "counts": {
+      "nets_other": "{{count}} ネットワーク",
+      "hostsTitle": "物理 {{physical}}、仮想 {{virtual}}",
+      "appliancesTitle": "ルーター {{router}}、スイッチ {{switch}}、アクセスポイント {{ap}}",
+      "appliances": "機器 {{count}}"
+    },
+    "rows": {
+      "link": "回線：最新の速度テストと契約速度の比較 · ping",
+      "subscription": "契約：下り / 上り",
+      "public": "パブリックアドレス",
+      "space": "アドレス空間：この拠点のすべてのネットワーク"
+    },
+    "notTunnelled": "どの拠点ともトンネル接続されていません",
+    "tunnelledTo": "{{site}} とトンネル接続",
+    "updatedJustNow": "ただいま更新",
+    "updated": "{{age}}前に更新"
+  },
+  "toolbar": {
+    "sort": {
+      "label": "並べ替え",
+      "aria": "拠点の並べ替え",
+      "name": "名前",
+      "utilization": "使用率",
+      "seen": "最新の速度テスト"
+    }
+  },
+  "form": {
+    "editTitle": "拠点の編集",
+    "newTitle": "新しい拠点",
+    "newContext": "物理的な場所",
+    "optional": "（任意）",
+    "colour": {
+      "label": "色",
+      "hint": "他のページでこの拠点のグループ左側に付く帯と、地図上のピンの輪の色です。",
+      "auto": "自動",
+      "names": {
+        "blue": "青",
+        "yellow": "黄",
+        "red": "赤",
+        "lime": "ライム",
+        "stone": "ストーン",
+        "slate": "スレート"
+      }
+    },
+    "location": "所在地",
+    "latitude": "緯度",
+    "longitude": "経度",
+    "positionHint": "位置のない拠点にする場合は、両方とも空にしてください。",
+    "uplink": "アップリンク",
+    "download": "下り（Mbps）",
+    "downloadAria": "下り Mbps",
+    "upload": "上り（Mbps）",
+    "uploadAria": "上り Mbps",
+    "saveChanges": "変更を保存",
+    "create": "拠点を作成",
+    "look": {
+      "pickEmoji": "絵文字を選ぶか、表示を「地図」に戻してください。",
+      "choosePhoto": "写真を選ぶか、表示を「地図」に戻してください。",
+      "notImage": "画像ファイルを選んでください。",
+      "tooLarge": "画像が大きすぎます（リサイズ前で最大 25 MB）。",
+      "processFailed": "画像を処理できませんでした。",
+      "label": "表示",
+      "aria": "拠点の表示",
+      "modes": {
+        "map": "地図",
+        "emoji": "絵文字",
+        "photo": "写真"
+      },
+      "mapHint": "拠点は専用の地図を表示します。詳細ヘッダーで置き換えるには、絵文字か写真を選んでください。",
+      "noMapHint": "位置がないため、拠点は無地のアイコンを表示します。詳細ヘッダーで置き換えるには、絵文字か写真を選んでください。",
+      "selectedEmoji": "選択した絵文字 {{emoji}}",
+      "noEmoji": "絵文字が選択されていません",
+      "anyEmoji": "任意の絵文字",
+      "pasteEmoji": "または任意の絵文字を貼り付け",
+      "oneEmoji": "絵文字は 1 つだけです",
+      "photoPreview": "拠点の写真のプレビュー",
+      "noPhoto": "写真はまだありません",
+      "replacePhoto": "写真を差し替える",
+      "choosePhotoButton": "写真を選択",
+      "resized": "1280 px にリサイズ、JPEG",
+      "photo": "拠点の写真"
+    },
+    "cloud": {
+      "label": "クラウドプロバイダー",
+      "hint": "VM はプロバイダーのノードで動作し、サーバーの配線はプロバイダーが行います。どちらも不足扱いにはなりません。"
+    }
+  },
+  "agent": {
+    "title": "速度テストエージェント",
+    "warnsSummary": "エージェントの報告がないと警告します",
+    "intro": "任意です。この拠点のネットワークで、「設定」の読み書き可能な API トークンを使って <mono>ipmaze-speedtest</mono> サイドカーを実行すると、拠点に回線速度、ping、パブリック IP が記録されます：",
+    "copyKind": "エージェントの環境変数",
+    "guide": "セットアップガイド",
+    "warnLabel": "ここでエージェントの報告がないときは警告する",
+    "warnHint": "速度テストがない、または直近 2 時間にない場合、拠点に印を付けます。"
+  },
+  "vpn": {
+    "pickPeer": "相手の拠点を選んでください",
+    "bothEndpoints": "両方のエンドポイントが必要です",
+    "thisEndpoint": "この拠点のエンドポイント",
+    "thisPlaceholder": "この拠点の IP / FQDN",
+    "peerSite": "相手の拠点",
+    "peerEndpoint": "相手の拠点のエンドポイント",
+    "peerPlaceholder": "相手の IP / FQDN",
+    "addTunnel": "トンネルを追加",
+    "needOtherSite": "トンネルを追加するには、他の拠点を少なくとも 1 つ作成してください。",
+    "swapSides": "左右を入れ替える",
+    "removeTunnel": "トンネルを削除"
+  },
+  "header": {
+    "latestAt": "最新の速度テスト：{{date}}",
+    "latestAtStale": "最新の速度テスト：{{date}}（2 時間以上前です。ここにはエージェントがあるはずです）",
+    "detected": "検出",
+    "morePublic_other": "他 {{count}} 件のパブリックアドレス"
+  },
+  "copyKinds": {
+    "coordinates": "座標",
+    "publicAddress": "パブリックアドレス",
+    "managementIp": "管理 IP"
+  },
+  "tiles": {
+    "noSubscription": "契約の登録なし",
+    "pctOf": "{{subscribed}} の {{pct}}%",
+    "add": "追加",
+    "subscription": "契約",
+    "subscriptionSub": "契約の下り / 上り、{{unit}}",
+    "measuredAgo": "{{age}}前に測定",
+    "download": "下り",
+    "upload": "上り",
+    "ping": "Ping",
+    "isp": "ISP",
+    "measured": "測定日時"
+  },
+  "location": {
+    "coordinates": "座標"
+  },
+  "bandwidth": {
+    "title": "帯域幅（30 日間）",
+    "viewAria": "グラフまたは表",
+    "views": {
+      "chart": "グラフ",
+      "table": "表"
+    },
+    "loadError": "履歴を読み込めませんでした：{{error}}",
+    "summary_other": "<mono>{{count}}</mono> 回実行 · 中央値 <median>{{down}}↓ {{up}}↑</median>",
+    "gaps_other": "· 報告の欠落 <mono>{{count}}</mono> 件",
+    "chartAria": "30 日間の下りと上り（Mbit/秒）",
+    "gapArea": "{{gap}} 報告なし",
+    "subscribedLine": "契約 {{value}}",
+    "legendSubscribed": "破線 = 契約速度",
+    "legendNoReports": "報告なし",
+    "retention": "保持期間 30 日",
+    "tipPing": "Ping、ms",
+    "table": {
+      "download": "下り、Mbit/s",
+      "upload": "上り、Mbit/s"
+    }
+  },
+  "links": {
+    "unknownSite": "不明な拠点",
+    "noOtherSite": "他の拠点なし",
+    "title": "他の拠点との接続",
+    "peerSites_other": "相手の拠点 <mono>{{count}}</mono>",
+    "stateDerived": " · 状態は都度算出し、保存しません",
+    "columns": {
+      "kind": "種類",
+      "addresses": "アドレス",
+      "state": "状態",
+      "actions": "操作",
+      "thisPeer": "この拠点 ↔ 相手",
+      "addressesMeshes": "アドレス / ルーター · 公開"
+    },
+    "kind": {
+      "vpn": "拠点間 VPN",
+      "mesh": "メッシュ"
+    },
+    "vpnNoState": "IPMaze では拠点間 VPN のライブ状態はわかりません",
+    "notTracked": "状態は追跡していません",
+    "stateTitle": "ルーターメンバーの接続フラグから算出",
+    "state": {
+      "up": "稼働中",
+      "degraded": "一部障害",
+      "down": "停止"
+    },
+    "redundant": "冗長",
+    "join": "メッシュに参加",
+    "noLinks": "拠点間 VPN やメッシュはまだありません。"
+  },
+  "livesHere": {
+    "title": "ここにあるもの",
+    "derivedTitle": "ホストは、そのすべてのインターフェースがある拠点に属します",
+    "derivedTitleOverlays": "ホストは、オーバーレイ以外のすべてのインターフェースがある拠点に属します",
+    "derived": "拠点はインターフェースから判定",
+    "openHosts": "ホストで開く",
+    "hostsSub": "物理 {{physical}} · {{vms}}",
+    "kindCount": {
+      "router_other": "ルーター {{count}}",
+      "switch_other": "スイッチ {{count}}",
+      "ap_other": "AP {{count}}"
+    },
+    "kind": {
+      "router": "ルーター",
+      "switch": "スイッチ",
+      "ap": "アクセスポイント"
+    },
+    "membersHere_other": "ここのメンバー {{count}}",
+    "guests_other": "ゲスト {{count}}",
+    "guestsTitle": "VM の配置から算出し、保存しません",
+    "placedOnNodes": "（ノードに配置）",
+    "openCluster": "クラスタを開く",
+    "openAppliances": "ネットワーク機器で開く",
+    "noAppliances": "この拠点にネットワーク機器はありません。",
+    "mgmt": " · 管理 <ip>{{ip}}</ip>",
+    "mgmtOn": " · 管理 <ip>{{ip}}</ip>（<net>{{subnet}}</net>）",
+    "ipOn": " · <ip>{{ip}}</ip>（<net>{{subnet}}</net>）",
+    "noMgmt": " · 管理 IP なし"
+  },
+  "networks": {
+    "vlan": "VLAN {{vlan}}",
+    "overlayPill": "オーバーレイ",
+    "advertisedTitle": "{{name}} で広報：完全一致のため、経路はこのネットワークを指します",
+    "advertised": "広報 · {{name}}",
+    "full": "満杯",
+    "nextFreeShort": "次の空き",
+    "none": "なし",
+    "dhcpOnlyTitle_other": "空き固定アドレスはありません · 利用できる DHCP リース {{n}} 件",
+    "dhcpOnly": "DHCP のみ",
+    "loadError": "{{what}}を読み込めませんでした",
+    "usedSummary": "使用中 <mono>{{used}}/{{usable}}</mono> · {{pct}}%",
+    "fullSummary": " · 満杯 <mono>{{subnets}}</mono>",
+    "openNetworks": "ネットワークで開く",
+    "columns": {
+      "utilization": "使用率",
+      "nextFree": "次の空き"
+    },
+    "supernetTitle": "{{name}} で公開：これは経路で、ネットワークではありません。配下のネットワークは包含関係で対応付けます。",
+    "supernet": "<b>{{name}}</b> で公開",
+    "supernetInside": "· 配下に {{networks}} · これは経路で、ネットワークのレコードではありません",
+    "legend": {
+      "used": "使用中",
+      "dhcpFree": "DHCP の空きリース",
+      "free": "空き",
+      "note": "アドレス順 · バーは 85% で黄色、満杯で赤になります"
+    }
+  },
+  "page": {
+    "loadError": "拠点を読み込めませんでした",
+    "emptyTitle": "拠点はまだありません",
+    "emptyDescription": "最初の場所を追加して、ネットワーク構成の登録を始めましょう。",
+    "add": "拠点を追加",
+    "overviewError": "拠点の合計を読み込めませんでした：ネットワーク、ホスト、トンネルは表示されません。"
+  },
+  "detail": {
+    "loadError": "この拠点を読み込めませんでした",
+    "what": {
+      "networks": "ネットワーク",
+      "usage": "ネットワークの使用状況"
+    },
+    "loadingLivesHere": "ここにあるものと接続を読み込み中",
+    "overviewError": "ここにあるものと他の拠点との接続を読み込めませんでした",
+    "delete": {
+      "title": "{{name}} を削除しますか？",
+      "description": "この拠点のネットワーク、ネットワーク機器、拠点間 VPN が一緒に削除され、それらのネットワーク上のすべてのインターフェースも削除されます。ホストは、そのアドレスを失った状態で残ります。この操作は元に戻せません。",
+      "confirm": "拠点を削除",
+      "addresses_other": "パブリックアドレス {{count}} 件が一緒に削除されます。",
+      "holders": "{{names}} で使用中です。"
+    }
+  },
+  "mesh": {
+    "routers_other": "ルーター {{count}}",
+    "routersLabel": "ルーター",
+    "exposedLabel": "公開",
+    "noRouter": "ルーティングピアなし",
+    "nothingExposed": "公開しているものはありません",
+    "edit": "メッシュを編集",
+    "leave": "メッシュから離脱",
+    "leaveConfirm": "離脱",
+    "leaveTitle": "<mono>{{mesh}}</mono> から離脱しますか？",
+    "leaveDescription": "{{site}} はこのメッシュのルーティングをやめます。ピアの <mono>{{iface}}</mono> インターフェースは残ります。",
+    "leaveDescriptionNoIface": "{{site}} はこのメッシュのルーティングをやめます。ピアのメッシュインターフェースは残ります。",
+    "dialog": {
+      "joinTitle": "メッシュに参加",
+      "editTitle": "メッシュを編集",
+      "sections": {
+        "mesh": "メッシュ",
+        "peers": "ルーティングピア",
+        "exposed": "公開"
+      },
+      "pick": "メッシュ",
+      "pickPlaceholder": "メッシュを選択",
+      "newMesh": "新しいメッシュ",
+      "technology": "技術",
+      "technologyPlaceholder": "NetBird、WireGuard…",
+      "range": "範囲",
+      "rangePlaceholder": "100.64.0.0/10",
+      "rangeMissing": "このメッシュにはまだ範囲がありません。設定してください。ルーティングピアはそこからアドレスを取得します。",
+      "peersPick": "{{site}} のホストかネットワーク機器を追加",
+      "peersEmpty": "この拠点にはまだホストもネットワーク機器もありません",
+      "interface": "インターフェース",
+      "ip": "メッシュ上のアドレス",
+      "ipAuto": "保存時に割り当て",
+      "onMesh": "すでにメッシュに参加",
+      "entryName": "名前",
+      "entryNamePlaceholder": "lan、k3s api…",
+      "entryCidr": "CIDR",
+      "addEntry": "エントリを追加",
+      "removeEntry": "エントリを削除",
+      "siteNetworks": "この拠点のネットワーク",
+      "nothingYet": "まだ何も公開していません。",
+      "errors": {
+        "pickMesh": "メッシュを選ぶか、新しく作成してください。",
+        "name": "メッシュに名前を付けてください。",
+        "technology": "メッシュで使う技術を入力してください。",
+        "range": "メッシュに範囲を指定してください（例：100.64.0.0/10）。",
+        "badRange": "範囲は CIDR で指定してください（例：100.64.0.0/10）。",
+        "ifaceName": "新しいピアにはすべてインターフェース名が必要です。",
+        "badIp": "{{ip}} は IPv4 アドレスではありません。",
+        "badCidr": "{{cidr}} は CIDR ではありません。",
+        "duplicateCidr": "{{cidr}} が 2 回指定されています。",
+        "duplicateIp": "{{ip}} が 2 つのピアに割り当てられています。",
+        "rangeFull": "メッシュの範囲に空きアドレスがありません。",
+        "entriesNeedPeer": "エントリを公開するには、ルーティングピアを少なくとも 1 つ選んでください。"
+      },
+      "rangeFullHint": "メッシュの範囲に空きアドレスがありません。手入力するか、範囲を広げてください。",
+      "applianceIp": "メッシュ上のアドレス",
+      "applianceTag": "ネットワーク機器：メッシュ上のアドレスのみで、インターフェースはありません"
+    },
+    "topology": {
+      "label": "トポロジー",
+      "mesh": "メッシュ",
+      "meshHint": "すべてのピアが互いに直接通信します",
+      "hub_spoke": "ハブ＆スポーク",
+      "hub_spokeHint": "ピアはハブを経由して通信します"
+    }
+  },
+  "uplinks": {
+    "sharedWith": "{{hosts}} と共有"
+  },
+  "cloud": {
+    "chip": "クラウド",
+    "title": "クラウドプロバイダーのリージョンです。VM は、ここに登録しないノードで動作します。"
+  }
+}

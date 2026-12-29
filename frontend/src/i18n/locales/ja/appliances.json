@@ -1,0 +1,459 @@
+{
+  "port": {
+    "name": "ポート {{n}}",
+    "nameInline": "ポート {{n}}",
+    "mediaIndexed": "{{media}} {{n}}",
+    "unnumbered": "番号なしポート",
+    "unnumberedInline": "番号なしポート",
+    "unnumberedIndexed": "番号なしポート {{n}}",
+    "unnumberedIndexedInline": "番号なしポート {{n}}"
+  },
+  "layout": {
+    "problem": {
+      "empty": "ブロックを 1 つ以上追加するか、既定の図に戻してください。",
+      "range": "ブロック {{n}}：ポート番号は 0 から 65535 です。",
+      "max": "前面パネルのポートは最大 {{max}} 個です。",
+      "allHoles": "ブロック {{n}} は空きスペースだけです。ブロックを削除してください。",
+      "printedTwice": "番号 {{n}} が 2 つのポートで使われています。"
+    },
+    "presets": {
+      "default": {
+        "label": "2 段",
+        "hint": "奇数が上段 · 既定"
+      },
+      "blocks12": {
+        "label": "12 個ブロック",
+        "hint": "6 × 2、12 ごとに間隔"
+      },
+      "blocks8": {
+        "label": "8 個ブロック",
+        "hint": "4 × 2、8 ごとに間隔"
+      },
+      "single": {
+        "label": "1 段",
+        "hint": "左から右へ 1 → N"
+      }
+    },
+    "itsBond": "そのボンド",
+    "consequence": {
+      "cabledBond": "{{name}} は {{peer}} にケーブル接続されているため切断され、ボンド {{bond}} から外れます。",
+      "cabled": "{{name}} は {{peer}} にケーブル接続されているため切断されます。",
+      "bond": "{{name}} はボンド {{bond}} に属しているため、ボンドから外れます。"
+    },
+    "status": {
+      "new": "新規 {{n}}",
+      "removed": "削除 {{n}}"
+    },
+    "title": "前面パネルのレイアウト",
+    "noPortsYet": "ポートはまだありません",
+    "preview": "プレビュー",
+    "emptyPreview": "ポートはまだありません。下で数と開始パターンを選ぶか、ブロックを追加してください。",
+    "scroll": "スクロール →",
+    "deletedOnSave": "削除された、またはどのブロックにもないため、保存時に削除されます：<mono>{{names}}</mono>。",
+    "dashedNew": "破線のポートは新規で、保存時に作成されます。",
+    "editHint": "ポートをクリックすると移動や除去ができます。別のポートにドラッグすると入れ替わり、横にドラッグするとその位置に入ります。",
+    "splitHint": "2 列の間を指して + をクリックすると、そこから新しいブロックになります。",
+    "startFrom": "開始パターン",
+    "clientPorts": "クライアントポート",
+    "ports": "ポート",
+    "numberOfPorts": "ポート数",
+    "blocks": "ブロック（左から右）",
+    "addBlock": "ブロックを追加",
+    "block": {
+      "count": "ブロック {{n}} のポート数",
+      "portsUnit_other": "ポート",
+      "empty_other": "· 空き {{count}}",
+      "numbersCaption": "番号",
+      "numbers": "ブロック {{n}} の番号",
+      "numbersFrom": "開始番号",
+      "numbersNone": "なし",
+      "numbersCustom": "カスタム",
+      "numbersStart": "ブロック {{n}} の最初の番号",
+      "rows": "ブロック {{n}} の段数",
+      "oneRow": "1 段",
+      "twoRows": "2 段",
+      "sits": "ブロック {{n}} の位置",
+      "top": "上",
+      "middle": "中央",
+      "bottom": "下",
+      "numbering": "ブロック {{n}} の番号付け",
+      "oneOverTwo": "1 が 2 の上",
+      "twoOverOne": "2 が 1 の上",
+      "oneToN": "1 → N",
+      "gapAfter": "後ろに間隔",
+      "remove": "ブロック {{n}} を削除",
+      "newRanges": "新規 <mono>{{ranges}}</mono>",
+      "newCount_other": "新規 {{count}}",
+      "newSpeed": "ブロック {{n}} の新規ポートの速度",
+      "newMedia": "ブロック {{n}} の新規ポートのメディア",
+      "newPoe": "ブロック {{n}} の新規ポートの PoE"
+    },
+    "noBlock": "ブロックがありません。追加するか、プリセットから始めてください。",
+    "help": "ブロックは、左から右に並ぶポートのまとまりです。ポート数の変更は保存時にポートの追加・削除になります。番号は機器に印字されているもので、個々のポートは「ポートを編集」で修正できます。",
+    "reset": "<wide>既定に</wide>リセット",
+    "save": "レイアウトを保存",
+    "confirm": {
+      "title_other": "{{count}} 個のポートを削除しますか？",
+      "body": "削除された、またはどのブロックにも含まれないため、この保存で <mono>{{names}}</mono> が削除されます。",
+      "ok": "保存して削除"
+    },
+    "selection": {
+      "left": "左へ移動",
+      "right": "右へ移動",
+      "remove": "ポートを除去",
+      "restore": "ポートを戻す",
+      "removePlace": "スペースを除去",
+      "hole": "空きスペース {{n}}",
+      "holeUnnumbered": "空きスペース",
+      "cantRemove": "除去できません：{{why}}。",
+      "cabled": "ケーブル接続されています",
+      "bonded": "ボンドに属しています",
+      "uplink": "インターネット回線に使われています"
+    }
+  },
+  "kind": {
+    "router": "ルーター",
+    "switch": "スイッチ",
+    "ap": "AP"
+  },
+  "kindPlural": {
+    "router": "ルーター",
+    "switch": "スイッチ",
+    "ap": "AP"
+  },
+  "syncedFrom": "{{source}} から同期",
+  "address": {
+    "dhcp": "アドレスは DHCP が割り当て",
+    "none": "アドレスなし"
+  },
+  "card": {
+    "noManagementIp": "管理 IP なし",
+    "moreAddresses_other": "他 +{{count}} 件",
+    "unmanaged": "管理対象外",
+    "broadcastsNothing": "発信している Wi-Fi は未登録",
+    "uplinkTo": "アップリンク → {{peer}}",
+    "uplinkToMarkup": "アップリンク → <mono>{{peer}}</mono>",
+    "uplinkToAir": "{{peer}} への無線アップリンク",
+    "uplinkToAirMarkup": "アップリンク <air></air> <mono>{{peer}}</mono>",
+    "uplinkNotConnected": "アップリンク未接続",
+    "portsInUse": "ポート <mono>{{used}}/{{total}}</mono> 使用中"
+  },
+  "panel": {
+    "up": "UP",
+    "tipNew": "新規：保存時に作成",
+    "lag": "LAG {{name}}",
+    "aria": {
+      "new": "{{spec}}：新規、保存時に作成",
+      "connected": "{{spec}}：{{peer}} に接続",
+      "connectedAddr": "{{spec}}：{{peer}} に接続、{{addr}}",
+      "connectedAir": "{{spec}}：{{peer}} に無線で接続",
+      "free": "{{spec}}：空き",
+      "line": "{{spec}}：インターネット回線、{{line}}",
+      "hole": "空きスペース {{n}}",
+      "holeUnnumbered": "空きスペース"
+    },
+    "noPorts": "ポートは未登録です。",
+    "splitAfter": "{{name}} の後ろでブロックを分割",
+    "gapAfter": "{{name}} の後ろに間隔"
+  },
+  "legend": {
+    "toHost": "ホストへ",
+    "toAppliance": "ネットワーク機器へ",
+    "overAir": "無線",
+    "free": "空き",
+    "radio": "電波",
+    "toInternet": "インターネットへ",
+    "poeUnknown": "PoE（規格未登録）",
+    "powers": "機器に給電",
+    "notEnough": "不足"
+  },
+  "radio": {
+    "title": "無線",
+    "label": "Wi-Fi：{{list}}",
+    "labelNone": "Wi-Fi：発信なし",
+    "wifi": "{{ssid}}（{{clients}}）",
+    "clients_other": "クライアント {{count}}",
+    "none": "発信している Wi-Fi はまだありません。",
+    "edit": "Wi-Fi を編集",
+    "close": "無線を閉じる"
+  },
+  "inspector": {
+    "free": "空き",
+    "primary": "プライマリ",
+    "editBond": "ボンドを編集",
+    "connectBond": "ボンドを接続",
+    "deleteBond": "ボンドを削除",
+    "empty": "ポートを指すと、接続されているものが表示されます。",
+    "emptyHint": "クリックするとここで開きます。Shift を押しながら他もクリックするとボンドにできます。",
+    "closePort": "ポートを閉じる",
+    "media": "メディア",
+    "no": "いいえ",
+    "connectedTo": "接続先",
+    "connectedAirTo": "無線の接続先",
+    "freeLine": "空き。",
+    "onLineNoCable": "インターネット回線上：モデムへのケーブルは未登録です。",
+    "editPort": "ポートを編集",
+    "uplink": "インターネット回線"
+  },
+  "selection": {
+    "aBond": "ボンド",
+    "title_other": "{{count}} 個のポートを選択中",
+    "clear": "選択を解除",
+    "unselect": "{{port}} の選択を解除",
+    "alreadyIn": "{{port}} はすでに {{bond}} に属しています",
+    "oneBond": "{{list}}。1 つのポートが属せるボンドは 1 つまでです。",
+    "order": "この順になります：先頭が active-backup ボンドのプライマリです。",
+    "bond_other": "{{count}} 個のポートをボンド化",
+    "poe": "これらのポートの PoE",
+    "poeTakes": "このポートの 1 つは PoE を受電するため、給電できません。",
+    "apply": "適用"
+  },
+  "preview": {
+    "emptyHost": "接続はまだありません。インターフェースをケーブル接続するかボンドを作成すると、プレビューが表示されます。",
+    "emptyAppliance": "接続はまだありません。ポートをケーブル接続するかボンドを作成すると、プレビューが表示されます。",
+    "aria": "接続のプレビュー",
+    "kind": {
+      "host": "ホスト",
+      "appliance": "ネットワーク機器"
+    },
+    "otherInterfaces_other": "+ 他 {{count}} 個のインターフェース（未接続）",
+    "otherPorts_other": "+ 他 {{count}} 個のポート（未接続）"
+  },
+  "connect": {
+    "hostFallback": "ホスト",
+    "title": "ポートを接続",
+    "to": "接続先",
+    "hostInterface": "ホストのインターフェース",
+    "appliancePort": "機器のポート",
+    "selectInterface": "ホストのインターフェースを選択",
+    "noFreeInterfaces": "空きインターフェースがありません",
+    "kind": {
+      "router": "ルーター",
+      "switch": "スイッチ",
+      "ap": "AP"
+    },
+    "selectAppliance": "ネットワーク機器を選択",
+    "noOtherAppliances": "他のネットワーク機器がありません",
+    "selectPort": "ポートを選択",
+    "noFreePorts": "この機器に空きポートはありません",
+    "hiddenNote": "接続済みのポートとインターフェースは表示されません。",
+    "onlySite": "{{site}} のみ表示しています。ケーブルは同じ拠点内の 2 つをつなぎます。",
+    "apAir": "アクセスポイント（無線）",
+    "ap": "アクセスポイント",
+    "selectAp": "アクセスポイントを選択",
+    "noOtherAps": "他のアクセスポイントがありません",
+    "apWireless": "無線 → {{path}}",
+    "apCabled": "有線 → {{peer}}",
+    "airNote": "アップリンクはケーブルか無線のどちらかで、両方にはできません。",
+    "onlySiteAir": "{{site}} のみ表示しています。"
+  },
+  "role": {
+    "access": "アクセス",
+    "uplink": "アップリンク",
+    "wan": "WAN",
+    "mgmt": "管理"
+  },
+  "portForm": {
+    "max120": "120 文字以内",
+    "number": "番号",
+    "numberIntrinsic": "アクセスポイントに内蔵されています。",
+    "numberHint": "機器に印字されている番号です。番号がないポートは空欄にしてください。",
+    "numberTaken": "この機器の別のポートがすでに番号 {{n}} です",
+    "numberInvalid": "0 から 65535 の整数。",
+    "optional": "（任意）",
+    "speed": "速度",
+    "poeCopperOnly": "PoE · 銅線のみ",
+    "poeWay": {
+      "none": "なし",
+      "supplies": "PoE 給電",
+      "takes": "PoE 受電"
+    },
+    "poeStandard": "PoE 規格",
+    "poeTakesHint": "接続先のポートが PoE を供給する場合、このポートのケーブルから給電されます。",
+    "saveChanges": "変更を保存",
+    "uplink": {
+      "title": "インターネット回線",
+      "record": "回線を登録",
+      "none": "この WAN ポートには回線が登録されていません。",
+      "kind": "回線の種類",
+      "role": "用途",
+      "carrier": "通信事業者",
+      "download": "下り",
+      "upload": "上り",
+      "hint": "プロバイダー、そのパブリックアドレス、契約内容。"
+    },
+    "poeHint": "ポートが供給できるものです。ここに接続した PoE 受電機器は、このポートから給電されていると表示されます。"
+  },
+  "form": {
+    "nameRequired": "名前は必須です",
+    "max500": "500 文字以内",
+    "siteRequired": "拠点は必須です",
+    "max45": "45 文字以内",
+    "macInvalid": "有効な MAC アドレスを指定してください",
+    "lostMgmtNetwork": "管理ネットワーク · {{subnet}}",
+    "conflict": "この名前のネットワーク機器はすでに存在します。",
+    "editTitle": "ネットワーク機器の編集",
+    "newTitle": "新しいネットワーク機器",
+    "newContext": "1 つの拠点にあるルーター、スイッチ、アクセスポイント",
+    "type": "種類",
+    "applianceType": "機器の種類",
+    "kind": {
+      "router": "ルーター",
+      "switch": "スイッチ",
+      "ap": "アクセスポイント"
+    },
+    "selectSite": "拠点を選択",
+    "noSites": "拠点がまだありません。先に作成してください",
+    "addresses": {
+      "title": "アドレス",
+      "row": "アドレス {{n}}",
+      "management": "管理",
+      "gateway": "ゲートウェイ",
+      "add": "アドレスを追加",
+      "remove": "アドレス {{n}} を除去",
+      "pickNetwork": "ネットワークを選択",
+      "port": "ポート",
+      "noPort": "ポート未登録",
+      "networkRequired": "このアドレスが属するネットワークを選択してください",
+      "ipRequired": "IP を入力するか、行を削除してください",
+      "twice": "このアドレスはすでに一覧にあります",
+      "recordGateway": "{{subnet}} のゲートウェイとして登録",
+      "recordGatewayHint": "このネットワークにはゲートウェイが登録されていません。"
+    },
+    "managed": {
+      "label": "管理対象",
+      "hint": "管理アドレスがあります。到達できる IP がない管理対象外の機器ではオフにします。"
+    },
+    "managementMac": "管理 MAC",
+    "noNetworks": "ネットワークはまだありません",
+    "networksBroadcast": "発信するネットワーク",
+    "optionalMany": "（任意、複数選択可）",
+    "wifiNetworks": "Wi-Fi ネットワーク",
+    "addWifi": "Wi-Fi を追加…",
+    "noWifis": "Wi-Fi ネットワークはまだありません",
+    "portsNext": "ポートは次に設定します。",
+    "portsNextBody": "作成すると前面パネルのレイアウトが開きます。そこで描いたブロックがポートになります。",
+    "apUplinkBuiltIn": "アクセスポイントのアップリンクは内蔵されています。",
+    "editedOnPage": "ポート、ケーブル、ボンドは機器のページで編集します。",
+    "editLayout": "レイアウトを編集",
+    "create": "機器を作成",
+    "poeHint": "接続先のポートが PoE を供給する場合、アップリンクのケーブルから給電されます。",
+    "integratedAp": {
+      "title": "内蔵アクセスポイント",
+      "off": "このルーターは Wi-Fi も発信します。1 台の機器、1 件のレコードです。",
+      "on": "単体のアクセスポイントと同じように、機器がその Wi-Fi に接続できます。",
+      "virtual": "仮想ルーターには無線がありません。アクセスポイントを追加するには「仮想」をオフにしてください。",
+      "drops": "保存すると、発信している Wi-Fi が削除されます。"
+    },
+    "virtual": {
+      "title": "仮想",
+      "hint": "VM として動作します。前面パネル、ケーブル、PoE はなく、ポートは仮想ネットワークインターフェースです。",
+      "radio": "内蔵アクセスポイントを持つルーターは VM として実行できません。",
+      "clears": "保存すると、前面パネルのレイアウトと、ポートの速度・メディア・PoE が削除されます。",
+      "cabled": "ケーブル接続またはボンド内のポートがあります。先に切断しないと保存は拒否されます。",
+      "drops": "保存すると、実行先とインターフェースのブリッジが削除されます。"
+    }
+  },
+  "list": {
+    "loadError": "ネットワーク機器を読み込めませんでした",
+    "emptyTitle": "ネットワーク機器はまだありません",
+    "emptyBody": "ルーター、スイッチ、アクセスポイントと、そのポートや接続先を管理します。",
+    "add": "機器を追加",
+    "filterSite": "拠点で絞り込み",
+    "allSites": "すべての拠点",
+    "kind": "種類",
+    "pluralNoun": "ネットワーク機器",
+    "noMatchHint": "条件に一致するものはありません。",
+    "clearFilters": "絞り込みを解除"
+  },
+  "detail": {
+    "pinnedHere": "ここに固定",
+    "anyAp": "任意の AP",
+    "loadError": "この機器を読み込めませんでした",
+    "applianceFallback": "ネットワーク機器",
+    "printLabel": "ラベルを印刷",
+    "count": {
+      "ssids_other": "SSID",
+      "wifiClients_other": "Wi-Fi クライアント",
+      "portsInUse": "使用中ポート",
+      "toHosts": "ホストへ",
+      "toAppliances": "ネットワーク機器へ",
+      "internetLines_other": "インターネット回線",
+      "overPoe": "PoE 給電"
+    },
+    "answer": {
+      "ssidCount_other": "SSID {{count}} 件",
+      "clientCount_other": "登録済みクライアント {{count}}",
+      "apUplinked": "{{ssids}} を発信し、<b>{{peer}}</b> にアップリンクしています。",
+      "apUplinkedAir": "{{ssids}} を発信し、<b>{{peer}}</b> に無線でアップリンクしています。",
+      "apNoUplink": "{{ssids}} を発信中、アップリンクは未接続です。",
+      "apClientsUplinked": "{{ssids}} を {{clients}} に発信し、<b>{{peer}}</b> にアップリンクしています。",
+      "apClientsUplinkedAir": "{{ssids}} を {{clients}} に発信し、<b>{{peer}}</b> に無線でアップリンクしています。",
+      "apClientsNoUplink": "{{ssids}} を {{clients}} に発信中、アップリンクは未接続です。",
+      "ports": "{{ports}}中 {{used}} 個使用中。",
+      "portsUplinked": "{{ports}}中 {{used}} 個使用中、<b>{{peer}}</b> にアップリンク。",
+      "portsManaged": "{{ports}}中 {{used}} 個使用中、<mono>{{ip}}</mono> で管理。",
+      "portsUplinkedManaged": "{{ports}}中 {{used}} 個使用中、<b>{{peer}}</b> にアップリンク、<mono>{{ip}}</mono> で管理。",
+      "online": "<b>{{main}}</b> でインターネットに接続しています。",
+      "radio": "<b>{{names}}</b> を発信しています。",
+      "radioClients": "<b>{{names}}</b> を {{clients}} に発信しています。",
+      "onlineFailover": "<b>{{main}}</b> でインターネットに接続し、<b>{{failover}}</b> がフェイルオーバー回線です。",
+      "powers_other": "<b>{{count}} 台の機器</b>に PoE で給電しています。",
+      "shortDevice": "{{name}} には {{need}} が必要ですが、ポートは {{have}} までしか供給しません。",
+      "virtualManaged": "<b>{{ip}}</b> を管理アドレスとする VM です。",
+      "virtual": "仮想機器です。"
+    },
+    "frontPanel": "前面パネル",
+    "frontPanelHint": "{{ports}} · ポートを指すと接続先が表示されます",
+    "frontPanelHintRadio": "{{ports}}と無線 · 指すと接続先が表示されます",
+    "selectPorts": "ポートを選択",
+    "noPorts": "ポートはまだありません。前面パネルを描くと、そのブロックが保存時にポートになります。",
+    "free": "空き：<mono>{{ranges}}</mono>",
+    "noHost": "接続されているホストはありません。",
+    "notConnected": "未接続です。",
+    "none": "なし。",
+    "broadcasts": "発信中の Wi-Fi",
+    "noWifi": "Wi-Fi は未登録です。「編集」で選んでください。",
+    "wifiClients": "Wi-Fi クライアント",
+    "noClients": "クライアントは未登録です。ホストのページで、ホストのインターフェースをこの Wi-Fi のいずれかに接続してください。",
+    "printExtra": "モデルと説明",
+    "bondDelete": {
+      "title": "ボンド <mono>{{name}}</mono> を削除しますか？",
+      "body": "{{ports}}のグループ化を解除します。ケーブルは残ります。",
+      "bodyUnknown": "ポートのグループ化を解除します。ケーブルは残ります。"
+    },
+    "disconnect": {
+      "title": "{{port}} を切断しますか？",
+      "body": "<mono>{{peer}}</mono> へのケーブルを削除します。両端は残り、リンクだけがなくなります。",
+      "bodyAir": "<mono>{{peer}}</mono> への無線アップリンクを削除します。両端は残り、リンクだけがなくなります。"
+    },
+    "delete": {
+      "title": "<mono>{{name}}</mono> を削除しますか？",
+      "body": "ポートと接続されているすべてのケーブルが削除されます。接続先のホストは残ります。この操作は元に戻せません。",
+      "airBehind_other": "{{names}} はこの機器に無線でアップリンクしているため、アップリンクがなくなります。",
+      "ok": "機器を削除"
+    },
+    "path": "経路",
+    "airAps": "無線経由のアクセスポイント",
+    "airThen": "続いて <mono>{{names}}</mono>"
+  },
+  "virtual": {
+    "chip": "仮想",
+    "interfaces": "インターフェース",
+    "addInterface": "インターフェースを追加",
+    "editInterface": "インターフェースを編集",
+    "noInterfaces": "インターフェースは未登録です。",
+    "bridges": "ブリッジ",
+    "bridgesHint": "実行される可能性のあるノードのブリッジとインターフェースです。",
+    "noNode": "先に実行先を登録してください：「編集」でノードを選びます。",
+    "runsOn": "実行先",
+    "current": "現在",
+    "currentUnknown": "現在のノードは不明",
+    "noParents": "未登録です。「編集」でノードを選んでください。",
+    "pair": "同じ仮想アドレスを共有",
+    "deleteTitle": "<mono>{{name}}</mono> を削除しますか？",
+    "deleteBody": "ブリッジとインターネット回線も一緒に削除されます。",
+    "count_other": "インターフェース",
+    "notRecorded": "実行先は未登録です"
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "list": {
+    "label": "ページ",
+    "outline": "このページの見出し",
+    "empty": "ページはまだありません。",
+    "updated": "{{ago}}に更新",
+    "loadError": "ページを読み込めませんでした",
+    "add": "ページ"
+  },
+  "link": {
+    "deleted": "削除済み",
+    "deletedHint": "このレコードは削除されました"
+  },
+  "detail": {
+    "notFound": "ページ",
+    "selectTitle": "ページを選択",
+    "selectDescription": "レコードだけでは伝わらないことを書きます：ネットワークの想定する動き、ルールがある理由、障害時の対処など。",
+    "empty": "このページにはまだ本文がありません。",
+    "savedBy": "{{user}} が保存",
+    "deleteTitle": "{{title}} を削除しますか？",
+    "deleteDescription": "本文も一緒に削除されます。他のページからのリンクは残り、削除済みと表示されます。"
+  },
+  "draft": {
+    "chip": "未保存",
+    "notice": "このページには保存していない変更があります。",
+    "resume": "編集を続ける",
+    "discard": "破棄",
+    "discardTitle": "書いた内容を破棄しますか？",
+    "discardDescription": "保存していない変更は失われます。"
+  },
+  "editor": {
+    "newPage": "新しいページ",
+    "title": "タイトル",
+    "titlePlaceholder": "ファイアウォールのルール、VM の復元手順…",
+    "body": "本文",
+    "bodyPlaceholder": "Markdown で書きます。@ を入力すると、ホストやネットワークなどのレコードにリンクできます。",
+    "heading": "見出し",
+    "bold": "太字",
+    "list": "リスト",
+    "table": "表",
+    "linkRecord": "レコードにリンク",
+    "hint": "Markdown · <key>@</key> でレコードにリンク",
+    "noPasswords": "パスワードを書く場所ではありません。このワークスペースを開ける人は誰でも読むことができ、暗号化もされません。",
+    "length": "{{n}} / {{max}} 文字",
+    "changed": "編集中に他の人がこのページを保存しました。入力した本文はそのまま残っています。",
+    "changedBy": "編集中に {{user}} がこのページを保存しました。入力した本文はそのまま残っています。",
+    "seeSaved": "保存されたページを見る",
+    "overwrite": "自分の内容で上書き保存",
+    "deleted": "編集中にこのページが削除されました。保存すると再び作成されます。"
+  },
+  "mentions": {
+    "linkedFrom": "リンク元",
+    "pages_other": "{{count}} ページ",
+    "more_other": "他 {{count}} 行"
+  }
+}

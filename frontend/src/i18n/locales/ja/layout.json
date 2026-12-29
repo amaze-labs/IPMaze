@@ -1,0 +1,129 @@
+{
+  "errors": {
+    "unknown": "不明なエラー",
+    "unauthorized": "認証されていません",
+    "requestFailed": "リクエストがステータス {{status}} で失敗しました"
+  },
+  "auth": {
+    "passwordLoginOidc": "OIDC モードではパスワードでログインできません",
+    "registrationOidc": "OIDC モードではユーザー登録できません",
+    "signOutFailed": "ログアウトに失敗したため、まだログイン中です。{{reason}}"
+  },
+  "offline": {
+    "banner": "IPMaze に接続できません。この端末に保存されたコピーを表示しています。変更にはネットワーク接続が必要です。",
+    "bannerAge": "IPMaze に接続できません。この端末に保存されたコピー<mono>（{{ago}}）</mono>を表示しています。変更にはネットワーク接続が必要です。"
+  },
+  "deletion": {
+    "account": "アカウントは {{suspended}} に停止され、{{deleted}} に削除されます。",
+    "accountOnce": "アカウントは {{deleted}} に削除されます。",
+    "workspace": "このワークスペースは {{deleted}} に削除され、{{readOnly}} から読み取り専用になります。",
+    "workspaceOnce": "このワークスペースは {{deleted}} に削除されます。",
+    "workspaceReadOnly": "このワークスペースは {{deleted}} に削除されます。現在は読み取り専用です。",
+    "cancel": "削除を取り消す",
+    "cancelled": "削除を取り消しました"
+  },
+  "shell": {
+    "openMenu": "メニューを開く",
+    "home": "IPMaze ホーム",
+    "logoAlt": "IPMaze のロゴ",
+    "openSearch": "全体検索を開く",
+    "closeMenu": "メニューを閉じる"
+  },
+  "sidebar": {
+    "dashboard": "ダッシュボード",
+    "inventory": "台帳",
+    "anonymous": "匿名",
+    "openSettings": "設定を開く — {{user}} としてログイン中"
+  },
+  "roles": {
+    "admin": "admin",
+    "manager": "manager",
+    "viewer": "viewer"
+  },
+  "tenantSwitcher": {
+    "switch": "ワークスペースを切り替え",
+    "manage": "テナントを管理",
+    "create": "テナントを作成",
+    "pendingBadge_other": "保留中の招待 {{count}} 件",
+    "pendingItem_other": "保留中の招待 · {{count}}",
+    "mfaLocked": "二要素認証かパスキーが必要です",
+    "mfaLockedHint": "このワークスペースでは二要素認証が必須です。開くには、パスキーでログインするか、「設定 → セキュリティ」で二要素認証を有効にしてください。"
+  },
+  "form": {
+    "optional": "（任意）"
+  },
+  "createTenant": {
+    "title": "新しいテナント",
+    "context": "他の人を招待できる共有ワークスペースです。あなたが最初の admin になります。"
+  },
+  "convertTenant": {
+    "title": "テナントに変換",
+    "context": "個人ワークスペース",
+    "body": "個人の拠点、ネットワーク、Wi-Fi、ホスト、インターフェース、ラベル、クラスタを<b>すべて</b>、あなたが admin になる新しい共有テナントに移動します。個人ワークスペースは空になります。"
+  },
+  "noMatches": {
+    "title": "一致する{{plural}}はありません",
+    "clear": "絞り込みを解除"
+  },
+  "notFound": {
+    "title": "{{what}}が見つかりません",
+    "copy": "削除されたか、現在の表示範囲外か、リンクが古い可能性があります。"
+  },
+  "errorBoundary": {
+    "title": "問題が発生しました",
+    "body": "ページがクラッシュしました。再試行するか、エラーが続く場合は IPMaze を再読み込みしてください。",
+    "reload": "再読み込み"
+  },
+  "timestamps": {
+    "created": "作成日",
+    "updated": "更新日"
+  },
+  "copy": {
+    "copied": "クリップボードにコピーしました",
+    "clickToCopy": "クリックしてコピー",
+    "clickToCopyKind": "クリックして{{kind}}をコピー",
+    "value": "値",
+    "copyKind": "{{kind}}をコピー",
+    "copyKindValue": "{{kind}} {{value}} をコピー",
+    "kindCopied": "{{kind}}をコピーしました",
+    "id": "id"
+  },
+  "search": {
+    "trigger": "<kbd>/</kbd> を押して検索",
+    "title": "全体検索",
+    "placeholder": "名前、アドレス、説明を検索…",
+    "close": "検索を閉じる",
+    "noMatches": "一致するものはありません。",
+    "startTyping": "入力すると検索できます。",
+    "navigate": "移動",
+    "open": "開く",
+    "results_other": "{{count}} 件",
+    "wifis": "Wi-Fi",
+    "ownsIn": "<mono>{{ip}}</mono> を所有 · <mono>{{subnet}}</mono> 内",
+    "publicOf": "<mono>{{ip}}</mono> パブリック · {{site}}",
+    "publicLine": "<mono>{{ip}}</mono> · {{line}}",
+    "publicFree": "<mono>{{ip}}</mono> 未割り当て",
+    "publicSeen": "エージェントが <mono>{{ip}}</mono> を検出",
+    "holds": "<mono>{{ip}}</mono> を保持",
+    "holdsVlan": "<mono>{{ip}}</mono> を保持 · VLAN {{vlan}}",
+    "vlan": "VLAN {{vlan}}",
+    "gateway": "GW <mono>{{gateway}}</mono>",
+    "noManagementIp": "管理 IP なし",
+    "hostKinds": {
+      "physical": "物理",
+      "virtual": "仮想"
+    }
+  },
+  "readOnly": "読み取り専用（viewer ロール）",
+  "picker": {
+    "createNew": "新規作成",
+    "noItems": "選択できる項目がありません",
+    "allSelected": "すべて選択済みです",
+    "noMatches": "一致するものはありません"
+  },
+  "reorder": {
+    "up": "{{name}} を上へ",
+    "down": "{{name}} を下へ",
+    "drag": "ドラッグして並べ替え"
+  }
+}

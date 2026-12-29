@@ -1,0 +1,76 @@
+{
+  "title": "ホーム",
+  "gaps_other": "{{count}} 件のレコードに不足項目があります",
+  "counters": {
+    "notLoaded": "未読み込み",
+    "siteVpns_other": "拠点間 VPN {{count}} 件",
+    "full": "満杯 {{count}}",
+    "noneFull": "満杯なし · 最大使用率 {{pct}}%",
+    "hostsLine": "物理 {{physical}} · {{vms}}",
+    "routers_other": "ルーター {{count}}",
+    "appliancesLine": "{{routers}} · SW {{sw}} · AP {{ap}}",
+    "vipsLine": "ネットワーク：{{networks}}",
+    "clients_other": "登録済みクライアント {{count}}",
+    "meshes_other": "メッシュ {{count}}"
+  },
+  "failed": {
+    "line": "{{what}}を読み込めませんでした。",
+    "what": {
+      "totals": "拠点の合計",
+      "networks": "ネットワーク",
+      "usage": "ネットワークの使用状況",
+      "hosts": "ホスト",
+      "vips": "VIP",
+      "wifi": "Wi-Fi",
+      "addressSpace": "アドレス空間"
+    }
+  },
+  "space": {
+    "title": "アドレス空間",
+    "vlan": "VLAN {{vlan}}",
+    "columnUsage": "：固定 {{static}}、DHCP クライアント {{leased}}、空きリース {{pool}}、使用可能 {{usable}} 中 {{free}} が空き",
+    "noNetworks": "ネットワークがありません",
+    "segments": {
+      "static": "固定",
+      "leased": "DHCP クライアント",
+      "pool": "DHCP プール残り",
+      "free": "空き"
+    },
+    "staticFree": "空き固定アドレス",
+    "leasesFree": "空き DHCP リース",
+    "noStatic_other": "{{count}} 件のネットワークで、DHCP プール外の空き固定アドレスがありません"
+  },
+  "sitesTable": {
+    "link": "リンク",
+    "tunnels": "トンネル",
+    "hostsCell": "{{hosts}} · VM {{vms}}",
+    "appliancesCell": "{{total}} · SW {{sw}} · AP {{ap}}"
+  },
+  "roles": {
+    "unset": "未設定",
+    "title": "ネットワーク上の機器",
+    "right": "ロール別ホスト数"
+  },
+  "map": {
+    "nets_other": "{{count}} ネット",
+    "yourNetwork": "あなたのネットワーク",
+    "zoomIn": "拡大",
+    "zoomOut": "縮小",
+    "legendVpn": "拠点間 VPN",
+    "legendOverlay": "オーバーレイ",
+    "namesAndMore": "{{names}} 他 {{n}}",
+    "vpnCount_other": "VPN {{count}}",
+    "km": "{{km}} km",
+    "viewNearby": "近隣 · {{n}}",
+    "viewAll": "すべての拠点 · {{n}}",
+    "outOfView_other": "表示範囲外の拠点 {{count}}",
+    "showSites": "{{names}}を地図に表示",
+    "view": "ホーム表示",
+    "viewMap": "地図",
+    "viewLogical": "論理図",
+    "diagram": "拠点と拠点間のリンク",
+    "links": "拠点間のリンク",
+    "linkItem": "{{a}} と {{b}}：{{kind}}",
+    "unplaced_other": "位置が未登録の拠点 {{count}}"
+  }
+}

@@ -1,0 +1,559 @@
+{
+  "roles": {
+    "server": {
+      "label": "サーバー",
+      "group": "サーバー",
+      "hint": "サービスを実行する機器：ハイパーバイザーのノード、専用アプライアンス、ユーティリティ用ホスト"
+    },
+    "storage": {
+      "label": "ストレージ",
+      "group": "ストレージ",
+      "hint": "NAS またはストレージアレイ"
+    },
+    "power": {
+      "label": "電源",
+      "group": "電源",
+      "hint": "UPS または PDU"
+    },
+    "workstation": {
+      "label": "ワークステーション",
+      "group": "ワークステーション",
+      "hint": "デスクトップ PC またはノート PC"
+    },
+    "printer": {
+      "label": "プリンター",
+      "group": "プリンター",
+      "hint": "プリンターまたはスキャナー"
+    },
+    "media": {
+      "label": "メディア",
+      "group": "メディア",
+      "hint": "テレビ、ストリーミング端末、スピーカー"
+    },
+    "surveillance": {
+      "label": "監視カメラ",
+      "group": "監視カメラ",
+      "hint": "カメラ、NVR、ドアホン"
+    },
+    "smart_home": {
+      "label": "スマートホーム",
+      "group": "スマートホーム",
+      "hint": "プラグ、スイッチ、センサー、ブリッジ"
+    },
+    "mobile": {
+      "label": "モバイル",
+      "group": "モバイル",
+      "hint": "スマートフォンまたはタブレット"
+    },
+    "other": {
+      "label": "その他",
+      "group": "その他",
+      "hint": "上記以外のもの"
+    }
+  },
+  "iface": {
+    "nic": "NIC",
+    "nicMac": "NIC {{mac}}",
+    "anyAp": "任意の AP"
+  },
+  "tree": {
+    "unplaced": "未配置",
+    "standalone": "単独",
+    "roleNotSet": "未設定",
+    "anyOf": "{{nodes}} のいずれか",
+    "unknownSite": "不明な拠点",
+    "allHosts": "すべてのホスト",
+    "noDerivedSite": "拠点を特定できません",
+    "noCluster": "クラスタなし",
+    "nodeSubHa": "{{vms}} · +{{failover}} HA",
+    "currentNodeUnknown": "現在のノードは不明",
+    "nodeNotShown": "ノードは表示されていません",
+    "notOnHypervisor": "ハイパーバイザー上にありません"
+  },
+  "bits": {
+    "kind": {
+      "physical": "物理",
+      "virtual": "仮想"
+    },
+    "kindWord": {
+      "physical": "物理",
+      "virtual": "仮想"
+    },
+    "mirroredBy": "{{source}} からミラー",
+    "runsOnNodesOf": "{{cluster}} のノードで実行",
+    "runsOnNodesOfSr": "<sr>次のノードで実行：</sr>{{cluster}}",
+    "noInterfaces": "インターフェースなし",
+    "runsOn": {
+      "placed_other": "ここに配置された VM {{count}} 台",
+      "placedHa_other": "ここに配置された VM {{count}} 台、他に {{more}} 台がここへフェイルオーバー可能",
+      "node_other": "ノード · VM {{count}} 台",
+      "haMore": "· +{{n}} HA",
+      "unknownTitle": "現在のノードは不明 — 対象：{{names}}",
+      "anyOf": "{{n}} 台のいずれか",
+      "unknownNode": "不明なノード",
+      "haTitle": "HA — 対象ノード：{{names}}",
+      "ha": "HA {{n}}"
+    }
+  },
+  "flat": {
+    "card": {
+      "site": "拠点 · {{site}}"
+    },
+    "row": {
+      "copyHostname": "ホスト名をコピー",
+      "openNetworkOf": "{{host}} のネットワークを開く",
+      "noNetwork": "ネットワークなし",
+      "noNetworkAria": "開くネットワークがありません",
+      "opening": "開いています…",
+      "readOnly": "読み取り専用（viewer ロール）",
+      "unplacedTitle": "未配置 — 拠点を特定できません"
+    },
+    "col": {
+      "hostname": "ホスト名",
+      "runsOn": "実行先"
+    },
+    "anyOfAgg": "{{vms}} · HA",
+    "empty": "表示するホストがありません。",
+    "legend": {
+      "mirrored": "統合機能によるミラー",
+      "derived": "導出されたハイパーバイザークラスタ"
+    }
+  },
+  "split": {
+    "detail": {
+      "physical_other": "物理 {{count}}",
+      "networksSub": "ホストがあるもの",
+      "dhcpSub": "サーバーがリース",
+      "noAddress": "アドレスなし",
+      "noAddressSub": "IP も DHCP もなし",
+      "static": "固定",
+      "staticSub": "アドレスが登録されたもの",
+      "openNetwork": "ネットワークを開く"
+    },
+    "nav": {
+      "aria": "拠点とネットワーク",
+      "closeSite": "{{site}} を閉じる",
+      "openSite": "{{site}} を開く",
+      "noNetwork": "ネットワークなし"
+    }
+  },
+  "detail": {
+    "bonds": {
+      "title": "ボンド",
+      "noMembers": "メンバーなし",
+      "primary": "プライマリ",
+      "noAddress": "アドレスなし",
+      "bridgedBy": "下位：{{names}}"
+    },
+    "actions": {
+      "connectAria": "{{name}} を接続",
+      "peerWifi": "Wi-Fi {{conn}}",
+      "fallbackHost": "ホスト",
+      "fallbackInterface": "インターフェース",
+      "fallbackAppliance": "ネットワーク機器",
+      "disconnectAria": "{{name}} を {{peer}} から切断",
+      "detachAria": "{{name}} を {{host}} · {{iface}} から取り外す"
+    },
+    "neighbours": {
+      "title": "同じネットワーク上",
+      "count_other": "隣接 {{count}} 件",
+      "more": "他 +{{n}} 件はネットワークのページにあります"
+    },
+    "header": {
+      "copyHostname": "ホスト名",
+      "memberOf": "{{cluster}} のメンバー",
+      "mirrored": "{{source}} からミラー：手動の編集は次回の同期で上書きされます。",
+      "mirroredId": "{{source}} からミラー（<mono>{{id}}</mono>）：手動の編集は次回の同期で上書きされます。",
+      "printLabel": "ラベルを印刷",
+      "dismiss": "閉じる"
+    },
+    "ssh": {
+      "button": "SSH",
+      "title": "SSH で接続",
+      "copyKind": "コマンド",
+      "openInTerminal": "ターミナルで開く",
+      "unavailable": {
+        "no_options": "このホストには SSH オプションがありません。「編集」で追加してください。",
+        "no_address": "このホストには固定アドレスがありません。",
+        "options_invalid": "無効な SSH オプションがあります。「編集」で確認してください。",
+        "user_only_in_file": "SSH が DOMAIN\\name 形式のユーザーを受け付けるのは、ssh_config ファイルからのみです。"
+      }
+    },
+    "placement": {
+      "current": "現在",
+      "haUnknownTitle": "対象ノード {{n}} 台、現在のノードは不明",
+      "haTitle": "HA：{{n}} 台のノードが対象",
+      "runsOnThisNode": "このノードで実行中",
+      "noVm": "現在ここで実行されている VM は把握されていません。",
+      "canFailOver": "ここへフェイルオーバー可能",
+      "onNode": "{{node}} 上",
+      "anotherNode": "別のノード",
+      "nodeUnknown": "ノード不明",
+      "title": "配置",
+      "nodesOf_other": "所属ノード：<chip/>",
+      "eligibleNote": "対象ノードは HA グループで許可された範囲です。IPMaze は VM が現在どのノードで実行されているかを推測しません（フェイルオーバーで誤りになるためです）。",
+      "loading": "配置を読み込み中"
+    }
+  },
+  "ifaceTable": {
+    "empty": "このホストにはインターフェースが登録されていません。",
+    "addressing": "アドレス指定",
+    "bondBridge": "リンク先",
+    "connectedTo": "接続先",
+    "cabledTo": "ケーブル接続先",
+    "vmBridges": "VM ブリッジ",
+    "actions": "操作"
+  },
+  "ifaceCells": {
+    "noName": "インターフェース名は未登録",
+    "bond": "ボンド",
+    "tagged": "タグ付き",
+    "addressing": {
+      "static": "固定",
+      "dhcp": "dhcp",
+      "reserved": "DHCP 予約",
+      "none": "なし"
+    },
+    "activeBackupTitle": "active-backup — 先頭がプライマリ",
+    "memberOfBond": "このボンドのメンバー",
+    "bridgeOn": "<sub>上位：</sub><mono>{{name}}</mono>",
+    "anotherInterface": "別のインターフェース",
+    "bridgedBy": "下位："
+  },
+  "treeView": {
+    "collapse": "{{name}} を折りたたむ",
+    "expand": "{{name}} を展開",
+    "copyHostname": "ホスト名 {{name}} をコピー",
+    "openNetwork": "ネットワーク {{subnet}} を開く",
+    "openTitle": "{{name}} を開く",
+    "edit": "{{name}} を編集",
+    "vmsWhoseNode": "現在のノードが {{host}} の VM",
+    "nodes_other": "{{count}} ノード",
+    "anyOfAgg": "{{vms}} · HA、現在のノードは不明",
+    "head": {
+      "path": "拠点 · クラスタ · ノード · VM",
+      "addresses": "アドレス",
+      "updated": "更新日"
+    },
+    "aria": "拠点・クラスタ・ノード別のホスト"
+  },
+  "inline": {
+    "noPlacement": "配置は登録されていません。",
+    "openDetails": "詳細を開く",
+    "interfaces": "インターフェース"
+  },
+  "toolbar": {
+    "view": "表示",
+    "tree": "ツリー",
+    "split": "分割",
+    "expandAll": "すべて展開",
+    "collapseAll": "すべて折りたたむ",
+    "compactRows": "コンパクト表示：各行にアドレス 1 件",
+    "filterBySite": "拠点で絞り込み",
+    "allSites": "すべての拠点",
+    "kind": "種類",
+    "integrationOwned": "統合機能の管理分"
+  },
+  "answer": {
+    "modeStatic": "固定",
+    "aHost": "ホスト",
+    "anAppliance": "ネットワーク機器",
+    "lagPorts": "ポート {{ports}}",
+    "addr": "<mono>{{ip}}</mono>",
+    "addrOn": "<sub>{{subnet}}</sub> の <mono>{{ip}}</mono>",
+    "lease": "DHCP リース",
+    "leaseOn": "<sub>{{subnet}}</sub> の DHCP リース",
+    "via": "<mono>{{name}}</mono> 経由",
+    "viaBond": "<mono>{{name}}</mono>（{{mode}}）経由",
+    "viaBondTo": "<mono>{{name}}</mono> 経由（{{mode}}、<mono>{{appliance}}</mono> {{ports}} へ）",
+    "viaCable": "<mono>{{name}}</mono> 経由で <mono>{{peer}}</mono> へ",
+    "viaWifi": "Wi-Fi <mono>{{conn}}</mono> 上の <mono>{{name}}</mono> 経由",
+    "viaBridge": "<mono>{{name}}</mono> 経由、<mono>{{bridge}}</mono> にブリッジ",
+    "viaBridges_other": "<mono>{{name}}</mono> 経由、{{count}} ノードでブリッジ",
+    "viaOn": "<mono>{{target}}</mono> 上の <mono>{{name}}</mono> 経由",
+    "viaOnTo": "<mono>{{target}}</mono> 上の <mono>{{name}}</mono> 経由で <mono>{{peer}}</mono> へ",
+    "noNode": "ノードは未登録",
+    "unknownNode": "不明なノード",
+    "runsOn": "<mono>{{node}}</mono> で実行",
+    "runsOnHa": "<mono>{{node}}</mono> で実行（HA、対象ノード {{n}} 台）",
+    "runsOnHaCluster": "<mono>{{node}}</mono> で実行（HA、<mono>{{cluster}}</mono> の {{n}} 台のノードが対象）",
+    "runsOnAnyOf": "<warn>{{n}} 台のいずれか</warn>のノードで実行、現在のノードは不明",
+    "runsOnAnyOfCluster": "<mono>{{cluster}}</mono> の<warn>{{n}} 台のいずれか</warn>のノードで実行、現在のノードは不明",
+    "plusMore_other": "、他に {{count}} 件のアドレス",
+    "noInterfaces": "インターフェースは未登録",
+    "interfacesNoAddress_other": "インターフェース {{count}} 個、アドレスなし",
+    "runsVms_other": "VM {{count}} 台を実行",
+    "runsVmsHa_other": "VM {{count}} 台を実行（他に {{more}} 台がここへフェイルオーバー可能）",
+    "noAddress": "アドレスなし",
+    "bridged": "ブリッジ接続",
+    "cabled": "有線接続",
+    "onWifi": "Wi-Fi 接続",
+    "countVms_other": "VM",
+    "noSingleSite": "所属ネットワークからは拠点が 1 つに定まりません。",
+    "publicOnly": "パブリックアドレス {{address}}"
+  },
+  "page": {
+    "showAllSites": "すべての拠点を表示",
+    "loadError": "ホストを読み込めませんでした",
+    "emptyTitle": "ホストはまだありません",
+    "emptyHint": "最初のホストを追加して、サーバー、機器、仮想マシンの管理を始めましょう。",
+    "addHost": "ホストを追加",
+    "noHostsIn": "{{site}} にホストはありません",
+    "noHostsInThisSite": "この拠点にホストはありません",
+    "scopedHint": "一覧はこの拠点に絞り込まれています。他の拠点にはあるかもしれません。",
+    "siteGone": "この拠点は存在しなくなりました。",
+    "matchesNoun": "ホスト",
+    "noMatchHint": "条件に一致するものはありません。",
+    "clearFilters": "絞り込みを解除",
+    "onlyUnplacedIn": "{{site}} にホストはありません。あるのは、どの表示範囲にも出る「未配置」のものだけです。",
+    "onlyUnplaced": "この拠点にホストはありません。あるのは、どの表示範囲にも出る「未配置」のものだけです。",
+    "noMatchHere": "ここには条件に一致するものがありません。",
+    "nothingHere": "ここには何も登録されていません。",
+    "showAllHosts": "すべてのホストを表示",
+    "openSite": "拠点を開く",
+    "openInClusters": "クラスタで開く"
+  },
+  "detailPage": {
+    "itsBridge": "そのブリッジ",
+    "itsPeer": "その接続先",
+    "editError": "編集画面を開けませんでした：{{message}}",
+    "unknownError": "不明なエラー",
+    "portNotFound": "このケーブルの機器ポートが見つかりませんでした。",
+    "loadError": "このホストを読み込めませんでした",
+    "printCluster": "クラスタ {{cluster}}",
+    "detachTitle": "<mono>{{name}}</mono> を取り外しますか？",
+    "disconnectTitle": "<mono>{{name}}</mono> を切断しますか？",
+    "unplugBridge": "<mono>{{target}}</mono> へのブリッジを削除します。両端は残り、接続だけがなくなります。",
+    "unplugOn": "<mono>{{target}}</mono> の上にはなくなります。両方のインターフェースは残り、その間のリンクだけがなくなります。",
+    "unplugWifi": "<mono>{{target}}</mono> への接続を削除します。両端は残り、接続だけがなくなります。",
+    "unplugCable": "<mono>{{target}}</mono> へのケーブルを削除します。両端は残り、リンクだけがなくなります。",
+    "detach": "取り外す",
+    "deleteTitle": "<mono>{{name}}</mono> を削除しますか？",
+    "deleteBody": "ホストが完全に削除され、そのすべてのインターフェースも<b>連鎖して削除</b>されます。この操作は元に戻せません。",
+    "deleteHost": "ホストを削除"
+  },
+  "connectBond": {
+    "noBond": "ボンドなし",
+    "title": "ボンドを接続",
+    "peer": "接続先のボンド",
+    "peerDescription_other": "メンバー {{count}} 個 · {{mode}}",
+    "placeholder": "ケーブル接続するボンドを選択",
+    "empty": "互換性のあるボンドがありません",
+    "hint": "メンバーは順に 1 対 1 で接続されます。すでに接続されている端点はスキップされます。",
+    "created_other": "ケーブルを {{count}} 本作成しました。",
+    "createdSkipped_other": "ケーブルを {{count}} 本作成し、{{skipped}} 件をスキップしました。"
+  },
+  "bondForm": {
+    "mode": {
+      "static": "Static",
+      "active-backup": "Active-backup"
+    },
+    "conflict": "この名前のボンドはここにすでに存在します。",
+    "editTitle": "ボンドの編集",
+    "newTitle": "新しいボンド",
+    "oneLink": "{{members}}を 1 つの論理リンクに",
+    "nameAria": "ボンド名",
+    "namePlaceholder": "例：bond0 / lag1",
+    "modeLabel": "モード",
+    "modeAria": "ボンドのモード",
+    "networkAria": "ボンドのネットワーク",
+    "ipAria": "ボンドの IP アドレス",
+    "reservedHint": "DHCP 予約の場合は、サーバーが常に割り当てるアドレスを入力してください",
+    "failoverOrder": "フェイルオーバー順",
+    "members": "メンバー",
+    "membersAria": "ボンドのメンバー（順番どおり）",
+    "primary": "プライマリ",
+    "backup": "バックアップ {{n}}",
+    "moveUp": "{{name}} を上へ",
+    "moveDown": "{{name}} を下へ",
+    "activeBackupHintIface": "先頭のインターフェースが通信を担い、他はこの順に引き継ぎます。",
+    "activeBackupHintPort": "先頭のポートが通信を担い、他はこの順に引き継ぎます。",
+    "pairHint": "ボンドを別のボンドにケーブル接続すると、メンバーはこの順にペアになります。",
+    "groupingIfaces_other": "<b>{{count}}</b> 個のインターフェースを 1 つの論理リンクにまとめます。",
+    "groupingPorts_other": "<b>{{count}}</b> 個のポートを 1 つの論理リンクにまとめます。",
+    "create": "ボンドを作成"
+  },
+  "connectIface": {
+    "mode": {
+      "appliance": "物理 — 機器のポート",
+      "host": "物理 — ホストのインターフェース",
+      "bridge": "仮想 — 別のインターフェース上",
+      "wifi": "無線 — Wi-Fi"
+    },
+    "bridgedThisHost": "このホスト",
+    "bridgeParentNode": "仮想ブリッジ · 親ノード",
+    "noInterface": "インターフェースなし",
+    "title": "インターフェースを接続",
+    "type": "接続の種類",
+    "selectAppliance": "ネットワーク機器を選択",
+    "noAppliances": "ネットワーク機器がありません",
+    "selectPort": "空きポートを選択",
+    "noFreePorts": "この機器に空きポートはありません",
+    "applianceHint": "機器のポートへの物理ケーブルです。接続済みのポートは表示されません。",
+    "peerHost": "接続先ホストのインターフェース",
+    "selectHostIface": "ホストのインターフェースを選択",
+    "noFreeIfaces": "他のホストに空きインターフェースはありません",
+    "hostHint": "別のホストのインターフェースへの直接の物理ケーブルです。接続済みのインターフェースは表示されません。",
+    "onlySite": "{{site}} のみ表示しています。ケーブルは同じ拠点内の 2 つをつなぎます。",
+    "everySite": "拠点がまだ登録されていないため、すべての拠点を表示しています。",
+    "bridgeIface": "下になるインターフェース",
+    "bridgePlaceholder": "インターフェースを選択",
+    "noBridgeVm": "このホストと親ノードにインターフェースがありません",
+    "noBridge": "このホストに他のインターフェースはありません",
+    "bridgeHintVm": "この VM の別のインターフェースの上に配置する（例：VLAN、eth0 上の eth0.20）か、親ノードのブリッジ（例：vmbr0）に接続します。",
+    "bridgeHint": "このホストの別のインターフェースの上に配置し、そのケーブルを共有します：VLAN（eth0 上の eth0.20）やブリッジ（eth0 上の vmbr0）。",
+    "wifiOf": "<mono>{{subnet}}</mono> の Wi-Fi",
+    "pickWifi": "Wi-Fi を選択",
+    "severalWifis": "<mono>{{subnet}}</mono> には複数の Wi-Fi があります。このインターフェースが接続するものを選んでください。",
+    "aps": "アクセスポイント",
+    "anyApHint": "この拠点でこの Wi-Fi を発信している任意の AP に接続します。一部の AP にしかつながらない場合（2 台の AP の間にある機器など）は、その AP にチェックを入れてください。",
+    "onlyTheseAps_other": "チェックした {{count}} 台の AP にのみ接続します。",
+    "noAp": "このネットワークの拠点で、この Wi-Fi を発信するアクセスポイントはまだ登録されていません。",
+    "notWifiNetwork": "<mono>{{subnet}}</mono> は Wi-Fi のネットワークではありません。インターフェースは所属ネットワークの Wi-Fi に接続します。ネットワークを Wi-Fi に紐付けるか、紐付いたネットワークにインターフェースを所属させてください。",
+    "noNetwork": "このインターフェースにはネットワークがありません。インターフェースは所属ネットワークの Wi-Fi に接続します。先にネットワークを設定してください。"
+  },
+  "form": {
+    "optional": "（任意）",
+    "ipLabel": "IP アドレス",
+    "ipInvalid": "有効な IPv4 を指定してください",
+    "selectNetworkFirst": "先にネットワークを選択してください",
+    "networkFull": "空き固定アドレスがありません。IP を手動で入力してください。",
+    "noNetwork": "ネットワークなし",
+    "noNetworks": "ネットワークがまだありません。先に作成してください",
+    "saveChanges": "変更を保存"
+  },
+  "ifaceForm": {
+    "addressing": {
+      "static": {
+        "label": "固定",
+        "hint": "アドレスを自分で割り当てます"
+      },
+      "dhcp": {
+        "label": "DHCP"
+      },
+      "none": {
+        "label": "アドレスなし",
+        "hint": "ブリッジのメンバー、アップリンク、トランク"
+      }
+    },
+    "lease": {
+      "label": "リース",
+      "dhcp": {
+        "label": "動的",
+        "hint": "サーバーがアドレスを選び、変わることがあります"
+      },
+      "reserved": {
+        "label": "予約",
+        "hint": "サーバーがこの機器に常に同じアドレスを割り当てます"
+      }
+    },
+    "reservedNeedsIp": "サーバーがこの機器用に予約するアドレスを入力してください",
+    "conflict": "このネットワークには、この IP のインターフェースがすでに存在します。",
+    "context": "ネットワークインターフェース",
+    "editTitle": "インターフェースの編集",
+    "newTitle": "新しいインターフェース",
+    "maxName": "120 文字以内",
+    "namePlaceholder": "例：eth0 — 機器に表示がなければ空欄",
+    "assignedByDhcp": "DHCP が割り当てます",
+    "macAria": "MAC アドレス",
+    "taggedHint": "トラフィックは VLAN タグ（802.1Q）付きで届きます。タグなし / アクセスの場合はオフのままにしてください。",
+    "create": "インターフェースを作成",
+    "poeHint": "接続先のポートが PoE を供給する場合、このインターフェースのケーブルから給電されます。",
+    "direct": {
+      "label": "インターネットに直接接続",
+      "hint": "レンタルサーバー、または専用回線を持つ機器です。",
+      "noLine": "回線なし（レンタルサーバー）",
+      "needs": "回線の種類を選ぶか、パブリックアドレスを追加してください。",
+      "forwarded": "ルーターが {{addresses}} をこのインターフェースに転送しています。<anchor>拠点のページで変更</anchor>",
+      "offTitle": "直接接続を解除しますか？",
+      "offBody": "回線を削除します。そのパブリックアドレスは、割り当て先なしで拠点に残ります。",
+      "offConfirm": "解除"
+    }
+  },
+  "hostForm": {
+    "inline": {
+      "namePlaceholder": "インターフェース名（任意、例：eth0）",
+      "nameAria": "インターフェース {{n}} の名前",
+      "removeAria": "インターフェース {{n}} を除去",
+      "networkAria": "インターフェース {{n}} のネットワーク",
+      "noNetworks": "ネットワークはまだありません",
+      "addressingAria": "インターフェース {{n}} のアドレス指定",
+      "leaseAria": "インターフェース {{n}} の DHCP リース",
+      "ipAria": "インターフェース {{n}} の IP",
+      "nextFree": "次の空き：{{ip}}",
+      "macPlaceholder": "MAC（任意）",
+      "macAria": "インターフェース {{n}} の MAC",
+      "taggedHint": "VLAN タグ付き（802.1Q）",
+      "taggedAria": "インターフェース {{n}} のタグ付き"
+    },
+    "siteMoveLost_other": "他に {{count}} 個のインターフェースがネットワークから外れます",
+    "anAp": "AP",
+    "bridgedTo": "上位：",
+    "node": "ノード",
+    "unnamed": "名称なし",
+    "partlySaved": "{{host}} は保存されましたが、一部のインターフェースは保存されていません。拒否されたものを修正して、もう一度保存してください。",
+    "reservedNeedsIp": "インターフェース {{n}}：DHCP 予約にはネットワークとアドレスが必要です。",
+    "editTitle": "ホストの編集",
+    "newTitle": "新しいホスト",
+    "openPage": "ページを開く",
+    "context": "機器とそのインターフェース",
+    "hostnameRequired": "ホスト名は必須です",
+    "maxHostname": "64 文字以内",
+    "labelsSuffix": "（任意、複数選択可）",
+    "createLabel": "ラベルを新規作成",
+    "addLabel": "ラベルを追加…",
+    "noLabels": "ラベルはまだありません",
+    "sshOptions": {
+      "title": "SSH オプション",
+      "count_other": "オプション {{count}} 件",
+      "hint": "1 行に 1 つ指定します。このホストのラベルの ssh_config ファイルに追加されます。",
+      "allowed": "使用できるオプション：{{options}}。"
+    },
+    "createCluster": "クラスタを新規作成",
+    "noCluster": "クラスタなし",
+    "noClusters": "クラスタがまだありません。先に作成してください",
+    "type": "種類",
+    "virtualHint": "ハイパーバイザーやコンテナー上で動作します",
+    "physicalHint": "ベアメタルのマシン",
+    "placementNodes": "配置ノード",
+    "placementSuffix": "（任意、HA の対象ノード）",
+    "noPhysical": "物理ホストがまだありません。この VM の実行先を登録するには作成してください。",
+    "addPlacement": "配置ノードを追加…",
+    "noPhysicalAvailable": "利用できる物理ホストがありません",
+    "primaryNode": "主ノード",
+    "primaryHint": "この VM が現在実行されているノードです。他はフェイルオーバー先の候補です。HA に任せる場合は不明のままにしてください。",
+    "unknownHa": "不明 / HA で管理",
+    "bondN": "ボンド {{n}}",
+    "addInterface": "インターフェースを追加",
+    "createNetworkFirst": "インターフェースを追加するには、先にネットワークを作成してください。",
+    "noStaged": "インターフェースはまだありません。このホストをネットワークに接続するには追加してください。",
+    "loadingInterfaces": "インターフェースを読み込み中…",
+    "noIfacesOnHost": "このホストにはまだインターフェースがありません",
+    "noIfacesAdded": "インターフェースはまだ追加されていません",
+    "anotherHost": "別のホスト",
+    "selectIface": "{{name}} を選択",
+    "tagged": "タグ付き",
+    "bondDeviceTitle": "このインターフェースはボンドそのものです。IP はボンドに設定します。削除するにはボンドを削除してください。",
+    "bridgedToName": "上位：{{name}}",
+    "removeBridge": "{{name}} から除去",
+    "virtuallyConnected": "{{name}} に仮想接続",
+    "detachBridge": "ブリッジから取り外す",
+    "notConnected": "未接続",
+    "deleteAria": "{{name}} を削除",
+    "bondPrimary": "プライマリ <mono>{{name}}</mono>",
+    "editBondAria": "ボンド {{name}} を編集",
+    "removeBondAria": "ボンド {{name}} を削除",
+    "preview": "プレビュー",
+    "create": "ホストを作成",
+    "deleteIfaceTitle": "インターフェース \"{{name}}\" を削除しますか？",
+    "deleteIfaceTitleBare": "インターフェースを削除しますか？",
+    "deleteIfaceBodyIp": "インターフェース <mono>{{ip}}</mono> が完全に削除されます。この操作は元に戻せません。",
+    "deleteIfaceBody": "インターフェースが完全に削除されます。この操作は元に戻せません。",
+    "deleteIface": "インターフェースを削除",
+    "removeBondTitle": "ボンド \"{{name}}\" を削除しますか？",
+    "removeBondTitleBare": "ボンドを削除しますか？",
+    "removeBondBody": "ボンドを削除し、インターフェースのグループ化を解除します。インターフェースのケーブルは残ります。",
+    "removeBond": "ボンドを削除",
+    "placedOnCluster": "\"{{cluster}}\" は物理マシンのクラスタです。この VM はメンバーではなく、いずれかのノードで実行されると登録されます。"
+  }
+}
