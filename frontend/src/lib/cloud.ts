@@ -42,8 +42,9 @@ export function measuredFrom(
   const reported = site.public_ip_updated_at;
   const ip = site.current_public_ip;
   if (!at || !reported || !ip || Date.parse(at) !== Date.parse(reported)) return null;
-  const holder = overview?.public_addresses.find((r) => r.address === ip || r.address === `${ip}/32`)?.holder;
-  if (!holder) return null;
+  const holder = overview?.public_addresses.find((r) => r.address === ip)?.holder;
+  // a floating address says nothing about which machine measured
+  if (!holder || holder.kind === "vip") return null;
   return holder.kind === "appliance" || holder.kind === "port"
     ? { via: "gateway", name: holder.appliance_name ?? holder.name }
     : { via: "machine", name: holder.name };

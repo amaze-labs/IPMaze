@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { locale } from "@/i18n";
 import { siteLabel } from "@/lib/siteEmoji";
 import { Section, tableHead } from "@/components/common/Section";
+import { addressContains } from "@/lib/publicAddresses";
 
 export interface SiteLinksSectionProps {
   /** The site being viewed ("this side" of every link). */
@@ -142,7 +143,7 @@ export function SiteLinksSection({ site, overview, sites, appliances }: SiteLink
   };
   // Matched at read time, on the gateway's public address (#717).
   const gatewayOf = (vpn: SiteOverviewVpn) =>
-    appliances?.find((a) => a.kind === "vpngw" && a.site_id === siteId && a.public_addresses?.includes(vpn.local_ip));
+    appliances?.find((a) => a.kind === "vpngw" && a.site_id === siteId && a.public_addresses?.some((x) => addressContains(x, vpn.local_ip)));
   const actionsOf = (row: Row) => {
     if (row.kind === "vpn") return <SiteVpnRowActions vpnId={row.vpn.id} vpn={recordById.get(row.vpn.id)} />;
     // An integration's mesh is its own (M7): nothing to edit here.

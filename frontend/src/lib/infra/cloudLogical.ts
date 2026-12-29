@@ -63,7 +63,7 @@ export interface CloudSite {
   ways: Map<string, [number, number][][]>;
 }
 
-const publicOf = (a: ApplianceOverview) => [...new Set(a.public_addresses.map((r) => r.address.replace(/\/32$/, "")))];
+const publicOf = (a: ApplianceOverview) => [...new Set(a.public_addresses.map((r) => r.address))];
 
 const hostAddresses = (i: HostOverview["interfaces"][number]) => [...new Set([...(i.public_addresses ?? []), ...(i.uplink?.public_addresses ?? [])])];
 
@@ -74,9 +74,9 @@ export function drawCloudSite(d: Drawing, m: InfraModel, s: SiteModel, cloudY: n
   // what each mesh routes from here, by the machine or appliance that does
   const routes = new Map<string, string[]>();
   for (const { part } of meshes) {
-    const subnets = part.entries.flatMap((e) => e.subnets);
     for (const r of part.routers) {
       const id = r.host_id ?? r.appliance_id;
+      const subnets = part.entries.filter((e) => e.router_member_ids?.includes(r.member_id) ?? true).flatMap((e) => e.subnets);
       if (id) routes.set(id, [...new Set([...(routes.get(id) ?? []), ...subnets])]);
     }
   }
@@ -87,8 +87,8 @@ export function drawCloudSite(d: Drawing, m: InfraModel, s: SiteModel, cloudY: n
   const hostCard = (h: HostOverview, net: Network | null): Card => {
     const ifaces = h.interfaces.filter((i) => (net ? i.network?.id === net.id : true));
     const ips = ifaces.flatMap((i) => (i.ip ? [i.ip] : []));
-    // every public address it has when it stands in no subnet
-    const pub = [...new Set(ifaces.flatMap(hostAddresses))];
+    // with those on an interface in no network, which no other card would say
+    const pub = [...new Set(h.interfaces.filter((i) => !net || !i.network || i.network.id === net.id).flatMap(hostAddresses))];
     const node = h.kind === "virtual" ? nodeOf(m, h) : null;
     return {
       name: h.hostname,
@@ -196,7 +196,8 @@ export function drawCloudSite(d: Drawing, m: InfraModel, s: SiteModel, cloudY: n
   // ── drawing ──
   const gwAt = new Map<string, { x: number; w: number }>();
   const cardAt = new Map<string, { x: number; y: number; group: number; first: boolean; subX: number }>();
-  const wires: { g: ApplianceOverview; subs: { x: number; w: number }[] }[] = [];
+  const subnetAt: { net: Network; x: number; w: number }[] = [];
+  const wired: ApplianceOverview[] = [];
   const groupX: { x: number; w: number; vnet: boolean }[] = [];
   let cursor = 0;
   groups.forEach((group, gi) => {
@@ -245,6 +246,7 @@ export function drawCloudSite(d: Drawing, m: InfraModel, s: SiteModel, cloudY: n
 
     for (const b of group.boxes) {
       const { x: bx, w: bw } = subAt.get(b)!;
+      if (b.net) subnetAt.push({ net: b.net, x: bx, w: bw });
       const tone = b.way ? (b.way.kind === "igw" ? TONE.public : TONE.private) : TONE.none;
       d.rect({ x: bx, y: SUB_TOP, width: bw, height: BOX_H, backgroundColor: "transparent", strokeColor: tone.st, strokeWidth: 2, strokeStyle: !b.net?.no_way_out && !b.way ? "dashed" : "solid" });
       d.text({ x: bx + 20, y: SUB_TOP + 14, text: b.title, size: 20 });
@@ -270,17 +272,18 @@ export function drawCloudSite(d: Drawing, m: InfraModel, s: SiteModel, cloudY: n
         });
       });
     }
-    for (const g of gws) wires.push({ g, subs: group.boxes.filter((b) => b.net && serves(g, b.net)).map((b) => subAt.get(b)!) });
+    wired.push(...gws);
   });
 
-  // wires from the gateways down to their subnets, then the gateways over them
+  // wires from the gateways down to their subnets, one outside the gateway's
+  // virtual network included, then the gateways over them
   let lane = 0;
   const toneOfGw = (g: ApplianceOverview) =>
     g.kind === "igw" ? TONE.public : g.kind === "natgw" ? TONE.private : g.kind === "vpngw" ? TONE.vpn : g.kind === "lb" ? TONE.lb : TONE.router;
-  for (const { g, subs } of wires) {
+  for (const g of wired) {
     const { x } = gwAt.get(g.id)!;
     const color = g.kind === "router" ? TONE.private.st : toneOfGw(g).st;
-    for (const sub of subs) {
+    for (const sub of subnetAt.filter((b) => serves(g, b.net))) {
       const tx = Math.min(Math.max(x, sub.x + 30), sub.x + sub.w - 30);
       const y = GW_H / 2 + 20 + (lane % Math.max(1, lanes)) * 14;
       d.line(tx === x ? [[x, GW_H / 2], [x, SUB_TOP]] : [[x, GW_H / 2], [x, y], [tx, y], [tx, SUB_TOP]], { strokeColor: color, strokeWidth: 2 });

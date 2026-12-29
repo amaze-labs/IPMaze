@@ -16,6 +16,7 @@ import { Section } from "@/components/common/Section";
 import { Button } from "@/components/ui/Button";
 import { locale } from "@/i18n";
 import { OpenInLink } from "./parts";
+import { addressContains } from "@/lib/publicAddresses";
 
 /** The sections only a cloud site has (#717): what the provider runs, and
  *  the machines, which have no front panel or cable to be shown with. */
@@ -57,7 +58,7 @@ export function CloudNetworkSection({
     }
     const ways = overview.subnets.filter((s) => s.way_out?.id === a.id).map((s) => s.subnet);
     const tunnels = overview.vpns
-      .filter((v) => (a.public_addresses ?? []).includes(v.local_ip))
+      .filter((v) => a.kind === "vpngw" && (a.public_addresses ?? []).some((x) => addressContains(x, v.local_ip)))
       .map((v) => sites.find((s) => s.id === v.peer_site_id)?.name)
       .filter((n): n is string => !!n);
     const parts: string[] = [];

@@ -561,11 +561,12 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
   // what a cloud site reaches that isn't in the drawing: a pill above its box
   const pills: Rect[] = clouds.map((c) => d.boxOf(c.els[0]));
   const outward = new Set<string>();
-  /** `way` runs from the point under the pill to its end in the site. */
-  const outside = (way: [number, number][], texts: string[], tone: { bg: string; st: string }, dashed: boolean) => {
+  /** Each way runs from the point under the pill to its end in the site: a
+   *  mesh has one for each machine that routes it. */
+  const outside = (ways: [number, number][][], texts: string[], tone: { bg: string; st: string }, dashed: boolean) => {
     const w = Math.max(...texts.map((t, i) => textW(t, i ? 14 : 18))) + 32;
     const h = texts.length > 1 ? 58 : 42;
-    const [x, y] = way[0];
+    const x = ways[0][0][0];
     let px = x - w / 2;
     const py = fTop - 70 - h;
     for (;;) {
@@ -576,7 +577,9 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
     pills.push({ x: px, y: py, w, h });
     const to = Math.min(Math.max(x, px + 16), px + w - 16);
     const lane = fTop - 20 - (pills.length % 4) * 10;
-    d.line([[to, py + h], ...(to === x ? [] : [[to, lane], [x, lane]] as [number, number][]), [x, y], ...way.slice(1)], { strokeColor: tone.st, strokeWidth: 2, strokeStyle: dashed ? "dashed" : "solid" });
+    for (const way of ways) {
+      d.line([[to, py + h], ...(to === x ? [] : [[to, lane], [x, lane]] as [number, number][]), ...way], { strokeColor: tone.st, strokeWidth: 2, strokeStyle: dashed ? "dashed" : "solid" });
+    }
     d.rect({ x: px, y: py, width: w, height: h, backgroundColor: tone.bg, strokeColor: tone.st });
     texts.forEach((t, i) => d.label(px + w / 2, py + 9 + i * 26, t, { size: i ? 14 : 18, color: tone.st }));
   };
@@ -585,16 +588,17 @@ export function drawLogical(d: Drawing, m: InfraModel, sites: SiteModel[]) {
     if (!f.cloud) continue;
     for (const t of f.cloud.tunnels) {
       if (index.has(t.siteId)) continue;
-      outside([[t.x, t.y]], [t.name, t.peerIp], { bg: "#eef2ff", st: COL.net }, true);
+      outside([[[t.x, t.y]]], [t.name, t.peerIp], { bg: "#eef2ff", st: COL.net }, true);
     }
     for (const { mesh } of meshParts(m, s.site.id)) {
       const others = mesh.sites.filter((x) => x.siteId !== s.site.id).map((x) => x.siteId);
       if (others.some((id) => index.has(id))) continue;
       const names = others.flatMap((id) => m.sites.find((x) => x.site.id === id)?.site.name ?? []);
       const text = names.length ? i18n.t("infrastructure:logical.meshTo", { mesh: mesh.name, sites: names.join(", ") }) : mesh.name;
-      for (const way of f.cloud.ways.get(mesh.id) ?? []) {
+      const ways = (f.cloud.ways.get(mesh.id) ?? []).map((way) => clearTitle(way, f, s.site.name));
+      if (ways.length) {
         outward.add(mesh.id);
-        outside(clearTitle(way, f, s.site.name), [text, mesh.provider].filter((t): t is string => !!t), toneOf(m, mesh), false);
+        outside(ways, [text, mesh.provider].filter((t): t is string => !!t), toneOf(m, mesh), false);
       }
     }
   }

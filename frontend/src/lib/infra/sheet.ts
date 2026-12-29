@@ -238,7 +238,7 @@ function componentRows(s: SiteModel): SheetRow[] {
     .filter((a) => isCloudKind(a.kind))
     .sort((a, b) => COMPONENT_ORDER.indexOf(a.kind) - COMPONENT_ORDER.indexOf(b.kind) || a.name.localeCompare(b.name, locale()))
     .flatMap((a) => {
-      const addresses = a.kind === "vnet" ? (a.ranges ?? []) : [...new Set(a.public_addresses.map((r) => r.address.replace(/\/32$/, "")))];
+      const addresses = a.kind === "vnet" ? (a.ranges ?? []) : [...new Set(a.public_addresses.map((r) => r.address))];
       return (addresses.length ? addresses : ["—"]).map((ip) => ({
         ip,
         name: a.name,

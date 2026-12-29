@@ -24,8 +24,11 @@ type Step =
 const line = (text: string, size = 17, color: string = COL.mute, link?: string): Line => ({ text, size, color, link });
 
 export function drawCloudPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOverview, vertical: boolean): PathAnswer {
-  const iface = h.interfaces.find((i) => i.ip && i.network) ?? h.interfaces.find((i) => i.network) ?? h.interfaces.find((i) => i.ip);
-  let net: Network | undefined = iface?.network ? m.networkById.get(iface.network.id) : undefined;
+  // the one in a subnet of this site: a mesh is no way to the Internet
+  const here = h.interfaces.filter((i) => i.network && s.networks.some((n) => n.id === i.network!.id));
+  const inSubnet = here.find((i) => i.ip) ?? here[0];
+  const iface = inSubnet ?? h.interfaces.find((i) => i.ip);
+  let net: Network | undefined = inSubnet?.network ? m.networkById.get(inSubnet.network.id) : undefined;
   const own = publicAddressesText([...new Set(h.interfaces.flatMap((i) => i.public_addresses ?? []))]);
   const ip = iface?.ip
     ? `${iface.ip}${net ? `/${net.subnet.split("/")[1]}` : ""}`
@@ -49,7 +52,7 @@ export function drawCloudPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOv
   const facts: string[] = [];
   const stop = (text: string) => steps.push({ kind: "box", stroke: COL.mute, bg: COL.white, dashed: true, wire: "", lines: [line(text, 22)] });
   const applianceLines = (a: ApplianceOverview): Line[] => {
-    const addresses = publicAddressesText([...new Set(a.public_addresses.map((r) => r.address.replace(/\/32$/, "")))]);
+    const addresses = publicAddressesText([...new Set(a.public_addresses.map((r) => r.address))]);
     return [
       line(a.name, 30, COL.ink, `/appliances/${a.id}`),
       line(applianceKindLabel(a.kind), 16),
@@ -88,7 +91,7 @@ export function drawCloudPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOv
       break;
     }
     if (way.kind === "natgw") {
-      steps.push({ kind: "internet", sub: publicAddressesText(way.public_addresses.map((r) => r.address.replace(/\/32$/, ""))) ?? undefined, wire: "" });
+      steps.push({ kind: "internet", sub: publicAddressesText(way.public_addresses.map((r) => r.address)) ?? undefined, wire: "" });
       facts.push(i18n.t("infrastructure:path.note.cloudNat", { name: way.name }));
       break;
     }
@@ -99,7 +102,7 @@ export function drawCloudPath(d: Drawing, m: InfraModel, s: SiteModel, h: HostOv
       break;
     }
     // on to the one other subnet of the router that goes somewhere
-    const on = [way.management_network?.id, ...way.addresses.map((a) => a.network.id)]
+    const on = [...new Set([way.management_network?.id, ...way.addresses.map((a) => a.network.id)])]
       .flatMap((id) => (id && !seen.has(id) ? [m.networkById.get(id)] : []))
       .filter((n): n is Network => !!n && !!n.way_out_id && n.way_out_id !== way.id);
     if (on.length !== 1) {
