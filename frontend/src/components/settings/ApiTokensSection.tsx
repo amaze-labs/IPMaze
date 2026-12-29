@@ -127,11 +127,12 @@ export function ApiTokensSection() {
       icon={Key}
       title={t("apiTokens.title")}
       right={
-        <Button type="button" variant="outline" size="sm" className="font-medium" startContent={<Plus size={14} />} onPress={() => openWindow()}>
+        <Button type="button" variant="primary" size="sm" className="font-medium" startContent={<Plus size={14} />} onPress={() => openWindow()}>
           {t("tokenLimits:create")}
         </Button>
-      }>
-      <p className="-mt-2 text-xs leading-relaxed text-default-500">
+      }
+    >
+      <p className="text-xs leading-relaxed text-default-500">
         <Trans
           t={t}
           i18nKey="apiTokens.intro"

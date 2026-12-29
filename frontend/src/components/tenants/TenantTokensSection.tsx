@@ -92,17 +92,19 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
   return (
     <ModalSection
       icon={Key}
-      title={t("tokens.title")}
+      title={
+        <>
+          {t("tokens.title")}
+          {tokens.length > 0 && <span className="ml-2 text-default-400">{tokens.length}</span>}
+        </>
+      }
       right={
-        <div className="flex items-center gap-3">
-          {tokens.length > 0 && <span className="text-xs text-default-400">{tokens.length}</span>}
-          <Button type="button" variant="outline" size="sm" className="font-medium" startContent={<Plus size={14} />} onPress={() => openWindow()}>
-            {t("tokenLimits:create")}
-          </Button>
-        </div>
+        <Button type="button" variant="primary" size="sm" className="font-medium" startContent={<Plus size={14} />} onPress={() => openWindow()}>
+          {t("tokenLimits:create")}
+        </Button>
       }
     >
-      <p className="-mt-2 text-xs leading-relaxed text-default-500">
+      <p className="text-xs leading-relaxed text-default-500">
         <Trans
           t={t}
           i18nKey="tokens.intro"
