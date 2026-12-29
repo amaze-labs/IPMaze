@@ -93,7 +93,7 @@ _GATEWAY = "networks.gateway"
 
 _SITE = {
     **own("sites", "name description latitude longitude image_base64 icon_emoji download_mbps"
-          " upload_mbps speedtest_expected cloud color"),
+          " upload_mbps speedtest_expected cloud region zone color"),
     "public_subnet": w(PUBLIC_ADDRESSES),
 }
 _NETWORK = {

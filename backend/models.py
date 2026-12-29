@@ -1426,6 +1426,15 @@ SiteImage = Annotated[
 ]
 
 
+def _blank_to_none(v: Optional[str]) -> Optional[str]:
+    return (v or "").strip() or None
+
+
+# Where a cloud site is, as its provider calls it (#717): free text, checked
+# against no list, each without the other, and on any site.
+SitePlace = Annotated[Optional[str], AfterValidator(_blank_to_none)]
+
+
 def validate_site_position(latitude: Optional[float], longitude: Optional[float]) -> None:
     """A site's position is both coordinates or neither (#572), ONE copy: the
     create model's validator, which the import runs too, and the update route
@@ -1461,6 +1470,8 @@ class SiteBase(SQLModel):
     # not a gap. It is also where a cloud component and the way out of a
     # subnet can be recorded (#717, `routers/_cloud.py`).
     cloud: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+    region: SitePlace = Field(default=None, max_length=NAME_MAX)
+    zone: SitePlace = Field(default=None, max_length=NAME_MAX)
     # NULL only in a request (the router assigns `next_site_color`) or in
     # data written around the API; the SPA draws a missing one as slate.
     color: Optional[SiteColor] = Field(default=None, max_length=10)
@@ -1566,6 +1577,8 @@ class SiteUpdate(RefusesNull, SQLModel):
     # Omitted = unchanged; null is refused, so the schema doesn't offer it.
     speedtest_expected: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
     cloud: Annotated[Optional[bool], schema_doc.NOT_NULL] = None
+    region: SitePlace = Field(default=None, max_length=NAME_MAX)
+    zone: SitePlace = Field(default=None, max_length=NAME_MAX)
     color: Optional[SiteColor] = Field(default=None, max_length=10)
 
     @field_validator("cloud")

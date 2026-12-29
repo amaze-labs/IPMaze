@@ -136,7 +136,7 @@ def add_cloud(client, headers=None) -> dict[str, str]:
         assert r.status_code == 201, r.text
         return r.json()["id"]
 
-    ids = {"site": new("sites", name="cloud-x", cloud=True), "office": new("sites", name="office-x")}
+    ids = {"site": new("sites", name="cloud-x", cloud=True, region="eu-north-9", zone="eu-north-9b"), "office": new("sites", name="office-x")}
 
     def component(kind, **body):
         ids[kind] = new("appliances", kind=kind, name=f"{kind}-x", site_id=ids["site"], **body)

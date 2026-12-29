@@ -36,7 +36,7 @@ _EXTERNAL = " external_source external_id"
 AREAS: dict[str, dict[str, str]] = {
     "sites": _kinds(
         names="name", notes="description",
-        location="latitude longitude image_base64 speedtest_server",
+        location="latitude longitude region zone image_base64 speedtest_server",
         public="current_public_ip public_ip_updated_at",
         details="icon_emoji color cloud download_mbps upload_mbps speedtest_expected speedtest",
     ),
@@ -500,7 +500,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
     # -- sites
     "SiteRead": {
         **own("sites", "description latitude longitude image_base64 icon_emoji download_mbps"
-              " upload_mbps speedtest_expected cloud color current_public_ip public_ip_updated_at"),
+              " upload_mbps speedtest_expected cloud region zone color current_public_ip public_ip_updated_at"),
         "name": name("sites.name", "id"),
         "public_addresses": p("lines.public_addresses", "lines.site_id", order=_LINE_ORDER),
         "latest_speedtest": p("sites.speedtest", shape="SiteSpeedtestRead"),
@@ -1285,7 +1285,7 @@ SHAPES |= {
     },
     "x:site": {
         **own("sites", "description latitude longitude image_base64 icon_emoji download_mbps"
-              " upload_mbps speedtest_expected cloud color"),
+              " upload_mbps speedtest_expected cloud region zone color"),
         "_ref": KEEP, "name": name("sites.name", "_ref"),
     },
     "x:wifi": {

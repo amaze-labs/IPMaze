@@ -230,6 +230,8 @@ class SiteIn(BaseModel):
     speedtest_expected: bool = False
     # Missing (or null) in a document before #528 = not a cloud site.
     cloud: bool = False
+    region: Optional[str] = None
+    zone: Optional[str] = None
 
     @field_validator("speedtest_expected", "cloud", mode="before")
     @classmethod
@@ -975,6 +977,8 @@ def export_all(
                 "upload_mbps": s.upload_mbps,
                 "speedtest_expected": s.speedtest_expected,
                 "cloud": s.cloud,
+                "region": s.region,
+                "zone": s.zone,
                 "color": s.color,
             }
             for s in sites
@@ -1852,6 +1856,7 @@ def import_all(
                 "upload_mbps": s.upload_mbps,
                 "speedtest_expected": s.speedtest_expected,
                 "cloud": s.cloud,
+                "region": s.region, "zone": s.zone,
                 "color": s.color,
             },
             _row("site", s.name),
@@ -2861,6 +2866,8 @@ def import_all(
             upload_mbps=s.upload_mbps,
             speedtest_expected=s.speedtest_expected,
             cloud=s.cloud,
+            region=s.region,
+            zone=s.zone,
             color=s.color or next_site_color(site_colors),
         )
         site_colors[row.color] += 1

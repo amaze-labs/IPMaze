@@ -1,8 +1,8 @@
 """cloud components
 
 What a provider runs at a cloud site (#717): the ranges of a virtual network,
-the virtual network a component belongs to, the way out of a subnet, and a
-public address on a component. Only new columns: nothing recorded changes.
+the virtual network a component belongs to, the way out of a subnet, a public
+address on a component, and the region and zone of the site. Only new columns: nothing recorded changes.
 
 Revision ID: 9227ee86a491
 Revises: c0ae8cfde6c1
@@ -13,6 +13,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
+import sqlmodel
 
 
 # revision identifiers, used by Alembic.
@@ -29,12 +30,15 @@ CLOUD_KINDS = ('vnet', 'igw', 'natgw', 'vpngw', 'lb')
 def _lock() -> None:
     """Every lock of the whole change, before its first statement."""
     if op.get_bind().dialect.name == 'postgresql':
-        op.execute('LOCK TABLE network, network_appliance, public_address IN ACCESS EXCLUSIVE MODE')
+        op.execute('LOCK TABLE site, network, network_appliance, public_address IN ACCESS EXCLUSIVE MODE')
 
 
 def upgrade() -> None:
     """Upgrade schema."""
     _lock()
+    with op.batch_alter_table('site', schema=None) as batch_op:
+        batch_op.add_column(sa.Column('region', sqlmodel.sql.sqltypes.AutoString(length=120), nullable=True))
+        batch_op.add_column(sa.Column('zone', sqlmodel.sql.sqltypes.AutoString(length=120), nullable=True))
     with op.batch_alter_table('network_appliance', schema=None) as batch_op:
         batch_op.add_column(sa.Column('ranges', sa.JSON(none_as_null=True), nullable=True))
         batch_op.add_column(sa.Column('cloud_network_id', sa.Uuid(), nullable=True))
@@ -89,6 +93,9 @@ def downgrade() -> None:
         batch_op.drop_index(batch_op.f('ix_network_appliance_cloud_network_id'))
         batch_op.drop_column('cloud_network_id')
         batch_op.drop_column('ranges')
+    with op.batch_alter_table('site', schema=None) as batch_op:
+        batch_op.drop_column('zone')
+        batch_op.drop_column('region')
     # The version before knows none of these kinds. Their addresses first: no
     # cascade runs while SQLite's foreign keys are off.
     appliance = sa.table('network_appliance', sa.column('id', sa.Uuid()), sa.column('kind', sa.String()))
