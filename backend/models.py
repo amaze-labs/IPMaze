@@ -822,6 +822,11 @@ class User(UserBase, table=True):
     hide_personal_workspace: bool = Field(
         default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
+    # Whether the account has a personal workspace (#735). NULL = not chosen
+    # yet, only on an account made since then: it works as if it had one.
+    # Never read on its own: false still means "has one" while it holds data
+    # (`personal_workspace_exists`, routers/_personal.py).
+    personal_workspace: Optional[bool] = Field(default=None)
     # The UI language (#330), one of UI_LANGUAGES; NULL = the browser's.
     language: Optional[str] = Field(default=None, max_length=8)
     # Session revocation epoch. The current value is embedded in every JWT
