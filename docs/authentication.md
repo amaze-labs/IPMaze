@@ -625,7 +625,8 @@ known day, such as a handover. The wait starts on that day. The dates are fixed
 when you confirm: changing the setting later moves nobody's.
 
 - **Until the wait starts** everything works as before. You can't create a
-  shared workspace meanwhile, since it would go with the account.
+  shared workspace meanwhile, nor convert one back into your personal one,
+  since it would go with the account.
 - **Then the account is suspended.** Signing in shows only the day it goes and
   how to cancel. Its API tokens answer `403` (`account_suspended`).
 - **You can cancel until the last day**, with nothing to confirm. Everything is as

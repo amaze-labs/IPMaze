@@ -40,7 +40,7 @@ from account_deletion import refuse_if_scheduled
 from account_schedule import tenant_read
 from api_errors import api_error
 from audit import record_audit, request_fields
-from db_lock import hold_and_refresh
+from db_lock import hold_and_refresh, lock_row
 from logging_config import get_logger
 from routers._iface_wifi import hold_wifi_links
 from routers._personal import oldest_tenant_id, personal_workspace_exists, personal_workspace_is_empty
@@ -283,6 +283,31 @@ def convert_personal_to_tenant(
     return tenant_read(session, tenant)
 
 
+def _tenant_to_convert(request: Request, session: Session, tenant_id: UUID, user_id: UUID) -> Tenant:
+    """The tenant, as the database has it now, if this user may convert it."""
+    # The membership first: a workspace the caller isn't in and one that
+    # doesn't exist get the same answer.
+    membership = session.exec(
+        select(TenantMembership)
+        .where(
+            TenantMembership.tenant_id == tenant_id,
+            TenantMembership.user_id == user_id,
+        )
+        .execution_options(populate_existing=True)
+    ).first()
+    if membership is None:
+        raise api_error("not_a_member")
+    if membership.role != ROLE_ADMIN:
+        raise api_error("admin_required")
+    tenant = session.get(Tenant, tenant_id, populate_existing=True)
+    if tenant is None:  # deleted since
+        raise api_error("tenant_not_found")
+    require_workspace_mfa(  # #414
+        session, tenant_id, user_id, signed_in_with=request.state.signed_in_with
+    )
+    return tenant
+
+
 @router.post(
     "/api/tenants/{tenant_id}/convert-to-personal",
     dependencies=[Depends(workspace_admin_session)],
@@ -311,24 +336,15 @@ def convert_tenant_to_personal(
     """
     user_id: UUID = user_data["user_id"]
 
-    # The membership first: a workspace the caller isn't in and one that
-    # doesn't exist get the same answer.
-    membership = session.exec(
-        select(TenantMembership).where(
-            TenantMembership.tenant_id == tenant_id,
-            TenantMembership.user_id == user_id,
-        )
-    ).first()
-    if membership is None:
-        raise api_error("not_a_member")
-    if membership.role != ROLE_ADMIN:
-        raise api_error("admin_required")
-    tenant = session.get(Tenant, tenant_id)
-    if tenant is None:  # deleted since
-        raise api_error("tenant_not_found")
-    require_workspace_mfa(  # #414
-        session, tenant_id, user_id, signed_in_with=request.state.signed_in_with
-    )
+    # Before any lock: who may not do this gets the same answer whether the
+    # workspace exists or not, without waiting for whoever is changing it.
+    _tenant_to_convert(request, session, tenant_id, user_id)
+    # The tenant, then the user: accepting an invitation and deleting an
+    # account take the two in this order. What is decided from here on stays
+    # true until the commit, so all of it is read again.
+    lock_row(session, Tenant, tenant_id, key_share=True)
+    refuse_if_scheduled(session, user_id)
+    tenant = _tenant_to_convert(request, session, tenant_id, user_id)
 
     # Personal workspace must be empty — the tenant's rows are about to occupy
     # it, and mixing would risk silent unique-constraint collisions.
@@ -349,11 +365,10 @@ def convert_tenant_to_personal(
     # (#735). The Wi-Fi vault follows the passwords it encrypts (#351):
     # Personal is empty, so a vault left there guards nothing and is replaced.
     owner = session.get(User, user_id)
-    if owner is not None:
-        owner.personal_workspace = True
-        owner.default_tenant_id = None
-        owner.wifi_vault = tenant.wifi_vault
-        session.add(owner)
+    owner.personal_workspace = True
+    owner.default_tenant_id = None
+    owner.wifi_vault = tenant.wifi_vault
+    session.add(owner)
 
     # Security event scoped to the tenant being dissolved. (The tenant row is
     # deleted in this same transaction; the CASCADE on audit_event.tenant_id

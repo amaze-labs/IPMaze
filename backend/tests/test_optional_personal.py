@@ -5,14 +5,16 @@ from __future__ import annotations
 
 import inspect
 import re
-from uuid import uuid4
+from datetime import datetime, timedelta, timezone
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.routing import APIRoute
 from sqlmodel import Session, select
 
+from db_lock import hold_and_refresh, lock_row
 from dependencies import SITE_OWNED_ROUTES, engine, get_context
-from models import AuditEvent, Tenant, User
+from models import AuditEvent, Site, Tenant, TenantMembership, User
 from openapi_contract import _calls
 from routers._personal import needs_workspace_choice, personal_workspace_exists
 from tests.conftest import PASSWORD, delete_account, invite, join, login, register
@@ -175,6 +177,96 @@ def test_converting_back_brings_personal_back(api):
     tenant = _convert(api.c)
     assert api.c.post(f"/api/tenants/{tenant}/convert-to-personal").status_code == 200
     assert _workspaces(api.c) == (True, False, None)
+
+
+def _schedules_the_deletion(s, user, _tenant_id):
+    # Suspended only later: until then the account works, and could convert.
+    user.suspended_from = datetime.now(timezone.utc) + timedelta(days=10)
+    user.delete_after = datetime.now(timezone.utc) + timedelta(days=30)
+
+
+def _closes_personal(s, user, _tenant_id):
+    user.personal_workspace = False
+
+
+def _converts_personal(s, user, _tenant_id):
+    """What convert-to-tenant leaves, with the site that was in Personal."""
+    second = Tenant(name="Second")
+    s.add(second)
+    s.flush()
+    s.add(TenantMembership(tenant_id=second.id, user_id=user.id, role="admin"))
+    for site in s.exec(select(Site).where(Site.tenant_id.is_(None))).all():
+        site.tenant_id = second.id
+    user.personal_workspace = False
+    user.default_tenant_id = second.id
+
+
+def _loses_the_role(s, user, tenant_id):
+    s.exec(select(TenantMembership).where(TenantMembership.tenant_id == UUID(tenant_id))).one().role = "manager"
+
+
+@pytest.mark.parametrize(
+    ("meanwhile", "answer"),
+    [
+        (_closes_personal, None),
+        (_converts_personal, None),
+        (_schedules_the_deletion, (409, "account_deletion_scheduled")),
+        (_loses_the_role, (403, "admin_required")),
+    ],
+)
+def test_converting_back_waits_for_another_change(api, meanwhile, answer):
+    """It decides on the account and the tenant as the other request left them."""
+    tenant = _tenant(api)["id"]
+    if meanwhile is _converts_personal:
+        api.site("Site A")
+
+    def other(s):
+        user = s.exec(select(User).where(User.username == "alice")).one()
+        # As the routes do: the tenant, then the user.
+        if meanwhile is _loses_the_role:
+            lock_row(s, Tenant, UUID(tenant), key_share=True)
+        else:
+            hold_and_refresh(s, user)
+        meanwhile(s, user, tenant)
+
+    r = _while_another_writes(other, lambda: api.c.post(f"/api/tenants/{tenant}/convert-to-personal"))
+    left = [t["name"] for t in api.c.get("/api/tenants").json()]
+    if answer:
+        assert _code(r) == answer
+        assert left == ["Acme Labs"]
+        return
+    assert r.status_code == 200, r.text
+    assert _state()["column"] is True
+    assert _workspaces(api.c) == (True, False, None)
+    assert left == (["Second"] if meanwhile is _converts_personal else [])
+
+
+def test_converting_back_is_refused_to_a_scheduled_account(api, bob):
+    """Personal would grow after its owner confirmed what goes. Who is not in
+    the tenant hears nothing about it, scheduled or not."""
+    tenant = _tenant(api)["id"]
+    headers = {"X-Tenant-ID": tenant}
+    assert api.c.post("/api/sites", json={"name": "Site A"}, headers=headers).status_code == 201
+    before = _workspaces(api.c)
+    with Session(engine) as s:
+        for user in s.exec(select(User)).all():
+            _schedules_the_deletion(s, user, tenant)
+        s.commit()
+    path = f"/api/tenants/{tenant}/convert-to-personal"
+    assert _code(api.c.post(path)) == (409, "account_deletion_scheduled")
+    assert _workspaces(api.c) == before
+    assert [s["name"] for s in api.c.get("/api/sites", headers=headers).json()] == ["Site A"]
+    assert api.c.get("/api/sites").json() == []
+    stranger = _code(bob.post(path))
+    assert stranger == (403, "not_a_member")
+    assert _code(bob.post(f"/api/tenants/{uuid4()}/convert-to-personal")) == stranger
+
+
+def test_a_stranger_does_not_wait_for_a_tenant_in_use(api, bob):
+    tenant = _tenant(api)["id"]
+    with Session(engine) as s:
+        lock_row(s, Tenant, UUID(tenant), key_share=True)
+        assert _code(bob.post(f"/api/tenants/{tenant}/convert-to-personal")) == (403, "not_a_member")
 
 
 def test_a_new_tenant_keeps_personal(api):
