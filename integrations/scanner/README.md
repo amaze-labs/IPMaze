@@ -98,8 +98,8 @@ DHCP devices have no recorded address, so their silence isn't reported.
 Two limits:
 
 - On a small segment, or a fully recorded one, a router doing proxy ARP may
-  have fewer than 10 addresses to answer on: it then shows as `IP conflict` and
-  `additional address` lines.
+  have fewer than 10 addresses to answer on: it then shows as `IP conflict`,
+  `different device` and `additional address` lines.
 - A device whose firewall ignores ping is still found, by ARP.
 
 ## Token
