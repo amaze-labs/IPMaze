@@ -524,6 +524,44 @@ def test_a_public_address_moved_leaves_a_holder_the_token_sees_and_writes(writer
         at = body
 
 
+@pytest.mark.parametrize("holder, prop", [
+    ("interface_id", "lines.interface_id"), ("vip_id", "lines.interface_id"),
+    ("port_id", "lines.port_id"), ("appliance_id", "lines.appliance_id"),
+])
+def test_a_public_address_never_leaves_a_hidden_holder_of_the_same_kind(writer, holders, user_client, holder, prop):
+    """Nor is the one that has it told from another."""
+    ids = {k: v for _, own, _ in holders.values() for k, v in own.items()}
+    if holder in ("port_id", "appliance_id"):  # two without a line
+        ids["port_id"] = _made(user_client, writer, "POST", f"appliances/{ids['appliance_id']}/ports", number=2)
+    with Session(_engine()) as s:
+        row = s.exec(select(m.PublicAddress).where(m.PublicAddress.address == HAS["interface"][0])).one()
+        address_id = str(row.id)
+        row.interface_id = None
+        setattr(row, holder, UUID(ids[holder]))
+        s.add(row)
+        s.commit()
+    model = {"interface_id": m.Interface, "vip_id": m.Vip, "port_id": m.AppliancePort,
+             "appliance_id": m.NetworkAppliance}[holder]
+    with Session(_engine()) as s:
+        kind = s.get(model, UUID(ids[holder]))
+        copy = {c: getattr(kind, c) for c in model.model_fields if c not in ("id", "ip", "mac")}
+        copy |= {"number": 9, "printed_number": 9} if holder == "port_id" else {}
+        copy |= {"name": "rt-b"} if holder == "appliance_id" else {}
+        copy |= {"hostname": "vip-b", "ip": "10.20.0.21"} if holder == "vip_id" else {}
+        copy |= {"addressing": "none"} if holder == "interface_id" else {}
+        twin = model(**copy)
+        s.add(twin)
+        s.commit()
+        other = str(twin.id)
+    before = _data()
+    for less in ([], [prop]):
+        writer(limits(show=t.PROPERTIES.keys() - {prop}, less=less))
+        for to in (ids[holder], other):
+            r = writer.call("PUT", "/api/public-addresses/{address_id}", {holder: to}, address_id=address_id)
+            assert _code(r) == ((403, "limited_token_write") if less else (422, "limited_token_empties")), r.text
+    assert _data() == before
+
+
 def test_a_token_from_before_reads_and_writes_none_of_it(writer, cloud):
     """What it was given doesn't name the new properties."""
     new = {"appliances.ranges", "appliances.cloud_network_id", "networks.way_out_id", "lines.appliance_id"}

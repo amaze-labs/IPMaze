@@ -666,14 +666,14 @@ _HOLDERS = {f: _PUBLIC_ADDRESS[f].needs[0] for f in ("interface_id", "vip_id", "
 
 def _holder_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Iterator[str]:
     """A public address has one holder: the one sent takes it from the one
-    recorded, which may be of another property."""
+    recorded, whichever that is."""
     import models as m
 
     to = next((f for f in _HOLDERS if body.get(f) is not None), None)
     if to is None or (row := _record(session, ctx, m.PublicAddress, ids["address_id"])) is None:
         return
     has = next((f for f in _HOLDERS if getattr(row, f) is not None), None)
-    if has is None or _HOLDERS[has] == _HOLDERS[to]:
+    if has is None:
         return
     if _HOLDERS[has] not in ctx.limits.write or not ctx.limits.has(_HOLDERS[has]):
         yield to
