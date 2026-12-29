@@ -35,7 +35,7 @@
 | `main.go` | logging, signals, the loop, exit codes |
 | `config.go` | `env`, `config`, `loadConfig`, extra headers (taken from `integrations/position/main.go`) |
 | `inventory.go` | the API client and `inventory`, what IPMaze records about one network |
-| `compare.go` | `compare`: the spec's table |
+| `compare.go` | `compare` and `compareRouted`: the spec's two tables |
 | `probe.go` | ARP and ICMP packets, `sweep`, `pingAll` |
 | `probe_linux.go` | the raw sockets |
 | `report.go` | what is written, and when again |
@@ -258,3 +258,29 @@ Nothing here is committed except fixes and what the README got wrong.
 - [ ] A limited token with exactly the README's properties gives the same report; without `interfaces.mac` it exits 1 naming it.
 - [ ] Stop and remove every container, network, process and temporary file started here.
 - [ ] `go vet` and `go test` once more in the Dockerfile's builder image; commit what changed, `fix(scanner): …`.
+
+### Task 8: Networks behind a router, by ping
+
+In the request from the start, left out of the design by mistake.
+
+**Files:** modify `compare.go`, `probe.go`, `probe_linux.go`, `main.go`, `report.go`, `inventory.go` and their tests; the spec, `README.md`, `.env.example`, `integrations/CLAUDE.md`, the root `README.md`.
+
+**Produces:**
+
+```go
+var errNoInterface error // from openLink: behind a router, so ping alone
+func openRoutedPinger() (pinger, error) // the source address is the system's choice
+func pingAll(ctx context.Context, p pinger, targets []netip.Addr, passes, rate int, wait time.Duration) (map[netip.Addr]bool, error)
+func compareRouted(inv inventory, targets []netip.Addr, answered map[netip.Addr]bool) result
+type result struct { method string; answered, matched, leases int; findings []finding }
+```
+
+- [x] Tests:
+  - one subtest per row of the spec's second table, the pool's two ends, `nothing answered` alone when nobody does;
+  - the method: no interface → ping; no link, down, no MAC or no socket → an error, never the ping; `SCAN_PING=false` → `10.20.0.0/24 is behind a router and SCAN_PING is false`;
+  - the second pass asks only the silent ones; a reply from another address than the one asked doesn't count;
+  - the ping at half the rate on a local segment (never 0), at the full one behind a router;
+  - `method` right after `network` in the summary, `leases` only with `method=ping`.
+- [x] Red, implement, green, vet for both architectures.
+- [x] On throwaway Docker networks: a router container between two bridges, the scanner on the first, devices on the second, one dropping ICMP. Nothing but ICMP goes to the second network, within the rate.
+- [x] Commit `feat(scanner): networks behind a router, by ping`.

@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/netip"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -40,7 +42,8 @@ type rig struct {
 	pingers int
 
 	openedLinks   []*fakeLink
-	openedPingers []*countedPinger
+	openedPingers []*countedPinger // the routed ones too
+	routed        int              // how many of them
 }
 
 // countedPinger is one opening of the rig's pinger.
@@ -71,7 +74,7 @@ func (r *rig) closedOnce(t *testing.T, name string) {
 func newRig(t *testing.T, a answers) *rig {
 	t.Helper()
 	log, lines := buffered()
-	r := &rig{lines: lines, pinger: &fakePinger{silent: ip(9), ch: make(chan netip.Addr, 100)}}
+	r := &rig{lines: lines, pinger: &fakePinger{silent: ip(9), ch: make(chan pingReply, 100)}}
 	there := map[netip.Addr]mac{ip(2): hw(0x02), ip(10): hw(0x10), ip(9): hw(0x09)}
 	r.agent = &agent{
 		c:    config{networks: []netip.Prefix{first, second}, rate: fast, ping: true},
@@ -95,8 +98,32 @@ func newRig(t *testing.T, a answers) *rig {
 			r.openedPingers = append(r.openedPingers, p)
 			return p, nil
 		},
+		openRoutedPinger: func() (pinger, error) {
+			r.routed++
+			p := &countedPinger{fakePinger: r.pinger}
+			r.openedPingers = append(r.openedPingers, p)
+			return p, nil
+		},
 	}
 	return r
+}
+
+// behindRouter takes the first network away from this machine. The appliance
+// at .2 and a stranger at .9 answer there, nas-01 doesn't.
+func (r *rig) behindRouter() {
+	open := r.agent.openLink
+	r.agent.openLink = func(n netip.Prefix) (link, error) {
+		if n == first {
+			return nil, fmt.Errorf("%w in %s", errNoInterface, n)
+		}
+		return open(n)
+	}
+	r.pinger.answer = func(a netip.Addr, seq uint16, _ int) []pingReply {
+		if a == ip(2) || a == ip(9) {
+			return []pingReply{{a, seq}}
+		}
+		return nil
+	}
 }
 
 // line is the first that has every part.
@@ -117,7 +144,7 @@ func TestCycle(t *testing.T) {
 	}
 	got := r.lines()
 	// The appliance, the host, this machine (nobody recorded it) and .9.
-	if line(got, `msg="scan done"`, "network=10.20.0.0/28", "answered=4 match=2 differences=2") == "" {
+	if line(got, `msg="scan done"`, "network=10.20.0.0/28 method=arp answered=4 match=2 differences=2") == "" {
 		t.Errorf("no summary in\n%s", strings.Join(got, "\n"))
 	}
 	if l := line(got, `msg="not recorded"`, "ip=10.20.0.9 "); !strings.HasSuffix(l, "ping=no") {
@@ -127,8 +154,104 @@ func TestCycle(t *testing.T) {
 	if l := line(got, "ip=10.20.0.5 "); l == "" || strings.Contains(l, "ping=") {
 		t.Errorf("this machine: %q", l)
 	}
-	if len(r.pinger.seqs) != 3 {
-		t.Errorf("%d echoes, want 3", len(r.pinger.seqs))
+	if len(r.pinger.asked) != 3 {
+		t.Errorf("%d echoes, want 3", len(r.pinger.asked))
+	}
+}
+
+// Each network has its own method.
+func TestCycleBehindARouter(t *testing.T) {
+	r := newRig(t, twoNetworks())
+	r.behindRouter()
+	if err := r.agent.cycle(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	r.closedOnce(t, "routed")
+	if r.routed != 1 || r.pingers != 1 || !slices.Equal(r.links, []netip.Prefix{second}) {
+		t.Errorf("%d routed pingers, %d local, links on %v", r.routed, r.pingers, r.links)
+	}
+	// The pool .100 to .199 is not in the /28.
+	want := []string{
+		`level=INFO msg="scan done" network=10.20.0.0/28 method=ping answered=2 match=1 leases=0 differences=1 silent=1`,
+		`level=WARN msg="not recorded" network=10.20.0.0/28 ip=10.20.0.9 pool=outside`,
+		`level=INFO msg="did not answer" network=10.20.0.0/28 ip=10.20.0.10 device=nas-01`,
+		`level=INFO msg="scan done" network=10.20.1.0/28 method=arp answered=0 match=0 differences=0 silent=0`,
+	}
+	if got := r.lines(); !slices.Equal(got, want) {
+		t.Errorf("got\n%s", strings.Join(got, "\n"))
+	}
+	// Every address, then again the 12 silent ones. The second network's sweep
+	// found nobody to ping.
+	if len(r.pinger.asked) != 14+12 {
+		t.Errorf("%d echoes, want 26", len(r.pinger.asked))
+	}
+}
+
+func TestCycleBehindARouterFails(t *testing.T) {
+	for name, c := range map[string]struct {
+		fail   func(*rig)
+		want   string
+		opened int
+	}{
+		"SCAN_PING=false": {
+			func(r *rig) { r.agent.c.ping = false },
+			"10.20.0.0/28 is behind a router and SCAN_PING is false", 0,
+		},
+		// The ping is all there is: without it there is no report.
+		"the socket": {
+			func(r *rig) {
+				r.agent.openRoutedPinger = func() (pinger, error) { return nil, errors.New("not allowed") }
+			}, "not allowed", 0,
+		},
+		"no route": {func(r *rig) { r.pinger.fail = syscall.ENETUNREACH }, "network is unreachable", 1},
+	} {
+		r := newRig(t, twoNetworks())
+		r.agent.c.networks = []netip.Prefix{first}
+		r.behindRouter()
+		c.fail(r)
+		if err := r.agent.cycle(context.Background()); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+		r.closedOnce(t, name)
+		if len(r.openedPingers) != c.opened {
+			t.Errorf("%s: %d pingers opened", name, len(r.openedPingers))
+		}
+		if got := r.lines(); len(got) != 1 || line(got, "level=ERROR", "network=10.20.0.0/28", c.want) == "" {
+			t.Errorf("%s: got %q", name, got)
+		}
+	}
+}
+
+// On a local segment the kernel may add an ARP request to each echo.
+func TestCyclePingRate(t *testing.T) {
+	gaps := func(r *rig) (out []time.Duration) {
+		r.agent.c.networks = []netip.Prefix{first}
+		r.agent.c.rate = 50
+		if err := r.agent.cycle(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		for i := 1; i < len(r.pinger.at); i++ {
+			out = append(out, r.pinger.at[i].Sub(r.pinger.at[i-1]))
+		}
+		return out
+	}
+	r := newRig(t, twoNetworks())
+	if got := gaps(r); len(got) != 2 || slices.Min(got) < 39*time.Millisecond {
+		t.Errorf("local, 50 a second: %v, want 40 ms at least", got)
+	}
+	r = newRig(t, twoNetworks())
+	r.behindRouter()
+	// Any one of them this short is enough: a slow machine only makes them longer.
+	if got := gaps(r); len(got) != 25 || slices.Min(got) < 19*time.Millisecond || slices.Min(got) >= 39*time.Millisecond {
+		t.Errorf("behind a router, 50 a second: %v, want 20 ms", got)
+	}
+
+	// Half of one packet a second is still one.
+	ctx, cancel := context.WithTimeout(context.Background(), short)
+	defer cancel()
+	r.agent.c.rate = 1
+	if _, err := r.agent.ping(ctx, first, ips(1)); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("1 a second: %v", err)
 	}
 }
 
@@ -201,11 +324,11 @@ func TestCycleIPMazeFails(t *testing.T) {
 
 func TestCycleOneNetworkFails(t *testing.T) {
 	for name, fail := range map[string]func(*rig){
-		"no interface": func(r *rig) {
+		"no socket": func(r *rig) {
 			open := r.agent.openLink
 			r.agent.openLink = func(n netip.Prefix) (link, error) {
 				if n == first {
-					return nil, errors.New("no interface of this machine")
+					return nil, socketError("ARP", errors.New("not allowed"))
 				}
 				return open(n)
 			}
@@ -215,7 +338,7 @@ func TestCycleOneNetworkFails(t *testing.T) {
 			r.agent.openLink = func(n netip.Prefix) (link, error) {
 				l, err := open(n)
 				if n == first {
-					r.link.send = func(netip.Addr) error { return errors.New("no interface of this machine") }
+					r.link.send = func(netip.Addr) error { return errors.New("not allowed") }
 				}
 				return l, err
 			}
@@ -229,12 +352,15 @@ func TestCycleOneNetworkFails(t *testing.T) {
 		}
 		r.closedOnce(t, name)
 		// The broken socket was opened too.
-		want := map[string]int{"no interface": 1, "a broken socket": 2}[name]
+		want := map[string]int{"no socket": 1, "a broken socket": 2}[name]
 		if len(r.openedLinks) != want || len(r.openedPingers) != 1 {
 			t.Errorf("%s: %d links, %d pingers", name, len(r.openedLinks), len(r.openedPingers))
 		}
+		if r.routed != 0 {
+			t.Errorf("%s: scanned by ping instead", name)
+		}
 		got := r.lines()
-		if line(got, "level=ERROR", "network=10.20.0.0/28", "no interface of this machine") == "" ||
+		if line(got, "level=ERROR", "network=10.20.0.0/28", "not allowed") == "" ||
 			line(got, `msg="scan done"`, "network=10.20.1.0/28") == "" ||
 			line(got, `msg="scan done"`, "network=10.20.0.0/28") != "" {
 			t.Errorf("%s:\n%s", name, strings.Join(got, "\n"))
@@ -272,6 +398,10 @@ func TestCycleCancelled(t *testing.T) {
 				return r.pinger, nil
 			}
 		},
+		"during a routed ping": func(r *rig, cancel context.CancelFunc) {
+			r.behindRouter()
+			r.pinger.answer = func(netip.Addr, uint16, int) []pingReply { cancel(); return nil }
+		},
 	} {
 		r := newRig(t, twoNetworks())
 		ctx, cancel := context.WithCancel(context.Background())
@@ -283,7 +413,7 @@ func TestCycleCancelled(t *testing.T) {
 		if got := r.lines(); len(got) != 0 {
 			t.Errorf("%s: logged %q", name, got)
 		}
-		if len(r.links) > 1 {
+		if len(r.links)+r.routed > 1 {
 			t.Errorf("%s: went on to %v", name, r.links)
 		}
 	}

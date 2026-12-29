@@ -22,12 +22,13 @@ import (
 const replyWait = 2 * time.Second
 
 type agent struct {
-	c          config
-	api        *client
-	rep        *reporter
-	openLink   func(netip.Prefix) (link, error)
-	openPinger func(netip.Prefix) (pinger, error)
-	wait       time.Duration
+	c                config
+	api              *client
+	rep              *reporter
+	openLink         func(netip.Prefix) (link, error)
+	openPinger       func(netip.Prefix) (pinger, error)
+	openRoutedPinger func() (pinger, error) // for a network behind a router
+	wait             time.Duration
 }
 
 // cycle scans every network once. It logs what failed; the returned error is
@@ -63,6 +64,9 @@ func (a *agent) scan(ctx context.Context, snap snapshot, n netip.Prefix) error {
 		return err
 	}
 	l, err := a.openLink(n)
+	if errors.Is(err, errNoInterface) {
+		return a.scanRouted(ctx, inv, n)
+	}
 	if err != nil {
 		return err
 	}
@@ -103,13 +107,36 @@ func (a *agent) scan(ctx context.Context, snap snapshot, n netip.Prefix) error {
 	return nil
 }
 
+// scanRouted is scan for a network behind a router: no ARP there, so the ping
+// is all there is.
+func (a *agent) scanRouted(ctx context.Context, inv inventory, n netip.Prefix) error {
+	if !a.c.ping {
+		return fmt.Errorf("%s is behind a router and SCAN_PING is false", n)
+	}
+	pg, err := a.openRoutedPinger()
+	if err != nil {
+		return err
+	}
+	defer pg.close()
+	targets := a.c.targets(n)
+	// Twice: the first packet is often lost while the router resolves.
+	answered, err := pingAll(ctx, pg, targets, 2, a.c.rate, a.wait)
+	if err != nil {
+		return err
+	}
+	a.rep.write(n, compareRouted(inv, targets, answered))
+	return nil
+}
+
+// ping asks devices of the segment this machine is on. The kernel may send an
+// ARP request of its own before an echo, so each counts as two packets.
 func (a *agent) ping(ctx context.Context, n netip.Prefix, targets []netip.Addr) (map[netip.Addr]bool, error) {
 	pg, err := a.openPinger(n)
 	if err != nil {
 		return nil, err
 	}
 	defer pg.close()
-	return pingAll(ctx, pg, targets, a.c.rate, a.wait)
+	return pingAll(ctx, pg, targets, 1, max(1, a.c.rate/2), a.wait)
 }
 
 func parseLogLevel(s string) slog.Level {
@@ -145,7 +172,7 @@ func main() {
 	defer stop()
 
 	a := &agent{c: c, api: newClient(c), rep: &reporter{log: slog.Default(), now: time.Now, forget: forgetAfter(c.interval)},
-		openLink: openLink, openPinger: openPinger, wait: replyWait}
+		openLink: openLink, openPinger: openPinger, openRoutedPinger: openRoutedPinger, wait: replyWait}
 	slog.Info("IPMaze network scanner starting",
 		"target", c.ipmazeURL, "site", c.siteID, "networks", joined(c.networks),
 		"interval", c.interval.String(), "rate", c.rate, "ping", c.ping,

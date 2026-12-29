@@ -68,6 +68,17 @@ type inventory struct {
 	devices            map[string]*device
 }
 
+// pool says where an address is with respect to the DHCP pool.
+func (inv inventory) pool(a netip.Addr) string {
+	switch {
+	case !inv.dhcpStart.IsValid():
+		return "unknown"
+	case a.Compare(inv.dhcpStart) >= 0 && a.Compare(inv.dhcpEnd) <= 0:
+		return "inside"
+	}
+	return "outside"
+}
+
 // ---------------------------------------------------------------- answers
 
 // Only the fields the comparison uses. A limited token (#688) gets a hidden
@@ -344,7 +355,8 @@ func (c *client) find(networks []apiNetwork, n netip.Prefix) (apiNetwork, error)
 		// It may be one of those the token can't read.
 		return apiNetwork{}, fmt.Errorf("%s: %w", n, missing{"networks.subnet"}.err())
 	}
-	return apiNetwork{}, fmt.Errorf("%s: no network with this subnet at the site", n)
+	return apiNetwork{}, fmt.Errorf("%s: no network with this subnet at the site: check IPMAZE_SITE_ID, "+
+		"and X-Tenant-ID in IPMAZE_EXTRA_HEADERS for a personal token on a shared workspace", n)
 }
 
 func (c *client) inventory(ctx context.Context, s snapshot, n netip.Prefix) (inventory, error) {

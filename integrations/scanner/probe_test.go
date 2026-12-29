@@ -93,10 +93,10 @@ func TestEncodeEcho(t *testing.T) {
 	}
 }
 
-func TestIsEchoReply(t *testing.T) {
+func TestDecodeEchoReply(t *testing.T) {
 	reply := func() []byte { b := encodeEcho(0x1234, 7); b[0] = 0; return b }
-	if !isEchoReply(reply(), 0x1234) {
-		t.Error("our reply was refused")
+	if seq, ok := decodeEchoReply(reply(), 0x1234); !ok || seq != 7 {
+		t.Errorf("our reply: got %d %v, want 7", seq, ok)
 	}
 	for name, b := range map[string][]byte{
 		"a request":          encodeEcho(0x1234, 7),
@@ -104,7 +104,7 @@ func TestIsEchoReply(t *testing.T) {
 		"an unreachable":     func() []byte { b := reply(); b[0] = 3; return b }(),
 		"a truncated packet": reply()[:7],
 	} {
-		if isEchoReply(b, 0x1234) {
+		if _, ok := decodeEchoReply(b, 0x1234); ok {
 			t.Errorf("%s was accepted", name)
 		}
 	}
@@ -378,52 +378,109 @@ func TestWaitSeesABrokenSocketAtTheEnd(t *testing.T) {
 
 type fakePinger struct {
 	silent netip.Addr
+	answer func(target netip.Addr, seq uint16, asked int) []pingReply // nil = all but silent; asked: how many times
 	fail   error
-	seqs   []uint16
-	ch     chan netip.Addr
+	asked  []netip.Addr
+	at     []time.Time
+	ch     chan pingReply
 	broken error
 }
 
-func (f *fakePinger) answers() <-chan netip.Addr { return f.ch }
-func (f *fakePinger) err() error                 { return f.broken }
-func (f *fakePinger) close() error               { return nil }
+func (f *fakePinger) answers() <-chan pingReply { return f.ch }
+func (f *fakePinger) err() error                { return f.broken }
+func (f *fakePinger) close() error              { return nil }
 func (f *fakePinger) echo(t netip.Addr, seq uint16) error {
-	f.seqs = append(f.seqs, seq)
-	if t != f.silent && f.fail == nil {
-		f.ch <- t
-		f.ch <- ip(77) // somebody we didn't ask
+	f.asked = append(f.asked, t)
+	f.at = append(f.at, time.Now())
+	if f.fail != nil {
+		return f.fail
 	}
-	return f.fail
+	if f.answer != nil {
+		n := 0
+		for _, a := range f.asked {
+			if a == t {
+				n++
+			}
+		}
+		for _, r := range f.answer(t, seq, n) {
+			f.ch <- r
+		}
+	} else if t != f.silent {
+		f.ch <- pingReply{t, seq}
+	}
+	return nil
 }
 
 func TestPingAll(t *testing.T) {
-	p := &fakePinger{silent: ip(2), ch: make(chan netip.Addr, 100)}
-	got, err := pingAll(context.Background(), p, ips(1, 2, 3), fast, short)
+	p := &fakePinger{silent: ip(2), ch: make(chan pingReply, 100)}
+	got, err := pingAll(context.Background(), p, ips(1, 2, 3), 1, fast, short)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := (map[netip.Addr]bool{ip(1): true, ip(3): true}); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
-	if want := []uint16{0, 1, 2}; !slices.Equal(p.seqs, want) {
-		t.Errorf("sequence numbers %v, want one pass, %v", p.seqs, want)
+	if want := ips(1, 2, 3); !slices.Equal(p.asked, want) {
+		t.Errorf("asked %v, want one pass, %v", p.asked, want)
+	}
+}
+
+// Behind a router the first packet is often lost while the router resolves.
+func TestPingAllAsksTheSilentOnesAgain(t *testing.T) {
+	p := &fakePinger{ch: make(chan pingReply, 100)}
+	p.answer = func(a netip.Addr, seq uint16, asked int) []pingReply {
+		if a == ip(2) && asked == 1 || a == ip(3) {
+			return nil
+		}
+		return []pingReply{{a, seq}}
+	}
+	got, err := pingAll(context.Background(), p, ips(1, 2, 3, 4), 2, fast, short)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (map[netip.Addr]bool{ip(1): true, ip(2): true, ip(4): true}); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if want := ips(1, 2, 3, 4, 2, 3); !slices.Equal(p.asked, want) {
+		t.Errorf("asked %v, want %v", p.asked, want)
+	}
+}
+
+// Another machine answering in its place, even one that is asked too, is not
+// the address answering.
+func TestPingAllOnlyTheAddressAsked(t *testing.T) {
+	p := &fakePinger{ch: make(chan pingReply, 100)}
+	p.answer = func(_ netip.Addr, seq uint16, _ int) []pingReply {
+		return []pingReply{{ip(1), seq}, {ip(77), seq}, {ip(2), 900}}
+	}
+	got, err := pingAll(context.Background(), p, ips(3, 2, 1), 1, fast, short)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (map[netip.Addr]bool{ip(1): true}); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	// .1 is asked last, and its replies to the others' echoes don't count.
+	got, err = pingAll(context.Background(), p, ips(3, 2), 1, fast, short)
+	if err != nil || len(got) != 0 {
+		t.Errorf("got %v %v, want nobody", got, err)
 	}
 }
 
 func TestPingAllErrors(t *testing.T) {
-	p := &fakePinger{fail: syscall.EPERM, ch: make(chan netip.Addr)}
-	if got, err := pingAll(context.Background(), p, ips(1, 2), fast, short); !errors.Is(err, syscall.EPERM) || got != nil {
+	p := &fakePinger{fail: syscall.EPERM, ch: make(chan pingReply)}
+	if got, err := pingAll(context.Background(), p, ips(1, 2), 1, fast, short); !errors.Is(err, syscall.EPERM) || got != nil {
 		t.Errorf("every send failed: got %v %v", got, err)
 	}
-	p = &fakePinger{silent: ip(1), broken: syscall.ENETDOWN, ch: make(chan netip.Addr)}
+	p = &fakePinger{silent: ip(1), broken: syscall.ENETDOWN, ch: make(chan pingReply)}
 	close(p.ch)
-	if got, err := pingAll(context.Background(), p, ips(1), fast, 0); !errors.Is(err, syscall.ENETDOWN) || got != nil {
+	if got, err := pingAll(context.Background(), p, ips(1), 1, fast, 0); !errors.Is(err, syscall.ENETDOWN) || got != nil {
 		t.Errorf("broken socket: got %v %v", got, err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	p = &fakePinger{silent: ip(1), ch: make(chan netip.Addr)}
-	if got, err := pingAll(ctx, p, ips(1), fast, 0); !errors.Is(err, context.Canceled) || got != nil {
+	p = &fakePinger{silent: ip(1), ch: make(chan pingReply)}
+	if got, err := pingAll(ctx, p, ips(1), 1, fast, 0); !errors.Is(err, context.Canceled) || got != nil {
 		t.Errorf("cancelled: got %v %v", got, err)
 	}
 }
@@ -540,16 +597,21 @@ func TestPickInterface(t *testing.T) {
 	}
 
 	for _, c := range []struct {
-		all  []net.Interface
-		want string
+		all    []net.Interface
+		want   string
+		routed bool // scanned by ping instead
 	}{
-		{[]net.Interface{lo, down, other}, "no interface of this machine has an address in 10.20.0.0/24"},
-		{[]net.Interface{lo, down, other, pulled}, "interface pulled has no link"},
+		{[]net.Interface{other}, "no interface of this machine has an address in 10.20.0.0/24", true},
+		// The machine is on the network: no weaker scan in place of an error.
+		{[]net.Interface{other, down}, "interface down is down", false},
+		{[]net.Interface{lo, other}, "interface lo has no MAC address, which ARP needs", false},
+		{[]net.Interface{lo, down, other, pulled}, "interface pulled has no link", false},
 		// Its addresses would be reported as silent.
-		{[]net.Interface{eth0, unread}, "interface unread: input/output error"},
+		{[]net.Interface{eth0, unread}, "interface unread: input/output error", false},
 	} {
-		if _, err := pickInterface(scanned, c.all, read); err == nil || err.Error() != c.want {
-			t.Errorf("got %v, want %q", err, c.want)
+		_, err := pickInterface(scanned, c.all, read)
+		if err == nil || err.Error() != c.want || errors.Is(err, errNoInterface) != c.routed {
+			t.Errorf("got %v, want %q, behind a router: %v", err, c.want, c.routed)
 		}
 	}
 }

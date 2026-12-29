@@ -563,6 +563,96 @@ func TestExcluded(t *testing.T) {
 		`INFO additional address ip=10.20.0.57 mac=[00:00:5E:00:53:0A] device="nas-01"`)
 }
 
+// ---------------------------------------------------------------- behind a router
+
+func TestRoutedRows(t *testing.T) {
+	record := func(b book, a netip.Addr, kind, name string) { b.owners[a] = owner{kind: kind, name: name} }
+	// .2 is at home in every case, so that something always answers.
+	for _, tc := range []struct {
+		name            string
+		record          func(b *book)
+		seen            []int
+		matched, leases int
+		want            []string
+	}{
+		{"a host's address", func(b *book) { b.at(b.host("nas-01", hw(10)), ip(10), with(hw(10))) }, []int{10}, 2, 0, nil},
+		{"an appliance's", func(b *book) { record(*b, ip(3), "appliance", "ap-01") }, []int{3}, 2, 0, nil},
+		{"a VIP's", func(b *book) { record(*b, ip(5), "vip", "vip-web") }, []int{5}, 2, 0, nil},
+		{"the gateway's, on nobody", func(b *book) { record(*b, ip(1), "gateway", "") }, []int{1}, 2, 0, nil},
+		{"an owner's hidden from the token", func(b *book) { record(*b, ip(5), "hidden", "") }, []int{5}, 2, 0, nil},
+		{"somebody's, inside the pool", func(b *book) { b.at(b.host("nas-01"), ip(150), recorded{}) }, []int{150}, 2, 0, nil},
+		{
+			"reserved", func(b *book) { record(*b, ip(20), "reservation", "printer-02") }, []int{20}, 1, 0,
+			[]string{`WARN reserved but in use ip=10.20.0.20 owner="printer-02"`},
+		},
+		{
+			"reserved, inside the pool", func(b *book) { record(*b, ip(120), "reservation", "") }, []int{120}, 1, 0,
+			[]string{`WARN reserved but in use ip=10.20.0.120`},
+		},
+		{"nobody's, inside the pool, its ends too", func(*book) {}, []int{100, 150, 199}, 1, 3, nil},
+		{
+			"nobody's, outside the pool", func(*book) {}, []int{99, 200}, 1, 0,
+			[]string{
+				`WARN not recorded ip=10.20.0.99 pool="outside"`,
+				`WARN not recorded ip=10.20.0.200 pool="outside"`,
+			},
+		},
+		{
+			"nobody's, no pool recorded", func(b *book) { b.dhcpStart, b.dhcpEnd = netip.Addr{}, netip.Addr{} }, []int{150}, 1, 0,
+			[]string{`INFO not recorded ip=10.20.0.150 pool="unknown"`},
+		},
+		{
+			"recorded and silent", func(b *book) {
+				b.at(b.host("nas-01", hw(10)), ip(10), with(hw(10)))
+				record(*b, ip(3), "appliance", "ap-01")
+				record(*b, ip(5), "vip", "vip-web")
+				// Nobody is expected to answer at these.
+				record(*b, ip(1), "gateway", "")
+				record(*b, ip(6), "hidden", "")
+				record(*b, ip(20), "reservation", "")
+				b.host("pc-01", hw(9)).dhcp = true
+			}, nil, 1, 0,
+			[]string{
+				`INFO did not answer ip=10.20.0.3 device="ap-01"`,
+				`INFO did not answer ip=10.20.0.5 device="vip-web"`,
+				`INFO did not answer ip=10.20.0.10 device="nas-01"`,
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := newBook()
+			record(b, ip(2), "appliance", "sw-core")
+			tc.record(&b)
+			answered := map[netip.Addr]bool{ip(2): true}
+			for _, n := range tc.seen {
+				answered[ip(n)] = true
+			}
+			got := compareRouted(b.inventory, everyone(), answered)
+			expect(t, got, 1+len(tc.seen), tc.matched, tc.want...)
+			if got.leases != tc.leases || got.method != "ping" {
+				t.Errorf("leases=%d method=%q, want %d and ping", got.leases, got.method, tc.leases)
+			}
+		})
+	}
+}
+
+// Nothing at all: a firewall or a missing route, not everybody away at once.
+func TestRoutedNothingAnswered(t *testing.T) {
+	b := newBook()
+	b.at(b.host("nas-01", hw(10)), ip(10), with(hw(10)))
+	got := compareRouted(b.inventory, everyone(), nil)
+	expect(t, got, 0, 0, `WARN nothing answered ip=invalid IP`)
+}
+
+// An excluded address wasn't asked, so its silence says nothing.
+func TestRoutedExcluded(t *testing.T) {
+	b := newBook()
+	d := b.host("nas-01")
+	b.at(d, ip(10), recorded{})
+	b.at(d, ip(11), recorded{})
+	expect(t, compareRouted(b.inventory, ips(11), map[netip.Addr]bool{ip(11): true}), 1, 1)
+}
+
 func TestPingIsCarried(t *testing.T) {
 	yes, no := true, false
 	got := compare(newBook().inventory, everyone(), map[netip.Addr]sighting{

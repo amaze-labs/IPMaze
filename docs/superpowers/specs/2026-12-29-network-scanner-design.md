@@ -1,7 +1,7 @@
 # Network scanner — design (#595)
 
-First version: it finds what answers on a segment, compares it with IPMaze and
-writes the differences in its log. It changes nothing in IPMaze.
+First version: it finds what answers on the networks it is given, compares it
+with IPMaze and writes the differences in its log. It changes nothing in IPMaze.
 
 ## Why
 
@@ -11,15 +11,15 @@ anything, we want to see how well the matching works on real networks.
 
 ## Goals
 
-- One isolated scanner per segment. It only makes outbound HTTP(S) calls to the
-  API, so IPMaze never needs to reach the networks.
+- A scanner on the segment sees everything; one behind a router still sees which
+  addresses answer a ping. It only makes outbound HTTP(S) calls to the API, so
+  IPMaze never needs to reach the networks.
 - A report a person can act on: few lines, each one a real difference.
 - Silence is never reported as absence.
 
 ## Non-goals
 
 - Writing to IPMaze, or any change to the core.
-- Networks behind a router: their MACs can't be seen from outside.
 - Names (reverse DNS, mDNS), passive discovery, port scans.
 - First / last seen, the scanner's own status in IPMaze.
 
@@ -27,7 +27,8 @@ anything, we want to see how well the matching works on real networks.
 
 **A — our own ARP and ping, Go standard library.** One static binary like the
 speedtest and position agents, every reply seen, the rate ours to hold. We
-write two small packet formats ourselves.
+write two small packet formats ourselves. ARP doesn't cross a router: there the
+same ping works alone, on addresses only.
 
 **B — run `nmap` or `arp-scan`.** Less code, but another program in the image,
 its licence to carry, and its text output to parse. Rejected.
@@ -40,24 +41,37 @@ the ping needs the capability anyway on the host's network. Rejected.
 
 ## A cycle
 
+The method is chosen for each network: this machine has an interface with an
+address in it → ARP, then ping; none → ping alone, the network is behind a
+router. An interface that has an address there and can't be used (no link, down,
+no MAC, no ARP socket) is an error for that network: a pulled cable must not turn
+into a weaker scan.
+
 1. Read IPMaze: `GET /api/networks`, `/api/hosts/overview`,
    `/api/appliances/overview`, and `/api/networks/{id}/addresses` for each
    scanned network, just before its sweep. If one of the first three fails, the
    cycle is skipped: nothing is scanned. If a network's addresses can't be read,
    that network isn't scanned and the others go on.
-2. For each network of `SCAN_NETWORKS`: ARP requests to every usable address
+2. For each network this machine is on: ARP requests to every usable address
    less `SCAN_EXCLUDE`, at `SCAN_RATE` packets a second; a second pass for the
    silent ones; 2 seconds of waiting after each pass.
-3. With `SCAN_PING`, one ICMP echo to each address that answered. It only adds
-   `ping=yes|no` to a line: a device that ignores it is still there.
+   With `SCAN_PING`, one ICMP echo to each address that answered. It only adds
+   `ping=yes|no` to a line: a device that ignores it is still there. The kernel
+   may send an ARP request of its own before an echo, so each counts as two
+   packets: the ping goes at half of `SCAN_RATE` (at least 1).
+3. For each network behind a router: one ICMP echo to every usable address less
+   `SCAN_EXCLUDE`, at `SCAN_RATE`; a second pass for the silent ones, because the
+   first packet is often lost while the router resolves; the same wait after each.
+   The source address is the system's choice, by its routes. A reply counts only
+   from the very address asked. With `SCAN_PING=false` the network fails:
+   `10.20.0.0/24 is behind a router and SCAN_PING is false`.
 4. Compare, then write the report.
 
 A network is found by its subnet **and** `IPMAZE_SITE_ID`: the same subnet may
 be recorded at two sites (#724). No match, or more than one, is an error for
-that network and the others go on. So is a network this machine has no address
-in: that is what keeps routed networks out. Every address the machine has in the
-network counts as seen, with that interface's MAC (it doesn't answer its own
-ARP).
+that network and the others go on; the first also says what to check,
+`IPMAZE_SITE_ID` and `X-Tenant-ID`. Every address the machine has in the network
+counts as seen, with that interface's MAC (it doesn't answer its own ARP).
 
 ## Comparison
 
@@ -108,6 +122,23 @@ For each address that answered, the first row that applies:
   `did not answer`, INFO. Never "missing". DHCP devices have no address, so
   their silence isn't reported.
 
+Behind a router no MAC is seen, so only addresses are compared, by a table of its
+own. The first row that applies:
+
+| Seen | Finding | Level |
+|---|---|---|
+| the address is somebody's (host, appliance, VIP, gateway, hidden) | match, by address only | |
+| the address is reserved | `reserved but in use` | WARN |
+| nobody's address, inside the DHCP pool | none, counted in `leases`: it may be a recorded DHCP device, nothing tells | |
+| nobody's address, outside the pool | `not recorded`, `pool=outside` | WARN |
+| nobody's address, no pool recorded | `not recorded`, `pool=unknown` | INFO |
+| a recorded address (host, appliance, VIP) that stayed silent | `did not answer` | INFO |
+
+- These lines have no `mac`, and no `ping`: answering it is how they were seen.
+- When nothing at all answered there is no `did not answer`, only one
+  `nothing answered`, WARN: a firewall or a missing route is likelier than an
+  empty network.
+
 Whoever reads the report corrects IPMaze; the next cycle no longer finds the
 difference.
 
@@ -117,12 +148,16 @@ difference.
 cycle, INFO:
 
 ```
-level=INFO msg="scan done" network=10.20.0.0/24 answered=41 match=38 differences=3 silent=5
+level=INFO msg="scan done" network=10.20.0.0/24 method=arp answered=41 match=38 differences=3 silent=5
 level=WARN msg="not recorded" network=10.20.0.0/24 ip=10.20.0.57 mac=00:00:5E:00:53:57 pool=outside ping=yes
 level=WARN msg="address changed" network=10.20.0.0/24 ip=10.20.0.18 mac=00:00:5E:00:53:18 device=nas-01 recorded=10.20.0.15
+level=INFO msg="scan done" network=10.20.1.0/24 method=ping answered=20 match=12 leases=7 differences=1 silent=3
+level=WARN msg="not recorded" network=10.20.1.0/24 ip=10.20.1.57 pool=outside
 ```
 
-`differences` counts the findings of the table; `silent` the `did not answer`.
+`method` is `arp` or `ping`; only `ping` has `leases`. `differences` counts the
+findings of the tables; `silent` the `did not answer`; `nothing answered` is in
+neither.
 A finding is written when it first appears, and again only if it comes back
 after 24 hours without it, or after two intervals when that is longer. This is
 kept in memory: a restart, or `SCAN_RUN_ONCE`, writes the whole list.
@@ -140,15 +175,15 @@ the alias is shown, or the id. The README lists the properties to allow.
 | Variable | Default | |
 |---|---|---|
 | `IPMAZE_URL` | required | |
-| `IPMAZE_SITE_ID` | required | the site this segment is at |
+| `IPMAZE_SITE_ID` | required | the site the networks are at |
 | `IPMAZE_TOKEN` | required | |
 | `SCAN_NETWORKS` | required | CIDRs separated by commas, IPv4, `/20` to `/30` |
 | `IPMAZE_EXTRA_HEADERS` | none | as in the other agents (#497) |
 | `SCAN_EXCLUDE` | none | addresses or CIDRs, never probed nor reported |
 | `SCAN_INTERVAL_SECONDS` | `3600` | at least 60 |
-| `SCAN_RATE` | `50` | packets a second, 1 to 1000, ARP and ping together |
-| `SCAN_PING` | `true` | |
-| `SCAN_RUN_ONCE` | `false` | one cycle, then exit: 0 done, 1 anything failed. A ping that fails doesn't count: the report is written and a warning says it |
+| `SCAN_RATE` | `50` | packets a second, 1 to 1000, ARP and ping together; on a local segment a ping counts as two |
+| `SCAN_PING` | `true` | `false`: a network behind a router fails |
+| `SCAN_RUN_ONCE` | `false` | one cycle, then exit: 0 done, 1 anything failed. A ping that fails after the ARP doesn't count: the report is written and a warning says it |
 | `SCAN_HTTP_TIMEOUT_SECONDS` | `20` | |
 | `SCAN_LOG_LEVEL` | `INFO` | |
 
@@ -158,8 +193,8 @@ once.
 ## Container
 
 `integrations/scanner/`, image `ghcr.io/amaze-labs/ipmaze-scanner`. It needs an
-interface on the segment (`network_mode: host`, or a macvlan network) and
-`NET_RAW`. It runs as uid 1000 with `cap_net_raw=ep` on the binary, so the
+interface on the segment (`network_mode: host`, or a macvlan network), or just a
+route to a network it scans by ping alone, and `NET_RAW` in both cases. It runs as uid 1000 with `cap_net_raw=ep` on the binary, so the
 example drops every other capability and must not set `no-new-privileges`, which
 can disable it. The image is published with the others from the next release.
 
@@ -167,4 +202,6 @@ can disable it. The image is published with the others from the next release.
 
 - `IPMAZE_SITE_ID` is required: a subnet alone stopped being unique (#724).
 - Withheld fields stop the cycle (#688).
+- Routed networks by ping were in the request and had been left out by mistake:
+  they are in, with a comparison of their own.
 - Row 1 (proxy ARP) and rows 13 and 14's hint were added while writing.

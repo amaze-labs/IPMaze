@@ -35,7 +35,7 @@ func buffered() (*slog.Logger, func() []string) {
 // sample is the result the spec's lines come from.
 func sample() result {
 	yes := true
-	r := result{answered: 41, matched: 38, findings: []finding{
+	r := result{method: "arp", answered: 41, matched: 38, findings: []finding{
 		{kind: "not recorded", level: slog.LevelWarn, ip: ip(57), macs: []mac{hw(0x57)}, pool: "outside", ping: &yes},
 		{kind: "address changed", level: slog.LevelWarn, ip: ip(18), macs: []mac{hw(0x18)}, device: "nas-01", recorded: ips(15)},
 		{kind: "MAC missing", level: slog.LevelInfo, ip: ip(20), macs: []mac{hw(0x20)}, owner: "nas-02"},
@@ -46,7 +46,7 @@ func sample() result {
 	return r
 }
 
-const summary = `level=INFO msg="scan done" network=10.20.0.0/24 answered=41 match=38 differences=3 silent=5`
+const summary = `level=INFO msg="scan done" network=10.20.0.0/24 method=arp answered=41 match=38 differences=3 silent=5`
 
 func TestReportLines(t *testing.T) {
 	log, lines := buffered()
@@ -63,6 +63,30 @@ func TestReportLines(t *testing.T) {
 	if len(got) != 9 || !reflect.DeepEqual(got[:5], want) {
 		t.Errorf("got\n%s", strings.Join(got, "\n"))
 	}
+}
+
+func TestReportRouted(t *testing.T) {
+	log, lines := buffered()
+	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
+	check := func(res result, want ...string) {
+		t.Helper()
+		r.write(scanned, res)
+		if got := lines(); !reflect.DeepEqual(got, want) {
+			t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+	}
+	check(result{method: "ping", answered: 12, matched: 8, leases: 3, findings: []finding{
+		{kind: "not recorded", level: slog.LevelWarn, ip: ip(57), pool: "outside"},
+		{kind: "did not answer", level: slog.LevelInfo, ip: ip(60), device: "nas-03"},
+	}},
+		`level=INFO msg="scan done" network=10.20.0.0/24 method=ping answered=12 match=8 leases=3 differences=1 silent=1`,
+		`level=WARN msg="not recorded" network=10.20.0.0/24 ip=10.20.0.57 pool=outside`,
+		`level=INFO msg="did not answer" network=10.20.0.0/24 ip=10.20.0.60 device=nas-03`)
+	// Not a difference with what is recorded; once, like any finding.
+	nothing := result{method: "ping", findings: []finding{{kind: "nothing answered", level: slog.LevelWarn}}}
+	done := `level=INFO msg="scan done" network=10.20.0.0/24 method=ping answered=0 match=0 leases=0 differences=0 silent=0`
+	check(nothing, done, `level=WARN msg="nothing answered" network=10.20.0.0/24`)
+	check(nothing, done)
 }
 
 func TestReportAttributeOrder(t *testing.T) {

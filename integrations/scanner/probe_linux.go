@@ -114,7 +114,7 @@ func networkOrder(v uint16) uint16 {
 // ---------------------------------------------------------------- ping
 
 type icmpSocket struct {
-	*receiver[netip.Addr]
+	*receiver[pingReply]
 	conn net.PacketConn
 	id   uint16
 }
@@ -124,22 +124,30 @@ func openPinger(n netip.Prefix) (pinger, error) {
 	if err != nil {
 		return nil, err
 	}
-	conn, err := net.ListenPacket("ip4:icmp", at.ip.String())
+	return listenICMP(at.ip)
+}
+
+// openRoutedPinger leaves the source address to the system, by its routes.
+func openRoutedPinger() (pinger, error) { return listenICMP(netip.IPv4Unspecified()) }
+
+func listenICMP(from netip.Addr) (pinger, error) {
+	conn, err := net.ListenPacket("ip4:icmp", from.String())
 	if err != nil {
 		return nil, socketError("ping", err)
 	}
 	s := &icmpSocket{conn: conn, id: uint16(rand.Uint32())}
 	buf := make([]byte, maxPacket)
-	s.receiver = receive(func() (netip.Addr, bool, error) {
+	s.receiver = receive(func() (pingReply, bool, error) {
 		size, from, err := conn.ReadFrom(buf)
 		if err != nil {
-			return netip.Addr{}, false, err
+			return pingReply{}, false, err
 		}
-		if !isEchoReply(buf[:size], s.id) {
-			return netip.Addr{}, false, nil
+		seq, ok := decodeEchoReply(buf[:size], s.id)
+		if !ok {
+			return pingReply{}, false, nil
 		}
 		a, ok := netip.AddrFromSlice(from.(*net.IPAddr).IP)
-		return a.Unmap(), ok, nil
+		return pingReply{a.Unmap(), seq}, ok, nil
 	})
 	return s, nil
 }
@@ -149,5 +157,5 @@ func (s *icmpSocket) echo(target netip.Addr, seq uint16) error {
 	return err
 }
 
-func (s *icmpSocket) answers() <-chan netip.Addr { return s.out }
-func (s *icmpSocket) close() error               { return s.stop(s.conn.Close) }
+func (s *icmpSocket) answers() <-chan pingReply { return s.out }
+func (s *icmpSocket) close() error              { return s.stop(s.conn.Close) }

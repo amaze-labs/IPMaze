@@ -169,6 +169,8 @@ func TestNetworkNotFoundOrTwice(t *testing.T) {
 		a["/api/networks"] = networks
 		if _, err := read(t, a); err == nil || !strings.Contains(err.Error(), "10.20.0.0/24") {
 			t.Errorf("%s: got %v, want an error naming the subnet", name, err)
+		} else if name == "none" && (!strings.Contains(err.Error(), "IPMAZE_SITE_ID") || !strings.Contains(err.Error(), "X-Tenant-ID")) {
+			t.Errorf("%s: %v doesn't say what to check", name, err)
 		}
 	}
 }

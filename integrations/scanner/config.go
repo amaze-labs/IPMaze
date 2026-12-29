@@ -1,5 +1,5 @@
-// IPMaze network scanner (#595): scans a network segment with ARP and ping and
-// logs how it differs from what IPMaze records. It only reads from IPMaze.
+// IPMaze network scanner (#595): scans networks with ARP and ping and logs how
+// they differ from what IPMaze records. It only reads from IPMaze.
 package main
 
 import (

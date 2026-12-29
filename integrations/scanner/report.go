@@ -27,14 +27,21 @@ type reporter struct {
 }
 
 func (r *reporter) write(n netip.Prefix, res result) {
-	silent := 0
+	differences, silent := 0, 0
 	for _, f := range res.findings {
-		if f.kind == "did not answer" {
+		switch f.kind {
+		case didNotAnswer:
 			silent++
+		case nothingAnswered:
+		default:
+			differences++
 		}
 	}
-	r.log.Info("scan done", "network", n.String(), "answered", res.answered, "match", res.matched,
-		"differences", len(res.findings)-silent, "silent", silent)
+	summary := []any{"network", n.String(), "method", res.method, "answered", res.answered, "match", res.matched}
+	if res.method == methodPing {
+		summary = append(summary, "leases", res.leases)
+	}
+	r.log.Info("scan done", append(summary, "differences", differences, "silent", silent)...)
 
 	now := r.now()
 	if r.last == nil {

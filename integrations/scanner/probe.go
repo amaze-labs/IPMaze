@@ -31,9 +31,14 @@ type arpReply struct {
 // pinger sends ICMP echoes.
 type pinger interface {
 	echo(target netip.Addr, seq uint16) error
-	answers() <-chan netip.Addr // closed by close, and when reading fails
-	err() error                 // why reading failed; only once answers is closed
+	answers() <-chan pingReply // closed by close, and when reading fails
+	err() error                // why reading failed; only once answers is closed
 	close() error
+}
+
+type pingReply struct {
+	ip  netip.Addr
+	seq uint16 // of the echo it answers
 }
 
 // ---------------------------------------------------------------- packets
@@ -92,10 +97,13 @@ func encodeEcho(id, seq uint16) []byte {
 	return b
 }
 
-// isEchoReply: a raw socket gets every ICMP packet of the machine, the answers
-// to other programs too.
-func isEchoReply(b []byte, id uint16) bool {
-	return len(b) >= echoLen && b[0] == echoReply && b[1] == 0 && binary.BigEndian.Uint16(b[4:]) == id
+// decodeEchoReply reads which echo is answered. A raw socket gets every ICMP
+// packet of the machine, the answers to other programs too.
+func decodeEchoReply(b []byte, id uint16) (seq uint16, ok bool) {
+	if len(b) < echoLen || b[0] != echoReply || b[1] != 0 || binary.BigEndian.Uint16(b[4:]) != id {
+		return 0, false
+	}
+	return binary.BigEndian.Uint16(b[6:]), true
 }
 
 // ---------------------------------------------------------------- probing
@@ -222,23 +230,29 @@ func sweep(ctx context.Context, l link, targets []netip.Addr, rate int, wait tim
 	return found, nil
 }
 
-// pingAll sends one echo to each target and returns those that answered.
-func pingAll(ctx context.Context, pg pinger, targets []netip.Addr, rate int, wait time.Duration) (map[netip.Addr]bool, error) {
-	asked := set(targets)
+// pingAll sends an echo to each target, in every further pass only to the
+// silent ones, and returns those that answered: a reply counts only from the
+// very address its echo was sent to.
+func pingAll(ctx context.Context, pg pinger, targets []netip.Addr, passes, rate int, wait time.Duration) (map[netip.Addr]bool, error) {
 	found := map[netip.Addr]bool{}
-	take := func(a netip.Addr) {
-		if asked[a] {
-			found[a] = true
+	take := func(r pingReply) {
+		if i := int(r.seq); i < len(targets) && targets[i] == r.ip {
+			found[r.ip] = true
 		}
 	}
-	p := probe[netip.Addr]{ctx: ctx, gap: time.Second / time.Duration(rate), in: pg.answers(), take: take, broken: pg.err}
-	for i, a := range targets {
-		if err := p.send(func() error { return pg.echo(a, uint16(i)) }); err != nil {
+	p := probe[pingReply]{ctx: ctx, gap: time.Second / time.Duration(rate), in: pg.answers(), take: take, broken: pg.err}
+	for range passes {
+		for i, a := range targets { // 4094 at most, so i fits
+			if found[a] {
+				continue
+			}
+			if err := p.send(func() error { return pg.echo(a, uint16(i)) }); err != nil {
+				return nil, err
+			}
+		}
+		if err := p.settle(wait); err != nil {
 			return nil, err
 		}
-	}
-	if err := p.settle(wait); err != nil {
-		return nil, err
 	}
 	return found, nil
 }
@@ -308,6 +322,11 @@ type station struct {
 	own   map[netip.Addr]mac // every address of this machine there, this one too
 }
 
+// errNoInterface: the network is behind a router. An interface that has an
+// address there and can't be used is another error, or a pulled cable would
+// turn into a weaker scan.
+var errNoInterface = errors.New("no interface of this machine has an address")
+
 // pickInterface finds the interface to probe n from, the first by index that
 // has an address there and a link, and the machine's addresses in n on all of
 // them.
@@ -316,11 +335,8 @@ func pickInterface(n netip.Prefix, all []net.Interface, addrs func(net.Interface
 	slices.SortFunc(all, func(a, b net.Interface) int { return a.Index - b.Index })
 	s := station{own: map[netip.Addr]mac{}}
 	var bare []netip.Addr // on an interface with no MAC, the loopback say
-	var unlinked string
+	var down, unlinked, noMAC string
 	for _, i := range all {
-		if i.Flags&net.FlagUp == 0 {
-			continue
-		}
 		list, err := addrs(i)
 		if err != nil {
 			// Its addresses would look silent.
@@ -335,8 +351,12 @@ func pickInterface(n netip.Prefix, all []net.Interface, addrs func(net.Interface
 			if ip = ip.Unmap(); !ok || !n.Contains(ip) {
 				continue
 			}
+			if i.Flags&net.FlagUp == 0 {
+				down = cmp.Or(down, i.Name)
+				continue
+			}
 			if len(i.HardwareAddr) != len(mac{}) {
-				bare = append(bare, ip)
+				bare, noMAC = append(bare, ip), cmp.Or(noMAC, i.Name)
 				continue
 			}
 			m := mac(i.HardwareAddr)
@@ -349,11 +369,16 @@ func pickInterface(n netip.Prefix, all []net.Interface, addrs func(net.Interface
 			}
 		}
 	}
-	if s.index == 0 && unlinked != "" {
+	switch {
+	case s.index != 0:
+	case unlinked != "":
 		return station{}, fmt.Errorf("interface %s has no link", unlinked)
-	}
-	if s.index == 0 {
-		return station{}, fmt.Errorf("no interface of this machine has an address in %s", n)
+	case down != "":
+		return station{}, fmt.Errorf("interface %s is down", down)
+	case noMAC != "":
+		return station{}, fmt.Errorf("interface %s has no MAC address, which ARP needs", noMAC)
+	default:
+		return station{}, fmt.Errorf("%w in %s", errNoInterface, n)
 	}
 	// The machine answers for them too, with the MAC of the one asked.
 	for _, ip := range bare {

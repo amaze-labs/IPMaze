@@ -31,8 +31,22 @@ type finding struct {
 	count    int // addresses, for "one MAC on many addresses"
 }
 
+// The findings that are no difference with what is recorded.
+const (
+	didNotAnswer    = "did not answer"
+	nothingAnswered = "nothing answered"
+)
+
+// How a network is scanned: by ARP, which only works on it, or by ping alone.
+const (
+	methodARP  = "arp"
+	methodPing = "ping"
+)
+
 type result struct {
+	method            string
 	answered, matched int
+	leases            int       // by ping only: unrecorded addresses inside the DHCP pool
 	findings          []finding // by address
 }
 
@@ -53,7 +67,7 @@ func compare(inv inventory, targets []netip.Addr, seen map[netip.Addr]sighting) 
 		c.macs[a] = slices.SortedFunc(slices.Values(seen[a].macs), compareMACs)
 	}
 
-	r := result{findings: c.dropProxies()}
+	r := result{method: methodARP, findings: c.dropProxies()}
 	moved := map[netip.Addr]bool{} // already in an "address changed"
 	for _, a := range targets {
 		if len(c.macs[a]) == 0 {
@@ -75,15 +89,62 @@ func compare(inv inventory, targets []netip.Addr, seen map[netip.Addr]sighting) 
 		if len(c.macs[a]) > 0 || moved[a] {
 			continue
 		}
-		switch o := inv.owners[a]; o.kind {
-		case "host", "appliance", "vip":
-			r.findings = append(r.findings, finding{kind: "did not answer", level: slog.LevelInfo, ip: a, device: o.name})
-		}
+		r.findings = append(r.findings, silent(inv, a)...)
 	}
 	slices.SortFunc(r.findings, func(a, b finding) int {
 		return cmp.Or(a.ip.Compare(b.ip), strings.Compare(a.kind, b.kind), slices.CompareFunc(a.macs, b.macs, compareMACs))
 	})
 	return r
+}
+
+// compareRouted is compare for a network behind a router, where no MAC is seen:
+// it only says which addresses answer. Its rows are those of the spec's second
+// table.
+func compareRouted(inv inventory, targets []netip.Addr, answered map[netip.Addr]bool) result {
+	r := result{method: methodPing}
+	var quiet []finding
+	for _, a := range targets {
+		if !answered[a] {
+			quiet = append(quiet, silent(inv, a)...)
+			continue
+		}
+		r.answered++
+		o, taken := inv.owners[a]
+		pool := inv.pool(a)
+		switch {
+		case o.kind == "reservation":
+			r.findings = append(r.findings, finding{kind: "reserved but in use", level: slog.LevelWarn, ip: a, owner: o.name})
+		case taken:
+			r.matched++
+		case pool == "inside":
+			// Maybe a recorded DHCP device: with no MAC nothing tells.
+			r.leases++
+		default:
+			level := slog.LevelWarn
+			if pool == "unknown" {
+				level = slog.LevelInfo // it may be a lease as well
+			}
+			r.findings = append(r.findings, finding{kind: "not recorded", level: level, ip: a, pool: pool})
+		}
+	}
+	if r.answered == 0 {
+		// A firewall or a missing route, more likely than everybody away.
+		r.findings = []finding{{kind: nothingAnswered, level: slog.LevelWarn}}
+		return r
+	}
+	r.findings = append(r.findings, quiet...)
+	slices.SortFunc(r.findings, func(a, b finding) int { return a.ip.Compare(b.ip) })
+	return r
+}
+
+// silent is the finding of an address that was asked and didn't answer, none
+// where no device is recorded.
+func silent(inv inventory, a netip.Addr) []finding {
+	switch o := inv.owners[a]; o.kind {
+	case "host", "appliance", "vip":
+		return []finding{{kind: didNotAnswer, level: slog.LevelInfo, ip: a, device: o.name}}
+	}
+	return nil
 }
 
 type comparison struct {
@@ -223,14 +284,7 @@ func (c comparison) judgeUnknown(a netip.Addr, m mac) *finding {
 			f.hint = "virtual machine or container"
 		}
 	}
-	switch {
-	case !c.inv.dhcpStart.IsValid():
-		f.pool = "unknown"
-	case a.Compare(c.inv.dhcpStart) >= 0 && a.Compare(c.inv.dhcpEnd) <= 0:
-		f.pool = "inside"
-	default:
-		f.pool = "outside"
-	}
+	f.pool = c.inv.pool(a)
 	return f
 }
 
