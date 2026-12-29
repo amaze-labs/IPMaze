@@ -144,8 +144,8 @@ def add_cloud(client, headers=None) -> dict[str, str]:
     component("vnet", ranges=["10.180.0.0/16", "10.181.0.0/16"])
     inside = {"cloud_network_id": ids["vnet"]}
     component("igw", **inside)
-    ids["app"] = new("networks", subnet="10.180.1.0/24", site_id=ids["site"])
-    ids["dmz"] = new("networks", subnet="10.180.2.0/24", site_id=ids["site"], way_out_id=ids["igw"])
+    ids["app"] = new("networks", subnet="10.180.1.0/24", site_id=ids["site"], **inside)
+    ids["dmz"] = new("networks", subnet="10.180.2.0/24", site_id=ids["site"], **inside, way_out_id=ids["igw"])
     ids["closed"] = new("networks", subnet="10.180.3.0/24", site_id=ids["site"], no_way_out=True)
     component(
         "natgw", **inside, public_addresses=["192.0.2.10", "192.0.2.11"], way_out_network_ids=[ids["app"]],
@@ -459,8 +459,7 @@ def test_the_topology_of_a_network_tells_no_hidden_link(limited):
     assert {site, way_out, inside} <= full < whole and nodes(ALL) == full
     assert nodes(without("networks.way_out_id")) == full - {way_out}
     assert nodes(without("networks.site_id")) == full - {site}
-    for hidden in ("appliances.ranges", "networks.subnet"):
-        assert nodes(without(hidden)) == full - {inside}
+    assert nodes(without("networks.cloud_network_id")) == full - {inside}
 
 
 def test_a_filtered_topology_tells_no_hidden_overlay_or_vpn(limited):

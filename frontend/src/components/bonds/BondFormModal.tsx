@@ -17,6 +17,7 @@ import { IpHint } from "@/components/networks/IpHint";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Chip } from "@/components/common/Chip";
 import { useTenant } from "@/auth/TenantContext";
+import { useSubnetCreate } from "@/components/networks/SubnetPicker";
 import { Button } from "@/components/ui/Button";
 import {
   SelectInput,
@@ -56,6 +57,8 @@ interface BondFormModalProps {
   /** Host bonds: networks offered for the bond's own IP (`bond0`). Omit for
    *  appliance bonds — ports carry no IP, so no picker is shown. */
   networks?: Network[];
+  /** Host bonds: the host's site, where a network created from here starts. */
+  siteId?: string | null;
   /** Host bonds: the host's site (from its networked interfaces). When set
    *  the picker is filtered to that site; null/undefined = all networks. */
   /** Edit, host bonds: its device's addressing. */
@@ -84,6 +87,7 @@ export function BondFormModal({
   members,
   bond,
   networks,
+  siteId = null,
   addressing,
   onDone,
 }: BondFormModalProps) {
@@ -132,6 +136,7 @@ export function BondFormModal({
   const networkItems = networks ?? [];
   // A row's place: its site, or `mesh · <overlay>` for a mesh range (#343).
   const placeOf = useNetworkPlace(showPlacement && isOpen);
+  const create = useSubnetCreate({ siteId, anySite: true });
   // Authoritative next free IP, auto-filled on every network change.
   const nextIpMutation = useMutation({
     meta: { errorToast: false }, // its 409 IS the "network full" hint (#287)
@@ -212,7 +217,16 @@ export function BondFormModal({
     : t("common:counts.ports", { count: memberCount });
   const isActiveBackup = mode === "active-backup";
 
+  const pickNetwork = (id: string | null) => {
+    const nid = id ?? "";
+    setNetworkId(nid);
+    setNetworkFull(false);
+    if (nid && !reserved) nextIpMutation.mutate(nid);
+    else setIp("");
+  };
+
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onOpenChange={(open) => {
@@ -300,13 +314,9 @@ export function BondFormModal({
                         ariaLabel={t("bondForm.networkAria")}
                         items={networkItems}
                         value={networkId}
-                        onChange={(id) => {
-                          const nid = id ?? "";
-                          setNetworkId(nid);
-                          setNetworkFull(false);
-                          if (nid && !reserved) nextIpMutation.mutate(nid);
-                          else setIp("");
-                        }}
+                        onChange={pickNetwork}
+                        onCreateNew={create.createNew((n) => pickNetwork(n.id))}
+                        createLabel={create.createLabel}
                         getKey={(n) => n.id}
                         searchText={(n) =>
                           networkSearchText(n, placeOf(n))
@@ -488,5 +498,7 @@ export function BondFormModal({
         </>
       )}
     </Modal>
+    {create.modal}
+    </>
   );
 }

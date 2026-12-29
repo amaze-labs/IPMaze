@@ -48,10 +48,10 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "peer_port_not_found": (404, "Peer port not found"),
     "peer_port_already_connected": (409, "The peer port is already connected"),
     # ---- routers/_cloud.py (#717) -----------------------------------------
-    "cloud_site_required": (422, "{site} is not a cloud site: cloud components and ways out are only at one"),
+    "cloud_site_required": (422, "{site} is not a cloud site: cloud components, virtual networks and ways out are only at one"),
     "appliance_kind_cloud": (409, "{name} can't change between a cloud component and a device: add a new one"),
     "appliance_cloud_port": (409, "{name} is a cloud component: it has no ports, cables or bonds"),
-    "cloud_ranges_overlap": (409, "{range} overlaps {other}, a range of {name}"),
+    "cloud_subnet_outside": (422, "{subnet} is not inside the ranges of {name}"),
     "cloud_network_not_found": (404, "Virtual network not found"),
     "cloud_network_invalid": (422, "{name} is not a virtual network of this site"),
     "way_out_not_found": (404, "Way out not found"),

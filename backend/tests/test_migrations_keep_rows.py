@@ -447,7 +447,8 @@ def test_a_networks_wifi_becomes_a_set_and_back(tmp_path):
 
     def indexes():
         return sorted(con.execute("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'network'"
-                                  " AND sql IS NOT NULL AND name NOT IN ('ix_network_wifi_id', 'ix_network_way_out_id')").fetchall())
+                                  " AND sql IS NOT NULL AND name NOT IN ('ix_network_wifi_id', 'ix_network_way_out_id',"
+                                  " 'ix_network_cloud_network_id')").fetchall())
 
     def children():
         return [con.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
@@ -1115,4 +1116,38 @@ def test_going_back_leaves_nothing_pointing_at_a_cloud_component(tmp_path):
     assert con.execute("SELECT id FROM network_appliance").fetchall() == [(router,)]
     assert con.execute("SELECT id FROM overlay_member").fetchall() == [(on_router,)]
     assert con.execute("SELECT router_member_id FROM overlay_route").fetchall() == [(on_router,)]
+    con.close()
+
+
+def test_a_subnet_records_the_virtual_network_it_was_in(tmp_path):
+    """#717: read off the ranges until here, by hand from now on."""
+    db = tmp_path / "populated.db"
+    _alembic(db, "upgrade", "9227ee86a491")
+    con = sqlite3.connect(db)
+    site, other, vnet, igw = (uuid.uuid4().hex for _ in range(4))
+    for id_ in (site, other):
+        _insert(con, "site", id=id_, name=id_, cloud=1)
+    ranges = json.dumps(["10.60.0.0/16", "10.70.0.0/24"])
+    _insert(con, "network_appliance", id=vnet, site_id=site, name="vnet-main", kind="vnet", ranges=ranges)
+    _insert(con, "network_appliance", id=igw, site_id=site, name="igw-main", kind="igw", ranges="null")
+    expected = {}
+    for site_id, subnet, inside in (
+        (site, "10.60.1.0/24", vnet), (site, "10.70.0.0/24", vnet), (site, "10.70.0.0/16", None),
+        (site, "10.80.0.0/24", None), (other, "10.60.2.0/24", None),
+    ):
+        expected[subnet] = inside
+        _insert(con, "network", id=uuid.uuid4().hex, site_id=site_id, subnet=subnet, kind="site")
+    _insert(con, "network", id=uuid.uuid4().hex, site_id=None, subnet="10.60.3.0/24", kind="mesh")
+    expected["10.60.3.0/24"] = None
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "4be1d7c06a52")
+    con = sqlite3.connect(db)
+    assert dict(con.execute("SELECT subnet, cloud_network_id FROM network")) == expected
+    con.close()
+    _alembic(db, "downgrade", "9227ee86a491")
+    con = sqlite3.connect(db)
+    assert {row[0] for row in con.execute("SELECT subnet FROM network")} == set(expected)
+    assert con.execute("SELECT count(*) FROM network_appliance").fetchone() == (2,)
     con.close()

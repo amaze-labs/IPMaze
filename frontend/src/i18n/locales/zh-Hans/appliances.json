@@ -479,7 +479,7 @@
   "cloud": {
     "virtualRouter": "虚拟路由器",
     "hint": {
-      "vnet": "虚拟网络包含你在提供商处的地址范围，其子网就是这些范围内的网络。",
+      "vnet": "虚拟网络（VPC、VCN 或 VNet）是你在提供商处的私有网络。请选择它包含的子网。",
       "igw": "互联网网关让有公网地址的机器访问互联网，也能被访问。",
       "natgw": "NAT 网关让私有机器访问互联网，但外部无法访问它们。",
       "vpngw": "VPN 网关是通往另一个站点的隧道在提供商一侧的端点。",
@@ -494,8 +494,12 @@
     "save": "保存更改",
     "nameRequired": "请填写名称",
     "ranges": "地址范围",
-    "rangesHint": "每行一个，例如 10.60.0.0/16。",
-    "rangesRequired": "请至少填写一个范围",
+    "rangesHint": "每行一个，例如 10.60.0.0/16。填写后，其子网必须在这些范围内。",
+    "createSubnet": "创建子网",
+    "pickSubnets": "搜索要添加的子网…",
+    "nowIn": "目前在 {{name}} 中",
+    "nowThrough": "目前经由 {{name}} 出网",
+    "noWayOutHidden_other": "{{count}} 个记录为无出口的子网未列出。",
     "virtualNetwork": "虚拟网络",
     "noneRecorded": "未记录",
     "subnet": "子网",

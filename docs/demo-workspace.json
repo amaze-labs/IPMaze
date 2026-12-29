@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-29T10:54:24.268868Z",
+  "exported_at": "2026-12-29T13:08:00.574466Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -210,6 +210,7 @@
       "kind": "site",
       "site_ref": "s_0",
       "wifi_refs": [],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -231,6 +232,7 @@
       "wifi_refs": [
         "w_0"
       ],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -252,6 +254,7 @@
       "wifi_refs": [
         "w_1"
       ],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -269,6 +272,7 @@
       "kind": "site",
       "site_ref": "s_0",
       "wifi_refs": [],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -291,6 +295,7 @@
         "w_2",
         "w_4"
       ],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -312,6 +317,7 @@
       "wifi_refs": [
         "w_3"
       ],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": "omada",
@@ -329,6 +335,7 @@
       "kind": "site",
       "site_ref": "s_2",
       "wifi_refs": [],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -346,6 +353,7 @@
       "kind": "mesh",
       "site_ref": null,
       "wifi_refs": [],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -363,6 +371,7 @@
       "kind": "mesh",
       "site_ref": null,
       "wifi_refs": [],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -380,6 +389,7 @@
       "kind": "site",
       "site_ref": "s_3",
       "wifi_refs": [],
+      "cloud_network_ref": "ap_20",
       "way_out_ref": "ap_21",
       "no_way_out": false,
       "external_source": null,
@@ -397,6 +407,7 @@
       "kind": "site",
       "site_ref": "s_0",
       "wifi_refs": [],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -414,6 +425,7 @@
       "kind": "site",
       "site_ref": "s_2",
       "wifi_refs": [],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -431,6 +443,7 @@
       "kind": "site",
       "site_ref": "s_2",
       "wifi_refs": [],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -452,6 +465,7 @@
       "wifi_refs": [
         "w_5"
       ],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -469,6 +483,7 @@
       "kind": "site",
       "site_ref": "s_3",
       "wifi_refs": [],
+      "cloud_network_ref": "ap_20",
       "way_out_ref": "ap_22",
       "no_way_out": false,
       "external_source": null,
@@ -486,6 +501,7 @@
       "kind": "site",
       "site_ref": "s_3",
       "wifi_refs": [],
+      "cloud_network_ref": "ap_20",
       "way_out_ref": null,
       "no_way_out": true,
       "external_source": null,
@@ -503,6 +519,7 @@
       "kind": "site",
       "site_ref": "s_5",
       "wifi_refs": [],
+      "cloud_network_ref": "ap_25",
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -9340,8 +9357,8 @@
   ],
   "host_links": [
     {
-      "interface_a_ref": "if_145",
-      "interface_b_ref": "if_144"
+      "interface_a_ref": "if_144",
+      "interface_b_ref": "if_145"
     },
     {
       "interface_a_ref": "if_167",

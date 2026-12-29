@@ -13,7 +13,6 @@ import {
   isEnterpriseSecurity,
 } from "@/api/schemas";
 import { listNetworks } from "@/api/endpoints/networks";
-import { listSites } from "@/api/endpoints/sites";
 import { createWifi, updateWifi } from "@/api/endpoints/wifis";
 import { useWifiVault, type OpenWifi } from "@/auth/WifiVaultContext";
 import { encryptSecret } from "@/lib/wifiVault";
@@ -30,7 +29,9 @@ import {
   fieldLabelSuffix,
 } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
-import { isMeshNetwork, networkDetail, networkLabel, networkOrder, networkPlace, networkSearchText } from "@/lib/networks";
+import { isMeshNetwork, networkDetail, networkLabel, networkOrder, networkSearchText } from "@/lib/networks";
+import { useNetworkPlace } from "@/lib/useNetworkPlace";
+import { useSubnetCreate } from "@/components/networks/SubnetPicker";
 import { copyToClipboard, sameIds } from "@/lib/utils";
 import { passwordMissing } from "@/lib/wifi";
 
@@ -108,10 +109,10 @@ export function WifiFormModal({
   const isEdit = !!wifi;
 
   const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks, enabled: isOpen && !hideNetworks });
-  const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites, enabled: isOpen && !hideNetworks });
   // A mesh VPN's range has no Wi-Fi.
   const networks = useMemo(() => (networksQ.data ?? []).filter((n) => !isMeshNetwork(n)), [networksQ.data]);
-  const siteNameById = useMemo(() => new Map((sitesQ.data ?? []).map((s) => [s.id, s.name])), [sitesQ.data]);
+  const placeOf = useNetworkPlace(isOpen && !hideNetworks);
+  const create = useSubnetCreate({ siteId: null, anySite: true });
   // Encrypted scope (#351): the password is encrypted here, before it
   // leaves the browser; while locked it can't be set nor shown.
   const vault = useWifiVault();
@@ -174,6 +175,7 @@ export function WifiFormModal({
   });
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onOpenChange={(open) => {
@@ -406,11 +408,13 @@ export function WifiFormModal({
                         items={networks}
                         selectedIds={field.value}
                         onChange={field.onChange}
+                        onCreateNew={create.createNew((n) => field.onChange([...field.value, n.id]))}
+                        createLabel={create.createLabel}
                         getKey={(n) => n.id}
-                        searchText={(n) => networkSearchText(n, networkPlace(n, siteNameById))}
+                        searchText={(n) => networkSearchText(n, placeOf(n))}
                         sortBy={networkOrder()}
                         getTitle={(n) => <span className="font-mono">{n.subnet}</span>}
-                        getDescription={(n) => networkDetail(n, networkPlace(n, siteNameById))}
+                        getDescription={(n) => networkDetail(n, placeOf(n))}
                         renderChip={networkLabel}
                         placeholder={t("form.addNetwork")}
                         emptyPlaceholder={networksQ.isPending ? t("common:states.loading") : t("form.noNetworks")}
@@ -442,5 +446,7 @@ export function WifiFormModal({
         </>
       )}
     </Modal>
+    {!hideNetworks && create.modal}
+    </>
   );
 }

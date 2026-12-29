@@ -19,9 +19,9 @@
 | `models.py` | `CLOUD_APPLIANCE_KINDS = {"vnet", "igw", "natgw", "vpngw", "lb"}`, `BOX_APPLIANCE_KINDS = {"router", "switch", "ap"}`, `ALLOWED_APPLIANCE_KINDS` = both; `is_cloud_kind(kind) -> bool` |
 | `NetworkAppliance` | `ranges` (JSON list of IPv4 subnets, NULL unless `vnet`), `cloud_network_id` (FK same table, SET NULL) |
 | `Site` | `region`, `zone` (text, NULL = not recorded, blank stored as NULL, `NAME_MAX`), also in create, update, read and export |
-| `Network` | `way_out_id` (FK appliance, SET NULL), `no_way_out` (bool, default false) |
+| `Network` | `cloud_network_id` (FK appliance, SET NULL; the `vnet` it is in, chosen, never derived), `way_out_id` (FK appliance, SET NULL), `no_way_out` (bool, default false) |
 | `PublicAddress` | `appliance_id` (FK appliance, SET NULL), in the one-holder CHECK |
-| Appliance create / update | `ranges`, `cloud_network_id`, `public_addresses` (set, omitted or null keeps), `way_out_network_ids` (same) |
+| Appliance create / update | `ranges` (optional), `subnet_ids` (a `vnet`'s, set, omitted or null keeps), `cloud_network_id`, `public_addresses` (set, omitted or null keeps), `way_out_network_ids` (same) |
 | Appliance overview | `ranges`, `cloud_network` `{id, name}`, `subnets` (a `vnet`'s), `way_out_of` (a gateway's), `public_addresses`, `tunnels` (sites whose VPN ends on it) |
 | Site overview, each network | `cloud_network` `{id, name}`, `way_out` `{id, name, kind}`, `no_way_out` |
 | Export | `ranges`, `cloud_network_ref`; `way_out_ref`, `no_way_out`; `appliance_ref` on a public address |
@@ -29,7 +29,7 @@
 | SPA, where a region is | `frontend/src/lib/cloudRegions.ts`: `CLOUD_REGIONS` (code, city, lat, lon), `regionPlaces(region) -> places` (none, one, or several when the code is ambiguous). `sitePosition(site)` in `lib/siteFormat.ts` stays the one rule: it returns `{lat, lon, estimated, place}` or null |
 | SPA rules, one module | `frontend/src/lib/cloud.ts`: `isCloudKind`, `cloudNetworkOf(network, appliances)`, `wayOutOf(network, appliances)` |
 
-Error codes: `cloud_site_required` 422, `site_cloud_in_use` 409, `appliance_kind_cloud` 409, `appliance_cloud_field` 422 (a field its kind can't have, named), `appliance_cloud_port` 409 (port, bond, cable), `cloud_ranges_required` 422, `cloud_ranges_overlap` 409, `cloud_network_invalid` 422 (not a `vnet`, or of another site), `way_out_invalid` 422 (wrong kind or site), `way_out_other_network` 422, `way_out_both` 422, `cloud_component_in_use` 409 (it changes site while a component or a subnet names it).
+Error codes: `cloud_site_required` 422, `site_cloud_in_use` 409, `appliance_kind_cloud` 409, `appliance_cloud_field` 422 (a field its kind can't have, named), `appliance_cloud_port` 409 (port, bond, cable), `cloud_subnet_outside` 422 (a subnet outside the ranges of its `vnet`), `cloud_network_invalid` 422 (not a `vnet`, or of another site), `way_out_invalid` 422 (wrong kind or site), `way_out_other_network` 422, `way_out_both` 422, `cloud_component_in_use` 409 (it changes site while a component or a subnet names it).
 
 ## Tasks, one writer at a time
 

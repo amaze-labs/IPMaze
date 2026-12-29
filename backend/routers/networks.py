@@ -78,6 +78,16 @@ def _drop_ended_route_links(session: Session, network: Network) -> None:
         session.add(route)
 
 
+def _find_cloud_refs(
+    session: Session, ctx: RequestContext, cloud_network_id: Optional[UUID], way_out_id: Optional[UUID]
+) -> None:
+    """404 on what a subnet names that is not in this scope."""
+    if cloud_network_id is not None:
+        scoped_get(session, NetworkAppliance, cloud_network_id, ctx, "cloud_network_not_found")
+    if way_out_id is not None:
+        scoped_get(session, NetworkAppliance, way_out_id, ctx, "way_out_not_found")
+
+
 @router.post("/api/networks", status_code=201, response_model=NetworkRead, tags=["networks"])
 def create_network(
     network: NetworkCreate,
@@ -108,10 +118,9 @@ def create_network(
         if dup is not None:
             raise api_error("subnet_exists")
 
-    way_out = network.way_out_id is not None or network.no_way_out
-    if way_out:
-        if network.way_out_id is not None:
-            scoped_get(session, NetworkAppliance, network.way_out_id, ctx, "way_out_not_found")
+    in_cloud = network.cloud_network_id is not None or network.way_out_id is not None or network.no_way_out
+    if in_cloud:
+        _find_cloud_refs(session, ctx, network.cloud_network_id, network.way_out_id)
         hold_sites(session, [network.site_id])
         session.expire_all()
         scoped_get(session, Site, network.site_id, ctx, "site_not_found")
@@ -122,7 +131,7 @@ def create_network(
     session.flush()
     if network.wifi_ids:
         set_network_wifis(session, ctx, db_network, network.wifi_ids)
-    if way_out:
+    if in_cloud:
         check_stored_site(session, session.get(Site, db_network.site_id))
     session.commit()
     session.refresh(db_network)
@@ -138,9 +147,9 @@ def update_network(
 ):
     """`wifi_ids` replaces the network's Wi-Fis, omitted keeps them. A Wi-Fi
     can't be taken away while an interface is on it through this network
-    (409 `network_wifi_interface`). `way_out_id` and `no_way_out` are for a
-    subnet of a cloud site, and are judged on what the save leaves: from one
-    to the other, send both."""
+    (409 `network_wifi_interface`). `cloud_network_id`, `way_out_id` and
+    `no_way_out` are for a subnet of a cloud site, and are judged on what the
+    save leaves: from a way out to none, or to another site, send them too."""
     require_write(ctx)
     network_db = scoped_get(session, Network, network_id, ctx, "network_not_found")
 
@@ -183,10 +192,9 @@ def update_network(
             raise api_error("subnet_exists")
 
     # What a cloud site holds is judged whole, under its lock.
-    ways_out = update_data.keys() & {"way_out_id", "no_way_out", "subnet", "site_id"}
-    if ways_out:
-        if update_data.get("way_out_id") is not None:
-            scoped_get(session, NetworkAppliance, update_data["way_out_id"], ctx, "way_out_not_found")
+    in_cloud = update_data.keys() & {"cloud_network_id", "way_out_id", "no_way_out", "subnet", "site_id"}
+    if in_cloud:
+        _find_cloud_refs(session, ctx, update_data.get("cloud_network_id"), update_data.get("way_out_id"))
         held: set[UUID] = set()
         # The one it goes to and the one it is at, which another edit may change meanwhile.
         while not (sites := {update_data.get("site_id", network_db.site_id), network_db.site_id}) <= held:
@@ -207,7 +215,7 @@ def update_network(
         assert_network_coherent(
             final_subnet, final_dhcp_start, final_dhcp_end, final_gateway
         )
-        if ways_out:
+        if in_cloud:
             lock_row(session, Network, network_db.id)
             session.refresh(network_db)
             validate_way_out(
@@ -225,7 +233,9 @@ def update_network(
 
     session.add(network_db)
     _drop_ended_route_links(session, network_db)
-    if ways_out and (network_db.way_out_id is not None or network_db.no_way_out):
+    if in_cloud and (
+        network_db.cloud_network_id is not None or network_db.way_out_id is not None or network_db.no_way_out
+    ):
         check_stored_site(session, session.get(Site, network_db.site_id))
     session.commit()
     session.refresh(network_db)

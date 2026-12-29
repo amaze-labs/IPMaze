@@ -9,10 +9,12 @@ import { Chip } from "@/components/common/Chip";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { Pill } from "@/components/common/Pill";
 import { IpHint } from "@/components/networks/IpHint";
+import { useSubnetCreate } from "@/components/networks/SubnetPicker";
 import { Button } from "@/components/ui/Button";
 import { TextInput, ToggleSwitch, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { ipInCidr } from "@/lib/ip";
-import { networkDetail, networkLabel, networkPlace, networkSearchText } from "@/lib/networks";
+import { networkDetail, networkLabel, networkSearchText } from "@/lib/networks";
+import { useNetworkPlace } from "@/lib/useNetworkPlace";
 import { portName, rankUnnumbered } from "@/lib/ports";
 
 /** One address of the appliance form (#624). The management one may lack its
@@ -77,7 +79,6 @@ export function ApplianceAddressesField({
   networks,
   siteId,
   showSite,
-  siteNameById,
   kind,
   ports,
   applianceId,
@@ -93,7 +94,6 @@ export function ApplianceAddressesField({
   siteId: string;
   /** The pickers span sites, so each network says its own. */
   showSite: boolean;
-  siteNameById: Map<string, string>;
   kind: ApplianceKind;
   /** None on a new appliance: its ports come from the layout, next. */
   ports: AppliancePort[];
@@ -104,6 +104,8 @@ export function ApplianceAddressesField({
 }) {
   const { t } = useTranslation(["appliances", "common"]);
   const queryClient = useQueryClient();
+  const create = useSubnetCreate({ siteId: siteId || null, anySite: true });
+  const placeOf = useNetworkPlace();
   const networkById = new Map(networks.map((n) => [n.id, n]));
   const named = rankUnnumbered(ports, kind);
   const optional = <span className={fieldLabelSuffix}>{t("portForm.optional")}</span>;
@@ -125,12 +127,11 @@ export function ApplianceAddressesField({
     focusKey.current = null;
   }, [value]);
 
-  const pickNetwork = async (row: AddressDraft, networkId: string) => {
+  const pickNetwork = async (row: AddressDraft, net: Network | undefined) => {
     const before = networkById.get(row.network_id);
-    const net = networkById.get(networkId);
     // the old network's gateway was filled in with it, and goes with it
     const ip = isGateway(row, before) && net && !ipInCidr(row.ip.trim(), net.subnet) ? "" : row.ip;
-    patch(row.key, { network_id: networkId, ip, record_as_gateway: false });
+    patch(row.key, { network_id: net?.id ?? "", ip, record_as_gateway: false });
     if (!net?.gateway || ip.trim() || (row.management && kind !== "router")) return;
     const gateway = net.gateway;
     const rows = await queryClient
@@ -212,15 +213,17 @@ export function ApplianceAddressesField({
                   ariaLabel={t("common:fields.network")}
                   items={items}
                   value={row.network_id}
-                  onChange={(id) => void pickNetwork(row, id ?? "")}
+                  onChange={(id) => void pickNetwork(row, id ? networkById.get(id) : undefined)}
+                  onCreateNew={create.createNew((created) => void pickNetwork(row, created))}
+                  createLabel={create.createLabel}
                   getKey={(x) => x.id}
-                  searchText={(x) => networkSearchText(x, networkPlace(x, siteNameById))}
+                  searchText={(x) => networkSearchText(x, placeOf(x))}
                   getLabel={networkLabel}
                   inputClassName="font-mono"
                   sortBy={(a, b) => a.subnet.localeCompare(b.subnet, undefined, { numeric: true, sensitivity: "base" })}
                   getTitle={(x) => <span className="font-mono">{x.subnet}</span>}
                   getDescription={(x) =>
-                    networkDetail(x, showSite || x.site_id !== siteId ? networkPlace(x, siteNameById) : undefined)
+                    networkDetail(x, showSite || x.site_id !== siteId || x.cloud_network_id ? placeOf(x) : undefined)
                   }
                   placeholder={t("form.addresses.pickNetwork")}
                   emptyPlaceholder={t("form.noNetworks")}
@@ -281,6 +284,7 @@ export function ApplianceAddressesField({
           );
         })}
       </div>
+      {create.modal}
     </div>
   );
 }

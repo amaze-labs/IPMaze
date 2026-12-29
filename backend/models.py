@@ -174,6 +174,7 @@ def is_cloud_kind(kind: str) -> bool:
 # access point) has its own rules.
 APPLIANCE_FIELD_KINDS: dict[str, set[str]] = {
     "ranges": {"vnet"},
+    "subnet_ids": {"vnet"},
     "cloud_network_id": CLOUD_APPLIANCE_KINDS - {"vnet"},
     "public_addresses": CLOUD_ADDRESS_KINDS,
     "way_out_network_ids": WAY_OUT_KINDS,
@@ -1842,6 +1843,11 @@ class NetworkBase(SQLModel):
     dhcp_end: Optional[NetworkAddress] = Field(default=None, max_length=IP_MAX)
     dhcp_dns: Optional[DhcpDns] = None
     vlan: Optional[Vlan] = None
+    # The virtual network a subnet of a cloud site belongs to (#717). Chosen,
+    # never read off its address: private ranges repeat. NULL = not recorded.
+    cloud_network_id: Optional[UUID] = Field(
+        default=None, foreign_key="network_appliance.id", index=True, ondelete="SET NULL"
+    )
     # How a subnet of a cloud site reaches the Internet (#717): through an
     # Internet gateway, a NAT gateway or a router of its site. NULL with
     # `no_way_out` off = not recorded; both set is a 422.
@@ -1962,7 +1968,8 @@ class NetworkCreate(NetworkBase):
                 v is not None
                 for v in (
                     self.site_id, self.gateway, self.dhcp_start, self.dhcp_end,
-                    self.dhcp_dns, self.vlan, self.wifi_id, self.way_out_id, self.no_way_out or None,
+                    self.dhcp_dns, self.vlan, self.wifi_id, self.cloud_network_id, self.way_out_id,
+                    self.no_way_out or None,
                 )
             ):
                 raise invalid("mesh_network_fields")
@@ -1996,6 +2003,8 @@ class NetworkUpdate(RefusesNull, SQLModel):
     wifi_ids: Optional[IdList] = None
     # The single Wi-Fi of before #576: a set of one, null = none.
     wifi_id: Optional[UUID] = None
+    # At a cloud site (#717): null = in no virtual network that is recorded.
+    cloud_network_id: Optional[UUID] = None
     # At a cloud site (#717). Judged on the row the save leaves: from "no way
     # out" to one, send both.
     way_out_id: Optional[UUID] = None
@@ -3295,8 +3304,9 @@ class NetworkApplianceBase(SQLModel):
     # A router that is an access point too (#630): it broadcasts Wi-Fis and
     # takes clients (`broadcasts`), and stays a router in everything else.
     integrated_ap: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
-    # A virtual network's IPv4 ranges (#717), NULL on every other kind. A
-    # subnet belongs to the one whose range contains it: derived, never stored.
+    # A virtual network's IPv4 ranges (#717), NULL on every other kind and
+    # when not recorded. A subnet names its virtual network; the ranges only
+    # say which ones fit, and two virtual networks may have the same.
     ranges: Optional[List[Ipv4Subnet]] = None
     # The virtual network a cloud component belongs to, at the same site.
     # NULL = not recorded.
@@ -3361,8 +3371,7 @@ class NetworkApplianceBase(SQLModel):
 
 
 def validate_appliance_fields(kind: str, values: Mapping[str, Any]) -> None:
-    """A kind has only its own fields (#717), and a virtual network has at
-    least one range: the create model, the update route on what the row would
+    """A kind has only its own fields (#717): the create model, the update route on what the row would
     become, and the importer. An empty value is nobody's. Raises ValueError,
     like `validate_unmanaged`."""
     if is_cloud_kind(kind) and values.get("managed") is False:
@@ -3370,8 +3379,6 @@ def validate_appliance_fields(kind: str, values: Mapping[str, Any]) -> None:
     for name, value in values.items():
         if value and kind not in APPLIANCE_FIELD_KINDS.get(name, ALLOWED_APPLIANCE_KINDS):
             raise invalid("appliance_cloud_field", field=name, kind=kind)
-    if kind == "vnet" and not values.get("ranges"):
-        raise invalid("cloud_ranges_required")
 
 
 def validate_integrated_ap(kind: str, integrated_ap: bool, virtual: bool) -> None:
@@ -4009,7 +4016,10 @@ APPLIANCE_ADDRESS_LIST_MAX = 1000
 ApplianceAddressList = Annotated[List[ApplianceAddressWrite], MaxLen(APPLIANCE_ADDRESS_LIST_MAX), FailFast()]
 
 
-CloudRanges = Annotated[List[Ipv4Subnet], MaxLen(CLOUD_RANGES_MAX), FailFast()]
+# An empty list is "not recorded", like none at all.
+CloudRanges = Annotated[
+    List[Ipv4Subnet], MaxLen(CLOUD_RANGES_MAX), FailFast(), AfterValidator(lambda ranges: ranges or None)
+]
 
 
 class NetworkApplianceCreate(NetworkApplianceBase):
@@ -4037,6 +4047,9 @@ class NetworkApplianceCreate(NetworkApplianceBase):
     # The subnets that go out through it: an Internet gateway, a NAT gateway
     # or a router, at a cloud site. The other side of a network's `way_out_id`.
     way_out_network_ids: IdList = []
+    # The subnets of a virtual network. The other side of a network's
+    # `cloud_network_id`.
+    subnet_ids: IdList = []
 
     @model_validator(mode="after")
     def _validate_placement(self):
@@ -4061,6 +4074,7 @@ class ApplianceRead(NetworkApplianceBase):
     addresses: List[ApplianceAddressRead] = []
     public_addresses: List[str] = []
     way_out_network_ids: List[UUID] = []
+    subnet_ids: List[UUID] = []
     ports: List[AppliancePortRead] = []
     links: List[ApplianceLinkRead] = []
 
@@ -4115,6 +4129,9 @@ class ApplianceUpdate(RefusesNull, SQLModel):
     # The subnets that go out through it: replaces the set, omitted or null
     # keeps it. One left out goes back to "not recorded".
     way_out_network_ids: Optional[IdList] = None
+    # The subnets of a virtual network: replaces the set, omitted or null
+    # keeps it. One left out is in no virtual network.
+    subnet_ids: Optional[IdList] = None
     # External-ownership tag (see NetworkApplianceBase). exclude_unset
     # semantics: omit to leave untouched, send null to clear.
     external_source: Optional[str] = Field(default=None, max_length=32)

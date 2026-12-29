@@ -18,7 +18,7 @@ A site can be marked as cloud, but what stands there can only be recorded as a r
 
 | Kind | What | Has |
 |---|---|---|
-| `vnet` | virtual network (VPC, VCN, VNet) | `ranges`: one or more IPv4 subnets |
+| `vnet` | virtual network (VPC, VCN, VNet) | its subnets; `ranges`, optional: IPv4 subnets |
 | `igw` | Internet gateway | nothing |
 | `natgw` | NAT gateway | public addresses, private addresses |
 | `vpngw` | VPN gateway | public addresses, private addresses |
@@ -33,7 +33,9 @@ A site can be marked as cloud, but what stands there can only be recorded as a r
 
 ## 2. Subnets
 
-- A subnet belongs to the `vnet` whose range contains it: derived, never stored. The ranges of two virtual networks of one site can't overlap (409 `cloud_ranges_overlap`), so there is one answer.
+- A subnet names its `vnet` by id: `Network.cloud_network_id`, SET NULL, chosen by the user and never read off the addresses. Null is "not recorded". The `vnet` edits the same data from its side, `subnet_ids`, as a set.
+- `ranges` are optional. When present, a subnet outside them is refused (422 `cloud_subnet_outside`); when absent, nothing is checked. Two virtual networks of one site may have the same ranges.
+- The first version derived the `vnet` from the range that contains the subnet, which made two virtual networks with the same private range impossible. Section 10 has the study of the change.
 - The virtual network routes its subnets and holds their gateway address. `routerOf` answers with it when no recorded appliance or VIP has that address.
 - **Way out**: `Network.way_out_id` (an `igw`, a `natgw` or a router of the same site; SET NULL) and `Network.no_way_out`. Three states: through something, none, not recorded. Both set is a 422. Public or private is derived from the kind: `igw` is public, the others are private.
 - A way out in another virtual network is a 422. The form of a gateway edits the same data from its side, "Subnets that go out through it", in one save.
@@ -56,6 +58,8 @@ A site can have either, both or none.
 
 - **Site page** of a cloud site: Cloud network (the components, Add component), Subnets with their way out, Public addresses, Links to other sites, Machines.
 - **Form**: type tiles; only the fields the type has. At a cloud site it offers the five types and Virtual router; elsewhere it is unchanged.
+- **Choosing a subnet** is one searchable field (address, description, VLAN) with only the subnets of that site, and "Create subnet" under it: the network form opens on that site and the new subnet is selected on save. `vnet`: its subnets. `igw`, `natgw`: the subnets that go out through it. `vpngw`, `lb`: the subnet its address is in.
+- **Everywhere else** a network is chosen (host, interface, bond, VIP, Wi-Fi, the addresses of a router or a switch) the list names the site and the virtual network next to the subnet, and a network can be created from there.
 - **Logical**: the Internet and the other sites on top, the gateways on the edge of the virtual network, the subnets inside it, coloured by way out, the machines with their public address.
 - **Cabling**: a cloud site alone shows "A cloud site has no cables to draw" and opens Logical. With all sites, only those with hardware are drawn.
 - Path goes machine, subnet, way out, Internet. Sheet lists the components.
@@ -90,10 +94,32 @@ The speedtest agent works there as it is, but it measures the machine it runs on
 
 ## 9. Compatibility
 
-- One additive migration. No existing row changes; an existing cloud site shows "Way out not recorded" and works as before.
+- Two additive migrations. The first changes no existing row; an existing cloud site shows "Way out not recorded" and works as before. The second adds `network.cloud_network_id` and fills it once, from the ranges, for a database that already recorded virtual networks with the first one.
 - API: only new values and optional fields. A client that doesn't know them sends and reads what it did before.
-- Export / import: `region`, `zone` on a site; `ranges`, `cloud_network_ref`, `way_out_ref`, `no_way_out`, `appliance_ref` on a public address. Documents without them import as they do now.
+- Export / import: `region`, `zone` on a site; `ranges`, `cloud_network_ref`, `way_out_ref`, `no_way_out`, `appliance_ref` on a public address; `cloud_network_ref` on a network too. Documents without them import as they do now. The import doesn't work the virtual network out from the ranges: no release ever exported one without the reference, and guessing it would keep the removed rule alive.
 - Token limits (#688): the new fields get a place in the catalog, closed by default for a limited token until it is given.
+
+## 10. The virtual network by id: what it touches
+
+Why: private ranges repeat. A link that is an address breaks as soon as two virtual networks use the same one; an id doesn't.
+
+| Where | Effect |
+|---|---|
+| On-prem sites | None on the data. Interfaces, VIPs, bonds, Wi-Fis and appliance addresses already name their network by id |
+| Uniqueness of a subnet, next free IP, usage, address conflicts | Unchanged: they work on one network, by id |
+| Logical drawing, site and appliance overviews | Read the stored link in place of the ranges |
+| Export / import, token limits and writes | One more field, closed for a limited token until it is given |
+| Integrations (`integrations/`) | None: none of them looks a subnet up by its address |
+| Pickers of the whole app | Same mechanism everywhere (section 5) |
+
+What each write does:
+
+- The `vnet` is deleted: its subnets stay, with none recorded.
+- The `vnet` or a subnet moves to another site while linked: refused, unless the same save clears the link. A site can't stop being a cloud one either.
+- `ranges` change so that a chosen subnet is outside: refused, naming the subnet.
+- A way out in another virtual network: refused, as before.
+
+The same subnet recorded twice is still refused by the uniqueness rule of the networks, which this doesn't touch. Allowing it across sites and virtual networks is a change of its own.
 
 ## Not done
 

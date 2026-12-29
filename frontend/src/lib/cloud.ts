@@ -1,22 +1,14 @@
 /** What a provider runs at a cloud site (#717), read off the records. */
-import { CLOUD_APPLIANCE_KINDS, type ApplianceKind, type CloudApplianceKind, type NetworkAppliance, type Site, type SiteOverview } from "@/api/schemas";
-import { addressContains } from "@/lib/publicAddresses";
+import { CLOUD_APPLIANCE_KINDS, type ApplianceKind, type CloudApplianceKind, type Site, type SiteOverview } from "@/api/schemas";
 
 export function isCloudKind(kind: ApplianceKind): kind is CloudApplianceKind {
   return (CLOUD_APPLIANCE_KINDS as readonly string[]).includes(kind);
 }
 
-/** The virtual network a subnet is in: the one of its site whose ranges
- *  contain it. Never stored. */
-export function cloudNetworkOf<T extends Pick<NetworkAppliance, "kind" | "site_id" | "ranges">>(
-  network: { subnet: string; site_id: string | null },
-  appliances: T[],
-): T | null {
-  return (
-    appliances.find(
-      (a) => a.kind === "vnet" && a.site_id === network.site_id && (a.ranges ?? []).some((r) => addressContains(r, network.subnet)),
-    ) ?? null
-  );
+/** The virtual network a subnet is recorded in. Null = not recorded: it is
+ *  never read off the addresses, two virtual networks may have the same. */
+export function cloudNetworkOf<T extends { id: string }>(network: { cloud_network_id: string | null }, appliances: T[]): T | null {
+  return appliances.find((a) => a.id === network.cloud_network_id) ?? null;
 }
 
 /** Of the ids a form holds, those of records at its site: moved to another

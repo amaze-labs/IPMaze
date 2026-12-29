@@ -259,8 +259,8 @@ class ApplianceOverview(BaseModel):
     bonds: list[OverviewBond]
     # What comes in on its lines and what it has (#610).
     public_addresses: list[PublicAddressRow]
-    # A cloud component's (#717): the ranges of a virtual network and the
-    # subnets inside them, the virtual network the others belong to, the
+    # A cloud component's (#717): the ranges of a virtual network and its
+    # subnets, the virtual network the others belong to, the
     # subnets that go out through it (a router's too), a VPN gateway's tunnels.
     ranges: Optional[list[str]]
     cloud_network: Optional[Ref]

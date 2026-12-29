@@ -50,15 +50,17 @@ export function CloudComponentSections({ a }: { a: ApplianceOverview }) {
     <>
       {a.kind === "vnet" && (
         <>
-          <div className="mb-[18px]">
-            <Section title={t("cloud.ranges")} right={a.ranges?.length ?? 0}>
-              <div className="flex flex-wrap gap-x-5 gap-y-1">
-                {(a.ranges ?? []).map((r) => (
-                  <CopyableValue key={r} value={r} className="font-mono text-[13px]" />
-                ))}
-              </div>
-            </Section>
-          </div>
+          {!!a.ranges?.length && (
+            <div className="mb-[18px]">
+              <Section title={t("cloud.ranges")} right={a.ranges.length}>
+                <div className="flex flex-wrap gap-x-5 gap-y-1">
+                  {a.ranges.map((r) => (
+                    <CopyableValue key={r} value={r} className="font-mono text-[13px]" />
+                  ))}
+                </div>
+              </Section>
+            </div>
+          )}
           <div className="mb-[18px]">
             <Section title={t("cloud.subnets")} right={a.subnets.length}>
               <SubnetRows subnets={a.subnets} wayOut />

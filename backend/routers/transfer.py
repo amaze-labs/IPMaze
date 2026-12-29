@@ -312,6 +312,7 @@ class NetworkIn(BaseModel):
     wifi_ref: Optional[_Ref] = None
     # At a cloud site (#717): the appliance it goes out through, or none at
     # all. Absent in older documents.
+    cloud_network_ref: Optional[_Ref] = None
     way_out_ref: Optional[_Ref] = None
     no_way_out: bool = False
 
@@ -1026,6 +1027,7 @@ def export_all(
                 "kind": n.kind,
                 "site_ref": site_ref.get(n.site_id) if n.site_id else None,
                 "wifi_refs": sorted(wifi_ref[w] for w in wifis_of[n.id] if w in wifi_ref),
+                "cloud_network_ref": appliance_ref.get(n.cloud_network_id),
                 "way_out_ref": appliance_ref.get(n.way_out_id),
                 "no_way_out": n.no_way_out,
                 "external_source": n.external_source,
@@ -1664,18 +1666,20 @@ def _check_cloud(payload: "ImportPayload") -> None:
             validate_way_out(n.way_out_ref, n.no_way_out)
         except ValueError as exc:
             raise api_error("import_row_invalid", **what, message=exc.message()) from exc
-        if n.way_out_ref is not None and n.way_out_ref not in appliances:
-            raise api_error("import_appliance_ref_not_found", **what, field="way_out_ref", ref=n.way_out_ref)
-        if n.way_out_ref is not None or n.no_way_out:
+        for field, ref in (("cloud_network_ref", n.cloud_network_ref), ("way_out_ref", n.way_out_ref)):
+            if ref is not None and ref not in appliances:
+                raise api_error("import_appliance_ref_not_found", **what, field=field, ref=ref)
+        if n.cloud_network_ref is not None or n.way_out_ref is not None or n.no_way_out:
             if n.site_ref is None:
                 raise _refused(what, "mesh_network_fields")
-            subnets[n.site_ref].append(Subnet(n.subnet, n.way_out_ref, n.no_way_out))
+            subnets[n.site_ref].append(Subnet(n.subnet, n.way_out_ref, n.no_way_out, n.cloud_network_ref))
     everything = {ref: c for here in components.values() for ref, c in here.items()}
     for s in payload.sites:
         # Its own, and what they name wherever that is: a document of many
         # sites is read once, not once per site.
         here = components[s.ref]
-        named = {x.way_out for x in subnets[s.ref]} | {c.cloud_network for c in here.values()}
+        named = {ref for x in subnets[s.ref] for ref in (x.way_out, x.cloud_network)}
+        named |= {c.cloud_network for c in here.values()}
         named |= {everything[ref].cloud_network for ref in named if ref is not None}
         try:
             check_site(
@@ -3101,8 +3105,11 @@ def import_all(
         if a.cloud_network_ref is not None:
             appliance_rows[a.ref].cloud_network_id = appliance_uuid[a.cloud_network_ref]
     _update_by_id(session, Network, [
-        {"id": network_uuid[n.ref], "way_out_id": appliance_uuid[n.way_out_ref]}
-        for n in payload.networks if n.way_out_ref is not None
+        {
+            "id": network_uuid[n.ref], "cloud_network_id": appliance_uuid.get(n.cloud_network_ref),
+            "way_out_id": appliance_uuid.get(n.way_out_ref),
+        }
+        for n in payload.networks if n.cloud_network_ref is not None or n.way_out_ref is not None
     ])
     for a in payload.appliances:
         for ref in a.parent_refs:

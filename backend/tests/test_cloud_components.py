@@ -5,6 +5,8 @@ subnet, and the public addresses they have. The rules are in
 
 from __future__ import annotations
 
+from uuid import uuid4
+
 import pytest
 
 from tests.conftest import Api, login, register
@@ -52,7 +54,7 @@ def cloud(api):
     vnet = _create(api, site, "vnet", "vnet-main", ranges=["10.60.0.0/16", "10.70.0.0/16"])
     inside = {"cloud_network_id": vnet["id"]}
     igw = _create(api, site, "igw", "igw-main", **inside)
-    app, dmz = api.network(site["id"], "10.60.1.0/24"), api.network(site["id"], "10.60.2.0/24")
+    app, dmz = (api.network(site["id"], subnet, **inside) for subnet in ("10.60.1.0/24", "10.60.2.0/24"))
     nat = _create(
         api, site, "natgw", "nat-main", **inside, public_addresses=[NAT_IP],
         addresses=[{"network_id": dmz["id"], "ip": "10.60.2.5"}], way_out_network_ids=[app["id"]],
@@ -162,24 +164,74 @@ def test_no_port_no_cable_no_bond(api, cloud):
 # ---------------------------------------------------------------------
 
 @pytest.mark.parametrize("ranges", [None, []])
-def test_a_virtual_network_has_a_range(api, cloud, ranges):
-    assert _code(_create(api, cloud["site"], "vnet", "v", 422, ranges=ranges)) == "cloud_ranges_required"
-    assert _code(_update(api, cloud["vnet"], 422, ranges=ranges)) == "cloud_ranges_required"
+def test_a_virtual_network_without_ranges(api, cloud, ranges):
+    vnet = _create(api, cloud["site"], "vnet", "vnet-2", ranges=ranges)
+    assert vnet["ranges"] is None
+    lone = api.network(cloud["site"]["id"], "10.200.0.0/24", cloud_network_id=vnet["id"])
+    assert lone["cloud_network_id"] == vnet["id"]
+    assert _update(api, cloud["vnet"], ranges=ranges)["ranges"] is None
 
 
-@pytest.mark.parametrize("value", ["10.60.0.0/16", "10.60.128.0/20", "10.0.0.0/8"])
-def test_two_virtual_networks_never_overlap(api, cloud, value):
-    r = _create(api, cloud["site"], "vnet", "vnet-2", 409, ranges=["10.99.0.0/16", value])
-    assert r["code"] == "cloud_ranges_overlap"
-    assert (r["params"]["range"], r["params"]["name"]) == (value, "vnet-main")
-    other = _create(api, cloud["site"], "vnet", "vnet-2", ranges=["10.99.0.0/16"])
-    assert _update(api, other, 409, ranges=[value])["code"] == "cloud_ranges_overlap"
-    assert _get(api, other)["ranges"] == ["10.99.0.0/16"]
+def test_two_virtual_networks_may_have_the_same_ranges(api, cloud):
+    """Private ranges repeat: a subnet is in the one it names, never in the
+    one its address falls in."""
+    other = _create(api, cloud["site"], "vnet", "vnet-2", ranges=["10.60.0.0/16"])
+    assert _get(api, other)["subnet_ids"] == []
+    third = api.network(cloud["site"]["id"], "10.60.3.0/24", cloud_network_id=other["id"])
+    unsaid = api.network(cloud["site"]["id"], "10.60.4.0/24")
+    assert unsaid["cloud_network_id"] is None
+    assert _get(api, other)["subnet_ids"] == [third["id"]]
+    assert _get(api, cloud["vnet"])["subnet_ids"] == [cloud["app"]["id"], cloud["dmz"]["id"]]
+    names = {s["subnet"]: (s["cloud_network"] or {}).get("name") for s in _site(api, cloud["site"])["subnets"]}
+    assert names == {
+        "10.60.1.0/24": "vnet-main", "10.60.2.0/24": "vnet-main", "10.60.3.0/24": "vnet-2", "10.60.4.0/24": None,
+    }
 
 
-def test_the_same_range_at_another_site(api, cloud):
-    site = api.site("cloud-b", cloud=True)
-    assert _create(api, site, "vnet", "vnet-b", ranges=["10.60.0.0/16"])["ranges"] == ["10.60.0.0/16"]
+def test_the_subnets_are_written_from_either_side(api, cloud):
+    third = api.network(cloud["site"]["id"], "10.70.3.0/24")
+    app, dmz = cloud["app"]["id"], cloud["dmz"]["id"]
+    assert _update(api, cloud["vnet"], subnet_ids=[third["id"], dmz, app])["subnet_ids"] == [app, dmz, third["id"]]
+    assert _update(api, cloud["vnet"], description="x")["subnet_ids"] == [app, dmz, third["id"]]
+    assert _update(api, cloud["vnet"], subnet_ids=None)["subnet_ids"] == [app, dmz, third["id"]]
+    assert _update(api, cloud["vnet"], subnet_ids=[app, dmz])["subnet_ids"] == [app, dmz]
+    other = _create(api, cloud["site"], "vnet", "vnet-2", subnet_ids=[third["id"]])
+    assert other["subnet_ids"] == [third["id"]]
+    # one of another virtual network moves
+    assert _update(api, cloud["vnet"], subnet_ids=[app, dmz, third["id"]])["subnet_ids"] == [app, dmz, third["id"]]
+    assert _get(api, other)["subnet_ids"] == []
+    assert _net(api, third, cloud_network_id=None)["cloud_network_id"] is None
+
+
+def test_a_subnet_fits_in_the_ranges(api, cloud):
+    says = {"subnet": "10.200.0.0/24", "name": "vnet-main"}
+    lone = api.network(cloud["site"]["id"], "10.200.0.0/24")
+    r = _net(api, lone, 422, cloud_network_id=cloud["vnet"]["id"])
+    assert (r["code"], r["params"]) == ("cloud_subnet_outside", says)
+    inside = [cloud["app"]["id"], cloud["dmz"]["id"]]
+    r = _update(api, cloud["vnet"], 422, subnet_ids=[*inside, lone["id"]])
+    assert (r["code"], r["params"]) == ("cloud_subnet_outside", says)
+    assert _update(api, cloud["vnet"], 422, ranges=["10.70.0.0/16"])["code"] == "cloud_subnet_outside"
+    empty = api.network(cloud["site"]["id"], "10.60.9.0/24", cloud_network_id=cloud["vnet"]["id"])
+    assert _net(api, empty, 422, subnet="10.61.9.0/24")["code"] == "cloud_subnet_outside"
+    inside.append(empty["id"])
+    # the ranges and the subnets of one save are judged together
+    widened = _update(
+        api, cloud["vnet"], ranges=["10.60.0.0/16", "10.200.0.0/16"], subnet_ids=[*inside, lone["id"]],
+    )
+    assert widened["subnet_ids"] == [*inside, lone["id"]]
+
+
+def test_a_subnet_names_a_virtual_network_of_its_site(api, cloud):
+    r = _net(api, cloud["app"], 422, cloud_network_id=cloud["igw"]["id"])
+    assert (r["code"], r["params"]) == ("cloud_network_invalid", {"name": "igw-main"})
+    elsewhere = _create(api, api.site("cloud-b", cloud=True), "vnet", "vnet-b", ranges=["10.60.0.0/16"])
+    assert _net(api, cloud["app"], 422, cloud_network_id=elsewhere["id"])["code"] == "cloud_network_invalid"
+    assert _update(api, elsewhere, 422, subnet_ids=[cloud["app"]["id"]])["code"] == "cloud_network_invalid"
+    assert _net(api, cloud["app"], 404, cloud_network_id=str(uuid4()))["code"] == "cloud_network_not_found"
+    assert _update(api, cloud["igw"], 422, subnet_ids=[cloud["app"]["id"]])
+    lan = api.network(cloud["office"]["id"], "10.1.0.0/24")
+    assert _net(api, lan, 422, cloud_network_id=cloud["vnet"]["id"])["code"] == "cloud_site_required"
 
 
 def test_a_component_names_a_virtual_network_of_its_site(api, cloud):
@@ -190,8 +242,11 @@ def test_a_component_names_a_virtual_network_of_its_site(api, cloud):
     assert _update(api, cloud["lb"], cloud_network_id=None)["cloud_network_id"] is None
 
 
-def test_deleting_a_virtual_network_leaves_its_components(api, cloud):
+def test_deleting_a_virtual_network_leaves_what_is_in_it(api, cloud):
     _call(api, "DELETE", f"/api/appliances/{cloud['vnet']['id']}")
+    networks = {n["id"]: n for n in api.c.get("/api/networks").json()}
+    app = networks[cloud["app"]["id"]]
+    assert (app["cloud_network_id"], app["way_out_id"]) == (None, cloud["nat"]["id"])
     assert _get(api, cloud["nat"])["cloud_network_id"] is None
 
 
@@ -243,9 +298,11 @@ def test_a_way_out_of_another_virtual_network(api, cloud):
     # the same, whichever side the write comes from
     assert _update(api, cloud["nat"], 422, cloud_network_id=other["id"])["code"] == "way_out_other_network"
     assert _update(api, igw, 422, way_out_network_ids=[cloud["app"]["id"]])["code"] == "way_out_other_network"
-    lone = api.network(cloud["site"]["id"], "10.80.1.0/24", way_out_id=igw["id"])
-    assert _net(api, lone, 422, subnet="10.60.9.0/24")["code"] == "way_out_other_network"
-    assert _update(api, other, 409, ranges=["10.81.0.0/16", "10.60.0.0/15"])["code"] == "cloud_ranges_overlap"
+    lone = api.network(cloud["site"]["id"], "10.80.1.0/24", way_out_id=igw["id"], cloud_network_id=other["id"])
+    _update(api, cloud["vnet"], ranges=None)
+    assert _net(api, lone, 422, cloud_network_id=cloud["vnet"]["id"])["code"] == "way_out_other_network"
+    inside = [cloud["app"]["id"], cloud["dmz"]["id"], lone["id"]]
+    assert _update(api, cloud["vnet"], 422, subnet_ids=inside)["code"] == "way_out_other_network"
 
 
 def test_a_subnet_in_no_virtual_network(api, cloud):
@@ -284,6 +341,18 @@ def test_the_switch_stays_on_while_something_needs_it(api, cloud):
     assert _call(api, "PUT", path, cloud=False)["cloud"] is False
 
 
+def test_a_virtual_network_keeps_the_switch_on(api):
+    site = api.site("cloud-c", cloud=True)
+    vnet = _create(api, site, "vnet", "vnet-c")
+    network = api.network(site["id"], "10.60.1.0/24", cloud_network_id=vnet["id"])
+    other = api.site("cloud-d", cloud=True)
+    r = _update(api, vnet, 409, site_id=other["id"])
+    assert (r["code"], r["params"]) == ("cloud_component_in_use", {"name": "vnet-c", "user": "10.60.1.0/24"})
+    assert _net(api, network, 422, site_id=other["id"])["code"] == "cloud_network_invalid"
+    assert _net(api, network, site_id=other["id"], cloud_network_id=None)["site_id"] == other["id"]
+    assert _update(api, vnet, site_id=other["id"], subnet_ids=[network["id"]])["subnet_ids"] == [network["id"]]
+
+
 def test_a_component_changes_site(api, cloud):
     nat, other = cloud["nat"], api.site("cloud-b", cloud=True)
     assert _update(api, cloud["lb"], 422, site_id=cloud["office"]["id"], cloud_network_id=None)["code"] == "cloud_site_required"
@@ -296,9 +365,11 @@ def test_a_component_changes_site(api, cloud):
 
 
 def test_a_subnet_changes_site(api, cloud):
-    assert _net(api, cloud["app"], 422, site_id=api.site("cloud-b", cloud=True)["id"])["code"] in (
-        "way_out_invalid", "cloud_site_required",
-    )
+    other = api.site("cloud-b", cloud=True)["id"]
+    assert _net(api, cloud["app"], 422, site_id=other)["code"] == "cloud_network_invalid"
+    assert _net(api, cloud["app"], 422, site_id=other, cloud_network_id=None)["code"] == "way_out_invalid"
+    moved = _net(api, cloud["dmz"], site_id=other, cloud_network_id=None, way_out_id=None)
+    assert (moved["site_id"], moved["cloud_network_id"]) == (other, None)
 
 
 # ---------------------------------------------------------------------
@@ -387,7 +458,7 @@ def test_a_way_out_is_judged_with_its_site_held(api, cloud, monkeypatch, sent):
     other = api.site("cloud-b", cloud=True)
     sites = {"same": cloud["site"]["id"], "other": other["id"]}
     body = {k: sites[v] for k, v in sent.items()}
-    _net(api, cloud["app"], **body, way_out_id=None, no_way_out=True)
+    _net(api, cloud["app"], **body, cloud_network_id=None, way_out_id=None, no_way_out=True)
     assert held == {cloud["site"]["id"], *body.values()}
 
 
@@ -436,7 +507,7 @@ def test_a_tunnel_is_a_vpn_that_ends_on_its_address(api, cloud):
 
 def test_the_site_overview(api, cloud):
     api.network(cloud["site"]["id"], "10.200.0.0/24", no_way_out=True)
-    api.network(cloud["site"]["id"], "10.70.3.0/24")
+    api.network(cloud["site"]["id"], "10.70.3.0/24", cloud_network_id=cloud["vnet"]["id"])
     api.network(cloud["office"]["id"], "10.60.3.0/24")
     row = _site(api, cloud["site"])
     seen = [
@@ -498,7 +569,9 @@ def test_every_component_comes_back(api, cloud):
     vnet, nat = _row_of(doc, "appliances", kind="vnet"), _row_of(doc, "appliances", kind="natgw")
     assert (vnet["ranges"], vnet["cloud_network_ref"], vnet["virtual"]) == (["10.60.0.0/16", "10.70.0.0/16"], None, True)
     assert (nat["ranges"], nat["cloud_network_ref"]) == (None, vnet["_ref"])
-    assert _row_of(doc, "networks", subnet="10.60.1.0/24")["way_out_ref"] == nat["_ref"]
+    app, lone = (_row_of(doc, "networks", subnet=x) for x in ("10.60.1.0/24", "10.60.3.0/24"))
+    assert (app["cloud_network_ref"], app["way_out_ref"]) == (vnet["_ref"], nat["_ref"])
+    assert (lone["cloud_network_ref"], lone["way_out_ref"]) == (None, None)
     assert _row_of(doc, "networks", subnet="10.60.3.0/24")["no_way_out"] is True
     assert _row_of(doc, "public_addresses", address=NAT_IP)["appliance_ref"] == nat["_ref"]
     _import(api, doc)
@@ -517,7 +590,7 @@ def test_a_document_without_the_new_keys(api):
     api._post("/api/public-addresses", {"address": NAT_IP, "site_id": site["id"]})
     doc = _export(api)
     for kind, keys in (
-        ("appliances", ("ranges", "cloud_network_ref")), ("networks", ("way_out_ref", "no_way_out")),
+        ("appliances", ("ranges", "cloud_network_ref")), ("networks", ("cloud_network_ref", "way_out_ref", "no_way_out")),
         ("public_addresses", ("appliance_ref",)),
     ):
         for row in doc[kind]:
@@ -526,17 +599,15 @@ def test_a_document_without_the_new_keys(api):
     _import(api, doc)
     network, = api.c.get("/api/networks").json()
     appliance, = api.c.get("/api/appliances").json()
-    assert (network["way_out_id"], network["no_way_out"], appliance["ranges"], appliance["cloud_network_id"]) == (
-        None, False, None, None
-    )
+    assert (network["cloud_network_id"], network["way_out_id"], network["no_way_out"]) == (None, None, False)
+    assert (appliance["ranges"], appliance["cloud_network_id"]) == (None, None)
     doc["networks"][0]["no_way_out"] = None
     _import(api, doc)
 
 
 @pytest.mark.parametrize("kind,key,change,says", [
     ("sites", {"name": "cloud-a"}, {"cloud": False}, "not a cloud site"),
-    ("appliances", {"kind": "vnet"}, {"ranges": []}, "at least one IPv4 range"),
-    ("appliances", {"kind": "vnet"}, {"ranges": ["10.60.0.0/16", "10.60.4.0/24"]}, "overlaps"),
+    ("appliances", {"kind": "vnet"}, {"ranges": ["10.70.0.0/16"]}, "not inside the ranges of vnet-main"),
     ("appliances", {"kind": "igw"}, {"ranges": ["10.90.0.0/16"]}, "has no ranges"),
     ("appliances", {"kind": "igw"}, {"cloud_network_ref": "appliance_99"}, "does not match any appliance"),
     ("appliances", {"kind": "igw"}, {"cloud_network_ref": "=natgw"}, "not a virtual network"),
@@ -544,6 +615,8 @@ def test_a_document_without_the_new_keys(api):
     ("appliances", {"kind": "lb"}, {"parent_refs": ["host_0"]}, "has no parent_host_ids"),
     ("appliances", {"kind": "natgw"}, {"managed": False}, "has no managed"),
     ("networks", {"subnet": "10.60.1.0/24"}, {"no_way_out": True}, "not both"),
+    ("networks", {"subnet": "10.60.1.0/24"}, {"cloud_network_ref": "appliance_99"}, "does not match any appliance"),
+    ("networks", {"subnet": "10.60.1.0/24"}, {"cloud_network_ref": "=igw"}, "not a virtual network"),
     ("networks", {"subnet": "10.60.1.0/24"}, {"way_out_ref": "appliance_99"}, "does not match any appliance"),
     ("networks", {"subnet": "10.60.1.0/24"}, {"way_out_ref": "=lb"}, "can't go out through"),
     ("public_addresses", {"address": NAT_IP}, {"appliance_ref": "=igw"}, "has no public_addresses"),

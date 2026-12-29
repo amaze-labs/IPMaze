@@ -239,7 +239,8 @@ export function drawCloudSite(d: Drawing, m: InfraModel, s: SiteModel, cloudY: n
     if (group.vnet) {
       d.rect({ x: x0, y: 0, width: w, height: BOTTOM + 40, backgroundColor: "transparent", strokeColor: VNET, strokeStyle: "dashed", strokeWidth: 2 });
       d.text({ x: x0 + PAD, y: BOTTOM + 8, text: group.vnet.name, size: 18, color: VNET, link: `/appliances/${group.vnet.id}` });
-      d.text({ x: x0 + PAD + textW(group.vnet.name, 18) + 12, y: BOTTOM + 8, text: (group.vnet.ranges ?? []).join(" · "), size: 18, color: COL.mute });
+      if (group.vnet.ranges?.length)
+        d.text({ x: x0 + PAD + textW(group.vnet.name, 18) + 12, y: BOTTOM + 8, text: group.vnet.ranges.join(" · "), size: 18, color: COL.mute });
     }
     groupX.push({ x: x0, w, vnet: !!group.vnet });
     cursor += w + GAP * 2;

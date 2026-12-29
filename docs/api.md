@@ -560,22 +560,22 @@ its public addresses; add `?keep_addresses=true` to leave them at the site.
 ## Cloud sites
 
 What a provider runs at a site with `"cloud": true` is recorded as an appliance
-of its own `kind`: `vnet` (a virtual network, with its `ranges`), `igw` and
+of its own `kind`: `vnet` (a virtual network, with its `ranges` if you want them checked), `igw` and
 `natgw` (Internet and NAT gateway), `vpngw` (VPN gateway) and `lb` (load
-balancer). This records a virtual network, then a NAT gateway in it with its
-public address and the subnets that go out through it:
+balancer). This records a virtual network with one subnet, then a NAT gateway in it with
+its public address and the subnets that go out through it:
 
 ```bash
 api() { curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" "$@"; }
 
 vnet=$(api "$IPMAZE_URL/api/appliances" \
-  -d "{\"kind\":\"vnet\",\"name\":\"vnet-main\",\"site_id\":\"$SITE_ID\",\"ranges\":[\"10.60.0.0/16\"]}" | jq -r .id)
+  -d "{\"kind\":\"vnet\",\"name\":\"vnet-main\",\"site_id\":\"$SITE_ID\",\"ranges\":[\"10.60.0.0/16\"],\"subnet_ids\":[\"$NETWORK_ID\"]}" | jq -r .id)
 api "$IPMAZE_URL/api/appliances" -d "{\"kind\":\"natgw\",\"name\":\"nat-main\",\"site_id\":\"$SITE_ID\",
   \"cloud_network_id\":\"$vnet\",\"public_addresses\":[\"203.0.113.60\"],\"way_out_network_ids\":[\"$NETWORK_ID\"]}"
 ```
 
-A subnet is in the virtual network whose range contains it, with nothing to
-send. On the network itself the way out is `way_out_id`, or `no_way_out: true`
+On the network itself the virtual network is `cloud_network_id`, by id, since two
+virtual networks may use the same addresses. The way out is `way_out_id`, or `no_way_out: true`
 when it has none; neither means it isn't recorded.
 
 A site also takes a `region` and a `zone`, as the provider calls them. They are

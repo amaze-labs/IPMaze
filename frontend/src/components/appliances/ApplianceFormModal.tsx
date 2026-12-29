@@ -800,7 +800,6 @@ function BoxForm({
                               networks={siteNetworks}
                               siteId={scopeSiteId}
                               showSite={showAllSites}
-                              siteNameById={siteNameById}
                               kind={watchedKind}
                               ports={appliance?.ports ?? NO_PORTS}
                               applianceId={appliance?.id}

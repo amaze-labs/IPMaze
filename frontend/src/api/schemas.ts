@@ -605,8 +605,9 @@ export const NetworkSchema = z.object({
   site_id: z.string().uuid().nullable(),
   // One VLAN behind several SSIDs is common (#576).
   wifi_ids: z.array(z.string().uuid()).default([]),
-  // A cloud site's subnet (#717): what it goes out through, or that it has
-  // no way out. Neither = not recorded.
+  // A cloud site's subnet (#717): the virtual network it is in, and what it
+  // goes out through or that it has no way out. Null / neither = not recorded.
+  cloud_network_id: z.string().uuid().nullable().default(null),
   way_out_id: z.string().uuid().nullable().default(null),
   no_way_out: z.boolean().default(false),
   external_source: z.string().nullable().optional(),
@@ -645,6 +646,7 @@ export const NetworkCreateSchema = z.object({
     .nullable(),
   site_id: z.string().uuid({ error: () => i18n.t("validation:siteRequired") }),
   wifi_ids: z.array(z.string().uuid()).optional(),
+  cloud_network_id: z.string().uuid().optional().nullable(),
   way_out_id: z.string().uuid().optional().nullable(),
   no_way_out: z.boolean().optional(),
 });
@@ -1469,8 +1471,8 @@ const AirHopSchema = z.object({ id: z.string().uuid(), name: z.string(), model: 
 
 const CloudRefSchema = z.object({ id: z.string().uuid(), name: z.string() });
 
-// A subnet of a cloud site (#717): the virtual network whose range contains it
-// (derived) and what it goes out through. No `way_out` and `no_way_out` off =
+// A subnet of a cloud site (#717): the virtual network it is recorded in and
+// what it goes out through. No `way_out` and `no_way_out` off =
 // not recorded.
 export const CloudSubnetSchema = z.object({
   id: z.string().uuid(),
@@ -1654,6 +1656,7 @@ export const NetworkApplianceSchema = z.object({
   cloud_network_id: z.string().uuid().nullable().default(null),
   public_addresses: z.array(z.string()).default([]),
   way_out_network_ids: z.array(z.string().uuid()).default([]),
+  subnet_ids: z.array(z.string().uuid()).default([]),
 });
 
 const AppliancePortDefaultsSchema = z.object({
@@ -1704,6 +1707,7 @@ export const ApplianceCreateSchema = z.object({
   cloud_network_id: z.string().uuid().optional().nullable(),
   public_addresses: z.array(z.string()).optional(),
   way_out_network_ids: z.array(z.string().uuid()).optional(),
+  subnet_ids: z.array(z.string().uuid()).optional(),
 });
 
 export const ApplianceUpdateSchema = z.object({
@@ -1735,6 +1739,7 @@ export const ApplianceUpdateSchema = z.object({
   cloud_network_id: z.string().uuid().optional().nullable(),
   public_addresses: z.array(z.string()).optional(),
   way_out_network_ids: z.array(z.string().uuid()).optional(),
+  subnet_ids: z.array(z.string().uuid()).optional(),
 });
 
 // PUT /api/appliances/{id}/panel (#177): the layout AND the ports it draws,

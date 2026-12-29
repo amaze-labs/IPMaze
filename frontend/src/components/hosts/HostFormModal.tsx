@@ -99,6 +99,7 @@ import {
   ModalSection,
 } from "@/components/ui/Modal";
 import { InterfaceFormModal } from "@/components/interfaces/InterfaceFormModal";
+import { useSubnetCreate } from "@/components/networks/SubnetPicker";
 import { BondFormModal } from "@/components/bonds/BondFormModal";
 import { ConnectBondModal } from "@/components/bonds/ConnectBondModal";
 import { ConnectInterfaceModal } from "@/components/bonds/ConnectInterfaceModal";
@@ -320,6 +321,7 @@ function InlineInterfaceRow({
   networkItems,
   preferredSiteId,
   placeOf,
+  create,
   canWrite,
   onChange,
   onRemove,
@@ -330,6 +332,7 @@ function InlineInterfaceRow({
   preferredSiteId: string | null;
   /** A network's place for the picker: its site, or `mesh · <overlay>`. */
   placeOf: (n: Network) => string | undefined;
+  create: ReturnType<typeof useSubnetCreate>;
   canWrite: boolean;
   onChange: (patch: Partial<StagedIface>) => void;
   onRemove: () => void;
@@ -363,6 +366,16 @@ function InlineInterfaceRow({
       }
     },
   });
+
+  const pickNetwork = (id: string | null) => {
+    const nid = id ?? "";
+    // A reservation's address belongs to the network it was made on.
+    onChange({ network_id: nid || null, ip: nid && row.addressing !== "reserved" ? row.ip : null });
+    setNetworkFull(false);
+    setSuggestedIp(null);
+    typedIp.current = null;
+    if (nid && row.addressing === "static") nextIp.mutate(nid);
+  };
 
   const changeAddressing = (next: Addressing) => {
     const ip = row.ip?.trim() || null;
@@ -409,15 +422,9 @@ function InlineInterfaceRow({
         ariaLabel={t("hostForm.inline.networkAria", { n })}
         items={networkItems}
         value={row.network_id}
-        onChange={(id) => {
-          const nid = id ?? "";
-          // A reservation's address belongs to the network it was made on.
-          onChange({ network_id: nid || null, ip: nid && row.addressing !== "reserved" ? row.ip : null });
-          setNetworkFull(false);
-          setSuggestedIp(null);
-          typedIp.current = null;
-          if (nid && row.addressing === "static") nextIp.mutate(nid);
-        }}
+        onChange={pickNetwork}
+        onCreateNew={create.createNew((net) => pickNetwork(net.id))}
+        createLabel={create.createLabel}
         getKey={(n) => n.id}
         searchText={(n) => networkSearchText(n, placeOf(n))}
         getLabel={networkLabel}
@@ -722,6 +729,11 @@ export function HostFormModal({
   const labelOf = (i: Pick<Interface, "name" | "mac" | "network_id">) =>
     interfaceLabel(i, i.network_id ? networksById.get(i.network_id) : null);
   const placeOf = useNetworkPlace();
+  // Where a network created from here starts: the site its interfaces are at.
+  const siteOf = (rows: { network_id?: string | null }[]) =>
+    rows.map((r) => (r.network_id ? networksById.get(r.network_id)?.site_id : null)).find(Boolean) ?? null;
+  const homeSiteId = siteOf(isEdit ? allInterfaces : staged) ?? preferredSiteId;
+  const create = useSubnetCreate({ siteId: homeSiteId, anySite: true });
   const siteNameById = new Map(
     (sitesQuery.data ?? []).map((s) => [s.id, s.name])
   );
@@ -1507,6 +1519,11 @@ export function HostFormModal({
                         {networks.length === 0 ? (
                           <div className="rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] p-4 text-center text-xs text-default-500">
                             {t("hostForm.createNetworkFirst")}
+                            {create.createNew(() => {}) && (
+                              <Button variant="outline" size="sm" className="mx-auto mt-3" onPress={create.createNew(() => {})}>
+                                {create.createLabel}
+                              </Button>
+                            )}
                           </div>
                         ) : !isEdit ? (
                           <div className="space-y-3">
@@ -1518,6 +1535,7 @@ export function HostFormModal({
                                 networkItems={networks}
                                 preferredSiteId={preferredSiteId}
                                 placeOf={placeOf}
+                                create={create}
                                 canWrite={canWrite}
                                 onChange={(patch) =>
                                   handleStagedChange(row.tmpId, patch)
@@ -2059,6 +2077,8 @@ export function HostFormModal({
         )}
       </Modal>
 
+      {create.modal}
+
       <SiteMigrationConfirm
         pending={siteGuard.pending}
         onConfirm={siteGuard.confirm}
@@ -2075,6 +2095,7 @@ export function HostFormModal({
           hostId={host.id}
           iface={editingIface}
           networks={networks}
+          siteId={homeSiteId}
         />
       )}
 
@@ -2151,6 +2172,7 @@ export function HostFormModal({
             label: ifaceById.get(id)?.name ?? id,
           }))}
           networks={networks}
+          siteId={homeSiteId}
             onDone={() => setSelectedIfaceIds(new Set())}
         />
       )}
@@ -2164,6 +2186,7 @@ export function HostFormModal({
           label: ifaceById.get(id)?.name ?? id,
         }))}
         networks={networks}
+        siteId={homeSiteId}
         addressing={editingBond?.interface_id ? ifaceById.get(editingBond.interface_id)?.addressing : undefined}
       />
 

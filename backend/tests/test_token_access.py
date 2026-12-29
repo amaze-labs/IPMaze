@@ -83,6 +83,7 @@ _MODEL = {
     "wifi_id": m.Wifi, "wifi_ids": m.Wifi,
     "appliance_id": m.NetworkAppliance, "wireless_uplink_id": m.NetworkAppliance,
     "cloud_network_id": m.NetworkAppliance, "way_out_id": m.NetworkAppliance, "way_out_network_ids": m.Network,
+    "subnet_ids": m.Network,
     "wifi_ap_id": m.NetworkAppliance, "wifi_ap_ids": m.NetworkAppliance,
     "interface_id": m.Interface, "interface_ids": m.Interface, "bridge_interface_id": m.Interface,
     "bridge_interface_ids": m.Interface, "bridged_to_interface_id": m.Interface, "peer_interface_id": m.Interface,
@@ -134,6 +135,7 @@ def _own_records(client):
     return {
         "site": a, "site_b": b, "wifi": wifi, "net": net, "host": host, "vm": vm, "switch": switch, "router": router,
         "igw": new("appliances", name="igw-x", kind="igw", site_id=a),
+        "vnet": new("appliances", name="vnet-x", kind="vnet", site_id=a),
         "ap": new("appliances", name="ap-x", kind="ap", site_id=a, wifi_ids=[wifi]),
         "nic": nic, "spare": new("interfaces", host_id=host, name="eth1"),
         "vm_nic": new("interfaces", host_id=vm, name="ens18"),
@@ -164,12 +166,14 @@ def _bodies(o):
             "parent_host_ids": {"kind": "router", "virtual": True},
             "wifi_ids": {"kind": "ap"}, "wireless_uplink_id": {"kind": "ap"}, "addresses": address,
             "cloud_network_id": {"kind": "igw"}, "way_out_network_ids": {"kind": "igw"},
+            "subnet_ids": {"kind": "vnet"},
         }),
         ("PUT", "/api/appliances/{appliance_id}"): ({"appliance_id": o["switch"]}, {}, {
             "parent_host_id": {"@appliance_id": o["router"]}, "parent_host_ids": {"@appliance_id": o["router"]},
             "wifi_ids": {"@appliance_id": o["ap"]}, "wireless_uplink_id": {"@appliance_id": o["ap"]},
             "addresses": address,
             "cloud_network_id": {"@appliance_id": o["igw"]}, "way_out_network_ids": {"@appliance_id": o["igw"]},
+            "subnet_ids": {"@appliance_id": o["vnet"]},
         }),
         ("POST", "/api/appliances/{appliance_id}/ports"): ({"appliance_id": o["router"]}, {"number": 9}, {}),
         ("PUT", "/api/appliances/{appliance_id}/ports/{port_id}"): (

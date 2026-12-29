@@ -58,7 +58,6 @@ from models import (
     Vip,
 )
 from routers._appliance_addresses import load_appliance_addresses
-from routers._cloud import CloudNetworks
 from routers._iface_label import interface_label
 from routers._port_name import unnumbered_indexes
 from routers._scope import scope_list, scoped_get
@@ -145,7 +144,6 @@ def get_topology(
     sites = _all(session, Site, ctx)
     networks = _all(session, Network, ctx)
     appliances = _all(session, NetworkAppliance, ctx)
-    cloud_networks = CloudNetworks(appliances)
     appliance_addresses = load_appliance_addresses(session, [a.id for a in appliances])
     hosts = _all(session, Host, ctx)
     vips = _all(session, Vip, ctx)
@@ -295,9 +293,8 @@ def get_topology(
                 inc_appliances.add(ports_by_id[ln.port_id].appliance_id)
         # At a cloud site (#717): the virtual network it is in and its way out.
         linked = {focus_net.way_out_id} if reads("networks.way_out_id") else set()
-        of = cloud_networks.of(focus_net.site_id, focus_net.subnet)
-        if of and reads("networks.subnet") and reads("appliances.ranges"):
-            linked.add(of.id)
+        if reads("networks.cloud_network_id"):
+            linked.add(focus_net.cloud_network_id)
         inc_appliances |= linked & {a.id for a in appliances}
         # Network scope does not surface site-to-site VPNs.
         inc_vpns = set()
@@ -398,7 +395,6 @@ def get_topology(
     for nid_ in inc_networks:
         n = networks_by_id[nid_]
         nid = _nid("network", n.id)
-        of = cloud_networks.of(n.site_id, n.subnet)
         nodes[nid] = TopoNode(
             id=nid, type="network", label=n.subnet,
             site_id=str(n.site_id) if n.site_id is not None else None,
@@ -406,9 +402,9 @@ def get_topology(
                 "subnet": n.subnet,
                 "vlan": n.vlan,
                 "overlay": n.id in overlay_network_ids,
-                # At a cloud site (#717): the virtual network whose range
-                # contains it, and what it goes out through.
-                "cloud_network_id": str(of.id) if of else None,
+                # At a cloud site (#717): the virtual network it is in, and
+                # what it goes out through.
+                "cloud_network_id": str(n.cloud_network_id) if n.cloud_network_id else None,
                 "way_out_id": str(n.way_out_id) if n.way_out_id else None,
                 "no_way_out": n.no_way_out,
             },

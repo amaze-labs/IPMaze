@@ -12,10 +12,11 @@ import { KIND_ICON, KIND_LABEL, KindChip } from "@/components/appliances/parts";
 import { WayOutNetworksField } from "@/components/appliances/WayOut";
 import { PublicAddressesField, type PublicAddressesHandle } from "@/components/common/PublicAddressesField";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { SubnetMultiSelect, SubnetSelect, useSubnetCreate } from "@/components/networks/SubnetPicker";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalColumns, ModalFooter, ModalHeader } from "@/components/ui/Modal";
-import { isCloudKind, standingAt } from "@/lib/cloud";
+import { cloudNetworkOf, isCloudKind, standingAt } from "@/lib/cloud";
 import { invalidatePublicAddresses } from "@/lib/publicAddresses";
 
 const HAS_ADDRESSES: CloudApplianceKind[] = ["natgw", "vpngw", "lb"];
@@ -29,6 +30,7 @@ interface FormValues {
   public_addresses: string[];
   addresses: { network_id: string; ip: string }[];
   way_out_network_ids: string[];
+  subnet_ids: string[];
 }
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
@@ -81,19 +83,22 @@ export function CloudComponentForm({ isOpen, onClose, appliance, sites, networks
       public_addresses: appliance?.public_addresses ?? [],
       addresses: (appliance?.addresses ?? []).map((a) => ({ network_id: a.network_id, ip: a.ip })),
       way_out_network_ids: appliance?.way_out_network_ids ?? [],
+      subnet_ids: appliance?.subnet_ids ?? [],
     });
   }, [isOpen, appliance, initialSiteId, draft, reset]);
 
   const cloudNetworkId = useWatch({ control, name: "cloud_network_id" }) || null;
   const site = sites.find((s) => s.id === siteId);
-  const siteNetworks = networks.filter((n) => n.kind !== "mesh" && n.site_id === siteId);
   const vnets = appliances.filter((a) => a.kind === "vnet" && a.site_id === siteId);
+  // a subnet made here starts in this virtual network, or in the component's
+  const create = useSubnetCreate({ siteId, cloudNetworkId: kind === "vnet" ? appliance?.id : cloudNetworkId });
   const currentDraft = (id = siteId): CloudDraft => ({ siteId: id, name: getValues("name") ?? "", description: getValues("description") ?? "" });
 
   const mutation = useMutation({
     meta: { conflict: t("form.conflict") },
     mutationFn: async ({ values, publics }: { values: FormValues; publics: string[] }) => {
       const ways = standingAt(values.way_out_network_ids, networks, siteId);
+      const subnets = standingAt(values.subnet_ids, networks, siteId);
       const ranges = values.ranges.split(/[\s,;]+/).filter(Boolean);
       const addresses = values.addresses.filter((a) => a.network_id && a.ip.trim()).map((a) => ({ network_id: a.network_id, ip: a.ip.trim(), port_id: null }));
       // Each set is sent only when it was changed: a write replaces it, and
@@ -104,7 +109,10 @@ export function CloudComponentForm({ isOpen, onClose, appliance, sites, networks
         description: values.description.trim() || null,
         site_id: siteId,
         ...(kind === "vnet"
-          ? (changed(ranges, appliance?.ranges) ? { ranges } : {})
+          ? {
+              ...(changed(ranges, appliance?.ranges) ? { ranges } : {}),
+              ...(changed(subnets, appliance?.subnet_ids) ? { subnet_ids: subnets } : {}),
+            }
           : { cloud_network_id: standingAt([values.cloud_network_id], appliances, siteId)[0] || null }),
         ...(HAS_ADDRESSES.includes(kind)
           ? {
@@ -196,23 +204,51 @@ export function CloudComponentForm({ isOpen, onClose, appliance, sites, networks
 
                 <div className="flex min-w-0 flex-col gap-5">
                   {kind === "vnet" ? (
-                    <Controller
-                      control={control}
-                      name="ranges"
-                      rules={{ validate: (v) => !!v?.trim() || t("cloud.rangesRequired") }}
-                      render={({ field }) => (
-                        <TextAreaInput
-                          {...field}
-                          value={field.value ?? ""}
-                          label={t("cloud.ranges")}
-                          description={t("cloud.rangesHint")}
-                          minRows={2}
-                          inputClassName="font-mono"
-                          isInvalid={!!formState.errors.ranges}
-                          errorMessage={formState.errors.ranges?.message}
-                        />
-                      )}
-                    />
+                    <>
+                      <Controller
+                        control={control}
+                        name="subnet_ids"
+                        render={({ field }) => (
+                          <div>
+                            <label htmlFor="cloud-subnets" className={fieldLabel}>
+                              {t("cloud.subnets")}
+                            </label>
+                            <SubnetMultiSelect
+                              id="cloud-subnets"
+                              ariaLabel={t("cloud.subnets")}
+                              siteId={siteId}
+                              networks={networks}
+                              appliances={appliances}
+                              create={create}
+                              value={field.value ?? []}
+                              onChange={field.onChange}
+                              nowIn={(n) => {
+                                const vnet = cloudNetworkOf(n, appliances);
+                                return vnet && t("cloud.nowIn", { name: vnet.name });
+                              }}
+                            />
+                          </div>
+                        )}
+                      />
+                      <Controller
+                        control={control}
+                        name="ranges"
+                        render={({ field }) => (
+                          <TextAreaInput
+                            {...field}
+                            value={field.value ?? ""}
+                            label={
+                              <>
+                                {t("cloud.ranges")} <span className={fieldLabelSuffix}>{t("cloud.optional")}</span>
+                              </>
+                            }
+                            description={t("cloud.rangesHint")}
+                            minRows={2}
+                            inputClassName="font-mono"
+                          />
+                        )}
+                      />
+                    </>
                   ) : (
                     <Controller
                       control={control}
@@ -266,21 +302,20 @@ export function CloudComponentForm({ isOpen, onClose, appliance, sites, networks
                               </span>
                               {rows.map((row, i) => (
                                 <div key={i} className="flex items-start gap-2">
-                                  <SelectInput
-                                    aria-label={t("cloud.subnet")}
-                                    placeholder={t("cloud.subnet")}
-                                    className="min-w-0 flex-1"
-                                    value={row.network_id || null}
-                                    isInvalid={fieldState.invalid && isIncomplete(row) && !row.network_id}
-                                    errorMessage={t("form.addresses.networkRequired")}
-                                    onChange={(v) => set(i, { network_id: v == null ? "" : String(v) })}
-                                  >
-                                    {siteNetworks.map((n) => (
-                                      <SelectItem key={n.id} id={n.id} textValue={n.subnet}>
-                                        {n.subnet}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectInput>
+                                  <div className="min-w-0 flex-1">
+                                    <SubnetSelect
+                                      ariaLabel={t("cloud.subnet")}
+                                      placeholder={t("cloud.subnet")}
+                                      siteId={siteId}
+                                      networks={networks}
+                                      appliances={appliances}
+                                      create={create}
+                                      value={row.network_id}
+                                      isInvalid={fieldState.invalid && isIncomplete(row) && !row.network_id}
+                                      errorMessage={t("form.addresses.networkRequired")}
+                                      onChange={(id) => set(i, { network_id: id })}
+                                    />
+                                  </div>
                                   <TextInput
                                     aria-label="IP"
                                     placeholder="IP"
@@ -331,6 +366,7 @@ export function CloudComponentForm({ isOpen, onClose, appliance, sites, networks
                   />
                 </div>
               </ModalColumns>
+              {create.modal}
             </form>
           </ModalBody>
           <ModalFooter>

@@ -76,18 +76,21 @@ export function isMeshNetwork(n: { kind: string }): boolean {
 
 /** Where a network is, as a picker says it (its line and its search words):
  *  the site's name, or `mesh · <overlay name>` for a mesh VPN's range
- *  (#343), plain `mesh` while the overlays aren't loaded. Undefined when
- *  there is nothing to say. */
+ *  (#343), plain `mesh` while the overlays aren't loaded. A cloud site's
+ *  subnet also names its virtual network. Undefined when there is nothing
+ *  to say. */
 export function networkPlace(
-  n: Pick<Network, "id" | "kind" | "site_id">,
+  n: Pick<Network, "id" | "kind" | "site_id" | "cloud_network_id">,
   siteNameById: Map<string, string>,
   overlayNameByNetworkId?: Map<string, string>,
+  cloudNetworkNameById?: Map<string, string>,
 ): string | undefined {
   if (isMeshNetwork(n)) {
     const name = overlayNameByNetworkId?.get(n.id);
     return name ? i18n.t("networks:meshOf", { name }) : i18n.t("networks:mesh");
   }
-  return n.site_id ? siteNameById.get(n.site_id) : undefined;
+  const parts = [n.site_id && siteNameById.get(n.site_id), n.cloud_network_id && cloudNetworkNameById?.get(n.cloud_network_id)];
+  return parts.filter(Boolean).join("  ·  ") || undefined;
 }
 
 /** A network's Wi-Fis (#576: it may have several), by SSID. */

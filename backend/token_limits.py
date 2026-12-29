@@ -42,7 +42,7 @@ AREAS: dict[str, dict[str, str]] = {
     ),
     "networks": _kinds(
         private="subnet gateway dhcp_start dhcp_end dhcp_dns addresses", notes="description",
-        details="vlan kind usage", links="site_id wifi_ids way_out_id", ids=_EXTERNAL,
+        details="vlan kind usage", links="site_id wifi_ids cloud_network_id way_out_id", ids=_EXTERNAL,
     ),
     "hosts": _kinds(
         names="hostname", notes="description ssh_options", details="kind role",
@@ -439,8 +439,7 @@ _PUBLIC_OWNER = ("lines.public_addresses", "lines.interface_id", "lines.port_id"
 # What a component of a cloud site has (#717).
 _CLOUD_ADDRESSES = p("lines.public_addresses", "lines.appliance_id", order=_LINE_ORDER)
 _RANGES = addr("appliances.ranges", order=())
-# The virtual network a subnet is in is worked out from the two.
-_IN_RANGE = ("networks.subnet", "appliances.ranges")
+_CLOUD_NETWORK = p("networks.cloud_network_id")
 _WAY_OUT = p("networks.way_out_id")
 # A host's interface on the network of a mesh.
 _MESH_INTERFACE = ("interfaces.host_id", "interfaces.network_id", "overlays.network_id")
@@ -584,7 +583,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "id": KEEP,
         "subnet": addr("networks.subnet"),
         **own("networks", "vlan description"),
-        "cloud_network": p(*_IN_RANGE, shape="ref:appliance"),
+        "cloud_network": p("networks.cloud_network_id", shape="ref:appliance"),
         "way_out": p("networks.way_out_id", shape="WayOut"),
         "no_way_out": _WAY_OUT,
     },
@@ -606,7 +605,8 @@ SHAPES: dict[str, dict[str, Rule]] = {
     },
     # -- networks
     "NetworkRead": {
-        **own("networks", "kind description vlan external_source external_id site_id wifi_ids way_out_id"),
+        **own("networks", "kind description vlan external_source external_id site_id wifi_ids cloud_network_id"
+              " way_out_id"),
         "no_way_out": _WAY_OUT,
         **{f: addr(f"networks.{f}") for f in ("subnet", "gateway", "dhcp_start", "dhcp_end", "dhcp_dns")},
     },
@@ -785,6 +785,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "cloud_network_id": p("appliances.cloud_network_id"),
         "public_addresses": _CLOUD_ADDRESSES,
         "way_out_network_ids": p("networks.way_out_id", order=("networks.subnet",)),
+        "subnet_ids": p("networks.cloud_network_id", order=("networks.subnet",)),
         "ports": p("ports", shape="AppliancePortRead"),
         "links": p("ports.links", shape="ApplianceLinkRead"),
     },
@@ -834,7 +835,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
         }),
         "ranges": _RANGES,
         "cloud_network": p("appliances.cloud_network_id", shape="ref:appliance"),
-        "subnets": p(*_IN_RANGE, shape="CloudSubnet", order=("networks.subnet",)),
+        "subnets": p("networks.cloud_network_id", shape="CloudSubnet", order=("networks.subnet",)),
         "way_out_of": p("networks.way_out_id", shape="CloudSubnet", order=("networks.subnet",)),
         "tunnels": p("overlays.site_vpns", "overlays.tunnel_ip", "lines.public_addresses", "lines.appliance_id",
                      shape="Tunnel"),
@@ -1085,7 +1086,7 @@ def _node_name(prop: str) -> Rule:
 _node("sites", _node_name("sites.name"), KEEP, {"name": name("sites.name", "id")})
 _node("networks", addr("networks.subnet"), p("networks.site_id"), {
     "subnet": addr("networks.subnet"), "vlan": p("networks.vlan"), "overlay": p("networks.kind"),
-    "cloud_network_id": p(*_IN_RANGE), "way_out_id": _WAY_OUT, "no_way_out": _WAY_OUT,
+    "cloud_network_id": _CLOUD_NETWORK, "way_out_id": _WAY_OUT, "no_way_out": _WAY_OUT,
 })
 _node("appliances", _node_name("appliances.name"), p("appliances.site_id"), {
     "kind": p("appliances.kind"),
@@ -1301,6 +1302,7 @@ SHAPES |= {
         **{f: addr(f"networks.{f}") for f in ("subnet", "gateway", "dhcp_start", "dhcp_end", "dhcp_dns")},
         "site_ref": p("networks.site_id"),
         "wifi_refs": p("networks.wifi_ids"),
+        "cloud_network_ref": _CLOUD_NETWORK,
         "way_out_ref": _WAY_OUT,
         "no_way_out": _WAY_OUT,
     },

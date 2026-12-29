@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-29T10:54:24.268868Z",
+  "exported_at": "2026-12-29T13:08:00.574466Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -93,6 +93,7 @@
       "kind": "site",
       "site_ref": "s_0",
       "wifi_refs": [],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -114,6 +115,7 @@
       "wifi_refs": [
         "w_0"
       ],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -135,6 +137,7 @@
       "wifi_refs": [
         "w_1"
       ],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -152,6 +155,7 @@
       "kind": "site",
       "site_ref": "s_0",
       "wifi_refs": [],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -169,6 +173,7 @@
       "kind": "mesh",
       "site_ref": null,
       "wifi_refs": [],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -186,6 +191,7 @@
       "kind": "mesh",
       "site_ref": null,
       "wifi_refs": [],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -203,6 +209,7 @@
       "kind": "site",
       "site_ref": "s_0",
       "wifi_refs": [],
+      "cloud_network_ref": null,
       "way_out_ref": null,
       "no_way_out": false,
       "external_source": null,
@@ -3136,8 +3143,8 @@
   ],
   "host_links": [
     {
-      "interface_a_ref": "if_46",
-      "interface_b_ref": "if_45"
+      "interface_a_ref": "if_45",
+      "interface_b_ref": "if_46"
     },
     {
       "interface_a_ref": "if_57",

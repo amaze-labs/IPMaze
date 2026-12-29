@@ -425,10 +425,11 @@ def cloud(writer, user_client):
     ("natgw", "public_addresses", ["192.0.2.10"], ["192.0.2.12", "192.0.2.11", "192.0.2.10"],
      [tw.PUBLIC_ADDRESSES, "lines.appliance_id"]),
     ("natgw", "way_out_network_ids", ["dmz"], ["dmz", "app"], ["networks.way_out_id"]),
+    ("vnet", "subnet_ids", ["dmz"], ["dmz", "app"], ["networks.cloud_network_id"]),
 ])
 def test_a_list_of_a_component_never_drops_what_is_hidden(writer, cloud, kind, field, short, whole, hidden):
     ids = {"appliance_id": cloud[kind]}
-    if field == "way_out_network_ids":
+    if field in ("way_out_network_ids", "subnet_ids"):
         short, whole = ([cloud[n] for n in names] for names in (short, whole))
     before = _data()
     for prop in hidden:

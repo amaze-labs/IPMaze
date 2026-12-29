@@ -100,6 +100,7 @@ _NETWORK = {
     **own("networks", f"kind description vlan site_id wifi_ids {_EXTERNAL}"),
     **{f: ip(f"networks.{f}") for f in ("subnet", "gateway", "dhcp_start", "dhcp_end", "dhcp_dns")},
     "wifi_id": w("networks.wifi_ids"),
+    "cloud_network_id": w("networks.cloud_network_id"),
     "way_out_id": w("networks.way_out_id"),
     "no_way_out": w("networks.way_out_id", flag=True),
 }
@@ -128,6 +129,7 @@ _APPLIANCE = {
     "ranges": ip("appliances.ranges"),
     "public_addresses": w(PUBLIC_ADDRESSES, "lines.appliance_id", seen_with=(PUBLIC_ADDRESSES, "lines.appliance_id")),
     "way_out_network_ids": w("networks.way_out_id"),
+    "subnet_ids": w("networks.cloud_network_id"),
     "management_ip": ip("appliances.management_ip"),
     "management_network_id": w("appliances.network_ids"),
     "management_record_as_gateway": w(_GATEWAY),
@@ -645,7 +647,8 @@ def _appliance_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Itera
     """The lists of a cloud component (#717)."""
     import models as m
 
-    lists = {f for f in ("ranges", "public_addresses", "way_out_network_ids") if body.get(f) is not None}
+    networks = {"way_out_network_ids": "way_out_id", "subnet_ids": "cloud_network_id"}
+    lists = {f for f in ("ranges", "public_addresses", *networks) if body.get(f) is not None}
     if not lists or (row := _record(session, ctx, m.NetworkAppliance, ids["appliance_id"])) is None:
         return
     limits = ctx.limits
@@ -656,9 +659,10 @@ def _appliance_drops(session: Session, ctx: Any, ids: dict, body: dict) -> Itera
     on_it = m.PublicAddress.appliance_id == row.id
     if _replaces(session, ctx, body.get("public_addresses"), "lines.appliance_id", on_it):
         yield "public_addresses"
-    if "way_out_network_ids" in lists and not limits.has("networks.way_out_id"):
-        if session.exec(select(m.Network.id).where(m.Network.way_out_id == row.id)).first():
-            yield "way_out_network_ids"
+    for field, column in networks.items():
+        if field in lists and not limits.has(f"networks.{column}"):
+            if session.exec(select(m.Network.id).where(getattr(m.Network, column) == row.id)).first():
+                yield field
 
 
 _HOLDERS = {f: _PUBLIC_ADDRESS[f].needs[0] for f in ("interface_id", "vip_id", "port_id", "appliance_id")}
