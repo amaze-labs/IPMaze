@@ -48,7 +48,9 @@ A macvlan network on the segment works too, instead of `host`.
 
 `NET_RAW` is what ARP and ping need. The scanner runs as uid 1000 and gets it
 from a capability on its binary, so **don't set `no-new-privileges`**: it can
-disable that, and then no network can be scanned.
+disable that, and then no network can be scanned. Without `NET_RAW` the
+container doesn't start, and Docker only says
+`exec /usr/local/bin/ipmaze-scanner: operation not permitted`.
 
 ## A cycle
 
