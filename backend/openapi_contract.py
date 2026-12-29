@@ -124,7 +124,7 @@ _ERRORS: dict[int, str] = {
     ),
     404: "Not found in this workspace (or the feature is off).",
     408: "The request body took too long to arrive.",
-    409: "A conflict: the name or address is taken, the record is in use.",
+    409: "A conflict: the name or address is taken, the record is in use, or no `X-Tenant-ID` from an account without a personal workspace.",
     413: "The request body is too large.",
     415: "The request body is not JSON.",
     422: "A value breaks a rule: FastAPI's validation list, or an ApiError.",
@@ -170,7 +170,7 @@ def statuses(*, method: str, auth: str, has_params: bool) -> set[int]:
     if auth != "public":
         found |= {401, 403, 429}           # bad credential (throttled), role / scope
     if auth == "context":
-        found.add(400)                     # a malformed X-Tenant-ID
+        found |= {400, 409}                # a malformed X-Tenant-ID, none and no Personal (#735)
     if unsafe:
         # Cross-site refusal (403), every domain rule of a write (400 / 404 /
         # 409 / 422), the body ceiling (413), the sign-in limiters (429).

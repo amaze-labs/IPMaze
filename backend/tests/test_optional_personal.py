@@ -3,14 +3,17 @@ account has none, and always while it holds data."""
 
 from __future__ import annotations
 
+import inspect
 import re
-from uuid import UUID
+from uuid import uuid4
 
 import pytest
+from fastapi.routing import APIRoute
 from sqlmodel import Session, select
 
-from dependencies import engine
+from dependencies import SITE_OWNED_ROUTES, engine, get_context
 from models import AuditEvent, Tenant, User
+from openapi_contract import _calls
 from routers._personal import needs_workspace_choice, personal_workspace_exists
 from tests.conftest import PASSWORD, delete_account, invite, join, login, register
 from tests.test_concurrent_writes import _while_another_writes
@@ -351,3 +354,125 @@ def test_only_the_person_opens_and_closes(api, make_client, path):
     r = script.post(path, headers={"Authorization": f"Bearer {key}"})
     assert _code(r) == (403, "workspace_admin_browser_only")
     assert make_client().post(path).status_code == 401
+
+
+# ---- a request that names no tenant ----------------------------------
+
+MISSING = (409, "personal_workspace_missing")
+REPORT = {"download_mbps": 100, "upload_mbps": 50}
+
+
+@pytest.fixture
+def script(api, make_client):
+    """Calls with one of alice's own API keys."""
+    key = api.c.post("/api/users/me/api-tokens", json={"name": "script", "scope": "read-write"})
+    client = make_client()
+    client.headers["Authorization"] = f"Bearer {key.json()['token']}"
+    return client
+
+
+def _agent_calls(client, site_id: str) -> list[int]:
+    """The three routes of SITE_OWNED_ROUTES, with no X-Tenant-ID."""
+    return [
+        client.post(f"/api/sites/{site_id}/agent/report", json=REPORT).status_code,
+        client.put(f"/api/sites/{site_id}/public-ip", json={"public_ip": "203.0.113.7"}).status_code,
+        client.get(f"/api/sites/{site_id}/speedtests").status_code,
+    ]
+
+
+def test_every_route_of_a_scope_refuses(api, app):
+    """The whole API, so a new route is judged too: none of them answers for a
+    tenant the caller didn't name, or for a personal workspace that isn't there."""
+    _convert(api.c)
+    refused = 0
+    for route in app.routes:
+        if not isinstance(route, APIRoute) or get_context not in _calls(route):
+            continue
+        path = re.sub(r"\{[^}]+\}", str(uuid4()), route.path)
+        for method in route.methods:
+            if (method, route.path) in SITE_OWNED_ROUTES:
+                continue
+            assert _code(api.c.request(method, path)) == MISSING, (method, route.path)
+            refused += 1
+    assert refused > 100
+
+
+def test_naming_the_tenant_is_enough(api, script):
+    tenant = _convert(api.c)
+    for client in (api.c, script):
+        assert _code(client.get("/api/sites")) == MISSING
+        assert _code(client.post("/api/sites", json={"name": "Site A"})) == MISSING
+        assert _code(client.get("/api/export")) == MISSING
+        assert client.get("/api/export", headers={"X-Tenant-ID": tenant}).status_code == 200
+        r = client.post("/api/sites", json={"name": f"Site {uuid4().hex[:4]}"}, headers={"X-Tenant-ID": tenant})
+        assert r.status_code == 201, r.text
+    # A workspace of somebody else is the 403 it was.
+    assert _code(script.get("/api/sites", headers={"X-Tenant-ID": str(uuid4())})) == (403, "not_a_member")
+
+
+def test_who_has_not_chosen_yet_is_served(api, script):
+    assert api.c.get("/api/sites").status_code == script.get("/api/sites").status_code == 200
+
+
+def test_data_in_personal_keeps_it_reachable(api):
+    api.site("Site A")
+    _set(False)
+    assert len(api.c.get("/api/sites").json()) == 1
+
+
+def test_a_tenant_key_needs_no_header(api, make_client):
+    tenant = _convert(api.c)
+    key = api.c.post(f"/api/tenants/{tenant}/tokens", json={"name": "svc", "role": "viewer"}).json()["token"]
+    assert make_client().get("/api/sites", headers={"Authorization": f"Bearer {key}"}).status_code == 200
+
+
+def test_an_agent_keeps_working_after_the_conversion(api, script):
+    site = api.site("Site A")["id"]
+    assert _agent_calls(script, site) == [200, 204, 200]
+    tenant = _convert(api.c)
+    assert _agent_calls(script, site) == [200, 204, 200]
+    assert _agent_calls(api.c, site) == [200, 204, 200]
+    rows = api.c.get(f"/api/sites/{site}/speedtests", headers={"X-Tenant-ID": tenant}).json()
+    assert len(rows) == 3
+
+
+def test_an_agent_reaches_no_site_of_a_stranger(api, bob, script):
+    theirs = bob.post("/api/sites", json={"name": "Site B"}).json()["id"]
+    _convert(api.c)
+    assert _agent_calls(script, theirs) == [404, 404, 404]       # in their Personal
+    _convert(bob, "Second")
+    assert _agent_calls(script, theirs) == [404, 404, 404]       # in their tenant
+    assert _agent_calls(script, str(uuid4())) == [404, 404, 404]
+
+
+def test_a_viewer_with_no_personal_still_writes_nothing(api, bob):
+    tenant = _tenant(api)["id"]
+    site = api.c.post("/api/sites", json={"name": "Site A"}, headers={"X-Tenant-ID": tenant}).json()["id"]
+    join(api.c, bob, tenant, "bob", "viewer")
+    assert _agent_calls(bob, site) == [403, 403, 200]
+
+
+def test_the_site_owned_routes_are_the_ones_judged_by_the_site(app):
+    """Both ways: each entry is a real route that asks the site, and a route
+    that asks the site is an entry."""
+    asks = {
+        (method, route.path)
+        for route in app.routes
+        if isinstance(route, APIRoute)
+        and re.search(r"site_accessible\(|require_site_writable\(", inspect.getsource(route.endpoint))
+        for method in route.methods
+    }
+    assert asks == SITE_OWNED_ROUTES
+
+
+def test_the_account_needs_no_workspace(api, script):
+    assert api.c.post("/api/personal/close").status_code == 200
+    for path in (
+        "/api/users/me", "/api/tenants", "/api/invitations", "/api/users/me/mfa",
+        "/api/users/me/passkeys", "/api/users/me/api-tokens", "/api/users/me/deletion",
+    ):
+        r = api.c.get(path)
+        assert r.status_code == 200, (path, r.text)
+    assert _put(api.c, full_name="Alice").status_code == 200
+    assert script.get("/api/users/me").status_code == 200
+    assert _code(api.c.get("/api/sites")) == MISSING

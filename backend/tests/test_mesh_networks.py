@@ -494,7 +494,7 @@ def test_convert_personal_to_workspace_carries_the_mesh(api):
     assert r.status_code == 201, r.text
     t = r.json()
     _assert_mesh_in(api, w, {"X-Tenant-ID": t["id"]}, t["id"])
-    assert api.c.get("/api/overlays").json() == []
+    assert api.c.get("/api/overlays").json()["code"] == "personal_workspace_missing"
     assert api.c.get("/api/users/me").json()["personal_workspace_empty"] is True
 
 

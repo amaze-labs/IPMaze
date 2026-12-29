@@ -85,6 +85,7 @@ def test_an_agent_that_names_no_workspace_is_refused_too(team):
 def test_personal_is_not_touched(team):
     _, callers = team
     _schedule("alice", suspended_from=PAST)
+    assert callers["manager"][0].post("/api/personal").status_code == 200
     assert callers["manager"][0].post("/api/sites", json={"name": "home"}).status_code == 201
 
 

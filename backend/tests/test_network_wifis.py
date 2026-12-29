@@ -216,7 +216,7 @@ def test_the_links_follow_a_workspace_conversion(api, lan):
     assert r.status_code == 201, r.text
     tenant = r.json()["id"]
     check({"X-Tenant-ID": tenant})
-    assert api.c.get("/api/wifis").json() == []
+    assert api.c.get("/api/wifis").json()["code"] == "personal_workspace_missing"
     r = api.c.post(f"/api/tenants/{tenant}/convert-to-personal")
     assert r.status_code == 200, r.text
     check({})
