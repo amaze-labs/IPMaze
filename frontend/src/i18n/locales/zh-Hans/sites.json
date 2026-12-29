@@ -1,0 +1,389 @@
+{
+  "format": {
+    "compass": {
+      "n": "北",
+      "s": "南",
+      "e": "东",
+      "w": "西"
+    },
+    "ping": "{{ms}} ms",
+    "pingUnder1": "<1 ms",
+    "gapMinutes": "{{n}} 分钟",
+    "gapHours": "{{n}} 小时"
+  },
+  "speedtest": {
+    "chip": {
+      "missing": "还没有测速",
+      "reportedJustNow": "刚刚上报",
+      "reported": "{{age}}前上报"
+    },
+    "title": {
+      "missing": "此处应有代理，但尚未上报测速结果",
+      "latestJustNow": "最近一次测速：刚刚",
+      "latest": "最近一次测速：{{age}}前",
+      "stale": "{{when}}（超过 2 小时，且此处应有代理）"
+    }
+  },
+  "supernets": {
+    "overlayFallback": "叠加网络"
+  },
+  "scope": {
+    "showAllSites": "显示所有站点",
+    "moveTo": "移至 {{site}}？",
+    "changeSite": "更换站点？",
+    "clearsSelections": "更换站点会清除属于当前站点的选项：",
+    "moveAndClear": "移动并清除",
+    "keepCurrentSite": "保留当前站点"
+  },
+  "card": {
+    "subscription": "套餐 {{down}}↓ / {{up}}↑",
+    "linkTitle": "最近测速与套餐带宽对比，{{unit}}",
+    "space": {
+      "noNetworks": "没有网络",
+      "title": "{{networks}}中已用 {{used}}，空闲 {{free}}，共 {{usable}} 个可用",
+      "titlePools": "{{networks}}中已用 {{used}}，DHCP 地址池 {{pool}}（{{clients}} 个 DHCP 客户端，{{leasesFree}} 个租约空闲），空闲 {{free}}，共 {{usable}} 个可用",
+      "full": "{{count}} 个已满"
+    },
+    "counts": {
+      "nets_other": "{{count}} 个网络",
+      "hostsTitle": "{{physical}} 台物理机，{{virtual}} 台虚拟机",
+      "appliancesTitle": "{{router}} 台路由器，{{switch}} 台交换机，{{ap}} 个接入点",
+      "appliances": "{{count}} 台设备"
+    },
+    "rows": {
+      "link": "链路：最近测速与套餐带宽对比 · ping",
+      "subscription": "套餐：下行 / 上行",
+      "public": "公网地址",
+      "space": "地址空间：此站点的所有网络"
+    },
+    "notTunnelled": "未与任何站点建立隧道",
+    "tunnelledTo": "与 {{site}} 建立了隧道",
+    "updatedJustNow": "刚刚更新",
+    "updated": "{{age}}前更新"
+  },
+  "toolbar": {
+    "sort": {
+      "label": "排序",
+      "aria": "站点排序",
+      "name": "名称",
+      "utilization": "使用率",
+      "seen": "最近测速"
+    }
+  },
+  "form": {
+    "editTitle": "编辑站点",
+    "newTitle": "新建站点",
+    "newContext": "一个实际地点",
+    "optional": "（可选）",
+    "colour": {
+      "label": "颜色",
+      "hint": "其他页面中此站点分组旁的色带，以及地图上其图钉的圆环。",
+      "auto": "自动",
+      "names": {
+        "blue": "蓝色",
+        "yellow": "黄色",
+        "red": "红色",
+        "lime": "青柠色",
+        "stone": "岩灰色",
+        "slate": "石板色"
+      }
+    },
+    "location": "位置",
+    "latitude": "纬度",
+    "longitude": "经度",
+    "positionHint": "若站点没有位置，请将两项都留空。",
+    "uplink": "上行链路",
+    "download": "下行 (Mbps)",
+    "downloadAria": "下行 Mbps",
+    "upload": "上行 (Mbps)",
+    "uploadAria": "上行 Mbps",
+    "saveChanges": "保存更改",
+    "create": "创建站点",
+    "look": {
+      "pickEmoji": "请选择一个表情符号，或将外观切换回“地图”。",
+      "choosePhoto": "请选择一张照片，或将外观切换回“地图”。",
+      "notImage": "请选择图片文件。",
+      "tooLarge": "图片过大（缩放前最大 25 MB）。",
+      "processFailed": "无法处理该图片。",
+      "label": "外观",
+      "aria": "站点外观",
+      "modes": {
+        "map": "地图",
+        "emoji": "表情",
+        "photo": "照片"
+      },
+      "mapHint": "站点显示自己的地图。选择表情符号或照片可替换详情页眉中的地图。",
+      "noMapHint": "没有位置时站点显示普通图标。选择表情符号或照片可替换详情页眉中的图标。",
+      "selectedEmoji": "已选表情 {{emoji}}",
+      "noEmoji": "未选择表情",
+      "anyEmoji": "任意表情",
+      "pasteEmoji": "或粘贴任意表情符号",
+      "oneEmoji": "只能有一个表情符号",
+      "photoPreview": "站点照片预览",
+      "noPhoto": "还没有照片",
+      "replacePhoto": "替换照片",
+      "choosePhotoButton": "选择照片",
+      "resized": "缩放为 1280 px，JPEG",
+      "photo": "站点照片"
+    },
+    "cloud": {
+      "label": "云服务商",
+      "hint": "它的 VM 运行在服务商的节点上，服务器由服务商接线：两者都不算缺失。"
+    }
+  },
+  "agent": {
+    "title": "测速代理",
+    "warnsSummary": "无代理上报时告警",
+    "intro": "可选。在此站点的网络中运行 <mono>ipmaze-speedtest</mono> 边车容器，使用“设置”中的读写 API 令牌，站点即可获得链路速率、ping 和公网 IP：",
+    "copyKind": "代理环境变量",
+    "guide": "安装指南",
+    "warnLabel": "此处没有代理上报时提醒我",
+    "warnHint": "当站点没有测速结果，或最近 2 小时内没有时做标记。"
+  },
+  "vpn": {
+    "pickPeer": "选择对端站点",
+    "bothEndpoints": "两端都必须填写",
+    "thisEndpoint": "本站点端点",
+    "thisPlaceholder": "本端 IP / FQDN",
+    "peerSite": "对端站点",
+    "peerEndpoint": "对端站点端点",
+    "peerPlaceholder": "对端 IP / FQDN",
+    "addTunnel": "添加隧道",
+    "needOtherSite": "请至少再创建一个站点，才能添加隧道。",
+    "swapSides": "交换两端",
+    "removeTunnel": "移除隧道"
+  },
+  "header": {
+    "latestAt": "最近一次测速：{{date}}",
+    "latestAtStale": "最近一次测速：{{date}}（超过 2 小时，且此处应有代理）",
+    "detected": "检测到",
+    "morePublic_other": "另有 {{count}} 个公网地址"
+  },
+  "copyKinds": {
+    "coordinates": "坐标",
+    "publicAddress": "公网地址",
+    "managementIp": "管理 IP"
+  },
+  "tiles": {
+    "noSubscription": "未记录套餐带宽",
+    "pctOf": "{{subscribed}} 的 {{pct}}%",
+    "add": "添加",
+    "subscription": "套餐",
+    "subscriptionSub": "套餐下行 / 上行，{{unit}}",
+    "measuredAgo": "{{age}}前测得",
+    "download": "下行",
+    "upload": "上行",
+    "ping": "Ping",
+    "isp": "ISP",
+    "measured": "测量时间"
+  },
+  "location": {
+    "coordinates": "坐标"
+  },
+  "bandwidth": {
+    "title": "带宽（30 天）",
+    "viewAria": "图表或表格",
+    "views": {
+      "chart": "图表",
+      "table": "表格"
+    },
+    "loadError": "无法加载历史记录：{{error}}",
+    "summary_other": "<mono>{{count}}</mono> 次测试 · 中位数 <median>{{down}}↓ {{up}}↑</median>",
+    "gaps_other": "· 上报中断 <mono>{{count}}</mono> 次",
+    "chartAria": "30 天下行与上行，Mbit/s",
+    "gapArea": "{{gap}} 无上报",
+    "subscribedLine": "套餐 {{value}}",
+    "legendSubscribed": "虚线 = 套餐带宽",
+    "legendNoReports": "无上报",
+    "retention": "保留 30 天",
+    "tipPing": "Ping，ms",
+    "table": {
+      "download": "下行，Mbit/s",
+      "upload": "上行，Mbit/s"
+    }
+  },
+  "links": {
+    "unknownSite": "未知站点",
+    "noOtherSite": "没有其他站点",
+    "title": "到其他站点的连接",
+    "peerSites_other": "<mono>{{count}}</mono> 个对端站点",
+    "stateDerived": "· 状态为推导值，从不存储",
+    "columns": {
+      "kind": "类型",
+      "addresses": "地址",
+      "state": "状态",
+      "actions": "操作",
+      "thisPeer": "本端 ↔ 对端",
+      "addressesMeshes": "地址 / 路由器 · 公开项"
+    },
+    "kind": {
+      "vpn": "站点间 VPN",
+      "mesh": "Mesh"
+    },
+    "vpnNoState": "站点间 VPN 在 IPMaze 中没有实时状态",
+    "notTracked": "状态未跟踪",
+    "stateTitle": "由路由成员的 connected 标志推导",
+    "state": {
+      "up": "正常",
+      "degraded": "降级",
+      "down": "断开"
+    },
+    "redundant": "有冗余",
+    "join": "加入 Mesh",
+    "noLinks": "还没有站点间 VPN 或 Mesh。"
+  },
+  "livesHere": {
+    "title": "此处有什么",
+    "derivedTitle": "主机所在站点即其所有接口所在的站点",
+    "derivedTitleOverlays": "主机所在站点即其所有非叠加网络接口所在的站点",
+    "derived": "站点由接口推导",
+    "openHosts": "在“主机”中打开",
+    "hostsSub": "物理机 {{physical}} 台 · {{vms}}",
+    "kindCount": {
+      "router_other": "{{count}} 台路由器",
+      "switch_other": "{{count}} 台交换机",
+      "ap_other": "{{count}} 个 AP"
+    },
+    "kind": {
+      "router": "路由器",
+      "switch": "交换机",
+      "ap": "接入点"
+    },
+    "membersHere_other": "此处 {{count}} 个成员",
+    "guests_other": "{{count}} 个虚拟客户机",
+    "guestsTitle": "由 VM 部署位置推导，从不存储",
+    "placedOnNodes": "（部署在其节点上）",
+    "openCluster": "打开集群",
+    "openAppliances": "在“网络设备”中打开",
+    "noAppliances": "此站点没有网络设备。",
+    "mgmt": " · 管理地址 <ip>{{ip}}</ip>",
+    "mgmtOn": " · <net>{{subnet}}</net> 上的管理地址 <ip>{{ip}}</ip>",
+    "ipOn": " · <net>{{subnet}}</net> 上的 <ip>{{ip}}</ip>",
+    "noMgmt": " · 无管理 IP"
+  },
+  "networks": {
+    "vlan": "VLAN {{vlan}}",
+    "overlayPill": "叠加网络",
+    "advertisedTitle": "已在 {{name}} 上通告：完全匹配，因此该路由指向此网络",
+    "advertised": "已通告 · {{name}}",
+    "full": "已满",
+    "nextFreeShort": "下一个空闲",
+    "none": "无",
+    "dhcpOnlyTitle_other": "没有空闲的静态地址 · 还有 {{n}} 个 DHCP 租约可用",
+    "dhcpOnly": "仅剩 DHCP",
+    "loadError": "无法加载{{what}}",
+    "usedSummary": "已用 <mono>{{used}}/{{usable}}</mono> · {{pct}}%",
+    "fullSummary": " · <mono>{{subnets}}</mono> 已满",
+    "openNetworks": "在“网络”中打开",
+    "columns": {
+      "utilization": "使用率",
+      "nextFree": "下一个空闲"
+    },
+    "supernetTitle": "公开在 {{name}} 上：是一条路由，而不是网络。其下的网络按包含关系匹配。",
+    "supernet": "公开于 <b>{{name}}</b>",
+    "supernetInside": "· 内含{{networks}} · 是路由，不是一条网络记录",
+    "legend": {
+      "used": "已用",
+      "dhcpFree": "DHCP 空闲租约",
+      "free": "空闲",
+      "note": "按地址排序 · 用量达 85% 时进度条变为琥珀色，已满时为红色"
+    }
+  },
+  "page": {
+    "loadError": "无法加载站点",
+    "emptyTitle": "还没有站点",
+    "emptyDescription": "添加第一个实际地点，开始绘制你的网络基础设施。",
+    "add": "添加站点",
+    "overviewError": "无法加载站点汇总：网络、主机和隧道未显示。"
+  },
+  "detail": {
+    "loadError": "无法加载此站点",
+    "what": {
+      "networks": "网络",
+      "usage": "网络使用情况"
+    },
+    "loadingLivesHere": "正在加载此处内容和连接",
+    "overviewError": "无法加载此处内容以及到其他站点的连接",
+    "delete": {
+      "title": "删除 {{name}}？",
+      "description": "其网络、网络设备和站点间 VPN 会一并删除，这些网络上的所有接口也会删除。主机保留，但失去这些地址。此操作无法撤销。",
+      "confirm": "删除站点",
+      "addresses_other": "{{count}} 个公网地址会一并删除。",
+      "holders": "使用中的设备：{{names}}。"
+    }
+  },
+  "mesh": {
+    "routers_other": "{{count}} 台路由器",
+    "routersLabel": "路由器",
+    "exposedLabel": "公开项",
+    "noRouter": "没有路由节点",
+    "nothingExposed": "没有公开项",
+    "edit": "编辑 Mesh",
+    "leave": "退出 Mesh",
+    "leaveConfirm": "退出",
+    "leaveTitle": "退出 <mono>{{mesh}}</mono>？",
+    "leaveDescription": "{{site}} 将不再在其上路由。其对端保留各自的 <mono>{{iface}}</mono> 接口。",
+    "leaveDescriptionNoIface": "{{site}} 将不再在其上路由。其对端保留各自的 Mesh 接口。",
+    "dialog": {
+      "joinTitle": "加入 Mesh",
+      "editTitle": "编辑 Mesh",
+      "sections": {
+        "mesh": "Mesh",
+        "peers": "路由节点",
+        "exposed": "公开项"
+      },
+      "pick": "Mesh",
+      "pickPlaceholder": "选择一个 Mesh",
+      "newMesh": "新建 Mesh",
+      "technology": "技术",
+      "technologyPlaceholder": "NetBird、WireGuard…",
+      "range": "地址范围",
+      "rangePlaceholder": "100.64.0.0/10",
+      "rangeMissing": "此 Mesh 还没有地址范围。请指定一个：路由节点从中取得地址。",
+      "peersPick": "添加 {{site}} 的主机或网络设备",
+      "peersEmpty": "此站点还没有主机或网络设备",
+      "interface": "接口",
+      "ip": "Mesh 地址",
+      "ipAuto": "保存时分配",
+      "onMesh": "已在 Mesh 上",
+      "entryName": "名称",
+      "entryNamePlaceholder": "lan、k3s api…",
+      "entryCidr": "CIDR",
+      "addEntry": "添加条目",
+      "removeEntry": "移除条目",
+      "siteNetworks": "此站点的网络",
+      "nothingYet": "尚未公开任何内容。",
+      "errors": {
+        "pickMesh": "请选择一个 Mesh 或新建一个。",
+        "name": "请为 Mesh 命名。",
+        "technology": "请说明 Mesh 使用的技术。",
+        "range": "请为 Mesh 指定地址范围，例如 100.64.0.0/10。",
+        "badRange": "地址范围必须是 CIDR，例如 100.64.0.0/10。",
+        "ifaceName": "每个新对端都需要接口名称。",
+        "badIp": "{{ip}} 不是 IPv4 地址。",
+        "badCidr": "{{cidr}} 不是 CIDR。",
+        "duplicateCidr": "{{cidr}} 列出了两次。",
+        "duplicateIp": "{{ip}} 分配给了两个对端。",
+        "rangeFull": "Mesh 地址范围内已没有空闲地址。",
+        "entriesNeedPeer": "请至少选择一个路由节点才能公开条目。"
+      },
+      "rangeFullHint": "Mesh 地址范围内没有剩余地址：请手动输入，或扩大范围。",
+      "applianceIp": "Mesh 上的地址",
+      "applianceTag": "网络设备：只有其 Mesh 地址，没有接口"
+    },
+    "topology": {
+      "label": "拓扑",
+      "mesh": "Mesh",
+      "meshHint": "每个对端直接访问其他对端",
+      "hub_spoke": "中心辐射型",
+      "hub_spokeHint": "对端经由中心节点互相访问"
+    }
+  },
+  "uplinks": {
+    "sharedWith": "与 {{hosts}} 共用"
+  },
+  "cloud": {
+    "chip": "云",
+    "title": "云服务商的某个区域：其 VM 运行在我们未记录的节点上。"
+  }
+}

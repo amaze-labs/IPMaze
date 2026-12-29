@@ -1,0 +1,169 @@
+{
+  "roles": {
+    "admin": "admin",
+    "manager": "manager",
+    "viewer": "viewer"
+  },
+  "settings": {
+    "title": "工作区设置",
+    "context": "{{name}} · 你的角色 <b>{{role}}</b>",
+    "loadError": "无法加载此工作区。你可能已不是其成员。",
+    "tabsLabel": "工作区设置标签页",
+    "tabs": {
+      "general": "常规",
+      "members": "成员",
+      "tokens": "令牌",
+      "backup": "备份",
+      "wifi": "Wi-Fi 密码",
+      "audit": "审计日志",
+      "danger": "危险操作"
+    },
+    "details": "详细信息",
+    "optionalSuffix": "（可选）",
+    "saveChanges": "保存更改",
+    "mfaPolicy": {
+      "title": "双重验证",
+      "label": "要求双重验证",
+      "hint": "在此用密码登录的成员，须先在“设置 → 安全”中启用双重验证，或改用通行密钥登录，才能打开此工作区。单点登录账户由其身份提供方管理；服务令牌照常可用。"
+    },
+    "invite": {
+      "title": "邀请",
+      "send": "发送邀请",
+      "sent": "邀请已发送",
+      "conflict": "已是此工作区的成员。",
+      "resent": "邀请已重新发送",
+      "pending": "待处理邀请",
+      "resend": "重新发送",
+      "rowMeta": "{{role}} · 发送于 {{sent}} · {{expires}} 过期"
+    },
+    "identifier": "用户名或邮箱",
+    "members": "成员",
+    "you": "（你）",
+    "roleFor": "{{username}} 的角色",
+    "remove": "移除 {{username}}",
+    "leave": {
+      "title": "退出此工作区",
+      "lastAdmin": "你是最后一个 admin，请先提升他人。",
+      "hint": "你将失去对此工作区资源的访问权限。",
+      "button": "退出租户",
+      "confirmTitle": "退出 {{name}}？",
+      "confirmDescription": "需要重新受邀才能再次访问此工作区。"
+    },
+    "convert": {
+      "title": "转换为个人",
+      "hint": "将所有数据移入你的个人工作区并解散租户。要求个人工作区为空。",
+      "confirmTitle": "将 {{name}} 转换为个人？",
+      "confirmDescription": "此租户的全部数据移入<b>你的个人工作区</b>，然后解散租户：<b>移除所有其他成员，并删除所有服务账户令牌</b>。个人工作区必须先为空。此操作无法撤销。"
+    },
+    "delete": {
+      "title": "删除此工作区",
+      "hint": "永久移除该租户及其中的所有资源。",
+      "button": "删除租户",
+      "confirmTitle": "删除 {{name}}？",
+      "confirmDescription": "这会永久删除该租户及其中的<b>所有站点、网络、主机和其他资源</b>。此操作无法撤销。"
+    }
+  },
+  "backup": {
+    "title": "备份与恢复",
+    "intro": "导出 <name>{{name}}</name> 中所有站点、网络、Wi-Fi、主机、接口和标签的 JSON 快照。导入会<danger>替换此租户中的全部内容</danger>。文件中不含真实 ID，因此可以安全地分享或在工作区间迁移。",
+    "introExport": "导出 <name>{{name}}</name> 中全部内容的 JSON 快照。文件中不含真实 ID，因此可以安全地分享或在工作区间迁移。",
+    "imported": "已导入 {{sites}} 个站点、{{wifis}} 个 Wi-Fi、{{labels}} 个标签、{{clusters}} 个集群、{{networks}} 个网络、{{hosts}} 台主机、{{interfaces}} 个接口、{{vips}} 个 VIP。",
+    "export": "导出为 JSON",
+    "import": "从 JSON 导入…",
+    "notObject": "文件不是 JSON 对象。",
+    "badSchema": "不支持的 $schema（应为 “ipmaze-export-v1”，实际为 “{{got}}”）。",
+    "unreadable": "无法读取文件。",
+    "noImport": "没有待导入的内容。",
+    "confirmTitle": "替换 {{name}} 中的全部数据？",
+    "confirmDescription": "这会永久删除此租户中当前的<b>所有站点、网络、主机和其他资源</b>，并用文件内容替换。此操作无法撤销。",
+    "confirmLabel": "替换数据"
+  },
+  "tokens": {
+    "title": "服务账户与 API 令牌",
+    "intro": "用于自动化、命令行工具和代理的长期令牌。每个令牌仅在<b>此租户内</b>以服务账户（而非用户）身份操作，且只能读取和修改你指定的内容。",
+    "ready": "<b>{{name}}</b> 已就绪。请立即复制，之后不会再显示。",
+    "copyKind": "{{name}} 的令牌",
+    "empty": "还没有令牌。请在上方创建一个，让自动化程序在此租户中操作。",
+    "revoke": "吊销 {{name}}",
+    "revokeTitle": "吊销 <mono>{{name}}</mono>？",
+    "revokeDescription": "任何使用此令牌的自动化程序会立即失效。它已创建的资源<b>不会</b>被删除。此操作无法撤销。",
+    "revokeConfirm": "吊销令牌"
+  },
+  "audit": {
+    "title": "审计日志",
+    "intro": "此租户的只读活动记录。<b>你本人</b>的账户级事件（登录、密码和 API 令牌变更）也会在此显示，其他成员的永远不会。",
+    "category": "类别",
+    "categories": {
+      "security": "安全",
+      "application": "应用"
+    },
+    "action": "操作",
+    "allActions": "所有操作",
+    "from": "起始",
+    "fromAria": "起始日期",
+    "to": "截止",
+    "toAria": "截止日期",
+    "pageSize": "每页条数",
+    "perPage": "每页",
+    "loadError": "无法加载审计日志。",
+    "empty": "没有符合这些筛选条件的事件。",
+    "time": "时间",
+    "actor": "操作者",
+    "target": "对象",
+    "statusIp": "状态 / IP",
+    "serviceAccount": "服务账户",
+    "range": "第 {{start}}–{{end}} 条，共 {{total}} 条",
+    "previousPage": "上一页",
+    "nextPage": "下一页",
+    "nothingYet": "还没有任何记录。",
+    "allActors": "所有人",
+    "clearFilters": "清除筛选",
+    "eventCount_other": "{{count}} 个事件",
+    "detail": {
+      "when": "时间",
+      "actorId": "操作者 ID",
+      "tokenId": "令牌 ID",
+      "targetId": "对象 ID",
+      "request": "请求",
+      "status": "状态",
+      "ip": "IP 地址",
+      "requestId": "请求 ID",
+      "metadata": "元数据"
+    }
+  },
+  "invitations": {
+    "title": "待处理邀请",
+    "context": "邀请你加入的工作区。",
+    "invitedBy": "{{inviter}} 邀请你担任 {{role}}",
+    "invitedByUnknown": "有人邀请你担任 {{role}}",
+    "expires": "{{date}} 过期",
+    "decline": "拒绝",
+    "accept": "接受"
+  },
+  "invitePage": {
+    "title": "工作区邀请",
+    "opening": "正在打开邀请…",
+    "declinedSubtitle": "你将不会加入此工作区",
+    "declined": "已拒绝邀请。",
+    "linkSubtitle": "请打开邮件中的链接",
+    "invalid": "此邀请无效或已过期。",
+    "tooManyAttempts": "尝试次数过多。请等一分钟后重新打开链接。",
+    "goToApp": "前往 IPMaze",
+    "invitedBy": "{{inviter}} 邀请你以 {{role}} 身份加入 <b>{{workspace}}</b>",
+    "invitedByUnknown": "有人邀请你以 {{role}} 身份加入 <b>{{workspace}}</b>",
+    "expires": "{{date}} 过期",
+    "otherAccountTitle": "此邀请是发给另一个账户的",
+    "otherAccountBody": "你当前以 <b>{{username}}</b> 登录。请退出登录，然后用收到邀请的账户重新打开链接。",
+    "join": "以 {{role}} 身份加入“{{workspace}}”",
+    "joinAs": "你将以 <b>{{username}}</b> 身份加入",
+    "signInToAccept": "请登录后接受。完成后会回到此处。",
+    "haveAccount": "我已有账户 →",
+    "emailLabel": "邮箱<suffix>（受邀地址）</suffix>",
+    "submit": "创建账户并加入",
+    "cannotRegister": "此邀请无法再创建账户，请改为登录。",
+    "emailTaken": "此邮箱已被另一个账户使用。如果那是你的账户，请用它登录。如果新建账户，邮箱将转移到新账户，原账户将无法再通过邮件找回密码。",
+    "submitTakeEmail": "创建账户并转移邮箱",
+    "decline": "拒绝",
+    "accept": "接受"
+  }
+}
