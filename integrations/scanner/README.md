@@ -56,9 +56,14 @@ services:
     env_file: ./scanner.env
 ```
 
-A macvlan network on the segment works too, instead of `host`. On Docker's
-default network the container has no address on yours, so **every** network is
-scanned as one behind a router: fine if all of them are, otherwise a weaker scan.
+A macvlan network on the segment works too, instead of `host`, with two things to
+know. A Docker host can't be reached from its own macvlan containers, so if it is
+recorded in that network it is always `did not answer`. And the container has an
+address and a MAC of its own there: `not recorded, local MAC`, until you record it.
+
+On Docker's default network the container has no address on yours, so **every**
+network is scanned as one behind a router: fine if all of them are, otherwise a
+weaker scan.
 
 `NET_RAW` is what ARP and ping need. The scanner runs as uid 1000 and gets it
 from a capability on its binary, so **don't set `no-new-privileges`**: it can
@@ -85,7 +90,8 @@ purpose, restart the scanner.
 
 What counts is the subnet as you list it. A machine whose own address is outside
 it scans it by ping even when a wider mask puts both on one segment: at
-`10.20.0.5/16`, `10.20.5.0/24` is scanned by ping.
+`10.20.0.5/16`, `10.20.5.0/24` is scanned by ping. There the system adds ARP
+requests of its own to the pings, so `SCAN_RATE` isn't a ceiling: set it lower.
 
 ## The report
 
@@ -127,7 +133,7 @@ memory: a restart writes the whole list.
 | `MAC missing` | INFO | The recorded device has no MAC for this address | Copy the MAC into IPMaze, after checking it is that device |
 | `reserved but in use` | WARN | An address kept for later answers | Record the device, or take it off that address |
 | `IP conflict` | WARN | Two or more MACs answer for one address | Find who has the same address and move it |
-| `one MAC on many addresses` | WARN | One MAC answers on 10 or more unrecorded addresses: a router doing proxy ARP | Turn proxy ARP off on the router if you don't want it |
+| `one MAC on many addresses` | WARN | One MAC answers on 10 or more unrecorded addresses: a router doing proxy ARP. `addresses` is how many, `ip` the lowest of them | Turn proxy ARP off on the router if you don't want it |
 | `did not answer` | INFO | A recorded address stayed silent | Nothing by itself: it is **not** "gone". The device may be off or asleep. With `method=ping` it says even less: many devices, and the firewalls before them, ignore a ping |
 | `nothing answered` | WARN | Only with `method=ping`: nobody answered, or only the gateway (`answered=1`: a router answers for itself even when its firewall drops the rest), so the network's `did not answer` lines are left out. It counts neither in `differences` nor in `silent` | Look for a firewall that drops the ping, or a missing route |
 | `every address answered` | WARN | Only with `method=ping`: at least 95 % of the addresses asked answered (a few replies may be lost; on a small network it takes all of them), 10 or more of them nobody's. It is then the network's only finding. `addresses` is how many answered | Look for a firewall or a VPN that answers the ping for everybody: this scan says nothing about the network |
