@@ -69,8 +69,14 @@ export const KIND_FILL: Record<AddressKind | "dhcp" | "pool" | "free", string> =
   // Neutral, not a hue; dimmer in dark so it never reads as the gateway's
   // foreground/70 segment in the bar.
   reserved: "bg-default-400 dark:bg-default-400/55",
-  // A reservation is hollow and dashed: the place is taken, nothing is in it.
-  reservation: "bg-default-400/15 outline-1 -outline-offset-1 outline-dashed outline-default-400",
+  // A reservation is striped (#732): the place is taken, nothing is in it.
+  // Neutral like `reserved`, and apart from free at 8px as well.
+  // The edge is an inset ring: globals.css drops the outline of every button,
+  // and a cell of the map is one.
+  reservation:
+    "[--stripe:var(--color-default-500)] dark:[--stripe:var(--color-default-400)] bg-content3 " +
+    "bg-[repeating-linear-gradient(135deg,var(--stripe)_0_1.5px,transparent_1.5px_4px)] " +
+    "inset-ring-1 inset-ring-(--stripe)",
   member: "bg-success/60",
   dhcp: "bg-secondary",
   pool: "bg-secondary/45 dark:bg-secondary/30",
