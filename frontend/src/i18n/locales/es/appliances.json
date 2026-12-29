@@ -504,5 +504,35 @@
     "count_one": "interfaz",
     "count_other": "interfaces",
     "notRecorded": "Sin registrar dónde se ejecuta"
+  },
+  "cloud": {
+    "virtualRouter": "Router virtual",
+    "hint": {
+      "vnet": "Una red virtual contiene los rangos que tienes en el proveedor. Sus subredes son las redes dentro de ellos.",
+      "igw": "Una puerta de enlace de Internet permite que las máquinas con dirección pública lleguen a Internet y sean alcanzadas.",
+      "natgw": "Una puerta de enlace NAT permite que las máquinas privadas lleguen a Internet, y que nadie llegue a ellas.",
+      "vpngw": "Una puerta de enlace VPN es el extremo del proveedor de un túnel hacia otro sitio.",
+      "lb": "Un balanceador de carga pone una dirección pública delante de tus máquinas.",
+      "router": "Un router o cortafuegos que se ejecuta en una máquina tuya."
+    },
+    "routerInstead": "Elige Router virtual para un cortafuegos que se ejecuta en una máquina tuya.",
+    "newTitle": "Nuevo componente en la nube",
+    "editTitle": "Editar componente en la nube",
+    "context": "Algo que el proveedor gestiona por ti en {{site}}",
+    "create": "Crear {{kind}}",
+    "save": "Guardar cambios",
+    "nameRequired": "Ponle un nombre",
+    "ranges": "Rangos de direcciones",
+    "rangesHint": "Uno por línea, por ejemplo 10.60.0.0/16.",
+    "rangesRequired": "Indica al menos un rango",
+    "virtualNetwork": "Red virtual",
+    "noneRecorded": "No registrado",
+    "subnet": "Subred",
+    "privateAddresses": "Direcciones privadas",
+    "addAddress": "Añadir dirección",
+    "subnetsThrough": "Subredes que salen por aquí",
+    "noSubnets": "Aún no hay subredes en este sitio.",
+    "noWayOut": "Sin salida",
+    "optional": "opcional"
   }
 }

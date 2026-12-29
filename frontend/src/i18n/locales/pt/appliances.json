@@ -504,5 +504,35 @@
     "count_one": "interface",
     "count_other": "interfaces",
     "notRecorded": "Onde roda não foi registrado"
+  },
+  "cloud": {
+    "virtualRouter": "Roteador virtual",
+    "hint": {
+      "vnet": "Uma rede virtual contém os intervalos que você tem no provedor. Suas sub-redes são as redes dentro deles.",
+      "igw": "Um gateway de Internet permite que máquinas com endereço público alcancem a Internet e sejam alcançadas.",
+      "natgw": "Um gateway NAT permite que máquinas privadas alcancem a Internet, e que ninguém as alcance.",
+      "vpngw": "Um gateway VPN é a ponta do provedor de um túnel para outro site.",
+      "lb": "Um balanceador de carga coloca um endereço público na frente das suas máquinas.",
+      "router": "Um roteador ou firewall que roda em uma máquina sua."
+    },
+    "routerInstead": "Escolha Roteador virtual para um firewall que roda em uma máquina sua.",
+    "newTitle": "Novo componente de nuvem",
+    "editTitle": "Editar componente de nuvem",
+    "context": "Algo que o provedor opera para você em {{site}}",
+    "create": "Criar {{kind}}",
+    "save": "Salvar alterações",
+    "nameRequired": "Dê um nome",
+    "ranges": "Intervalos de endereços",
+    "rangesHint": "Um por linha, por exemplo 10.60.0.0/16.",
+    "rangesRequired": "Informe pelo menos um intervalo",
+    "virtualNetwork": "Rede virtual",
+    "noneRecorded": "Não registrado",
+    "subnet": "Sub-rede",
+    "privateAddresses": "Endereços privados",
+    "addAddress": "Adicionar endereço",
+    "subnetsThrough": "Sub-redes que saem por aqui",
+    "noSubnets": "Ainda não há sub-redes neste site.",
+    "noWayOut": "Sem saída",
+    "optional": "opcional"
   }
 }

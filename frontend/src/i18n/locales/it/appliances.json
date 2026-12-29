@@ -504,5 +504,35 @@
     "count_one": "interfaccia",
     "count_other": "interfacce",
     "notRecorded": "Dove gira non è registrato"
+  },
+  "cloud": {
+    "virtualRouter": "Router virtuale",
+    "hint": {
+      "vnet": "Una rete virtuale contiene gli intervalli che hai presso il provider. Le sue subnet sono le reti al loro interno.",
+      "igw": "Un gateway Internet permette alle macchine con un indirizzo pubblico di raggiungere Internet ed essere raggiunte.",
+      "natgw": "Un gateway NAT permette alle macchine private di raggiungere Internet, e a nessuno di raggiungerle.",
+      "vpngw": "Un gateway VPN è l'estremità del provider di un tunnel verso un altro sito.",
+      "lb": "Un bilanciatore di carico mette un solo indirizzo pubblico davanti alle tue macchine.",
+      "router": "Un router o firewall che gira su una tua macchina."
+    },
+    "routerInstead": "Scegli Router virtuale per un firewall che gira su una tua macchina.",
+    "newTitle": "Nuovo componente cloud",
+    "editTitle": "Modifica componente cloud",
+    "context": "Qualcosa che il provider gestisce per te in {{site}}",
+    "create": "Crea {{kind}}",
+    "save": "Salva modifiche",
+    "nameRequired": "Dagli un nome",
+    "ranges": "Intervalli di indirizzi",
+    "rangesHint": "Uno per riga, per esempio 10.60.0.0/16.",
+    "rangesRequired": "Indica almeno un intervallo",
+    "virtualNetwork": "Rete virtuale",
+    "noneRecorded": "Non registrata",
+    "subnet": "Subnet",
+    "privateAddresses": "Indirizzi privati",
+    "addAddress": "Aggiungi indirizzo",
+    "subnetsThrough": "Subnet che escono da qui",
+    "noSubnets": "Nessuna subnet in questo sito per ora.",
+    "noWayOut": "Nessuna uscita",
+    "optional": "facoltativo"
   }
 }

@@ -14,6 +14,12 @@ import {
   Site,
   Wifi,
 } from "@/api/schemas";
+import { listAppliances } from "@/api/endpoints/appliances";
+import { CloudComponentForm, type CloudDraft } from "@/components/appliances/CloudComponentForm";
+import { CloudKindTiles, type CloudTile } from "@/components/appliances/CloudKindTiles";
+import { WayOutNetworksField } from "@/components/appliances/WayOut";
+import { BOX_APPLIANCE_KINDS, type CloudApplianceKind } from "@/api/schemas";
+import { isCloudKind } from "@/lib/cloud";
 import { createAppliance, updateAppliance } from "@/api/endpoints/appliances";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listHosts } from "@/api/endpoints/hosts";
@@ -162,7 +168,33 @@ const fromAppliance = (a: NetworkAppliance): FormValues => ({
   wifi_ids: a.wifi_ids ?? [],
 });
 
-export function ApplianceFormModal({
+/** A cloud site's dialog is the component one (#717) until "Virtual router"
+ *  is chosen; a site of ours gets the appliance one. */
+export function ApplianceFormModal(props: ApplianceFormModalProps) {
+  const { isOpen, appliance, sites, defaultSiteId = null } = props;
+  const [pick, setPick] = useState<(CloudDraft & { kind: CloudTile | "box" }) | null>(null);
+  useEffect(() => {
+    if (!isOpen) setPick(null);
+  }, [isOpen]);
+  const siteId = pick?.siteId ?? appliance?.site_id ?? (sites.some((s) => s.id === defaultSiteId) ? defaultSiteId! : "");
+  const cloud = !!sites.find((s) => s.id === siteId)?.cloud;
+  const kind = appliance ? appliance.kind : pick?.kind && pick.kind !== "box" ? pick.kind : "vnet";
+  if (isCloudKind(kind as ApplianceKind) && (appliance || cloud)) {
+    return (
+      <CloudComponentForm
+        {...props}
+        kind={kind as CloudApplianceKind}
+        siteId={siteId}
+        draft={pick}
+        onKind={(k, draft) => setPick({ ...draft, kind: k })}
+        onOwnSite={(draft) => setPick({ ...draft, kind: "box" })}
+      />
+    );
+  }
+  return <BoxForm {...props} draft={pick} onCloudSite={(draft, k) => setPick({ ...draft, kind: k })} />;
+}
+
+function BoxForm({
   isOpen,
   onClose,
   appliance,
@@ -173,7 +205,12 @@ export function ApplianceFormModal({
   onCreated,
   onEditLayout,
   cabledPorts = false,
-}: ApplianceFormModalProps) {
+  draft,
+  onCloudSite,
+}: ApplianceFormModalProps & {
+  draft: (CloudDraft & { kind: CloudTile | "box" }) | null;
+  onCloudSite: (draft: CloudDraft, kind: CloudTile) => void;
+}) {
   const { t } = useTranslation(["appliances", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
@@ -253,9 +290,29 @@ export function ApplianceFormModal({
   useEffect(() => {
     if (isOpen) {
       const siteId = defaultSiteId && sitesRef.current.some((s) => s.id === defaultSiteId) ? defaultSiteId : "";
-      reset(appliance ? fromAppliance(appliance) : { ...emptyForm(), site_id: siteId });
+      const fresh: FormValues = draft
+        ? {
+            ...emptyForm(),
+            site_id: draft.siteId,
+            name: draft.name,
+            description: draft.description,
+            ...(draft.kind === "router" ? { kind: "router", virtual: true } : {}),
+          }
+        : { ...emptyForm(), site_id: siteId };
+      reset(appliance ? fromAppliance(appliance) : fresh);
+      setWays(appliance?.way_out_network_ids ?? []);
     }
-  }, [isOpen, appliance, reset, defaultSiteId]);
+  }, [isOpen, appliance, reset, defaultSiteId, draft]);
+
+  // At a cloud site only a router is one of these (#717).
+  const atCloud = !!sites.find((s) => s.id === watchedSiteId)?.cloud;
+  const [ways, setWays] = useState<string[]>([]);
+  const draftNow = (): CloudDraft => ({ siteId: getValues("site_id"), name: getValues("name"), description: getValues("description") });
+  useEffect(() => {
+    // `getValues`, not the watched kind: right after a reset it is the true one.
+    if (isOpen && !appliance && atCloud && getValues("kind") !== "router") onCloudSite(draftNow(), "vnet");
+  }, [atCloud, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const appliancesQ = useQuery({ queryKey: ["appliances"], queryFn: listAppliances, enabled: isOpen && atCloud });
 
   const mutation = useMutation({
     meta: { conflict: t("form.conflict") },
@@ -314,12 +371,17 @@ export function ApplianceFormModal({
       const wifiIds = values.kind === "ap" || integratedAp ? values.wifi_ids : null;
       const poeNeeded = values.kind === "ap" && values.poe_needed !== "none" ? values.poe_needed : null;
 
+      const before = appliance?.way_out_network_ids ?? [];
+      const waysChanged = ways.length !== before.length || ways.some((id) => !before.includes(id));
+      const wayBody = atCloud && values.kind === "router" && waysChanged ? { way_out_network_ids: ways } : {};
+
       if (isEdit) {
         return updateAppliance(appliance!.id, {
           name: values.name.trim(),
           model: values.model.trim() || null,
           description: values.description.trim() || null,
           site_id: values.site_id,
+          ...wayBody,
           ...addressBody,
           managed,
           ...placement,
@@ -338,6 +400,7 @@ export function ApplianceFormModal({
         model: values.model.trim() || null,
         description: values.description.trim() || null,
         site_id: values.site_id,
+        ...wayBody,
         ...addressBody,
         managed,
         ...placement,
@@ -431,8 +494,11 @@ export function ApplianceFormModal({
               >
                 <ModalColumns at="lg">
                   <div className="flex min-w-0 flex-col gap-5">
+                    {atCloud && !isEdit && watchedKind === "router" && (
+                      <CloudKindTiles value="router" onChange={(k) => k !== "router" && onCloudSite(draftNow(), k)} />
+                    )}
                     {/* Kind. Immutable once created: a read-only chip then. */}
-                    <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div hidden={atCloud && !isEdit} className="flex flex-wrap items-center justify-between gap-3">
                       <span className={`${fieldLabel} mb-0`}>{t("form.type")}</span>
                       {isEdit ? (
                         <KindChip kind={appliance!.kind} />
@@ -450,7 +516,7 @@ export function ApplianceFormModal({
                                 setValue("integrated_ap", false);
                               }}
                               size="sm"
-                              options={APPLIANCE_KINDS.map((k) => {
+                              options={BOX_APPLIANCE_KINDS.map((k) => {
                                 const Icon = KIND_ICON[k];
                                 return {
                                   id: k,
@@ -767,6 +833,16 @@ export function ApplianceFormModal({
                         </div>
                       </div>
                     </ModalSection>
+                    {atCloud && watchedKind === "router" && (
+                      <WayOutNetworksField
+                        siteId={watchedSiteId}
+                        cloudNetworkId={null}
+                        networks={networks}
+                        appliances={appliancesQ.data ?? []}
+                        value={ways}
+                        onChange={setWays}
+                      />
+                    )}
                   </div>
                 </ModalColumns>
               </form>

@@ -493,5 +493,35 @@
     "count_one": "interface",
     "count_other": "interfaces",
     "notRecorded": "Where it runs is not recorded"
+  },
+  "cloud": {
+    "virtualRouter": "Virtual router",
+    "hint": {
+      "vnet": "A virtual network holds the ranges you have at the provider. Its subnets are the networks inside them.",
+      "igw": "An Internet gateway lets machines with a public address reach the Internet and be reached.",
+      "natgw": "A NAT gateway lets private machines reach the Internet, and nobody reach them.",
+      "vpngw": "A VPN gateway is the provider's end of a tunnel to another site.",
+      "lb": "A load balancer puts one public address in front of your machines.",
+      "router": "A router or firewall that runs on a machine of yours."
+    },
+    "routerInstead": "Choose Virtual router for a firewall that runs on a machine of yours.",
+    "newTitle": "New cloud component",
+    "editTitle": "Edit cloud component",
+    "context": "Something the provider runs for you at {{site}}",
+    "create": "Create {{kind}}",
+    "save": "Save changes",
+    "nameRequired": "Give it a name",
+    "ranges": "Address ranges",
+    "rangesHint": "One per line, for example 10.60.0.0/16.",
+    "rangesRequired": "Give at least one range",
+    "virtualNetwork": "Virtual network",
+    "noneRecorded": "Not recorded",
+    "subnet": "Subnet",
+    "privateAddresses": "Private addresses",
+    "addAddress": "Add address",
+    "subnetsThrough": "Subnets that go out through it",
+    "noSubnets": "No subnets at this site yet.",
+    "noWayOut": "No way out",
+    "optional": "optional"
   }
 }
