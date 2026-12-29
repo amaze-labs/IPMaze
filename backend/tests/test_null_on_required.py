@@ -15,12 +15,6 @@ import models
 # An update model whose table isn't named after it.
 _TABLE_OF = {"ApplianceUpdate": models.NetworkAppliance}
 
-# Fields whose route gives null a meaning of its own, so it isn't refused.
-_NULL_MEANS_LEAVE_IT = {
-    # `routers/users.py`: null leaves the preference (test_hide_personal.py).
-    ("UserUpdate", "hide_personal_workspace"),
-}
-
 
 def _tables() -> dict[str, type[SQLModel]]:
     return {
@@ -51,7 +45,6 @@ def _nullable_on_not_null_column(cls: type[BaseModel], tables) -> set[str]:
         if type(None) in typing.get_args(info.annotation)
         and field in columns
         and not columns[field].nullable
-        and (cls.__name__, field) not in _NULL_MEANS_LEAVE_IT
     }
 
 
@@ -59,8 +52,7 @@ def _nullable_on_not_null_column(cls: type[BaseModel], tables) -> set[str]:
 def test_every_required_column_refuses_null(cls):
     """Derived from the tables, so a new required field can't be forgotten:
     a field that accepts null in the update but not in the column goes in
-    the model's NOT_NULL (or the route gives null a meaning of its own —
-    then exempt it here, with its reason)."""
+    the model's NOT_NULL."""
     expected = _nullable_on_not_null_column(cls, _tables())
     if not expected:
         return

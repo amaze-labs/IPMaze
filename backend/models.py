@@ -805,7 +805,8 @@ class User(UserBase, table=True):
     oidc_sub: Optional[str] = Field(
         default=None, index=True, unique=True, max_length=255
     )
-    # The workspace the user lands in on login: NULL = Personal scope, else a
+    # The workspace the user lands in on login: NULL = Personal scope (with no
+    # Personal, any workspace they are in, or none at all: #735), else a
     # tenant they belong to. Validated at write time (must be a current
     # membership); `ondelete=SET NULL` means a deleted tenant — or a revoked
     # membership followed by tenant deletion — silently reverts to Personal.
@@ -813,14 +814,6 @@ class User(UserBase, table=True):
     # frontend reconciling this id against the live membership list.
     default_tenant_id: Optional[UUID] = Field(
         default=None, foreign_key="tenant.id", index=True, ondelete="SET NULL"
-    )
-    # "Don't show me Personal" (#294): a UI preference, never a scope rule —
-    # a request without X-Tenant-ID still works in personal scope. Set only
-    # while Personal is empty and the default is a tenant; UserRead returns
-    # the EFFECTIVE value (`personal_hidden` in routers/users.py), so Personal
-    # comes back on its own once it holds a row or the default is gone.
-    hide_personal_workspace: bool = Field(
-        default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
     # Whether the account has a personal workspace (#735). NULL = not chosen
     # yet, only on an account made since then: it works as if it had one.
@@ -886,10 +879,14 @@ class UserRead(UserBase):
     id: UUID
     gravatar_url: Optional[str] = None
     default_tenant_id: Optional[UUID] = None
-    # Effective: the preference AND an empty Personal AND a default tenant.
-    hide_personal_workspace: bool = False
-    # Whether Personal holds no row at all: the SPA's switch is disabled
-    # otherwise (hiding a workspace with data in it would lose it from view).
+    # Whether the account has a personal workspace (#735). Without one, a
+    # request that names no tenant is a 409.
+    personal_workspace: bool = True
+    # A new account that has not said yet how it starts: the web app asks.
+    needs_workspace_choice: bool = False
+    # Deprecated: the opposite of `personal_workspace`. Gone in the next release.
+    hide_personal_workspace: bool = Field(default=False, schema_extra={"deprecated": True})
+    # Whether Personal holds no row at all: it can't be removed otherwise.
     personal_workspace_empty: bool = True
     mfa_enabled: bool = False
     language: Optional[str] = None
@@ -957,7 +954,6 @@ class UserUpdate(RefusesNull, SQLModel):
     email: Email = Field(default=None, max_length=EMAIL_MAX)
     avatar_base64: Avatar = None
     default_tenant_id: Optional[UUID] = None
-    hide_personal_workspace: Optional[bool] = None
     # null = follow the browser (an explicit null clears it).
     language: Optional[Annotated[str, enum_of(UI_LANGUAGES)]] = None
     # Re-authentication, never stored (#306): a local account changing its

@@ -59,7 +59,7 @@ from identity_proof import hold_while_signed_in
 from logging_config import get_logger
 from mfa import create_pending_token, set_pending_cookie
 from passkeys import session_claims
-from routers._personal import personal_workspace_is_empty
+from routers._personal import needs_workspace_choice, personal_workspace_exists, personal_workspace_is_empty
 from routers._token_limits import settle_limits
 from rate_limit import (
     account_reauth_limiter,
@@ -128,7 +128,7 @@ def _require_current_password(user: User, password: Optional[str]) -> None:
 
 
 def _to_user_read(session: Session, user: User) -> UserRead:
-    personal_empty = personal_workspace_is_empty(session, user.id)
+    has_personal = personal_workspace_exists(session, user)
     return UserRead(
         id=user.id,
         username=user.username,
@@ -137,15 +137,10 @@ def _to_user_read(session: Session, user: User) -> UserRead:
         avatar_base64=user.avatar_base64,
         gravatar_url=build_gravatar_url(user.email),
         default_tenant_id=user.default_tenant_id,
-        # The EFFECTIVE value (#294): a row that lands in Personal through the
-        # API, or a default tenant deleted under the user (SET NULL), brings
-        # Personal back without anyone touching the preference.
-        hide_personal_workspace=(
-            user.hide_personal_workspace
-            and personal_empty
-            and user.default_tenant_id is not None
-        ),
-        personal_workspace_empty=personal_empty,
+        personal_workspace=has_personal,
+        needs_workspace_choice=needs_workspace_choice(session, user),
+        hide_personal_workspace=not has_personal,
+        personal_workspace_empty=personal_workspace_is_empty(session, user.id),
         mfa_enabled=user.mfa_enabled,
         language=user.language,
         email_shared=email_shared(user),
@@ -488,8 +483,8 @@ def update_user(
         elif not claim_own_email(session, user_db):
             raise api_error("email_taken")
 
-    # Default workspace: None clears it (Personal); a non-null id must name a
-    # tenant the caller currently belongs to. We check membership rather than
+    # Default workspace: None is Personal, for who has one (#735); a non-null
+    # id must name a tenant the caller currently belongs to. We check membership rather than
     # mere existence so a user can't pin a workspace they can't actually see.
     if "default_tenant_id" in update_data:
         new_default = update_data["default_tenant_id"]
@@ -502,22 +497,9 @@ def update_user(
             ).first()
             if membership is None:
                 raise api_error("default_tenant_not_member")
-
-    # Hiding Personal (#294). Checked against the default AFTER this update,
-    # so one PUT can hide it and move the default to a tenant together.
-    if update_data.get("hide_personal_workspace") is None:
-        update_data.pop("hide_personal_workspace", None)  # null = leave it
-    if update_data.get("hide_personal_workspace"):
-        default_after = update_data.get(
-            "default_tenant_id", user_db.default_tenant_id
-        )
-        if default_after is None:
-            raise api_error("hide_personal_needs_default")
-        if not personal_workspace_is_empty(session, user_db.id):
-            raise api_error("personal_workspace_not_empty")
-    elif "default_tenant_id" in update_data and update_data["default_tenant_id"] is None:
-        # Personal as the default means Personal on screen.
-        update_data["hide_personal_workspace"] = False
+        # Resending the null that is there changes nothing, and is no error.
+        elif user_db.default_tenant_id is not None and not personal_workspace_exists(session, user_db):
+            raise api_error("personal_workspace_missing")
 
     # If the username is being changed, verify it's not already taken.
     new_username = update_data.get("username")

@@ -1,5 +1,6 @@
 """Whether an account has a personal workspace (#735): the rule, once."""
 
+from typing import Optional
 from uuid import UUID
 
 from sqlalchemy import exists, or_
@@ -26,6 +27,16 @@ def personal_workspace_exists(session: Session, user: User) -> bool:
     if user.personal_workspace is not False:
         return True
     return not personal_workspace_is_empty(session, user.id)
+
+
+def oldest_tenant_id(session: Session, user_id: UUID) -> Optional[UUID]:
+    """Where someone lands who has no Personal and lost their default."""
+    return session.exec(
+        select(TenantMembership.tenant_id)
+        .where(TenantMembership.user_id == user_id)
+        .order_by(TenantMembership.created_at, TenantMembership.id)
+        .limit(1)
+    ).first()
 
 
 def needs_workspace_choice(session: Session, user: User) -> bool:

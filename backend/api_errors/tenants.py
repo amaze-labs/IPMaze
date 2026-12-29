@@ -26,5 +26,11 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "invitation_for_another_account": (403, "This invitation is for another account"),
     "invitation_cannot_register": (400, "This invitation can't create an account"),
     # ---- routers/workspace.py ---------------------------------------------
+    "personal_workspace_not_empty": (409, "Empty your personal workspace first"),
+    # Also `get_context`, and a default workspace set to Personal (#735).
+    "personal_workspace_missing": (
+        409,
+        "You have no personal workspace: open one, or name a tenant with the X-Tenant-ID header",
+    ),
     "personal_workspace_not_empty_convert": (409, "Empty your personal workspace before converting"),
 }

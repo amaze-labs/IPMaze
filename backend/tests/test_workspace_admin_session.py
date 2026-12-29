@@ -51,6 +51,8 @@ def _admin_calls(t, member, token, invitation):
         ("post", f"/api/tenants/{t}/convert-to-personal", None),
         ("post", "/api/personal/convert-to-tenant", {"name": "mine"}),
         ("delete", "/api/personal", None),
+        ("post", "/api/personal", None),
+        ("post", "/api/personal/close", None),
     ]
 
 
