@@ -351,10 +351,11 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   sends another one unless told.
 - A document holds at most 50,000 rows, every list added up, the lists inside a
   row (links, DNS servers, a front panel's blocks, a network's ignored devices)
-  included (`413`, `import_too_many_rows`, with `count` and `limit`), and at most 55 keys, values and lists per allowed row, 2,750,000
-  in all (`413`, `import_too_many_values`): more than full rows take, and text
-  doesn't count. Keys the import doesn't know do. The server's administrator can
-  raise both: [`MAX_IMPORT_ROWS`](configuration.md).
+  included (`413`, `import_too_many_rows`, with `count` and `limit`), and at most
+  55 keys, values and lists per allowed row, 2,750,000 in all (`413`,
+  `import_too_many_values`): more than full rows take, and text doesn't count.
+  Keys the import doesn't know do. The server's administrator can raise both:
+  [`MAX_IMPORT_ROWS`](configuration.md).
 - A reference (`_ref`, and whatever points at one) is at most 200 characters.
 - A `422` never lists everything that is wrong. The format is checked first
   (types, missing keys), and that answer names the first wrong row of each list.
@@ -673,19 +674,28 @@ The answer is a `204`. One report is one whole network, and **takes the place of
 its last scan**, whoever sent that: send it only when the scan was complete, and
 from one place.
 
+Only `subnet`, `method` and `answers` are required, and in each answer its `ip`
+(with `arp`, its `macs` too). **One wrong row refuses the whole report** with a
+`422`, and the last scan stays:
+
 - `subnet` is a network of that site, from a `/20` to a `/30`. None is a `404`
   (`scan_network_not_found`), more than one a `409` (`scan_network_ambiguous`).
 - `method` is `arp` when you know the MAC of each address, and then every answer
   has at least one, 8 at most: several are an IP conflict, unless they are all
   one recorded device's. It is `ping` when you only know that somebody answered:
-  no `macs`, and optionally the `port` that did.
-- `answers` are the addresses where somebody is. An empty list is a valid scan:
-  nobody answered.
+  no `macs`, and optionally the `port` that did. A `port` with `arp` is refused.
+- `answers` are the addresses where somebody is, each inside `subnet`, not in
+  `excluded` and listed once: two MACs at one address go in the `macs` of one
+  answer. An empty list is a valid scan: nobody answered.
+- A `mac` is written with `:`, with `-` or with nothing between the digits, and
+  every zero: `0000.5e00.5357` and `0:0:5e:0:53:57` are refused.
 - `excluded` are the addresses you left out, or CIDRs, 100 at most, so that
-  IPMaze doesn't count them as silent.
-- `interval_seconds` is how often you send one. It decides when IPMaze says that
-  a newer scan was expected (after two intervals, a day at least), and when it
-  stops showing this one (three intervals, 30 days at least).
+  IPMaze doesn't count them as silent. A range (`10.20.0.200-10.20.0.207`) is
+  refused.
+- `macs` and `excluded`, when you have none, are left out or empty, never `null`.
+- `interval_seconds` is how often you send one, 60 at least. It decides when
+  IPMaze says that a newer scan was expected (after two intervals, a day at
+  least), and when it stops showing this one (three intervals, 30 days at least).
 - `name` and `vendor` are hints for the person who reads.
 - A report over 2 MB is a `413` (`request_body_too_large`,
   [`MAX_BODY_BYTES`](configuration.md)). A full `/20` fits, unless the names and

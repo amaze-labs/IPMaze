@@ -45,10 +45,10 @@ These are deliberate and documented, not vulnerabilities:
   out, or a change the token's limits don't allow, is a vulnerability: report
   it.
 - A token of the *Scanner* purpose reads nothing, but whoever has it can find out
-  which subnets a site it knows the id of has, because a report for another one is
-  refused, and can send a false scan. That shows differences that aren't there, or
-  hides real ones, until the next true report: no record changes until a person
-  confirms it.
+  which subnets a site has, if they know the site's id: a report for a subnet that
+  isn't there is refused. They can also send a false scan. That shows differences
+  that aren't there, or hides real ones, until the next true report: no record
+  changes until a person confirms it.
 - The addresses an API token is used from are as true as the proxy in front:
   with `FORWARDED_ALLOW_IPS` set to `*`, a client chooses its own.
 - A [passkey](docs/authentication.md#passkeys) is one more way to sign in, it

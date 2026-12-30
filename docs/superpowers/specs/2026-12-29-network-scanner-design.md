@@ -1,7 +1,8 @@
 # Network scanner — design (#595)
 
-The comparison and the report below are no longer the scanner's: it sends IPMaze
-what answered, and IPMaze compares. See
+Reading IPMaze, the comparison, the report in the log and the token below are no
+longer the scanner's: it reads nothing, sends IPMaze what answered with a
+read-write token of the Scanner purpose, and IPMaze compares. See
 [`2026-12-29-scan-results-design.md`](2026-12-29-scan-results-design.md).
 
 First version: it finds what answers on the networks it is given, compares it
