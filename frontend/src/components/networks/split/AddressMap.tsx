@@ -123,6 +123,7 @@ const CellGrid = memo(function CellGrid({
   onCellHover,
   onCellBlur,
 }: CellGridProps) {
+  const { t } = useTranslation("scan");
   // Rows are aligned on 16 so the column index is the address's real low
   // nibble; a subnet smaller than a row pads the row with blanks.
   const rows: number[] = [];
@@ -156,18 +157,19 @@ const CellGrid = memo(function CellGrid({
             const inPool = n >= poolStart && n <= poolEnd;
             const isGateway = !!row?.gateway || n === gatewayInt;
             const highlighted = n === highlightInt;
+            const unrecorded = !row && seen.has(n);
             const ring = highlighted
               ? "ring-2 ring-primary ring-offset-1 ring-offset-background"
               : isGateway
                 ? "ring-1 ring-foreground"
-                : !row && seen.has(n)
+                : unrecorded
                   ? SEEN_RING
                   : "";
             return (
               <button
                 key={c}
                 type="button"
-                aria-label={ip}
+                aria-label={unrecorded ? t("map.cell", { ip }) : ip}
                 aria-pressed={highlighted}
                 data-int={n}
                 tabIndex={n === tabInt ? 0 : -1}

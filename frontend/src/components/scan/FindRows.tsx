@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
@@ -6,6 +6,7 @@ import type { Scan, ScanFinding, ScanParty } from "@/api/schemas";
 import { Button, buttonClass } from "@/components/ui/Button";
 import i18n, { locale } from "@/i18n";
 import { canIgnore, devicesOf, makerOf, offers, partyPath, shortIp } from "@/lib/scanFinds";
+import { isPhone, useRowWindow } from "@/lib/useRowWindow";
 
 import { IgnoreDialog } from "./IgnoreDialog";
 
@@ -88,48 +89,138 @@ function Who({ f }: { f: ScanFinding }) {
   );
 }
 
+/** A row's height before it is measured: on a phone it takes two lines. */
+const ROW_HEIGHT = 53;
+const PHONE_ROW_HEIGHT = 78;
+
 /**
  * What a scan found on one network, a row each: the address, who is there, how
  * it differs from what is recorded, and what can be done about it. No box of
- * its own: the page has one.
+ * its own: the page has one. The first scan of a /20 nobody recorded finds
+ * thousands: they are drawn a screenful at a time (#615).
  */
-export function FindRows({ finds, scan, canWrite }: { finds: ScanFinding[]; scan: Scan; canWrite: boolean }) {
-  const { t } = useTranslation(["scan", "common"]);
-  const [ignoring, setIgnoring] = useState<ScanFinding | null>(null);
+export function FindRows({
+  finds,
+  scan,
+  canWrite,
+  headingRef,
+}: {
+  finds: ScanFinding[];
+  scan: Scan;
+  canWrite: boolean;
+  /** Takes the focus when the row that had it goes and none comes after. */
+  headingRef: RefObject<HTMLElement | null>;
+}) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const keys = useMemo(() => finds.map((f) => `${f.kind} ${f.ip}`), [finds]);
+  const estimate = useCallback(() => (isPhone() ? PHONE_ROW_HEIGHT : ROW_HEIGHT), []);
+  const { rows, after, windowed, rowRef, onFocus } = useRowWindow({ keys, estimate, listRef });
+
+  // `from`: the keys of its row and of those below, for the focus to go on.
+  const [ignoring, setIgnoring] = useState<{ find: ScanFinding; from: string[] } | null>(null);
+  const leaving = useRef<string[] | null>(null);
+  // An ignored device goes when the list is read again, and its button with
+  // the focus: the next row's takes it, unless it has moved on by itself. Not a
+  // layout effect: a dialog closing in the same render still holds the page.
+  useEffect(() => {
+    const from = leaving.current;
+    if (!from || keys.includes(from[0])) return;
+    leaving.current = null;
+    if (document.activeElement !== document.body) return;
+    const below = new Set(from);
+    for (const row of listRef.current?.querySelectorAll<HTMLElement>("[data-index]") ?? []) {
+      // A row ends with its buttons, Ignore the last of them.
+      const button = row.lastElementChild?.lastElementChild;
+      if (button instanceof HTMLElement && below.has(keys[Number(row.dataset.index)])) return button.focus();
+    }
+    headingRef.current?.focus({ preventScroll: true });
+  });
+  // The last row takes the list with it.
+  useEffect(
+    () => () => {
+      if (leaving.current && document.activeElement === document.body) headingRef.current?.focus({ preventScroll: true });
+    },
+    [headingRef]
+  );
+
   return (
     <>
-      <ul className="divide-y divide-foreground/[0.06]">
-        {finds.map((f) => {
-          const { what, details } = wording(f);
-          const device = devicesOf(f)[0];
-          const path = offers(f) === "open" ? partyPath(device) : null;
-          return (
-            <li key={`${f.kind} ${f.ip}`} className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1.5 px-3.5 py-2 text-[13px]">
-              <span className="w-[104px] shrink-0 font-mono tabular-nums">{f.ip}</span>
-              <span className="min-w-0 flex-1 basis-[150px] break-words"><Who f={f} /></span>
-              <span className="min-w-0 flex-1 basis-[190px]">
-                {what}
-                {details.map((d) => (
-                  <span key={d} className="block break-words text-xs text-default-400">{d}</span>
-                ))}
-              </span>
-              <span className="ml-auto flex shrink-0 justify-end gap-1.5 sm:w-[190px]">
-                {path && (
-                  <Link to={path} aria-label={t("open", { name: device.name })} className={buttonClass({ variant: "outline", size: "sm" })}>
-                    {t("common:actions.open")}
-                  </Link>
-                )}
-                {canWrite && canIgnore(f) && (
-                  <Button variant="ghost" size="sm" aria-label={t("ignore.title", { ip: f.ip })} onPress={() => setIgnoring(f)}>
-                    {t("ignore.button")}
-                  </Button>
-                )}
-              </span>
-            </li>
-          );
-        })}
+      <ul ref={listRef} onFocus={onFocus} className={`divide-y divide-foreground/[0.06] ${windowed ? "[overflow-anchor:none]" : ""}`}>
+        {rows.map(({ index, gap }) => (
+          <Fragment key={keys[index]}>
+            {gap > 0 && <li aria-hidden style={{ height: gap }} />}
+            <FindRow
+              f={finds[index]}
+              onIgnore={canWrite && canIgnore(finds[index]) ? () => setIgnoring({ find: finds[index], from: keys.slice(index) }) : undefined}
+              index={index}
+              total={windowed ? finds.length : undefined}
+              rowRef={rowRef}
+            />
+          </Fragment>
+        ))}
+        {after > 0 && <li aria-hidden style={{ height: after }} />}
       </ul>
-      {ignoring && <IgnoreDialog find={ignoring} scan={scan} onClose={() => setIgnoring(null)} />}
+      {ignoring && (
+        <IgnoreDialog
+          find={ignoring.find}
+          scan={scan}
+          onIgnored={() => {
+            leaving.current = ignoring.from;
+          }}
+          onClose={() => setIgnoring(null)}
+        />
+      )}
     </>
+  );
+}
+
+function FindRow({
+  f,
+  onIgnore,
+  index,
+  total,
+  rowRef,
+}: {
+  f: ScanFinding;
+  onIgnore?: () => void;
+  /** What `useRowWindow` asks of a row; `total` only while some are left out,
+   *  for a screen reader to say which of how many this is. */
+  index: number;
+  total?: number;
+  rowRef?: (el: Element | null) => void;
+}) {
+  const { t } = useTranslation(["scan", "common"]);
+  const { what, details } = wording(f);
+  const device = devicesOf(f)[0];
+  const path = offers(f) === "open" ? partyPath(device) : null;
+  return (
+    <li
+      ref={rowRef}
+      data-index={index}
+      aria-posinset={total && index + 1}
+      aria-setsize={total}
+      className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1.5 px-3.5 py-2 text-[13px]"
+    >
+      <span className="w-[104px] shrink-0 font-mono tabular-nums">{f.ip}</span>
+      <span className="min-w-0 flex-1 basis-[150px] break-words"><Who f={f} /></span>
+      <span className="min-w-0 flex-1 basis-[190px]">
+        {what}
+        {details.map((d) => (
+          <span key={d} className="block break-words text-xs text-default-400">{d}</span>
+        ))}
+      </span>
+      <span className="ml-auto flex shrink-0 justify-end gap-1.5 sm:w-[190px]">
+        {path && (
+          <Link to={path} aria-label={t("open", { name: device.name })} className={buttonClass({ variant: "outline", size: "sm" })}>
+            {t("common:actions.open")}
+          </Link>
+        )}
+        {onIgnore && (
+          <Button variant="ghost" size="sm" aria-label={t("ignore.title", { ip: f.ip })} onPress={onIgnore}>
+            {t("ignore.button")}
+          </Button>
+        )}
+      </span>
+    </li>
   );
 }

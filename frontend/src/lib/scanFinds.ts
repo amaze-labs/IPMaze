@@ -21,13 +21,21 @@ export const isUnrecorded = (f: ScanFinding) => f.kind === "not_recorded" || f.k
 /** An unknown device in the DHCP pool: the ones the network's switch leaves out. */
 export const isPoolUnknown = (f: ScanFinding) => isUnrecorded(f) && f.pool === "inside";
 
-/** A MAC that software made up, most often a phone's: the next one may be
- *  another. A virtual machine's stays. */
-export const hasRandomMac = (f: ScanFinding) => f.kind === "not_recorded_local_mac" && !f.hint;
+
+/** The MACs that QEMU and Docker give: the server's `hint`, which only comes
+ *  with `not_recorded_local_mac` (`judge_unknown`, backend/scan_compare.py). */
+const VIRTUAL_MAC = /^(52:54:00|02:42):/i;
+const isVirtual = (f: ScanFinding) => f.hint === "virtual_machine" || f.macs.some(({ mac }) => VIRTUAL_MAC.test(mac));
+
+/** A MAC that software made up (its "locally administered" bit), most often a
+ *  phone's: the next one may be another. A virtual machine's stays, and so
+ *  does the one of a recorded device. */
+export const hasRandomMac = (f: ScanFinding) =>
+  devicesOf(f).length === 0 && !isVirtual(f) && f.macs.some(({ mac }) => (parseInt(mac.slice(0, 2), 16) & 2) !== 0);
 
 /** What the MAC of a device nobody recorded says about it; null = nothing. */
 export function makerOf(f: ScanFinding): string | null {
-  if (f.hint) return i18n.t("scan:seen.virtualMachine");
+  if (devicesOf(f).length === 0 && isVirtual(f)) return i18n.t("scan:seen.virtualMachine");
   return f.macs.find((m) => m.vendor)?.vendor ?? (hasRandomMac(f) ? i18n.t("scan:seen.randomMac") : null);
 }
 

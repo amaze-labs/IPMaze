@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Dropdown } from "@heroui/react";
 import { Ellipsis, Radar, TriangleAlert } from "lucide-react";
@@ -18,14 +18,23 @@ import { FindRows } from "./FindRows";
 import { IgnoredDialog } from "./IgnoredDialog";
 
 /** What the last scan of a network found (#595), on its page: only while it
- *  has one, there is nothing to set up here. */
-export function ScanFinds({ network, scan, canWrite }: { network: Network; scan: Scan; canWrite: boolean }) {
+ *  has one, there is nothing to set up here. Memoised: the page renders again
+ *  at every address picked on the map. */
+export const ScanFinds = memo(function ScanFinds({ network, scan, canWrite }: { network: Network; scan: Scan; canWrite: boolean }) {
   const { t } = useTranslation("scan");
   const [listOpen, setListOpen] = useState(false);
 
-  const notices = scan.findings.filter(isNotice);
-  const unknownInPool = scan.findings.filter(isPoolUnknown);
-  const others = scan.findings.filter((f) => !isNotice(f) && !isPoolUnknown(f));
+  // Takes the focus when what had it is gone with its row.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  const { notices, unknownInPool, others } = useMemo(
+    () => ({
+      notices: scan.findings.filter(isNotice),
+      unknownInPool: scan.findings.filter(isPoolUnknown),
+      others: scan.findings.filter((f) => !isNotice(f) && !isPoolUnknown(f)),
+    }),
+    [scan.findings]
+  );
 
   // Behind a router the pool's devices are only counted: nothing to list or
   // not. A viewer gets the row for what it holds.
@@ -45,7 +54,7 @@ export function ScanFinds({ network, scan, canWrite }: { network: Network; scan:
     <section className="border-b border-foreground/[0.06] px-4 py-5 md:px-6">
       <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
         <Radar size={14} className="text-default-400" aria-hidden />
-        <h3 className="text-sm font-medium">{t("title")}</h3>
+        <h3 ref={headingRef} tabIndex={-1} className="text-sm font-medium outline-none">{t("title")}</h3>
         {scan.differences > 0 && (
           <span className="font-mono text-xs tabular-nums text-default-400">{scan.differences.toLocaleString(locale())}</span>
         )}
@@ -67,20 +76,20 @@ export function ScanFinds({ network, scan, canWrite }: { network: Network; scan:
         </div>
       </div>
 
-      {notices.map((f) => <Notice key={`${f.kind} ${f.ip}`} f={f} scan={scan} />)}
+      {notices.map((f) => <Notice key={[f.kind, f.ip, ...f.macs.map((m) => m.mac)].join(" ")} f={f} scan={scan} />)}
       {nothing && <p className="text-[13px] text-default-500">{nothing}</p>}
 
       {(others.length > 0 || showPool) && (
         <div className="mt-3 divide-y divide-foreground/[0.06] overflow-hidden rounded-2xl border border-foreground/[0.06]">
-          {others.length > 0 && <FindRows finds={others} scan={scan} canWrite={canWrite} />}
+          {others.length > 0 && <FindRows finds={others} scan={scan} canWrite={canWrite} headingRef={headingRef} />}
           {showPool && <PoolRow network={network} scan={scan} canWrite={canWrite} />}
-          {showPool && unknownInPool.length > 0 && <FindRows finds={unknownInPool} scan={scan} canWrite={canWrite} />}
+          {showPool && unknownInPool.length > 0 && <FindRows finds={unknownInPool} scan={scan} canWrite={canWrite} headingRef={headingRef} />}
         </div>
       )}
-      <IgnoredDialog scan={scan} canWrite={canWrite} isOpen={listOpen} onClose={() => setListOpen(false)} />
+      <IgnoredDialog scan={scan} canWrite={canWrite} isOpen={listOpen} onClose={() => setListOpen(false)} headingRef={headingRef} />
     </section>
   );
-}
+});
 
 /** When it was: a warning once a newer one was to be expected. */
 function LastScan({ scan }: { scan: Scan }) {
@@ -92,6 +101,7 @@ function LastScan({ scan }: { scan: Scan }) {
     <span className="text-warning" title={t("late")}>
       <TriangleAlert size={12} aria-hidden className="mr-1 inline align-[-1.5px]" />
       {text}
+      <span className="sr-only"> ({t("late")})</span>
     </span>
   );
 }

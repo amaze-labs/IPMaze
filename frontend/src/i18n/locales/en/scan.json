@@ -90,6 +90,7 @@
   "map": {
     "legend": "Seen, not recorded",
     "tip": "seen, not recorded",
+    "cell": "{{ip}}, seen, not recorded",
     "readout": "The last scan got an answer from this address, and nobody is recorded there"
   }
 }

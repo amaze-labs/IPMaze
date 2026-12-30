@@ -16,7 +16,17 @@ const NOTE_MAX = 120;
 
 /** "Ignore": the device isn't listed on this network any more, by its MAC, or
  *  by its address where the scan sees none. */
-export function IgnoreDialog({ find, scan, onClose }: { find: ScanFinding; scan: Scan; onClose: () => void }) {
+export function IgnoreDialog({
+  find,
+  scan,
+  onIgnored,
+  onClose,
+}: {
+  find: ScanFinding;
+  scan: Scan;
+  onIgnored: () => void;
+  onClose: () => void;
+}) {
   const { t } = useTranslation(["scan", "common"]);
   const queryClient = useQueryClient();
   const [note, setNote] = useState("");
@@ -42,12 +52,15 @@ export function IgnoreDialog({ find, scan, onClose }: { find: ScanFinding; scan:
         throw new Error(t("ignore.partly", { reason: formatApiError(err) }));
       }
     },
-    onSuccess: onClose,
+    onSuccess: () => {
+      onIgnored();
+      onClose();
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["networks"] }),
   });
 
   const mono = { mono: <span className="break-words font-mono text-[13px] text-foreground" /> };
-  const macs = targets.flatMap((d) => ("mac" in d ? d.mac : []));
+  const macs = find.macs.map((m) => m.mac);
   const who = [devicesOf(find)[0]?.name ?? find.name, makerOf(find)].filter(Boolean).join(" · ");
   return (
     <Modal isOpen onOpenChange={(o) => !o && onClose()} size="sm" fit>
