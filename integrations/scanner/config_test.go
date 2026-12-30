@@ -155,7 +155,7 @@ func TestLoadConfigRefused(t *testing.T) {
 	}
 }
 
-// The API writes UUIDs in lower case, and the site id is compared with its.
+// The id goes into the path as IPMaze writes it.
 func TestLoadConfigSiteIDLowercased(t *testing.T) {
 	c, err := loadConfig(base(map[string]string{"IPMAZE_SITE_ID": "ABCDEF00-0000-4000-8000-00000000000A"}))
 	if err != nil {
@@ -220,6 +220,24 @@ func TestTooManyExclusions(t *testing.T) {
 		var ce configError
 		if errors.As(err, &ce) != tc.refused || tc.refused && ce.key != "SCAN_EXCLUDE" || !tc.refused && err != nil {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// A network with every address excluded would send an empty scan each cycle.
+func TestExcludedNetwork(t *testing.T) {
+	for exclude, refused := range map[string]bool{
+		"10.20.0.0/30":                     true,
+		"10.20.0.0/24":                     true,
+		"10.20.0.1,10.20.0.2":              true, // the two usable ones
+		"10.20.1.0/30":                     true, // the second network
+		"10.20.0.1":                        false,
+		"10.20.0.0/32,10.20.0.3,10.20.0.2": false,
+	} {
+		_, err := loadConfig(base(map[string]string{"SCAN_NETWORKS": "10.20.0.0/30,10.20.1.0/30", "SCAN_EXCLUDE": exclude}))
+		var ce configError
+		if errors.As(err, &ce) != refused || refused && ce.key != "SCAN_EXCLUDE" || !refused && err != nil {
+			t.Errorf("%s: %v", exclude, err)
 		}
 	}
 }

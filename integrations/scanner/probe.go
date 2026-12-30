@@ -33,6 +33,7 @@ type link interface {
 	requestARP(target netip.Addr) error
 	replies() <-chan arpReply // closed by close, and when reading fails
 	err() error               // why reading failed; only once replies is closed
+	usable() error            // the interface is still the one it was, with a link
 	close() error
 }
 
@@ -438,6 +439,53 @@ func findStation(n netip.Prefix) (station, error) {
 		return station{}, err
 	}
 	return pickInterface(n, all, func(i net.Interface) ([]net.Addr, error) { return i.Addrs() })
+}
+
+// stillThere compares where this machine stood on a network with where it
+// stands now. With no carrier Linux drops what is sent while the send succeeds,
+// so a cable pulled during a sweep looks like silence: only the interface
+// tells. A link that drops and comes back within the sweep still passes.
+func stillThere(then, now station, err error) error {
+	if err == nil && (now.index != then.index || now.ip != then.ip) {
+		err = errors.New("another interface or address is in use now")
+	}
+	if err != nil {
+		return addressError{err}
+	}
+	return nil
+}
+
+// wayTo is the address that what this machine sends to n leaves from, on an
+// interface with a link: a network behind a router is only as reachable as
+// that. Connecting a UDP socket only looks the route up, nothing is sent.
+func wayTo(n netip.Prefix) (netip.Addr, error) {
+	conn, err := net.Dial("udp4", netip.AddrPortFrom(n.Addr().Next(), 9).String())
+	if err != nil {
+		return netip.Addr{}, err
+	}
+	defer conn.Close()
+	from := conn.LocalAddr().(*net.UDPAddr).AddrPort().Addr().Unmap()
+	all, err := net.Interfaces()
+	if err != nil {
+		return netip.Addr{}, err
+	}
+	for _, i := range all {
+		addrs, err := i.Addrs()
+		if err != nil {
+			return netip.Addr{}, fmt.Errorf("interface %s: %w", i.Name, err)
+		}
+		for _, a := range addrs {
+			p, ok := a.(*net.IPNet)
+			if !ok || !p.IP.Equal(from.AsSlice()) {
+				continue
+			}
+			if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagRunning == 0 {
+				return netip.Addr{}, fmt.Errorf("interface %s has no link", i.Name)
+			}
+			return from, nil
+		}
+	}
+	return netip.Addr{}, fmt.Errorf("no interface has the address %s", from)
 }
 
 // socketError says what to do about a socket this process may not open.

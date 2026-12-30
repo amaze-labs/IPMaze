@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 )
 
@@ -74,8 +75,12 @@ func meaning(n netip.Prefix, status int, code string) string {
 	const whereToLook = "check IPMAZE_SITE_ID, and X-Tenant-ID in IPMAZE_EXTRA_HEADERS " +
 		"for a personal token on a shared workspace"
 	switch {
-	case status == http.StatusForbidden:
+	// The other refusals of a 403 are not about what the token may do.
+	case code == "limited_token_route", code == "limited_token_write", code == "limited_token_needs",
+		code == "read_only_token", code == "read_only_role":
 		return "the token can't report a scan: make one for the Scanner purpose"
+	case code == "not_a_member":
+		return "the token has no access to that workspace: " + whereToLook
 	// Without the route: 405 from the image, where the web app's route has
 	// every path, 404 without it.
 	case code == "path_not_found", code == "method_not_allowed":
@@ -116,13 +121,15 @@ func (c *client) detail(body []byte) (code, text string) {
 	for _, v := range c.cfg.extraHeaders {
 		secrets = append(secrets, v)
 	}
+	// The longest first: one may be inside another.
+	slices.SortFunc(secrets, func(a, b string) int { return len(b) - len(a) })
 	for _, secret := range secrets {
 		if secret != "" {
 			text = strings.ReplaceAll(text, secret, "***")
 		}
 	}
 	if len(text) > 300 {
-		text = text[:300]
+		text = strings.ToValidUTF8(text[:300], "") // no half of a character
 	}
 	return e.Code, text
 }

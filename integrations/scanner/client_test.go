@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 const reportPath = "/api/sites/" + testSite + "/agent/scan"
@@ -140,6 +141,7 @@ func TestAFailedReport(t *testing.T) {
 }
 
 func TestWhatTheLogSays(t *testing.T) {
+	const token = "the token can't report a scan: make one for the Scanner purpose"
 	const notFound = "check IPMAZE_SITE_ID, and X-Tenant-ID in IPMAZE_EXTRA_HEADERS"
 	answer := func(code, detail string) string {
 		return `{"detail":"` + detail + `","code":"` + code + `","params":{}}`
@@ -149,9 +151,19 @@ func TestWhatTheLogSays(t *testing.T) {
 		body   string
 		want   []string
 	}{
-		"a read token": {403, answer("token_read_only", "This token is read-only"),
-			[]string{"the token can't report a scan: make one for the Scanner purpose", "403", "This token is read-only"}},
-		"no route": {404, answer("path_not_found", "Not Found"), []string{"this IPMaze doesn't take scans: update it"}},
+		"a read token": {403, answer("read_only_token", "This API token is read-only"),
+			[]string{token, "403", "This API token is read-only"}},
+		"a viewer's token": {403, answer("read_only_role", "Your role in this tenant is read-only"), []string{token}},
+		"another purpose":  {403, answer("limited_token_route", "This token is limited"), []string{token}},
+		"one that writes something else": {403, answer("limited_token_write", "doesn't write: scans.report"),
+			[]string{token, "scans.report"}},
+		"one that reads too little": {403, answer("limited_token_needs", "doesn't read: hosts"), []string{token}},
+		"another workspace": {403, answer("not_a_member", "You are not a member of this tenant"),
+			[]string{"You are not a member of this tenant", notFound}},
+		"a suspended account": {403, answer("account_suspended", "This account is waiting to be deleted"),
+			[]string{"403: This account is waiting to be deleted"}},
+		"a gateway": {403, `{"detail":"Access denied"}`, []string{"403: Access denied"}},
+		"no route":  {404, answer("path_not_found", "Not Found"), []string{"this IPMaze doesn't take scans: update it"}},
 		// What IPMaze's image answers there: the web app's route has the path.
 		"no route, with the web app": {405, answer("method_not_allowed", "Method Not Allowed"),
 			[]string{"this IPMaze doesn't take scans: update it"}},
@@ -182,8 +194,33 @@ func TestWhatTheLogSays(t *testing.T) {
 				t.Errorf("%s: %v, want %q in it", name, err, want)
 			}
 		}
+		if !slices.Contains([]string{"a read token", "a viewer's token", "another purpose", "one that writes something else",
+			"one that reads too little"}, name) && strings.Contains(err.Error(), token) {
+			t.Errorf("%s: %v", name, err)
+		}
 		if all := err.Error() + strings.Join(got, "\n"); strings.Contains(all, "s3cret") || strings.Contains(all, "<html>") {
 			t.Errorf("%s: %s", name, all)
 		}
+	}
+}
+
+// Of two secrets one may hold the other: nothing of either is left.
+func TestSecretsInsideOneAnother(t *testing.T) {
+	c := newClient(config{token: "s3cret", extraHeaders: map[string]string{
+		"X-A": "s3cret-and-more", "X-B": "and-more-still", "X-C": "Bearer s3cret-and-more", "X-D": "",
+	}})
+	for range 50 { // the headers come in any order
+		_, got := c.detail([]byte(`{"detail":"Bearer s3cret-and-more s3cret-and-more s3cret"}`))
+		if want := "*** *** ***"; got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	}
+}
+
+func TestDetailCutBetweenCharacters(t *testing.T) {
+	c := newClient(config{})
+	_, got := c.detail([]byte(`{"detail":"a` + strings.Repeat("é", 200) + `"}`))
+	if !utf8.ValidString(got) || len(got) > 300 || len(got) < 298 {
+		t.Errorf("%d bytes, valid %v", len(got), utf8.ValidString(got))
 	}
 }

@@ -88,8 +88,11 @@ of `SCAN_EXCLUDE` that fall in the network, and `SCAN_INTERVAL_SECONDS`, so that
 IPMaze can tell when a scan is old (not with `SCAN_RUN_ONCE`). It takes the place
 of that network's last scan.
 
-A network that couldn't be scanned sends nothing: IPMaze keeps the last scan, and
-the reason is in the log. A report that fails is dropped, not queued: the next
+A network that couldn't be scanned, or only in part, sends nothing: IPMaze keeps
+the last scan, and the reason is in the log. That is also so when the link goes
+while it is scanned: the interface that lost it or, behind a router, the one the
+network is reached through. A link that drops and comes back in the meantime
+goes unnoticed. A report that fails is dropped, not queued: the next
 cycle sends a new one.
 
 An interface with an address in the network but no link, no MAC, or down, is an
@@ -123,8 +126,9 @@ answered the ping, and is sent with the `port`.
 - It makes the scan longer: the silent addresses × the ports ÷ `SCAN_RATE`, in
   seconds. A silent `/24` takes about 15 seconds more, at 50 a second with three
   ports.
-- When the scanner itself can't start any (no route, too many open files), it
-  says `tcp failed` and sends what it had found.
+- When the scanner itself can't start any of a pass (no route, too many open
+  files), that network fails with `tcp failed` and nothing is sent. On a machine
+  that can't open connections set `SCAN_TCP_PORTS=off`.
 
 On its own segment it isn't needed: ARP already finds every device.
 
@@ -163,6 +167,9 @@ level=DEBUG msg=found network=10.20.1.0/24 ip=10.20.1.57 port=443
 | Error | What to do |
 | --- | --- |
 | `the token can't report a scan` | Make a token for the Scanner purpose, see [Token](#token) |
+| `the token has no access to that workspace` | Check `X-Tenant-ID` in `IPMAZE_EXTRA_HEADERS` |
+| `was lost during the scan` | Check the cable or the Wi-Fi of the scanner's machine |
+| `tcp failed` | On a machine that can't open connections, `SCAN_TCP_PORTS=off` |
 | `this IPMaze doesn't take scans` | Update IPMaze |
 | `no network with this subnet at the site`, `no such site` | Check `SCAN_NETWORKS` and `IPMAZE_SITE_ID`, and `X-Tenant-ID` for a personal token on a shared workspace |
 | `recorded more than once at the site` | A scan can't tell which of the two it is of |
@@ -207,7 +214,7 @@ probed, don't run it**.
 | `IPMAZE_TOKEN` | required | See [Token](#token) |
 | `SCAN_NETWORKS` | required | CIDRs separated by commas, IPv4, `/20` to `/30`: network addresses, no host bits. The ones this machine has no address in are scanned by ping and TCP |
 | `IPMAZE_EXTRA_HEADERS` | none | Headers for the IPMaze requests, one line of JSON, e.g. the credentials of an access gateway (as in the [speedtest agent](../speedtest/README.md)). `Authorization`, `Content-Type`, `Host` and `Content-Length` are refused; values are never logged |
-| `SCAN_EXCLUDE` | none | Addresses or CIDRs, never probed. At most 100 entries in one network |
+| `SCAN_EXCLUDE` | none | Addresses or CIDRs, never probed. At most 100 entries in one network, and never every address of one |
 | `SCAN_INTERVAL_SECONDS` | `3600` | Between two cycles, 60 to 604800. Sent with each report |
 | `SCAN_RATE` | `50` | Packets a second, 1 to 1000, ARP and ping together. On its own segment a ping counts as two, because the system may send an ARP request before it. Also the TCP connections started a second |
 | `SCAN_PING` | `true` | `false`: ARP only, and a network behind a router fails |

@@ -304,8 +304,11 @@ send a false scan, which changes no record without a person.
 - It makes one kind of request, the report. The version that only logged asked
   for a read token: that one is refused with 403, and the log says which token to
   make.
-- An IPMaze without the route answers 404 `path_not_found`: the log says to
-  update IPMaze. A report that fails is dropped: the next scan replaces it anyway.
+- An IPMaze without the route answers 404 `path_not_found` or, in the released
+  image, 405 `method_not_allowed`: the log says to update IPMaze. A report that
+  fails is dropped: the next scan replaces it anyway.
+- A scan which failed or was cut short in any pass isn't sent: it would take the
+  place of the last good one.
 - The log has one `scan done` per network with `method` and `answered`, the
   errors, and at `DEBUG` one `found` line per address, now without the device.
   What differs is only in IPMaze.

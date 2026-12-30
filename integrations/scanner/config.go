@@ -212,7 +212,7 @@ func loadConfig(get env) (config, error) {
 		return v
 	}
 	c.ipmazeURL = strings.TrimRight(need("IPMAZE_URL"), "/")
-	c.siteID = strings.ToLower(need("IPMAZE_SITE_ID")) // as the API writes it
+	c.siteID = strings.ToLower(need("IPMAZE_SITE_ID")) // as IPMaze writes it
 	c.token = need("IPMAZE_TOKEN")
 	need("SCAN_NETWORKS")
 	if len(missing) > 0 {
@@ -235,6 +235,9 @@ func loadConfig(get env) (config, error) {
 		return c, configError{"SCAN_EXCLUDE", err.Error()}
 	}
 	for _, n := range c.networks {
+		if len(c.targets(n)) == 0 {
+			return c, configError{"SCAN_EXCLUDE", fmt.Sprintf("every address of %s is excluded: take it out of SCAN_NETWORKS", n)}
+		}
 		if found := len(c.excluded(n)); found > maxExcluded {
 			return c, configError{"SCAN_EXCLUDE", fmt.Sprintf(
 				"%d exclusions in %s, at most %d for a network: put neighbouring addresses in one CIDR", found, n, maxExcluded)}

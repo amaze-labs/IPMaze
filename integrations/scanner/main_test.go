@@ -71,6 +71,7 @@ func newRig(t *testing.T) *rig {
 		rep:     &reporter{log: log},
 		wait:    short,
 		connect: r.tcp.connect,
+		way:     func(netip.Prefix) (netip.Addr, error) { return netip.MustParseAddr("10.20.9.2"), nil },
 		openLink: func(n netip.Prefix) (link, error) {
 			r.links = append(r.links, n)
 			r.link = newFakeLink(func(a netip.Addr, _ int) []arpReply {
@@ -210,25 +211,38 @@ func TestCycleTCP(t *testing.T) {
 	}
 }
 
-// What the ping found is still worth sending.
+// Without the connections the scan is partial: nothing is sent of it.
 func TestCycleTCPFails(t *testing.T) {
 	r := newRig(t)
-	r.agent.c.networks = []netip.Prefix{first}
 	r.agent.c.tcpPorts = []uint16{443, 80}
 	r.behindRouter()
 	r.tcp.fail = func(netip.AddrPort) error { return syscall.EMFILE }
-	if err := r.agent.cycle(context.Background()); err != nil {
-		t.Fatal(err)
+	// The error is what makes SCAN_RUN_ONCE exit with 1.
+	err := r.agent.cycle(context.Background())
+	if err == nil || !errors.Is(err, syscall.EMFILE) || !strings.Contains(err.Error(), first.String()) {
+		t.Errorf("got %v", err)
 	}
-	want := []string{
-		`level=WARN msg="tcp failed" network=10.20.0.0/28 error="no connection could be started: too many open files"`,
-		`level=INFO msg="scan done" network=10.20.0.0/28 method=ping answered=2`,
+	if got := r.ipmaze.bodies(); len(got) != 1 || !strings.Contains(got[0], second.String()) {
+		t.Errorf("sent %v", got)
 	}
-	if got := r.lines(); !slices.Equal(got, want) {
+	got := r.lines()
+	if len(got) != 2 || line(got, "level=ERROR", `msg="scan failed"`, "network=10.20.0.0/28",
+		"too many open files", "SCAN_TCP_PORTS=off") == "" || line(got, `msg="scan done"`, "network=10.20.1.0/28") == "" {
 		t.Errorf("got\n%s", strings.Join(got, "\n"))
 	}
 	if len(r.tcp.asked) != 12 {
 		t.Errorf("%d connections, want one pass", len(r.tcp.asked))
+	}
+}
+
+// waySecond is a way that changes while the network is scanned.
+func waySecond(to netip.Addr, err error) func(netip.Prefix) (netip.Addr, error) {
+	calls := 0
+	return func(netip.Prefix) (netip.Addr, error) {
+		if calls++; calls > 1 {
+			return to, err
+		}
+		return netip.MustParseAddr("10.20.9.2"), nil
 	}
 }
 
@@ -249,6 +263,25 @@ func TestCycleBehindARouterFails(t *testing.T) {
 			}, "not allowed", 0,
 		},
 		"no route": {func(r *rig) { r.pinger.fail = syscall.ENETUNREACH }, "network is unreachable", 1},
+		// What the first pass found is not the whole network.
+		"the second pass": {func(r *rig) {
+			r.pinger.answer = func(a netip.Addr, seq uint16, asked int) []pingReply {
+				if asked == 1 && a == ip(14) {
+					r.pinger.fail = syscall.ENETDOWN // from the next one on
+				}
+				return []pingReply{{a, seq}}[:map[bool]int{true: 1, false: 0}[a == ip(2)]]
+			}
+		}, "network is down", 1},
+		// With no carrier the pings still leave: only the interface tells.
+		"the link lost": {func(r *rig) {
+			r.agent.way = waySecond(netip.Addr{}, errors.New("interface eth0 has no link"))
+		}, "lost during the scan: interface eth0 has no link", 1},
+		"another way": {func(r *rig) {
+			r.agent.way = waySecond(netip.MustParseAddr("192.0.2.7"), nil)
+		}, "lost during the scan", 1},
+		"no way at all": {func(r *rig) {
+			r.agent.way = func(netip.Prefix) (netip.Addr, error) { return netip.Addr{}, errors.New("no route") }
+		}, "no route", 0},
 	} {
 		r := newRig(t)
 		r.agent.c.networks = []netip.Prefix{first}
@@ -263,6 +296,9 @@ func TestCycleBehindARouterFails(t *testing.T) {
 		}
 		if got := r.lines(); len(got) != 1 || line(got, "level=ERROR", "network=10.20.0.0/28", c.want) == "" {
 			t.Errorf("%s: got %q", name, got)
+		}
+		if got := r.ipmaze.bodies(); len(got) != 0 {
+			t.Errorf("%s: sent %v", name, got)
 		}
 	}
 }
@@ -540,6 +576,9 @@ func TestCycleCancelled(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 		cancel()
+		if got := r.ipmaze.bodies(); name != "during the report" && len(got) != 0 {
+			t.Errorf("%s: sent %v", name, got)
+		}
 		if got := r.lines(); len(got) != 0 {
 			t.Errorf("%s: logged %q", name, got)
 		}

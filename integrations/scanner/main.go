@@ -28,8 +28,9 @@ type agent struct {
 	rep              *reporter
 	openLink         func(netip.Prefix) (link, error)
 	openPinger       func(netip.Prefix) (pinger, error)
-	openRoutedPinger func() (pinger, error) // for a network behind a router
-	connect          connector              // there too
+	openRoutedPinger func() (pinger, error)                 // for a network behind a router
+	connect          connector                              // there too
+	way              func(netip.Prefix) (netip.Addr, error) // how one behind a router is reached
 	wait             time.Duration
 	local            map[netip.Prefix]bool // the networks this machine was seen to have an address in
 }
@@ -76,6 +77,11 @@ func (a *agent) scan(ctx context.Context, n netip.Prefix) error {
 	}
 	targets := a.c.targets(n)
 	found, err := sweep(ctx, l, targets, a.c.rate, a.wait)
+	if err == nil && ctx.Err() == nil {
+		if lost := l.usable(); lost != nil {
+			err = fmt.Errorf("the link to %s was lost during the scan: %w", n, lost)
+		}
+	}
 	own := l.own()
 	l.close()
 	if err != nil {
@@ -116,6 +122,10 @@ func (a *agent) scanRouted(ctx context.Context, n netip.Prefix) error {
 	if !a.c.ping {
 		return fmt.Errorf("%s is behind a router and SCAN_PING is false", n)
 	}
+	from, err := a.way(n)
+	if err != nil {
+		return fmt.Errorf("no way to %s: %w", n, err)
+	}
 	pg, err := a.openRoutedPinger()
 	if err != nil {
 		return err
@@ -138,8 +148,16 @@ func (a *agent) scanRouted(ctx context.Context, n netip.Prefix) error {
 		return ctx.Err()
 	}
 	if err != nil {
-		// What was found until then is still worth sending.
-		a.rep.log.Warn("tcp failed", "network", n.String(), "error", err)
+		// A partial scan would take the place of a whole one.
+		return fmt.Errorf("tcp failed: %w (a machine that can't open connections needs SCAN_TCP_PORTS=off)", err)
+	}
+	// With no carrier and the route still there, pings leave and nobody answers.
+	now, err := a.way(n)
+	if err == nil && now != from {
+		err = fmt.Errorf("it is reached from %s now, not %s", now, from)
+	}
+	if err != nil {
+		return fmt.Errorf("the way to %s was lost during the scan: %w", n, err)
 	}
 	seen := map[netip.Addr]sighting{}
 	for ip := range answered {
@@ -213,7 +231,7 @@ func main() {
 		rep.dns = &namer{resolve: net.DefaultResolver.LookupAddr, each: 2 * time.Second, all: 10 * time.Second}
 	}
 	a := &agent{c: c, api: newClient(c), rep: rep,
-		openLink: openLink, openPinger: openPinger, openRoutedPinger: openRoutedPinger, connect: connectTCP, wait: replyWait}
+		openLink: openLink, openPinger: openPinger, openRoutedPinger: openRoutedPinger, connect: connectTCP, way: wayTo, wait: replyWait}
 	slog.Info("IPMaze network scanner starting",
 		"target", c.ipmazeURL, "site", c.siteID, "networks", joined(c.networks),
 		"interval", c.interval.String(), "rate", c.rate, "ping", c.ping, "tcp_ports", joined(c.tcpPorts),

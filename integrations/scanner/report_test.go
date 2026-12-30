@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"net/netip"
 	"slices"
@@ -155,6 +156,31 @@ func TestAFailedScanIsNotReported(t *testing.T) {
 	}
 	if got := r.ipmaze.bodies(); len(got) != 1 || !strings.Contains(got[0], second.String()) {
 		t.Errorf("got %v", got)
+	}
+}
+
+// A cable pulled during the sweep: the sends go on succeeding, and only this
+// machine would be in the scan.
+func TestALostLinkIsNotReported(t *testing.T) {
+	r := newRig(t)
+	open := r.agent.openLink
+	r.agent.openLink = func(n netip.Prefix) (link, error) {
+		l, err := open(n)
+		if n == first {
+			r.link.gone = addressError{errors.New("interface eth0 has no link")}
+		}
+		return l, err
+	}
+	err := r.agent.cycle(context.Background())
+	if err == nil || !hasAddress(err) || !strings.Contains(err.Error(), "lost during the scan: interface eth0 has no link") {
+		t.Errorf("got %v", err)
+	}
+	r.closedOnce(t, "lost")
+	if got := r.ipmaze.bodies(); len(got) != 1 || !strings.Contains(got[0], second.String()) {
+		t.Errorf("sent %v", got)
+	}
+	if r.pingers != 1 || r.routed != 0 { // only the second network was pinged
+		t.Errorf("%d pingers, %d behind a router", r.pingers, r.routed)
 	}
 }
 

@@ -16,6 +16,7 @@ const maxPacket = 2048
 
 type arpSocket struct {
 	*receiver[arpReply]
+	n    netip.Prefix
 	at   station
 	file *os.File
 	raw  syscall.RawConn
@@ -45,7 +46,7 @@ func openLink(n netip.Prefix) (link, error) {
 		file.Close()
 		return nil, socketError("ARP", err)
 	}
-	s := &arpSocket{at: at, file: file, raw: raw}
+	s := &arpSocket{n: n, at: at, file: file, raw: raw}
 	buf := make([]byte, maxPacket)
 	s.receiver = receive(func() (arpReply, bool, error) {
 		size, from, err := s.read(buf)
@@ -97,6 +98,11 @@ func (s *arpSocket) requestARP(target netip.Addr) error {
 		return closed
 	}
 	return os.NewSyscallError("sendto", err)
+}
+
+func (s *arpSocket) usable() error {
+	now, err := findStation(s.n)
+	return stillThere(s.at, now, err)
 }
 
 func (s *arpSocket) own() map[netip.Addr]mac  { return s.at.own }

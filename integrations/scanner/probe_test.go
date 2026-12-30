@@ -138,6 +138,7 @@ type fakeLink struct {
 	ch     chan arpReply
 	broken error
 	closes int
+	gone   error // what usable says, after the sends worked
 }
 
 func newFakeLink(answer func(netip.Addr, int) []arpReply) *fakeLink {
@@ -148,6 +149,7 @@ func (f *fakeLink) own() map[netip.Addr]mac  { return f.mine }
 func (f *fakeLink) replies() <-chan arpReply { return f.ch }
 func (f *fakeLink) err() error               { return f.broken }
 func (f *fakeLink) close() error             { f.closes++; return nil }
+func (f *fakeLink) usable() error            { return f.gone }
 func (f *fakeLink) requestARP(t netip.Addr) error {
 	f.asked = append(f.asked, t)
 	f.at = append(f.at, time.Now())
@@ -665,5 +667,38 @@ func TestSocketError(t *testing.T) {
 	}
 	if err := socketError("ARP", syscall.EMFILE); !errors.Is(err, syscall.EMFILE) || strings.Contains(err.Error(), "NET_RAW") {
 		t.Errorf("got %v, NET_RAW has nothing to do with it", err)
+	}
+}
+
+// ---------------------------------------------------------------- still there
+
+// With no carrier a send still succeeds, so the interface is looked at again.
+func TestStillThere(t *testing.T) {
+	then := station{index: 2, ip: selfIP, mac: selfMAC}
+	moved, other := then, then
+	moved.index, other.ip = 3, ip(6)
+	for name, c := range map[string]struct {
+		now  station
+		err  error
+		lost bool
+	}{
+		"the same":          {then, nil, false},
+		"no link":           {station{}, addressError{errors.New("interface eth0 has no link")}, true},
+		"no address":        {station{}, errNoInterface, true},
+		"another interface": {moved, nil, true},
+		"another address":   {other, nil, true},
+	} {
+		err := stillThere(then, c.now, c.err)
+		if (err != nil) != c.lost || c.lost && !hasAddress(err) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// The loopback stands for any interface with a link: nothing is sent.
+func TestWayTo(t *testing.T) {
+	got, err := wayTo(netip.MustParsePrefix("127.0.0.0/30"))
+	if want := netip.MustParseAddr("127.0.0.1"); err != nil || got != want {
+		t.Errorf("got %v %v, want %v", got, err, want)
 	}
 }
