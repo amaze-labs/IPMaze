@@ -52,7 +52,10 @@ class SiteAccess:
 def access_of(session: Session, who: Any) -> Optional[SiteAccess]:
     """What this membership or service token is kept to, None = everything.
     Read on every request."""
-    return None
+    from site_choice import limit_of
+
+    limit = limit_of(session, who)
+    return None if limit is None else SiteAccess(frozenset(limit.site_ids), limit.wifi_passwords)
 
 
 @dataclass

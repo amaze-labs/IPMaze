@@ -18,6 +18,9 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "access_end_past": (422, "The end date has already passed: choose one still to come"),
     "access_end_not_for_admin": (422, "An admin's access has no end date: only a viewer or a manager can have one"),
     # ---- an access kept to some sites (#742) ------------------------------
+    "site_access_empty": (422, "Choose at least one site"),
+    "site_access_unknown": (422, "One of the chosen sites isn't in this tenant"),
+    "site_access_not_for_admin": (422, "An admin sees every site: only a viewer or a manager can be kept to some"),
     "site_access_route": (403, "Your access is limited to some sites and doesn't include this"),
     "details_withheld": (
         409, "This was refused. The reason may name something you can't see, so only its code is shown: {reason}",

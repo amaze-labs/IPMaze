@@ -126,6 +126,9 @@ NOT_DATA = {
     "tenant_membership": "who is in the workspace",
     "tenant_invitation": "who is invited",
     "tenant_token": "the service tokens",
+    "tenant_membership_site": "the sites a member is kept to",
+    "tenant_invitation_site": "the sites of an invitation",
+    "tenant_token_site": "the sites a service token is kept to",
     "audit_event": "the audit log",
 }
 

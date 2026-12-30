@@ -1053,8 +1053,37 @@ class TenantMembership(SQLModel, table=True):
     # When a viewer's or a manager's access ends (#742), NULL = never: never
     # read alone, `access_end` and `current` below.
     access_ends_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # Kept to some sites (#742): the ones in `TenantMembershipSite`, with the passwords
+    # of their Wi-Fis or without. A mark of its own, so that a list that lost
+    # its last site never reads as "every": read through `site_choice.py`.
+    sites_only: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+    wifi_passwords: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+class TenantMembershipSite(SQLModel, table=True):
+    """A site a member is kept to (#742)."""
+    __tablename__ = "tenant_membership_site"
+    membership_id: UUID = Field(foreign_key="tenant_membership.id", primary_key=True, ondelete="CASCADE")
+    site_id: UUID = Field(foreign_key="site.id", primary_key=True, index=True, ondelete="CASCADE")
+
+
+class SiteLimit(BaseModel):
+    """The sites somebody is kept to (#742). An answer with no site is an
+    access that lost them all: it sees nothing."""
+    site_ids: List[UUID] = PydanticField(max_length=1000)
+    # Whether they read the passwords of the Wi-Fis they see.
+    wifi_passwords: StrictBool = False
+
+
+def _check_site_limit(value: SiteLimit) -> SiteLimit:
+    if not value.site_ids:
+        raise invalid("site_access_empty")
+    return value
+
+
+SiteLimitIn = Annotated[SiteLimit, AfterValidator(_check_site_limit)]
 
 
 def access_end(membership: TenantMembership) -> Optional[datetime]:
@@ -1112,6 +1141,8 @@ class TenantMemberRead(BaseModel):
     is_owner: bool
     # When their access ends (#742), null = never.
     access_ends_at: Optional[datetime] = None
+    # The sites they are kept to (#742), null = they see everything.
+    sites: Optional[SiteLimit] = None
     # Surfaced so the members UI can render the same avatar treatment as the
     # rest of the app (uploaded avatar → Gravatar → initials).
     avatar_base64: Optional[str] = None
@@ -1126,6 +1157,8 @@ class TenantWithRoleRead(TenantRead):
     is_owner: bool
     # When the caller's access ends (#742), null = never.
     access_ends_at: Optional[datetime] = None
+    # The sites the caller is kept to (#742), null = they see everything.
+    sites: Optional[SiteLimit] = None
     # True when the workspace requires MFA and the caller doesn't meet it
     # (#414; a session opened with a passkey does): listed, so the switcher
     # can say why, but closed to them.
@@ -1167,6 +1200,18 @@ class TenantInvitation(SQLModel, table=True):
     expires_at: datetime = Field(nullable=False, sa_type=UtcDateTime)
     # The end of that access (#742), NULL = never.
     access_ends_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # Kept to some sites (#742): the ones in `TenantInvitationSite`, with the passwords
+    # of their Wi-Fis or without. A mark of its own, so that a list that lost
+    # its last site never reads as "every": read through `site_choice.py`.
+    sites_only: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+    wifi_passwords: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+
+
+class TenantInvitationSite(SQLModel, table=True):
+    """A site whoever accepts the invitation is kept to (#742)."""
+    __tablename__ = "tenant_invitation_site"
+    invitation_id: UUID = Field(foreign_key="tenant_invitation.id", primary_key=True, ondelete="CASCADE")
+    site_id: UUID = Field(foreign_key="site.id", primary_key=True, index=True, ondelete="CASCADE")
 
 
 def _still_to_come(code: str) -> AfterValidator:
@@ -1193,6 +1238,8 @@ class InvitationCreate(BaseModel):
     role: TenantRole
     # When the access ends, null = never; not for an admin.
     access_ends_at: Optional[AccessEnd] = None
+    # The sites they are kept to, null = everything; not for an admin.
+    sites: Optional[SiteLimitIn] = None
 
 
 class TenantInvitationRead(BaseModel):
@@ -1200,6 +1247,7 @@ class TenantInvitationRead(BaseModel):
     identifier: str
     role: str
     access_ends_at: Optional[datetime] = None
+    sites: Optional[SiteLimit] = None
     invited_by: Optional[str] = None
     created_at: datetime
     expires_at: datetime
@@ -1212,6 +1260,8 @@ class MyInvitationRead(BaseModel):
     invited_by: Optional[str] = None
     role: str
     access_ends_at: Optional[datetime] = None
+    # The names of the sites they will be kept to (#742), null = everything.
+    site_names: Optional[list[str]] = None
     expires_at: datetime
 
 
@@ -1220,6 +1270,8 @@ class InvitationLinkRead(BaseModel):
     invited_by: Optional[str] = None
     role: str
     access_ends_at: Optional[datetime] = None
+    # The names of the sites they will be kept to (#742), null = everything.
+    site_names: Optional[list[str]] = None
     email: Optional[str] = None
     expires_at: datetime
     can_register: bool
@@ -1246,6 +1298,8 @@ class MemberUpdate(RefusesNull, BaseModel):
     role: Optional[TenantRole] = None
     # When the access ends, null = never; not for an admin.
     access_ends_at: Optional[AccessEnd] = None
+    # The sites they are kept to, null = everything; not for an admin.
+    sites: Optional[SiteLimitIn] = None
 
 
 # =====================================================================
@@ -1357,6 +1411,9 @@ class TenantToken(SQLModel, table=True):
     )
     # From this moment on it is refused (#741). NULL = never.
     expires_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # Kept to some sites (#742), as `TenantMembership`: the ones in `TenantTokenSite`.
+    sites_only: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+    wifi_passwords: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
     # Who minted the token. SET NULL if that user is later deleted — the
     # token keeps working; we just lose the "created by" attribution.
     created_by: Optional[UUID] = Field(
@@ -1364,6 +1421,13 @@ class TenantToken(SQLModel, table=True):
     )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+class TenantTokenSite(SQLModel, table=True):
+    """A site a service token is kept to (#742)."""
+    __tablename__ = "tenant_token_site"
+    token_id: UUID = Field(foreign_key="tenant_token.id", primary_key=True, ondelete="CASCADE")
+    site_id: UUID = Field(foreign_key="site.id", primary_key=True, index=True, ondelete="CASCADE")
 
 
 class TenantTokenCreate(BaseModel):

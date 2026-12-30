@@ -1465,3 +1465,67 @@ def test_access_end_date_there_and_back(tmp_path):
         stays: acme, ada: acme, ends: None, bare: other,
     }
     con.close()
+
+
+def test_access_to_some_sites_there_and_back(tmp_path):
+    """#742: who is there or invited, and every service token, sees everything,
+    as before. Going back, the version before doesn't know the rule: who is
+    kept to some sites is out of the tenant, their invitations and the tokens
+    kept to some are gone, and what those made stays."""
+    db = tmp_path / "sites.db"
+    _alembic(db, "upgrade", "c4e19a7d3b62")
+    acme, other, stays, kept, bare, ada, token, inv, kept_inv, svc, kept_svc, site, address = (
+        uuid.uuid4().hex for _ in range(13)
+    )
+    con = sqlite3.connect(db)
+    for tenant in (acme, other):
+        _insert(con, "tenant", id=tenant, name=tenant)
+    for user, role, personal in ((stays, "viewer", 1), (kept, "manager", 1), (bare, "viewer", 0), (ada, "admin", 1)):
+        _insert(con, "user", id=user, username=user, default_tenant_id=acme, personal_workspace=personal)
+        _insert(con, "tenant_membership", id=user, tenant_id=acme, user_id=user, role=role)
+    _insert(con, "tenant_membership", id=other, tenant_id=other, user_id=bare, role="viewer")
+    _insert(con, "user_api_token", id=token, user_id=kept, token_hash="hash", scope="read", kept=1)
+    _insert(con, "user_api_token_workspace", token_id=token, membership_id=kept)
+    _insert(con, "tenant_invitation", id=inv, tenant_id=acme, role="viewer", identifier="bob",
+            expires_at="2050-01-01 00:00:00.000000")
+    for i in (svc, kept_svc):
+        _insert(con, "tenant_token", id=i, tenant_id=acme, name=i, role="manager", token_hash=i)
+    _insert(con, "site", id=site, name="Milan", tenant_id=acme, created_by_token_id=kept_svc)
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "c7f3a9e1d468")
+
+    con = sqlite3.connect(db)
+    for table, rows in (("tenant_membership", 5), ("tenant_invitation", 1), ("tenant_token", 2)):
+        assert con.execute(f"SELECT count(*), sum(sites_only), sum(wifi_passwords) FROM {table}").fetchone() == (
+            rows, 0, 0)
+        assert con.execute(f"SELECT count(*) FROM {table}_site").fetchone() == (0,)
+    assert con.execute("SELECT count(*) FROM user_api_token_workspace").fetchone() == (1,)
+    con.execute("UPDATE tenant_membership SET sites_only = 1 WHERE id IN (?, ?, ?)", (kept, bare, ada))
+    con.execute("UPDATE tenant_token SET sites_only = 1 WHERE id = ?", (kept_svc,))
+    _insert(con, "tenant_invitation", id=kept_inv, tenant_id=acme, role="viewer", identifier="carol",
+            expires_at="2050-01-01 00:00:00.000000", sites_only=1)
+    _insert(con, "tenant_membership_site", membership_id=kept, site_id=site)
+    _insert(con, "tenant_invitation_site", invitation_id=kept_inv, site_id=site)
+    _insert(con, "tenant_token_site", token_id=kept_svc, site_id=site)
+    _insert(con, "token_address", id=address, tenant_token_id=kept_svc, ip="203.0.113.7")
+    _insert(con, "audit_event", id=address, action="site.create", actor_token_id=kept_svc, actor_label="svc")
+    con.commit()
+    con.close()
+
+    _alembic(db, "downgrade", "c4e19a7d3b62")
+
+    con = sqlite3.connect(db)
+    assert {i for i, in con.execute("SELECT id FROM tenant_membership")} == {stays, ada, other}
+    assert con.execute("SELECT id FROM tenant_invitation").fetchall() == [(inv,)]
+    assert con.execute("SELECT id FROM tenant_token").fetchall() == [(svc,)]
+    assert con.execute("SELECT id, created_by_token_id FROM site").fetchall() == [(site, None)]
+    assert con.execute("SELECT id, actor_token_id FROM audit_event").fetchall() == [(address, None)]
+    for table in ("token_address", "user_api_token_workspace"):
+        assert con.execute(f"SELECT count(*) FROM {table}").fetchone() == (0,)
+    assert con.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert dict(con.execute('SELECT id, default_tenant_id FROM "user"')) == {
+        stays: acme, ada: acme, kept: None, bare: other,
+    }
+    con.close()

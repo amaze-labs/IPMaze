@@ -37,6 +37,7 @@ from models import (
     current,
 )
 from passkeys import session_claims
+from site_choice import held_limit_of, keep_to, limit_of, limits_of, names_of, site_fields
 from routers._personal import needs_workspace_choice, personal_workspace_exists
 from tenant_access import access_fields, end_if_over
 from usernames import username_taken
@@ -80,7 +81,9 @@ def _audit(
         target_type="invitation",
         target_id=str(inv.id),
         target_label=label,
-        metadata={"role": inv.role, **access_fields(inv.access_ends_at)},
+        metadata={
+            "role": inv.role, **access_fields(inv.access_ends_at), **site_fields(session, limit_of(session, inv)),
+        },
         **request_fields(request),
     )
     request.state.audit_handled = True
@@ -119,6 +122,9 @@ def _accept(
     if session.exec(select(TenantInvitation.id).where(TenantInvitation.id == inv.id)).first() is None:
         raise api_error(code)
     invitations.refuse_if_access_ended(inv)
+    # The sites with it, read before the claim takes them away. One that was
+    # deleted since is gone: with none left they join and see nothing (#742).
+    sites = held_limit_of(session, inv)
     # Somebody whose access here ended starts again: another membership, which
     # the tokens kept to the first one don't follow (#742).
     end_if_over(session, tenant_id, user_id)
@@ -146,9 +152,9 @@ def _accept(
         # Never an owner (#738): those are named among the members.
         # Before they join: where nobody is one yet, every admin counts as one.
         name_owners(session, [tenant_id])
-        session.add(TenantMembership(
+        keep_to(session, TenantMembership(
             tenant_id=tenant_id, user_id=user_id, role=role, access_ends_at=ends_at,
-        ))
+        ), sites)
         message = "You joined the workspace"
     else:
         message = "You're already a member of this workspace"
@@ -195,6 +201,7 @@ def list_my_invitations(
         )
         .order_by(TenantInvitation.created_at.desc())
     ).all()
+    limits = limits_of(session, [inv for inv, _, _ in rows])
     return [
         MyInvitationRead(
             id=inv.id,
@@ -203,6 +210,7 @@ def list_my_invitations(
             invited_by=inviter,
             role=inv.role,
             access_ends_at=inv.access_ends_at,
+            site_names=names_of(session, limits.get(inv.id)),
             expires_at=inv.expires_at,
         )
         for inv, tenant_name, inviter in rows
@@ -229,6 +237,7 @@ def lookup_link(
         invited_by=_inviter_name(session, inv),
         role=inv.role,
         access_ends_at=inv.access_ends_at,
+        site_names=names_of(session, limit_of(session, inv)),
         email=inv.email,
         expires_at=inv.expires_at,
         can_register=invitations.can_register(session, inv),
