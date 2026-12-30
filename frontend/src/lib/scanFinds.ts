@@ -3,7 +3,15 @@
  * a finding is about, the button it offers and how it is ignored. The rules
  * that need the records (`fix`, what is left out) are the server's.
  */
-import type { Scan, ScanFinding, ScanFindingKind, ScanIgnoreCreate, ScanParty } from "@/api/schemas";
+import {
+  HostCreateSchema,
+  type Addressing,
+  type Scan,
+  type ScanFinding,
+  type ScanFindingKind,
+  type ScanIgnoreCreate,
+  type ScanParty,
+} from "@/api/schemas";
 import i18n from "@/i18n";
 import { recordPath } from "@/lib/pageLinks";
 
@@ -57,6 +65,44 @@ export function offers(f: ScanFinding): ScanOffer | null {
   if (f.fix && f.kind === "mac_missing") return "add-mac";
   if (f.fix && f.kind === "address_changed") return f.pool === "inside" ? "update-address" : "change";
   return devicesOf(f).length > 0 ? "open" : null;
+}
+
+/** What a form is filled in with when a device is registered from a find. */
+export interface FoundDevice {
+  hostname: string;
+  site_id: string;
+  network_id: string;
+  /** The address to record; null = a lease of the DHCP pool. */
+  ip: string | null;
+  mac: string | null;
+  addressing: Addressing;
+  /** Where it answered. */
+  seenAt: string;
+  inPool: boolean;
+  maker: string | null;
+  virtual: boolean;
+}
+
+export function prefillOf(f: ScanFinding, scan: Scan): FoundDevice {
+  const inPool = f.pool === "inside";
+  // In the pool only a person knows whether the server always gives it that
+  // address. One kept there by a reservation of ours is taken: as a lease the
+  // reservation would never be used up, and the find would stay.
+  const addressing = !inPool ? "static" : f.kind === "reserved_in_use" ? "reserved" : "dhcp";
+  const name = HostCreateSchema.shape.hostname.safeParse(f.name?.split(".")[0]);
+  const seenAt = f.ip ?? "";
+  return {
+    hostname: name.success ? name.data : "",
+    site_id: scan.site_id,
+    network_id: scan.network_id,
+    ip: addressing === "dhcp" ? null : seenAt,
+    mac: f.macs[0]?.mac ?? null,
+    addressing,
+    seenAt,
+    inPool,
+    maker: makerOf(f),
+    virtual: isVirtual(f),
+  };
 }
 
 /** Somebody on an address that belongs to somebody else is always listed. */

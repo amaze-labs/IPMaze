@@ -15,6 +15,7 @@ import { TextInput, ToggleSwitch, fieldLabel, fieldLabelSuffix } from "@/compone
 import { ipInCidr } from "@/lib/ip";
 import { networkDetail, networkSearchText } from "@/lib/networks";
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
+import type { FoundDevice } from "@/lib/scanFinds";
 import { useSubnetLabel } from "@/lib/useSubnetLabel";
 import { portName, rankUnnumbered } from "@/lib/ports";
 
@@ -84,6 +85,7 @@ export function ApplianceAddressesField({
   ports,
   applianceId,
   addId,
+  found,
   ref,
 }: {
   value: AddressDraft[];
@@ -101,9 +103,11 @@ export function ApplianceAddressesField({
   applianceId?: string;
   /** The "Add address" button: it takes the focus when the last row goes. */
   addId: string;
+  /** The device a scan found (#595), whose address is one of these. */
+  found?: FoundDevice | null;
   ref?: Ref<{ add: () => void }>;
 }) {
-  const { t } = useTranslation(["appliances", "common"]);
+  const { t } = useTranslation(["appliances", "common", "scan"]);
   const queryClient = useQueryClient();
   const create = useSubnetCreate({ siteId: siteId || null, anySite: true });
   const placeOf = useNetworkPlace();
@@ -178,6 +182,7 @@ export function ApplianceAddressesField({
           const err = errors?.[i];
           const items = networks.filter((n) => !siteId || n.site_id === siteId || n.id === row.network_id);
           const n = i + 1;
+          const seenAt = found?.network_id === row.network_id ? found.seenAt : null;
           return (
             <div
               key={row.key}
@@ -251,7 +256,12 @@ export function ApplianceAddressesField({
                     autoCorrect="off"
                     spellCheck="false"
                   />
-                  {!err?.ip && <IpHint ip={row.ip} network={net} role="appliance" self={{ applianceId }} />}
+                  {!err?.ip && <IpHint ip={row.ip} network={net} role="appliance" self={{ applianceId }} seenAt={seenAt} />}
+                  {/* An appliance can't be on DHCP: only a person knows
+                      whether the address is its own. */}
+                  {seenAt && found?.addressing === "dhcp" && !row.ip.trim() && (
+                    <p className="mt-1 pl-1 text-xs text-default-400">{t("scan:found.typeIfFixed", { ip: seenAt })}</p>
+                  )}
                 </div>
                 {!row.management && named.length > 0 && (
                   <div>

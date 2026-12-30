@@ -23,6 +23,7 @@ import { MeshFormModal } from "@/components/networks/MeshFormModal";
 import { invalidateMeshes } from "@/components/sites/MeshJoinModal";
 import { NetworkFormModal } from "@/components/networks/NetworkFormModal";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
+import { RegisterDevice, type Registering } from "@/components/scan/RegisterDevice";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ApplianceAddressesGoNote } from "@/components/common/ApplianceAddressesGoNote";
 import { LinesGoNote } from "@/components/common/LinesGoNote";
@@ -212,6 +213,7 @@ export function NetworksPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   // State, never an inline literal: HostFormModal re-seeds on a new object.
   const [addHost, setAddHost] = useState<{ network_id: string; ip: string | null; addressing?: Addressing } | null>(null);
+  const [registering, setRegistering] = useState<Registering | null>(null);
   // Fetched lazily, when "Add host here" first opens the form (the cache
   // keeps them afterwards).
   const labelsQ = useQuery({ queryKey: ["labels"], queryFn: listLabels, enabled: !!addHost });
@@ -399,6 +401,7 @@ export function NetworksPage() {
             }}
             onDelete={() => setDeleteOpen(true)}
             onAddHostAt={onAddHostAtDetail}
+            onRegister={setRegistering}
             onBack={backToList}
           />
         )}
@@ -434,6 +437,7 @@ export function NetworksPage() {
         clusters={clustersQ.data ?? []}
         initialInterface={addHost}
       />
+      {registering && <RegisterDevice {...registering} onClose={() => setRegistering(null)} />}
       <ConfirmDialog
         isOpen={deleteOpen && selectedMesh}
         onClose={() => setDeleteOpen(false)}

@@ -13,6 +13,7 @@ import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Timestamps } from "@/components/common/Timestamps";
 import { MentionsSection } from "@/components/pages/MentionsSection";
+import type { Registering } from "@/components/scan/RegisterDevice";
 import { ScanFinds } from "@/components/scan/ScanFinds";
 import { Button } from "@/components/ui/Button";
 import { useTranslation } from "react-i18next";
@@ -42,6 +43,7 @@ export interface NetworkDetailPaneProps {
   onEdit: () => void;
   onDelete: () => void;
   onAddHostAt: (ip: string | null) => void;
+  onRegister: (registering: Registering) => void; // a device the scan found
   onBack: () => void;              // phone back arrow
 }
 
@@ -106,6 +108,7 @@ function NetworkDetail({
   onEdit,
   onDelete,
   onAddHostAt,
+  onRegister,
   onBack,
 }: NetworkDetailPaneProps & { network: Network }) {
   const { t } = useTranslation(["networks", "common"]);
@@ -227,7 +230,7 @@ function NetworkDetail({
       </section>
 
       {/* 4. What a scan saw that isn't recorded so (#595) */}
-      {scan && <ScanFinds network={network} scan={scan} canWrite={canWrite} />}
+      {scan && <ScanFinds network={network} scan={scan} canWrite={canWrite} onRegister={onRegister} />}
 
       {/* 5. Address map + readout */}
       <section className="px-4 md:px-6 py-5 border-b border-foreground/[0.06]">

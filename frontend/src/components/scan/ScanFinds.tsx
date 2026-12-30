@@ -16,11 +16,22 @@ import { useNow } from "@/lib/useNow";
 
 import { FindRows } from "./FindRows";
 import { IgnoredDialog } from "./IgnoredDialog";
+import type { Registering } from "./RegisterDevice";
 
 /** What the last scan of a network found (#595), on its page: only while it
  *  has one, there is nothing to set up here. Memoised: the page renders again
  *  at every address picked on the map. */
-export const ScanFinds = memo(function ScanFinds({ network, scan, canWrite }: { network: Network; scan: Scan; canWrite: boolean }) {
+export const ScanFinds = memo(function ScanFinds({
+  network,
+  scan,
+  canWrite,
+  onRegister,
+}: {
+  network: Network;
+  scan: Scan;
+  canWrite: boolean;
+  onRegister: (registering: Registering) => void;
+}) {
   const { t } = useTranslation("scan");
   const [listOpen, setListOpen] = useState(false);
 
@@ -81,9 +92,9 @@ export const ScanFinds = memo(function ScanFinds({ network, scan, canWrite }: { 
 
       {(others.length > 0 || showPool) && (
         <div className="mt-3 divide-y divide-foreground/[0.06] overflow-hidden rounded-2xl border border-foreground/[0.06]">
-          {others.length > 0 && <FindRows finds={others} scan={scan} canWrite={canWrite} headingRef={headingRef} />}
+          {others.length > 0 && <FindRows finds={others} scan={scan} canWrite={canWrite} onRegister={onRegister} headingRef={headingRef} />}
           {showPool && <PoolRow network={network} scan={scan} canWrite={canWrite} />}
-          {showPool && unknownInPool.length > 0 && <FindRows finds={unknownInPool} scan={scan} canWrite={canWrite} headingRef={headingRef} />}
+          {showPool && unknownInPool.length > 0 && <FindRows finds={unknownInPool} scan={scan} canWrite={canWrite} onRegister={onRegister} headingRef={headingRef} />}
         </div>
       )}
       <IgnoredDialog scan={scan} canWrite={canWrite} isOpen={listOpen} onClose={() => setListOpen(false)} headingRef={headingRef} />

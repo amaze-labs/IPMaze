@@ -18,6 +18,7 @@ import { ApiError } from "@/api/client";
 import { locale } from "@/i18n";
 import { isMeshNetwork, networkDetail, networkSearchText } from "@/lib/networks";
 import { extraPublicAddresses, invalidatePublicAddresses } from "@/lib/publicAddresses";
+import type { FoundDevice } from "@/lib/scanFinds";
 import { uplinkDraft, uplinkWrite, type UplinkDraft } from "@/lib/uplinks";
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
 import { useSubnetLabel } from "@/lib/useSubnetLabel";
@@ -27,6 +28,7 @@ import { PublicAddressesField, recordPublicAddresses, splitPublicAddresses, type
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { UplinkFields } from "@/components/common/UplinkFields";
 import { IpHint } from "@/components/networks/IpHint";
+import { FoundLine } from "@/components/scan/FoundLine";
 import { Segmented } from "@/components/common/Segmented";
 import { PortTypeFields } from "@/components/interfaces/PortTypeFields";
 import { PoeNeedSection } from "@/components/common/Poe";
@@ -53,6 +55,11 @@ interface InterfaceFormModalProps {
   networks: Network[];
   /** The host's site: where a network created from here starts. */
   siteId?: string | null;
+  /** Create mode only: the device a scan found (#595), filled in. State of
+   *  the page's, never an inline literal: a new object resets the form. */
+  found?: FoundDevice | null;
+  /** Saved, right before `onClose`. */
+  onSaved?: () => void;
 }
 
 interface FormValues {
@@ -94,6 +101,14 @@ const emptyForm = (): FormValues => ({
   poe_needed: "none",
   media: "",
   speed: "",
+});
+
+const fromFound = (f: FoundDevice): FormValues => ({
+  ...emptyForm(),
+  ip: f.ip ?? "",
+  mac: f.mac ?? "",
+  network_id: f.network_id,
+  addressing: f.addressing,
 });
 
 const fromInterface = (i: Interface): FormValues => ({
@@ -151,6 +166,8 @@ export function InterfaceFormModal({
   iface,
   networks,
   siteId = null,
+  found = null,
+  onSaved,
 }: InterfaceFormModalProps) {
   const { t } = useTranslation(["hosts", "common"]);
   const queryClient = useQueryClient();
@@ -256,6 +273,8 @@ export function InterfaceFormModal({
   // in (`suggested`) doesn't count: only the server knows which address it
   // reserves.
   const typedIp = useRef("");
+  // Where the scan saw it, offered while it is on that network (#595).
+  const seenAt = !isEdit && found?.network_id === networkWatch ? found.seenAt : "";
 
   const changeAddressing = (next: Addressing) => {
     // A click on the mode it is in: the typed IP stays.
@@ -265,8 +284,8 @@ export function InterfaceFormModal({
     setValue("addressing", next);
     setNetworkFull(false);
     clearErrors("ip");
-    if (next === "reserved") {
-      setValue("ip", typedIp.current);
+    if (next === "reserved" || (next === "static" && seenAt && !ip)) {
+      setValue("ip", typedIp.current || seenAt);
     } else if (next !== "static") {
       setValue("ip", "");
     } else if (networkWatch && !(reserved && ip)) {
@@ -289,9 +308,9 @@ export function InterfaceFormModal({
       setPublics(null);
       setOwnSite("");
       setSiteMissing(false);
-      reset(iface ? fromInterface(iface) : emptyForm());
+      reset(iface ? fromInterface(iface) : found ? fromFound(found) : emptyForm());
     }
-  }, [isOpen, iface, reset]);
+  }, [isOpen, iface, reset, found]);
 
   const mutation = useMutation({
     meta: { conflict: t("ifaceForm.conflict") },
@@ -309,7 +328,10 @@ export function InterfaceFormModal({
       if (record) await recordPublicAddresses(queryClient, record.addresses, record.siteId, { interface_id: saved.id });
       return saved;
     },
-    onSuccess: () => onClose(),
+    onSuccess: () => {
+      onSaved?.();
+      onClose();
+    },
     // Also after a failure: the interface may be saved and its line not.
     onSettled: () => invalidatePublicAddresses(queryClient),
   });
@@ -402,6 +424,7 @@ export function InterfaceFormModal({
               onSubmit={handleSubmit(save)}
               className="flex flex-col gap-5"
             >
+              {!isEdit && found && <FoundLine found={found} />}
               <ModalColumns at="sm">
                 <ModalSection icon={NetworkIcon} title={t("ifaceTable.addressing")}>
                   {/* Network */}
@@ -574,6 +597,7 @@ export function InterfaceFormModal({
                         network={networks.find((n) => n.id === networkWatch)}
                         role="interface"
                         self={{ interfaceId: iface?.id, reserved }}
+                        seenAt={seenAt}
                       />
                     )}
                   </div>

@@ -40,7 +40,8 @@ function ipHint(
   net: Network,
   rows: NetworkAddress[],
   role: "interface" | "vip" | "appliance",
-  self: IpHintSelf
+  self: IpHintSelf,
+  seenAt?: string | null
 ): { tone: Tone; text: string } | null {
   if (!looksLikeIp(ip)) return null;
   if (!ipInCidr(ip, net.subnet)) return { tone: "error", text: i18n.t("networks:ipHint.outside", { subnet: net.subnet }) };
@@ -93,7 +94,8 @@ function ipHint(
       text: i18n.t("networks:ipHint.inPool", { start: net.dhcp_start, end: net.dhcp_end }),
     };
   }
-  return mine ? null : { tone: "muted", text: i18n.t("networks:ipHint.free") };
+  if (mine) return null;
+  return { tone: "muted", text: i18n.t(seenAt && key(seenAt) === k ? "scan:found.notRecorded" : "networks:ipHint.free") };
 }
 
 const TONE: Record<Tone, string> = {
@@ -107,11 +109,14 @@ export function IpHint({
   network,
   role,
   self = {},
+  seenAt,
 }: {
   ip: string;
   network: Network | undefined;
   role: "interface" | "vip" | "appliance";
   self?: IpHintSelf;
+  /** Where a scan saw the device that is being recorded (#595): not "free". */
+  seenAt?: string | null;
 }) {
   const value = ip.trim();
   const ready = !!network && looksLikeIp(value);
@@ -121,7 +126,7 @@ export function IpHint({
     enabled: ready,
   });
   if (!ready || !addressesQ.data) return null;
-  const hint = ipHint(value, network, addressesQ.data, role, self);
+  const hint = ipHint(value, network, addressesQ.data, role, self, seenAt);
   if (!hint) return null;
   return (
     <p role="status" className={cn("mt-1 pl-1 text-xs", TONE[hint.tone])}>

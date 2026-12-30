@@ -31,7 +31,9 @@ import {
   isBlankAddress,
   newAddress,
 } from "@/components/appliances/ApplianceAddressesField";
+import { FoundLine } from "@/components/scan/FoundLine";
 import { isMeshNetwork } from "@/lib/networks";
+import type { FoundDevice } from "@/lib/scanFinds";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -73,6 +75,11 @@ interface ApplianceFormModalProps {
   onEditLayout?: () => void;
   /** A port of the edited appliance has a cable: it can't become virtual. */
   cabledPorts?: boolean;
+  /** The device a scan found (#595), filled in on a new appliance or added to
+   *  `appliance`. State of the page's: a new object resets the form. */
+  found?: FoundDevice | null;
+  /** Saved, new or not, right before `onClose`. */
+  onSaved?: () => void;
 }
 
 const ADD_ADDRESS_ID = "appliance-add-address";
@@ -168,10 +175,31 @@ const fromAppliance = (a: NetworkAppliance): FormValues => ({
   wifi_ids: a.wifi_ids ?? [],
 });
 
+/** With what the scan saw (#595): in the management fields while they are free
+ *  for it, else as one address more. A MAC recorded there is another
+ *  interface's, or the scan would have known the device. */
+function withFound(values: FormValues, found: FoundDevice): FormValues {
+  const seen = { network_id: found.network_id, ip: found.ip ?? "" };
+  const management = values.addresses.find((a) => a.management);
+  const further = values.addresses.filter((a) => !a.management);
+  const free =
+    values.site_id === found.site_id &&
+    !management?.ip &&
+    (!management?.network_id || management.network_id === found.network_id) &&
+    !(values.management_mac && found.mac);
+  // Above the others, or a router with many would hide what it adds.
+  if (!free) return { ...values, addresses: [...(management ? [management] : []), newAddress(seen), ...further] };
+  return {
+    ...values,
+    management_mac: values.management_mac || (found.mac ?? ""),
+    addresses: [newAddress({ ...seen, management: true }), ...further],
+  };
+}
+
 /** A cloud site's dialog is the component one (#717) until "Virtual router"
  *  is chosen; a site of ours gets the appliance one. */
 export function ApplianceFormModal(props: ApplianceFormModalProps) {
-  const { isOpen, appliance, sites, defaultSiteId = null } = props;
+  const { isOpen, appliance, sites, defaultSiteId = null, found } = props;
   const [pick, setPick] = useState<(CloudDraft & { kind: CloudTile | "box" }) | null>(null);
   useEffect(() => {
     if (!isOpen) setPick(null);
@@ -179,7 +207,9 @@ export function ApplianceFormModal(props: ApplianceFormModalProps) {
   const siteId = pick?.siteId ?? appliance?.site_id ?? (sites.some((s) => s.id === defaultSiteId) ? defaultSiteId! : "");
   const cloud = !!sites.find((s) => s.id === siteId)?.cloud;
   const kind = appliance ? appliance.kind : pick?.kind && pick.kind !== "box" ? pick.kind : "vnet";
-  if (isCloudKind(kind as ApplianceKind) && (appliance || cloud)) {
+  // What a scan sees there is a machine, so a router of ours: a component has
+  // no management address and no MAC.
+  if (isCloudKind(kind as ApplianceKind) && (appliance || cloud) && !(found && !pick)) {
     return (
       <CloudComponentForm
         {...props}
@@ -205,6 +235,8 @@ function BoxForm({
   onCreated,
   onEditLayout,
   cabledPorts = false,
+  found = null,
+  onSaved,
   draft,
   onCloudSite,
 }: ApplianceFormModalProps & {
@@ -298,11 +330,17 @@ function BoxForm({
             description: draft.description,
             ...(draft.kind === "router" ? { kind: "router", virtual: true } : {}),
           }
-        : { ...emptyForm(), site_id: siteId };
-      reset(appliance ? fromAppliance(appliance) : fresh);
+        : {
+            ...emptyForm(),
+            site_id: siteId,
+            ...(found && { name: found.hostname, virtual: found.virtual }),
+            ...(found && sitesRef.current.find((s) => s.id === siteId)?.cloud && { kind: "router", virtual: true }),
+          };
+      const values = appliance ? fromAppliance(appliance) : fresh;
+      reset(found ? withFound(values, found) : values);
       setWays(appliance?.way_out_network_ids ?? []);
     }
-  }, [isOpen, appliance, reset, defaultSiteId, draft]);
+  }, [isOpen, appliance, reset, defaultSiteId, draft, found]);
 
   // At a cloud site only a router is one of these (#717).
   const atCloud = !!sites.find((s) => s.id === watchedSiteId)?.cloud;
@@ -417,6 +455,7 @@ function BoxForm({
       queryClient.invalidateQueries({ queryKey: ["sites"] });
       // A cabled host interface shows the appliance's name and kind.
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      onSaved?.();
       onClose();
       if (!isEdit) onCreated?.(saved);
     },
@@ -493,6 +532,7 @@ function BoxForm({
                 onSubmit={handleSubmit((values) => mutation.mutate(values))}
                 className="flex flex-col gap-5"
               >
+                {found && <FoundLine found={found} />}
                 <ModalColumns at="lg">
                   <div className="flex min-w-0 flex-col gap-5">
                     {atCloud && !isEdit && watchedKind === "router" && (
@@ -724,8 +764,9 @@ function BoxForm({
                     </ModalSection>
                   )}
 
-                  {/* Create only: ports come from the layout, next (#177) */}
-                  {!isEdit && !isVirtual && (
+                  {/* Create only: ports come from the layout, next (#177). From
+                      a scan's list one goes back to the list. */}
+                  {!isEdit && !isVirtual && !found && (
                     <div className="flex items-start gap-3 rounded-2xl bg-foreground/[0.02] border border-foreground/[0.06] px-4 py-3">
                       <LayoutGrid
                         size={16}
@@ -803,6 +844,7 @@ function BoxForm({
                               kind={watchedKind}
                               ports={appliance?.ports ?? NO_PORTS}
                               applianceId={appliance?.id}
+                              found={found}
                             />
                           )}
                         />

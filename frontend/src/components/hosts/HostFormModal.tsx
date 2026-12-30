@@ -71,6 +71,7 @@ import { ApiError, apiFieldError } from "@/api/client";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { LinesGoNote } from "@/components/common/LinesGoNote";
 import { IpHint } from "@/components/networks/IpHint";
+import { FoundLine, foundLink } from "@/components/scan/FoundLine";
 import { Chip } from "@/components/common/Chip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { ReorderControls, moveItem, useDragReorder } from "@/components/common/Reorder";
@@ -120,6 +121,7 @@ import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { PlacementFields } from "@/components/common/PlacementFields";
 import { clusterNodes } from "@/lib/placement";
 import { labelColor } from "@/lib/labelColor";
+import type { FoundDevice } from "@/lib/scanFinds";
 import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
 import { LabelFormModal } from "@/components/labels/LabelFormModal";
 import {
@@ -148,6 +150,15 @@ interface HostFormModalProps {
   /** Create mode only: the site the page is filtered to. Its networks lead
    *  the interface pickers (#191). */
   preferredSiteId?: string | null;
+  /** Create mode only: the device a scan found (#595), filled in and named
+   *  above the fields. State of the page's, like `initialInterface`. */
+  found?: FoundDevice | null;
+  /** It is an appliance instead: with what was typed as the hostname. */
+  onAppliance?: (hostname: string) => void;
+  /** It belongs to a device already recorded. */
+  onExisting?: () => void;
+  /** Saved, right before `onClose`. */
+  onSaved?: () => void;
 }
 
 interface FormValues {
@@ -176,6 +187,8 @@ type StagedIface = {
   network_id: string | null;
   tagged: boolean;
   addressing: Addressing;
+  /** Filled in from what a scan saw (#595). */
+  found?: FoundDevice;
 } & PortTypeValue;
 
 /** Same modes as the full interface modal, and the same second choice on
@@ -358,6 +371,8 @@ function InlineInterfaceRow({
   // back for a reservation, one the form filled in doesn't (#607).
   const typedIp = useRef<string | null>(null);
   const suggested = useRef(new Set<string>());
+  // Where the scan saw it, offered while the row is on that network (#595).
+  const seenAt = row.found && row.found.network_id === row.network_id ? row.found.seenAt : null;
 
   const nextIp = useMutation({
     meta: { errorToast: false }, // its 409 IS the "network full" hint (#287)
@@ -392,12 +407,13 @@ function InlineInterfaceRow({
   const changeAddressing = (next: Addressing) => {
     const ip = row.ip?.trim() || null;
     if (hasOwnIp(row.addressing) && ip && !suggested.current.has(ip)) typedIp.current = ip;
+    const kept = typedIp.current ?? seenAt;
     if (next === "static") {
-      onChange({ addressing: next });
+      onChange({ addressing: next, ...(seenAt && !ip ? { ip: kept } : {}) });
       if (row.network_id) nextIp.mutate(row.network_id);
       return;
     }
-    onChange({ addressing: next, ip: next === "reserved" ? typedIp.current : null });
+    onChange({ addressing: next, ip: next === "reserved" ? kept : null });
     setNetworkFull(false);
     setSuggestedIp(null);
   };
@@ -510,6 +526,7 @@ function InlineInterfaceRow({
               network={networkItems.find((n) => n.id === row.network_id)}
               role="interface"
               self={{ reserved: row.addressing === "reserved" }}
+              seenAt={seenAt}
             />
           )}
           {!networkFull &&
@@ -580,8 +597,12 @@ export function HostFormModal({
   clusters,
   initialInterface = null,
   preferredSiteId = null,
+  found = null,
+  onAppliance,
+  onExisting,
+  onSaved,
 }: HostFormModalProps) {
-  const { t } = useTranslation(["hosts", "common"]);
+  const { t } = useTranslation(["hosts", "common", "scan"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!host;
@@ -986,7 +1007,11 @@ export function HostFormModal({
 
   useEffect(() => {
     if (isOpen) {
-      reset(host ? fromHost(host) : emptyForm());
+      reset(
+        host
+          ? fromHost(host)
+          : { ...emptyForm(), ...(found && { hostname: found.hostname, kind: found.virtual ? "virtual" : "physical" }) }
+      );
       setIfaceOrder(null);
       setIfaceModalOpen(false);
       setEditingIface(null);
@@ -996,6 +1021,17 @@ export function HostFormModal({
       setStaged(
         host
           ? []
+          : found
+          ? [
+              {
+                ...blankStaged(),
+                mac: found.mac,
+                network_id: found.network_id,
+                ip: found.ip,
+                addressing: found.addressing,
+                found,
+              },
+            ]
           : [
               {
                 ...blankStaged(),
@@ -1024,7 +1060,7 @@ export function HostFormModal({
       setUnplugging(null);
       setPreviewOpen(true);
     }
-  }, [isOpen, host, reset, initialInterface]);
+  }, [isOpen, host, reset, initialInterface, found]);
 
   const closeIfaceModal = () => {
     setIfaceModalOpen(false);
@@ -1105,6 +1141,7 @@ export function HostFormModal({
       return created.current.host;
     },
     onSuccess: () => {
+      onSaved?.();
       onClose();
     },
     onSettled: () => {
@@ -1172,6 +1209,22 @@ export function HostFormModal({
                 })}
                 className="flex flex-col gap-5"
               >
+                {!isEdit && found && (
+                  <FoundLine found={found}>
+                    {/* Not once the host is saved without its interface: it
+                        would be left behind. */}
+                    {!mutation.isPending && !created.current && (
+                      <>
+                        <button type="button" className={foundLink} onClick={() => onAppliance?.(getValues("hostname"))}>
+                          {t("scan:found.appliance")}
+                        </button>
+                        <button type="button" className={foundLink} onClick={onExisting}>
+                          {t("scan:found.existing")}
+                        </button>
+                      </>
+                    )}
+                  </FoundLine>
+                )}
                 {/* What the machine is | what it is plugged into. */}
                 <ModalColumns at="lg">
                   <div className="flex min-w-0 flex-col gap-5">

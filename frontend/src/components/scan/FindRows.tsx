@@ -9,6 +9,9 @@ import { canIgnore, devicesOf, makerOf, offers, partyPath, shortIp } from "@/lib
 import { isPhone, useRowWindow } from "@/lib/useRowWindow";
 
 import { IgnoreDialog } from "./IgnoreDialog";
+import type { Registering } from "./RegisterDevice";
+import { UpdateAddressDialog } from "./UpdateAddressDialog";
+import { useCorrection } from "./useCorrection";
 
 const listed = (names: string[]) => new Intl.ListFormat(locale(), { type: "conjunction" }).format(names);
 const namesOf = (devices: ScanParty[]) => listed(devices.flatMap((d) => d.name ?? []));
@@ -103,11 +106,14 @@ export function FindRows({
   finds,
   scan,
   canWrite,
+  onRegister,
   headingRef,
 }: {
   finds: ScanFinding[];
   scan: Scan;
   canWrite: boolean;
+  /** Opens `RegisterDevice`, which the page has: a list goes with its last row. */
+  onRegister: (registering: Registering) => void;
   /** Takes the focus when the row that had it goes and none comes after. */
   headingRef: RefObject<HTMLElement | null>;
 }) {
@@ -118,8 +124,12 @@ export function FindRows({
 
   // `from`: the keys of its row and of those below, for the focus to go on.
   const [ignoring, setIgnoring] = useState<{ find: ScanFinding; from: string[] } | null>(null);
+  const [updating, setUpdating] = useState<{ find: ScanFinding; from: string[] } | null>(null);
   const leaving = useRef<string[] | null>(null);
-  // An ignored device goes when the list is read again, and its button with
+  const leaveFrom = (from: string[]) => {
+    leaving.current = from;
+  };
+  // A device ignored or put right goes when the list is read again, and its button with
   // the focus: the next row's takes it, unless it has moved on by itself. Not a
   // layout effect: a dialog closing in the same render still holds the page.
   useEffect(() => {
@@ -151,7 +161,11 @@ export function FindRows({
             {gap > 0 && <li aria-hidden style={{ height: gap }} />}
             <FindRow
               f={finds[index]}
-              onIgnore={canWrite && canIgnore(finds[index]) ? () => setIgnoring({ find: finds[index], from: keys.slice(index) }) : undefined}
+              canWrite={canWrite}
+              onIgnore={() => setIgnoring({ find: finds[index], from: keys.slice(index) })}
+              onUpdateAddress={() => setUpdating({ find: finds[index], from: keys.slice(index) })}
+              onRegister={() => onRegister({ find: finds[index], scan, onSaved: () => leaveFrom(keys.slice(index)) })}
+              onCorrected={() => leaveFrom(keys.slice(index))}
               index={index}
               total={windowed ? finds.length : undefined}
               rowRef={rowRef}
@@ -164,11 +178,12 @@ export function FindRows({
         <IgnoreDialog
           find={ignoring.find}
           scan={scan}
-          onIgnored={() => {
-            leaving.current = ignoring.from;
-          }}
+          onIgnored={() => leaveFrom(ignoring.from)}
           onClose={() => setIgnoring(null)}
         />
+      )}
+      {updating && (
+        <UpdateAddressDialog find={updating.find} onSaved={() => leaveFrom(updating.from)} onClose={() => setUpdating(null)} />
       )}
     </>
   );
@@ -176,13 +191,22 @@ export function FindRows({
 
 function FindRow({
   f,
+  canWrite,
   onIgnore,
+  onRegister,
+  onUpdateAddress,
+  onCorrected,
   index,
   total,
   rowRef,
 }: {
   f: ScanFinding;
-  onIgnore?: () => void;
+  canWrite: boolean;
+  onIgnore: () => void;
+  onRegister: () => void;
+  onUpdateAddress: () => void;
+  /** The record is right: the row goes when the list is read again. */
+  onCorrected: () => void;
   /** What `useRowWindow` asks of a row; `total` only while some are left out,
    *  for a screen reader to say which of how many this is. */
   index: number;
@@ -192,7 +216,10 @@ function FindRow({
   const { t } = useTranslation(["scan", "common"]);
   const { what, details } = wording(f);
   const device = devicesOf(f)[0];
-  const path = offers(f) === "open" ? partyPath(device) : null;
+  const offer = offers(f);
+  const path = offer === "open" ? partyPath(device) : null;
+  const correction = useCorrection(f, onCorrected);
+  const to = f.ip && shortIp(f.ip, f.recorded[0] ?? null);
   return (
     <li
       ref={rowRef}
@@ -209,13 +236,45 @@ function FindRow({
           <span key={d} className="block break-words text-xs text-default-400">{d}</span>
         ))}
       </span>
-      <span className="ml-auto flex shrink-0 justify-end gap-1.5 sm:w-[190px]">
+      <span className="ml-auto flex shrink-0 justify-end gap-1.5 sm:min-w-[190px]">
         {path && (
           <Link to={path} aria-label={t("open", { name: device.name })} className={buttonClass({ variant: "outline", size: "sm" })}>
             {t("common:actions.open")}
           </Link>
         )}
-        {onIgnore && (
+        {canWrite && offer === "register" && (
+          <Button variant="outline" size="sm" aria-label={t("registerWhich", { ip: f.ip })} onPress={onRegister}>
+            {t("register")}
+          </Button>
+        )}
+        {canWrite && offer === "add-mac" && (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={t("addMacWhich", { name: device.name })}
+            isLoading={correction.isPending}
+            onPress={() => correction.mutate({ mac: f.macs[0].mac })}
+          >
+            {t("addMac")}
+          </Button>
+        )}
+        {canWrite && offer === "change" && (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={t("changeWhich", { ip: to, name: device.name })}
+            isLoading={correction.isPending}
+            onPress={() => correction.mutate({ ip: f.ip! })}
+          >
+            {t("change", { ip: to })}
+          </Button>
+        )}
+        {canWrite && offer === "update-address" && (
+          <Button variant="outline" size="sm" aria-label={t("update.which", { name: device.name })} onPress={onUpdateAddress}>
+            {t("update.button")}
+          </Button>
+        )}
+        {canWrite && canIgnore(f) && (
           <Button variant="ghost" size="sm" aria-label={t("ignore.title", { ip: f.ip })} onPress={onIgnore}>
             {t("ignore.button")}
           </Button>

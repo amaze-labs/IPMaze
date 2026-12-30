@@ -61,6 +61,37 @@
     "hidden_other": "{{count}} not listed"
   },
   "open": "Open {{name}}",
+  "register": "Register",
+  "registerWhich": "Register {{ip}}",
+  "addMac": "Add MAC",
+  "addMacWhich": "Add MAC to {{name}}",
+  "change": "Change to {{ip}}",
+  "changeWhich": "Change to {{ip}}: {{name}}",
+  "found": {
+    "by": "Found by the scan:",
+    "inPool": "inside the DHCP pool",
+    "appliance": "It's an appliance",
+    "existing": "Add to one you already have",
+    "notRecorded": "Seen by the scan, not recorded",
+    "typeIfFixed": "Seen at {{ip}}, inside the DHCP pool. Type it only if it never changes."
+  },
+  "pick": {
+    "label": "Host or appliance",
+    "host": "Host",
+    "placeholder": "Search by name, site or address",
+    "none": "Nothing recorded yet",
+    "hint": "Its form opens with what the scan saw, for you to check and save.",
+    "continue": "Continue"
+  },
+  "update": {
+    "button": "Update address",
+    "which": "Update address of {{name}}",
+    "title": "Update the address of {{name}}",
+    "recordedAt": "Recorded at <mono>{{ip}}</mono>",
+    "answersAt": "It now answers at <mono>{{ip}}</mono>, inside the DHCP pool.",
+    "toDynamic": "DHCP, no fixed address",
+    "toReserved": "<mono>{{ip}}</mono>, DHCP reservation"
+  },
   "ignore": {
     "button": "Ignore",
     "title": "Ignore {{ip}}",
