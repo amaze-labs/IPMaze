@@ -479,6 +479,19 @@ For a token that writes:
 
 What a client gets is in [API](api.md#what-a-limited-token-gets).
 
+### Service tokens kept to some sites
+
+A service token can be kept to some sites, like
+[a member](#access-to-some-sites): choose *Only these sites* when you create it
+or later, from the list. *Wi-Fi passwords too* is off until you tick it.
+
+- Both choices hold together: the sites say which records the token gets, its
+  [limits](#limited-tokens) which properties of them. The preview shows the
+  result of the two.
+- The token of a [speedtest agent](../integrations/speedtest/README.md) can be
+  kept to its own site: it reports there, and can't edit the site.
+- A personal token has no choice of its own: it sees what its owner sees.
+
 ### Where a token is used from
 
 The list says when a token was last used and **from which address**; open the
@@ -552,7 +565,7 @@ email sending to be set up. Nobody joins without accepting:
 
 | Role | Can |
 | --- | --- |
-| `viewer` | see everything in the workspace |
+| `viewer` | see everything in the workspace, or [only some sites](#access-to-some-sites) |
 | `manager` | also add, change and delete records |
 | `admin` | also export and import, manage members and service tokens, read the audit log, rename the workspace |
 | owner | an admin who can also delete the workspace, convert it to personal, and name or remove owners |
@@ -592,6 +605,66 @@ Members and invitations from before this was added have no end date.
 > removes from the workspace every viewer and manager whose access has an end
 > date, even one still to come, and deletes the invitations that carry one.
 > Invite them again afterwards.
+
+#### Access to some sites
+
+A viewer or a manager can be kept to some sites: a colleague who looks after one
+office, a supplier who needs one rack. Under *Can see*, choose *Only these
+sites* in the invitation, or later with *Access* in the member list.
+
+| They see | They don't see |
+| --- | --- |
+| the sites you chose, with their networks, hosts, appliances, cables, VIPs, reservations and public addresses | the other sites, and whatever is at no site |
+| Wi-Fis, clusters, labels and meshes used there, only the part that is there | the rest of them, and those used only elsewhere |
+| the names of those Wi-Fis; their passwords only with *Wi-Fi passwords too* | the Wi-Fi passwords otherwise, shown as hidden |
+| themselves in the member list | the other members, the invitations, the service tokens, the audit log, the backup and the documentation pages |
+
+- **A host at two sites** is shown to both, each with only the interfaces at
+  their own site. An interface with no network says nothing about where it is:
+  it is shown only when the whole host is at their sites.
+- **Something at the other end**: a VPN to another site, or a cable to something
+  they don't see, says that there is something, and not what. A port is never
+  shown as free when it isn't.
+- **Free addresses** count everything. An address held by something they can't
+  see shows as taken, without saying by whom.
+- **A name that is taken** is refused like for anybody else, so they can find
+  out that it exists somewhere.
+
+A **manager** kept to some sites changes what is only at those sites:
+
+- What is also at another site is read-only: a host with an interface
+  elsewhere, a Wi-Fi used in two offices. Of such a host they can still change
+  the interfaces at their own sites.
+- A new host has to be at one of their sites from the start: they choose its
+  network in the same form. A new Wi-Fi needs one of their networks, a new
+  cluster a host or a VIP of theirs.
+- Sites, labels and meshes are not theirs to create, edit or delete, their own
+  sites included. They can use the labels and the meshes they see.
+- A change that would make something leave their sites is refused, and so is
+  deleting something that is used where they can't see.
+
+What else to know:
+
+- The choice counts from their next request, in the app and with their personal
+  tokens: a token never sees more than its owner.
+- **Descriptions and notes are shown as they are written.** If the note of a host
+  says "copy of the one at site-b", whoever sees that host reads it.
+- What somebody already read, copied or saved offline can't be taken back. Their
+  browser drops its offline copy of the workspace the next time it opens it
+  online.
+- When the last of their sites is deleted they see **nothing**, never
+  everything. The member list says *No site left* until you choose again.
+- With [encrypted Wi-Fi passwords](#encrypted-wi-fi-passwords), whoever gets the
+  passwords still needs the passphrase.
+- An admin sees every site. Making somebody an admin takes the limit away, and
+  it doesn't come back if you lower their role later: choose the sites again.
+
+[Service tokens](#service-tokens-kept-to-some-sites) have the same choice.
+
+> **Going back to an earlier version.** An earlier version doesn't know about
+> this and would show these people everything. So the database downgrade removes
+> from the workspace every member kept to some sites, and deletes the
+> invitations and the service tokens that are. Make them again afterwards.
 
 #### Requiring two-factor in a workspace
 
