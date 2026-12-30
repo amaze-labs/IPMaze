@@ -132,17 +132,21 @@ export function useOfflinePrefetch(scope: string | null) {
       // Read even offline: Settings says what the copy holds.
       let last = await readFill(scope);
       if (cancelled) return;
-      if (last && (last.sees ?? "") !== sees) {
+      // With no record nobody knows whose access filled what is there; offline
+      // it stays, it is all there is to read.
+      if (last ? (last.sees ?? "") !== sees : navigator.onLine) {
         await forgetScope(scope);
         last = null;
       }
       if (cancelled || !navigator.onLine || !isDue(last)) return;
+      // Written before the first answer: a fill cut short says it too.
+      if (!last) await saveFill(scope, (last = { savedAt: null, triedAt: 0, missing: 0, sees }));
       // As it is now: a tab may be open since before it changed.
       if (scope !== null) await refreshTenants();
       const missing = await prefetchWorkspace(scope, sees !== "", passwords, () => cancelled);
       if (missing === null || cancelled) return;
       const now = Date.now();
-      await saveFill(scope, { savedAt: missing ? (last?.savedAt ?? null) : now, triedAt: now, missing, sees });
+      await saveFill(scope, { savedAt: missing ? last.savedAt : now, triedAt: now, missing, sees });
     };
     const tick = () => {
       if (cancelled || running || document.hidden) return;

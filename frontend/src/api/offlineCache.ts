@@ -176,7 +176,7 @@ export async function recall(url: URL, scope: string | null | undefined): Promis
 export type FillRecord = {
   /** The last time every response landed; null: never yet. */
   savedAt: number | null;
-  /** The last fill that ran to its end, whole or not. */
+  /** The last fill that ran to its end, whole or not; 0: none yet. */
   triedAt: number;
   /** Responses that fill could not read or save. */
   missing: number;
