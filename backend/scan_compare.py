@@ -107,25 +107,22 @@ def compare(method: str, targets: list[IPv4Address], answers: list[Answer], inve
         result = _Routed(inventory, targets, by_ip).result()
     else:
         result = _Segment(inventory, targets, by_ip).result()
-    result.findings = [_hinted(f, by_ip.get(f.ip)) for f in result.findings]
+    result.findings = [_described(f, inventory, by_ip.get(f.ip)) for f in result.findings]
     result.findings.sort(key=lambda f: (f.ip is not None, int(f.ip or 0), f.kind, f.macs))
     return result
 
 
-def _hinted(finding: Finding, answer: Optional[Answer]) -> Finding:
-    """With what the answer says of the device: hints, never compared. Only
-    where nothing says who it is, or in a conflict, whose devices may be only
-    some of those in it."""
-    if answer is None:
+def _described(finding: Finding, inventory: Inventory, answer: Optional[Answer]) -> Finding:
+    """With where the address is for the DHCP pool, and what the answer says of
+    the device: hints, never compared."""
+    if finding.ip is None:  # about the whole scan
         return finding
-    unknown = not finding.devices
-    vendor = {}
-    if unknown or finding.kind == "ip_conflict":
-        vendor = {m: answer.vendors[m] for m in finding.macs if m in answer.vendors}
-    # A line about many addresses only names the lowest.
+    vendor = {m: answer.vendors[m] for m in finding.macs if m in answer.vendors}
+    # A line about many addresses names the lowest: the rest is not about it.
     if finding.count is not None:
         return replace(finding, vendor=vendor)
-    return replace(finding, vendor=vendor, name=answer.name if unknown else None, port=answer.port)
+    return replace(finding, vendor=vendor, name=answer.name, port=answer.port,
+                   pool=_pool(inventory, finding.ip))
 
 
 def _pool(inventory: Inventory, address: IPv4Address) -> str:
@@ -216,7 +213,7 @@ class _Segment:
             return self.judge_recorded(address, owner, who)
         if who:
             return self.judge_device(address, who)
-        return self.judge_unknown(address, macs[0])
+        return self.judge_unknown(macs[0])
 
     def judge_recorded(self, address: IPv4Address, owner: Party, who: list[Device]) -> Optional[Finding]:
         """The address is a device's (rows 5 to 8)."""
@@ -255,9 +252,9 @@ class _Segment:
         probed, where nothing says it isn't."""
         return any(a not in self.macs or not device.macs.isdisjoint(self.macs[a]) for a in addresses)
 
-    def judge_unknown(self, address: IPv4Address, mac: str) -> Finding:
+    def judge_unknown(self, mac: str) -> Finding:
         """Nobody's address, nobody's MAC (rows 14 and 15)."""
-        finding = Finding("not_recorded", pool=_pool(self.inv, address))
+        finding = Finding("not_recorded")
         # Locally administered: given by software and not by a maker.
         if int(mac[:2], 16) & 0x02:
             finding.kind = "not_recorded_local_mac"
@@ -305,16 +302,15 @@ class _Routed:
                 continue
             result.answered += 1
             owner = self.inv.owners.get(address)
-            pool = _pool(self.inv, address)
             if owner and owner.kind == "reservation":
                 result.findings.append(Finding("reserved_in_use", ip=address, owner=owner))
             elif owner:
                 result.matched += 1
-            elif pool == "inside":
+            elif _pool(self.inv, address) == "inside":
                 # Maybe a recorded DHCP device: with no MAC nothing tells.
                 result.leases += 1
             else:
-                unrecorded.append(Finding("not_recorded", ip=address, pool=pool))
+                unrecorded.append(Finding("not_recorded", ip=address))
 
         if not self.targets:
             pass

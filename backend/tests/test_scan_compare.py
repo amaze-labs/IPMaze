@@ -182,30 +182,30 @@ ROWS = [
     # name, record, seen, matched, silent, findings
     ("2 a VIP, whatever the MAC", _vip, {5: [hw(1), hw(2)]}, 1, 0, []),
     ("3 two MACs on a device's address", _conflict_of_two, {10: [hw(10), hw(9)]}, 0, 0,
-     [f'ip_conflict ip=10.20.0.10 mac=[{mac("09")} {mac("0A")}] device="nas-01, pc-01" owner="nas-01"']),
+     [f'ip_conflict ip=10.20.0.10 mac=[{mac("09")} {mac("0A")}] device="nas-01, pc-01" owner="nas-01" pool="outside"']),
     ("3 one of the two MACs unknown", _nas, {10: [hw(10), hw(9)]}, 0, 0,
-     [f'ip_conflict ip=10.20.0.10 mac=[{mac("09")} {mac("0A")}] device="nas-01"']),
+     [f'ip_conflict ip=10.20.0.10 mac=[{mac("09")} {mac("0A")}] device="nas-01" pool="outside"']),
     ("3 two unknown MACs on nobody's address", lambda b: None, {57: [hw(1), hw(2)]}, 0, 0,
-     [f'ip_conflict ip=10.20.0.57 mac=[{mac("01")} {mac("02")}]']),
+     [f'ip_conflict ip=10.20.0.57 mac=[{mac("01")} {mac("02")}] pool="outside"']),
     ("3 two MACs on a reserved address", _reserved, {20: [hw(1), hw(2)]}, 0, 0,
-     [f'ip_conflict ip=10.20.0.20 mac=[{mac("01")} {mac("02")}]']),
+     [f'ip_conflict ip=10.20.0.20 mac=[{mac("01")} {mac("02")}] pool="outside"']),
     ("4 a reserved address, even by a device on DHCP", _reserved_dhcp, {20: [hw(9)]}, 0, 0,
-     [f'reserved_in_use ip=10.20.0.20 mac=[{mac("09")}] device="pc-01"']),
+     [f'reserved_in_use ip=10.20.0.20 mac=[{mac("09")}] device="pc-01" pool="outside"']),
     ("5 one of the device's MACs, not the address's own", lambda b: _nas(b, hw(10), hw(11)),
      {10: [hw(11)]}, 1, 0, []),
     ("6 another recorded device", _nas_and_pc, {10: [hw(9)]}, 0, 0,
-     [f'different_device ip=10.20.0.10 mac=[{mac("09")}] device="pc-01" owner="nas-01"']),
+     [f'different_device ip=10.20.0.10 mac=[{mac("09")}] device="pc-01" owner="nas-01" pool="outside"']),
     ("6 another recorded device, where no MAC is recorded", _no_mac_and_pc, {10: [hw(9)]}, 0, 0,
-     [f'different_device ip=10.20.0.10 mac=[{mac("09")}] device="pc-01" owner="nas-01"']),
+     [f'different_device ip=10.20.0.10 mac=[{mac("09")}] device="pc-01" owner="nas-01" pool="outside"']),
     ("6 a MAC of several devices names them all", _several, {10: [hw(9)]}, 0, 0,
-     [f'different_device ip=10.20.0.10 mac=[{mac("09")}] device="pc-01, pc-02" owner="nas-01"']),
+     [f'different_device ip=10.20.0.10 mac=[{mac("09")}] device="pc-01, pc-02" owner="nas-01" pool="outside"']),
     ("6 two hosts with one name are two devices", _one_name, {10: [hw(9)]}, 0, 0,
-     [f'different_device ip=10.20.0.10 mac=[{mac("09")}] device="nas-01" owner="nas-01"']),
+     [f'different_device ip=10.20.0.10 mac=[{mac("09")}] device="nas-01" owner="nas-01" pool="outside"']),
     ("7 an unknown MAC where one is recorded", _nas, {10: [hw(9)]}, 0, 0,
-     [f'different_device ip=10.20.0.10 mac=[{mac("09")}] owner="nas-01"']),
+     [f'different_device ip=10.20.0.10 mac=[{mac("09")}] owner="nas-01" pool="outside"']),
     # The other interface has one: that says nothing about this address.
     ("8 an unknown MAC where none is recorded", lambda b: _nas(b, hw(11), recorded=None),
-     {10: [hw(9)]}, 0, 0, [f'mac_missing ip=10.20.0.10 mac=[{mac("09")}] owner="nas-01"']),
+     {10: [hw(9)]}, 0, 0, [f'mac_missing ip=10.20.0.10 mac=[{mac("09")}] owner="nas-01" pool="outside"']),
     ("8 nowhere to record the MAC",
      lambda b: b.at(b.host("gw-01", hw(1)), ip(1), Recorded(None, mac_unknowable=True)),
      {1: [hw(9)]}, 1, 0, []),
@@ -213,30 +213,30 @@ ROWS = [
     ("8 a device's address that is none of its interfaces'", _public_next_to_interface,
      {10: [hw(10)], 30: [hw(9)]}, 2, 0, []),
     ("6 another device on such an address", _public_and_pc, {30: [hw(9)]}, 0, 0,
-     [f'different_device ip=10.20.0.30 mac=[{mac("09")}] device="pc-01" owner="nas-01"']),
+     [f'different_device ip=10.20.0.30 mac=[{mac("09")}] device="pc-01" owner="nas-01" pool="outside"']),
     ("9 the gateway, on nobody", lambda b: b.own(ip(1), "gateway"), {1: [hw(1)]}, 1, 0, []),
     ("10 a device on DHCP, wherever it is", _dhcp_with_an_address,
      {10: [hw(9)], 57: [hw(9)], 150: [hw(9)]}, 3, 0, []),
     ("11 the recorded address answers too", _nas, {10: [hw(10)], 57: [hw(10)]}, 1, 0,
-     [f'additional_address ip=10.20.0.57 mac=[{mac("0A")}] device="nas-01"']),
+     [f'additional_address ip=10.20.0.57 mac=[{mac("0A")}] device="nas-01" pool="outside"']),
     ("11 the recorded address answers with another MAC of the device",
      lambda b: _nas(b, hw(10), hw(11)), {10: [hw(11)], 57: [hw(10)]}, 1, 0,
-     [f'additional_address ip=10.20.0.57 mac=[{mac("0A")}] device="nas-01"']),
+     [f'additional_address ip=10.20.0.57 mac=[{mac("0A")}] device="nas-01" pool="outside"']),
     ("11 a public address record of the device answers", _public_next_to_interface,
      {30: [hw(10)], 57: [hw(10)]}, 1, 1,
-     [f'additional_address ip=10.20.0.57 mac=[{mac("0A")}] device="nas-01"']),
+     [f'additional_address ip=10.20.0.57 mac=[{mac("0A")}] device="nas-01" pool="outside"']),
     ("11 its only address is such a record", _only_public, {30: [hw(10)], 57: [hw(10)]}, 1, 0,
-     [f'additional_address ip=10.20.0.57 mac=[{mac("0A")}] device="nas-01"']),
+     [f'additional_address ip=10.20.0.57 mac=[{mac("0A")}] device="nas-01" pool="outside"']),
     ("12 its only address is such a record, silent", _only_public, {57: [hw(10)]}, 0, 0,
-     [f'address_changed ip=10.20.0.57 mac=[{mac("0A")}] device="nas-01" recorded=[10.20.0.30]']),
+     [f'address_changed ip=10.20.0.57 mac=[{mac("0A")}] device="nas-01" pool="outside" recorded=[10.20.0.30]']),
     ("12 the recorded addresses are silent", _two_addresses, {57: [hw(10)]}, 0, 0,
-     [f'address_changed ip=10.20.0.57 mac=[{mac("0A")}] device="nas-01" recorded=[10.20.0.10 10.20.0.15]']),
+     [f'address_changed ip=10.20.0.57 mac=[{mac("0A")}] device="nas-01" pool="outside" recorded=[10.20.0.10 10.20.0.15]']),
     ("12 the recorded address answers with somebody else's MAC", _nas,
      {10: [hw(9)], 57: [hw(10)]}, 0, 0,
-     [f'different_device ip=10.20.0.10 mac=[{mac("09")}] owner="nas-01"',
-      f'address_changed ip=10.20.0.57 mac=[{mac("0A")}] device="nas-01" recorded=[10.20.0.10]']),
+     [f'different_device ip=10.20.0.10 mac=[{mac("09")}] owner="nas-01" pool="outside"',
+      f'address_changed ip=10.20.0.57 mac=[{mac("0A")}] device="nas-01" pool="outside" recorded=[10.20.0.10]']),
     ("13 a device with no address here", lambda b: b.host("pc-01", hw(9)), {57: [hw(9)]}, 0, 0,
-     [f'address_not_recorded ip=10.20.0.57 mac=[{mac("09")}] device="pc-01"']),
+     [f'address_not_recorded ip=10.20.0.57 mac=[{mac("09")}] device="pc-01" pool="outside"']),
     ("14 an unknown local MAC", lambda b: None,
      {57: ["DA:00:5E:00:53:01"], 58: ["52:54:00:00:53:01"],
       59: ["02:42:5E:00:53:01"], 60: ["02:00:5E:00:53:01"]}, 0, 0,
@@ -321,8 +321,8 @@ class TestRow1ManyAddresses:
     # The router itself is at the gateway, whatever is recorded of its MAC.
     @pytest.mark.parametrize("record, matched, findings", [
         (_gateway_nobody, 1, []),
-        (_router_no_mac, 0, [f'mac_missing ip=10.20.0.1 mac=[{mac("01")}] owner="gw-01"']),
-        (_router_old_mac, 0, [f'different_device ip=10.20.0.1 mac=[{mac("01")}] owner="gw-01"']),
+        (_router_no_mac, 0, [f'mac_missing ip=10.20.0.1 mac=[{mac("01")}] owner="gw-01" pool="outside"']),
+        (_router_old_mac, 0, [f'different_device ip=10.20.0.1 mac=[{mac("01")}] owner="gw-01" pool="outside"']),
     ], ids=["the gateway on nobody", "a router with no MAC", "a router with an old MAC"])
     def test_the_gateway(self, record, matched, findings):
         b = Book()
@@ -337,7 +337,7 @@ class TestRow1ManyAddresses:
         _router_old_mac(b)
         seen = on(hw(1), 10) | {ip(1): [hw(9), hw(1)]}
         expect(arp(b, seen), 1, 0, 0,
-               f'ip_conflict ip=10.20.0.1 mac=[{mac("01")} {mac("09")}] device="gw-01"',
+               f'ip_conflict ip=10.20.0.1 mac=[{mac("01")} {mac("09")}] device="gw-01" pool="outside"',
                f"{PROXIED} count=10")
 
     def test_a_vip_it_holds(self):
@@ -353,7 +353,7 @@ class TestRow1ManyAddresses:
         _nas(b)
         seen = on(hw(1), 10) | {ip(10): [hw(1)], ip(90): [hw(10), hw(1)]}
         expect(arp(b, seen), 1, 0, 0, f"{PROXIED} count=11",
-               f'address_changed ip=10.20.0.90 mac=[{mac("0A")}] device="nas-01" recorded=[10.20.0.10]')
+               f'address_changed ip=10.20.0.90 mac=[{mac("0A")}] device="nas-01" pool="outside" recorded=[10.20.0.10]')
 
     # The lowest address has a finding of its own as well.
     def test_two_at_once(self):
@@ -385,7 +385,7 @@ class TestSeveralMACsOfOneDevice:
         _nas(b)
         b.host("pc-01", hw(8), hw(9))
         expect(arp(b, {ip(10): [hw(9), hw(8)]}), 1, 0, 0,
-               f'different_device ip=10.20.0.10 mac=[{mac("08")} {mac("09")}] device="pc-01" owner="nas-01"')
+               f'different_device ip=10.20.0.10 mac=[{mac("08")} {mac("09")}] device="pc-01" owner="nas-01" pool="outside"')
 
 
 class TestMACOnSeveralDevices:
@@ -410,7 +410,7 @@ class TestMACOnSeveralDevices:
         b, d, _ = self.twins()
         b.at(d, ip(10), Recorded(hw(9)))
         expect(arp(b, self.seen), 1, 0, 1,
-               f'address_not_recorded ip=10.20.0.57 mac=[{mac("09")}] device="vm-01, vm-02"')
+               f'address_not_recorded ip=10.20.0.57 mac=[{mac("09")}] device="vm-01, vm-02" pool="outside"')
 
 
 def test_pool():
@@ -441,7 +441,7 @@ def test_excluded():
     b.at(d, ip(11), Recorded(hw(10)))
     # .10 wasn't looked for, so nothing says the device left it.
     expect(arp(b, {ip(57): [hw(10)], ip(58): [hw(9)]}, ips(11, 57)), 1, 0, 1,
-           f'additional_address ip=10.20.0.57 mac=[{mac("0A")}] device="nas-01"')
+           f'additional_address ip=10.20.0.57 mac=[{mac("0A")}] device="nas-01" pool="outside"')
 
 
 # ---------------------------------------------------------------- behind a router
@@ -468,9 +468,9 @@ ROUTED_ROWS = [
     ("the gateway's, on nobody", _gateway_nobody, [1], 2, 0, 0, []),
     ("somebody's, inside the pool", _host_inside, [150], 2, 0, 0, []),
     ("reserved", lambda b: b.own(ip(20), "reservation", "printer-02"), [20], 1, 0, 0,
-     ['reserved_in_use ip=10.20.0.20 owner="printer-02"']),
+     ['reserved_in_use ip=10.20.0.20 owner="printer-02" pool="outside"']),
     ("reserved, inside the pool", lambda b: b.own(ip(120), "reservation"), [120], 1, 0, 0,
-     ["reserved_in_use ip=10.20.0.120"]),
+     ['reserved_in_use ip=10.20.0.120 pool="inside"']),
     ("nobody's, inside the pool, its ends too", lambda b: None, [100, 150, 199], 1, 3, 0, []),
     ("nobody's, outside the pool", lambda b: None, [99, 200], 1, 0, 0,
      ['not_recorded ip=10.20.0.99 pool="outside"', 'not_recorded ip=10.20.0.200 pool="outside"']),
@@ -562,7 +562,7 @@ def test_routed_every_address_answered(outside, quiet, many):
     b.own(ip(3), "reservation")
     b.at(b.host("nas-01"), ip(10))
     answering = [*ips(2, 3, 100, 101), *(ip(20 + i) for i in range(outside))]  # two leases
-    want = ["reserved_in_use ip=10.20.0.3"]
+    want = ['reserved_in_use ip=10.20.0.3 pool="outside"']
     want += [f'not_recorded ip=10.20.0.{20 + i} pool="outside"' for i in range(outside)]
     silent = 1 if quiet else 0
     if many:
@@ -654,10 +654,10 @@ def test_an_appliance_here_with_no_address():
     b = _unaddressed_appliance()
     expect(arp(b, {ip(143): [hw(9)]}), 1, 1, 0)
     expect(arp(b, {ip(57): [hw(9)]}), 1, 0, 0,
-           f'address_not_recorded ip=10.20.0.57 mac=[{mac("09")}] device="sw-core"')
+           f'address_not_recorded ip=10.20.0.57 mac=[{mac("09")}] device="sw-core" pool="outside"')
     b.pool = None
     expect(arp(b, {ip(143): [hw(9)]}), 1, 0, 0,
-           f'address_not_recorded ip=10.20.0.143 mac=[{mac("09")}] device="sw-core"')
+           f'address_not_recorded ip=10.20.0.143 mac=[{mac("09")}] device="sw-core" pool="unknown"')
 
 
 @pytest.mark.parametrize("method", ["arp", "ping"])
@@ -667,33 +667,37 @@ def test_no_answers_and_no_targets(method):
     assert got.leases == 0
 
 
-# The name and the vendors are hints for a device nothing says who it is; the
-# port is how the address was seen.
+# The name, the vendors and the port are what the answer said, a device named or
+# not: the page chooses what to show.
 def test_name_vendor_and_port():
     b = Book()
     _nas(b)
     b.host("pc-01", hw(9))
-    vendors = {hw(0x57): "Example Devices, Inc.", hw(9): "Example Devices, Inc.", hw(1): "Example Devices, Inc."}
+    maker = "Example Devices, Inc."
+    vendors = {hw(9): maker, hw(0x57): maker, hw(1): maker, hw(0x99): "Not one of the finding"}
 
     def answer(n, *macs, port=None):
-        return Answer(ip(n), macs, {m: vendors[m] for m in macs if m in vendors}, f"host-{n}.lan", port)
+        return Answer(ip(n), macs, vendors, f"host-{n}.lan", port)
 
     def hints(method, answers, targets=EVERYONE):
         return [(f.kind, f.name, f.vendor, f.port) for f in compare(method, targets, answers, b).findings]
 
     assert hints("arp", [answer(10, hw(10)), answer(57, hw(0x57)), answer(58, hw(9))]) == [
-        ("not_recorded", "host-57.lan", {hw(0x57): "Example Devices, Inc."}, None),
-        ("address_not_recorded", None, {}, None),
+        ("not_recorded", "host-57.lan", {hw(0x57): maker}, None),
+        ("address_not_recorded", "host-58.lan", {hw(9): maker}, None),
     ]
-    # The device of a conflict may be only one of those in it.
     assert hints("arp", [answer(57, hw(0x57), hw(9))]) == [
-        ("ip_conflict", None, {hw(0x57): "Example Devices, Inc.", hw(9): "Example Devices, Inc."}, None),
+        ("ip_conflict", "host-57.lan", {hw(0x57): maker, hw(9): maker}, None),
     ]
     # A line about many addresses only names the lowest: no name.
     assert hints("arp", [answer(50 + i, hw(1)) for i in range(10)]) == [
-        ("one_mac_many_addresses", None, {hw(1): "Example Devices, Inc."}, None),
+        ("one_mac_many_addresses", None, {hw(1): maker}, None),
     ]
-    assert hints("ping", [answer(10), answer(57, port=443)]) == [("not_recorded", "host-57.lan", {}, 443)]
+    b.own(ip(20), "reservation")
+    assert hints("ping", [answer(10), answer(20, port=22), answer(57, port=443)]) == [
+        ("reserved_in_use", "host-20.lan", {}, 22),
+        ("not_recorded", "host-57.lan", {}, 443),
+    ]
 
 
 def test_kinds():
