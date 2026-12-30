@@ -86,7 +86,8 @@
       "roleTitle": "将你的角色改为 {{role}}？",
       "changeRole": "更改角色",
       "orDelete": "或为所有人删除"
-    }
+    },
+    "membersLoadError": "无法加载成员。"
   },
   "backup": {
     "title": "备份与恢复",
@@ -113,7 +114,8 @@
     "revoke": "吊销 {{name}}",
     "revokeTitle": "吊销 <mono>{{name}}</mono>？",
     "revokeDescription": "任何使用此令牌的自动化程序会立即失效。它已创建的资源<b>不会</b>被删除。此操作无法撤销。",
-    "revokeConfirm": "吊销令牌"
+    "revokeConfirm": "吊销令牌",
+    "loadError": "无法加载令牌。"
   },
   "audit": {
     "title": "审计日志",

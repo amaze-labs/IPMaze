@@ -371,7 +371,7 @@ export function SelectInput(props: SingleSelectProps | MultiSelectProps) {
       </Select.Trigger>
       {description != null && <Description>{description}</Description>}
       <FieldError>{errorMessage}</FieldError>
-      <Select.Popover className="border border-foreground/[0.08] bg-content1/95 backdrop-blur-xl">
+      <Select.Popover className="max-w-[calc(100vw-2rem)] border border-foreground/[0.08] bg-content1/95 backdrop-blur-xl">
         <ListBox>{children}</ListBox>
       </Select.Popover>
     </>
@@ -439,7 +439,7 @@ export function SelectItem({
     >
       {startContent}
       <div className="flex min-w-0 flex-1 flex-col">
-        <Label className="truncate font-normal">{children ?? textValue}</Label>
+        <Label className="max-w-full truncate font-normal">{children ?? textValue}</Label>
         {description != null && <Description>{description}</Description>}
       </div>
       {endContent}

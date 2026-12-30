@@ -141,6 +141,10 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
         <div className="flex items-center justify-center py-10">
           <Spinner color="accent" size="md" />
         </div>
+      ) : tokensQuery.isError ? (
+        <p role="alert" className="text-xs text-danger">
+          {t("tokens.loadError")}
+        </p>
       ) : tokens.length === 0 ? (
         <p className="text-xs text-default-500">
           {t("tokens.empty")}
@@ -156,7 +160,7 @@ export function TenantTokensSection({ tenantId }: TenantTokensSectionProps) {
                 <div className="flex items-start gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-sm font-medium truncate">{tok.name}</p>
+                      <p className="min-w-0 break-all text-sm font-medium">{tok.name}</p>
                       <Chip
                         size="sm"
                         variant="soft"

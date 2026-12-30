@@ -87,7 +87,8 @@
       "roleTitle": "Changer ton rôle en {{role}} ?",
       "changeRole": "Changer de rôle",
       "orDelete": "Ou supprime-le pour tout le monde"
-    }
+    },
+    "membersLoadError": "Impossible de charger les membres."
   },
   "backup": {
     "title": "Sauvegarde et restauration",
@@ -114,7 +115,8 @@
     "revoke": "Révoquer {{name}}",
     "revokeTitle": "Révoquer <mono>{{name}}</mono> ?",
     "revokeDescription": "Toute automatisation qui utilise ce token cessera immédiatement de fonctionner. Les ressources qu'il a déjà créées ne sont <b>pas</b> supprimées. C'est irréversible.",
-    "revokeConfirm": "Révoquer le token"
+    "revokeConfirm": "Révoquer le token",
+    "loadError": "Impossible de charger les tokens."
   },
   "audit": {
     "title": "Journal d'audit",

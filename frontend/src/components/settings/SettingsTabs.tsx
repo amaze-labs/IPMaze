@@ -15,7 +15,7 @@ export interface SettingsTab {
 }
 
 const tabClassName =
-  "w-auto px-2 h-9 font-normal text-default-400 data-[selected=true]:font-medium data-[selected=true]:text-foreground";
+  "w-auto px-2 h-11 sm:h-9 font-normal text-default-400 data-[selected=true]:font-medium data-[selected=true]:text-foreground";
 
 export function SettingsTabs({
   label,

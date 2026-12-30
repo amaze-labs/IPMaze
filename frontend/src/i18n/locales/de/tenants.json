@@ -87,7 +87,8 @@
       "roleTitle": "Deine Rolle auf {{role}} ändern?",
       "changeRole": "Rolle ändern",
       "orDelete": "Oder für alle löschen"
-    }
+    },
+    "membersLoadError": "Die Mitglieder konnten nicht geladen werden."
   },
   "backup": {
     "title": "Backup & Wiederherstellung",
@@ -114,7 +115,8 @@
     "revoke": "{{name}} widerrufen",
     "revokeTitle": "<mono>{{name}}</mono> widerrufen?",
     "revokeDescription": "Jede Automatisierung mit diesem Token funktioniert sofort nicht mehr. Bereits erstellte Ressourcen werden <b>nicht</b> gelöscht. Das kann nicht rückgängig gemacht werden.",
-    "revokeConfirm": "Token widerrufen"
+    "revokeConfirm": "Token widerrufen",
+    "loadError": "Die Tokens konnten nicht geladen werden."
   },
   "audit": {
     "title": "Audit-Log",

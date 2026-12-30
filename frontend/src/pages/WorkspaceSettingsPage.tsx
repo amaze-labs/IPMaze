@@ -587,6 +587,10 @@ export function WorkspaceSettingsPage() {
                         <div className="flex items-center justify-center py-10">
                           <Spinner color="accent" size="md" />
                         </div>
+                      ) : membersQuery.isError ? (
+                        <p role="alert" className="text-xs text-danger">
+                          {t("settings.membersLoadError")}
+                        </p>
                       ) : (
                         <ul className="divide-y divide-foreground/[0.06]">
                           {members.map((m) => {
@@ -604,7 +608,7 @@ export function WorkspaceSettingsPage() {
                                   size="sm"
                                 />
                                 <div className="min-w-0 flex-1">
-                                  <p className="truncate text-sm font-medium">
+                                  <p className="break-words text-sm font-medium">
                                     {m.full_name ?? m.username}
                                     {isMe && (
                                       <span className="font-normal text-default-400">
@@ -613,7 +617,7 @@ export function WorkspaceSettingsPage() {
                                       </span>
                                     )}
                                   </p>
-                                  <p className="truncate font-mono text-[11px] text-default-500">
+                                  <p className="break-all font-mono text-[11px] text-default-500">
                                     @{m.username}
                                     {m.email ? ` · ${m.email}` : ""}
                                   </p>
@@ -685,12 +689,12 @@ export function WorkspaceSettingsPage() {
                             return (
                               <li
                                 key={inv.id}
-                                className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                                <div className="min-w-0 flex-1">
-                                  <p className="truncate font-mono text-sm">
+                                className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+                                <div className="min-w-[12rem] flex-1">
+                                  <p className="break-all font-mono text-sm">
                                     {inv.identifier}
                                   </p>
-                                  <p className="truncate text-[11px] text-default-500">
+                                  <p className="text-[11px] text-default-500">
                                     {t("settings.invite.rowMeta", {
                                       role: roleLabel(inv.role),
                                       sent: formatDate(inv.created_at),

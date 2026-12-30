@@ -87,7 +87,8 @@
       "roleTitle": "Change your role to {{role}}?",
       "changeRole": "Change role",
       "orDelete": "Or delete it for everyone"
-    }
+    },
+    "membersLoadError": "Couldn't load the members."
   },
   "backup": {
     "title": "Backup & restore",
@@ -114,7 +115,8 @@
     "revoke": "Revoke {{name}}",
     "revokeTitle": "Revoke <mono>{{name}}</mono>?",
     "revokeDescription": "Any automation using this token will immediately stop working. Resources it already created are <b>not</b> deleted. This cannot be undone.",
-    "revokeConfirm": "Revoke token"
+    "revokeConfirm": "Revoke token",
+    "loadError": "Couldn't load the tokens."
   },
   "audit": {
     "title": "Audit log",

@@ -959,7 +959,6 @@ export function SettingsModal({
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-danger"
                 startContent={<LogOut size={14} />}
                 onPress={onSignOut}>
                 {t("signOut")}

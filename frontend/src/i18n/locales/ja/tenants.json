@@ -86,7 +86,8 @@
       "roleTitle": "自分のロールを {{role}} に変更しますか？",
       "changeRole": "ロールを変更",
       "orDelete": "または全員分を削除"
-    }
+    },
+    "membersLoadError": "メンバーを読み込めませんでした。"
   },
   "backup": {
     "title": "バックアップと復元",
@@ -113,7 +114,8 @@
     "revoke": "{{name}} を失効",
     "revokeTitle": "<mono>{{name}}</mono> を失効させますか？",
     "revokeDescription": "このトークンを使っている自動化は直ちに動作しなくなります。すでに作成されたリソースは<b>削除されません</b>。この操作は元に戻せません。",
-    "revokeConfirm": "トークンを失効"
+    "revokeConfirm": "トークンを失効",
+    "loadError": "トークンを読み込めませんでした。"
   },
   "audit": {
     "title": "監査ログ",

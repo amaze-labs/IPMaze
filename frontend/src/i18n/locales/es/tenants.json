@@ -87,7 +87,8 @@
       "roleTitle": "¿Cambiar tu rol a {{role}}?",
       "changeRole": "Cambiar de rol",
       "orDelete": "O elimínalo para todos"
-    }
+    },
+    "membersLoadError": "No se han podido cargar los miembros."
   },
   "backup": {
     "title": "Copia de seguridad y restauración",
@@ -114,7 +115,8 @@
     "revoke": "Revocar {{name}}",
     "revokeTitle": "¿Revocar <mono>{{name}}</mono>?",
     "revokeDescription": "Cualquier automatización que use este token dejará de funcionar de inmediato. Los recursos que ya creó <b>no</b> se eliminan. No se puede deshacer.",
-    "revokeConfirm": "Revocar token"
+    "revokeConfirm": "Revocar token",
+    "loadError": "No se han podido cargar los tokens."
   },
   "audit": {
     "title": "Registro de auditoría",

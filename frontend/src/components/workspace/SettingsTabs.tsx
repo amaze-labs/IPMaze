@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { Tabs } from "@heroui/react";
 import type { LucideIcon } from "lucide-react";
 import { twMerge } from "tailwind-merge";
@@ -20,6 +20,11 @@ export function WorkspaceTabs({
   onSelectionChange: (key: string) => void;
   children: ReactNode;
 }) {
+  // The open tab is in view, also when the URL opened it off a phone's screen.
+  // On the tab itself: React Aria draws the tabs after this component's effects.
+  const reveal = useCallback((tab: HTMLElement | null) => {
+    tab?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, []);
   return (
     <Tabs
       selectedKey={selectedKey}
@@ -34,8 +39,9 @@ export function WorkspaceTabs({
             <Tabs.Tab
               key={id}
               id={id}
+              ref={id === selectedKey ? reveal : undefined}
               className={twMerge(
-                "h-10 w-auto px-1 font-normal text-default-500 data-[selected=true]:font-medium data-[selected=true]:text-foreground",
+                "h-11 w-auto px-1 md:h-10 font-normal text-default-500 data-[selected=true]:font-medium data-[selected=true]:text-foreground",
                 id === "danger" && "ms-auto text-danger data-[selected=true]:text-danger",
               )}
             >
