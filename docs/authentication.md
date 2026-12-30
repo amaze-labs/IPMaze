@@ -348,18 +348,17 @@ authenticate with a token instead of a session:
 curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
 ```
 
-- **Personal tokens** (`ipmz_…`) — *Settings → API tokens*, as
+- **Personal tokens** (`ipmz_…`) — *Settings → Personal tokens*, as
   many as you like. *Create token* asks for its name (`prometheus`,
-  `backup-cron`), whether it only reads or writes too, and
+  `backup-cron`), [where it works](#where-a-token-works), whether it only
+  reads or writes too, [when it expires](#when-a-token-expires) and
   [what it can reach](#limited-tokens). Its scope in the API:
   - `read` — can only read (`GET`); anything else answers `403`. The right
     one for a scraper, an inventory export or a backup.
   - `read-write` — acts as you. In a shared workspace it never goes beyond
     your role there: held by a `viewer`, it is still read-only.
 
-  A personal token works on your personal workspace, if you have one, and on
-  every shared one you belong to (pick one with the `X-Tenant-ID` header, see
-  [API](api.md#workspaces-in-the-api)). It never expires and skips
+  Whoever has a personal token acts as you, without your password or
   two-factor. The list shows when each one was last used (to the minute), so
   a token nothing uses any more can be revoked with confidence; rename and
   revoke it from the same place. A `read-write` token can also be made
@@ -374,8 +373,9 @@ curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
   workspace (members and roles, service tokens, deleting or converting it). A
   token that leaks with a script can't take the account or a workspace over.
 - **Service token** (`ipmzt_…`) — created in a shared workspace's settings
-  under *Service accounts & API tokens*, in the same window: *Read* (the role
-  `viewer` in the API) or *Read and write* (`manager`), and
+  under *Service tokens*, in the same window: *Read* (the role
+  `viewer` in the API) or *Read and write* (`manager`),
+  [when it expires](#when-a-token-expires) and
   [what it can reach](#limited-tokens). It belongs to the workspace, not to a
   person, so it keeps working when people leave; this is the right token for
   an integration. The list shows when each one was last used.
@@ -385,6 +385,40 @@ IPMaze keeps only a hash of it, so copy it then — a lost one is revoked and
 replaced, never recovered. (Tokens created before that are hashed too and
 keep working, but can't be shown again; a personal one from before several
 tokens existed became one named `API token`, scope `read-write`.)
+
+### Where a token works
+
+A service token works in its own workspace. A personal one works in one of
+these, chosen when you create it and changed at any time from the same place:
+
+- **the workspaces you pick**, your personal one included. The token is
+  refused in any other (`403`), those you join later too. When you leave one
+  it is no longer in the list, and being invited back doesn't put it back.
+  With none left the token works nowhere until you pick again;
+- **every workspace**: your personal one, if you have one, and every shared
+  one you belong to, now or later. Tokens made before there was a choice are
+  this kind.
+
+The choice only narrows: in each workspace your role there still decides what
+the token may do. A script says which workspace it wants with the `X-Tenant-ID`
+header, see [API](api.md#workspaces-in-the-api).
+
+Converting your personal workspace into a tenant, or removing it, takes it off
+the tokens kept to it: they don't follow the data into the tenant. When you
+convert a tenant into your personal workspace, the tokens kept to that tenant
+stop working there. If you already had an empty personal workspace, the tokens
+that work in it reach the data that arrives.
+
+### When a token expires
+
+A token, personal or service, can have an expiry: 30 days, 90 days, a year or
+a date you pick. In the web app it lasts until the end of that day, in your own
+time zone. Without one it works until you revoke it. From 14 days before, the
+list marks it.
+
+While the token works you can move its expiry or take it off. Once it has
+expired every call with it answers `401`, and it can only be deleted: more time
+would bring it back to life wherever it was left. Create a new one instead.
 
 ### Limited tokens
 

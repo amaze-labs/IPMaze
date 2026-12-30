@@ -114,6 +114,10 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" "$IPMAZE_URL/api/sites"
 Only API tokens are accepted in that header. The web app's session lives in
 a cookie and can't be used as a bearer token.
 
+A token that has [expired](authentication.md#when-a-token-expires) gets `401`
+with the code `token_expired` on every call: trying again doesn't help, a
+person has to create a new one.
+
 ### What a limited token gets
 
 A [limited token](authentication.md#limited-tokens) uses the same endpoints,
@@ -197,6 +201,20 @@ its id (shown in the address bar of its settings page) as a header:
 curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" \
   -H "X-Tenant-ID: 6f1c…" "$IPMAZE_URL/api/hosts"
 ```
+
+A personal token [kept to some workspaces](authentication.md#where-a-token-works)
+answers `403` (`token_workspace_not_allowed`) in any other, whether you belong
+to it or not. For such a token:
+
+- without the header, your personal workspace has to be in its list;
+- `GET /api/tenants` lists only the tenants in its list;
+- the three calls of a site's agents (below) go by the workspace the site is
+  in;
+- creating a tenant, and reading or declining your invitations, are refused:
+  they are about workspaces that can't be in its list.
+
+`GET /api/users/me` still says which workspace opens by default
+(`default_tenant_id`), even when it isn't one the token works in.
 
 A [personal workspace is optional](authentication.md#the-personal-workspace-is-optional).
 Without one, a request that names no tenant answers `409`
