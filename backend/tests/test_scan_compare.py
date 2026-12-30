@@ -124,6 +124,16 @@ def _reserved_dhcp(b):
     b.host("pc-01", hw(9)).dhcp = True
 
 
+def _reserved_two(b):
+    _reserved(b)
+    b.own(ip(21), "reservation")
+
+
+def _reserved_vm(b):
+    _reserved(b)
+    b.host("vm-01", "52:54:00:00:53:01")
+
+
 def _nas_and_pc(b):
     _nas(b)
     b.host("pc-01", hw(9))
@@ -182,6 +192,12 @@ ROWS = [
      [f'ip_conflict ip=10.20.0.20 mac=[{hw(1)} {hw(2)}] pool="outside"']),
     ("4 a reserved address, even by a device on DHCP", _reserved_dhcp, {20: [hw(9)]}, 0, 0,
      [f'reserved_in_use ip=10.20.0.20 mac=[{hw(9)}] device="pc-01" pool="outside"']),
+    ("4 a reserved address, by an unknown virtual machine or a phone", _reserved_two,
+     {20: ["52:54:00:00:53:01"], 21: ["DA:00:5E:00:53:01"]}, 0, 0,
+     ['reserved_in_use ip=10.20.0.20 mac=[52:54:00:00:53:01] pool="outside" hint="virtual_machine"',
+      'reserved_in_use ip=10.20.0.21 mac=[DA:00:5E:00:53:01] pool="outside"']),
+    ("4 a reserved address, by a recorded virtual machine", _reserved_vm, {20: ["52:54:00:00:53:01"]}, 0, 0,
+     ['reserved_in_use ip=10.20.0.20 mac=[52:54:00:00:53:01] device="vm-01" pool="outside"']),
     ("5 one of the device's MACs, not the address's own", lambda b: _nas(b, hw(10), hw(11)),
      {10: [hw(11)]}, 1, 0, []),
     ("6 another recorded device", _nas_and_pc, {10: [hw(9)]}, 0, 0,

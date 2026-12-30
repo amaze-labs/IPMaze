@@ -212,7 +212,7 @@ class _Segment:
         if not who and len(macs) > 1:
             return _finding("ip_conflict", self.holders_of_any(macs), owner)
         if kind == "reservation":
-            return _finding("reserved_in_use", who, owner)
+            return replace(_finding("reserved_in_use", who, owner), hint=None if who else _hint(macs[0]))
         if kind == "gateway":
             return None
         if owner:
@@ -264,9 +264,7 @@ class _Segment:
         # Locally administered: given by software and not by a maker.
         if int(mac[:2], 16) & 0x02:
             finding.kind = "not_recorded_local_mac"
-            # What QEMU and Docker give; any other may be a phone's random one.
-            if mac.startswith(("52:54:00", "02:42")):
-                finding.hint = "virtual_machine"
+            finding.hint = _hint(mac)
         return finding
 
     def holders_of_all(self, macs: list[str]) -> list[Device]:
@@ -276,6 +274,12 @@ class _Segment:
 
     def holders_of_any(self, macs: list[str]) -> list[Device]:
         return list({d.party.id: d for m in macs for d in self.holders.get(m, [])}.values())
+
+
+def _hint(mac: str) -> Optional[Hint]:
+    """What the MAC of a device nobody recorded says it is: QEMU and Docker give
+    these; any other made up by software may be a phone's random one."""
+    return "virtual_machine" if mac.startswith(("52:54:00", "02:42")) else None
 
 
 def _finding(kind: str, who: list[Device], owner: Optional[Party]) -> Finding:
