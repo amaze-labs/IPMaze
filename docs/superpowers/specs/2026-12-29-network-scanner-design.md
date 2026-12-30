@@ -92,8 +92,8 @@ restart, or `SCAN_RUN_ONCE`, can't know it.
 
 A network is found by its subnet **and** `IPMAZE_SITE_ID`: the same subnet may
 be recorded at two sites (#724). No match, or more than one, is an error for
-that network and the others go on; the first also says what to check,
-`IPMAZE_SITE_ID` and `X-Tenant-ID`. Every address the machine has in the network
+that network and the others go on; the first also says to check
+`IPMAZE_SITE_ID`. Every address the machine has in the network
 counts as seen, with that interface's MAC (it doesn't answer its own ARP).
 
 ## Comparison

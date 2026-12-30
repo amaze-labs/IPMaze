@@ -142,7 +142,10 @@ func TestAFailedReport(t *testing.T) {
 
 func TestWhatTheLogSays(t *testing.T) {
 	const token = "the token can't report a scan: make one for the Scanner purpose"
-	const notFound = "check IPMAZE_SITE_ID, and X-Tenant-ID in IPMAZE_EXTRA_HEADERS"
+	const (
+		notFound = "check IPMAZE_SITE_ID"
+		header   = "X-Tenant-ID" // a report needs none: only a wrong one is a cause
+	)
 	answer := func(code, detail string) string {
 		return `{"detail":"` + detail + `","code":"` + code + `","params":{}}`
 	}
@@ -159,7 +162,7 @@ func TestWhatTheLogSays(t *testing.T) {
 			[]string{token, "scans.report"}},
 		"one that reads too little": {403, answer("limited_token_needs", "doesn't read: hosts"), []string{token}},
 		"another workspace": {403, answer("not_a_member", "You are not a member of this tenant"),
-			[]string{"You are not a member of this tenant", notFound}},
+			[]string{"You are not a member of this tenant", header + " in IPMAZE_EXTRA_HEADERS", "leave it out"}},
 		"a suspended account": {403, answer("account_suspended", "This account is waiting to be deleted"),
 			[]string{"403: This account is waiting to be deleted"}},
 		"a gateway": {403, `{"detail":"Access denied"}`, []string{"403: Access denied"}},
@@ -196,6 +199,9 @@ func TestWhatTheLogSays(t *testing.T) {
 		}
 		if !slices.Contains([]string{"a read token", "a viewer's token", "another purpose", "one that writes something else",
 			"one that reads too little"}, name) && strings.Contains(err.Error(), token) {
+			t.Errorf("%s: %v", name, err)
+		}
+		if name != "another workspace" && strings.Contains(err.Error(), header) {
 			t.Errorf("%s: %v", name, err)
 		}
 		if all := err.Error() + strings.Join(got, "\n"); strings.Contains(all, "s3cret") || strings.Contains(all, "<html>") {

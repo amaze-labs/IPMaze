@@ -72,23 +72,24 @@ func (c *client) report(ctx context.Context, n netip.Prefix, r scanReport) error
 
 // meaning says what to do about an answer whose own words don't.
 func meaning(n netip.Prefix, status int, code string) string {
-	const whereToLook = "check IPMAZE_SITE_ID, and X-Tenant-ID in IPMAZE_EXTRA_HEADERS " +
-		"for a personal token on a shared workspace"
 	switch {
 	// The other refusals of a 403 are not about what the token may do.
 	case code == "limited_token_route", code == "limited_token_write", code == "limited_token_needs",
 		code == "read_only_token", code == "read_only_role":
 		return "the token can't report a scan: make one for the Scanner purpose"
 	case code == "not_a_member":
-		return "the token has no access to that workspace: " + whereToLook
+		// Said only of the header: IPMaze finds the site's workspace without it,
+		// and a site out of the token's reach is site_not_found.
+		return "the token has no access to the workspace of X-Tenant-ID in IPMAZE_EXTRA_HEADERS: " +
+			"leave it out, a report doesn't need it"
 	// Without the route: 405 from the image, where the web app's route has
 	// every path, 404 without it.
 	case code == "path_not_found", code == "method_not_allowed":
 		return "this IPMaze doesn't take scans: update it"
 	case code == "scan_network_not_found":
-		return fmt.Sprintf("%s: no network with this subnet at the site: %s", n, whereToLook)
+		return fmt.Sprintf("%s: no network with this subnet at the site: check IPMAZE_SITE_ID", n)
 	case code == "site_not_found":
-		return "no such site: " + whereToLook
+		return "no such site, or the token has no access to it: check IPMAZE_SITE_ID and whose the token is"
 	case code == "scan_network_ambiguous":
 		return fmt.Sprintf("%s: recorded more than once at the site, so a scan can't tell which one it is of", n)
 	case status == http.StatusRequestEntityTooLarge:

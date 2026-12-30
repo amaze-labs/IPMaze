@@ -168,11 +168,12 @@ level=DEBUG msg=found network=10.20.1.0/24 ip=10.20.1.57 port=443
 | Error | What to do |
 | --- | --- |
 | `the token can't report a scan` | Make a token for the Scanner purpose, see [Token](#token) |
-| `the token has no access to that workspace` | Check `X-Tenant-ID` in `IPMAZE_EXTRA_HEADERS` |
+| `the token has no access to the workspace of X-Tenant-ID` | Take `X-Tenant-ID` out of `IPMAZE_EXTRA_HEADERS`: it isn't needed |
 | `was lost during the scan` | Check the cable or the Wi-Fi of the scanner's machine |
 | `tcp failed` | On a machine that can't open connections, `SCAN_TCP_PORTS=off` |
 | `this IPMaze doesn't take scans` | Update IPMaze |
-| `no network with this subnet at the site`, `no such site` | Check `SCAN_NETWORKS` and `IPMAZE_SITE_ID`, and `X-Tenant-ID` for a personal token on a shared workspace |
+| `no network with this subnet at the site` | Check `SCAN_NETWORKS` and `IPMAZE_SITE_ID` |
+| `no such site, or the token has no access to it` | Check `IPMAZE_SITE_ID`, and that the site is yours or in a workspace of the token's: a service account's is its own, a personal token's are those you are a member of |
 | `recorded more than once at the site` | A scan can't tell which of the two it is of |
 | `the scan is bigger than IPMaze accepts` | Raise `MAX_BODY_BYTES` on IPMaze (or the limit of the proxy before it), or scan smaller networks |
 
@@ -187,12 +188,11 @@ Two limits of a scan:
 A **read-write** token of the **Scanner** purpose: it can report a scan and
 nothing else. Make a personal `ipmz_…` one in *Settings → API tokens*, or a
 workspace service account's `ipmzt_…` one with the role `manager`. A token with no
-limits works too, but could change everything. A personal token on a shared
-workspace also needs the workspace's id:
+limits works too, but could change everything.
 
-```
-IPMAZE_EXTRA_HEADERS={"X-Tenant-ID":"<workspace id>"}
-```
+A personal token also reports for a site of a shared workspace, where you are an
+admin or a manager. It needs no `X-Tenant-ID` header: the site says which
+workspace it is.
 
 ## Sensitive networks
 
