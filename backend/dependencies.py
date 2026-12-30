@@ -987,7 +987,8 @@ def get_context(
     workspace whose admins are all suspended (#681)."""
     from account_schedule import refuse_if_read_only
     from limited_answers import STATE_KEY, limit_context, limit_request
-    from site_access import access_of, limit_session
+    from site_access import access_of
+    from site_answers import limit_to_sites
     from token_expiry import is_expired
     from token_workspaces import refuse_outside
 
@@ -1031,7 +1032,7 @@ def get_context(
         # Stash the resolved context so the post-response audit middleware
         # knows the actor + tenant without redoing auth.
         request.state.audit_ctx = ctx
-        limit_session(session, ctx.tenant_id, ctx.sites)
+        limit_to_sites(request, session, ctx)
         limit_context(request, session, ctx)
         return ctx
 
@@ -1101,7 +1102,7 @@ def get_context(
         sites=access_of(session, membership),
     )
     request.state.audit_ctx = ctx
-    limit_session(session, tenant_id, ctx.sites)
+    limit_to_sites(request, session, ctx)
     limit_context(request, session, ctx)
     return ctx
 

@@ -46,11 +46,15 @@ def access_of(session: Session, who: Any) -> Optional[SiteAccess]:
 
 
 @dataclass
-class _Filter:
+class Limited:
+    """A request held to some sites: what its session reads, and what may go
+    out in its answer (`site_answers.py`)."""
     tenant_id: UUID
     access: SiteAccess
     # None while the sites are being worked out: no query passes.
     criteria: Optional[list] = field(default=None)
+    reach: Optional[Reach] = None
+    visible: dict[type, frozenset] = field(default_factory=dict)
 
 
 def everywhere(statement: Any) -> Any:
@@ -60,18 +64,21 @@ def everywhere(statement: Any) -> Any:
     return statement.execution_options(**{_EVERY_SITE: True})
 
 
-def limit_session(session: Session, tenant_id: Optional[UUID], access: Optional[SiteAccess]) -> None:
+def limit_session(
+    session: Session, tenant_id: Optional[UUID], access: Optional[SiteAccess],
+) -> Optional[Limited]:
     """From here on this session sees only what is at the sites of `access`."""
     if access is None:
-        return
+        return None
     if tenant_id is None:
         raise RuntimeError("an access to some sites without a workspace")
-    limited = _Filter(tenant_id, access)
+    limited = Limited(tenant_id, access)
     session.info[_KEY] = limited
     connection = session.connection()
-    limited.criteria = _criteria(
-        Reach(connection, tenant_id).visible(access.site_ids), connection.dialect.name == "postgresql",
-    )
+    limited.reach = Reach(connection, tenant_id)
+    limited.visible = limited.reach.visible(access.site_ids)
+    limited.criteria = _criteria(limited.visible, connection.dialect.name == "postgresql")
+    return limited
 
 
 def _within(column: Any, ids: Iterable[UUID], postgresql: bool) -> Any:
@@ -97,7 +104,7 @@ def _criteria(visible: dict, postgresql: bool) -> list:
 
 @event.listens_for(Session, "do_orm_execute")
 def _only_their_sites(state: ORMExecuteState) -> None:
-    limited: Optional[_Filter] = state.session.info.get(_KEY)
+    limited: Optional[Limited] = state.session.info.get(_KEY)
     if limited is None:
         return
     if limited.criteria is None:

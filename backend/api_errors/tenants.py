@@ -17,6 +17,11 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # ---- an access with an end date (#742) --------------------------------
     "access_end_past": (422, "The end date has already passed: choose one still to come"),
     "access_end_not_for_admin": (422, "An admin's access has no end date: only a viewer or a manager can have one"),
+    # ---- an access kept to some sites (#742) ------------------------------
+    "site_access_route": (403, "Your access is limited to some sites and doesn't include this"),
+    "details_withheld": (
+        409, "This was refused. The reason may name something you can't see, so only its code is shown: {reason}",
+    ),
     "tenant_token_not_found": (404, "Token not found"),
     "mfa_policy_needs_own_mfa": (
         409,

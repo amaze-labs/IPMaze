@@ -52,6 +52,7 @@ from dependencies import (
 from account_deletion import name_owners, owned_by, refuse_if_scheduled
 from api_errors import api_error
 import rate_limit
+import site_access
 import token_addresses
 from account_schedule import closing_fields, closing_workspaces, other_owners, tenant_read
 from logging_config import get_logger
@@ -60,6 +61,7 @@ from audit import record_audit, request_fields
 from routers._iface_wifi import hold_wifi_links
 from routers._personal import oldest_tenant_id, personal_workspace_exists
 from routers._token_limits import settle_limits
+from site_routes import check_site_route
 from tenant_access import access_change, access_fields, remove_membership
 from token_expiry import expiry_change, refuse_change_if_expired
 from token_workspaces import refuse_kept, refuse_outside
@@ -112,6 +114,8 @@ def _require_member(
         require_workspace_mfa(
             session, tenant_id, user_id, signed_in_with=request.state.signed_in_with
         )
+    if site_access.access_of(session, membership) is not None:
+        check_site_route(request)
     return membership
 
 
@@ -397,13 +401,17 @@ def list_members(
     user_data: dict = Depends(verify_jwt),
 ):
     """Any member can list the tenant's members; `access_ends_at` is when
-    somebody's access ends (#742), null = never."""
-    _require_member(request, session, tenant_id, user_data["user_id"])
-    rows = session.exec(
+    somebody's access ends (#742), null = never. A member kept to some sites
+    gets their own row alone."""
+    own = _require_member(request, session, tenant_id, user_data["user_id"])
+    query = (
         select(User, TenantMembership)
         .join(TenantMembership, TenantMembership.user_id == User.id)
         .where(TenantMembership.tenant_id == tenant_id, current())
-    ).all()
+    )
+    if site_access.access_of(session, own) is not None:
+        query = query.where(User.id == own.user_id)
+    rows = session.exec(query).all()
     return [_member_read(user, membership) for user, membership in rows]
 
 
