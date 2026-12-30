@@ -469,23 +469,37 @@ func wayTo(n netip.Prefix) (netip.Addr, error) {
 	if err != nil {
 		return netip.Addr{}, err
 	}
+	if err := linkOf(from, all, func(i net.Interface) ([]net.Addr, error) { return i.Addrs() }); err != nil {
+		return netip.Addr{}, err
+	}
+	return from, nil
+}
+
+// linkOf is nil when an interface with a link has the address: another one with
+// the same address may have none.
+func linkOf(from netip.Addr, all []net.Interface, addrs func(net.Interface) ([]net.Addr, error)) error {
+	unlinked := ""
 	for _, i := range all {
-		addrs, err := i.Addrs()
+		found, err := addrs(i)
 		if err != nil {
-			return netip.Addr{}, fmt.Errorf("interface %s: %w", i.Name, err)
+			return fmt.Errorf("interface %s: %w", i.Name, err)
 		}
-		for _, a := range addrs {
+		for _, a := range found {
 			p, ok := a.(*net.IPNet)
 			if !ok || !p.IP.Equal(from.AsSlice()) {
 				continue
 			}
 			if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagRunning == 0 {
-				return netip.Addr{}, fmt.Errorf("interface %s has no link", i.Name)
+				unlinked = cmp.Or(unlinked, i.Name)
+				continue
 			}
-			return from, nil
+			return nil
 		}
 	}
-	return netip.Addr{}, fmt.Errorf("no interface has the address %s", from)
+	if unlinked != "" {
+		return fmt.Errorf("interface %s has no link", unlinked)
+	}
+	return fmt.Errorf("no interface has the address %s", from)
 }
 
 // socketError says what to do about a socket this process may not open.

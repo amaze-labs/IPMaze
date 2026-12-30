@@ -695,6 +695,36 @@ func TestStillThere(t *testing.T) {
 	}
 }
 
+// An address may be on two interfaces, a spare one with no cable among them.
+func TestLinkOf(t *testing.T) {
+	spare, eth0 := net.Interface{Index: 1, Name: "spare", Flags: net.FlagUp}, net.Interface{Index: 2, Name: "eth0", Flags: net.FlagUp | net.FlagRunning}
+	down, other := net.Interface{Index: 3, Name: "down", Flags: net.FlagRunning}, net.Interface{Index: 4, Name: "other", Flags: net.FlagUp | net.FlagRunning}
+	read := func(i net.Interface) ([]net.Addr, error) {
+		if i.Name == "other" {
+			return []net.Addr{&net.IPNet{IP: net.IPv4(10, 30, 0, 5), Mask: net.CIDRMask(24, 32)}}, nil
+		}
+		return []net.Addr{&net.IPNet{IP: selfIP.AsSlice(), Mask: net.CIDRMask(24, 32)}}, nil
+	}
+	for _, c := range []struct {
+		all  []net.Interface
+		want string
+	}{
+		{[]net.Interface{eth0}, ""},
+		{[]net.Interface{spare, eth0}, ""},
+		{[]net.Interface{eth0, spare}, ""},
+		{[]net.Interface{down, spare, other}, "interface down has no link"},
+		{[]net.Interface{other}, "no interface has the address 10.20.0.5"},
+	} {
+		got := ""
+		if err := linkOf(selfIP, c.all, read); err != nil {
+			got = err.Error()
+		}
+		if got != c.want {
+			t.Errorf("got %q, want %q", got, c.want)
+		}
+	}
+}
+
 // The loopback stands for any interface with a link: nothing is sent.
 func TestWayTo(t *testing.T) {
 	got, err := wayTo(netip.MustParsePrefix("127.0.0.0/30"))
