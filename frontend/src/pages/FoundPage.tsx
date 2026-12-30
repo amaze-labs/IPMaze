@@ -63,55 +63,57 @@ export function FoundPage() {
       </div>
     );
   }
-  if (!scans) {
-    return (
-      <EmptyState
-        icon={<RefreshCw size={22} />}
-        title={t("page.loadError")}
-        description={error?.message}
-        action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => refetch() }}
-      />
-    );
-  }
-
   return (
-    <div className="flex animate-fade-in flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-1 basis-60">
-          <h1 ref={headingRef} tabIndex={-1} className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight outline-none">
-            {t("title")}
-            <span className="font-mono text-sm font-normal tabular-nums text-default-400">{count.toLocaleString(locale())}</span>
-          </h1>
-          <p className="mt-1 text-sm text-default-400">{t("page.intro")}</p>
-        </div>
-        {canWrite && registrable.reduce((n, s) => n + toRegister(s), 0) > 1 && (
-          <Button variant="outline" size="sm" onPress={() => setSeveral(registrable)}>
-            {t("several.button")}
-          </Button>
-        )}
-      </div>
+    <>
+      {scans ? (
+        <div className="flex animate-fade-in flex-col gap-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-0 flex-1 basis-60">
+              <h1 ref={headingRef} tabIndex={-1} className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight outline-none">
+                {t("title")}
+                <span className="font-mono text-sm font-normal tabular-nums text-default-400">{count.toLocaleString(locale())}</span>
+              </h1>
+              <p className="mt-1 text-sm text-default-400">{t("page.intro")}</p>
+            </div>
+            {canWrite && registrable.reduce((n, s) => n + toRegister(s), 0) > 1 && (
+              <Button variant="outline" size="sm" onPress={() => setSeveral(registrable)}>
+                {t("several.button")}
+              </Button>
+            )}
+          </div>
 
-      {listed.length === 0 ? (
-        <EmptyState icon={<CircleCheck size={22} />} title={t(scans.length === 0 ? "page.noScan" : "nothing.differs")} />
+          {listed.length === 0 ? (
+            <EmptyState icon={<CircleCheck size={22} />} title={t(scans.length === 0 ? "page.noScan" : "nothing.differs")} />
+          ) : (
+            listed.map((scan) => (
+              <NetworkFinds
+                key={scan.network_id}
+                scan={scan}
+                canWrite={canWrite}
+                // Of one network alone, where the page's button takes in others.
+                several={canWrite && registrable.length > 1 && toRegister(scan) > 1}
+                windowAbove={count > WINDOW_ABOVE ? 0 : WINDOW_ABOVE}
+                pageHeadingRef={headingRef}
+                onRegister={setRegistering}
+                onRegisterSeveral={setSeveral}
+              />
+            ))
+          )}
+        </div>
       ) : (
-        listed.map((scan) => (
-          <NetworkFinds
-            key={scan.network_id}
-            scan={scan}
-            canWrite={canWrite}
-            // Of one network alone, where the page's button takes in others.
-            several={canWrite && registrable.length > 1 && toRegister(scan) > 1}
-            windowAbove={count > WINDOW_ABOVE ? 0 : WINDOW_ABOVE}
-            pageHeadingRef={headingRef}
-            onRegister={setRegistering}
-            onRegisterSeveral={setSeveral}
-          />
-        ))
+        <EmptyState
+          icon={<RefreshCw size={22} />}
+          title={t("page.loadError")}
+          description={error?.message}
+          action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => refetch() }}
+        />
       )}
 
+      {/* Outside the list: one that can no longer be read must not take what
+          was typed, or what a run said, with it. */}
       {registering && <RegisterDevice {...registering} onClose={() => setRegistering(null)} />}
       {several && <RegisterSeveral scans={several} onClose={() => setSeveral(null)} />}
-    </div>
+    </>
   );
 }
 

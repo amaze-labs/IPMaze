@@ -1,6 +1,6 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Spinner } from "@heroui/react";
+import { Spinner, toast } from "@heroui/react";
 import { Check, Radar } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
@@ -18,6 +18,7 @@ import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { locale } from "@/i18n";
 import { cloudSiteIds } from "@/lib/gaps";
+import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
 import { recordPath } from "@/lib/pageLinks";
 import { offers, prefillOf, type FoundDevice } from "@/lib/scanFinds";
 import { isPhone, useRowWindow } from "@/lib/useRowWindow";
@@ -51,8 +52,9 @@ interface Row {
   state: "waiting" | "running" | "registered" | "refused";
   /** Why it was refused. */
   reason: string | null;
-  /** A host saved without its interface, that couldn't be deleted. */
-  leftId: string | null;
+  /** A host saved without its interface, that couldn't be deleted. `unsure`:
+   *  the answer about the interface was lost, so it may have it. */
+  left: { id: string; unsure: boolean } | null;
 }
 
 function rowsOf(scans: Scan[]): Row[] {
@@ -67,14 +69,13 @@ function rowsOf(scans: Scan[]): Row[] {
         scan,
         found,
         sameAs,
-        // Two records of one device are more work to undo than one to add.
         on: !!found.hostname && !sameAs,
         name: found.hostname,
         kind: found.virtual ? "virtual" : "physical",
         addressing: found.addressing,
         state: "waiting",
         reason: null,
-        leftId: null,
+        left: null,
       };
     })
   );
@@ -130,7 +131,7 @@ const isCutOff = (err: unknown) => err instanceof ApiError && [0, 401, 502, 503,
  *  than a list of text. */
 const DRAWN_WHOLE = 40;
 const COLUMNS =
-  "grid grid-cols-[20px_minmax(0,1fr)] items-center gap-x-4 px-3.5 min-[900px]:grid-cols-[20px_104px_minmax(0,1fr)_minmax(0,1fr)_156px_160px]";
+  "grid grid-cols-[20px_minmax(0,1fr)] items-center gap-x-4 px-3.5 min-[900px]:grid-cols-[20px_124px_minmax(0,1fr)_minmax(0,1fr)_156px_160px]";
 
 /** Every device of these scans that nobody recorded, in one window (#595):
  *  what each is, and one press for all of the ticked ones. One after the other,
@@ -140,6 +141,9 @@ export function RegisterSeveral({ scans, onClose }: { scans: Scan[]; onClose: ()
   const queryClient = useQueryClient();
   const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites });
   const cloudSites = useMemo(() => cloudSiteIds(sitesQ.data), [sitesQ.data]);
+  // What a row can be, and how it is saved, depends on its site: nothing is
+  // sent before the sites are read, and until then a row offers the least.
+  const sitesRead = !!sitesQ.data;
 
   // As they were when asked: a scan read again must not touch what was typed.
   const [rows, setRows] = useState(() => rowsOf(scans));
@@ -152,11 +156,12 @@ export function RegisterSeveral({ scans, onClose }: { scans: Scan[]; onClose: ()
   const [stopping, setStopping] = useState(false);
   const [outcome, setOutcome] = useState<string | null>(null);
   const stop = useRef(false);
+  const gone = useRef(false);
   useEffect(() => {
-    stop.current = false;
+    stop.current = gone.current = false;
     // Gone from the page while it runs: the row in hand is finished.
     return () => {
-      stop.current = true;
+      stop.current = gone.current = true;
     };
   }, []);
 
@@ -178,7 +183,12 @@ export function RegisterSeveral({ scans, onClose }: { scans: Scan[]; onClose: ()
           const why = left ? left.cause : err;
           // Hosts may share a name, appliances may not.
           const reason = formatApiError(why, { conflict: t("appliances:form.conflict") });
-          after = { state: "refused", reason, leftId: left?.hostId ?? null, on: !left };
+          after = { state: "refused", reason, left: left && { id: left.hostId, unsure: isCutOff(why) }, on: !left };
+          // Nobody would know of that host: its row went with the window.
+          if (left && gone.current) {
+            const values = { name: row.name.trim(), ip: row.found.seenAt };
+            toast.danger(t(isCutOff(why) ? "several.leftUnseenUnsure" : "several.leftUnseen", values), { timeout: ERROR_TOAST_MS });
+          }
           refused.add(row.key);
           cutOff = isCutOff(why);
         }
@@ -201,9 +211,9 @@ export function RegisterSeveral({ scans, onClose }: { scans: Scan[]; onClose: ()
     setOutcome(null);
     const { registered, refused, notTried } = await run.mutateAsync(picked);
     // A host an earlier press left behind stays named until the window closes.
-    const leftBefore = rows.some((r) => r.leftId);
+    const leftBefore = rows.some((r) => r.left);
     if (refused.size + notTried.size === 0 && !leftBefore) return onClose();
-    setRows((all) => all.filter((r) => refused.has(r.key) || notTried.has(r.key) || r.leftId));
+    setRows((all) => all.filter((r) => refused.has(r.key) || notTried.has(r.key) || r.left));
     setOutcome(
       [
         t("several.registered", { count: registered }),
@@ -220,12 +230,15 @@ export function RegisterSeveral({ scans, onClose }: { scans: Scan[]; onClose: ()
   };
   const running = run.isPending;
   // Only hosts left behind: nothing to press again, and the button goes.
-  const nothingLeft = outcome !== null && rows.every((r) => r.leftId);
+  const nothingLeft = outcome !== null && rows.every((r) => r.left);
   useEffect(() => {
     if (nothingLeft) closeRef.current?.focus();
   }, [nothingLeft]);
 
-  const named = rows.filter((r) => r.name.trim() && !r.leftId);
+  // A MAC listed twice is ticked by hand only: two records of one device are
+  // more work to undo than one to add.
+  const inAll = (r: Row) => !!r.name.trim() && !r.left && !r.sameAs;
+  const named = rows.filter(inAll);
   const allOn = named.length > 0 && named.every((r) => r.on);
 
   // Each network's name, then its rows.
@@ -261,7 +274,7 @@ export function RegisterSeveral({ scans, onClose }: { scans: Scan[]; onClose: ()
             }}
             checked={allOn}
             disabled={running || named.length === 0}
-            onChange={() => setRows((all) => all.map((r) => (r.name.trim() && !r.leftId ? { ...r, on: !allOn } : r)))}
+            onChange={() => setRows((all) => all.map((r) => (inAll(r) ? { ...r, on: !allOn } : r)))}
           />
           <span aria-hidden className="text-[13px] text-default-500 min-[900px]:hidden">{t("several.all")}</span>
           {[t("common:fields.address"), t("several.seenAs"), t("common:fields.name"), t("several.kind"), t("several.addressing")].map((head) => (
@@ -286,7 +299,7 @@ export function RegisterSeveral({ scans, onClose }: { scans: Scan[]; onClose: ()
                 {gap > 0 && <li aria-hidden style={{ height: gap }} />}
                 {"key" in item ? (
                   <li {...place}>
-                    <DeviceRow row={item} atCloud={cloudSites.has(item.found.site_id)} running={running} onChange={change} />
+                    <DeviceRow row={item} atCloud={!sitesRead || cloudSites.has(item.found.site_id)} running={running} onChange={change} />
                   </li>
                 ) : (
                   <li {...place} className="bg-foreground/[0.025] px-3.5 py-2 text-xs text-default-400">
@@ -302,13 +315,24 @@ export function RegisterSeveral({ scans, onClose }: { scans: Scan[]; onClose: ()
       </ModalBody>
       <ModalFooter className="flex-wrap items-center">
         <p role="status" className="mr-auto text-[13px] text-default-500 max-sm:w-full">
-          {running ? stopping && t("several.stopping") : outcome}
+          {running ? (
+            stopping && t("several.stopping")
+          ) : !sitesRead && sitesQ.isError ? (
+            <>
+              {t("several.sitesError")}{" "}
+              <button type="button" className="text-link hover:underline" onClick={() => void sitesQ.refetch()}>
+                {t("common:actions.retry")}
+              </button>
+            </>
+          ) : (
+            outcome
+          )}
         </p>
         <Button ref={closeRef} variant="outline" onPress={running ? askToStop : onClose}>
           {t(running ? "several.stop" : outcome === null ? "common:actions.cancel" : "common:actions.close")}
         </Button>
         {!nothingLeft && (
-          <Button isLoading={running} isDisabled={!running && picked.length === 0} onPress={() => void start()}>
+          <Button isLoading={running} isDisabled={!running && (!sitesRead || picked.length === 0)} onPress={() => void start()}>
             {running
               ? t("several.running", { n: at.n.toLocaleString(locale()), total: at.total.toLocaleString(locale()) })
               : t("several.submit", { count: picked.length })}
@@ -331,11 +355,11 @@ const DeviceRow = memo(function DeviceRow({
   onChange: (key: string, patch: Partial<Row>) => void;
 }) {
   const { t } = useTranslation(["scan", "hosts", "appliances"]);
-  const { found, name, kind, on, leftId } = row;
+  const { found, name, kind, on, left } = row;
   const ip = found.seenAt;
   const label = (k: Kind) =>
     k === "physical" ? t("several.physicalHost") : k === "virtual" ? t("several.virtualHost") : t(`appliances:form.kind.${k}`);
-  const locked = running || !!leftId;
+  const locked = running || !!left;
   const off = !on || locked;
   return (
     <div className={cn(COLUMNS, "gap-y-2 py-3 text-[13px]")}>
@@ -364,9 +388,9 @@ const DeviceRow = memo(function DeviceRow({
         className="max-[899px]:col-start-2"
         aria-label={t("several.nameOf", { ip })}
         value={name}
-        // Named, it is ticked; with no name it can't be.
+        // Named, it is ticked, but for a MAC listed twice; with no name it can't be.
         onValueChange={(next) =>
-          onChange(row.key, { name: next, ...(!next.trim() ? { on: false } : !name.trim() ? { on: true } : {}) })
+          onChange(row.key, { name: next, ...(!next.trim() ? { on: false } : !name.trim() && !row.sameAs ? { on: true } : {}) })
         }
         placeholder={t("several.needsName")}
         maxLength={isHost(kind) ? 64 : 120}
@@ -404,13 +428,13 @@ const DeviceRow = memo(function DeviceRow({
       {row.reason && (
         <p className="col-start-2 -col-end-1 break-words text-danger">
           {row.reason}
-          {leftId && !running && (
+          {left && !running && (
             <span className="block text-foreground">
               <Trans
                 t={t}
-                i18nKey="several.left"
+                i18nKey={left.unsure ? "several.leftUnsure" : "several.left"}
                 values={{ name: name.trim() }}
-                components={{ anchor: <Link to={recordPath({ kind: "host", id: leftId })} className="text-link hover:underline" /> }}
+                components={{ anchor: <Link to={recordPath({ kind: "host", id: left.id })} className="text-link hover:underline" /> }}
               />
             </span>
           )}

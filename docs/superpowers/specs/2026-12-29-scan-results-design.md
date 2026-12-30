@@ -185,6 +185,10 @@ usual case, and the line above it says what else it may be:
 - An appliance can't be on DHCP in IPMaze: inside the pool the form has the MAC
   and the network and no address, and says that one can be typed if it never
   changes.
+  Except on an address that a reservation of ours keeps (`reserved_in_use`):
+  somebody already decided that it is fixed, so the appliance gets it as its
+  management address, and saving uses the reservation up. In "Register several"
+  too, whatever lease was picked before the kind became an appliance's.
 
 ### A device inside the DHCP pool
 
