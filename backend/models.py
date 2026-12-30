@@ -4989,6 +4989,21 @@ class ScanFinding(BaseModel):
     fix: Optional[ScanFix] = None
 
 
+class ScanIgnoreCreate(BaseModel):
+    """A device not to be told about on this network: by its `mac`, whatever
+    address it gets, or by its `ip`, which counts only where a scan sees no
+    MAC. Exactly one of the two."""
+    mac: Optional[Mac] = None
+    ip: Optional[Ipv4] = None
+    note: OptionalName = PydanticField(default=None, max_length=NAME_MAX)
+
+    @model_validator(mode="after")
+    def _one(self):
+        if (self.mac is None) == (self.ip is None):
+            raise invalid("scan_ignore_one")
+        return self
+
+
 class ScanIgnoreRead(BaseModel):
     """A device nobody wants to be told about on this network: by its `mac`,
     or by its `ip` where no MAC is seen."""

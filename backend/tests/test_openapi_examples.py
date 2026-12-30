@@ -24,7 +24,9 @@ def test_an_example_is_a_demo_record(name):
     """Every value that isn't an id is the demo row's own: the examples
     stay the demo's invented data, coherent as the demo is."""
     table, key, body = EXAMPLES[name]
-    rows = [r for r in DEMO[table] if all(r.get(k) == v for k, v in key.items())]
+    table, _, inside = table.partition(".")
+    rows = [x for r in DEMO[table] for x in r[inside]] if inside else DEMO[table]
+    rows = [r for r in rows if all(r.get(k) == v for k, v in key.items())]
     assert len(rows) == 1, f"{name}: no single demo row {key} in {table}"
     differ = {k: (v, rows[0].get(k)) for k, v in body.items() if not _is_id(k) and rows[0].get(k) != v}
     assert differ == {}

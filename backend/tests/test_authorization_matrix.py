@@ -46,6 +46,7 @@ def _models():
         ("appliance_id", "port_id"): (m.AppliancePort, "appliance_id", "id"),
         ("overlay_id", "member_id"): (m.OverlayMember, "overlay_id", "id"),
         ("overlay_id", "route_id"): (m.OverlayRoute, "overlay_id", "id"),
+        ("network_id", "ignore_id"): (m.NetworkScanIgnore, "network_id", "id"),
         ("vm_interface_id", "bridge_interface_id"): (
             m.InterfaceBridge, "vm_interface_id", "bridge_interface_id"),
         ("vm_interface_id",): (m.InterfaceBridge, "vm_interface_id", None),
@@ -54,6 +55,10 @@ def _models():
 
 
 def _scope_filter(model, owner: UUID | None, tenant: UUID | None):
+    import models as m
+
+    if model is m.NetworkScanIgnore:  # with no owner of its own: its network's
+        return model.network_id.in_(select(m.Network.id).where(_scope_filter(m.Network, owner, tenant)))
     if tenant is not None:
         return model.tenant_id == tenant
     return (model.user_id == owner) & (model.tenant_id.is_(None))

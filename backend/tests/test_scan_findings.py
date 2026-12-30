@@ -633,9 +633,9 @@ def test_a_limited_token(api, site, look, limited):  # noqa: F811
         assert r.status_code == 200 and c.get(paths[0]).json() == [r.json()], r.text
         return r.json()
 
-    # With what it needs and nothing more: all but the names and the ignored.
+    # With what it needs and nothing more: all but the names.
     scan = both(NEEDS)
-    assert scan.pop("_withheld") == ["ignored", "pool_hidden"] and scan["ignored"] is None
+    assert "_withheld" not in scan and scan["ignored"] == full["ignored"]
     assert [f["kind"] for f in scan["findings"]] == [f["kind"] for f in full["findings"]]
     parties = [p for f in scan["findings"] for p in (*f["devices"], f["owner"]) if p]
     assert len(parties) == 5 and all(p["name"] is None and p["_withheld"] == ["name"] for p in parties)
@@ -654,7 +654,7 @@ def test_a_limited_token(api, site, look, limited):  # noqa: F811
             assert all(f["name"] is None and "name" in f["_withheld"] for f in findings), (shown, hidden)
     seen_names = [f["name"] for f in both({*NEEDS, *both_names})["findings"]]
     assert seen_names == [f["name"] for f in full["findings"]] == [None, "nas-03.lan", None]
-    assert both({*NEEDS, *NAMES, "scans.ignored"}) == full
+    assert both({*NEEDS, *NAMES}) == full
 
 
 @pytest.mark.parametrize("prop", sorted(set(NEEDS)))

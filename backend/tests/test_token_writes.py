@@ -772,6 +772,10 @@ def _story(do) -> None:
     do("POST", "/api/sites/{site_id}/agent/scan", {
         "subnet": "10.77.0.0/24", "method": "arp", "answers": [{"ip": "10.77.0.9", "macs": [{"mac": "00:00:5E:00:53:09"}]}],
     }, site_id=site)
+    phone = do("POST", "/api/networks/{network_id}/scan-ignores", {
+        "mac": "00:00:5E:00:53:09", "note": "zz-phone",
+    }, network_id=lan)
+    do("DELETE", "/api/networks/{network_id}/scan-ignores/{ignore_id}", network_id=lan, ignore_id=phone)
     do("DELETE", "/api/networks/{network_id}/scan", network_id=lan)
     label = do("POST", "/api/labels", {"name": "zz-label"})
     do("PUT", "/api/labels/{label_id}", {"name": "zz-label-2"}, label_id=label)

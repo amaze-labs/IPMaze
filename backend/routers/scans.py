@@ -2,15 +2,27 @@
 a network, and a person reads how that differs from what is recorded; nothing
 it says changes a record."""
 from datetime import datetime, timezone
+from typing import Iterable
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from sqlmodel import Session, delete as sql_delete, select
 
 from api_errors import api_error
-from db_lock import lock_row, read_snapshot
+from db_lock import hold_and_refresh, lock_row, read_snapshot
 from dependencies import RequestContext, get_context, get_session, require_write
-from models import Network, NetworkScan, NetworkScanAnswer, NetworkScanIgnore, ScanRead, ScanReport, Site
+from models import (
+    Network,
+    NetworkScan,
+    NetworkScanAnswer,
+    NetworkScanIgnore,
+    ScanIgnoreCreate,
+    ScanIgnoreRead,
+    ScanRead,
+    ScanReport,
+    Site,
+)
+from routers._mesh import refuse_mesh_network
 from routers._public_addresses import address_sort_key
 from routers._scan import load_scans, scan_reads
 from routers._scope import scope_list, scoped_get
@@ -54,10 +66,10 @@ def agent_scan(
         network_id=network.id, method=report.method, scanned_at=now, interval_seconds=report.interval_seconds,
         excluded=report.excluded, created_by_token_id=ctx.service_account_id,
     ))
-    session.add_all(
-        NetworkScanAnswer(network_id=network.id, **answer.model_dump()) for answer in report.answers
-    )
-    _seen_again(session, network.id, report, now)
+    answers = [NetworkScanAnswer(network_id=network.id, **answer.model_dump()) for answer in report.answers]
+    session.add_all(answers)
+    ignored = session.exec(select(NetworkScanIgnore).where(NetworkScanIgnore.network_id == network.id)).all()
+    _note_where_seen(ignored, answers, now)
     session.commit()
     # One line per network and hour would bury what people did in the
     # workspace's log. A refused report is still in it.
@@ -70,21 +82,20 @@ def _forget(session: Session, network_id: UUID) -> None:
     session.exec(sql_delete(NetworkScan).where(NetworkScan.network_id == network_id))
 
 
-def _seen_again(session: Session, network_id: UUID, report: ScanReport, now: datetime) -> None:
-    """Where and when the ignored devices were last seen."""
-    # (address, vendor) by address and by MAC; of a MAC on several, the first.
+def _note_where_seen(ignored: Iterable[NetworkScanIgnore], answers: Iterable[NetworkScanAnswer], when: datetime) -> None:
+    """On the ignored devices that a scan of `when` saw, where."""
+    # (address, vendor) by address and by MAC: of a MAC on several, the lowest.
     at: dict[str, tuple[str, str | None]] = {}
-    for answer in report.answers:
-        at[answer.ip] = answer.ip, next((mac.vendor for mac in answer.macs if mac.vendor), None)
+    for answer in sorted(answers, key=lambda a: address_sort_key(a.ip)):
+        at[answer.ip] = answer.ip, next((mac["vendor"] for mac in answer.macs if mac["vendor"]), None)
         for mac in answer.macs:
-            at.setdefault(mac.mac, (answer.ip, mac.vendor))
-    for ignored in session.exec(select(NetworkScanIgnore).where(NetworkScanIgnore.network_id == network_id)).all():
-        if (seen := at.get(ignored.mac or ignored.ip)) is None:
+            at.setdefault(mac["mac"], (answer.ip, mac["vendor"]))
+    for device in ignored:
+        if (seen := at.get(device.mac or device.ip)) is None:
             continue
-        ignored.last_ip, vendor = seen
-        ignored.last_seen_at = now
-        ignored.vendor = vendor or ignored.vendor
-        session.add(ignored)
+        device.last_ip, vendor = seen
+        device.last_seen_at = when
+        device.vendor = vendor or device.vendor
 
 
 @router.get("/api/scans", response_model=list[ScanRead], tags=["networks"])
@@ -139,3 +150,53 @@ def delete_network_scan(
     _forget(session, network_id)
     session.commit()
     return {"message": "Scan deleted"}
+
+
+@router.post(
+    "/api/networks/{network_id}/scan-ignores", status_code=201, response_model=ScanIgnoreRead, tags=["networks"],
+)
+def ignore_scanned_device(
+    network_id: UUID,
+    body: ScanIgnoreCreate,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Leaves a device out of what the scans of this network find, now and from
+    the next ones: by `mac` at any address, or by `ip` where no MAC is seen. A
+    finding with several MACs is left out when all of them are ignored, an
+    `ip_conflict` and a `different_device` never are. On another network it is
+    still found."""
+    require_write(ctx)
+    network = scoped_get(session, Network, network_id, ctx, "network_not_found")
+    refuse_mesh_network(network)
+    hold_and_refresh(session, network)
+    if session.exec(select(NetworkScanIgnore).where(
+        NetworkScanIgnore.network_id == network_id,
+        NetworkScanIgnore.mac == body.mac, NetworkScanIgnore.ip == body.ip,
+    )).first():
+        raise api_error("scan_already_ignored", device=body.mac or body.ip)
+    device = NetworkScanIgnore(network_id=network_id, **body.model_dump())
+    if scan := load_scans(session, [network_id]).get(network_id):
+        answers = session.exec(select(NetworkScanAnswer).where(NetworkScanAnswer.network_id == network_id)).all()
+        _note_where_seen([device], answers, scan.scanned_at)
+    session.add(device)
+    session.commit()
+    session.refresh(device)
+    return device
+
+
+@router.delete("/api/networks/{network_id}/scan-ignores/{ignore_id}", tags=["networks"])
+def list_scanned_device_again(
+    network_id: UUID,
+    ignore_id: UUID,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    require_write(ctx)
+    scoped_get(session, Network, network_id, ctx, "network_not_found")
+    device = session.get(NetworkScanIgnore, ignore_id)
+    if device is None or device.network_id != network_id:
+        raise api_error("scan_ignore_not_found")
+    session.delete(device)
+    session.commit()
+    return {"message": "Device listed again"}

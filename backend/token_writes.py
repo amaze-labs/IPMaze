@@ -18,7 +18,7 @@ from uuid import UUID
 from pydantic import TypeAdapter, ValidationError
 from sqlmodel import Session, select
 
-from token_limits import SHAPES, Limits, alias_of, apply_shape, apply_shaped, is_public
+from token_limits import ROUTES, SHAPES, Limits, alias_of, apply_shape, apply_shaped, is_public
 
 PUBLIC_ADDRESSES = "lines.public_addresses"
 # In a refusal, a name the caller sent.
@@ -244,6 +244,8 @@ _SCAN = {
     }),
 }
 
+_SCANS = "/api/networks/{network_id}/scan"
+
 # ------------------------------------------------------------------- routes
 
 _PORTS = "/api/appliances/{appliance_id}/ports"
@@ -269,7 +271,13 @@ WRITES: dict[tuple[str, str], Write] = {
     **_crud("/api/networks", "network_id", "networks", "NetworkRead", _NETWORK, _drop(_NETWORK, "kind"),
             "networks.subnet"),
     ("POST", "/api/sites/{site_id}/agent/scan"): Write(("scans.report",), _SCAN),
-    ("DELETE", "/api/networks/{network_id}/scan"): Write(("scans.ignored",)),
+    ("DELETE", _SCANS): Write(("scans.ignored",)),
+    # The answer says where the device was seen: for who reads the scan.
+    ("POST", f"{_SCANS}-ignores"): Write(
+        ("scans.ignored",), dict.fromkeys(("mac", "ip", "note"), w("scans.ignored")), shape="ScanIgnoreRead",
+        shown=ROUTES[_SCANS].needs,
+    ),
+    ("DELETE", f"{_SCANS}-ignores/{{ignore_id}}"): Write(("scans.ignored",)),
     **_crud("/api/hosts", "host_id", "hosts", "HostRead", _HOST,
             _also(_HOST, kind=f"hosts.parent_host_id hosts.parent_host_ids {_BRIDGES}", cluster_id=_NODE_MOVES,
                   parent_host_id=_BRIDGES, parent_host_ids=f"hosts.parent_host_id {_BRIDGES}"), "hosts.hostname"),

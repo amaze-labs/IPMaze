@@ -224,6 +224,27 @@ def _fix(finding: Finding, inventory: NetworkInventory) -> Optional[ScanFix]:
     return record
 
 
+# Listed whatever is ignored: somebody is on an address that belongs to
+# somebody else, or the scan as a whole says little about the network.
+_ALWAYS_LISTED = NOTICES | {"ip_conflict", "different_device"}
+_UNKNOWN = frozenset({"not_recorded", "not_recorded_local_mac"})
+
+
+def _listed(findings: list[Finding], network: Network, ignored: list[ScanIgnoreRead]) -> tuple[list[Finding], int]:
+    """What is left of the findings without what somebody chose not to be told
+    about, and how many `scan_ignores_pool` left out."""
+    devices = {i.mac or i.ip for i in ignored}
+    # By every MAC that answered, by the address where none is seen.
+    left = [
+        f for f in findings
+        if f.kind in _ALWAYS_LISTED or not devices.issuperset(f.macs or [str(f.ip)])
+    ]
+    if not network.scan_ignores_pool:
+        return left, 0
+    listed = [f for f in left if f.kind not in _UNKNOWN or f.pool != "inside"]
+    return listed, len(left) - len(listed)
+
+
 def _party(party: Party) -> ScanParty:
     return ScanParty(kind=party.kind, id=party.id, name=party.name)
 
@@ -271,12 +292,13 @@ def scan_reads(session: Session, ctx: RequestContext, networks: list[Network]) -
     for n in networks:
         scan, inventory = scans[n.id], inventories[n.id]
         result = compare(scan.method, _targets(n, scan), answers[n.id], inventory)
+        findings, pool_hidden = _listed(result.findings, n, ignored[n.id])
         out.append(ScanRead(
             network_id=n.id, subnet=n.subnet, site_id=n.site_id, method=scan.method,
             scanned_at=scan.scanned_at, stale_at=_after(scan, timedelta(hours=24), 2),
             answered=result.answered, matched=result.matched, leases=result.leases, silent=result.silent,
-            differences=sum(f.kind not in NOTICES for f in result.findings),
-            pool_hidden=0, ignored=ignored[n.id],
-            findings=[_finding(f, inventory) for f in result.findings],
+            differences=sum(f.kind not in NOTICES for f in findings),
+            pool_hidden=pool_hidden, ignored=ignored[n.id],
+            findings=[_finding(f, inventory) for f in findings],
         ))
     return out

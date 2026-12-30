@@ -108,6 +108,7 @@ from models import (
     LabelBase,
     Network,
     NetworkAppliance,
+    NetworkScanIgnore,
     NetworkWifi,
     NetworkApplianceBase,
     PanelLayout,
@@ -122,6 +123,7 @@ from models import (
     OverlayRouteBase,
     Page,
     PageBase,
+    ScanIgnoreCreate,
     Site,
     SiteCreate,
     SiteVpn,
@@ -292,6 +294,14 @@ class ClusterIn(BaseModel):
     description: Optional[str] = None
 
 
+class ScanIgnoreIn(BaseModel):
+    """A device left out of what a scan of its network finds (#595)."""
+    model_config = _COMMON_CFG
+    mac: Optional[_Mac] = None
+    ip: Optional[_Ipv4] = None
+    note: Optional[str] = None
+
+
 class NetworkIn(BaseModel):
     model_config = _COMMON_CFG
     ref: _Ref = Field(alias="_ref")
@@ -316,10 +326,14 @@ class NetworkIn(BaseModel):
     cloud_network_ref: Optional[_Ref] = None
     way_out_ref: Optional[_Ref] = None
     no_way_out: bool = False
+    # What a scan's finds leave out (#595), never what it saw. Absent in older
+    # documents.
+    scan_ignores_pool: bool = False
+    scan_ignores: List[ScanIgnoreIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
 
-    @field_validator("no_way_out", mode="before")
+    @field_validator("no_way_out", "scan_ignores_pool", mode="before")
     @classmethod
-    def _way_out_not_recorded(cls, v):
+    def _defaults_false(cls, v):
         return False if v is None else v
 
     # Generic external-ownership tag (round-tripped verbatim so a mirrored
@@ -944,6 +958,14 @@ def export_all(
     appliance_nodes = load_parent_ids(session, [a.id for a in appliances])
     port_bridges = load_port_bridges(session, [a.id for a in appliances])
 
+    scan_ignores: dict[UUID, list[dict]] = defaultdict(list)
+    for i in session.exec(scope_list(
+        select(NetworkScanIgnore).join(Network, Network.id == NetworkScanIgnore.network_id), Network, ctx,
+    )).all():
+        scan_ignores[i.network_id].append({"mac": i.mac, "ip": i.ip, "note": i.note})
+    for ignored in scan_ignores.values():
+        ignored.sort(key=lambda i: (i["mac"] or "", i["ip"] or ""))
+
     # Pre-fetch all HostLabel rows in one go.
     host_label_refs: dict[UUID, list[str]] = {h.id: [] for h in hosts}
     if hosts:
@@ -1034,6 +1056,8 @@ def export_all(
                 "cloud_network_ref": appliance_ref.get(n.cloud_network_id),
                 "way_out_ref": appliance_ref.get(n.way_out_id),
                 "no_way_out": n.no_way_out,
+                "scan_ignores_pool": n.scan_ignores_pool,
+                "scan_ignores": scan_ignores[n.id],
                 "external_source": n.external_source,
                 "external_id": n.external_id,
             }
@@ -1722,7 +1746,7 @@ def _check_mesh_networks(payload: "ImportPayload") -> None:
     for n in payload.networks:
         row = _row("network", n.subnet)
         if n.kind == NETWORK_KIND_MESH:
-            if n.wifi_refs or any(
+            if n.wifi_refs or n.scan_ignores or n.scan_ignores_pool or any(
                 v is not None
                 for v in (n.site_ref, n.gateway, n.dhcp_start, n.dhcp_end, n.dhcp_dns, n.vlan)
             ):
@@ -1912,6 +1936,12 @@ def import_all(
             },
             _row("network", n.subnet),
         )
+        ignored: set[str] = set()
+        for i in n.scan_ignores:
+            _crud_validate(ScanIgnoreCreate, i, {"mac": i.mac, "ip": i.ip, "note": i.note}, _row("network", n.subnet))
+            if (device := i.mac or i.ip) in ignored:
+                raise _refused(_row("network", n.subnet), "scan_already_ignored", device=device)
+            ignored.add(device)
     for h in payload.hosts:
         _crud_validate(
             HostBase, h,
@@ -2991,6 +3021,7 @@ def import_all(
             external_source=n.external_source,
             external_id=n.external_id,
             no_way_out=n.no_way_out,
+            scan_ignores_pool=n.scan_ignores_pool,
         )
         add(row)
         network_uuid[n.ref] = row.id
@@ -2998,6 +3029,8 @@ def import_all(
     for n in payload.networks:
         for wref in set(n.wifi_refs):
             add(NetworkWifi(network_id=network_uuid[n.ref], wifi_id=wifi_uuid[wref]))
+        for i in n.scan_ignores:
+            add(NetworkScanIgnore(network_id=network_uuid[n.ref], mac=i.mac, ip=i.ip, note=i.note))
 
     # Pass 1: insert hosts WITHOUT parent_host_id (so we have an id for
     # every host before any inter-host FK is set, regardless of order).

@@ -64,6 +64,9 @@ EXAMPLES: dict[str, tuple[str, dict, dict]] = {
     "IpReservationCreate": ("ip_reservations", {"ip": "10.10.10.40"}, {
         "ip": "10.10.10.40", "note": "for the second NAS", "network_id": placeholder_id("network"),
     }),
+    "ScanIgnoreCreate": ("networks.scan_ignores", {"note": "Guest phone"}, {
+        "mac": "02:00:5E:10:00:D0", "note": "Guest phone",
+    }),
     "SiteVpnCreate": ("site_vpns", {"ip_a": "10.255.0.1"}, {
         "ip_a": "10.255.0.1", "ip_b": "10.255.0.2",
         "site_a_id": placeholder_id("site"), "site_b_id": placeholder_id("other site"),

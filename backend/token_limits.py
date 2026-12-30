@@ -693,8 +693,8 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "public_address_id": p("lines.public_addresses"),
     },
     # -- scans: the route needs whatever the comparison uses (`_COMPARED`), so
-    # what is left to hide is a name, and what somebody ignored. What a device
-    # says it is called is usually its recorded name, whoever it turns out to be.
+    # what is left to hide is a name. What a device says it is called is usually
+    # its recorded name, whoever it turns out to be.
     "ScanRead": {
         **dict.fromkeys(
             ("scanned_at", "stale_at", "method", "answered", "matched", "leases", "silent", "differences"), _FOUND,
@@ -1360,7 +1360,10 @@ SHAPES |= {
         "cloud_network_ref": _CLOUD_NETWORK,
         "way_out_ref": _WAY_OUT,
         "no_way_out": _WAY_OUT,
+        "scan_ignores_pool": p("scans.ignored"),
+        "scan_ignores": p("scans.ignored", shape="x:scan-ignore", order=()),
     },
+    "x:scan-ignore": dict.fromkeys(("mac", "ip", "note"), p("scans.ignored")),
     "x:host": {
         "_ref": KEEP,
         **own("hosts", f"description ssh_options kind role {_EXTERNAL_REFS}"),
@@ -1534,6 +1537,8 @@ _COMPARED = (
     # A public address is the network's when it comes in at its site.
     "lines.public_addresses", "lines.interface_id", "lines.port_id", "lines.appliance_id", "lines.site_id",
     "networks.site_id",
+    # What is ignored is not found.
+    "scans.ignored",
 )
 
 # path -> what the token must read at all, and the shape of the answer.

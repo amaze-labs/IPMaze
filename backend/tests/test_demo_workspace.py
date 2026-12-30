@@ -176,6 +176,17 @@ def test_networks_with_one_wifi_and_with_several(doc):
     assert {0, 1} <= counts and max(counts) > 1, "no network with several Wi-Fis (#576)"
 
 
+def test_what_a_scan_leaves_out(doc):
+    """#595: a network that leaves out the unknown devices of its DHCP pool,
+    and one that doesn't; a device ignored by its MAC and one by its address,
+    with a note and without."""
+    on = [n for n in doc["networks"] if n["scan_ignores_pool"]]
+    assert on and len(on) < len(doc["networks"]) and all(n["dhcp_start"] for n in on)
+    ignored = [i for n in doc["networks"] for i in n["scan_ignores"]]
+    assert any(i["mac"] for i in ignored) and any(i["ip"] for i in ignored)
+    assert any(i["note"] for i in ignored) and any(not i["note"] for i in ignored)
+
+
 def test_ha_placement_with_and_without_a_known_primary(doc):
     placed = [h for h in doc["hosts"] if h.get("parent_host_refs")]
     assert any(h.get("parent_host_ref") for h in placed), "no VM with a known current node"
