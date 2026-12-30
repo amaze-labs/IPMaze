@@ -19,6 +19,7 @@ from fastapi import Request
 from sqlmodel import Session
 
 from api_errors import REGISTRY, api_error, template_fields
+from dependencies import SAFE_METHODS, SITE_OWNED_ROUTES
 from models import (
     ApplianceAddress, ApplianceLink, ApplianceParent, AppliancePortBridge, HostLink, HostParent,
     InterfaceBridge, NetworkAppliance,
@@ -29,6 +30,8 @@ from site_routes import check_site_route
 from token_limits import WITHHELD
 
 STATE_KEY = "site_access"
+# The one POST that only reads.
+READS = ("POST", "/api/token-limits/preview")
 
 # Whose ids these are is no secret between the members of a workspace.
 NOT_RECORDS = frozenset({"user_id", "tenant_id", "created_by_token_id", "default_tenant_id"})
@@ -79,7 +82,7 @@ KEEPS_VALUES = frozenset("""
     image_base64_invalid image_too_large image_type_unsupported interface_addressing_invalid invalid_value
     inventory_label_not_found ip_already_reserved ip_is_broadcast_address ip_is_gateway ip_is_network_address
     ip_outside_subnet ip_used_by_appliance ip_used_by_interface ip_used_by_overlay_member
-    ip_used_by_public_address ip_used_by_vip label_ref_not_found language_invalid less_than less_than_equal
+    ip_used_by_public_address ip_used_by_vip label_ref_not_found leaves_your_sites language_invalid less_than less_than_equal
     limited_token_empties limited_token_needs limited_token_own_alias limited_token_write literal_error
     member_ref_not_found network_kind_invalid network_ref_not_found overlay_member_kind_invalid
     overlay_name_taken overlay_topology_invalid page_link_invalid panel_align_invalid panel_block_all_holes
@@ -105,7 +108,11 @@ def limit_to_sites(request: Request, session: Session, ctx: Any) -> None:
     # First of all: from here on no answer leaves as it is.
     setattr(request.state, STATE_KEY, None)
     check_site_route(request)
-    setattr(request.state, STATE_KEY, limit_session(session, ctx.tenant_id, ctx.sites))
+    call = request.method, request.scope["route"].path_format
+    setattr(request.state, STATE_KEY, limit_session(
+        session, ctx.tenant_id, ctx.sites,
+        writing=call[0] not in SAFE_METHODS and call != READS, reports=call in SITE_OWNED_ROUTES,
+    ))
 
 
 def site_answer(status: int, content_type: str, body: bytes, limited: Optional[Limited]) -> bytes:
@@ -114,6 +121,8 @@ def site_answer(status: int, content_type: str, body: bytes, limited: Optional[L
         return _error(status, body)
     if limited is None:
         raise RuntimeError("an answer before the sites of this access are known")
+    if limited.writing:
+        raise RuntimeError("an answer with the filter still off: a write that didn't commit")
     if not body or content_type.startswith("text/plain"):
         return body  # text is written from what the queries gave
     if not content_type.startswith("application/json"):

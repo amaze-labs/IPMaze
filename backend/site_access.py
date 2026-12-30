@@ -10,6 +10,13 @@ out, so a failure is an error and never the whole workspace; a statement the
 filter can't reach (SQL as text, a Core table) is refused; no sites left is
 "sees nothing", never "sees everything". Somebody who sees everything has no
 filter, and costs no query.
+
+A request that WRITES is different: the rules have to see everything (is this
+address free, does this chain loop?), so the filter is off until its commit.
+Three things take its place: an id the caller names goes through `ctx_owns`,
+which hides what isn't theirs; the gate (`_check`) looks at every record the
+save touches, right before the commit; and from the commit on the filter is
+back, for whatever the answer reads.
 """
 
 from __future__ import annotations
@@ -21,10 +28,13 @@ from uuid import UUID
 
 from sqlalchemy import String, any_, bindparam, event, func, select, type_coerce
 from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.orm import ORMExecuteState, Session, with_loader_criteria
+from sqlalchemy.orm import ORMExecuteState, Session, object_session, with_loader_criteria
 from sqlalchemy.types import Uuid
 
-from site_reach import KINDS, Reach, Sites, target_of
+from api_errors import api_error
+from db_lock import CHANGES_NOTHING
+from models import Cluster, Host, Site, SiteSpeedtest, Wifi
+from site_reach import KINDS, Reach, Sites, key_columns, references, target_of
 
 _KEY = "site_access"
 _EVERY_SITE = "every_site"
@@ -55,6 +65,24 @@ class Limited:
     criteria: Optional[list] = field(default=None)
     reach: Optional[Reach] = None
     visible: dict[type, frozenset] = field(default_factory=dict)
+    # From the start of a request that writes to its commit.
+    writing: bool = False
+    # A site's agent: what it reports changes the site itself.
+    reports: bool = False
+    # What the save found, taken at its first change, and what it touched:
+    # (table, key) -> "new", "changed" or "deleted".
+    before: Optional[Reach] = None
+    touched: dict[tuple[type, Any], str] = field(default_factory=dict)
+
+    def look(self, session: Session, reach: Optional[Reach] = None) -> None:
+        """Works out what they see: now, or as `reach` found it."""
+        connection = session.connection()
+        self.reach = reach or Reach(connection, self.tenant_id)
+        self.visible = self.reach.visible(self.access.site_ids)
+        self.criteria = _criteria(self.visible, connection.dialect.name == "postgresql")
+
+    def sees(self, model: type, key: Any) -> bool:
+        return key in self.visible[model] or self.touched.get((model, key)) == "new"
 
 
 def everywhere(statement: Any) -> Any:
@@ -66,19 +94,30 @@ def everywhere(statement: Any) -> Any:
 
 def limit_session(
     session: Session, tenant_id: Optional[UUID], access: Optional[SiteAccess],
+    *, writing: bool = False, reports: bool = False,
 ) -> Optional[Limited]:
-    """From here on this session sees only what is at the sites of `access`."""
+    """From here on this session sees only what is at the sites of `access`, or
+    (`writing`) saves only what is wholly at them."""
     if access is None:
         return None
     if tenant_id is None:
         raise RuntimeError("an access to some sites without a workspace")
-    limited = Limited(tenant_id, access)
+    limited = Limited(tenant_id, access, writing=writing, reports=reports)
     session.info[_KEY] = limited
-    connection = session.connection()
-    limited.reach = Reach(connection, tenant_id)
-    limited.visible = limited.reach.visible(access.site_ids)
-    limited.criteria = _criteria(limited.visible, connection.dialect.name == "postgresql")
+    limited.look(session)
     return limited
+
+
+def sees_id(session: Optional[Session], model: type, key: Any) -> bool:
+    """Whether a caller kept to some sites sees this record."""
+    limited: Optional[Limited] = session.info.get(_KEY) if session is not None else None
+    if limited is None:
+        raise RuntimeError("a session that isn't held to its sites")
+    return limited.sees(model, key)
+
+
+def sees_record(record: Any) -> bool:
+    return sees_id(object_session(record), type(record), record.id)
 
 
 def _within(column: Any, ids: Iterable[UUID], postgresql: bool) -> Any:
@@ -115,5 +154,164 @@ def _only_their_sites(state: ORMExecuteState) -> None:
         if not state.is_select or any(d["expr"] is d["entity"] for d in state.statement.column_descriptions):
             raise RuntimeError("`everywhere` is for a SELECT of columns")
         return
+    if not state.is_select and not state.execution_options.get(CHANGES_NOTHING):
+        # Past the unit of work, so past `_touch`. One is known: the agent's
+        # report drops the old speed tests of its own site.
+        if limited.writing and _model(state) in KINDS and not (limited.reports and _model(state) is SiteSpeedtest):
+            raise RuntimeError("a bulk change the gate on sites can't judge")
+    if limited.writing:
+        return
     if state.is_select or state.is_update or state.is_delete:
         state.statement = state.statement.options(*limited.criteria)
+
+
+def _model(state: ORMExecuteState) -> Optional[type]:
+    return state.bind_mapper.class_ if state.bind_mapper is not None else None
+
+
+# ---- the gate on a save ----
+
+
+def _key(model: type, record: Any) -> Any:
+    keys = tuple(getattr(record, c.name) for c in key_columns(model))
+    return keys[0] if len(keys) == 1 else keys
+
+
+@event.listens_for(Session, "before_flush")
+def _as_it_was(session: Session, *_: Any) -> None:
+    limited: Optional[Limited] = session.info.get(_KEY)
+    if limited is not None and limited.writing and limited.before is None:
+        limited.before = Reach(session.connection(), limited.tenant_id)
+
+
+@event.listens_for(Session, "after_flush")
+def _touch(session: Session, _: Any) -> None:
+    limited: Optional[Limited] = session.info.get(_KEY)
+    if limited is None:
+        return
+    changed = [r for r in session.dirty if session.is_modified(r)]
+    for records, how in ((session.new, "new"), (changed, "changed"), (session.deleted, "deleted")):
+        for record in records:
+            if type(record) not in KINDS:
+                continue
+            if not limited.writing:
+                raise RuntimeError("a change to a workspace's data in a request that only reads, or after its commit")
+            at = type(record), _key(type(record), record)
+            if how == "changed" and at in limited.touched:
+                continue  # new, and changed since: still new
+            if how == "deleted" and limited.touched.get(at) == "new":
+                del limited.touched[at]  # made and dropped by this save
+                continue
+            limited.touched[at] = how
+
+
+@event.listens_for(Session, "before_commit")
+def _gate(session: Session) -> None:
+    limited: Optional[Limited] = session.info.get(_KEY)
+    if limited is None:
+        return
+    session.flush()
+    if limited.touched:
+        after = Reach(session.connection(), limited.tenant_id)
+        _check(session, limited, after)
+        limited.look(session, after)
+
+
+@event.listens_for(Session, "after_commit")
+def _filter_again(session: Session) -> None:
+    limited: Optional[Limited] = session.info.get(_KEY)
+    if limited is None:
+        return
+    limited.writing, limited.before = False, None
+    limited.touched.clear()
+    # What the rules loaded and they don't see: `session.get` would find it.
+    for key, record in list(session.identity_map.items()):
+        kind = KINDS.get(key[0])
+        if kind is None:
+            continue
+        if kind.of is None:
+            seen = key[1][0] in limited.visible[key[0]]
+        else:
+            names = [c.name for c in key_columns(key[0])]
+            seen = key[1][names.index(kind.of)] in limited.visible[target_of(key[0], kind.of)]
+        if not seen:
+            session.expunge(record)
+
+
+@event.listens_for(Session, "after_soft_rollback")
+def _start_again(session: Session, _: Any) -> None:
+    limited: Optional[Limited] = session.info.get(_KEY)
+    if limited is not None:
+        limited.before = None
+        limited.touched.clear()
+
+
+def _dependents(before: Reach, deleted: Iterable[tuple[type, Any]]) -> dict[tuple[type, Any], bool]:
+    """The records that point at these, as the database will treat them:
+    whether each goes too. Read off the foreign keys, so a new table is in."""
+    found: dict[tuple[type, Any], bool] = {}
+    left = list(deleted)
+    while left:
+        target, key = left.pop()
+        for model in KINDS:
+            for fk, pointed in references(model):
+                if pointed is not target:
+                    continue
+                goes = fk.ondelete == "CASCADE"
+                for row in before.by(model, fk.parent.name, key):
+                    at = model, _key(model, row)
+                    if goes and not found.get(at):
+                        left.append(at)
+                    found[at] = goes or found.get(at, False)
+    return found
+
+
+# What has no site of its own and may be left with none: it would vanish.
+_VANISH = ((Host, "hostname", True), (Wifi, "ssid", False), (Cluster, "name", False))
+
+
+def _check(session: Session, limited: Limited, after: Reach) -> None:
+    """Refuses the whole save unless everything it touched was, and is, only
+    at their sites."""
+    before, sites, touched = limited.before, limited.access.site_ids, limited.touched
+    if before is None:
+        raise RuntimeError("a save nobody looked at before it began")
+
+    def theirs(reach: Reach, model: type, key: Any) -> bool:
+        if limited.reports and model is Site:
+            return key in sites
+        return reach.changes(model, key, sites)
+
+    deleted = [at for at, how in touched.items() if how == "deleted"]
+    if not all(theirs(before, *at) for at in deleted):
+        raise api_error("outside_your_sites")
+    # What a deletion changes: a route does some of it, the database the rest.
+    dependents = _dependents(before, deleted)
+    if not all(theirs(before, *at) for at in dependents):
+        raise api_error("used_outside_your_sites")
+    if not all(theirs(before, *at) for at, how in touched.items() if how == "changed"):
+        raise api_error("outside_your_sites")
+
+    for model, name, leaves in _VANISH:
+        for key in before.rows[model]:
+            if key not in after.rows[model] or not before.sees(model, key, sites):
+                continue
+            # A Wi-Fi or a cluster of other sites too may lose their part.
+            if not after.sees(model, key, sites) and (leaves or not after.at(model, key)):
+                raise api_error("leaves_your_sites", name=getattr(session.get(model, key), name))
+
+    for model, key in {*touched, *dependents}:
+        row = after.rows[model].get(key)
+        if row is None:
+            continue
+        if not theirs(after, model, key):
+            raise api_error("outside_your_sites")
+        # What it now points at is seen, or made by this save: not every
+        # reference says where a record is (a label, a cluster).
+        old = before.rows[model].get(key)
+        for fk, target in references(model):
+            value = getattr(row, fk.parent.name)
+            if value is None or value == getattr(old, fk.parent.name, None):
+                continue
+            if not before.sees(target, value, sites) and touched.get((target, value)) != "new":
+                raise api_error("outside_your_sites")

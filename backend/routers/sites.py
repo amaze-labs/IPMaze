@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import and_
 from sqlmodel import Session, delete as sql_delete, func, select
 
+import site_access
 from account_schedule import refuse_if_read_only
 from api_errors import api_error, from_value_error
 from db_lock import lock_row, lock_rows
@@ -64,10 +65,17 @@ def _refuse_other_workspace(site: Site, ctx: RequestContext) -> None:
         raise api_error("token_workspace_not_allowed")
 
 
+def _in_reach(session: Session, site: Site, ctx: RequestContext, who=None) -> bool:
+    """Whether a caller kept to some sites (#742) is kept to this one too:
+    `who` is the membership found here, when the request named no workspace."""
+    access = ctx.sites if who is None else site_access.access_of(session, who)
+    return access is None or site.id in access.site_ids
+
+
 def site_accessible(session: Session, site: Site, ctx: RequestContext) -> bool:
     # Service-account token: scoped to exactly its tenant's sites.
     if ctx.service_account_id is not None:
-        return site.tenant_id is not None and site.tenant_id == ctx.tenant_id
+        return site.tenant_id is not None and site.tenant_id == ctx.tenant_id and _in_reach(session, site, ctx)
     # User caller: a personal site they own, OR a site in a tenant they
     # belong to (independent of any active X-Tenant-ID header).
     if site.tenant_id is None:
@@ -82,7 +90,7 @@ def site_accessible(session: Session, site: Site, ctx: RequestContext) -> bool:
             current(),
         )
     ).first()
-    if membership is None:
+    if membership is None or not _in_reach(session, site, ctx, membership):
         return False
     _refuse_other_workspace(site, ctx)
     # Found by membership, not through get_context's X-Tenant-ID branch:
@@ -109,7 +117,7 @@ def require_site_writable(
     read_only = api_error("read_only_role")
     # Service-account token: bound to one tenant; its role rides on ctx.
     if ctx.service_account_id is not None:
-        if site.tenant_id is None or site.tenant_id != ctx.tenant_id:
+        if site.tenant_id is None or site.tenant_id != ctx.tenant_id or not _in_reach(session, site, ctx):
             raise not_found
         if ctx.role == ROLE_VIEWER:
             raise read_only
@@ -128,7 +136,7 @@ def require_site_writable(
             current(),
         )
     ).first()
-    if membership is None:
+    if membership is None or not _in_reach(session, site, ctx, membership):
         raise not_found
     _refuse_other_workspace(site, ctx)
     require_workspace_mfa(  # (#451)

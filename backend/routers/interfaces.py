@@ -37,7 +37,7 @@ from routers._public_addresses import (
     take_own_ip,
     write_line,
 )
-from routers._scope import owner_fields, scope_list, scoped_get
+from routers._scope import in_sites, owner_fields, scope_list, scoped_get
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -381,6 +381,8 @@ def order_host_interfaces(
     ).all()
     by_id = {i.id: i for i in rows}
     ids = payload.interface_ids
+    if not all(in_sites(i, ctx) for i in rows):
+        raise api_error("outside_your_sites")  # they can't name them all
     if len(set(ids)) != len(ids) or set(ids) != set(by_id):
         raise api_error("interface_order_incomplete")
     for position, iid in enumerate(ids):

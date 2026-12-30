@@ -22,6 +22,10 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "details_withheld": (
         409, "This was refused. The reason may name something you can't see, so only its code is shown: {reason}",
     ),
+    "outside_your_sites": (403, "This would change something that isn't only at your sites"),
+    "used_outside_your_sites": (409, "Something you can't see uses it"),
+    # Its last interface there, a Wi-Fi's last network: it would vanish.
+    "leaves_your_sites": (409, "After this {name} would no longer be at one of your sites, and you would lose sight of it"),
     "tenant_token_not_found": (404, "Token not found"),
     "mfa_policy_needs_own_mfa": (
         409,

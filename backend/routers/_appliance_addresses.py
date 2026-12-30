@@ -31,7 +31,7 @@ from models import (
 from routers._ip_validation import consume_reservation, validate_ip_in_network
 from routers._mesh import refuse_mesh_network
 from routers._public_addresses import Taker, address_sort_key
-from routers._scope import scope_list, scoped_get
+from routers._scope import scope_list, scoped_get, seen_ids
 
 
 def load_appliance_addresses(session: Session, appliance_ids: Iterable[UUID]) -> dict[UUID, list[ApplianceAddress]]:
@@ -64,7 +64,7 @@ def hold_networks(
     further = set(further_ids)
     wanted = select(Network.id).where(Network.id.in_(further | {management_id} - {None}))
     own = set(session.exec(scope_list(wanted, Network, ctx)).all())
-    if further - own:
+    if further - seen_ids(session, Network, own, ctx):
         raise api_error("network_not_found")
     for network_id in sorted(own):
         lock_row(session, Network, network_id)
