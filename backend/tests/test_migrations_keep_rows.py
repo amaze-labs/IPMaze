@@ -577,6 +577,35 @@ def test_a_poe_port_keeps_poe_with_no_standard(tmp_path):
     assert rows == [(1, 1), (2, 0)]
 
 
+def test_a_port_starts_with_no_vlan_recorded(tmp_path):
+    """#632: nothing is filled in, and going back loses only the two columns."""
+    db = tmp_path / "vlans.db"
+    _alembic(db, "upgrade", "b5d8c2f4a917")
+    con = sqlite3.connect(db)
+    user, site, sw = (uuid.uuid4().hex for _ in range(3))
+    _insert(con, "user", id=user, username="migration-probe")
+    _insert(con, "site", id=site, name="A", user_id=user)
+    _insert(con, "network_appliance", id=sw, site_id=site, user_id=user, name="sw-probe", kind="switch")
+    _insert(con, "appliance_port", appliance_id=sw, number=1, label="lan", speed="1G", poe=1, role="uplink")
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "c4e19a7d3b62")
+    con = sqlite3.connect(db)
+    kept = "SELECT number, label, speed, poe, role FROM appliance_port"
+    before = con.execute(kept).fetchall()
+    assert con.execute("SELECT untagged_vlan, tagged_vlans FROM appliance_port").fetchall() == [(None, None)]
+    con.execute("UPDATE appliance_port SET untagged_vlan = 10, tagged_vlans = '20-30'")
+    con.commit()
+    con.close()
+    assert before == [(1, "lan", "1G", 1, "uplink")]
+
+    _alembic(db, "downgrade", "b5d8c2f4a917")
+    con = sqlite3.connect(db)
+    assert con.execute(kept).fetchall() == before
+    con.close()
+
+
 def test_an_internet_line_on_an_interface_and_back(tmp_path):
     """#597: a port's line survives both ways; a line has exactly one of the
     port and the interface; the downgrade drops only the interface's."""

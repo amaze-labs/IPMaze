@@ -51,6 +51,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # ---- networks ----------------------------------------------------------
     "dhcp_dns_invalid": (422, "Invalid IP in dhcp_dns: {value}"),
     "vlan_out_of_range": (422, "VLAN must be between 1 and 4094"),
+    "vlan_ranges_invalid": (422, "Write VLANs as ids and ranges, such as 20,30,60-65"),
+    "vlan_ranges_too_long": (422, "Too many separate VLANs: at most {max_length} characters"),
     "dhcp_range_incomplete": (422, "dhcp_start and dhcp_end must both be set or both be null"),
     "dhcp_range_reversed": (422, "dhcp_start must be <= dhcp_end"),
     "dhcp_range_outside_subnet": (422, "DHCP range must be within the subnet"),
@@ -105,6 +107,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "port_media_invalid": (422, "media must be one of {allowed}"),
     "port_role_invalid": (422, "role must be one of {allowed}"),
     "port_speed_media_mismatch": (422, "A {media} port can't run at {speed} (it takes {speeds})"),
+    "port_vlans_one_way": (422, "Set the tagged VLANs, add some or take some off: one at a time"),
     "port_poe_copper_only": (422, "PoE is copper only: a {media} port can't have it"),
     "port_poe_standard_invalid": (422, "poe_standard must be one of {allowed}"),
     "port_poe_standard_off": (422, "A port with a PoE standard supplies PoE: poe can't be false"),

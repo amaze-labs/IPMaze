@@ -160,6 +160,14 @@ IPV4_TRIMMED = SchemaDoc(pattern=IPV4_TRIMMED_PATTERN, description="An IPv4 addr
 IPV4_CIDR = SchemaDoc(pattern=IPV4_CIDR_PATTERN, description=IPV4_CIDR_DESCRIPTION)
 MAC = SchemaDoc(pattern=MAC_PATTERN, description=MAC_DESCRIPTION)
 UUID = SchemaDoc(format="uuid")
+# `vlan_ranges.parse`; the ids' own bounds and a range's order are the API's to say.
+VLAN_RANGES = SchemaDoc(
+    pattern=r"^ *[0-9]{1,4}( *- *[0-9]{1,4})? *(, *[0-9]{1,4}( *- *[0-9]{1,4})? *)*$",
+    description=(
+        "VLAN ids and ranges, 1 to 4094: `20,30,60-65`; `1-4094` = every VLAN. Stored in order, "
+        "without repeats and with neighbours joined (`20,21,22` is `20-22`)."
+    ),
+)
 
 
 # `ip_address()`: either family. (A zone index, `fe80::1%eth0`, is taken too

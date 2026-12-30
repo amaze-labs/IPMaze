@@ -579,6 +579,9 @@ class AppliancePortIn(BaseModel):
     # #634: absent in older documents = the port takes no PoE.
     poe_needed: Optional[Annotated[str, enum_of(_m.ALLOWED_POE_NEEDS)]] = None
     role: Annotated[str, enum_of(ALLOWED_PORT_ROLES)] = "access"
+    # #632: absent in older documents = not recorded.
+    untagged_vlan: Optional[Int] = None
+    tagged_vlans: Annotated[Optional[str], schema_doc.VLAN_RANGES.but(blank_ok=True)] = None
     # A virtual appliance's port (#584): its MAC and the bridges it is on.
     mac: Optional[_Mac] = None
     bridge_refs: List[_Ref] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
@@ -1214,6 +1217,8 @@ def export_all(
                 "poe_standard": p.poe_standard,
                 "poe_needed": p.poe_needed,
                 "role": p.role,
+                "untagged_vlan": p.untagged_vlan,
+                "tagged_vlans": p.tagged_vlans,
                 "mac": p.mac,
                 "bridge_refs": [
                     interface_ref[b.interface_id] for b in port_bridges.get(p.id, ()) if b.interface_id in interface_ref
@@ -1653,7 +1658,9 @@ def _check_virtual_appliances(payload: "ImportPayload", warnings: "_Warnings") -
     for p in payload.appliance_ports:
         appliance = appliances[p.appliance_ref]
         what = _row("appliance_port", p.ref)
-        if appliance.virtual and (p.speed or p.media or p.poe or p.poe_standard or p.poe_needed):
+        if appliance.virtual and (
+            p.speed or p.media or p.poe or p.poe_standard or p.poe_needed or p.untagged_vlan or p.tagged_vlans
+        ):
             raise _refused(what, "port_virtual")
         if not appliance.virtual and (p.mac or p.bridge_refs):
             raise _refused(what, "appliance_not_virtual")
@@ -2067,6 +2074,7 @@ def import_all(
                 "number": p.number, "label": p.label, "speed": p.speed,
                 "media": p.media, "poe": p.poe, "poe_standard": p.poe_standard,
                 "poe_needed": p.poe_needed, "role": p.role, "mac": p.mac,
+                "untagged_vlan": p.untagged_vlan, "tagged_vlans": p.tagged_vlans,
             },
             _row("appliance_port", p.ref),
         )
@@ -3238,6 +3246,8 @@ def import_all(
             poe_standard=p.poe_standard,
             poe_needed=p.poe_needed,
             role=p.role,
+            untagged_vlan=p.untagged_vlan,
+            tagged_vlans=p.tagged_vlans,
             mac=p.mac,
         )
         add(row)

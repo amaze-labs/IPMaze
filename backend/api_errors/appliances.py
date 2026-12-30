@@ -68,9 +68,9 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         409, "{name} holds the VIP {vip} and would have no address on its network: take it off the VIP first",
     ),
     # ---- virtual appliances (#584) ----------------------------------------
-    "appliance_virtual": (409, "{name} is virtual: it has no front panel and no PoE"),
+    "appliance_virtual": (409, "{name} is virtual: it has no front panel, no PoE and no VLANs on its ports"),
     "appliance_cabled": (409, "{name} has a port with a cable or in a bond: disconnect it before making it virtual"),
-    "port_virtual": (409, "A virtual appliance's port has no cable, bond, speed, media or PoE"),
+    "port_virtual": (409, "A virtual appliance's port has no cable, bond, speed, media, PoE or VLANs"),
     "port_number_required": (422, "Give the port its place on the front panel (number)"),
     "port_not_connected": (404, "This port is not connected"),
 }
