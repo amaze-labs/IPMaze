@@ -22,6 +22,7 @@ from models import (
     UserRead,
     UserUpdate,
     TenantMembership,
+    current,
     RegisterRequest,
     LoginRequest,
     PasswordChangeRequest,
@@ -65,7 +66,9 @@ from identity_proof import hold_while_signed_in
 from logging_config import get_logger
 from mfa import create_pending_token, set_pending_cookie
 from passkeys import session_claims
-from routers._personal import needs_workspace_choice, personal_workspace_exists, personal_workspace_is_empty
+from routers._personal import (
+    default_tenant_id, needs_workspace_choice, personal_workspace_exists, personal_workspace_is_empty,
+)
 from routers._token_limits import settle_limits
 from token_expiry import expiry_change, refuse_change_if_expired
 from token_workspaces import (
@@ -146,7 +149,7 @@ def _to_user_read(session: Session, user: User) -> UserRead:
         email=user.email,
         avatar_base64=user.avatar_base64,
         gravatar_url=build_gravatar_url(user.email),
-        default_tenant_id=user.default_tenant_id,
+        default_tenant_id=default_tenant_id(session, user),
         personal_workspace=has_personal,
         needs_workspace_choice=needs_workspace_choice(session, user),
         hide_personal_workspace=not has_personal,
@@ -506,19 +509,21 @@ def update_user(
     # mere existence so a user can't pin a workspace they can't actually see.
     if "default_tenant_id" in update_data:
         new_default = update_data["default_tenant_id"]
-        if new_default != user_db.default_tenant_id:
+        old_default = default_tenant_id(session, user_db)
+        if new_default != old_default:
             refuse_outside(http_request, new_default)
         if new_default is not None:
             membership = session.exec(
                 select(TenantMembership).where(
                     TenantMembership.tenant_id == new_default,
                     TenantMembership.user_id == user_db.id,
+                    current(),
                 )
             ).first()
             if membership is None:
                 raise api_error("default_tenant_not_member")
         # Resending the null that is there changes nothing, and is no error.
-        elif user_db.default_tenant_id is not None and not personal_workspace_exists(session, user_db):
+        elif old_default is not None and not personal_workspace_exists(session, user_db):
             raise api_error("personal_workspace_missing")
 
     # If the username is being changed, verify it's not already taken.

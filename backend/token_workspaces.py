@@ -25,6 +25,7 @@ from api_errors import api_error
 from db_lock import hold_and_refresh, lock_rows
 from models import (
     Tenant, TenantMembership, TokenWorkspaces, User, UserApiToken, UserApiTokenWorkspace,
+    current,
 )
 
 
@@ -49,7 +50,7 @@ def kept_to(session: Session, tokens: Iterable[UserApiToken]) -> dict[UUID, Kept
     for token_id, tenant_id in session.exec(
         select(UserApiTokenWorkspace.token_id, TenantMembership.tenant_id)
         .join(TenantMembership, TenantMembership.id == UserApiTokenWorkspace.membership_id)
-        .where(UserApiTokenWorkspace.token_id.in_(kept))
+        .where(UserApiTokenWorkspace.token_id.in_(kept), current())
     ):
         tenants.setdefault(token_id, set()).add(tenant_id)
     return {
@@ -92,7 +93,7 @@ def hold_choice(session: Session, user_id: UUID, chosen: Optional[TokenWorkspace
 
     def memberships() -> list[UUID]:
         found = session.exec(select(TenantMembership.id).where(
-            TenantMembership.user_id == user_id, TenantMembership.tenant_id.in_(wanted)
+            TenantMembership.user_id == user_id, TenantMembership.tenant_id.in_(wanted), current()
         )).all()
         if len(found) != len(wanted):
             raise api_error("token_workspace_not_member")

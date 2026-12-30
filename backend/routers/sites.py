@@ -24,6 +24,7 @@ from models import (
     SiteSpeedtestRead,
     SiteUpdate,
     TenantMembership,
+    current,
     split_public_address,
     validate_site_position,
 )
@@ -78,6 +79,7 @@ def site_accessible(session: Session, site: Site, ctx: RequestContext) -> bool:
         select(TenantMembership).where(
             TenantMembership.tenant_id == site.tenant_id,
             TenantMembership.user_id == ctx.user_id,
+            current(),
         )
     ).first()
     if membership is None:
@@ -123,6 +125,7 @@ def require_site_writable(
         select(TenantMembership).where(
             TenantMembership.tenant_id == site.tenant_id,
             TenantMembership.user_id == ctx.user_id,
+            current(),
         )
     ).first()
     if membership is None:

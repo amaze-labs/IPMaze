@@ -245,7 +245,7 @@ Workspace admin. Listing is open to a personal token; create and cancel need a b
 
 | Route | |
 | --- | --- |
-| `POST /api/tenants/{id}/invitations` | `{"identifier": "bob", "role": "viewer"}`, a username or an email. Browser session only (`403` for an API token). Always `201` with the same shape whether the account exists or not; `409` if that person is already a member; `422` for an unknown role or a blank identifier; `429` past 10 a minute per admin. |
+| `POST /api/tenants/{id}/invitations` | `{"identifier": "bob", "role": "viewer"}`, a username or an email, and optionally [`access_ends_at`](#an-access-that-ends). Browser session only (`403` for an API token). Always `201` with the same shape whether the account exists or not; `409` if that person is already a member; `422` for an unknown role or a blank identifier; `429` past 10 a minute per admin. |
 | `GET /api/tenants/{id}/invitations` | the pending ones |
 | `DELETE /api/tenants/{id}/invitations/{invitation_id}` | cancel; browser session only (`403` for an API token) |
 
@@ -260,7 +260,8 @@ The invited person, signed in:
 | `POST /api/invitations/{id}/decline` | |
 
 Accept and decline answer `404` when the invitation isn't yours, or is gone:
-cancelled, expired, or already accepted or declined.
+cancelled, expired, or already accepted or declined. Accepting, by link too, is
+a `409` `invitation_access_ended` when the access it gives has already ended.
 
 Emailed link (the token goes in the JSON body, not the URL; 10 a minute per
 IP; an invalid or expired one is `400`):
@@ -271,6 +272,27 @@ IP; an invalid or expired one is `400`):
 | `POST /api/invitations/link/accept` | `{"token": "…"}`, signed in with a browser session (`403` for an API token); `403` if the invitation is for another account |
 | `POST /api/invitations/link/decline` | `{"token": "…"}`, public |
 | `POST /api/invitations/link/register` | `{"token", "username", "password", "full_name"}`, public, local mode only: creates the account, joins and signs it in |
+
+### An access that ends
+
+`access_ends_at` is the moment a viewer's or a manager's access ends, `null` =
+never. It is in the members, the invitations and, for your own access, in
+`GET /api/tenants`. An invitation's `expires_at` is another thing: until when it
+can be accepted.
+
+`PATCH /api/tenants/{id}/members/{user_id}` (workspace admin, browser session
+only) takes `role`, `access_ends_at` or both, and leaves alone what you don't
+send:
+
+```json
+{"access_ends_at": "2027-03-30T21:59:59Z"}
+```
+
+The time needs its offset and must be still to come (`422` `access_end_past`).
+An admin can't have one (`422` `access_end_not_for_admin`), and a role change to
+or from admin takes it away. From that moment the person is not a member: they
+are in no list, and their calls with the workspace's `X-Tenant-ID`, tokens
+included, answer `403` like those of anybody else.
 
 ### Owners
 
