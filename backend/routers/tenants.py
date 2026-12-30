@@ -58,6 +58,7 @@ from audit import record_audit, request_fields
 from routers._iface_wifi import hold_wifi_links
 from routers._personal import oldest_tenant_id, personal_workspace_exists
 from routers._token_limits import settle_limits
+from token_expiry import expiry_change, refuse_change_if_expired
 
 # Every endpoint requires an authenticated caller. Note: tenant-management
 # routes resolve the tenant from the URL PATH and explicitly do NOT consult
@@ -789,6 +790,7 @@ def create_token(
         name=payload.name,
         role=payload.role,
         limits=limits,
+        expires_at=payload.expires_at,
         token_hash=hash_api_token(value),
         hint=value[-4:],
         created_by=user_data["user_id"],
@@ -799,7 +801,12 @@ def create_token(
         request, session, user_data,
         action="tenant_token.create", tenant_id=tenant_id,
         target_type="tenant_token", target_id=str(token.id),
-        target_label=token.name, metadata={"role": token.role, **({"limits": limits} if limits else {})},
+        target_label=token.name,
+        metadata={
+            "role": token.role,
+            **({"limits": limits} if limits else {}),
+            **({"expires_at": token.expires_at.isoformat()} if token.expires_at else {}),
+        },
     )
     session.commit()
     session.refresh(token)
@@ -873,16 +880,19 @@ def update_token(
     """Admin-only. Rename and/or switch the role (manager<->viewer), and
     change what it reads and writes (#688; null = everything its role allows).
     A manager with limits that becomes a viewer keeps what it reads; a viewer
-    that becomes a manager writes nothing until its limits say it. The token
-    value itself is immutable. 404 if the
-    token is missing or belongs to another tenant."""
+    that becomes a manager writes nothing until its limits say it. `expires_at`
+    moves when it stops working (#741; null = never). The token value itself is
+    immutable, and an expired token can only be deleted (409). 404 if the token
+    is missing or belongs to another tenant."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
 
     token = _load_token(session, tenant_id, token_id)
     if token is None:
         raise api_error("tenant_token_not_found")
 
-    previous_role, previous_limits = token.role, token.limits
+    refuse_change_if_expired(token)
+
+    previous_role, previous_limits, previous_expiry = token.role, token.limits, token.expires_at
     token.limits = settle_limits(
         token.limits, payload, can_write=(payload.role or token.role) != ROLE_VIEWER
     )
@@ -906,6 +916,14 @@ def update_token(
             target_type="tenant_token", target_id=str(token.id),
             target_label=token.name,
             metadata={"limits": token.limits, "previous_limits": previous_limits},
+        )
+    if token.expires_at != previous_expiry:
+        _audit_tenant_event(
+            request, session, user_data,
+            action="tenant_token.expiry", tenant_id=tenant_id,
+            target_type="tenant_token", target_id=str(token.id),
+            target_label=token.name,
+            metadata=expiry_change(token.expires_at, previous_expiry),
         )
     session.commit()
     session.refresh(token)

@@ -67,6 +67,7 @@ from mfa import create_pending_token, set_pending_cookie
 from passkeys import session_claims
 from routers._personal import needs_workspace_choice, personal_workspace_exists, personal_workspace_is_empty
 from routers._token_limits import settle_limits
+from token_expiry import expiry_change, refuse_change_if_expired
 from rate_limit import (
     account_reauth_limiter,
     enforce,
@@ -741,7 +742,8 @@ def create_my_api_token(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Mint a token. The response is the only place it is ever shown."""
+    """Mint a token. The response is the only place it is ever shown.
+    `expires_at` is when it stops working, omitted = never."""
     require_browser_session(http_request, _TOKEN_SESSION_ONLY)
     limits = settle_limits(None, body, can_write=body.scope != API_TOKEN_SCOPE_READ)
     token = generate_api_token()
@@ -750,6 +752,7 @@ def create_my_api_token(
         name=body.name,
         scope=body.scope,
         limits=limits,
+        expires_at=body.expires_at,
         token_hash=hash_api_token(token),
         hint=token[-4:],
     )
@@ -759,7 +762,12 @@ def create_my_api_token(
         action="user.api_token.create",
         actor_user_id=user_data["user_id"],
         actor_label=user_data["username"],
-        metadata={"name": tok.name, "scope": tok.scope, **({"limits": limits} if limits else {})},
+        metadata={
+            "name": tok.name,
+            "scope": tok.scope,
+            **({"limits": limits} if limits else {}),
+            **({"expires_at": tok.expires_at.isoformat()} if tok.expires_at else {}),
+        },
     )
     session.commit()
     session.refresh(tok)
@@ -784,9 +792,12 @@ def rename_my_api_token(
     never goes up — a read-only token may sit somewhere trusted less because
     it couldn't write — so `read` → `read-write` is a 422: mint a new token.
     `limits` (#688) are what it reads and writes: more, less, or null for
-    everything its scope allows. Lowered to `read`, it keeps what it reads."""
+    everything its scope allows. Lowered to `read`, it keeps what it reads.
+    `expires_at` (#741) moves when it stops working, null = never. An expired
+    token can only be deleted (409)."""
     require_browser_session(http_request, _TOKEN_SESSION_ONLY)
     tok = _my_token(session, user_data["user_id"], token_id)
+    refuse_change_if_expired(tok)
     # Refuse before touching anything, so a refused raise renames nothing.
     lowering = body.scope is not None and body.scope != tok.scope
     if lowering and body.scope != API_TOKEN_SCOPE_READ:
@@ -818,6 +829,15 @@ def rename_my_api_token(
             actor_user_id=user_data["user_id"],
             actor_label=user_data["username"],
             metadata={"name": tok.name, "limits": limits, "previous_limits": old_limits},
+        )
+    if "expires_at" in body.model_fields_set and body.expires_at != tok.expires_at:
+        old_expiry, tok.expires_at = tok.expires_at, body.expires_at
+        _audit_account(
+            http_request, session,
+            action="user.api_token.expiry",
+            actor_user_id=user_data["user_id"],
+            actor_label=user_data["username"],
+            metadata={"name": tok.name, **expiry_change(tok.expires_at, old_expiry)},
         )
     session.add(tok)
     session.commit()

@@ -34,6 +34,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # else's (a parent-domain cookie) and nothing says which.
     "session_cookie_ambiguous": (401, "Two session cookies were sent; sign in again"),
     "read_only_token": (403, "This API token is read-only"),
+    "token_expired": (401, "This token has expired: create a new one"),
     # The workspace requires MFA (#414): this account hasn't turned it on, and
     # no passkey opened this session.
     "workspace_mfa_required": (

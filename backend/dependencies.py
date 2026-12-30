@@ -596,11 +596,13 @@ def resolve_api_token(request: Request, session: Session, token: str):
     403 for a `read` token on a non-safe method, or when the account is
     suspended (#681): it works again after a cancel. Records its last use and
     from which address, at most once per `API_TOKEN_LAST_USED_RESOLUTION`. A token with limits
-    (#688) is a 403 on a route that doesn't know how to apply them."""
+    (#688) is a 403 on a route that doesn't know how to apply them. An expired
+    one (#741) is a 401 before all of this, and leaves no trace of the call."""
     from account_schedule import is_suspended
     from limited_answers import limit_request
     from models import API_TOKEN_SCOPE_READ, User, UserApiToken
     from token_addresses import record_use
+    from token_expiry import is_expired
 
     tok = session.exec(
         select(UserApiToken).where(
@@ -613,6 +615,8 @@ def resolve_api_token(request: Request, session: Session, token: str):
         # leak); too many from one IP within the window answer 429.
         _throttle_invalid_token(request)
         raise api_error("invalid_token")
+    if is_expired(tok):
+        raise api_error("token_expired")
     if is_suspended(user):
         raise api_error("account_suspended")
     record_use(request, session, tok, API_TOKEN_LAST_USED_RESOLUTION)
@@ -960,6 +964,7 @@ def get_context(
     workspace whose admins are all suspended (#681)."""
     from account_schedule import refuse_if_read_only
     from limited_answers import STATE_KEY, limit_context, limit_request
+    from token_expiry import is_expired
 
     request.state.signed_in_with = None  # `verify_jwt` sets it for a session
     # ---- Tenant service-account token path (ipmzt_) ----
@@ -982,6 +987,8 @@ def get_context(
             # tokens gets 429s, whichever prefix it tries.
             _throttle_invalid_token(request)
             raise api_error("invalid_token")
+        if is_expired(tok):  # (#741)
+            raise api_error("token_expired")
         record_use(request, session, tok, API_TOKEN_LAST_USED_RESOLUTION)
         if request.method not in SAFE_METHODS:
             refuse_if_read_only(session, tok.tenant_id)

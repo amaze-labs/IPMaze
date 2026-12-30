@@ -1271,6 +1271,22 @@ def _stored_limits(value: Any) -> Any:
 StoredTokenLimits = Annotated[TokenLimits, BeforeValidator(_stored_limits)]
 
 
+def _check_expiry(value: datetime) -> datetime:
+    # Stored in UTC, where the last hours of the calendar don't exist for
+    # every offset (as `_check_last_seen`).
+    try:
+        value = value.astimezone(timezone.utc)
+    except OverflowError:
+        raise invalid("token_expiry_past")
+    if value <= _now_utc():
+        raise invalid("token_expiry_past")
+    return value
+
+
+# When a token stops working (#741): aware, and still to come.
+TokenExpiry = Annotated[AwareDatetime, AfterValidator(_check_expiry), OrUnixTime()]
+
+
 class TenantToken(SQLModel, table=True):
     __tablename__ = "tenant_token"
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -1289,6 +1305,8 @@ class TenantToken(SQLModel, table=True):
     limits: Optional[dict] = Field(
         default=None, sa_column=Column("limits", JSON(none_as_null=True), nullable=True)
     )
+    # From this moment on it is refused (#741). NULL = never.
+    expires_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
     # Who minted the token. SET NULL if that user is later deleted — the
     # token keeps working; we just lose the "created by" attribution.
     created_by: Optional[UUID] = Field(
@@ -1303,6 +1321,8 @@ class TenantTokenCreate(BaseModel):
     role: TokenRole
     # What it reads and writes (#688); omitted = no limits.
     limits: Optional[TokenLimitsIn] = None
+    # When it stops working (#741); omitted = never.
+    expires_at: Optional[TokenExpiry] = None
 
 
 class TenantTokenRead(BaseModel):
@@ -1317,6 +1337,8 @@ class TenantTokenRead(BaseModel):
     # The address of that call; null once older than the audit log keeps.
     last_used_from: Optional[str] = None
     limits: Optional[StoredTokenLimits] = None
+    # When it stops working, or stopped; null = never.
+    expires_at: Optional[datetime] = None
 
 
 class TenantTokenCreated(TenantTokenRead):
@@ -1325,13 +1347,14 @@ class TenantTokenCreated(TenantTokenRead):
 
 
 class TenantTokenUpdate(RefusesNull, BaseModel):
-    """Partial update: rename and/or switch role (manager<->viewer), and
-    change what the token reads and writes (#688; null = everything its role
-    allows). The token value itself is immutable — rotate by deleting + re-minting."""
+    """Partial update: rename and/or switch role (manager<->viewer), change
+    what the token reads and writes (#688; null = everything its role allows)
+    and when it expires (#741; null = never). The token value itself is immutable — rotate by deleting + re-minting."""
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "role"})
     name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
     role: Optional[TokenRole] = None
     limits: Optional[TokenLimitsIn] = None
+    expires_at: Optional[TokenExpiry] = None
 
 
 # =====================================================================
@@ -4597,6 +4620,8 @@ class UserApiToken(SQLModel, table=True):
     limits: Optional[dict] = Field(
         default=None, sa_column=Column("limits", JSON(none_as_null=True), nullable=True)
     )
+    # From this moment on it is refused (#741). NULL = never.
+    expires_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
 
 
 ApiTokenScope = Annotated[str, _one_of(API_TOKEN_SCOPES, "api_token_scope_invalid")]
@@ -4698,17 +4723,21 @@ class UserApiTokenCreate(BaseModel):
     scope: ApiTokenScope
     # What it reads and writes (#688); omitted = no limits.
     limits: Optional[TokenLimitsIn] = None
+    # When it stops working (#741); omitted = never.
+    expires_at: Optional[TokenExpiry] = None
 
 
 class UserApiTokenUpdate(RefusesNull, BaseModel):
     """Rename, lower the scope (#386) and/or change what the token reads and
-    writes (#688; null = everything its scope allows). Each field is optional, an omitted one is left
-    as it is. The scope only goes down (`read-write` → `read`); more is a new
+    writes (#688; null = everything its scope allows) and when it expires
+    (#741; null = never). Each field is optional, an omitted one is left as it
+    is. The scope only goes down (`read-write` → `read`); more is a new
     token (#319), refused in the route."""
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "scope"})
     name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
     scope: Optional[ApiTokenScope] = None
     limits: Optional[TokenLimitsIn] = None
+    expires_at: Optional[TokenExpiry] = None
 
 
 class UserApiTokenRead(BaseModel):
@@ -4721,6 +4750,8 @@ class UserApiTokenRead(BaseModel):
     # The address of that call; null once older than the audit log keeps.
     last_used_from: Optional[str] = None
     limits: Optional[StoredTokenLimits] = None
+    # When it stops working, or stopped; null = never.
+    expires_at: Optional[datetime] = None
 
 
 class UserApiTokenCreated(UserApiTokenRead):
