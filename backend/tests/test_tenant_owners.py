@@ -15,10 +15,11 @@ import account_schedule
 from account_deletion import delete_due_accounts, name_missing_owners
 from dependencies import engine
 from models import AuditEvent, Tenant, TenantMembership, User
-from tests.conftest import delete_account, login, register
+from tests.conftest import PASSWORD, delete_account, invite, join, login, register
 from tests.test_account_deletion import _member, _preview, _rows, _workspace
 from tests.test_account_schedule import NOW, SOON, _id, _schedule
 from tests.test_identity_proof import _said
+from tests.test_invitations_accept import _capture, _token
 
 OWNER_REQUIRED = (403, "owner_required")
 NOT_A_MEMBER = (403, "not_a_member")
@@ -388,6 +389,29 @@ def test_an_unmarked_admin_deletes_or_converts_the_tenant(unmarked, how):
     assert _said(call(vic)) == OWNER_REQUIRED
     assert call(alice).status_code == 200
     assert _rows(Tenant) == []
+
+
+@pytest.mark.parametrize("way", ["app", "link", "link, a new account"])
+def test_an_admin_invited_where_nobody_is_marked_is_no_owner(unmarked, make_client, monkeypatch, way):
+    t, alice, _ = unmarked
+    eve = make_client()
+    if way != "link, a new account":
+        register(eve, "eve")
+        login(eve, "eve")
+    if way == "app":
+        join(alice, eve, t, "eve", "admin")
+    else:
+        sent = _capture(monkeypatch)
+        invite(alice, t, "eve@example.com", "admin")
+        body, path = {"token": _token(sent)}, "accept"
+        if way == "link, a new account":
+            body, path = body | {"username": "eve", "password": PASSWORD}, "register"
+        r = eve.post(f"/api/invitations/link/{path}", json=body)
+        assert r.status_code == 200, r.text
+    assert _marked() == {"alice"}
+    assert _members(alice, t)["eve"] == ("admin", False)
+    assert _said(eve.delete(f"/api/tenants/{t}")) == OWNER_REQUIRED
+    assert _said(eve.post(f"/api/tenants/{t}/convert-to-personal")) == OWNER_REQUIRED
 
 
 def test_an_admin_gains_nothing_where_there_is_an_owner(team):
