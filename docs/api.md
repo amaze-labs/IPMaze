@@ -715,9 +715,10 @@ Only `subnet`, `method` and `answers` are required, and in each answer its `ip`
   IPMaze doesn't count them as silent. A range (`10.20.0.200-10.20.0.207`) is
   refused.
 - `macs` and `excluded`, when you have none, are left out or empty, never `null`.
-- `interval_seconds` is how often you send one, 60 at least. It decides when
-  IPMaze says that a newer scan was expected (after two intervals, a day at
-  least), and when it stops showing this one (three intervals, 30 days at least).
+- `interval_seconds` is how often you send one, from 60 to 31536000 (a year). It
+  decides when IPMaze says that a newer scan was expected (after two intervals, a
+  day at least), and when it stops showing this one (three intervals, 30 days at
+  least).
 - `name` and `vendor` are hints for the person who reads.
 - A report over 2 MB is a `413` (`request_body_too_large`,
   [`MAX_BODY_BYTES`](configuration.md)). A full `/20` fits, unless the names and
