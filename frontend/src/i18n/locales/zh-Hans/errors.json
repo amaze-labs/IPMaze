@@ -113,6 +113,7 @@
   "greater_than": "应大于 {{gt}}",
   "greater_than_equal": "应大于或等于 {{ge}}",
   "host_kind_invalid": "kind 必须是 {{allowed}} 之一",
+  "host_needs_your_site": "请选择一个网络，使此主机位于你的某个站点",
   "host_not_found": "找不到主机",
   "host_on_wifi": "{{hostname}} 有接口连接在 Wi-Fi 上：请先断开，再将主机改为虚拟",
   "host_own_parent": "主机不能作为自己的父节点",

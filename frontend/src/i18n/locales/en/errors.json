@@ -115,6 +115,7 @@
   "greater_than_equal": "Should be greater than or equal to {{ge}}",
   "host_has_port": "{{hostname}} has an interface with a port type or a speed: clear them before making the host virtual",
   "host_kind_invalid": "kind must be one of {{allowed}}",
+  "host_needs_your_site": "Choose a network, so this host is at one of your sites",
   "host_not_found": "Host not found",
   "host_on_wifi": "{{hostname}} has an interface on a Wi-Fi: disconnect it before making the host virtual",
   "host_own_parent": "A host cannot be its own parent",

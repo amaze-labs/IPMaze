@@ -120,6 +120,16 @@ def sees_record(record: Any) -> bool:
     return sees_id(object_session(record), type(record), record.id)
 
 
+def read_only_ids(session: Session) -> list[UUID]:
+    """The records they see and can't change, whatever the table."""
+    limited: Limited = session.info[_KEY]
+    return sorted(
+        (key for model, keys in limited.visible.items() for key in keys
+         if not limited.reach.changes(model, key, limited.access.site_ids)),
+        key=str,
+    )
+
+
 def _within(column: Any, ids: Iterable[UUID], postgresql: bool) -> Any:
     """`column IN ids`, with ONE parameter whatever their number: a parameter
     each stops at 65,535 on PostgreSQL and at 32,766 on SQLite."""

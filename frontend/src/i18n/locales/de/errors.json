@@ -98,6 +98,7 @@
   "greater_than": "Muss größer als {{gt}} sein",
   "greater_than_equal": "Muss größer oder gleich {{ge}} sein",
   "host_kind_invalid": "kind muss {{allowed}} sein",
+  "host_needs_your_site": "Wähle ein Netzwerk, damit dieser Host an einem deiner Standorte steht",
   "host_not_found": "Host nicht gefunden",
   "host_own_parent": "Ein Host kann nicht sein eigener Elternknoten sein",
   "host_ref_not_found": "Host {{host_id}} nicht gefunden",

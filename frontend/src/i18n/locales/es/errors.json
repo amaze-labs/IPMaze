@@ -101,6 +101,7 @@
   "greater_than": "Debe ser mayor que {{gt}}",
   "greater_than_equal": "Debe ser mayor o igual que {{ge}}",
   "host_kind_invalid": "kind debe ser {{allowed}}",
+  "host_needs_your_site": "Elige una red, para que este host esté en uno de tus sitios",
   "host_not_found": "Host no encontrado",
   "host_own_parent": "Un host no puede ser su propio padre",
   "host_ref_not_found": "Host {{host_id}} no encontrado",

@@ -4,9 +4,11 @@ from fastapi import APIRouter, Depends, Query
 from api_errors import api_error, from_value_error
 from sqlmodel import Session, select
 
+from db_lock import lock_row
 from models import (
     Bond,
     Interface,
+    FirstInterface,
     InterfaceCreate,
     InterfaceRead,
     InterfaceUpdate,
@@ -97,9 +99,27 @@ def create_interface(
     aren't yet."""
     require_write(ctx)
     scoped_get(session, Host, interface.host_id, ctx, "host_not_found")
+    db_interface = add_interface(session, ctx, interface.host_id, interface)
+    session.commit()
+    session.refresh(db_interface)
+    return _read(session, db_interface)
+
+
+def hold_first_interface(session: Session, ctx: RequestContext, host_id: UUID, interface: FirstInterface) -> None:
+    """What the first interface of a host being created needs held before the
+    nodes it runs on: `add_interface` holds it again, after them."""
     if interface.public_addresses:
-        _hold_addresses(session, interface.network_id, interface.host_id, interface.public_addresses)
-    host = hold_new_interface(session, ctx, interface.host_id, interface.network_id, set(interface.wifi_ap_ids))
+        _hold_addresses(session, interface.network_id, host_id, interface.public_addresses)
+    if interface.network_id is not None:
+        lock_row(session, Network, interface.network_id)
+
+
+def add_interface(session: Session, ctx: RequestContext, host_id: UUID, interface: FirstInterface) -> Interface:
+    """Checks and stores a new interface of this host, without committing. The
+    host may be one this request has just made."""
+    if interface.public_addresses:
+        _hold_addresses(session, interface.network_id, host_id, interface.public_addresses)
+    host = hold_new_interface(session, ctx, host_id, interface.network_id, set(interface.wifi_ap_ids))
     assert_interface_poe(host, interface.poe_needed)
     has_port = interface.media is not None or interface.speed is not None
     assert_interface_port(host, has_port)
@@ -112,23 +132,21 @@ def create_interface(
         host=host, addressing=interface.addressing, public_addresses=interface.public_addresses,
     )
     validate_interface_wifi(
-        session, ctx, interface_id=None, host_id=interface.host_id,
+        session, ctx, interface_id=None, host_id=host_id,
         network_id=interface.network_id, wifi_id=interface.wifi_id,
         wifi_ap_ids=interface.wifi_ap_ids, has_port=has_port,
     )
 
     db_interface = Interface(
-        **interface.model_dump(exclude={"wifi_ap_ids", "wifi_ap_id", "public_addresses"}),
-        tenant_id=ctx.tenant_id, **owner_fields(ctx),
+        **interface.model_dump(exclude={"host_id", "wifi_ap_ids", "wifi_ap_id", "public_addresses"}),
+        host_id=host_id, tenant_id=ctx.tenant_id, **owner_fields(ctx),
     )
     session.add(db_interface)
     session.flush()
     set_interface_aps(session, db_interface.id, interface.wifi_ap_ids)
     take_own_ip(session, db_interface)
     _set_addresses(session, ctx, db_interface, interface.public_addresses)
-    session.commit()
-    session.refresh(db_interface)
-    return _read(session, db_interface)
+    return db_interface
 
 
 def _hold_addresses(session: Session, network_id, host_id, values: list[str]) -> None:

@@ -101,6 +101,7 @@
   "greater_than": "Doit être supérieur à {{gt}}",
   "greater_than_equal": "Doit être supérieur ou égal à {{ge}}",
   "host_kind_invalid": "kind doit être {{allowed}}",
+  "host_needs_your_site": "Choisis un réseau, pour que cet hôte soit sur l'un de tes sites",
   "host_not_found": "Hôte introuvable",
   "host_own_parent": "Un hôte ne peut pas être son propre parent",
   "host_ref_not_found": "Hôte {{host_id}} introuvable",

@@ -159,6 +159,10 @@ for _route, _new in (("POST hosts", _NEW_HOST), ("PUT hosts/{host_id}", {})):
     _field(_route, "cluster", "cluster_id", **_new)
     _field(_route, "label", "label_ids", **_new)
     _field(_route, "node", "parent_host_id", "parent_host_ids", **_new or {"kind": "virtual"})
+_field("POST hosts", "lan", "interface.network_id", hostname="new", kind="physical", interface={})
+_first = {"hostname": "new", "kind": "physical", "interface": {"network_id": "milan:lan", "wifi_id": "milan:wifi"}}
+_field("POST hosts", "wifi", "interface.wifi_id", **_first)
+_field("POST hosts", "ap", "interface.wifi_ap_id", "interface.wifi_ap_ids", **_first)
 for _route, _new in (("POST interfaces", {"host_id": "milan:node"}), ("PUT interfaces/{interface_id}", {})):
     _field(_route, "node", "host_id")
     _field(_route, "lan", "network_id", **_new)
@@ -252,7 +256,7 @@ def _own(value, milan: dict):
 def _with(body: dict, name: str, value: str) -> dict:
     body = json.loads(json.dumps(body))
     first, _, last = name.rpartition(".")
-    into = body[first.removesuffix("[]")][0] if first else body
+    into = body[first] if first and not first.endswith("[]") else body[first[:-2]][0] if first else body
     into[last] = [value] if last.endswith("_ids") else value
     return body
 
@@ -429,8 +433,41 @@ def test_what_belongs_to_the_whole_workspace(milan_only, world):
         ("POST", "overlays", {"name": "new", "provider": "vpn", "topology": "mesh", "subnet": "100.78.0.0/24"}),
         ("PUT", f"overlays/{both['mesh']}", {"name": "new"}), ("DELETE", f"overlays/{both['mesh']}", None),
         ("POST", "clusters", {"name": "new"}), ("POST", "wifis", {"ssid": "new"}),
-        ("POST", "hosts", {"hostname": "new", "kind": "physical"}),
     )
+
+
+NOWHERE_YET = (422, "host_needs_your_site")
+
+
+def test_a_new_host_is_at_one_of_their_sites_at_once(milan_only, world):
+    milan, _, both = world
+    host = {"hostname": "new", "kind": "physical"}
+    _refused(
+        milan_only, NOWHERE_YET,
+        ("POST", "hosts", host), ("POST", "hosts", {**host, "interface": {"name": "eth0"}}),
+        # In a cluster of both sites it would be at neither.
+        ("POST", "hosts", {**host, "cluster_id": both["cluster"]}),
+    )
+    at_milan = {"interface": {"network_id": milan["lan"], "ip": "10.1.0.77"}}
+    for body in (at_milan, {"cluster_id": milan["cluster"]}, {"kind": "virtual", "parent_host_ids": [milan["node"]]},
+                 {**at_milan, "interface": {"network_id": milan["spare"]}, "cluster_id": both["cluster"]}):
+        made = milan_only.post("/api/hosts", json={**host, **body})
+        assert made.status_code == 201, made.text
+        assert milan_only.get(f"/api/hosts/{made.json()['id']}").status_code == 200
+
+
+def test_which_records_they_see_and_cant_change(user_client, acme, milan_only, world):  # noqa: F811
+    milan, rome, both = world
+    said = milan_only.get("/api/site-access")
+    assert said.status_code == 200
+    body = said.json()
+    assert body["site_ids"] == [milan["site"]]
+    fixed = set(body["read_only_ids"])
+    assert {both[k] for k in ("host", "wifi", "cluster", "vpn", "mesh")} | {milan["label"], milan["site"]} <= fixed
+    assert not fixed & {milan[k] for k in ("node", "vm", "lan", "wifi", "cluster", "router", "nic", "vip")}
+    assert not fixed & (set(rome.values()) | {both["there"]})
+    everything = user_client.get("/api/site-access", headers=_in(acme))
+    assert everything.json() == {"site_ids": None, "read_only_ids": []}
 
 
 def test_what_is_at_another_site_too(milan_only, world):

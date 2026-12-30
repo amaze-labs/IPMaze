@@ -122,6 +122,8 @@ _INTERFACE = {
     "wifi_ap_id": w("interfaces.wifi_ap_ids"),
     "public_addresses": w(PUBLIC_ADDRESSES, "lines.interface_id"),
 }
+# A host's first one, saved with it (#742).
+_FIRST_INTERFACE = _drop(_INTERFACE, "host_id", "bridged_to_interface_id")
 _APPLIANCE = {
     **own("appliances", "kind name model description management_mac managed poe_needed"
           f" wireless_uplink_id virtual integrated_ap site_id wifi_ids parent_host_ids {_EXTERNAL} panel_layout"
@@ -256,7 +258,9 @@ WRITES: dict[tuple[str, str], Write] = {
     **_crud("/api/sites", "site_id", "sites", "SiteRead", _SITE, _SITE, "sites.name"),
     **_crud("/api/networks", "network_id", "networks", "NetworkRead", _NETWORK, _drop(_NETWORK, "kind"),
             "networks.subnet"),
-    **_crud("/api/hosts", "host_id", "hosts", "HostRead", _HOST,
+    **_crud("/api/hosts", "host_id", "hosts", "HostRead",
+            {**_HOST, "interface": w("interfaces:create", "interfaces.host_id", seen_with=("interfaces",),
+                                     fields=_FIRST_INTERFACE)},
             _also(_HOST, kind=f"hosts.parent_host_id hosts.parent_host_ids {_BRIDGES}", cluster_id=_NODE_MOVES,
                   parent_host_id=_BRIDGES, parent_host_ids=f"hosts.parent_host_id {_BRIDGES}"), "hosts.hostname"),
     ("PUT", "/api/hosts/{host_id}/interfaces/order"): Write(

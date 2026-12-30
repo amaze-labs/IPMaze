@@ -2286,9 +2286,9 @@ class Interface(InterfaceBase, table=True):
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
 
 
-class InterfaceCreate(InterfaceBase):
+class FirstInterface(InterfaceBase):
+    """An interface saved together with its host (`HostCreate.interface`)."""
     network_id: Optional[UUID] = None
-    host_id: UUID
     wifi_id: Optional[UUID] = None
     # The APs it joins (#363); empty = any AP broadcasting the Wi-Fi.
     wifi_ap_ids: List[UUID] = Field(default_factory=list, max_length=64)
@@ -2328,6 +2328,10 @@ class InterfaceCreate(InterfaceBase):
         if error:
             raise error
         return self
+
+
+class InterfaceCreate(FirstInterface):
+    host_id: UUID
 
 
 class InterfaceRead(InterfaceBase):
@@ -2693,6 +2697,9 @@ class HostCreate(HostBase):
     # The full eligible HA placement set (including the primary). When omitted
     # but `parent_host_id` is set, the set defaults to [parent_host_id].
     parent_host_ids: IdList = []
+    # Saved with the host, or neither is (#742): from the first moment the
+    # host is at the site of this interface's network.
+    interface: Optional[FirstInterface] = None
 
 
 class HostRead(HostBase):
