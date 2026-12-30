@@ -1,5 +1,6 @@
 {
   "roles": {
+    "owner": "owner",
     "admin": "admin",
     "manager": "manager",
     "viewer": "viewer"
@@ -43,7 +44,7 @@
     "remove": "移除 {{username}}",
     "leave": {
       "title": "退出此工作区",
-      "lastAdmin": "你是最后一个 admin，请先提升他人。",
+      "lastOwner": "你是唯一的 owner：请指定另一位 owner，或删除该工作区。",
       "hint": "你将失去对此工作区资源的访问权限。",
       "button": "退出工作区",
       "confirmTitle": "退出 {{name}}？",
@@ -60,7 +61,29 @@
       "hint": "永久移除该工作区及其中的所有资源。",
       "button": "删除工作区",
       "confirmTitle": "删除 {{name}}？",
-      "confirmDescription": "这会永久删除该工作区及其中的<b>所有站点、网络、主机和其他资源</b>。此操作无法撤销。"
+      "confirmDescription": "这会永久删除该工作区及其中的<b>所有站点、网络、主机和其他资源</b>。此操作无法撤销。",
+      "othersLoseAccess_other": "另有 {{count}} 位成员将失去访问权限。",
+      "exportFirst": "请先保存一份副本",
+      "typeName": "输入工作区名称以确认"
+    },
+    "owner": {
+      "confirmTitle": "将 {{name}} 设为 owner？",
+      "confirmDescription": "对方将可以删除此工作区，也可以移除你。",
+      "confirm": "设为 owner",
+      "new": "新的 owner",
+      "choose": "选择一位成员",
+      "others": "它还有其他 owner：{{names}}。"
+    },
+    "lastOwner": {
+      "description": "你是此工作区唯一的 owner，而工作区必须始终有一位 owner。请选择新的 owner，或删除该工作区。",
+      "alone": "你是唯一的成员，没有其他人可以成为 owner。请先邀请他人，或删除该工作区。",
+      "canDelete": "对方将可以删除此工作区。",
+      "named": "{{name}} 现在是 owner，但你在此处的角色尚未改变。请重试最后一步。",
+      "nameAndLeave": "设为 owner 并退出",
+      "nameAndChange": "设为 owner 并更改角色",
+      "roleTitle": "将你的角色改为 {{role}}？",
+      "changeRole": "更改角色",
+      "orDelete": "或为所有人删除"
     }
   },
   "backup": {

@@ -36,6 +36,7 @@
     "openSettings": "設定を開く — {{user}} としてログイン中"
   },
   "roles": {
+    "owner": "owner",
     "admin": "admin",
     "manager": "manager",
     "viewer": "viewer"

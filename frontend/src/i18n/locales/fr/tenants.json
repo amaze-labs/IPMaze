@@ -1,5 +1,6 @@
 {
   "roles": {
+    "owner": "Owner",
     "admin": "Admin",
     "manager": "Manager",
     "viewer": "Viewer"
@@ -43,7 +44,7 @@
     "remove": "Retirer {{username}}",
     "leave": {
       "title": "Quitter cet espace de travail",
-      "lastAdmin": "Tu es le dernier admin — promeus quelqu'un d'autre d'abord.",
+      "lastOwner": "Tu es le seul owner : nommes-en un autre, ou supprime l'espace de travail.",
       "hint": "Tu perdras l'accès aux ressources de cet espace de travail.",
       "button": "Quitter l'espace",
       "confirmTitle": "Quitter {{name}} ?",
@@ -60,7 +61,30 @@
       "hint": "Supprime définitivement l'espace et toutes ses ressources.",
       "button": "Supprimer l'espace",
       "confirmTitle": "Supprimer {{name}} ?",
-      "confirmDescription": "Cela supprime définitivement l'espace de travail et <b>chaque site, réseau, hôte et autre ressource</b> qu'il contient. C'est irréversible."
+      "confirmDescription": "Cela supprime définitivement l'espace de travail et <b>chaque site, réseau, hôte et autre ressource</b> qu'il contient. C'est irréversible.",
+      "othersLoseAccess_one": "{{count}} autre membre perd l'accès.",
+      "othersLoseAccess_other": "{{count}} autres membres perdent l'accès.",
+      "exportFirst": "Enregistre d'abord une copie",
+      "typeName": "Saisis le nom de l'espace de travail pour confirmer"
+    },
+    "owner": {
+      "confirmTitle": "Nommer {{name}} owner ?",
+      "confirmDescription": "Cette personne pourra supprimer cet espace de travail et te retirer.",
+      "confirm": "Nommer owner",
+      "new": "Nouvel owner",
+      "choose": "Choisis un membre",
+      "others": "Il a aussi d'autres owners : {{names}}."
+    },
+    "lastOwner": {
+      "description": "Tu es le seul owner de cet espace de travail, et il doit toujours en avoir un. Choisis qui devient le nouvel owner, ou supprime l'espace.",
+      "alone": "Tu en es le seul membre : personne d'autre ne peut devenir owner. Invite d'abord quelqu'un, ou supprime l'espace de travail.",
+      "canDelete": "Cette personne pourra supprimer cet espace de travail.",
+      "named": "{{name}} est maintenant owner, mais tu as toujours ton rôle ici. Réessaie la dernière étape.",
+      "nameAndLeave": "Nommer owner et quitter",
+      "nameAndChange": "Nommer owner et changer de rôle",
+      "roleTitle": "Changer ton rôle en {{role}} ?",
+      "changeRole": "Changer de rôle",
+      "orDelete": "Ou supprime-le pour tout le monde"
     }
   },
   "backup": {

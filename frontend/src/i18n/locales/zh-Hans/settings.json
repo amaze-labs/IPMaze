@@ -14,6 +14,7 @@
     "data": "数据"
   },
   "roles": {
+    "owner": "owner",
     "admin": "admin",
     "manager": "manager",
     "viewer": "viewer"

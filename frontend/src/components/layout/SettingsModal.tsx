@@ -67,6 +67,7 @@ import { Segmented } from "@/components/common/Segmented";
 import { downloadExport } from "@/lib/downloadExport";
 import { IMPORT_ACCEPT } from "@/lib/importFile";
 import { fileToResizedAvatar, profileAvatarSrc } from "@/lib/avatar";
+import { memberRole } from "@/lib/memberRole";
 import { getInitials } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import {
@@ -103,12 +104,6 @@ const TABS = [
   { id: "offline", label: "tabs.offline", icon: CloudOff },
   { id: "data", label: "tabs.data", icon: Database },
 ] as const;
-
-const WORKSPACE_ROLE_LABEL: Record<string, "roles.admin" | "roles.manager" | "roles.viewer"> = {
-  admin: "roles.admin",
-  manager: "roles.manager",
-  viewer: "roles.viewer",
-};
 
 // ThemeContext keeps the English name as the stored identifier.
 const ACCENT_LABEL = {
@@ -884,9 +879,7 @@ export function SettingsModal({
                                 color={tn.role === "viewer" ? "default" : "accent"}
                                 className="rounded-full">
                                 <Chip.Label className="text-[10px] font-medium">
-                                  {tn.role in WORKSPACE_ROLE_LABEL
-                                    ? t(WORKSPACE_ROLE_LABEL[tn.role])
-                                    : tn.role}
+                                  {t(`roles.${memberRole(tn)}`)}
                                 </Chip.Label>
                               </Chip>
                             }>

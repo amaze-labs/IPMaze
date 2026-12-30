@@ -15,7 +15,7 @@ export const TenantSchema = z.object({
   description: z.string().max(500).nullable().optional(),
   // Members must use two-factor (#414).
   require_mfa: z.boolean().optional().default(false),
-  // Every admin's account is about to be deleted, and it goes with them
+  // Every owner's account is about to be deleted, and it goes with them
   // (#681): read-only from the first day, gone on the second.
   read_only_from: z.string().nullable().optional().default(null),
   delete_after: z.string().nullable().optional().default(null),
@@ -28,6 +28,8 @@ export const TenantSchema = z.object({
 // Returned by GET /api/tenants (feeds the switcher).
 export const TenantWithRoleSchema = TenantSchema.extend({
   role: z.enum(TENANT_ROLES),
+  // An admin who can also delete it, and name other owners (#738).
+  is_owner: z.boolean().optional().default(false),
   // The workspace requires two-factor and the caller hasn't turned it on
   // (#414): listed, but closed to them — never the active scope.
   mfa_blocked: z.boolean().optional().default(false),
@@ -40,6 +42,7 @@ export const TenantMemberSchema = z.object({
   full_name: z.string().nullable().optional(),
   email: z.string().nullable().optional(),
   role: z.enum(TENANT_ROLES),
+  is_owner: z.boolean().optional().default(false),
   avatar_base64: z.string().nullable().optional(),
   gravatar_url: z.string().nullable().optional(),
 });

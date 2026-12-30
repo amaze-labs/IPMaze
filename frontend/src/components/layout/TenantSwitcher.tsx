@@ -19,6 +19,7 @@ import { listMyInvitations } from "@/api/endpoints/invitations";
 import { openPersonalWorkspace } from "@/api/endpoints/workspace";
 import { InvitationsModal } from "@/components/layout/InvitationsModal";
 import { cn } from "@/lib/utils";
+import { memberRole } from "@/lib/memberRole";
 import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
 
 /** The trigger's workspace tile: flat, hairline ring, no glow. */
@@ -116,7 +117,7 @@ export function TenantSwitcher({
             {active ? active.name : t("common:entities.personal")}
           </span>
           <span className={cn(eyebrow, "block")}>
-            {active ? t(`roles.${active.role}`) : t("common:entities.workspace")}
+            {active ? t(`roles.${memberRole(active)}`) : t("common:entities.workspace")}
           </span>
         </span>
         {pending > 0 ? (
@@ -183,7 +184,7 @@ export function TenantSwitcher({
                     />
                   ) : null}
                   <Chip size="sm" color="accent" variant="soft" className="rounded-full">
-                    {t(`roles.${tenant.role}`)}
+                    {t(`roles.${memberRole(tenant)}`)}
                   </Chip>
                   {activeTenantId === tenant.id ? (
                     <Check size={16} className="text-primary" />

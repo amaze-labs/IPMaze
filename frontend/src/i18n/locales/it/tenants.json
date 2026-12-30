@@ -1,5 +1,6 @@
 {
   "roles": {
+    "owner": "Owner",
     "admin": "Admin",
     "manager": "Manager",
     "viewer": "Viewer"
@@ -43,7 +44,7 @@
     "remove": "Rimuovi {{username}}",
     "leave": {
       "title": "Lascia questo workspace",
-      "lastAdmin": "Sei l'ultimo admin — prima promuovi qualcun altro.",
+      "lastOwner": "Sei l'unico owner: nominane un altro, oppure elimina il workspace.",
       "hint": "Perderai l'accesso alle risorse di questo workspace.",
       "button": "Lascia workspace",
       "confirmTitle": "Lasciare {{name}}?",
@@ -60,7 +61,30 @@
       "hint": "Rimuove definitivamente il workspace e tutte le sue risorse.",
       "button": "Elimina workspace",
       "confirmTitle": "Eliminare {{name}}?",
-      "confirmDescription": "Elimina definitivamente il workspace e <b>tutti i siti, le reti, gli host e le altre risorse</b> che contiene. L'operazione non può essere annullata."
+      "confirmDescription": "Elimina definitivamente il workspace e <b>tutti i siti, le reti, gli host e le altre risorse</b> che contiene. L'operazione non può essere annullata.",
+      "othersLoseAccess_one": "{{count}} altro membro perde l'accesso.",
+      "othersLoseAccess_other": "{{count}} altri membri perdono l'accesso.",
+      "exportFirst": "Salva prima una copia",
+      "typeName": "Scrivi il nome del workspace per confermare"
+    },
+    "owner": {
+      "confirmTitle": "Rendere {{name}} owner?",
+      "confirmDescription": "Potrà eliminare questo workspace e rimuovere te.",
+      "confirm": "Rendi owner",
+      "new": "Nuovo owner",
+      "choose": "Scegli un membro",
+      "others": "Ha anche altri owner: {{names}}."
+    },
+    "lastOwner": {
+      "description": "Sei l'unico owner di questo workspace, che deve sempre averne uno. Scegli chi diventa il nuovo owner, oppure elimina il workspace.",
+      "alone": "Sei l'unico membro, quindi nessun altro può diventare owner. Invita prima qualcuno, oppure elimina il workspace.",
+      "canDelete": "Potrà eliminare questo workspace.",
+      "named": "{{name}} ora è owner, ma tu hai ancora il tuo ruolo qui. Riprova l'ultimo passaggio.",
+      "nameAndLeave": "Rendi owner ed esci",
+      "nameAndChange": "Rendi owner e cambia ruolo",
+      "roleTitle": "Cambiare il tuo ruolo in {{role}}?",
+      "changeRole": "Cambia ruolo",
+      "orDelete": "Oppure eliminalo per tutti"
     }
   },
   "backup": {

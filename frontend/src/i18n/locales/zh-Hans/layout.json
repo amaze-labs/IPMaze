@@ -36,6 +36,7 @@
     "openSettings": "打开设置（当前登录：{{user}}）"
   },
   "roles": {
+    "owner": "owner",
     "admin": "admin",
     "manager": "manager",
     "viewer": "viewer"

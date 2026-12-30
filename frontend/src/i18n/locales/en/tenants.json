@@ -1,5 +1,6 @@
 {
   "roles": {
+    "owner": "Owner",
     "admin": "Admin",
     "manager": "Manager",
     "viewer": "Viewer"
@@ -43,7 +44,7 @@
     "remove": "Remove {{username}}",
     "leave": {
       "title": "Leave this workspace",
-      "lastAdmin": "You're the last admin — promote someone else first.",
+      "lastOwner": "You're the only owner: name another one, or delete the workspace.",
       "hint": "You'll lose access to this workspace's resources.",
       "button": "Leave tenant",
       "confirmTitle": "Leave {{name}}?",
@@ -60,7 +61,30 @@
       "hint": "Permanently removes the tenant and every resource in it.",
       "button": "Delete tenant",
       "confirmTitle": "Delete {{name}}?",
-      "confirmDescription": "This permanently deletes the tenant and <b>every site, network, host and other resource</b> inside it. This cannot be undone."
+      "confirmDescription": "This permanently deletes the tenant and <b>every site, network, host and other resource</b> inside it. This cannot be undone.",
+      "othersLoseAccess_one": "{{count}} other member loses access.",
+      "othersLoseAccess_other": "{{count}} other members lose access.",
+      "exportFirst": "Save a copy first",
+      "typeName": "Type the tenant's name to confirm"
+    },
+    "owner": {
+      "confirmTitle": "Make {{name}} an owner?",
+      "confirmDescription": "They will be able to delete this workspace and to remove you.",
+      "confirm": "Make owner",
+      "new": "New owner",
+      "choose": "Choose a member",
+      "others": "It has other owners too: {{names}}."
+    },
+    "lastOwner": {
+      "description": "You are the only owner of this workspace, and it must keep one. Choose who becomes the new owner, or delete the workspace.",
+      "alone": "You are its only member, so nobody else can become the owner. Invite someone first, or delete the workspace.",
+      "canDelete": "They will be able to delete this workspace.",
+      "named": "{{name}} is an owner now, but you still have your role here. Try the last step again.",
+      "nameAndLeave": "Make owner and leave",
+      "nameAndChange": "Make owner and change role",
+      "roleTitle": "Change your role to {{role}}?",
+      "changeRole": "Change role",
+      "orDelete": "Or delete it for everyone"
     }
   },
   "backup": {

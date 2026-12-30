@@ -1,5 +1,6 @@
 {
   "roles": {
+    "owner": "owner",
     "admin": "admin",
     "manager": "manager",
     "viewer": "viewer"
@@ -43,7 +44,7 @@
     "remove": "{{username}} を削除",
     "leave": {
       "title": "このワークスペースから抜ける",
-      "lastAdmin": "あなたが最後の admin です。先に他の人を昇格させてください。",
+      "lastOwner": "あなたが唯一の owner です。別の owner を指定するか、ワークスペースを削除してください。",
       "hint": "このワークスペースのリソースにアクセスできなくなります。",
       "button": "ワークスペースから抜ける",
       "confirmTitle": "{{name}} から抜けますか？",
@@ -60,7 +61,29 @@
       "hint": "ワークスペースとその中のすべてのリソースを完全に削除します。",
       "button": "ワークスペースを削除",
       "confirmTitle": "{{name}} を削除しますか？",
-      "confirmDescription": "ワークスペースと、その中の<b>すべての拠点、ネットワーク、ホスト、その他のリソース</b>が完全に削除されます。この操作は元に戻せません。"
+      "confirmDescription": "ワークスペースと、その中の<b>すべての拠点、ネットワーク、ホスト、その他のリソース</b>が完全に削除されます。この操作は元に戻せません。",
+      "othersLoseAccess_other": "ほかの {{count}} 人のメンバーがアクセスできなくなります。",
+      "exportFirst": "先にコピーを保存",
+      "typeName": "確認のためワークスペース名を入力"
+    },
+    "owner": {
+      "confirmTitle": "{{name}} を owner にしますか？",
+      "confirmDescription": "この人は、このワークスペースを削除したり、あなたを外したりできるようになります。",
+      "confirm": "owner にする",
+      "new": "新しい owner",
+      "choose": "メンバーを選択",
+      "others": "ほかにも owner がいます: {{names}}。"
+    },
+    "lastOwner": {
+      "description": "あなたはこのワークスペースの唯一の owner です。ワークスペースには必ず owner が必要です。新しい owner を選ぶか、ワークスペースを削除してください。",
+      "alone": "メンバーはあなただけなので、ほかに owner になれる人がいません。先に誰かを招待するか、ワークスペースを削除してください。",
+      "canDelete": "この人は、このワークスペースを削除できるようになります。",
+      "named": "{{name}} は owner になりましたが、あなたのロールはまだ変わっていません。最後の手順をもう一度試してください。",
+      "nameAndLeave": "owner にして抜ける",
+      "nameAndChange": "owner にしてロールを変更",
+      "roleTitle": "自分のロールを {{role}} に変更しますか？",
+      "changeRole": "ロールを変更",
+      "orDelete": "または全員分を削除"
     }
   },
   "backup": {

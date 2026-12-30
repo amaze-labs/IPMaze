@@ -36,6 +36,7 @@
     "openSettings": "Ouvrir les paramètres — connecté en tant que {{user}}"
   },
   "roles": {
+    "owner": "Owner",
     "admin": "Admin",
     "manager": "Manager",
     "viewer": "Viewer"
