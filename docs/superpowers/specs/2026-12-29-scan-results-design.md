@@ -213,7 +213,9 @@ Lease choice the interface form already has:
   Dynamic to start with.
 - **A recorded host that now answers in the pool** gets the same question in a
   small dialog, which shows what will be saved: Dynamic clears its old address, DHCP
-  reservation writes the new one.
+  reservation writes the new one. It opens on what is recorded: on DHCP
+  reservation when the old address is one, which `fix` says as `addressing`, so
+  that one press never drops a reservation.
 - Under an address the scan has seen, the form says so instead of "free".
 - Behind a router no MAC is seen, so the pool's addresses are only counted, never
   proposed: a lease couldn't be told from a device already recorded.

@@ -2243,6 +2243,8 @@ export const ScanFindingSchema = z.object({
       kind: z.enum(["interface", "appliance", "port"]),
       id: z.string().uuid(),
       appliance_id: z.string().uuid().nullable(),
+      // Of an interface: how its address is recorded.
+      addressing: z.enum(["static", "reserved"]).nullable(),
     })
     .nullable(),
 });

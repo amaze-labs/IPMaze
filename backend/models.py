@@ -4976,6 +4976,9 @@ class ScanFix(BaseModel):
     kind: Literal["interface", "appliance", "port"]
     id: UUID
     appliance_id: Optional[UUID] = None  # of a port
+    # Of an interface, as recorded: a DHCP reservation that answers elsewhere
+    # may still be one.
+    addressing: Optional[Literal["static", "reserved"]] = None
 
 
 class ScanMac(BaseModel):

@@ -313,7 +313,10 @@ def test_an_address_that_routers_hold(api, site, look):  # noqa: F811
 
 
 def _fix(kind, record, appliance_id=None) -> dict:
-    return {"kind": kind, "id": record["id"], "appliance_id": appliance_id}
+    return {
+        "kind": kind, "id": record["id"], "appliance_id": appliance_id,
+        "addressing": record["addressing"] if kind == "interface" else None,
+    }
 
 
 def test_fix_names_the_record_with_no_mac(api, site, look):  # noqa: F811
@@ -360,6 +363,19 @@ def test_fix_names_the_record_with_the_old_address(api, site, look, pool, found,
     r = api.c.put(f"/api/appliances/{switch['id']}", json={"management_ip": None if in_pool else f"10.20.0.{found + 1}"})
     assert r.status_code == 200, r.text
     assert scan_of(api.c, site["network"])["findings"] == []
+
+
+def test_fix_says_what_the_address_is_recorded_as(api, site, look, pool):  # noqa: F811
+    """A reservation that answers elsewhere in the pool isn't a lease because of
+    that: the page starts from what is recorded."""
+    reserved = nic(api, site, "printer-02", 141, 0x41, addressing="reserved")
+    static = nic(api, site, "nas-01", 142, 0x42)
+    findings = look(at(151, 0x41), at(152, 0x42))["findings"]
+    assert [f["fix"] for f in findings] == [_fix("interface", reserved), _fix("interface", static)]
+    assert [f["fix"]["addressing"] for f in findings] == ["reserved", "static"]
+    r = api.c.put(f"/api/interfaces/{reserved['id']}", json={"addressing": "reserved", "ip": "10.20.0.151"})
+    assert r.status_code == 200, r.text
+    assert told(scan_of(api.c, site["network"])) == [("address_changed", "10.20.0.152")]
 
 
 def test_fix_with_no_pool_recorded(api, site, look):  # noqa: F811

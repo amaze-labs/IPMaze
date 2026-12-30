@@ -726,7 +726,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
             "gateway": _FOUND,
         }),
     },
-    "ScanFix": dict.fromkeys(("kind", "id", "appliance_id"), _FOUND),
+    "ScanFix": dict.fromkeys(("kind", "id", "appliance_id", "addressing"), _FOUND),
     "ScanIgnoreRead": dict.fromkeys(("mac", "ip", "note", "vendor", "last_ip", "last_seen_at"), p("scans.ignored")),
     # -- hosts and interfaces
     "HostRead": {

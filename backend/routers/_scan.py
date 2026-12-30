@@ -113,7 +113,8 @@ def load_inventories(
         if i.addressing == "dhcp":
             inventory.devices[i.host_id].dhcp = True
         if i.ip:
-            inventory.add(parties[i.host_id], i.ip, Recorded(i.mac), ScanFix(kind="interface", id=i.id))
+            record = ScanFix(kind="interface", id=i.id, addressing=i.addressing)
+            inventory.add(parties[i.host_id], i.ip, Recorded(i.mac), record)
     vips = {}
     for v in session.exec(scope_list(select(Vip.id, Vip.hostname, Vip.network_id, Vip.ip), Vip, ctx)).all():
         vips[v.id] = Party("vip", v.id, v.hostname)

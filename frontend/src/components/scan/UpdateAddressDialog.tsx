@@ -25,7 +25,8 @@ export function UpdateAddressDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation(["scan", "common", "hosts"]);
-  const [lease, setLease] = useState<(typeof LEASES)[number]>("dhcp");
+  // A reservation stays one unless the person says otherwise.
+  const [lease, setLease] = useState<(typeof LEASES)[number]>(find.fix?.addressing === "reserved" ? "reserved" : "dhcp");
   const update = useCorrection(find, () => {
     onSaved();
     onClose();
