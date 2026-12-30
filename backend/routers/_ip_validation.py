@@ -41,6 +41,7 @@ from models import (
     assert_ip_in_subnet,
 )
 from routers._public_addresses import Recorded, Taker, owner_kind, public_ips_by_network
+from site_access import everywhere
 
 
 def _reserved_endpoints(subnet: str) -> tuple[str, str] | None:
@@ -210,28 +211,28 @@ def load_used_ips(session: Session, network_id: UUID) -> set[str]:
     find_ip_collision_in_network)."""
     used: set[str] = {
         str(ip_address(ip))
-        for ip in session.exec(select(IpReservation.ip).where(IpReservation.network_id == network_id)).all()
+        for ip in session.exec(everywhere(select(IpReservation.ip).where(IpReservation.network_id == network_id))).all()
     }
-    for ip in session.exec(
+    for ip in session.exec(everywhere(
         select(Interface.ip).where(Interface.network_id == network_id, Interface.ip.is_not(None))
-    ).all():
+    )).all():
         used.add(str(ip_address(ip)))
-    for ip in session.exec(select(Vip.ip).where(Vip.network_id == network_id)).all():
+    for ip in session.exec(everywhere(select(Vip.ip).where(Vip.network_id == network_id))).all():
         if ip:
             used.add(str(ip_address(ip)))
-    for ip in session.exec(
+    for ip in session.exec(everywhere(
         select(NetworkAppliance.management_ip).where(
             NetworkAppliance.management_network_id == network_id,
             NetworkAppliance.management_ip.is_not(None),
         )
-    ).all():
+    )).all():
         if ip:
             used.add(str(ip_address(ip)))
-    for ip in session.exec(select(ApplianceAddress.ip).where(ApplianceAddress.network_id == network_id)).all():
+    for ip in session.exec(everywhere(select(ApplianceAddress.ip).where(ApplianceAddress.network_id == network_id))).all():
         used.add(str(ip_address(ip)))
     # A hostless mesh member's address (#401): an appliance or a roaming
     # device on the overlay that owns this network.
-    for ip in session.exec(
+    for ip in session.exec(everywhere(
         select(OverlayMember.overlay_ip)
         .join(Overlay, Overlay.id == OverlayMember.overlay_id)
         .where(
@@ -239,7 +240,7 @@ def load_used_ips(session: Session, network_id: UUID) -> set[str]:
             OverlayMember.host_id.is_(None),
             OverlayMember.overlay_ip.is_not(None),
         )
-    ).all():
+    )).all():
         used.add(str(ip_address(ip)))
     return used
 
@@ -268,36 +269,36 @@ def load_addresses_in_use(session: Session, networks: list[Network], recorded: l
     out = {i: InUse() for i in ids}
     if not ids:
         return out
-    for nid, ip, addressing in session.exec(
+    for nid, ip, addressing in session.exec(everywhere(
         select(Interface.network_id, Interface.ip, Interface.addressing).where(Interface.network_id.in_(ids))
-    ).all():
+    )).all():
         if addressing == "dhcp":
             out[nid].dhcp_clients += 1
         elif ip:
             out[nid].hosts.add(str(ip_address(ip)))
             if addressing == "reserved":
                 out[nid].dhcp_reserved += 1
-    for nid, ip in session.exec(select(Vip.network_id, Vip.ip).where(Vip.network_id.in_(ids))).all():
+    for nid, ip in session.exec(everywhere(select(Vip.network_id, Vip.ip).where(Vip.network_id.in_(ids)))).all():
         if ip:
             out[nid].vips.add(str(ip_address(ip)))
-    for nid, ip in session.exec(
+    for nid, ip in session.exec(everywhere(
         select(NetworkAppliance.management_network_id, NetworkAppliance.management_ip).where(
             NetworkAppliance.management_network_id.in_(ids), NetworkAppliance.management_ip.is_not(None),
         )
-    ).all():
+    )).all():
         if ip:
             out[nid].appliances.add(str(ip_address(ip)))
-    for nid, ip in session.exec(
+    for nid, ip in session.exec(everywhere(
         select(ApplianceAddress.network_id, ApplianceAddress.ip).where(ApplianceAddress.network_id.in_(ids))
-    ).all():
+    )).all():
         out[nid].appliances.add(str(ip_address(ip)))
-    for nid, ip in session.exec(
+    for nid, ip in session.exec(everywhere(
         select(IpReservation.network_id, IpReservation.ip).where(IpReservation.network_id.in_(ids))
-    ).all():
+    )).all():
         out[nid].reservations.add(str(ip_address(ip)))
     # A hostless mesh member's address (#401) is a node on the mesh, like a
     # host's interface: it counts with the hosts.
-    for nid, ip in session.exec(
+    for nid, ip in session.exec(everywhere(
         select(Overlay.network_id, OverlayMember.overlay_ip)
         .join(Overlay, Overlay.id == OverlayMember.overlay_id)
         .where(
@@ -305,7 +306,7 @@ def load_addresses_in_use(session: Session, networks: list[Network], recorded: l
             OverlayMember.host_id.is_(None),
             OverlayMember.overlay_ip.is_not(None),
         )
-    ).all():
+    )).all():
         out[nid].hosts.add(str(ip_address(ip)))
     public = public_ips_by_network(recorded, networks)
     for net in networks:
