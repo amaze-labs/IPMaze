@@ -477,6 +477,7 @@
   "wifi_password_must_be_encrypted": "In questo workspace le password Wi-Fi sono cifrate: invia il valore cifrato",
   "wifi_password_must_be_plain": "In questo workspace le password Wi-Fi non sono cifrate: invia la password stessa",
   "wifi_password_too_long": "La password può avere al massimo {{max_chars}} caratteri",
+  "wifi_passwords_hidden": "Il tuo accesso non comprende le password Wi-Fi",
   "wifi_secret_invalid": "Non è una password Wi-Fi cifrata valida",
   "wifi_vault_kdf_invalid": "kdf deve essere uno tra {{allowed}}",
   "wifi_vault_not_enabled": "In questo workspace le password Wi-Fi non sono cifrate",

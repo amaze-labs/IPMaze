@@ -730,4 +730,4 @@ def write_answer(method: str, path: str, answer: Any, limits: Limits) -> Any:
 
 def _only_ids(answer: dict) -> dict:
     kept = {k: answer[k] for k in ("id", "created_at", "updated_at") if k in answer}
-    return {**kept, "_withheld": sorted(answer.keys() - kept.keys())}
+    return {**kept, "_withheld": sorted(answer.keys() - kept.keys() - {"_withheld"})}

@@ -549,6 +549,7 @@
   "wifi_password_must_be_encrypted": "Пароли Wi-Fi в этом рабочем пространстве зашифрованы: передайте зашифрованное значение",
   "wifi_password_must_be_plain": "Пароли Wi-Fi в этом рабочем пространстве не зашифрованы: передайте сам пароль",
   "wifi_password_too_long": "Пароль должен быть не длиннее {{max_chars}} символов",
+  "wifi_passwords_hidden": "Ваш доступ не включает пароли Wi-Fi",
   "wifi_ref_not_found": "Wi-Fi {{wifi_id}} не найден",
   "wifi_secret_invalid": "Некорректный зашифрованный пароль Wi-Fi",
   "wifi_security_invalid": "Тип безопасности должен быть одним из: {{allowed}}",

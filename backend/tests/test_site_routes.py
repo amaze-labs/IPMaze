@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from urllib.parse import quote, unquote
 from uuid import UUID, uuid4
 
@@ -191,11 +192,15 @@ def _mark_hidden(tenant: str, sites: frozenset[UUID]) -> set[str]:
     return secrets - public
 
 
-def _reads(app, tenant: str, site: UUID, answer) -> list[tuple[str, str]]:
+# What an access without the passwords, and a limited token, can't ask.
+LEFT_OUT = ("wifi_passwords_hidden", "limited_token_route")
+
+
+def _reads(app, tenant: str, sites: frozenset[UUID], answer) -> list[tuple[str, str]]:
     """(path, text) of every GET of a workspace; where it takes a record, on
     some they see and some they don't."""
     with Session(engine) as s:
-        visible = Reach(s.connection(), UUID(tenant)).visible(frozenset({site}))
+        visible = Reach(s.connection(), UUID(tenant)).visible(sites)
     out = []
     for method, path, scoped in _routes(app):
         if method != "GET" or not scoped or f"GET {path}" in CLOSED:
@@ -220,6 +225,8 @@ def _reads(app, tenant: str, site: UUID, answer) -> list[tuple[str, str]]:
             urls = [path.replace("{%s}" % names[0], str(i)) for i in some]
         for url in urls:
             r = answer(url)
+            if r.status_code == 403 and r.json()["code"] in LEFT_OUT:
+                continue
             assert r.status_code in (200, 404, 409, 422), (url, r.text)
             asked = unquote(url.partition("=")[2])  # said back, when it isn't found
             out.append((path, r.text.replace(asked, "") if asked else r.text))
@@ -236,7 +243,7 @@ def test_no_read_has_a_hidden_id(app, erin, acme, demo, keep):
             hidden = {str(i) for model, kind in KINDS.items() if kind.of is None
                       for i in s.exec(select(model.id).where(model.tenant_id == UUID(acme))).all()
                       if i not in visible[model]}
-        for path, text in _reads(app, acme, site, erin.get):
+        for path, text in _reads(app, acme, frozenset({site}), erin.get):
             texts += 1
             found = sorted(i for i in hidden if i in text)
             if found:
@@ -252,11 +259,68 @@ def test_no_read_says_anything_hidden(app, erin, acme, demo, keep):
     keep(site)
     secrets = _mark_hidden(acme, frozenset({site}))
     assert len(secrets) > 100
-    for path, text in _reads(app, acme, site, erin.get):
+    for path, text in _reads(app, acme, frozenset({site}), erin.get):
         words = {w for w in secrets if w in text and re.search(rf"(?<![\w.:]){re.escape(w)}(?![\w.:])", text)}
         if MARK in text or words:
             leaks.append((path, sorted(words)[:3] or text[max(0, text.index(MARK) - 80):][:120]))
     assert leaks == []
+
+
+def test_no_read_has_a_wifi_password(app, erin, acme, demo, keep, monkeypatch):
+    with Session(engine) as s:
+        passwords = {p for p in s.exec(select(m.Wifi.password).where(m.Wifi.tenant_id == UUID(acme))) if p}
+    assert len(passwords) > 2
+    sites = frozenset(demo.values())
+
+    def found() -> set[str]:
+        texts = [text for _, text in _reads(app, acme, sites, erin.get)]
+        return {p for p in passwords for text in texts if p in text}
+
+    keep(*sites)
+    assert found() == set()
+    monkeypatch.setattr(site_access, "access_of", lambda session, who: SiteAccess(sites, wifi_passwords=True))
+    assert found() == passwords  # they are looked for in the right places
+
+
+def _withheld(value) -> Counter:
+    """How many times each field is said to be withheld, anywhere in an answer."""
+    if isinstance(value, list):
+        return sum(map(_withheld, value), Counter())
+    if not isinstance(value, dict):
+        return Counter()
+    return sum(map(_withheld, value.values()), Counter(value.get("_withheld", ())))
+
+
+def test_limits_keep_what_the_sites_withheld(app, erin, user_client, acme, demo, keep):
+    """A token whose limits show everything, held to a site: what the site
+    left out is still said, never shown as not recorded."""
+    from token_limits import AREAS, ROUTES
+
+    limits = {"areas": {area: {"show": list(props)} for area, props in AREAS.items()}}
+    tokens = [user_client.post(
+        f"/api/tenants/{acme}/tokens", json={"name": "script", "role": "viewer", "limits": x},
+    ).json()["token"] for x in (None, limits)]
+
+    def answer(url, token):
+        # Alice's client has a cookie: a token is a client of its own.
+        return erin.get(url, headers={"Authorization": f"Bearer {token}"})
+
+    site = demo["Office"]  # it has Wi-Fis, and VPNs to two other sites
+    keep(site)
+    plain, limited = (
+        [(path, text) for path, text in _reads(app, acme, frozenset({site}), lambda url: answer(url, t))
+         if path in ROUTES and ROUTES[path].shape]
+        for t in tokens
+    )
+    assert [path for path, _ in plain] == [path for path, _ in limited]
+    wrong, said = [], set()
+    for (path, a), (_, b) in zip(plain, limited):
+        before, after = _withheld(json.loads(a)), _withheld(json.loads(b))
+        said |= before.keys()
+        if lost := before - after or after["_withheld"]:
+            wrong.append((path, lost))
+    assert wrong == []
+    assert {"password", "site_a_id", "peer_site_id"} <= said
 
 
 def test_a_hidden_far_end_is_said_not_left_out(erin, user_client, acme, keep):

@@ -549,6 +549,7 @@
   "wifi_password_must_be_encrypted": "此工作区中的 Wi-Fi 密码是加密的：请发送加密后的值",
   "wifi_password_must_be_plain": "此工作区中的 Wi-Fi 密码未加密：请直接发送密码本身",
   "wifi_password_too_long": "密码最多 {{max_chars}} 个字符",
+  "wifi_passwords_hidden": "你的访问不包括 Wi-Fi 密码",
   "wifi_ref_not_found": "找不到 Wi-Fi {{wifi_id}}",
   "wifi_secret_invalid": "不是有效的加密 Wi-Fi 密码",
   "wifi_security_invalid": "安全类型必须是 {{allowed}} 之一",

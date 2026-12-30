@@ -5,7 +5,8 @@ hidden record in an error.
 
 An id they may not see is null, or left out of its list, and its field is named
 in `_withheld`. So is a field that would look empty because its other end is
-hidden: a port with a cable is never shown as free.
+hidden: a port with a cable is never shown as free. And so is every Wi-Fi
+password, there or not, unless this access reads them.
 """
 
 from __future__ import annotations
@@ -167,6 +168,7 @@ class _Scrubber:
     def __init__(self, limited: Limited):
         self.seen = frozenset(str(i) for ids in limited.visible.values() for i in ids)
         self.ends = hidden_ends(limited.reach, self.seen)
+        self.never = frozenset() if limited.access.wifi_passwords else {"password"}
 
     def _hidden(self, value: Any) -> bool:
         """Whether this id names something they may not see. The drawings have
@@ -201,6 +203,7 @@ class _Scrubber:
                 if self._hidden_record(value) or (isinstance(value, list) and any(map(self._hidden_record, value))):
                     withheld.add(name)
         withheld.update(self.ends.get(str(record.get("id")), ()))
+        withheld |= self.never
         withheld &= record.keys()
         for name in withheld:
             if not isinstance(out[name], list):

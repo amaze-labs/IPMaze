@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from typing import Any, Iterable, Optional
 from uuid import UUID
 
-from sqlalchemy import String, any_, bindparam, event, func, select, type_coerce
+from sqlalchemy import String, any_, bindparam, event, func, inspect, select, type_coerce
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import ORMExecuteState, Session, object_session, with_loader_criteria
 from sqlalchemy.types import Uuid
@@ -197,6 +197,12 @@ def _as_it_was(session: Session, *_: Any) -> None:
         limited.before = Reach(session.connection(), limited.tenant_id)
 
 
+def _password_moved(wifi: Wifi, how: str) -> bool:
+    if how == "new":
+        return wifi.password is not None
+    return how == "changed" and inspect(wifi).attrs.password.history.has_changes()
+
+
 @event.listens_for(Session, "after_flush")
 def _touch(session: Session, _: Any) -> None:
     limited: Optional[Limited] = session.info.get(_KEY)
@@ -209,6 +215,8 @@ def _touch(session: Session, _: Any) -> None:
                 continue
             if not limited.writing:
                 raise RuntimeError("a change to a workspace's data in a request that only reads, or after its commit")
+            if type(record) is Wifi and not limited.access.wifi_passwords and _password_moved(record, how):
+                raise RuntimeError("a Wi-Fi password written by an access that doesn't read them")
             at = type(record), _key(type(record), record)
             if how == "changed" and at in limited.touched:
                 continue  # new, and changed since: still new

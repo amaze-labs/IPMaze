@@ -477,6 +477,7 @@
   "wifi_password_must_be_encrypted": "Neste espaço de trabalho as senhas Wi-Fi são criptografadas: envie o valor criptografado",
   "wifi_password_must_be_plain": "Neste espaço de trabalho as senhas Wi-Fi não são criptografadas: envie a própria senha",
   "wifi_password_too_long": "A senha pode ter no máximo {{max_chars}} caracteres",
+  "wifi_passwords_hidden": "Seu acesso não inclui as senhas Wi-Fi",
   "wifi_secret_invalid": "Não é uma senha Wi-Fi criptografada válida",
   "wifi_vault_kdf_invalid": "kdf deve ser um de {{allowed}}",
   "wifi_vault_not_enabled": "Neste espaço de trabalho as senhas Wi-Fi não são criptografadas",

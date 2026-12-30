@@ -477,6 +477,7 @@
   "wifi_password_must_be_encrypted": "Les mots de passe Wi-Fi sont chiffrés dans cet espace de travail : envoie la valeur chiffrée",
   "wifi_password_must_be_plain": "Les mots de passe Wi-Fi ne sont pas chiffrés dans cet espace de travail : envoie le mot de passe lui-même",
   "wifi_password_too_long": "Le mot de passe fait au plus {{max_chars}} caractères",
+  "wifi_passwords_hidden": "Ton accès ne comprend pas les mots de passe Wi-Fi",
   "wifi_secret_invalid": "Ce n'est pas un mot de passe Wi-Fi chiffré valide",
   "wifi_vault_kdf_invalid": "kdf doit être l'un de {{allowed}}",
   "wifi_vault_not_enabled": "Les mots de passe Wi-Fi ne sont pas chiffrés dans cet espace de travail",

@@ -549,6 +549,7 @@
   "wifi_password_must_be_encrypted": "このワークスペースでは Wi-Fi パスワードが暗号化されています。暗号化した値を送信してください",
   "wifi_password_must_be_plain": "このワークスペースでは Wi-Fi パスワードは暗号化されていません。パスワードそのものを送信してください",
   "wifi_password_too_long": "パスワードは {{max_chars}} 文字以内にしてください",
+  "wifi_passwords_hidden": "あなたのアクセスには Wi-Fi パスワードは含まれていません",
   "wifi_ref_not_found": "Wi-Fi {{wifi_id}} が見つかりません",
   "wifi_secret_invalid": "暗号化された Wi-Fi パスワードとして無効です",
   "wifi_security_invalid": "セキュリティは {{allowed}} のいずれかである必要があります",

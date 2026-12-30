@@ -554,6 +554,7 @@
   "wifi_password_must_be_encrypted": "Wi-Fi passwords are encrypted in this workspace: send the encrypted value",
   "wifi_password_must_be_plain": "Wi-Fi passwords are not encrypted in this workspace: send the password itself",
   "wifi_password_too_long": "Password must be at most {{max_chars}} characters",
+  "wifi_passwords_hidden": "Your access doesn't include the Wi-Fi passwords",
   "wifi_ref_not_found": "Wifi {{wifi_id}} not found",
   "wifi_secret_invalid": "Not a valid encrypted Wi-Fi password",
   "wifi_security_invalid": "Security must be one of {{allowed}}",
