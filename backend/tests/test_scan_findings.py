@@ -286,6 +286,29 @@ def test_a_physical_port_is_a_match(api, site, look, rows):  # noqa: F811
     assert told(look(at(1, 3), at(2, 3))) == []
 
 
+def test_an_address_that_routers_hold(api, site, look):  # noqa: F811
+    """#664: a VIP answers with the MAC of whoever holds it, a router of its own
+    record included. Which one is active isn't recorded, so it is no difference."""
+    network = site["network"]
+    r = api.c.put(f"/api/networks/{network['id']}", json={"gateway": "10.20.0.1"})
+    assert r.status_code == 200, r.text
+    routers = [
+        appliance(api, site, f"fw-{n}", management_mac=hw(ip), **managed(site, ip)) for n, ip in (("a", 2), ("b", 3))
+    ]
+    held = [
+        api._post("/api/vips", {"hostname": f"gw-{ip}", "network_id": network["id"], "ip": f"10.20.0.{ip}", "mac": hw(0x11),
+                                "appliance_ids": [a["id"] for a in routers]})
+        for ip in (1, 50)  # the gateway's address, and one that isn't
+    ]
+    assert all(len(v["appliance_ids"]) == 2 for v in held)
+    both = [{"mac": hw(2)}, {"mac": hw(3)}]
+    for answers in (
+        [at(1, 2), at(50, 3)], [at(1, 0x11), at(50, 0x11)], [seen("10.20.0.1", macs=both), seen("10.20.0.50", macs=both)],
+    ):
+        scan = look(at(2, 2), at(3, 3), *answers)
+        assert (scan["findings"], scan["matched"], scan["silent"]) == ([], 4, 0)
+
+
 # ------------------------------------------------------------- the one to change
 
 
