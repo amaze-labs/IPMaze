@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"net/netip"
 	"reflect"
 	"slices"
@@ -191,6 +192,34 @@ func TestExtraHeadersErrorsHideValues(t *testing.T) {
 			t.Errorf("%s: loaded", raw)
 		} else if strings.Contains(err.Error(), "s3cret") {
 			t.Errorf("%s: the error quotes the value: %v", raw, err)
+		}
+	}
+}
+
+// IPMaze takes 100 exclusions for a network.
+func TestTooManyExclusions(t *testing.T) {
+	list := func(net, n int) string {
+		var s []string
+		for i := range n {
+			s = append(s, fmt.Sprintf("10.20.%d.%d", net, i+1))
+		}
+		return strings.Join(s, ",")
+	}
+	for name, tc := range map[string]struct {
+		exclude string
+		refused bool
+	}{
+		"100":                  {list(0, 100), false},
+		"101":                  {list(0, 101), true},
+		"101, one given twice": {list(0, 100) + ",10.20.0.1", false},
+		"101 elsewhere":        {list(9, 101), false},
+		"split over two":       {list(0, 60) + "," + list(1, 60), false},
+		"in the second":        {list(1, 101), true},
+	} {
+		_, err := loadConfig(base(map[string]string{"SCAN_NETWORKS": "10.20.0.0/24,10.20.1.0/24", "SCAN_EXCLUDE": tc.exclude}))
+		var ce configError
+		if errors.As(err, &ce) != tc.refused || tc.refused && ce.key != "SCAN_EXCLUDE" || !tc.refused && err != nil {
+			t.Errorf("%s: %v", name, err)
 		}
 	}
 }

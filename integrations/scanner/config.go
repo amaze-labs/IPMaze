@@ -1,5 +1,5 @@
-// IPMaze network scanner (#595): scans networks with ARP, ping and TCP and logs how
-// they differ from what IPMaze records. It only reads from IPMaze.
+// IPMaze network scanner (#595): scans networks with ARP, ping and TCP and sends
+// IPMaze what answered. It reads nothing from IPMaze.
 package main
 
 import (
@@ -44,6 +44,20 @@ func (c config) targets(n netip.Prefix) []netip.Addr {
 		a := netip.AddrFrom4(b)
 		if !slices.ContainsFunc(c.exclude, func(p netip.Prefix) bool { return p.Contains(a) }) {
 			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// maxExcluded is what IPMaze takes for one network.
+const maxExcluded = 100
+
+// excluded are the exclusions that touch n, each once: what is reported of it.
+func (c config) excluded(n netip.Prefix) []netip.Prefix {
+	var out []netip.Prefix
+	for _, p := range c.exclude {
+		if p.Overlaps(n) && !slices.Contains(out, p) {
+			out = append(out, p)
 		}
 	}
 	return out
@@ -219,6 +233,12 @@ func loadConfig(get env) (config, error) {
 	}
 	if c.exclude, err = parseExclude(get.list("SCAN_EXCLUDE")); err != nil {
 		return c, configError{"SCAN_EXCLUDE", err.Error()}
+	}
+	for _, n := range c.networks {
+		if found := len(c.excluded(n)); found > maxExcluded {
+			return c, configError{"SCAN_EXCLUDE", fmt.Sprintf(
+				"%d exclusions in %s, at most %d for a network: put neighbouring addresses in one CIDR", found, n, maxExcluded)}
+		}
 	}
 	if c.interval, err = get.seconds("SCAN_INTERVAL_SECONDS", 3600, 60); err != nil {
 		return c, err

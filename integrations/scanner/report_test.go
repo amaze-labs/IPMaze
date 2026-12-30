@@ -5,8 +5,9 @@ import (
 	"context"
 	"log/slog"
 	"net/netip"
-	"reflect"
+	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -36,276 +37,180 @@ func bufferedFrom(level slog.Level) (*slog.Logger, func() []string) {
 	}
 }
 
-// sample is the result the spec's lines come from.
-func sample() result {
-	yes := true
-	r := result{method: "arp", answered: 41, matched: 38, findings: []finding{
-		{kind: "not recorded", level: slog.LevelWarn, ip: ip(57), macs: []mac{hw(0x57)}, pool: "outside", ping: &yes},
-		{kind: "address changed", level: slog.LevelWarn, ip: ip(18), macs: []mac{hw(0x18)}, device: "nas-01", recorded: ips(15)},
-		{kind: "MAC missing", level: slog.LevelInfo, ip: ip(20), macs: []mac{hw(0x20)}, owner: "nas-02"},
-	}}
-	for n := range 5 {
-		r.findings = append(r.findings, finding{kind: "did not answer", level: slog.LevelInfo, ip: ip(60 + n), device: "nas-03"})
-	}
-	return r
+var maker = vendors{{0x00, 0x00, 0x5E}: "Example Devices, Inc."}
+
+// named gives the rig a DNS that knows .9, and the makers of the cards.
+func (r *rig) named() *fakeDNS {
+	dns := &fakeDNS{names: map[string][]string{"10.20.0.9": {"printer-02.lan."}}}
+	r.agent.rep.dns, r.agent.rep.vendors = dns.namer(), maker
+	return dns
 }
 
-const summary = `level=INFO msg="scan done" network=10.20.0.0/24 method=arp answered=41 match=38 differences=3 silent=5`
-
-func TestReportLines(t *testing.T) {
-	log, lines := buffered()
-	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
-	r.write(context.Background(), scanned, sample())
-	got := lines()
-	want := []string{
-		summary,
-		`level=WARN msg="not recorded" network=10.20.0.0/24 ip=10.20.0.57 mac=00:00:5E:00:53:57 pool=outside ping=yes`,
-		`level=WARN msg="address changed" network=10.20.0.0/24 ip=10.20.0.18 mac=00:00:5E:00:53:18 device=nas-01 recorded=10.20.0.15`,
-		`level=INFO msg="MAC missing" network=10.20.0.0/24 ip=10.20.0.20 mac=00:00:5E:00:53:20 owner=nas-02`,
-		`level=INFO msg="did not answer" network=10.20.0.0/24 ip=10.20.0.60 device=nas-03`,
-	}
-	if len(got) != 9 || !reflect.DeepEqual(got[:5], want) {
-		t.Errorf("got\n%s", strings.Join(got, "\n"))
-	}
-}
-
-func TestReportRouted(t *testing.T) {
-	log, lines := buffered()
-	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
-	check := func(res result, want ...string) {
-		t.Helper()
-		r.write(context.Background(), scanned, res)
-		if got := lines(); !reflect.DeepEqual(got, want) {
-			t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-		}
-	}
-	check(result{method: "ping", answered: 12, matched: 8, leases: 3, findings: []finding{
-		{kind: "not recorded", level: slog.LevelWarn, ip: ip(57), pool: "outside"},
-		{kind: "did not answer", level: slog.LevelInfo, ip: ip(60), device: "nas-03"},
-	}},
-		`level=INFO msg="scan done" network=10.20.0.0/24 method=ping answered=12 match=8 leases=3 differences=1 silent=1`,
-		`level=WARN msg="not recorded" network=10.20.0.0/24 ip=10.20.0.57 pool=outside`,
-		`level=INFO msg="did not answer" network=10.20.0.0/24 ip=10.20.0.60 device=nas-03`)
-	// Not a difference with what is recorded; once, like any finding.
-	nothing := result{method: "ping", findings: []finding{{kind: "nothing answered", level: slog.LevelWarn}}}
-	done := `level=INFO msg="scan done" network=10.20.0.0/24 method=ping answered=0 match=0 leases=0 differences=0 silent=0`
-	check(nothing, done, `level=WARN msg="nothing answered" network=10.20.0.0/24`)
-	check(nothing, done)
-	// One difference, and the same one with another number of addresses.
-	all := func(n int) result {
-		return result{method: "ping", answered: n, findings: []finding{{kind: "every address answered", level: slog.LevelWarn, count: n}}}
-	}
-	done = `level=INFO msg="scan done" network=10.20.0.0/24 method=ping answered=254 match=0 leases=0 differences=1 silent=0`
-	check(all(254), done, `level=WARN msg="every address answered" network=10.20.0.0/24 addresses=254`)
-	check(all(250), strings.Replace(done, "254", "250", 1))
-}
-
-func TestReportAttributeOrder(t *testing.T) {
-	log, lines := buffered()
-	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
-	no := false
-	r.write(context.Background(), scanned, result{findings: []finding{{
-		kind: "everything", level: slog.LevelWarn, ip: ip(9), macs: []mac{hw(1), hw(2)}, device: "nas-01",
-		owner: "nas-02", recorded: ips(3, 4), count: 12, pool: "inside", hint: "virtual machine or container", vendor: "Example Networks, Inc.", name: "nas-01.lan", port: 443, ping: &no,
-	}}})
-	want := `level=WARN msg=everything network=10.20.0.0/24 ip=10.20.0.9 mac=00:00:5E:00:53:01,00:00:5E:00:53:02 device=nas-01` +
-		` owner=nas-02 recorded=10.20.0.3,10.20.0.4 addresses=12 pool=inside hint="virtual machine or container" vendor="Example Networks, Inc." name=nas-01.lan port=443 ping=no`
-	if got := lines(); len(got) != 2 || got[1] != want {
-		t.Errorf("got %q", got)
-	}
-}
-
-func TestReportWritesAFindingOnce(t *testing.T) {
-	log, lines := buffered()
-	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	r := &reporter{log: log, now: func() time.Time { return clock }, forget: forgetAfter(time.Hour)}
-	one := result{findings: []finding{{kind: "not recorded", level: slog.LevelWarn, ip: ip(9), macs: []mac{hw(9)}}}}
-	// written is how many lines the report has, the summary included.
-	written := func(after time.Duration, res result) int {
-		clock = clock.Add(after)
-		r.write(context.Background(), scanned, res)
-		return len(lines())
-	}
-	check := func(what string, got, want int) {
-		t.Helper()
-		if got != want {
-			t.Errorf("%s: %d lines, want %d", what, got, want)
-		}
-	}
-	check("first", written(0, one), 2)
-	check("again", written(time.Hour, one), 1)
-	// Another answer to ping is the same finding.
-	yes := true
-	same := result{findings: []finding{one.findings[0]}}
-	same.findings[0].ping = &yes
-	check("with ping", written(time.Hour, same), 1)
-	other := result{findings: []finding{one.findings[0]}}
-	other.findings[0].macs = []mac{hw(8)}
-	check("another MAC", written(time.Hour, other), 2)
-
-	check("found all along", written(20*time.Hour, one), 1)
-	check("found all along, past a day", written(20*time.Hour, one), 1)
-	check("gone", written(time.Hour, result{}), 1)
-	check("back after 23 h", written(22*time.Hour, one), 1)
-	check("gone again", written(time.Hour, result{}), 1)
-	check("back after 25 h", written(24*time.Hour, one), 2)
-
-	written(25*time.Hour, result{})
-	if len(r.last) != 0 {
-		t.Errorf("still kept: %v", r.last)
-	}
-}
-
-// The same address with something else to say about it is news; what only
-// decorates the line isn't.
-func TestReportWritesAChangedFindingAgain(t *testing.T) {
-	base := finding{kind: "address changed", level: slog.LevelInfo, ip: ip(18), macs: []mac{hw(0x18)},
-		device: "nas-01", owner: "nas-02", recorded: ips(15)}
-	yes := true
-	for _, tc := range []struct {
-		name   string
-		change func(f *finding)
-		again  bool
+func TestInterval(t *testing.T) {
+	for _, c := range []struct {
+		interval time.Duration
+		runOnce  bool
+		want     string
 	}{
-		{"nothing", func(*finding) {}, false},
-		{"ping", func(f *finding) { f.ping = &yes }, false},
-		{"port", func(f *finding) { f.port = 443 }, false},
-		{"hint", func(f *finding) { f.hint = "virtual machine or container" }, false},
-		{"level", func(f *finding) { f.level = slog.LevelWarn }, true},
-		{"device", func(f *finding) { f.device = "nas-03" }, true},
-		{"owner", func(f *finding) { f.owner = "nas-03" }, true},
-		{"recorded", func(f *finding) { f.recorded = ips(15, 16) }, true},
+		{time.Hour, false, `"method":"arp","interval_seconds":3600,"answers"`},
+		{time.Minute, false, `"method":"arp","interval_seconds":60,"answers"`},
+		// Started by cron, say: the scanner doesn't know when the next one is.
+		{time.Hour, true, `"method":"arp","answers"`},
 	} {
-		log, lines := buffered()
-		r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
-		r.write(context.Background(), scanned, result{findings: []finding{base}})
-		lines()
-		changed := base
-		tc.change(&changed)
-		for i, again := range []bool{tc.again, false} {
-			r.write(context.Background(), scanned, result{findings: []finding{changed}})
-			if got := lines(); (len(got) == 2) != again {
-				t.Errorf("%s, time %d: got %q", tc.name, i+1, got)
-			}
+		r := newRig(t)
+		r.agent.c.networks = []netip.Prefix{first}
+		r.agent.c.interval, r.agent.c.runOnce = c.interval, c.runOnce
+		if err := r.agent.cycle(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if got := r.ipmaze.bodies(); len(got) != 1 || !strings.Contains(got[0], c.want) {
+			t.Errorf("every %s, once %v: %v", c.interval, c.runOnce, got)
 		}
 	}
 }
 
-// With SCAN_LOG_LEVEL=WARN a finding is first found without being shown: it has
-// to be written when it becomes a warning.
-func TestReportHiddenFindingBecomesAWarning(t *testing.T) {
-	log, lines := bufferedFrom(slog.LevelWarn)
-	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
-	b := newBook()
-	b.owners[ip(2)] = owner{kind: "appliance", name: "sw-core"}
-	scan := func() []string {
-		r.write(context.Background(), scanned, compareRouted(b.inventory, everyone(), set(ips(2, 57))))
-		return lines()
+func TestReportBody(t *testing.T) {
+	// .12 and .14 are in the first network, the last exclusion isn't.
+	exclude := prefixes("10.20.0.12/32", "10.20.0.14/31", "10.20.1.200/32", "10.20.0.12/32")
+	mac := func(n string) string {
+		return `"macs":[{"mac":"00:00:5E:00:53:` + n + `","vendor":"Example Devices, Inc."}]`
 	}
-	start, end := b.dhcpStart, b.dhcpEnd
-	b.dhcpStart, b.dhcpEnd = netip.Addr{}, netip.Addr{}
-	if got := scan(); len(got) != 0 {
-		t.Errorf("no pool recorded: %q", got)
+
+	r := newRig(t)
+	r.agent.c.networks, r.agent.c.exclude = []netip.Prefix{first}, exclude
+	dns := r.named()
+	if err := r.agent.cycle(context.Background()); err != nil {
+		t.Fatal(err)
 	}
-	b.dhcpStart, b.dhcpEnd = start, end
-	want := []string{`level=WARN msg="not recorded" network=10.20.0.0/24 ip=10.20.0.57 pool=outside`}
-	if got := scan(); !reflect.DeepEqual(got, want) {
-		t.Errorf("pool recorded: %q", got)
+	want := `{"subnet":"10.20.0.0/28","method":"arp","interval_seconds":3600,` +
+		`"excluded":["10.20.0.12/32","10.20.0.14/31"],"answers":[` +
+		`{"ip":"10.20.0.2",` + mac("02") + `},` +
+		`{"ip":"10.20.0.5",` + mac("05") + `},` +
+		`{"ip":"10.20.0.9",` + mac("09") + `,"name":"printer-02.lan"},` +
+		`{"ip":"10.20.0.10",` + mac("10") + `}]}`
+	if got := r.ipmaze.bodies(); len(got) != 1 || got[0] != want {
+		t.Errorf("got  %v\nwant %s", got, want)
 	}
-	if got := scan(); len(got) != 0 {
-		t.Errorf("written twice: %q", got)
+	// A name is asked for every address that answered.
+	slices.Sort(dns.asked)
+	if want := []string{"10.20.0.10", "10.20.0.2", "10.20.0.5", "10.20.0.9"}; !slices.Equal(dns.asked, want) {
+		t.Errorf("asked %v", dns.asked)
+	}
+
+	r = newRig(t)
+	r.agent.c.networks, r.agent.c.tcpPorts = []netip.Prefix{first}, []uint16{443}
+	r.behindRouter()
+	r.named()
+	r.tcp.open = map[netip.Addr]uint16{ip(11): 443}
+	if err := r.agent.cycle(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	want = `{"subnet":"10.20.0.0/28","method":"ping","interval_seconds":3600,"answers":[` +
+		`{"ip":"10.20.0.2"},{"ip":"10.20.0.9","name":"printer-02.lan"},{"ip":"10.20.0.11","port":443}]}`
+	if got := r.ipmaze.bodies(); len(got) != 1 || got[0] != want {
+		t.Errorf("got  %v\nwant %s", got, want)
 	}
 }
 
-// A silent address given to another device is another finding.
-func TestReportSilentAddressOfAnotherDevice(t *testing.T) {
-	log, lines := buffered()
-	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
-	for _, name := range []string{"nas-01", "nas-02"} {
-		b := newBook()
-		b.at(b.host(name), ip(10), recorded{})
-		for i, want := range []int{2, 1} {
-			r.write(context.Background(), scanned, compare(b.inventory, everyone(), nil))
-			if got := lines(); len(got) != want || want == 2 && !strings.Contains(got[1], "device="+name) {
-				t.Errorf("%s, time %d: %q", name, i+1, got)
-			}
+// A card with no known maker has none, and nor has a MAC made up by software.
+func TestNoVendor(t *testing.T) {
+	r := &reporter{vendors: maker}
+	got := r.answers(context.Background(), map[netip.Addr]sighting{
+		ip(9): {macs: []mac{{0xDC, 0xBA, 0x98, 0, 0, 1}, {0x02, 0x00, 0x5E, 0, 0, 1}}},
+	})
+	want := []scanMAC{{MAC: "02:00:5E:00:00:01"}, {MAC: "DC:BA:98:00:00:01"}}
+	if len(got) != 1 || !slices.Equal(got[0].MACs, want) {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestMoreThanEightMACs(t *testing.T) {
+	var macs []mac
+	for n := 16; n > 0; n-- {
+		macs = append(macs, hw(n))
+	}
+	got := (&reporter{}).answers(context.Background(), map[netip.Addr]sighting{ip(9): {macs: macs}})
+	var sent []string
+	for _, m := range got[0].MACs {
+		sent = append(sent, m.MAC[len(m.MAC)-2:])
+	}
+	if want := []string{"01", "02", "03", "04", "05", "06", "07", "08"}; !slices.Equal(sent, want) {
+		t.Errorf("sent %v", sent)
+	}
+}
+
+// What couldn't be scanned isn't reported: IPMaze keeps the scan before.
+func TestAFailedScanIsNotReported(t *testing.T) {
+	r := newRig(t)
+	open := r.agent.openLink
+	r.agent.openLink = func(n netip.Prefix) (link, error) {
+		l, err := open(n)
+		if n == first {
+			r.link.send = func(netip.Addr) error { return syscall.ENETDOWN }
 		}
+		return l, err
+	}
+	if err := r.agent.cycle(context.Background()); err == nil {
+		t.Error("no error")
+	}
+	if got := r.ipmaze.bodies(); len(got) != 1 || !strings.Contains(got[0], second.String()) {
+		t.Errorf("got %v", got)
 	}
 }
 
-// The lowest address a proxying router answers on changes with who is there.
-func TestReportProxyRouterOnce(t *testing.T) {
-	log, lines := buffered()
-	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
-	proxy := func(lowest int) result {
-		return result{findings: []finding{{kind: "one MAC on many addresses", level: slog.LevelWarn,
-			ip: ip(lowest), macs: []mac{hw(1)}, count: 40}}}
+func TestAnEmptyScanIsReported(t *testing.T) {
+	r := newRig(t)
+	r.agent.c.networks = []netip.Prefix{second}
+	if err := r.agent.cycle(context.Background()); err != nil {
+		t.Fatal(err)
 	}
-	r.write(context.Background(), scanned, proxy(20))
-	lines()
-	r.write(context.Background(), scanned, proxy(21))
-	if got := lines(); len(got) != 1 {
-		t.Errorf("written again: %q", got)
+	want := `{"subnet":"10.20.1.0/28","method":"arp","interval_seconds":3600,"answers":[]}`
+	if got := r.ipmaze.bodies(); len(got) != 1 || got[0] != want {
+		t.Errorf("got %v", got)
 	}
 }
 
-// Cycles far apart must not find everything forgotten in between.
-func TestReportLongInterval(t *testing.T) {
-	for _, interval := range []time.Duration{24 * time.Hour, 7 * 24 * time.Hour} {
-		log, lines := buffered()
-		clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-		r := &reporter{log: log, now: func() time.Time { return clock }, forget: forgetAfter(interval)}
-		one := result{findings: []finding{{kind: "not recorded", level: slog.LevelWarn, ip: ip(9), macs: []mac{hw(9)}}}}
-		r.write(context.Background(), scanned, one)
-		lines()
-		// The next cycle, itself a little late.
-		clock = clock.Add(interval + time.Minute)
-		r.write(context.Background(), scanned, one)
-		if got := lines(); len(got) != 1 {
-			t.Errorf("every %s: written again: %q", interval, got)
-		}
+func TestLogLines(t *testing.T) {
+	done := `level=INFO msg="scan done" network=10.20.0.0/28 method=arp answered=4`
+	const at, m = `level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.`, ` mac=00:00:5E:00:53:`
+	const vendor = ` vendor="Example Devices, Inc."`
+	found := []string{
+		at + "2" + m + "02" + vendor + " ping=yes",
+		at + "5" + m + "05" + vendor,
+		at + "9" + m + "09" + vendor + " name=printer-02.lan ping=no",
+		at + "10" + m + "10" + vendor + " ping=yes",
 	}
-}
-
-func TestReportKeepsNetworksApart(t *testing.T) {
-	log, lines := buffered()
-	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
-	one := result{findings: []finding{{kind: "not recorded", level: slog.LevelWarn, ip: ip(9), macs: []mac{hw(9)}}}}
-	r.write(context.Background(), scanned, one)
-	lines()
-	r.write(context.Background(), netip.MustParsePrefix("10.20.1.0/24"), one)
-	if got := lines(); len(got) != 2 {
-		t.Errorf("got %q", got)
-	}
-}
-
-func TestReportKeepsANameOnOneLine(t *testing.T) {
-	log, lines := buffered()
-	r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
-	r.write(context.Background(), scanned, result{findings: []finding{{kind: "did not answer", ip: ip(9), device: "nas-01\nlevel=ERROR msg=forged"}}})
-	got := lines()
-	if len(got) != 2 || !strings.Contains(got[1], `device="nas-01\nlevel=ERROR msg=forged"`) {
-		t.Errorf("got %q", got)
-	}
-}
-
-// What was found is the whole picture of each scan, so it is written every
-// time, but only when asked for.
-func TestReportFound(t *testing.T) {
-	yes := true
-	res := result{method: "arp", answered: 1, matched: 1, found: []finding{
-		{kind: "found", level: slog.LevelDebug, ip: ip(10), macs: []mac{hw(10)}, device: "nas-01", ping: &yes},
-	}}
-	done := `level=INFO msg="scan done" network=10.20.0.0/24 method=arp answered=1 match=1 differences=0 silent=0`
-	line := `level=DEBUG msg=found network=10.20.0.0/24 ip=10.20.0.10 mac=00:00:5E:00:53:0A device=nas-01 ping=yes`
-	for level, want := range map[slog.Level][]string{slog.LevelDebug: {done, line}, slog.LevelInfo: {done}} {
+	for level, want := range map[slog.Level][]string{
+		slog.LevelInfo: {done}, slog.LevelDebug: append([]string{done}, found...), slog.LevelWarn: nil,
+	} {
+		r := newRig(t)
+		r.agent.c.networks = []netip.Prefix{first}
+		r.named()
 		log, lines := bufferedFrom(level)
-		r := &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)}
+		r.agent.rep.log = log
+		// The same at every scan.
 		for range 2 {
-			r.write(context.Background(), scanned, res)
-			if got := lines(); !reflect.DeepEqual(got, want) {
-				t.Errorf("%s: got %q", level, got)
+			if err := r.agent.cycle(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if got := lines(); !slices.Equal(got, want) {
+				t.Errorf("%s: got\n%s", level, strings.Join(got, "\n"))
 			}
 		}
+	}
+}
+
+// A name comes from whoever is on the network.
+func TestLogKeepsADNSNameOnOneLine(t *testing.T) {
+	r := newRig(t)
+	r.agent.c.networks = []netip.Prefix{first}
+	r.named().names["10.20.0.9"] = []string{"x\nlevel=ERROR msg=forged"}
+	log, lines := bufferedFrom(slog.LevelDebug)
+	r.agent.rep.log = log
+	if err := r.agent.cycle(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := lines(); len(got) != 5 || line(got, `name="x\nlevel=ERROR msg=forged"`) == "" {
+		t.Errorf("got %q", got)
 	}
 }

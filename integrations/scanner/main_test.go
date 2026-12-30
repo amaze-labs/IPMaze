@@ -19,24 +19,10 @@ var (
 	second = netip.MustParsePrefix("10.20.1.0/28")
 )
 
-// twoNetworks is the small site, its networks cut to a /28, and a second one.
-func twoNetworks() answers {
-	a := small()
-	a["/api/networks"] = []obj{
-		network("net-a", first.String(), "site", testSite),
-		network("net-b", second.String(), "site", testSite),
-	}
-	a["/api/networks/net-a/addresses"] = []obj{
-		{"ip": "10.20.0.2", "kind": "appliance", "appliance_id": "a1", "hostname": "sw-core"},
-		{"ip": "10.20.0.10", "kind": "host", "host_id": "h1", "hostname": "nas-01"},
-	}
-	a["/api/networks/net-b/addresses"] = []obj{}
-	return a
-}
-
 type rig struct {
 	agent   *agent
 	lines   func() []string
+	ipmaze  *fakeIPMaze
 	link    *fakeLink
 	pinger  *fakePinger
 	links   []netip.Prefix
@@ -71,17 +57,18 @@ func (r *rig) closedOnce(t *testing.T, name string) {
 	}
 }
 
-// newRig is an agent over fakes: on the first network the appliance, the host
-// and a stranger at .9 answer.
-func newRig(t *testing.T, a answers) *rig {
+// newRig is an agent over fakes: on the first network .2, .9 and .10 answer,
+// and this machine is .5.
+func newRig(t *testing.T) *rig {
 	t.Helper()
 	log, lines := buffered()
-	r := &rig{lines: lines, pinger: &fakePinger{silent: ip(9), ch: make(chan pingReply, 100)}, tcp: &fakeTCP{}}
+	ipmaze, api := serveIPMaze(t)
+	r := &rig{lines: lines, ipmaze: ipmaze, pinger: &fakePinger{silent: ip(9), ch: make(chan pingReply, 100)}, tcp: &fakeTCP{}}
 	there := map[netip.Addr]mac{ip(2): hw(0x02), ip(10): hw(0x10), ip(9): hw(0x09)}
 	r.agent = &agent{
-		c:       config{networks: []netip.Prefix{first, second}, rate: fast, ping: true},
-		api:     serve(t, a),
-		rep:     &reporter{log: log, now: time.Now, forget: forgetAfter(time.Hour)},
+		c:       config{networks: []netip.Prefix{first, second}, interval: time.Hour, rate: fast, ping: true},
+		api:     api,
+		rep:     &reporter{log: log},
 		wait:    short,
 		connect: r.tcp.connect,
 		openLink: func(n netip.Prefix) (link, error) {
@@ -111,8 +98,8 @@ func newRig(t *testing.T, a answers) *rig {
 	return r
 }
 
-// behindRouter takes the first network away from this machine. The appliance
-// at .2 and a stranger at .9 answer there, nas-01 doesn't.
+// behindRouter takes the first network away from this machine. Only .2 and .9
+// answer the ping there.
 func (r *rig) behindRouter() {
 	open := r.agent.openLink
 	r.agent.openLink = func(n netip.Prefix) (link, error) {
@@ -140,17 +127,18 @@ func line(lines []string, parts ...string) string {
 }
 
 func TestCycle(t *testing.T) {
-	r := newRig(t, twoNetworks())
+	r := newRig(t)
 	r.agent.c.networks = []netip.Prefix{first}
+	log, lines := bufferedFrom(slog.LevelDebug)
+	r.agent.rep.log = log
 	if err := r.agent.cycle(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	got := r.lines()
-	// The appliance, the host, this machine (nobody recorded it) and .9.
-	if line(got, `msg="scan done"`, "network=10.20.0.0/28 method=arp answered=4 match=2 differences=2") == "" {
+	got := lines()
+	if line(got, `msg="scan done"`, "network=10.20.0.0/28 method=arp answered=4") == "" {
 		t.Errorf("no summary in\n%s", strings.Join(got, "\n"))
 	}
-	if l := line(got, `msg="not recorded"`, "ip=10.20.0.9 "); !strings.HasSuffix(l, "ping=no") {
+	if l := line(got, "msg=found", "ip=10.20.0.9 "); !strings.HasSuffix(l, "ping=no") {
 		t.Errorf("the silent to ping: %q", l)
 	}
 	// This machine's own address is not pinged.
@@ -164,7 +152,7 @@ func TestCycle(t *testing.T) {
 
 // Each network has its own method.
 func TestCycleBehindARouter(t *testing.T) {
-	r := newRig(t, twoNetworks())
+	r := newRig(t)
 	r.behindRouter()
 	if err := r.agent.cycle(context.Background()); err != nil {
 		t.Fatal(err)
@@ -173,12 +161,9 @@ func TestCycleBehindARouter(t *testing.T) {
 	if r.routed != 1 || r.pingers != 1 || !slices.Equal(r.links, []netip.Prefix{second}) {
 		t.Errorf("%d routed pingers, %d local, links on %v", r.routed, r.pingers, r.links)
 	}
-	// The pool .100 to .199 is not in the /28.
 	want := []string{
-		`level=INFO msg="scan done" network=10.20.0.0/28 method=ping answered=2 match=1 leases=0 differences=1 silent=1`,
-		`level=WARN msg="not recorded" network=10.20.0.0/28 ip=10.20.0.9 pool=outside`,
-		`level=INFO msg="did not answer" network=10.20.0.0/28 ip=10.20.0.10 device=nas-01`,
-		`level=INFO msg="scan done" network=10.20.1.0/28 method=arp answered=0 match=0 differences=0 silent=0`,
+		`level=INFO msg="scan done" network=10.20.0.0/28 method=ping answered=2`,
+		`level=INFO msg="scan done" network=10.20.1.0/28 method=arp answered=0`,
 	}
 	if got := r.lines(); !slices.Equal(got, want) {
 		t.Errorf("got\n%s", strings.Join(got, "\n"))
@@ -193,11 +178,8 @@ func TestCycleBehindARouter(t *testing.T) {
 // What ignores the ping may accept a connection, and then it is there like the
 // others.
 func TestCycleTCP(t *testing.T) {
-	a := twoNetworks()
-	a["/api/networks/net-a/addresses"] = append(a["/api/networks/net-a/addresses"].([]obj),
-		obj{"ip": "10.20.0.3", "kind": "reservation", "label": "printer"},
-		obj{"ip": "10.20.0.4", "kind": "vip", "vip_id": "v1", "hostname": "vip-web"})
-	r := newRig(t, a)
+	r := newRig(t)
+	r.agent.c.networks = []netip.Prefix{first}
 	log, lines := bufferedFrom(slog.LevelDebug)
 	r.agent.rep.log = log
 	r.agent.c.tcpPorts = []uint16{443, 22}
@@ -207,19 +189,14 @@ func TestCycleTCP(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		`level=INFO msg="scan done" network=10.20.0.0/28 method=ping answered=5 match=2 leases=0 differences=3 silent=1`,
-		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.2 device=sw-core`,
-		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.3 owner=printer port=443`,
+		`level=INFO msg="scan done" network=10.20.0.0/28 method=ping answered=5`,
+		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.2`,
+		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.3 port=443`,
 		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.9`,
-		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.10 device=nas-01 port=443`,
+		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.10 port=443`,
 		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.11 port=22`,
-		`level=WARN msg="reserved but in use" network=10.20.0.0/28 ip=10.20.0.3 owner=printer port=443`,
-		`level=INFO msg="did not answer" network=10.20.0.0/28 ip=10.20.0.4 device=vip-web`,
-		`level=WARN msg="not recorded" network=10.20.0.0/28 ip=10.20.0.9 pool=outside`,
-		`level=WARN msg="not recorded" network=10.20.0.0/28 ip=10.20.0.11 pool=outside port=22`,
 	}
-	// The second network is this machine's own: ARP finds everybody there.
-	if got := lines(); len(got) != len(want)+1 || !slices.Equal(got[:len(want)], want) {
+	if got := lines(); !slices.Equal(got, want) {
 		t.Errorf("got\n%s", strings.Join(got, "\n"))
 	}
 	// The 12 silent to the ping, then the 10 that were to 443 too.
@@ -233,9 +210,9 @@ func TestCycleTCP(t *testing.T) {
 	}
 }
 
-// The ping's report is still worth writing.
+// What the ping found is still worth sending.
 func TestCycleTCPFails(t *testing.T) {
-	r := newRig(t, twoNetworks())
+	r := newRig(t)
 	r.agent.c.networks = []netip.Prefix{first}
 	r.agent.c.tcpPorts = []uint16{443, 80}
 	r.behindRouter()
@@ -245,9 +222,9 @@ func TestCycleTCPFails(t *testing.T) {
 	}
 	want := []string{
 		`level=WARN msg="tcp failed" network=10.20.0.0/28 error="no connection could be started: too many open files"`,
-		`level=INFO msg="scan done" network=10.20.0.0/28 method=ping answered=2 match=1 leases=0 differences=1 silent=1`,
+		`level=INFO msg="scan done" network=10.20.0.0/28 method=ping answered=2`,
 	}
-	if got := r.lines(); len(got) != 4 || !slices.Equal(got[:2], want) {
+	if got := r.lines(); !slices.Equal(got, want) {
 		t.Errorf("got\n%s", strings.Join(got, "\n"))
 	}
 	if len(r.tcp.asked) != 12 {
@@ -273,7 +250,7 @@ func TestCycleBehindARouterFails(t *testing.T) {
 		},
 		"no route": {func(r *rig) { r.pinger.fail = syscall.ENETUNREACH }, "network is unreachable", 1},
 	} {
-		r := newRig(t, twoNetworks())
+		r := newRig(t)
 		r.agent.c.networks = []netip.Prefix{first}
 		r.behindRouter()
 		c.fail(r)
@@ -303,11 +280,11 @@ func TestCyclePingRate(t *testing.T) {
 		}
 		return out
 	}
-	r := newRig(t, twoNetworks())
+	r := newRig(t)
 	if got := gaps(r); len(got) != 2 || slices.Min(got) < 39*time.Millisecond {
 		t.Errorf("local, 50 a second: %v, want 40 ms at least", got)
 	}
-	r = newRig(t, twoNetworks())
+	r = newRig(t)
 	r.behindRouter()
 	// Any one of them this short is enough: a slow machine only makes them longer.
 	if got := gaps(r); len(got) != 25 || slices.Min(got) < 19*time.Millisecond || slices.Min(got) >= 39*time.Millisecond {
@@ -318,7 +295,7 @@ func TestCyclePingRate(t *testing.T) {
 // systemd-networkd, say, takes the address away with the link: a pulled cable
 // must not turn into a scan by ping.
 func TestCycleAddressLost(t *testing.T) {
-	r := newRig(t, twoNetworks())
+	r := newRig(t)
 	r.agent.c.networks = []netip.Prefix{first}
 	there := r.agent.openLink
 	cycle := func() ([]string, error) {
@@ -345,7 +322,7 @@ func TestCycleAddressLost(t *testing.T) {
 	}
 
 	// One that was never here goes on by ping, cycle after cycle.
-	r = newRig(t, twoNetworks())
+	r = newRig(t)
 	r.behindRouter()
 	for range 2 {
 		if got, err := cycle(); err != nil || line(got, "network=10.20.0.0/28", "method=ping") == "" {
@@ -356,7 +333,7 @@ func TestCycleAddressLost(t *testing.T) {
 
 // The cable goes during the first sweep: the machine was on the network.
 func TestCycleAddressLostInTheFirstSweep(t *testing.T) {
-	r := newRig(t, twoNetworks())
+	r := newRig(t)
 	r.agent.c.networks = []netip.Prefix{first}
 	open := r.agent.openLink
 	r.agent.openLink = func(n netip.Prefix) (link, error) {
@@ -399,7 +376,7 @@ func TestCycleAddressLostAfterAnError(t *testing.T) {
 		{"the interface can't be read", pick(nic, "", syscall.EIO), false},
 		{"no list of interfaces", syscall.ENOBUFS, false},
 	} {
-		r := newRig(t, twoNetworks())
+		r := newRig(t)
 		r.agent.c.networks = []netip.Prefix{first}
 		r.agent.openLink = func(netip.Prefix) (link, error) { return nil, tc.err }
 		if err := r.agent.cycle(context.Background()); err == nil || r.routed != 0 {
@@ -419,24 +396,28 @@ func TestCycleAddressLostAfterAnError(t *testing.T) {
 }
 
 func TestCyclePingYes(t *testing.T) {
-	r := newRig(t, twoNetworks())
+	r := newRig(t)
 	r.agent.c.networks = []netip.Prefix{first}
 	r.pinger.silent = netip.Addr{}
+	log, lines := bufferedFrom(slog.LevelDebug)
+	r.agent.rep.log = log
 	if err := r.agent.cycle(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := r.lines(); line(got, "ip=10.20.0.9 ", "ping=yes") == "" {
+	if got := lines(); line(got, "ip=10.20.0.9 ", "ping=yes") == "" {
 		t.Errorf("got\n%s", strings.Join(got, "\n"))
 	}
 }
 
 func TestCycleWithoutPing(t *testing.T) {
-	r := newRig(t, twoNetworks())
+	r := newRig(t)
 	r.agent.c.ping = false
+	log, lines := bufferedFrom(slog.LevelDebug)
+	r.agent.rep.log = log
 	if err := r.agent.cycle(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	got := r.lines()
+	got := lines()
 	if r.pingers != 0 || line(got, "ping=") != "" {
 		t.Errorf("%d pingers opened:\n%s", r.pingers, strings.Join(got, "\n"))
 	}
@@ -452,9 +433,11 @@ func TestCyclePingFails(t *testing.T) {
 		},
 		"to send": func(r *rig) { r.pinger.fail = errors.New("not allowed") },
 	} {
-		r := newRig(t, twoNetworks())
+		r := newRig(t)
 		r.agent.c.networks = []netip.Prefix{first}
 		fail(r)
+		log, lines := bufferedFrom(slog.LevelDebug)
+		r.agent.rep.log = log
 		if err := r.agent.cycle(context.Background()); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -462,26 +445,11 @@ func TestCyclePingFails(t *testing.T) {
 		if len(r.openedLinks) != 1 || name == "to send" && len(r.openedPingers) != 1 {
 			t.Errorf("%s: %d links, %d pingers", name, len(r.openedLinks), len(r.openedPingers))
 		}
-		got := r.lines()
+		got := lines()
 		if line(got, "level=WARN", "ping", "network=10.20.0.0/28", "not allowed") == "" ||
-			line(got, `msg="not recorded"`, "ip=10.20.0.9 ") == "" || line(got, "ping=") != "" {
+			line(got, "msg=found", "ip=10.20.0.9 ") == "" || line(got, "ping=") != "" || len(r.ipmaze.got()) != 1 {
 			t.Errorf("%s:\n%s", name, strings.Join(got, "\n"))
 		}
-	}
-}
-
-func TestCycleIPMazeFails(t *testing.T) {
-	a := twoNetworks()
-	delete(a, "/api/hosts/overview")
-	r := newRig(t, a)
-	if err := r.agent.cycle(context.Background()); err == nil {
-		t.Fatal("no error")
-	}
-	if len(r.links) != 0 || r.pingers != 0 {
-		t.Errorf("probed: %v, %d pingers", r.links, r.pingers)
-	}
-	if got := r.lines(); len(got) != 1 || line(got, "level=WARN", `msg="cycle skipped"`, "404") == "" {
-		t.Errorf("got %q", got)
 	}
 }
 
@@ -507,7 +475,7 @@ func TestCycleOneNetworkFails(t *testing.T) {
 			}
 		},
 	} {
-		r := newRig(t, twoNetworks())
+		r := newRig(t)
 		fail(r)
 		err := r.agent.cycle(context.Background())
 		if err == nil || !strings.Contains(err.Error(), first.String()) || strings.Contains(err.Error(), second.String()) {
@@ -528,19 +496,6 @@ func TestCycleOneNetworkFails(t *testing.T) {
 			line(got, `msg="scan done"`, "network=10.20.0.0/28") != "" {
 			t.Errorf("%s:\n%s", name, strings.Join(got, "\n"))
 		}
-	}
-}
-
-func TestCycleNetworkNotRecorded(t *testing.T) {
-	a := twoNetworks()
-	a["/api/networks"] = []obj{network("net-b", second.String(), "site", testSite)}
-	r := newRig(t, a)
-	err := r.agent.cycle(context.Background())
-	if err == nil || !strings.Contains(err.Error(), first.String()) {
-		t.Errorf("got %v", err)
-	}
-	if !slices.Equal(r.links, []netip.Prefix{second}) {
-		t.Errorf("scanned %v", r.links)
 	}
 }
 
@@ -570,8 +525,15 @@ func TestCycleCancelled(t *testing.T) {
 			r.agent.c.tcpPorts = []uint16{443, 80}
 			r.tcp.fail = func(netip.AddrPort) error { cancel(); return nil }
 		},
+		"during the names": func(r *rig, cancel context.CancelFunc) {
+			r.agent.rep.dns = &namer{resolve: func(context.Context, string) ([]string, error) { cancel(); return nil, nil },
+				each: time.Second, all: time.Second}
+		},
+		"during the report": func(r *rig, cancel context.CancelFunc) {
+			r.ipmaze.reply = func(string) (int, string) { cancel(); time.Sleep(short); return 204, "" }
+		},
 	} {
-		r := newRig(t, twoNetworks())
+		r := newRig(t)
 		ctx, cancel := context.WithCancel(context.Background())
 		stop(r, cancel)
 		if err := r.agent.cycle(ctx); !errors.Is(err, context.Canceled) {

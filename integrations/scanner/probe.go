@@ -14,6 +14,19 @@ import (
 	"time"
 )
 
+// ---------------------------------------------------------------- MAC
+
+type mac [6]byte
+
+func (m mac) String() string {
+	return fmt.Sprintf("%02X:%02X:%02X:%02X:%02X:%02X", m[0], m[1], m[2], m[3], m[4], m[5])
+}
+
+// local: locally administered, so given by software and not by a maker.
+func (m mac) local() bool { return m[0]&0x02 != 0 }
+
+// ---------------------------------------------------------------- sockets
+
 // link asks the segment who has an address.
 type link interface {
 	own() map[netip.Addr]mac // this machine's addresses on the network

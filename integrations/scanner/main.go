@@ -1,5 +1,5 @@
-// The loop: every SCAN_INTERVAL_SECONDS it reads IPMaze once, then scans each
-// network, compares and writes the differences in its log.
+// The loop: every SCAN_INTERVAL_SECONDS it scans each network and sends IPMaze
+// what answered.
 
 package main
 
@@ -37,18 +37,12 @@ type agent struct {
 // cycle scans every network once. It logs what failed; the returned error is
 // for the exit code. A cancelled ctx is no failure and nothing is logged.
 func (a *agent) cycle(ctx context.Context) error {
-	snap, err := a.api.load(ctx)
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	if err != nil {
-		// Without IPMaze there is nothing to compare with: nothing is scanned.
-		a.rep.log.Warn("cycle skipped", "error", err)
-		return err
-	}
 	var failed []error
 	for _, n := range a.c.networks {
-		err := a.scan(ctx, snap, n)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		err := a.scan(ctx, n)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -60,12 +54,9 @@ func (a *agent) cycle(ctx context.Context) error {
 	return errors.Join(failed...)
 }
 
-// scan is one network: what IPMaze records, what answers, the report.
-func (a *agent) scan(ctx context.Context, snap snapshot, n netip.Prefix) error {
-	inv, err := a.api.inventory(ctx, snap, n)
-	if err != nil {
-		return err
-	}
+// scan is one network: what answers, sent to IPMaze. A network that can't be
+// scanned sends nothing, so IPMaze keeps its last scan.
+func (a *agent) scan(ctx context.Context, n netip.Prefix) error {
 	l, err := a.openLink(n)
 	if err == nil || hasAddress(err) {
 		if a.local == nil {
@@ -78,7 +69,7 @@ func (a *agent) scan(ctx context.Context, snap snapshot, n netip.Prefix) error {
 		if a.local[n] {
 			return fmt.Errorf("this machine no longer has an address in %s", n)
 		}
-		return a.scanRouted(ctx, inv, n)
+		return a.scanRouted(ctx, n)
 	}
 	if err != nil {
 		return err
@@ -106,8 +97,8 @@ func (a *agent) scan(ctx context.Context, snap snapshot, n netip.Prefix) error {
 			return ctx.Err()
 		}
 		if err != nil {
-			// It only adds to the lines: the report is still worth writing.
-			a.rep.log.Warn("ping failed, the report is without it", "network", n.String(), "error", err)
+			// It only adds to the log: the scan is still worth sending.
+			a.rep.log.Warn("ping failed, the log is without it", "network", n.String(), "error", err)
 		} else {
 			for _, ip := range others {
 				s, yes := seen[ip], answered[ip]
@@ -116,13 +107,12 @@ func (a *agent) scan(ctx context.Context, snap snapshot, n netip.Prefix) error {
 			}
 		}
 	}
-	a.rep.write(ctx, n, compare(inv, targets, seen))
-	return nil
+	return a.send(ctx, n, methodARP, seen)
 }
 
 // scanRouted is scan for a network behind a router: no ARP there, so what counts
 // is who answers the ping, or accepts a connection.
-func (a *agent) scanRouted(ctx context.Context, inv inventory, n netip.Prefix) error {
+func (a *agent) scanRouted(ctx context.Context, n netip.Prefix) error {
 	if !a.c.ping {
 		return fmt.Errorf("%s is behind a router and SCAN_PING is false", n)
 	}
@@ -148,15 +138,30 @@ func (a *agent) scanRouted(ctx context.Context, inv inventory, n netip.Prefix) e
 		return ctx.Err()
 	}
 	if err != nil {
-		// What was found until then is still worth writing.
+		// What was found until then is still worth sending.
 		a.rep.log.Warn("tcp failed", "network", n.String(), "error", err)
 	}
-	for ip := range ports {
-		answered[ip] = true
+	seen := map[netip.Addr]sighting{}
+	for ip := range answered {
+		seen[ip] = sighting{}
 	}
-	res := compareRouted(inv, targets, answered)
-	res.byTCP(ports)
-	a.rep.write(ctx, n, res)
+	for ip, port := range ports {
+		seen[ip] = sighting{port: port}
+	}
+	return a.send(ctx, n, methodPing, seen)
+}
+
+// send reports what answered on n, and logs it once IPMaze has taken it.
+func (a *agent) send(ctx context.Context, n netip.Prefix, method string, seen map[netip.Addr]sighting) error {
+	r := scanReport{Subnet: n.String(), Method: method, Excluded: a.c.excluded(n), Answers: a.rep.answers(ctx, seen)}
+	// With SCAN_RUN_ONCE nothing says when the next scan is.
+	if !a.c.runOnce {
+		r.IntervalSeconds = int(a.c.interval / time.Second)
+	}
+	if err := a.api.report(ctx, n, r); err != nil {
+		return err
+	}
+	a.rep.write(ctx, r, seen)
 	return nil
 }
 
@@ -203,7 +208,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	rep := &reporter{log: slog.Default(), now: time.Now, forget: forgetAfter(c.interval), vendors: loadVendors(vendorsFile)}
+	rep := &reporter{log: slog.Default(), vendors: loadVendors(vendorsFile)}
 	if c.dns {
 		rep.dns = &namer{resolve: net.DefaultResolver.LookupAddr, each: 2 * time.Second, all: 10 * time.Second}
 	}

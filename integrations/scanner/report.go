@@ -1,123 +1,106 @@
+// What is sent of a scan, and the lines it leaves in the log. What differs from
+// the inventory is worked out by IPMaze, and shown there.
+
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log/slog"
 	"maps"
 	"net/netip"
+	"slices"
 	"strings"
-	"time"
 )
 
-// forgetAfter is how long a finding has to be gone to be written again: a day,
-// or two intervals when that is longer, so that cycles far apart don't write
-// everything every time.
-func forgetAfter(interval time.Duration) time.Duration {
-	return max(24*time.Hour, 2*interval)
+// How a network was scanned.
+const (
+	methodARP  = "arp"  // on this machine's segment
+	methodPing = "ping" // behind a router
+)
+
+// scanReport is the body of POST /api/sites/{id}/agent/scan.
+type scanReport struct {
+	Subnet          string         `json:"subnet"`
+	Method          string         `json:"method"`
+	IntervalSeconds int            `json:"interval_seconds,omitempty"` // 0 = not known
+	Excluded        []netip.Prefix `json:"excluded,omitempty"`
+	Answers         []scanAnswer   `json:"answers"` // [] when nothing answered, never null
 }
 
-// reporter writes what a comparison found: a summary every time, a finding only
-// when it is new or says something new. It remembers in memory: a restart writes
-// the whole list.
+type scanAnswer struct {
+	IP   netip.Addr `json:"ip"`
+	MACs []scanMAC  `json:"macs,omitempty"` // by ARP
+	Name string     `json:"name,omitempty"` // of the reverse DNS
+	Port uint16     `json:"port,omitempty"` // the one that accepted, when TCP found it
+}
+
+type scanMAC struct {
+	MAC    string `json:"mac"`
+	Vendor string `json:"vendor,omitempty"`
+}
+
+// maxSentMACs is what IPMaze takes for one address.
+const maxSentMACs = 8
+
+// sighting is what a scan saw at an address that answered.
+type sighting struct {
+	macs []mac  // by ARP
+	port uint16 // that accepted a connection
+	ping *bool  // of a ping on the segment, only for the log
+}
+
+// reporter adds to what a scan saw who it may be, and writes it in the log.
 type reporter struct {
 	log     *slog.Logger
-	now     func() time.Time
-	forget  time.Duration
-	dns     *namer               // nil = no names
-	vendors vendors              // none = no vendors
-	last    map[string]time.Time // when each finding was last found
+	dns     *namer  // nil = no names
+	vendors vendors // none = no vendors
 }
 
-// write takes a while when there are names to ask for; ctx only cuts that short.
-func (r *reporter) write(ctx context.Context, n netip.Prefix, res result) {
-	differences, silent := 0, 0
-	for _, f := range res.findings {
-		switch f.kind {
-		case didNotAnswer:
-			silent++
-		case nothingAnswered:
-		default:
-			differences++
+// answers is what is sent of the addresses that answered, in their order. It
+// takes a while when there are names to ask for.
+func (r *reporter) answers(ctx context.Context, seen map[netip.Addr]sighting) []scanAnswer {
+	ips := slices.SortedFunc(maps.Keys(seen), netip.Addr.Compare)
+	var names map[netip.Addr]string
+	if r.dns != nil {
+		names = r.dns.names(ctx, ips)
+	}
+	out := make([]scanAnswer, 0, len(ips))
+	for _, ip := range ips {
+		s := seen[ip]
+		a := scanAnswer{IP: ip, Name: names[ip], Port: s.port}
+		macs := slices.SortedFunc(slices.Values(s.macs), func(x, y mac) int { return bytes.Compare(x[:], y[:]) })
+		for _, m := range macs[:min(len(macs), maxSentMACs)] {
+			a.MACs = append(a.MACs, scanMAC{MAC: m.String(), Vendor: r.vendors.of([]mac{m})})
 		}
-	}
-	summary := []any{"network", n.String(), "method", res.method, "answered", res.answered, "match", res.matched}
-	if res.method == methodPing {
-		summary = append(summary, "leases", res.leases)
-	}
-	var lines []finding // about to be written
-	add := func(f finding) {
-		if r.log.Enabled(ctx, f.level) {
-			lines = append(lines, f)
-		}
-	}
-	// The whole picture of this scan, for who asks for it: every time.
-	for _, f := range res.found {
-		add(f)
-	}
-
-	now := r.now()
-	if r.last == nil {
-		r.last = map[string]time.Time{}
-	}
-	// Also so that a device with random MACs doesn't make it grow for ever.
-	maps.DeleteFunc(r.last, func(_ string, t time.Time) bool { return now.Sub(t) > r.forget })
-	for _, f := range res.findings {
-		key := identity(n, f)
-		if _, known := r.last[key]; !known {
-			add(f)
-		}
-		r.last[key] = now
-	}
-	r.describe(ctx, lines)
-	r.log.Info("scan done", append(summary, "differences", differences, "silent", silent)...)
-	for _, f := range lines {
-		r.log.LogAttrs(ctx, f.level, f.kind, attributes(n, f)...)
-	}
-}
-
-// identity is what makes a finding the same as one already written: where it is
-// and what it says. Not what only decorates the line (the ping, the hint, the
-// name): a device that answers a ping only now is no news. The lists come sorted.
-func identity(n netip.Prefix, f finding) string {
-	ip := f.ip
-	if f.count > 0 {
-		// A line about many addresses names the lowest, which changes with who
-		// is there, like how many they are.
-		ip = netip.Addr{}
-	}
-	return fmt.Sprintf("%s|%s|%s|%s|%s|%q|%q|%s", n, f.kind, f.level, ip, f.macs, f.device, f.owner, f.recorded)
-}
-
-// attributes of a finding's line, each only when it applies.
-func attributes(n netip.Prefix, f finding) []slog.Attr {
-	out := []slog.Attr{slog.String("network", n.String())}
-	add := func(key, value string) {
-		if value != "" {
-			out = append(out, slog.String(key, value))
-		}
-	}
-	if f.ip.IsValid() {
-		add("ip", f.ip.String())
-	}
-	add("mac", joined(f.macs))
-	add("device", f.device)
-	add("owner", f.owner)
-	add("recorded", joined(f.recorded))
-	if f.count > 0 {
-		out = append(out, slog.Int("addresses", f.count))
-	}
-	add("pool", f.pool)
-	add("hint", f.hint)
-	add("vendor", f.vendor)
-	add("name", f.name)
-	if f.port != 0 {
-		out = append(out, slog.Int("port", int(f.port)))
-	}
-	if f.ping != nil {
-		add("ping", map[bool]string{true: "yes", false: "no"}[*f.ping])
+		out = append(out, a)
 	}
 	return out
+}
+
+// write logs a scan IPMaze took: how many answered and, at DEBUG, each of them.
+func (r *reporter) write(ctx context.Context, sent scanReport, seen map[netip.Addr]sighting) {
+	r.log.Info("scan done", "network", sent.Subnet, "method", sent.Method, "answered", len(sent.Answers))
+	for _, a := range sent.Answers {
+		attrs := []slog.Attr{slog.String("network", sent.Subnet), slog.String("ip", a.IP.String())}
+		add := func(key, value string) {
+			if value != "" {
+				attrs = append(attrs, slog.String(key, value))
+			}
+		}
+		s := seen[a.IP]
+		add("mac", joined(s.macs))
+		add("vendor", r.vendors.of(s.macs))
+		add("name", a.Name)
+		if a.Port != 0 {
+			attrs = append(attrs, slog.Int("port", int(a.Port)))
+		}
+		if s.ping != nil {
+			add("ping", map[bool]string{true: "yes", false: "no"}[*s.ping])
+		}
+		r.log.LogAttrs(ctx, slog.LevelDebug, "found", attrs...)
+	}
 }
 
 func joined[T any](values []T) string {

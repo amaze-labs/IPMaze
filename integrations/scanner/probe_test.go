@@ -15,6 +15,23 @@ import (
 	"time"
 )
 
+var scanned = netip.MustParsePrefix("10.20.0.0/24")
+
+func ip(n int) netip.Addr { return netip.AddrFrom4([4]byte{10, 20, 0, byte(n)}) }
+func hw(n int) mac        { return mac{0, 0, 0x5e, 0, 0x53, byte(n)} }
+
+// everyone is every usable address of the network.
+func everyone() []netip.Addr { return config{}.targets(scanned) }
+
+func TestMAC(t *testing.T) {
+	if got := hw(1).String(); got != "00:00:5E:00:53:01" || hw(1).local() {
+		t.Errorf("got %s", got)
+	}
+	if !(mac{0x02, 0, 0x5e, 0, 0x53, 1}).local() {
+		t.Error("02:… is locally administered")
+	}
+}
+
 var (
 	selfIP  = netip.MustParseAddr("10.20.0.5")
 	selfMAC = mac{0x00, 0x00, 0x5E, 0x00, 0x53, 0x05}

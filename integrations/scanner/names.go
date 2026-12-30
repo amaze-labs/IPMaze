@@ -1,6 +1,5 @@
-// Who an unknown device may be, for the person who reads the report: what the
-// DNS calls its address, and who made its network card. Never compared with
-// what IPMaze records.
+// Who a device may be, for the person who reads about it in IPMaze or in the
+// log: what the DNS calls its address, and who made its network card.
 
 package main
 
@@ -11,7 +10,6 @@ import (
 	"io"
 	"net/netip"
 	"os"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -28,7 +26,7 @@ const namesAtOnce = 10
 // namer asks the DNS for the names of addresses.
 type namer struct {
 	resolve   func(ctx context.Context, addr string) ([]string, error)
-	each, all time.Duration // for one address, and for a whole report
+	each, all time.Duration // for one address, and for a whole network
 }
 
 // names returns the ones it gets in time. An address without one is no error:
@@ -143,42 +141,4 @@ func (v vendors) of(macs []mac) string {
 		return ""
 	}
 	return strings.Join(out, " | ")
-}
-
-// ---------------------------------------------------------------- findings
-
-// describe adds to each line who the device may be, when nothing says who it
-// is. An address on several lines is asked for once, and those of the findings
-// first: there may not be time for all, and a finding is written only once.
-func (r *reporter) describe(ctx context.Context, lines []finding) {
-	var ask []netip.Addr
-	unnamed := func(f finding) bool {
-		// A line about many addresses only names the lowest.
-		return f.device == "" && f.ip.IsValid() && f.count == 0 && f.kind != didNotAnswer
-	}
-	for i, f := range lines {
-		// The device of a conflict may be only one of those in it.
-		if f.device == "" || f.kind == ipConflict {
-			lines[i].vendor = r.vendors.of(f.macs)
-		}
-	}
-	if r.dns == nil {
-		return
-	}
-	for _, found := range []bool{false, true} {
-		for _, f := range lines {
-			if (f.kind == foundThere) == found && unnamed(f) && !slices.Contains(ask, f.ip) {
-				ask = append(ask, f.ip)
-			}
-		}
-	}
-	if len(ask) == 0 {
-		return
-	}
-	names := r.dns.names(ctx, ask)
-	for i, f := range lines {
-		if unnamed(f) {
-			lines[i].name = names[f.ip]
-		}
-	}
 }
