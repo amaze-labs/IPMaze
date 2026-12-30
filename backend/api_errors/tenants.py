@@ -6,7 +6,14 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "tenant_not_found": (404, "Tenant not found"),
     "email_ambiguous": (409, "Multiple accounts share this email; use the username."),
     "already_a_member": (409, "User is already a member of this tenant"),
-    "last_admin": (409, "A tenant must keep at least one admin"),
+    # ---- owners (#738) ----------------------------------------------------
+    "owner_required": (403, "This action requires an owner of the tenant"),
+    "last_owner": (409, "A tenant must keep at least one owner"),
+    # Their account is going to be deleted, which is nobody else's business.
+    "owner_unavailable": (
+        409,
+        "This person can't become an owner right now. Choose someone else.",
+    ),
     "tenant_token_not_found": (404, "Token not found"),
     "mfa_policy_needs_own_mfa": (
         409,

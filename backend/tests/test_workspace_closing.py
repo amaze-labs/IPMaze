@@ -1,5 +1,5 @@
-"""A shared workspace all of whose admins are being deleted (#681): its members
-can export it from the scheduling on, and once the last admin is suspended
+"""A shared workspace all of whose owners are being deleted (#681): its members
+can export it from the scheduling on, and once the last owner is suspended
 nobody writes to it any more."""
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ def _bearer(client, path: str, **body) -> dict[str, str]:
 
 @pytest.fixture
 def team(user_client, make_client):
-    """alice, the only admin; mia, a manager; and the ways to call it."""
+    """alice, the only owner; mia, a manager; and the ways to call it."""
     team = _workspace(user_client, "team")
     mia = _member(make_client, user_client, team, "mia", "manager")
     scope = {"X-Tenant-ID": team}
@@ -89,7 +89,7 @@ def test_personal_is_not_touched(team):
     assert callers["manager"][0].post("/api/sites", json={"name": "home"}).status_code == 201
 
 
-def test_it_is_not_before_its_last_admin_is_suspended(user_client, make_client, team):
+def test_it_is_not_before_its_last_owner_is_suspended(user_client, make_client, team):
     tenant, callers = team
     mia, scope = callers["manager"]
 
@@ -99,7 +99,7 @@ def test_it_is_not_before_its_last_admin_is_suspended(user_client, make_client, 
     _schedule("alice", suspended_from=SOON, delete_after=LATER)
     assert write("site-a").status_code == 201
     _unschedule("alice")
-    _member(make_client, user_client, tenant, "bob", "admin")
+    _member(make_client, user_client, tenant, "bob", "owner")
     _schedule("alice", suspended_from=PAST)
     assert write("site-b").status_code == 201
     _schedule("bob", suspended_from=SOON, delete_after=LATER)
@@ -117,8 +117,9 @@ def test_leaving_it_stays_possible(team):
     assert mia.get("/api/tenants").json() == []
 
 
-def test_a_new_admin_opens_it_again(user_client, make_client, team):
-    """An invitation sent before the deletion still brings one in."""
+def test_a_new_owner_opens_it_again(user_client, make_client, team):
+    """Named before the only one is suspended. An admin alone doesn't: an
+    invitation sent before still brings one in, and it goes on closing."""
     tenant, callers = team
     mia, scope = callers["manager"]
     bob = make_client()
@@ -126,9 +127,14 @@ def test_a_new_admin_opens_it_again(user_client, make_client, team):
     login(bob, "bob")
     invite(user_client, tenant, "bob", "admin")
     _schedule("alice", suspended_from=PAST)
-    assert _said(mia.post("/api/sites", json={"name": "site-a"}, headers=scope)) == CLOSING
     pending = bob.get("/api/invitations").json()[0]["id"]
     assert bob.post(f"/api/invitations/{pending}/accept").status_code == 200
+    assert _said(mia.post("/api/sites", json={"name": "site-a"}, headers=scope)) == CLOSING
+    owner = f"/api/tenants/{tenant}/owners/{bob.get('/api/users/me').json()['id']}"
+    assert _said(user_client.put(owner)) == (403, "account_suspended")
+    _schedule("alice", suspended_from=SOON, delete_after=LATER)
+    assert user_client.put(owner).status_code == 200
+    _schedule("alice", suspended_from=PAST)
     assert mia.post("/api/sites", json={"name": "site-a"}, headers=scope).status_code == 201
 
 
@@ -230,6 +236,25 @@ def test_the_members_get_one_email(user_client, people, mail, wait):
     for day in (_in(10), _in(40)):
         assert f"{day.day} {day:%B %Y}" in text
     assert "alice" not in text
+    assert f"ask an owner to hand it over to somebody else before {_in(10).day} {_in(10):%B %Y}" in text
+
+
+def test_the_email_of_one_that_is_read_only_already(user_client, people, mail, wait):
+    """Too late to hand it over: the owner is suspended."""
+    _change("alice", email=None)
+    _schedule_me(user_client, [people])
+    text = mail[0].get_content()
+    assert "read-only from now on" in text and "hand it over" not in text
+    assert "ask an owner to call off the deletion of their account" in text
+
+
+def test_an_admin_who_stays_does_not_keep_it(user_client, make_client, people, mail, wait):
+    _member(make_client, user_client, people, "fay", "admin")
+    give_email("fay", "fay@example.com")
+    _change("alice", email=None)
+    _schedule_me(user_client, [people])
+    assert _told(mail) == ["bob@example.com", "erin@example.com", "fay@example.com"]
+    assert "Its other admins don't keep it" in mail[0].get_content()
 
 
 def test_a_line_break_in_the_name_does_not_stop_the_email(user_client, people, mail, wait):
@@ -246,7 +271,7 @@ def test_without_mail_the_deletion_goes_on(user_client, people, wait):
 
 
 def test_a_workspace_that_stays_tells_nobody(user_client, make_client, people, mail, wait):
-    _member(make_client, user_client, people, "fay", "admin")
+    _member(make_client, user_client, people, "fay", "owner")
     _change("alice", email=None)
     _schedule_me(user_client)
     assert _told(mail) == []
@@ -259,10 +284,10 @@ def test_over_the_mail_limit_the_deletion_goes_on(user_client, people, mail, wai
     assert _told(mail) == []
 
 
-def test_an_admin_going_at_once_leaves_it_to_one_already_going(user_client, make_client, people, mail):
-    """No wait: alice goes now, and the workspace with the admin who chose a
+def test_an_owner_going_at_once_leaves_it_to_one_already_going(user_client, make_client, people, mail):
+    """No wait: alice goes now, and the workspace with the owner who chose a
     later day. It is closing from this moment on, so it is said now."""
-    _member(make_client, user_client, people, "fay", "admin")
+    _member(make_client, user_client, people, "fay", "owner")
     _schedule("fay", suspended_from=SOON, delete_after=LATER)
     _change("alice", email=None)
     prove_deletion(user_client)

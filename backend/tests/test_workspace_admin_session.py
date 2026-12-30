@@ -44,6 +44,8 @@ def _admin_calls(t, member, token, invitation):
         ("delete", f"/api/tenants/{t}/invitations/{invitation}", None),
         ("patch", f"/api/tenants/{t}/members/{member}", {"role": "admin"}),
         ("delete", f"/api/tenants/{t}/members/{member}", None),
+        ("put", f"/api/tenants/{t}/owners/{member}", None),
+        ("delete", f"/api/tenants/{t}/owners/{member}", None),
         ("post", f"/api/tenants/{t}/tokens", {"name": "x", "role": "manager"}),
         ("get", f"/api/tenants/{t}/tokens", None),
         ("patch", f"/api/tenants/{t}/tokens/{token}", {"name": "y"}),

@@ -14,7 +14,7 @@ import email_validator as _email_validator
 import idna  # a hard dependency of email-validator
 
 from sqlalchemy import (
-    BigInteger, CheckConstraint, Column, ColumnElement, Index, JSON, LargeBinary, Text, UniqueConstraint, event, or_, text,
+    BigInteger, CheckConstraint, Column, ColumnElement, Index, JSON, LargeBinary, Text, UniqueConstraint, and_, event, or_, text,
 )
 from sqlalchemy.orm import Session as _SASession
 from annotated_types import MaxLen
@@ -1007,7 +1007,7 @@ class TenantCreate(TenantBase):
 class TenantRead(TenantBase):
     id: UUID
     require_mfa: bool = False
-    # Set when every admin's account is scheduled for deletion (#681), and
+    # Set when every owner's account is scheduled for deletion (#681), and
     # worked out on every read: nothing is stored on the workspace.
     # `read_only`: it has begun, by the server's clock.
     read_only_from: Optional[datetime] = None
@@ -1044,8 +1044,24 @@ class TenantMembership(SQLModel, table=True):
         foreign_key="user.id", index=True, ondelete="CASCADE"
     )
     role: TenantRole = Field(max_length=10)
+    # An owner (#738), when the role is admin: never read alone, `owns` below.
+    is_owner: bool = Field(
+        default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
+    )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+def owns(membership: TenantMembership) -> bool:
+    """The member is an owner of the tenant (#738): an admin with the mark.
+    The mark on any other role is left from a version that didn't know it, and
+    says nothing."""
+    return membership.role == ROLE_ADMIN and membership.is_owner
+
+
+def owning() -> ColumnElement[bool]:
+    """`owns`, as a condition on `TenantMembership`."""
+    return and_(TenantMembership.role == ROLE_ADMIN, TenantMembership.is_owner)
 
 
 class TenantMemberRead(BaseModel):
@@ -1056,6 +1072,7 @@ class TenantMemberRead(BaseModel):
     full_name: Optional[str] = None
     email: Optional[str] = None
     role: str
+    is_owner: bool
     # Surfaced so the members UI can render the same avatar treatment as the
     # rest of the app (uploaded avatar → Gravatar → initials).
     avatar_base64: Optional[str] = None
@@ -1066,6 +1083,8 @@ class TenantWithRoleRead(TenantRead):
     """A tenant the caller belongs to, annotated with the caller's role.
     Used by the "list my tenants" endpoint."""
     role: str
+    # The caller is one of its owners (#738); the role is then `admin`.
+    is_owner: bool
     # True when the workspace requires MFA and the caller doesn't meet it
     # (#414; a session opened with a passkey does): listed, so the switcher
     # can say why, but closed to them.
@@ -4437,7 +4456,9 @@ class AccountDeletionWorkspace(BaseModel):
     name: str
     outcome: Literal["deleted", "kept"]
     other_members: int
-    # Its other admins are all going too, the last of them then: it is not
+    # Those of them who are admins: they don't keep it, only an owner does.
+    other_admins: int
+    # Its other owners are all going too, the last of them then: it is not
     # deleted before.
     others_until: Optional[datetime]
 

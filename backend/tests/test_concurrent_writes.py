@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 from importlib import import_module
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -15,7 +16,10 @@ import pytest
 from sqlalchemy import event
 from sqlmodel import Session, select
 
-from tests.conftest import Api, invite, join, login, register
+from db_lock import hold_and_refresh, lock_row
+from dependencies import engine
+from models import Tenant, TenantMembership, User
+from tests.conftest import Api, invite, join, login, prove_deletion, register
 
 
 def _while_another_writes(write, request):
@@ -84,28 +88,26 @@ def test_a_subnet_edit_waits_for_an_address_being_added(api, lan):
 
 
 @pytest.fixture
-def two_admins(make_client):
+def two_owners(make_client):
     alice, bob = make_client(), make_client()
     for c, name in ((alice, "alice"), (bob, "bob")):
         register(c, name)
         login(c, name)
     tenant = alice.post("/api/tenants", json={"name": "team"}).json()
-    join(alice, bob, tenant["id"], "bob", "admin")
+    join(alice, bob, tenant["id"], "bob", "owner")
     return alice, tenant["id"], bob.get("/api/users/me").json()["id"]
 
 
 @pytest.mark.parametrize("how", ["leave", "account"])
-def test_the_last_two_admins_cannot_both_go(two_admins, how):
-    from models import TenantMembership
-    from tests.conftest import prove_deletion
-
-    alice, tenant_id, bob_id = two_admins
+def test_the_last_two_owners_cannot_both_go(two_owners, how):
+    alice, tenant_id, bob_id = two_owners
     me = alice.get("/api/users/me").json()["id"]
 
     if how == "account":
         prove_deletion(alice)
 
     def bob_leaves(s):
+        lock_row(s, Tenant, UUID(tenant_id), key_share=True)
         s.delete(s.exec(select(TenantMembership).where(TenantMembership.user_id == UUID(bob_id))).one())
 
     r = _while_another_writes(
@@ -116,12 +118,12 @@ def test_the_last_two_admins_cannot_both_go(two_admins, how):
     )
     assert r.status_code == 409, r.text
     members = alice.get(f"/api/tenants/{tenant_id}/members").json()
-    assert [m["role"] for m in members] == ["admin"]
+    assert [(m["role"], m["is_owner"]) for m in members] == [("admin", True)]
 
 
 @pytest.fixture
 def alice_and_bob(make_client):
-    """Alice is the only admin of a workspace, Bob isn't in it yet."""
+    """Alice is the only owner of a workspace, Bob isn't in it yet."""
     alice, bob = make_client(), make_client()
     for c, name in ((alice, "alice"), (bob, "bob")):
         register(c, name)
@@ -130,8 +132,8 @@ def alice_and_bob(make_client):
 
 
 @pytest.mark.parametrize("how", ["promoted", "invited"])
-def test_nobody_becomes_an_admin_of_a_workspace_that_is_going(alice_and_bob, monkeypatch, how):
-    """It went with the account of its only admin (#681) while the request
+def test_nobody_gets_into_a_workspace_that_is_going(alice_and_bob, monkeypatch, how):
+    """It went with the account of its only owner (#681) while the request
     waited for it: the answer is that there is nothing to join."""
     from dependencies import engine
     from models import Tenant
@@ -159,26 +161,105 @@ def test_nobody_becomes_an_admin_of_a_workspace_that_is_going(alice_and_bob, mon
         r = alice.patch(f"/api/tenants/{tenant_id}/members/{bob_id}", json={"role": "admin"})
     else:
         r = bob.post(f"/api/invitations/{invitation}/accept")
-    assert r.status_code == 404, r.text
-    assert r.json()["code"] == ("member_not_found" if how == "promoted" else "invitation_not_found")
+    said = (r.status_code, r.json()["code"])
+    assert said == ((403, "not_a_member") if how == "promoted" else (404, "invitation_not_found"))
 
 
-def test_a_workspace_with_a_new_admin_does_not_go_with_the_account(alice_and_bob):
-    from models import TenantMembership
-    from tests.conftest import prove_deletion
-
+def test_a_workspace_with_a_new_owner_does_not_go_with_the_account(alice_and_bob):
     alice, bob, tenant_id = alice_and_bob
     join(alice, bob, tenant_id, "bob", "viewer")
     bob_id = UUID(bob.get("/api/users/me").json()["id"])
     prove_deletion(alice)
 
-    def promoted(s):
-        s.exec(select(TenantMembership).where(TenantMembership.user_id == bob_id)).one().role = "admin"
+    def named(s):
+        lock_row(s, Tenant, UUID(tenant_id), key_share=True)
+        row = s.exec(select(TenantMembership).where(TenantMembership.user_id == bob_id)).one()
+        row.role, row.is_owner = "admin", True
 
     r = _while_another_writes(
-        promoted, lambda: alice.request("DELETE", "/api/users/me", json={"workspace_ids": [tenant_id]}))
+        named, lambda: alice.request("DELETE", "/api/users/me", json={"workspace_ids": [tenant_id]}))
     assert (r.status_code, r.json()["code"]) == (409, "account_deletion_changed"), r.text
     assert len(alice.get(f"/api/tenants/{tenant_id}/members").json()) == 2
+
+
+def _their_membership(s, user_id):
+    return s.exec(select(TenantMembership).where(TenantMembership.user_id == UUID(user_id))).one()
+
+
+@pytest.mark.parametrize("meanwhile", ["demoted", "removed"])
+def test_who_stops_being_an_owner_meanwhile_names_nobody(two_owners, make_client, meanwhile):
+    """And removes nobody, themselves included."""
+    alice, tenant_id, bob_id = two_owners
+    me = alice.get("/api/users/me").json()["id"]
+    path = f"/api/tenants/{tenant_id}/owners/{bob_id}"
+
+    def other(s):
+        lock_row(s, Tenant, UUID(tenant_id), key_share=True)
+        row = _their_membership(s, me)
+        if meanwhile == "removed":
+            s.delete(row)
+        else:
+            row.is_owner = False
+
+    r = _while_another_writes(other, lambda: alice.delete(path))
+    said = (403, "owner_required" if meanwhile == "demoted" else "not_a_member")
+    assert (r.status_code, r.json()["code"]) == said
+    with Session(engine) as s:
+        assert _their_membership(s, bob_id).is_owner is True
+
+
+@pytest.mark.parametrize("call", [
+    ("PUT", "", {"name": "team-2"}), ("PUT", "/mfa-policy", {"require_mfa": False}), ("DELETE", "", None),
+], ids=["rename", "mfa policy", "delete"])
+def test_a_tenant_deleted_meanwhile_is_not_theirs_any_more(two_owners, call):
+    alice, tenant_id, _ = two_owners
+    method, path, body = call
+
+    def deleted(s):
+        lock_row(s, Tenant, UUID(tenant_id), key_share=True)
+        s.delete(s.get(Tenant, UUID(tenant_id)))
+
+    r = _while_another_writes(
+        deleted, lambda: alice.request(method, f"/api/tenants/{tenant_id}{path}", json=body))
+    assert (r.status_code, r.json()["code"]) == (403, "not_a_member")
+
+
+@pytest.mark.parametrize("how", ["deleted", "scheduled"])
+def test_somebody_going_meanwhile_does_not_become_an_owner(alice_and_bob, how):
+    """An owner counts as one who stays: the last other one could then leave."""
+    alice, bob, tenant_id = alice_and_bob
+    join(alice, bob, tenant_id, "bob", "admin")
+    bob_id = bob.get("/api/users/me").json()["id"]
+
+    def goes(s):
+        user = s.exec(select(User).where(User.username == "bob")).one()
+        hold_and_refresh(s, user)
+        if how == "deleted":
+            s.delete(user)
+        else:
+            user.suspended_from = user.delete_after = datetime.now(timezone.utc) + timedelta(days=10)
+
+    r = _while_another_writes(goes, lambda: alice.put(f"/api/tenants/{tenant_id}/owners/{bob_id}"))
+    assert (r.status_code, r.json()["code"]) == {
+        "deleted": (404, "member_not_found"), "scheduled": (409, "owner_unavailable"),
+    }[how]
+
+
+def test_who_becomes_an_owner_meanwhile_confirms_the_deletion_again(alice_and_bob):
+    """The tenant would be left to nobody: it isn't in the list they saw."""
+    alice, bob, tenant_id = alice_and_bob
+    join(alice, bob, tenant_id, "bob", "admin")
+    bob_id = bob.get("/api/users/me").json()["id"]
+    prove_deletion(bob)
+
+    def named(s):  # as the route does: the tenant, then the person
+        lock_row(s, Tenant, UUID(tenant_id), key_share=True)
+        hold_and_refresh(s, s.get(User, UUID(bob_id)))
+        _their_membership(s, bob_id).is_owner = True
+
+    r = _while_another_writes(named, lambda: bob.request("DELETE", "/api/users/me", json={"workspace_ids": []}))
+    assert (r.status_code, r.json()["code"]) == (409, "account_deletion_changed")
+    assert bob.get("/api/users/me").status_code == 200
 
 
 @pytest.mark.parametrize("workspace", [False, True])

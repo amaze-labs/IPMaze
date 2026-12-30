@@ -34,6 +34,7 @@ from models import (
     User,
     UserRead,
     Wifi,
+    owns,
 )
 from dependencies import get_session, require_workspace_mfa, verify_jwt, workspace_admin_session
 from account_deletion import refuse_if_scheduled
@@ -215,7 +216,7 @@ def convert_personal_to_tenant(
 ):
     """Promote the caller's PERSONAL workspace into a new shared tenant.
 
-    In one transaction: create the Tenant, make the caller its admin, and
+    In one transaction: create the Tenant, make the caller its owner, and
     reassign every personal row (user_id == caller AND tenant_id IS NULL)
     into the tenant by stamping `tenant_id` (user_id is kept). The personal
     workspace goes away with it, and the tenant becomes the default one. 409
@@ -235,7 +236,7 @@ def convert_personal_to_tenant(
 
     session.add(
         TenantMembership(
-            tenant_id=tenant.id, user_id=user_id, role=ROLE_ADMIN
+            tenant_id=tenant.id, user_id=user_id, role=ROLE_ADMIN, is_owner=True
         )
     )
 
@@ -297,8 +298,8 @@ def _tenant_to_convert(request: Request, session: Session, tenant_id: UUID, user
     ).first()
     if membership is None:
         raise api_error("not_a_member")
-    if membership.role != ROLE_ADMIN:
-        raise api_error("admin_required")
+    if not owns(membership):
+        raise api_error("owner_required")
     tenant = session.get(Tenant, tenant_id, populate_existing=True)
     if tenant is None:  # deleted since
         raise api_error("tenant_not_found")
@@ -320,7 +321,7 @@ def convert_tenant_to_personal(
 ):
     """Demote a tenant back into the caller's PERSONAL workspace.
 
-    Admin-only (checked explicitly against the path tenant_id — this route is
+    Owners only (#738; checked explicitly against the path tenant_id — this route is
     verify_jwt-gated and never consults X-Tenant-ID). Requires the caller's
     personal workspace to be EMPTY first (409 otherwise), because every tenant
     row is about to become a personal row owned by the caller.
