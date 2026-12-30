@@ -73,7 +73,8 @@
     "appliance": "It's an appliance",
     "existing": "Add to one you already have",
     "notRecorded": "Seen by the scan, not recorded",
-    "typeIfFixed": "Seen at {{ip}}, inside the DHCP pool. Type it only if it never changes."
+    "typeIfFixed": "Seen at {{ip}}, inside the DHCP pool. Type it only if it never changes.",
+    "furtherFixed": "Seen at {{ip}}, inside the DHCP pool. A further address must be a fixed one: if this one can change, cancel and ignore the device instead."
   },
   "pick": {
     "label": "Host or appliance",

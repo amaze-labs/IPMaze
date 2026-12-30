@@ -16,7 +16,7 @@ import { locale } from "@/i18n";
 import { isCloudKind } from "@/lib/cloud";
 import type { FoundDevice } from "@/lib/scanFinds";
 
-/** The record a find is added to; the appliance as it was when picked. */
+/** The record a find is added to; the appliance as it is on Continue. */
 export type PickedRecord = { kind: "host"; id: string } | { kind: "appliance"; appliance: NetworkAppliance };
 
 interface Option {
@@ -41,9 +41,11 @@ export function PickRecordDialog({
 }) {
   const { t } = useTranslation(["scan", "common"]);
   const hostsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
-  const appliancesQ = useQuery({ queryKey: ["appliances"], queryFn: listAppliances });
+  // Always read again: saving an appliance replaces its whole set of addresses,
+  // and one recorded meanwhile would go with it.
+  const appliancesQ = useQuery({ queryKey: ["appliances"], queryFn: listAppliances, refetchOnMount: "always" });
   const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites });
-  const [picked, setPicked] = useState<Option | null>(null);
+  const [pickedId, setPickedId] = useState<string | null>(null);
 
   const options = useMemo(() => {
     const siteName = new Map(sitesQ.data?.map((s) => [s.id, s.name]));
@@ -67,6 +69,8 @@ export function PickRecordDialog({
     return [...hosts.sort(byName), ...appliances.sort(byName)];
   }, [hostsQ.data, appliancesQ.data, sitesQ.data, t]);
   const loading = hostsQ.isLoading || appliancesQ.isLoading;
+  const picked = options.find((o) => o.id === pickedId);
+  const reading = picked?.record.kind === "appliance" && appliancesQ.isFetching;
 
   return (
     <Modal isOpen onOpenChange={(o) => !o && onClose()} size="sm" fit>
@@ -74,19 +78,21 @@ export function PickRecordDialog({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (picked) onPick(picked.record);
+            if (picked && !reading) onPick(picked.record);
           }}
         >
           <ModalHeader icon={Link2} title={t("found.existing")} context={<span className="font-mono">{[found.seenAt, found.mac].filter(Boolean).join(" · ")}</span>} />
           <ModalBody className="py-5">
             <div>
               <label htmlFor="scan-pick-record" className={fieldLabel}>{t("pick.label")}</label>
+              {/* No groups: with `getGroup`, typing breaks the page in the
+                  development build (React's `logComponentRender`). */}
               <EntityAutocomplete<Option>
                 id="scan-pick-record"
                 ariaLabel={t("pick.label")}
                 items={options}
                 value={picked?.id}
-                onChange={(id) => setPicked(options.find((o) => o.id === id) ?? null)}
+                onChange={setPickedId}
                 getKey={(o) => o.id}
                 searchText={(o) => `${o.name} ${o.detail}`}
                 getLabel={(o) => o.name}
@@ -101,7 +107,7 @@ export function PickRecordDialog({
           </ModalBody>
           <ModalFooter>
             <Button variant="outline" onPress={close}>{t("common:actions.cancel")}</Button>
-            <Button type="submit" isDisabled={!picked}>{t("pick.continue")}</Button>
+            <Button type="submit" isDisabled={!picked} isLoading={reading}>{t("pick.continue")}</Button>
           </ModalFooter>
         </form>
       )}

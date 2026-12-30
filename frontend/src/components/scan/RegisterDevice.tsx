@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { applianceOverviewKey, getApplianceOverview } from "@/api/endpoints/appliances";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listLabels } from "@/api/endpoints/labels";
 import { listNetworks } from "@/api/endpoints/networks";
@@ -39,6 +40,13 @@ export function RegisterDevice({ find, scan, onSaved, onClose }: Registering & {
   const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites });
   const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks });
   const wifisQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis });
+  // The far end of its cables, which only the read model has.
+  const existing = step.form === "appliance" ? step.appliance : null;
+  const wiringQ = useQuery({
+    queryKey: applianceOverviewKey(existing?.id ?? ""),
+    queryFn: () => getApplianceOverview(existing!.id),
+    enabled: !!existing,
+  });
 
   const common = { isOpen: true, onClose, onSaved, found };
   if (step.form === "interface") {
@@ -50,10 +58,11 @@ export function RegisterDevice({ find, scan, onSaved, onClose }: Registering & {
     return (
       <ApplianceFormModal
         {...common}
-        appliance={step.appliance}
+        appliance={existing}
         sites={sitesQ.data}
         networks={networksQ.data ?? []}
         wifis={wifisQ.data ?? []}
+        cabledPorts={wiringQ.data?.ports.some((p) => p.peer)}
         defaultSiteId={found.site_id}
       />
     );

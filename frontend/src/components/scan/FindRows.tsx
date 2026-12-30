@@ -1,11 +1,13 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
+import { SCANS_KEY } from "@/api/endpoints/scans";
 import type { Scan, ScanFinding, ScanParty } from "@/api/schemas";
 import { Button, buttonClass } from "@/components/ui/Button";
 import i18n, { locale } from "@/i18n";
-import { canIgnore, devicesOf, makerOf, offers, partyPath, shortIp } from "@/lib/scanFinds";
+import { canIgnore, devicesOf, makerOf, offers, partyPath, scanOf, shortIp } from "@/lib/scanFinds";
 import { isPhone, useRowWindow } from "@/lib/useRowWindow";
 
 import { IgnoreDialog } from "./IgnoreDialog";
@@ -92,6 +94,8 @@ function Who({ f }: { f: ScanFinding }) {
   );
 }
 
+const keyOf = (f: ScanFinding) => `${f.kind} ${f.ip}`;
+
 /** A row's height before it is measured: on a phone it takes two lines. */
 const ROW_HEIGHT = 53;
 const PHONE_ROW_HEIGHT = 78;
@@ -118,23 +122,36 @@ export function FindRows({
   headingRef: RefObject<HTMLElement | null>;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
-  const keys = useMemo(() => finds.map((f) => `${f.kind} ${f.ip}`), [finds]);
+  const keys = useMemo(() => finds.map(keyOf), [finds]);
   const estimate = useCallback(() => (isPhone() ? PHONE_ROW_HEIGHT : ROW_HEIGHT), []);
   const { rows, after, windowed, rowRef, onFocus } = useRowWindow({ keys, estimate, listRef });
 
   // `from`: the keys of its row and of those below, for the focus to go on.
   const [ignoring, setIgnoring] = useState<{ find: ScanFinding; from: string[] } | null>(null);
   const [updating, setUpdating] = useState<{ find: ScanFinding; from: string[] } | null>(null);
-  const leaving = useRef<string[] | null>(null);
+  const leaving = useRef<{ from: string[]; reading: boolean } | null>(null);
   const leaveFrom = (from: string[]) => {
-    leaving.current = from;
+    leaving.current = { from, reading: false };
   };
+  const queryClient = useQueryClient();
+  const reading = useIsFetching({ queryKey: SCANS_KEY }) > 0;
   // A device ignored or put right goes when the list is read again, and its button with
   // the focus: the next row's takes it, unless it has moved on by itself. Not a
   // layout effect: a dialog closing in the same render still holds the page.
   useEffect(() => {
-    const from = leaving.current;
-    if (!from || keys.includes(from[0])) return;
+    if (!leaving.current) return;
+    const { from } = leaving.current;
+    if (keys.includes(from[0])) {
+      // Saved, and still listed once the scans were read again: it stays, and
+      // a later one that takes it must not move the focus. Asked of the cache:
+      // the new list is drawn after `reading` ends.
+      if (reading) leaving.current.reading = true;
+      else if (leaving.current.reading) {
+        const scans = queryClient.getQueryData<Scan[]>(SCANS_KEY);
+        if (scanOf(scans, scan.network_id)?.findings.some((f) => keyOf(f) === from[0])) leaving.current = null;
+      }
+      return;
+    }
     leaving.current = null;
     if (document.activeElement !== document.body) return;
     const below = new Set(from);

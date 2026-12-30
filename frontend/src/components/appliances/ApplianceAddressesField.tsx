@@ -260,7 +260,7 @@ export function ApplianceAddressesField({
                   {/* An appliance can't be on DHCP: only a person knows
                       whether the address is its own. */}
                   {seenAt && found?.addressing === "dhcp" && !row.ip.trim() && (
-                    <p className="mt-1 pl-1 text-xs text-default-400">{t("scan:found.typeIfFixed", { ip: seenAt })}</p>
+                    <p className="mt-1 pl-1 text-xs text-default-400">{t(row.management ? "scan:found.typeIfFixed" : "scan:found.furtherFixed", { ip: seenAt })}</p>
                   )}
                 </div>
                 {!row.management && named.length > 0 && (
