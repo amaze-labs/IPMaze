@@ -50,22 +50,24 @@ class NetworkInventory(Inventory):
     # By device and address: where that address is written, with its MAC.
     records: dict[tuple[UUID, IPv4Address], ScanFix] = field(default_factory=dict)
 
-    def add(self, party: Party, ip: str, here: Recorded, record: Optional[ScanFix] = None) -> None:
+    def add(self, device: Device, ip: str, here: Recorded, record: Optional[ScanFix] = None) -> None:
         """An address of a host or an appliance."""
         address = ip_address(ip)
-        self.owners.setdefault(address, party)
-        self.devices[party.id].addrs[address] = here
+        self.owners.setdefault(address, device.party)
+        device.addrs[address] = here
         if record:
-            self.records[party.id, address] = record
+            self.records[device.party.id, address] = record
 
 
 def load_inventories(
-    session: Session, ctx: RequestContext, networks: list[Network]
+    session: Session, ctx: RequestContext, networks: list[Network], answered: dict[UUID, set[str]],
 ) -> dict[UUID, NetworkInventory]:
     """What is recorded about each network, in the same queries whatever their
-    number: call it on a `read_snapshot`, or an owner may be missing. Who has an
-    address follows the priority of `read_network_addresses`
-    (`routers/networks.py`): the first to claim it."""
+    number: call it on a `read_snapshot`, or an owner may be missing. Its devices
+    are only those that are on it or have a MAC that `answered` there: a scope
+    may have thousands, and hundreds of networks. Who has an address follows the
+    priority of `read_network_addresses` (`routers/networks.py`): the first to
+    claim it."""
     ids = [n.id for n in networks]
     interfaces = session.exec(scope_list(
         select(
@@ -94,27 +96,40 @@ def load_inventories(
         macs[a.id].add(a.management_mac)
     for p in ports.values():
         macs[p.appliance_id].add(p.mac)
-    for recorded in macs.values():
+    having: dict[str, list[UUID]] = defaultdict(list)
+    for party_id, recorded in macs.items():
         recorded.discard(None)
+        for mac in recorded:
+            having[mac].append(party_id)
 
     out = {
         n.id: NetworkInventory(
-            devices={i: Device(party, macs[i], dhcp=False, addrs={}) for i, party in parties.items()},
-            owners={},
+            devices={}, owners={},
             gateway=ip_address(n.gateway) if n.gateway else None,
             pool=(ip_address(n.dhcp_start), ip_address(n.dhcp_end)) if n.dhcp_start and n.dhcp_end else None,
         )
         for n in networks
     }
 
+    def device(inventory: NetworkInventory, party_id: UUID) -> Device:
+        if (found := inventory.devices.get(party_id)) is None:
+            found = inventory.devices[party_id] = Device(parties[party_id], macs[party_id], dhcp=False, addrs={})
+        return found
+
+    # A MAC may be recorded on several devices.
+    for network_id, inventory in out.items():
+        for mac in answered.get(network_id, ()):
+            for party_id in having.get(mac, ()):
+                device(inventory, party_id)
     for i in interfaces:
         if (inventory := out.get(i.network_id)) is None:
             continue
+        here = device(inventory, i.host_id)
         if i.addressing == "dhcp":
-            inventory.devices[i.host_id].dhcp = True
+            here.dhcp = True
         if i.ip:
             record = ScanFix(kind="interface", id=i.id, addressing=i.addressing)
-            inventory.add(parties[i.host_id], i.ip, Recorded(i.mac), record)
+            inventory.add(here, i.ip, Recorded(i.mac), record)
     vips = {}
     for v in session.exec(scope_list(select(Vip.id, Vip.hostname, Vip.network_id, Vip.ip), Vip, ctx)).all():
         vips[v.id] = Party("vip", v.id, v.hostname)
@@ -123,10 +138,11 @@ def load_inventories(
     for a in appliances:
         if (inventory := out.get(a.management_network_id)) is None:
             continue
+        here = device(inventory, a.id)
         if a.management_ip:
-            inventory.add(parties[a.id], a.management_ip, Recorded(a.management_mac), ScanFix(kind="appliance", id=a.id))
+            inventory.add(here, a.management_ip, Recorded(a.management_mac), ScanFix(kind="appliance", id=a.id))
         else:
-            inventory.devices[a.id].dhcp = True
+            here.dhcp = True
     virtual = {a.id for a in appliances if a.virtual}
     for x in session.exec(select(ApplianceAddress).where(ApplianceAddress.network_id.in_(ids))).all():
         mac = ports[x.port_id].mac if x.port_id else None
@@ -134,8 +150,9 @@ def load_inventories(
         port = None
         if x.port_id and x.appliance_id in virtual:
             port = ScanFix(kind="port", id=x.port_id, appliance_id=x.appliance_id)
-        out[x.network_id].add(
-            parties[x.appliance_id], x.ip, Recorded(mac, mac_unknowable=mac is None and port is None), port,
+        inventory = out[x.network_id]
+        inventory.add(
+            device(inventory, x.appliance_id), x.ip, Recorded(mac, mac_unknowable=mac is None and port is None), port,
         )
     for network_id, ip, member_id, name in session.exec(
         select(Overlay.network_id, OverlayMember.overlay_ip, OverlayMember.id, OverlayMember.name)
@@ -166,7 +183,9 @@ def load_inventories(
         inventory = out[n.id]
         for ip, r in public[n.id].items():
             if (address := ip_address(ip)) != inventory.gateway:
-                inventory.owners.setdefault(address, holder(r))
+                owner = inventory.owners.setdefault(address, holder(r))
+                if owner.id in parties:
+                    device(inventory, owner.id)
         if inventory.gateway:
             inventory.owners.setdefault(inventory.gateway, Party("gateway", None, None))
         # The network's own address and the broadcast are nobody's.
@@ -276,7 +295,12 @@ def scan_reads(session: Session, ctx: RequestContext, networks: list[Network]) -
     if not networks:
         return []
     answers: dict[UUID, list[Answer]] = defaultdict(list)
-    for a in session.exec(select(NetworkScanAnswer).where(NetworkScanAnswer.network_id.in_(scans))).all():
+    for a in session.exec(  # its columns: a /20 may have 4,094 of them
+        select(
+            NetworkScanAnswer.network_id, NetworkScanAnswer.ip, NetworkScanAnswer.macs, NetworkScanAnswer.name,
+            NetworkScanAnswer.port,
+        ).where(NetworkScanAnswer.network_id.in_(scans))
+    ).all():
         answers[a.network_id].append(Answer(
             ip=IPv4Address(a.ip), macs=tuple(m["mac"] for m in a.macs),
             vendors={m["mac"]: m["vendor"] for m in a.macs if m["vendor"]}, name=a.name, port=a.port,
@@ -287,7 +311,8 @@ def scan_reads(session: Session, ctx: RequestContext, networks: list[Network]) -
         .order_by(NetworkScanIgnore.created_at, NetworkScanIgnore.id)
     ).all():
         ignored[i.network_id].append(ScanIgnoreRead.model_validate(i, from_attributes=True))
-    inventories = load_inventories(session, ctx, networks)
+    answered = {network_id: {mac for a in seen for mac in a.macs} for network_id, seen in answers.items()}
+    inventories = load_inventories(session, ctx, networks, answered)
     session.close()  # on SQLite a write waits for the snapshot: not for the comparison too
 
     out = []

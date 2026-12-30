@@ -192,12 +192,12 @@ def demo_api(api):
     return api
 
 
-def _inventories(api, networks=None):
+def _inventories(api, networks=None, answered=None):
     owner = _me(api.c)
     ctx = RequestContext(user_id=owner, username="alice", tenant_id=None, role=None)
     with Session(engine) as s:
         found = networks or s.exec(select(m.Network).where(m.Network.user_id == owner, m.Network.kind == "site")).all()
-        return load_inventories(s, ctx, found)
+        return load_inventories(s, ctx, found, answered or {})
 
 
 def test_the_inventory_says_what_the_addresses_say(demo_api):
@@ -241,10 +241,32 @@ def test_the_inventory_says_what_the_addresses_say(demo_api):
 
 
 def test_many_networks_are_loaded_like_one(demo_api):
-    together = _inventories(demo_api)
     with Session(engine) as s:
+        answered = {n: {"02:00:5E:10:00:01", hw(1)} for n in s.exec(select(m.Network.id)).all()}
+        together = _inventories(demo_api, answered=answered)
         for network_id, inventory in together.items():
-            assert _inventories(demo_api, [s.get(m.Network, network_id)]) == {network_id: inventory}
+            assert _inventories(demo_api, [s.get(m.Network, network_id)], answered) == {network_id: inventory}
+
+
+def test_a_network_only_has_the_devices_that_matter_there(api, site):  # noqa: F811
+    """Those on it, and whoever has a MAC that answered there: with hundreds of
+    networks, every device on each would be a second of work."""
+    api.interface(nic(api, site, "nas-01", 10, 10)["host_id"], "eth1", mac=hw(11))
+    pc = nic(api, site, "pc-01", mac=9, addressing="dhcp")["host_id"]
+    api.interface(api.host("web-01")["id"], "eth0", mac=hw(0x20))
+    for name in ("vm-01", "vm-02"):
+        api.interface(api.host(name)["id"], "eth0", mac=hw(0x57))
+    appliance(api, site, "sw-core", management_mac=hw(2))
+    here, other = UUID(site["network"]["id"]), UUID(api.network(site["id"], "10.20.1.0/24")["id"])
+
+    def names(inventory) -> set[str]:
+        return {d.party.name for d in inventory.devices.values()}
+
+    found = _inventories(api, answered={here: {hw(0x57)}, other: {hw(2), hw(11), hw(0x99)}})
+    assert names(found[here]) == {"nas-01", "pc-01", "vm-01", "vm-02"} and found[here].devices[UUID(pc)].dhcp
+    assert names(found[other]) == {"sw-core", "nas-01"}
+    [nas] = [d for d in found[other].devices.values() if d.party.name == "nas-01"]
+    assert (nas.macs, nas.addrs) == ({hw(10), hw(11)}, {})
 
 
 def test_a_device_on_dhcp_is_a_match_wherever_it_is(api, site, look, pool):  # noqa: F811
