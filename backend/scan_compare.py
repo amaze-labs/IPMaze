@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from ipaddress import IPv4Address
-from typing import Optional
+from typing import Literal, Optional
 from uuid import UUID
 
 KINDS = ("not_recorded", "not_recorded_local_mac", "reserved_in_use", "mac_missing", "address_changed",
@@ -16,6 +16,9 @@ KINDS = ("not_recorded", "not_recorded_local_mac", "reserved_in_use", "mac_missi
          "one_mac_many_addresses", "every_address_answered", "nothing_answered")
 # About the scan as a whole: it says little about the network.
 NOTICES = frozenset(KINDS[-3:])
+
+Method = Literal["arp", "ping"]
+Hint = Literal["virtual_machine"]  # or a container
 
 # How many unrecorded addresses one MAC answers on before it is taken for a
 # router doing proxy ARP.
@@ -32,7 +35,7 @@ ANSWERING_ADDRESSES = 10
 class Party:
     """Who has an address."""
 
-    kind: str  # host, appliance, vip, reservation, gateway
+    kind: str  # host, appliance, vip, reservation, gateway, member (of a VPN)
     id: Optional[UUID]
     name: Optional[str]  # of a reservation, what the address is kept for
 
@@ -57,7 +60,10 @@ class Device:
 
 @dataclass
 class Inventory:
-    """What is recorded about one network."""
+    """What is recorded about one network. An owner that has MACs is expected
+    among the devices; one that isn't (a VPN's member, a host recorded a moment
+    after they were read) has its address, and whatever answers there is a
+    match."""
 
     devices: dict[UUID, Device]
     owners: dict[IPv4Address, Party]
@@ -83,7 +89,7 @@ class Finding:
     vendor: dict[str, str] = field(default_factory=dict)  # by MAC
     port: Optional[int] = None
     pool: Optional[str] = None  # inside, outside, unknown; None = doesn't apply
-    hint: Optional[str] = None
+    hint: Optional[Hint] = None
     devices: list[Party] = field(default_factory=list)  # who the MACs are recorded on
     owner: Optional[Party] = None  # who the address is recorded on, when somebody else
     recorded: list[IPv4Address] = field(default_factory=list)  # where "address_changed" should be
@@ -99,14 +105,11 @@ class Result:
     findings: list[Finding] = field(default_factory=list)
 
 
-def compare(method: str, targets: list[IPv4Address], answers: list[Answer], inventory: Inventory) -> Result:
-    """How what answered among `targets` differs from `inventory`; `method` is
-    `arp` or `ping`."""
+def compare(method: Method, targets: list[IPv4Address], answers: list[Answer], inventory: Inventory) -> Result:
+    """How what answered among `targets` differs from `inventory`."""
     by_ip = {a.ip: a for a in answers}
-    if method == "ping":
-        result = _Routed(inventory, targets, by_ip).result()
-    else:
-        result = _Segment(inventory, targets, by_ip).result()
+    table = {"arp": _Segment, "ping": _Routed}[method]
+    result = table(inventory, targets, by_ip).result()
     result.findings = [_described(f, inventory, by_ip.get(f.ip)) for f in result.findings]
     result.findings.sort(key=lambda f: (f.ip is not None, int(f.ip or 0), f.kind, f.macs))
     return result
@@ -200,7 +203,8 @@ class _Segment:
         macs = self.macs[address]
         owner = self.inv.owners.get(address)
         kind = owner.kind if owner else None
-        if kind == "vip":
+        # A VIP's MAC follows the failover, and it is never among the devices.
+        if owner and kind not in ("reservation", "gateway") and owner.id not in self.inv.devices:
             return None
         who = self.holders_of_all(macs)
         if not who and len(macs) > 1:
@@ -260,7 +264,7 @@ class _Segment:
             finding.kind = "not_recorded_local_mac"
             # What QEMU and Docker give; any other may be a phone's random one.
             if mac.startswith(("52:54:00", "02:42")):
-                finding.hint = "virtual machine or container"
+                finding.hint = "virtual_machine"
         return finding
 
     def holders_of_all(self, macs: list[str]) -> list[Device]:
