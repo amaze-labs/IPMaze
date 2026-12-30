@@ -30,7 +30,7 @@ export function CreateWorkspaceModal({ isOpen, onClose }: CreateWorkspaceModalPr
         if (!open) onClose();
       }}
       size="lg"
-      className="sm:max-w-[680px]"
+      className="sm:max-w-[740px]"
     >
       {/* Mounted with the dialog: every opening starts from nothing. */}
       {(close) => <CreateWorkspaceForm close={close} onClose={onClose} />}
@@ -224,7 +224,7 @@ function KindCard({
     <label
       htmlFor={id}
       className={cn(
-        "relative flex flex-col rounded-2xl border p-4 transition-shadow",
+        "relative flex flex-col rounded-2xl border p-4 transition-shadow sm:px-3.5",
         "has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-primary",
         taken
           ? "border-dashed border-foreground/20"
@@ -245,9 +245,9 @@ function KindCard({
         aria-describedby={cn(taken && `${id}-taken`, `${id}-line`, `${id}-list`)}
         className="sr-only"
       />
-      <span className="flex min-h-6 flex-wrap items-center gap-x-2.5 gap-y-1">
+      <span className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
         <Icon size={18} aria-hidden className={selected ? "text-link" : "text-default-500"} />
-        <span id={`${id}-title`} className="min-w-0 flex-1 text-base font-semibold text-foreground">
+        <span id={`${id}-title`} className="min-w-0 flex-1 text-[15px] font-semibold text-foreground">
           {title}
         </span>
         {taken ? (
@@ -269,7 +269,7 @@ function KindCard({
       <span id={`${id}-line`} className="mt-2 block text-sm text-default-500">
         {line}
       </span>
-      <span id={`${id}-list`} role="list" className="mt-3 flex flex-col gap-2 border-t border-foreground/[0.08] pt-3">
+      <span id={`${id}-list`} role="list" className="mt-3 flex flex-col gap-2 text-pretty border-t border-foreground/[0.08] pt-3">
         {good.map((text) => (
           <span key={text} role="listitem" className="flex gap-2.5 text-[13px] text-foreground">
             <Check size={15} aria-hidden className="mt-0.5 shrink-0 text-success-fg" />

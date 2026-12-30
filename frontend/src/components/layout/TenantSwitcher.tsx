@@ -130,8 +130,8 @@ export function TenantSwitcher({
                   id={INVITATIONS_KEY}
                   textValue={t("tenantSwitcher.pendingItem", { count: pending })}
                 >
-                  <Mail size={16} className="text-primary" />
-                  <Label className="font-normal text-primary">
+                  <Mail size={16} className="text-link" />
+                  <Label className="font-normal text-link">
                     {t("tenantSwitcher.pendingItem", { count: pending })}
                   </Label>
                 </Dropdown.Item>
@@ -194,10 +194,10 @@ export function TenantSwitcher({
             <Dropdown.Item
               id={CREATE_KEY}
               textValue={t("tenantSwitcher.create")}
-              className="text-primary data-[hovered=true]:text-primary"
+              className="text-link data-[hovered=true]:text-link"
             >
-              <Plus size={16} className="text-primary" />
-              <Label className="font-normal text-primary">{t("tenantSwitcher.create")}</Label>
+              <Plus size={16} className="text-link" />
+              <Label className="font-normal text-link">{t("tenantSwitcher.create")}</Label>
             </Dropdown.Item>
           </Dropdown.Section>
         </Dropdown.Menu>
