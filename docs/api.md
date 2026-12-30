@@ -16,6 +16,7 @@ scripted.
 - [Public addresses](#public-addresses)
 - [Cloud sites](#cloud-sites)
 - [Documentation pages](#documentation-pages)
+- [Network scans](#network-scans)
 - [Public IP of a site](#public-ip-of-a-site)
 - [Prometheus metrics](#prometheus-metrics)
 
@@ -349,8 +350,8 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   type, or none, is a `415` (`import_not_json`) before the upload starts. `curl`
   sends another one unless told.
 - A document holds at most 50,000 rows, every list added up, the lists inside a
-  row (links, DNS servers, a front panel's blocks) included (`413`, `import_too_many_rows`, with `count`
-  and `limit`), and at most 55 keys, values and lists per allowed row, 2,750,000
+  row (links, DNS servers, a front panel's blocks, a network's ignored devices)
+  included (`413`, `import_too_many_rows`, with `count` and `limit`), and at most 55 keys, values and lists per allowed row, 2,750,000
   in all (`413`, `import_too_many_values`): more than full rows take, and text
   doesn't count. Keys the import doesn't know do. The server's administrator can
   raise both: [`MAX_IMPORT_ROWS`](configuration.md).
@@ -643,6 +644,114 @@ No earlier version is kept: a page overwritten or deleted comes back only from
 an [export](#export-and-import), which carries the pages and their links.
 Everybody in the workspace can read them and they are not encrypted, so they
 are no place for passwords.
+
+## Network scans
+
+IPMaze takes what a scan of a network saw, compares it with what is recorded and
+shows the differences on the network's page. Nothing is recorded by itself: a
+person registers, corrects or ignores each one. The
+[network scanner](../integrations/scanner/README.md) does this out of the box.
+Anything else that knows who is on a network, such as a script that reads a
+router's ARP table, can send the same report:
+
+```bash
+curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  "$IPMAZE_URL/api/sites/$SITE_ID/agent/scan" -d '{
+    "subnet": "10.20.0.0/24",
+    "method": "arp",
+    "interval_seconds": 3600,
+    "excluded": ["10.20.0.200/29"],
+    "answers": [
+      {"ip": "10.20.0.10", "macs": [{"mac": "00:00:5E:00:53:10"}]},
+      {"ip": "10.20.0.57", "name": "printer-02.lan",
+       "macs": [{"mac": "00:00:5E:00:53:57", "vendor": "Example Devices, Inc."}]}
+    ]
+  }'
+```
+
+The answer is a `204`. One report is one whole network, and **takes the place of
+its last scan**, whoever sent that: send it only when the scan was complete, and
+from one place.
+
+- `subnet` is a network of that site, from a `/20` to a `/30`. None is a `404`
+  (`scan_network_not_found`), more than one a `409` (`scan_network_ambiguous`).
+- `method` is `arp` when you know the MAC of each address, and then every answer
+  has at least one, 8 at most: several are an IP conflict, unless they are all
+  one recorded device's. It is `ping` when you only know that somebody answered:
+  no `macs`, and optionally the `port` that did.
+- `answers` are the addresses where somebody is. An empty list is a valid scan:
+  nobody answered.
+- `excluded` are the addresses you left out, or CIDRs, 100 at most, so that
+  IPMaze doesn't count them as silent.
+- `interval_seconds` is how often you send one. It decides when IPMaze says that
+  a newer scan was expected (after two intervals, a day at least), and when it
+  stops showing this one (three intervals, 30 days at least).
+- `name` and `vendor` are hints for the person who reads.
+- A report over 2 MB is a `413` (`request_body_too_large`,
+  [`MAX_BODY_BYTES`](configuration.md)). A full `/20` fits, unless the names and
+  vendors are very long.
+
+**The token** must be able to write: a personal one with the `read-write` scope,
+or a service token with the `manager` role. Choose the **Scanner** purpose when
+you make it: it can send scans, and neither read nor change anything else.
+
+### Reading the differences
+
+`GET /api/scans` has every network with a scan, `GET /api/networks/{id}/scan` one
+of them (`404` `scan_not_found` when there is none, or it is too old). The
+comparison is made when you ask, so a corrected record is gone from it at once:
+
+```json
+{
+  "subnet": "10.20.0.0/24", "method": "arp", "scanned_at": "2026-05-04T09:00:00Z",
+  "answered": 41, "matched": 40, "silent": 6, "differences": 1,
+  "findings": [
+    {"kind": "not_recorded", "ip": "10.20.0.57", "pool": "outside",
+     "macs": [{"mac": "00:00:5E:00:53:57", "vendor": "Example Devices, Inc."}],
+     "name": "printer-02.lan"}
+  ]
+}
+```
+
+(Shortened: the [reference](#api-reference) has every field.)
+
+| `kind` | Meaning |
+|---|---|
+| `not_recorded` | nobody has this address, and no recorded device has its MAC |
+| `not_recorded_local_mac` | the same, with a MAC made up by software: often a phone or a virtual machine |
+| `reserved_in_use` | the address is kept for later, or a public one that nobody has, and somebody answers there |
+| `mac_missing` | the address is a recorded device's, with no MAC |
+| `address_changed` | a recorded device answers at another address (`recorded` is where it should be) |
+| `additional_address` | a recorded device answers at its address and at this one too |
+| `address_not_recorded` | a recorded device answers, and none of its addresses are on this network; or several devices have that MAC |
+| `different_device` | the address is recorded on one device, and another answers |
+| `ip_conflict` | several devices answer at one address |
+| `one_mac_many_addresses`, `every_address_answered`, `nothing_answered` | not a device: something to know about the whole scan. Not counted in `differences` |
+
+A recorded address that stayed silent is only counted (`silent`): a device that is
+off is not a device that is gone. With `ping`, an address of the DHCP pool that
+nobody has is only counted too (`leases`): without a MAC, nothing tells a recorded
+DHCP device from an unknown one.
+
+Both reads need everything that the comparison uses. A
+[limited token](#what-a-limited-token-gets) gets them only if it reads all of it,
+which the *Monitoring* purpose does; `params.needs` of the `403` names what is
+missing.
+
+### Ignoring a device
+
+`POST /api/networks/{id}/scan-ignores` with a `mac`, or with an `ip` where the scan
+sees no MAC, and a `note` if you like. The device is no longer listed on that
+network, until `DELETE /api/networks/{id}/scan-ignores/{ignore_id}`. An
+`ip_conflict` and a `different_device` are always listed.
+
+For the phones and guests of a whole DHCP pool, set `scan_ignores_pool` to `true`
+on the network (`PUT /api/networks/{id}`): the unknown devices in the pool are no
+longer listed, only counted in `pool_hidden`.
+
+`DELETE /api/networks/{id}/scan` forgets what the last scan saw, until the next
+report. What you ignored stays. An [export](#export-and-import) carries what you
+ignored, not the scans.
 
 ## Public IP of a site
 

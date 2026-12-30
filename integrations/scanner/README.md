@@ -90,10 +90,10 @@ of that network's last scan.
 
 A network that couldn't be scanned, or only in part, sends nothing: IPMaze keeps
 the last scan, and the reason is in the log. That is also so when the link goes
-while it is scanned: the interface that lost it or, behind a router, the one the
-network is reached through. A link that drops and comes back in the meantime
-goes unnoticed. A report that fails is dropped, not queued: the next
-cycle sends a new one.
+while it is scanned: the interface that lost it or, behind a router, the one that
+holds the address the scan leaves from. A link that drops and comes back in the
+meantime goes unnoticed, and so does any when that address is on the loopback. A
+report that fails is dropped, not queued: the next cycle sends a new one.
 
 An interface with an address in the network but no link, no MAC, or down, is an
 error for that network, never a scan by ping in its place. So is an address that

@@ -1,5 +1,9 @@
 # Network scanner — design (#595)
 
+The comparison and the report below are no longer the scanner's: it sends IPMaze
+what answered, and IPMaze compares. See
+[`2026-12-29-scan-results-design.md`](2026-12-29-scan-results-design.md).
+
 First version: it finds what answers on the networks it is given, compares it
 with IPMaze and writes the differences in its log. It changes nothing in IPMaze.
 
@@ -79,9 +83,9 @@ restart, or `SCAN_RUN_ONCE`, can't know it.
    counts, and it is closed at once with nothing sent. A refusal (RST) doesn't:
    some firewalls send one in the target's place, for every address. When this
    machine could start no connection of a pass (no route, too many open files),
-   that is not silence: one `tcp failed`, WARN, and the report goes on with what
-   was found until then. Not on a local segment, where ARP already finds every
-   device, whatever its firewall.
+   that is not silence: the network fails with `tcp failed` and nothing of it is
+   sent. Not on a local segment, where ARP already finds every device, whatever
+   its firewall.
 4. Compare, then write the report.
 
 A network is found by its subnet **and** `IPMAZE_SITE_ID`: the same subnet may

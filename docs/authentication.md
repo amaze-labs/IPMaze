@@ -392,6 +392,7 @@ create it, say what it is for:
 | Inventory for Ansible or SSH | hosts, networks, sites and labels, with their real names, and the hosts' SSH options |
 | Monitoring | everything except pages, notes, location and passwords |
 | Sync from another system (tokens that write) | names, notes, hardware identifiers, details and links, and writes them too; it creates records and never deletes one. Not the hosts' SSH options: a jump host there decides where a connection goes |
+| Scanner (tokens that write) | nothing. It only sends what answered on your networks, for IPMaze to [compare](api.md#network-scans): it can't create, change or delete a record |
 | Everything | all of it, Wi-Fi passwords included, and whatever IPMaze adds later: a token without limits |
 
 Then change it as you like, one kind of information at a time: names, notes,

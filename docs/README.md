@@ -10,7 +10,7 @@ gets it running in two commands. These guides cover the rest.
 | [Installation](installation.md) | whoever runs it | Docker Compose, the first account, reverse proxy, hardening, PostgreSQL, upgrades, backup and restore |
 | [Configuration](configuration.md) | whoever runs it | Every environment variable, grouped, with its default |
 | [Authentication & access](authentication.md) | admins | Local accounts, two-factor, passkeys, password recovery, single sign-on, API tokens, shared workspaces and roles, encrypted Wi-Fi passwords |
-| [API & automation](api.md) | scripts and integrations | The API reference, tokens, export / import, Ansible inventory and `ssh_config`, a site's public IP, Prometheus metrics |
+| [API & automation](api.md) | scripts and integrations | The API reference, tokens, export / import, Ansible inventory and `ssh_config`, a site's public IP, network scans, Prometheus metrics |
 | [Development](development.md) | contributors | Running from source, tests, migrations, project layout, releases |
 
 The integrations each have their own guide:
@@ -32,6 +32,7 @@ The integrations each have their own guide:
 - [Encrypt the Wi-Fi passwords so the server can't read them](authentication.md#encrypted-wi-fi-passwords)
 - [Record a cloud site: its virtual network, gateways and subnets](api.md#cloud-sites)
 - [Record several VLANs on one cable](api.md#vlans-and-bridges-on-one-cable)
+- [Find what is on a network and not recorded](../integrations/scanner/README.md), or [send IPMaze a scan of your own](api.md#network-scans)
 - [Generate an Ansible inventory or an `ssh_config` from a label](api.md#ansible-inventory-and-ssh_config)
 - [Try IPMaze with demo data](#also-in-this-folder)
 
