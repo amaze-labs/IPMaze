@@ -77,6 +77,8 @@
       "audit": "Registro modifiche: sai chi ha cambiato cosa",
       "mfa": "Puoi richiedere due fattori a tutti",
       "keys": "Chiavi API che restano quando qualcuno se ne va",
+      "customers": "Un workspace separato per ogni cliente o sede",
+      "owners": "Più di un owner",
       "members": "Membri e ruoli da seguire",
       "submit": "Crea workspace condiviso"
     }

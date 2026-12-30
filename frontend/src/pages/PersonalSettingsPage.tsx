@@ -151,7 +151,7 @@ function PersonalDanger() {
       <ModalSection icon={Building2} title={t("personal.convertTitle")}>
         <p className="-mt-2 text-xs leading-relaxed text-default-500">{t("personal.convertHint")}</p>
         <Button
-          variant="danger-soft"
+          variant="outline"
           size="sm"
           className="self-start font-medium"
           startContent={<Building2 size={14} />}

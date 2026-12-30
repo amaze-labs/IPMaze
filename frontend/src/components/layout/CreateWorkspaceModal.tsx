@@ -120,6 +120,8 @@ function CreateWorkspaceForm({ close, onClose }: { close: () => void; onClose: (
                 t("createWorkspace.tenant.audit"),
                 t("createWorkspace.tenant.mfa"),
                 t("createWorkspace.tenant.keys"),
+                t("createWorkspace.tenant.customers"),
+                t("createWorkspace.tenant.owners"),
               ],
               [t("createWorkspace.tenant.members")],
             )}

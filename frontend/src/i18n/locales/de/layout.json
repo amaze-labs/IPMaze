@@ -75,6 +75,8 @@
       "audit": "Protokoll: wissen, wer was geändert hat",
       "mfa": "Zwei-Faktor kann für alle Pflicht sein",
       "keys": "API-Schlüssel, die bleiben, wenn jemand geht",
+      "customers": "Ein eigener Arbeitsbereich je Kunde oder Standort",
+      "owners": "Mehr als ein Owner",
       "members": "Mitglieder und Rollen wollen gepflegt werden",
       "submit": "Gemeinsamen Arbeitsbereich erstellen"
     }

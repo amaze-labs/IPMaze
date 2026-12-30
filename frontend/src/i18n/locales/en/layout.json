@@ -75,6 +75,8 @@
       "audit": "Audit log: know who changed what",
       "mfa": "Can require two-factor from everyone",
       "keys": "API keys that stay when someone leaves",
+      "customers": "A separate tenant for each customer or branch",
+      "owners": "More than one owner",
       "members": "Members and roles to look after",
       "submit": "Create tenant"
     }

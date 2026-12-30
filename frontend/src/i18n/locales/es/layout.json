@@ -77,6 +77,8 @@
       "audit": "Registro de cambios: saber quién cambió qué",
       "mfa": "Puede exigir dos factores a todos",
       "keys": "Claves de API que se quedan cuando alguien se va",
+      "customers": "Un espacio separado por cliente o sede",
+      "owners": "Más de un owner",
       "members": "Miembros y roles que atender",
       "submit": "Crear espacio de trabajo compartido"
     }

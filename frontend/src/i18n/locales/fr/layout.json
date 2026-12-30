@@ -77,6 +77,8 @@
       "audit": "Journal : savoir qui a changé quoi",
       "mfa": "Peut exiger le double facteur de tout le monde",
       "keys": "Des clés API qui restent quand quelqu'un part",
+      "customers": "Un espace séparé par client ou agence",
+      "owners": "Plus d'un owner",
       "members": "Des membres et des rôles à suivre",
       "submit": "Créer un espace partagé"
     }
