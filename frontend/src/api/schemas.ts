@@ -2236,6 +2236,7 @@ export const ScanFindingSchema = z.object({
   devices: z.array(ScanPartySchema),
   owner: ScanPartySchema.nullable(),
   recorded: z.array(z.string()),
+  recorded_in_pool: z.boolean(),
   count: z.number().int().nullable(),
   // The one record a correction would change: the server's decision.
   fix: z

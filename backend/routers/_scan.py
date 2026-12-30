@@ -262,6 +262,7 @@ def _finding(finding: Finding, inventory: NetworkInventory) -> ScanFinding:
         devices=[_party(d) for d in finding.devices],
         owner=finding.owner and _party(finding.owner),
         recorded=[str(a) for a in finding.recorded],
+        recorded_in_pool=finding.recorded_in_pool,
         count=finding.count,
         fix=_fix(finding, inventory),
     )

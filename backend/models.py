@@ -5004,6 +5004,8 @@ class ScanFinding(BaseModel):
     owner: Optional[ScanParty] = None
     # Where the device of an `address_changed` should be.
     recorded: List[str]
+    # Whether that was in the DHCP pool too.
+    recorded_in_pool: bool = False
     # How many addresses a notice is about.
     count: Optional[int] = None
     fix: Optional[ScanFix] = None

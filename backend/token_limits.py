@@ -706,7 +706,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "findings": p("scans.findings", shape="ScanFinding", order=()),
     },
     "ScanFinding": {
-        **dict.fromkeys(("kind", "ip", "port", "pool", "hint", "count"), _FOUND),
+        **dict.fromkeys(("kind", "ip", "port", "pool", "hint", "recorded_in_pool", "count"), _FOUND),
         "name": p("scans.findings", "hosts.hostname", "appliances.name"),
         "macs": p("scans.findings", shape="ScanMac", order=()),
         "recorded": p("scans.findings", order=()),

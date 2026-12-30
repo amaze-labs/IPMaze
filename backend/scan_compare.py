@@ -93,6 +93,7 @@ class Finding:
     devices: list[Party] = field(default_factory=list)  # who the MACs are recorded on
     owner: Optional[Party] = None  # who the address is recorded on, when somebody else
     recorded: list[IPv4Address] = field(default_factory=list)  # where "address_changed" should be
+    recorded_in_pool: bool = False  # one of those at least
     count: Optional[int] = None  # addresses, for the findings about many
 
 
@@ -125,7 +126,8 @@ def _described(finding: Finding, inventory: Inventory, answer: Optional[Answer])
     if finding.count is not None:
         return replace(finding, vendor=vendor)
     return replace(finding, vendor=vendor, name=answer.name, port=answer.port,
-                   pool=_pool(inventory, finding.ip))
+                   pool=_pool(inventory, finding.ip),
+                   recorded_in_pool=any(_pool(inventory, a) == "inside" for a in finding.recorded))
 
 
 def _pool(inventory: Inventory, address: IPv4Address) -> str:

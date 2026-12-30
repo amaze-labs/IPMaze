@@ -36,7 +36,7 @@ function wording(f: ScanFinding, poolApart: boolean): { what: string; details: s
       return said(t("what.macMissing"), f.macs.map((m) => [m.mac, m.vendor].filter(Boolean).join(" · ")).join(", "));
     case "address_changed": {
       const ip = f.recorded.map((r) => shortIp(r, f.ip)).join(", ");
-      return said(t("what.addressChanged"), t(f.pool === "inside" ? "detail.recordedAtNowInPool" : "detail.recordedAt", { ip }));
+      return said(t("what.addressChanged"), t(f.pool === "inside" && !f.recorded_in_pool ? "detail.recordedAtNowInPool" : "detail.recordedAt", { ip }));
     }
     case "additional_address":
       return said(t("what.additionalAddress"), t("detail.additional"));

@@ -100,7 +100,7 @@ def test_a_find_disappears_when_it_is_recorded(api, site, look, rows):  # noqa: 
         "findings": [{
             "kind": "not_recorded", "ip": "10.20.0.57", "macs": [{"mac": hw(0x57), "vendor": "Example Devices, Inc."}],
             "name": "printer-02.lan", "port": None, "pool": "unknown", "hint": None, "devices": [], "owner": None,
-            "recorded": [], "count": None, "fix": None,
+            "recorded": [], "recorded_in_pool": False, "count": None, "fix": None,
         }],
     }
 
@@ -354,6 +354,7 @@ def test_fix_names_the_record_with_the_old_address(api, site, look, pool, found,
     assert [(f["kind"], f["recorded"], f["pool"]) for f in scan["findings"]] == [
         ("address_changed", [ip], "inside" if in_pool else "outside") for ip in ("10.20.0.10", "10.20.0.2")
     ]
+    assert [f["recorded_in_pool"] for f in scan["findings"]] == [False, False]
     # An appliance's address can't say that it is a lease.
     assert [f["fix"] for f in scan["findings"]] == [_fix("interface", server), None if in_pool else _fix("appliance", switch)]
 
@@ -373,6 +374,7 @@ def test_fix_says_what_the_address_is_recorded_as(api, site, look, pool):  # noq
     findings = look(at(151, 0x41), at(152, 0x42))["findings"]
     assert [f["fix"] for f in findings] == [_fix("interface", reserved), _fix("interface", static)]
     assert [f["fix"]["addressing"] for f in findings] == ["reserved", "static"]
+    assert [f["recorded_in_pool"] for f in findings] == [True, True]
     r = api.c.put(f"/api/interfaces/{reserved['id']}", json={"addressing": "reserved", "ip": "10.20.0.151"})
     assert r.status_code == 200, r.text
     assert told(scan_of(api.c, site["network"])) == [("address_changed", "10.20.0.152")]
