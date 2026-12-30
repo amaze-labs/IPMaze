@@ -10,7 +10,8 @@ import { ExportButton } from "@/components/common/ExportButton";
 import { Button } from "@/components/ui/Button";
 import { TextInput, fieldLabel } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
-import { nameList } from "@/lib/memberRole";
+import { formatList } from "@/lib/formatList";
+import { memberName } from "@/lib/memberRole";
 
 interface DeleteTenantDialogProps {
   tenant: { id: string; name: string };
@@ -76,7 +77,7 @@ function Content({
             />
           </p>
           {others.length > 0 && <p>{t("settings.delete.othersLoseAccess", { count: others.length })}</p>}
-          {owners.length > 0 && <p>{t("settings.owner.others", { names: nameList(owners) })}</p>}
+          {owners.length > 0 && <p>{t("settings.owner.others", { names: formatList(owners.map(memberName)) })}</p>}
         </div>
         <div className="flex items-center justify-between gap-3 rounded-medium border border-foreground/[0.08] px-3 py-2">
           <p className="min-w-0 text-sm">{t("settings.delete.exportFirst")}</p>

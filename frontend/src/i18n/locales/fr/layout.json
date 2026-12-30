@@ -16,6 +16,7 @@
   "deletion": {
     "account": "Ton compte sera suspendu le {{suspended}} et supprimé le {{deleted}}.",
     "accountOnce": "Ton compte sera supprimé le {{deleted}}.",
+    "accountWorkspaces": "Seront aussi supprimés : {{names}}. Pour garder un espace de travail, nomme un autre membre owner avant le {{date}} ; ensuite, tu ne pourras plus qu'annuler la suppression.",
     "workspace": "Cet espace de travail sera supprimé le {{deleted}}, en lecture seule à partir du {{readOnly}}.",
     "workspaceOnce": "Cet espace de travail sera supprimé le {{deleted}}.",
     "workspaceReadOnly": "Cet espace de travail sera supprimé le {{deleted}}. Il est en lecture seule.",

@@ -16,6 +16,7 @@
   "deletion": {
     "account": "Dein Konto wird am {{suspended}} gesperrt und am {{deleted}} gelöscht.",
     "accountOnce": "Dein Konto wird am {{deleted}} gelöscht.",
+    "accountWorkspaces": "Ebenfalls gelöscht werden: {{names}}. Um einen Arbeitsbereich zu behalten, mach vor dem {{date}} ein anderes Mitglied zum Owner; danach hilft nur noch, die Löschung abzubrechen.",
     "workspace": "Dieser Arbeitsbereich wird am {{deleted}} gelöscht und ist ab {{readOnly}} schreibgeschützt.",
     "workspaceOnce": "Dieser Arbeitsbereich wird am {{deleted}} gelöscht.",
     "workspaceReadOnly": "Dieser Arbeitsbereich wird am {{deleted}} gelöscht. Er ist schreibgeschützt.",

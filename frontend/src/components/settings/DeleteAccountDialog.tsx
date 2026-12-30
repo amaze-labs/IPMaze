@@ -1,13 +1,12 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Spinner, toast } from "@heroui/react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, Trash2 } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { ApiError } from "@/api/client";
 import {
   deleteAccount,
-  deletedOn,
   getAccountDeletion,
   proveAccountDeletion,
   type AccountDeletionPreview,
@@ -19,6 +18,7 @@ import { getPasskeyProofOptions } from "@/api/endpoints/passkeys";
 import { allowAutoLogin, suppressAutoLogin, useAuth } from "@/auth/AuthContext";
 import { useTenant } from "@/auth/TenantContext";
 import { ExportButton } from "@/components/common/ExportButton";
+import { OwnedWorkspaceChoice } from "@/components/settings/OwnedWorkspaceChoice";
 import { proofErrorText } from "@/components/settings/IdentityProofForm";
 import { codeInputClassName, fieldLabel } from "@/components/settings/mfaStyles";
 import { Button } from "@/components/ui/Button";
@@ -52,6 +52,7 @@ export function DeleteAccountDialog({ onClose, onBusyChange }: DeleteAccountDial
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  const queryClient = useQueryClient();
   // Null: the list.
   const [step, setStep] = useState<DeletionStep | null>(null);
   // The workspaces they agreed to lose: what the API compares with its own.
@@ -204,6 +205,16 @@ export function DeleteAccountDialog({ onClose, onBusyChange }: DeleteAccountDial
             untilThen={untilThen}
             onUntilThenChange={setUntilThen}
             onCancel={onClose}
+            onBusyChange={onBusyChange}
+            onHandedOver={async () => {
+              // Without a spinner in place of the answers given so far.
+              try {
+                queryClient.setQueryData(["account-deletion"], await getAccountDeletion());
+              } catch {
+                void preview.refetch();
+              }
+              await refreshTenants();
+            }}
             onAgree={(what) => {
               setAgreed(what);
               if (isProved) {
@@ -296,6 +307,8 @@ function WhatGoes({
   untilThen,
   onUntilThenChange,
   onCancel,
+  onBusyChange,
+  onHandedOver,
   onAgree,
 }: {
   preview: AccountDeletionPreview;
@@ -307,6 +320,9 @@ function WhatGoes({
   untilThen: boolean;
   onUntilThenChange: (untilThen: boolean) => void;
   onCancel: () => void;
+  onBusyChange: (isBusy: boolean) => void;
+  /** A workspace has a new owner: the list to agree to is another one. */
+  onHandedOver: () => Promise<void>;
   onAgree: (agreed: Agreed) => void;
 }) {
   const { t } = useTranslation(["settings", "common"]);
@@ -317,52 +333,57 @@ function WhatGoes({
   const until = untilThen ? preview.if_until : null;
   // Null: with no wait, the account is gone at once.
   const dates = until ?? preview.if_now;
-  const shared = deleted.filter((w) => w.other_members > 0);
-  // Not the same for all when another admin is about to be deleted too.
-  const sharedDays = [...new Set(shared.map((w) => deletedOn(w, dates)))];
+  // One answer for each (#738), and the new owners named from here.
+  const [toDelete, setToDelete] = useState<string[]>([]);
+  const [handedTo, setHandedTo] = useState<Record<string, string>>({});
+  const [isHandingOver, setIsHandingOver] = useState(false);
+  const isAnswered = deleted.every((w) => toDelete.includes(w.id));
 
   return (
     <>
       <ModalBody className="gap-5 py-5">
-        <section>
-          <h3 className={fieldLabel}>{t("deleteAccount.goes")}</h3>
-          <ul className="divide-y divide-foreground/[0.06] rounded-medium border border-foreground/[0.08]">
-            {user?.personal_workspace && (
-              <DeletedRow
-                name={t("common:entities.personal")}
-                detail={t("deleteAccount.personalHint")}
-                tenant={null}
-                day={dates?.delete_after ?? null}
-              />
-            )}
-            {deleted.map((w) => (
-              <DeletedRow
-                key={w.id}
-                name={w.name}
-                detail={
-                  w.other_members > 0
-                    ? t("deleteAccount.othersLoseAccess", { count: w.other_members })
-                    : undefined
-                }
-                tenant={w.id}
-                day={deletedOn(w, dates)}
-              />
-            ))}
-          </ul>
-          {shared.length > 0 && (
-            <div className="mt-2 space-y-1 pl-1 text-xs text-default-500 leading-relaxed">
-              <p>
-                {sharedDays.length > 1
-                  ? t("deleteAccount.readUntilEach")
-                  : sharedDays[0]
-                    ? t("deleteAccount.readUntil", { date: formatDate(sharedDays[0]) })
-                    : t("deleteAccount.atOnce")}
-              </p>
-              <p>{t("deleteAccount.keepHint")}</p>
-            </div>
-          )}
-        </section>
+        {user?.personal_workspace && (
+          <section>
+            <h3 className={fieldLabel}>{t("deleteAccount.goes")}</h3>
+            <PersonalRow day={dates?.delete_after ?? null} />
+          </section>
+        )}
 
+        {deleted.length > 0 && (
+          <section>
+            <h3 className={fieldLabel}>{t("deleteAccount.choose")}</h3>
+            <ul className="divide-y divide-foreground/[0.06] rounded-medium border border-foreground/[0.08]">
+              {deleted.map((w) => (
+                <OwnedWorkspaceChoice
+                  key={w.id}
+                  workspace={w}
+                  dates={dates}
+                  isDeleted={toDelete.includes(w.id)}
+                  onDeletedChange={(isDeleted) =>
+                    setToDelete((ids) => [...ids.filter((x) => x !== w.id), ...(isDeleted ? [w.id] : [])])
+                  }
+                  isDisabled={isBusy || isHandingOver}
+                  onBusyChange={(busy) => {
+                    setIsHandingOver(busy);
+                    onBusyChange(busy);
+                  }}
+                  onHandedOver={async (newOwner) => {
+                    setHandedTo((was) => ({ ...was, [w.id]: newOwner }));
+                    await onHandedOver();
+                  }}
+                />
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* Always there: a status added with its text may not be read out. */}
+        <div role="status" className="sr-only">
+          {kept
+            .filter((w) => handedTo[w.id])
+            .map((w) => `${w.name}: ${t("deleteAccount.handedOver", { name: handedTo[w.id] })}`)
+            .join(" ")}
+        </div>
         {kept.length > 0 && (
           <section>
             <h3 className={fieldLabel}>{t("deleteAccount.stays")}</h3>
@@ -370,6 +391,11 @@ function WhatGoes({
               {kept.map((w) => (
                 <li key={w.id} className="break-words px-3 py-2.5 text-sm">
                   {w.name}
+                  {handedTo[w.id] && (
+                    <p className="text-xs text-default-500">
+                      {t("deleteAccount.handedOver", { name: handedTo[w.id] })}
+                    </p>
+                  )}
                 </li>
               ))}
             </ul>
@@ -426,12 +452,12 @@ function WhatGoes({
         <ModalError>{error}</ModalError>
       </ModalBody>
       <ModalFooter>
-        <Button variant="outline" isDisabled={isBusy} onPress={onCancel}>
+        <Button variant="outline" isDisabled={isBusy || isHandingOver} onPress={onCancel}>
           {t("common:actions.cancel")}
         </Button>
         <Button
           variant={isFinal ? "danger" : "primary"}
-          isDisabled={!understood}
+          isDisabled={!understood || !isAnswered || isHandingOver}
           isLoading={isBusy}
           onPress={() =>
             onAgree({
@@ -447,32 +473,23 @@ function WhatGoes({
   );
 }
 
-function DeletedRow({
-  name,
-  detail,
-  day,
-  tenant,
-}: {
-  name: string;
-  detail?: string;
-  /** Null: at once. */
-  day: string | null;
-  tenant: string | null;
-}) {
-  const { t } = useTranslation("settings");
+/** `day` null: at once. */
+function PersonalRow({ day }: { day: string | null }) {
+  const { t } = useTranslation(["settings", "common"]);
+  const name = t("common:entities.personal");
   return (
-    <li className="flex items-center justify-between gap-3 px-3 py-2">
+    <div className="flex items-center justify-between gap-3 rounded-medium border border-foreground/[0.08] px-3 py-2">
       <div className="min-w-0">
         <p className="break-words text-sm font-medium">{name}</p>
-        {detail && <p className="text-xs text-default-500">{detail}</p>}
+        <p className="text-xs text-default-500">{t("deleteAccount.personalHint")}</p>
         {day && (
           <p className="text-xs text-default-500">
             {t("deleteAccount.deletedOn", { date: formatDate(day) })}
           </p>
         )}
       </div>
-      <ExportButton tenant={tenant} name={name} />
-    </li>
+      <ExportButton tenant={null} name={name} />
+    </div>
   );
 }
 

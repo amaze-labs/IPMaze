@@ -1,5 +1,4 @@
 import { TENANT_ROLES, type TenantMember, type TenantRole } from "@/api/schemas";
-import { locale } from "@/i18n";
 
 /** What a member is shown and chosen as. The API keeps three roles: an owner
  *  is an admin with a mark (#738). */
@@ -10,7 +9,3 @@ export const memberRole = (m: { role: TenantRole; is_owner: boolean }): MemberRo
   m.is_owner ? "owner" : m.role;
 
 export const memberName = (m: TenantMember): string => m.full_name || m.username;
-
-/** "Alice, Bob and Carol", in the interface's language. */
-export const nameList = (members: TenantMember[]): string =>
-  new Intl.ListFormat(locale(), { type: "conjunction" }).format(members.map(memberName));

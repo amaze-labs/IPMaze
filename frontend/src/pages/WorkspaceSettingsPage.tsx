@@ -69,7 +69,8 @@ import {
   fieldLabelSuffix,
 } from "@/components/ui/fields";
 import { formatDate } from "@/lib/formatDate";
-import { MEMBER_ROLES, memberName, memberRole, nameList, type MemberRole } from "@/lib/memberRole";
+import { formatList } from "@/lib/formatList";
+import { MEMBER_ROLES, memberName, memberRole, type MemberRole } from "@/lib/memberRole";
 import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
 import { WifiVaultSection } from "@/components/wifis/WifiVaultSection";
 import { ModalSection, OnPageContext } from "@/components/ui/Modal";
@@ -914,7 +915,11 @@ export function WorkspaceSettingsPage() {
                   components={{ b: <span className="font-medium text-foreground" /> }}
                 />
                 {otherOwners.length > 0 && (
-                  <p className="mt-2">{t("settings.owner.others", { names: nameList(otherOwners) })}</p>
+                  <p className="mt-2">
+                    {t("settings.owner.others", {
+                      names: formatList(otherOwners.map(memberName)),
+                    })}
+                  </p>
                 )}
               </>
             }

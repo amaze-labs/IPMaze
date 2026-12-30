@@ -16,6 +16,7 @@
   "deletion": {
     "account": "你的账户将于 {{suspended}} 停用，并于 {{deleted}} 删除。",
     "accountOnce": "你的账户将于 {{deleted}} 删除。",
+    "accountWorkspaces": "同时删除：{{names}}。要保留某个工作区，请在 {{date}} 之前将另一位成员设为 owner；此后只能取消删除。",
     "workspace": "此工作区将于 {{deleted}} 删除，自 {{readOnly}} 起只读。",
     "workspaceOnce": "此工作区将于 {{deleted}} 删除。",
     "workspaceReadOnly": "此工作区将于 {{deleted}} 删除，目前为只读。",

@@ -16,6 +16,7 @@
   "deletion": {
     "account": "アカウントは {{suspended}} に停止され、{{deleted}} に削除されます。",
     "accountOnce": "アカウントは {{deleted}} に削除されます。",
+    "accountWorkspaces": "{{names}} も削除されます。ワークスペースを残すには、{{date}} より前に別のメンバーを owner にしてください。それ以降は、削除を取り消すしかありません。",
     "workspace": "このワークスペースは {{deleted}} に削除され、{{readOnly}} から読み取り専用になります。",
     "workspaceOnce": "このワークスペースは {{deleted}} に削除されます。",
     "workspaceReadOnly": "このワークスペースは {{deleted}} に削除されます。現在は読み取り専用です。",
