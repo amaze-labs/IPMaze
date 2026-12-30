@@ -231,6 +231,47 @@
     "poeTakes": "Un de ces ports reçoit du PoE, il ne peut donc pas en fournir.",
     "apply": "Appliquer"
   },
+  "vlans": {
+    "untagged": "Non tagué",
+    "tagged": "Tagués",
+    "untaggedField": "VLAN non tagué",
+    "taggedField": "VLAN tagués",
+    "all": "Tous les VLAN",
+    "allHint": "Chaque VLAN, y compris ceux ajoutés plus tard.",
+    "notRecorded": "Non renseigné",
+    "placeholder": "ID ou plage : 40, 60-65",
+    "remove": "Retirer {{vlan}}",
+    "untaggedInvalid": "Un seul VLAN, de 1 à 4094.",
+    "taggedInvalid": "Des ID et des plages de 1 à 4094, par exemple 20, 60-65.",
+    "both": "Le VLAN {{vlan}} est renseigné à la fois non tagué et tagué.",
+    "wan": "Les VLAN du fournisseur, pas ceux de ce site : ils n'affichent aucun nom de réseau.",
+    "lag": "Enregistrés sur chaque port de <lag>{{name}}</lag> : {{ports}}.",
+    "group": {
+      "title": "VLAN de ces ports",
+      "lagToo": "Aussi {{ports}} : les ports d'un LAG ont les mêmes VLAN.",
+      "differ": "Différents",
+      "leftAlone": "Laissés tels quels.",
+      "clearAll_one": "Vider sur {{count}} port",
+      "clearAll_other": "Vider sur les {{count}}",
+      "clears_one": "Retire le VLAN non tagué de {{count}} port.",
+      "clears_other": "Retire le VLAN non tagué de {{count}} ports.",
+      "way": {
+        "add": "Ajouter",
+        "remove": "Retirer",
+        "set": "Définir"
+      },
+      "will": {
+        "add_one": "Ajoute {{list}} à {{count}} port. Ses VLAN actuels restent.",
+        "add_other": "Ajoute {{list}} à {{count}} ports. Leurs VLAN actuels restent.",
+        "remove_one": "Retire {{list}} de {{count}} port. Les autres restent.",
+        "remove_other": "Retire {{list}} de {{count}} ports. Les autres restent.",
+        "set_one": "{{count}} port aura seulement {{list}}.",
+        "set_other": "{{count}} ports auront seulement {{list}}.",
+        "clear_one": "Retire les VLAN tagués de {{count}} port.",
+        "clear_other": "Retire les VLAN tagués de {{count}} ports."
+      }
+    }
+  },
   "connect": {
     "hostFallback": "hôte",
     "title": "Connecter le port",

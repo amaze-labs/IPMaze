@@ -231,6 +231,47 @@
     "poeTakes": "Uno de estos puertos recibe PoE, así que no puede suministrarlo.",
     "apply": "Aplicar"
   },
+  "vlans": {
+    "untagged": "Sin etiquetar",
+    "tagged": "Etiquetadas",
+    "untaggedField": "VLAN sin etiquetar",
+    "taggedField": "VLAN etiquetadas",
+    "all": "Todas las VLAN",
+    "allHint": "Todas las VLAN, también las que se añadan después.",
+    "notRecorded": "No registrada",
+    "placeholder": "ID o rango: 40, 60-65",
+    "remove": "Quitar {{vlan}}",
+    "untaggedInvalid": "Una sola VLAN, de 1 a 4094.",
+    "taggedInvalid": "ID y rangos de 1 a 4094, por ejemplo 20, 60-65.",
+    "both": "La VLAN {{vlan}} está registrada sin etiquetar y etiquetada.",
+    "wan": "Las VLAN del proveedor, no las de este sitio: no muestran el nombre de ninguna red.",
+    "lag": "Se guardan en cada puerto de <lag>{{name}}</lag>: {{ports}}.",
+    "group": {
+      "title": "VLAN de estos puertos",
+      "lagToo": "También {{ports}}: los puertos de un LAG tienen las mismas VLAN.",
+      "differ": "Son distintas",
+      "leftAlone": "Se quedan como están.",
+      "clearAll_one": "Vaciar en {{count}} puerto",
+      "clearAll_other": "Vaciar en los {{count}}",
+      "clears_one": "Quita la VLAN sin etiquetar de {{count}} puerto.",
+      "clears_other": "Quita la VLAN sin etiquetar de {{count}} puertos.",
+      "way": {
+        "add": "Añadir",
+        "remove": "Quitar",
+        "set": "Definir"
+      },
+      "will": {
+        "add_one": "Añade {{list}} a {{count}} puerto. Las VLAN que tiene se quedan.",
+        "add_other": "Añade {{list}} a {{count}} puertos. Las VLAN que tienen se quedan.",
+        "remove_one": "Quita {{list}} de {{count}} puerto. Las demás se quedan.",
+        "remove_other": "Quita {{list}} de {{count}} puertos. Las demás se quedan.",
+        "set_one": "{{count}} puerto tendrá solo {{list}}.",
+        "set_other": "{{count}} puertos tendrán solo {{list}}.",
+        "clear_one": "Quita las VLAN etiquetadas de {{count}} puerto.",
+        "clear_other": "Quita las VLAN etiquetadas de {{count}} puertos."
+      }
+    }
+  },
   "connect": {
     "hostFallback": "host",
     "title": "Conectar puerto",

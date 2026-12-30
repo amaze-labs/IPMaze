@@ -218,6 +218,41 @@
     "poeTakes": "其中一个端口取用 PoE，因此不能供电。",
     "apply": "应用"
   },
+  "vlans": {
+    "untagged": "未标记",
+    "tagged": "已标记",
+    "untaggedField": "未标记 VLAN",
+    "taggedField": "已标记 VLAN",
+    "all": "所有 VLAN",
+    "allHint": "所有 VLAN，包括以后添加的。",
+    "notRecorded": "未记录",
+    "placeholder": "ID 或范围：40, 60-65",
+    "remove": "移除 {{vlan}}",
+    "untaggedInvalid": "一个 VLAN，1 到 4094。",
+    "taggedInvalid": "1 到 4094 之间的 ID 和范围，例如 20, 60-65。",
+    "both": "VLAN {{vlan}} 同时记录为未标记和已标记。",
+    "wan": "这些是运营商的 VLAN，不是本站点的：不显示网络名称。",
+    "lag": "保存到 <lag>{{name}}</lag> 的每个端口：{{ports}}。",
+    "group": {
+      "title": "这些端口的 VLAN",
+      "lagToo": "还包括 {{ports}}：同一 LAG 的端口使用相同的 VLAN。",
+      "differ": "各不相同",
+      "leftAlone": "保持不变。",
+      "clearAll_other": "清空全部 {{count}} 个",
+      "clears_other": "清除 {{count}} 个端口的未标记 VLAN。",
+      "way": {
+        "add": "添加",
+        "remove": "移除",
+        "set": "设置"
+      },
+      "will": {
+        "add_other": "将 {{list}} 添加到 {{count}} 个端口，保留已有的 VLAN。",
+        "remove_other": "从 {{count}} 个端口移除 {{list}}，保留其余 VLAN。",
+        "set_other": "{{count}} 个端口将只有 {{list}}。",
+        "clear_other": "清除 {{count}} 个端口的已标记 VLAN。"
+      }
+    }
+  },
   "connect": {
     "hostFallback": "主机",
     "title": "连接端口",

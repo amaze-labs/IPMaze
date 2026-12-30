@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 
 import type { ApplianceOverview, OverviewPort, PanelLayout } from "@/api/schemas";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { VlanTip } from "@/components/appliances/PortVlans";
+import { NO_VLAN_NAMES, type VlanNames } from "@/lib/vlans";
 import { airUplink, broadcasts, isAirPort, isCopper, onLine, peerAddress, peerAddressText, peerLabel, portSpec } from "@/lib/appliances";
 import { uplinkKind } from "@/lib/uplinks";
 import { portShape, resolvePanel, type Cell, type HoleCell } from "@/lib/panelLayout";
@@ -56,6 +58,7 @@ const sameDrop = (a: PanelDrop | null, b: PanelDrop | null) => JSON.stringify(a)
  */
 export function FrontPanel({
   appliance,
+  vlanNames = NO_VLAN_NAMES,
   layout,
   size = "lg",
   selectedIds,
@@ -76,6 +79,8 @@ export function FrontPanel({
   appliance: Pick<ApplianceOverview, "kind" | "ports" | "bonds" | "panel_layout" | "wireless_path" | "integrated_ap" | "wifis" | "wifi_clients">;
   /** A draft to draw instead of the saved layout (the editor's preview). */
   layout?: PanelLayout | null;
+  /** What the site's VLANs are called, for the tooltips. */
+  vlanNames?: VlanNames;
   size?: "sm" | "lg";
   /** The selected port, or a bond's members being picked. */
   selectedIds?: ReadonlySet<string>;
@@ -256,6 +261,7 @@ export function FrontPanel({
           <span className="text-default-400">{t("common:states.free")}</span>
         )}
         {lag && <span className="font-mono text-lag-fg">{t("panel.lag", { name: lag })}</span>}
+        {!fresh && <VlanTip port={p} names={vlanNames} />}
         {(p.poe_out === "powered" || p.poe_out === "short") && p.peer?.poe_needed && (
           <span className={p.poe_out === "short" ? "text-danger" : "text-warning"}>
             {p.poe_out === "short"
