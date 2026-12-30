@@ -55,6 +55,14 @@ router = APIRouter(dependencies=[Depends(get_context)])
 # ownership/membership; a service-account (ipmzt_) caller is matched by its
 # bound tenant. This keeps the agent working after a site is moved into a
 # tenant, and lets a tenant token report for that tenant's sites.
+def _refuse_other_workspace(site: Site, ctx: RequestContext) -> None:
+    """403 when the caller's token is kept to workspaces that aren't the
+    site's (#741): with no `X-Tenant-ID`, nothing before this knew which one
+    the call is about."""
+    if ctx.kept is not None and not ctx.kept.allows(site.tenant_id):
+        raise api_error("token_workspace_not_allowed")
+
+
 def site_accessible(session: Session, site: Site, ctx: RequestContext) -> bool:
     # Service-account token: scoped to exactly its tenant's sites.
     if ctx.service_account_id is not None:
@@ -62,7 +70,10 @@ def site_accessible(session: Session, site: Site, ctx: RequestContext) -> bool:
     # User caller: a personal site they own, OR a site in a tenant they
     # belong to (independent of any active X-Tenant-ID header).
     if site.tenant_id is None:
-        return site.user_id == ctx.user_id
+        if site.user_id != ctx.user_id:
+            return False
+        _refuse_other_workspace(site, ctx)
+        return True
     membership = session.exec(
         select(TenantMembership).where(
             TenantMembership.tenant_id == site.tenant_id,
@@ -71,6 +82,7 @@ def site_accessible(session: Session, site: Site, ctx: RequestContext) -> bool:
     ).first()
     if membership is None:
         return False
+    _refuse_other_workspace(site, ctx)
     # Found by membership, not through get_context's X-Tenant-ID branch:
     # the workspace's MFA policy has to be held here too (#451).
     require_workspace_mfa(
@@ -104,6 +116,7 @@ def require_site_writable(
     if site.tenant_id is None:
         if site.user_id != ctx.user_id:
             raise not_found
+        _refuse_other_workspace(site, ctx)
         return
     # User caller, tenant site: membership on THAT tenant, viewer rejected.
     membership = session.exec(
@@ -114,6 +127,7 @@ def require_site_writable(
     ).first()
     if membership is None:
         raise not_found
+    _refuse_other_workspace(site, ctx)
     require_workspace_mfa(  # (#451)
         session, site.tenant_id, ctx.user_id, signed_in_with=ctx.signed_in_with
     )

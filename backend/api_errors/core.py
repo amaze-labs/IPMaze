@@ -35,6 +35,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "session_cookie_ambiguous": (401, "Two session cookies were sent; sign in again"),
     "read_only_token": (403, "This API token is read-only"),
     "token_expired": (401, "This token has expired: create a new one"),
+    "token_workspace_not_allowed": (403, "This token is kept to some workspaces, and this isn't one of them"),
     # The workspace requires MFA (#414): this account hasn't turned it on, and
     # no passkey opened this session.
     "workspace_mfa_required": (
