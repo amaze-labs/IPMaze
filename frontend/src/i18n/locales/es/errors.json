@@ -1,4 +1,6 @@
 {
+  "access_end_not_for_admin": "El acceso de un admin no tiene fecha de fin: solo un viewer o un manager puede tenerla",
+  "access_end_past": "La fecha de fin ya ha pasado: elige una futura",
   "access_point_not_found": "Punto de acceso no encontrado",
   "account_delete_browser_only": "Eliminar la cuenta requiere una sesión del navegador, no un token de API",
   "account_deletion_email_code_invalid": "Código incorrecto",
@@ -403,6 +405,7 @@
   "token_limits_read_only": "Este token solo lee: sus límites no pueden decir qué escribe, crea o elimina",
   "token_limits_unknown": "{{name}} no es algo a lo que se pueda limitar un token",
   "invitation_identifier_blank": "El identificador no puede estar vacío",
+  "invitation_access_ended": "El acceso que da esta invitación ya ha terminado: hace falta una nueva invitación",
   "invitation_already_member": "Ya es miembro de este espacio de trabajo",
   "invitation_not_found": "Invitación no encontrada",
   "invitation_invalid": "Esta invitación no es válida o ha caducado.",

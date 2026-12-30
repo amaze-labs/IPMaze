@@ -1,4 +1,6 @@
 {
+  "access_end_not_for_admin": "admin のアクセスに終了日は設定できません。設定できるのは viewer と manager だけです",
+  "access_end_past": "終了日はすでに過ぎています。未来の日付を選択してください",
   "access_point_not_found": "アクセスポイントが見つかりません",
   "account_delete_browser_only": "アカウントの削除には API トークンではなくブラウザーのセッションが必要です",
   "account_deletion_changed": "その間にワークスペースが変更されました。一覧をもう一度確認してください。",
@@ -223,6 +225,7 @@
   "invalid_token": "トークンが無効です",
   "invalid_value": "{{message}}",
   "inventory_label_not_found": "ラベル '{{label}}' が見つかりません",
+  "invitation_access_ended": "この招待によるアクセスはすでに終了しています。新しい招待が必要です",
   "invitation_already_member": "すでにこのワークスペースのメンバーです",
   "invitation_browser_only": "招待の承諾には、API トークンではなくブラウザーのセッションが必要です",
   "invitation_cannot_register": "この招待ではアカウントを作成できません",

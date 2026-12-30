@@ -91,6 +91,22 @@
     },
     "membersLoadError": "Couldn't load the members."
   },
+  "access": {
+    "ends": "Access ends",
+    "lastDay": "Last day of access",
+    "leavesOn": "On {{date}} {{name}} leaves {{workspace}} automatically. You can change the date until then.",
+    "theyLeaveOn": "On {{date}} they leave {{workspace}} automatically",
+    "until": "Access until {{date}}",
+    "endsToday": "Access ends today",
+    "endsIn_one": "Access ends in {{count}} day",
+    "endsIn_other": "Access ends in {{count}} days",
+    "button": "Access",
+    "for": "Access of {{username}}",
+    "title": "{{name}}'s access",
+    "context": "{{role}} of {{workspace}}",
+    "dropped": "{{name}}'s access no longer ends.",
+    "yours": "Your access to {{workspace}} ends on <b>{{date}}</b>."
+  },
   "backup": {
     "title": "Backup & restore",
     "intro": "Export a JSON snapshot of every site, network, Wi-Fi, host, interface and label in <name>{{name}}</name>. Importing <danger>replaces everything</danger> in this tenant — the file holds no real IDs, so it's safe to share or move between workspaces.",

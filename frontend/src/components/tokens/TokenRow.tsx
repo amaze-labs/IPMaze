@@ -1,13 +1,14 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 import { differenceInCalendarDays, format, isToday, isYesterday } from "date-fns";
 import {
-  Boxes, Building2, Calendar, ChevronDown, Clock, History, Home, Pencil, SlidersHorizontal, Trash2, type LucideIcon,
+  Boxes, Building2, Calendar, ChevronDown, Clock, History, Home, Pencil, SlidersHorizontal, Trash2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { TokenLimits, TokenWorkspaces } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
 import { Chip } from "@/components/common/Chip";
+import { Fact, SOON_DAYS } from "@/components/common/Fact";
 import { BriefLimits } from "@/components/tokens/summary";
 import { TokenAddresses, type AddressesQuery } from "@/components/tokens/TokenAddresses";
 import { useTokenLimits } from "@/components/tokens/useTokenLimits";
@@ -15,9 +16,6 @@ import { Button } from "@/components/ui/Button";
 import { dateFnsLocale } from "@/lib/dateLocale";
 import { forReader } from "@/lib/tokenLimits";
 import { cn } from "@/lib/utils";
-
-/** From here on the expiry is in the warning colour. */
-const SOON_DAYS = 14;
 
 const day = (at: string) => format(new Date(at), "PP", { locale: dateFnsLocale() });
 
@@ -135,15 +133,6 @@ export function TokenRow({
         </div>
       )}
     </li>
-  );
-}
-
-function Fact({ icon: Icon, tone, children }: { icon: LucideIcon; tone?: "warning" | "danger"; children: ReactNode }) {
-  return (
-    <span className={cn("inline-flex min-w-0 items-center gap-1.5", tone === "warning" && "text-warning", tone === "danger" && "text-danger")}>
-      <Icon size={13} aria-hidden className={cn("shrink-0", !tone && "text-default-500")} />
-      <span className="min-w-0 break-words">{children}</span>
-    </span>
   );
 }
 

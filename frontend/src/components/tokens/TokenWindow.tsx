@@ -7,7 +7,7 @@ import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { eyebrow } from "@/components/common/Section";
 import { Segmented } from "@/components/common/Segmented";
-import { ExpiryField, expiresAt, expiryOf, isPast, type Expiry } from "@/components/tokens/ExpiryField";
+import { ExpiryField, expiresAt, expiryOf, isPast, isSameExpiry, type Expiry } from "@/components/tokens/ExpiryField";
 import { AccessSwitch } from "@/components/tokens/levels";
 import { RecordActions } from "@/components/tokens/RecordActions";
 import { ServiceTokenLinks } from "@/components/tokens/ServiceTokenLinks";
@@ -180,11 +180,10 @@ function WindowContent({
   };
   const changed: Partial<TokenValues> = {};
   if (token) {
-    const was = expiryOf(token.expires_at);
     if (values.name !== token.name) changed.name = values.name;
     if (readOnly !== token.readOnly) changed.readOnly = readOnly;
     if (!sameChoice(catalogue, choice, stored)) changed.limits = values.limits;
-    if (expiry.preset !== was.preset || (expiry.preset === "date" && expiry.date !== was.date)) changed.expires_at = values.expires_at;
+    if (!isSameExpiry(expiry, expiryOf(token.expires_at))) changed.expires_at = values.expires_at;
     if (!tenant && !sameWorkspaces(values.workspaces, token.workspaces ?? null)) changed.workspaces = values.workspaces;
   }
   // The list a token was left with when its owner went out of every workspace

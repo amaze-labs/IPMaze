@@ -122,6 +122,20 @@ export async function updateTenantMemberRole(
   return TenantMemberSchema.parse(data);
 }
 
+// The same route: when a viewer's or a manager's access ends (#742), null =
+// never.
+export async function setTenantMemberAccessEnd(
+  tenantId: string,
+  userId: string,
+  endsAt: string | null,
+): Promise<TenantMember> {
+  const data = await apiFetch<unknown>(
+    `/api/tenants/${tenantId}/members/${userId}`,
+    { method: "PATCH", json: { access_ends_at: endsAt } },
+  );
+  return TenantMemberSchema.parse(data);
+}
+
 // PUT /api/tenants/{id}/owners/{userId} — owners only. Make a member an owner
 // (and an admin).
 export async function addTenantOwner(tenantId: string, userId: string): Promise<TenantMember> {

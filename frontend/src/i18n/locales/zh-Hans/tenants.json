@@ -90,6 +90,21 @@
     },
     "membersLoadError": "无法加载成员。"
   },
+  "access": {
+    "ends": "访问截止",
+    "lastDay": "访问的最后一天",
+    "leavesOn": "{{name}} 将于 {{date}} 自动离开 {{workspace}}。在此之前你可以更改日期。",
+    "theyLeaveOn": "对方将于 {{date}} 自动离开 {{workspace}}",
+    "until": "访问截至 {{date}}",
+    "endsToday": "访问今天结束",
+    "endsIn_other": "访问将在 {{count}} 天后结束",
+    "button": "访问",
+    "for": "{{username}} 的访问权限",
+    "title": "{{name}} 的访问权限",
+    "context": "{{workspace}} 的 {{role}}",
+    "dropped": "{{name}} 的访问权限不再有截止日期。",
+    "yours": "你对 {{workspace}} 的访问将于 <b>{{date}}</b> 结束。"
+  },
   "backup": {
     "title": "备份与恢复",
     "intro": "导出 <name>{{name}}</name> 中所有站点、网络、Wi-Fi、主机、接口和标签的 JSON 快照。导入会<danger>替换此工作区中的全部内容</danger>。文件中不含真实 ID，因此可以安全地分享或在工作区间迁移。",

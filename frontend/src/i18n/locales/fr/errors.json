@@ -1,4 +1,6 @@
 {
+  "access_end_not_for_admin": "L'accès d'un admin n'a pas de date de fin : seul un viewer ou un manager peut en avoir une",
+  "access_end_past": "La date de fin est déjà passée : choisis-en une à venir",
   "access_point_not_found": "Point d'accès introuvable",
   "account_delete_browser_only": "Supprimer le compte demande une session de navigateur, pas un token API",
   "account_deletion_email_code_invalid": "Code incorrect",
@@ -403,6 +405,7 @@
   "token_limits_read_only": "Ce token ne fait que lire : ses limites ne peuvent pas dire ce qu'il écrit, crée ou supprime",
   "token_limits_unknown": "{{name}} n'est pas quelque chose à quoi un token peut être limité",
   "invitation_identifier_blank": "L'identifiant ne peut pas être vide",
+  "invitation_access_ended": "L'accès donné par cette invitation est déjà terminé : il faut une nouvelle invitation",
   "invitation_already_member": "Déjà membre de cet espace de travail",
   "invitation_not_found": "Invitation introuvable",
   "invitation_invalid": "Cette invitation n'est pas valide ou a expiré.",
