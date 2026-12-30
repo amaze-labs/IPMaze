@@ -38,9 +38,9 @@ export const ScanFinds = memo(function ScanFinds({
   // Takes the focus when what had it is gone with its row.
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  const { notices, unknownInPool, others } = useMemo(
+  const { noticed, unknownInPool, others } = useMemo(
     () => ({
-      notices: scan.findings.filter(isNotice),
+      noticed: scan.findings.some(isNotice),
       unknownInPool: scan.findings.filter(isPoolUnknown),
       others: scan.findings.filter((f) => !isNotice(f) && !isPoolUnknown(f)),
     }),
@@ -55,7 +55,7 @@ export const ScanFinds = memo(function ScanFinds({
 
   let nothing: string | null = null;
   // A notice already says why there is little to list.
-  if (others.length === 0 && notices.length === 0) {
+  if (others.length === 0 && !noticed) {
     if (scan.answered === 0) nothing = t("nothing.answered");
     else if (poolDiffers) nothing = t("nothing.differsOutside");
     else nothing = t(scan.ignored.length > 0 ? "nothing.differsBut" : "nothing.differs");
@@ -87,7 +87,7 @@ export const ScanFinds = memo(function ScanFinds({
         </div>
       </div>
 
-      {notices.map((f) => <Notice key={[f.kind, f.ip, ...f.macs.map((m) => m.mac)].join(" ")} f={f} scan={scan} />)}
+      <Notices scan={scan} />
       {nothing && <p className="text-[13px] text-default-500">{nothing}</p>}
 
       {(others.length > 0 || showPool) && (
@@ -103,7 +103,7 @@ export const ScanFinds = memo(function ScanFinds({
 });
 
 /** When it was: a warning once a newer one was to be expected. */
-function LastScan({ scan }: { scan: Scan }) {
+export function LastScan({ scan }: { scan: Scan }) {
   const { t } = useTranslation("scan");
   const now = useNow();
   const text = t("last", { ago: timeAgo(scan.scanned_at, now) });
@@ -117,7 +117,13 @@ function LastScan({ scan }: { scan: Scan }) {
   );
 }
 
-/** One line about the scan as a whole. */
+/** What the scan as a whole says, one line each, above its list. */
+export function Notices({ scan }: { scan: Scan }) {
+  return scan.findings
+    .filter(isNotice)
+    .map((f) => <Notice key={[f.kind, f.ip, ...f.macs.map((m) => m.mac)].join(" ")} f={f} scan={scan} />);
+}
+
 function Notice({ f, scan }: { f: ScanFinding; scan: Scan }) {
   const { t } = useTranslation("scan");
   const names = f.devices.flatMap((d) => d.name ?? []);

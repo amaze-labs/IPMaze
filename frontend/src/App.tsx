@@ -8,6 +8,7 @@ import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { ConfirmEmailPage } from "@/pages/ConfirmEmailPage";
 import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
 import { InvitePage } from "@/pages/InvitePage";
+import { FoundPage } from "@/pages/FoundPage";
 import { GapsPage } from "@/pages/GapsPage";
 import { HomePage } from "@/pages/HomePage";
 import { SitesPage } from "@/pages/SitesPage";
@@ -82,6 +83,7 @@ export default function App() {
             }
           />
         ))}
+        <Route path="/found" element={<FoundPage />} />
         <Route path="/gaps" element={<GapsPage />} />
         <Route path="/workspaces/:tenantId" element={<WorkspaceSettingsPage />} />
         <Route

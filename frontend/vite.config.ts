@@ -65,7 +65,7 @@ const canvasCorePlugin: Plugin = {
 // below). Keep in step with App.tsx.
 const SPA_ROUTES = [
   "sites", "networks", "hosts", "appliances", "vips", "clusters", "wifis",
-  "labels", "pages", "gaps", "infrastructure", "workspaces",
+  "labels", "pages", "gaps", "found", "infrastructure", "workspaces",
   "login", "register", "forgot-password", "reset-password", "confirm-email",
   "invite",
 ];

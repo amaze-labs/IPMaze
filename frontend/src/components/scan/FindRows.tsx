@@ -7,7 +7,7 @@ import { SCANS_KEY } from "@/api/endpoints/scans";
 import type { Scan, ScanFinding, ScanParty } from "@/api/schemas";
 import { Button, buttonClass } from "@/components/ui/Button";
 import i18n, { locale } from "@/i18n";
-import { canIgnore, devicesOf, makerOf, offers, partyPath, scanOf, shortIp } from "@/lib/scanFinds";
+import { canIgnore, devicesOf, isPoolUnknown, makerOf, offers, partyPath, scanOf, shortIp } from "@/lib/scanFinds";
 import { isPhone, useRowWindow } from "@/lib/useRowWindow";
 
 import { IgnoreDialog } from "./IgnoreDialog";
@@ -22,7 +22,7 @@ const namesOf = (devices: ScanParty[]) => listed(devices.flatMap((d) => d.name ?
 const seenAs = (f: ScanFinding) => [f.name, makerOf(f), ...f.macs.map((m) => m.mac)].filter(Boolean).join(" · ");
 
 /** The difference, and in the lines under it what is recorded instead. */
-function wording(f: ScanFinding): { what: string; details: string[] } {
+function wording(f: ScanFinding, poolApart: boolean): { what: string; details: string[] } {
   const t = i18n.getFixedT(null, "scan");
   const said = (what: string, ...details: (string | null | false)[]) => ({ what, details: details.filter((d) => !!d) as string[] });
   switch (f.kind) {
@@ -55,7 +55,7 @@ function wording(f: ScanFinding): { what: string; details: string[] } {
       );
     }
     default:
-      return said(t("what.notRecorded"), f.port !== null && t("detail.port", { port: f.port }));
+      return said(t("what.notRecorded"), !poolApart && isPoolUnknown(f) && t("detail.inPool"), f.port !== null && t("detail.port", { port: f.port }));
   }
 }
 
@@ -112,6 +112,8 @@ export function FindRows({
   canWrite,
   onRegister,
   headingRef,
+  poolApart = true,
+  windowAbove,
 }: {
   finds: ScanFinding[];
   scan: Scan;
@@ -120,11 +122,16 @@ export function FindRows({
   onRegister: (registering: Registering) => void;
   /** Takes the focus when the row that had it goes and none comes after. */
   headingRef: RefObject<HTMLElement | null>;
+  /** The DHCP pool's unknown devices are a list of their own, under its name;
+   *  false: each row says it. */
+  poolApart?: boolean;
+  /** `useRowWindow`'s `above`, for a page with a list per network. */
+  windowAbove?: number;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
   const keys = useMemo(() => finds.map(keyOf), [finds]);
   const estimate = useCallback(() => (isPhone() ? PHONE_ROW_HEIGHT : ROW_HEIGHT), []);
-  const { rows, after, windowed, rowRef, onFocus } = useRowWindow({ keys, estimate, listRef });
+  const { rows, after, windowed, rowRef, onFocus } = useRowWindow({ keys, estimate, listRef, above: windowAbove });
 
   // `from`: the keys of its row and of those below, for the focus to go on.
   const [ignoring, setIgnoring] = useState<{ find: ScanFinding; from: string[] } | null>(null);
@@ -178,6 +185,7 @@ export function FindRows({
             {gap > 0 && <li aria-hidden style={{ height: gap }} />}
             <FindRow
               f={finds[index]}
+              poolApart={poolApart}
               canWrite={canWrite}
               onIgnore={() => setIgnoring({ find: finds[index], from: keys.slice(index) })}
               onUpdateAddress={() => setUpdating({ find: finds[index], from: keys.slice(index) })}
@@ -208,6 +216,7 @@ export function FindRows({
 
 function FindRow({
   f,
+  poolApart,
   canWrite,
   onIgnore,
   onRegister,
@@ -218,6 +227,7 @@ function FindRow({
   rowRef,
 }: {
   f: ScanFinding;
+  poolApart: boolean;
   canWrite: boolean;
   onIgnore: () => void;
   onRegister: () => void;
@@ -231,7 +241,7 @@ function FindRow({
   rowRef?: (el: Element | null) => void;
 }) {
   const { t } = useTranslation(["scan", "common"]);
-  const { what, details } = wording(f);
+  const { what, details } = wording(f, poolApart);
   const device = devicesOf(f)[0];
   const offer = offers(f);
   const path = offer === "open" ? partyPath(device) : null;

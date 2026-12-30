@@ -5,11 +5,9 @@ import { Spinner } from "@heroui/react";
 import { Network as NetworkIcon, RefreshCw, Trash2 } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
-import { ApiError } from "@/api/client";
 import { listAppliances } from "@/api/endpoints/appliances";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import { deleteNetwork, listNetworkAddresses, listNetworkUsage, listNetworks } from "@/api/endpoints/networks";
-import { listScans, SCANS_KEY } from "@/api/endpoints/scans";
 import { deleteOverlay, listOverlayRoutes, listOverlays } from "@/api/endpoints/overlays";
 import { getSiteOverview, listSites, siteOverviewKey } from "@/api/endpoints/sites";
 import { listWifis } from "@/api/endpoints/wifis";
@@ -37,6 +35,7 @@ import { ipInCidr } from "@/lib/ip";
 import { intToIp, ipToInt } from "@/lib/subnet";
 import { aggregateUsage } from "@/lib/utilization";
 import { scanOf } from "@/lib/scanFinds";
+import { useScans } from "@/lib/useScans";
 import { inDhcpPool, isMeshNetwork, networkWifis } from "@/lib/networks";
 import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds } from "@/lib/overlaySupernets";
 import { usePageTitle } from "@/lib/pageTitle";
@@ -145,12 +144,10 @@ export function NetworksPage() {
     enabled: !!selected,
   });
 
-  // What the scans found (#595), one query for every page that shows some of
-  // it. Nothing here waits for a scanner: no scan, no answer yet and a refusal
-  // look the same. A refresh that merely fails keeps what is shown.
-  const scansQ = useQuery({ queryKey: SCANS_KEY, queryFn: listScans });
-  const scansRefused = scansQ.error instanceof ApiError && scansQ.error.status >= 400 && scansQ.error.status < 500;
-  const scan = scansRefused ? undefined : scanOf(scansQ.data, selected?.id);
+  // Nothing here waits for a scanner (#595): no scan, no answer yet and a
+  // refusal look the same.
+  const { scans } = useScans();
+  const scan = scanOf(scans, selected?.id);
 
   // ---- navigation (keeps ?site=) -------------------------------------------
   const keepSite = useKeepSite();

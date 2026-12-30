@@ -7,7 +7,7 @@
  * opens, so it warms them. No state either — nothing is coloured up / down,
  * the page shows what is recorded, not health we don't track.
  */
-import { Suspense, lazy, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
@@ -35,6 +35,7 @@ import { utilizationPercent } from "@/lib/utilization";
 import { cn } from "@/lib/utils";
 import { usePersistedChoice } from "@/lib/usePersistedChoice";
 import { usePageTitle } from "@/lib/pageTitle";
+import { useScans } from "@/lib/useScans";
 import { locale } from "@/i18n";
 
 const HomeMap = lazy(() => import("@/components/home/HomeMap").then((m) => ({ default: m.HomeMap })));
@@ -44,6 +45,15 @@ const SiteDiagram = lazy(() => import("@/components/home/SiteDiagram").then((m) 
 
 const MAP_HEIGHT = "h-[300px] sm:h-[420px]";
 const SITE_VIEWS = ["map", "logical"] as const;
+
+function LookLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link to={to} className="inline-flex items-center gap-1.5 text-[13px] text-default-400 hover:text-foreground">
+      {children}
+      <ArrowRight size={13} aria-hidden />
+    </Link>
+  );
+}
 
 export function HomePage() {
   const { t } = useTranslation(["home", "sites", "common"]);
@@ -63,6 +73,9 @@ export function HomePage() {
   // Only for the Gaps line (#241): it never holds the page.
   const appliancesQ = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview });
   const wifiListQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis });
+  // The same for what the scans found (#595): no scanner, no line.
+  const { scans } = useScans();
+  const found = scans?.reduce((n, s) => n + s.differences, 0) ?? 0;
 
   const sites = useMemo(
     () => [...(sitesQ.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, locale(), { sensitivity: "base" })),
@@ -264,12 +277,12 @@ export function HomePage() {
     <div className="flex animate-fade-in flex-col gap-4 sm:gap-5">
       <h1 className="sr-only">{t("title")}</h1>
       <Counters items={counters} />
-      {/* One neutral line, not an alert list (#239): it only says where to look. */}
-      {gaps > 0 && (
-        <Link to="/gaps" className="-mt-1 inline-flex items-center gap-1.5 self-start text-[13px] text-default-400 hover:text-foreground">
-          {t("gaps", { count: gaps })}
-          <ArrowRight size={13} aria-hidden />
-        </Link>
+      {/* Neutral lines, not an alert list (#239): they only say where to look. */}
+      {(gaps > 0 || found > 0) && (
+        <div className="-mt-1 flex flex-wrap gap-x-6 gap-y-1">
+          {gaps > 0 && <LookLink to="/gaps">{t("gaps", { count: gaps })}</LookLink>}
+          {found > 0 && <LookLink to="/found">{t("found", { count: found })}</LookLink>}
+        </div>
       )}
       {failed.length > 0 && (
         <Failed

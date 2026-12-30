@@ -2,6 +2,8 @@
   "title": "Home",
   "gaps_one": "{{count}} record is incomplete",
   "gaps_other": "{{count}} records are incomplete",
+  "found_one": "{{count}} difference found by the scan",
+  "found_other": "{{count}} differences found by the scan",
   "counters": {
     "notLoaded": "not loaded",
     "siteVpns_one": "{{count}} site VPN",

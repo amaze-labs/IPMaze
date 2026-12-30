@@ -15,7 +15,7 @@ import {
 /** A list up to this long is drawn whole, as if this file did not exist: the
  *  browser's own find (Ctrl+F), printing and "select all" see every row.
  *  Above it only the rows around the screen are drawn (#615). */
-const WINDOW_ABOVE = 200;
+export const WINDOW_ABOVE = 200;
 /** Rows drawn beyond each edge of the screen. */
 const OVERSCAN = 12;
 
@@ -87,6 +87,7 @@ export function useRowWindow({
   estimate,
   listRef,
   keepKey = null,
+  above = WINDOW_ABOVE,
 }: {
   /** Every row's key, in display order. Keep it stable between renders. */
   keys: readonly string[];
@@ -95,8 +96,10 @@ export function useRowWindow({
   listRef: RefObject<HTMLElement | null>;
   /** A row that must stay drawn (the tree's tab stop). */
   keepKey?: string | null;
+  /** Another limit, for a short list on a page of many, or heavy rows. */
+  above?: number;
 }): RowWindow {
-  const windowed = keys.length > WINDOW_ABOVE;
+  const windowed = keys.length > above;
 
   const [scroller, setScroller] = useState<Scroller | null>(null);
   useLayoutEffect(() => {

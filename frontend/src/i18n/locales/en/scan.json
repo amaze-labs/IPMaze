@@ -38,6 +38,7 @@
     "ipConflict": "IP conflict"
   },
   "detail": {
+    "inPool": "in the DHCP pool",
     "port": "port {{port}} answered",
     "reserved": "reserved: {{note}}",
     "onNobody": "recorded on no device",
@@ -75,6 +76,42 @@
     "notRecorded": "Seen by the scan, not recorded",
     "typeIfFixed": "Seen at {{ip}}, inside the DHCP pool. Type it only if it never changes.",
     "furtherFixed": "Seen at {{ip}}, inside the DHCP pool. A further address must be a fixed one: if this one can change, cancel and ignore the device instead."
+  },
+  "page": {
+    "intro": "What answers on the network and differs from what is recorded. Nothing changes until you say so.",
+    "loadError": "Couldn't load what the scans found",
+    "noScan": "No scan has been reported yet."
+  },
+  "several": {
+    "button": "Register several",
+    "buttonOn": "Register several on {{subnet}}",
+    "title": "Register several devices",
+    "context": "Names come from the DNS where there is one. In the DHCP pool, say whether the address can change.",
+    "all": "All with a name",
+    "seenAs": "Seen as",
+    "addressing": "Addressing",
+    "which": "Register {{ip}}",
+    "nameOf": "Name of {{ip}}",
+    "needsName": "Needs a name",
+    "kind": "Kind",
+    "kindOf": "Kind of {{ip}}",
+    "leaseOf": "Lease of {{ip}}",
+    "sameMac": "Same MAC as {{ip}}: maybe one device",
+    "physicalHost": "Physical host",
+    "virtualHost": "Virtual host",
+    "managementAddress": "Management address",
+    "submit_one": "Register {{count}} device",
+    "submit_other": "Register {{count}} devices",
+    "running": "Registering {{n}} of {{total}}",
+    "stop": "Stop",
+    "stopping": "Stopping after this one",
+    "registered_one": "{{count}} device registered",
+    "registered_other": "{{count}} devices registered",
+    "refused_one": "{{count}} refused",
+    "refused_other": "{{count}} refused",
+    "notTried_one": "{{count}} not tried",
+    "notTried_other": "{{count}} not tried",
+    "left": "The host was registered without its interface, and couldn't be deleted again: <anchor>open {{name}}</anchor> to add the interface or delete it."
   },
   "pick": {
     "label": "Host or appliance",
