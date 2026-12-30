@@ -901,12 +901,39 @@ class RequestContext:
     limits: Optional[Limits] = None
 
 
+# What a site's agent calls with a personal key and no `X-Tenant-ID` (method,
+# route path): the caller is judged by the SITE, its membership included
+# (`site_accessible`, `require_site_writable`), never by the scope of the
+# request. So they need no personal workspace (#735). A route that reads or
+# writes by scope never goes here.
+SITE_OWNED_ROUTES = frozenset({
+    ("POST", "/api/sites/{site_id}/agent/report"),
+    ("PUT", "/api/sites/{site_id}/public-ip"),
+    ("GET", "/api/sites/{site_id}/speedtests"),
+})
+
+
+def _refuse_without_personal(request: Request, session: Session, user_id: UUID) -> None:
+    """409 for a request that names no tenant from an account with no personal
+    workspace (#735): it never falls into a tenant the caller didn't name."""
+    # Lazy imports keep this module importable before models is fully loaded.
+    from models import User
+    from routers._personal import personal_workspace_exists
+
+    route = request.scope.get("route")
+    if (request.method, getattr(route, "path", None)) in SITE_OWNED_ROUTES:
+        return
+    user = session.get(User, user_id)
+    if user is None or not personal_workspace_exists(session, user):
+        raise api_error("personal_workspace_missing")
+
+
 def get_context(
     request: Request,
     # A UUID, in the schema too (#421); the check below stays the runtime one.
     x_tenant_id: Optional[Annotated[str, schema_doc.UUID]] = Header(
         default=None, alias="X-Tenant-ID",
-        description="The shared workspace to work in; absent = the personal one.",
+        description="The shared workspace to work in; absent = the personal one (409 if you have none).",
     ),
     cookie_token: Optional[str] = Depends(cookie_scheme),
     header_creds: Optional[HTTPAuthorizationCredentials] = Depends(
@@ -928,7 +955,7 @@ def get_context(
         lands on the context;
       - anything else → delegate to `verify_jwt` (cookie session).
     Both user paths then apply the `X-Tenant-ID` membership logic: no
-    header = personal scope; a header must be a UUID (400) naming a tenant
+    header = personal scope, a 409 for an account without one (#735); a header must be a UUID (400) naming a tenant
     the caller belongs to (403 otherwise). Either way a write is a 403 in a
     workspace whose admins are all suspended (#681)."""
     from account_schedule import refuse_if_read_only
@@ -993,6 +1020,7 @@ def get_context(
     limits = getattr(request.state, STATE_KEY, None)
 
     if x_tenant_id is None:
+        _refuse_without_personal(request, session, user_id)
         ctx = RequestContext(
             user_id=user_id, username=username, tenant_id=None, role=None,
             token_scope=token_scope, signed_in_with=signed_in_with, limits=limits,

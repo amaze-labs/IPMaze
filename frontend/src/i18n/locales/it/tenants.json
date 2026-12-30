@@ -51,9 +51,9 @@
     },
     "convert": {
       "title": "Converti in personale",
-      "hint": "Sposta tutti i dati nel tuo workspace personale e scioglie questo workspace. Il workspace personale deve essere vuoto.",
+      "hint": "Sposta tutti i dati nel tuo workspace personale e scioglie quello condiviso. Il workspace personale deve essere vuoto.",
       "confirmTitle": "Convertire {{name}} in personale?",
-      "confirmDescription": "Tutti i dati di questo workspace passano nel <b>tuo workspace personale</b>, poi il workspace viene sciolto: <b>tutti gli altri membri vengono rimossi e tutti i token dei service account eliminati</b>. Il tuo workspace personale deve prima essere vuoto. L'operazione non può essere annullata."
+      "confirmDescription": "Tutti i dati di questo workspace passano nel <b>tuo workspace personale</b>, poi il workspace condiviso viene sciolto: <b>tutti gli altri membri vengono rimossi e tutti i token dei service account eliminati</b>. Il tuo workspace personale deve prima essere vuoto. L'operazione non può essere annullata."
     },
     "delete": {
       "title": "Elimina questo workspace",

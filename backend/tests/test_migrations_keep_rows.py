@@ -1256,3 +1256,37 @@ def test_the_routers_shown_behind_a_vip_are_recorded(tmp_path):
     assert con.execute("SELECT count(*) FROM vip").fetchone() == (6,)
     assert con.execute("SELECT count(*) FROM network_appliance").fetchone() == (7,)
     con.close()
+
+
+def test_who_had_hidden_personal_has_none_after_the_upgrade(tmp_path):
+    """#735: only with a tenant to go to. Nobody is asked to choose."""
+    db = tmp_path / "personal.db"
+    _alembic(db, "upgrade", "24a33255d725")
+    con = sqlite3.connect(db)
+    tenant = uuid.uuid4().hex
+    _insert(con, "tenant", id=tenant, name="Acme Labs")
+    users = {
+        name: uuid.uuid4().hex for name in ("shown", "shown-in-a-tenant", "hidden-in-a-tenant", "hidden-in-none")
+    }
+    for name, id_ in users.items():
+        _insert(con, "user", id=id_, username=name, username_key=name,
+                hide_personal_workspace=int(name.startswith("hidden")))
+        if name.endswith("in-a-tenant"):
+            _insert(con, "tenant_membership", tenant_id=tenant, user_id=id_, role="admin")
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "e7a4f71e00b2")
+    con = sqlite3.connect(db)
+    assert dict(con.execute('SELECT username, personal_workspace FROM "user"')) == {
+        "shown": 1, "shown-in-a-tenant": 1, "hidden-in-a-tenant": 0, "hidden-in-none": 1,
+    }
+    con.close()
+
+    _alembic(db, "downgrade", "24a33255d725")
+    con = sqlite3.connect(db)
+    assert {name for (name,) in con.execute('SELECT username FROM "user" WHERE hide_personal_workspace')} == {
+        "hidden-in-a-tenant", "hidden-in-none",
+    }
+    assert con.execute("SELECT count(*) FROM tenant_membership").fetchone() == (2,)
+    con.close()

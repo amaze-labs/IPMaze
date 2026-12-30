@@ -55,11 +55,13 @@ _render_as_batch = engine.dialect.name == "sqlite"
 
 # Columns the models no longer have and the database keeps for ONE release, so
 # that the version before still reads its rows during a rolling update (#610),
-# each with the copy a CHECK freezes it with. The next release drops them: its
-# migration takes their names out of here.
+# each with the copy a CHECK freezes it with. `user.hide_personal_workspace` has
+# none: it was a preference of the web app, no data hangs on it (#735). The next
+# release drops them: its migration takes their names out of here.
 _RETIRED_COLUMNS = {
     ("site", "public_subnet"), ("site", "public_subnet_was"),
     ("uplink", "public_address"), ("uplink", "public_address_was"),
+    ("user", "hide_personal_workspace"),
 }
 
 

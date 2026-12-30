@@ -12,7 +12,7 @@ import password_reset
 from account_email import accounts_with_email
 from api_errors import api_error
 from audit import record_audit, request_fields
-from db_lock import lock_row
+from db_lock import hold_and_refresh, lock_row
 from dependencies import (
     assert_password_compliant,
     auth_config,
@@ -35,6 +35,7 @@ from models import (
     User,
 )
 from passkeys import session_claims
+from routers._personal import needs_workspace_choice, personal_workspace_exists
 from usernames import username_taken
 from rate_limit import enforce, invitation_token_limiter, rate_key, register_limiter
 
@@ -122,6 +123,16 @@ def _accept(
         )
     ).first()
     if existing is None:
+        user = session.get(User, user_id)
+        hold_and_refresh(session, user)
+        # Whoever starts from an invitation came for that workspace: a new
+        # account gets no personal one next to it (#735). Any other keeps what
+        # it has, and one that waited with no workspace lands here.
+        if needs_workspace_choice(session, user):
+            user.personal_workspace = False
+        if user.default_tenant_id is None and not personal_workspace_exists(session, user):
+            user.default_tenant_id = tenant_id
+        session.add(user)
         session.add(TenantMembership(tenant_id=tenant_id, user_id=user_id, role=role))
         message = "You joined the workspace"
     else:

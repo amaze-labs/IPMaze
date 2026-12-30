@@ -187,6 +187,7 @@ def test_the_vault_survives_the_admin_and_follows_conversion(workspace, user_cli
     assert user_client.get("/api/wifi-vault").json()["vault"]["salt"] == VAULT["salt"]
     # And into a new workspace again.
     t2 = user_client.post("/api/personal/convert-to-tenant", json={"name": "again"}).json()["id"]
+    assert user_client.post("/api/personal").status_code == 200
     assert user_client.get("/api/wifi-vault").json()["enabled"] is False
     assert user_client.get("/api/wifi-vault", headers={"X-Tenant-ID": t2}).json()["enabled"] is True
     # Deleting Personal drops a personal vault.

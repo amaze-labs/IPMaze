@@ -40,6 +40,15 @@ export function takeInvite(): string | null {
   return take(INVITE_RESUME_KEY);
 }
 
+/** One is waiting to be resumed: read without spending it. */
+export function hasRememberedInvite(): boolean {
+  try {
+    return !!sessionStorage.getItem(INVITE_RESUME_KEY);
+  } catch {
+    return false;
+  }
+}
+
 /** Where to go after a sign-in: the remembered invitation, if any. */
 export function inviteReturnPath(): string | null {
   const token = takeInvite();

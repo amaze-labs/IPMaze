@@ -54,6 +54,7 @@ from logging_config import get_logger
 from rate_limit import enforce, invitation_create_limiter
 from audit import record_audit, request_fields
 from routers._iface_wifi import hold_wifi_links
+from routers._personal import oldest_tenant_id, personal_workspace_exists
 from routers._token_limits import settle_limits
 
 # Every endpoint requires an authenticated caller. Note: tenant-management
@@ -153,11 +154,22 @@ def create_tenant(
     user_data: dict = Depends(verify_jwt),
 ):
     """Any authenticated user can create a tenant. The creator is added as
-    its first member with the admin role."""
-    refuse_if_scheduled(session, user_data["user_id"])
+    its first member with the admin role. A personal workspace stays; who has
+    none and is in no tenant gets this one as the default."""
+    refuse_if_scheduled(session, user_data["user_id"])  # holds the user
     db_tenant = Tenant(**tenant.model_dump())
     session.add(db_tenant)
     session.flush()  # populate db_tenant.id before building the membership
+    user = session.get(User, user_data["user_id"])
+    if user.personal_workspace is None:
+        # A tenant next to Personal, not in its place: that is a conversion.
+        user.personal_workspace = True
+    elif (
+        not personal_workspace_exists(session, user)
+        and oldest_tenant_id(session, user.id) is None
+    ):
+        user.default_tenant_id = db_tenant.id
+    session.add(user)
     session.add(
         TenantMembership(
             tenant_id=db_tenant.id,
@@ -572,8 +584,20 @@ def remove_member(
         raise api_error("last_admin")
 
     removed_role = membership.role
-    removed_user = session.get(User, member_user_id)
+    # Held before the membership goes: deleting the account takes the two in
+    # this order.
+    lock_row(session, User, member_user_id, key_share=True)
+    removed_user = session.get(User, member_user_id, populate_existing=True)
     session.delete(membership)
+    if removed_user is not None and removed_user.default_tenant_id == tenant_id:
+        # Personal, or who has none another tenant (#735). In no tenant either,
+        # they have no workspace: valid, and nothing is opened behind them.
+        session.flush()
+        removed_user.default_tenant_id = (
+            None if personal_workspace_exists(session, removed_user)
+            else oldest_tenant_id(session, member_user_id)
+        )
+        session.add(removed_user)
     _audit_tenant_event(
         request, session, user_data,
         action="member.remove", tenant_id=tenant_id,

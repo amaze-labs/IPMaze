@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowRight, KeyRound, LogIn, LogOut } from "lucide-react";
 
 import { ApiError, formatApiError } from "@/api/client";
@@ -47,6 +47,8 @@ export function InvitePage() {
   const token = params.get("token") ?? "";
   const { user, isLoading: authLoading, config } = useAuth();
   const [declined, setDeclined] = useState(false);
+  // Accepted: the link is spent, and looking it up again answers 400.
+  const [spent, setSpent] = useState(false);
 
   // This page is where a remembered link resumes: once here, the copy kept
   // for the trip through the login page has done its job.
@@ -57,7 +59,7 @@ export function InvitePage() {
   const lookup = useQuery({
     queryKey: ["invitation-link", token],
     queryFn: () => lookupInvitationLink(token),
-    enabled: !!token,
+    enabled: !!token && !spent,
     retry: false,
     // A consumed link answers 400: never re-ask behind the user's back.
     refetchOnWindowFocus: false,
@@ -128,6 +130,7 @@ export function InvitePage() {
           token={token}
           invitation={invitation}
           username={user.username}
+          onAccepted={() => setSpent(true)}
           declineButton={declineButton}
           declining={decline.isPending}
         />
@@ -193,20 +196,21 @@ function SignedIn({
   token,
   invitation,
   username,
+  onAccepted,
   declineButton,
   declining,
 }: {
   token: string;
   invitation: InvitationLink;
   username: string;
+  onAccepted: () => void;
   declineButton: React.ReactNode;
   declining: boolean;
 }) {
   const { t } = useTranslation(["tenants", "auth", "settings"]);
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { logout } = useAuth();
-  const { refreshTenants, setActiveTenant } = useTenant();
+  const { enterWorkspace } = useTenant();
   // Set by a 403 on accept: the lookup can't say whose a bound invitation is
   // (by design), so only accepting tells us it is someone else's.
   const [otherAccount, setOtherAccount] = useState(false);
@@ -218,13 +222,9 @@ function SignedIn({
     meta: { errorToast: false },
     onMutate: () => setError(null),
     onSuccess: async (outcome) => {
-      // Pull the new membership first, then switch into the workspace
-      // (setActiveTenant validates against the refreshed list).
-      // The link is spent: drop its lookup, or the switch's
-      // reload of everything would re-ask for it (a 400) on the way out.
-      queryClient.removeQueries({ queryKey: ["invitation-link", token] });
-      await refreshTenants();
-      setActiveTenant(outcome.tenant_id);
+      // First: entering the workspace reloads everything.
+      onAccepted();
+      await enterWorkspace(outcome.tenant_id);
       navigate("/", { replace: true });
     },
     onError: (err) => {

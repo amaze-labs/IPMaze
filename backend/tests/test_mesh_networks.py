@@ -446,18 +446,12 @@ def test_import_site_network_without_a_site_is_422(api):
     assert _code_of(r) == "import_row_invalid"
 
 
-def test_hide_personal_after_mesh(api):
-    t = api.c.post("/api/tenants", json={"name": "acme"}).json()
+def test_personal_is_removed_after_a_mesh(api):
     _setup(api)
-    me_id = api.c.get("/api/users/me").json()["id"]
     assert api.c.get("/api/users/me").json()["personal_workspace_empty"] is False
     assert api.c.delete("/api/personal").status_code == 200
     assert api.c.get("/api/users/me").json()["personal_workspace_empty"] is True
-    r = api.c.put(
-        f"/api/users/{me_id}",
-        json={"hide_personal_workspace": True, "default_tenant_id": t["id"]},
-    )
-    assert r.status_code == 200, r.text
+    assert api.c.post("/api/personal/close").status_code == 200
 
 
 # ---- converting a workspace carries its meshes along (#343) ---------------
@@ -500,7 +494,7 @@ def test_convert_personal_to_workspace_carries_the_mesh(api):
     assert r.status_code == 201, r.text
     t = r.json()
     _assert_mesh_in(api, w, {"X-Tenant-ID": t["id"]}, t["id"])
-    assert api.c.get("/api/overlays").json() == []
+    assert api.c.get("/api/overlays").json()["code"] == "personal_workspace_missing"
     assert api.c.get("/api/users/me").json()["personal_workspace_empty"] is True
 
 

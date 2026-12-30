@@ -12,10 +12,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { apiFetch, ApiError, formatApiError } from "@/api/client";
 import { adoptCopy, forgetAll } from "@/api/offlineCache";
 import i18n, { applyAccountLanguage } from "@/i18n";
-import { User, UserSchema } from "@/api/schemas";
+import { User } from "@/api/schemas";
 import { AuthConfig, getAuthConfig } from "@/api/endpoints/auth";
 import { verifyMfaLogin } from "@/api/endpoints/mfa";
 import { getPasskeyLoginOptions, verifyPasskeyLogin } from "@/api/endpoints/passkeys";
+import { getMe } from "@/api/endpoints/users";
 import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
 import { claimPageDrafts, clearPageDrafts } from "@/lib/pageDrafts";
 import { getPasskey } from "@/lib/webauthn";
@@ -29,7 +30,7 @@ type AuthState = {
   config: AuthConfig | null;
   // The config fetch failed: `config` is not coming.
   configFailed: boolean;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<User | undefined>;
   // Resolves with `mfaRequired: true` when the password was accepted but a
   // second factor is still due — no session exists yet; call `verifyMfa`.
   login: (
@@ -134,9 +135,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // account on screen must go even if the new one can't be read.
   const readAccount = useCallback(async (keepShown: boolean) => {
     try {
-      // `tenant: null`: the account is the same in every workspace, and a load
-      // (no workspace yet) must find it in the offline copy (#537).
-      const me = UserSchema.parse(await apiFetch<unknown>("/api/users/me", { tenant: null }));
+      // Asked without a workspace: a load (none yet) must find it in the
+      // offline copy (#537).
+      const me = await getMe();
       // Another account than the one shown so far: drop the previous one's
       // data before the first render of the new one (#397).
       if (shownUserId.current !== null && shownUserId.current !== me.id) queryClient.clear();
@@ -154,6 +155,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // A session is live — let a future expiry trigger a fresh single
       // auto-login attempt (and clear any suppression left by a prior logout).
       allowAutoLogin();
+      return me;
     } catch (err) {
       const signedOut = err instanceof ApiError && err.status === 401;
       // Only a 401 says the session is over (#540): IPMaze restarting, or a

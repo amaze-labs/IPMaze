@@ -1,9 +1,10 @@
-import { ReactNode, useEffect } from "react";
+import { ReactNode, useEffect, useRef } from "react";
 import { Navigate, Outlet, useNavigate } from "react-router-dom";
-import { Spinner } from "@heroui/react";
 import { useAuth } from "@/auth/AuthContext";
+import { FullPageSpinner } from "@/components/common/FullPageSpinner";
 import { RequireEmail } from "@/components/auth/RequireEmail";
-import { inviteReturnPath } from "@/lib/inviteResume";
+import { hasRememberedInvite, inviteReturnPath } from "@/lib/inviteResume";
+import { WorkspaceGate } from "@/auth/WorkspaceGate";
 import { SuspendedAccountPage } from "@/pages/SuspendedAccountPage";
 
 export function ProtectedRoute({ children }: { children?: ReactNode }) {
@@ -13,10 +14,14 @@ export function ProtectedRoute({ children }: { children?: ReactNode }) {
   // Back to an invitation link once a session exists (#304). The login page
   // returns there itself; this catches the OIDC callback, which always lands
   // on `/`, and a sign-up through /register on the way.
+  const resuming = useRef(false);
   useEffect(() => {
     if (isLoading || !user || user.suspended) return;
     const back = inviteReturnPath();
-    if (back) navigate(back, { replace: true });
+    if (back) {
+      resuming.current = true;
+      navigate(back, { replace: true });
+    }
   }, [isLoading, user, navigate]);
 
   // No address of its own: none, or one an older account holds (#612).
@@ -26,11 +31,7 @@ export function ProtectedRoute({ children }: { children?: ReactNode }) {
   // answer (#585): wait for it rather than load the app and take it back. A
   // config that can't be read (offline) doesn't lock anyone out.
   if (isLoading || (needsEmail && !user.suspended && !config && !configFailed)) {
-    return (
-      <div className="min-h-dvh flex items-center justify-center bg-background">
-        <Spinner color="accent" size="lg" />
-      </div>
-    );
+    return <FullPageSpinner />;
   }
 
   if (!user) return <Navigate to="/login" replace />;
@@ -41,5 +42,8 @@ export function ProtectedRoute({ children }: { children?: ReactNode }) {
   // The web app's gate only: API tokens work without an email.
   if (config?.email_required && needsEmail) return <RequireEmail key={user.id} />;
 
-  return <>{children ?? <Outlet />}</>;
+  // On the way back to an invitation (above): nobody is asked how to start.
+  if (resuming.current || hasRememberedInvite()) return <FullPageSpinner />;
+
+  return <WorkspaceGate key={user.id}>{children ?? <Outlet />}</WorkspaceGate>;
 }

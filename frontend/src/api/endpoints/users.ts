@@ -23,9 +23,6 @@ export interface UserUpdateInput {
   // Default workspace shown on login: `null` = Personal, else a tenant id
   // the caller is a member of (the backend 422s otherwise).
   default_tenant_id?: string | null;
-  // #294: hide Personal from the UI. Needs an empty Personal (409) and a
-  // tenant as the default after the update (422) — send both together.
-  hide_personal_workspace?: boolean;
   /** null = follow the browser. */
   language?: string | null;
   // #306: a local account changing its email confirms with its current
@@ -36,6 +33,12 @@ export interface UserUpdateInput {
 export interface PasswordChangeInput {
   old_password: string;
   new_password: string;
+}
+
+/** The account as it is now. `tenant: null`: it is the same in every
+ *  workspace, and one without any reads it too. */
+export async function getMe(): Promise<User> {
+  return UserSchema.parse(await apiFetch<unknown>("/api/users/me", { tenant: null }));
 }
 
 export async function updateUser(

@@ -356,12 +356,14 @@ export const UserSchema = z.object({
   email: z.string().nullable().optional(),
   avatar_base64: z.string().nullable().optional(),
   gravatar_url: z.string().nullable().optional(),
-  // Default workspace shown on login: null = Personal, else a tenant id.
+  // Default workspace shown on login: a tenant id, or null = Personal (without
+  // one, the first tenant).
   default_tenant_id: z.string().uuid().nullable().optional(),
-  // #294: Personal hidden from the UI. The EFFECTIVE value — the backend
-  // already says false while Personal holds a row or has no default tenant.
-  // `catch` keeps an older backend (no field) parsing.
-  hide_personal_workspace: z.boolean().catch(false),
+  // Whether the account has a personal workspace (#735), and whether it still
+  // has to say how it starts. `catch` keeps an older backend (no field)
+  // parsing: there, everybody has one.
+  personal_workspace: z.boolean().catch(true),
+  needs_workspace_choice: z.boolean().catch(false),
   // The account's UI language (#330); null = the browser's.
   language: z.string().nullable().catch(null),
   personal_workspace_empty: z.boolean().catch(true),

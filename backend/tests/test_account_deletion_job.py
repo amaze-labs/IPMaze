@@ -48,6 +48,7 @@ def test_an_account_goes_when_its_day_has_passed(user_client, make_client):
     _site(user_client, "site-a", team)
     assert user_client.post("/api/sites", json={"name": "home"}).status_code == 201
     bob = _member(make_client, user_client, team, "bob", "manager")
+    assert bob.post("/api/personal").status_code == 200
     assert bob.post("/api/sites", json={"name": "bob-home"}).status_code == 201
 
     _due(delete_after=datetime.now(timezone.utc) + timedelta(seconds=30))

@@ -16,8 +16,6 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "current_password_required_email": (403, "Enter your current password to change the email"),
     "current_password_incorrect": (403, "Current password is incorrect"),
     "default_tenant_not_member": (422, "Not a member of that tenant"),
-    "hide_personal_needs_default": (422, "Pick a workspace as the default before hiding Personal"),
-    "personal_workspace_not_empty": (409, "Empty your personal workspace first"),
     "username_taken": (409, "Username already taken"),
     # #472: also the type of the 422 entry from RegisterRequest /
     # InvitationRegister (`check_username` in models.py).

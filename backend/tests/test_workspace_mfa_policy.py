@@ -93,6 +93,7 @@ def test_a_member_without_mfa_is_kept_out(workspace):
     # Listed, so the switcher can say why — and the rest of the account works.
     (row,) = bob.get("/api/tenants").json()
     assert row["mfa_blocked"] is True and row["require_mfa"] is True
+    assert bob.post("/api/personal").status_code == 200
     assert bob.get("/api/sites").status_code == 200              # personal scope
     (row,) = alice.get("/api/tenants").json()
     assert row["mfa_blocked"] is False

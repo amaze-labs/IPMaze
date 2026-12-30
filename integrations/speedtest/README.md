@@ -17,6 +17,8 @@ the tenant's token panel. Both work in `local` and `oidc` auth modes and
 can be rotated or revoked from their respective panels. A tenant token
 must have the **manager** role to report (the agent writes a speedtest
 row); a `viewer` token is read-only and the report call returns 403.
+A personal token goes by the site's own workspace: it keeps reporting when
+the site moves to a tenant you belong to, with nothing to change here.
 
 ## Two engines
 

@@ -54,9 +54,10 @@
     "title": "Espaço de trabalho padrão",
     "hint": "O espaço de trabalho em que você cai ao entrar. As alterações valem a partir do próximo login.",
     "notMember": "Você não é mais membro desse espaço de trabalho.",
-    "joinFirst": "Entre em um espaço de trabalho ou crie um primeiro.",
-    "showPersonal": "Mostrar espaço de trabalho pessoal",
-    "showPersonalHint": "Desligado, Pessoal sai do seletor de espaços de trabalho e das Configurações. A API ainda pode usá-lo."
+    "removePersonal": "Remover o espaço de trabalho pessoal",
+    "removePersonalHint": "Está vazio. Você pode criá-lo de novo quando quiser.",
+    "createPersonal": "Criar espaço de trabalho pessoal",
+    "createPersonalHint": "Para a sua própria rede: só você vê."
   },
   "password": {
     "title": "Alterar senha",
@@ -130,7 +131,7 @@
     "importFailed": "Falha na importação.",
     "deleteFailed": "Falha ao excluir.",
     "convertTitle": "Converter em espaço de trabalho compartilhado",
-    "convertHint": "Mova tudo do seu espaço de trabalho pessoal para um novo espaço de trabalho compartilhado do qual você será o admin — útil quando um projeto paralelo cresce e você quer compartilhá-lo. Seu espaço de trabalho pessoal fica vazio.",
+    "convertHint": "Mova tudo do seu espaço de trabalho pessoal para um novo espaço de trabalho compartilhado do qual você será o admin — útil quando um projeto paralelo cresce e você quer compartilhá-lo. Seu espaço de trabalho pessoal deixa de existir.",
     "convert": "Converter em compartilhado…",
     "dangerTitle": "Zona de perigo",
     "dangerHint": "Exclui permanentemente todos os sites, redes, Wi-Fi, hosts, interfaces, etiquetas e clusters do <b>seu espaço de trabalho pessoal</b>. Sua conta continua ativa e os espaços de trabalho compartilhados de que você participa não são afetados. Isto não pode ser desfeito.",
@@ -267,6 +268,7 @@
   "deleteAccount": {
     "title": "Excluir conta",
     "hint": "Exclua sua conta e seu espaço de trabalho pessoal. Antes de excluir qualquer coisa, você vê o que se perde com eles.",
+    "hintNoPersonal": "Exclua sua conta. Antes de excluir qualquer coisa, você vê o que se perde com ela.",
     "open": "Excluir conta…",
     "goes": "O que será excluído",
     "personalHint": "Todo o conteúdo",

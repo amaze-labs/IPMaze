@@ -369,11 +369,11 @@ window.location.replace(OIDC_LOGIN_URL);
         <div className="space-y-5">
           <div>
             <label htmlFor="login-username" className={fieldLabel}>
-              {t("fields.username")}
+              {t("fields.emailOrUsername")}
             </label>
             <TextInput
               id="login-username"
-              aria-label={t("fields.username")}
+              aria-label={t("fields.emailOrUsername")}
               value={username}
               onValueChange={setUsername}
               isRequired

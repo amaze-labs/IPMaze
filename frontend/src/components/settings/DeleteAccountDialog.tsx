@@ -310,7 +310,7 @@ function WhatGoes({
   onAgree: (agreed: Agreed) => void;
 }) {
   const { t } = useTranslation(["settings", "common"]);
-  const { config } = useAuth();
+  const { user, config } = useAuth();
   const [understood, setUnderstood] = useState(false);
   const deleted = preview.workspaces.filter((w) => w.outcome === "deleted");
   const kept = preview.workspaces.filter((w) => w.outcome === "kept");
@@ -327,12 +327,14 @@ function WhatGoes({
         <section>
           <h3 className={fieldLabel}>{t("deleteAccount.goes")}</h3>
           <ul className="divide-y divide-foreground/[0.06] rounded-medium border border-foreground/[0.08]">
-            <DeletedRow
-              name={t("common:entities.personal")}
-              detail={t("deleteAccount.personalHint")}
-              tenant={null}
-              day={dates?.delete_after ?? null}
-            />
+            {user?.personal_workspace && (
+              <DeletedRow
+                name={t("common:entities.personal")}
+                detail={t("deleteAccount.personalHint")}
+                tenant={null}
+                day={dates?.delete_after ?? null}
+              />
+            )}
             {deleted.map((w) => (
               <DeletedRow
                 key={w.id}

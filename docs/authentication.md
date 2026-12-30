@@ -56,13 +56,18 @@ email) or control characters. Accounts created before these rules keep their nam
 and sign in as before; two of them whose names differ only in case both
 stay.
 
+People sign in with their username or their email; the case of the email doesn't
+count. An address still waiting for its link is not the account's email yet, so until it
+is confirmed only the username works. Of the accounts that share an address
+from before the rule above, the email signs in to the one that holds it.
+
 Passwords need at least 15 characters and nothing else: no required digits or
 symbols, following NIST SP 800-63B. A passphrase is the intended use.
 `PASSWORD_BREACH_CHECK_ENABLED=true` also refuses passwords known from
 breaches. Each user edits their profile and avatar in *Settings →
 Profile*, and their password in *Settings → Security*.
 
-Login is limited to 5 attempts a minute per address and 5 per username. The
+Login is limited to 5 attempts a minute per IP address and 5 per username. The
 per-username limit stops a spray from many addresses at one account, but it
 must not let anyone keep you out by typing wrong passwords for your username.
 So once a username is over its limit, an address that has made no login
@@ -70,7 +75,9 @@ attempt for a minute still gets one try, and only the right password gets
 in; a wrong one answers `429` like the limit. Those tries are capped at 10 a
 minute per username. The trade-off: a spray from many addresses gets up to 15
 guesses a minute at one account instead of 5, and keeping an account locked
-out takes many addresses, not one.
+out takes many addresses, not one. An email typed in place of the username has
+the same limits, counted apart: sharing them would tell anyone which account an
+email belongs to.
 
 ## Two-factor authentication
 
@@ -350,8 +357,8 @@ curl -H "Authorization: Bearer ipmz_…" https://ipmaze.example.com/api/sites
   - `read-write` — acts as you. In a shared workspace it never goes beyond
     your role there: held by a `viewer`, it is still read-only.
 
-  A personal token works on your personal workspace and on every shared one
-  you belong to (pick one with the `X-Tenant-ID` header, see
+  A personal token works on your personal workspace, if you have one, and on
+  every shared one you belong to (pick one with the `X-Tenant-ID` header, see
   [API](api.md#workspaces-in-the-api)). It never expires and skips
   two-factor. The list shows when each one was last used (to the minute), so
   a token nothing uses any more can be revoked with confidence; rename and
@@ -456,20 +463,52 @@ necessarily a problem.
 
 ## Shared workspaces
 
-Every account has a **personal workspace**. To share data, create a
-**tenant** — a shared workspace — from the workspace switcher at the top of
-the sidebar (*Create tenant*), or turn your personal workspace into one with
-everything in it (*Settings → Data → Convert to tenant*). The switcher moves
-between your workspaces; *Settings → Profile → Default workspace* picks the
-one that opens after login.
+What you record lives in a workspace, and there are two kinds:
 
-If you work only in tenants, turn off *Show personal workspace* in the same
-section. Personal then leaves the switcher and *Settings → Data*, and you
-land in a tenant instead. You can only turn it off while your personal
-workspace is empty and you belong to a tenant. It shows again on its own if
-data lands in it (an API token used without `X-Tenant-ID` still writes
-there), if you set Personal as your default, or if you convert a tenant back
-into it. Hiding it changes only the web app: the API is unaffected.
+- your **personal workspace**: only you see it. An account has one at most,
+  or none;
+- a **tenant**, a shared workspace: people with a role each, service tokens,
+  an audit log. You can belong to any number of them.
+
+A new account chooses how to start at its first sign-in: a personal
+workspace, a tenant, or neither for now. Skipping leads to a page with the
+username to give to whoever invites you; an invitation by username appears
+there. Someone who signs up from an invitation link is not asked: they start
+in the tenant they were invited to.
+
+You can change your mind at any time. The workspace switcher at the top of the
+sidebar moves between your workspaces and creates new ones (*Create tenant*,
+and *Create personal workspace* while you have none). *Settings → Data →
+Convert to tenant* turns your personal workspace into a tenant with everything
+in it. *Settings → Profile → Default workspace* picks the one that opens after
+login.
+
+### The personal workspace is optional
+
+| What happens | Your personal workspace |
+| --- | --- |
+| You convert it into a tenant | goes away; the new tenant becomes your default |
+| You remove it (*Settings → Profile → Remove personal workspace*) | goes away; only when it is empty |
+| You skip the choice at the first sign-in | is not there |
+| You sign up from an invitation link, or accept one before choosing | is not there; that tenant is your default |
+| You accept an invitation with an account you already use | stays as it is |
+| You convert a tenant back | comes back, with the tenant's data |
+| You leave your last tenant, or it is deleted | stays as it is |
+| You create it, in the switcher or in Settings | is there, empty |
+
+While it holds data it is always there, so nothing you recorded can become
+unreachable.
+
+An account with no workspace at all is fine: it signs in, changes its settings,
+answers invitations, and can create a workspace when it wants to. If every
+tenant you belong to requires a two-factor you haven't turned on, a page says
+so and lets you set it up.
+
+Scripts that use your own API tokens without naming a tenant work in the
+personal workspace. Once it is gone they get a `409`
+([API](api.md#workspaces-in-the-api)).
+
+### People and roles
 
 In the workspace settings (*Manage tenant* in the switcher), an admin invites
 people by username or email and gives each a role. Inviting by email needs
@@ -593,7 +632,8 @@ known day, such as a handover. The wait starts on that day. The dates are fixed
 when you confirm: changing the setting later moves nobody's.
 
 - **Until the wait starts** everything works as before. You can't create a
-  shared workspace meanwhile, since it would go with the account.
+  shared workspace meanwhile, nor convert one back into your personal one,
+  since it would go with the account.
 - **Then the account is suspended.** Signing in shows only the day it goes and
   how to cancel. Its API tokens answer `403` (`account_suspended`).
 - **You can cancel until the last day**, with nothing to confirm. Everything is as

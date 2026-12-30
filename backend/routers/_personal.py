@@ -1,11 +1,12 @@
-"""The personal workspace's one question asked from several routers (#294)."""
+"""Whether an account has a personal workspace (#735): the rule, once."""
 
+from typing import Optional
 from uuid import UUID
 
 from sqlalchemy import exists, or_
 from sqlmodel import Session, select
 
-from models import OWNED_MODELS
+from models import OWNED_MODELS, TenantMembership, User
 
 
 def personal_workspace_is_empty(session: Session, user_id: UUID) -> bool:
@@ -18,3 +19,30 @@ def personal_workspace_is_empty(session: Session, user_id: UUID) -> bool:
         )
     )
     return not session.exec(select(any_row)).one()
+
+
+def personal_workspace_exists(session: Session, user: User) -> bool:
+    """Unless the account has none, and always while it holds data: rows
+    nobody could reach any more would be lost without having been deleted."""
+    if user.personal_workspace is not False:
+        return True
+    return not personal_workspace_is_empty(session, user.id)
+
+
+def oldest_tenant_id(session: Session, user_id: UUID) -> Optional[UUID]:
+    """Where someone lands who has no Personal and lost their default."""
+    return session.exec(
+        select(TenantMembership.tenant_id)
+        .where(TenantMembership.user_id == user_id)
+        .order_by(TenantMembership.created_at, TenantMembership.id)
+        .limit(1)
+    ).first()
+
+
+def needs_workspace_choice(session: Session, user: User) -> bool:
+    """A new account that has not said how it starts: Personal, a tenant or
+    neither. One already in a tenant, or with data, has started."""
+    if user.personal_workspace is not None:
+        return False
+    member = exists().where(TenantMembership.user_id == user.id)
+    return not session.exec(select(member)).one() and personal_workspace_is_empty(session, user.id)
