@@ -10,6 +10,7 @@ import pytest
 
 import models as m
 import token_limits as t
+from db_lock import lock_row
 from tests.conftest import join
 from tests.test_scan_findings import (  # noqa: F401
     NAMES, NEEDS, _limits, at, hw, limited, look, nic, pool, scan_of, scanned_ago, told,
@@ -209,6 +210,20 @@ def test_what_is_refused(api, site, rows, body, expected):  # noqa: F811
     assert rows(m.NetworkScanIgnore) == []
 
 
+def test_an_address_of_another_subnet(api, site, ignore, rows):  # noqa: F811
+    r = api.c.post(f"{path_of(site)}/scan-ignores", json={"ip": "10.20.1.57"})
+    assert (r.status_code, code(r)) == (422, "scan_address_outside"), r.text
+    assert r.json()["params"] == {"ip": "10.20.1.57", "subnet": SUBNET}
+    assert rows(m.NetworkScanIgnore) == []
+
+    # On the subnet as it is once the network is held.
+    def smaller(s):
+        s.get(m.Network, UUID(site["network"]["id"])).subnet = "10.20.0.0/25"
+
+    r = _while_another_writes(smaller, lambda: api.c.post(f"{path_of(site)}/scan-ignores", json={"ip": "10.20.0.200"}))
+    assert (r.status_code, code(r)) == (422, "scan_address_outside"), r.text
+
+
 def test_already_ignored(api, site, ignore):  # noqa: F811
     ignore(mac=hw(0x57))
     ignore(ip="10.20.0.57")
@@ -225,6 +240,29 @@ def test_ignored_twice_at_once(api, site, rows):  # noqa: F811
     )
     assert (r.status_code, code(r)) == (409, "scan_already_ignored"), r.text
     assert len(rows(m.NetworkScanIgnore)) == 1
+
+
+def test_listed_again_twice_at_once(api, site, ignore, rows):  # noqa: F811
+    phone = ignore(mac=hw(0x57))
+    r = _while_another_writes(
+        lambda s: s.delete(s.get(m.NetworkScanIgnore, UUID(phone["id"]))),
+        lambda: api.c.delete(f"{path_of(site)}/scan-ignores/{phone['id']}"),
+    )
+    assert (r.status_code, code(r)) == (404, "scan_ignore_not_found"), r.text
+    assert rows(m.NetworkScanIgnore) == []
+
+
+def test_listed_again_waits_for_who_holds_the_network(api, site, ignore, rows):  # noqa: F811
+    """A report updates the same rows, with the network held."""
+    phone = ignore(mac=hw(0x57))
+
+    def report(s):
+        lock_row(s, m.Network, UUID(site["network"]["id"]))
+        s.get(m.NetworkScanIgnore, UUID(phone["id"])).last_ip = "10.20.0.143"
+
+    r = _while_another_writes(report, lambda: api.c.delete(f"{path_of(site)}/scan-ignores/{phone['id']}"))
+    assert r.status_code == 200, r.text
+    assert rows(m.NetworkScanIgnore) == []
 
 
 def test_the_network_is_deleted_meanwhile(api, site, rows):  # noqa: F811
@@ -314,6 +352,15 @@ def test_export_and_import(api, site, look, pool, ignore, switch, rows):  # noqa
     assert {(i.mac, i.ip, i.note, i.vendor, i.last_ip, i.last_seen_at) for i in rows(m.NetworkScanIgnore)} == {
         (hw(0x57), None, "Guest phone", None, None, None), (None, "10.20.0.9", None, None, None, None),
     }
+
+
+def test_a_subnet_edited_later_is_still_a_backup(api, site, ignore):  # noqa: F811
+    ignore(ip="10.20.0.200")
+    r = api.c.put(path_of(site), json={"subnet": "10.20.0.0/25"})
+    assert r.status_code == 200, r.text
+    r = api.c.post("/api/import", json=api.c.get("/api/export").json())
+    assert r.status_code == 200, r.text
+    assert _choices(api.c) == {"10.20.0.0/25": (False, [{"mac": None, "ip": "10.20.0.200", "note": None}])}
 
 
 def test_an_older_document(api, site):  # noqa: F811

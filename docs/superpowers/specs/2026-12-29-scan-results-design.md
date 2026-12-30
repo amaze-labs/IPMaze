@@ -225,6 +225,8 @@ The hostname proposed is the first label of the DNS name: `printer-02` from
 - **One device**, `POST /api/networks/{id}/scan-ignores` `{mac | ip, note}`: by
   MAC, whatever address it gets on this network; by IP where the scan has no MAC.
   Undone with `DELETE /api/networks/{id}/scan-ignores/{ignore_id}`.
+  An IP outside the subnet is refused, but not by an import: the subnet may have
+  been edited since.
 - **The unknown devices in the pool**, `scan_ignores_pool` on
   `PUT /api/networks/{id}`: hides `not_recorded` and `not_recorded_local_mac`
   inside the pool, nothing else. With no pool recorded it hides nothing and the

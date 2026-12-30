@@ -2,6 +2,7 @@
 a network, and a person reads how that differs from what is recorded; nothing
 it says changes a record."""
 from datetime import datetime, timezone
+from ipaddress import IPv4Address, IPv4Network
 from typing import Iterable
 from uuid import UUID
 
@@ -170,6 +171,8 @@ def ignore_scanned_device(
     network = scoped_get(session, Network, network_id, ctx, "network_not_found")
     refuse_mesh_network(network)
     hold_and_refresh(session, network)
+    if body.ip and IPv4Address(body.ip) not in IPv4Network(network.subnet):
+        raise api_error("scan_address_outside", ip=body.ip, subnet=network.subnet)
     if session.exec(select(NetworkScanIgnore).where(
         NetworkScanIgnore.network_id == network_id,
         NetworkScanIgnore.mac == body.mac, NetworkScanIgnore.ip == body.ip,
@@ -192,8 +195,10 @@ def list_scanned_device_again(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
+    """Stops ignoring a device: what the last scan found of it is listed at once."""
     require_write(ctx)
-    scoped_get(session, Network, network_id, ctx, "network_not_found")
+    network = scoped_get(session, Network, network_id, ctx, "network_not_found")
+    hold_and_refresh(session, network)  # a report updates these rows too
     device = session.get(NetworkScanIgnore, ignore_id)
     if device is None or device.network_id != network_id:
         raise api_error("scan_ignore_not_found")
