@@ -477,8 +477,9 @@ there. Someone who signs up from an invitation link is not asked: they start
 in the tenant they were invited to.
 
 You can change your mind at any time. The workspace switcher at the top of the
-sidebar moves between your workspaces and creates new ones (*Create tenant*,
-and *Create personal workspace* while you have none). The same menu opens the
+sidebar moves between your workspaces and creates new ones: *Create workspace*
+asks whether it is a tenant or your personal workspace (you have at most one of
+those). The same menu opens the
 settings of the one you are in: *Manage tenant*, or *Manage workspace* on your
 personal one. There, *Danger → Convert to tenant* turns your personal
 workspace into a tenant with everything in it. *Settings → Profile → Default

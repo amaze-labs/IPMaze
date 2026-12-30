@@ -200,7 +200,7 @@
     "replaceBody": "This will <b>permanently delete</b> every site, network, Wi-Fi, host, interface and label you currently own, and replace them with the contents of the imported file. This action cannot be undone.",
     "replaceConfirm": "Replace everything",
     "convertTitle": "Convert to tenant",
-    "convertHint": "Move everything in your personal workspace into a new shared tenant where you'll be the admin — useful when a side project grows into something you want to share. Your personal workspace goes away.",
+    "convertHint": "Move everything in your personal workspace into a new shared tenant where you'll be the owner — useful when a side project grows into something you want to share. Your personal workspace goes away.",
     "convert": "Convert to tenant…",
     "delete": "Delete personal workspace",
     "deleteHint": "Permanently delete every site, network, Wi-Fi, host, interface, label and cluster in <b>your personal workspace</b>. Your account stays active and any tenant workspaces you belong to are unaffected. This cannot be undone.",

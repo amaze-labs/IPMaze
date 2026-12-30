@@ -200,7 +200,7 @@
     "replaceBody": "Esto <b>eliminará de forma permanente</b> todos los sitios, redes, Wi-Fi, hosts, interfaces y etiquetas que tienes ahora, y los reemplazará con el contenido del archivo importado. Esta acción no se puede deshacer.",
     "replaceConfirm": "Reemplazar todo",
     "convertTitle": "Convertir en espacio compartido",
-    "convertHint": "Mueve todo lo de tu espacio de trabajo personal a un nuevo espacio de trabajo compartido donde serás admin — útil cuando un proyecto personal crece y quieres compartirlo. Tu espacio de trabajo personal desaparece.",
+    "convertHint": "Mueve todo lo de tu espacio de trabajo personal a un nuevo espacio de trabajo compartido donde serás owner — útil cuando un proyecto personal crece y quieres compartirlo. Tu espacio de trabajo personal desaparece.",
     "convert": "Convertir en espacio compartido…",
     "delete": "Eliminar espacio de trabajo personal",
     "deleteHint": "Elimina de forma permanente todos los sitios, redes, Wi-Fi, hosts, interfaces, etiquetas y clústeres de <b>tu espacio de trabajo personal</b>. Tu cuenta sigue activa y los espacios de trabajo compartidos a los que perteneces no se ven afectados. No se puede deshacer.",

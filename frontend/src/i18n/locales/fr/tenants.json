@@ -200,7 +200,7 @@
     "replaceBody": "Cela va <b>supprimer définitivement</b> chaque site, réseau, Wi-Fi, hôte, interface et étiquette que tu possèdes, et les remplacer par le contenu du fichier importé. Cette action est irréversible.",
     "replaceConfirm": "Tout remplacer",
     "convertTitle": "Convertir en espace partagé",
-    "convertHint": "Déplace tout ton espace de travail personnel vers un nouvel espace partagé dont tu seras l'admin — pratique quand un projet perso devient quelque chose que tu veux partager. Ton espace personnel disparaît.",
+    "convertHint": "Déplace tout ton espace de travail personnel vers un nouvel espace partagé dont tu seras l'owner — pratique quand un projet perso devient quelque chose que tu veux partager. Ton espace personnel disparaît.",
     "convert": "Convertir en espace partagé…",
     "delete": "Supprimer l'espace personnel",
     "deleteHint": "Supprime définitivement chaque site, réseau, Wi-Fi, hôte, interface, étiquette et cluster de <b>ton espace de travail personnel</b>. Ton compte reste actif et les espaces partagés dont tu es membre ne sont pas touchés. C'est irréversible.",

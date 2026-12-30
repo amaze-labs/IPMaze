@@ -200,7 +200,7 @@
     "replaceBody": "Isto vai <b>excluir permanentemente</b> todos os sites, redes, Wi-Fi, hosts, interfaces e etiquetas que você tem hoje e substituí-los pelo conteúdo do arquivo importado. Esta ação não pode ser desfeita.",
     "replaceConfirm": "Substituir tudo",
     "convertTitle": "Converter em espaço de trabalho compartilhado",
-    "convertHint": "Mova tudo do seu espaço de trabalho pessoal para um novo espaço de trabalho compartilhado do qual você será o admin — útil quando um projeto paralelo cresce e você quer compartilhá-lo. Seu espaço de trabalho pessoal deixa de existir.",
+    "convertHint": "Mova tudo do seu espaço de trabalho pessoal para um novo espaço de trabalho compartilhado do qual você será o owner — útil quando um projeto paralelo cresce e você quer compartilhá-lo. Seu espaço de trabalho pessoal deixa de existir.",
     "convert": "Converter em compartilhado…",
     "delete": "Excluir espaço de trabalho pessoal",
     "deleteHint": "Exclui permanentemente todos os sites, redes, Wi-Fi, hosts, interfaces, etiquetas e clusters do <b>seu espaço de trabalho pessoal</b>. Sua conta continua ativa e os espaços de trabalho compartilhados de que você participa não são afetados. Isto não pode ser desfeito.",

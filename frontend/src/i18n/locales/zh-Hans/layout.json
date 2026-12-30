@@ -46,8 +46,7 @@
     "switch": "切换工作区",
     "manage": "管理工作区",
     "manageWorkspace": "管理工作区",
-    "create": "创建共享工作区",
-    "createPersonal": "创建个人工作区",
+    "create": "创建工作区",
     "pendingBadge_other": "{{count}} 个待处理邀请",
     "pendingItem_other": "待处理邀请 · {{count}}",
     "mfaLocked": "需要双重验证或通行密钥",
@@ -56,14 +55,32 @@
   "form": {
     "optional": "（可选）"
   },
-  "createTenant": {
-    "title": "新建共享工作区",
-    "context": "可邀请他人加入的共享工作区。你将是它的第一个 admin。"
+  "createWorkspace": {
+    "title": "新建工作区",
+    "context": "选择它的用途",
+    "advantage": "优点：",
+    "limit": "限制：",
+    "personal": {
+      "private": "只有你能看到",
+      "simple": "无需管理成员或角色",
+      "keys": "你自己的 API 密钥，供脚本使用",
+      "taken": "你已经有一个",
+      "submit": "创建个人工作区"
+    },
+    "tenant": {
+      "line": "公司的网络，大家一起管理",
+      "team": "邀请同事，并为每人分配角色",
+      "audit": "审计日志：知道谁改了什么",
+      "mfa": "可要求所有人使用双因素",
+      "keys": "有人离开后仍保留的 API 密钥",
+      "members": "需要管理成员和角色",
+      "submit": "创建共享工作区"
+    }
   },
   "convertTenant": {
     "title": "转换为共享工作区",
     "context": "你的个人工作区",
-    "body": "将你个人的<b>全部</b>站点、网络、Wi-Fi、主机、接口、标签和集群移入一个新的共享工作区，你将担任 admin。",
+    "body": "将你个人的<b>全部</b>站点、网络、Wi-Fi、主机、接口、标签和集群移入一个新的共享工作区，你将担任 owner。",
     "personalGoes": "个人工作区将不复存在。使用你自己 API 密钥的脚本之后必须发送 X-Tenant-ID。"
   },
   "noMatches": {

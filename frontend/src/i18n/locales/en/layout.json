@@ -46,8 +46,7 @@
     "switch": "Switch workspace",
     "manage": "Manage tenant",
     "manageWorkspace": "Manage workspace",
-    "create": "Create tenant",
-    "createPersonal": "Create personal workspace",
+    "create": "Create workspace",
     "pendingBadge_one": "{{count}} pending invitation",
     "pendingBadge_other": "{{count}} pending invitations",
     "pendingItem_one": "Pending invitation · {{count}}",
@@ -58,14 +57,32 @@
   "form": {
     "optional": "(optional)"
   },
-  "createTenant": {
-    "title": "New tenant",
-    "context": "A shared workspace you can invite others into. You'll be its first admin."
+  "createWorkspace": {
+    "title": "New workspace",
+    "context": "Choose what it is for",
+    "advantage": "Advantage:",
+    "limit": "Limit:",
+    "personal": {
+      "private": "Only you see it",
+      "simple": "No members or roles to manage",
+      "keys": "Your own API keys, for your scripts",
+      "taken": "You already have one",
+      "submit": "Create personal workspace"
+    },
+    "tenant": {
+      "line": "Your company's network, run together",
+      "team": "Invite colleagues, each with a role",
+      "audit": "Audit log: know who changed what",
+      "mfa": "Can require two-factor from everyone",
+      "keys": "API keys that stay when someone leaves",
+      "members": "Members and roles to look after",
+      "submit": "Create tenant"
+    }
   },
   "convertTenant": {
     "title": "Convert to tenant",
     "context": "Your personal workspace",
-    "body": "Moves <b>all</b> of your personal sites, networks, Wi-Fi, hosts, interfaces, labels and clusters into a new shared tenant where you'll be the admin.",
+    "body": "Moves <b>all</b> of your personal sites, networks, Wi-Fi, hosts, interfaces, labels and clusters into a new shared tenant where you'll be the owner.",
     "personalGoes": "Your personal workspace goes away. Scripts that use your own API keys must then send X-Tenant-ID."
   },
   "noMatches": {

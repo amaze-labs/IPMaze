@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Chip, Dropdown, Header, Label, Separator, toast, type Key } from "@heroui/react";
 import {
   Building2,
@@ -16,7 +16,6 @@ import { useTranslation } from "react-i18next";
 import { useTenant } from "@/auth/TenantContext";
 import { eyebrow } from "@/components/common/Section";
 import { listMyInvitations } from "@/api/endpoints/invitations";
-import { openPersonalWorkspace } from "@/api/endpoints/workspace";
 import { InvitationsModal } from "@/components/layout/InvitationsModal";
 import { cn } from "@/lib/utils";
 import { memberRole } from "@/lib/memberRole";
@@ -30,12 +29,11 @@ const workspaceIcon =
 // these can never collide with a tenant.
 const PERSONAL_KEY = "__personal__";
 const CREATE_KEY = "__create__";
-const CREATE_PERSONAL_KEY = "__create_personal__";
 const MANAGE_KEY = "__manage__";
 const INVITATIONS_KEY = "__invitations__";
 
 interface TenantSwitcherProps {
-  /** Fired when the "Create tenant" item is picked. */
+  /** Fired when the "Create workspace" item is picked. */
   onCreate?: () => void;
   /** Fired with the active tenant's id when "Manage tenant" is picked, or
    *  "personal" for Personal's "Manage workspace" (#740). */
@@ -50,7 +48,7 @@ export function TenantSwitcher({
   onSelect,
 }: TenantSwitcherProps) {
   const { t } = useTranslation(["layout", "common"]);
-  const { tenants, activeTenantId, hasPersonal, setActiveTenant, enterWorkspace } =
+  const { tenants, activeTenantId, hasPersonal, setActiveTenant } =
     useTenant();
   const active = tenants.find((x) => x.id === activeTenantId) ?? null;
   const [invitationsOpen, setInvitationsOpen] = useState(false);
@@ -62,15 +60,6 @@ export function TenantSwitcher({
   const pending = invitations.length;
   const manageLabel = active ? "tenantSwitcher.manage" : "tenantSwitcher.manageWorkspace";
 
-  // Refused, it is a toast like any failed save, and the workspace stays.
-  const createPersonal = useMutation({
-    mutationFn: openPersonalWorkspace,
-    onSuccess: async () => {
-      await enterWorkspace(null);
-      onSelect?.();
-    },
-  });
-
   const handleAction = (key: Key) => {
     const k = String(key);
     if (k === INVITATIONS_KEY) {
@@ -80,10 +69,6 @@ export function TenantSwitcher({
     }
     if (k === CREATE_KEY) {
       onCreate?.();
-      return;
-    }
-    if (k === CREATE_PERSONAL_KEY) {
-      createPersonal.mutate();
       return;
     }
     if (k === MANAGE_KEY) {
@@ -214,16 +199,6 @@ export function TenantSwitcher({
               <Plus size={16} className="text-primary" />
               <Label className="font-normal text-primary">{t("tenantSwitcher.create")}</Label>
             </Dropdown.Item>
-            {!hasPersonal && (
-              <Dropdown.Item
-                id={CREATE_PERSONAL_KEY}
-                textValue={t("tenantSwitcher.createPersonal")}
-                className="text-primary data-[hovered=true]:text-primary"
-              >
-                <Plus size={16} className="text-primary" />
-                <Label className="font-normal text-primary">{t("tenantSwitcher.createPersonal")}</Label>
-              </Dropdown.Item>
-            )}
           </Dropdown.Section>
         </Dropdown.Menu>
       </Dropdown.Popover>

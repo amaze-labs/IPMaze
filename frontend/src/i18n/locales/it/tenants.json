@@ -200,7 +200,7 @@
     "replaceBody": "Verranno <b>eliminati definitivamente</b> tutti i siti, reti, Wi-Fi, host, interfacce ed etichette che possiedi, e sostituiti con il contenuto del file importato. L'operazione non può essere annullata.",
     "replaceConfirm": "Sostituisci tutto",
     "convertTitle": "Converti in workspace condiviso",
-    "convertHint": "Sposta tutto il contenuto del tuo workspace personale in un nuovo workspace condiviso di cui sarai admin — utile quando un progetto personale cresce e vuoi condividerlo. Il tuo workspace personale non ci sarà più.",
+    "convertHint": "Sposta tutto il contenuto del tuo workspace personale in un nuovo workspace condiviso di cui sarai owner — utile quando un progetto personale cresce e vuoi condividerlo. Il tuo workspace personale non ci sarà più.",
     "convert": "Converti in workspace condiviso…",
     "delete": "Elimina il workspace personale",
     "deleteHint": "Elimina definitivamente tutti i siti, reti, Wi-Fi, host, interfacce, etichette e cluster del <b>tuo workspace personale</b>. Il tuo account resta attivo e i workspace condivisi di cui fai parte non vengono toccati. L'operazione non può essere annullata.",

@@ -46,8 +46,7 @@
     "switch": "Cambiar de espacio de trabajo",
     "manage": "Gestionar espacio de trabajo",
     "manageWorkspace": "Gestionar espacio de trabajo",
-    "create": "Crear espacio de trabajo compartido",
-    "createPersonal": "Crear espacio de trabajo personal",
+    "create": "Crear espacio de trabajo",
     "pendingBadge_one": "{{count}} invitación pendiente",
     "pendingBadge_many": "{{count}} invitaciones pendientes",
     "pendingBadge_other": "{{count}} invitaciones pendientes",
@@ -60,14 +59,32 @@
   "form": {
     "optional": "(opcional)"
   },
-  "createTenant": {
-    "title": "Nuevo espacio de trabajo compartido",
-    "context": "Un espacio de trabajo compartido al que puedes invitar a otros. Serás su primer admin."
+  "createWorkspace": {
+    "title": "Nuevo espacio de trabajo",
+    "context": "Elige para qué es",
+    "advantage": "Ventaja:",
+    "limit": "Límite:",
+    "personal": {
+      "private": "Solo lo ves tú",
+      "simple": "Sin miembros ni roles que administrar",
+      "keys": "Tus propias claves de API, para tus scripts",
+      "taken": "Ya tienes uno",
+      "submit": "Crear espacio de trabajo personal"
+    },
+    "tenant": {
+      "line": "La red de tu empresa, gestionada en equipo",
+      "team": "Invita a tus compañeros, cada uno con un rol",
+      "audit": "Registro de cambios: saber quién cambió qué",
+      "mfa": "Puede exigir dos factores a todos",
+      "keys": "Claves de API que se quedan cuando alguien se va",
+      "members": "Miembros y roles que atender",
+      "submit": "Crear espacio de trabajo compartido"
+    }
   },
   "convertTenant": {
     "title": "Convertir en espacio compartido",
     "context": "Tu espacio de trabajo personal",
-    "body": "Mueve <b>todos</b> tus sitios, redes, Wi-Fi, hosts, interfaces, etiquetas y clústeres personales a un nuevo espacio de trabajo compartido donde serás admin.",
+    "body": "Mueve <b>todos</b> tus sitios, redes, Wi-Fi, hosts, interfaces, etiquetas y clústeres personales a un nuevo espacio de trabajo compartido donde serás owner.",
     "personalGoes": "Tu espacio de trabajo personal desaparece. Los scripts que usan tus propias claves de API deberán enviar X-Tenant-ID."
   },
   "noMatches": {

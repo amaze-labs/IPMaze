@@ -46,8 +46,7 @@
     "switch": "Changer d'espace de travail",
     "manage": "Gérer l'espace",
     "manageWorkspace": "Gérer l'espace",
-    "create": "Créer un espace partagé",
-    "createPersonal": "Créer un espace personnel",
+    "create": "Créer un espace",
     "pendingBadge_one": "{{count}} invitation en attente",
     "pendingBadge_many": "{{count}} invitations en attente",
     "pendingBadge_other": "{{count}} invitations en attente",
@@ -60,14 +59,32 @@
   "form": {
     "optional": "(facultatif)"
   },
-  "createTenant": {
-    "title": "Nouvel espace partagé",
-    "context": "Un espace de travail partagé où tu peux inviter d'autres personnes. Tu en seras le premier admin."
+  "createWorkspace": {
+    "title": "Nouvel espace de travail",
+    "context": "Choisis à quoi il sert",
+    "advantage": "Avantage :",
+    "limit": "Limite :",
+    "personal": {
+      "private": "Visible par toi seul",
+      "simple": "Pas de membres ni de rôles à gérer",
+      "keys": "Tes propres clés API, pour tes scripts",
+      "taken": "Tu en as déjà un",
+      "submit": "Créer un espace personnel"
+    },
+    "tenant": {
+      "line": "Le réseau de ton entreprise, géré à plusieurs",
+      "team": "Invite tes collègues, chacun avec un rôle",
+      "audit": "Journal : savoir qui a changé quoi",
+      "mfa": "Peut exiger le double facteur de tout le monde",
+      "keys": "Des clés API qui restent quand quelqu'un part",
+      "members": "Des membres et des rôles à suivre",
+      "submit": "Créer un espace partagé"
+    }
   },
   "convertTenant": {
     "title": "Convertir en espace partagé",
     "context": "Ton espace de travail personnel",
-    "body": "Déplace <b>tous</b> tes sites, réseaux, Wi-Fi, hôtes, interfaces, étiquettes et clusters personnels vers un nouvel espace de travail partagé dont tu seras l'admin.",
+    "body": "Déplace <b>tous</b> tes sites, réseaux, Wi-Fi, hôtes, interfaces, étiquettes et clusters personnels vers un nouvel espace de travail partagé dont tu seras l'owner.",
     "personalGoes": "Ton espace de travail personnel disparaît. Les scripts qui utilisent tes propres clés API devront envoyer X-Tenant-ID."
   },
   "noMatches": {
