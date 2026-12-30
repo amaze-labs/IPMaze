@@ -693,7 +693,8 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "public_address_id": p("lines.public_addresses"),
     },
     # -- scans: the route needs whatever the comparison uses (`_COMPARED`), so
-    # what is left to hide is a name, and what somebody ignored.
+    # what is left to hide is a name, and what somebody ignored. What a device
+    # says it is called is usually its recorded name, whoever it turns out to be.
     "ScanRead": {
         **dict.fromkeys(
             ("scanned_at", "stale_at", "method", "answered", "matched", "leases", "silent", "differences"), _FOUND,
@@ -706,7 +707,8 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "findings": p("scans.findings", shape="ScanFinding", order=()),
     },
     "ScanFinding": {
-        **dict.fromkeys(("kind", "ip", "name", "port", "pool", "hint", "count"), _FOUND),
+        **dict.fromkeys(("kind", "ip", "port", "pool", "hint", "count"), _FOUND),
+        "name": p("scans.findings", "hosts.hostname", "appliances.name"),
         "macs": p("scans.findings", shape="ScanMac", order=()),
         "recorded": p("scans.findings", order=()),
         "devices": p("scans.findings", shape="ScanParty", order=("hosts.hostname", "appliances.name")),

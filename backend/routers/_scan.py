@@ -211,10 +211,15 @@ def _fix(finding: Finding, inventory: NetworkInventory) -> Optional[ScanFix]:
         return inventory.records.get((finding.owner.id, finding.ip))
     if finding.kind != "address_changed" or len(finding.recorded) != 1:
         return None
-    record = inventory.records.get((finding.devices[0].id, finding.recorded[0]))
+    device, address = finding.devices[0].id, finding.recorded[0]
+    record = inventory.records.get((device, address))
+    # The device answered with the MAC of another of its interfaces, or this one
+    # has none: its address may still be right.
+    if record is None or inventory.devices[device].addrs[address].mac not in finding.macs:
+        return None
     # A further address of an appliance is one of a set; its management one
     # can't say that it is a lease.
-    if record is None or record.kind == "port" or (record.kind == "appliance" and finding.pool == "inside"):
+    if record.kind == "port" or (record.kind == "appliance" and finding.pool == "inside"):
         return None
     return record
 
@@ -241,7 +246,8 @@ def _finding(finding: Finding, inventory: NetworkInventory) -> ScanFinding:
 
 
 def scan_reads(session: Session, ctx: RequestContext, networks: list[Network]) -> list[ScanRead]:
-    """The networks that have a scan, in the order they are given."""
+    """The networks that have a scan, in the order they are given. It ends the
+    caller's `read_snapshot`: what was read is detached."""
     scans = load_scans(session, [n.id for n in networks])
     networks = [n for n in networks if n.id in scans]
     if not networks:
@@ -259,6 +265,7 @@ def scan_reads(session: Session, ctx: RequestContext, networks: list[Network]) -
     ).all():
         ignored[i.network_id].append(ScanIgnoreRead.model_validate(i, from_attributes=True))
     inventories = load_inventories(session, ctx, networks)
+    session.close()  # on SQLite a write waits for the snapshot: not for the comparison too
 
     out = []
     for n in networks:

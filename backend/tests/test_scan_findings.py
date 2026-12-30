@@ -13,11 +13,13 @@ from uuid import UUID
 
 import pytest
 from sqlalchemy import event, update
+from sqlalchemy.exc import OperationalError
 from sqlmodel import Session, select
 
 import models as m
 import token_limits as t
 from dependencies import RequestContext, engine
+from routers import _scan
 from routers._scan import load_inventories
 from tests.conftest import join
 from tests.test_authorization_matrix import DEMO, _me
@@ -261,7 +263,9 @@ def test_a_mac_is_the_devices_whatever_its_interface(api, site, look):  # noqa: 
     host = nic(api, site, "nas-01", 10)["host_id"]
     api.interface(host, "eth1", mac=hw(11))
     assert told(look(at(10, 11))) == []
-    assert told(look(at(57, 11))) == [("address_changed", "10.20.0.57")]
+    # Which of the two moved there isn't known: .10 may still be right.
+    [finding] = look(at(57, 11))["findings"]
+    assert (finding["kind"], finding["recorded"], finding["fix"]) == ("address_changed", ["10.20.0.10"], None)
 
 
 def test_a_physical_port_is_a_match(api, site, look, rows):  # noqa: F811
@@ -358,6 +362,29 @@ def test_fix_is_nobody_when_there_is_not_exactly_one(api, site, look):  # noqa: 
     ]
 
 
+def test_fix_is_the_record_of_the_mac_that_answered(api, site, look):  # noqa: F811
+    """The device's only address, with another MAC or with none: writing the new
+    address there could make a right record wrong."""
+    laptop = nic(api, site, "laptop-01", 10, 10)
+    api.interface(laptop["host_id"], "wlan0", mac=hw(11))
+    router = appliance(api, site, "fw-a", virtual=True, management_mac=hw(2), **managed(site, 2))
+    api._post(f"/api/appliances/{router['id']}/ports", {"number": 1, "mac": hw(3)})
+    bonded = nic(api, site, "nas-01", 20)
+    api.interface(bonded["host_id"], "eth1", mac=hw(20))
+
+    def fixes(*answers) -> list[tuple]:
+        findings = look(*answers)["findings"]
+        assert {f["kind"] for f in findings} == {"address_changed"}
+        return [(f["recorded"], f["fix"]) for f in findings]
+
+    assert fixes(at(57, 11), at(58, 3), at(59, 20)) == [
+        (["10.20.0.10"], None), (["10.20.0.2"], None), (["10.20.0.20"], None),
+    ]
+    assert fixes(at(57, 10), at(58, 2)) == [
+        (["10.20.0.10"], _fix("interface", laptop)), (["10.20.0.2"], _fix("appliance", router)),
+    ]
+
+
 def test_fix_is_not_a_public_address(api, site):  # noqa: F811
     network = api.network(site["id"], "198.51.100.0/28")
     host = api.host("web-01")
@@ -430,6 +457,29 @@ def test_a_record_made_while_it_is_read(api, site, look):  # noqa: F811
             writer.join()
     assert writers and told(scan) == [("not_recorded", "10.20.0.57")]
     assert told(scan_of(api.c, site["network"])) == []
+
+
+def test_the_comparison_keeps_no_write_waiting(api, site, look, monkeypatch):  # noqa: F811
+    look(at(57, 0x57))
+    waits = []
+
+    def compare(*args):
+        with engine.connect() as c:
+            c.exec_driver_sql("PRAGMA busy_timeout = 100")
+            try:
+                c.execute(update(m.Network).values(description="written meanwhile"))
+                c.commit()
+            except OperationalError as exc:
+                waits.append(str(exc))
+            finally:
+                c.invalidate()  # the pragma is this connection's
+        return real(*args)
+
+    real = _scan.compare
+    monkeypatch.setattr(_scan, "compare", compare)
+    for path in ("/api/scans", f"/api/networks/{site['network']['id']}/scan"):
+        assert api.c.get(path).status_code == 200
+    assert waits == []
 
 
 def test_an_old_scan_is_not_shown(api, site, look):  # noqa: F811
@@ -589,14 +639,21 @@ def test_a_limited_token(api, site, look, limited):  # noqa: F811
     assert [f["kind"] for f in scan["findings"]] == [f["kind"] for f in full["findings"]]
     parties = [p for f in scan["findings"] for p in (*f["devices"], f["owner"]) if p]
     assert len(parties) == 5 and all(p["name"] is None and p["_withheld"] == ["name"] for p in parties)
-    # What the device itself said is no recorded name.
-    assert [f["name"] for f in scan["findings"]] == [None, "nas-03.lan", None]
+    # What a device says it is called is usually its recorded name.
+    assert all(f["name"] is None and f["_withheld"] == ["name"] for f in scan["findings"])
 
     aliased = both(NEEDS, ["hosts.hostname"])
     ids = sorted((first["host_id"], second["host_id"]))  # in an order that tells nothing
     assert aliased["findings"][2]["devices"] == [
         {"kind": "host", "id": i, "name": t.alias_of("hosts.hostname", i)} for i in ids
     ]
+    both_names = {"hosts.hostname", "appliances.name"}
+    for shown in ({"hosts.hostname"}, {"appliances.name"}, set()):
+        for hidden in ((), both_names - shown):
+            findings = both({*NEEDS, *shown}, hidden)["findings"]
+            assert all(f["name"] is None and "name" in f["_withheld"] for f in findings), (shown, hidden)
+    seen_names = [f["name"] for f in both({*NEEDS, *both_names})["findings"]]
+    assert seen_names == [f["name"] for f in full["findings"]] == [None, "nas-03.lan", None]
     assert both({*NEEDS, *NAMES, "scans.ignored"}) == full
 
 

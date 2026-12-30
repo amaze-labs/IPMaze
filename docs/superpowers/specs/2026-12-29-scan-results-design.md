@@ -149,8 +149,11 @@ The rule is the server's, the page only draws the button:
 - `mac_missing`: the interface, the appliance (its management MAC), or the port of
   a virtual appliance, with the appliance's id because its route needs it;
 - `address_changed`: the interface or the appliance (its management address), when
-  that is the device's only recorded address on the network. For an appliance only
-  outside the DHCP pool: its management address can't say it is a lease.
+  that is the device's only recorded address on the network and the MAC recorded
+  with it is one of those that answered. With another MAC of the device, or with
+  none recorded there (a bond whose members have it), the old address may still be
+  right. For an appliance only outside the DHCP pool: its management address can't
+  say it is a lease.
 
 | Finding | Button | What it does |
 |---|---|---|
@@ -280,7 +283,10 @@ property of `networks`, reporting would also have opened the list of networks.
   comparison uses (addresses, MACs, addressing, the pool, the gateway,
   reservations, public addresses), and are refused as a whole without one:
   whether a finding exists would tell what the token can't read. Names are only
-  shown, so each follows its own property, hidden or as an alias.
+  shown, so each follows its own property, hidden or as an alias. The `name` a
+  device gives of itself is usually the recorded one: it is withheld unless the
+  token reads both `hosts.hostname` and `appliances.name` as they are, not as an
+  alias.
 - `scans.ignored`: the ignored devices, `scan_ignores_pool` and deleting a scan. Who reports can't
   silence.
 

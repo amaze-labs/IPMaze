@@ -159,6 +159,25 @@ def add_cloud(client, headers=None) -> dict[str, str]:
     return ids
 
 
+def add_public_networks(client) -> None:
+    """Registered networks around a public address of each kind: an interface's,
+    a VIP's, a port's, a component's, a line's own and one kept for later."""
+    def get(path):
+        return client.get(f"/api/{path}").json()
+
+    def new(path, **body):
+        r = client.post(f"/api/{path}", json=body)
+        assert r.status_code == 201, r.text
+
+    sites = {s["name"]: s["id"] for s in get("sites")}
+    # At the site and not on its line, where it would be the router's anyway.
+    router = min((a for a in get("appliances") if a["kind"] == "router" and a["site_id"] == sites["Home lab"]), key=lambda a: a["name"])
+    port = min(router["ports"], key=lambda p: p["number"])
+    new("public-addresses", site_id=sites["Home lab"], address="198.51.100.27", port_id=port["id"])
+    for site, subnet in (("Home lab", "198.51.100.24/29"), ("Cloud EU", "203.0.113.48/28"), ("Cloud EU", "203.0.113.64/28")):
+        new("networks", site_id=sites[site], subnet=subnet)
+
+
 def add_scans() -> str:
     """A scan of every network, with something that differs at each kind of
     owner, and an ignored device: the id of one of the networks. By address and
@@ -198,6 +217,7 @@ def limited(app, user_client, make_client):
     r = user_client.post("/api/import", json=json.loads(DEMO.read_text()))
     assert r.status_code == 200, r.text
     add_cloud(user_client)
+    add_public_networks(user_client)
     created = user_client.post("/api/users/me/api-tokens", json={"name": "limited", "scope": "read"})
     assert created.status_code == 201, created.text
     token, token_id = created.json()["token"], UUID(created.json()["id"])
@@ -333,6 +353,7 @@ MADE_OF = {
     **dict.fromkeys(("interfaces.ip", "appliances.management_ip", "overlays.network_id"), _USED),
     "interfaces.network_id": (*_USED, *_PLACE),
     "lines.interface_id": ("networks.usage", *_PLACE), "hosts.cluster_id": _PLACE,
+    **dict.fromkeys(("lines.port_id", "lines.appliance_id"), ("networks.usage",)),
 }
 
 
