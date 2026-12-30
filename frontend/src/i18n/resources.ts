@@ -17,6 +17,7 @@ import layout from "./locales/en/layout.json";
 import networks from "./locales/en/networks.json";
 import pages from "./locales/en/pages.json";
 import publicAddresses from "./locales/en/publicAddresses.json";
+import scan from "./locales/en/scan.json";
 import settings from "./locales/en/settings.json";
 import sites from "./locales/en/sites.json";
 import tenants from "./locales/en/tenants.json";
@@ -40,6 +41,7 @@ export const en = {
   networks,
   pages,
   publicAddresses,
+  scan,
   settings,
   sites,
   tenants,

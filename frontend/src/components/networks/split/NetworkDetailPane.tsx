@@ -6,13 +6,14 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Cloud, MapPin, Network as NetworkIcon, Pencil, Trash2, Wifi as WifiIcon } from "lucide-react";
 
-import type { Network, NetworkAddress, NetworkUsage, Site, Wifi } from "@/api/schemas";
+import type { Network, NetworkAddress, NetworkUsage, Scan, Site, Wifi } from "@/api/schemas";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Timestamps } from "@/components/common/Timestamps";
 import { MentionsSection } from "@/components/pages/MentionsSection";
+import { ScanFinds } from "@/components/scan/ScanFinds";
 import { Button } from "@/components/ui/Button";
 import { useTranslation } from "react-i18next";
 
@@ -31,6 +32,7 @@ export interface NetworkDetailPaneProps {
   usage?: NetworkUsage;
   addresses: NetworkAddress[];
   addressesLoading: boolean;
+  scan?: Scan;                     // the last one (#595); most networks have none
   advertised: boolean;
   overlay: boolean;
   highlightIp: string | null;      // from search or a map click
@@ -95,6 +97,7 @@ function NetworkDetail({
   usage,
   addresses,
   addressesLoading,
+  scan,
   advertised,
   overlay,
   highlightIp,
@@ -223,11 +226,15 @@ function NetworkDetail({
         <FactTiles network={network} gatewayRow={gatewayRow} usage={usage} />
       </section>
 
-      {/* 4. Address map + readout */}
+      {/* 4. What a scan saw that isn't recorded so (#595) */}
+      {scan && <ScanFinds network={network} scan={scan} canWrite={canWrite} />}
+
+      {/* 5. Address map + readout */}
       <section className="px-4 md:px-6 py-5 border-b border-foreground/[0.06]">
         <AddressMap
           network={network}
           addresses={addresses}
+          scan={scan}
           highlightIp={highlightIp}
           onHighlight={onHighlight}
           block={shownBlock}
@@ -238,7 +245,7 @@ function NetworkDetail({
         />
       </section>
 
-      {/* 5. Addresses */}
+      {/* 6. Addresses */}
       <section className="border-b border-foreground/[0.06]">
         <AddressTable
           network={network}
@@ -251,10 +258,10 @@ function NetworkDetail({
         />
       </section>
 
-      {/* 6. Where the documentation talks about it */}
+      {/* 7. Where the documentation talks about it */}
       <MentionsSection plain link={{ kind: "network", id: network.id }} className="border-b border-foreground/[0.06] px-4 py-5 md:px-6" />
 
-      {/* 7. Metadata */}
+      {/* 8. Metadata */}
       <Timestamps id={network.id} created={network.created_at} updated={network.updated_at} className="px-4 pb-8 pt-5 md:px-6" />
     </div>
   );

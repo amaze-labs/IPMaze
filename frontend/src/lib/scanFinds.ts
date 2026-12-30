@@ -1,0 +1,68 @@
+/**
+ * What the last scan of a network found (#595), read off `GET /api/scans`: who
+ * a finding is about, the button it offers and how it is ignored. The rules
+ * that need the records (`fix`, what is left out) are the server's.
+ */
+import type { Scan, ScanFinding, ScanFindingKind, ScanIgnoreCreate, ScanParty } from "@/api/schemas";
+import i18n from "@/i18n";
+import { recordPath } from "@/lib/pageLinks";
+
+/** The network's scan, when it has one. */
+export const scanOf = (scans: Scan[] | undefined, networkId: string | undefined): Scan | undefined =>
+  scans?.find((s) => s.network_id === networkId);
+
+/** About the scan as a whole: said above the list, never a row of it. */
+const NOTICES: ScanFindingKind[] = ["one_mac_many_addresses", "every_address_answered", "nothing_answered"];
+export const isNotice = (f: ScanFinding) => NOTICES.includes(f.kind);
+
+/** An address nobody has, of a device nobody recorded. */
+export const isUnrecorded = (f: ScanFinding) => f.kind === "not_recorded" || f.kind === "not_recorded_local_mac";
+
+/** An unknown device in the DHCP pool: the ones the network's switch leaves out. */
+export const isPoolUnknown = (f: ScanFinding) => isUnrecorded(f) && f.pool === "inside";
+
+/** A MAC that software made up, most often a phone's: the next one may be
+ *  another. A virtual machine's stays. */
+export const hasRandomMac = (f: ScanFinding) => f.kind === "not_recorded_local_mac" && !f.hint;
+
+/** What the MAC of a device nobody recorded says about it; null = nothing. */
+export function makerOf(f: ScanFinding): string | null {
+  if (f.hint) return i18n.t("scan:seen.virtualMachine");
+  return f.macs.find((m) => m.vendor)?.vendor ?? (hasRandomMac(f) ? i18n.t("scan:seen.randomMac") : null);
+}
+
+/** The page of a host or an appliance; the others have none. */
+export const partyPath = (p: ScanParty): string | null =>
+  (p.kind === "host" || p.kind === "appliance") && p.id ? recordPath({ kind: p.kind, id: p.id }) : null;
+
+/** The recorded devices a finding is about: who has the address, else who
+ *  answered at it. Empty for a device nobody recorded. */
+export const devicesOf = (f: ScanFinding): ScanParty[] => (f.owner && partyPath(f.owner) ? [f.owner] : f.devices);
+
+export type ScanOffer = "register" | "add-mac" | "change" | "update-address" | "open";
+
+/** What the button of a finding does; null = no button. */
+export function offers(f: ScanFinding): ScanOffer | null {
+  if (isNotice(f)) return null;
+  // A reserved address whose device is recorded isn't registered twice.
+  if (isUnrecorded(f) || (f.kind === "reserved_in_use" && f.devices.length === 0)) return "register";
+  if (f.fix && f.kind === "mac_missing") return "add-mac";
+  if (f.fix && f.kind === "address_changed") return f.pool === "inside" ? "update-address" : "change";
+  return devicesOf(f).length > 0 ? "open" : null;
+}
+
+/** Somebody on an address that belongs to somebody else is always listed. */
+export const canIgnore = (f: ScanFinding) => !isNotice(f) && f.kind !== "ip_conflict" && f.kind !== "different_device";
+
+/** What has to be ignored for the finding to go: every MAC that answered and
+ *  isn't ignored yet, or the address where the scan sees no MAC. */
+export function toIgnore(f: ScanFinding, scan: Scan): ScanIgnoreCreate[] {
+  if (f.macs.length === 0) return f.ip ? [{ ip: f.ip }] : [];
+  return f.macs.filter(({ mac }) => !scan.ignored.some((i) => i.mac === mac)).map(({ mac }) => ({ mac }));
+}
+
+/** An address beside another of the same /24: `.199`. */
+export const shortIp = (ip: string, beside: string | null) => {
+  const net = ip.slice(0, ip.lastIndexOf(".") + 1);
+  return beside?.startsWith(net) ? ip.slice(net.length - 1) : ip;
+};

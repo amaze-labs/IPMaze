@@ -26,6 +26,7 @@ import { listLabels } from "@/api/endpoints/labels";
 import { listNetworkAddresses, listNetworks, listNetworkUsage } from "@/api/endpoints/networks";
 import { listMeshSites, listOverlayMembers, listOverlayRoutes, listOverlays } from "@/api/endpoints/overlays";
 import { listPages } from "@/api/endpoints/pages";
+import { listScans } from "@/api/endpoints/scans";
 import { getSite, getSiteOverview, listSiteSpeedtests, listSites, listSitesOverview } from "@/api/endpoints/sites";
 import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { getNavLinks } from "@/api/endpoints/ui";
@@ -83,7 +84,7 @@ async function prefetchWorkspace(scope: string | null, stop: () => boolean): Pro
   if (halt()) return null;
   const jobs: Job[] = [
     listSitesOverview, listWifisOverview, listNetworkUsage, listHosts, listClusters, listLabels, listPages, listAppliances,
-    listVips, listInterfaces, () => listSiteVpns(), listHostLinks, () => listBonds(), listApplianceLinks,
+    listVips, listInterfaces, listScans, () => listSiteVpns(), listHostLinks, () => listBonds(), listApplianceLinks,
     listInterfaceBridges, getNavLinks, getAppVersion, () => getWifiVault(),
     ...hosts.map((h) => () => getHostOverview(h.id)),
     ...sites.flatMap((s) => [

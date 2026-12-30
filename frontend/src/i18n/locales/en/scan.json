@@ -1,0 +1,95 @@
+{
+  "title": "Found by the scan",
+  "last": "Last scan {{ago}}",
+  "late": "A newer scan was expected by now",
+  "answered_one": "{{count}} answered",
+  "answered_other": "{{count}} answered",
+  "ignored_one": "{{count}} ignored",
+  "ignored_other": "{{count}} ignored",
+  "more": "More about this scan",
+  "nothing": {
+    "differs": "Nothing differs from what is recorded.",
+    "differsBut": "Apart from the ignored devices, nothing differs from what is recorded.",
+    "differsOutside": "Outside the DHCP pool nothing differs from what is recorded.",
+    "answered": "No address answered."
+  },
+  "notice": {
+    "manyAddresses_one": "<mono>{{who}}</mono> answered at {{count}} address nobody has: usually a router answering in place of others. It isn't listed.",
+    "manyAddresses_other": "<mono>{{who}}</mono> answered at {{count}} addresses nobody has: usually a router answering in place of others. They aren't listed.",
+    "everyAddress": "Nearly every address answered ({{count}}): most likely a firewall or a VPN answering for all of them, so this scan can't tell which devices are there.",
+    "nothing": "No device answered: more likely a firewall or a missing route than everything being switched off.",
+    "onlyGateway": "Only the gateway answered: more likely a firewall or a missing route than everything else being switched off."
+  },
+  "seen": {
+    "nameless": "Unnamed device",
+    "several": "Several devices",
+    "randomMac": "Random MAC, maybe a phone",
+    "virtualMachine": "Virtual machine or container"
+  },
+  "what": {
+    "notRecorded": "Not recorded",
+    "reservedInUse": "Reserved address in use",
+    "publicInUse": "Public address in use",
+    "macMissing": "MAC not recorded",
+    "addressChanged": "Address changed",
+    "additionalAddress": "Another address",
+    "addressNotRecorded": "Address not recorded",
+    "differentDevice": "Another device has this address",
+    "ipConflict": "IP conflict"
+  },
+  "detail": {
+    "port": "port {{port}} answered",
+    "reserved": "reserved: {{note}}",
+    "onNobody": "recorded on no device",
+    "onNobodyFor": "recorded on no device: {{note}}",
+    "recordedAt": "recorded at {{ip}}",
+    "recordedAtNowInPool": "recorded at {{ip}}, now in the DHCP pool",
+    "additional": "not among the ones recorded for it",
+    "noAddress": "it has none on this network",
+    "sharedMac": "the same MAC is recorded on each of them",
+    "seen": "seen there: {{who}}",
+    "conflict_one": "{{count}} device answers there: {{macs}}",
+    "conflict_other": "{{count}} devices answer there: {{macs}}",
+    "conflictWith": "recorded among them: {{names}}",
+    "gateway": "it is the gateway's address"
+  },
+  "pool": {
+    "title": "DHCP pool",
+    "listUnknown": "List unknown devices",
+    "listUnknownAria": "List unknown devices in the DHCP pool",
+    "hidden_one": "{{count}} not listed",
+    "hidden_other": "{{count}} not listed"
+  },
+  "open": "Open {{name}}",
+  "ignore": {
+    "button": "Ignore",
+    "title": "Ignore {{ip}}",
+    "byMac": "<mono>{{mac}}</mono> won't be listed on this network, whatever address it gets.",
+    "byMacs": "<mono>{{macs}}</mono> won't be listed on this network, whatever address they get.",
+    "byIp": "<mono>{{ip}}</mono> won't be listed, whoever answers there: behind a router the scan sees no MAC.",
+    "random": "Its MAC is random: with a new one it would be listed again.",
+    "note": "Note",
+    "optional": "(optional)",
+    "noteHint": "What it is, for later",
+    "partly": "Only some of its MACs are ignored: list them again from the ignored devices, or try again. {{reason}}"
+  },
+  "ignoredDevices": {
+    "title": "Ignored devices",
+    "always": "IP conflicts are always listed",
+    "none": "No device is ignored on this network.",
+    "noNote": "No note",
+    "neverSeen": "Not seen by a scan yet",
+    "listAgain": "List again",
+    "listAgainWhich": "List again {{device}}"
+  },
+  "delete": {
+    "action": "Delete this scan",
+    "title": "Delete this scan?",
+    "description": "What it saw on <mono>{{subnet}}</mono> is no longer listed. Records don't change, the ignored devices stay ignored, and the next scan brings the list back."
+  },
+  "map": {
+    "legend": "Seen, not recorded",
+    "tip": "seen, not recorded",
+    "readout": "The last scan got an answer from this address, and nobody is recorded there"
+  }
+}

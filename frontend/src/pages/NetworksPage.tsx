@@ -8,6 +8,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { listAppliances } from "@/api/endpoints/appliances";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import { deleteNetwork, listNetworkAddresses, listNetworkUsage, listNetworks } from "@/api/endpoints/networks";
+import { listScans, SCANS_KEY } from "@/api/endpoints/scans";
 import { deleteOverlay, listOverlayRoutes, listOverlays } from "@/api/endpoints/overlays";
 import { getSiteOverview, listSites, siteOverviewKey } from "@/api/endpoints/sites";
 import { listWifis } from "@/api/endpoints/wifis";
@@ -33,6 +34,7 @@ import { looksLikeIp } from "@/lib/ipSearch";
 import { ipInCidr } from "@/lib/ip";
 import { intToIp, ipToInt } from "@/lib/subnet";
 import { aggregateUsage } from "@/lib/utilization";
+import { scanOf } from "@/lib/scanFinds";
 import { inDhcpPool, isMeshNetwork, networkWifis } from "@/lib/networks";
 import { advertisedNetworkIds, deriveSupernets, overlayNetworkIds } from "@/lib/overlaySupernets";
 import { usePageTitle } from "@/lib/pageTitle";
@@ -140,6 +142,11 @@ export function NetworksPage() {
     queryFn: () => listNetworkAddresses(selected!.id),
     enabled: !!selected,
   });
+
+  // What the scans found (#595), one query for every page that shows some of
+  // it. No scan and no answer look the same: nothing here waits for a scanner.
+  const scansQ = useQuery({ queryKey: SCANS_KEY, queryFn: listScans });
+  const scan = scansQ.isError ? undefined : scanOf(scansQ.data, selected?.id);
 
   // ---- navigation (keeps ?site=) -------------------------------------------
   const keepSite = useKeepSite();
@@ -376,6 +383,7 @@ export function NetworksPage() {
             usage={selected ? usageById.get(selected.id) : undefined}
             addresses={addressesQ.data ?? []}
             addressesLoading={addressesQ.isLoading}
+            scan={scan}
             advertised={!!selected && advertisedIds.has(selected.id)}
             overlay={!!selected && overlayIds.has(selected.id)}
             highlightIp={shownHighlight}

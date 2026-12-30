@@ -12,6 +12,7 @@ import {
   NetworkAppliance,
 } from "@/api/schemas";
 import { APPLIANCES_OVERVIEW_KEY, linkPort, listAppliancesOverview, updateAppliance } from "@/api/endpoints/appliances";
+import { invalidateWiring } from "@/components/bonds/wiring";
 import { AppliancePortPicker, HostInterfacePicker, useInterfaceWhere } from "@/components/common/CableEndPicker";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -162,12 +163,7 @@ export function ConnectPortModal({
       return linkPort(applianceId, port.id, { peer_port_id: peerPortId });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["appliances"] });
-      queryClient.invalidateQueries({ queryKey: ["appliance", applianceId] });
-      queryClient.invalidateQueries({ queryKey: ["appliance-links"] });
-      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
-      // The host interface's `cabled_to` on the hosts overview rows.
-      queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      invalidateWiring(queryClient);
       onClose();
     },
   });

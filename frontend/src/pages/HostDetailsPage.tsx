@@ -260,6 +260,7 @@ export function HostDetailsPage() {
       queryClient.invalidateQueries({ queryKey: ["topology"] });
       // The overview rows carry each VM interface's `bridges`.
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      queryClient.invalidateQueries({ queryKey: ["networks"] });
       setUnplugging(null);
     },
   });

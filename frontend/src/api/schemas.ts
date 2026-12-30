@@ -619,6 +619,8 @@ export const NetworkSchema = z.object({
   cloud_network_id: z.string().uuid().nullable().default(null),
   way_out_id: z.string().uuid().nullable().default(null),
   no_way_out: z.boolean().default(false),
+  // The unknown devices a scan finds in the DHCP pool aren't listed (#595).
+  scan_ignores_pool: z.boolean().default(false),
   external_source: z.string().nullable().optional(),
   external_id: z.string().nullable().optional(),
   user_id: z.string().uuid().nullable(),
@@ -658,6 +660,7 @@ export const NetworkCreateSchema = z.object({
   cloud_network_id: z.string().uuid().optional().nullable(),
   way_out_id: z.string().uuid().optional().nullable(),
   no_way_out: z.boolean().optional(),
+  scan_ignores_pool: z.boolean().optional(),
 });
 
 export const NetworkUpdateSchema = NetworkCreateSchema.partial();
@@ -2192,6 +2195,90 @@ export const SiteOverviewSchema = z.object({
 export type SiteOverview = z.infer<typeof SiteOverviewSchema>;
 /** An Internet line of a site, as the overviews and the pages list it. */
 export type SiteUplink = SiteOverview["uplinks"][number];
+
+// =====================================================================
+// NETWORK SCAN (#595) — GET /api/scans: the last scan of each network that has
+// one, and how it differs from what is recorded now
+// =====================================================================
+
+// A CLOSED set (`KINDS` in backend/scan_compare.py); the last three are
+// notices about the scan as a whole.
+export const SCAN_FINDING_KINDS = [
+  "not_recorded", "not_recorded_local_mac", "reserved_in_use", "mac_missing", "address_changed",
+  "additional_address", "address_not_recorded", "different_device", "ip_conflict",
+  "one_mac_many_addresses", "every_address_answered", "nothing_answered",
+] as const;
+export type ScanFindingKind = (typeof SCAN_FINDING_KINDS)[number];
+
+/** Who a MAC or an address is recorded on. A `reservation` with no id is a
+ *  public address nobody has; its name is what the address is kept for. */
+export const ScanPartySchema = z.object({
+  kind: z.enum(["host", "appliance", "reservation", "gateway"]),
+  id: z.string().uuid().nullable(),
+  name: z.string().nullable(),
+});
+export type ScanParty = z.infer<typeof ScanPartySchema>;
+
+export const ScanFindingSchema = z.object({
+  kind: z.enum(SCAN_FINDING_KINDS),
+  ip: z.string().nullable(),
+  // None behind a router; `name`, `port` and each `vendor` are what the scan
+  // said, never compared with anything.
+  macs: z.array(z.object({ mac: z.string(), vendor: z.string().nullable() })),
+  name: z.string().nullable(),
+  port: z.number().int().nullable(),
+  pool: z.enum(["inside", "outside", "unknown"]).nullable(),
+  hint: z.enum(["virtual_machine"]).nullable(),
+  devices: z.array(ScanPartySchema),
+  owner: ScanPartySchema.nullable(),
+  recorded: z.array(z.string()),
+  count: z.number().int().nullable(),
+  // The one record a correction would change: the server's decision.
+  fix: z
+    .object({
+      kind: z.enum(["interface", "appliance", "port"]),
+      id: z.string().uuid(),
+      appliance_id: z.string().uuid().nullable(),
+    })
+    .nullable(),
+});
+export type ScanFinding = z.infer<typeof ScanFindingSchema>;
+
+/** A device left out of what the scans of a network find: by MAC, or by IP
+ *  where no MAC is seen. */
+export const ScanIgnoreSchema = z.object({
+  id: z.string().uuid(),
+  mac: z.string().nullable(),
+  ip: z.string().nullable(),
+  note: z.string().nullable(),
+  vendor: z.string().nullable(),
+  last_ip: z.string().nullable(),
+  last_seen_at: z.string().nullable(),
+});
+export type ScanIgnore = z.infer<typeof ScanIgnoreSchema>;
+/** What to ignore: exactly one of the two. */
+export type ScanIgnoreCreate = ({ mac: string } | { ip: string }) & { note?: string | null };
+
+export const ScanSchema = z.object({
+  network_id: z.string().uuid(),
+  subnet: z.string(),
+  site_id: z.string().uuid(),
+  scanned_at: z.string(),
+  // After this a newer scan was to be expected.
+  stale_at: z.string(),
+  method: z.enum(["arp", "ping"]),
+  answered: z.number().int(),
+  matched: z.number().int(),
+  leases: z.number().int(),
+  silent: z.number().int(),
+  // The findings without the notices.
+  differences: z.number().int(),
+  // Unknown devices in the DHCP pool that the network's switch leaves out.
+  pool_hidden: z.number().int(),
+  ignored: z.array(ScanIgnoreSchema),
+  findings: z.array(ScanFindingSchema),
+});
+export type Scan = z.infer<typeof ScanSchema>;
 
 // =====================================================================
 // AUDIT EVENT (read-only) — mirrors backend AuditEventRead

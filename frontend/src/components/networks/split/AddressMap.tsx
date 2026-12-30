@@ -13,14 +13,16 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, Cable, Network as NetworkIcon, Plus } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
-import type { Network, NetworkAddress } from "@/api/schemas";
+import type { Network, NetworkAddress, Scan } from "@/api/schemas";
 import i18n from "@/i18n";
 import { CopyableValue } from "@/components/common/CopyableValue";
+import { Chip } from "@/components/common/Chip";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { RESERVED_SPLIT } from "@/lib/interfaces";
 import { blockCount, blockRange } from "@/lib/ipSearch";
 import { isUnassignedPublic } from "@/lib/publicAddresses";
+import { isUnrecorded } from "@/lib/scanFinds";
 import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 
 import {
@@ -40,6 +42,8 @@ import { isMeshNetwork } from "@/lib/networks";
 export interface AddressMapProps {
   network: Network;
   addresses: NetworkAddress[];
+  /** The network's last scan (#595): what it saw and nobody recorded is marked. */
+  scan?: Scan;
   highlightIp: string | null;
   onHighlight: (ip: string | null) => void;
   /** Index of the /24 block drawn. */
@@ -57,6 +61,9 @@ const MAX_BLOCKS = 256;
 /** Up to this many blocks the switcher is a row of pills, then the overview
  *  of every block (#357). */
 const PILL_BLOCKS = 8;
+
+/** Around an address that answered a scan and that nobody has. */
+const SEEN_RING = "ring-[1.5px] ring-inset ring-warning";
 
 const COLS = Array.from({ length: 16 }, (_, i) => i);
 
@@ -86,6 +93,7 @@ interface CellGridProps {
   poolStart: number;
   poolEnd: number;
   gatewayInt: number;
+  seen: Set<number>;
   highlightInt: number;
   tabInt: number;
   onHighlight: (ip: string | null) => void;
@@ -98,7 +106,7 @@ interface CellGridProps {
  * The row labels and cells of one block. Memoised: hovering only moves the
  * shared tooltip (the parent's state), so up to 256 cell buttons are not
  * reconciled on every mouse move. It re-renders when the block, the
- * addresses, the highlight or the tab stop change.
+ * addresses, the scan, the highlight or the tab stop change.
  */
 const CellGrid = memo(function CellGrid({
   startInt,
@@ -107,6 +115,7 @@ const CellGrid = memo(function CellGrid({
   poolStart,
   poolEnd,
   gatewayInt,
+  seen,
   highlightInt,
   tabInt,
   onHighlight,
@@ -151,7 +160,9 @@ const CellGrid = memo(function CellGrid({
               ? "ring-2 ring-primary ring-offset-1 ring-offset-background"
               : isGateway
                 ? "ring-1 ring-foreground"
-                : "";
+                : !row && seen.has(n)
+                  ? SEEN_RING
+                  : "";
             return (
               <button
                 key={c}
@@ -283,6 +294,7 @@ function BlockOverview({
 export default function AddressMap({
   network,
   addresses,
+  scan,
   highlightIp,
   onHighlight,
   block,
@@ -291,7 +303,7 @@ export default function AddressMap({
   canWrite = true,
   addressesLoading = false,
 }: AddressMapProps) {
-  const { t } = useTranslation(["networks", "common"]);
+  const { t } = useTranslation(["networks", "common", "scan"]);
   const parsed = useMemo(() => parseSubnet(network.subnet), [network.subnet]);
   const count = blockCount(network.subnet);
   const current = Math.min(Math.max(0, block), Math.max(0, count - 1));
@@ -305,6 +317,12 @@ export default function AddressMap({
     }
     return m;
   }, [addresses]);
+
+  // What is ignored isn't among the findings, so it has no mark either.
+  const seen = useMemo(
+    () => new Set((scan?.findings ?? []).filter(isUnrecorded).map((f) => ipToInt(f.ip ?? ""))),
+    [scan]
+  );
 
   const poolStart = network.dhcp_start ? ipToInt(network.dhcp_start) : Number.NaN;
   const poolEnd = network.dhcp_end ? ipToInt(network.dhcp_end) : Number.NaN;
@@ -459,6 +477,7 @@ export default function AddressMap({
               poolStart={poolStart}
               poolEnd={poolEnd}
               gatewayInt={gatewayInt}
+              seen={seen}
               highlightInt={highlightInt}
               tabInt={tabInt}
               onHighlight={onHighlight}
@@ -477,7 +496,9 @@ export default function AddressMap({
                 <span className="font-mono tabular-nums">{intToIp(hover.n)}</span>
                 <span className="text-default-400">
                   {" · "}
-                  {!hoverRow && addressesLoading ? t("map.checking") : ownerText(hoverRow, hoverInPool)}
+                  {hoverRow || !(addressesLoading || seen.has(hover.n))
+                    ? ownerText(hoverRow, hoverInPool)
+                    : t(addressesLoading ? "map.checking" : "scan:map.tip")}
                 </span>
               </div>
             )}
@@ -504,6 +525,7 @@ export default function AddressMap({
             {addresses.some((a) => a.kind === "member") && <LegendDot className={KIND_FILL.member} label={t("kinds.member")} />}
             {hasPool && <LegendDot className={KIND_FILL.pool} label={t("map.dhcpPool")} />}
             <LegendDot className={KIND_FILL.free} label={t("common:states.free")} />
+            {seen.size > 0 && <LegendDot className={SEEN_RING} label={t("scan:map.legend")} large />}
           </div>
         </div>
 
@@ -511,6 +533,7 @@ export default function AddressMap({
           network={network}
           addresses={addresses}
           highlightIp={highlightIp}
+          seen={seen.has(highlightInt)}
           inPool={highlightInt >= poolStart && highlightInt <= poolEnd}
           onAddHostAt={onAddHostAt}
           canWrite={canWrite}
@@ -544,6 +567,7 @@ function Readout({
   network,
   addresses,
   highlightIp,
+  seen,
   inPool,
   onAddHostAt,
   canWrite,
@@ -552,12 +576,14 @@ function Readout({
   network: Network;
   addresses: NetworkAddress[];
   highlightIp: string | null;
+  /** It answered the last scan. */
+  seen: boolean;
   inPool: boolean;
   onAddHostAt?: (ip: string | null) => void;
   canWrite: boolean;
   loading: boolean;
 }) {
-  const { t } = useTranslation(["networks", "common"]);
+  const { t } = useTranslation(["networks", "common", "scan"]);
   const shell = "self-start rounded-2xl border border-foreground/[0.06] bg-content1/60 px-4 py-3 text-sm min-h-[88px]";
 
   if (!highlightIp) {
@@ -596,7 +622,11 @@ function Readout({
       <div className="flex items-center gap-2 flex-wrap">
         {/* The address copies itself, glyph after it (#205). */}
         <CopyableValue value={highlightIp} kind="IP" glyphSize={12} className="font-mono tabular-nums text-[15px] font-medium hover:text-foreground" />
-        {row ? <KindChips row={row} /> : checking ? null : <FreeChip inPool={inPool} />}
+        {row ? <KindChips row={row} /> : checking ? null : seen ? (
+          <Chip uppercase tone="warning">{t("scan:map.legend")}</Chip>
+        ) : (
+          <FreeChip inPool={inPool} />
+        )}
       </div>
 
       {row && row.kind === "reserved" && <p className="mt-1.5 text-default-400">{row.label ?? t("kinds.reserved")}</p>}
@@ -665,7 +695,7 @@ function Readout({
 
       {!row && (
         <p className="mt-1.5 text-default-400">
-          {checking ? t("map.checking") : inPool ? t("map.readout.inPool") : t("map.readout.free")}
+          {checking ? t("map.checking") : seen ? t("scan:map.readout") : inPool ? t("map.readout.inPool") : t("map.readout.free")}
         </p>
       )}
 
