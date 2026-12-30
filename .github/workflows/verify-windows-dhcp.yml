@@ -1,0 +1,58 @@
+name: Verify Windows DHCP sync
+
+# Publishes nothing: two PowerShell scripts, copied by whoever uses them. Their
+# tests run them against this repository's backend, with stand-ins for the
+# DhcpServer cmdlets, on Windows PowerShell 5.1 (what Windows Server 2019 has)
+# and on PowerShell 7.
+on:
+  # Called by checks.yml, on a pull request and on main, when something in
+  # its paths changed (.github/what-to-check.json).
+  workflow_call: {}
+
+concurrency:
+  group: verify-windows-dhcp-${{ github.event_name }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Opt-in to Node.js 24 runtime for all JavaScript actions. See the API
+  # workflow for the rationale and link to the GitHub changelog.
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  test:
+    name: Tests (${{ matrix.shell }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            shell: powershell
+          - os: ubuntu-latest
+            shell: pwsh
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: integrations/windows-dhcp
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install the backend's locked dependencies
+        run: |
+          python -m pip install uv==0.11.14
+          python -m uv sync --locked --project ../../backend
+
+      - name: Run tests
+        env:
+          PWSH: ${{ matrix.shell }}
+          PYTHONUTF8: "1"
+        run: python -m uv run --frozen --no-sync --project ../../backend python -m unittest discover -s tests -v

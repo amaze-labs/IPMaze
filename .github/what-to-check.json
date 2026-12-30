@@ -45,6 +45,10 @@
     {
       "key": "ansible",
       "paths": ["integrations/ansible", ".github/workflows/verify-ansible.yml"]
+    },
+    {
+      "key": "windows-dhcp",
+      "paths": ["integrations/windows-dhcp", ".github/workflows/verify-windows-dhcp.yml"]
     }
   ]
 }
