@@ -10,10 +10,10 @@
     "security": "Sicurezza",
     "apiTokens": "Token API",
     "appearance": "Aspetto",
-    "offline": "Offline",
-    "data": "Dati"
+    "offline": "Offline"
   },
   "roles": {
+    "owner": "Owner",
     "admin": "Admin",
     "manager": "Manager",
     "viewer": "Viewer"
@@ -21,7 +21,6 @@
   "managed": "Questa impostazione è gestita dalla tua organizzazione",
   "managedNotice": "Questa impostazione è gestita dalla tua organizzazione.",
   "updateFailed": "Aggiornamento non riuscito.",
-  "personalHoldsData": "Il tuo workspace personale contiene dati. Prima svuotalo.",
   "signOut": "Esci",
   "profile": {
     "title": "Profilo",
@@ -53,11 +52,7 @@
   "workspace": {
     "title": "Workspace predefinito",
     "hint": "Il workspace in cui arrivi quando accedi. Le modifiche valgono dal prossimo accesso.",
-    "notMember": "Non sei più membro di quel workspace.",
-    "removePersonal": "Rimuovi il workspace personale",
-    "removePersonalHint": "È vuoto. Puoi ricrearlo quando vuoi.",
-    "createPersonal": "Crea workspace personale",
-    "createPersonalHint": "Per la tua rete: lo vedi solo tu."
+    "notMember": "Non sei più membro di quel workspace."
   },
   "password": {
     "title": "Cambia password",
@@ -116,34 +111,6 @@
     "incomplete_other": "La copia è incompleta: {{count}} elementi non sono stati salvati. IPMaze riprova entro pochi minuti.",
     "notSaved": "Il workspace non è ancora salvato: lo sarà appena IPMaze è raggiungibile."
   },
-  "data": {
-    "backupTitle": "Backup e ripristino",
-    "backupHint": "Esporta uno snapshot JSON di tutti i siti, reti, Wi-Fi, host, interfacce ed etichette del <b>tuo workspace personale</b> (i workspace condivisi si salvano dalle loro impostazioni). L'importazione <danger>sostituisce tutto</danger> nel tuo workspace personale — il file non contiene ID reali, quindi puoi condividerlo o spostarlo tra account senza rischi.",
-    "imported": "Importati {{sites}} siti, {{wifis}} Wi-Fi, {{labels}} etichette, {{clusters}} cluster, {{networks}} reti, {{hosts}} host, {{interfaces}} interfacce, {{vips}} VIP.",
-    "importWarnings": "Avvisi dell'importazione",
-    "export": "Esporta in JSON",
-    "import": "Importa da JSON…",
-    "exportFailed": "Esportazione non riuscita.",
-    "notJsonObject": "Il file non è un oggetto JSON.",
-    "badSchema": "$schema non supportato (atteso \"ipmaze-export-v1\", trovato \"{{got}}\").",
-    "unreadable": "Impossibile leggere il file.",
-    "noImportStaged": "Nessuna importazione in sospeso.",
-    "importFailed": "Importazione non riuscita.",
-    "deleteFailed": "Eliminazione non riuscita.",
-    "convertTitle": "Converti in workspace condiviso",
-    "convertHint": "Sposta tutto il contenuto del tuo workspace personale in un nuovo workspace condiviso di cui sarai admin — utile quando un progetto personale cresce e vuoi condividerlo. Il tuo workspace personale non ci sarà più.",
-    "convert": "Converti in workspace condiviso…",
-    "dangerTitle": "Zona pericolosa",
-    "dangerHint": "Elimina definitivamente tutti i siti, reti, Wi-Fi, host, interfacce, etichette e cluster del <b>tuo workspace personale</b>. Il tuo account resta attivo e i workspace condivisi di cui fai parte non vengono toccati. L'operazione non può essere annullata.",
-    "personalDeleted": "Workspace personale eliminato.",
-    "deletePersonal": "Elimina il workspace personale",
-    "replaceTitle": "Sostituire tutti i tuoi dati?",
-    "replaceBody": "Verranno <b>eliminati definitivamente</b> tutti i siti, reti, Wi-Fi, host, interfacce ed etichette che possiedi, e sostituiti con il contenuto del file importato. L'operazione non può essere annullata.",
-    "replaceConfirm": "Sostituisci tutto",
-    "deleteTitle": "Eliminare il workspace personale?",
-    "deleteBody": "Vengono rimossi definitivamente <b>tutti i siti, reti, Wi-Fi, host, interfacce, etichette e cluster personali</b> che possiedi. Il tuo account resta attivo e i workspace condivisi di cui fai parte non vengono toccati. L'operazione non può essere annullata.",
-    "deleteConfirm": "Elimina tutto"
-  },
   "apiTokens": {
     "title": "Token API",
     "intro": "Mandane uno nell'header <code>Authorization: Bearer</code> per chiamare l'API di IPMaze da script e CLI. Scegli tu cosa legge e modifica ognuno, e nessuno può fare più di quello che puoi fare tu.",
@@ -165,7 +132,8 @@
     "readOnlyTitle": "Rendere <mono>{{name}}</mono> di sola lettura?",
     "readOnlyBody": "Il token continua a funzionare per le letture; da ora ogni scrittura viene rifiutata. Per tornare a lettura e scrittura serve un token nuovo.",
     "readOnlyConfirm": "Rendi di sola lettura",
-    "readOnlyFailed": "Impossibile cambiare lo scope del token."
+    "readOnlyFailed": "Impossibile cambiare lo scope del token.",
+    "everyWorkspace": "Questi token agiscono a tuo nome in ogni workspace che puoi aprire. Per un servizio, usa i token propri di un workspace condiviso (Gestisci workspace → Token)."
   },
   "mfa": {
     "title": "Autenticazione a due fattori",
@@ -272,18 +240,17 @@
     "open": "Elimina account…",
     "goes": "Cosa verrà eliminato",
     "personalHint": "Tutto il suo contenuto",
-    "othersLoseAccess_one": "{{count}} altra persona perde l'accesso",
-    "othersLoseAccess_other": "Altre {{count}} persone perdono l'accesso",
+    "choose": "Scegli per ogni workspace",
+    "otherMembers_one": "{{count}} altro membro",
+    "otherMembers_other": "{{count}} altri membri",
     "atOnce": "Lo perdono subito, e nessuno le avvisa.",
     "deletedOn": "Eliminato il {{date}}",
     "readUntil": "Possono leggerlo ed esportarlo fino al {{date}}.",
-    "readUntilEach": "Possono leggere ed esportare ciascuno fino al suo giorno.",
     "when": "Quando",
     "useUntil": "Usalo fino al {{date}}",
     "suspendNow": "Sospendilo ora",
     "deleteNow": "Eliminalo ora",
     "cancelUntil": "Puoi annullare fino al {{date}}.",
-    "keepHint": "Per conservare un workspace, rendi prima admin un altro membro.",
     "stays": "Cosa resta",
     "export": "Esporta",
     "exportOf": "Esporta {{name}}",
@@ -301,6 +268,18 @@
     "emailHint": "Abbiamo inviato un codice a <address>{{email}}</address>. Vale 15 minuti.",
     "emailCode": "Codice ricevuto via email",
     "emailSent": "Un nuovo codice è in arrivo.",
-    "emailNotSent": "Impossibile inviare il codice. Riprova più tardi."
+    "emailNotSent": "Impossibile inviare il codice. Riprova più tardi.",
+    "otherAdmins_one": "{{count}} di loro è admin",
+    "otherAdmins_other": "{{count}} di loro sono admin",
+    "onlyOwner": "Sei il suo unico owner.",
+    "ownersGoToo": "Anche gli account degli altri owner stanno per essere eliminati, l'ultimo il {{date}}.",
+    "goesForAll": "Senza un nuovo owner verrà eliminato per tutti.",
+    "goesDespiteAdmins": "Senza un nuovo owner verrà eliminato per tutti, anche se ha altri admin.",
+    "handOver": "Passalo a un altro owner",
+    "handOverNow": "Passa",
+    "handOverHint": "Diventa owner subito, e lo resta anche se poi non elimini il tuo account.",
+    "nobodyToOwn": "Nessun altro membro può diventarne owner.",
+    "deleteWithMe": "Eliminalo con il mio account",
+    "handedOver": "{{name}} ora è owner."
   }
 }

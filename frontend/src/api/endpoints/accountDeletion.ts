@@ -10,10 +10,12 @@ export type DeletionStep = z.infer<typeof StepSchema>;
 const WorkspaceSchema = z.object({
   id: z.string(),
   name: z.string(),
-  // `deleted`: nobody else is an admin of it.
+  // `deleted`: nobody else is an owner of it, or the other owners are going too.
   outcome: z.enum(["deleted", "kept"]),
   other_members: z.number(),
-  // Its other admins are about to be deleted too: the last one's day.
+  // Those of them who are admins.
+  other_admins: z.number(),
+  // Its other owners are about to be deleted too: the last one's day.
   others_until: z.string().nullable(),
 });
 export type DeletionWorkspace = z.infer<typeof WorkspaceSchema>;
@@ -76,7 +78,7 @@ export async function cancelAccountDeletion(): Promise<void> {
   await apiFetch("/api/users/me/deletion", { method: "DELETE" });
 }
 
-/** The day a workspace goes: with the last of its admins. Null: at once. */
+/** The day a workspace goes: with the last of its owners. Null: at once. */
 export function deletedOn(workspace: DeletionWorkspace, dates: DeletionDates | null): string | null {
   const mine = dates?.delete_after ?? null;
   const others = workspace.others_until;

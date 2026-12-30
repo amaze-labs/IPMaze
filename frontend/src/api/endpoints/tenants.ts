@@ -29,7 +29,7 @@ export async function listTenants(): Promise<TenantWithRole[]> {
   return z.array(TenantWithRoleSchema).parse(data);
 }
 
-// POST /api/tenants — create a tenant (caller becomes admin).
+// POST /api/tenants — create a tenant (caller becomes its owner).
 export async function createTenant(input: TenantCreate): Promise<Tenant> {
   const data = await apiFetch<unknown>("/api/tenants", {
     method: "POST",
@@ -56,7 +56,7 @@ export async function updateTenant(
   return TenantSchema.parse(data);
 }
 
-// DELETE /api/tenants/{id} — admin-only.
+// DELETE /api/tenants/{id} — owners only.
 export async function deleteTenant(id: string): Promise<void> {
   await apiFetch(`/api/tenants/${id}`, { method: "DELETE" });
 }
@@ -100,7 +100,6 @@ export async function cancelTenantInvitation(
   });
 }
 
-// PATCH /api/tenants/{id}/members/{userId} — admin-only. Change role.
 // Require two-factor of every member (#414): admin, browser session.
 export async function setTenantMfaPolicy(id: string, requireMfa: boolean): Promise<Tenant> {
   const data = await apiFetch<unknown>(`/api/tenants/${id}/mfa-policy`, {
@@ -110,6 +109,8 @@ export async function setTenantMfaPolicy(id: string, requireMfa: boolean): Promi
   return TenantSchema.parse(data);
 }
 
+// PATCH /api/tenants/{id}/members/{userId} — admin-only, on an owner owners
+// only. Change role; one that isn't admin takes the owner's mark away too.
 export async function updateTenantMemberRole(
   tenantId: string,
   userId: string,
@@ -122,7 +123,21 @@ export async function updateTenantMemberRole(
   return TenantMemberSchema.parse(data);
 }
 
-// DELETE /api/tenants/{id}/members/{userId} — admin-only OR self-removal.
+// PUT /api/tenants/{id}/owners/{userId} — owners only. Make a member an owner
+// (and an admin).
+export async function addTenantOwner(tenantId: string, userId: string): Promise<TenantMember> {
+  const data = await apiFetch<unknown>(`/api/tenants/${tenantId}/owners/${userId}`, { method: "PUT" });
+  return TenantMemberSchema.parse(data);
+}
+
+// DELETE /api/tenants/{id}/owners/{userId} — owners only. They stay an admin.
+export async function removeTenantOwner(tenantId: string, userId: string): Promise<TenantMember> {
+  const data = await apiFetch<unknown>(`/api/tenants/${tenantId}/owners/${userId}`, { method: "DELETE" });
+  return TenantMemberSchema.parse(data);
+}
+
+// DELETE /api/tenants/{id}/members/{userId} — admin-only (on an owner, owners
+// only) OR self-removal.
 export async function removeTenantMember(
   tenantId: string,
   userId: string,

@@ -295,7 +295,7 @@ the new one gets
 a short random suffix (`alice-a3f9c1d2`) rather than taking the existing
 account over. A local account is never handed to a provider identity
 (`OIDC_LINK_LOCAL_BY_USERNAME` is retired): to keep a local account's data,
-export it from that account (*Settings → Data*) and import it into the SSO
+export it from that account (*Manage workspace → Backup*) and import it into the SSO
 one.
 
 Register IPMaze at the provider as a confidential client with the redirect
@@ -477,24 +477,26 @@ there. Someone who signs up from an invitation link is not asked: they start
 in the tenant they were invited to.
 
 You can change your mind at any time. The workspace switcher at the top of the
-sidebar moves between your workspaces and creates new ones (*Create tenant*,
-and *Create personal workspace* while you have none). *Settings → Data →
-Convert to tenant* turns your personal workspace into a tenant with everything
-in it. *Settings → Profile → Default workspace* picks the one that opens after
-login.
+sidebar moves between your workspaces and creates new ones: *Create workspace*
+asks whether it is a tenant or your personal workspace (you have at most one of
+those). The same menu opens the
+settings of the one you are in: *Manage tenant*, or *Manage workspace* on your
+personal one. There, *Danger → Convert to tenant* turns your personal
+workspace into a tenant with everything in it. *Settings → Profile → Default
+workspace* picks the one that opens after login.
 
 ### The personal workspace is optional
 
 | What happens | Your personal workspace |
 | --- | --- |
 | You convert it into a tenant | goes away; the new tenant becomes your default |
-| You remove it (*Settings → Profile → Remove personal workspace*) | goes away; only when it is empty |
+| You remove it (*Manage workspace → Danger*) | goes away; only when it is empty |
 | You skip the choice at the first sign-in | is not there |
 | You sign up from an invitation link, or accept one before choosing | is not there; that tenant is your default |
 | You accept an invitation with an account you already use | stays as it is |
 | You convert a tenant back | comes back, with the tenant's data |
 | You leave your last tenant, or it is deleted | stays as it is |
-| You create it, in the switcher or in Settings | is there, empty |
+| You create it, in the switcher | is there, empty |
 
 While it holds data it is always there, so nothing you recorded can become
 unreachable.
@@ -518,7 +520,17 @@ email sending to be set up. Nobody joins without accepting:
 | --- | --- |
 | `viewer` | see everything in the workspace |
 | `manager` | also add, change and delete records |
-| `admin` | also export and import, manage members and service tokens, read the audit log, rename, convert or delete the workspace |
+| `admin` | also export and import, manage members and service tokens, read the audit log, rename the workspace |
+| owner | an admin who can also delete the workspace, convert it to personal, and name or remove owners |
+
+Whoever creates a workspace is its owner. A workspace can have several, all
+equal, and always keeps at least one: the last owner names another before
+leaving or taking a lower role. Only an owner changes the role of another owner
+or removes one. To make somebody an owner, choose *Owner* as their role in the
+member list; an invitation can't.
+
+To delete a workspace, an owner types its name. It goes at once, for every
+member.
 
 #### Requiring two-factor in a workspace
 
@@ -580,7 +592,7 @@ one. An invited address still has to pass `OIDC_ALLOWED_EMAILS` to sign in.
 The same page has the workspace's [service tokens](#api-tokens), its backup
 and restore, and an **audit log** of who changed what, kept for
 `AUDIT_RETENTION_DAYS` (90 days by default). A tenant can be converted back
-into its admin's personal workspace, if that one is empty.
+into the personal workspace of an owner, if that one is empty.
 
 ## Deleting your account
 
@@ -589,12 +601,14 @@ what stays:
 
 - your Personal workspace goes, with everything in it, and so do your API
   tokens and passkeys;
-- a shared workspace where nobody else is an admin goes too, for every member:
-  to keep it, make another member an admin first;
-- a shared workspace with another admin stays, with what you created in it.
+- a shared workspace where you are the last owner goes too, for every member,
+  even if it has other admins. For each of these you choose: hand it over to
+  another member, who becomes an owner at once (and stays one if you don't go
+  on), or delete it with your account;
+- a shared workspace with another owner stays, with what you created in it.
 
-Export what you want to keep first (*Settings → Data*, or the button next to
-each workspace that goes). Without [a wait](#the-wait-before-the-deletion) there
+Export what you want to keep first (*Manage workspace → Backup*, or the button
+next to each workspace that goes). Without [a wait](#the-wait-before-the-deletion) there
 is no undo.
 
 Then it asks for a confirmation at a time, only the ones your account has:
@@ -643,14 +657,18 @@ when you confirm: changing the setting later moves nobody's.
 
 Your username and email address stay taken until then.
 
-A shared workspace goes when the accounts of **all** its admins are going, with
+While you wait and still use IPMaze, the notice at the top names the workspaces
+that go, and you can still make another member an owner. Once your account is
+suspended you have to cancel the deletion first.
+
+A shared workspace goes when the accounts of **all** its owners are going, with
 the last of them. Its members get an email, when
 [email is set up](configuration.md#email-smtp) and their address is confirmed,
 and each of them can export it: with the workspace open, *Export* in the notice
 at the top of the page, or *Manage tenant → Backup* in the switcher. Once its
-last admin is suspended the workspace is read-only, for its tokens too (`403`,
-`workspace_closing`). It stays if one of the admins cancels, or if somebody
-becomes an admin meanwhile.
+last owner is suspended the workspace is read-only, for its tokens too (`403`,
+`workspace_closing`). It stays if one of the owners cancels, or if somebody
+becomes an owner meanwhile.
 
 A database [restored from a copy](installation.md#backup-and-restore) brings back
 the dates it had: an account that was waiting then, and whose day has passed, is
@@ -664,7 +682,7 @@ whoever runs the server — or reads its database, a dump or a backup — can't
 read them. It is meant for an instance you don't run yourself: you don't
 have to trust its operator with your Wi-Fi passwords.
 
-Switch it on from *Settings → Data → Wi-Fi passwords* (your personal
+Switch it on from *Manage workspace → Wi-Fi passwords* (your personal
 workspace) or *Manage tenant → Wi-Fi passwords* (a shared one, admins only).
 You choose a **passphrase**, separate from your account password: the
 browser derives a key from it (Argon2id), encrypts every Wi-Fi password of

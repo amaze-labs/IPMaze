@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Spinner, Tabs, toast } from "@heroui/react";
+import { Spinner, toast } from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,13 +21,13 @@ import {
   User,
 } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
-import { twMerge } from "tailwind-merge";
 
 import {
   TenantUpdate,
   TenantUpdateSchema,
   InvitationCreate,
   InvitationCreateSchema,
+  TenantMember,
   TenantRole,
   TENANT_ROLES,
 } from "@/api/schemas";
@@ -35,7 +35,8 @@ import {
   getTenant,
   setTenantMfaPolicy,
   updateTenant,
-  deleteTenant,
+  addTenantOwner,
+  removeTenantOwner,
   listTenantMembers,
   createTenantInvitation,
   listTenantInvitations,
@@ -44,16 +45,19 @@ import {
   removeTenantMember,
 } from "@/api/endpoints/tenants";
 import { convertTenantToPersonal } from "@/api/endpoints/workspace";
-import { formatApiError } from "@/api/client";
+import { ApiError, formatApiError } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { Chip } from "@/components/common/Chip";
 import { NotFound } from "@/components/common/NotFound";
+import { DeleteTenantDialog } from "@/components/tenants/DeleteTenantDialog";
+import { LastOwnerDialog } from "@/components/tenants/LastOwnerDialog";
 import { TenantTokensSection } from "@/components/tenants/TenantTokensSection";
-import { TenantBackupSection } from "@/components/tenants/TenantBackupSection";
 import { AuditLog } from "@/components/tenants/AuditLog";
+import { BackupSection } from "@/components/workspace/BackupSection";
+import { WorkspacePanel, WorkspaceTabs } from "@/components/workspace/SettingsTabs";
 import { Button } from "@/components/ui/Button";
 import {
   SelectInput,
@@ -65,7 +69,8 @@ import {
   fieldLabelSuffix,
 } from "@/components/ui/fields";
 import { formatDate } from "@/lib/formatDate";
-import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
+import { formatList } from "@/lib/formatList";
+import { MEMBER_ROLES, memberName, memberRole, type MemberRole } from "@/lib/memberRole";
 import { WifiVaultSection } from "@/components/wifis/WifiVaultSection";
 import { ModalSection, OnPageContext } from "@/components/ui/Modal";
 import { usePageTitle } from "@/lib/pageTitle";
@@ -93,7 +98,7 @@ const ADMIN_ONLY = new Set<string>(["tokens", "backup", "wifi", "audit"]);
  */
 export function WorkspaceSettingsPage() {
   const { t } = useTranslation(["tenants", "common", "layout"]);
-  const roleLabel = (r: TenantRole) => t(`roles.${r}`);
+  const roleLabel = (r: MemberRole) => t(`roles.${r}`);
   const { tenantId = "" } = useParams();
   const id = tenantId;
   const isOpen = id !== "";
@@ -105,27 +110,29 @@ export function WorkspaceSettingsPage() {
   // My role comes from the membership list TenantContext already holds — no
   // extra request. If it's not there, I'm not a member.
   const mine = useMemo(() => tenants.find((t) => t.id === tenantId), [tenants, tenantId]);
-  const myRole = mine?.role ?? null;
-  const isAdmin = myRole === "admin";
+  const myRole = mine ? memberRole(mine) : null;
+  // An owner is an admin who can also delete the workspace (#738).
+  const isOwner = myRole === "owner";
+  const isAdmin = isOwner || myRole === "admin";
   // About to be deleted (#681): every member can save a copy.
   const canExport = isAdmin || !!mine?.delete_after;
 
   const [params, setParams] = useSearchParams();
-  // A mutation's error (404 user-not-found, 409 already-member, 409
-  // last-admin, 403 …) is the cache's toast (#287). This one is for the
-  // backup section's errors that are not a mutation's: an export, a file read.
-  const reportError = (err: unknown) =>
-    toast.danger(formatApiError(err), { timeout: ERROR_TOAST_MS });
-
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmConvert, setConfirmConvert] = useState(false);
   const [removingUserId, setRemovingUserId] = useState<string | null>(null);
+  // Who is about to become an owner: kept while its dialog closes.
+  const [newOwner, setNewOwner] = useState<TenantMember | null>(null);
+  const [confirmOwner, setConfirmOwner] = useState(false);
+  // What the only owner asked for; the same.
+  const [lastOwnerWants, setLastOwnerWants] = useState<"leave" | TenantRole>("leave");
+  const [askLastOwner, setAskLastOwner] = useState(false);
 
   // The page and the sidebar show one workspace: opening the page (a reload,
   // a link) makes its workspace the active one, and switching workspace from
-  // the switcher while here opens that one's page (Personal has none: the
-  // Home).
+  // the switcher while here opens that one's page. A workspace left, deleted
+  // or lost has none: the Home.
   const isMember = tenants.some((x) => x.id === id);
   const adopted = useRef(false);
   useEffect(() => {
@@ -140,8 +147,9 @@ export function WorkspaceSettingsPage() {
     lastScope.current = activeTenantId;
     // Our own adoption above lands on this page's workspace: not a switch.
     if (activeTenantId === id) return;
-    navigate(activeTenantId ? `/workspaces/${activeTenantId}` : "/", { replace: true });
-  }, [activeTenantId, id, navigate]);
+    const personal = isMember ? "/workspaces/personal" : "/";
+    navigate(activeTenantId ? `/workspaces/${activeTenantId}` : personal, { replace: true });
+  }, [activeTenantId, id, isMember, navigate]);
 
   const tenantQuery = useQuery({
     queryKey: ["tenant", id],
@@ -163,8 +171,9 @@ export function WorkspaceSettingsPage() {
   const invitations = invitationsQuery.data ?? [];
 
   const members = membersQuery.data ?? [];
-  const adminCount = members.filter((m) => m.role === "admin").length;
-  const isLastAdmin = isAdmin && adminCount <= 1;
+  const others = members.filter((m) => m.user_id !== user?.id);
+  const otherOwners = others.filter((m) => m.is_owner);
+  const isLastOwner = isOwner && membersQuery.isSuccess && otherOwners.length === 0;
 
   // ---- name/description (admin only) ----
   const {
@@ -257,23 +266,57 @@ export function WorkspaceSettingsPage() {
     onSettled: () => setBusyInvitationId(null),
   });
 
-  // ---- per-member role change / remove (admin only) ----
+  // ---- per-member role change / remove (admin only, an owner by owners) ----
+  // My own role is what the page's controls are drawn from (#566), and a new
+  // owner may keep a workspace that was going: the tenants too, also after a
+  // refusal, which may mean that a role changed meanwhile.
+  const reloadRoles = () => Promise.all([invalidateMembers(), refreshTenants()]);
+
+  // The only owner names another one first (#738). Also when the API is the
+  // one to say so: the others may have gone since the list was read.
+  const askForNewOwner = (wants: "leave" | TenantRole) => {
+    setLastOwnerWants(wants);
+    setAskLastOwner(true);
+  };
+  const isLastOwnerError = (err: unknown) => err instanceof ApiError && err.code === "last_owner";
+
   const roleMutation = useMutation({
-    mutationFn: ({ userId, role }: { userId: string; role: TenantRole }) =>
-      updateTenantMemberRole(id, userId, role),
-    onSuccess: async (_member, { userId }) => {
-      invalidateMembers();
-      // My own role is what the page's controls are drawn from (#566).
-      if (userId === user?.id) await refreshTenants();
+    meta: { errorToast: (err) => !isLastOwnerError(err) },
+    mutationFn: ({ userId, role, wasOwner }: { userId: string; role: TenantRole; wasOwner: boolean }) =>
+      // "Admin" on an owner is no change for the API: the mark goes apart.
+      wasOwner && role === "admin"
+        ? removeTenantOwner(id, userId)
+        : updateTenantMemberRole(id, userId, role),
+    onError: (err, { role }) => {
+      if (isLastOwnerError(err)) askForNewOwner(role);
     },
+    onSettled: () => reloadRoles(),
+  });
+
+  const ownerMutation = useMutation({
+    meta: { errorToast: false }, // shown in the dialog (#287)
+    mutationFn: (userId: string) => addTenantOwner(id, userId),
+    onSuccess: () => setConfirmOwner(false),
+    onSettled: () => reloadRoles(),
   });
 
   const removeMutation = useMutation({
     mutationFn: (userId: string) => removeTenantMember(id, userId),
-    onSuccess: () => {
-      invalidateMembers();
-    },
+    onSettled: () => reloadRoles(),
   });
+
+  const changeRole = (m: TenantMember, to: MemberRole) => {
+    if (to === memberRole(m)) return;
+    if (to === "owner") {
+      ownerMutation.reset();
+      setNewOwner(m);
+      setConfirmOwner(true);
+    } else if (isLastOwner && m.is_owner) {
+      askForNewOwner(to);
+    } else {
+      roleMutation.mutate({ userId: m.user_id, role: to, wasOwner: m.is_owner });
+    }
+  };
 
   // ---- leave / delete / convert: the workspace is gone for me, so drop to
   // Personal, else to another tenant (#735), and land on the Home, which
@@ -288,21 +331,17 @@ export function WorkspaceSettingsPage() {
   };
 
   const leaveMutation = useMutation({
+    meta: { errorToast: (err) => !isLastOwnerError(err) },
     mutationFn: () => removeTenantMember(id, user!.id),
     onSuccess: async () => {
       setConfirmLeave(false);
       await leaveWorkspace();
     },
-    onError: () => setConfirmLeave(false),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: () => deleteTenant(id),
-    onSuccess: async () => {
-      setConfirmDelete(false);
-      await leaveWorkspace();
+    onError: (err) => {
+      setConfirmLeave(false);
+      void reloadRoles();
+      if (isLastOwnerError(err)) askForNewOwner("leave");
     },
-    onError: () => setConfirmDelete(false),
   });
 
   const convertMutation = useMutation({
@@ -356,37 +395,13 @@ export function WorkspaceSettingsPage() {
         </p>
       </header>
 
-      <Tabs
+      <WorkspaceTabs
+        label={t("settings.tabsLabel")}
+        tabs={tabs.map((tab) => ({ ...tab, label: t(`settings.tabs.${tab.id}`) }))}
         selectedKey={selectedTab}
-        onSelectionChange={(key) => setSelectedTab(String(key))}
-        variant="secondary"
-        className="mt-6 w-full gap-0"
-      >
-        {/* Seven tabs don't fit a phone: the bar scrolls sideways. */}
-        <Tabs.ListContainer className="overflow-x-auto border-foreground/[0.06]">
-          <Tabs.List aria-label={t("settings.tabsLabel")} className="min-w-full gap-5">
-            {tabs.map(({ id: tab, icon: Icon }) => (
-              <Tabs.Tab
-                key={tab}
-                id={tab}
-                className={twMerge(
-                  "h-10 w-auto px-1 font-normal text-default-500 data-[selected=true]:font-medium data-[selected=true]:text-foreground",
-                  // Danger stands apart, at the right end.
-                  tab === "danger" && "ms-auto text-danger data-[selected=true]:text-danger",
-                )}
-              >
-                <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm">
-                  <Icon size={15} strokeWidth={1.75} />
-                  {t(`settings.tabs.${tab}`)}
-                </span>
-                <Tabs.Indicator className={tab === "danger" ? "bg-danger" : "bg-primary"} />
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-        </Tabs.ListContainer>
-
+        onSelectionChange={setSelectedTab}>
                   {/* ============================ GENERAL ============================ */}
-                  <Panel id="general" className={isAdmin ? "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : "max-w-3xl"}>
+                  <WorkspacePanel id="general" className={isAdmin ? "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : "max-w-3xl"}>
                     <ModalSection icon={Building2} title={t("settings.details")}>
                       {isAdmin ? (
                         <form
@@ -483,11 +498,11 @@ export function WorkspaceSettingsPage() {
                         </ToggleSwitch>
                       </ModalSection>
                     )}
-                  </Panel>
+                  </WorkspacePanel>
 
                   {/* ============================ MEMBERS ============================ */}
                   {/* Admins: the members on the left, inviting on the right. */}
-                  <Panel id="members" className={isAdmin ? "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : "max-w-3xl"}>
+                  <WorkspacePanel id="members" className={isAdmin ? "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : "max-w-3xl"}>
                     {isAdmin && (
                       <ModalSection icon={UserPlus} title={t("settings.invite.title")} className="lg:col-start-2">
                         <form
@@ -572,12 +587,16 @@ export function WorkspaceSettingsPage() {
                         <div className="flex items-center justify-center py-10">
                           <Spinner color="accent" size="md" />
                         </div>
+                      ) : membersQuery.isError ? (
+                        <p role="alert" className="text-xs text-danger">
+                          {t("settings.membersLoadError")}
+                        </p>
                       ) : (
                         <ul className="divide-y divide-foreground/[0.06]">
                           {members.map((m) => {
                             const isMe = m.user_id === user?.id;
-                            const isOnlyAdmin =
-                              m.role === "admin" && adminCount <= 1;
+                            // An owner is the owners' business.
+                            const canChange = isAdmin && (isOwner || !m.is_owner);
                             return (
                               <li
                                 key={m.user_id}
@@ -589,7 +608,7 @@ export function WorkspaceSettingsPage() {
                                   size="sm"
                                 />
                                 <div className="min-w-0 flex-1">
-                                  <p className="truncate text-sm font-medium">
+                                  <p className="break-words text-sm font-medium">
                                     {m.full_name ?? m.username}
                                     {isMe && (
                                       <span className="font-normal text-default-400">
@@ -598,33 +617,23 @@ export function WorkspaceSettingsPage() {
                                       </span>
                                     )}
                                   </p>
-                                  <p className="truncate font-mono text-[11px] text-default-500">
+                                  <p className="break-all font-mono text-[11px] text-default-500">
                                     @{m.username}
                                     {m.email ? ` · ${m.email}` : ""}
                                   </p>
                                 </div>
 
-                                {isAdmin ? (
+                                {canChange ? (
                                   <SelectInput
                                     aria-label={t("settings.roleFor", { username: m.username })}
                                     size="sm"
                                     className="w-32 shrink-0"
-                                    value={m.role}
-                                    // Guard the last admin in the UI too;
-                                    // the backend 409s anyway.
-                                    isDisabled={
-                                      isOnlyAdmin || roleMutation.isPending
-                                    }
+                                    value={memberRole(m)}
+                                    isDisabled={roleMutation.isPending}
                                     onChange={(k) => {
-                                      const role = k as TenantRole | null;
-                                      if (role && role !== m.role) {
-                                        roleMutation.mutate({
-                                          userId: m.user_id,
-                                          role,
-                                        });
-                                      }
+                                      if (k) changeRole(m, k as MemberRole);
                                     }}>
-                                    {TENANT_ROLES.map((r) => (
+                                    {(isOwner ? MEMBER_ROLES : TENANT_ROLES).map((r) => (
                                       <SelectItem
                                         key={r}
                                         id={r}
@@ -635,17 +644,16 @@ export function WorkspaceSettingsPage() {
                                   </SelectInput>
                                 ) : (
                                   <span className="w-32 shrink-0 pr-1 text-right text-xs text-default-500">
-                                    {roleLabel(m.role)}
+                                    {roleLabel(memberRole(m))}
                                   </span>
                                 )}
 
-                                {isAdmin && !isMe && (
+                                {canChange && !isMe && (
                                   <Button
                                     isIconOnly
                                     size="sm"
                                     variant="ghost"
                                     className="shrink-0 !rounded-full text-danger"
-                                    isDisabled={isOnlyAdmin}
                                     isLoading={
                                       removeMutation.isPending &&
                                       removingUserId === m.user_id
@@ -681,12 +689,12 @@ export function WorkspaceSettingsPage() {
                             return (
                               <li
                                 key={inv.id}
-                                className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                                <div className="min-w-0 flex-1">
-                                  <p className="truncate font-mono text-sm">
+                                className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+                                <div className="min-w-[12rem] flex-1">
+                                  <p className="break-all font-mono text-sm">
                                     {inv.identifier}
                                   </p>
-                                  <p className="truncate text-[11px] text-default-500">
+                                  <p className="text-[11px] text-default-500">
                                     {t("settings.invite.rowMeta", {
                                       role: roleLabel(inv.role),
                                       sent: formatDate(inv.created_at),
@@ -729,41 +737,39 @@ export function WorkspaceSettingsPage() {
                         </ul>
                       </ModalSection>
                     )}
-                  </Panel>
+                  </WorkspacePanel>
 
                   {/* ======================== ADMIN-ONLY TABS ======================== */}
                   {isAdmin && (
-                    <Panel id="tokens">
+                    <WorkspacePanel id="tokens">
                       <TenantTokensSection tenantId={id} />
-                    </Panel>
+                    </WorkspacePanel>
                   )}
                   {canExport && (
-                    <Panel id="backup" className="max-w-3xl">
-                      <TenantBackupSection
-                        tenantId={id}
-                        tenantName={tenant.name}
+                    <WorkspacePanel id="backup" className="max-w-3xl">
+                      <BackupSection
+                        tenant={{ id, name: tenant.name }}
                         canImport={isAdmin && !mine?.read_only}
-                        onError={reportError}
                       />
-                    </Panel>
+                    </WorkspacePanel>
                   )}
                   {isAdmin && (
-                    <Panel id="wifi" className="max-w-3xl">
+                    <WorkspacePanel id="wifi" className="max-w-3xl">
                       <WifiVaultSection tenant={id} />
-                    </Panel>
+                    </WorkspacePanel>
                   )}
                   {isAdmin && (
-                    <Panel id="audit">
+                    <WorkspacePanel id="audit">
                       <AuditLog tenantId={id} />
-                    </Panel>
+                    </WorkspacePanel>
                   )}
 
                   {/* ============================= DANGER ============================= */}
-                  <Panel id="danger" className="max-w-3xl">
+                  <WorkspacePanel id="danger" className="max-w-3xl">
                     <ModalSection icon={LogOut} title={t("settings.leave.title")}>
                       <p className="-mt-2 text-xs leading-relaxed text-default-500">
-                        {isLastAdmin
-                          ? t("settings.leave.lastAdmin")
+                        {isLastOwner
+                          ? t("settings.leave.lastOwner")
                           : t("settings.leave.hint")}
                       </p>
                       <Button
@@ -771,13 +777,14 @@ export function WorkspaceSettingsPage() {
                         size="sm"
                         className="self-start font-medium"
                         startContent={<LogOut size={14} />}
-                        isDisabled={isLastAdmin}
-                        onPress={() => setConfirmLeave(true)}>
+                        onPress={() =>
+                          isLastOwner ? askForNewOwner("leave") : setConfirmLeave(true)
+                        }>
                         {t("settings.leave.button")}
                       </Button>
                     </ModalSection>
 
-                    {isAdmin && (
+                    {isOwner && (
                       <ModalSection icon={User} title={t("settings.convert.title")}>
                         <p className="-mt-2 text-xs leading-relaxed text-default-500">
                           {t("settings.convert.hint")}
@@ -794,7 +801,7 @@ export function WorkspaceSettingsPage() {
                       </ModalSection>
                     )}
 
-                    {isAdmin && (
+                    {isOwner && (
                       <ModalSection icon={Trash2} title={t("settings.delete.title")}>
                         <p className="-mt-2 text-xs leading-relaxed text-default-500">
                           {t("settings.delete.hint")}
@@ -809,8 +816,8 @@ export function WorkspaceSettingsPage() {
                         </Button>
                       </ModalSection>
                     )}
-                  </Panel>
-      </Tabs>
+                  </WorkspacePanel>
+      </WorkspaceTabs>
       {/* Leave, delete, convert: asked before they happen. */}
       <>
           <ConfirmDialog
@@ -826,23 +833,46 @@ export function WorkspaceSettingsPage() {
             isLoading={leaveMutation.isPending}
           />
 
+          <LastOwnerDialog
+            tenant={tenant}
+            myId={user!.id}
+            others={others}
+            wants={lastOwnerWants}
+            isOpen={askLastOwner}
+            onClose={() => setAskLastOwner(false)}
+            onNamed={() => void reloadRoles()}
+            onDone={async () => {
+              setAskLastOwner(false);
+              await (lastOwnerWants === "leave" ? leaveWorkspace() : reloadRoles());
+            }}
+            onDelete={() => {
+              setAskLastOwner(false);
+              setConfirmDelete(true);
+            }}
+          />
+
           <ConfirmDialog
+            isOpen={confirmOwner}
+            onClose={() => setConfirmOwner(false)}
+            onConfirm={() => newOwner && ownerMutation.mutate(newOwner.user_id)}
+            title={t("settings.owner.confirmTitle", { name: newOwner ? memberName(newOwner) : "" })}
+            description={t("settings.owner.confirmDescription")}
+            confirmLabel={t("settings.owner.confirm")}
+            variant="warning"
+            icon={<UserPlus size={18} strokeWidth={2} />}
+            isLoading={ownerMutation.isPending}
+            error={ownerMutation.isError && formatApiError(ownerMutation.error)}
+          />
+
+          <DeleteTenantDialog
+            tenant={tenant}
+            others={others}
             isOpen={confirmDelete}
             onClose={() => setConfirmDelete(false)}
-            onConfirm={() => deleteMutation.mutate()}
-            title={t("settings.delete.confirmTitle", { name: tenant.name })}
-            description={
-              <Trans
-                t={t}
-                i18nKey="settings.delete.confirmDescription"
-                components={{ b: <span className="font-medium text-foreground" /> }}
-              />
-            }
-            confirmLabel={t("settings.delete.button")}
-            cancelLabel={t("common:actions.cancel")}
-            variant="danger"
-            icon={<Trash2 size={18} strokeWidth={2} />}
-            isLoading={deleteMutation.isPending}
+            onDeleted={async () => {
+              setConfirmDelete(false);
+              await leaveWorkspace();
+            }}
           />
 
           <ConfirmDialog
@@ -851,11 +881,20 @@ export function WorkspaceSettingsPage() {
             onConfirm={() => convertMutation.mutate()}
             title={t("settings.convert.confirmTitle", { name: tenant.name })}
             description={
-              <Trans
-                t={t}
-                i18nKey="settings.convert.confirmDescription"
-                components={{ b: <span className="font-medium text-foreground" /> }}
-              />
+              <>
+                <Trans
+                  t={t}
+                  i18nKey="settings.convert.confirmDescription"
+                  components={{ b: <span className="font-medium text-foreground" /> }}
+                />
+                {otherOwners.length > 0 && (
+                  <p className="mt-2">
+                    {t("settings.owner.others", {
+                      names: formatList(otherOwners.map(memberName)),
+                    })}
+                  </p>
+                )}
+              </>
             }
             confirmLabel={t("settings.convert.title")}
             cancelLabel={t("common:actions.cancel")}
@@ -865,14 +904,5 @@ export function WorkspaceSettingsPage() {
           />
       </>
     </OnPageContext.Provider>
-  );
-}
-
-/** One tab's content: a grid, one column unless the tab lays out two. */
-function Panel({ id, className, children }: { id: string; className?: string; children: ReactNode }) {
-  return (
-    <Tabs.Panel id={id} className="px-0 pt-6 pb-8">
-      <div className={twMerge("grid grid-cols-1 items-start gap-4", className)}>{children}</div>
-    </Tabs.Panel>
   );
 }

@@ -22,7 +22,7 @@ interface ConvertToTenantModalProps {
 
 /**
  * Promote the caller's personal workspace into a new shared tenant. All
- * personal data moves into the tenant and the caller becomes its admin; the
+ * personal data moves into the tenant and the caller becomes its owner; the
  * personal workspace goes away (#735). On success we switch the active scope
  * into the new tenant so the user immediately sees their data there.
  */
@@ -48,7 +48,7 @@ export function ConvertToTenantModal({
     meta: { errorToast: false }, // the reason is shown in the dialog
     mutationFn: async (input: TenantCreate) => convertPersonalToTenant(input),
     onSuccess: async (tenant) => {
-      // Drop into the new tenant (as admin), where the moved data is.
+      // Drop into the new tenant (as its owner), where the moved data is.
       await enterWorkspace(tenant.id);
       onClose();
       onConverted?.();

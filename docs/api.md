@@ -254,6 +254,24 @@ IP; an invalid or expired one is `400`):
 | `POST /api/invitations/link/decline` | `{"token": "…"}`, public |
 | `POST /api/invitations/link/register` | `{"token", "username", "password", "full_name"}`, public, local mode only: creates the account, joins and signs it in |
 
+### Owners
+
+An owner is an admin with one more mark (`is_owner` in
+`GET /api/tenants/{id}/members` and `GET /api/tenants`; `role` stays `admin`).
+Only an owner names or removes owners, changes the role of one or removes one
+from the workspace, deletes the workspace or converts it to personal (`403`
+`owner_required` otherwise). At least one always stays (`409` `last_owner`).
+
+| Route | |
+| --- | --- |
+| `PUT /api/tenants/{id}/owners/{user_id}` | makes a member an owner, whatever their role was. No body. |
+| `DELETE /api/tenants/{id}/owners/{user_id}` | makes an owner an admin again. No body. |
+
+Both answer `200` with the member, also when there was nothing to change, `404`
+for somebody who isn't a member, and need a browser session (`403` for an API
+token). `409` `owner_unavailable`: this person can't become an owner right now.
+An invitation never makes one: invite an admin, then name them.
+
 ## Examples
 
 Next free address of a network (outside its DHCP pool):
@@ -328,7 +346,7 @@ curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: appl
 ## Export and import
 
 `GET /api/export` returns the whole current workspace as one JSON document,
-the same file *Settings → Data → Backup & restore* downloads.
+the same file the *Backup* tab of *Manage workspace* (or *Manage tenant*) downloads.
 `POST /api/import` loads such a document back:
 
 ```bash
@@ -350,7 +368,7 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   its subnet is kept as it was, and the rest is loaded. The first 500 are
   listed, then how many more there were.
 - In a shared workspace, export and import are for admins. One exception: when
-  the accounts of all its admins are scheduled for deletion the workspace goes
+  the accounts of all its owners are scheduled for deletion the workspace goes
   with them (`delete_after` in `GET /api/tenants`), and until then any member can
   export it, from the web app and not with a token.
 - With a token, the document must keep the

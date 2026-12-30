@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Chip, Dropdown, Header, Label, Separator, toast, type Key } from "@heroui/react";
 import {
   Building2,
@@ -16,9 +16,9 @@ import { useTranslation } from "react-i18next";
 import { useTenant } from "@/auth/TenantContext";
 import { eyebrow } from "@/components/common/Section";
 import { listMyInvitations } from "@/api/endpoints/invitations";
-import { openPersonalWorkspace } from "@/api/endpoints/workspace";
 import { InvitationsModal } from "@/components/layout/InvitationsModal";
 import { cn } from "@/lib/utils";
+import { memberRole } from "@/lib/memberRole";
 import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
 
 /** The trigger's workspace tile: flat, hairline ring, no glow. */
@@ -29,15 +29,15 @@ const workspaceIcon =
 // these can never collide with a tenant.
 const PERSONAL_KEY = "__personal__";
 const CREATE_KEY = "__create__";
-const CREATE_PERSONAL_KEY = "__create_personal__";
 const MANAGE_KEY = "__manage__";
 const INVITATIONS_KEY = "__invitations__";
 
 interface TenantSwitcherProps {
-  /** Fired when the "Create tenant" item is picked. */
+  /** Fired when the "Create workspace" item is picked. */
   onCreate?: () => void;
-  /** Fired with the active tenant's id when "Manage tenant" is picked. */
-  onManage?: (tenantId: string) => void;
+  /** Fired with the active tenant's id when "Manage tenant" is picked, or
+   *  "personal" for Personal's "Manage workspace" (#740). */
+  onManage?: (workspaceId: string) => void;
   /** Fired after any selection — used to close the mobile drawer. */
   onSelect?: () => void;
 }
@@ -48,7 +48,7 @@ export function TenantSwitcher({
   onSelect,
 }: TenantSwitcherProps) {
   const { t } = useTranslation(["layout", "common"]);
-  const { tenants, activeTenantId, hasPersonal, setActiveTenant, enterWorkspace } =
+  const { tenants, activeTenantId, hasPersonal, setActiveTenant } =
     useTenant();
   const active = tenants.find((x) => x.id === activeTenantId) ?? null;
   const [invitationsOpen, setInvitationsOpen] = useState(false);
@@ -58,15 +58,7 @@ export function TenantSwitcher({
     refetchOnWindowFocus: true,
   });
   const pending = invitations.length;
-
-  // Refused, it is a toast like any failed save, and the workspace stays.
-  const createPersonal = useMutation({
-    mutationFn: openPersonalWorkspace,
-    onSuccess: async () => {
-      await enterWorkspace(null);
-      onSelect?.();
-    },
-  });
+  const manageLabel = active ? "tenantSwitcher.manage" : "tenantSwitcher.manageWorkspace";
 
   const handleAction = (key: Key) => {
     const k = String(key);
@@ -79,12 +71,8 @@ export function TenantSwitcher({
       onCreate?.();
       return;
     }
-    if (k === CREATE_PERSONAL_KEY) {
-      createPersonal.mutate();
-      return;
-    }
     if (k === MANAGE_KEY) {
-      if (active) onManage?.(active.id);
+      onManage?.(active?.id ?? "personal");
       onSelect?.();
       return;
     }
@@ -116,7 +104,7 @@ export function TenantSwitcher({
             {active ? active.name : t("common:entities.personal")}
           </span>
           <span className={cn(eyebrow, "block")}>
-            {active ? t(`roles.${active.role}`) : t("common:entities.workspace")}
+            {active ? t(`roles.${memberRole(active)}`) : t("common:entities.workspace")}
           </span>
         </span>
         {pending > 0 ? (
@@ -142,8 +130,8 @@ export function TenantSwitcher({
                   id={INVITATIONS_KEY}
                   textValue={t("tenantSwitcher.pendingItem", { count: pending })}
                 >
-                  <Mail size={16} className="text-primary" />
-                  <Label className="font-normal text-primary">
+                  <Mail size={16} className="text-link" />
+                  <Label className="font-normal text-link">
                     {t("tenantSwitcher.pendingItem", { count: pending })}
                   </Label>
                 </Dropdown.Item>
@@ -183,7 +171,7 @@ export function TenantSwitcher({
                     />
                   ) : null}
                   <Chip size="sm" color="accent" variant="soft" className="rounded-full">
-                    {t(`roles.${tenant.role}`)}
+                    {t(`roles.${memberRole(tenant)}`)}
                   </Chip>
                   {activeTenantId === tenant.id ? (
                     <Check size={16} className="text-primary" />
@@ -196,31 +184,21 @@ export function TenantSwitcher({
           <Separator />
 
           <Dropdown.Section>
-            {/* "Manage tenant" only makes sense inside a tenant. */}
-            {active ? (
-              <Dropdown.Item id={MANAGE_KEY} textValue={t("tenantSwitcher.manage")}>
+            {/* The settings page of the workspace in use. */}
+            {active || (hasPersonal && activeTenantId === null) ? (
+              <Dropdown.Item id={MANAGE_KEY} textValue={t(manageLabel)}>
                 <Settings2 size={16} className="text-default-500" />
-                <Label className="font-normal">{t("tenantSwitcher.manage")}</Label>
+                <Label className="font-normal">{t(manageLabel)}</Label>
               </Dropdown.Item>
             ) : null}
             <Dropdown.Item
               id={CREATE_KEY}
               textValue={t("tenantSwitcher.create")}
-              className="text-primary data-[hovered=true]:text-primary"
+              className="text-link data-[hovered=true]:text-link"
             >
-              <Plus size={16} className="text-primary" />
-              <Label className="font-normal text-primary">{t("tenantSwitcher.create")}</Label>
+              <Plus size={16} className="text-link" />
+              <Label className="font-normal text-link">{t("tenantSwitcher.create")}</Label>
             </Dropdown.Item>
-            {!hasPersonal && (
-              <Dropdown.Item
-                id={CREATE_PERSONAL_KEY}
-                textValue={t("tenantSwitcher.createPersonal")}
-                className="text-primary data-[hovered=true]:text-primary"
-              >
-                <Plus size={16} className="text-primary" />
-                <Label className="font-normal text-primary">{t("tenantSwitcher.createPersonal")}</Label>
-              </Dropdown.Item>
-            )}
           </Dropdown.Section>
         </Dropdown.Menu>
       </Dropdown.Popover>

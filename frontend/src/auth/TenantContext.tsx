@@ -161,8 +161,9 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       // link) starts in that workspace, before any page fetches: the page
       // and the sidebar always show one workspace.
       const pageId = window.location.pathname.match(/^\/workspaces\/([^/]+)/)?.[1] ?? null;
+      // `/workspaces/personal` (#740) is Personal's page: not a tenant id.
       const initialId =
-        joinedId ?? pageId ?? userRef.current?.default_tenant_id ?? null;
+        joinedId ?? (pageId === "personal" ? null : (pageId ?? userRef.current?.default_tenant_id ?? null));
       applyScope(initialId, list);
     } catch {
       // Transient failure → behave as Personal so the app stays usable;

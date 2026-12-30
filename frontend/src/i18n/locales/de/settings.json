@@ -10,10 +10,10 @@
     "security": "Sicherheit",
     "apiTokens": "API-Tokens",
     "appearance": "Darstellung",
-    "offline": "Offline",
-    "data": "Daten"
+    "offline": "Offline"
   },
   "roles": {
+    "owner": "Owner",
     "admin": "Admin",
     "manager": "Manager",
     "viewer": "Viewer"
@@ -21,7 +21,6 @@
   "managed": "Diese Einstellung wird von deiner Organisation verwaltet",
   "managedNotice": "Diese Einstellung wird von deiner Organisation verwaltet.",
   "updateFailed": "Aktualisierung fehlgeschlagen.",
-  "personalHoldsData": "Dein persönlicher Arbeitsbereich enthält Daten. Leere ihn zuerst.",
   "signOut": "Abmelden",
   "profile": {
     "title": "Profil",
@@ -53,11 +52,7 @@
   "workspace": {
     "title": "Standard-Arbeitsbereich",
     "hint": "Der Arbeitsbereich, in dem du nach der Anmeldung landest. Gilt ab deiner nächsten Anmeldung.",
-    "notMember": "Du bist kein Mitglied dieses Arbeitsbereichs mehr.",
-    "removePersonal": "Persönlichen Arbeitsbereich entfernen",
-    "removePersonalHint": "Er ist leer. Du kannst ihn jederzeit wieder erstellen.",
-    "createPersonal": "Persönlichen Arbeitsbereich erstellen",
-    "createPersonalHint": "Für dein eigenes Netzwerk: nur du siehst ihn."
+    "notMember": "Du bist kein Mitglied dieses Arbeitsbereichs mehr."
   },
   "password": {
     "title": "Passwort ändern",
@@ -116,34 +111,6 @@
     "incomplete_other": "Die Kopie ist unvollständig: {{count}} Elemente konnten nicht gespeichert werden. IPMaze versucht es in wenigen Minuten erneut.",
     "notSaved": "Der Arbeitsbereich ist noch nicht gespeichert: Das geschieht, sobald IPMaze erreichbar ist."
   },
-  "data": {
-    "backupTitle": "Backup & Wiederherstellung",
-    "backupHint": "Exportiere einen JSON-Snapshot aller Standorte, Netzwerke, Wi-Fi, Hosts, Schnittstellen und Labels in <b>deinem persönlichen Arbeitsbereich</b> (gemeinsame Arbeitsbereiche sicherst du in ihren eigenen Einstellungen). Ein Import <danger>ersetzt alles</danger> in deinem persönlichen Arbeitsbereich — die Datei enthält keine echten IDs, du kannst sie also gefahrlos teilen oder zwischen Konten verschieben.",
-    "imported": "Importiert: {{sites}} Standorte, {{wifis}} Wi-Fi, {{labels}} Labels, {{clusters}} Cluster, {{networks}} Netzwerke, {{hosts}} Hosts, {{interfaces}} Schnittstellen, {{vips}} VIPs.",
-    "importWarnings": "Import-Warnungen",
-    "export": "Als JSON exportieren",
-    "import": "Aus JSON importieren…",
-    "exportFailed": "Export fehlgeschlagen.",
-    "notJsonObject": "Die Datei ist kein JSON-Objekt.",
-    "badSchema": "Nicht unterstütztes $schema (erwartet \"ipmaze-export-v1\", erhalten \"{{got}}\").",
-    "unreadable": "Die Datei konnte nicht gelesen werden.",
-    "noImportStaged": "Kein Import vorbereitet.",
-    "importFailed": "Import fehlgeschlagen.",
-    "deleteFailed": "Löschen fehlgeschlagen.",
-    "convertTitle": "In gemeinsamen Arbeitsbereich umwandeln",
-    "convertHint": "Verschiebe alles aus deinem persönlichen Arbeitsbereich in einen neuen gemeinsamen Arbeitsbereich, in dem du Admin bist — praktisch, wenn ein Nebenprojekt zu etwas wird, das du teilen willst. Dein persönlicher Arbeitsbereich fällt weg.",
-    "convert": "In gemeinsamen Arbeitsbereich umwandeln…",
-    "dangerTitle": "Gefahrenzone",
-    "dangerHint": "Lösche endgültig jeden Standort, jedes Netzwerk, Wi-Fi, jeden Host, jede Schnittstelle, jedes Label und jeden Cluster in <b>deinem persönlichen Arbeitsbereich</b>. Dein Konto bleibt aktiv, und gemeinsame Arbeitsbereiche, denen du angehörst, sind nicht betroffen. Das kann nicht rückgängig gemacht werden.",
-    "personalDeleted": "Persönlicher Arbeitsbereich gelöscht.",
-    "deletePersonal": "Persönlichen Arbeitsbereich löschen",
-    "replaceTitle": "Alle deine Daten ersetzen?",
-    "replaceBody": "Das <b>löscht endgültig</b> jeden Standort, jedes Netzwerk, Wi-Fi, jeden Host, jede Schnittstelle und jedes Label, das dir gehört, und ersetzt sie durch den Inhalt der importierten Datei. Das kann nicht rückgängig gemacht werden.",
-    "replaceConfirm": "Alles ersetzen",
-    "deleteTitle": "Persönlichen Arbeitsbereich löschen?",
-    "deleteBody": "Das entfernt endgültig <b>jeden persönlichen Standort, jedes Netzwerk, Wi-Fi, jeden Host, jede Schnittstelle, jedes Label und jeden Cluster</b>, die dir gehören. Dein Konto bleibt aktiv, und gemeinsame Arbeitsbereiche, denen du angehörst, sind nicht betroffen. Das kann nicht rückgängig gemacht werden.",
-    "deleteConfirm": "Alles löschen"
-  },
   "apiTokens": {
     "title": "API-Tokens",
     "intro": "Sende eins im Header <code>Authorization: Bearer</code>, um die IPMaze-API aus Skripten und CLIs aufzurufen. Du wählst, was jedes liest und ändert, und keines kann mehr als du.",
@@ -165,7 +132,8 @@
     "readOnlyTitle": "<mono>{{name}}</mono> schreibgeschützt machen?",
     "readOnlyBody": "Das Token funktioniert weiter zum Lesen; jeder Schreibzugriff wird ab jetzt abgelehnt. Für Lesen und Schreiben braucht es danach ein neues Token.",
     "readOnlyConfirm": "Schreibgeschützt machen",
-    "readOnlyFailed": "Der Scope des Tokens konnte nicht geändert werden."
+    "readOnlyFailed": "Der Scope des Tokens konnte nicht geändert werden.",
+    "everyWorkspace": "Diese Tokens handeln in deinem Namen in jedem Arbeitsbereich, den du öffnen kannst. Für einen Dienst nimm die eigenen Tokens eines gemeinsamen Arbeitsbereichs (Arbeitsbereich verwalten → Tokens)."
   },
   "mfa": {
     "title": "Zwei-Faktor-Authentifizierung",
@@ -272,18 +240,17 @@
     "open": "Konto löschen…",
     "goes": "Was gelöscht wird",
     "personalHint": "Alles, was darin ist",
-    "othersLoseAccess_one": "{{count}} weitere Person verliert den Zugriff",
-    "othersLoseAccess_other": "{{count}} weitere Personen verlieren den Zugriff",
+    "choose": "Entscheide für jeden Arbeitsbereich",
+    "otherMembers_one": "{{count}} weiteres Mitglied",
+    "otherMembers_other": "{{count}} weitere Mitglieder",
     "atOnce": "Das geschieht sofort, und niemand sagt ihnen Bescheid.",
     "deletedOn": "Wird am {{date}} gelöscht",
     "readUntil": "Sie können ihn bis {{date}} lesen und exportieren.",
-    "readUntilEach": "Sie können jeden bis zu seinem Tag lesen und exportieren.",
     "when": "Wann",
     "useUntil": "Bis {{date}} nutzen",
     "suspendNow": "Jetzt sperren",
     "deleteNow": "Jetzt löschen",
     "cancelUntil": "Du kannst bis {{date}} abbrechen.",
-    "keepHint": "Um einen Arbeitsbereich zu behalten, mach zuerst ein anderes Mitglied zum Admin.",
     "stays": "Was bleibt",
     "export": "Exportieren",
     "exportOf": "{{name}} exportieren",
@@ -301,6 +268,18 @@
     "emailHint": "Wir haben einen Code an <address>{{email}}</address> gesendet. Er ist 15 Minuten gültig.",
     "emailCode": "Code aus der E-Mail",
     "emailSent": "Ein neuer Code ist unterwegs.",
-    "emailNotSent": "Der Code konnte nicht gesendet werden. Versuch es später erneut."
+    "emailNotSent": "Der Code konnte nicht gesendet werden. Versuch es später erneut.",
+    "otherAdmins_one": "{{count}} davon ist Admin",
+    "otherAdmins_other": "{{count}} davon sind Admins",
+    "onlyOwner": "Du bist sein einziger Owner.",
+    "ownersGoToo": "Auch die Konten der anderen Owner werden gelöscht, das letzte am {{date}}.",
+    "goesForAll": "Ohne neuen Owner wird er für alle gelöscht.",
+    "goesDespiteAdmins": "Ohne neuen Owner wird er für alle gelöscht, auch wenn er weitere Admins hat.",
+    "handOver": "An einen anderen Owner übergeben",
+    "handOverNow": "Übergeben",
+    "handOverHint": "Diese Person wird sofort Owner und bleibt es auch, wenn du dein Konto doch nicht löschst.",
+    "nobodyToOwn": "Kein anderes Mitglied kann Owner werden.",
+    "deleteWithMe": "Mit meinem Konto löschen",
+    "handedOver": "{{name}} ist jetzt Owner."
   }
 }

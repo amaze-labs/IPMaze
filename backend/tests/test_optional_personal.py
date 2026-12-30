@@ -194,15 +194,20 @@ def _converts_personal(s, user, _tenant_id):
     second = Tenant(name="Second")
     s.add(second)
     s.flush()
-    s.add(TenantMembership(tenant_id=second.id, user_id=user.id, role="admin"))
+    s.add(TenantMembership(tenant_id=second.id, user_id=user.id, role="admin", is_owner=True))
     for site in s.exec(select(Site).where(Site.tenant_id.is_(None))).all():
         site.tenant_id = second.id
     user.personal_workspace = False
     user.default_tenant_id = second.id
 
 
-def _loses_the_role(s, user, tenant_id):
-    s.exec(select(TenantMembership).where(TenantMembership.tenant_id == UUID(tenant_id))).one().role = "manager"
+def _stops_being_an_owner(s, user, tenant_id):
+    """Somebody else is one by then: a tenant always keeps an owner."""
+    s.exec(select(TenantMembership).where(TenantMembership.tenant_id == UUID(tenant_id))).one().is_owner = False
+    bob = User(username="bob")
+    s.add(bob)
+    s.flush()
+    s.add(TenantMembership(tenant_id=UUID(tenant_id), user_id=bob.id, role="admin", is_owner=True))
 
 
 @pytest.mark.parametrize(
@@ -211,7 +216,7 @@ def _loses_the_role(s, user, tenant_id):
         (_closes_personal, None),
         (_converts_personal, None),
         (_schedules_the_deletion, (409, "account_deletion_scheduled")),
-        (_loses_the_role, (403, "admin_required")),
+        (_stops_being_an_owner, (403, "owner_required")),
     ],
 )
 def test_converting_back_waits_for_another_change(api, meanwhile, answer):
@@ -223,7 +228,7 @@ def test_converting_back_waits_for_another_change(api, meanwhile, answer):
     def other(s):
         user = s.exec(select(User).where(User.username == "alice")).one()
         # As the routes do: the tenant, then the user.
-        if meanwhile is _loses_the_role:
+        if meanwhile is _stops_being_an_owner:
             lock_row(s, Tenant, UUID(tenant), key_share=True)
         else:
             hold_and_refresh(s, user)

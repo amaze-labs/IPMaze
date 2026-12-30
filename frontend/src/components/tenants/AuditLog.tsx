@@ -311,7 +311,7 @@ function AuditRow({ event: e, isOpen, onToggle }: { event: AuditEvent; isOpen: b
           <span className="truncate font-mono text-foreground/90 md:hidden">{e.action}</span>
         </span>
         <span className="hidden truncate font-mono text-foreground/90 md:block">{e.action}</span>
-        <span className="flex min-w-0 gap-1.5 text-foreground/90 max-md:order-2">
+        <span className="flex min-w-0 gap-1.5 text-foreground/90 max-md:order-2 max-md:flex-wrap">
           <ActorText event={e} compact />
           {targetText(e) !== "—" && <span className="truncate text-default-500 md:hidden">· {targetText(e)}</span>}
         </span>

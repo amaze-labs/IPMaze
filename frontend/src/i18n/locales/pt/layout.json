@@ -16,6 +16,7 @@
   "deletion": {
     "account": "Sua conta será suspensa em {{suspended}} e excluída em {{deleted}}.",
     "accountOnce": "Sua conta será excluída em {{deleted}}.",
+    "accountWorkspaces": "Também serão excluídos: {{names}}. Para manter um espaço de trabalho, torne outro membro owner antes de {{date}}; depois disso, só cancelando a exclusão.",
     "workspace": "Este espaço de trabalho será excluído em {{deleted}} e ficará somente leitura a partir de {{readOnly}}.",
     "workspaceOnce": "Este espaço de trabalho será excluído em {{deleted}}.",
     "workspaceReadOnly": "Este espaço de trabalho será excluído em {{deleted}}. Ele é somente leitura.",
@@ -36,6 +37,7 @@
     "openSettings": "Abrir configurações — conectado como {{user}}"
   },
   "roles": {
+    "owner": "Owner",
     "admin": "Admin",
     "manager": "Manager",
     "viewer": "Viewer"
@@ -43,8 +45,8 @@
   "tenantSwitcher": {
     "switch": "Trocar de espaço de trabalho",
     "manage": "Gerenciar espaço de trabalho",
-    "create": "Criar espaço de trabalho compartilhado",
-    "createPersonal": "Criar espaço de trabalho pessoal",
+    "manageWorkspace": "Gerenciar espaço de trabalho",
+    "create": "Criar espaço de trabalho",
     "pendingBadge_one": "{{count}} convite pendente",
     "pendingBadge_many": "{{count}} convites pendentes",
     "pendingBadge_other": "{{count}} convites pendentes",
@@ -57,14 +59,34 @@
   "form": {
     "optional": "(opcional)"
   },
-  "createTenant": {
-    "title": "Novo espaço de trabalho compartilhado",
-    "context": "Um espaço de trabalho compartilhado para o qual você pode convidar outras pessoas. Você será o primeiro admin."
+  "createWorkspace": {
+    "title": "Novo espaço de trabalho",
+    "context": "Escolha para que ele serve",
+    "advantage": "Vantagem:",
+    "limit": "Limite:",
+    "personal": {
+      "private": "Só você vê",
+      "simple": "Sem membros nem papéis para administrar",
+      "keys": "Suas próprias chaves de API, para seus scripts",
+      "taken": "Você já tem um",
+      "submit": "Criar espaço de trabalho pessoal"
+    },
+    "tenant": {
+      "line": "A rede da sua empresa, cuidada em conjunto",
+      "team": "Convide colegas, cada um com um papel",
+      "audit": "Registro de alterações: saiba quem mudou o quê",
+      "mfa": "Pode exigir dois fatores de todos",
+      "keys": "Chaves de API que ficam quando alguém sai",
+      "customers": "Um espaço separado por cliente ou filial",
+      "owners": "Mais de um owner",
+      "members": "Membros e papéis para acompanhar",
+      "submit": "Criar espaço de trabalho compartilhado"
+    }
   },
   "convertTenant": {
     "title": "Converter em espaço de trabalho compartilhado",
     "context": "Seu espaço de trabalho pessoal",
-    "body": "Move <b>todos</b> os seus sites, redes, Wi-Fi, hosts, interfaces, etiquetas e clusters pessoais para um novo espaço de trabalho compartilhado, do qual você será o admin.",
+    "body": "Move <b>todos</b> os seus sites, redes, Wi-Fi, hosts, interfaces, etiquetas e clusters pessoais para um novo espaço de trabalho compartilhado, do qual você será o owner.",
     "personalGoes": "Seu espaço de trabalho pessoal deixa de existir. Scripts que usam suas próprias chaves de API precisarão enviar X-Tenant-ID."
   },
   "noMatches": {

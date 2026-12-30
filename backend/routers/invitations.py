@@ -9,6 +9,7 @@ from sqlmodel import Session, delete, select
 
 import invitations
 import password_reset
+from account_deletion import name_owners
 from account_email import accounts_with_email
 from api_errors import api_error
 from audit import record_audit, request_fields
@@ -110,7 +111,7 @@ def _accept(
     only flushed, so it commits with the claim or not at all)."""
     tenant_id, role = inv.tenant_id, inv.role
     # Before anything is written: the workspace may be going with its only
-    # admin's account (#681), and its invitations with it.
+    # owner's account (#681), and its invitations with it.
     lock_row(session, Tenant, tenant_id, key_share=True)
     if session.exec(select(TenantInvitation.id).where(TenantInvitation.id == inv.id)).first() is None:
         raise api_error(code)
@@ -133,6 +134,9 @@ def _accept(
         if user.default_tenant_id is None and not personal_workspace_exists(session, user):
             user.default_tenant_id = tenant_id
         session.add(user)
+        # Never an owner (#738): those are named among the members.
+        # Before they join: where nobody is one yet, every admin counts as one.
+        name_owners(session, [tenant_id])
         session.add(TenantMembership(tenant_id=tenant_id, user_id=user_id, role=role))
         message = "You joined the workspace"
     else:

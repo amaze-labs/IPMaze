@@ -10,10 +10,10 @@
     "security": "安全",
     "apiTokens": "API 令牌",
     "appearance": "外观",
-    "offline": "离线",
-    "data": "数据"
+    "offline": "离线"
   },
   "roles": {
+    "owner": "owner",
     "admin": "admin",
     "manager": "manager",
     "viewer": "viewer"
@@ -21,7 +21,6 @@
   "managed": "此设置由你的组织管理",
   "managedNotice": "此设置由你的组织管理。",
   "updateFailed": "更新失败。",
-  "personalHoldsData": "你的个人工作区中有数据。请先清空。",
   "signOut": "退出登录",
   "profile": {
     "title": "个人资料",
@@ -53,11 +52,7 @@
   "workspace": {
     "title": "默认工作区",
     "hint": "你登录后进入的工作区。修改在下次登录时生效。",
-    "notMember": "你已不是该工作区的成员。",
-    "removePersonal": "移除个人工作区",
-    "removePersonalHint": "它是空的。你可以随时重新创建。",
-    "createPersonal": "创建个人工作区",
-    "createPersonalHint": "用于你自己的网络，只有你能看到。"
+    "notMember": "你已不是该工作区的成员。"
   },
   "password": {
     "title": "修改密码",
@@ -115,34 +110,6 @@
     "incomplete_other": "副本不完整：{{count}} 项无法保存。IPMaze 会在几分钟内重试。",
     "notSaved": "工作区尚未保存：一旦能连接 IPMaze 即会保存。"
   },
-  "data": {
-    "backupTitle": "备份与恢复",
-    "backupHint": "导出<b>个人工作区</b>中所有站点、网络、Wi-Fi、主机、接口和标签的 JSON 快照（共享工作区在其各自的设置中备份）。导入会<danger>替换个人工作区中的全部内容</danger>。文件中不含真实 ID，因此可以安全地分享或在账户间迁移。",
-    "imported": "已导入 {{sites}} 个站点、{{wifis}} 个 Wi-Fi、{{labels}} 个标签、{{clusters}} 个集群、{{networks}} 个网络、{{hosts}} 台主机、{{interfaces}} 个接口、{{vips}} 个 VIP。",
-    "importWarnings": "导入警告",
-    "export": "导出为 JSON",
-    "import": "从 JSON 导入…",
-    "exportFailed": "导出失败。",
-    "notJsonObject": "文件不是 JSON 对象。",
-    "badSchema": "不支持的 $schema（应为 “ipmaze-export-v1”，实际为 “{{got}}”）。",
-    "unreadable": "无法读取文件。",
-    "noImportStaged": "没有待导入的内容。",
-    "importFailed": "导入失败。",
-    "deleteFailed": "删除失败。",
-    "convertTitle": "转换为共享工作区",
-    "convertHint": "将个人工作区中的全部内容移入一个新的共享工作区，你将担任 admin。适用于副业项目逐渐成长、需要分享的情况。个人工作区将不复存在。",
-    "convert": "转换为共享工作区…",
-    "dangerTitle": "危险区域",
-    "dangerHint": "永久删除<b>个人工作区</b>中的所有站点、网络、Wi-Fi、主机、接口、标签和集群。你的账户保持可用，你所属的共享工作区不受影响。此操作无法撤销。",
-    "personalDeleted": "个人工作区已删除。",
-    "deletePersonal": "删除个人工作区",
-    "replaceTitle": "替换你的全部数据？",
-    "replaceBody": "这会<b>永久删除</b>你当前拥有的所有站点、网络、Wi-Fi、主机、接口和标签，并用导入文件的内容替换。此操作无法撤销。",
-    "replaceConfirm": "全部替换",
-    "deleteTitle": "删除个人工作区？",
-    "deleteBody": "这会永久删除你拥有的<b>所有个人站点、网络、Wi-Fi、主机、接口、标签和集群</b>。你的账户保持可用，你所属的共享工作区不受影响。此操作无法撤销。",
-    "deleteConfirm": "全部删除"
-  },
   "apiTokens": {
     "title": "API 令牌",
     "intro": "在 <code>Authorization: Bearer</code> 请求头中发送令牌，即可从脚本和命令行工具调用 IPMaze API。每个令牌可读取和修改哪些内容由你决定，且永远不会超出你本人的权限。",
@@ -164,7 +131,8 @@
     "readOnlyTitle": "将 <mono>{{name}}</mono> 设为只读？",
     "readOnlyBody": "令牌仍可用于读取；从现在起它的所有写操作都会被拒绝。要恢复读写需要新建令牌。",
     "readOnlyConfirm": "设为只读",
-    "readOnlyFailed": "无法更改令牌的权限范围。"
+    "readOnlyFailed": "无法更改令牌的权限范围。",
+    "everyWorkspace": "这些令牌在你能打开的每个工作区中都以你的身份操作。用于服务时，请使用共享工作区自己的令牌（管理工作区 → 令牌）。"
   },
   "mfa": {
     "title": "双重验证",
@@ -271,17 +239,16 @@
     "open": "删除账户…",
     "goes": "将删除的内容",
     "personalHint": "其中的全部内容",
-    "othersLoseAccess_other": "另有 {{count}} 人失去访问权限",
+    "choose": "为每个工作区做出选择",
+    "otherMembers_other": "另有 {{count}} 位成员",
     "atOnce": "他们会立即失去访问权限，且不会收到通知。",
     "deletedOn": "于 {{date}} 删除",
     "readUntil": "在 {{date}} 之前他们可以读取和导出。",
-    "readUntilEach": "他们可以在各自的日期之前读取和导出。",
     "when": "何时删除",
     "useUntil": "使用到 {{date}}",
     "suspendNow": "立即停用",
     "deleteNow": "立即删除",
     "cancelUntil": "{{date}} 之前可以取消。",
-    "keepHint": "要保留某个工作区，请先将另一位成员设为 admin。",
     "stays": "保留的内容",
     "export": "导出",
     "exportOf": "导出 {{name}}",
@@ -299,6 +266,17 @@
     "emailHint": "我们已向 <address>{{email}}</address> 发送代码，15 分钟内有效。",
     "emailCode": "邮件中的代码",
     "emailSent": "新代码正在发送中。",
-    "emailNotSent": "无法发送代码。请稍后再试。"
+    "emailNotSent": "无法发送代码。请稍后再试。",
+    "otherAdmins_other": "其中 {{count}} 位是 admin",
+    "onlyOwner": "你是它唯一的 owner。",
+    "ownersGoToo": "其他 owner 的账户也将被删除，最后一个于 {{date}} 删除。",
+    "goesForAll": "如果没有新的 owner，它将为所有人删除。",
+    "goesDespiteAdmins": "如果没有新的 owner，即使还有其他 admin，它也将为所有人删除。",
+    "handOver": "移交给另一位 owner",
+    "handOverNow": "移交",
+    "handOverHint": "对方会立即成为 owner，即使你最终没有删除账户也是如此。",
+    "nobodyToOwn": "没有其他成员可以成为 owner。",
+    "deleteWithMe": "与我的账户一起删除",
+    "handedOver": "{{name}} 现在是 owner。"
   }
 }

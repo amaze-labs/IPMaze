@@ -141,6 +141,7 @@ export function ApiTokensSection() {
           }}
         />
       </p>
+      <p className="-mt-2 text-xs leading-relaxed text-default-500">{t("apiTokens.everyWorkspace")}</p>
 
       {error && <p className="text-[11px] text-danger">{error}</p>}
 
@@ -225,7 +226,7 @@ export function ApiTokensSection() {
                       </form>
                     ) : (
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-sm font-medium">{tok.name}</p>
+                        <p className="min-w-0 break-all text-sm font-medium">{tok.name}</p>
                         <Chip uppercase tone={tok.scope === "read" ? "neutral" : "warning"}>
                           {t(tok.scope === "read" ? "tokenLimits:access.read" : "tokenLimits:access.write")}
                         </Chip>

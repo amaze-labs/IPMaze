@@ -32,7 +32,8 @@ site-to-site VPNs — in one place, with a web UI and a REST API.
   can be limited to part of the data, an Ansible inventory and an `ssh_config`
   generated from a label, JSON export and import of the whole workspace.
 - **Teams** — local accounts with passkeys and optional TOTP, or single sign-on through
-  OIDC; shared workspaces with admin / manager / viewer roles and an audit log.
+  OIDC; shared workspaces with owner / admin / manager / viewer
+  roles and an audit log.
 - **Light footprint** — one container, SQLite by default (PostgreSQL
   optional), installable as a PWA that still reads the workspace when the
   server is down.
@@ -82,7 +83,7 @@ is open by default precisely so that this works. Once you are in, set
 `REGISTRATION_ENABLED=false` in `.env` and run `docker compose up -d` again if
 nobody else should sign up.
 
-Want to look around first? *Settings → Data → Backup & restore → Import* the
+Want to look around first? *Manage workspace → Backup → Import* (in the workspace switcher) the
 [demo workspace](docs/demo-workspace.json) — the data in the screenshots above.
 Importing **replaces** the current workspace, so do it on an empty one.
 

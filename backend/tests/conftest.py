@@ -152,7 +152,7 @@ def prove_deletion(client: TestClient, password: str = PASSWORD) -> None:
 
 def delete_account(client: TestClient, workspace_ids=(), password: str = PASSWORD):
     """Delete an account that has only a password, and with it the workspaces
-    where nobody else is an admin: `workspace_ids` names them."""
+    where nobody else is an owner: `workspace_ids` names them."""
     prove_deletion(client, password)
     return client.request(
         "DELETE", "/api/users/me", json={"workspace_ids": [str(i) for i in workspace_ids]}
@@ -233,9 +233,14 @@ def join(
     role: str,
 ) -> None:
     """Invite `username` as the workspace admin and accept in the app as
-    the (logged-in) member."""
-    invite(admin_client, tenant_id, username, role)
+    the (logged-in) member. The role "owner" is an admin an owner then names
+    (#738): no invitation makes one."""
+    invite(admin_client, tenant_id, username, "admin" if role == "owner" else role)
     rows = member_client.get("/api/invitations").json()
     row = next(r for r in rows if r["tenant_id"] == tenant_id)
     r = member_client.post(f"/api/invitations/{row['id']}/accept")
     assert r.status_code == 200, r.text
+    if role == "owner":
+        me = member_client.get("/api/users/me").json()["id"]
+        r = admin_client.put(f"/api/tenants/{tenant_id}/owners/{me}")
+        assert r.status_code == 200, r.text

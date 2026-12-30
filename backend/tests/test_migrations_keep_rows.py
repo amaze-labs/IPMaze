@@ -1290,3 +1290,58 @@ def test_who_had_hidden_personal_has_none_after_the_upgrade(tmp_path):
     }
     assert con.execute("SELECT count(*) FROM tenant_membership").fetchone() == (2,)
     con.close()
+
+
+def _membership_table(con) -> tuple:
+    """What a rebuild could lose: the unique constraint, the indexes and what
+    the foreign keys do on a delete."""
+    [(sql,)] = con.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'tenant_membership'")
+    keys = {(row[2], row[3], row[4], row[6]) for row in con.execute("PRAGMA foreign_key_list(tenant_membership)")}
+    indexes = {
+        name for (name,) in con.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'tenant_membership' AND sql NOT NULL")
+    }
+    return "uq_membership_tenant_user" in sql, indexes, keys
+
+
+def test_every_admin_is_an_owner_after_the_upgrade(tmp_path):
+    """#738: nobody loses anything they could do. Down and up again too."""
+    db = tmp_path / "owners.db"
+    _alembic(db, "upgrade", "e7a4f71e00b2")
+    con = sqlite3.connect(db)
+    people = {"alice": "admin", "bob": "admin", "carol": "manager", "dave": "viewer"}
+    tenants = {name: uuid.uuid4().hex for name in ("Acme Labs", "Nobody's")}
+    for name, id_ in tenants.items():
+        _insert(con, "tenant", id=id_, name=name)
+    for name, role in people.items():
+        id_ = uuid.uuid4().hex
+        _insert(con, "user", id=id_, username=name, username_key=name)
+        _insert(con, "tenant_membership", tenant_id=tenants["Acme Labs"], user_id=id_, role=role)
+        if role == "viewer":
+            _insert(con, "tenant_membership", tenant_id=tenants["Nobody's"], user_id=id_, role=role)
+    con.commit()
+    before = _membership_table(con)
+    rows = set(con.execute("SELECT id, tenant_id, user_id, role FROM tenant_membership"))
+    con.close()
+    assert before[0] and len(before[1]) == 2
+    assert {(table, on_delete) for table, _, _, on_delete in before[2]} == {("tenant", "CASCADE"), ("user", "CASCADE")}
+
+    for step in ("upgrade", "downgrade", "upgrade"):
+        _alembic(db, step, "b5d8c2f4a917" if step == "upgrade" else "e7a4f71e00b2")
+        con = sqlite3.connect(db)
+        assert _membership_table(con) == before
+        assert set(con.execute("SELECT id, tenant_id, user_id, role FROM tenant_membership")) == rows
+        if step == "upgrade":
+            assert dict(con.execute(
+                'SELECT u.username, m.is_owner FROM tenant_membership m JOIN "user" u ON u.id = m.user_id'
+            )) == {"alice": 1, "bob": 1, "carol": 0, "dave": 0}
+            # What the version before writes: no mark.
+            con.execute("PRAGMA foreign_keys = ON")
+            con.execute(
+                "INSERT INTO tenant_membership (id, tenant_id, user_id, role, created_at, updated_at)"
+                " SELECT ?, ?, id, 'admin', '2026-01-01', '2026-01-01' FROM \"user\" WHERE username = 'carol'",
+                (uuid.uuid4().hex, tenants["Nobody's"]))
+            assert con.execute("SELECT is_owner FROM tenant_membership WHERE tenant_id = ? AND role = 'admin'",
+                               (tenants["Nobody's"],)).fetchone() == (0,)
+            con.rollback()
+        con.close()

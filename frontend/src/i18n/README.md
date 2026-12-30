@@ -47,7 +47,7 @@ Use these renderings everywhere. "as is" = never translated.
 | English | it | de | fr | es | pt (Brasil) | zh-Hans | ja | ru |
 |---|---|---|---|---|---|---|---|---|
 | VLAN, DHCP, VIP, SSID, LAG, MAC, IP, CIDR, PoE, SFP, RJ45, VM, API, MFA, TOTP, OIDC, Wi-Fi, uplink, overlay, speedtest, token, passkey | as is | as is | as is | as is | as is | as is, but uplink 上行链路, overlay 叠加网络, speedtest 测速, token 令牌, passkey 通行密钥 | as is, but uplink アップリンク, overlay オーバーレイ, speedtest 速度テスト, token トークン, passkey パスキー | as is, but uplink аплинк, overlay оверлей, speedtest замер скорости, token токен, passkey ключ доступа |
-| admin / manager / viewer (roles) | as is | as is | as is | as is | as is | as is | as is | as is |
+| owner / admin / manager / viewer (roles) | as is | as is | as is | as is | as is | as is | as is | as is |
 | workspace (also "tenant") | workspace | Arbeitsbereich | espace de travail | espacio de trabajo | espaço de trabalho | 工作区 | ワークスペース | рабочее пространство |
 | Personal (workspace) | Personale | Persönlich | Personnel | Personal | Pessoal | 个人 | 個人 | Личное |
 | site | sito | Standort | site | sitio | site | 站点 | 拠点 | площадка |

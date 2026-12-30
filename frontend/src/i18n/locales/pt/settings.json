@@ -10,10 +10,10 @@
     "security": "Segurança",
     "apiTokens": "Tokens de API",
     "appearance": "Aparência",
-    "offline": "Offline",
-    "data": "Dados"
+    "offline": "Offline"
   },
   "roles": {
+    "owner": "Owner",
     "admin": "Admin",
     "manager": "Manager",
     "viewer": "Viewer"
@@ -21,7 +21,6 @@
   "managed": "Esta configuração é gerenciada pela sua organização",
   "managedNotice": "Esta configuração é gerenciada pela sua organização.",
   "updateFailed": "Falha na atualização.",
-  "personalHoldsData": "Seu espaço de trabalho pessoal contém dados. Esvazie-o primeiro.",
   "signOut": "Sair",
   "profile": {
     "title": "Perfil",
@@ -53,11 +52,7 @@
   "workspace": {
     "title": "Espaço de trabalho padrão",
     "hint": "O espaço de trabalho em que você cai ao entrar. As alterações valem a partir do próximo login.",
-    "notMember": "Você não é mais membro desse espaço de trabalho.",
-    "removePersonal": "Remover o espaço de trabalho pessoal",
-    "removePersonalHint": "Está vazio. Você pode criá-lo de novo quando quiser.",
-    "createPersonal": "Criar espaço de trabalho pessoal",
-    "createPersonalHint": "Para a sua própria rede: só você vê."
+    "notMember": "Você não é mais membro desse espaço de trabalho."
   },
   "password": {
     "title": "Alterar senha",
@@ -116,34 +111,6 @@
     "incomplete_other": "A cópia está incompleta: não foi possível salvar {{count}} itens. O IPMaze tenta de novo em alguns minutos.",
     "notSaved": "O espaço de trabalho ainda não está salvo: será assim que o IPMaze estiver acessível."
   },
-  "data": {
-    "backupTitle": "Backup e restauração",
-    "backupHint": "Exporte um snapshot JSON de todos os sites, redes, Wi-Fi, hosts, interfaces e etiquetas do <b>seu espaço de trabalho pessoal</b> (os espaços de trabalho compartilhados têm o backup feito nas próprias configurações). A importação <danger>substitui tudo</danger> no seu espaço de trabalho pessoal — o arquivo não contém IDs reais, então é seguro compartilhá-lo ou movê-lo entre contas.",
-    "imported": "Importados {{sites}} sites, {{wifis}} Wi-Fi, {{labels}} etiquetas, {{clusters}} clusters, {{networks}} redes, {{hosts}} hosts, {{interfaces}} interfaces, {{vips}} VIPs.",
-    "importWarnings": "Avisos da importação",
-    "export": "Exportar para JSON",
-    "import": "Importar de JSON…",
-    "exportFailed": "Falha na exportação.",
-    "notJsonObject": "O arquivo não é um objeto JSON.",
-    "badSchema": "$schema não suportado (esperado \"ipmaze-export-v1\", recebido \"{{got}}\").",
-    "unreadable": "Não foi possível ler o arquivo.",
-    "noImportStaged": "Nenhuma importação preparada.",
-    "importFailed": "Falha na importação.",
-    "deleteFailed": "Falha ao excluir.",
-    "convertTitle": "Converter em espaço de trabalho compartilhado",
-    "convertHint": "Mova tudo do seu espaço de trabalho pessoal para um novo espaço de trabalho compartilhado do qual você será o admin — útil quando um projeto paralelo cresce e você quer compartilhá-lo. Seu espaço de trabalho pessoal deixa de existir.",
-    "convert": "Converter em compartilhado…",
-    "dangerTitle": "Zona de perigo",
-    "dangerHint": "Exclui permanentemente todos os sites, redes, Wi-Fi, hosts, interfaces, etiquetas e clusters do <b>seu espaço de trabalho pessoal</b>. Sua conta continua ativa e os espaços de trabalho compartilhados de que você participa não são afetados. Isto não pode ser desfeito.",
-    "personalDeleted": "Espaço de trabalho pessoal excluído.",
-    "deletePersonal": "Excluir espaço de trabalho pessoal",
-    "replaceTitle": "Substituir todos os seus dados?",
-    "replaceBody": "Isto vai <b>excluir permanentemente</b> todos os sites, redes, Wi-Fi, hosts, interfaces e etiquetas que você tem hoje e substituí-los pelo conteúdo do arquivo importado. Esta ação não pode ser desfeita.",
-    "replaceConfirm": "Substituir tudo",
-    "deleteTitle": "Excluir espaço de trabalho pessoal?",
-    "deleteBody": "Isto remove permanentemente <b>todos os sites, redes, Wi-Fi, hosts, interfaces, etiquetas e clusters pessoais</b> que você tem. Sua conta continua ativa e os espaços de trabalho compartilhados de que você participa não são afetados. Isto não pode ser desfeito.",
-    "deleteConfirm": "Excluir tudo"
-  },
   "apiTokens": {
     "title": "Tokens de API",
     "intro": "Envie um no cabeçalho <code>Authorization: Bearer</code> para chamar a API do IPMaze a partir de scripts e CLIs. Você escolhe o que cada um lê e altera, e nenhum pode fazer mais do que você.",
@@ -165,7 +132,8 @@
     "readOnlyTitle": "Tornar <mono>{{name}}</mono> somente leitura?",
     "readOnlyBody": "O token continua funcionando para leituras; toda escrita feita com ele será recusada a partir de agora. Para voltar a leitura e escrita, será preciso um novo token.",
     "readOnlyConfirm": "Tornar somente leitura",
-    "readOnlyFailed": "Não foi possível alterar o escopo do token."
+    "readOnlyFailed": "Não foi possível alterar o escopo do token.",
+    "everyWorkspace": "Estes tokens agem em seu nome em todos os espaços de trabalho que você pode abrir. Para um serviço, use os tokens próprios de um espaço compartilhado (Gerenciar espaço de trabalho → Tokens)."
   },
   "mfa": {
     "title": "Autenticação de dois fatores",
@@ -272,18 +240,17 @@
     "open": "Excluir conta…",
     "goes": "O que será excluído",
     "personalHint": "Todo o conteúdo",
-    "othersLoseAccess_one": "{{count}} outra pessoa perde o acesso",
-    "othersLoseAccess_other": "{{count}} outras pessoas perdem o acesso",
+    "choose": "Escolha para cada espaço de trabalho",
+    "otherMembers_one": "{{count}} outro membro",
+    "otherMembers_other": "{{count}} outros membros",
     "atOnce": "Elas o perdem na hora, e ninguém as avisa.",
     "deletedOn": "Excluído em {{date}}",
     "readUntil": "Elas podem lê-lo e exportá-lo até {{date}}.",
-    "readUntilEach": "Elas podem ler e exportar cada um até o seu dia.",
     "when": "Quando",
     "useUntil": "Usar até {{date}}",
     "suspendNow": "Suspender agora",
     "deleteNow": "Excluir agora",
     "cancelUntil": "Você pode cancelar até {{date}}.",
-    "keepHint": "Para manter um espaço de trabalho, torne antes outro membro admin.",
     "stays": "O que fica",
     "export": "Exportar",
     "exportOf": "Exportar {{name}}",
@@ -301,6 +268,18 @@
     "emailHint": "Enviamos um código para <address>{{email}}</address>. Ele vale por 15 minutos.",
     "emailCode": "Código do e-mail",
     "emailSent": "Um novo código está a caminho.",
-    "emailNotSent": "Não foi possível enviar o código. Tente de novo mais tarde."
+    "emailNotSent": "Não foi possível enviar o código. Tente de novo mais tarde.",
+    "otherAdmins_one": "{{count}} deles é admin",
+    "otherAdmins_other": "{{count}} deles são admins",
+    "onlyOwner": "Você é o único owner dele.",
+    "ownersGoToo": "As contas dos outros owners também serão excluídas, a última em {{date}}.",
+    "goesForAll": "Sem um novo owner, ele será excluído para todos.",
+    "goesDespiteAdmins": "Sem um novo owner, ele será excluído para todos, mesmo tendo outros admins.",
+    "handOver": "Passar para outro owner",
+    "handOverNow": "Passar",
+    "handOverHint": "Essa pessoa se torna owner na hora e continua sendo, mesmo que você não exclua a sua conta.",
+    "nobodyToOwn": "Nenhum outro membro pode se tornar owner dele.",
+    "deleteWithMe": "Excluir junto com a minha conta",
+    "handedOver": "{{name}} agora é owner."
   }
 }

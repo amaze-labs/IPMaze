@@ -1,5 +1,6 @@
 {
   "roles": {
+    "owner": "Owner",
     "admin": "Admin",
     "manager": "Manager",
     "viewer": "Viewer"
@@ -43,7 +44,7 @@
     "remove": "Remover {{username}}",
     "leave": {
       "title": "Sair deste espaço de trabalho",
-      "lastAdmin": "Você é o último admin — promova outra pessoa primeiro.",
+      "lastOwner": "Você é o único owner: nomeie outro ou exclua o espaço de trabalho.",
       "hint": "Você perderá o acesso aos recursos deste espaço de trabalho.",
       "button": "Sair do espaço de trabalho",
       "confirmTitle": "Sair de {{name}}?",
@@ -60,8 +61,34 @@
       "hint": "Remove permanentemente o espaço de trabalho e todos os recursos nele.",
       "button": "Excluir espaço de trabalho",
       "confirmTitle": "Excluir {{name}}?",
-      "confirmDescription": "Isto exclui permanentemente o espaço de trabalho e <b>todos os sites, redes, hosts e demais recursos</b> dentro dele. Isto não pode ser desfeito."
-    }
+      "confirmDescription": "Isto exclui permanentemente o espaço de trabalho e <b>todos os sites, redes, hosts e demais recursos</b> dentro dele. Isto não pode ser desfeito.",
+      "othersLoseAccess_one": "{{count}} outro membro perde o acesso.",
+      "othersLoseAccess_other": "{{count}} outros membros perdem o acesso.",
+      "exportFirst": "Salve uma cópia antes",
+      "typeName": "Digite o nome do espaço de trabalho para confirmar"
+    },
+    "owner": {
+      "confirmTitle": "Tornar {{name}} owner?",
+      "confirmDescription": "Essa pessoa poderá excluir este espaço de trabalho e remover você.",
+      "confirm": "Tornar owner",
+      "new": "Novo owner",
+      "choose": "Escolha um membro",
+      "others": "Ele também tem outros owners: {{names}}."
+    },
+    "lastOwner": {
+      "description": "Você é o único owner deste espaço de trabalho, e ele sempre precisa ter um. Escolha quem será o novo owner ou exclua o espaço de trabalho.",
+      "alone": "Você é o único membro, então ninguém mais pode se tornar owner. Convide alguém primeiro ou exclua o espaço de trabalho.",
+      "unavailable": "No momento, nenhum outro owner pode assumir este espaço de trabalho. Escolha um novo ou exclua o espaço de trabalho.",
+      "unavailableAlone": "No momento, nenhum outro owner pode assumir este espaço de trabalho, e não há outro membro para escolher. Convide alguém primeiro ou exclua o espaço de trabalho.",
+      "canDelete": "Essa pessoa poderá excluir este espaço de trabalho.",
+      "named": "{{name}} agora é owner, mas você ainda tem a sua função aqui. Tente de novo a última etapa.",
+      "nameAndLeave": "Tornar owner e sair",
+      "nameAndChange": "Tornar owner e mudar de função",
+      "roleTitle": "Mudar a sua função para {{role}}?",
+      "changeRole": "Mudar de função",
+      "orDelete": "Ou exclua para todos"
+    },
+    "membersLoadError": "Não foi possível carregar os membros."
   },
   "backup": {
     "title": "Backup e restauração",
@@ -76,7 +103,8 @@
     "noImport": "Nenhuma importação preparada.",
     "confirmTitle": "Substituir todos os dados de {{name}}?",
     "confirmDescription": "Isto exclui permanentemente <b>todos os sites, redes, hosts e demais recursos</b> deste espaço de trabalho e os substitui pelo conteúdo do arquivo. Isto não pode ser desfeito.",
-    "confirmLabel": "Substituir dados"
+    "confirmLabel": "Substituir dados",
+    "warnings": "Avisos da importação"
   },
   "tokens": {
     "title": "Contas de serviço e tokens de API",
@@ -87,7 +115,8 @@
     "revoke": "Revogar {{name}}",
     "revokeTitle": "Revogar <mono>{{name}}</mono>?",
     "revokeDescription": "Qualquer automação que use este token deixará de funcionar imediatamente. Os recursos que ele já criou <b>não</b> são excluídos. Isto não pode ser desfeito.",
-    "revokeConfirm": "Revogar token"
+    "revokeConfirm": "Revogar token",
+    "loadError": "Não foi possível carregar os tokens."
   },
   "audit": {
     "title": "Log de auditoria",
@@ -166,5 +195,23 @@
     "submitTakeEmail": "Criar a conta e mover o e-mail",
     "decline": "Recusar",
     "accept": "Aceitar"
+  },
+  "personal": {
+    "backupIntro": "Exporte um snapshot JSON de todos os sites, redes, Wi-Fi, hosts, interfaces e etiquetas do <b>seu espaço de trabalho pessoal</b> (os espaços de trabalho compartilhados têm o backup feito nas próprias configurações). A importação <danger>substitui tudo</danger> no seu espaço de trabalho pessoal — o arquivo não contém IDs reais, então é seguro compartilhá-lo ou movê-lo entre contas.",
+    "replaceTitle": "Substituir todos os seus dados?",
+    "replaceBody": "Isto vai <b>excluir permanentemente</b> todos os sites, redes, Wi-Fi, hosts, interfaces e etiquetas que você tem hoje e substituí-los pelo conteúdo do arquivo importado. Esta ação não pode ser desfeita.",
+    "replaceConfirm": "Substituir tudo",
+    "convertTitle": "Converter em espaço de trabalho compartilhado",
+    "convertHint": "Mova tudo do seu espaço de trabalho pessoal para um novo espaço de trabalho compartilhado do qual você será o owner — útil quando um projeto paralelo cresce e você quer compartilhá-lo. Seu espaço de trabalho pessoal deixa de existir.",
+    "convert": "Converter em compartilhado…",
+    "delete": "Excluir todos os dados",
+    "deleteHint": "Exclui permanentemente todos os sites, redes, Wi-Fi, hosts, interfaces, etiquetas e clusters do <b>seu espaço de trabalho pessoal</b>. O espaço de trabalho e sua conta permanecem, e os espaços de trabalho compartilhados de que você participa não são afetados. Isto não pode ser desfeito.",
+    "deleted": "Todos os dados foram excluídos.",
+    "deleteTitle": "Excluir todos os dados?",
+    "deleteBody": "Isto remove permanentemente <b>todos os sites, redes, Wi-Fi, hosts, interfaces, etiquetas e clusters pessoais</b> que você tem. O espaço de trabalho e sua conta permanecem, e os espaços de trabalho compartilhados de que você participa não são afetados. Isto não pode ser desfeito.",
+    "deleteConfirm": "Excluir tudo",
+    "remove": "Remover o espaço de trabalho pessoal",
+    "removeHint": "Está vazio. Você pode criá-lo de novo quando quiser.",
+    "holdsData": "Seu espaço de trabalho pessoal contém dados. Esvazie-o primeiro."
   }
 }

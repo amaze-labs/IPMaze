@@ -54,6 +54,11 @@ export function SuspendedAccountPage() {
                 ))}
             </ul>
           )}
+          {preview.data?.workspaces.some((w) => w.outcome === "deleted" && w.other_members > 0) && (
+            <p className="mt-2 pl-1 text-xs leading-relaxed text-default-500">
+              {t("suspended.handOver")}
+            </p>
+          )}
         </section>
         <Button
           variant="primary"

@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
@@ -31,6 +32,7 @@ from models import (
     MemberRoleUpdate,
     User,
     build_gravatar_url,
+    owns,
 )
 import invitations
 from openapi_contract import datetime_query
@@ -45,11 +47,11 @@ from dependencies import (
     verify_jwt,
     workspace_admin_session,
 )
-from account_deletion import refuse_if_scheduled
+from account_deletion import name_owners, owned_by, refuse_if_scheduled
 from api_errors import api_error
 import rate_limit
 import token_addresses
-from account_schedule import closing_fields, closing_workspaces, other_admins, tenant_read
+from account_schedule import closing_fields, closing_workspaces, other_owners, tenant_read
 from logging_config import get_logger
 from rate_limit import enforce, invitation_create_limiter
 from audit import record_audit, request_fields
@@ -73,12 +75,15 @@ router = APIRouter(dependencies=[Depends(verify_jwt)])
 def _load_membership(
     session: Session, tenant_id: UUID, user_id: UUID
 ) -> TenantMembership | None:
-    """Return the caller's membership row for `tenant_id`, or None."""
+    """The user's membership of `tenant_id` as the database has it now, also
+    when the session read it before a lock; or None."""
     return session.exec(
-        select(TenantMembership).where(
+        select(TenantMembership)
+        .where(
             TenantMembership.tenant_id == tenant_id,
             TenantMembership.user_id == user_id,
         )
+        .execution_options(populate_existing=True)
     ).first()
 
 
@@ -110,6 +115,44 @@ def _require_admin(
     if membership.role != ROLE_ADMIN:
         raise api_error("admin_required")
     return membership
+
+
+def _require_owner(
+    request: Request, session: Session, tenant_id: UUID, user_id: UUID
+) -> TenantMembership:
+    """Like `_require_member`, but additionally require an owner (#738)."""
+    membership = _require_member(request, session, tenant_id, user_id)
+    if tenant_id not in owned_by(session, user_id):
+        raise api_error("owner_required")
+    return membership
+
+
+def _held_tenant(
+    request: Request, session: Session, tenant_id: UUID, user_id: UUID,
+    require: Callable[[Request, Session, UUID, UUID], TenantMembership],
+) -> Tenant:
+    """The tenant, held until the commit, for a caller who passes `require`:
+    asked before, and again once it is held, since they may have lost the role
+    while this waited. Held before anything is written: a row that references
+    the tenant, the audit's too, would keep a deletion of it waiting while
+    this waits for the deletion."""
+    require(request, session, tenant_id, user_id)
+    lock_row(session, Tenant, tenant_id, key_share=True)
+    require(request, session, tenant_id, user_id)
+    return session.get(Tenant, tenant_id, populate_existing=True)
+
+
+def _member_read(user: User, membership: TenantMembership) -> TenantMemberRead:
+    return TenantMemberRead(
+        user_id=user.id,
+        username=user.username,
+        full_name=user.full_name,
+        email=user.email,
+        role=membership.role,
+        is_owner=owns(membership),
+        avatar_base64=user.avatar_base64,
+        gravatar_url=build_gravatar_url(user.email),
+    )
 
 
 def _audit_tenant_event(
@@ -153,9 +196,10 @@ def create_tenant(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Any authenticated user can create a tenant. The creator is added as
-    its first member with the admin role. A personal workspace stays; who has
-    none and is in no tenant gets this one as the default."""
+    """Any authenticated user can create a tenant. The creator is its first
+    member, and its owner: an admin who can also delete it and name others. A
+    personal workspace stays; who has none and is in no tenant gets this one
+    as the default."""
     refuse_if_scheduled(session, user_data["user_id"])  # holds the user
     db_tenant = Tenant(**tenant.model_dump())
     session.add(db_tenant)
@@ -175,6 +219,7 @@ def create_tenant(
             tenant_id=db_tenant.id,
             user_id=user_data["user_id"],
             role=ROLE_ADMIN,
+            is_owner=True,
         )
     )
     session.commit()
@@ -192,10 +237,11 @@ def list_my_tenants(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Tenants the caller belongs to, each annotated with the caller's role.
-    Feeds the tenant switcher in the SPA."""
+    """Tenants the caller belongs to, each annotated with the caller's role,
+    and with whether they are an owner of it (`is_owner`). Feeds the tenant
+    switcher in the SPA."""
     rows = session.exec(
-        select(Tenant, TenantMembership.role)
+        select(Tenant, TenantMembership)
         .join(TenantMembership, TenantMembership.tenant_id == Tenant.id)
         .where(TenantMembership.user_id == user_data["user_id"])
     ).all()
@@ -205,10 +251,11 @@ def list_my_tenants(
     closing = closing_workspaces(session, [tenant.id for tenant, _ in rows])
     return [
         TenantWithRoleRead(
-            **tenant.model_dump(), **closing_fields(closing.get(tenant.id)), role=role,
+            **tenant.model_dump(), **closing_fields(closing.get(tenant.id)),
+            role=membership.role, is_owner=owns(membership),
             mfa_blocked=tenant.require_mfa and lacks_mfa,
         )
-        for tenant, role in rows
+        for tenant, membership in rows
     ]
 
 
@@ -236,8 +283,7 @@ def update_tenant(
     user_data: dict = Depends(verify_jwt),
 ):
     """Admin-only for this tenant. Update name/description."""
-    _require_admin(request, session, tenant_id, user_data["user_id"])
-    tenant = session.get(Tenant, tenant_id)
+    tenant = _held_tenant(request, session, tenant_id, user_data["user_id"], _require_admin)
     changes = update.model_dump(exclude_unset=True)
     for key, value in changes.items():
         setattr(tenant, key, value)
@@ -264,10 +310,11 @@ def delete_tenant(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Admin-only. The DB-level `ondelete=CASCADE` on tenant_id removes
-    every membership and every resource owned by this tenant."""
-    _require_admin(request, session, tenant_id, user_data["user_id"])
-    tenant = session.get(Tenant, tenant_id)
+    """Owners only, and any of them alone. Everything in the tenant goes with
+    it, and every member loses access; there is no way back."""
+    # The DB-level `ondelete=CASCADE` on tenant_id removes every membership and
+    # every resource.
+    tenant = _held_tenant(request, session, tenant_id, user_data["user_id"], _require_owner)
     hold_wifi_links(session, tenant_id=tenant_id)
     _audit_tenant_event(
         request, session, user_data,
@@ -299,8 +346,7 @@ def set_tenant_mfa_policy(
     Accounts an identity provider signs in (OIDC) are trusted to it. Turning
     it on needs the caller to meet it (409): MFA on their own account, or a
     session opened with a passkey, so no admin can lock themselves out."""
-    _require_admin(request, session, tenant_id, user_data["user_id"])
-    tenant = session.get(Tenant, tenant_id)
+    tenant = _held_tenant(request, session, tenant_id, user_data["user_id"], _require_admin)
     if policy.require_mfa and lacks_required_mfa(
         session.get(User, user_data["user_id"]), signed_in_with=request.state.signed_in_with
     ):
@@ -336,22 +382,11 @@ def list_members(
     """Any member can list the tenant's members."""
     _require_member(request, session, tenant_id, user_data["user_id"])
     rows = session.exec(
-        select(User, TenantMembership.role)
+        select(User, TenantMembership)
         .join(TenantMembership, TenantMembership.user_id == User.id)
         .where(TenantMembership.tenant_id == tenant_id)
     ).all()
-    return [
-        TenantMemberRead(
-            user_id=user.id,
-            username=user.username,
-            full_name=user.full_name,
-            email=user.email,
-            role=role,
-            avatar_base64=user.avatar_base64,
-            gravatar_url=build_gravatar_url(user.email),
-        )
-        for user, role in rows
-    ]
+    return [_member_read(user, membership) for user, membership in rows]
 
 
 @router.post(
@@ -496,6 +531,39 @@ def cancel_invitation(
     return {"message": "Invitation cancelled"}
 
 
+def _held_member(
+    request: Request, session: Session, tenant_id: UUID, caller_id: UUID, member_id: UUID,
+    *, leaving: bool = False,
+) -> TenantMembership:
+    """The member an admin is about to change, or who is `leaving`, with the
+    tenant held until the commit. The caller was checked before: here again,
+    since both may have changed while this waited. An owner is touched only by
+    an owner (#738)."""
+    lock_row(session, Tenant, tenant_id, key_share=True)
+    name_owners(session, [tenant_id])
+    caller = None if leaving else _require_admin(request, session, tenant_id, caller_id)
+    membership = _load_membership(session, tenant_id, member_id)
+    if membership is None:
+        raise api_error("member_not_found")
+    if caller is not None and owns(membership) and not owns(caller):
+        raise api_error("owner_required")
+    return membership
+
+
+def _held_for_owners(
+    request: Request, session: Session, tenant_id: UUID, caller_id: UUID, member_id: UUID
+) -> TenantMembership:
+    """The same for the two routes that are the owners' alone. Who isn't one
+    is never told who is a member."""
+    _held_tenant(request, session, tenant_id, caller_id, _require_owner)
+    # Or naming one would take it from an admin who only counted as one.
+    name_owners(session, [tenant_id])
+    membership = _load_membership(session, tenant_id, member_id)
+    if membership is None:
+        raise api_error("member_not_found")
+    return membership
+
+
 @router.patch(
     "/api/tenants/{tenant_id}/members/{member_user_id}",
     response_model=TenantMemberRead,
@@ -510,48 +578,37 @@ def update_member_role(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Admin-only. Change a member's role. Refuses to demote the last
-    admin so a tenant always keeps at least one."""
+    """Admin-only, and on an owner only another owner or themselves. Change a
+    member's role. A role other than admin takes the owner's mark away too, so
+    it is refused on the last owner; admin leaves an owner one."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
+    membership = _held_member(request, session, tenant_id, user_data["user_id"], member_user_id)
 
-    # A new admin counts too: the workspace may be going with the account of
-    # the only one it has (#681).
-    lock_row(session, Tenant, tenant_id, key_share=True)
-    membership = _load_membership(session, tenant_id, member_user_id)
-    if membership is None:
-        raise api_error("member_not_found")
-
-    if (
-        membership.role == ROLE_ADMIN
-        and payload.role != ROLE_ADMIN
-        and other_admins(session, tenant_id, member_user_id) == 0
-    ):
-        raise api_error("last_admin")
+    was_owner = owns(membership)
+    if was_owner and payload.role != ROLE_ADMIN and other_owners(session, tenant_id, member_user_id) == 0:
+        raise api_error("last_owner")
 
     old_role = membership.role
     membership.role = payload.role
+    if not was_owner or payload.role != ROLE_ADMIN:
+        # Also when they weren't one: a mark left on another role by a version
+        # that didn't know it must not make an owner of a new admin (#738).
+        membership.is_owner = False
     session.add(membership)
 
     user = session.get(User, member_user_id)
+    stopped = {"owner_removed": True} if was_owner and not membership.is_owner else {}
     _audit_tenant_event(
         request, session, user_data,
         action="member.role_change", tenant_id=tenant_id,
         target_type="user", target_id=str(member_user_id),
         target_label=user.username if user else None,
-        metadata={"old_role": old_role, "new_role": payload.role},
+        metadata={"old_role": old_role, "new_role": payload.role, **stopped},
     )
 
     session.commit()
     session.refresh(membership)
-    return TenantMemberRead(
-        user_id=user.id,
-        username=user.username,
-        full_name=user.full_name,
-        email=user.email,
-        role=membership.role,
-        avatar_base64=user.avatar_base64,
-        gravatar_url=build_gravatar_url(user.email),
-    )
+    return _member_read(user, membership)
 
 
 @router.delete(
@@ -565,8 +622,8 @@ def remove_member(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Admin-only, OR a member removing themselves ("leave"). Refuses to
-    remove the last admin."""
+    """Admin-only, OR a member removing themselves ("leave"); an owner is
+    removed only by another one. Refuses to remove the last owner."""
     caller_id = user_data["user_id"]
     is_self = member_user_id == caller_id
     if is_self:
@@ -576,14 +633,12 @@ def remove_member(
     else:
         _require_admin(request, session, tenant_id, caller_id)
 
-    membership = _load_membership(session, tenant_id, member_user_id)
-    if membership is None:
-        raise api_error("member_not_found")
-
-    if membership.role == ROLE_ADMIN and other_admins(session, tenant_id, member_user_id) == 0:
-        raise api_error("last_admin")
+    membership = _held_member(request, session, tenant_id, caller_id, member_user_id, leaving=is_self)
+    if owns(membership) and other_owners(session, tenant_id, member_user_id) == 0:
+        raise api_error("last_owner")
 
     removed_role = membership.role
+    stopped = {"owner_removed": True} if owns(membership) else {}
     # Held before the membership goes: deleting the account takes the two in
     # this order.
     lock_row(session, User, member_user_id, key_share=True)
@@ -603,10 +658,86 @@ def remove_member(
         action="member.remove", tenant_id=tenant_id,
         target_type="user", target_id=str(member_user_id),
         target_label=removed_user.username if removed_user else None,
-        metadata={"role": removed_role, "self": is_self},
+        metadata={"role": removed_role, "self": is_self, **stopped},
     )
     session.commit()
     return {"message": "Member removed"}
+
+
+@router.put(
+    "/api/tenants/{tenant_id}/owners/{member_user_id}",
+    response_model=TenantMemberRead,
+    tags=["tenants"],
+    dependencies=[Depends(workspace_admin_session)],
+)
+def add_owner(
+    tenant_id: UUID,
+    member_user_id: UUID,
+    request: Request,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Owners only. Make a member an owner of the tenant (#738), and an admin
+    if they weren't: they can then delete it, and name and remove owners, the
+    caller included. No body; on somebody who is an owner already it changes
+    nothing. A 409 `owner_unavailable`: not this person, for now."""
+    membership = _held_for_owners(request, session, tenant_id, user_data["user_id"], member_user_id)
+    # Their account too, after the tenant as when an account is deleted: it may
+    # be going, and the tenant would be left with an owner who isn't there.
+    lock_row(session, User, member_user_id, key_share=True)
+    user = session.get(User, member_user_id, populate_existing=True)
+    if user is None:
+        raise api_error("member_not_found")
+    if owns(membership):
+        return _member_read(user, membership)
+    if user.delete_after is not None:
+        raise api_error("owner_unavailable")
+    old_role = membership.role
+    membership.role, membership.is_owner = ROLE_ADMIN, True
+    session.add(membership)
+    _audit_tenant_event(
+        request, session, user_data,
+        action="member.owner_add", tenant_id=tenant_id,
+        target_type="user", target_id=str(member_user_id), target_label=user.username,
+        metadata={"old_role": old_role},
+    )
+    read = _member_read(user, membership)
+    session.commit()
+    return read
+
+
+@router.delete(
+    "/api/tenants/{tenant_id}/owners/{member_user_id}",
+    response_model=TenantMemberRead,
+    tags=["tenants"],
+    dependencies=[Depends(workspace_admin_session)],
+)
+def remove_owner(
+    tenant_id: UUID,
+    member_user_id: UUID,
+    request: Request,
+    session: Session = Depends(get_session),
+    user_data: dict = Depends(verify_jwt),
+):
+    """Owners only, on another one or on themselves. The owner stays in the
+    tenant as an admin; on somebody who isn't an owner it changes nothing.
+    Refuses to remove the last owner."""
+    membership = _held_for_owners(request, session, tenant_id, user_data["user_id"], member_user_id)
+    user = session.get(User, member_user_id)
+    if not owns(membership):
+        return _member_read(user, membership)
+    if other_owners(session, tenant_id, member_user_id) == 0:
+        raise api_error("last_owner")
+    membership.is_owner = False
+    session.add(membership)
+    _audit_tenant_event(
+        request, session, user_data,
+        action="member.owner_remove", tenant_id=tenant_id,
+        target_type="user", target_id=str(member_user_id), target_label=user.username,
+    )
+    read = _member_read(user, membership)
+    session.commit()
+    return read
 
 
 # ---------------------------------------------------------------------

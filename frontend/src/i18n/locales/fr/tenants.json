@@ -1,5 +1,6 @@
 {
   "roles": {
+    "owner": "Owner",
     "admin": "Admin",
     "manager": "Manager",
     "viewer": "Viewer"
@@ -43,7 +44,7 @@
     "remove": "Retirer {{username}}",
     "leave": {
       "title": "Quitter cet espace de travail",
-      "lastAdmin": "Tu es le dernier admin — promeus quelqu'un d'autre d'abord.",
+      "lastOwner": "Tu es le seul owner : nommes-en un autre, ou supprime l'espace de travail.",
       "hint": "Tu perdras l'accès aux ressources de cet espace de travail.",
       "button": "Quitter l'espace",
       "confirmTitle": "Quitter {{name}} ?",
@@ -60,8 +61,34 @@
       "hint": "Supprime définitivement l'espace et toutes ses ressources.",
       "button": "Supprimer l'espace",
       "confirmTitle": "Supprimer {{name}} ?",
-      "confirmDescription": "Cela supprime définitivement l'espace de travail et <b>chaque site, réseau, hôte et autre ressource</b> qu'il contient. C'est irréversible."
-    }
+      "confirmDescription": "Cela supprime définitivement l'espace de travail et <b>chaque site, réseau, hôte et autre ressource</b> qu'il contient. C'est irréversible.",
+      "othersLoseAccess_one": "{{count}} autre membre perd l'accès.",
+      "othersLoseAccess_other": "{{count}} autres membres perdent l'accès.",
+      "exportFirst": "Enregistre d'abord une copie",
+      "typeName": "Saisis le nom de l'espace de travail pour confirmer"
+    },
+    "owner": {
+      "confirmTitle": "Nommer {{name}} owner ?",
+      "confirmDescription": "Cette personne pourra supprimer cet espace de travail et te retirer.",
+      "confirm": "Nommer owner",
+      "new": "Nouvel owner",
+      "choose": "Choisis un membre",
+      "others": "Il a aussi d'autres owners : {{names}}."
+    },
+    "lastOwner": {
+      "description": "Tu es le seul owner de cet espace de travail, et il doit toujours en avoir un. Choisis qui devient le nouvel owner, ou supprime l'espace.",
+      "alone": "Tu en es le seul membre : personne d'autre ne peut devenir owner. Invite d'abord quelqu'un, ou supprime l'espace de travail.",
+      "unavailable": "Aucun autre owner ne peut reprendre cet espace de travail pour le moment. Choisis-en un nouveau, ou supprime l'espace.",
+      "unavailableAlone": "Aucun autre owner ne peut reprendre cet espace de travail pour le moment, et il n'y a pas d'autre membre à choisir. Invite d'abord quelqu'un, ou supprime l'espace.",
+      "canDelete": "Cette personne pourra supprimer cet espace de travail.",
+      "named": "{{name}} est maintenant owner, mais tu as toujours ton rôle ici. Réessaie la dernière étape.",
+      "nameAndLeave": "Nommer owner et quitter",
+      "nameAndChange": "Nommer owner et changer de rôle",
+      "roleTitle": "Changer ton rôle en {{role}} ?",
+      "changeRole": "Changer de rôle",
+      "orDelete": "Ou supprime-le pour tout le monde"
+    },
+    "membersLoadError": "Impossible de charger les membres."
   },
   "backup": {
     "title": "Sauvegarde et restauration",
@@ -76,7 +103,8 @@
     "noImport": "Aucun import en attente.",
     "confirmTitle": "Remplacer toutes les données de {{name}} ?",
     "confirmDescription": "Cela supprime définitivement <b>chaque site, réseau, hôte et autre ressource</b> de cet espace et le remplace par le contenu du fichier. C'est irréversible.",
-    "confirmLabel": "Remplacer les données"
+    "confirmLabel": "Remplacer les données",
+    "warnings": "Avertissements d'import"
   },
   "tokens": {
     "title": "Comptes de service et tokens API",
@@ -87,7 +115,8 @@
     "revoke": "Révoquer {{name}}",
     "revokeTitle": "Révoquer <mono>{{name}}</mono> ?",
     "revokeDescription": "Toute automatisation qui utilise ce token cessera immédiatement de fonctionner. Les ressources qu'il a déjà créées ne sont <b>pas</b> supprimées. C'est irréversible.",
-    "revokeConfirm": "Révoquer le token"
+    "revokeConfirm": "Révoquer le token",
+    "loadError": "Impossible de charger les tokens."
   },
   "audit": {
     "title": "Journal d'audit",
@@ -166,5 +195,23 @@
     "submitTakeEmail": "Créer le compte et transférer l'e-mail",
     "decline": "Refuser",
     "accept": "Accepter"
+  },
+  "personal": {
+    "backupIntro": "Exporte un instantané JSON de chaque site, réseau, Wi-Fi, hôte, interface et étiquette de <b>ton espace de travail personnel</b> (les espaces partagés se sauvegardent depuis leurs propres paramètres). Importer <danger>remplace tout</danger> dans ton espace personnel — le fichier ne contient aucun vrai ID, tu peux donc le partager ou le déplacer entre comptes sans risque.",
+    "replaceTitle": "Remplacer toutes tes données ?",
+    "replaceBody": "Cela va <b>supprimer définitivement</b> chaque site, réseau, Wi-Fi, hôte, interface et étiquette que tu possèdes, et les remplacer par le contenu du fichier importé. Cette action est irréversible.",
+    "replaceConfirm": "Tout remplacer",
+    "convertTitle": "Convertir en espace partagé",
+    "convertHint": "Déplace tout ton espace de travail personnel vers un nouvel espace partagé dont tu seras l'owner — pratique quand un projet perso devient quelque chose que tu veux partager. Ton espace personnel disparaît.",
+    "convert": "Convertir en espace partagé…",
+    "delete": "Supprimer toutes les données",
+    "deleteHint": "Supprime définitivement chaque site, réseau, Wi-Fi, hôte, interface, étiquette et cluster de <b>ton espace de travail personnel</b>. Ton espace et ton compte restent, et les espaces partagés dont tu es membre ne sont pas touchés. C'est irréversible.",
+    "deleted": "Toutes les données sont supprimées.",
+    "deleteTitle": "Supprimer toutes les données ?",
+    "deleteBody": "Cela supprime définitivement <b>chaque site, réseau, Wi-Fi, hôte, interface, étiquette et cluster personnel</b> que tu possèdes. Ton espace et ton compte restent, et les espaces partagés dont tu es membre ne sont pas touchés. C'est irréversible.",
+    "deleteConfirm": "Tout supprimer",
+    "remove": "Supprimer l'espace personnel",
+    "removeHint": "Il est vide. Tu peux le recréer quand tu veux.",
+    "holdsData": "Ton espace de travail personnel contient des données. Vide-le d'abord."
   }
 }
