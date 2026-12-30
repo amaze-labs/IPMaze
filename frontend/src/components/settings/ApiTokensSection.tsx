@@ -141,6 +141,7 @@ export function ApiTokensSection() {
           }}
         />
       </p>
+      <p className="-mt-2 text-xs leading-relaxed text-default-500">{t("apiTokens.everyWorkspace")}</p>
 
       {error && <p className="text-[11px] text-danger">{error}</p>}
 

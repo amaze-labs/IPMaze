@@ -10,8 +10,7 @@
     "security": "Sécurité",
     "apiTokens": "Tokens API",
     "appearance": "Apparence",
-    "offline": "Hors ligne",
-    "data": "Données"
+    "offline": "Hors ligne"
   },
   "roles": {
     "owner": "Owner",
@@ -22,7 +21,6 @@
   "managed": "Ce paramètre est géré par ton organisation",
   "managedNotice": "Ce paramètre est géré par ton organisation.",
   "updateFailed": "Échec de la mise à jour.",
-  "personalHoldsData": "Ton espace de travail personnel contient des données. Vide-le d'abord.",
   "signOut": "Se déconnecter",
   "profile": {
     "title": "Profil",
@@ -54,11 +52,7 @@
   "workspace": {
     "title": "Espace de travail par défaut",
     "hint": "L'espace de travail où tu arrives à la connexion. Les changements s'appliquent à ta prochaine connexion.",
-    "notMember": "Tu n'es plus membre de cet espace de travail.",
-    "removePersonal": "Supprimer l'espace personnel",
-    "removePersonalHint": "Il est vide. Tu peux le recréer quand tu veux.",
-    "createPersonal": "Créer un espace personnel",
-    "createPersonalHint": "Pour ton propre réseau : toi seul le vois."
+    "notMember": "Tu n'es plus membre de cet espace de travail."
   },
   "password": {
     "title": "Changer le mot de passe",
@@ -117,34 +111,6 @@
     "incomplete_other": "La copie est incomplète : {{count}} éléments n'ont pas pu être enregistrés. IPMaze réessaie dans quelques minutes.",
     "notSaved": "L'espace de travail n'est pas encore enregistré : il le sera dès qu'IPMaze sera joignable."
   },
-  "data": {
-    "backupTitle": "Sauvegarde et restauration",
-    "backupHint": "Exporte un instantané JSON de chaque site, réseau, Wi-Fi, hôte, interface et étiquette de <b>ton espace de travail personnel</b> (les espaces partagés se sauvegardent depuis leurs propres paramètres). Importer <danger>remplace tout</danger> dans ton espace personnel — le fichier ne contient aucun vrai ID, tu peux donc le partager ou le déplacer entre comptes sans risque.",
-    "imported": "Importé : {{sites}} sites, {{wifis}} Wi-Fi, {{labels}} étiquettes, {{clusters}} clusters, {{networks}} réseaux, {{hosts}} hôtes, {{interfaces}} interfaces, {{vips}} VIP.",
-    "importWarnings": "Avertissements d'import",
-    "export": "Exporter en JSON",
-    "import": "Importer depuis un JSON…",
-    "exportFailed": "Échec de l'export.",
-    "notJsonObject": "Le fichier n'est pas un objet JSON.",
-    "badSchema": "$schema non pris en charge (attendu \"ipmaze-export-v1\", reçu \"{{got}}\").",
-    "unreadable": "Impossible de lire le fichier.",
-    "noImportStaged": "Aucun import en attente.",
-    "importFailed": "Échec de l'import.",
-    "deleteFailed": "Échec de la suppression.",
-    "convertTitle": "Convertir en espace partagé",
-    "convertHint": "Déplace tout ton espace de travail personnel vers un nouvel espace partagé dont tu seras l'admin — pratique quand un projet perso devient quelque chose que tu veux partager. Ton espace personnel disparaît.",
-    "convert": "Convertir en espace partagé…",
-    "dangerTitle": "Zone de danger",
-    "dangerHint": "Supprime définitivement chaque site, réseau, Wi-Fi, hôte, interface, étiquette et cluster de <b>ton espace de travail personnel</b>. Ton compte reste actif et les espaces partagés dont tu es membre ne sont pas touchés. C'est irréversible.",
-    "personalDeleted": "Espace de travail personnel supprimé.",
-    "deletePersonal": "Supprimer l'espace personnel",
-    "replaceTitle": "Remplacer toutes tes données ?",
-    "replaceBody": "Cela va <b>supprimer définitivement</b> chaque site, réseau, Wi-Fi, hôte, interface et étiquette que tu possèdes, et les remplacer par le contenu du fichier importé. Cette action est irréversible.",
-    "replaceConfirm": "Tout remplacer",
-    "deleteTitle": "Supprimer l'espace de travail personnel ?",
-    "deleteBody": "Cela supprime définitivement <b>chaque site, réseau, Wi-Fi, hôte, interface, étiquette et cluster personnel</b> que tu possèdes. Ton compte reste actif et les espaces partagés dont tu es membre ne sont pas touchés. C'est irréversible.",
-    "deleteConfirm": "Tout supprimer"
-  },
   "apiTokens": {
     "title": "Tokens API",
     "intro": "Envoie-en un dans l'en-tête <code>Authorization: Bearer</code> pour appeler l'API IPMaze depuis des scripts et des CLI. Tu choisis ce que chacun lit et modifie, et aucun ne peut faire plus que toi.",
@@ -166,7 +132,8 @@
     "readOnlyTitle": "Passer <mono>{{name}}</mono> en lecture seule ?",
     "readOnlyBody": "Le token continue de fonctionner en lecture ; toute écriture est désormais refusée. Pour revenir en lecture-écriture, il faut un nouveau token.",
     "readOnlyConfirm": "Passer en lecture seule",
-    "readOnlyFailed": "Impossible de changer la portée du token."
+    "readOnlyFailed": "Impossible de changer la portée du token.",
+    "everyWorkspace": "Ces tokens agissent en ton nom dans chaque espace que tu peux ouvrir. Pour un service, utilise les tokens propres à un espace partagé (Gérer l'espace → Tokens)."
   },
   "mfa": {
     "title": "Authentification à deux facteurs",

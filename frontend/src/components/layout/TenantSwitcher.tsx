@@ -37,8 +37,9 @@ const INVITATIONS_KEY = "__invitations__";
 interface TenantSwitcherProps {
   /** Fired when the "Create tenant" item is picked. */
   onCreate?: () => void;
-  /** Fired with the active tenant's id when "Manage tenant" is picked. */
-  onManage?: (tenantId: string) => void;
+  /** Fired with the active tenant's id when "Manage tenant" is picked, or
+   *  "personal" for Personal's "Manage workspace" (#740). */
+  onManage?: (workspaceId: string) => void;
   /** Fired after any selection — used to close the mobile drawer. */
   onSelect?: () => void;
 }
@@ -59,6 +60,7 @@ export function TenantSwitcher({
     refetchOnWindowFocus: true,
   });
   const pending = invitations.length;
+  const manageLabel = active ? "tenantSwitcher.manage" : "tenantSwitcher.manageWorkspace";
 
   // Refused, it is a toast like any failed save, and the workspace stays.
   const createPersonal = useMutation({
@@ -85,7 +87,7 @@ export function TenantSwitcher({
       return;
     }
     if (k === MANAGE_KEY) {
-      if (active) onManage?.(active.id);
+      onManage?.(active?.id ?? "personal");
       onSelect?.();
       return;
     }
@@ -197,11 +199,11 @@ export function TenantSwitcher({
           <Separator />
 
           <Dropdown.Section>
-            {/* "Manage tenant" only makes sense inside a tenant. */}
-            {active ? (
-              <Dropdown.Item id={MANAGE_KEY} textValue={t("tenantSwitcher.manage")}>
+            {/* The settings page of the workspace in use. */}
+            {active || (hasPersonal && activeTenantId === null) ? (
+              <Dropdown.Item id={MANAGE_KEY} textValue={t(manageLabel)}>
                 <Settings2 size={16} className="text-default-500" />
-                <Label className="font-normal">{t("tenantSwitcher.manage")}</Label>
+                <Label className="font-normal">{t(manageLabel)}</Label>
               </Dropdown.Item>
             ) : null}
             <Dropdown.Item

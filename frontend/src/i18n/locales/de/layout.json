@@ -45,6 +45,7 @@
   "tenantSwitcher": {
     "switch": "Arbeitsbereich wechseln",
     "manage": "Arbeitsbereich verwalten",
+    "manageWorkspace": "Arbeitsbereich verwalten",
     "create": "Gemeinsamen Arbeitsbereich erstellen",
     "createPersonal": "Persönlichen Arbeitsbereich erstellen",
     "pendingBadge_one": "{{count}} ausstehende Einladung",

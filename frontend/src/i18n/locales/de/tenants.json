@@ -102,7 +102,8 @@
     "noImport": "Kein Import vorbereitet.",
     "confirmTitle": "Alle Daten in {{name}} ersetzen?",
     "confirmDescription": "Das löscht <b>jeden Standort, jedes Netzwerk, jeden Host und jede andere Ressource</b> in diesem Arbeitsbereich endgültig und ersetzt sie durch den Inhalt der Datei. Das kann nicht rückgängig gemacht werden.",
-    "confirmLabel": "Daten ersetzen"
+    "confirmLabel": "Daten ersetzen",
+    "warnings": "Import-Warnungen"
   },
   "tokens": {
     "title": "Service-Accounts & API-Tokens",
@@ -192,5 +193,23 @@
     "submitTakeEmail": "Konto erstellen und E-Mail übernehmen",
     "decline": "Ablehnen",
     "accept": "Annehmen"
+  },
+  "personal": {
+    "backupIntro": "Exportiere einen JSON-Snapshot aller Standorte, Netzwerke, Wi-Fi, Hosts, Schnittstellen und Labels in <b>deinem persönlichen Arbeitsbereich</b> (gemeinsame Arbeitsbereiche sicherst du in ihren eigenen Einstellungen). Ein Import <danger>ersetzt alles</danger> in deinem persönlichen Arbeitsbereich — die Datei enthält keine echten IDs, du kannst sie also gefahrlos teilen oder zwischen Konten verschieben.",
+    "replaceTitle": "Alle deine Daten ersetzen?",
+    "replaceBody": "Das <b>löscht endgültig</b> jeden Standort, jedes Netzwerk, Wi-Fi, jeden Host, jede Schnittstelle und jedes Label, das dir gehört, und ersetzt sie durch den Inhalt der importierten Datei. Das kann nicht rückgängig gemacht werden.",
+    "replaceConfirm": "Alles ersetzen",
+    "convertTitle": "In gemeinsamen Arbeitsbereich umwandeln",
+    "convertHint": "Verschiebe alles aus deinem persönlichen Arbeitsbereich in einen neuen gemeinsamen Arbeitsbereich, in dem du Admin bist — praktisch, wenn ein Nebenprojekt zu etwas wird, das du teilen willst. Dein persönlicher Arbeitsbereich fällt weg.",
+    "convert": "In gemeinsamen Arbeitsbereich umwandeln…",
+    "delete": "Persönlichen Arbeitsbereich löschen",
+    "deleteHint": "Lösche endgültig jeden Standort, jedes Netzwerk, Wi-Fi, jeden Host, jede Schnittstelle, jedes Label und jeden Cluster in <b>deinem persönlichen Arbeitsbereich</b>. Dein Konto bleibt aktiv, und gemeinsame Arbeitsbereiche, denen du angehörst, sind nicht betroffen. Das kann nicht rückgängig gemacht werden.",
+    "deleted": "Persönlicher Arbeitsbereich gelöscht.",
+    "deleteTitle": "Persönlichen Arbeitsbereich löschen?",
+    "deleteBody": "Das entfernt endgültig <b>jeden persönlichen Standort, jedes Netzwerk, Wi-Fi, jeden Host, jede Schnittstelle, jedes Label und jeden Cluster</b>, die dir gehören. Dein Konto bleibt aktiv, und gemeinsame Arbeitsbereiche, denen du angehörst, sind nicht betroffen. Das kann nicht rückgängig gemacht werden.",
+    "deleteConfirm": "Alles löschen",
+    "remove": "Persönlichen Arbeitsbereich entfernen",
+    "removeHint": "Er ist leer. Du kannst ihn jederzeit wieder erstellen.",
+    "holdsData": "Dein persönlicher Arbeitsbereich enthält Daten. Leere ihn zuerst."
   }
 }

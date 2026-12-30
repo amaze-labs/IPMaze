@@ -10,8 +10,7 @@
     "security": "Security",
     "apiTokens": "API tokens",
     "appearance": "Appearance",
-    "offline": "Offline",
-    "data": "Data"
+    "offline": "Offline"
   },
   "roles": {
     "owner": "Owner",
@@ -22,7 +21,6 @@
   "managed": "This setting is managed by your organization",
   "managedNotice": "This setting is managed by your organization.",
   "updateFailed": "Update failed.",
-  "personalHoldsData": "Your personal workspace holds data. Empty it first.",
   "signOut": "Sign out",
   "profile": {
     "title": "Profile",
@@ -54,11 +52,7 @@
   "workspace": {
     "title": "Default workspace",
     "hint": "The workspace you land in when you sign in. Changes apply on your next login.",
-    "notMember": "You're no longer a member of that workspace.",
-    "removePersonal": "Remove personal workspace",
-    "removePersonalHint": "It is empty. You can create it again at any time.",
-    "createPersonal": "Create personal workspace",
-    "createPersonalHint": "For your own network: only you see it."
+    "notMember": "You're no longer a member of that workspace."
   },
   "password": {
     "title": "Change password",
@@ -117,34 +111,6 @@
     "incomplete_other": "The copy is incomplete: {{count}} items couldn't be saved. IPMaze tries again within a few minutes.",
     "notSaved": "The workspace isn't saved yet: it is as soon as IPMaze can be reached."
   },
-  "data": {
-    "backupTitle": "Backup & restore",
-    "backupHint": "Export a JSON snapshot of every site, network, Wi-Fi, host, interface and label in <b>your personal workspace</b> (tenant workspaces are backed up from their own settings). Importing <danger>replaces everything</danger> in your personal workspace — the file holds no real IDs, so it's safe to share or move between accounts.",
-    "imported": "Imported {{sites}} sites, {{wifis}} Wi-Fi, {{labels}} labels, {{clusters}} clusters, {{networks}} networks, {{hosts}} hosts, {{interfaces}} interfaces, {{vips}} VIPs.",
-    "importWarnings": "Import warnings",
-    "export": "Export to JSON",
-    "import": "Import from JSON…",
-    "exportFailed": "Export failed.",
-    "notJsonObject": "File is not a JSON object.",
-    "badSchema": "Unsupported $schema (expected \"ipmaze-export-v1\", got \"{{got}}\").",
-    "unreadable": "Could not read the file.",
-    "noImportStaged": "No import staged.",
-    "importFailed": "Import failed.",
-    "deleteFailed": "Delete failed.",
-    "convertTitle": "Convert to tenant",
-    "convertHint": "Move everything in your personal workspace into a new shared tenant where you'll be the admin — useful when a side project grows into something you want to share. Your personal workspace goes away.",
-    "convert": "Convert to tenant…",
-    "dangerTitle": "Danger zone",
-    "dangerHint": "Permanently delete every site, network, Wi-Fi, host, interface, label and cluster in <b>your personal workspace</b>. Your account stays active and any tenant workspaces you belong to are unaffected. This cannot be undone.",
-    "personalDeleted": "Personal workspace deleted.",
-    "deletePersonal": "Delete personal workspace",
-    "replaceTitle": "Replace all your data?",
-    "replaceBody": "This will <b>permanently delete</b> every site, network, Wi-Fi, host, interface and label you currently own, and replace them with the contents of the imported file. This action cannot be undone.",
-    "replaceConfirm": "Replace everything",
-    "deleteTitle": "Delete personal workspace?",
-    "deleteBody": "This permanently removes <b>every personal site, network, Wi-Fi, host, interface, label and cluster</b> you own. Your account stays active and any tenant workspaces you belong to are unaffected. This cannot be undone.",
-    "deleteConfirm": "Delete everything"
-  },
   "apiTokens": {
     "title": "API tokens",
     "intro": "Send one in the <code>Authorization: Bearer</code> header to call the IPMaze API from scripts and CLIs. You choose what each one reads and changes, and it never does more than you can.",
@@ -166,7 +132,8 @@
     "readOnlyTitle": "Make <mono>{{name}}</mono> read-only?",
     "readOnlyBody": "The token keeps working for reads; every write it makes is refused from now on. Making it read-write again takes a new token.",
     "readOnlyConfirm": "Make read-only",
-    "readOnlyFailed": "Could not change the token's scope."
+    "readOnlyFailed": "Could not change the token's scope.",
+    "everyWorkspace": "These tokens act as you in every workspace you can open. For a service, use a tenant's own tokens (Manage tenant → Tokens)."
   },
   "mfa": {
     "title": "Two-factor authentication",

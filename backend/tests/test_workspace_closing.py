@@ -230,7 +230,7 @@ def test_the_members_get_one_email(user_client, people, mail, wait):
     assert _told(mail) == ["bob@example.com", "erin@example.com"]
     text = mail[0].get_content()
     assert '"team"' in text and '"team"' in mail[0]["Subject"]
-    # Where this workspace is exported: Settings > Data is Personal's.
+    # Where this workspace is exported: "Manage workspace" is Personal's.
     assert "Export in the notice" in text and "Manage tenant > Backup" in text
     assert "Settings" not in text
     for day in (_in(10), _in(40)):

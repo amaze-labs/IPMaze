@@ -45,6 +45,7 @@
   "tenantSwitcher": {
     "switch": "Cambia workspace",
     "manage": "Gestisci workspace",
+    "manageWorkspace": "Gestisci workspace",
     "create": "Crea workspace condiviso",
     "createPersonal": "Crea workspace personale",
     "pendingBadge_one": "{{count}} invito in sospeso",

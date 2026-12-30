@@ -102,7 +102,8 @@
     "noImport": "No hay ninguna importación preparada.",
     "confirmTitle": "¿Reemplazar todos los datos de {{name}}?",
     "confirmDescription": "Esto elimina de forma permanente <b>todos los sitios, redes, hosts y demás recursos</b> que hay en este espacio de trabajo y los reemplaza con el contenido del archivo. No se puede deshacer.",
-    "confirmLabel": "Reemplazar datos"
+    "confirmLabel": "Reemplazar datos",
+    "warnings": "Avisos de importación"
   },
   "tokens": {
     "title": "Cuentas de servicio y tokens de API",
@@ -192,5 +193,23 @@
     "submitTakeEmail": "Crear la cuenta y mover el correo",
     "decline": "Rechazar",
     "accept": "Aceptar"
+  },
+  "personal": {
+    "backupIntro": "Exporta una instantánea JSON de todos los sitios, redes, Wi-Fi, hosts, interfaces y etiquetas de <b>tu espacio de trabajo personal</b> (los espacios de trabajo compartidos se respaldan desde sus propios ajustes). Importar <danger>reemplaza todo</danger> en tu espacio de trabajo personal — el archivo no contiene IDs reales, así que se puede compartir o mover entre cuentas sin riesgo.",
+    "replaceTitle": "¿Reemplazar todos tus datos?",
+    "replaceBody": "Esto <b>eliminará de forma permanente</b> todos los sitios, redes, Wi-Fi, hosts, interfaces y etiquetas que tienes ahora, y los reemplazará con el contenido del archivo importado. Esta acción no se puede deshacer.",
+    "replaceConfirm": "Reemplazar todo",
+    "convertTitle": "Convertir en espacio compartido",
+    "convertHint": "Mueve todo lo de tu espacio de trabajo personal a un nuevo espacio de trabajo compartido donde serás admin — útil cuando un proyecto personal crece y quieres compartirlo. Tu espacio de trabajo personal desaparece.",
+    "convert": "Convertir en espacio compartido…",
+    "delete": "Eliminar espacio de trabajo personal",
+    "deleteHint": "Elimina de forma permanente todos los sitios, redes, Wi-Fi, hosts, interfaces, etiquetas y clústeres de <b>tu espacio de trabajo personal</b>. Tu cuenta sigue activa y los espacios de trabajo compartidos a los que perteneces no se ven afectados. No se puede deshacer.",
+    "deleted": "Espacio de trabajo personal eliminado.",
+    "deleteTitle": "¿Eliminar el espacio de trabajo personal?",
+    "deleteBody": "Esto elimina de forma permanente <b>todos tus sitios, redes, Wi-Fi, hosts, interfaces, etiquetas y clústeres personales</b>. Tu cuenta sigue activa y los espacios de trabajo compartidos a los que perteneces no se ven afectados. No se puede deshacer.",
+    "deleteConfirm": "Eliminar todo",
+    "remove": "Quitar el espacio de trabajo personal",
+    "removeHint": "Está vacío. Puedes volver a crearlo cuando quieras.",
+    "holdsData": "Tu espacio de trabajo personal contiene datos. Vacíalo primero."
   }
 }

@@ -21,7 +21,6 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
 import { TextInput, fieldLabel } from "@/components/ui/fields";
 import { ModalError, ModalSection } from "@/components/ui/Modal";
-import { cn } from "@/lib/utils";
 import i18n from "@/i18n";
 import {
   createVault,
@@ -201,7 +200,7 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
           </div>
           <PasswordChecklist checks={checks} columns={2} />
           {status}
-          <Button size="sm" variant="primary" className={cn(tenant === null && "ml-auto flex")} startContent={<Lock size={13} />} isDisabled={!newOk} isLoading={busy === "enable"} onPress={enable}>
+          <Button size="sm" variant="primary" startContent={<Lock size={13} />} isDisabled={!newOk} isLoading={busy === "enable"} onPress={enable}>
             {t("vault.settings.enable")}
           </Button>
         </div>
@@ -220,7 +219,7 @@ export function WifiVaultSection({ tenant }: { tenant: string | null }) {
         </div>
         {next && <PasswordChecklist checks={checks} columns={2} />}
         {status}
-        <div className={cn("flex flex-wrap gap-2", tenant === null && "justify-end")}>
+        <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="primary" startContent={<KeyRound size={13} />} isDisabled={!current || !newOk || !!busy} isLoading={busy === "change"} onPress={change}>
             {t("vault.settings.change")}
           </Button>

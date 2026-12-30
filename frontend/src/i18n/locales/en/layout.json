@@ -45,6 +45,7 @@
   "tenantSwitcher": {
     "switch": "Switch workspace",
     "manage": "Manage tenant",
+    "manageWorkspace": "Manage workspace",
     "create": "Create tenant",
     "createPersonal": "Create personal workspace",
     "pendingBadge_one": "{{count}} pending invitation",

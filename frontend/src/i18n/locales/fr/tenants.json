@@ -102,7 +102,8 @@
     "noImport": "Aucun import en attente.",
     "confirmTitle": "Remplacer toutes les données de {{name}} ?",
     "confirmDescription": "Cela supprime définitivement <b>chaque site, réseau, hôte et autre ressource</b> de cet espace et le remplace par le contenu du fichier. C'est irréversible.",
-    "confirmLabel": "Remplacer les données"
+    "confirmLabel": "Remplacer les données",
+    "warnings": "Avertissements d'import"
   },
   "tokens": {
     "title": "Comptes de service et tokens API",
@@ -192,5 +193,23 @@
     "submitTakeEmail": "Créer le compte et transférer l'e-mail",
     "decline": "Refuser",
     "accept": "Accepter"
+  },
+  "personal": {
+    "backupIntro": "Exporte un instantané JSON de chaque site, réseau, Wi-Fi, hôte, interface et étiquette de <b>ton espace de travail personnel</b> (les espaces partagés se sauvegardent depuis leurs propres paramètres). Importer <danger>remplace tout</danger> dans ton espace personnel — le fichier ne contient aucun vrai ID, tu peux donc le partager ou le déplacer entre comptes sans risque.",
+    "replaceTitle": "Remplacer toutes tes données ?",
+    "replaceBody": "Cela va <b>supprimer définitivement</b> chaque site, réseau, Wi-Fi, hôte, interface et étiquette que tu possèdes, et les remplacer par le contenu du fichier importé. Cette action est irréversible.",
+    "replaceConfirm": "Tout remplacer",
+    "convertTitle": "Convertir en espace partagé",
+    "convertHint": "Déplace tout ton espace de travail personnel vers un nouvel espace partagé dont tu seras l'admin — pratique quand un projet perso devient quelque chose que tu veux partager. Ton espace personnel disparaît.",
+    "convert": "Convertir en espace partagé…",
+    "delete": "Supprimer l'espace personnel",
+    "deleteHint": "Supprime définitivement chaque site, réseau, Wi-Fi, hôte, interface, étiquette et cluster de <b>ton espace de travail personnel</b>. Ton compte reste actif et les espaces partagés dont tu es membre ne sont pas touchés. C'est irréversible.",
+    "deleted": "Espace de travail personnel supprimé.",
+    "deleteTitle": "Supprimer l'espace de travail personnel ?",
+    "deleteBody": "Cela supprime définitivement <b>chaque site, réseau, Wi-Fi, hôte, interface, étiquette et cluster personnel</b> que tu possèdes. Ton compte reste actif et les espaces partagés dont tu es membre ne sont pas touchés. C'est irréversible.",
+    "deleteConfirm": "Tout supprimer",
+    "remove": "Supprimer l'espace personnel",
+    "removeHint": "Il est vide. Tu peux le recréer quand tu veux.",
+    "holdsData": "Ton espace de travail personnel contient des données. Vide-le d'abord."
   }
 }

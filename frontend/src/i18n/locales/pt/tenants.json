@@ -102,7 +102,8 @@
     "noImport": "Nenhuma importação preparada.",
     "confirmTitle": "Substituir todos os dados de {{name}}?",
     "confirmDescription": "Isto exclui permanentemente <b>todos os sites, redes, hosts e demais recursos</b> deste espaço de trabalho e os substitui pelo conteúdo do arquivo. Isto não pode ser desfeito.",
-    "confirmLabel": "Substituir dados"
+    "confirmLabel": "Substituir dados",
+    "warnings": "Avisos da importação"
   },
   "tokens": {
     "title": "Contas de serviço e tokens de API",
@@ -192,5 +193,23 @@
     "submitTakeEmail": "Criar a conta e mover o e-mail",
     "decline": "Recusar",
     "accept": "Aceitar"
+  },
+  "personal": {
+    "backupIntro": "Exporte um snapshot JSON de todos os sites, redes, Wi-Fi, hosts, interfaces e etiquetas do <b>seu espaço de trabalho pessoal</b> (os espaços de trabalho compartilhados têm o backup feito nas próprias configurações). A importação <danger>substitui tudo</danger> no seu espaço de trabalho pessoal — o arquivo não contém IDs reais, então é seguro compartilhá-lo ou movê-lo entre contas.",
+    "replaceTitle": "Substituir todos os seus dados?",
+    "replaceBody": "Isto vai <b>excluir permanentemente</b> todos os sites, redes, Wi-Fi, hosts, interfaces e etiquetas que você tem hoje e substituí-los pelo conteúdo do arquivo importado. Esta ação não pode ser desfeita.",
+    "replaceConfirm": "Substituir tudo",
+    "convertTitle": "Converter em espaço de trabalho compartilhado",
+    "convertHint": "Mova tudo do seu espaço de trabalho pessoal para um novo espaço de trabalho compartilhado do qual você será o admin — útil quando um projeto paralelo cresce e você quer compartilhá-lo. Seu espaço de trabalho pessoal deixa de existir.",
+    "convert": "Converter em compartilhado…",
+    "delete": "Excluir espaço de trabalho pessoal",
+    "deleteHint": "Exclui permanentemente todos os sites, redes, Wi-Fi, hosts, interfaces, etiquetas e clusters do <b>seu espaço de trabalho pessoal</b>. Sua conta continua ativa e os espaços de trabalho compartilhados de que você participa não são afetados. Isto não pode ser desfeito.",
+    "deleted": "Espaço de trabalho pessoal excluído.",
+    "deleteTitle": "Excluir espaço de trabalho pessoal?",
+    "deleteBody": "Isto remove permanentemente <b>todos os sites, redes, Wi-Fi, hosts, interfaces, etiquetas e clusters pessoais</b> que você tem. Sua conta continua ativa e os espaços de trabalho compartilhados de que você participa não são afetados. Isto não pode ser desfeito.",
+    "deleteConfirm": "Excluir tudo",
+    "remove": "Remover o espaço de trabalho pessoal",
+    "removeHint": "Está vazio. Você pode criá-lo de novo quando quiser.",
+    "holdsData": "Seu espaço de trabalho pessoal contém dados. Esvazie-o primeiro."
   }
 }

@@ -102,7 +102,8 @@
     "noImport": "No import staged.",
     "confirmTitle": "Replace all data in {{name}}?",
     "confirmDescription": "This permanently deletes <b>every site, network, host and other resource</b> currently in this tenant and replaces it with the file's contents. This cannot be undone.",
-    "confirmLabel": "Replace data"
+    "confirmLabel": "Replace data",
+    "warnings": "Import warnings"
   },
   "tokens": {
     "title": "Service accounts & API tokens",
@@ -192,5 +193,23 @@
     "submitTakeEmail": "Create the account and move the email",
     "decline": "Decline",
     "accept": "Accept"
+  },
+  "personal": {
+    "backupIntro": "Export a JSON snapshot of every site, network, Wi-Fi, host, interface and label in <b>your personal workspace</b> (tenant workspaces are backed up from their own settings). Importing <danger>replaces everything</danger> in your personal workspace — the file holds no real IDs, so it's safe to share or move between accounts.",
+    "replaceTitle": "Replace all your data?",
+    "replaceBody": "This will <b>permanently delete</b> every site, network, Wi-Fi, host, interface and label you currently own, and replace them with the contents of the imported file. This action cannot be undone.",
+    "replaceConfirm": "Replace everything",
+    "convertTitle": "Convert to tenant",
+    "convertHint": "Move everything in your personal workspace into a new shared tenant where you'll be the admin — useful when a side project grows into something you want to share. Your personal workspace goes away.",
+    "convert": "Convert to tenant…",
+    "delete": "Delete personal workspace",
+    "deleteHint": "Permanently delete every site, network, Wi-Fi, host, interface, label and cluster in <b>your personal workspace</b>. Your account stays active and any tenant workspaces you belong to are unaffected. This cannot be undone.",
+    "deleted": "Personal workspace deleted.",
+    "deleteTitle": "Delete personal workspace?",
+    "deleteBody": "This permanently removes <b>every personal site, network, Wi-Fi, host, interface, label and cluster</b> you own. Your account stays active and any tenant workspaces you belong to are unaffected. This cannot be undone.",
+    "deleteConfirm": "Delete everything",
+    "remove": "Remove personal workspace",
+    "removeHint": "It is empty. You can create it again at any time.",
+    "holdsData": "Your personal workspace holds data. Empty it first."
   }
 }

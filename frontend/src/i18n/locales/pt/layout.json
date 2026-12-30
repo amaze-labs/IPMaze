@@ -45,6 +45,7 @@
   "tenantSwitcher": {
     "switch": "Trocar de espaço de trabalho",
     "manage": "Gerenciar espaço de trabalho",
+    "manageWorkspace": "Gerenciar espaço de trabalho",
     "create": "Criar espaço de trabalho compartilhado",
     "createPersonal": "Criar espaço de trabalho pessoal",
     "pendingBadge_one": "{{count}} convite pendente",

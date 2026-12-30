@@ -330,7 +330,7 @@ export function Sidebar({
             handleNavClick();
           }}
           // A page (#510): no sidebar item matches it, so none is selected.
-          onManage={(tenantId) => navigate(`/workspaces/${tenantId}`)}
+          onManage={(id) => navigate(`/workspaces/${id}`)}
         />
       </div>
 

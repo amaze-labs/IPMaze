@@ -45,6 +45,7 @@
   "tenantSwitcher": {
     "switch": "ワークスペースを切り替え",
     "manage": "ワークスペースを管理",
+    "manageWorkspace": "ワークスペースを管理",
     "create": "共有ワークスペースを作成",
     "createPersonal": "個人ワークスペースを作成",
     "pendingBadge_other": "保留中の招待 {{count}} 件",

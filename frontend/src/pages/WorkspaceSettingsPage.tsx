@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Spinner, Tabs, toast } from "@heroui/react";
+import { Spinner, toast } from "@heroui/react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,7 +21,6 @@ import {
   User,
 } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
-import { twMerge } from "tailwind-merge";
 
 import {
   TenantUpdate,
@@ -56,8 +55,9 @@ import { NotFound } from "@/components/common/NotFound";
 import { DeleteTenantDialog } from "@/components/tenants/DeleteTenantDialog";
 import { LastOwnerDialog } from "@/components/tenants/LastOwnerDialog";
 import { TenantTokensSection } from "@/components/tenants/TenantTokensSection";
-import { TenantBackupSection } from "@/components/tenants/TenantBackupSection";
 import { AuditLog } from "@/components/tenants/AuditLog";
+import { BackupSection } from "@/components/workspace/BackupSection";
+import { WorkspacePanel, WorkspaceTabs } from "@/components/workspace/SettingsTabs";
 import { Button } from "@/components/ui/Button";
 import {
   SelectInput,
@@ -71,7 +71,6 @@ import {
 import { formatDate } from "@/lib/formatDate";
 import { formatList } from "@/lib/formatList";
 import { MEMBER_ROLES, memberName, memberRole, type MemberRole } from "@/lib/memberRole";
-import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
 import { WifiVaultSection } from "@/components/wifis/WifiVaultSection";
 import { ModalSection, OnPageContext } from "@/components/ui/Modal";
 import { usePageTitle } from "@/lib/pageTitle";
@@ -119,12 +118,6 @@ export function WorkspaceSettingsPage() {
   const canExport = isAdmin || !!mine?.delete_after;
 
   const [params, setParams] = useSearchParams();
-  // A mutation's error (404 user-not-found, 409 already-member, 403 …) is the
-  // cache's toast (#287). This one is for the backup section's errors that are
-  // not a mutation's: an export, a file read.
-  const reportError = (err: unknown) =>
-    toast.danger(formatApiError(err), { timeout: ERROR_TOAST_MS });
-
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmConvert, setConfirmConvert] = useState(false);
@@ -138,8 +131,8 @@ export function WorkspaceSettingsPage() {
 
   // The page and the sidebar show one workspace: opening the page (a reload,
   // a link) makes its workspace the active one, and switching workspace from
-  // the switcher while here opens that one's page (Personal has none: the
-  // Home).
+  // the switcher while here opens that one's page. A workspace left, deleted
+  // or lost has none: the Home.
   const isMember = tenants.some((x) => x.id === id);
   const adopted = useRef(false);
   useEffect(() => {
@@ -154,8 +147,9 @@ export function WorkspaceSettingsPage() {
     lastScope.current = activeTenantId;
     // Our own adoption above lands on this page's workspace: not a switch.
     if (activeTenantId === id) return;
-    navigate(activeTenantId ? `/workspaces/${activeTenantId}` : "/", { replace: true });
-  }, [activeTenantId, id, navigate]);
+    const personal = isMember ? "/workspaces/personal" : "/";
+    navigate(activeTenantId ? `/workspaces/${activeTenantId}` : personal, { replace: true });
+  }, [activeTenantId, id, isMember, navigate]);
 
   const tenantQuery = useQuery({
     queryKey: ["tenant", id],
@@ -401,37 +395,13 @@ export function WorkspaceSettingsPage() {
         </p>
       </header>
 
-      <Tabs
+      <WorkspaceTabs
+        label={t("settings.tabsLabel")}
+        tabs={tabs.map((tab) => ({ ...tab, label: t(`settings.tabs.${tab.id}`) }))}
         selectedKey={selectedTab}
-        onSelectionChange={(key) => setSelectedTab(String(key))}
-        variant="secondary"
-        className="mt-6 w-full gap-0"
-      >
-        {/* Seven tabs don't fit a phone: the bar scrolls sideways. */}
-        <Tabs.ListContainer className="overflow-x-auto border-foreground/[0.06]">
-          <Tabs.List aria-label={t("settings.tabsLabel")} className="min-w-full gap-5">
-            {tabs.map(({ id: tab, icon: Icon }) => (
-              <Tabs.Tab
-                key={tab}
-                id={tab}
-                className={twMerge(
-                  "h-10 w-auto px-1 font-normal text-default-500 data-[selected=true]:font-medium data-[selected=true]:text-foreground",
-                  // Danger stands apart, at the right end.
-                  tab === "danger" && "ms-auto text-danger data-[selected=true]:text-danger",
-                )}
-              >
-                <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm">
-                  <Icon size={15} strokeWidth={1.75} />
-                  {t(`settings.tabs.${tab}`)}
-                </span>
-                <Tabs.Indicator className={tab === "danger" ? "bg-danger" : "bg-primary"} />
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-        </Tabs.ListContainer>
-
+        onSelectionChange={setSelectedTab}>
                   {/* ============================ GENERAL ============================ */}
-                  <Panel id="general" className={isAdmin ? "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : "max-w-3xl"}>
+                  <WorkspacePanel id="general" className={isAdmin ? "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : "max-w-3xl"}>
                     <ModalSection icon={Building2} title={t("settings.details")}>
                       {isAdmin ? (
                         <form
@@ -528,11 +498,11 @@ export function WorkspaceSettingsPage() {
                         </ToggleSwitch>
                       </ModalSection>
                     )}
-                  </Panel>
+                  </WorkspacePanel>
 
                   {/* ============================ MEMBERS ============================ */}
                   {/* Admins: the members on the left, inviting on the right. */}
-                  <Panel id="members" className={isAdmin ? "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : "max-w-3xl"}>
+                  <WorkspacePanel id="members" className={isAdmin ? "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : "max-w-3xl"}>
                     {isAdmin && (
                       <ModalSection icon={UserPlus} title={t("settings.invite.title")} className="lg:col-start-2">
                         <form
@@ -763,37 +733,35 @@ export function WorkspaceSettingsPage() {
                         </ul>
                       </ModalSection>
                     )}
-                  </Panel>
+                  </WorkspacePanel>
 
                   {/* ======================== ADMIN-ONLY TABS ======================== */}
                   {isAdmin && (
-                    <Panel id="tokens">
+                    <WorkspacePanel id="tokens">
                       <TenantTokensSection tenantId={id} />
-                    </Panel>
+                    </WorkspacePanel>
                   )}
                   {canExport && (
-                    <Panel id="backup" className="max-w-3xl">
-                      <TenantBackupSection
-                        tenantId={id}
-                        tenantName={tenant.name}
+                    <WorkspacePanel id="backup" className="max-w-3xl">
+                      <BackupSection
+                        tenant={{ id, name: tenant.name }}
                         canImport={isAdmin && !mine?.read_only}
-                        onError={reportError}
                       />
-                    </Panel>
+                    </WorkspacePanel>
                   )}
                   {isAdmin && (
-                    <Panel id="wifi" className="max-w-3xl">
+                    <WorkspacePanel id="wifi" className="max-w-3xl">
                       <WifiVaultSection tenant={id} />
-                    </Panel>
+                    </WorkspacePanel>
                   )}
                   {isAdmin && (
-                    <Panel id="audit">
+                    <WorkspacePanel id="audit">
                       <AuditLog tenantId={id} />
-                    </Panel>
+                    </WorkspacePanel>
                   )}
 
                   {/* ============================= DANGER ============================= */}
-                  <Panel id="danger" className="max-w-3xl">
+                  <WorkspacePanel id="danger" className="max-w-3xl">
                     <ModalSection icon={LogOut} title={t("settings.leave.title")}>
                       <p className="-mt-2 text-xs leading-relaxed text-default-500">
                         {isLastOwner
@@ -844,8 +812,8 @@ export function WorkspaceSettingsPage() {
                         </Button>
                       </ModalSection>
                     )}
-                  </Panel>
-      </Tabs>
+                  </WorkspacePanel>
+      </WorkspaceTabs>
       {/* Leave, delete, convert: asked before they happen. */}
       <>
           <ConfirmDialog
@@ -932,14 +900,5 @@ export function WorkspaceSettingsPage() {
           />
       </>
     </OnPageContext.Provider>
-  );
-}
-
-/** One tab's content: a grid, one column unless the tab lays out two. */
-function Panel({ id, className, children }: { id: string; className?: string; children: ReactNode }) {
-  return (
-    <Tabs.Panel id={id} className="px-0 pt-6 pb-8">
-      <div className={twMerge("grid grid-cols-1 items-start gap-4", className)}>{children}</div>
-    </Tabs.Panel>
   );
 }

@@ -3,14 +3,11 @@ import { useNavigate } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
 import { Chip, Popover, Pressable, toast } from "@heroui/react";
 import { HexColorInput, HexColorPicker } from "react-colorful";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import {
   Building2,
   Check,
   CloudOff,
-  Database,
-  Download,
-  Home,
   Key,
   LogOut,
   Monitor,
@@ -18,8 +15,6 @@ import {
   Palette,
   ShieldCheck,
   Sun,
-  Trash2,
-  Upload,
   User as UserIcon,
   Settings,
   User,
@@ -31,15 +26,7 @@ import {
   changePassword,
   updateUser,
 } from "@/api/endpoints/users";
-import { WifiVaultSection } from "@/components/wifis/WifiVaultSection";
 import { usePasswordPolicy, type PolicyCheck } from "@/auth/passwordPolicy";
-import { importAll } from "@/api/endpoints/transfer";
-import {
-  closePersonalWorkspace,
-  deletePersonalWorkspace,
-  openPersonalWorkspace,
-} from "@/api/endpoints/workspace";
-import { ConvertToTenantModal } from "@/components/layout/ConvertToTenantModal";
 import { DeleteAccountSection } from "@/components/settings/DeleteAccountSection";
 import { EmailConfirmation } from "@/components/settings/EmailConfirmation";
 import { ApiTokensSection } from "@/components/settings/ApiTokensSection";
@@ -55,8 +42,7 @@ import {
 } from "@/components/settings/SettingsTabs";
 import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
 import { RevealPasswordButton } from "@/components/auth/PasswordFields";
-import { ApiError, formatApiError } from "@/api/client";
-import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { ApiError } from "@/api/client";
 import {
   ACCENT_PRESETS,
   type AccentColor,
@@ -64,8 +50,6 @@ import {
   useTheme,
 } from "@/theme/ThemeContext";
 import { Segmented } from "@/components/common/Segmented";
-import { downloadExport } from "@/lib/downloadExport";
-import { IMPORT_ACCEPT } from "@/lib/importFile";
 import { fileToResizedAvatar, profileAvatarSrc } from "@/lib/avatar";
 import { memberRole } from "@/lib/memberRole";
 import { getInitials } from "@/lib/utils";
@@ -102,7 +86,6 @@ const TABS = [
   { id: "api-token", label: "tabs.apiTokens", icon: Key },
   { id: "appearance", label: "tabs.appearance", icon: Palette },
   { id: "offline", label: "tabs.offline", icon: CloudOff },
-  { id: "data", label: "tabs.data", icon: Database },
 ] as const;
 
 // ThemeContext keeps the English name as the stored identifier.
@@ -126,8 +109,7 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const { t } = useTranslation(["settings", "common"]);
   const { user, refresh, logout, config } = useAuth();
-  const { tenants, activeTenantId, hasPersonal, setActiveTenant } =
-    useTenant();
+  const { tenants, hasPersonal } = useTenant();
   const { accent, setAccent, isDark, preference, setPreference } = useTheme();
   // In OIDC mode the IdP always owns passwords, and may also own
   // username / display name / email / avatar based on backend policy.
@@ -139,7 +121,6 @@ export function SettingsModal({
   const profileEditingAllowed = !profileManagedByOrganization;
   const showManagedProfileNotice = profileManagedByOrganization;
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const managedSettingTooltip = t("managed");
   const accentName = (a: AccentColor) => {
     const key = ACCENT_LABEL[a.name as keyof typeof ACCENT_LABEL];
@@ -191,30 +172,6 @@ export function SettingsModal({
   const [showPw, setShowPw] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
-  // Data (export / import) state
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [isExporting, setIsExporting] = useState(false);
-  const [dataError, setDataError] = useState<string | null>(null);
-  const [importResult, setImportResult] = useState<{
-    sites: number;
-    wifis: number;
-    labels: number;
-    clusters: number;
-    networks: number;
-    hosts: number;
-    interfaces: number;
-    vips: number;
-    warnings: string[];
-  } | null>(null);
-  // Parsed-but-not-yet-confirmed import doc.
-  const [pendingImport, setPendingImport] = useState<unknown>(null);
-  // Delete-personal-workspace confirm + brief success flash.
-  const [showDeletePersonalConfirm, setShowDeletePersonalConfirm] =
-    useState(false);
-  const [personalDeleted, setPersonalDeleted] = useState(false);
-  // Convert-personal-to-tenant modal.
-  const [showConvertToTenant, setShowConvertToTenant] = useState(false);
-
   // Reset every transient piece of state when the modal opens.
   useEffect(() => {
     if (isOpen && user) {
@@ -231,23 +188,11 @@ export function SettingsModal({
       setNewPassword("");
       setConfirmPassword("");
       setPasswordError(null);
-      setDataError(null);
-      setImportResult(null);
-      setPendingImport(null);
-      setShowDeletePersonalConfirm(false);
-      setPersonalDeleted(false);
-      setShowConvertToTenant(false);
     }
-    // On open only: a refresh() of the user (below, and after a Data
-    // action) must not wipe a result line that is still on screen.
+    // On open only: a refresh() of the user must not wipe a result line that
+    // is still on screen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, user?.id]);
-
-  // `personal_workspace_empty` (#294) changes with the data, not with the
-  // user: read it fresh each time Settings opens.
-  useEffect(() => {
-    if (isOpen) void refresh();
-  }, [isOpen, refresh]);
 
   // ---- Account update ------------------------------------------------
   const accountMutation = useMutation({
@@ -336,25 +281,6 @@ export function SettingsModal({
       : tenants.find((tn) => !tn.mfa_blocked);
   const defaultWorkspaceKey =
     defaultTenant?.id ?? (hasPersonal ? "personal" : (openTenant ?? tenants[0])?.id);
-
-  // ---- Open / remove Personal (#735) ----------------------------------
-  const personalEmpty = user?.personal_workspace_empty ?? true;
-  const personalMutation = useMutation({
-    meta: { errorToast: false }, // shown under its own section (#287)
-    mutationFn: (open: boolean) => (open ? openPersonalWorkspace() : closePersonalWorkspace()),
-    onSuccess: async (_, open) => {
-      setWorkspaceError(null);
-      // Out of it before hearing it is gone; with no tenant to go to, the page
-      // of an account with no workspace takes over (`WorkspaceGate`).
-      if (!open && activeTenantId === null && openTenant) setActiveTenant(openTenant.id);
-      await refresh();
-    },
-    onError: (err) => {
-      setWorkspaceError(formatApiError(err));
-      // Somebody wrote in it meanwhile: the button follows.
-      void refresh();
-    },
-  });
 
   // ---- Avatar (upload / remove) --------------------------------------
   // Updates run as a one-off PUT on /api/users/{id} with the resized
@@ -475,98 +401,6 @@ export function SettingsModal({
     },
   });
 
-  // ---- Export --------------------------------------------------------
-  const onExport = async () => {
-    setDataError(null);
-    setImportResult(null);
-    setIsExporting(true);
-    try {
-      // Personal-only: always export Personal scope regardless of which
-      // tenant the user is currently viewing. Tenant backup lives in the
-      // tenant settings page (admin-only).
-      await downloadExport(null);
-    } catch (err) {
-      setDataError(err instanceof Error ? err.message : t("data.exportFailed"));
-    } finally {
-      setIsExporting(false);
-    }
-  };
-
-  // ---- Import --------------------------------------------------------
-  const onFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    setDataError(null);
-    setImportResult(null);
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const parsed: unknown = JSON.parse(text);
-      if (typeof parsed !== "object" || parsed === null) {
-        throw new Error(t("data.notJsonObject"));
-      }
-      const schema = (parsed as { $schema?: unknown }).$schema;
-      if (schema !== "ipmaze-export-v1") {
-        throw new Error(t("data.badSchema", { got: String(schema) }));
-      }
-      setPendingImport(parsed);
-    } catch (err) {
-      setDataError(
-        err instanceof SyntaxError
-          ? t("data.notJsonObject")
-          : err instanceof Error ? err.message : t("data.unreadable"),
-      );
-    }
-  };
-
-  const importMutation = useMutation({
-    meta: { errorToast: false }, // shown under its own section (#287)
-    mutationFn: async () => {
-      if (!pendingImport) throw new Error(t("data.noImportStaged"));
-      // Personal-only — see onExport.
-      return importAll(pendingImport, true, { tenant: null });
-    },
-    onSuccess: (summary) => {
-      setImportResult({ ...summary.imported, warnings: summary.warnings ?? [] });
-      setPendingImport(null);
-      queryClient.invalidateQueries();
-      void refresh(); // Personal is no longer empty (#294)
-    },
-    onError: (err) => {
-      setPendingImport(null);
-      if (err instanceof ApiError) {
-        setDataError(err.message);
-      } else if (err instanceof Error) {
-        setDataError(err.message);
-      } else {
-        setDataError(t("data.importFailed"));
-      }
-    },
-  });
-
-  // ---- Delete personal workspace ------------------------------------
-  const deletePersonalMutation = useMutation({
-    meta: { errorToast: false }, // shown under its own section (#287)
-    mutationFn: deletePersonalWorkspace,
-    onSuccess: () => {
-      setShowDeletePersonalConfirm(false);
-      setDataError(null);
-      setImportResult(null);
-      setPersonalDeleted(true);
-      setTimeout(() => setPersonalDeleted(false), 2500);
-      // Personal data is gone — every cached list/detail is stale.
-      queryClient.invalidateQueries();
-      void refresh(); // and Personal may now be removed (#735)
-    },
-    onError: (err) => {
-      setShowDeletePersonalConfirm(false);
-      setPersonalDeleted(false);
-      setDataError(
-        err instanceof Error ? err.message : t("data.deleteFailed"),
-      );
-    },
-  });
-
   const onPasswordSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPasswordError(null);
@@ -617,10 +451,7 @@ export function SettingsModal({
               <SettingsTabs
                 label={t("tabs.label")}
                 tabs={TABS.filter(
-                  (tab) =>
-                    (showPasswordSection || tab.id !== "security") &&
-                    // Data is all about Personal.
-                    (hasPersonal || tab.id !== "data"),
+                  (tab) => showPasswordSection || tab.id !== "security",
                 ).map((tab): SettingsTab => ({ ...tab, label: t(tab.label) }))}
                 selectedKey={selectedTab}
                 onSelectionChange={setSelectedTab}>
@@ -839,10 +670,9 @@ export function SettingsModal({
                   </ModalSection>
 
                   {/* Default workspace --------------------------------- */}
-                  <ModalSection icon={Building2} title={t("workspace.title")}>
-                    {/* An account may belong to no workspace at all (#735). */}
-                    {(hasPersonal || tenants.length > 0) && (
-                      <>
+                  {/* An account may belong to no workspace at all (#735). */}
+                  {(hasPersonal || tenants.length > 0) && (
+                    <ModalSection icon={Building2} title={t("workspace.title")}>
                       <p className="-mt-2 text-xs leading-relaxed text-default-500">
                         {t("workspace.hint")}
                       </p>
@@ -851,10 +681,7 @@ export function SettingsModal({
                         className="max-w-sm"
                         size="sm"
                         value={defaultWorkspaceKey}
-                        isDisabled={
-                          defaultWorkspaceMutation.isPending ||
-                          personalMutation.isPending
-                        }
+                        isDisabled={defaultWorkspaceMutation.isPending}
                         onChange={(k) => {
                           if (k == null) return;
                           const v = String(k);
@@ -887,34 +714,13 @@ export function SettingsModal({
                           </SelectItem>
                         ))}
                       </SelectInput>
-                      </>
-                    )}
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p className="min-w-0 flex-1 basis-56 text-xs leading-relaxed text-default-500">
-                        {!hasPersonal
-                          ? t("workspace.createPersonalHint")
-                          : personalEmpty
-                            ? t("workspace.removePersonalHint")
-                            : t("personalHoldsData")}
-                      </p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        startContent={<Home size={14} />}
-                        className="ml-auto font-medium"
-                        isDisabled={hasPersonal && !personalEmpty}
-                        isLoading={personalMutation.isPending}
-                        onPress={() => personalMutation.mutate(!hasPersonal)}>
-                        {t(hasPersonal ? "workspace.removePersonal" : "workspace.createPersonal")}
-                      </Button>
-                    </div>
-                    {workspaceError && (
-                      <p className="text-[11px] text-danger">
-                        {workspaceError}
-                      </p>
-                    )}
-                  </ModalSection>
+                      {workspaceError && (
+                        <p className="text-[11px] text-danger">
+                          {workspaceError}
+                        </p>
+                      )}
+                    </ModalSection>
+                  )}
 
                   <DeleteAccountSection />
                 </SettingsPanel>
@@ -1146,135 +952,6 @@ export function SettingsModal({
                   <OfflineCopySection />
                 </SettingsPanel>
 
-                {/* ============================= DATA ============================= */}
-                {hasPersonal && (
-                <SettingsPanel id="data">
-                  <ModalSection icon={Database} title={t("data.backupTitle")}>
-                    <p className="-mt-2 text-xs leading-relaxed text-default-500">
-                      <Trans
-                        t={t}
-                        i18nKey="data.backupHint"
-                        components={{
-                          b: <span className="text-foreground font-medium" />,
-                          danger: <span className="text-danger" />,
-                        }}
-                      />
-                    </p>
-
-                    {dataError && (
-                      <p className="text-[11px] text-danger">
-                        {dataError}
-                      </p>
-                    )}
-                    {importResult && (
-                      <p className="text-[11px] text-success">
-                        {t("data.imported", {
-                          sites: importResult.sites,
-                          wifis: importResult.wifis,
-                          labels: importResult.labels,
-                          clusters: importResult.clusters,
-                          networks: importResult.networks,
-                          hosts: importResult.hosts,
-                          interfaces: importResult.interfaces,
-                          vips: importResult.vips,
-                        })}
-                      </p>
-                    )}
-                    {importResult && importResult.warnings.length > 0 && (
-                      <ul
-                        aria-label={t("data.importWarnings")}
-                        className="rounded-lg bg-warning/10 border border-warning/25 px-3 py-2 text-[11px] text-warning space-y-1"
-                      >
-                        {importResult.warnings.map((w) => (
-                          <li key={w}>{w}</li>
-                        ))}
-                      </ul>
-                    )}
-
-                    <div className="flex flex-wrap justify-end gap-2">
-                      {/* The Data tab's one primary. */}
-                      <Button
-                        type="button"
-                        variant="primary"
-                        size="sm"
-                        startContent={<Download size={14} />}
-                        className="font-medium"
-                        isLoading={isExporting}
-                        onPress={onExport}>
-                        {t("data.export")}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        startContent={<Upload size={14} />}
-                        className="font-medium"
-                        isDisabled={importMutation.isPending}
-                        onPress={() => fileInputRef.current?.click()}>
-                        {t("data.import")}
-                      </Button>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept={IMPORT_ACCEPT}
-                        hidden
-                        onChange={onFileSelected}
-                      />
-                    </div>
-                  </ModalSection>
-
-                  {/* Convert to tenant (personal scope only) -------- */}
-                  {activeTenantId === null && (
-                    <ModalSection icon={Building2} title={t("data.convertTitle")}>
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p className="min-w-0 flex-1 basis-56 text-xs leading-relaxed text-default-500">
-                        {t("data.convertHint")}
-                      </p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        startContent={<Building2 size={14} />}
-                        className="ml-auto font-medium"
-                        onPress={() => setShowConvertToTenant(true)}>
-                        {t("data.convert")}
-                      </Button>
-                      </div>
-                    </ModalSection>
-                  )}
-
-                  {/* Wi-Fi passwords, end-to-end encrypted (#351) --- */}
-                  <WifiVaultSection tenant={null} />
-
-                  {/* Danger zone — delete personal workspace -------- */}
-                  <ModalSection icon={Trash2} title={t("data.dangerTitle")}>
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="min-w-0 flex-1 basis-56 text-xs leading-relaxed text-default-500">
-                      <Trans
-                        t={t}
-                        i18nKey="data.dangerHint"
-                        components={{ b: <span className="text-foreground font-medium" /> }}
-                      />
-                    </p>
-                    <Button
-                      type="button"
-                      variant="danger-soft"
-                      size="sm"
-                      startContent={<Trash2 size={14} />}
-                      className="ml-auto font-medium"
-                      isLoading={deletePersonalMutation.isPending}
-                      onPress={() => setShowDeletePersonalConfirm(true)}>
-                      {t("data.deletePersonal")}
-                    </Button>
-                    </div>
-                    {personalDeleted && (
-                      <p className="text-[11px] text-success">
-                        {t("data.personalDeleted")}
-                      </p>
-                    )}
-                  </ModalSection>
-                </SettingsPanel>
-                )}
               </SettingsTabs>
             </ModalBody>
 
@@ -1295,49 +972,6 @@ export function SettingsModal({
         )}
       </Modal>
 
-      <ConfirmDialog
-        isOpen={pendingImport !== null}
-        onClose={() => setPendingImport(null)}
-        onConfirm={() => importMutation.mutate()}
-        title={t("data.replaceTitle")}
-        description={
-          <Trans
-            t={t}
-            i18nKey="data.replaceBody"
-            components={{ b: <span className="font-medium text-foreground" /> }}
-          />
-        }
-        confirmLabel={t("data.replaceConfirm")}
-        cancelLabel={t("common:actions.cancel")}
-        variant="danger"
-        icon={<Upload size={18} strokeWidth={2} />}
-        isLoading={importMutation.isPending}
-      />
-
-      <ConfirmDialog
-        isOpen={showDeletePersonalConfirm}
-        onClose={() => setShowDeletePersonalConfirm(false)}
-        onConfirm={() => deletePersonalMutation.mutate()}
-        title={t("data.deleteTitle")}
-        description={
-          <Trans
-            t={t}
-            i18nKey="data.deleteBody"
-            components={{ b: <span className="text-foreground font-medium" /> }}
-          />
-        }
-        confirmLabel={t("data.deleteConfirm")}
-        cancelLabel={t("common:actions.cancel")}
-        variant="danger"
-        icon={<Trash2 size={18} strokeWidth={2} />}
-        isLoading={deletePersonalMutation.isPending}
-      />
-
-      <ConvertToTenantModal
-        isOpen={showConvertToTenant}
-        onClose={() => setShowConvertToTenant(false)}
-        onConverted={onClose}
-      />
     </>
   );
 }

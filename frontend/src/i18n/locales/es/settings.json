@@ -10,8 +10,7 @@
     "security": "Seguridad",
     "apiTokens": "Tokens de API",
     "appearance": "Apariencia",
-    "offline": "Sin conexión",
-    "data": "Datos"
+    "offline": "Sin conexión"
   },
   "roles": {
     "owner": "Owner",
@@ -22,7 +21,6 @@
   "managed": "Este ajuste lo gestiona tu organización",
   "managedNotice": "Este ajuste lo gestiona tu organización.",
   "updateFailed": "La actualización falló.",
-  "personalHoldsData": "Tu espacio de trabajo personal contiene datos. Vacíalo primero.",
   "signOut": "Cerrar sesión",
   "profile": {
     "title": "Perfil",
@@ -54,11 +52,7 @@
   "workspace": {
     "title": "Espacio de trabajo predeterminado",
     "hint": "El espacio de trabajo en el que entras al iniciar sesión. Los cambios se aplican en tu próximo inicio de sesión.",
-    "notMember": "Ya no eres miembro de ese espacio de trabajo.",
-    "removePersonal": "Quitar el espacio de trabajo personal",
-    "removePersonalHint": "Está vacío. Puedes volver a crearlo cuando quieras.",
-    "createPersonal": "Crear espacio de trabajo personal",
-    "createPersonalHint": "Para tu propia red: solo lo ves tú."
+    "notMember": "Ya no eres miembro de ese espacio de trabajo."
   },
   "password": {
     "title": "Cambiar contraseña",
@@ -117,34 +111,6 @@
     "incomplete_other": "La copia está incompleta: no se pudieron guardar {{count}} elementos. IPMaze lo intenta de nuevo en unos minutos.",
     "notSaved": "El espacio de trabajo aún no está guardado: lo estará en cuanto IPMaze esté accesible."
   },
-  "data": {
-    "backupTitle": "Copia de seguridad y restauración",
-    "backupHint": "Exporta una instantánea JSON de todos los sitios, redes, Wi-Fi, hosts, interfaces y etiquetas de <b>tu espacio de trabajo personal</b> (los espacios de trabajo compartidos se respaldan desde sus propios ajustes). Importar <danger>reemplaza todo</danger> en tu espacio de trabajo personal — el archivo no contiene IDs reales, así que se puede compartir o mover entre cuentas sin riesgo.",
-    "imported": "Importados {{sites}} sitios, {{wifis}} Wi-Fi, {{labels}} etiquetas, {{clusters}} clústeres, {{networks}} redes, {{hosts}} hosts, {{interfaces}} interfaces, {{vips}} VIPs.",
-    "importWarnings": "Avisos de importación",
-    "export": "Exportar a JSON",
-    "import": "Importar desde JSON…",
-    "exportFailed": "La exportación falló.",
-    "notJsonObject": "El archivo no es un objeto JSON.",
-    "badSchema": "$schema no compatible (se esperaba \"ipmaze-export-v1\", se recibió \"{{got}}\").",
-    "unreadable": "No se pudo leer el archivo.",
-    "noImportStaged": "No hay ninguna importación preparada.",
-    "importFailed": "La importación falló.",
-    "deleteFailed": "La eliminación falló.",
-    "convertTitle": "Convertir en espacio compartido",
-    "convertHint": "Mueve todo lo de tu espacio de trabajo personal a un nuevo espacio de trabajo compartido donde serás admin — útil cuando un proyecto personal crece y quieres compartirlo. Tu espacio de trabajo personal desaparece.",
-    "convert": "Convertir en espacio compartido…",
-    "dangerTitle": "Zona de peligro",
-    "dangerHint": "Elimina de forma permanente todos los sitios, redes, Wi-Fi, hosts, interfaces, etiquetas y clústeres de <b>tu espacio de trabajo personal</b>. Tu cuenta sigue activa y los espacios de trabajo compartidos a los que perteneces no se ven afectados. No se puede deshacer.",
-    "personalDeleted": "Espacio de trabajo personal eliminado.",
-    "deletePersonal": "Eliminar espacio de trabajo personal",
-    "replaceTitle": "¿Reemplazar todos tus datos?",
-    "replaceBody": "Esto <b>eliminará de forma permanente</b> todos los sitios, redes, Wi-Fi, hosts, interfaces y etiquetas que tienes ahora, y los reemplazará con el contenido del archivo importado. Esta acción no se puede deshacer.",
-    "replaceConfirm": "Reemplazar todo",
-    "deleteTitle": "¿Eliminar el espacio de trabajo personal?",
-    "deleteBody": "Esto elimina de forma permanente <b>todos tus sitios, redes, Wi-Fi, hosts, interfaces, etiquetas y clústeres personales</b>. Tu cuenta sigue activa y los espacios de trabajo compartidos a los que perteneces no se ven afectados. No se puede deshacer.",
-    "deleteConfirm": "Eliminar todo"
-  },
   "apiTokens": {
     "title": "Tokens de API",
     "intro": "Envía uno en la cabecera <code>Authorization: Bearer</code> para llamar a la API de IPMaze desde scripts y CLIs. Tú eliges qué lee y modifica cada uno, y ninguno puede hacer más que tú.",
@@ -166,7 +132,8 @@
     "readOnlyTitle": "¿Hacer <mono>{{name}}</mono> de solo lectura?",
     "readOnlyBody": "El token sigue funcionando para leer; desde ahora se rechaza toda escritura. Para volver a lectura y escritura hace falta un token nuevo.",
     "readOnlyConfirm": "Hacer de solo lectura",
-    "readOnlyFailed": "No se pudo cambiar el alcance del token."
+    "readOnlyFailed": "No se pudo cambiar el alcance del token.",
+    "everyWorkspace": "Estos tokens actúan en tu nombre en todos los espacios de trabajo que puedes abrir. Para un servicio, usa los tokens propios de un espacio compartido (Gestionar espacio de trabajo → Tokens)."
   },
   "mfa": {
     "title": "Autenticación en dos pasos",
