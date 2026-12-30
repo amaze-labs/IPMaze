@@ -224,10 +224,28 @@ def _targets(network: Network, scan: NetworkScan) -> list[IPv4Address]:
     return [a for a in subnet.hosts() if int(a) not in excluded]
 
 
-def _fix(finding: Finding, inventory: NetworkInventory) -> Optional[ScanFix]:
+def _owners_by_mac(answers: list[Answer], inventory: NetworkInventory) -> dict[str, set[Optional[UUID]]]:
+    """Whose the recorded addresses are that each MAC answered at. Not a VIP's:
+    it answers with the MAC of the device that holds it."""
+    out: dict[str, set[Optional[UUID]]] = defaultdict(set)
+    for answer in answers:
+        owner = inventory.owners.get(answer.ip)
+        if owner and owner.kind != "vip":
+            for mac in answer.macs:
+                out[mac].add(owner.id)
+    return out
+
+
+def _fix(
+    finding: Finding, inventory: NetworkInventory, owners: dict[str, set[Optional[UUID]]],
+) -> Optional[ScanFix]:
     """The one record that a correction would change; None when there isn't
     exactly one."""
     if finding.kind == "mac_missing":
+        # Somebody else's address too: a router doing proxy ARP, or machines
+        # behind one MAC. Whose it is isn't known.
+        if any(owners[mac] != {finding.owner.id} for mac in finding.macs):
+            return None
         return inventory.records.get((finding.owner.id, finding.ip))
     if finding.kind != "address_changed" or len(finding.recorded) != 1:
         return None
@@ -269,7 +287,9 @@ def _party(party: Party) -> ScanParty:
     return ScanParty(kind=party.kind, id=party.id, name=party.name)
 
 
-def _finding(finding: Finding, inventory: NetworkInventory) -> ScanFinding:
+def _finding(
+    finding: Finding, inventory: NetworkInventory, owners: dict[str, set[Optional[UUID]]],
+) -> ScanFinding:
     return ScanFinding(
         kind=finding.kind,
         ip=finding.ip and str(finding.ip),
@@ -283,7 +303,7 @@ def _finding(finding: Finding, inventory: NetworkInventory) -> ScanFinding:
         recorded=[str(a) for a in finding.recorded],
         recorded_in_pool=finding.recorded_in_pool,
         count=finding.count,
-        fix=_fix(finding, inventory),
+        fix=_fix(finding, inventory, owners),
     )
 
 
@@ -320,12 +340,13 @@ def scan_reads(session: Session, ctx: RequestContext, networks: list[Network]) -
         scan, inventory = scans[n.id], inventories[n.id]
         result = compare(scan.method, _targets(n, scan), answers[n.id], inventory)
         findings, pool_hidden = _listed(result.findings, n, ignored[n.id])
+        owners = _owners_by_mac(answers[n.id], inventory)
         out.append(ScanRead(
             network_id=n.id, subnet=n.subnet, site_id=n.site_id, method=scan.method,
             scanned_at=scan.scanned_at, stale_at=_after(scan, timedelta(hours=24), 2),
             answered=result.answered, matched=result.matched, leases=result.leases, silent=result.silent,
             differences=sum(f.kind not in NOTICES for f in findings),
             pool_hidden=pool_hidden, ignored=ignored[n.id],
-            findings=[_finding(f, inventory) for f in findings],
+            findings=[_finding(f, inventory, owners) for f in findings],
         ))
     return out

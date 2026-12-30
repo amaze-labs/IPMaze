@@ -448,6 +448,40 @@ def test_fix_is_the_record_of_the_mac_that_answered(api, site, look):  # noqa: F
     ]
 
 
+def test_fix_is_nobody_when_the_mac_answered_for_somebody_else_too(api, site, look):  # noqa: F811
+    """A router doing proxy ARP, or machines behind one MAC: whose it is isn't
+    known, and one press would record it on a host it isn't of."""
+    for n in range(10, 22):
+        nic(api, site, f"vm-{n}", n)
+    switch = appliance(api, site, "sw-core", kind="switch", **managed(site, 2))
+
+    def fixes(*answers) -> dict:
+        findings = look(*answers)["findings"]
+        assert {f["kind"] for f in findings} == {"mac_missing"}
+        return {f["ip"]: f["fix"] for f in findings}
+
+    assert fixes(*(at(n, 1) for n in range(10, 22)), at(2, 2)) == {
+        **{f"10.20.0.{n}": None for n in range(10, 22)}, "10.20.0.2": _fix("appliance", switch),
+    }
+    # Kept for somebody, or the gateway's: not that host's either.
+    api._post("/api/reservations", {"network_id": site["network"]["id"], "ip": "10.20.0.30", "note": "for the new NAS"})
+    assert api.c.put(f"/api/networks/{site['network']['id']}", json={"gateway": "10.20.0.1"}).status_code == 200
+    assert fixes(at(1, 1), at(10, 1)) == {"10.20.0.10": None}
+    assert [f["fix"] for f in look(at(30, 1), at(10, 1))["findings"]] == [None, None]
+    # Next to another MAC it still answered there.
+    assert [f["fix"] for f in look(at(10, 1), seen("10.20.0.11", macs=[{"mac": hw(1)}, {"mac": hw(9)}]))["findings"]] == [None, None]
+
+
+def test_fix_when_the_mac_answered_at_other_addresses_of_the_host(api, site, look):  # noqa: F811
+    server = nic(api, site, "nas-01", 10)
+    second = api.interface(server["host_id"], "eth1", network_id=site["network"]["id"], ip="10.20.0.11")
+    assert [f["fix"] for f in look(at(10, 10), at(11, 10))["findings"]] == [_fix("interface", server), _fix("interface", second)]
+    # A VIP answers with the MAC of the host that holds it, and one nobody has is no other device's.
+    api._post("/api/vips", {"hostname": "vip-web", "network_id": site["network"]["id"], "ip": "10.20.0.5"})
+    findings = look(at(5, 10), at(10, 10), at(57, 10))["findings"]
+    assert [(f["kind"], f["fix"]) for f in findings] == [("mac_missing", _fix("interface", server)), ("not_recorded", None)]
+
+
 def test_fix_is_not_a_public_address(api, site):  # noqa: F811
     network = api.network(site["id"], "198.51.100.0/28")
     host = api.host("web-01")

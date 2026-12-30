@@ -147,7 +147,10 @@ give the same object per network:
 The rule is the server's, the page only draws the button:
 
 - `mac_missing`: the interface, the appliance (its management MAC), or the port of
-  a virtual appliance, with the appliance's id because its route needs it;
+  a virtual appliance, with the appliance's id because its route needs it. Not
+  when that MAC answered at an address of another owner in the same scan, a VIP
+  aside: a router doing proxy ARP, or machines behind one MAC, and one press would
+  record it on a host it isn't of;
 - `address_changed`: the interface or the appliance (its management address), when
   that is the device's only recorded address on the network and the MAC recorded
   with it is one of those that answered. With another MAC of the device, or with
@@ -160,10 +163,10 @@ The rule is the server's, the page only draws the button:
 | `not_recorded`, `not_recorded_local_mac` | Register | the form of a host or of an appliance, filled in |
 | `reserved_in_use`, MAC unknown | Register | the same; saving uses the reservation up, as today |
 | `reserved_in_use`, MAC of a recorded device | Open | the device's page: registering it would make a second one |
-| `mac_missing` | Add MAC | writes the MAC on `fix` |
+| `mac_missing` with `fix` | Add MAC | writes the MAC on `fix` |
 | `address_changed` with `fix`, outside the pool | Change to .73 | writes the address on `fix` |
 | `address_changed` with `fix`, inside the pool | Update address | asks dynamic or reserved first (below) |
-| `address_changed` without, `additional_address`, `address_not_recorded` | Open | the device's page |
+| `mac_missing` or `address_changed` without, `additional_address`, `address_not_recorded` | Open | the device's page |
 | `different_device`, `ip_conflict` | Open | the page of the address's owner, else of the device; none when neither is recorded |
 | `one_mac_many_addresses`, `every_address_answered`, `nothing_answered` | none | a notice above the list: the scan says little about this network |
 
