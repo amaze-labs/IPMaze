@@ -1,0 +1,160 @@
+{
+  "title": "扫描发现",
+  "last": "上次扫描：{{ago}}",
+  "late": "此时本应已有更新的扫描",
+  "answered_other": "{{count}} 个应答",
+  "ignored_other": "已忽略 {{count}} 个",
+  "more": "此扫描的更多操作",
+  "nothing": {
+    "differs": "与记录没有差异。",
+    "differsBut": "除已忽略的设备外，与记录没有差异。",
+    "differsOutside": "在 DHCP 地址池之外，与记录没有差异。",
+    "answered": "没有地址应答。"
+  },
+  "notice": {
+    "manyAddresses_other": "<mono>{{who}}</mono> 在 {{count}} 个无人占用的地址上应答：通常是路由器在代替其他设备应答。这些地址不会列出。",
+    "everyAddress": "几乎每个地址都有应答（{{count}} 个）：很可能是防火墙或 VPN 在代替所有地址应答，因此本次扫描无法判断有哪些设备。",
+    "nothing": "没有设备应答：更可能是防火墙或缺少路由，而不是所有设备都已关机。",
+    "onlyGateway": "只有网关应答：更可能是防火墙或缺少路由，而不是其他设备都已关机。"
+  },
+  "seen": {
+    "nameless": "未命名设备",
+    "several": "多台设备",
+    "randomMac": "随机 MAC，可能是手机",
+    "virtualMachine": "虚拟机或容器"
+  },
+  "what": {
+    "notRecorded": "未记录",
+    "reservedInUse": "预留地址已被使用",
+    "publicInUse": "公网地址已被使用",
+    "macMissing": "MAC 未记录",
+    "addressChanged": "地址已变化",
+    "additionalAddress": "另一个地址",
+    "addressNotRecorded": "地址未记录",
+    "differentDevice": "另一台设备占用了此地址",
+    "ipConflict": "IP 冲突"
+  },
+  "detail": {
+    "inPool": "在 DHCP 地址池内",
+    "port": "端口 {{port}} 有应答",
+    "reserved": "预留用途：{{note}}",
+    "onNobody": "未记录在任何设备上",
+    "onNobodyFor": "未记录在任何设备上：{{note}}",
+    "recordedAt": "记录的地址为 {{ip}}",
+    "recordedAtNowInPool": "记录的地址为 {{ip}}，现在位于 DHCP 地址池内",
+    "additional": "不在为它记录的地址之中",
+    "noAddress": "它在此网络上没有地址",
+    "sharedMac": "它们都记录了同一个 MAC",
+    "seen": "在此处看到：{{who}}",
+    "conflict_other": "有 {{count}} 台设备在此应答：{{macs}}",
+    "conflictWith": "其中已记录：{{names}}",
+    "gateway": "这是网关的地址"
+  },
+  "pool": {
+    "title": "DHCP 地址池",
+    "listUnknown": "列出未知设备",
+    "listUnknownAria": "列出 DHCP 地址池中的未知设备",
+    "hidden_other": "{{count}} 个未列出"
+  },
+  "open": "打开 {{name}}",
+  "register": "登记",
+  "registerWhich": "登记 {{ip}}",
+  "addMac": "添加 MAC",
+  "addMacWhich": "为 {{name}} 添加 MAC",
+  "change": "改为 {{ip}}",
+  "changeWhich": "改为 {{ip}}：{{name}}",
+  "found": {
+    "by": "扫描发现：",
+    "inPool": "在 DHCP 地址池内",
+    "appliance": "这是网络设备",
+    "existing": "添加到已有记录",
+    "notRecorded": "扫描已看到，未记录",
+    "typeIfFixed": "在 {{ip}} 看到，位于 DHCP 地址池内。仅当该地址永不变化时才填写。",
+    "furtherFixed": "在 {{ip}} 看到，位于 DHCP 地址池内。附加地址必须是固定的：如果此地址可能变化，请取消并改为忽略该设备。"
+  },
+  "page": {
+    "intro": "网络上有应答且与记录不同的内容。在你确认之前，不会有任何更改。",
+    "loadError": "无法加载扫描发现的内容",
+    "noScan": "尚未收到任何扫描。"
+  },
+  "several": {
+    "button": "批量登记",
+    "buttonOn": "批量登记 {{subnet}} 上的设备",
+    "title": "批量登记设备",
+    "context": "名称来自 DNS（如果有）。对于 DHCP 地址池中的设备，请说明地址是否会变化。",
+    "all": "所有有名称的设备",
+    "seenAs": "扫描所见",
+    "addressing": "寻址方式",
+    "which": "登记 {{ip}}",
+    "nameOf": "{{ip}} 的名称",
+    "needsName": "需要名称",
+    "kind": "类型",
+    "kindOf": "{{ip}} 的类型",
+    "leaseOf": "{{ip}} 的租约",
+    "sameMac": "与 {{ip}} 的 MAC 相同：可能是同一台设备",
+    "physicalHost": "物理主机",
+    "virtualHost": "虚拟主机",
+    "managementAddress": "管理地址",
+    "submit_other": "登记 {{count}} 台设备",
+    "running": "正在登记第 {{n}} 台，共 {{total}} 台",
+    "stop": "停止",
+    "stopping": "完成当前这台后停止",
+    "registered_other": "已登记 {{count}} 台设备",
+    "refused_other": "{{count}} 台被拒绝",
+    "notTried_other": "{{count}} 台未尝试",
+    "left": "主机已登记，但没有接口，且无法再将其删除：<anchor>打开 {{name}}</anchor> 以添加接口或删除主机。",
+    "leftUnsure": "主机可能已登记但没有接口，且无法再将其删除：<anchor>打开 {{name}}</anchor> 进行检查。",
+    "leftUnseen": "在 {{ip}} 发现的 {{name}} 已登记，但没有接口，且无法再将其删除：请打开它以添加接口或将其删除。",
+    "leftUnseenUnsure": "在 {{ip}} 发现的 {{name}} 可能已登记但没有接口，且无法再将其删除：请打开它进行检查。",
+    "sitesError": "无法加载站点：暂时无法登记任何设备。"
+  },
+  "pick": {
+    "label": "主机或网络设备",
+    "host": "主机",
+    "placeholder": "按名称、站点或地址搜索",
+    "none": "尚无任何记录",
+    "hint": "将打开其表单并填入扫描所见的内容，供你检查并保存。",
+    "continue": "继续"
+  },
+  "update": {
+    "button": "更新地址",
+    "which": "更新 {{name}} 的地址",
+    "title": "更新 {{name}} 的地址",
+    "recordedAt": "记录的地址为 <mono>{{ip}}</mono>",
+    "answersAt": "它现在在 <mono>{{ip}}</mono> 应答，位于 DHCP 地址池内。",
+    "toDynamic": "DHCP，无固定地址",
+    "toReserved": "<mono>{{ip}}</mono>，DHCP 预留"
+  },
+  "ignore": {
+    "button": "忽略",
+    "title": "忽略 {{ip}}",
+    "byMac": "无论获得什么地址，<mono>{{mac}}</mono> 都不会再在此网络上列出。",
+    "byMacs": "无论获得什么地址，<mono>{{macs}}</mono> 都不会再在此网络上列出。",
+    "byIp": "无论谁在此应答，<mono>{{ip}}</mono> 都不会再列出：在路由器之后，扫描看不到 MAC。",
+    "random": "它的 MAC 是随机的：换成新的 MAC 后会再次列出。",
+    "note": "备注",
+    "optional": "（可选）",
+    "noteHint": "它是什么，方便日后查看",
+    "partly": "它的 MAC 只有一部分被忽略：请在已忽略的设备中重新列出，或再试一次。{{reason}}"
+  },
+  "ignoredDevices": {
+    "title": "已忽略的设备",
+    "always": "IP 冲突始终会列出",
+    "none": "此网络上没有被忽略的设备。",
+    "noNote": "无备注",
+    "neverSeen": "尚未被扫描看到",
+    "listAgain": "重新列出",
+    "listAgainWhich": "重新列出 {{device}}"
+  },
+  "delete": {
+    "action": "删除此扫描",
+    "title": "删除此扫描？",
+    "description": "它在 <mono>{{subnet}}</mono> 上看到的内容将不再列出。记录不会改变，已忽略的设备保持忽略，下次扫描后列表会恢复。"
+  },
+  "map": {
+    "legend": "已看到，未记录",
+    "tip": "已看到，未记录",
+    "cell": "{{ip}}，已看到，未记录",
+    "readout": "上次扫描收到了此地址的应答，但该地址没有任何记录"
+  }
+}

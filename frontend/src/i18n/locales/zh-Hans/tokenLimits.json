@@ -39,6 +39,10 @@
       "title": "从其他系统同步",
       "hint": "读写名称、备注、硬件标识、详细信息和连接关系。它创建记录但从不删除。不包含 SSH 选项"
     },
+    "scanner": {
+      "title": "扫描器",
+      "hint": "发送网络上有应答的地址，供 IPMaze 比较。不读取任何内容，也不更改任何记录"
+    },
     "everything": {
       "title": "全部",
       "hint": "只读令牌在无限制时可读取的内容，包括 Wi-Fi 密码",
@@ -110,7 +114,8 @@
     "reservations": "预留",
     "groups": "标签",
     "overlays": "叠加网络",
-    "pages": "文档"
+    "pages": "文档",
+    "scans": "网络扫描"
   },
   "modes": {
     "none": "无权限",
@@ -133,7 +138,8 @@
   "legend": {
     "alias": "用别名代替名称",
     "nothing": "无",
-    "fixed": "由 IPMaze 推算，无人写入"
+    "fixed": "由 IPMaze 推算，无人写入",
+    "sent": "仅发送给 IPMaze，无人读取"
   },
   "records": {
     "title": "整条记录",
@@ -202,6 +208,8 @@
       "property": "没有名为 {{name}} 的属性。",
       "alias": "{{name}} 不能作为别名：只有名称可以，且仅在其未显示时。",
       "readOnly": "此令牌为只读：这里不能出现 {{name}}。",
+      "notReadable": "{{name}} 仅发送给 IPMaze：无人读取。",
+      "noRecords": "{{name}} 中没有可创建或删除的内容。",
       "notWritable": "{{name}} 由 IPMaze 推算：无人写入。",
       "flag": "{{name}} 应为 true 或 false。"
     }

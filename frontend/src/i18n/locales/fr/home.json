@@ -3,6 +3,9 @@
   "gaps_one": "{{count}} fiche est incomplète",
   "gaps_many": "{{count}} fiches sont incomplètes",
   "gaps_other": "{{count}} fiches sont incomplètes",
+  "found_one": "{{count}} différence trouvée par le scan",
+  "found_many": "{{count}} différences trouvées par le scan",
+  "found_other": "{{count}} différences trouvées par le scan",
   "counters": {
     "notLoaded": "non chargé",
     "siteVpns_one": "{{count}} VPN inter-sites",

@@ -2,6 +2,8 @@
   "title": "Home",
   "gaps_one": "{{count}} Eintrag ist unvollständig",
   "gaps_other": "{{count}} Einträge sind unvollständig",
+  "found_one": "{{count}} Unterschied vom Scan gefunden",
+  "found_other": "{{count}} Unterschiede vom Scan gefunden",
   "counters": {
     "notLoaded": "nicht geladen",
     "siteVpns_one": "{{count}} Standort-VPN",

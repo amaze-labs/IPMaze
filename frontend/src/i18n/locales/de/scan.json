@@ -1,0 +1,169 @@
+{
+  "title": "Vom Scan gefunden",
+  "last": "Letzter Scan {{ago}}",
+  "late": "Inzwischen war ein neuerer Scan zu erwarten",
+  "answered_one": "{{count}} Antwort",
+  "answered_other": "{{count}} Antworten",
+  "ignored_one": "{{count}} ignoriert",
+  "ignored_other": "{{count}} ignoriert",
+  "more": "Mehr zu diesem Scan",
+  "nothing": {
+    "differs": "Nichts weicht von dem ab, was erfasst ist.",
+    "differsBut": "Bis auf die ignorierten Geräte weicht nichts von dem ab, was erfasst ist.",
+    "differsOutside": "Außerhalb des DHCP-Pools weicht nichts von dem ab, was erfasst ist.",
+    "answered": "Keine Adresse hat geantwortet."
+  },
+  "notice": {
+    "manyAddresses_one": "Antwort von <mono>{{who}}</mono> an {{count}} Adresse, die niemand hat: meist ein Router, der für andere antwortet. Sie wird nicht aufgelistet.",
+    "manyAddresses_other": "Antwort von <mono>{{who}}</mono> an {{count}} Adressen, die niemand hat: meist ein Router, der für andere antwortet. Sie werden nicht aufgelistet.",
+    "everyAddress": "Fast jede Adresse hat geantwortet ({{count}}): Höchstwahrscheinlich antwortet eine Firewall oder ein VPN für alle, dieser Scan kann also nicht sagen, welche Geräte da sind.",
+    "nothing": "Kein Gerät hat geantwortet: Eine Firewall oder eine fehlende Route ist wahrscheinlicher, als dass alles ausgeschaltet ist.",
+    "onlyGateway": "Nur das Gateway hat geantwortet: Eine Firewall oder eine fehlende Route ist wahrscheinlicher, als dass alles andere ausgeschaltet ist."
+  },
+  "seen": {
+    "nameless": "Unbenanntes Gerät",
+    "several": "Mehrere Geräte",
+    "randomMac": "Zufällige MAC, vielleicht ein Handy",
+    "virtualMachine": "Virtuelle Maschine oder Container"
+  },
+  "what": {
+    "notRecorded": "Nicht erfasst",
+    "reservedInUse": "Reservierte Adresse in Gebrauch",
+    "publicInUse": "Öffentliche Adresse in Gebrauch",
+    "macMissing": "MAC nicht erfasst",
+    "addressChanged": "Adresse geändert",
+    "additionalAddress": "Eine weitere Adresse",
+    "addressNotRecorded": "Adresse nicht erfasst",
+    "differentDevice": "Ein anderes Gerät hat diese Adresse",
+    "ipConflict": "IP-Konflikt"
+  },
+  "detail": {
+    "inPool": "im DHCP-Pool",
+    "port": "Port {{port}} hat geantwortet",
+    "reserved": "reserviert: {{note}}",
+    "onNobody": "bei keinem Gerät erfasst",
+    "onNobodyFor": "bei keinem Gerät erfasst: {{note}}",
+    "recordedAt": "erfasst mit {{ip}}",
+    "recordedAtNowInPool": "erfasst mit {{ip}}, jetzt im DHCP-Pool",
+    "additional": "gehört nicht zu den erfassten",
+    "noAddress": "hat in diesem Netzwerk keine",
+    "sharedMac": "bei allen ist dieselbe MAC erfasst",
+    "seen": "dort gesehen: {{who}}",
+    "conflict_one": "{{count}} Gerät antwortet dort: {{macs}}",
+    "conflict_other": "{{count}} Geräte antworten dort: {{macs}}",
+    "conflictWith": "davon erfasst: {{names}}",
+    "gateway": "das ist die Adresse des Gateways"
+  },
+  "pool": {
+    "title": "DHCP-Pool",
+    "listUnknown": "Unbekannte Geräte auflisten",
+    "listUnknownAria": "Unbekannte Geräte im DHCP-Pool auflisten",
+    "hidden_one": "{{count}} nicht aufgelistet",
+    "hidden_other": "{{count}} nicht aufgelistet"
+  },
+  "open": "{{name}} öffnen",
+  "register": "Erfassen",
+  "registerWhich": "{{ip}} erfassen",
+  "addMac": "MAC hinzufügen",
+  "addMacWhich": "MAC zu {{name}} hinzufügen",
+  "change": "Ändern in {{ip}}",
+  "changeWhich": "Ändern in {{ip}}: {{name}}",
+  "found": {
+    "by": "Vom Scan gefunden:",
+    "inPool": "im DHCP-Pool",
+    "appliance": "Es ist ein Netzwerkgerät",
+    "existing": "Zu einem vorhandenen hinzufügen",
+    "notRecorded": "Vom Scan gesehen, nicht erfasst",
+    "typeIfFixed": "Gesehen unter {{ip}}, im DHCP-Pool. Gib sie nur ein, wenn sie sich nie ändert.",
+    "furtherFixed": "Gesehen unter {{ip}}, im DHCP-Pool. Eine weitere Adresse muss fest sein: Wenn sich diese ändern kann, brich ab und ignoriere das Gerät stattdessen."
+  },
+  "page": {
+    "intro": "Was im Netzwerk antwortet und von dem abweicht, was erfasst ist. Nichts ändert sich, bis du es sagst.",
+    "loadError": "Die Ergebnisse der Scans konnten nicht geladen werden",
+    "noScan": "Es wurde noch kein Scan gemeldet."
+  },
+  "several": {
+    "button": "Mehrere erfassen",
+    "buttonOn": "Mehrere in {{subnet}} erfassen",
+    "title": "Mehrere Geräte erfassen",
+    "context": "Namen kommen aus dem DNS, wo es einen gibt. Gib im DHCP-Pool an, ob sich die Adresse ändern kann.",
+    "all": "Alle mit Namen",
+    "seenAs": "Gesehen als",
+    "addressing": "Adressierung",
+    "which": "{{ip}} erfassen",
+    "nameOf": "Name von {{ip}}",
+    "needsName": "Braucht einen Namen",
+    "kind": "Art",
+    "kindOf": "Art von {{ip}}",
+    "leaseOf": "Lease von {{ip}}",
+    "sameMac": "Gleiche MAC wie {{ip}}: vielleicht ein einziges Gerät",
+    "physicalHost": "Physischer Host",
+    "virtualHost": "Virtueller Host",
+    "managementAddress": "Management-Adresse",
+    "submit_one": "{{count}} Gerät erfassen",
+    "submit_other": "{{count}} Geräte erfassen",
+    "running": "Erfasse {{n}} von {{total}}",
+    "stop": "Anhalten",
+    "stopping": "Hält nach diesem an",
+    "registered_one": "{{count}} Gerät erfasst",
+    "registered_other": "{{count}} Geräte erfasst",
+    "refused_one": "{{count}} abgelehnt",
+    "refused_other": "{{count}} abgelehnt",
+    "notTried_one": "{{count}} nicht versucht",
+    "notTried_other": "{{count}} nicht versucht",
+    "left": "Der Host wurde ohne seine Schnittstelle erfasst und konnte nicht wieder gelöscht werden: <anchor>{{name}} öffnen</anchor>, um die Schnittstelle hinzuzufügen oder ihn zu löschen.",
+    "leftUnsure": "Der Host wurde vielleicht ohne seine Schnittstelle erfasst und konnte nicht wieder gelöscht werden: <anchor>{{name}} öffnen</anchor>, um es zu prüfen.",
+    "leftUnseen": "{{name}}, gefunden unter {{ip}}, wurde ohne seine Schnittstelle erfasst und konnte nicht wieder gelöscht werden: Öffne ihn, um die Schnittstelle hinzuzufügen oder ihn zu löschen.",
+    "leftUnseenUnsure": "{{name}}, gefunden unter {{ip}}, wurde vielleicht ohne seine Schnittstelle erfasst und konnte nicht wieder gelöscht werden: Öffne ihn, um es zu prüfen.",
+    "sitesError": "Die Standorte konnten nicht geladen werden: Noch kann nichts erfasst werden."
+  },
+  "pick": {
+    "label": "Host oder Netzwerkgerät",
+    "host": "Host",
+    "placeholder": "Nach Name, Standort oder Adresse suchen",
+    "none": "Noch nichts erfasst",
+    "hint": "Das Formular öffnet sich mit dem, was der Scan gesehen hat: prüfen und speichern.",
+    "continue": "Weiter"
+  },
+  "update": {
+    "button": "Adresse aktualisieren",
+    "which": "Adresse von {{name}} aktualisieren",
+    "title": "Adresse von {{name}} aktualisieren",
+    "recordedAt": "Erfasst mit <mono>{{ip}}</mono>",
+    "answersAt": "Antwortet jetzt unter <mono>{{ip}}</mono>, im DHCP-Pool.",
+    "toDynamic": "DHCP, keine feste Adresse",
+    "toReserved": "<mono>{{ip}}</mono>, DHCP-Reservierung"
+  },
+  "ignore": {
+    "button": "Ignorieren",
+    "title": "{{ip}} ignorieren",
+    "byMac": "<mono>{{mac}}</mono> wird in diesem Netzwerk nicht mehr aufgelistet, egal welche Adresse sie bekommt.",
+    "byMacs": "<mono>{{macs}}</mono> werden in diesem Netzwerk nicht mehr aufgelistet, egal welche Adresse sie bekommen.",
+    "byIp": "<mono>{{ip}}</mono> wird nicht mehr aufgelistet, egal wer dort antwortet: Hinter einem Router sieht der Scan keine MAC.",
+    "random": "Die MAC ist zufällig: Mit einer neuen würde das Gerät wieder aufgelistet.",
+    "note": "Notiz",
+    "optional": "(optional)",
+    "noteHint": "Was es ist, für später",
+    "partly": "Nur einige der MACs werden ignoriert: Liste sie bei den ignorierten Geräten wieder auf oder versuche es noch einmal. {{reason}}"
+  },
+  "ignoredDevices": {
+    "title": "Ignorierte Geräte",
+    "always": "IP-Konflikte werden immer aufgelistet",
+    "none": "In diesem Netzwerk wird kein Gerät ignoriert.",
+    "noNote": "Keine Notiz",
+    "neverSeen": "Noch von keinem Scan gesehen",
+    "listAgain": "Wieder auflisten",
+    "listAgainWhich": "{{device}} wieder auflisten"
+  },
+  "delete": {
+    "action": "Diesen Scan löschen",
+    "title": "Diesen Scan löschen?",
+    "description": "Was er in <mono>{{subnet}}</mono> gesehen hat, wird nicht mehr aufgelistet. Die Einträge ändern sich nicht, die ignorierten Geräte bleiben ignoriert, und der nächste Scan bringt die Liste zurück."
+  },
+  "map": {
+    "legend": "Gesehen, nicht erfasst",
+    "tip": "gesehen, nicht erfasst",
+    "cell": "{{ip}}, gesehen, nicht erfasst",
+    "readout": "Der letzte Scan bekam eine Antwort von dieser Adresse, und dort ist niemand erfasst"
+  }
+}

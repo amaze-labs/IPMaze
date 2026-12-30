@@ -412,7 +412,8 @@ const DeviceRow = memo(function DeviceRow({
       </SelectInput>
       {isHost(kind) && found.inPool ? (
         <Segmented
-          className="justify-self-start max-[899px]:col-start-2"
+          // One under the other where the words are too long for the column (Russian).
+          className="h-auto! max-w-full flex-wrap rounded-[14px]! justify-self-start max-[899px]:col-start-2 [&>button]:h-[22px]"
           size="sm"
           label={t("several.leaseOf", { ip })}
           value={row.addressing === "reserved" ? "reserved" : "dhcp"}

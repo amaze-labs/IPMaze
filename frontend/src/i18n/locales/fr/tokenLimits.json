@@ -39,6 +39,10 @@
       "title": "Synchroniser depuis un autre système",
       "hint": "Lit et écrit les noms, notes, identifiants matériels, détails et connexions. Il crée des éléments et n'en supprime jamais. Il laisse de côté les options SSH"
     },
+    "scanner": {
+      "title": "Scanner",
+      "hint": "Envoie ce qui répond sur tes réseaux, pour qu'IPMaze le compare. Il ne lit rien et ne modifie aucune fiche"
+    },
     "everything": {
       "title": "Tout",
       "hint": "Ce que lit un token de lecture sans limites, mots de passe Wi-Fi compris",
@@ -110,7 +114,8 @@
     "reservations": "Réservations",
     "groups": "Étiquettes",
     "overlays": "Overlays",
-    "pages": "Documentation"
+    "pages": "Documentation",
+    "scans": "Scans du réseau"
   },
   "modes": {
     "none": "Aucun accès",
@@ -133,7 +138,8 @@
   "legend": {
     "alias": "Alias à la place du nom",
     "nothing": "Rien",
-    "fixed": "Calculée par IPMaze, personne ne l'écrit"
+    "fixed": "Calculée par IPMaze, personne ne l'écrit",
+    "sent": "Seulement envoyée à IPMaze, personne ne la lit"
   },
   "records": {
     "title": "Éléments entiers",
@@ -204,6 +210,8 @@
       "property": "Aucune propriété ne s'appelle {{name}}.",
       "alias": "{{name}} ne peut pas être un alias : seul un nom le peut, et seulement quand il n'est pas visible.",
       "readOnly": "Ce token ne fait que lire : {{name}} ne peut pas être ici.",
+      "notReadable": "{{name}} est seulement envoyée à IPMaze : personne ne la lit.",
+      "noRecords": "Il n'y a rien à créer ni à supprimer dans {{name}}.",
       "notWritable": "{{name}} est calculée par IPMaze : personne ne l'écrit.",
       "flag": "{{name}} vaut true ou false."
     }

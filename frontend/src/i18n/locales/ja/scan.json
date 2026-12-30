@@ -1,0 +1,160 @@
+{
+  "title": "スキャンで検出",
+  "last": "前回のスキャン：{{ago}}",
+  "late": "より新しいスキャンが届いているはずの時刻です",
+  "answered_other": "応答 {{count}} 件",
+  "ignored_other": "無視 {{count}} 件",
+  "more": "このスキャンのその他の操作",
+  "nothing": {
+    "differs": "登録内容との差異はありません。",
+    "differsBut": "無視している機器を除き、登録内容との差異はありません。",
+    "differsOutside": "DHCP プールの外では、登録内容との差異はありません。",
+    "answered": "応答したアドレスはありません。"
+  },
+  "notice": {
+    "manyAddresses_other": "<mono>{{who}}</mono> が、誰も使っていない {{count}} 件のアドレスで応答しました。通常は、ルーターがほかの機器の代わりに応答しています。これらは一覧に表示しません。",
+    "everyAddress": "ほぼすべてのアドレスが応答しました（{{count}} 件）。ファイアウォールか VPN がすべての代わりに応答している可能性が高く、このスキャンではどの機器があるか判断できません。",
+    "nothing": "応答した機器はありません。すべての電源が切れているよりも、ファイアウォールかルートの不足の可能性が高いです。",
+    "onlyGateway": "応答したのはゲートウェイだけです。ほかのすべての電源が切れているよりも、ファイアウォールかルートの不足の可能性が高いです。"
+  },
+  "seen": {
+    "nameless": "名称のない機器",
+    "several": "複数の機器",
+    "randomMac": "ランダムな MAC、スマートフォンの可能性",
+    "virtualMachine": "仮想マシンまたはコンテナ"
+  },
+  "what": {
+    "notRecorded": "未登録",
+    "reservedInUse": "予約済みアドレスが使用中",
+    "publicInUse": "パブリックアドレスが使用中",
+    "macMissing": "MAC 未登録",
+    "addressChanged": "アドレスが変わりました",
+    "additionalAddress": "別のアドレス",
+    "addressNotRecorded": "アドレス未登録",
+    "differentDevice": "別の機器がこのアドレスを使用中",
+    "ipConflict": "IP の競合"
+  },
+  "detail": {
+    "inPool": "DHCP プール内",
+    "port": "ポート {{port}} が応答",
+    "reserved": "予約済み：{{note}}",
+    "onNobody": "どの機器にも登録されていません",
+    "onNobodyFor": "どの機器にも登録されていません：{{note}}",
+    "recordedAt": "登録は {{ip}}",
+    "recordedAtNowInPool": "登録は {{ip}}、現在は DHCP プール内",
+    "additional": "この機器の登録アドレスにありません",
+    "noAddress": "このネットワークにはアドレスがありません",
+    "sharedMac": "それぞれに同じ MAC が登録されています",
+    "seen": "そこで検出：{{who}}",
+    "conflict_other": "{{count}} 台の機器がそこで応答：{{macs}}",
+    "conflictWith": "うち登録済み：{{names}}",
+    "gateway": "ゲートウェイのアドレスです"
+  },
+  "pool": {
+    "title": "DHCP プール",
+    "listUnknown": "不明な機器を表示",
+    "listUnknownAria": "DHCP プール内の不明な機器を表示",
+    "hidden_other": "{{count}} 件は非表示"
+  },
+  "open": "{{name}} を開く",
+  "register": "登録",
+  "registerWhich": "{{ip}} を登録",
+  "addMac": "MAC を追加",
+  "addMacWhich": "{{name}} に MAC を追加",
+  "change": "{{ip}} に変更",
+  "changeWhich": "{{ip}} に変更：{{name}}",
+  "found": {
+    "by": "スキャンで検出：",
+    "inPool": "DHCP プール内",
+    "appliance": "ネットワーク機器として登録",
+    "existing": "登録済みのものに追加",
+    "notRecorded": "スキャンで検出、未登録",
+    "typeIfFixed": "DHCP プール内の {{ip}} で検出しました。変わることがない場合だけ入力してください。",
+    "furtherFixed": "DHCP プール内の {{ip}} で検出しました。追加のアドレスは固定でなければなりません。変わる可能性がある場合は、キャンセルして機器を無視してください。"
+  },
+  "page": {
+    "intro": "ネットワークで応答し、登録内容と異なるものです。操作するまで何も変更されません。",
+    "loadError": "スキャンの検出結果を読み込めませんでした",
+    "noScan": "スキャンはまだ届いていません。"
+  },
+  "several": {
+    "button": "まとめて登録",
+    "buttonOn": "{{subnet}} をまとめて登録",
+    "title": "機器をまとめて登録",
+    "context": "名前は、あれば DNS から取得します。DHCP プール内では、アドレスが変わるかどうかを指定してください。",
+    "all": "名前のあるものすべて",
+    "seenAs": "検出内容",
+    "addressing": "アドレス指定",
+    "which": "{{ip}} を登録",
+    "nameOf": "{{ip}} の名前",
+    "needsName": "名前が必要です",
+    "kind": "種類",
+    "kindOf": "{{ip}} の種類",
+    "leaseOf": "{{ip}} のリース",
+    "sameMac": "{{ip}} と同じ MAC：同じ機器の可能性",
+    "physicalHost": "物理ホスト",
+    "virtualHost": "仮想ホスト",
+    "managementAddress": "管理アドレス",
+    "submit_other": "{{count}} 台の機器を登録",
+    "running": "登録中 {{n}} / {{total}}",
+    "stop": "停止",
+    "stopping": "この 1 台が終わると停止します",
+    "registered_other": "{{count}} 台を登録しました",
+    "refused_other": "拒否 {{count}} 台",
+    "notTried_other": "未実行 {{count}} 台",
+    "left": "ホストはインターフェースなしで登録され、削除もできませんでした。<anchor>{{name}} を開いて</anchor>、インターフェースを追加するかホストを削除してください。",
+    "leftUnsure": "ホストがインターフェースなしで登録された可能性があり、削除もできませんでした。<anchor>{{name}} を開いて</anchor>確認してください。",
+    "leftUnseen": "{{ip}} で検出した {{name}} はインターフェースなしで登録され、削除もできませんでした。開いて、インターフェースを追加するか削除してください。",
+    "leftUnseenUnsure": "{{ip}} で検出した {{name}} はインターフェースなしで登録された可能性があり、削除もできませんでした。開いて確認してください。",
+    "sitesError": "拠点を読み込めなかったため、まだ何も登録できません。"
+  },
+  "pick": {
+    "label": "ホストまたはネットワーク機器",
+    "host": "ホスト",
+    "placeholder": "名前、拠点、アドレスで検索",
+    "none": "登録済みのものはまだありません",
+    "hint": "スキャンで検出した内容が入力された編集画面が開きます。確認して保存してください。",
+    "continue": "続行"
+  },
+  "update": {
+    "button": "アドレスを更新",
+    "which": "{{name}} のアドレスを更新",
+    "title": "{{name}} のアドレスを更新",
+    "recordedAt": "登録は <mono>{{ip}}</mono>",
+    "answersAt": "現在は DHCP プール内の <mono>{{ip}}</mono> で応答しています。",
+    "toDynamic": "DHCP、固定アドレスなし",
+    "toReserved": "<mono>{{ip}}</mono>、DHCP 予約"
+  },
+  "ignore": {
+    "button": "無視",
+    "title": "{{ip}} を無視",
+    "byMac": "<mono>{{mac}}</mono> は、アドレスが何であってもこのネットワークの一覧に表示されなくなります。",
+    "byMacs": "<mono>{{macs}}</mono> は、アドレスが何であってもこのネットワークの一覧に表示されなくなります。",
+    "byIp": "<mono>{{ip}}</mono> は、どの機器が応答しても一覧に表示されなくなります。ルーターの先では、スキャンから MAC が見えません。",
+    "random": "MAC がランダムなため、新しい MAC になると再び一覧に表示されます。",
+    "note": "メモ",
+    "optional": "（任意）",
+    "noteHint": "何の機器か、後で見るために",
+    "partly": "一部の MAC だけが無視されています。無視している機器から再び表示するか、もう一度お試しください。{{reason}}"
+  },
+  "ignoredDevices": {
+    "title": "無視している機器",
+    "always": "IP の競合は常に表示されます",
+    "none": "このネットワークで無視している機器はありません。",
+    "noNote": "メモなし",
+    "neverSeen": "まだスキャンで検出されていません",
+    "listAgain": "再び表示",
+    "listAgainWhich": "{{device}} を再び表示"
+  },
+  "delete": {
+    "action": "このスキャンを削除",
+    "title": "このスキャンを削除しますか？",
+    "description": "<mono>{{subnet}}</mono> で検出した内容は一覧に表示されなくなります。レコードは変わらず、無視している機器もそのままで、次のスキャンで一覧が戻ります。"
+  },
+  "map": {
+    "legend": "検出、未登録",
+    "tip": "検出、未登録",
+    "cell": "{{ip}}、検出、未登録",
+    "readout": "前回のスキャンでこのアドレスから応答がありましたが、ここには何も登録されていません"
+  }
+}

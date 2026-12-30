@@ -1,6 +1,7 @@
 {
   "title": "首页",
   "gaps_other": "有 {{count}} 条记录不完整",
+  "found_other": "扫描发现 {{count}} 处差异",
   "counters": {
     "notLoaded": "未加载",
     "siteVpns_other": "{{count}} 条站点间 VPN",

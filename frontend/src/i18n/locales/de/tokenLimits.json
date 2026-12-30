@@ -39,6 +39,10 @@
       "title": "Aus einem anderen System abgleichen",
       "hint": "Liest und schreibt Namen, Notizen, Hardware-Kennungen, Details und Verbindungen. Es erstellt Einträge und löscht nie einen. Die SSH-Optionen lässt es aus"
     },
+    "scanner": {
+      "title": "Scanner",
+      "hint": "Sendet, was in deinen Netzwerken antwortet, damit IPMaze es vergleicht. Er liest nichts und ändert keinen Eintrag"
+    },
     "everything": {
       "title": "Alles",
       "hint": "Was ein Lese-Token ohne Einschränkungen liest, auch Wi-Fi-Passwörter",
@@ -110,7 +114,8 @@
     "reservations": "Reservierungen",
     "groups": "Labels",
     "overlays": "Overlays",
-    "pages": "Dokumentation"
+    "pages": "Dokumentation",
+    "scans": "Netzwerkscans"
   },
   "modes": {
     "none": "Kein Zugriff",
@@ -133,7 +138,8 @@
   "legend": {
     "alias": "Alias statt des Namens",
     "nothing": "Nichts",
-    "fixed": "Von IPMaze ermittelt, niemand schreibt sie"
+    "fixed": "Von IPMaze ermittelt, niemand schreibt sie",
+    "sent": "Wird nur an IPMaze gesendet, niemand liest sie"
   },
   "records": {
     "title": "Ganze Einträge",
@@ -203,6 +209,8 @@
       "property": "Es gibt keine Eigenschaft namens {{name}}.",
       "alias": "{{name}} kann kein Alias sein: Das kann nur ein Name, und nur wenn er nicht sichtbar ist.",
       "readOnly": "Dieses Token liest nur: {{name}} kann hier nicht stehen.",
+      "notReadable": "{{name}} wird nur an IPMaze gesendet: Niemand liest es.",
+      "noRecords": "In {{name}} gibt es nichts zu erstellen oder zu löschen.",
       "notWritable": "{{name}} wird von IPMaze ermittelt: Niemand schreibt es.",
       "flag": "{{name}} ist true oder false."
     }

@@ -3,6 +3,9 @@
   "gaps_one": "{{count}} registro está incompleto",
   "gaps_other": "{{count}} registros están incompletos",
   "gaps_many": "{{count}} registros están incompletos",
+  "found_one": "{{count}} diferencia encontrada por el escaneo",
+  "found_many": "{{count}} diferencias encontradas por el escaneo",
+  "found_other": "{{count}} diferencias encontradas por el escaneo",
   "counters": {
     "notLoaded": "no cargado",
     "siteVpns_one": "{{count}} VPN entre sitios",

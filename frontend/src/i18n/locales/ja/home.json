@@ -1,6 +1,7 @@
 {
   "title": "ホーム",
   "gaps_other": "{{count}} 件のレコードに不足項目があります",
+  "found_other": "スキャンで検出した差異 {{count}} 件",
   "counters": {
     "notLoaded": "未読み込み",
     "siteVpns_other": "拠点間 VPN {{count}} 件",
