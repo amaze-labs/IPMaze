@@ -163,6 +163,7 @@ func TestAFailedScanIsNotReported(t *testing.T) {
 // machine would be in the scan.
 func TestALostLinkIsNotReported(t *testing.T) {
 	r := newRig(t)
+	r.debug()
 	open := r.agent.openLink
 	r.agent.openLink = func(n netip.Prefix) (link, error) {
 		l, err := open(n)

@@ -75,11 +75,11 @@ container doesn't start, and Docker only says
 ## A cycle
 
 Every `SCAN_INTERVAL_SECONDS` (default an hour), for each network, it asks every
-usable address by ARP (twice for the silent ones), pings those that answered and
-sends IPMaze the result. Behind a router it pings every usable address, twice for
-the silent ones, then tries those still silent
-[by TCP](#devices-that-ignore-the-ping). The network in IPMaze is the one with
-that subnet at `IPMAZE_SITE_ID`: none, or more than one, is an error.
+usable address by ARP (twice for the silent ones) and sends IPMaze what answered.
+Behind a router it pings every usable address, twice for the silent ones, then
+tries those still silent [by TCP](#devices-that-ignore-the-ping). The network in
+IPMaze is the one with that subnet at `IPMAZE_SITE_ID`: none, or more than one, is
+an error.
 
 What is sent, for each address that answered: its MACs and who made each card
 (only by ARP, at most 8 an address), the name the reverse DNS has for it, and the
@@ -162,7 +162,8 @@ level=DEBUG msg=found network=10.20.1.0/24 ip=10.20.1.57 port=443
   network's. Most often the name is what the device said of itself to the DHCP
   server: a hint, not a proof. `SCAN_DNS=false` turns it off.
 - `ping`, only with `method=arp`: whether the device answered a ping. It is only
-  in the log, not sent. The scanner's own address isn't pinged.
+  in the log, not sent, so the devices of the scanner's own segment are pinged
+  only with `DEBUG`. The scanner's own address isn't pinged.
 
 | Error | What to do |
 | --- | --- |
@@ -216,13 +217,13 @@ probed, don't run it**.
 | `IPMAZE_EXTRA_HEADERS` | none | Headers for the IPMaze requests, one line of JSON, e.g. the credentials of an access gateway (as in the [speedtest agent](../speedtest/README.md)). `Authorization`, `Content-Type`, `Host` and `Content-Length` are refused; values are never logged |
 | `SCAN_EXCLUDE` | none | Addresses or CIDRs, never probed. At most 100 entries in one network, and never every address of one |
 | `SCAN_INTERVAL_SECONDS` | `3600` | Between two cycles, 60 to 604800. Sent with each report |
-| `SCAN_RATE` | `50` | Packets a second, 1 to 1000, ARP and ping together. On its own segment a ping counts as two, because the system may send an ARP request before it. Also the TCP connections started a second |
-| `SCAN_PING` | `true` | `false`: ARP only, and a network behind a router fails |
+| `SCAN_RATE` | `50` | Packets a second, 1 to 1000, ARP and ping together. On its own segment a ping (only with `DEBUG`) counts as two, because the system may send an ARP request before it. Also the TCP connections started a second |
+| `SCAN_PING` | `true` | `false`: ARP only, and a network behind a router fails. On its own segment the scanner pings only with `SCAN_LOG_LEVEL=DEBUG` |
 | `SCAN_TCP_PORTS` | `443,80,22` | Behind a router, the ports tried on what doesn't answer the ping, in this order: 1 to 65535, no duplicates, at most 10. `off` for none. See [above](#devices-that-ignore-the-ping) |
 | `SCAN_DNS` | `true` | `false`: no reverse DNS, so no names are sent |
 | `SCAN_RUN_ONCE` | `false` | One cycle, then exit 0 (done) or 1 (something failed: a network not scanned, or a report not taken). A ping that fails after the ARP doesn't count: the scan is sent and a warning says it |
 | `SCAN_HTTP_TIMEOUT_SECONDS` | `20` | One request to IPMaze, 1 to 604800 |
-| `SCAN_LOG_LEVEL` | `INFO` | `DEBUG` (also every address that answered), `INFO`, `WARN`, `ERROR` |
+| `SCAN_LOG_LEVEL` | `INFO` | `DEBUG` (also every address that answered, and on its own segment whether it answers a ping), `INFO`, `WARN`, `ERROR` |
 
 A configuration error (a missing or invalid variable) exits with code 2 and
 names the variable.

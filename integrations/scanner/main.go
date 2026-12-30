@@ -91,7 +91,8 @@ func (a *agent) scan(ctx context.Context, n netip.Prefix) error {
 	for ip, macs := range found {
 		seen[ip] = sighting{macs: macs}
 	}
-	if a.c.ping {
+	// Who answered a ping is only in the DEBUG lines: without them nobody is asked.
+	if a.c.ping && a.rep.log.Enabled(ctx, slog.LevelDebug) {
 		var others []netip.Addr // this machine isn't pinged
 		for _, ip := range targets {
 			if _, ours := own[ip]; !ours && found[ip] != nil {

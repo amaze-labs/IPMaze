@@ -49,7 +49,7 @@ the ping needs the capability anyway on the host's network. Rejected.
 ## A cycle
 
 The method is chosen for each network: this machine has an interface with an
-address in it → ARP, then ping; none → ping, then TCP for the silent ones, the
+address in it → ARP; none → ping, then TCP for the silent ones, the
 network is behind a router. An interface that has an address there and can't be used (no link, down,
 no MAC, no ARP socket) is an error for that network: a pulled cable must not turn
 into a weaker scan. Some systems drop the address with the link, so a network where
@@ -67,8 +67,9 @@ restart, or `SCAN_RUN_ONCE`, can't know it.
 2. For each network this machine is on: ARP requests to every usable address
    less `SCAN_EXCLUDE`, at `SCAN_RATE` packets a second; a second pass for the
    silent ones; 2 seconds of waiting after each pass.
-   With `SCAN_PING`, one ICMP echo to each address that answered. It only adds
-   `ping=yes|no` to a line: a device that ignores it is still there. The kernel
+   With `SCAN_PING` and `SCAN_LOG_LEVEL=DEBUG`, one ICMP echo to each address that
+   answered. It only adds `ping=yes|no` to a `found` line, so without those lines
+   nobody is pinged: a device that ignores it is still there. The kernel
    may send an ARP request of its own before an echo, so each counts as two
    packets: at `SCAN_RATE` it gets the time of two.
 3. For each network behind a router: one ICMP echo to every usable address less

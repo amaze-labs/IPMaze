@@ -311,7 +311,8 @@ send a false scan, which changes no record without a person.
 
 ## The scanner
 
-- `SCAN_NETWORKS`, `SCAN_EXCLUDE`, how it probes and when: unchanged. It sends
+- `SCAN_NETWORKS`, `SCAN_EXCLUDE`, how it probes and when: unchanged, but on its
+  own segment it pings only at `DEBUG`, whose lines are all that says it. It sends
   `SCAN_INTERVAL_SECONDS`, but not with `SCAN_RUN_ONCE`.
 - It makes one kind of request, the report. The version that only logged asked
   for a read token: that one is refused with 403, and the log says which token to

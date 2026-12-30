@@ -99,6 +99,9 @@ func newRig(t *testing.T) *rig {
 	return r
 }
 
+// debug turns the DEBUG lines on: only then is the segment pinged too.
+func (r *rig) debug() { r.agent.rep.log, r.lines = bufferedFrom(slog.LevelDebug) }
+
 // behindRouter takes the first network away from this machine. Only .2 and .9
 // answer the ping there.
 func (r *rig) behindRouter() {
@@ -130,12 +133,11 @@ func line(lines []string, parts ...string) string {
 func TestCycle(t *testing.T) {
 	r := newRig(t)
 	r.agent.c.networks = []netip.Prefix{first}
-	log, lines := bufferedFrom(slog.LevelDebug)
-	r.agent.rep.log = log
+	r.debug()
 	if err := r.agent.cycle(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	got := lines()
+	got := r.lines()
 	if line(got, `msg="scan done"`, "network=10.20.0.0/28 method=arp answered=4") == "" {
 		t.Errorf("no summary in\n%s", strings.Join(got, "\n"))
 	}
@@ -159,7 +161,7 @@ func TestCycleBehindARouter(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.closedOnce(t, "routed")
-	if r.routed != 1 || r.pingers != 1 || !slices.Equal(r.links, []netip.Prefix{second}) {
+	if r.routed != 1 || r.pingers != 0 || !slices.Equal(r.links, []netip.Prefix{second}) {
 		t.Errorf("%d routed pingers, %d local, links on %v", r.routed, r.pingers, r.links)
 	}
 	want := []string{
@@ -169,8 +171,7 @@ func TestCycleBehindARouter(t *testing.T) {
 	if got := r.lines(); !slices.Equal(got, want) {
 		t.Errorf("got\n%s", strings.Join(got, "\n"))
 	}
-	// Every address, then again the 12 silent ones. The second network's sweep
-	// found nobody to ping.
+	// Every address, then again the 12 silent ones.
 	if len(r.pinger.asked) != 14+12 {
 		t.Errorf("%d echoes, want 26", len(r.pinger.asked))
 	}
@@ -181,8 +182,7 @@ func TestCycleBehindARouter(t *testing.T) {
 func TestCycleTCP(t *testing.T) {
 	r := newRig(t)
 	r.agent.c.networks = []netip.Prefix{first}
-	log, lines := bufferedFrom(slog.LevelDebug)
-	r.agent.rep.log = log
+	r.debug()
 	r.agent.c.tcpPorts = []uint16{443, 22}
 	r.behindRouter()
 	r.tcp.open = map[netip.Addr]uint16{ip(3): 443, ip(10): 443, ip(11): 22}
@@ -197,7 +197,7 @@ func TestCycleTCP(t *testing.T) {
 		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.10 port=443`,
 		`level=DEBUG msg=found network=10.20.0.0/28 ip=10.20.0.11 port=22`,
 	}
-	if got := lines(); !slices.Equal(got, want) {
+	if got := r.lines(); !slices.Equal(got, want) {
 		t.Errorf("got\n%s", strings.Join(got, "\n"))
 	}
 	// The 12 silent to the ping, then the 10 that were to 443 too.
@@ -317,6 +317,7 @@ func TestCyclePingRate(t *testing.T) {
 		return out
 	}
 	r := newRig(t)
+	r.debug()
 	if got := gaps(r); len(got) != 2 || slices.Min(got) < 39*time.Millisecond {
 		t.Errorf("local, 50 a second: %v, want 40 ms at least", got)
 	}
@@ -435,12 +436,11 @@ func TestCyclePingYes(t *testing.T) {
 	r := newRig(t)
 	r.agent.c.networks = []netip.Prefix{first}
 	r.pinger.silent = netip.Addr{}
-	log, lines := bufferedFrom(slog.LevelDebug)
-	r.agent.rep.log = log
+	r.debug()
 	if err := r.agent.cycle(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := lines(); line(got, "ip=10.20.0.9 ", "ping=yes") == "" {
+	if got := r.lines(); line(got, "ip=10.20.0.9 ", "ping=yes") == "" {
 		t.Errorf("got\n%s", strings.Join(got, "\n"))
 	}
 }
@@ -448,17 +448,41 @@ func TestCyclePingYes(t *testing.T) {
 func TestCycleWithoutPing(t *testing.T) {
 	r := newRig(t)
 	r.agent.c.ping = false
-	log, lines := bufferedFrom(slog.LevelDebug)
-	r.agent.rep.log = log
+	r.debug()
 	if err := r.agent.cycle(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	got := lines()
+	got := r.lines()
 	if r.pingers != 0 || line(got, "ping=") != "" {
 		t.Errorf("%d pingers opened:\n%s", r.pingers, strings.Join(got, "\n"))
 	}
 	if !slices.Equal(r.links, r.agent.c.networks) {
 		t.Errorf("scanned %v", r.links)
+	}
+}
+
+// The ping of the segment is only for the DEBUG lines: without them it would
+// disturb every device at every cycle, for nothing. Behind a router it is the scan.
+func TestCyclePingsTheSegmentOnlyForDebug(t *testing.T) {
+	r := newRig(t)
+	if err := r.agent.cycle(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if r.pingers != 0 || len(r.pinger.asked) != 0 {
+		t.Errorf("%d pingers opened, %d echoes", r.pingers, len(r.pinger.asked))
+	}
+	without := r.ipmaze.bodies()
+
+	r = newRig(t)
+	r.debug()
+	if err := r.agent.cycle(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if r.pingers != 2 || len(r.pinger.asked) != 3 {
+		t.Errorf("DEBUG: %d pingers opened, %d echoes", r.pingers, len(r.pinger.asked))
+	}
+	if got := r.ipmaze.bodies(); !slices.Equal(got, without) {
+		t.Errorf("DEBUG sends %v, not %v", got, without)
 	}
 }
 
@@ -472,8 +496,7 @@ func TestCyclePingFails(t *testing.T) {
 		r := newRig(t)
 		r.agent.c.networks = []netip.Prefix{first}
 		fail(r)
-		log, lines := bufferedFrom(slog.LevelDebug)
-		r.agent.rep.log = log
+		r.debug()
 		if err := r.agent.cycle(context.Background()); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -481,7 +504,7 @@ func TestCyclePingFails(t *testing.T) {
 		if len(r.openedLinks) != 1 || name == "to send" && len(r.openedPingers) != 1 {
 			t.Errorf("%s: %d links, %d pingers", name, len(r.openedLinks), len(r.openedPingers))
 		}
-		got := lines()
+		got := r.lines()
 		if line(got, "level=WARN", "ping", "network=10.20.0.0/28", "not allowed") == "" ||
 			line(got, "msg=found", "ip=10.20.0.9 ") == "" || line(got, "ping=") != "" || len(r.ipmaze.got()) != 1 {
 			t.Errorf("%s:\n%s", name, strings.Join(got, "\n"))
@@ -512,6 +535,7 @@ func TestCycleOneNetworkFails(t *testing.T) {
 		},
 	} {
 		r := newRig(t)
+		r.debug()
 		fail(r)
 		err := r.agent.cycle(context.Background())
 		if err == nil || !strings.Contains(err.Error(), first.String()) || strings.Contains(err.Error(), second.String()) {
@@ -547,6 +571,7 @@ func TestCycleCancelled(t *testing.T) {
 			}
 		},
 		"during the ping": func(r *rig, cancel context.CancelFunc) {
+			r.debug()
 			r.agent.openPinger = func(netip.Prefix) (pinger, error) {
 				cancel()
 				return r.pinger, nil
