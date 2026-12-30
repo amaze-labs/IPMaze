@@ -78,6 +78,8 @@
     "lastOwner": {
       "description": "Tu es le seul owner de cet espace de travail, et il doit toujours en avoir un. Choisis qui devient le nouvel owner, ou supprime l'espace.",
       "alone": "Tu en es le seul membre : personne d'autre ne peut devenir owner. Invite d'abord quelqu'un, ou supprime l'espace de travail.",
+      "unavailable": "Aucun autre owner ne peut reprendre cet espace de travail pour le moment. Choisis-en un nouveau, ou supprime l'espace.",
+      "unavailableAlone": "Aucun autre owner ne peut reprendre cet espace de travail pour le moment, et il n'y a pas d'autre membre à choisir. Invite d'abord quelqu'un, ou supprime l'espace.",
       "canDelete": "Cette personne pourra supprimer cet espace de travail.",
       "named": "{{name}} est maintenant owner, mais tu as toujours ton rôle ici. Réessaie la dernière étape.",
       "nameAndLeave": "Nommer owner et quitter",

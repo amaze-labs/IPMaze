@@ -119,8 +119,9 @@ export function WorkspaceSettingsPage() {
   const canExport = isAdmin || !!mine?.delete_after;
 
   const [params, setParams] = useSearchParams();
-  // A mutation's error (404 user-not-found, 409 already-member, 403 …) is the cache's toast (#287). This one is for the
-  // backup section's errors that are not a mutation's: an export, a file read.
+  // A mutation's error (404 user-not-found, 409 already-member, 403 …) is the
+  // cache's toast (#287). This one is for the backup section's errors that are
+  // not a mutation's: an export, a file read.
   const reportError = (err: unknown) =>
     toast.danger(formatApiError(err), { timeout: ERROR_TOAST_MS });
 

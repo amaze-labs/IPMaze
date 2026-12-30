@@ -77,6 +77,8 @@
     "lastOwner": {
       "description": "你是此工作区唯一的 owner，而工作区必须始终有一位 owner。请选择新的 owner，或删除该工作区。",
       "alone": "你是唯一的成员，没有其他人可以成为 owner。请先邀请他人，或删除该工作区。",
+      "unavailable": "目前没有其他 owner 可以接管此工作区。请选择新的 owner，或删除该工作区。",
+      "unavailableAlone": "目前没有其他 owner 可以接管此工作区，也没有其他成员可选。请先邀请他人，或删除该工作区。",
       "canDelete": "对方将可以删除此工作区。",
       "named": "{{name}} 现在是 owner，但你在此处的角色尚未改变。请重试最后一步。",
       "nameAndLeave": "设为 owner 并退出",

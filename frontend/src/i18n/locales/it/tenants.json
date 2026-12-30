@@ -78,6 +78,8 @@
     "lastOwner": {
       "description": "Sei l'unico owner di questo workspace, che deve sempre averne uno. Scegli chi diventa il nuovo owner, oppure elimina il workspace.",
       "alone": "Sei l'unico membro, quindi nessun altro può diventare owner. Invita prima qualcuno, oppure elimina il workspace.",
+      "unavailable": "Al momento nessun altro owner può farsi carico di questo workspace. Scegline uno nuovo, oppure elimina il workspace.",
+      "unavailableAlone": "Al momento nessun altro owner può farsi carico di questo workspace, e non ci sono altri membri da scegliere. Invita prima qualcuno, oppure elimina il workspace.",
       "canDelete": "Potrà eliminare questo workspace.",
       "named": "{{name}} ora è owner, ma tu hai ancora il tuo ruolo qui. Riprova l'ultimo passaggio.",
       "nameAndLeave": "Rendi owner ed esci",

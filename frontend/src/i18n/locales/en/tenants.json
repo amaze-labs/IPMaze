@@ -78,6 +78,8 @@
     "lastOwner": {
       "description": "You are the only owner of this workspace, and it must keep one. Choose who becomes the new owner, or delete the workspace.",
       "alone": "You are its only member, so nobody else can become the owner. Invite someone first, or delete the workspace.",
+      "unavailable": "No other owner can take over this workspace right now. Choose a new one, or delete the workspace.",
+      "unavailableAlone": "No other owner can take over this workspace right now, and there is no other member to choose. Invite someone first, or delete the workspace.",
       "canDelete": "They will be able to delete this workspace.",
       "named": "{{name}} is an owner now, but you still have your role here. Try the last step again.",
       "nameAndLeave": "Make owner and leave",

@@ -78,6 +78,8 @@
     "lastOwner": {
       "description": "Du bist der einzige Owner dieses Arbeitsbereichs, und er braucht immer einen. Wähle, wer der neue Owner wird, oder lösche den Arbeitsbereich.",
       "alone": "Du bist das einzige Mitglied, deshalb kann niemand sonst Owner werden. Lade zuerst jemanden ein oder lösche den Arbeitsbereich.",
+      "unavailable": "Im Moment kann kein anderer Owner diesen Arbeitsbereich übernehmen. Wähle einen neuen oder lösche den Arbeitsbereich.",
+      "unavailableAlone": "Im Moment kann kein anderer Owner diesen Arbeitsbereich übernehmen, und es gibt kein weiteres Mitglied zur Auswahl. Lade zuerst jemanden ein oder lösche den Arbeitsbereich.",
       "canDelete": "Diese Person kann dann den Arbeitsbereich löschen.",
       "named": "{{name}} ist jetzt Owner, aber du hast hier noch deine Rolle. Versuche den letzten Schritt noch einmal.",
       "nameAndLeave": "Zum Owner machen und verlassen",

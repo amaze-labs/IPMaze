@@ -65,6 +65,17 @@ function Content({
   // Two requests: the first one stands when the second is refused.
   const [named, setNamed] = useState<TenantMember | null>(null);
   const isLeaving = wants === "leave";
+  const candidates = others.filter((m) => !m.is_owner);
+  // The API also refuses when the owners in the list don't count: their
+  // accounts are about to go, which it doesn't say and neither do we.
+  const hasOtherOwners = candidates.length < others.length;
+  const why = hasOtherOwners
+    ? candidates.length > 0
+      ? "settings.lastOwner.unavailable"
+      : "settings.lastOwner.unavailableAlone"
+    : candidates.length > 0
+      ? "settings.lastOwner.description"
+      : "settings.lastOwner.alone";
 
   const mutation = useMutation({
     meta: { errorToast: false }, // shown here (#287)
@@ -95,14 +106,12 @@ function Content({
         <p className="text-sm leading-relaxed" role={named ? "status" : undefined}>
           {named
             ? t("settings.lastOwner.named", { name: memberName(named) })
-            : others.length > 0
-              ? t("settings.lastOwner.description")
-              : t("settings.lastOwner.alone")}
+            : t(why)}
         </p>
-        {!named && others.length > 0 && (
+        {!named && candidates.length > 0 && (
           <div className="space-y-2">
             <NewOwnerSelect
-              members={others}
+              members={candidates}
               value={chosen}
               onChange={setChosen}
               isDisabled={mutation.isPending}
@@ -132,7 +141,7 @@ function Content({
         <Button variant="outline" isDisabled={mutation.isPending} onPress={onClose}>
           {t(named ? "common:actions.close" : "common:actions.cancel")}
         </Button>
-        {(named || others.length > 0) && (
+        {(named || candidates.length > 0) && (
           <Button
             variant="primary"
             isDisabled={!named && !chosen}
