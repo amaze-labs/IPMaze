@@ -401,3 +401,37 @@ def test_a_mesh_in_a_document_has_neither(api):
         r = api.c.post("/api/import", json={**doc, "networks": [{**doc["networks"][0], **chosen}]})
         assert (r.status_code, code(r)) == (422, "import_row_invalid"), r.text
     assert api.c.post("/api/import", json=doc).status_code == 200
+
+
+# ------------------------------------------------------------- the activity log
+
+
+def test_the_activity_log_says_what_was_done(user_client, workspace, rows):  # noqa: F811
+    """Not that a network was deleted or created: these routes are under one."""
+    tenant, site = workspace  # noqa: F811
+    named, path = {"X-Tenant-ID": tenant}, path_of(site)
+    assert send(user_client, site, headers=named).status_code == 204
+    known = {e.id for e in rows(m.AuditEvent)}
+
+    r = user_client.post(f"{path}/scan-ignores", json={"mac": hw(0x57)}, headers=named)
+    assert r.status_code == 201, r.text
+    ignored = r.json()["id"]
+    for again in (f"{path}/scan-ignores/{ignored}", f"{path}/scan"):
+        assert user_client.delete(again, headers=named).status_code == 200
+
+    events = sorted((e for e in rows(m.AuditEvent) if e.id not in known), key=lambda e: e.created_at)
+    assert [(e.action, e.target_type, e.target_id, e.target_label, e.status) for e in events] == [
+        ("scan_ignore.create", "scan_ignore", ignored, hw(0x57), 201),
+        ("scan_ignore.delete", "scan_ignore", ignored, hw(0x57), 200),
+        ("scan.delete", "scan", site["network"]["id"], SUBNET, 200),
+    ]
+    assert {(e.category, e.actor_label, str(e.tenant_id)) for e in events} == {("application", "alice", tenant)}
+
+
+def test_nothing_is_logged_in_a_personal_scope(api, site, look, ignore, rows):  # noqa: F811
+    look(at(57, 0x57))
+    known = len(rows(m.AuditEvent))
+    ignored = ignore(mac=hw(0x57))["id"]
+    for path in (f"{path_of(site)}/scan-ignores/{ignored}", f"{path_of(site)}/scan"):
+        assert api.c.delete(path).status_code == 200
+    assert len(rows(m.AuditEvent)) == known

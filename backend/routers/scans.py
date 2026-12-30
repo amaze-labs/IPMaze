@@ -11,6 +11,7 @@ from sqlalchemy import Row
 from sqlmodel import Session, delete as sql_delete, select
 
 from api_errors import api_error
+from audit import actor_from_ctx, record_audit, request_fields
 from db_lock import hold_and_refresh, lock_row, read_snapshot
 from dependencies import RequestContext, get_context, get_session, require_write
 from models import (
@@ -100,6 +101,31 @@ def _note_where_seen(ignored: Iterable[NetworkScanIgnore], answers: Iterable[Net
         device.vendor = vendor or device.vendor
 
 
+def _audit(
+    request: Request, session: Session, ctx: RequestContext, action: str, status: int, target_id: UUID, label: str,
+) -> None:
+    """In a workspace's log, under a name of its own: by its path the middleware
+    would say that the network was deleted, or created. The caller commits."""
+    if ctx.tenant_id is None:
+        return
+    actor_user_id, actor_token_id, actor_label = actor_from_ctx(ctx)
+    record_audit(
+        session,
+        category="application",
+        action=action,
+        tenant_id=ctx.tenant_id,
+        actor_user_id=actor_user_id,
+        actor_token_id=actor_token_id,
+        actor_label=actor_label,
+        target_type=action.partition(".")[0],
+        target_id=str(target_id),
+        target_label=label,
+        status=status,
+        **request_fields(request),
+    )
+    request.state.audit_handled = True
+
+
 @router.get("/api/scans", response_model=list[ScanRead], tags=["networks"])
 def read_scans(
     session: Session = Depends(get_session),
@@ -140,6 +166,7 @@ def read_network_scan(
 @router.delete("/api/networks/{network_id}/scan", tags=["networks"])
 def delete_network_scan(
     network_id: UUID,
+    request: Request,
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
@@ -151,6 +178,7 @@ def delete_network_scan(
     if network_id not in load_scans(session, [network]):
         raise api_error("scan_not_found")
     _forget(session, network_id)
+    _audit(request, session, ctx, "scan.delete", 200, network_id, network.subnet)
     session.commit()
     return {"message": "Scan deleted"}
 
@@ -161,6 +189,7 @@ def delete_network_scan(
 def ignore_scanned_device(
     network_id: UUID,
     body: ScanIgnoreCreate,
+    request: Request,
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
@@ -185,6 +214,7 @@ def ignore_scanned_device(
         scan, answers = found
         _note_where_seen([device], answers, scan.scanned_at)
     session.add(device)
+    _audit(request, session, ctx, "scan_ignore.create", 201, device.id, device.mac or device.ip)
     session.commit()
     session.refresh(device)
     return device
@@ -194,6 +224,7 @@ def ignore_scanned_device(
 def list_scanned_device_again(
     network_id: UUID,
     ignore_id: UUID,
+    request: Request,
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
@@ -205,5 +236,6 @@ def list_scanned_device_again(
     if device is None or device.network_id != network_id:
         raise api_error("scan_ignore_not_found")
     session.delete(device)
+    _audit(request, session, ctx, "scan_ignore.delete", 200, device.id, device.mac or device.ip)
     session.commit()
     return {"message": "Device listed again"}
