@@ -388,7 +388,7 @@ def login(
     # The HttpOnly cookie is the ONLY channel for the JWT session.
     # Swagger reaches authenticated endpoints via the same-origin cookie
     # set here; the legacy "paste the token into Authorize" flow is gone.
-    # CLI / agents use a static `ipmz_…` token (Settings → API tokens).
+    # CLI / agents use a static `ipmz_…` token (Settings → Personal tokens).
     set_access_token_cookie(response, access_token)
 
     log.info("User logged in: %s (id=%s)", user.username, user.id)
@@ -653,7 +653,7 @@ def logout_all_sessions(
     """Revoke every outstanding session cookie for the caller by bumping
     `session_version` (the JWT "sv" claim stops matching), then clear the
     cookie on this response too. Static `ipmz_` API tokens are NOT
-    affected — revoke those from Settings → API tokens. A browser session
+    affected — revoke those from Settings → Personal tokens. A browser session
     only (#399): a leaked token must not sign its owner out of every browser."""
     require_browser_session(http_request, "account_sign_in_browser_only")
     user_db = session.get(User, user_data["user_id"])

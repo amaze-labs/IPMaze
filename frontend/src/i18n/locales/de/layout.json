@@ -85,7 +85,7 @@
     "title": "In gemeinsamen Arbeitsbereich umwandeln",
     "context": "Dein persönlicher Arbeitsbereich",
     "body": "Verschiebt <b>alle</b> deine persönlichen Standorte, Netzwerke, Wi-Fi, Hosts, Schnittstellen, Labels und Cluster in einen neuen gemeinsamen Arbeitsbereich, in dem du Owner bist.",
-    "personalGoes": "Dein persönlicher Arbeitsbereich fällt weg. Skripte mit deinen eigenen API-Schlüsseln müssen dann X-Tenant-ID senden."
+    "personalGoes": "Dein persönlicher Arbeitsbereich fällt weg. Skripte mit deinen eigenen API-Schlüsseln müssen dann X-Tenant-ID senden. Tokens, die nur in deinem persönlichen Arbeitsbereich gelten, funktionieren dann nicht mehr."
   },
   "noMatches": {
     "title": "Keine {{plural}} gefunden",

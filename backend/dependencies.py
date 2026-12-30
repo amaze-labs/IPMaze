@@ -577,7 +577,7 @@ static_token_scheme = HTTPBearer(
     scheme_name="StaticAPIToken",
     description=(
         "Static API token (prefix `ipmz_`). Create one from "
-        "Settings → API tokens in the SPA, `read` or `read-write`. "
+        "Settings → Personal tokens in the SPA, `read` or `read-write`. "
         "Long-lived; not a session."
     ),
     auto_error=False,

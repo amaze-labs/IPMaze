@@ -54,7 +54,8 @@
       "title": "Convert to personal",
       "hint": "Moves all data into your personal workspace and dissolves the tenant. Requires an empty personal workspace.",
       "confirmTitle": "Convert {{name}} to personal?",
-      "confirmDescription": "All of this tenant's data moves into <b>your personal workspace</b>, then the tenant is dissolved: <b>every other member is removed and all service-account tokens are deleted</b>. Your personal workspace must be empty first. This cannot be undone."
+      "confirmDescription": "All of this tenant's data moves into <b>your personal workspace</b>, then the tenant is dissolved: <b>every other member is removed and all service-account tokens are deleted</b>. Your personal workspace must be empty first. This cannot be undone.",
+      "tokens": "Personal tokens kept to this tenant stop working there, and the ones that work in your personal workspace will reach this data."
     },
     "delete": {
       "title": "Delete this workspace",
@@ -107,8 +108,8 @@
     "warnings": "Import warnings"
   },
   "tokens": {
-    "title": "Service accounts & API tokens",
-    "intro": "Long-lived tokens for automation, CLIs and agents. Each acts within <b>this tenant only</b>, as a service account — not a user, and reads and changes only what you choose.",
+    "title": "Service tokens",
+    "intro": "For automation, services and agents. Each belongs to <b>this tenant</b>, not to a person: it keeps working when people leave, and the audit log shows it by its own name.",
     "ready": "<b>{{name}}</b> is ready. Copy it now — you won't see it again.",
     "copyKind": "token for {{name}}",
     "empty": "No tokens yet. Create one above to let automation act in this tenant.",
@@ -202,7 +203,7 @@
     "replaceBody": "This will <b>permanently delete</b> every site, network, Wi-Fi, host, interface and label you currently own, and replace them with the contents of the imported file. This action cannot be undone.",
     "replaceConfirm": "Replace everything",
     "convertTitle": "Convert to tenant",
-    "convertHint": "Move everything in your personal workspace into a new shared tenant where you'll be the owner — useful when a side project grows into something you want to share. Your personal workspace goes away.",
+    "convertHint": "Move everything in your personal workspace into a new shared tenant where you'll be the owner — useful when a side project grows into something you want to share. Your personal workspace goes away. Tokens kept to your personal workspace stop working.",
     "convert": "Convert to tenant…",
     "delete": "Delete all data",
     "deleteHint": "Permanently delete every site, network, Wi-Fi, host, interface, label and cluster in <b>your personal workspace</b>. Your workspace and your account stay, and any tenant workspaces you belong to are unaffected. This cannot be undone.",
@@ -211,7 +212,7 @@
     "deleteBody": "This permanently removes <b>every personal site, network, Wi-Fi, host, interface, label and cluster</b> you own. Your workspace and your account stay, and any tenant workspaces you belong to are unaffected. This cannot be undone.",
     "deleteConfirm": "Delete everything",
     "remove": "Remove personal workspace",
-    "removeHint": "It is empty. You can create it again at any time.",
+    "removeHint": "It is empty. You can create it again at any time. Tokens kept to your personal workspace stop working.",
     "holdsData": "Your personal workspace holds data. Empty it first."
   }
 }
