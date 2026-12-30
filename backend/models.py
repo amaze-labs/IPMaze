@@ -4406,7 +4406,10 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    username: str = Field(min_length=1, max_length=USERNAME_MAX)
+    username: str = Field(
+        min_length=1, max_length=max(USERNAME_MAX, EMAIL_MAX),
+        description="The account's username, or its email.",
+    )
     password: str = Field(min_length=1, max_length=PASSWORD_MAX)
 
 

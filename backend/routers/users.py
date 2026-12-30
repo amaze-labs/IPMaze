@@ -7,7 +7,13 @@ from sqlmodel import Session, select
 
 from account_schedule import is_suspended
 from api_errors import ApiError, api_error
-from account_email import claim_own_email, email_shared, email_taken
+from account_email import (
+    accounts_with_email,
+    claim_own_email,
+    email_shared,
+    email_taken,
+    typed_address,
+)
 from usernames import username_taken
 from models import (
     check_username,
@@ -290,9 +296,9 @@ def login(
     http_request: Request,
     session: Session = Depends(get_session),
 ) -> dict:
-    """Password sign-in for the web app: sets the `access_token` session
-    cookie, which is never accepted as a bearer token — a script uses an API
-    token instead. With two-factor on it sets no session and answers
+    """Password sign-in for the web app, by username or by email: sets the
+    `access_token` session cookie, which is never accepted as a bearer token —
+    a script uses an API token instead. With two-factor on it sets no session and answers
     `{"mfa_required": true}`; `POST /api/login/mfa` completes it."""
     _reject_in_oidc_mode("password_login_disabled")
     # Per client IP (one box spraying many accounts) and per username
@@ -304,11 +310,19 @@ def login(
     # registration trims, and a password manager sends back `alice ` as it
     # was typed there. The exact name wins, so an account stored with a
     # space before #472 still signs in. The per-username limit counts the
-    # trimmed name — padding one with spaces buys no attempts.
+    # trimmed name — padding one with spaces buys no attempts — and an email
+    # in the one spelling that names it. The two are counted apart: one
+    # shared limit would tell anyone which account an email belongs to.
     typed, trimmed = request.username, request.username.strip()
-    on_probation = throttle_login(rate_key(http_request), trimmed)
+    address = typed_address(trimmed)
+    on_probation = throttle_login(rate_key(http_request), address or trimmed)
     found = session.exec(select(User).where(User.username.in_([typed, trimmed]))).all()
     user = next((u for u in found if u.username == typed), found[0] if found else None)
+    # An email: the account that holds it, as recovery finds it. Only a name
+    # from before #472, or one of single sign-on, can have an `@` too: the
+    # local account with that name comes first.
+    if address and not (user and user.password_hash):
+        user = next(iter(accounts_with_email(session, address)), None)
     # Reject password login for OIDC-provisioned users (password_hash is None
     # on those). Same generic 401 to avoid leaking whether the username
     # exists — and the same Argon2 work either way (dummy hash) so the

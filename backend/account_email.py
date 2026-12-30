@@ -10,7 +10,7 @@ import idna
 from sqlalchemy import func, or_, update
 from sqlmodel import Session, select
 
-from models import User, email_key
+from models import User, email_key, normalize_email_address
 
 
 def _spellings(key: str) -> set[str]:
@@ -45,6 +45,17 @@ def accounts_with_email(
     if except_user_id is not None:
         statement = statement.where(User.id != except_user_id)
     return list(session.exec(statement).all())
+
+
+def typed_address(identifier: str) -> Optional[str]:
+    """The `email_key` of what was typed where an email or a username goes, or
+    None when it isn't an address."""
+    if "@" not in identifier:
+        return None
+    try:
+        return email_key(normalize_email_address(identifier))
+    except ValueError:
+        return None
 
 
 def email_taken(

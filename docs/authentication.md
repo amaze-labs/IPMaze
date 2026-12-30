@@ -56,13 +56,18 @@ email) or control characters. Accounts created before these rules keep their nam
 and sign in as before; two of them whose names differ only in case both
 stay.
 
+People sign in with their username or their email; the case of the email doesn't
+count. An address still waiting for its link is not the account's email yet, so until it
+is confirmed only the username works. Of the accounts that share an address
+from before the rule above, the email signs in to the one that holds it.
+
 Passwords need at least 15 characters and nothing else: no required digits or
 symbols, following NIST SP 800-63B. A passphrase is the intended use.
 `PASSWORD_BREACH_CHECK_ENABLED=true` also refuses passwords known from
 breaches. Each user edits their profile and avatar in *Settings →
 Profile*, and their password in *Settings → Security*.
 
-Login is limited to 5 attempts a minute per address and 5 per username. The
+Login is limited to 5 attempts a minute per IP address and 5 per username. The
 per-username limit stops a spray from many addresses at one account, but it
 must not let anyone keep you out by typing wrong passwords for your username.
 So once a username is over its limit, an address that has made no login
@@ -70,7 +75,9 @@ attempt for a minute still gets one try, and only the right password gets
 in; a wrong one answers `429` like the limit. Those tries are capped at 10 a
 minute per username. The trade-off: a spray from many addresses gets up to 15
 guesses a minute at one account instead of 5, and keeping an account locked
-out takes many addresses, not one.
+out takes many addresses, not one. An email typed in place of the username has
+the same limits, counted apart: sharing them would tell anyone which account an
+email belongs to.
 
 ## Two-factor authentication
 
