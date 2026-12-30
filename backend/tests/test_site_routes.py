@@ -206,8 +206,9 @@ def _reads(app, tenant: str, sites: frozenset[UUID], answer) -> list[tuple[str, 
         if method != "GET" or not scoped or f"GET {path}" in CLOSED:
             continue
         names = tuple(re.findall(r"\{(\w+)\}", path))
-        urls = [path]
-        if path == "/api/inventory/ssh-config":
+        urls, seen = [path], [path]
+        if path.startswith("/api/inventory/"):
+            seen = visible[m.Label]
             with Session(engine) as s:
                 labels = s.exec(select(m.Label.name).where(m.Label.tenant_id == UUID(tenant))).all()
             urls = [f"{path}?label={quote(x)}" for x in labels]
@@ -223,13 +224,17 @@ def _reads(app, tenant: str, sites: frozenset[UUID], answer) -> list[tuple[str, 
             seen = [i for i in ids if i in visible[model]]
             some = seen[:4] + [i for i in ids if i not in visible[model]][:2]
             urls = [path.replace("{%s}" % names[0], str(i)) for i in some]
+        answered = set()
         for url in urls:
             r = answer(url)
+            answered.add(r.status_code)
             if r.status_code == 403 and r.json()["code"] in LEFT_OUT:
                 continue
             assert r.status_code in (200, 404, 409, 422), (url, r.text)
             asked = unquote(url.partition("=")[2])  # said back, when it isn't found
             out.append((path, r.text.replace(asked, "") if asked else r.text))
+        # A read that only ever fails would pass every test below.
+        assert answered & {200, 403} or not seen, (path, answered)
     return out
 
 

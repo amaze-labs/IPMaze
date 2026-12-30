@@ -124,8 +124,8 @@ def site_answer(status: int, content_type: str, body: bytes, limited: Optional[L
         raise RuntimeError("an answer before the sites of this access are known")
     if limited.writing:
         raise RuntimeError("an answer with the filter still off: a write that didn't commit")
-    if not body or content_type.startswith("text/plain"):
-        return body  # text is written from what the queries gave
+    if not body or content_type.startswith(("text/plain", "application/yaml")):
+        return body  # text (metrics, inventories) is written from what the queries gave
     if not content_type.startswith("application/json"):
         raise RuntimeError(f"{content_type} in an answer about some sites")
     return _dump(_Scrubber(limited).clean(json.loads(body)))
