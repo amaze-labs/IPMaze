@@ -64,6 +64,9 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "cloud_component_in_use": (
         409, "{name} can't leave its site: {user} still names it. Change that first",
     ),
+    "appliance_holds_vip": (
+        409, "{name} holds the VIP {vip} and would have no address on its network: take it off the VIP first",
+    ),
     # ---- virtual appliances (#584) ----------------------------------------
     "appliance_virtual": (409, "{name} is virtual: it has no front panel and no PoE"),
     "appliance_cabled": (409, "{name} has a port with a cable or in a bond: disconnect it before making it virtual"),

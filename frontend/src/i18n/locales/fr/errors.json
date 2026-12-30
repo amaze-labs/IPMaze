@@ -559,5 +559,10 @@
   "way_out_both": "Un sous-réseau sort par quelque chose ou n'a pas de sortie, pas les deux",
   "way_out_invalid": "{{subnet}} ne peut pas sortir par {{name}} : il faut une passerelle Internet, une passerelle NAT ou un routeur de son site",
   "way_out_not_found": "Sortie introuvable",
-  "way_out_other_network": "{{subnet}} est dans le réseau virtuel {{network}} et {{name}} dans {{other}} : un sous-réseau sort par le sien"
+  "way_out_other_network": "{{subnet}} est dans le réseau virtuel {{network}} et {{name}} dans {{other}} : un sous-réseau sort par le sien",
+  "appliance_holds_vip": "{{name}} porte la VIP {{vip}} et n'aurait plus d'adresse sur son réseau : retire-le d'abord de la VIP",
+  "vip_cluster_and_routers": "Une VIP est portée par un cluster ou par des routeurs, pas par les deux",
+  "vip_held_by_routers": "La VIP {{vip}} est portée par des routeurs : retire-les d'abord de la VIP",
+  "vip_router_no_address": "{{name}} n'a pas d'adresse sur le réseau de la VIP",
+  "vip_router_only": "{{name}} n'est pas un routeur : seul un routeur peut porter une VIP"
 }

@@ -110,6 +110,7 @@ from routers._public_addresses import (
     set_machine_addresses,
     write_line,
 )
+from routers._router_pair import refuse_leaving_vips
 from routers._scope import owner_fields, scope_list, scoped_get
 from routers._wireless_uplink import check_wireless_uplink, hold_access_points, over_air, uplinked_to
 
@@ -689,7 +690,8 @@ def update_appliance(
     nobody, and a subnet left out goes back to "way out not recorded", or to
     no virtual network. A cloud component
     can't leave its site while another one, or a subnet, names it (409
-    `cloud_component_in_use`)."""
+    `cloud_component_in_use`). A router recorded on a VIP keeps an address on
+    the VIP's network (409 `appliance_holds_vip`)."""
     require_write(ctx)
     data = payload.model_dump(exclude_unset=True, exclude={
         "addresses", "management_record_as_gateway", "public_addresses", "way_out_network_ids",
@@ -785,6 +787,7 @@ def update_appliance(
         )
     if payload.addresses is not None:
         replace_addresses(session, ctx, a.id, payload.addresses)
+    refuse_leaving_vips(session, a, {n for n, ip in (management, *further) if n is not None and ip is not None})
     _record_gateways(session, ctx, payload, management)
 
     # Replace the set of Wi-Fis it broadcasts (kind is immutable, so check the

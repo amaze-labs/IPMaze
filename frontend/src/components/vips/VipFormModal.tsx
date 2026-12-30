@@ -1,14 +1,16 @@
 import { Waypoints, Network as NetworkIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { locale } from "@/i18n";
 import { Cluster, Network, Vip, VipCreate } from "@/api/schemas";
-import { createVip, updateVip } from "@/api/endpoints/vips";
+import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
+import { createVip, listVips, updateVip } from "@/api/endpoints/vips";
 import { PublicAddressesField, recordPublicAddresses, splitPublicAddresses, type PublicAddressesHandle } from "@/components/common/PublicAddressesField";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { Segmented } from "@/components/common/Segmented";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
@@ -24,11 +26,13 @@ import { isMeshNetwork, networkDetail, networkOrder, networkSearchText } from "@
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
 import { useSubnetLabel } from "@/lib/useSubnetLabel";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
+import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { useSubnetCreate } from "@/components/networks/SubnetPicker";
 import { IpHint } from "@/components/networks/IpHint";
 import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
 import { extraPublicAddresses, invalidatePublicAddresses } from "@/lib/publicAddresses";
+import { knownGroups, routersOn, type VipRouter } from "@/lib/vips";
 
 interface VipFormModalProps {
   isOpen: boolean;
@@ -49,11 +53,16 @@ interface FormValues {
   ip: string;
   mac: string;
   network_id: string;
+  /** A cluster or routers (#664), never both: only the one shown is saved. */
+  heldBy: "cluster" | "routers";
   cluster_id: string; // "" = no cluster
+  appliance_ids: string[];
 }
 
 interface SaveInput {
   values: FormValues;
+  /** The routers that hold it; absent = left as they are. */
+  routers?: string[];
   /** The VIP's public addresses; absent = left as they are. */
   list?: string[];
   /** Or each recorded on its own, at a site only the form could ask for. */
@@ -66,7 +75,9 @@ const emptyForm = (): FormValues => ({
   ip: "",
   mac: "",
   network_id: "",
+  heldBy: "cluster",
   cluster_id: "",
+  appliance_ids: [],
 });
 
 const fromVip = (v: Vip): FormValues => ({
@@ -75,7 +86,9 @@ const fromVip = (v: Vip): FormValues => ({
   ip: v.ip,
   mac: v.mac ?? "",
   network_id: v.network_id,
+  heldBy: v.appliance_ids.length ? "routers" : "cluster",
   cluster_id: v.cluster_id ?? "",
+  appliance_ids: v.appliance_ids,
 });
 
 function buildPayload(values: FormValues): VipCreate {
@@ -85,7 +98,7 @@ function buildPayload(values: FormValues): VipCreate {
     ip: values.ip.trim(),
     mac: values.mac.trim() || null,
     network_id: values.network_id,
-    cluster_id: values.cluster_id || null,
+    cluster_id: (values.heldBy === "cluster" && values.cluster_id) || null,
   };
 }
 
@@ -155,6 +168,15 @@ export function VipFormModal({
   const publicsRef = useRef<PublicAddressesHandle>(null);
   const network = allNetworks.find((n) => n.id === networkIdWatch);
   const create = useSubnetCreate({ siteId: network?.site_id ?? preferredSiteId, anySite: true });
+  // The routers that can hold it: the ones with an address on its network.
+  const appliancesQ = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview, enabled: isOpen });
+  const vipsQ = useQuery({ queryKey: ["vips"], queryFn: listVips, enabled: isOpen });
+  const heldBy = useWatch({ control, name: "heldBy" });
+  const chosenRouters = useWatch({ control, name: "appliance_ids" });
+  const candidates = useMemo(() => routersOn(network, appliancesQ.data ?? []), [network, appliancesQ.data]);
+  const groups = useMemo(() => knownGroups(vipsQ.data ?? [], candidates, vip?.id), [vipsQ.data, candidates, vip?.id]);
+  const togetherOn = (r: VipRouter) => groups.find((g) => g.routers.includes(r))?.vip.ip;
+  const chosenOn = chosenRouters.filter((id) => candidates.some((c) => c.router.id === id));
   const shownPublics = publics ?? extraPublicAddresses(vip?.ip, vip?.public_addresses ?? []);
   // A network on no site can't say where they come in: the field asks.
   const askSite = !!network && !network.site_id;
@@ -171,8 +193,8 @@ export function VipFormModal({
   }, [isOpen, vip, reset]);
 
   const mutation = useMutation({
-    mutationFn: async ({ values, list, record }: SaveInput) => {
-      const payload = { ...buildPayload(values), ...(list && { public_addresses: list }) };
+    mutationFn: async ({ values, routers, list, record }: SaveInput) => {
+      const payload = { ...buildPayload(values), ...(routers && { appliance_ids: routers }), ...(list && { public_addresses: list }) };
       const saved = isEdit ? await updateVip(vip!.id, payload) : await createVip(payload);
       if (record) await recordPublicAddresses(queryClient, record.addresses, record.siteId, { vip_id: saved.id });
       return saved;
@@ -189,12 +211,17 @@ export function VipFormModal({
     // What is still typed in the address field counts too.
     const typed = publicsRef.current?.commit();
     if (typed === null) return;
+    // Only when changed: a write replaces the set. A router with no address on
+    // the network chosen here is not shown, so it is not sent either.
+    const held = values.heldBy === "cluster" ? [] : appliancesQ.data ? chosenOn : values.appliance_ids;
+    const before = vip?.appliance_ids ?? [];
+    const routers = held.length === before.length && held.every((id) => before.includes(id)) ? undefined : held;
     if (typed && askSite) {
       const { added, list } = splitPublicAddresses(typed, vip?.public_addresses ?? [], vip?.ip);
       if (added.length && !ownSite) return setSiteMissing(true);
-      return mutation.mutate({ values, list, record: added.length ? { siteId: ownSite, addresses: added } : undefined });
+      return mutation.mutate({ values, routers, list, record: added.length ? { siteId: ownSite, addresses: added } : undefined });
     }
-    mutation.mutate({ values, list: typed && (publics || typed !== shownPublics) ? typed : undefined });
+    mutation.mutate({ values, routers, list: typed && (publics || typed !== shownPublics) ? typed : undefined });
   };
 
   const searchNetwork = (n: Network) =>
@@ -283,42 +310,96 @@ export function VipFormModal({
                       />
                     </div>
 
-                    {/* Cluster (optional) */}
-                    <div>
-                      <label htmlFor="vip-cluster" className={fieldLabel}>
-                        {t("common:fields.cluster")}{" "}
-                        <span className={fieldLabelSuffix}>
-                          {t("form.optional")}
+                    {/* Who holds it (optional): a cluster or routers (#664) */}
+                    <div className="flex flex-col gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <span className={`${fieldLabel} mb-0`}>
+                          {t("detail.heldBy")}{" "}
+                          <span className={fieldLabelSuffix}>
+                            {t("form.optional")}
+                          </span>
                         </span>
-                      </label>
-                      <Controller
-                        control={control}
-                        name="cluster_id"
-                        render={({ field }) => (
-                          <EntityAutocomplete<Cluster>
-                            id="vip-cluster"
-                            ariaLabel={t("common:fields.cluster")}
-                            items={allClusters}
-                            value={field.value}
-                            onChange={(id) => field.onChange(id ?? "")}
-                            onCreateNew={
-                              canWrite ? () => setClusterModalOpen(true) : undefined
-                            }
-                            createLabel={t("form.createCluster")}
-                            getKey={(c) => c.id}
-                            searchText={(c) => c.name}
-                            sortBy={(a, b) =>
-                              a.name.localeCompare(b.name, locale(), {
-                                sensitivity: "base",
-                              })
-                            }
-                            getTitle={(c) => c.name}
-                            getDescription={(c) => c.description ?? undefined}
-                            placeholder={t("form.noCluster")}
-                            emptyPlaceholder={t("form.noClusters")}
+                        <Controller
+                          control={control}
+                          name="heldBy"
+                          render={({ field }) => (
+                            <Segmented
+                              label={t("detail.heldBy")}
+                              value={field.value}
+                              onChange={field.onChange}
+                              size="sm"
+                              options={[
+                                { id: "cluster", label: t("common:fields.cluster") },
+                                { id: "routers", label: t("detail.routers") },
+                              ]}
+                            />
+                          )}
+                        />
+                      </div>
+                      {heldBy === "routers" ? (
+                        <>
+                          <EntityMultiPicker<VipRouter>
+                            id="vip-routers"
+                            ariaLabel={t("detail.routers")}
+                            items={candidates}
+                            selectedIds={chosenOn}
+                            onChange={(ids) => setValue("appliance_ids", ids, { shouldDirty: true })}
+                            getKey={(r) => r.router.id}
+                            searchText={(r) => `${r.router.name} ${r.ip}`}
+                            getTitle={(r) => r.router.name}
+                            getDescription={(r) => {
+                              const ip = togetherOn(r);
+                              return ip ? `${r.ip} · ${t("form.togetherOn", { ip })}` : r.ip;
+                            }}
+                            renderChip={(r) => r.router.name}
+                            chipTone={() => "appliance"}
+                            sortBy={(a, b) => Number(!togetherOn(a)) - Number(!togetherOn(b))}
+                            placeholder={t("form.addRouter")}
+                            emptyPlaceholder={network ? t("form.noRouters") : t("form.networkFirst")}
                           />
-                        )}
-                      />
+                          {/* Proposed, never filled in: the user picks it. */}
+                          {chosenOn.length === 0 &&
+                            groups.map((g) => (
+                              <button
+                                key={g.vip.id}
+                                type="button"
+                                onClick={() => setValue("appliance_ids", g.routers.map((r) => r.router.id), { shouldDirty: true })}
+                                className="self-start pl-1 text-left text-xs font-medium text-link hover:underline"
+                              >
+                                {t("form.useGroup", { names: g.routers.map((r) => r.router.name).join(", "), ip: g.vip.ip })}
+                              </button>
+                            ))}
+                        </>
+                      ) : (
+                        <Controller
+                          control={control}
+                          name="cluster_id"
+                          render={({ field }) => (
+                            <EntityAutocomplete<Cluster>
+                              id="vip-cluster"
+                              ariaLabel={t("common:fields.cluster")}
+                              items={allClusters}
+                              value={field.value}
+                              onChange={(id) => field.onChange(id ?? "")}
+                              onCreateNew={
+                                canWrite ? () => setClusterModalOpen(true) : undefined
+                              }
+                              createLabel={t("form.createCluster")}
+                              getKey={(c) => c.id}
+                              searchText={(c) => c.name}
+                              sortBy={(a, b) =>
+                                a.name.localeCompare(b.name, locale(), {
+                                  sensitivity: "base",
+                                })
+                              }
+                              getTitle={(c) => c.name}
+                              getDescription={(c) => c.description ?? undefined}
+                              placeholder={t("form.noCluster")}
+                              emptyPlaceholder={t("form.noClusters")}
+                            />
+                          )}
+                        />
+                      )}
                     </div>
                   </div>
 

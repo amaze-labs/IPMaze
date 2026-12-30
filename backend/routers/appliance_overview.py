@@ -238,7 +238,7 @@ class ApplianceOverview(BaseModel):
     parent_host_ids: list[UUID]
     parents: list[NodeRef]
     cluster: Optional[Ref]
-    # The other routers behind the same gateway VIP; none is called active.
+    # The other routers recorded on the same VIP (#664); none is called active.
     pair: list[Ref]
     addresses: list[OverviewAddress]
     # False = unmanaged (#529): no management address is expected.

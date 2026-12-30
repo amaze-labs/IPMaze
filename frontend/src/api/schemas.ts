@@ -1067,6 +1067,9 @@ export const VipSchema = z.object({
   mac: z.string().nullable().optional(),
   network_id: z.string().uuid(),
   cluster_id: z.string().uuid().nullable().optional(),
+  // The routers that hold it (#664), instead of a cluster; empty = not
+  // recorded. Default: an offline copy from before them.
+  appliance_ids: z.array(z.string().uuid()).default([]),
   // The public addresses it has (#610), next to its own IP.
   public_addresses: z.array(z.string()).default([]),
   external_source: z.string().nullable().optional(),
@@ -1096,7 +1099,8 @@ export const VipCreateSchema = z.object({
     .nullable(),
   network_id: z.string().uuid({ error: () => i18n.t("validation:networkRequired") }),
   cluster_id: z.string().uuid().optional().nullable(),
-  // As on an interface: replaces the set, omitted keeps it.
+  // Both replace the set, omitted keeps it.
+  appliance_ids: z.array(z.string().uuid()).optional(),
   public_addresses: z.array(z.string()).optional(),
 });
 
@@ -1546,8 +1550,8 @@ export const ApplianceOverviewSchema = z.object({
   // False = unmanaged (#529): no management address expected. `catch`: older backend.
   managed: z.boolean().catch(true),
   // A virtual router or switch: the nodes it may run on, the current one
-  // (null = unknown), their cluster, and the other router appliances behind
-  // the same gateway VIP. Defaults: an offline copy from before them.
+  // (null = unknown), their cluster, and the other router appliances
+  // recorded on the same VIP. Defaults: an offline copy from before them.
   virtual: z.boolean().default(false),
   // A router that broadcasts Wi-Fi itself (#630).
   integrated_ap: z.boolean().default(false),
@@ -2169,7 +2173,7 @@ export const SiteOverviewSchema = z.object({
       printed_number: z.number().int().nullable().optional(),
       unnumbered_index: z.number().int().nullable().optional(),
       // …or on a host's interface. `shared_with`: the other router appliances
-      // behind the same gateway VIP (a pair, one line).
+      // recorded on the same VIP (a pair, one line).
       host_id: z.string().uuid().nullable().default(null),
       hostname: z.string().nullable().default(null),
       interface_id: z.string().uuid().nullable().default(null),

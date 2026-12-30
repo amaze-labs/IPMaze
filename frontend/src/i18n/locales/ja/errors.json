@@ -553,5 +553,10 @@
   "wireless_uplink_to_self": "アクセスポイントを自分自身にアップリンクすることはできません",
   "workspace_admin_browser_only": "ワークスペースの管理には、API トークンではなくブラウザーのセッションが必要です",
   "workspace_closing": "このワークスペースは読み取り専用です。管理者のアカウントとともに削除される予定です",
-  "workspace_mfa_required": "このワークスペースでは二要素認証が必須です。パスキーでログインするか、設定で二要素認証を有効にしてください。"
+  "workspace_mfa_required": "このワークスペースでは二要素認証が必須です。パスキーでログインするか、設定で二要素認証を有効にしてください。",
+  "appliance_holds_vip": "{{name}} は VIP {{vip}} を保持しており、そのネットワークのアドレスがなくなります。先に VIP から外してください",
+  "vip_cluster_and_routers": "VIP を保持するのはクラスタかルーターのどちらかで、両方は指定できません",
+  "vip_held_by_routers": "VIP {{vip}} はルーターが保持しています。先に VIP から外してください",
+  "vip_router_no_address": "{{name}} は VIP のネットワークにアドレスを持っていません",
+  "vip_router_only": "{{name}} はルーターではありません。VIP を保持できるのはルーターだけです"
 }

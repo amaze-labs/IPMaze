@@ -74,7 +74,7 @@ AREAS: dict[str, dict[str, str]] = {
     ),
     "vips": _kinds(
         names="hostname", notes="description", private="ip", ids="mac" + _EXTERNAL,
-        links="cluster_id network_id",
+        links="cluster_id network_id appliance_ids",
     ),
     "reservations": _kinds(private="ip", notes="note", links="network_id"),
     "groups": _kinds(names="name", notes="description"),
@@ -589,8 +589,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "hostname": name("hosts.hostname", "host_id", "lines.interface_id", "interfaces.host_id"),
         "interface_id": p("lines.interface_id"),
         "interface_label": label("lines.interface_id"),
-        "shared_with": p("lines.port_id", *_APPLIANCE_IP, "networks.gateway", "vips.ip",
-                         shape="SiteUplinkRouter"),
+        "shared_with": p("lines.port_id", "vips.appliance_ids", shape="SiteUplinkRouter"),
         "reported": p("lines.public_addresses", "sites.current_public_ip"),
     },
     "CloudSubnet": {
@@ -869,7 +868,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "parent_host_id": p("appliances.parent_host_ids"),
         "parents": p("appliances.parent_host_ids", shape="ref:host"),
         "cluster": p("appliances.parent_host_ids", "hosts.cluster_id", shape="ref:group"),
-        "pair": p(*_APPLIANCE_IP, "networks.gateway", "vips.ip", shape="ref:appliance"),
+        "pair": p("vips.appliance_ids", shape="ref:appliance"),
         "addresses": p("appliances.addresses", shape="OverviewAddress"),
         "panel_layout": p("appliances.panel_layout", shape="raw"),
         "wifis": p("appliances.wifi_ids", shape="ref:wifi"),
@@ -1058,6 +1057,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
         **own("vips", "description mac cluster_id external_source external_id network_id"),
         "hostname": name("vips.hostname", "id"),
         "ip": addr("vips.ip"),
+        "appliance_ids": p("vips.appliance_ids", order=("appliances.name",)),
         "public_addresses": p("lines.public_addresses", "lines.interface_id", order=_LINE_ORDER),
     },
     "IpReservationRead": {**own("reservations", "note network_id"), "ip": addr("reservations.ip")},
@@ -1391,6 +1391,7 @@ SHAPES |= {
         "ip": addr("vips.ip"),
         "network_ref": p("vips.network_id"),
         "cluster_ref": p("vips.cluster_id"),
+        "appliance_refs": p("vips.appliance_ids"),
     },
     "x:reservation": {
         "network_ref": p("reservations.network_id"),

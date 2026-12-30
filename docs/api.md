@@ -533,9 +533,31 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   any router.
 - An access point can't be virtual, and an appliance with a cable or a bond
   can't become it until they are removed.
-- Two routers behind a floating gateway (CARP, VRRP) are recognised from the
-  VIP that holds it: each one names the other in `pair`. Record the Internet
-  line they share once, on one of them.
+- Two routers behind one virtual address (CARP, VRRP) are recorded on the VIP,
+  next section. Record the Internet line they share once, on one of them.
+
+## Routers behind a VIP
+
+A VIP is held by a cluster (`cluster_id`) or by routers (`appliance_ids`),
+never by both:
+
+```bash
+curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"cluster_id\":null,\"appliance_ids\":[\"$ROUTER_A\",\"$ROUTER_B\"]}" \
+  "$IPMAZE_URL/api/vips/$VIP_ID"
+```
+
+- `appliance_ids` replaces the set; omitted or null keeps it, `[]` empties it.
+  Empty means "not recorded": nothing is read off the network's other routers.
+- The upgrade that brought this, and the import of an older backup, record the
+  routers of a VIP on its network's gateway when the network has one or two.
+  With three or more they record none: choose them on the VIP.
+- Each one is a router, a box or a virtual one, with an address on the VIP's
+  network. While it is recorded there, an edit that would leave it without one
+  is a `409 appliance_holds_vip`.
+- Routers recorded on the same VIP name each other in `pair`
+  (`GET /api/appliances/overview`), whether the VIP is the network's gateway or
+  not. Which one is active is not recorded.
 
 ## Routers with an integrated access point
 

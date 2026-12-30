@@ -556,5 +556,10 @@
   "way_out_both": "Ein Subnetz geht über etwas hinaus oder hat keinen Ausgang, nicht beides",
   "way_out_invalid": "{{subnet}} kann nicht über {{name}} hinausgehen: Dafür braucht es ein Internet-Gateway, ein NAT-Gateway oder einen Router seines Standorts",
   "way_out_not_found": "Ausgang nicht gefunden",
-  "way_out_other_network": "{{subnet}} liegt im virtuellen Netzwerk {{network}} und {{name}} in {{other}}: Ein Subnetz geht über sein eigenes hinaus"
+  "way_out_other_network": "{{subnet}} liegt im virtuellen Netzwerk {{network}} und {{name}} in {{other}}: Ein Subnetz geht über sein eigenes hinaus",
+  "appliance_holds_vip": "{{name}} hält die VIP {{vip}} und hätte keine Adresse mehr in ihrem Netzwerk: Entferne ihn zuerst von der VIP",
+  "vip_cluster_and_routers": "Eine VIP wird von einem Cluster oder von Routern gehalten, nicht von beiden",
+  "vip_held_by_routers": "Die VIP {{vip}} wird von Routern gehalten: Entferne sie zuerst von der VIP",
+  "vip_router_no_address": "{{name}} hat keine Adresse im Netzwerk der VIP",
+  "vip_router_only": "{{name}} ist kein Router: Nur ein Router kann eine VIP halten"
 }

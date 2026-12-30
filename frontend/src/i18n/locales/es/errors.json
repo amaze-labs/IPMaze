@@ -559,5 +559,10 @@
   "way_out_both": "Una subred sale por algo o no tiene salida, no ambas cosas",
   "way_out_invalid": "{{subnet}} no puede salir por {{name}}: hace falta una puerta de enlace de Internet, una puerta de enlace NAT o un router de su sitio",
   "way_out_not_found": "Salida no encontrada",
-  "way_out_other_network": "{{subnet}} está en la red virtual {{network}} y {{name}} en {{other}}: una subred sale por la suya"
+  "way_out_other_network": "{{subnet}} está en la red virtual {{network}} y {{name}} en {{other}}: una subred sale por la suya",
+  "appliance_holds_vip": "{{name}} tiene la VIP {{vip}} y se quedaría sin dirección en su red: quítalo antes de la VIP",
+  "vip_cluster_and_routers": "Una VIP la tiene un clúster o la tienen routers, no ambos",
+  "vip_held_by_routers": "La VIP {{vip}} la tienen routers: quítalos antes de la VIP",
+  "vip_router_no_address": "{{name}} no tiene una dirección en la red de la VIP",
+  "vip_router_only": "{{name}} no es un router: solo un router puede tener una VIP"
 }

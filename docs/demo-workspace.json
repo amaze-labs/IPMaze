@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-30T01:18:48.729538Z",
+  "exported_at": "2026-12-30T05:07:54.579614Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -6210,6 +6210,7 @@
       "mac": null,
       "network_ref": "n_0",
       "cluster_ref": "c_1",
+      "appliance_refs": [],
       "external_source": null,
       "external_id": null
     },
@@ -6221,6 +6222,7 @@
       "mac": null,
       "network_ref": "n_0",
       "cluster_ref": "c_1",
+      "appliance_refs": [],
       "external_source": "k8s-lb",
       "external_id": "ingress/ingress-nginx"
     },
@@ -6232,6 +6234,7 @@
       "mac": null,
       "network_ref": "n_6",
       "cluster_ref": "c_2",
+      "appliance_refs": [],
       "external_source": null,
       "external_id": null
     },
@@ -6243,6 +6246,7 @@
       "mac": "00:00:5E:00:01:35",
       "network_ref": "n_4",
       "cluster_ref": null,
+      "appliance_refs": [],
       "external_source": null,
       "external_id": null
     },
@@ -6254,6 +6258,10 @@
       "mac": "00:00:5E:00:01:28",
       "network_ref": "n_12",
       "cluster_ref": null,
+      "appliance_refs": [
+        "ap_15",
+        "ap_16"
+      ],
       "external_source": null,
       "external_id": null
     }
@@ -9830,20 +9838,20 @@
   ],
   "host_links": [
     {
-      "interface_a_ref": "if_145",
-      "interface_b_ref": "if_144"
+      "interface_a_ref": "if_144",
+      "interface_b_ref": "if_145"
     },
     {
-      "interface_a_ref": "if_166",
-      "interface_b_ref": "if_167"
+      "interface_a_ref": "if_167",
+      "interface_b_ref": "if_166"
     },
     {
       "interface_a_ref": "if_168",
       "interface_b_ref": "if_169"
     },
     {
-      "interface_a_ref": "if_170",
-      "interface_b_ref": "if_171"
+      "interface_a_ref": "if_171",
+      "interface_b_ref": "if_170"
     }
   ],
   "interface_bridges": [

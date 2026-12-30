@@ -123,7 +123,8 @@ export function ClusterFormModal({
   );
   const sortedVips = useMemo(
     () =>
-      [...vips].sort((a, b) =>
+      // one held by routers (#664) can't join a cluster: 409
+      vips.filter((v) => !v.appliance_ids.length).sort((a, b) =>
         a.hostname.localeCompare(b.hostname, locale(), {
           sensitivity: "base",
         })

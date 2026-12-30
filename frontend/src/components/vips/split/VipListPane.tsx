@@ -3,8 +3,9 @@ import { Layers, MapPin, Network as NetworkIcon, Plus, Waypoints } from "lucide-
 import { useTranslation } from "react-i18next";
 
 import { SubnetPlace } from "@/components/common/SubnetPlace";
-import type { Cluster, Network, Site, Vip } from "@/api/schemas";
-import { ClusterChip } from "@/components/common/ClusterChip";
+import type { ApplianceOverview, Cluster, Network, Site, Vip } from "@/api/schemas";
+import { Chip } from "@/components/common/Chip";
+import { CLUSTER_CHIP_FIT, ClusterChip } from "@/components/common/ClusterChip";
 import { EmptyState } from "@/components/common/EmptyState";
 import { SplitListHead, listCount, splitListPane } from "@/components/common/SplitList";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -13,6 +14,7 @@ import { SelectInput, SelectItem } from "@/components/ui/fields";
 import { locale } from "@/i18n";
 import { ipToInt } from "@/lib/subnet";
 import { cn } from "@/lib/utils";
+import { vipRouters } from "@/lib/vips";
 
 export interface VipListPaneProps {
   /** The VIPs to list: the site scope and the search applied. */
@@ -24,6 +26,7 @@ export interface VipListPaneProps {
   networks: Map<string, Network>;
   sites: Map<string, Site>;
   clusters: Map<string, Cluster>;
+  appliances: ApplianceOverview[];
   selectedId: string | null;
   /** The `?site=` scope, shown and changed by the picker. */
   siteId: string | null;
@@ -136,6 +139,7 @@ export function VipListPane(p: VipListPaneProps) {
                           .sort((a, b) => ipToInt(a.ip) - ipToInt(b.ip))
                           .map((v) => {
                             const cluster = v.cluster_id ? p.clusters.get(v.cluster_id) : undefined;
+                            const routers = vipRouters(v, net, p.appliances).map((r) => r.router.name).join(", ");
                             return (
                               <Link
                                 key={v.id}
@@ -151,6 +155,13 @@ export function VipListPane(p: VipListPaneProps) {
                                   {cluster && (
                                     <span className="ml-auto">
                                       <ClusterChip cluster={cluster} />
+                                    </span>
+                                  )}
+                                  {routers && (
+                                    <span className="ml-auto flex min-w-0">
+                                      <Chip mono tone="appliance" className={CLUSTER_CHIP_FIT} title={routers}>
+                                        <span className="truncate">{routers}</span>
+                                      </Chip>
                                     </span>
                                   )}
                                 </span>

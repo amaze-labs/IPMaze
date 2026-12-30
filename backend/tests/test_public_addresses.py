@@ -405,7 +405,7 @@ def test_a_router_pairs_vip_has_its_lines_address(api, net, dmz, line_first):
 
     if line_first:
         line()
-    _vip(api, dmz, "vip-fw", "198.51.100.25")
+    _vip(api, dmz, "vip-fw", "198.51.100.25", appliance_ids=[fw["id"]])
     if not line_first:
         line()
     assert _used(api, dmz) == 2 and set(_addresses(api, dmz)) >= {"198.51.100.25", "198.51.100.27"}
