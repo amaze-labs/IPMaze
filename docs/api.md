@@ -346,7 +346,7 @@ curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: appl
 ## Export and import
 
 `GET /api/export` returns the whole current workspace as one JSON document,
-the same file *Settings → Data → Backup & restore* downloads.
+the same file the *Backup* tab of *Manage workspace* (or *Manage tenant*) downloads.
 `POST /api/import` loads such a document back:
 
 ```bash

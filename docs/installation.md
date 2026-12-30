@@ -302,7 +302,8 @@ Two independent ways, use both:
   ```
 
   With PostgreSQL, use `pg_dump` and `pg_restore`.
-- **A workspace export.** *Settings → Data → Backup & restore* downloads the
+- **A workspace export.** *Manage workspace → Backup* (or *Manage tenant →
+  Backup*), in the workspace switcher, downloads the
   whole current workspace as a JSON file (`GET /api/export`). It contains no
   internal IDs, so it can be imported into another account, another
   instance, or from SQLite into PostgreSQL. Import **replaces** the current

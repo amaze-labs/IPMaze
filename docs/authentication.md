@@ -295,7 +295,7 @@ the new one gets
 a short random suffix (`alice-a3f9c1d2`) rather than taking the existing
 account over. A local account is never handed to a provider identity
 (`OIDC_LINK_LOCAL_BY_USERNAME` is retired): to keep a local account's data,
-export it from that account (*Settings → Data*) and import it into the SSO
+export it from that account (*Manage workspace → Backup*) and import it into the SSO
 one.
 
 Register IPMaze at the provider as a confidential client with the redirect
@@ -478,23 +478,24 @@ in the tenant they were invited to.
 
 You can change your mind at any time. The workspace switcher at the top of the
 sidebar moves between your workspaces and creates new ones (*Create tenant*,
-and *Create personal workspace* while you have none). *Settings → Data →
-Convert to tenant* turns your personal workspace into a tenant with everything
-in it. *Settings → Profile → Default workspace* picks the one that opens after
-login.
+and *Create personal workspace* while you have none). The same menu opens the
+settings of the one you are in: *Manage tenant*, or *Manage workspace* on your
+personal one. There, *Danger → Convert to tenant* turns your personal
+workspace into a tenant with everything in it. *Settings → Profile → Default
+workspace* picks the one that opens after login.
 
 ### The personal workspace is optional
 
 | What happens | Your personal workspace |
 | --- | --- |
 | You convert it into a tenant | goes away; the new tenant becomes your default |
-| You remove it (*Settings → Profile → Remove personal workspace*) | goes away; only when it is empty |
+| You remove it (*Manage workspace → Danger*) | goes away; only when it is empty |
 | You skip the choice at the first sign-in | is not there |
 | You sign up from an invitation link, or accept one before choosing | is not there; that tenant is your default |
 | You accept an invitation with an account you already use | stays as it is |
 | You convert a tenant back | comes back, with the tenant's data |
 | You leave your last tenant, or it is deleted | stays as it is |
-| You create it, in the switcher or in Settings | is there, empty |
+| You create it, in the switcher | is there, empty |
 
 While it holds data it is always there, so nothing you recorded can become
 unreachable.
@@ -605,8 +606,8 @@ what stays:
   on), or delete it with your account;
 - a shared workspace with another owner stays, with what you created in it.
 
-Export what you want to keep first (*Settings → Data*, or the button next to
-each workspace that goes). Without [a wait](#the-wait-before-the-deletion) there
+Export what you want to keep first (*Manage workspace → Backup*, or the button
+next to each workspace that goes). Without [a wait](#the-wait-before-the-deletion) there
 is no undo.
 
 Then it asks for a confirmation at a time, only the ones your account has:
@@ -680,7 +681,7 @@ whoever runs the server — or reads its database, a dump or a backup — can't
 read them. It is meant for an instance you don't run yourself: you don't
 have to trust its operator with your Wi-Fi passwords.
 
-Switch it on from *Settings → Data → Wi-Fi passwords* (your personal
+Switch it on from *Manage workspace → Wi-Fi passwords* (your personal
 workspace) or *Manage tenant → Wi-Fi passwords* (a shared one, admins only).
 You choose a **passphrase**, separate from your account password: the
 browser derives a key from it (Argon2id), encrypts every Wi-Fi password of

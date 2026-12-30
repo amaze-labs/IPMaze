@@ -83,7 +83,7 @@ is open by default precisely so that this works. Once you are in, set
 `REGISTRATION_ENABLED=false` in `.env` and run `docker compose up -d` again if
 nobody else should sign up.
 
-Want to look around first? *Settings → Data → Backup & restore → Import* the
+Want to look around first? *Manage workspace → Backup → Import* (in the workspace switcher) the
 [demo workspace](docs/demo-workspace.json) — the data in the screenshots above.
 Importing **replaces** the current workspace, so do it on an empty one.
 
