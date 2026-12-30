@@ -55,7 +55,7 @@
     "conflict_one": "{{count}} dispositivo responde ali: {{macs}}",
     "conflict_many": "{{count}} dispositivos respondem ali: {{macs}}",
     "conflict_other": "{{count}} dispositivos respondem ali: {{macs}}",
-    "conflictWith": "registrados entre eles: {{names}}",
+    "conflictWith": "entre eles, no inventário: {{names}}",
     "gateway": "é o endereço do gateway"
   },
   "pool": {
@@ -110,7 +110,7 @@
     "submit_other": "Registrar {{count}} dispositivos",
     "running": "Registrando {{n}} de {{total}}",
     "stop": "Parar",
-    "stopping": "Para depois deste",
+    "stopping": "Vai parar depois deste",
     "registered_one": "{{count}} dispositivo registrado",
     "registered_many": "{{count}} dispositivos registrados",
     "registered_other": "{{count}} dispositivos registrados",

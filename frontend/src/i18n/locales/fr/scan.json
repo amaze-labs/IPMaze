@@ -55,7 +55,7 @@
     "conflict_one": "{{count}} appareil y répond : {{macs}}",
     "conflict_many": "{{count}} appareils y répondent : {{macs}}",
     "conflict_other": "{{count}} appareils y répondent : {{macs}}",
-    "conflictWith": "enregistrés parmi eux : {{names}}",
+    "conflictWith": "parmi eux, dans l'inventaire : {{names}}",
     "gateway": "c'est l'adresse de la passerelle"
   },
   "pool": {
@@ -88,8 +88,8 @@
     "noScan": "Aucun scan n'a encore été reçu."
   },
   "several": {
-    "button": "En enregistrer plusieurs",
-    "buttonOn": "En enregistrer plusieurs sur {{subnet}}",
+    "button": "Enregistrer plusieurs appareils",
+    "buttonOn": "Enregistrer plusieurs appareils sur {{subnet}}",
     "title": "Enregistrer plusieurs appareils",
     "context": "Les noms viennent du DNS, quand il y en a un. Dans la plage DHCP, indique si l'adresse peut changer.",
     "all": "Tous ceux qui ont un nom",

@@ -55,7 +55,7 @@
     "conflict_one": "lì risponde {{count}} dispositivo: {{macs}}",
     "conflict_many": "lì rispondono {{count}} dispositivi: {{macs}}",
     "conflict_other": "lì rispondono {{count}} dispositivi: {{macs}}",
-    "conflictWith": "registrati tra questi: {{names}}",
+    "conflictWith": "di questi, nell'inventario: {{names}}",
     "gateway": "è l'indirizzo del gateway"
   },
   "pool": {

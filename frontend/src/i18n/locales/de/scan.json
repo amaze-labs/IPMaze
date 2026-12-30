@@ -14,8 +14,8 @@
     "answered": "Keine Adresse hat geantwortet."
   },
   "notice": {
-    "manyAddresses_one": "Antwort von <mono>{{who}}</mono> an {{count}} Adresse, die niemand hat: meist ein Router, der für andere antwortet. Sie wird nicht aufgelistet.",
-    "manyAddresses_other": "Antwort von <mono>{{who}}</mono> an {{count}} Adressen, die niemand hat: meist ein Router, der für andere antwortet. Sie werden nicht aufgelistet.",
+    "manyAddresses_one": "Antwort von <mono>{{who}}</mono> unter {{count}} Adresse, die niemand hat: meist ein Router, der für andere antwortet. Sie wird nicht aufgelistet.",
+    "manyAddresses_other": "Antwort von <mono>{{who}}</mono> unter {{count}} Adressen, die niemand hat: meist ein Router, der für andere antwortet. Sie werden nicht aufgelistet.",
     "everyAddress": "Fast jede Adresse hat geantwortet ({{count}}): Höchstwahrscheinlich antwortet eine Firewall oder ein VPN für alle, dieser Scan kann also nicht sagen, welche Geräte da sind.",
     "nothing": "Kein Gerät hat geantwortet: Eine Firewall oder eine fehlende Route ist wahrscheinlicher, als dass alles ausgeschaltet ist.",
     "onlyGateway": "Nur das Gateway hat geantwortet: Eine Firewall oder eine fehlende Route ist wahrscheinlicher, als dass alles andere ausgeschaltet ist."
@@ -86,7 +86,7 @@
     "button": "Mehrere erfassen",
     "buttonOn": "Mehrere in {{subnet}} erfassen",
     "title": "Mehrere Geräte erfassen",
-    "context": "Namen kommen aus dem DNS, wo es einen gibt. Gib im DHCP-Pool an, ob sich die Adresse ändern kann.",
+    "context": "Namen kommen aus dem DNS, sofern vorhanden. Gib im DHCP-Pool an, ob sich die Adresse ändern kann.",
     "all": "Alle mit Namen",
     "seenAs": "Gesehen als",
     "addressing": "Adressierung",

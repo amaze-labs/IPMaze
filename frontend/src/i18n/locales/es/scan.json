@@ -20,8 +20,8 @@
     "manyAddresses_many": "Respuesta de <mono>{{who}}</mono> en {{count}} direcciones que nadie tiene: normalmente es un router que responde en lugar de otros. No aparecen en la lista.",
     "manyAddresses_other": "Respuesta de <mono>{{who}}</mono> en {{count}} direcciones que nadie tiene: normalmente es un router que responde en lugar de otros. No aparecen en la lista.",
     "everyAddress": "Respondieron casi todas las direcciones ({{count}}): lo más probable es que un cortafuegos o una VPN responda por todas, así que este escaneo no puede decir qué dispositivos hay.",
-    "nothing": "No respondió ningún dispositivo: es más probable un cortafuegos o una ruta que falta que todo apagado.",
-    "onlyGateway": "Solo respondió la puerta de enlace: es más probable un cortafuegos o una ruta que falta que todo lo demás apagado."
+    "nothing": "No respondió ningún dispositivo: lo más probable es que haya un cortafuegos o falte una ruta, no que todo esté apagado.",
+    "onlyGateway": "Solo respondió la puerta de enlace: lo más probable es que haya un cortafuegos o falte una ruta, no que todo lo demás esté apagado."
   },
   "seen": {
     "nameless": "Dispositivo sin nombre",
@@ -55,7 +55,7 @@
     "conflict_one": "{{count}} dispositivo responde ahí: {{macs}}",
     "conflict_many": "{{count}} dispositivos responden ahí: {{macs}}",
     "conflict_other": "{{count}} dispositivos responden ahí: {{macs}}",
-    "conflictWith": "registrados entre ellos: {{names}}",
+    "conflictWith": "de ellos, en el inventario: {{names}}",
     "gateway": "es la dirección de la puerta de enlace"
   },
   "pool": {
