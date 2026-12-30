@@ -731,7 +731,8 @@ you make it: it can send scans, and neither read nor change anything else.
 ### Reading the differences
 
 `GET /api/scans` has every network with a scan, `GET /api/networks/{id}/scan` one
-of them (`404` `scan_not_found` when there is none, or it is too old). The
+of them (`404` `scan_not_found` when there is none, it is too old, or the network
+was given another subnet since and nothing that answered is in it). The
 comparison is made when you ask, so a corrected record is gone from it at once:
 
 ```json

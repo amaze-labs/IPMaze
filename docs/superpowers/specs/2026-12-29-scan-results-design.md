@@ -278,6 +278,9 @@ The menu of the section has "Delete this scan". With the switch off the pool's r
 - **An old scan:** the time is shown as a warning after two intervals without a new
   one, never before 24 hours (`stale_at`). After three intervals, never before 30
   days, a scan is no longer shown, counted or drawn: the scanner was removed.
+- **A network given another subnet:** a scan that has answers, all of them outside
+  the subnet the network has now, counts as no scan until the next one. It would
+  say that nobody answered. A scan that really had no answers stays.
 - **Delete this scan**, `DELETE /api/networks/{id}/scan`, for a scanner that was
   removed or a scan that was wrong. It takes what was seen; the ignored devices and
   the switch stay. The next report brings the section back.

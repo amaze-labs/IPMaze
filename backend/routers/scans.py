@@ -7,6 +7,7 @@ from typing import Iterable
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
+from sqlalchemy import Row
 from sqlmodel import Session, delete as sql_delete, select
 
 from api_errors import api_error
@@ -83,7 +84,7 @@ def _forget(session: Session, network_id: UUID) -> None:
     session.exec(sql_delete(NetworkScan).where(NetworkScan.network_id == network_id))
 
 
-def _note_where_seen(ignored: Iterable[NetworkScanIgnore], answers: Iterable[NetworkScanAnswer], when: datetime) -> None:
+def _note_where_seen(ignored: Iterable[NetworkScanIgnore], answers: Iterable[NetworkScanAnswer | Row], when: datetime) -> None:
     """On the ignored devices that a scan of `when` saw, where."""
     # (address, vendor) by address and by MAC: of a MAC on several, the lowest.
     at: dict[str, tuple[str, str | None]] = {}
@@ -126,7 +127,8 @@ def read_network_scan(
 ):
     """One network of `GET /api/scans`. 404 `scan_not_found` when it was never
     scanned, or not for so long (30 days, or three intervals of the scanner if
-    that is more) that the scanner must be gone."""
+    that is more) that the scanner must be gone, or not since it was given
+    another subnet."""
     read_snapshot(session)
     network = scoped_get(session, Network, network_id, ctx, "network_not_found")
     found = scan_reads(session, ctx, [network])
@@ -145,8 +147,8 @@ def delete_network_scan(
     `scan_ignores_pool` stay, and the next report brings the scan back."""
     require_write(ctx)
     network = scoped_get(session, Network, network_id, ctx, "network_not_found")
-    lock_row(session, Network, network.id)  # like a report
-    if network_id not in load_scans(session, [network_id]):
+    hold_and_refresh(session, network)  # like a report
+    if network_id not in load_scans(session, [network]):
         raise api_error("scan_not_found")
     _forget(session, network_id)
     session.commit()
@@ -179,8 +181,8 @@ def ignore_scanned_device(
     )).first():
         raise api_error("scan_already_ignored", device=body.mac or body.ip)
     device = NetworkScanIgnore(network_id=network_id, **body.model_dump())
-    if scan := load_scans(session, [network_id]).get(network_id):
-        answers = session.exec(select(NetworkScanAnswer).where(NetworkScanAnswer.network_id == network_id)).all()
+    if found := load_scans(session, [network]).get(network_id):
+        scan, answers = found
         _note_where_seen([device], answers, scan.scanned_at)
     session.add(device)
     session.commit()

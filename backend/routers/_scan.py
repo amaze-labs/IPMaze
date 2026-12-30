@@ -11,6 +11,7 @@ from ipaddress import IPv4Address, IPv4Network, ip_address
 from typing import Iterable, Optional
 from uuid import UUID
 
+from sqlalchemy import Row
 from sqlmodel import Session, select
 
 from dependencies import RequestContext
@@ -201,13 +202,27 @@ def _after(scan: NetworkScan, least: timedelta, intervals: int) -> datetime:
     return scan.scanned_at + max(least, timedelta(seconds=intervals * (scan.interval_seconds or 0)))
 
 
-def load_scans(session: Session, network_ids: Iterable[UUID]) -> dict[UUID, NetworkScan]:
-    """The networks' last scans. One too old is none: its scanner was removed."""
-    now = datetime.now(timezone.utc)
-    return {
+def load_scans(session: Session, networks: Iterable[Network]) -> dict[UUID, tuple[NetworkScan, list[Row]]]:
+    """The networks' last scans, each with its answers. One too old is none: its
+    scanner was removed. Neither is one whose answers are all outside the subnet:
+    the network was given another one since, and the scan says nothing of it."""
+    now, subnets = datetime.now(timezone.utc), {n.id: IPv4Network(n.subnet) for n in networks}
+    scans = {
         scan.network_id: scan
-        for scan in session.exec(select(NetworkScan).where(NetworkScan.network_id.in_(list(network_ids)))).all()
+        for scan in session.exec(select(NetworkScan).where(NetworkScan.network_id.in_(subnets))).all()
         if now <= _after(scan, timedelta(days=30), 3)
+    }
+    answers: dict[UUID, list[Row]] = defaultdict(list)
+    for a in session.exec(  # the columns: a /20 may have 4,094 answers
+        select(
+            NetworkScanAnswer.network_id, NetworkScanAnswer.ip, NetworkScanAnswer.macs, NetworkScanAnswer.name,
+            NetworkScanAnswer.port,
+        ).where(NetworkScanAnswer.network_id.in_(scans))
+    ).all():
+        answers[a.network_id].append(a)
+    return {
+        network_id: (scan, seen) for network_id, scan in scans.items()
+        if not (seen := answers[network_id]) or any(IPv4Address(a.ip) in subnets[network_id] for a in seen)
     }
 
 
@@ -310,21 +325,18 @@ def _finding(
 def scan_reads(session: Session, ctx: RequestContext, networks: list[Network]) -> list[ScanRead]:
     """The networks that have a scan, in the order they are given. It ends the
     caller's `read_snapshot`: what was read is detached."""
-    scans = load_scans(session, [n.id for n in networks])
+    scans = load_scans(session, networks)
     networks = [n for n in networks if n.id in scans]
     if not networks:
         return []
-    answers: dict[UUID, list[Answer]] = defaultdict(list)
-    for a in session.exec(  # its columns: a /20 may have 4,094 of them
-        select(
-            NetworkScanAnswer.network_id, NetworkScanAnswer.ip, NetworkScanAnswer.macs, NetworkScanAnswer.name,
-            NetworkScanAnswer.port,
-        ).where(NetworkScanAnswer.network_id.in_(scans))
-    ).all():
-        answers[a.network_id].append(Answer(
-            ip=IPv4Address(a.ip), macs=tuple(m["mac"] for m in a.macs),
-            vendors={m["mac"]: m["vendor"] for m in a.macs if m["vendor"]}, name=a.name, port=a.port,
-        ))
+    answers = {
+        network_id: [
+            Answer(
+                ip=IPv4Address(a.ip), macs=tuple(m["mac"] for m in a.macs),
+                vendors={m["mac"]: m["vendor"] for m in a.macs if m["vendor"]}, name=a.name, port=a.port,
+            ) for a in seen
+        ] for network_id, (_, seen) in scans.items()
+    }
     ignored: dict[UUID, list[ScanIgnoreRead]] = defaultdict(list)
     for i in session.exec(
         select(NetworkScanIgnore).where(NetworkScanIgnore.network_id.in_(scans))
@@ -337,7 +349,7 @@ def scan_reads(session: Session, ctx: RequestContext, networks: list[Network]) -
 
     out = []
     for n in networks:
-        scan, inventory = scans[n.id], inventories[n.id]
+        (scan, _), inventory = scans[n.id], inventories[n.id]
         result = compare(scan.method, _targets(n, scan), answers[n.id], inventory)
         findings, pool_hidden = _listed(result.findings, n, ignored[n.id])
         owners = _owners_by_mac(answers[n.id], inventory)

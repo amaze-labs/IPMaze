@@ -509,12 +509,41 @@ def test_the_subnet_changed_after_the_scan(api, site, look):  # noqa: F811
 
     assert after("10.20.0.0/25") == (1, [("not_recorded", "10.20.0.57")])
     assert after("10.20.0.192/26") == (1, [("not_recorded", "10.20.0.200")])
-    # The last address of a subnet is nobody's.
-    assert after("10.20.0.0/29") == (0, [])
     # Too large to have been scanned.
     for subnet in ("10.0.0.0/8", "10.20.0.0/19"):
         assert after(subnet) == (0, [])
     assert after("10.20.0.57/32") == (1, [("not_recorded", "10.20.0.57")])
+
+
+@pytest.mark.parametrize("method", ["arp", "ping"])
+def test_a_network_renumbered_after_the_scan_has_none(api, site, look, rows, method):  # noqa: F811
+    """What answered was on another subnet: it says nothing of this one, and
+    not that nobody is there."""
+    path = f"/api/networks/{site['network']['id']}"
+    answers = [at(57, 0x57), at(200, 9)] if method == "arp" else [{"ip": "10.20.0.57"}, {"ip": "10.20.0.200", "port": 443}]
+    look(*answers, method=method)
+
+    def renumber(subnet) -> None:
+        r = api.c.put(path, json={"subnet": subnet})
+        assert r.status_code == 200, r.text
+
+    for subnet in ("10.21.0.0/24", "10.20.0.0/29"):
+        renumber(subnet)
+        assert api.c.get("/api/scans").json() == []
+        for r in (api.c.get(f"{path}/scan"), api.c.delete(f"{path}/scan")):
+            assert (r.status_code, code(r)) == (404, "scan_not_found")
+    # Nor does it say where an ignored device is.
+    renumber("10.21.0.0/24")
+    ignored = api.c.post(f"{path}/scan-ignores", json={"mac": hw(0x57)}).json()
+    assert (ignored["last_ip"], ignored["last_seen_at"]) == (None, None)
+    # The next report is of the new one, and with no answers it says so.
+    kinds = [] if method == "arp" else ["nothing_answered"]
+    scan = look(subnet="10.21.0.0/24", method=method)
+    assert (scan["answered"], [f["kind"] for f in scan["findings"]]) == (0, kinds)
+    assert api.c.get("/api/scans").json() == [scan] and rows(m.NetworkScanAnswer) == []
+    # That one had no answers at all, so another subnet changes nothing.
+    renumber("10.22.0.0/24")
+    assert [f["kind"] for f in scan_of(api.c, site["network"])["findings"]] == kinds
 
 
 def test_what_was_not_asked_is_not_silent(api, site, look):  # noqa: F811
