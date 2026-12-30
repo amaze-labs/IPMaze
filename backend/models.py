@@ -14,9 +14,10 @@ import email_validator as _email_validator
 import idna  # a hard dependency of email-validator
 
 from sqlalchemy import (
-    BigInteger, CheckConstraint, Column, ColumnElement, Index, JSON, LargeBinary, Text, UniqueConstraint, and_, event, or_, text,
+    BigInteger, CheckConstraint, Column, ColumnElement, Index, JSON, LargeBinary, Text, UniqueConstraint, and_, event, or_, select,
+    text,
 )
-from sqlalchemy.orm import Session as _SASession
+from sqlalchemy.orm import Session as _SASession, aliased
 from annotated_types import MaxLen
 from sqlmodel import Field, SQLModel
 from pydantic import (
@@ -1062,6 +1063,15 @@ def owns(membership: TenantMembership) -> bool:
 def owning() -> ColumnElement[bool]:
     """`owns`, as a condition on `TenantMembership`."""
     return and_(TenantMembership.role == ROLE_ADMIN, TenantMembership.is_owner)
+
+
+def nobody_owning() -> ColumnElement[bool]:
+    """No member of this `TenantMembership`'s tenant is `owning()`: the version
+    before made it, and the hourly job hasn't named its owners yet."""
+    other = aliased(TenantMembership)
+    return ~select(other.id).where(
+        other.tenant_id == TenantMembership.tenant_id, other.role == ROLE_ADMIN, other.is_owner
+    ).exists()
 
 
 class TenantMemberRead(BaseModel):

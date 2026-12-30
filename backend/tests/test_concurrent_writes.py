@@ -98,10 +98,17 @@ def two_owners(make_client):
     return alice, tenant["id"], bob.get("/api/users/me").json()["id"]
 
 
+@pytest.mark.parametrize("marked", [True, False])
 @pytest.mark.parametrize("how", ["leave", "account"])
-def test_the_last_two_owners_cannot_both_go(two_owners, how):
+def test_the_last_two_owners_cannot_both_go(two_owners, how, marked):
+    """`marked` False: two admins of a tenant whose owners aren't named yet."""
     alice, tenant_id, bob_id = two_owners
     me = alice.get("/api/users/me").json()["id"]
+    if not marked:
+        with Session(engine) as s:
+            for row in s.exec(select(TenantMembership)).all():
+                row.is_owner = False
+            s.commit()
 
     if how == "account":
         prove_deletion(alice)
@@ -118,7 +125,7 @@ def test_the_last_two_owners_cannot_both_go(two_owners, how):
     )
     assert r.status_code == 409, r.text
     members = alice.get(f"/api/tenants/{tenant_id}/members").json()
-    assert [(m["role"], m["is_owner"]) for m in members] == [("admin", True)]
+    assert [(m["role"], m["is_owner"]) for m in members] == [("admin", marked)]
 
 
 @pytest.fixture

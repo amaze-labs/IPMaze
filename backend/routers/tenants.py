@@ -47,7 +47,7 @@ from dependencies import (
     verify_jwt,
     workspace_admin_session,
 )
-from account_deletion import refuse_if_scheduled
+from account_deletion import name_owners, owned_by, refuse_if_scheduled
 from api_errors import api_error
 import rate_limit
 import token_addresses
@@ -122,7 +122,7 @@ def _require_owner(
 ) -> TenantMembership:
     """Like `_require_member`, but additionally require an owner (#738)."""
     membership = _require_member(request, session, tenant_id, user_id)
-    if not owns(membership):
+    if tenant_id not in owned_by(session, user_id):
         raise api_error("owner_required")
     return membership
 
@@ -540,6 +540,7 @@ def _held_member(
     since both may have changed while this waited. An owner is touched only by
     an owner (#738)."""
     lock_row(session, Tenant, tenant_id, key_share=True)
+    name_owners(session, [tenant_id])
     caller = None if leaving else _require_admin(request, session, tenant_id, caller_id)
     membership = _load_membership(session, tenant_id, member_id)
     if membership is None:
@@ -555,6 +556,8 @@ def _held_for_owners(
     """The same for the two routes that are the owners' alone. Who isn't one
     is never told who is a member."""
     _held_tenant(request, session, tenant_id, caller_id, _require_owner)
+    # Or naming one would take it from an admin who only counted as one.
+    name_owners(session, [tenant_id])
     membership = _load_membership(session, tenant_id, member_id)
     if membership is None:
         raise api_error("member_not_found")

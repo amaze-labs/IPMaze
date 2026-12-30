@@ -197,7 +197,7 @@ def test_a_workspace_joined_while_it_waited_is_for_the_next_run(user_client, mak
     login(bob, "bob")
     _workspace(bob, "team")
     _due()
-    real, seen = account_deletion._owned_by, []
+    real, seen = account_deletion.owned_by, []
 
     def changes(session, user_id):
         found = real(session, user_id)
@@ -205,7 +205,7 @@ def test_a_workspace_joined_while_it_waited_is_for_the_next_run(user_client, mak
         return found if len(seen) == 1 else found | {_rows(Tenant)[0].id}
 
     with monkeypatch.context() as m:
-        m.setattr(account_deletion, "_owned_by", changes)
+        m.setattr(account_deletion, "owned_by", changes)
         assert delete_due_accounts() == 0
     assert _names() == {"alice", "bob"}
     assert delete_due_accounts() == 1

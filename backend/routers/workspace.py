@@ -34,10 +34,9 @@ from models import (
     User,
     UserRead,
     Wifi,
-    owns,
 )
 from dependencies import get_session, require_workspace_mfa, verify_jwt, workspace_admin_session
-from account_deletion import refuse_if_scheduled
+from account_deletion import owned_by, refuse_if_scheduled
 from account_schedule import tenant_read
 from api_errors import api_error
 from audit import record_audit, request_fields
@@ -298,7 +297,7 @@ def _tenant_to_convert(request: Request, session: Session, tenant_id: UUID, user
     ).first()
     if membership is None:
         raise api_error("not_a_member")
-    if not owns(membership):
+    if tenant_id not in owned_by(session, user_id):
         raise api_error("owner_required")
     tenant = session.get(Tenant, tenant_id, populate_existing=True)
     if tenant is None:  # deleted since

@@ -11,6 +11,7 @@ import pytest
 from sqlmodel import Session, select
 
 import account_deletion
+import account_schedule
 from account_deletion import delete_due_accounts, name_missing_owners
 from dependencies import engine
 from models import AuditEvent, Tenant, TenantMembership, User
@@ -294,6 +295,116 @@ def test_one_tenant_failing_does_not_stop_the_others(user_client, monkeypatch, c
     assert "Could not name the owners of tenant_id=" in caplog.text
     assert name_missing_owners() == 1
     assert _members(user_client, first) == _members(user_client, second) == {"alice": ("admin", True)}
+
+
+# ---------------------------------------------------------------------
+# A tenant nobody is marked in, until the job names its admins: they count as
+# its owners meanwhile, or it could be left with nobody to name.
+# ---------------------------------------------------------------------
+
+def _marked() -> set[str]:
+    with Session(engine) as s:
+        return set(s.exec(
+            select(User.username).join(TenantMembership, TenantMembership.user_id == User.id)
+            .where(TenantMembership.is_owner)
+        ))
+
+
+@pytest.fixture
+def unmarked(user_client, make_client):
+    """alice, its only admin, without the mark; vic, a viewer."""
+    t = _workspace(user_client, "team")
+    vic = _member(make_client, user_client, t, "vic", "viewer")
+    _mark("alice", False)
+    return t, user_client, vic
+
+
+def test_the_only_admin_stays_where_nobody_is_marked(unmarked):
+    t, alice, vic = unmarked
+    assert _said(alice.delete(_membership(t, alice))) == LAST_OWNER
+    for role in ("manager", "viewer"):
+        assert _said(alice.patch(_membership(t, alice), json={"role": role})) == LAST_OWNER
+    assert _said(alice.delete(_owner(t, alice))) == LAST_OWNER
+    assert _members(vic, t) == {"alice": ("admin", False), "vic": ("viewer", False)}
+
+
+def test_a_tenant_nobody_is_marked_in_goes_with_its_only_admin(unmarked):
+    t, alice, vic = unmarked
+    [seen] = _preview(alice)["workspaces"]
+    assert (seen["id"], seen["outcome"]) == (t, "deleted")
+    assert _preview(vic)["workspaces"][0]["outcome"] == "kept"
+    assert _marked() == set()  # reading writes nothing
+    assert _said(delete_account(alice)) == (409, "account_deletion_changed")
+    assert delete_account(alice, [t]).status_code == 200
+    assert _rows(Tenant) == []
+
+
+def test_a_tenant_nobody_is_marked_in_closes_when_its_only_admin_is_going(unmarked, monkeypatch):
+    t, alice, vic = unmarked
+    monkeypatch.setattr(account_schedule, "GRACE_DAYS", 30)
+    assert delete_account(alice, [t]).status_code == 202
+    # Not an hour later: the others are told when it is scheduled.
+    assert vic.get("/api/tenants").json()[0]["delete_after"]
+
+
+def test_at_the_end_of_the_wait_a_tenant_nobody_is_marked_in_goes_too(unmarked):
+    _schedule("alice", suspended_from=NOW - timedelta(days=30), delete_after=NOW - timedelta(seconds=1))
+    assert delete_due_accounts() == 1
+    assert _rows(Tenant) == []
+
+
+@pytest.mark.parametrize("how", ["leaves", "becomes a viewer", "deletes the account"])
+def test_of_two_unmarked_admins_one_may_go_and_the_last_stays(team, how):
+    t, alice, ada, _ = team
+    _mark("alice", False)
+    for client in (alice, ada):
+        assert _preview(client)["workspaces"][0]["outcome"] == "kept"
+    r = {
+        "leaves": lambda: alice.delete(_membership(t, alice)),
+        "becomes a viewer": lambda: alice.patch(_membership(t, alice), json={"role": "viewer"}),
+        "deletes the account": lambda: delete_account(alice),
+    }[how]()
+    assert r.status_code == 200, r.text
+    assert _marked() == {"ada"}
+    assert _said(ada.delete(_membership(t, ada))) == LAST_OWNER
+
+
+def test_an_unmarked_admin_hands_over(unmarked):
+    """What both dialogs offer instead of deleting the tenant."""
+    t, alice, vic = unmarked
+    assert _said(vic.put(_owner(t, vic))) == OWNER_REQUIRED
+    assert alice.put(_owner(t, vic)).json()["is_owner"] is True
+    assert _marked() == {"alice", "vic"}
+    assert alice.delete(_membership(t, alice)).status_code == 200
+
+
+@pytest.mark.parametrize("how", ["delete", "convert"])
+def test_an_unmarked_admin_deletes_or_converts_the_tenant(unmarked, how):
+    t, alice, vic = unmarked
+    call = {
+        "delete": lambda c: c.delete(f"/api/tenants/{t}"),
+        "convert": lambda c: c.post(f"/api/tenants/{t}/convert-to-personal"),
+    }[how]
+    assert _said(call(vic)) == OWNER_REQUIRED
+    assert call(alice).status_code == 200
+    assert _rows(Tenant) == []
+
+
+def test_an_admin_gains_nothing_where_there_is_an_owner(team):
+    """Not even while the owner is going, or after a change in the tenant."""
+    t, alice, ada, vic = team
+    for going in (False, True):
+        if going:
+            _schedule("alice", suspended_from=SOON)
+        assert ada.patch(_membership(t, vic), json={"role": "manager"}).status_code == 200
+        for r in (
+            ada.put(_owner(t, ada)), ada.delete(_owner(t, alice)), ada.delete(_membership(t, alice)),
+            ada.delete(f"/api/tenants/{t}"), ada.post(f"/api/tenants/{t}/convert-to-personal"),
+        ):
+            assert _said(r) == OWNER_REQUIRED
+        assert _preview(ada)["workspaces"][0]["outcome"] == "kept"
+        assert _marked() == {"alice"}
+    assert ada.delete(_membership(t, ada)).status_code == 200
 
 
 # ---------------------------------------------------------------------

@@ -5,13 +5,14 @@ import asyncio
 import hashlib
 import hmac
 import secrets
+from collections.abc import Collection
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import BackgroundTasks, Request, Response
-from sqlalchemy import update as sql_update
+from sqlalchemy import or_, update as sql_update
 from sqlalchemy.exc import DBAPIError
 from sqlmodel import Session, select
 
@@ -36,6 +37,7 @@ from models import (
     TenantMembership,
     User,
     UserPasskey,
+    nobody_owning,
     owning,
     owns,
 )
@@ -89,7 +91,11 @@ def workspaces_of(session: Session, user_id: UUID) -> list[WorkspaceFate]:
 def _fate(
     tenant: Tenant, members: list[tuple[TenantMembership, datetime | None]], user_id: UUID
 ) -> WorkspaceFate:
-    owners = {m.user_id: delete_after for m, delete_after in members if owns(m)}
+    marked = any(owns(m) for m, _ in members)
+    # As `owned_by`: with nobody marked, every admin.
+    owners = {
+        m.user_id: day for m, day in members if (owns(m) if marked else m.role == ROLE_ADMIN)
+    }
     others = [day for owner, day in owners.items() if owner != user_id]
     deleted = user_id in owners and None not in others
     return WorkspaceFate(
@@ -351,10 +357,33 @@ def take_step(
 # The deletion
 # ---------------------------------------------------------------------
 
-def _owned_by(session: Session, user_id: UUID) -> set[UUID]:
+def owned_by(session: Session, user_id: UUID) -> set[UUID]:
+    """The workspaces the user is an owner of. Where nobody is marked as one
+    (`name_missing_owners`) its admins count: or the last of them could go, and
+    leave a workspace nobody can ever be named in."""
     return set(session.exec(
-        select(TenantMembership.tenant_id).where(TenantMembership.user_id == user_id, owning())
+        select(TenantMembership.tenant_id).where(
+            TenantMembership.user_id == user_id,
+            TenantMembership.role == ROLE_ADMIN,
+            or_(owning(), nobody_owning()),
+        )
     ))
+
+
+def name_owners(session: Session, tenant_ids: Collection[UUID]) -> bool:
+    """Write that down: the admins of those of these tenants that have no owner
+    become its owners. Whether there was one. The caller holds the tenants,
+    reads the memberships after this, and commits."""
+    return session.exec(
+        sql_update(TenantMembership)
+        .where(
+            TenantMembership.tenant_id.in_(tenant_ids),
+            TenantMembership.role == ROLE_ADMIN,
+            nobody_owning(),
+        )
+        .values(is_owner=True)
+        .execution_options(synchronize_session=False)
+    ).rowcount > 0
 
 
 def _hold(session: Session, user_id: UUID) -> set[UUID]:
@@ -365,8 +394,9 @@ def _hold(session: Session, user_id: UUID) -> set[UUID]:
 
     The workspaces, then the account: naming an owner takes the two in this
     order (`add_owner`, `routers/tenants.py`)."""
-    held = _owned_by(session, user_id)
+    held = owned_by(session, user_id)
     lock_rows(session, Tenant, Tenant.id.in_(held))
+    name_owners(session, held)
     # A full lock, unlike everywhere else: a membership being added references
     # this row, and has to wait too.
     lock_row(session, User, user_id)
@@ -379,7 +409,7 @@ def hold_account(request: Request, session: Session, user: User) -> list[Workspa
     held = _hold(session, user.id)
     hold_while_signed_in(request, session, user)
     _refuse_scheduled(user)
-    if _owned_by(session, user.id) != held:
+    if owned_by(session, user.id) != held:
         raise api_error("account_deletion_changed")
     return workspaces_of(session, user.id)
 
@@ -502,7 +532,7 @@ def delete_account(session: Session, user_id: UUID) -> bool:
         user is None
         or user.delete_after is None
         or user.delete_after > datetime.now(timezone.utc)
-        or _owned_by(session, user_id) != held
+        or owned_by(session, user_id) != held
     ):
         return False
     fates = workspaces_of(session, user_id)
@@ -554,27 +584,18 @@ def name_missing_owners() -> int:
     creates tenants without the mark, and lets the last owner go while another
     admin stays. Each in its own transaction; nothing is ever deleted here,
     and a tenant without an admin is left as it is."""
-    def missing(session: Session, *conditions) -> list[UUID]:
-        owned = select(TenantMembership.tenant_id).where(owning())
-        return list(session.exec(
-            select(TenantMembership.tenant_id).distinct()
-            .where(TenantMembership.role == ROLE_ADMIN, TenantMembership.tenant_id.not_in(owned), *conditions)
-        ))
-
     with Session(engine) as session:
-        found = missing(session)
+        found = session.exec(
+            select(TenantMembership.tenant_id).distinct()
+            .where(TenantMembership.role == ROLE_ADMIN, nobody_owning())
+        ).all()
     named_in = 0
     for tenant_id in found:
         try:
             with Session(engine) as session:
                 lock_row(session, Tenant, tenant_id, key_share=True)
-                if not missing(session, TenantMembership.tenant_id == tenant_id):
+                if not name_owners(session, [tenant_id]):
                     continue
-                session.exec(
-                    sql_update(TenantMembership)
-                    .where(TenantMembership.tenant_id == tenant_id, TenantMembership.role == ROLE_ADMIN)
-                    .values(is_owner=True)
-                )
                 session.commit()
         except Exception as exc:  # noqa: BLE001 — the others still get theirs
             _log_failure(exc, f"Could not name the owners of tenant_id={tenant_id}")
