@@ -202,7 +202,12 @@ def _converts_personal(s, user, _tenant_id):
 
 
 def _stops_being_an_owner(s, user, tenant_id):
+    """Somebody else is one by then: a tenant always keeps an owner."""
     s.exec(select(TenantMembership).where(TenantMembership.tenant_id == UUID(tenant_id))).one().is_owner = False
+    bob = User(username="bob")
+    s.add(bob)
+    s.flush()
+    s.add(TenantMembership(tenant_id=UUID(tenant_id), user_id=bob.id, role="admin", is_owner=True))
 
 
 @pytest.mark.parametrize(
