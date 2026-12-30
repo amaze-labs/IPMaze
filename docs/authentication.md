@@ -518,7 +518,17 @@ email sending to be set up. Nobody joins without accepting:
 | --- | --- |
 | `viewer` | see everything in the workspace |
 | `manager` | also add, change and delete records |
-| `admin` | also export and import, manage members and service tokens, read the audit log, rename, convert or delete the workspace |
+| `admin` | also export and import, manage members and service tokens, read the audit log, rename the workspace |
+| owner | an admin who can also delete the workspace, convert it to personal, and name or remove owners |
+
+Whoever creates a workspace is its owner. A workspace can have several, all
+equal, and always keeps at least one: the last owner names another before
+leaving or taking a lower role. Only an owner changes the role of another owner
+or removes one. To make somebody an owner, choose *Owner* as their role in the
+member list; an invitation can't.
+
+To delete a workspace, an owner types its name. It goes at once, for every
+member.
 
 #### Requiring two-factor in a workspace
 
@@ -580,7 +590,7 @@ one. An invited address still has to pass `OIDC_ALLOWED_EMAILS` to sign in.
 The same page has the workspace's [service tokens](#api-tokens), its backup
 and restore, and an **audit log** of who changed what, kept for
 `AUDIT_RETENTION_DAYS` (90 days by default). A tenant can be converted back
-into its admin's personal workspace, if that one is empty.
+into the personal workspace of an owner, if that one is empty.
 
 ## Deleting your account
 
@@ -589,9 +599,11 @@ what stays:
 
 - your Personal workspace goes, with everything in it, and so do your API
   tokens and passkeys;
-- a shared workspace where nobody else is an admin goes too, for every member:
-  to keep it, make another member an admin first;
-- a shared workspace with another admin stays, with what you created in it.
+- a shared workspace where you are the last owner goes too, for every member,
+  even if it has other admins. For each of these you choose: hand it over to
+  another member, who becomes an owner at once (and stays one if you don't go
+  on), or delete it with your account;
+- a shared workspace with another owner stays, with what you created in it.
 
 Export what you want to keep first (*Settings → Data*, or the button next to
 each workspace that goes). Without [a wait](#the-wait-before-the-deletion) there
@@ -643,14 +655,18 @@ when you confirm: changing the setting later moves nobody's.
 
 Your username and email address stay taken until then.
 
-A shared workspace goes when the accounts of **all** its admins are going, with
+While you wait and still use IPMaze, the notice at the top names the workspaces
+that go, and you can still make another member an owner. Once your account is
+suspended you have to cancel the deletion first.
+
+A shared workspace goes when the accounts of **all** its owners are going, with
 the last of them. Its members get an email, when
 [email is set up](configuration.md#email-smtp) and their address is confirmed,
 and each of them can export it: with the workspace open, *Export* in the notice
 at the top of the page, or *Manage tenant → Backup* in the switcher. Once its
-last admin is suspended the workspace is read-only, for its tokens too (`403`,
-`workspace_closing`). It stays if one of the admins cancels, or if somebody
-becomes an admin meanwhile.
+last owner is suspended the workspace is read-only, for its tokens too (`403`,
+`workspace_closing`). It stays if one of the owners cancels, or if somebody
+becomes an owner meanwhile.
 
 A database [restored from a copy](installation.md#backup-and-restore) brings back
 the dates it had: an account that was waiting then, and whose day has passed, is
