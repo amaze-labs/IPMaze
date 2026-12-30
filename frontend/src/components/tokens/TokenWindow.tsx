@@ -2,11 +2,12 @@ import { useCallback, useId, useMemo, useState } from "react";
 import { Building2, ChevronDown, ChevronRight, Key, ShieldMinus, User } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
-import type { TokenLimitCatalogue, TokenLimitKind, TokenLimits, TokenPurposeKey, TokenWorkspaces } from "@/api/schemas";
+import type { SiteLimit, TokenLimitCatalogue, TokenLimitKind, TokenLimits, TokenPurposeKey, TokenWorkspaces } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { eyebrow } from "@/components/common/Section";
 import { Segmented } from "@/components/common/Segmented";
+import { SitesFact, SitesField } from "@/components/tenants/SiteLimit";
 import { ExpiryField, expiresAt, expiryOf, isPast, isSameExpiry, type Expiry } from "@/components/tokens/ExpiryField";
 import { AccessSwitch } from "@/components/tokens/levels";
 import { RecordActions } from "@/components/tokens/RecordActions";
@@ -20,6 +21,7 @@ import { isNowhere, sameWorkspaces, WorkspacesField, type WorksIn } from "@/comp
 import { Button } from "@/components/ui/Button";
 import { fieldLabel, TextInput } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { canSeeOf, limitOf, sameLimit, seesNothing, type CanSee } from "@/lib/siteLimit";
 import { changes, forReader, propertiesOf, sameChoice, spelledOut, type Catalogue, type Choice } from "@/lib/tokenLimits";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +44,9 @@ export interface TokenValues {
   limits: TokenLimits | null;
   expires_at: string | null;
   workspaces: TokenWorkspaces | null;
+  /** The sites a service token is kept to (#742); a personal one has none of
+   *  its own. */
+  sites?: SiteLimit | null;
 }
 
 interface TokenWindowProps {
@@ -52,6 +57,7 @@ interface TokenWindowProps {
     limits?: TokenLimits | null;
     expires_at?: string | null;
     workspaces?: TokenWorkspaces | null;
+    sites?: SiteLimit | null;
   };
   /** The workspace a service token belongs to; absent = a personal token. */
   tenant?: { id: string; name: string };
@@ -134,6 +140,8 @@ function WindowContent({
     return { every: activeTenantId === null && !hasPersonal, picked: open };
   });
 
+  const [canSee, setCanSee] = useState<CanSee>(() => canSeeOf(token?.sites));
+
   const matching = (c: Catalogue, value: Choice) => purposesOf(c).find((p) => sameChoice(c, p.limits, value))?.key ?? null;
   // Null: limits that are nobody's preset. A personal token starts with
   // everything, its limits being folded.
@@ -177,6 +185,7 @@ function WindowContent({
     limits: choice && spelledOut(catalogue, choice),
     expires_at: until?.toISOString() ?? null,
     workspaces: worksIn.every ? null : worksIn.picked,
+    ...(tenant && { sites: limitOf(canSee) }),
   };
   const changed: Partial<TokenValues> = {};
   if (token) {
@@ -185,17 +194,20 @@ function WindowContent({
     if (!sameChoice(catalogue, choice, stored)) changed.limits = values.limits;
     if (!isSameExpiry(expiry, expiryOf(token.expires_at))) changed.expires_at = values.expires_at;
     if (!tenant && !sameWorkspaces(values.workspaces, token.workspaces ?? null)) changed.workspaces = values.workspaces;
+    if (tenant && !sameLimit(limitOf(canSee), token.sites ?? null)) changed.sites = limitOf(canSee);
   }
   // The list a token was left with when its owner went out of every workspace
   // in it: not a mistake of this form.
   const emptied = !!token?.workspaces && isNowhere({ every: false, picked: token.workspaces });
+  // The same for a service token, whose sites were all deleted.
+  const siteless = token?.sites?.site_ids.length === 0;
   const canSubmit =
     !!values.name &&
     !invalid &&
     !empty &&
     until !== undefined &&
     !isPast(expiry) &&
-    (!!tenant || emptied || !isNowhere(worksIn)) &&
+    (tenant ? siteless || !seesNothing(canSee) : emptied || !isNowhere(worksIn)) &&
     (!token || Object.keys(changed).length > 0);
 
   const pick = (key: TokenPurposeKey, limits: Choice) => {
@@ -386,6 +398,7 @@ function WindowContent({
               </div>
               {!tenant && <WorkspacesField value={worksIn} emptied={emptied} onChange={setWorksIn} />}
               {!tenant && access}
+              {tenant && <SitesField value={canSee} emptied={siteless} onChange={setCanSee} />}
               <ExpiryField value={expiry} stored={token?.expires_at} onChange={setExpiry} />
               {tenant ? (
                 limits
@@ -410,7 +423,7 @@ function WindowContent({
             </div>
             {previewed && (
               <div className="min-w-0 min-[900px]:sticky min-[900px]:top-0">
-                <TokenPreview catalogue={catalogue} choice={choice} tenant={tenant?.id} />
+                <TokenPreview catalogue={catalogue} choice={choice} sites={limitOf(canSee)} tenant={tenant?.id} />
               </div>
             )}
           </div>
@@ -422,7 +435,12 @@ function WindowContent({
             ) : empty ? (
               t("summary.nothing")
             ) : (
-              limitsOpen && <LimitsSummary catalogue={catalogue} choice={choice} />
+              limitsOpen && (
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  <div><LimitsSummary catalogue={catalogue} choice={choice} /></div>
+                  {!canSee.every && <SitesFact sites={canSee} />}
+                </div>
+              )
             )}
           </div>
           <div className="flex shrink-0 justify-end gap-2">

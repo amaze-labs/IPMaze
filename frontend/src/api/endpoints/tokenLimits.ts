@@ -1,5 +1,6 @@
 import { apiFetch } from "@/api/client";
 import {
+  SiteLimit,
   TokenLimitArea,
   TokenLimitCatalogue,
   TokenLimitCatalogueSchema,
@@ -18,12 +19,14 @@ export async function getTokenLimits(): Promise<TokenLimitCatalogue> {
 export async function previewTokenLimits(
   limits: TokenLimits | null,
   area: TokenLimitArea,
+  /** What a workspace's token is kept to; null = every site. */
+  sites: SiteLimit | null,
   /** A workspace token's own workspace; absent = the active scope. */
   tenant?: string,
 ): Promise<Record<string, unknown> | null> {
   const data = await apiFetch<unknown>("/api/token-limits/preview", {
     method: "POST",
-    json: { limits, area },
+    json: { limits, area, sites },
     ...(tenant && { tenant }),
   });
   return TokenLimitPreviewSchema.parse(data).record;

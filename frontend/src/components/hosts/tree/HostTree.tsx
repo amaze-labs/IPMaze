@@ -30,7 +30,7 @@ export interface HostTreeProps {
   /** Site id → name, the resolver `HostInlinePanel` takes. */
   siteNameById: SiteNameOf;
   density: "comfortable" | "compact";
-  canWrite: boolean;
+  canChange: (id: string) => boolean;
   onEdit: (row: HostOverview) => void;
   /** Host whose editor is waiting on its pickers (its pencil spins). */
   editPendingId: string | null;
@@ -287,7 +287,7 @@ export function HostTree(props: HostTreeProps) {
             onTogglePanel={() => onTogglePanel(host.id)}
             onEdit={props.onEdit}
             editPending={props.editPendingId === host.id}
-            canWrite={props.canWrite}
+            canWrite={props.canChange(host.id)}
             tabbable={tabbableKey === n.key}
           />
         ) : (
@@ -300,7 +300,7 @@ export function HostTree(props: HostTreeProps) {
               hostsById={props.hostsById}
               siteName={props.siteNameById}
               onEdit={props.onEdit}
-              canWrite={props.canWrite}
+              canWrite={props.canChange(host.id)}
               editPending={props.editPendingId === host.id}
             />
           </div>

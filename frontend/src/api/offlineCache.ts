@@ -103,6 +103,24 @@ export async function forgetWifiSecrets(scope: string | null): Promise<void> {
   }
 }
 
+/** This person sees other sites of `scope` than when the copy was filled
+ *  (#742): what it holds of that workspace goes, the rest stays. */
+export async function forgetScope(scope: string | null): Promise<void> {
+  if (!available()) return;
+  try {
+    await Promise.all(writes);
+    const cache = await caches.open(CACHE_NAME);
+    for (const req of await cache.keys())
+      // `/me` is saved under the personal key, and says whose copy it is.
+      if (new URL(req.url).searchParams.get(SCOPE_PARAM) === (scope || "personal") && new URL(req.url).pathname !== ME)
+        await cache.delete(req);
+    setFill(scope, { record: null });
+  } catch {
+    // The copy can't be edited: better none than one with too much in it.
+    await forgetAll();
+  }
+}
+
 /** Save `copy` — a clone the caller took BEFORE reading the body. Only while
  *  the signed-in account has the copy on for this device. `asked` is
  *  `wifiSwaps(scope)` as it was when the request left. */
@@ -162,6 +180,8 @@ export type FillRecord = {
   triedAt: number;
   /** Responses that fill could not read or save. */
   missing: number;
+  /** `limitKey` of the access it was filled with (#742). */
+  sees?: string;
 };
 export type FillState = { record: FillRecord | null; progress: { done: number; total: number } | null };
 

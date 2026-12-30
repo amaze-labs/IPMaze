@@ -6,9 +6,10 @@ import { CornerDownRight } from "lucide-react";
 import type { HostOverview } from "@/api/schemas";
 import { useHostHref } from "@/components/hosts/parts/HostBits";
 import { locale } from "@/i18n";
-import { hostConnections, isUnconnected, type HostConnection, type Inside } from "@/lib/hostConnections";
+import { hostConnections, isUnconnected, type HostConnection, type Inside, endHidden } from "@/lib/hostConnections";
 import { useVmBridges } from "@/lib/useVmBridges";
 import { cn } from "@/lib/utils";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
 
 // The front panel's legend (FrontPanel.tsx): a cable to an appliance orange,
 // to a host green, a bond cyan. The air is in none, so it stays neutral.
@@ -83,7 +84,15 @@ export function HostConnections({ row, links }: { row: HostOverview; links?: boo
   const connections = hostConnections(row);
   const unconnected = row.interfaces.filter((i) => isUnconnected(i, vmBridges)).map((i) => i.label);
 
-  if (connections.length === 0) return <p className="text-[13px] text-default-400">{t("connections.empty")}</p>;
+  const cantSee = row.interfaces.filter(endHidden).map((i) => i.label);
+  const hiddenEnds = cantSee.length > 0 && (
+    <p className="mt-3 flex flex-wrap items-center gap-x-1.5 text-xs text-default-500">
+      <span className="break-words font-mono">{new Intl.ListFormat(locale(), { type: "conjunction" }).format(cantSee)}</span>
+      →<HiddenEnd />
+    </p>
+  );
+
+  if (connections.length === 0) return hiddenEnds || <p className="text-[13px] text-default-400">{t("connections.empty")}</p>;
 
   const hrefOf = ({ kind, id }: HostConnection["far"]) =>
     !links || !id ? null : kind === "host" ? hostHref(id) : `/${kind === "wifi" ? "wifis" : "appliances"}/${id}`;
@@ -129,6 +138,7 @@ export function HostConnections({ row, links }: { row: HostOverview; links?: boo
             );
           })}
         </ul>
+        {hiddenEnds}
         {unconnected.length > 0 && (
           <p className="mt-3 text-xs text-default-500">
             <Trans

@@ -9,14 +9,16 @@ import { createTenantInvitation } from "@/api/endpoints/tenants";
 import { InvitationCreateSchema, TENANT_ROLES, type InvitationCreate } from "@/api/schemas";
 import { Segmented } from "@/components/common/Segmented";
 import { AccessEndField } from "@/components/tenants/AccessEnd";
+import { SitesField, SitesSummary } from "@/components/tenants/SiteLimit";
 import { expiresAt, isPast, type Expiry } from "@/components/tokens/ExpiryField";
 import { Button } from "@/components/ui/Button";
 import { fieldLabel, TextInput } from "@/components/ui/fields";
+import { EVERYTHING, limitOf, seesNothing, type CanSee } from "@/lib/siteLimit";
 
 const NEVER: Expiry = { preset: "never", date: "" };
 
 /** Invite somebody to a workspace, in its settings: who, as what, and for a
- *  viewer or a manager until when (#742). */
+ *  viewer or a manager what they can see and until when (#742). */
 export function InviteForm({ tenant, onInvited }: { tenant: { id: string; name: string }; onInvited: () => void }) {
   const { t } = useTranslation(["tenants", "common"]);
   const { control, handleSubmit, reset, watch, formState } = useForm<InvitationCreate>({
@@ -24,8 +26,11 @@ export function InviteForm({ tenant, onInvited }: { tenant: { id: string; name: 
     defaultValues: { identifier: "", role: "viewer" },
   });
   const [expiry, setExpiry] = useState<Expiry>(NEVER);
-  const hasEnd = watch("role") !== "admin";
-  const until = hasEnd ? expiresAt(expiry) : null;
+  const [canSee, setCanSee] = useState<CanSee>(EVERYTHING);
+  const role = watch("role");
+  // An admin sees everything, for as long as they are one.
+  const isLimitable = role !== "admin";
+  const until = isLimitable ? expiresAt(expiry) : null;
 
   const [sent, setSent] = useState(false);
   const mutation = useMutation({
@@ -34,6 +39,7 @@ export function InviteForm({ tenant, onInvited }: { tenant: { id: string; name: 
     onSuccess: () => {
       reset();
       setExpiry(NEVER);
+      setCanSee(EVERYTHING);
       onInvited();
       setSent(true);
       setTimeout(() => setSent(false), 1500);
@@ -43,7 +49,13 @@ export function InviteForm({ tenant, onInvited }: { tenant: { id: string; name: 
   return (
     <form
       className="space-y-4"
-      onSubmit={handleSubmit((data) => mutation.mutate({ ...data, access_ends_at: until?.toISOString() ?? null }))}
+      onSubmit={handleSubmit((data) =>
+        mutation.mutate({
+          ...data,
+          access_ends_at: until?.toISOString() ?? null,
+          sites: isLimitable ? limitOf(canSee) : null,
+        }),
+      )}
     >
       <Controller
         control={control}
@@ -73,13 +85,19 @@ export function InviteForm({ tenant, onInvited }: { tenant: { id: string; name: 
           </div>
         )}
       />
-      {hasEnd && <AccessEndField workspace={tenant.name} value={expiry} onChange={setExpiry} />}
+      {isLimitable && (
+        <>
+          <SitesField value={canSee} onChange={setCanSee} />
+          <AccessEndField workspace={tenant.name} value={expiry} onChange={setExpiry} />
+          <SitesSummary value={canSee} canChange={role === "manager"} />
+        </>
+      )}
       <Button
         type="submit"
         variant="primary"
         className="font-medium"
         startContent={<UserPlus size={15} />}
-        isDisabled={until === undefined || (hasEnd && isPast(expiry))}
+        isDisabled={until === undefined || (isLimitable && (isPast(expiry) || seesNothing(canSee)))}
         isLoading={mutation.isPending}
       >
         {sent ? t("settings.invite.sent") : t("settings.invite.send")}

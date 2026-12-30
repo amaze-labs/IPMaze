@@ -14,9 +14,10 @@ import { Chip } from "@/components/common/Chip";
 import { clusterColor } from "@/lib/clusterColor";
 import { locale } from "@/i18n";
 import { ROLE_META } from "@/lib/hostRoles";
-import { currentNodeId } from "@/lib/hostTree";
+import { currentNodeId, nodesHidden } from "@/lib/hostTree";
 import { labelColor } from "@/lib/labelColor";
 import { SITE_PARAM } from "@/lib/useSiteScope";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
 
 /** Every row map the pieces resolve other hosts through (node / guest
  *  hostnames, placement). */
@@ -200,6 +201,7 @@ export function RunsOn({ row, hostsById }: { row: HostOverview; hostsById: Hosts
   }
 
   const n = row.parent_host_ids.length;
+  if (nodesHidden(row) && currentNodeId(row) === null) return <HiddenEnd className="text-xs" />;
   if (n === 0) return dash;
   const names = eligibleNodes(row, hostsById).map((h) => h.hostname);
   const currentId = currentNodeId(row);

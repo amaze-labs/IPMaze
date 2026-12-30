@@ -24,6 +24,23 @@ export const TenantSchema = z.object({
   updated_at: z.string(),
 });
 
+// The sites an access is kept to (#742): a viewer's, a manager's or a service
+// token's. Where there is no limit the whole is null; an empty list is an access
+// whose sites were all deleted: it sees nothing.
+export const SiteLimitSchema = z.object({
+  site_ids: z.array(z.string().uuid()),
+  wifi_passwords: z.boolean(),
+});
+export type SiteLimit = z.infer<typeof SiteLimitSchema>;
+
+// GET /api/site-access: the caller's own, `site_ids` null = sees everything;
+// `read_only_ids` = records of any kind they see and can't change, because a
+// part of them is at a site they don't.
+export const SiteAccessSchema = z.object({
+  site_ids: z.array(z.string().uuid()).nullable(),
+  read_only_ids: z.array(z.string().uuid()),
+});
+
 // A tenant the caller belongs to, annotated with the caller's role.
 // Returned by GET /api/tenants (feeds the switcher).
 export const TenantWithRoleSchema = TenantSchema.extend({
@@ -35,6 +52,8 @@ export const TenantWithRoleSchema = TenantSchema.extend({
   mfa_blocked: z.boolean().optional().default(false),
   // When the access ends (#742), null = never.
   access_ends_at: z.string().nullable().optional(),
+  // The only sites it reaches (#742), null = everything.
+  sites: SiteLimitSchema.nullish(),
 });
 
 // A member row for the tenant members UI (role + identity).
@@ -49,6 +68,8 @@ export const TenantMemberSchema = z.object({
   gravatar_url: z.string().nullable().optional(),
   // When the access ends (#742), null = never.
   access_ends_at: z.string().nullable().optional(),
+  // The only sites it reaches (#742), null = everything.
+  sites: SiteLimitSchema.nullish(),
 });
 
 export const TenantCreateSchema = z.object({
@@ -64,6 +85,8 @@ export const InvitationCreateSchema = z.object({
   role: z.enum(TENANT_ROLES),
   // When the access ends (#742), null = never.
   access_ends_at: z.string().nullable().optional(),
+  // The only sites it reaches (#742), null = everything.
+  sites: SiteLimitSchema.nullish(),
 });
 
 // A pending invitation as the workspace's admin sees it.
@@ -77,6 +100,8 @@ export const TenantInvitationSchema = z.object({
   expires_at: z.string(),
   // When the access it gives ends (#742), null = never.
   access_ends_at: z.string().nullable().optional(),
+  // The only sites it reaches (#742), null = everything.
+  sites: SiteLimitSchema.nullish(),
 });
 
 // An invitation as the invitee sees it (GET /api/invitations).
@@ -89,6 +114,8 @@ export const MyInvitationSchema = z.object({
   expires_at: z.string(),
   // When the access ends (#742), null = never.
   access_ends_at: z.string().nullable().optional(),
+  // The only sites they will see (#742), null = everything.
+  site_names: z.array(z.string()).nullish(),
 });
 
 // POST /api/invitations/link/lookup — what the /invite page shows.
@@ -102,6 +129,8 @@ export const InvitationLinkSchema = z.object({
   bound: z.boolean(),
   // When the access ends (#742), null = never.
   access_ends_at: z.string().nullable().optional(),
+  // The only sites they will see (#742), null = everything.
+  site_names: z.array(z.string()).nullish(),
 });
 
 // What a token is limited to (#688), as the API stores it: an area left out is
@@ -192,6 +221,8 @@ export const TenantTokenSchema = z.object({
   last_used_at: z.string().nullable(),
   last_used_from: z.string().nullish(),
   expires_at: z.string().nullish(),
+  // The only sites it reaches (#742), null = everything.
+  sites: SiteLimitSchema.nullish(),
 });
 export const TenantTokenCreatedSchema = TenantTokenSchema.extend({ token: z.string() });
 
@@ -200,6 +231,8 @@ export const TenantTokenCreateSchema = z.object({
   role: z.enum(TOKEN_ROLES),
   limits: TokenLimitsSchema.nullish(),
   expires_at: z.string().nullish(),
+  // The only sites it reaches (#742), null = everything.
+  sites: SiteLimitSchema.nullish(),
 });
 
 // A user's personal `ipmz_` API token (#319). Only its hash is stored: the
@@ -496,6 +529,8 @@ export const WifiSchema = z.object({
   tenant_id: tenantIdField,
   created_at: z.string(),
   updated_at: z.string(),
+  // What this access isn't shown (#742): null above, and not "none".
+  _withheld: z.array(z.string()).optional(),
 });
 
 const WifiFieldsSchema = z.object({
@@ -1173,10 +1208,11 @@ const ipOrFqdnRegex =
 
 export const SiteVpnSchema = z.object({
   id: z.string().uuid(),
-  site_a_id: z.string().uuid(),
-  site_b_id: z.string().uuid(),
-  ip_a: z.string(),
-  ip_b: z.string(),
+  // An end at a site this access doesn't see is null, address included (#742).
+  site_a_id: z.string().uuid().nullable(),
+  site_b_id: z.string().uuid().nullable(),
+  ip_a: z.string().nullable(),
+  ip_b: z.string().nullable(),
   user_id: z.string().uuid().nullable(),
   tenant_id: tenantIdField,
   created_at: z.string(),
@@ -1512,6 +1548,8 @@ export type Uplink = z.infer<typeof UplinkSchema>;
 // A superset of AppliancePort, so a row goes straight to the port modals.
 export const OverviewPortSchema = AppliancePortSchema.extend({
   peer: PortPeerSchema.nullable(),
+  // What is there and this access doesn't see (#742): ask `hides`.
+  _withheld: z.array(z.string()).optional(),
   // This port powering the far device; the far port powering this appliance
   // through a port that takes PoE (#583). Null = no PoE device there.
   poe_out: PoeStateSchema.nullable().optional(),
@@ -1581,6 +1619,7 @@ export const ApplianceOverviewSchema = z.object({
   integrated_ap: z.boolean().default(false),
   parent_host_ids: z.array(z.string().uuid()).default([]),
   parent_host_id: z.string().uuid().nullable().default(null),
+  _withheld: z.array(z.string()).optional(),
   parents: z.array(z.object({ id: z.string().uuid(), hostname: z.string() })).default([]),
   cluster: z.object({ id: z.string().uuid(), name: z.string() }).nullable().default(null),
   pair: z.array(z.object({ id: z.string().uuid(), name: z.string() })).default([]),
@@ -1643,9 +1682,10 @@ export const ApplianceOverviewSchema = z.object({
 });
 export type ApplianceOverview = z.infer<typeof ApplianceOverviewSchema>;
 
+// An end at a site this access doesn't see is null (#742), here and below.
 export const ApplianceLinkSchema = z.object({
   id: z.string().uuid(),
-  port_id: z.string().uuid(),
+  port_id: z.string().uuid().nullable(),
   peer_port_id: z.string().uuid().nullable().optional(),
   peer_interface_id: z.string().uuid().nullable().optional(),
 });
@@ -1653,8 +1693,8 @@ export const ApplianceLinkSchema = z.object({
 // Host-to-host physical link: a cable directly between two host interfaces.
 export const HostLinkSchema = z.object({
   id: z.string().uuid(),
-  interface_a_id: z.string().uuid(),
-  interface_b_id: z.string().uuid(),
+  interface_a_id: z.string().uuid().nullable(),
+  interface_b_id: z.string().uuid().nullable(),
   user_id: z.string().uuid().nullable().optional(),
   tenant_id: tenantIdField,
   created_by_token_id: z.string().uuid().nullable().optional(),
@@ -1972,6 +2012,7 @@ export const HostOverviewInterfaceSchema = z.object({
   represents_bond_id: z.string().uuid().nullable(),
   bridged_to_interface_id: z.string().uuid().nullable(),
   cabled_to: CabledToSchema.nullable(),
+  _withheld: z.array(z.string()).optional(),
   wifi: InterfaceWifiSchema.nullable(),
   bridges: z.array(HostOverviewBridgeSchema),
   // The Internet line it is on.
@@ -2029,6 +2070,7 @@ export const HostOverviewSchema = z.object({
   parent_host_ids: z.array(z.string().uuid()),
   // Physical only: VMs whose eligible set contains this host, by hostname.
   guest_ids: z.array(z.string().uuid()),
+  _withheld: z.array(z.string()).optional(),
   interfaces: z.array(HostOverviewInterfaceSchema),
   bonds: z.array(HostOverviewBondSchema),
   // The addresses listed with its own lines and the ones its interfaces have (#610).
@@ -2075,9 +2117,10 @@ const SiteOverviewAppliancesSchema = z.object({
 export const SiteOverviewVpnSchema = z.object({
   id: z.string().uuid(),
   name: z.string().nullable(),
-  peer_site_id: z.string().uuid(),
+  // Null: at a site this access doesn't see (#742).
+  peer_site_id: z.string().uuid().nullable(),
   local_ip: z.string(),
-  peer_ip: z.string(),
+  peer_ip: z.string().nullable(),
 });
 export type SiteOverviewVpn = z.infer<typeof SiteOverviewVpnSchema>;
 

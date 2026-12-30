@@ -10,6 +10,7 @@ import { listHosts, listHostsOverview } from "@/api/endpoints/hosts";
 import { listSites } from "@/api/endpoints/sites";
 import { listVips } from "@/api/endpoints/vips";
 import type { Cluster, Host, HostOverview, Vip } from "@/api/schemas";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { useTenant } from "@/auth/TenantContext";
 import { ClusterBoard } from "@/components/clusters/board/ClusterBoard";
 import { ClusterInspector } from "@/components/clusters/board/ClusterInspector";
@@ -53,6 +54,7 @@ export function ClustersPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
+  const { canChange } = useSiteAccess();
   const [filters, setFilters] = useSiteScopedFilters<Filters>({ siteId: null });
   const siteId = filters.siteId;
   const keepSite = useKeepSite();
@@ -253,7 +255,7 @@ export function ClustersPage() {
                 hostname={hostname}
                 siteName={siteName}
                 href={href}
-                canWrite={canWrite}
+                canWrite={canChange(selected.cluster.id)}
                 onEdit={() => {
                   setEditing(selected.cluster);
                   setFormOpen(true);

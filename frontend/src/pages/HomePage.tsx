@@ -20,7 +20,7 @@ import { listNetworkUsage, listNetworks } from "@/api/endpoints/networks";
 import { SITES_OVERVIEW_KEY, listSites, listSitesOverview } from "@/api/endpoints/sites";
 import { listVips } from "@/api/endpoints/vips";
 import { WIFIS_OVERVIEW_KEY, listWifis, listWifisOverview } from "@/api/endpoints/wifis";
-import { useTenant } from "@/auth/TenantContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { EmptyState } from "@/components/common/EmptyState";
 import { AddressSpace, Counters, Failed, RolesBars, SitesTable, type Counter } from "@/components/home/parts";
 import { Segmented } from "@/components/common/Segmented";
@@ -48,7 +48,7 @@ const SITE_VIEWS = ["map", "logical"] as const;
 export function HomePage() {
   const { t } = useTranslation(["home", "sites", "common"]);
   usePageTitle();
-  const { canWrite } = useTenant();
+  const { canWriteAll: canWrite, limited } = useSiteAccess();
   const [createOpen, setCreateOpen] = useState(false);
   const [siteView, setSiteView] = usePersistedChoice("ipmaze.home.siteView", SITE_VIEWS, "map");
   const siteViewRow = useRef<HTMLDivElement>(null);
@@ -118,7 +118,7 @@ export function HomePage() {
     const overlays = new Map<string, MapLink>();
     for (const o of overviewQ.data ?? []) {
       for (const v of o.vpns)
-        if (!vpns.has(v.id)) vpns.set(v.id, { a: o.site_id, b: v.peer_site_id, label: `${v.local_ip} ↔ ${v.peer_ip}` });
+        if (v.peer_site_id && !vpns.has(v.id)) vpns.set(v.id, { a: o.site_id, b: v.peer_site_id, label: `${v.local_ip} ↔ ${v.peer_ip}` });
       for (const m of o.meshes)
         for (const p of m.peer_site_ids) {
           if (p === o.site_id) continue;
@@ -153,7 +153,7 @@ export function HomePage() {
         <EmptyState
           icon={<MapPin size={24} />}
           title={t("sites:page.emptyTitle")}
-          description={t("sites:page.emptyDescription")}
+          description={limited ? undefined : t("sites:page.emptyDescription")}
           action={canWrite ? { label: t("sites:page.add"), icon: <Plus size={14} />, onClick: () => setCreateOpen(true) } : undefined}
         />
         <SiteFormModal isOpen={createOpen} onClose={() => setCreateOpen(false)} site={null} />

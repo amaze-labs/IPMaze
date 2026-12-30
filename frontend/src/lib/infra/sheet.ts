@@ -10,6 +10,7 @@ import { byUplinkRole, uplinkCloud, uplinkSpeed, wanClouds } from "@/lib/uplinks
 import { WIDE } from "@/lib/infra/draw";
 import type { InfraModel, SiteModel } from "@/lib/infra/model";
 import { lineHosts, nodeOf, routerOf } from "@/lib/infra/routing";
+import { nodesHidden } from "@/lib/hostTree";
 
 /**
  * The IP sheet (#263): a printable A4 directory of one site's addresses,
@@ -154,6 +155,7 @@ function publicNote(a: NetworkAddress, host: HostOverview | undefined, app: Appl
 
 /** Where a VM or a virtual appliance runs: its node, else out of how many. */
 function placed(x: HostOverview | ApplianceOverview, m: InfraModel): string {
+  if (!x.parent_host_id && nodesHidden(x)) return i18n.t("infrastructure:sheet.rows.on", { node: i18n.t("common:cantSee") });
   if (x.parent_host_id || x.parent_host_ids.length === 1) return i18n.t("infrastructure:sheet.rows.on", { node: nodeOf(m, x)?.hostname ?? i18n.t("infrastructure:sheet.rows.aNode") });
   return x.parent_host_ids.length > 1 ? i18n.t("infrastructure:sheet.rows.anyOf", { count: x.parent_host_ids.length }) : "";
 }

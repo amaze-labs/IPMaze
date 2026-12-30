@@ -139,6 +139,8 @@
     }
   },
   "readOnly": "読み取り専用（viewer ロール）",
+  "readOnlySites": "アクセスは一部の拠点に限られています",
+  "readOnlyShared": "見られない場所でも使われているため、読み取り専用",
   "picker": {
     "createNew": "新規作成",
     "noItems": "選択できる項目がありません",

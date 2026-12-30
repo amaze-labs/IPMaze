@@ -145,6 +145,8 @@
     }
   },
   "readOnly": "Somente leitura (função viewer)",
+  "readOnlySites": "Seu acesso é limitado a alguns sites",
+  "readOnlyShared": "Também usado onde você não pode ver: somente leitura",
   "picker": {
     "createNew": "Criar novo",
     "noItems": "Nenhum item disponível",

@@ -17,6 +17,7 @@ import {
   listOverlayMembers,
   listOverlayRoutes,
 } from "@/api/endpoints/overlays";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { Chip } from "@/components/common/Chip";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -69,6 +70,7 @@ export function MeshMembersSection({
   canWrite: boolean;
 }) {
   const { t } = useTranslation(["networks", "common"]);
+  const { canChange } = useSiteAccess();
   const queryClient = useQueryClient();
   const manual = !overlay.external_source;
   // Under ["overlays"], so every mesh write (invalidateMeshes) refreshes it.
@@ -169,12 +171,12 @@ export function MeshMembersSection({
                 </span>
                 {manual && (
                   <span className="flex shrink-0 gap-1">
-                    <ReadOnlyTooltip show={!canWrite}>
+                    <ReadOnlyTooltip show={!canChange(m.id)}>
                       <Button
                         isIconOnly
                         size="sm"
                         variant="ghost"
-                        isDisabled={!canWrite}
+                        isDisabled={!canChange(m.id)}
                         aria-label={t("meshPane.members.editAria", {
                           name: m.name,
                         })}
@@ -183,13 +185,13 @@ export function MeshMembersSection({
                         <Pencil size={14} />
                       </Button>
                     </ReadOnlyTooltip>
-                    <ReadOnlyTooltip show={!canWrite}>
+                    <ReadOnlyTooltip show={!canChange(m.id)}>
                       <Button
                         isIconOnly
                         size="sm"
                         variant="ghost"
                         className="text-danger"
-                        isDisabled={!canWrite}
+                        isDisabled={!canChange(m.id)}
                         aria-label={t("meshPane.members.deleteAria", {
                           name: m.name,
                         })}
@@ -254,6 +256,7 @@ export function MeshRoutesSection({
   canWrite: boolean;
 }) {
   const { t } = useTranslation(["networks", "sites"]);
+  const { canChange } = useSiteAccess();
   const manual = !overlay.external_source;
   // The Networks page's own key for the routes, so they are fetched once.
   const routesQ = useQuery({
@@ -332,13 +335,13 @@ export function MeshRoutesSection({
                 )}
               </span>
               {manual && (
-                <ReadOnlyTooltip show={!canWrite}>
+                <ReadOnlyTooltip show={!canChange(r.id)}>
                   <Button
                     isIconOnly
                     size="sm"
                     variant="ghost"
                     className="ml-auto"
-                    isDisabled={!canWrite}
+                    isDisabled={!canChange(r.id)}
                     aria-label={t("meshPane.routes.editAria", {
                       subnet: r.subnet,
                       router,

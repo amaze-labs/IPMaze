@@ -36,6 +36,7 @@ import { UserAvatar } from "@/components/common/UserAvatar";
 import { eyebrow } from "@/components/common/Section";
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import { useAuth } from "@/auth/AuthContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { getAppVersion } from "@/api/endpoints/auth";
 import { getNavLinks } from "@/api/endpoints/ui";
 import { listSites } from "@/api/endpoints/sites";
@@ -216,6 +217,7 @@ export function Sidebar({
   onSearchOpen,
 }: SidebarProps) {
   const { t } = useTranslation(["layout", "common"]);
+  const { limited } = useSiteAccess();
   const navigate = useNavigate();
   const { user } = useAuth();
   const location = useLocation();
@@ -360,15 +362,18 @@ export function Sidebar({
             />
           )}
         </NavLink>
-        <NavLink to="/pages" onClick={handleNavClick} className={navRowClass}>
-          {({ isActive }) => (
-            <NavRowContent
-              isActive={isActive}
-              icon={NotebookText}
-              label={t("common:entities.documentation")}
-            />
-          )}
-        </NavLink>
+        {/* A page belongs to no site: an access kept to some reads none (#742). */}
+        {!limited && (
+          <NavLink to="/pages" onClick={handleNavClick} className={navRowClass}>
+            {({ isActive }) => (
+              <NavRowContent
+                isActive={isActive}
+                icon={NotebookText}
+                label={t("common:entities.documentation")}
+              />
+            )}
+          </NavLink>
+        )}
       </nav>
 
       <p className={cn(eyebrow, "px-3 mb-2")}>

@@ -12,9 +12,11 @@ import type {
   SiteOverview,
   SiteOverviewVpn,
 } from "@/api/schemas";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
 import { SubnetPlace } from "@/components/common/SubnetPlace";
 import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { listNetworks } from "@/api/endpoints/networks";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { useTenant } from "@/auth/TenantContext";
 import { KIND_LABEL } from "@/components/appliances/parts";
 import { SiteVpnRowActions } from "@/components/sites/SiteVpnRowActions";
@@ -78,6 +80,7 @@ const mono = "font-mono tabular-nums";
 export function SiteLinksSection({ site, overview, sites, appliances }: SiteLinksSectionProps) {
   const { t } = useTranslation(["sites", "common"]);
   const { canWrite } = useTenant();
+  const { limited } = useSiteAccess();
   const siteId = site.id;
   const [joinOpen, setJoinOpen] = useState(false);
   // The stored records: swap needs both raw ends, the overview only has
@@ -92,7 +95,7 @@ export function SiteLinksSection({ site, overview, sites, appliances }: SiteLink
   );
   const nameOf = useMemo(() => {
     const m = new Map(sites.map((s) => [s.id, s.name]));
-    return (id: string) => m.get(id);
+    return (id: string | null) => (id ? m.get(id) : undefined);
   }, [sites]);
   const labelOf = useMemo(() => {
     const m = new Map(sites.map((s) => [s.id, siteLabel(s)]));
@@ -112,7 +115,8 @@ export function SiteLinksSection({ site, overview, sites, appliances }: SiteLink
 
   const peerCount = useMemo(() => {
     const ids = new Set<string>();
-    for (const v of overview.vpns) ids.add(v.peer_site_id);
+    // Each hidden one counts for itself: whether two are the same isn't said.
+    for (const v of overview.vpns) ids.add(v.peer_site_id ?? v.id);
     for (const m of overview.meshes) for (const id of m.peer_site_ids) ids.add(id);
     return ids.size;
   }, [overview]);
@@ -130,11 +134,13 @@ export function SiteLinksSection({ site, overview, sites, appliances }: SiteLink
     </Link>
   );
   const peersOf = (row: Row): ReactNode => {
-    if (row.kind === "vpn") return peerLink(row.vpn.peer_site_id);
+    if (row.kind === "vpn")
+      return row.vpn.peer_site_id ? peerLink(row.vpn.peer_site_id) : <HiddenEnd>{t("links.anotherSite")}</HiddenEnd>;
     const ids = [...row.mesh.peer_site_ids].sort((a, b) =>
       (nameOf(a) ?? "").localeCompare(nameOf(b) ?? "", locale(), { numeric: true })
     );
-    if (ids.length === 0) return <span className="text-default-400">{t("links.noOtherSite")}</span>;
+    // Whether there are others isn't said to somebody kept to some sites.
+    if (ids.length === 0) return <span className="text-default-400">{limited ? "—" : t("links.noOtherSite")}</span>;
     return ids.map((id, i) => (
       <Fragment key={id}>
         {i > 0 && <span className="text-default-400">, </span>}
@@ -296,9 +302,11 @@ function NameCell({ row }: { row: Row }) {
 }
 
 function VpnAddresses({ vpn, gateway }: { vpn: SiteOverviewVpn; gateway?: NetworkAppliance }) {
+  const { t } = useTranslation("sites");
   return (
     <span className={cn(mono, "text-foreground")}>
-      {vpn.local_ip} <span className="text-default-400">↔</span> {vpn.peer_ip}
+      {vpn.local_ip} <span className="text-default-400">↔</span>{" "}
+      {vpn.peer_ip ?? <span className="font-sans text-default-500">{t("links.hiddenAddress")}</span>}
       {gateway && (
         <Link to={`/appliances/${gateway.id}`} className="block text-link hover:underline underline-offset-2">
           {gateway.name} <span className="font-sans text-default-400">· {KIND_LABEL.vpngw}</span>

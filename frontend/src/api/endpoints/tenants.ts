@@ -20,6 +20,7 @@ import {
   InvitationCreate,
   TenantInvitation,
   TenantInvitationSchema,
+  SiteAccessSchema,
 } from "@/api/schemas";
 
 // GET /api/tenants — tenants the caller belongs to (with their role).
@@ -122,16 +123,16 @@ export async function updateTenantMemberRole(
   return TenantMemberSchema.parse(data);
 }
 
-// The same route: when a viewer's or a manager's access ends (#742), null =
-// never.
-export async function setTenantMemberAccessEnd(
+// The same route: what a viewer or a manager can see and until when (#742).
+// Only what is given changes; null = everything, never.
+export async function updateTenantMemberAccess(
   tenantId: string,
   userId: string,
-  endsAt: string | null,
+  changes: Partial<Pick<TenantMember, "access_ends_at" | "sites">>,
 ): Promise<TenantMember> {
   const data = await apiFetch<unknown>(
     `/api/tenants/${tenantId}/members/${userId}`,
-    { method: "PATCH", json: { access_ends_at: endsAt } },
+    { method: "PATCH", json: changes },
   );
   return TenantMemberSchema.parse(data);
 }
@@ -186,11 +187,12 @@ export async function createTenantToken(
 }
 
 // PATCH /api/tenants/{id}/tokens/{tokenId} — admin-only. Only what is given
-// changes; null for `limits` = everything, for `expires_at` = never (#741).
+// changes; null for `limits` = everything, for `expires_at` = never (#741),
+// for `sites` = every one (#742).
 export async function updateTenantToken(
   tenantId: string,
   tokenId: string,
-  changes: Partial<Pick<TenantToken, "name" | "role" | "limits" | "expires_at">>,
+  changes: Partial<Pick<TenantToken, "name" | "role" | "limits" | "expires_at" | "sites">>,
 ): Promise<TenantToken> {
   const data = await apiFetch<unknown>(`/api/tenants/${tenantId}/tokens/${tokenId}`, {
     method: "PATCH",
@@ -214,4 +216,10 @@ export async function deleteTenantToken(
   await apiFetch(`/api/tenants/${tenantId}/tokens/${tokenId}`, {
     method: "DELETE",
   });
+}
+
+// GET /api/site-access: what the caller's access to the ACTIVE workspace is kept
+// to (#742).
+export async function getSiteAccess() {
+  return SiteAccessSchema.parse(await apiFetch<unknown>("/api/site-access"));
 }

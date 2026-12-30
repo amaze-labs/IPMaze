@@ -11,6 +11,7 @@ import { createVip, listVips, updateVip } from "@/api/endpoints/vips";
 import { PublicAddressesField, recordPublicAddresses, splitPublicAddresses, type PublicAddressesHandle } from "@/components/common/PublicAddressesField";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Segmented } from "@/components/common/Segmented";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
@@ -114,6 +115,7 @@ export function VipFormModal({
   const { t } = useTranslation(["vips", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
+  const { canWriteAll } = useSiteAccess();
   const isEdit = !!vip;
 
   const {
@@ -382,7 +384,7 @@ export function VipFormModal({
                               value={field.value}
                               onChange={(id) => field.onChange(id ?? "")}
                               onCreateNew={
-                                canWrite ? () => setClusterModalOpen(true) : undefined
+                                canWriteAll ? () => setClusterModalOpen(true) : undefined
                               }
                               createLabel={t("form.createCluster")}
                               getKey={(c) => c.id}

@@ -188,12 +188,12 @@ export function SiteDetailHeader({
         </div>
 
         <div className="flex shrink-0 gap-2">
-          <ReadOnlyTooltip show={!canWrite}>
+          <ReadOnlyTooltip show={!canWrite} whole>
             <Button variant="outline" size="sm" isDisabled={!canWrite} onPress={onEdit} startContent={<Pencil size={13} />}>
               {t("common:actions.edit")}
             </Button>
           </ReadOnlyTooltip>
-          <ReadOnlyTooltip show={!canWrite}>
+          <ReadOnlyTooltip show={!canWrite} whole>
             <Button
               variant="danger-soft"
               size="sm"

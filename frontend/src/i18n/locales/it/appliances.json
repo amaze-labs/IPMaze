@@ -176,6 +176,7 @@
   "legend": {
     "toHost": "verso un host",
     "toAppliance": "verso un apparato",
+    "cantSee": "verso qualcosa che non puoi vedere",
     "overAir": "via radio",
     "free": "libera",
     "radio": "radio",

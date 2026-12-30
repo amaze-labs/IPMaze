@@ -6,6 +6,7 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
+import { hides } from "@/lib/hidden";
 
 export interface InterfaceActionsProps {
   iface: HostOverviewInterface;
@@ -80,6 +81,18 @@ export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisco
             <span className={wordCls}>{t("common:actions.disconnect")}</span>
           </Button>
         </span>
+      </ReadOnlyTooltip>
+    );
+  }
+
+  // Its cable goes where this access doesn't see (#742): it can't be pulled from here.
+  if (hides(iface, "cabled_to")) {
+    const label = t("detail.actions.disconnectAria", { name: iface.label, peer: t("common:cantSee") });
+    return (
+      <ReadOnlyTooltip show>
+        <Button size="sm" variant="ghost" aria-label={label} className={actionCls} isDisabled startContent={<Unplug size={13} />}>
+          <span className={wordCls}>{t("common:actions.disconnect")}</span>
+        </Button>
       </ReadOnlyTooltip>
     );
   }

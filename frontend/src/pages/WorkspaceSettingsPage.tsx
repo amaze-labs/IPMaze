@@ -55,6 +55,7 @@ import { Chip } from "@/components/common/Chip";
 import { Fact } from "@/components/common/Fact";
 import { NotFound } from "@/components/common/NotFound";
 import { AccessDialog, AccessEndFact } from "@/components/tenants/AccessEnd";
+import { SitesFact } from "@/components/tenants/SiteLimit";
 import { DeleteTenantDialog } from "@/components/tenants/DeleteTenantDialog";
 import { InviteForm } from "@/components/tenants/InviteForm";
 import { LastOwnerDialog } from "@/components/tenants/LastOwnerDialog";
@@ -92,6 +93,8 @@ const TABS = [
   { id: "audit", icon: History },
   { id: "danger", icon: TriangleAlert },
 ] as const;
+// What a member's or an invitation's access is, under their name.
+const facts = "mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-default-500";
 const ADMIN_ONLY = new Set<string>(["tokens", "backup", "wifi", "audit"]);
 
 /**
@@ -121,7 +124,7 @@ export function WorkspaceSettingsPage() {
   const isOwner = myRole === "owner";
   const isAdmin = isOwner || myRole === "admin";
   // About to be deleted (#681): every member can save a copy.
-  const canExport = isAdmin || !!mine?.delete_after;
+  const canExport = isAdmin || (!!mine?.delete_after && !mine.sites);
 
   const [params, setParams] = useSearchParams();
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -272,10 +275,11 @@ export function WorkspaceSettingsPage() {
   };
   const isLastOwnerError = (err: unknown) => err instanceof ApiError && err.code === "last_owner";
 
-  // An admin's or an owner's access has no end (#742): said, since the date was
-  // somebody's choice.
+  // An admin's or an owner's access has no end and no sites (#742): said, since
+  // both were somebody's choice.
   const sayEndDropped = (m: TenantMember) => {
-    if (m.access_ends_at) toast.success(t("access.dropped", { name: memberName(m) }));
+    if (m.sites) toast.success(t(m.access_ends_at ? "access.droppedBoth" : "access.droppedSites", { name: memberName(m) }));
+    else if (m.access_ends_at) toast.success(t("access.dropped", { name: memberName(m) }));
   };
 
   const roleMutation = useMutation({
@@ -362,7 +366,9 @@ export function WorkspaceSettingsPage() {
   const tenant = tenantQuery.data;
   usePageTitle(tenant?.name, t("settings.title"));
   const tabs = TABS.filter(
-    (tab) => isAdmin || !ADMIN_ONLY.has(tab.id) || (tab.id === "backup" && canExport),
+    (tab) =>
+      isAdmin ||
+      (tab.id === "backup" ? canExport : !ADMIN_ONLY.has(tab.id) && !(tab.id === "members" && mine?.sites)),
   );
   const requested = params.get("tab");
   const selectedTab = tabs.some((tab) => tab.id === requested) ? requested! : "general";
@@ -567,9 +573,10 @@ export function WorkspaceSettingsPage() {
                                     @{m.username}
                                     {m.email ? ` · ${m.email}` : ""}
                                   </p>
-                                  {m.access_ends_at && (
-                                    <p className="mt-1 text-xs text-default-500">
-                                      <AccessEndFact at={m.access_ends_at} />
+                                  {(m.sites || m.access_ends_at) && (
+                                    <p className={facts}>
+                                      {m.sites && <SitesFact sites={m.sites} />}
+                                      {m.access_ends_at && <AccessEndFact at={m.access_ends_at} />}
                                     </p>
                                   )}
                                 </div>
@@ -676,9 +683,12 @@ export function WorkspaceSettingsPage() {
                                   {ended ? (
                                     <p className="mt-1 text-xs text-danger">{t("errors:invitation_access_ended")}</p>
                                   ) : (
-                                    inv.access_ends_at && (
-                                      <p className="mt-1 text-xs text-default-500">
-                                        <Fact icon={Calendar}>{t("access.until", { date: lastDay(inv.access_ends_at) })}</Fact>
+                                    (inv.sites || inv.access_ends_at) && (
+                                      <p className={facts}>
+                                        {inv.sites && <SitesFact sites={inv.sites} />}
+                                        {inv.access_ends_at && (
+                                          <Fact icon={Calendar}>{t("access.until", { date: lastDay(inv.access_ends_at) })}</Fact>
+                                        )}
                                       </p>
                                     )
                                   )}
@@ -698,6 +708,7 @@ export function WorkspaceSettingsPage() {
                                         identifier: inv.identifier,
                                         role: inv.role,
                                         access_ends_at: inv.access_ends_at,
+                                        sites: inv.sites,
                                       });
                                     }}>
                                     {t("settings.invite.resend")}

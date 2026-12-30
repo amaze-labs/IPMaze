@@ -11,6 +11,7 @@ import { listLabels } from "@/api/endpoints/labels";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listSites } from "@/api/endpoints/sites";
 import type { Cluster, Host, HostOverview, Label, Ref } from "@/api/schemas";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { useTenant } from "@/auth/TenantContext";
 import { EmptyState, NoMatches } from "@/components/common/EmptyState";
 import { listCount } from "@/components/common/SplitList";
@@ -75,6 +76,7 @@ export function HostsPage() {
   const { t } = useTranslation(["hosts", "common", "networks"]);
   usePageTitle(t("common:entities.hosts"));
   const { canWrite } = useTenant();
+  const { canChange } = useSiteAccess();
 
   const overviewQuery = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
   const sitesQuery = useQuery({ queryKey: ["sites"], queryFn: listSites });
@@ -307,7 +309,7 @@ export function HostsPage() {
           hostsById={hostsById}
           siteNameById={siteNameById}
           density={density}
-          canWrite={canWrite}
+          canChange={canChange}
           onEdit={onEdit}
           editPendingId={editPendingId}
         />
@@ -337,7 +339,7 @@ export function HostsPage() {
         hostsById={hostsById}
         siteNameById={siteNameById}
         density={density}
-        canWrite={canWrite}
+        canChange={canChange}
         onEdit={onEdit}
         editPendingId={editPendingId}
         hide={hide}

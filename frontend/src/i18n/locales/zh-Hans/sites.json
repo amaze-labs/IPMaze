@@ -259,6 +259,8 @@
   },
   "links": {
     "unknownSite": "未知站点",
+    "anotherSite": "另一个站点",
+    "hiddenAddress": "已隐藏",
     "noOtherSite": "没有其他站点",
     "title": "到其他站点的连接",
     "peerSites_other": "<mono>{{count}}</mono> 个对端站点",

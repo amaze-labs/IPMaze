@@ -5,14 +5,16 @@ import { Calendar, Clock, Eye } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { formatApiError } from "@/api/client";
-import { setTenantMemberAccessEnd } from "@/api/endpoints/tenants";
+import { updateTenantMemberAccess } from "@/api/endpoints/tenants";
 import type { TenantMember } from "@/api/schemas";
 import { Fact, SOON_DAYS } from "@/components/common/Fact";
+import { SitesField, SitesSummary } from "@/components/tenants/SiteLimit";
 import { ExpiryField, expiresAt, expiryOf, isPast, isSameExpiry, type Expiry } from "@/components/tokens/ExpiryField";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { lastDay } from "@/lib/accessEnd";
 import { memberName } from "@/lib/memberRole";
+import { canSeeOf, limitOf, sameLimit, seesNothing, type CanSee } from "@/lib/siteLimit";
 
 const PRESETS = ["never", "days30", "days90", "date"] as const;
 
@@ -64,7 +66,7 @@ interface AccessDialogProps {
   onSettled: () => void;
 }
 
-/** A member's access to a workspace, opened from their row. */
+/** What a member can see and until when, opened from their row. */
 export function AccessDialog({ isOpen, ...props }: AccessDialogProps) {
   const [isBusy, setIsBusy] = useState(false);
   return (
@@ -73,7 +75,7 @@ export function AccessDialog({ isOpen, ...props }: AccessDialogProps) {
       onOpenChange={(open) => {
         if (!open && !isBusy) props.onClose();
       }}
-      size="sm"
+      size="md"
       fit
     >
       <Content {...props} onBusyChange={setIsBusy} />
@@ -91,13 +93,21 @@ function Content({
   const { t } = useTranslation(["tenants", "common"]);
   const name = memberName(member);
   // As it was when the window opened: a refetch must not move what is picked.
-  const [stored] = useState(member.access_ends_at ?? null);
-  const [expiry, setExpiry] = useState<Expiry>(() => expiryOf(stored));
+  const [stored] = useState({ endsAt: member.access_ends_at ?? null, sites: member.sites ?? null });
+  const [expiry, setExpiry] = useState<Expiry>(() => expiryOf(stored.endsAt));
+  const [canSee, setCanSee] = useState<CanSee>(() => canSeeOf(stored.sites));
   const until = expiresAt(expiry);
+  const sites = limitOf(canSee);
+  // The sites were deleted: the date can change without picking others.
+  const siteless = stored.sites?.site_ids.length === 0;
+  const changes = {
+    ...(!isSameExpiry(expiry, expiryOf(stored.endsAt)) && { access_ends_at: until?.toISOString() ?? null }),
+    ...(!sameLimit(sites, stored.sites) && { sites }),
+  };
 
   const mutation = useMutation({
     meta: { errorToast: false }, // shown here (#287)
-    mutationFn: () => setTenantMemberAccessEnd(tenant.id, member.user_id, until?.toISOString() ?? null),
+    mutationFn: () => updateTenantMemberAccess(tenant.id, member.user_id, changes),
     onMutate: () => onBusyChange(true),
     onSuccess: onClose,
     onSettled: () => {
@@ -114,7 +124,10 @@ function Content({
         context={t("access.context", { role: t(`roles.${member.role}`), workspace: tenant.name })}
       />
       <ModalBody className="gap-4 py-5">
-        <AccessEndField workspace={tenant.name} name={name} value={expiry} stored={stored} onChange={setExpiry} />
+        <SitesField value={canSee} emptied={siteless} onChange={setCanSee} />
+        <AccessEndField workspace={tenant.name} name={name} value={expiry} stored={stored.endsAt} onChange={setExpiry} />
+        <SitesSummary value={canSee} canChange={member.role === "manager"} />
+        {changes.sites && <p className="text-xs leading-relaxed text-default-500">{t("sees.copies")}</p>}
         <ModalError>{mutation.isError && formatApiError(mutation.error)}</ModalError>
       </ModalBody>
       <ModalFooter>
@@ -123,7 +136,12 @@ function Content({
         </Button>
         <Button
           variant="primary"
-          isDisabled={until === undefined || isPast(expiry) || isSameExpiry(expiry, expiryOf(stored))}
+          isDisabled={
+            until === undefined ||
+            (!!changes.access_ends_at && isPast(expiry)) ||
+            (!siteless && seesNothing(canSee)) ||
+            Object.keys(changes).length === 0
+          }
           isLoading={mutation.isPending}
           onPress={() => mutation.mutate()}
         >

@@ -27,6 +27,7 @@ import { LinesGoNote } from "@/components/common/LinesGoNote";
 import { EmptyState } from "@/components/common/EmptyState";
 import { SplitListShell } from "@/components/common/SplitList";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { useTenant } from "@/auth/TenantContext";
 import { useKeepSite, useSiteScopedFilters } from "@/lib/useSiteScope";
 import { looksLikeIp } from "@/lib/ipSearch";
@@ -63,6 +64,7 @@ export function NetworksPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
+  const { canWriteAll, canChange } = useSiteAccess();
   const [filters, setFilters] = useSiteScopedFilters<Filters>({ siteId: null });
   const onSiteChange = useCallback((siteId: string | null) => setFilters({ siteId }), [setFilters]);
 
@@ -362,6 +364,7 @@ export function NetworksPage() {
             addressesLoading={addressesQ.isLoading}
             highlightIp={shownHighlight}
             onHighlight={setHighlightIp}
+            canEdit={canWriteAll}
             canWrite={canWrite}
             onEdit={() => setEditOpen(true)}
             onDelete={() => setDeleteOpen(true)}
@@ -381,7 +384,7 @@ export function NetworksPage() {
             highlightIp={shownHighlight}
             onHighlight={setHighlightIp}
             aggregate={aggregate}
-            canWrite={canWrite}
+            canWrite={canChange(selected?.id)}
             onEdit={() => {
               setEditing(selected);
               setEditOpen(true);

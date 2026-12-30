@@ -12,6 +12,7 @@ import { Button, buttonClass } from "@/components/ui/Button";
 import { copyToClipboard } from "@/lib/utils";
 import { SITE_PARAM } from "@/lib/useSiteScope";
 import { shortAgo } from "@/lib/shortAgo";
+import { nodesHidden } from "@/lib/hostTree";
 import { HostAddresses } from "../parts/HostAddresses";
 import {
   ClusterRefChip,
@@ -184,7 +185,7 @@ function RowActions({
 function PlacementTag({ row, hostsById, inAnyOf }: { row: HostOverview; hostsById: HostsById; inAnyOf: boolean }) {
   const { t } = useTranslation("hosts");
   const n = row.parent_host_ids.length;
-  if (row.kind !== "virtual" || n < 2) return null;
+  if (row.kind !== "virtual" || n < 2 || nodesHidden(row)) return null;
   const names = eligibleNodes(row, hostsById).map((h) => h.hostname).join(", ");
   if (row.parent_host_id !== null) {
     return (

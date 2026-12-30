@@ -169,6 +169,7 @@
   "legend": {
     "toHost": "ホストへ",
     "toAppliance": "ネットワーク機器へ",
+    "cantSee": "見えない項目へ",
     "overAir": "無線",
     "free": "空き",
     "radio": "電波",

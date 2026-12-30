@@ -4,9 +4,11 @@ import { Eye } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { previewTokenLimits } from "@/api/endpoints/tokenLimits";
+import type { SiteLimit } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
 import { AliasValue, MarkLegend, PropertyMark } from "@/components/tokens/levels";
 import { ModalSection } from "@/components/ui/Modal";
+import { limitKey } from "@/lib/siteLimit";
 import { hasArea, levelOf, propertiesOf, type Catalogue, type Choice } from "@/lib/tokenLimits";
 
 const AREAS = ["hosts", "interfaces", "networks", "sites", "wifis"] as const;
@@ -21,15 +23,21 @@ const PROPERTY: Record<string, string> = { "hosts.label_ids": "hosts.labels", "s
 /** The first record of each kind, as the server would send it to this token:
  *  what is withheld is what the answer says is (`_withheld`). For a token that
  *  can write, each field also says whether it changes it. */
-export function TokenPreview({ catalogue, choice, tenant }: { catalogue: Catalogue; choice: Choice; tenant?: string }) {
+export function TokenPreview({ catalogue, choice, sites = null, tenant }: {
+  catalogue: Catalogue;
+  choice: Choice;
+  /** What a workspace's token is kept to, null = every site (#742). */
+  sites?: SiteLimit | null;
+  tenant?: string;
+}) {
   const { t } = useTranslation("tokenLimits");
   const { activeTenantId, hasPersonal } = useTenant();
   // An account with no workspace (#735) has no record to show.
   const scoped = !!tenant || activeTenantId !== null || hasPersonal;
   const queries = useQueries({
     queries: AREAS.map((area) => ({
-      queryKey: ["token-limits", "preview", tenant ?? "active", area, JSON.stringify(choice)],
-      queryFn: () => previewTokenLimits(choice, area, tenant),
+      queryKey: ["token-limits", "preview", tenant ?? "active", area, JSON.stringify(choice), limitKey(sites)],
+      queryFn: () => previewTokenLimits(choice, area, sites, tenant),
       enabled: scoped && hasArea(choice, area),
       placeholderData: keepPreviousData,
       gcTime: 60_000,

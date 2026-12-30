@@ -8,7 +8,7 @@ import { deleteLabel, listLabels } from "@/api/endpoints/labels";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import { listSites } from "@/api/endpoints/sites";
 import type { HostOverview, Label } from "@/api/schemas";
-import { useTenant } from "@/auth/TenantContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { SplitListShell } from "@/components/common/SplitList";
@@ -34,7 +34,7 @@ export function LabelsPage() {
   const { labelId = null } = useParams<{ labelId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWrite } = useTenant();
+  const { canWriteAll: canWrite } = useSiteAccess();
 
   const labelsQ = useQuery({ queryKey: ["labels"], queryFn: listLabels });
   const rowsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });

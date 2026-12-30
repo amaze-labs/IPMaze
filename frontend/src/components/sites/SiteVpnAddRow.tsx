@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import type { Site } from "@/api/schemas";
 import { createSiteVpn } from "@/api/endpoints/siteVpns";
 import { SITES_OVERVIEW_KEY, listSites, listSitesOverview } from "@/api/endpoints/sites";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { useTenant } from "@/auth/TenantContext";
 import { sitePosition } from "@/lib/siteFormat";
 import { cn } from "@/lib/utils";
@@ -52,6 +53,7 @@ export function SiteVpnAddRow({ siteId }: { siteId: string }) {
   const { t } = useTranslation("sites");
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
+  const { limited } = useSiteAccess();
 
   const sitesQuery = useQuery({
     queryKey: ["sites"],
@@ -107,6 +109,9 @@ export function SiteVpnAddRow({ siteId }: { siteId: string }) {
       ip_b: draftPeerIp.trim(),
     });
   };
+
+  // Kept to one site (#742): there is no other end they could give it.
+  if (limited && otherSites.length === 0) return null;
 
   return (
     <>

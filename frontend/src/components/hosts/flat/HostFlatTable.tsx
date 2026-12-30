@@ -45,7 +45,7 @@ export interface HostFlatTableProps {
   /** Site id → name (same resolver the inline panel takes). Keep it stable. */
   siteNameById: SiteNameOf;
   density: FlatDensity;
-  canWrite: boolean;
+  canChange: (id: string) => boolean;
   onEdit: (row: HostOverview) => void;
   /** Host whose editor is waiting on its pickers (its pencil spins). */
   editPendingId: string | null;
@@ -232,7 +232,7 @@ export function HostFlatTable({
   hostsById,
   siteNameById,
   density,
-  canWrite,
+  canChange,
   onEdit,
   editPendingId,
   hide = NO_HIDE,
@@ -324,7 +324,7 @@ export function HostFlatTable({
           { key, dir: key === "updated" ? "desc" : "asc" }
     );
 
-  const shared = { hostsById, siteName: siteNameById, canWrite, onEdit, rowRef };
+  const shared = { hostsById, siteName: siteNameById, onEdit, rowRef };
   // The legend explains only the glyphs on screen: "mirrored" exists only
   // when an integration fills some row (#190).
   const anyMirrored = useMemo(() => rows.some((r) => r.external_source != null), [rows]);
@@ -408,6 +408,7 @@ export function HostFlatTable({
                     <HostFlatRow
                       {...shared}
                       row={it.host}
+                      canWrite={canChange(it.host.id)}
                       cols={cols}
                       density={density}
                       onTogglePanel={onTogglePanel}
@@ -423,6 +424,7 @@ export function HostFlatTable({
                     <HostFlatPanelRow
                       {...shared}
                       row={it.host}
+                      canWrite={canChange(it.host.id)}
                       colSpan={colSpan}
                       editPending={editPendingId === it.host.id}
                       index={at}

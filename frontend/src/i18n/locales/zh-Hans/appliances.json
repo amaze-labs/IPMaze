@@ -169,6 +169,7 @@
   "legend": {
     "toHost": "连到主机",
     "toAppliance": "连到网络设备",
+    "cantSee": "连到你看不到的内容",
     "overAir": "经由无线",
     "free": "空闲",
     "radio": "无线电",

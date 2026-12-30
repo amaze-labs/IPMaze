@@ -11,7 +11,7 @@ import { deleteSite, getSite, getSiteOverview, listSites, siteOverviewKey } from
 import { listNetworkUsage, listNetworks } from "@/api/endpoints/networks";
 import { listAppliances } from "@/api/endpoints/appliances";
 import { listOverlays } from "@/api/endpoints/overlays";
-import { useTenant } from "@/auth/TenantContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { BackLink } from "@/components/common/BackLink";
 import { ApplianceAddressesGoNote } from "@/components/common/ApplianceAddressesGoNote";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -66,7 +66,7 @@ export function SiteDetailsPage() {
   const { siteId } = useParams<{ siteId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWrite } = useTenant();
+  const { canWriteAll: canWrite } = useSiteAccess();
   const now = useNow();
 
   const siteQuery = useQuery({

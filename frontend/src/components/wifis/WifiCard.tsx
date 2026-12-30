@@ -1,7 +1,7 @@
 import { memo, useState, type MouseEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
-import { Check, Copy, KeyRound, LaptopMinimal, Lock, LockOpen, MapPin, Network as NetworkIcon, Pencil, QrCode, Router, TriangleAlert } from "lucide-react";
+import { Check, Copy, EyeOff, KeyRound, LaptopMinimal, Lock, LockOpen, MapPin, Network as NetworkIcon, Pencil, QrCode, Router, TriangleAlert } from "lucide-react";
 
 import { SubnetPlace } from "@/components/common/SubnetPlace";
 import type { WifiOverview } from "@/api/schemas";
@@ -154,6 +154,12 @@ export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoi
             <KeyRound size={13} className="shrink-0" aria-hidden />
             <span className="truncate">{t("enterprise.cardLine")}</span>
           </span>
+        ) : wifi.hidden ? (
+          // Not in this access (#742): whether one is recorded isn't known.
+          <span className="flex min-w-0 items-center gap-1.5 px-1 text-xs text-default-400">
+            <EyeOff size={13} className="shrink-0" aria-hidden />
+            <span className="truncate">{t("card.passwordHidden")}</span>
+          </span>
         ) : missing ? (
           // Its password isn't recorded (#706): nothing to show or copy.
           <span className="flex min-w-0 items-center gap-1.5 px-1 text-xs text-warning">
@@ -171,7 +177,7 @@ export const WifiCard = memo(function WifiCard({ wifi, overview, canWrite, onJoi
             {t("card.showToJoin")}
           </Button>
         )}
-        {enterprise || missing ? null : wifi.sealed ? (
+        {enterprise || missing || wifi.hidden ? null : wifi.sealed ? (
           // Encrypted and this tab is locked (#351): nothing to copy.
           <Button size="sm" variant="outline" isDisabled startContent={<Lock size={13} />}>
             {t("vault.locked")}

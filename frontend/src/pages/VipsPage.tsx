@@ -11,6 +11,7 @@ import { listSites } from "@/api/endpoints/sites";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import type { ApplianceOverview, Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -47,6 +48,7 @@ export function VipsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
+  const { canChange } = useSiteAccess();
   const [filters, setFilters] = useSiteScopedFilters<Filters>({ siteId: null });
   const onSiteChange = useCallback((siteId: string | null) => setFilters({ siteId }), [setFilters]);
   const keepSite = useKeepSite();
@@ -167,7 +169,7 @@ export function VipsPage() {
           appliances={appliances}
           vips={vips}
           vipCount={scoped.length}
-          canWrite={canWrite}
+          canWrite={canChange(selected?.id)}
           onEdit={() => {
             setEditing(selected ?? null);
             setFormOpen(true);

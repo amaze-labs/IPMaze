@@ -145,6 +145,8 @@
     }
   },
   "readOnly": "Lecture seule (rôle viewer)",
+  "readOnlySites": "Ton accès est limité à certains sites",
+  "readOnlyShared": "Sert aussi là où tu ne vois pas : lecture seule",
   "picker": {
     "createNew": "Créer",
     "noItems": "Aucun élément disponible",

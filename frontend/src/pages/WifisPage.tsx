@@ -9,6 +9,7 @@ import { listSites } from "@/api/endpoints/sites";
 import type { Site, WifiOverview } from "@/api/schemas";
 import { useOpenWifis, type OpenWifi } from "@/auth/WifiVaultContext";
 import { WifiVaultBar } from "@/components/wifis/WifiVaultBar";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { useTenant } from "@/auth/TenantContext";
 import { EmptyState, NoMatches } from "@/components/common/EmptyState";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -37,6 +38,7 @@ export function WifisPage() {
   const { t } = useTranslation(["wifis", "common"]);
   usePageTitle(t("common:entities.wifi"));
   const { canWrite } = useTenant();
+  const { canChange } = useSiteAccess();
   const [filters, setFilters] = useSiteScopedFilters<WifiFilters>(emptyWifiFilters);
   const patch = (p: Partial<WifiFilters>) => setFilters({ ...filters, ...p });
   const [sort, setSort] = usePersistedChoice<WifiSort>("ipmaze.wifis.sort", WIFI_SORTS, "name");
@@ -186,7 +188,7 @@ export function WifisPage() {
                       key={w.id}
                       wifi={w}
                       overview={overviewById.get(w.id)}
-                      canWrite={canWrite}
+                      canWrite={canChange(w.id)}
                       onJoin={setJoining}
                       onEdit={openEdit}
                     />

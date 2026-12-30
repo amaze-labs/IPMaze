@@ -2,6 +2,7 @@ import type { CabledTo, HostOverview, HostOverviewInterface, Interface } from "@
 import i18n from "@/i18n";
 import { cabledPortName } from "@/lib/ports";
 import { memberTypes, typeAndSpeed, wireSpeed } from "@/lib/portMedia";
+import { hides } from "@/lib/hidden";
 
 /** What a host's connection goes through: a cable, a bond's cables, a bridge
  *  of the node a VM runs on, the air. */
@@ -61,10 +62,13 @@ export function hasSocket(
   return !!(i.media || i.speed || at.cabled) || (!at.air && takesConnection(i, at.network, at.vmBridges));
 }
 
+/** Connected to something at a site this access doesn't see (#742). */
+export const endHidden = (i: Pick<HostOverviewInterface, "_withheld">) => hides(i, "cabled_to", "bridges");
+
 /** An interface that could be connected and isn't, by cable, over the air, on a
  *  node's bridge or on an Internet line of its own. */
 export function isUnconnected(i: HostOverviewInterface, vmBridges: ReadonlySet<string>): boolean {
-  if (i.cabled_to || i.wifi || i.bridges.length || i.uplink) return false;
+  if (i.cabled_to || i.wifi || i.bridges.length || i.uplink || endHidden(i)) return false;
   return takesConnection(i, i.network, vmBridges);
 }
 

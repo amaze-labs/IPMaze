@@ -11,8 +11,8 @@ from sqlmodel import Session
 from db_lock import lock_row
 from dependencies import engine
 from models import Site, TenantToken, TenantTokenSite
-from tests.test_access_end_date import _events, _rows, _said, _workspace
-from tests.test_site_members import UNKNOWN, _delete, _empty, _in, _limit, _named, _site
+from tests.test_access_end_date import _events, _new, _rows, _said, _workspace
+from tests.test_site_members import UNKNOWN, _accept, _delete, _empty, _in, _invited, _limit, _named, _site
 
 MILAN, ROME = "10.0.0.0/24", "10.1.0.0/24"
 
@@ -165,3 +165,42 @@ def test_deleting_the_token_or_the_site_leaves_no_row(team):
     assert [r.site_id for r in _rows(TenantTokenSite)] == [UUID(milan)]
     assert alice.delete(f"/api/tenants/{t}/tokens/{made['id']}").status_code == 200
     assert _rows(TenantTokenSite) == [] and len(_rows(Site)) == 1
+
+
+def _preview(client, t: str, area: str, **body):
+    return client.post("/api/token-limits/preview", headers=_in(t), json={"area": area, **body})
+
+
+def test_the_preview_is_what_the_token_gets(team, make_client):
+    t, alice, milan, rome = team
+    [there] = [n["id"] for n in alice.get("/api/networks", headers=_in(t)).json() if n["site_id"] == rome]
+    wifi = {"ssid": "office", "security": "WPA2", "password": "correct-horse", "network_ids": [there]}
+    assert alice.post("/api/wifis", headers=_in(t), json=wifi).status_code == 201
+    limits = {"areas": {"networks": {"show": ["subnet"]}, "wifis": {"show": ["ssid", "password"]}}}
+    for sites in (_limit(milan), _limit(rome), _limit(rome, wifi=True)):
+        for chosen in (None, limits):
+            made = _make(alice, t, sites=sites, limits=chosen)
+            for area in ("networks", "wifis", "sites"):
+                r = _preview(alice, t, area, sites=sites, limits=chosen)
+                assert r.status_code == 200, r.text
+                got = _call(make_client, made, f"/api/{area}")
+                rows = got.json() if got.status_code == 200 else []
+                assert r.json()["record"] == (rows[0] if rows else None), (area, sites, chosen)
+    shown = [_preview(alice, t, "wifis", sites=_limit(rome, wifi=on)).json()["record"] for on in (False, True)]
+    assert [w["password"] for w in shown] == [None, "correct-horse"] and "password" in shown[0]["_withheld"]
+    # A token whose last site was deleted.
+    assert _preview(alice, t, "networks", sites=_limit()).json()["record"] is None
+
+
+def test_the_preview_never_widens_what_the_caller_sees(team, make_client):
+    """The sites are an admin's to choose; asked by somebody kept to one, they
+    would stand in for their own."""
+    t, alice, milan, rome = team
+    carol = _new(make_client, "carol")
+    _invited(alice, t, "carol", _limit(milan), "manager")
+    _accept(carol)
+    refused = _preview(carol, t, "networks", sites=_limit(rome))
+    assert _said(refused) == (403, "admin_required") and ROME not in refused.text
+    assert _preview(carol, t, "networks").json()["record"]["subnet"] == MILAN
+    # Sites are a workspace's.
+    assert alice.post("/api/token-limits/preview", json={"area": "networks", "sites": _limit(rome)}).status_code == 403

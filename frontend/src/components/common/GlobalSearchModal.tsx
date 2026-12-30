@@ -30,9 +30,9 @@ import { listVips } from "@/api/endpoints/vips";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listWifis } from "@/api/endpoints/wifis";
 import { listLabels } from "@/api/endpoints/labels";
-import { listPages, PAGES_KEY } from "@/api/endpoints/pages";
 import { KIND_ICON as APPLIANCE_ICON, KIND_LABEL as APPLIANCE_LABEL } from "@/components/appliances/parts";
 import { eyebrow } from "@/components/common/Section";
+import { usePages } from "@/components/pages/usePages";
 import { Modal } from "@/components/ui/Modal";
 import { cn } from "@/lib/utils";
 import { ipInCidr, looksLikeIp } from "@/lib/ip";
@@ -211,11 +211,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     queryFn: listLabels,
     enabled: isOpen,
   });
-  const pagesQuery = useQuery({
-    queryKey: PAGES_KEY,
-    queryFn: listPages,
-    enabled: isOpen,
-  });
+  const pagesQuery = usePages(isOpen);
 
   // Reset query state every time the palette opens — old queries
   // shouldn't linger after Esc-then-/.
