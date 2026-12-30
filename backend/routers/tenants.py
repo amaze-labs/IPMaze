@@ -40,7 +40,7 @@ from models import (
 import invitations
 from openapi_contract import datetime_query
 import mailer
-from db_lock import lock_row
+from db_lock import hold_and_refresh, lock_row
 from dependencies import (
     generate_tenant_token,
     get_session,
@@ -841,9 +841,11 @@ def _load_token(
     return token
 
 
-def _token_read(token: TenantToken, used_from: Optional[str] = None) -> TenantTokenRead:
+def _token_read(
+    token: TenantToken, sites: Optional[SiteLimit], used_from: Optional[str] = None
+) -> TenantTokenRead:
     read = TenantTokenRead.model_validate(token, from_attributes=True)
-    return read.model_copy(update={"last_used_from": used_from})
+    return read.model_copy(update={"last_used_from": used_from, "sites": sites})
 
 
 @router.post(
@@ -860,11 +862,13 @@ def create_token(
     user_data: dict = Depends(verify_jwt),
 ):
     """Admin-only. Mint a new service-account token for this tenant. The
-    role is manager|viewer (model-validated; admin is rejected). The token
-    is returned here ONCE: only its hash is stored (#323)."""
+    role is manager|viewer (model-validated; admin is rejected). `sites` keeps
+    it to some of the sites (#742), next to its `limits`. The token is returned
+    here ONCE: only its hash is stored (#323)."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
 
     limits = settle_limits(None, payload, can_write=payload.role != ROLE_VIEWER)
+    sites = hold_choice(session, tenant_id, payload.role, payload.sites)
     value = generate_tenant_token()
     token = TenantToken(
         tenant_id=tenant_id,
@@ -876,8 +880,7 @@ def create_token(
         hint=value[-4:],
         created_by=user_data["user_id"],
     )
-    session.add(token)
-    session.flush()  # populate token.id for the audit row
+    keep_to(session, token, sites)
     _audit_tenant_event(
         request, session, user_data,
         action="tenant_token.create", tenant_id=tenant_id,
@@ -887,12 +890,13 @@ def create_token(
             "role": token.role,
             **({"limits": limits} if limits else {}),
             **({"expires_at": token.expires_at.isoformat()} if token.expires_at else {}),
+            **site_fields(session, sites),
         },
     )
     session.commit()
     session.refresh(token)
     return TenantTokenCreated(
-        **_token_read(token).model_dump(), token=value,
+        **_token_read(token, sites).model_dump(), token=value,
     )
 
 
@@ -918,7 +922,8 @@ def list_tokens(
         .order_by(TenantToken.created_at)
     ).all()
     used_from = token_addresses.last_used_from(session, rows)
-    return [_token_read(t, used_from.get(t.id)) for t in rows]
+    limits = limits_of(session, rows)
+    return [_token_read(t, limits.get(t.id), used_from.get(t.id)) for t in rows]
 
 
 @router.get(
@@ -962,7 +967,8 @@ def update_token(
     change what it reads and writes (#688; null = everything its role allows).
     A manager with limits that becomes a viewer keeps what it reads; a viewer
     that becomes a manager writes nothing until its limits say it. `expires_at`
-    moves when it stops working (#741; null = never). The token value itself is
+    moves when it stops working (#741; null = never), and `sites`, set whole,
+    the ones it is kept to (#742; null = all). The token value itself is
     immutable, and an expired token can only be deleted (409). 404 if the token
     is missing or belongs to another tenant."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
@@ -971,13 +977,19 @@ def update_token(
     if token is None:
         raise api_error("tenant_token_not_found")
 
+    choosing = "sites" in payload.model_fields_set
+    if choosing:
+        sites = hold_choice(session, tenant_id, payload.role or token.role, payload.sites)
+        # As it is now: another save may have chosen others meanwhile.
+        hold_and_refresh(session, token)
     refuse_change_if_expired(token)
+    previous_sites = limit_of(session, token)
 
     previous_role, previous_limits, previous_expiry = token.role, token.limits, token.expires_at
     token.limits = settle_limits(
         token.limits, payload, can_write=(payload.role or token.role) != ROLE_VIEWER
     )
-    for key, value in payload.model_dump(exclude_unset=True, exclude={"limits"}).items():
+    for key, value in payload.model_dump(exclude_unset=True, exclude={"limits", "sites"}).items():
         setattr(token, key, value)
     session.add(token)
     # A viewer token turned manager writes from then on: audited like its
@@ -1006,9 +1018,20 @@ def update_token(
             target_label=token.name,
             metadata=expiry_change(token.expires_at, previous_expiry),
         )
+    if not choosing:
+        sites = previous_sites
+    elif sites != previous_sites:
+        keep_to(session, token, sites)
+        _audit_tenant_event(
+            request, session, user_data,
+            action="tenant_token.sites", tenant_id=tenant_id,
+            target_type="tenant_token", target_id=str(token.id),
+            target_label=token.name,
+            metadata=site_change(session, sites, previous_sites),
+        )
     session.commit()
     session.refresh(token)
-    return _token_read(token, token_addresses.last_used_from(session, [token]).get(token.id))
+    return _token_read(token, sites, token_addresses.last_used_from(session, [token]).get(token.id))
 
 
 @router.delete(

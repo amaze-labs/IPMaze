@@ -1437,6 +1437,8 @@ class TenantTokenCreate(BaseModel):
     limits: Optional[TokenLimitsIn] = None
     # When it stops working (#741); omitted = never.
     expires_at: Optional[TokenExpiry] = None
+    # The sites it is kept to (#742); omitted = everything its role allows.
+    sites: Optional[SiteLimitIn] = None
 
 
 class TenantTokenRead(BaseModel):
@@ -1453,6 +1455,8 @@ class TenantTokenRead(BaseModel):
     limits: Optional[StoredTokenLimits] = None
     # When it stops working, or stopped; null = never.
     expires_at: Optional[datetime] = None
+    # The sites it is kept to (#742), null = all; with none left it sees nothing.
+    sites: Optional[SiteLimit] = None
 
 
 class TenantTokenCreated(TenantTokenRead):
@@ -1462,14 +1466,16 @@ class TenantTokenCreated(TenantTokenRead):
 
 class TenantTokenUpdate(RefusesNull, BaseModel):
     """Partial update: rename and/or switch role (manager<->viewer), change
-    what the token reads and writes (#688; null = everything its role allows)
-    and when it expires (#741; null = never). The token value itself is
+    what the token reads and writes (#688; null = everything its role allows),
+    when it expires (#741; null = never) and the sites it is kept to (#742;
+    null = all). The token value itself is
     immutable — rotate by deleting + re-minting."""
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "role"})
     name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
     role: Optional[TokenRole] = None
     limits: Optional[TokenLimitsIn] = None
     expires_at: Optional[TokenExpiry] = None
+    sites: Optional[SiteLimitIn] = None
 
 
 # =====================================================================

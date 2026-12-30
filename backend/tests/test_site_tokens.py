@@ -1,0 +1,167 @@
+"""A service token kept to some sites (#742), with its limits (#688) or without."""
+
+from __future__ import annotations
+
+import threading
+from uuid import UUID
+
+import pytest
+from sqlmodel import Session
+
+from db_lock import lock_row
+from dependencies import engine
+from models import Site, TenantToken, TenantTokenSite
+from tests.test_access_end_date import _events, _rows, _said, _workspace
+from tests.test_site_members import UNKNOWN, _delete, _empty, _in, _limit, _named, _site
+
+MILAN, ROME = "10.0.0.0/24", "10.1.0.0/24"
+
+
+@pytest.fixture
+def team(user_client):
+    """alice, the owner of Acme Labs; two sites with a network each."""
+    t = _workspace(user_client, "Acme Labs")
+    sites = _site(user_client, t, "Milan"), _site(user_client, t, "Rome")
+    for site, subnet in zip(sites, (MILAN, ROME)):
+        body = {"subnet": subnet, "site_id": site, "description": "Office"}
+        r = user_client.post("/api/networks", headers=_in(t), json=body)
+        assert r.status_code == 201, r.text
+    return t, user_client, *sites
+
+
+def _post(admin, t: str, role: str = "viewer", **fields):
+    return admin.post(f"/api/tenants/{t}/tokens", json={"name": "script", "role": role, **fields})
+
+
+def _make(admin, t: str, role: str = "viewer", **fields) -> dict:
+    r = _post(admin, t, role, **fields)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def _patch(admin, t: str, made: dict, **fields):
+    return admin.patch(f"/api/tenants/{t}/tokens/{made['id']}", json=fields)
+
+
+def _call(make_client, made: dict, path: str = "/api/networks", method: str = "GET", **kw):
+    return make_client().request(method, path, headers={"Authorization": f"Bearer {made['token']}"}, **kw)
+
+
+def _subnets(make_client, made: dict) -> list[str]:
+    r = _call(make_client, made)
+    assert r.status_code == 200, r.text
+    return sorted(n["subnet"] for n in r.json())
+
+
+def test_kept_from_the_start_and_changed_later(team, make_client):
+    t, alice, milan, rome = team
+    made = _make(alice, t, sites=_limit(milan))
+    assert made["sites"] == _limit(milan)
+    assert _subnets(make_client, made) == [MILAN]
+    assert _patch(alice, t, made, sites=_limit(rome, wifi=True)).json()["sites"] == _limit(rome, wifi=True)
+    assert _subnets(make_client, made) == [ROME]
+    [listed] = alice.get(f"/api/tenants/{t}/tokens").json()
+    assert listed["sites"] == _limit(rome, wifi=True)
+    # What isn't sent stays.
+    r = _patch(alice, t, made, name="agent", role="manager").json()
+    assert (r["name"], r["role"], r["sites"]) == ("agent", "manager", _limit(rome, wifi=True))
+    assert _patch(alice, t, made, sites=None).json()["sites"] is None
+    assert _subnets(make_client, made) == [MILAN, ROME] and _rows(TenantTokenSite) == []
+
+
+def test_without_a_choice_it_works_as_before(team, make_client):
+    t, alice, *_ = team
+    made = _make(alice, t)
+    assert made["sites"] is None and _subnets(make_client, made) == [MILAN, ROME]
+    assert [e[3] for e in _events("tenant_token.create")] == [{"role": "viewer"}]
+
+
+def test_the_sites_first_then_the_limits(team, make_client):
+    t, alice, milan, _ = team
+    limits = {"areas": {"networks": {"show": ["subnet"]}}}
+    made = _make(alice, t, limits=limits, sites=_limit(milan))
+    [row] = _call(make_client, made).json()
+    assert row["subnet"] == MILAN and row["description"] is None and "description" in row["_withheld"]
+    # Each is changed without the other.
+    assert _patch(alice, t, made, limits=None).json()["sites"] == _limit(milan)
+    assert _subnets(make_client, made) == [MILAN]
+
+
+def test_a_manager_token_writes_only_there(team, make_client):
+    t, alice, milan, rome = team
+    made = _make(alice, t, "manager", sites=_limit(milan))
+    net = {"subnet": "10.9.0.0/24"}
+    assert _call(make_client, made, method="POST", json={**net, "site_id": milan}).status_code == 201
+    assert _call(make_client, made, method="POST", json={**net, "site_id": rome}).status_code in (403, 404)
+    assert _call(make_client, made, f"/api/sites/{rome}").status_code == 404
+
+
+def test_the_agent_of_a_site_reports_to_it_alone(team, make_client):
+    t, alice, milan, rome = team
+    made = _make(alice, t, "manager", sites=_limit(milan))
+    report = {"download_mbps": 100, "upload_mbps": 50, "latency_ms": 5}
+    assert _call(make_client, made, f"/api/sites/{milan}/agent/report", "POST", json=report).status_code == 200
+    assert _call(make_client, made, f"/api/sites/{rome}/agent/report", "POST", json=report).status_code == 404
+
+
+def test_the_choice_is_checked(team):
+    t, alice, milan, _ = team
+    theirs = _site(alice, _workspace(alice, "Umbrella"), "Oslo")
+    assert _empty(_post(alice, t, sites=_limit()))
+    assert _said(_post(alice, t, sites=_limit(milan, theirs))) == UNKNOWN
+    assert _rows(TenantToken) == []
+    made = _make(alice, t, sites=_limit(milan))
+    assert _empty(_patch(alice, t, made, sites=_limit()))
+    assert _said(_patch(alice, t, made, sites=_limit(theirs))) == UNKNOWN
+    assert alice.get(f"/api/tenants/{t}/tokens").json()[0]["sites"] == _limit(milan)
+
+
+def test_no_site_left_is_nothing_never_everything(team, make_client):
+    t, alice, milan, _ = team
+    made = _make(alice, t, sites=_limit(milan))
+    _delete(alice, t, milan)
+    assert _subnets(make_client, made) == []
+    assert _patch(alice, t, made, name="other").json()["sites"] == _limit()
+    assert _subnets(make_client, made) == []
+
+
+def test_the_log_says_the_sites(team):
+    t, alice, milan, rome = team
+    made = _make(alice, t, sites=_limit(milan))
+    _patch(alice, t, made, sites=_limit(milan))  # nothing moved
+    _patch(alice, t, made, sites=_limit(rome, wifi=True))
+    _patch(alice, t, made, sites=None)
+    one, other = _named((milan, "Milan")), _named((rome, "Rome"), wifi=True)
+    assert [e[3] for e in _events("tenant_token.create")] == [{"role": "viewer", "sites": one}]
+    assert [e[3] for e in _events("tenant_token.sites")] == [
+        {"sites": other, "previous_sites": one}, {"sites": None, "previous_sites": other},
+    ]
+
+
+def test_two_saves_at_once_never_leave_half_a_choice(team, make_client):
+    """One takes the limit off, having read the token before the other put it
+    there: what is stored is the last one, whole."""
+    t, alice, milan, _ = team
+    made = _make(alice, t)
+    out: dict = {}
+    with Session(engine) as s:
+        lock_row(s, TenantToken, UUID(made["id"]), key_share=True)
+        thread = threading.Thread(target=lambda: out.update(r=_patch(alice, t, made, sites=None)))
+        thread.start()
+        thread.join(0.7)
+        assert thread.is_alive(), "it did not wait for the other save"
+        s.get(TenantToken, UUID(made["id"])).sites_only = True
+        s.add(TenantTokenSite(token_id=UUID(made["id"]), site_id=UUID(milan)))
+        s.commit()
+    thread.join(20)
+    assert out["r"].status_code == 200 and out["r"].json()["sites"] is None
+    assert _subnets(make_client, made) == [MILAN, ROME] and _rows(TenantTokenSite) == []
+
+
+def test_deleting_the_token_or_the_site_leaves_no_row(team):
+    t, alice, milan, rome = team
+    made = _make(alice, t, sites=_limit(milan, rome))
+    _delete(alice, t, rome)
+    assert [r.site_id for r in _rows(TenantTokenSite)] == [UUID(milan)]
+    assert alice.delete(f"/api/tenants/{t}/tokens/{made['id']}").status_code == 200
+    assert _rows(TenantTokenSite) == [] and len(_rows(Site)) == 1
