@@ -269,6 +269,7 @@ WRITES: dict[tuple[str, str], Write] = {
     **_crud("/api/networks", "network_id", "networks", "NetworkRead", _NETWORK, _drop(_NETWORK, "kind"),
             "networks.subnet"),
     ("POST", "/api/sites/{site_id}/agent/scan"): Write(("scans.report",), _SCAN),
+    ("DELETE", "/api/networks/{network_id}/scan"): Write(("scans.ignored",)),
     **_crud("/api/hosts", "host_id", "hosts", "HostRead", _HOST,
             _also(_HOST, kind=f"hosts.parent_host_id hosts.parent_host_ids {_BRIDGES}", cluster_id=_NODE_MOVES,
                   parent_host_id=_BRIDGES, parent_host_ids=f"hosts.parent_host_id {_BRIDGES}"), "hosts.hostname"),

@@ -1,5 +1,6 @@
 """What a network scan found (#595). An integration reports what answered on
-a network; nothing it says changes a record."""
+a network, and a person reads how that differs from what is recorded; nothing
+it says changes a record."""
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -7,9 +8,12 @@ from fastapi import APIRouter, Depends, Request
 from sqlmodel import Session, delete as sql_delete, select
 
 from api_errors import api_error
-from db_lock import lock_row
+from db_lock import lock_row, read_snapshot
 from dependencies import RequestContext, get_context, get_session, require_write
-from models import Network, NetworkScan, NetworkScanAnswer, NetworkScanIgnore, ScanReport, Site
+from models import Network, NetworkScan, NetworkScanAnswer, NetworkScanIgnore, ScanRead, ScanReport, Site
+from routers._public_addresses import address_sort_key
+from routers._scan import load_scans, scan_reads
+from routers._scope import scope_list, scoped_get
 from routers.sites import require_site_writable
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -45,8 +49,7 @@ def agent_scan(
         raise api_error("scan_network_not_found", subnet=report.subnet)
 
     now = datetime.now(timezone.utc)
-    session.exec(sql_delete(NetworkScanAnswer).where(NetworkScanAnswer.network_id == network.id))
-    session.exec(sql_delete(NetworkScan).where(NetworkScan.network_id == network.id))
+    _forget(session, network.id)
     session.add(NetworkScan(
         network_id=network.id, method=report.method, scanned_at=now, interval_seconds=report.interval_seconds,
         excluded=report.excluded, created_by_token_id=ctx.service_account_id,
@@ -59,6 +62,12 @@ def agent_scan(
     # One line per network and hour would bury what people did in the
     # workspace's log. A refused report is still in it.
     request.state.audit_handled = True
+
+
+def _forget(session: Session, network_id: UUID) -> None:
+    """The network's scan, not what somebody chose about it."""
+    session.exec(sql_delete(NetworkScanAnswer).where(NetworkScanAnswer.network_id == network_id))
+    session.exec(sql_delete(NetworkScan).where(NetworkScan.network_id == network_id))
 
 
 def _seen_again(session: Session, network_id: UUID, report: ScanReport, now: datetime) -> None:
@@ -76,3 +85,57 @@ def _seen_again(session: Session, network_id: UUID, report: ScanReport, now: dat
         ignored.last_seen_at = now
         ignored.vendor = vendor or ignored.vendor
         session.add(ignored)
+
+
+@router.get("/api/scans", response_model=list[ScanRead], tags=["networks"])
+def read_scans(
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """The last scan of every network that has one, by site and subnet, and how
+    each differs from what is recorded now: a difference is gone as soon as the
+    record is corrected, without a new scan."""
+    read_snapshot(session)  # a record made meanwhile is in all of it or in none
+    rows = session.exec(scope_list(
+        select(Network, Site.name)
+        .join(Site, Site.id == Network.site_id)
+        .join(NetworkScan, NetworkScan.network_id == Network.id),
+        Network, ctx,
+    )).all()
+    rows = sorted(rows, key=lambda row: (row[1], address_sort_key(row[0].subnet), str(row[0].id)))
+    return scan_reads(session, ctx, [network for network, _ in rows])
+
+
+@router.get("/api/networks/{network_id}/scan", response_model=ScanRead, tags=["networks"])
+def read_network_scan(
+    network_id: UUID,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """One network of `GET /api/scans`. 404 `scan_not_found` when it was never
+    scanned, or not for so long (30 days, or three intervals of the scanner if
+    that is more) that the scanner must be gone."""
+    read_snapshot(session)
+    network = scoped_get(session, Network, network_id, ctx, "network_not_found")
+    found = scan_reads(session, ctx, [network])
+    if not found:
+        raise api_error("scan_not_found")
+    return found[0]
+
+
+@router.delete("/api/networks/{network_id}/scan", tags=["networks"])
+def delete_network_scan(
+    network_id: UUID,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Forgets what the last scan saw. The ignored devices and
+    `scan_ignores_pool` stay, and the next report brings the scan back."""
+    require_write(ctx)
+    network = scoped_get(session, Network, network_id, ctx, "network_not_found")
+    lock_row(session, Network, network.id)  # like a report
+    if network_id not in load_scans(session, [network_id]):
+        raise api_error("scan_not_found")
+    _forget(session, network_id)
+    session.commit()
+    return {"message": "Scan deleted"}

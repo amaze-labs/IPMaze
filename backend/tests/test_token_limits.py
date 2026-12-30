@@ -5,6 +5,8 @@ returns has a rule; every GET of a workspace's data is covered or closed here
 by name; and a hidden property, changed in the database, changes no answer."""
 import json
 from datetime import datetime, timezone
+from ipaddress import ip_network
+from itertools import cycle, islice
 import typing
 from uuid import UUID
 
@@ -113,8 +115,7 @@ def test_every_property_named_in_a_rule_exists():
     used = {n for shape in t.SHAPES.values() for rule in shape.values() for n in needs(rule)}
     used |= {n for r in t.ROUTES.values() for n in (*r.needs, *sum(r.filters.values(), ()))}
     assert used <= known
-    # Task 3 of the scan results reads `scans.findings`.
-    assert set(t.PROPERTIES) - used == t.WRITE_ONLY | {"scans.findings"}
+    assert set(t.PROPERTIES) - used == t.WRITE_ONLY
 
 
 # --------------------------------------------------- what an answer tells
@@ -158,6 +159,38 @@ def add_cloud(client, headers=None) -> dict[str, str]:
     return ids
 
 
+def add_scans() -> str:
+    """A scan of every network, with something that differs at each kind of
+    owner, and an ignored device: the id of one of the networks. By address and
+    MAC only: ids are random."""
+    with Session(_engine()) as s:
+        own = {(i.network_id, i.ip): i.mac for i in s.exec(select(m.Interface)).all() if i.ip and i.mac}
+        columns = m.Interface.mac, m.NetworkAppliance.management_mac, m.AppliancePort.mac
+        known = sorted({mac for column in columns for mac in s.exec(select(column)).all() if mac})
+        networks = s.exec(select(m.Network).where(m.Network.kind == "site").order_by(m.Network.subnet)).all()
+        recorded = cycle(known)
+        for network in networks:
+            s.add(m.NetworkScan(network_id=network.id, method="arp", scanned_at=datetime.now(timezone.utc)))
+            s.add(m.NetworkScanIgnore(network_id=network.id, mac="00:00:5E:00:53:09", note="Guest phone"))
+            for n, ip in enumerate(islice(ip_network(network.subnet).hosts(), 60)):
+                stranger = f"00:00:5E:00:53:{n:02X}"
+                if n % 5 == 0:  # two devices at once
+                    macs = [next(recorded), next(recorded)]
+                elif n % 5 == 1:
+                    macs = [own.get((network.id, str(ip)), stranger)]
+                elif n % 5 == 2:
+                    macs = [next(recorded)]
+                elif n % 5 == 3:
+                    continue
+                else:
+                    macs = [stranger]
+                s.add(m.NetworkScanAnswer(
+                    network_id=network.id, ip=str(ip), macs=[{"mac": mac, "vendor": None} for mac in macs],
+                ))
+        s.commit()
+        return str(next(n.id for n in networks if n.subnet == "10.10.10.0/24"))
+
+
 @pytest.fixture
 def limited(app, user_client, make_client):
     """The demo in alice's account, and a caller with a token whose limits the
@@ -175,12 +208,14 @@ def limited(app, user_client, make_client):
             site.current_public_ip, site.public_ip_updated_at = f"198.51.100.{200 + i}", datetime.now(timezone.utc)
         s.commit()
         label_id = _inventory_label(s).id
+    scanned = add_scans()
     caller, owner = make_client(), _me(user_client)
     paths = {
         path: path.format(**_ids_for(names, owner, None))
         for path in t.ROUTES
         for names in [tuple(p.name for p in _get_routes(app)[path].dependant.path_params)]
     }
+    paths["/api/networks/{network_id}/scan"] = f"/api/networks/{scanned}/scan"
 
     def get(path, limits, **params):
         with Session(_engine()) as s:

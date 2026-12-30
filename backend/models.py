@@ -43,6 +43,7 @@ from db_types import UtcDateTime
 from page_links import PAGE_LINK_KINDS, bad_link
 import schema_doc
 import token_limits
+from scan_compare import KINDS as SCAN_FINDINGS, Hint as ScanHint
 from schema_doc import OrUnixTime, SchemaDoc, enum_of
 from ssh_options import SSH_OPTION_NAMES, SSH_OPTIONS_MAX, normalize_ssh_options
 
@@ -4942,6 +4943,85 @@ class ScanReport(BaseModel):
             if self.method == "arp" and answer.port is not None:
                 raise invalid("scan_port_by_arp", ip=answer.ip)
         return self
+
+
+class ScanParty(BaseModel):
+    """Who a MAC or an address is recorded on. A `reservation` with no `id` is
+    a public address nobody has. The `name` of either is what the address is
+    kept for."""
+    kind: Literal["host", "appliance", "reservation", "gateway"]
+    id: Optional[UUID] = None
+    name: Optional[str] = None
+
+
+class ScanFix(BaseModel):
+    """The one record that a correction would change."""
+    kind: Literal["interface", "appliance", "port"]
+    id: UUID
+    appliance_id: Optional[UUID] = None  # of a port
+
+
+class ScanMac(BaseModel):
+    mac: str
+    vendor: Optional[str] = None
+
+
+class ScanFinding(BaseModel):
+    """One difference between what answered and what is recorded, or a notice
+    about the whole scan: `one_mac_many_addresses`, `every_address_answered`,
+    `nothing_answered`. `name`, `port` and each `vendor` are what the scan
+    said. `devices` are those the MACs are recorded on, `owner` who has the
+    address when that is somebody else."""
+    kind: Literal[SCAN_FINDINGS]
+    ip: Optional[str] = None
+    macs: List[ScanMac]
+    name: Optional[str] = None
+    port: Optional[int] = None
+    # Where the address is with respect to the network's DHCP pool.
+    pool: Optional[Literal["inside", "outside", "unknown"]] = None
+    hint: Optional[ScanHint] = None
+    devices: List[ScanParty]
+    owner: Optional[ScanParty] = None
+    # Where the device of an `address_changed` should be.
+    recorded: List[str]
+    # How many addresses a notice is about.
+    count: Optional[int] = None
+    fix: Optional[ScanFix] = None
+
+
+class ScanIgnoreRead(BaseModel):
+    """A device nobody wants to be told about on this network: by its `mac`,
+    or by its `ip` where no MAC is seen."""
+    id: UUID
+    mac: Optional[str] = None
+    ip: Optional[str] = None
+    note: Optional[str] = None
+    vendor: Optional[str] = None
+    last_ip: Optional[str] = None
+    last_seen_at: Optional[datetime] = None
+
+
+class ScanRead(BaseModel):
+    """The last scan of a network, and how it differs from what is recorded
+    now. `leases` are the addresses of the DHCP pool that answered a ping and
+    are nobody's, `silent` the recorded ones that were asked and didn't answer,
+    `differences` the findings without the notices."""
+    network_id: UUID
+    subnet: str
+    site_id: UUID
+    scanned_at: datetime
+    # After this a newer scan was to be expected.
+    stale_at: datetime
+    method: Literal[SCAN_METHODS]
+    answered: int
+    matched: int
+    leases: int
+    silent: int
+    differences: int
+    # Unknown devices in the DHCP pool that `scan_ignores_pool` leaves out.
+    pool_hidden: int
+    ignored: List[ScanIgnoreRead]
+    findings: List[ScanFinding]
 
 
 # Every per-user-owned table that carries (user_id, tenant_id,

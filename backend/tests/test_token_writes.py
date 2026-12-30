@@ -772,6 +772,7 @@ def _story(do) -> None:
     do("POST", "/api/sites/{site_id}/agent/scan", {
         "subnet": "10.77.0.0/24", "method": "arp", "answers": [{"ip": "10.77.0.9", "macs": [{"mac": "00:00:5E:00:53:09"}]}],
     }, site_id=site)
+    do("DELETE", "/api/networks/{network_id}/scan", network_id=lan)
     label = do("POST", "/api/labels", {"name": "zz-label"})
     do("PUT", "/api/labels/{label_id}", {"name": "zz-label-2"}, label_id=label)
     cluster = do("POST", "/api/clusters", {"name": "zz-cluster"})

@@ -502,6 +502,7 @@ _MESH_SITE = {
 _HOST_IP = ("interfaces.ip", "interfaces.host_id")
 _APPLIANCE_IP = ("appliances.management_ip", "appliances.addresses")
 _ROW_KIND = _by("kind")
+_FOUND = p("scans.findings")
 
 SHAPES: dict[str, dict[str, Rule]] = {
     # -- references
@@ -691,6 +692,41 @@ SHAPES: dict[str, dict[str, Rule]] = {
         }),
         "public_address_id": p("lines.public_addresses"),
     },
+    # -- scans: the route needs whatever the comparison uses (`_COMPARED`), so
+    # what is left to hide is a name, and what somebody ignored.
+    "ScanRead": {
+        **dict.fromkeys(
+            ("scanned_at", "stale_at", "method", "answered", "matched", "leases", "silent", "differences"), _FOUND,
+        ),
+        "network_id": KEEP,
+        "subnet": addr("networks.subnet"),
+        "site_id": p("networks.site_id"),
+        "pool_hidden": p("scans.findings", "scans.ignored"),
+        "ignored": p("scans.ignored", shape="ScanIgnoreRead", order=()),
+        "findings": p("scans.findings", shape="ScanFinding", order=()),
+    },
+    "ScanFinding": {
+        **dict.fromkeys(("kind", "ip", "name", "port", "pool", "hint", "count"), _FOUND),
+        "macs": p("scans.findings", shape="ScanMac", order=()),
+        "recorded": p("scans.findings", order=()),
+        "devices": p("scans.findings", shape="ScanParty", order=("hosts.hostname", "appliances.name")),
+        "owner": p("scans.findings", shape="ScanParty"),
+        "fix": p("scans.findings", shape="ScanFix"),
+    },
+    "ScanMac": dict.fromkeys(("mac", "vendor"), _FOUND),
+    "ScanParty": {
+        "kind": _FOUND,
+        "id": _FOUND,
+        "name": pick(lambda r: "public" if r["kind"] == "reservation" and r["id"] is None else r["kind"], {
+            "host": name("hosts.hostname", "id"),
+            "appliance": name("appliances.name", "id"),
+            "reservation": p("reservations.note"),
+            "public": p("lines.description"),
+            "gateway": _FOUND,
+        }),
+    },
+    "ScanFix": dict.fromkeys(("kind", "id", "appliance_id"), _FOUND),
+    "ScanIgnoreRead": dict.fromkeys(("mac", "ip", "note", "vendor", "last_ip", "last_seen_at"), p("scans.ignored")),
     # -- hosts and interfaces
     "HostRead": {
         **own("hosts", "description ssh_options kind role cluster_id parent_host_id parent_host_ids external_source external_id"),
@@ -1486,6 +1522,18 @@ _INVENTORY = (
     "interfaces.addressing", "interfaces.network_id",
 )
 
+# What the comparison of a scan looks at: whether there is a difference would
+# tell what the token can't read.
+_COMPARED = (
+    "networks.subnet", "networks.gateway", "networks.dhcp_start", "networks.dhcp_end", "networks.addresses",
+    "interfaces.ip", "interfaces.mac", "interfaces.addressing", "interfaces.host_id", "interfaces.network_id",
+    "appliances.management_ip", "appliances.management_mac", "appliances.addresses", "appliances.network_ids",
+    "appliances.virtual", "ports.mac", "vips.ip", "vips.network_id", "reservations.ip", "reservations.network_id",
+    # A public address is the network's when it comes in at its site.
+    "lines.public_addresses", "lines.interface_id", "lines.port_id", "lines.appliance_id", "lines.site_id",
+    "networks.site_id",
+)
+
 # path -> what the token must read at all, and the shape of the answer.
 ROUTES: dict[str, Route] = {
     "/api/sites": _route("sites", shape="SiteRead"),
@@ -1497,6 +1545,8 @@ ROUTES: dict[str, Route] = {
     "/api/networks/usage": _route("networks.usage", shape="NetworkUsage"),
     "/api/networks/{network_id}/next-ip": _route(*_NEXT_IP, shape="next-ip"),
     "/api/networks/{network_id}/addresses": _route("networks.addresses", shape="AddressRow"),
+    "/api/networks/{network_id}/scan": _route("scans.findings", *_COMPARED, shape="ScanRead"),
+    "/api/scans": _route("scans.findings", *_COMPARED, shape="ScanRead"),
     "/api/hosts": _route("hosts", shape="HostRead", external_source="hosts.external_source"),
     "/api/hosts/{host_id}": _route("hosts", shape="HostRead"),
     "/api/hosts/overview": _route("hosts", shape="HostOverview", host_id=()),

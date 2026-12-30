@@ -1,0 +1,275 @@
+"""The last scan of a network as the API answers it (#595): what is recorded,
+read once for all the networks asked for, compared with what answered
+(`scan_compare.py`), and the one record a correction would change. Worked out
+at every read, never stored: a find is gone as soon as its record is right."""
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from ipaddress import IPv4Address, IPv4Network, ip_address
+from typing import Iterable, Optional
+from uuid import UUID
+
+from sqlmodel import Session, select
+
+from dependencies import RequestContext
+from models import (
+    SCAN_PREFIXES,
+    ApplianceAddress,
+    AppliancePort,
+    Host,
+    Interface,
+    IpReservation,
+    Network,
+    NetworkAppliance,
+    NetworkScan,
+    NetworkScanAnswer,
+    NetworkScanIgnore,
+    Overlay,
+    OverlayMember,
+    ScanFinding,
+    ScanFix,
+    ScanIgnoreRead,
+    ScanMac,
+    ScanParty,
+    ScanRead,
+    Vip,
+)
+from routers._ip_validation import network_allocation
+from routers._public_addresses import Recorded as PublicRecord
+from routers._public_addresses import load_recorded, owner_kind, public_ips_by_network
+from routers._scope import scope_list
+from scan_compare import NOTICES, Answer, Device, Finding, Inventory, Party, Recorded, compare
+
+# ----------------------------------------------------------- what is recorded
+
+
+@dataclass
+class NetworkInventory(Inventory):
+    # By device and address: where that address is written, with its MAC.
+    records: dict[tuple[UUID, IPv4Address], ScanFix] = field(default_factory=dict)
+
+    def add(self, party: Party, ip: str, here: Recorded, record: Optional[ScanFix] = None) -> None:
+        """An address of a host or an appliance."""
+        address = ip_address(ip)
+        self.owners.setdefault(address, party)
+        self.devices[party.id].addrs[address] = here
+        if record:
+            self.records[party.id, address] = record
+
+
+def load_inventories(
+    session: Session, ctx: RequestContext, networks: list[Network]
+) -> dict[UUID, NetworkInventory]:
+    """What is recorded about each network, in the same queries whatever their
+    number: call it on a `read_snapshot`, or an owner may be missing. Who has an
+    address follows the priority of `read_network_addresses`
+    (`routers/networks.py`): the first to claim it."""
+    ids = [n.id for n in networks]
+    interfaces = session.exec(scope_list(
+        select(
+            Interface.id, Interface.host_id, Interface.network_id, Interface.ip, Interface.mac,
+            Interface.addressing, Host.hostname,
+        ).join(Host, Host.id == Interface.host_id), Interface, ctx,
+    )).all()
+    appliances = session.exec(scope_list(
+        select(
+            NetworkAppliance.id, NetworkAppliance.name, NetworkAppliance.management_network_id,
+            NetworkAppliance.management_ip, NetworkAppliance.management_mac, NetworkAppliance.virtual,
+        ), NetworkAppliance, ctx,
+    )).all()
+    ports = {p.id: p for p in session.exec(
+        scope_list(select(AppliancePort.id, AppliancePort.appliance_id, AppliancePort.mac), AppliancePort, ctx)
+    ).all()}
+
+    # A MAC is its device's, whatever network it is recorded on.
+    parties: dict[UUID, Party] = {}
+    macs: dict[UUID, set[str]] = defaultdict(set)
+    for i in interfaces:
+        parties[i.host_id] = Party("host", i.host_id, i.hostname)
+        macs[i.host_id].add(i.mac)
+    for a in appliances:
+        parties[a.id] = Party("appliance", a.id, a.name)
+        macs[a.id].add(a.management_mac)
+    for p in ports.values():
+        macs[p.appliance_id].add(p.mac)
+    for recorded in macs.values():
+        recorded.discard(None)
+
+    out = {
+        n.id: NetworkInventory(
+            devices={i: Device(party, macs[i], dhcp=False, addrs={}) for i, party in parties.items()},
+            owners={},
+            gateway=ip_address(n.gateway) if n.gateway else None,
+            pool=(ip_address(n.dhcp_start), ip_address(n.dhcp_end)) if n.dhcp_start and n.dhcp_end else None,
+        )
+        for n in networks
+    }
+
+    for i in interfaces:
+        if (inventory := out.get(i.network_id)) is None:
+            continue
+        if i.addressing == "dhcp":
+            inventory.devices[i.host_id].dhcp = True
+        if i.ip:
+            inventory.add(parties[i.host_id], i.ip, Recorded(i.mac), ScanFix(kind="interface", id=i.id))
+    vips = {}
+    for v in session.exec(scope_list(select(Vip.id, Vip.hostname, Vip.network_id, Vip.ip), Vip, ctx)).all():
+        vips[v.id] = Party("vip", v.id, v.hostname)
+        if v.network_id in out and v.ip:
+            out[v.network_id].owners.setdefault(ip_address(v.ip), vips[v.id])
+    for a in appliances:
+        if (inventory := out.get(a.management_network_id)) is None:
+            continue
+        if a.management_ip:
+            inventory.add(parties[a.id], a.management_ip, Recorded(a.management_mac), ScanFix(kind="appliance", id=a.id))
+        else:
+            inventory.devices[a.id].dhcp = True
+    virtual = {a.id for a in appliances if a.virtual}
+    for x in session.exec(select(ApplianceAddress).where(ApplianceAddress.network_id.in_(ids))).all():
+        mac = ports[x.port_id].mac if x.port_id else None
+        # Only a virtual appliance's port takes a MAC.
+        port = None
+        if x.port_id and x.appliance_id in virtual:
+            port = ScanFix(kind="port", id=x.port_id, appliance_id=x.appliance_id)
+        out[x.network_id].add(
+            parties[x.appliance_id], x.ip, Recorded(mac, mac_unknowable=mac is None and port is None), port,
+        )
+    for network_id, ip, member_id, name in session.exec(
+        select(Overlay.network_id, OverlayMember.overlay_ip, OverlayMember.id, OverlayMember.name)
+        .join(Overlay, Overlay.id == OverlayMember.overlay_id)
+        .where(Overlay.network_id.in_(ids), OverlayMember.host_id.is_(None), OverlayMember.overlay_ip.is_not(None))
+    ).all():
+        out[network_id].owners.setdefault(ip_address(ip), Party("member", member_id, name))
+    for r in session.exec(select(IpReservation).where(IpReservation.network_id.in_(ids))).all():
+        out[r.network_id].owners.setdefault(ip_address(r.ip), Party("reservation", r.id, r.note))
+
+    hosts = {i.id: i.host_id for i in interfaces}
+
+    def holder(r: PublicRecord) -> Party:
+        """Whose a public address is: `_public_address_row`, without a query."""
+        kind, row = owner_kind(r), r.row
+        if kind == "reservation":
+            return Party(kind, None, row.description)
+        if kind == "vip":
+            return vips[row.vip_id]
+        if kind == "host":
+            return parties[hosts[row.interface_id] if row.interface_id else r.line.host.id]
+        if row.port_id:
+            return parties[ports[row.port_id].appliance_id]
+        return parties[row.appliance_id or r.line.appliance.id]
+
+    public = public_ips_by_network(load_recorded(session, ctx), networks)
+    for n in networks:
+        inventory = out[n.id]
+        for ip, r in public[n.id].items():
+            if (address := ip_address(ip)) != inventory.gateway:
+                inventory.owners.setdefault(address, holder(r))
+        if inventory.gateway:
+            inventory.owners.setdefault(inventory.gateway, Party("gateway", None, None))
+        # The network's own address and the broadcast are nobody's.
+        for ip in network_allocation(n, set()).endpoints:
+            inventory.owners.pop(ip_address(ip), None)
+    return out
+
+
+# ------------------------------------------------------------------ the scans
+
+
+def _after(scan: NetworkScan, least: timedelta, intervals: int) -> datetime:
+    return scan.scanned_at + max(least, timedelta(seconds=intervals * (scan.interval_seconds or 0)))
+
+
+def load_scans(session: Session, network_ids: Iterable[UUID]) -> dict[UUID, NetworkScan]:
+    """The networks' last scans. One too old is none: its scanner was removed."""
+    now = datetime.now(timezone.utc)
+    return {
+        scan.network_id: scan
+        for scan in session.exec(select(NetworkScan).where(NetworkScan.network_id.in_(list(network_ids)))).all()
+        if now <= _after(scan, timedelta(days=30), 3)
+    }
+
+
+def _targets(network: Network, scan: NetworkScan) -> list[IPv4Address]:
+    """The addresses that were asked, of those the network has now. None when
+    it was given a larger subnet than any scan is of."""
+    subnet = IPv4Network(network.subnet)
+    if subnet.prefixlen < min(SCAN_PREFIXES):
+        return []
+    first, last = int(subnet.network_address), int(subnet.broadcast_address)
+    excluded: set[int] = set()
+    for e in map(IPv4Network, scan.excluded):
+        excluded.update(range(max(first, int(e.network_address)), min(last, int(e.broadcast_address)) + 1))
+    return [a for a in subnet.hosts() if int(a) not in excluded]
+
+
+def _fix(finding: Finding, inventory: NetworkInventory) -> Optional[ScanFix]:
+    """The one record that a correction would change; None when there isn't
+    exactly one."""
+    if finding.kind == "mac_missing":
+        return inventory.records.get((finding.owner.id, finding.ip))
+    if finding.kind != "address_changed" or len(finding.recorded) != 1:
+        return None
+    record = inventory.records.get((finding.devices[0].id, finding.recorded[0]))
+    # A further address of an appliance is one of a set; its management one
+    # can't say that it is a lease.
+    if record is None or record.kind == "port" or (record.kind == "appliance" and finding.pool == "inside"):
+        return None
+    return record
+
+
+def _party(party: Party) -> ScanParty:
+    return ScanParty(kind=party.kind, id=party.id, name=party.name)
+
+
+def _finding(finding: Finding, inventory: NetworkInventory) -> ScanFinding:
+    return ScanFinding(
+        kind=finding.kind,
+        ip=finding.ip and str(finding.ip),
+        macs=[ScanMac(mac=mac, vendor=finding.vendor.get(mac)) for mac in finding.macs],
+        name=finding.name,
+        port=finding.port,
+        pool=finding.pool,
+        hint=finding.hint,
+        devices=[_party(d) for d in finding.devices],
+        owner=finding.owner and _party(finding.owner),
+        recorded=[str(a) for a in finding.recorded],
+        count=finding.count,
+        fix=_fix(finding, inventory),
+    )
+
+
+def scan_reads(session: Session, ctx: RequestContext, networks: list[Network]) -> list[ScanRead]:
+    """The networks that have a scan, in the order they are given."""
+    scans = load_scans(session, [n.id for n in networks])
+    networks = [n for n in networks if n.id in scans]
+    if not networks:
+        return []
+    answers: dict[UUID, list[Answer]] = defaultdict(list)
+    for a in session.exec(select(NetworkScanAnswer).where(NetworkScanAnswer.network_id.in_(scans))).all():
+        answers[a.network_id].append(Answer(
+            ip=IPv4Address(a.ip), macs=tuple(m["mac"] for m in a.macs),
+            vendors={m["mac"]: m["vendor"] for m in a.macs if m["vendor"]}, name=a.name, port=a.port,
+        ))
+    ignored: dict[UUID, list[ScanIgnoreRead]] = defaultdict(list)
+    for i in session.exec(
+        select(NetworkScanIgnore).where(NetworkScanIgnore.network_id.in_(scans))
+        .order_by(NetworkScanIgnore.created_at, NetworkScanIgnore.id)
+    ).all():
+        ignored[i.network_id].append(ScanIgnoreRead.model_validate(i, from_attributes=True))
+    inventories = load_inventories(session, ctx, networks)
+
+    out = []
+    for n in networks:
+        scan, inventory = scans[n.id], inventories[n.id]
+        result = compare(scan.method, _targets(n, scan), answers[n.id], inventory)
+        out.append(ScanRead(
+            network_id=n.id, subnet=n.subnet, site_id=n.site_id, method=scan.method,
+            scanned_at=scan.scanned_at, stale_at=_after(scan, timedelta(hours=24), 2),
+            answered=result.answered, matched=result.matched, leases=result.leases, silent=result.silent,
+            differences=sum(f.kind not in NOTICES for f in result.findings),
+            pool_hidden=0, ignored=ignored[n.id],
+            findings=[_finding(f, inventory) for f in result.findings],
+        ))
+    return out
