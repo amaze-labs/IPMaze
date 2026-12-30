@@ -1066,12 +1066,13 @@ def get_context(
 
     # Lazy import keeps this module importable before models is fully loaded
     # (same pattern as verify_jwt).
-    from models import TenantMembership
+    from models import TenantMembership, current
 
     membership = session.exec(
         select(TenantMembership).where(
             TenantMembership.tenant_id == tenant_id,
             TenantMembership.user_id == user_id,
+            current(),  # on every request: an access may have ended (#742)
         )
     ).first()
     if membership is None:

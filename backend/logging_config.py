@@ -27,6 +27,8 @@ import sys
 from contextvars import ContextVar, Token
 from datetime import datetime, timezone
 
+from sqlalchemy.exc import DBAPIError
+
 APP_LOGGER_NAME = "ipmaze"
 
 # Third-party loggers that are noisy by default. We only set their level
@@ -215,3 +217,11 @@ def db_message(exc: Exception) -> str:
     line with the values ("Failing row contains (…)"), a Wi-Fi password
     included (#545)."""
     return str(getattr(exc, "orig", exc)).split("\n", 1)[0]
+
+
+def log_failure(log: logging.Logger, exc: Exception, what: str) -> None:
+    """With its traceback, but for the database's: that one can hold a row."""
+    if isinstance(exc, DBAPIError):
+        log.error("%s: %s: %s", what, type(exc).__name__, db_message(exc))
+    else:
+        log.error("%s", what, exc_info=exc)

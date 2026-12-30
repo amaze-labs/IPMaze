@@ -91,6 +91,22 @@
     },
     "membersLoadError": "Impossible de charger les membres."
   },
+  "access": {
+    "ends": "Fin de l'accès",
+    "lastDay": "Dernier jour d'accès",
+    "leavesOn": "Le {{date}}, {{name}} quitte automatiquement {{workspace}}. Tu peux changer la date d'ici là.",
+    "theyLeaveOn": "Le {{date}}, cette personne quitte automatiquement {{workspace}}",
+    "until": "Accès jusqu'au {{date}}",
+    "endsToday": "L'accès se termine aujourd'hui",
+    "endsIn_one": "L'accès se termine dans {{count}} jour",
+    "endsIn_other": "L'accès se termine dans {{count}} jours",
+    "button": "Accès",
+    "for": "Accès de {{username}}",
+    "title": "Accès de {{name}}",
+    "context": "{{role}} de {{workspace}}",
+    "dropped": "L'accès de {{name}} n'a plus de fin.",
+    "yours": "Ton accès à {{workspace}} se termine le <b>{{date}}</b>."
+  },
   "backup": {
     "title": "Sauvegarde et restauration",
     "intro": "Exporte un instantané JSON de chaque site, réseau, Wi-Fi, hôte, interface et étiquette de <name>{{name}}</name>. Importer <danger>remplace tout</danger> dans cet espace — le fichier ne contient aucun vrai ID, tu peux donc le partager ou le déplacer entre espaces de travail sans risque.",

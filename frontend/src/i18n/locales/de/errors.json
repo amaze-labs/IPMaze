@@ -1,4 +1,6 @@
 {
+  "access_end_not_for_admin": "Der Zugriff eines Admins hat kein Enddatum: nur ein Viewer oder ein Manager kann eines haben",
+  "access_end_past": "Das Enddatum ist schon vorbei: wähle eines in der Zukunft",
   "access_point_not_found": "Access Point nicht gefunden",
   "account_delete_browser_only": "Das Konto lässt sich nur in einer Browser-Sitzung löschen, nicht mit einem API-Token",
   "account_deletion_email_code_invalid": "Falscher Code",
@@ -400,6 +402,7 @@
   "token_limits_read_only": "Dieses Token liest nur: Seine Grenzen können nicht festlegen, was es schreibt, anlegt oder löscht",
   "token_limits_unknown": "Auf {{name}} lässt sich ein Token nicht einschränken",
   "invitation_identifier_blank": "Die Kennung darf nicht leer sein",
+  "invitation_access_ended": "Der Zugriff aus dieser Einladung ist schon beendet: eine neue Einladung ist nötig",
   "invitation_already_member": "Bereits Mitglied dieses Arbeitsbereichs",
   "invitation_not_found": "Einladung nicht gefunden",
   "invitation_invalid": "Diese Einladung ist ungültig oder abgelaufen.",

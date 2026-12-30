@@ -6,7 +6,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
+  Calendar,
   Download,
+  Eye,
   History,
   Key,
   KeyRound,
@@ -26,7 +28,6 @@ import {
   TenantUpdate,
   TenantUpdateSchema,
   InvitationCreate,
-  InvitationCreateSchema,
   TenantMember,
   TenantRole,
   TENANT_ROLES,
@@ -51,8 +52,11 @@ import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { Chip } from "@/components/common/Chip";
+import { Fact } from "@/components/common/Fact";
 import { NotFound } from "@/components/common/NotFound";
+import { AccessDialog, AccessEndFact } from "@/components/tenants/AccessEnd";
 import { DeleteTenantDialog } from "@/components/tenants/DeleteTenantDialog";
+import { InviteForm } from "@/components/tenants/InviteForm";
 import { LastOwnerDialog } from "@/components/tenants/LastOwnerDialog";
 import { TenantTokensSection } from "@/components/tenants/TenantTokensSection";
 import { AuditLog } from "@/components/tenants/AuditLog";
@@ -68,12 +72,14 @@ import {
   fieldLabel,
   fieldLabelSuffix,
 } from "@/components/ui/fields";
+import { accessEnded, lastDay } from "@/lib/accessEnd";
 import { formatDate } from "@/lib/formatDate";
 import { formatList } from "@/lib/formatList";
 import { MEMBER_ROLES, memberName, memberRole, type MemberRole } from "@/lib/memberRole";
 import { WifiVaultSection } from "@/components/wifis/WifiVaultSection";
 import { ModalSection, OnPageContext } from "@/components/ui/Modal";
 import { usePageTitle } from "@/lib/pageTitle";
+import { cn } from "@/lib/utils";
 
 // Tokens, Backup, Wi-Fi passwords and Audit log are admin-only (the API
 // refuses the rest), but for the export of a workspace about to be deleted.
@@ -97,7 +103,7 @@ const ADMIN_ONLY = new Set<string>(["tokens", "backup", "wifi", "audit"]);
  * route, so none is selected here.
  */
 export function WorkspaceSettingsPage() {
-  const { t } = useTranslation(["tenants", "common", "layout"]);
+  const { t } = useTranslation(["tenants", "common", "layout", "errors"]);
   const roleLabel = (r: MemberRole) => t(`roles.${r}`);
   const { tenantId = "" } = useParams();
   const id = tenantId;
@@ -124,6 +130,9 @@ export function WorkspaceSettingsPage() {
   const [removingUserId, setRemovingUserId] = useState<string | null>(null);
   // Who is about to become an owner: kept while its dialog closes.
   const [newOwner, setNewOwner] = useState<TenantMember | null>(null);
+  // Kept while the window closes.
+  const [accessOf, setAccessOf] = useState<TenantMember | null>(null);
+  const [accessOpen, setAccessOpen] = useState(false);
   const [confirmOwner, setConfirmOwner] = useState(false);
   // What the only owner asked for; the same.
   const [lastOwnerWants, setLastOwnerWants] = useState<"leave" | TenantRole>("leave");
@@ -224,30 +233,13 @@ export function WorkspaceSettingsPage() {
   });
 
   // ---- invite (admin only) ----
-  const inviteForm = useForm<InvitationCreate>({
-    resolver: zodResolver(InvitationCreateSchema),
-    defaultValues: { identifier: "", role: "viewer" },
-  });
-
   const invalidateMembers = () =>
     queryClient.invalidateQueries({ queryKey: ["tenant", id, "members"] });
   const invalidateInvitations = () =>
     queryClient.invalidateQueries({ queryKey: ["tenant", id, "invitations"] });
 
-  const [inviteSent, setInviteSent] = useState(false);
-  const inviteMutation = useMutation({
-    mutationFn: (input: InvitationCreate) => createTenantInvitation(id, input),
-    meta: { conflict: t("settings.invite.conflict") },
-    onSuccess: () => {
-      inviteForm.reset({ identifier: "", role: "viewer" });
-      invalidateInvitations();
-      setInviteSent(true);
-      setTimeout(() => setInviteSent(false), 1500);
-    },
-  });
-
-  // Resend = the same identifier + role again: the server replaces the
-  // pending row and sends it anew.
+  // Resend = the same identifier, role and end of the access again: the server
+  // replaces the pending row and sends it anew.
   const [busyInvitationId, setBusyInvitationId] = useState<string | null>(null);
   const resendMutation = useMutation({
     mutationFn: (input: InvitationCreate) => createTenantInvitation(id, input),
@@ -280,13 +272,22 @@ export function WorkspaceSettingsPage() {
   };
   const isLastOwnerError = (err: unknown) => err instanceof ApiError && err.code === "last_owner";
 
+  // An admin's or an owner's access has no end (#742): said, since the date was
+  // somebody's choice.
+  const sayEndDropped = (m: TenantMember) => {
+    if (m.access_ends_at) toast.success(t("access.dropped", { name: memberName(m) }));
+  };
+
   const roleMutation = useMutation({
     meta: { errorToast: (err) => !isLastOwnerError(err) },
-    mutationFn: ({ userId, role, wasOwner }: { userId: string; role: TenantRole; wasOwner: boolean }) =>
+    mutationFn: ({ member: m, role }: { member: TenantMember; role: TenantRole }) =>
       // "Admin" on an owner is no change for the API: the mark goes apart.
-      wasOwner && role === "admin"
-        ? removeTenantOwner(id, userId)
-        : updateTenantMemberRole(id, userId, role),
+      m.is_owner && role === "admin"
+        ? removeTenantOwner(id, m.user_id)
+        : updateTenantMemberRole(id, m.user_id, role),
+    onSuccess: (_, { member: m, role }) => {
+      if (role === "admin") sayEndDropped(m);
+    },
     onError: (err, { role }) => {
       if (isLastOwnerError(err)) askForNewOwner(role);
     },
@@ -295,8 +296,11 @@ export function WorkspaceSettingsPage() {
 
   const ownerMutation = useMutation({
     meta: { errorToast: false }, // shown in the dialog (#287)
-    mutationFn: (userId: string) => addTenantOwner(id, userId),
-    onSuccess: () => setConfirmOwner(false),
+    mutationFn: (m: TenantMember) => addTenantOwner(id, m.user_id),
+    onSuccess: (_, m) => {
+      setConfirmOwner(false);
+      sayEndDropped(m);
+    },
     onSettled: () => reloadRoles(),
   });
 
@@ -314,7 +318,7 @@ export function WorkspaceSettingsPage() {
     } else if (isLastOwner && m.is_owner) {
       askForNewOwner(to);
     } else {
-      roleMutation.mutate({ userId: m.user_id, role: to, wasOwner: m.is_owner });
+      roleMutation.mutate({ member: m, role: to });
     }
   };
 
@@ -505,70 +509,7 @@ export function WorkspaceSettingsPage() {
                   <WorkspacePanel id="members" className={isAdmin ? "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : "max-w-3xl"}>
                     {isAdmin && (
                       <ModalSection icon={UserPlus} title={t("settings.invite.title")} className="lg:col-start-2">
-                        <form
-                          onSubmit={inviteForm.handleSubmit((data) =>
-                            inviteMutation.mutate(data),
-                          )}>
-                          {/* Input, role and button share one top-aligned
-                              row; the validation message goes BELOW it, so
-                              an error never stretches the controls. */}
-                          <div className="flex flex-col gap-2 sm:flex-row sm:items-start lg:flex-col lg:items-stretch">
-                            <Controller
-                              control={inviteForm.control}
-                              name="identifier"
-                              render={({ field }) => (
-                                <TextInput
-                                  {...field}
-                                  aria-label={t("settings.identifier")}
-                                  placeholder={t("settings.identifier")}
-                                  className="flex-1"
-                                  isInvalid={!!inviteForm.formState.errors.identifier}
-                                />
-                              )}
-                            />
-                            <div className="flex gap-2">
-                            <Controller
-                              control={inviteForm.control}
-                              name="role"
-                              render={({ field }) => (
-                                <SelectInput
-                                  aria-label={t("common:fields.role")}
-                                  className="flex-1 sm:w-36 sm:flex-none lg:flex-1"
-                                  value={field.value}
-                                  onChange={(k) =>
-                                    field.onChange(k == null ? "" : String(k))
-                                  }>
-                                  {TENANT_ROLES.map((r) => (
-                                    <SelectItem
-                                      key={r}
-                                      id={r}
-                                      textValue={roleLabel(r)}>
-                                      {roleLabel(r)}
-                                    </SelectItem>
-                                  ))}
-                                </SelectInput>
-                              )}
-                            />
-                            <Button
-                              type="submit"
-                              variant="outline"
-                              className="font-medium sm:shrink-0"
-                              startContent={<UserPlus size={15} />}
-                              isLoading={inviteMutation.isPending}>
-                              {inviteSent
-                                ? t("settings.invite.sent")
-                                : t("settings.invite.send")}
-                            </Button>
-                            </div>
-                          </div>
-                          {inviteForm.formState.errors.identifier && (
-                            <p
-                              className="mt-1.5 pl-1 text-[11px] text-danger"
-                              role="alert">
-                              {inviteForm.formState.errors.identifier.message}
-                            </p>
-                          )}
-                        </form>
+                        <InviteForm tenant={{ id, name: tenant.name }} onInvited={invalidateInvitations} />
                       </ModalSection>
                     )}
 
@@ -592,15 +533,20 @@ export function WorkspaceSettingsPage() {
                           {t("settings.membersLoadError")}
                         </p>
                       ) : (
-                        <ul className="divide-y divide-foreground/[0.06]">
+                        <ul className="@container divide-y divide-foreground/[0.06]">
                           {members.map((m) => {
                             const isMe = m.user_id === user?.id;
                             // An owner is the owners' business.
                             const canChange = isAdmin && (isOwner || !m.is_owner);
+                            const canEnd = canChange && m.role !== "admin";
                             return (
                               <li
                                 key={m.user_id}
-                                className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                                className={cn(
+                                  "flex items-center gap-3 py-3 first:pt-0 last:pb-0",
+                                  // Three controls don't fit next to a name.
+                                  canEnd && "@max-lg:flex-wrap",
+                                )}>
                                 <UserAvatar
                                   avatarBase64={m.avatar_base64}
                                   gravatarUrl={m.gravatar_url}
@@ -621,51 +567,76 @@ export function WorkspaceSettingsPage() {
                                     @{m.username}
                                     {m.email ? ` · ${m.email}` : ""}
                                   </p>
+                                  {m.access_ends_at && (
+                                    <p className="mt-1 text-xs text-default-500">
+                                      <AccessEndFact at={m.access_ends_at} />
+                                    </p>
+                                  )}
                                 </div>
 
-                                {canChange ? (
-                                  <SelectInput
-                                    aria-label={t("settings.roleFor", { username: m.username })}
-                                    size="sm"
-                                    className="w-32 shrink-0"
-                                    value={memberRole(m)}
-                                    isDisabled={roleMutation.isPending}
-                                    onChange={(k) => {
-                                      if (k) changeRole(m, k as MemberRole);
-                                    }}>
-                                    {(isOwner ? MEMBER_ROLES : TENANT_ROLES).map((r) => (
-                                      <SelectItem
-                                        key={r}
-                                        id={r}
-                                        textValue={roleLabel(r)}>
-                                        {roleLabel(r)}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectInput>
-                                ) : (
-                                  <span className="w-32 shrink-0 pr-1 text-right text-xs text-default-500">
-                                    {roleLabel(memberRole(m))}
-                                  </span>
-                                )}
+                                <div
+                                  className={cn(
+                                    "flex shrink-0 items-center gap-2",
+                                    canEnd && "@max-lg:basis-full @max-lg:pl-11",
+                                  )}>
+                                  {canEnd && (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="shrink-0 font-medium"
+                                      startContent={<Eye size={14} />}
+                                      aria-label={t("access.for", { username: m.username })}
+                                      onPress={() => {
+                                        setAccessOf(m);
+                                        setAccessOpen(true);
+                                      }}>
+                                      {t("access.button")}
+                                    </Button>
+                                  )}
+                                  {canChange ? (
+                                    <SelectInput
+                                      aria-label={t("settings.roleFor", { username: m.username })}
+                                      size="sm"
+                                      className="w-32 shrink-0"
+                                      value={memberRole(m)}
+                                      isDisabled={roleMutation.isPending}
+                                      onChange={(k) => {
+                                        if (k) changeRole(m, k as MemberRole);
+                                      }}>
+                                      {(isOwner ? MEMBER_ROLES : TENANT_ROLES).map((r) => (
+                                        <SelectItem
+                                          key={r}
+                                          id={r}
+                                          textValue={roleLabel(r)}>
+                                          {roleLabel(r)}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectInput>
+                                  ) : (
+                                    <span className="w-32 shrink-0 pr-1 text-right text-xs text-default-500">
+                                      {roleLabel(memberRole(m))}
+                                    </span>
+                                  )}
 
-                                {canChange && !isMe && (
-                                  <Button
-                                    isIconOnly
-                                    size="sm"
-                                    variant="ghost"
-                                    className="shrink-0 !rounded-full text-danger"
-                                    isLoading={
-                                      removeMutation.isPending &&
-                                      removingUserId === m.user_id
-                                    }
-                                    onPress={() => {
-                                      setRemovingUserId(m.user_id);
-                                      removeMutation.mutate(m.user_id);
-                                    }}
-                                    aria-label={t("settings.remove", { username: m.username })}>
-                                    <Trash2 size={15} />
-                                  </Button>
-                                )}
+                                  {canChange && !isMe && (
+                                    <Button
+                                      isIconOnly
+                                      size="sm"
+                                      variant="ghost"
+                                      className="shrink-0 !rounded-full text-danger"
+                                      isLoading={
+                                        removeMutation.isPending &&
+                                        removingUserId === m.user_id
+                                      }
+                                      onPress={() => {
+                                        setRemovingUserId(m.user_id);
+                                        removeMutation.mutate(m.user_id);
+                                      }}
+                                      aria-label={t("settings.remove", { username: m.username })}>
+                                      <Trash2 size={15} />
+                                    </Button>
+                                  )}
+                                </div>
                               </li>
                             );
                           })}
@@ -686,6 +657,7 @@ export function WorkspaceSettingsPage() {
                         <ul className="divide-y divide-foreground/[0.06]">
                           {invitations.map((inv) => {
                             const busy = busyInvitationId === inv.id;
+                            const ended = accessEnded(inv.access_ends_at);
                             return (
                               <li
                                 key={inv.id}
@@ -701,24 +673,36 @@ export function WorkspaceSettingsPage() {
                                       expires: formatDate(inv.expires_at),
                                     })}
                                   </p>
+                                  {ended ? (
+                                    <p className="mt-1 text-xs text-danger">{t("errors:invitation_access_ended")}</p>
+                                  ) : (
+                                    inv.access_ends_at && (
+                                      <p className="mt-1 text-xs text-default-500">
+                                        <Fact icon={Calendar}>{t("access.until", { date: lastDay(inv.access_ends_at) })}</Fact>
+                                      </p>
+                                    )
+                                  )}
                                 </div>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="shrink-0 font-medium"
-                                  isDisabled={busy}
-                                  isLoading={
-                                    busy && resendMutation.isPending
-                                  }
-                                  onPress={() => {
-                                    setBusyInvitationId(inv.id);
-                                    resendMutation.mutate({
-                                      identifier: inv.identifier,
-                                      role: inv.role,
-                                    });
-                                  }}>
-                                  {t("settings.invite.resend")}
-                                </Button>
+                                {!ended && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="shrink-0 font-medium"
+                                    isDisabled={busy}
+                                    isLoading={
+                                      busy && resendMutation.isPending
+                                    }
+                                    onPress={() => {
+                                      setBusyInvitationId(inv.id);
+                                      resendMutation.mutate({
+                                        identifier: inv.identifier,
+                                        role: inv.role,
+                                        access_ends_at: inv.access_ends_at,
+                                      });
+                                    }}>
+                                    {t("settings.invite.resend")}
+                                  </Button>
+                                )}
                                 <Button
                                   size="sm"
                                   variant="danger-soft"
@@ -833,6 +817,15 @@ export function WorkspaceSettingsPage() {
             isLoading={leaveMutation.isPending}
           />
 
+          {accessOf && (
+            <AccessDialog
+              tenant={{ id, name: tenant.name }}
+              member={accessOf}
+              isOpen={accessOpen}
+              onClose={() => setAccessOpen(false)}
+              onSettled={() => void reloadRoles()}
+            />
+          )}
           <LastOwnerDialog
             tenant={tenant}
             myId={user!.id}
@@ -854,7 +847,7 @@ export function WorkspaceSettingsPage() {
           <ConfirmDialog
             isOpen={confirmOwner}
             onClose={() => setConfirmOwner(false)}
-            onConfirm={() => newOwner && ownerMutation.mutate(newOwner.user_id)}
+            onConfirm={() => newOwner && ownerMutation.mutate(newOwner)}
             title={t("settings.owner.confirmTitle", { name: newOwner ? memberName(newOwner) : "" })}
             description={t("settings.owner.confirmDescription")}
             confirmLabel={t("settings.owner.confirm")}

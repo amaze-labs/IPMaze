@@ -91,6 +91,22 @@
     },
     "membersLoadError": "Die Mitglieder konnten nicht geladen werden."
   },
+  "access": {
+    "ends": "Zugriff endet",
+    "lastDay": "Letzter Tag des Zugriffs",
+    "leavesOn": "Am {{date}} verlässt {{name}} {{workspace}} automatisch. Bis dahin kannst du das Datum ändern.",
+    "theyLeaveOn": "Am {{date}} endet die Mitgliedschaft in {{workspace}} automatisch",
+    "until": "Zugriff bis {{date}}",
+    "endsToday": "Zugriff endet heute",
+    "endsIn_one": "Zugriff endet in {{count}} Tag",
+    "endsIn_other": "Zugriff endet in {{count}} Tagen",
+    "button": "Zugriff",
+    "for": "Zugriff von {{username}}",
+    "title": "Zugriff von {{name}}",
+    "context": "{{role}} in {{workspace}}",
+    "dropped": "Der Zugriff von {{name}} endet nicht mehr.",
+    "yours": "Dein Zugriff auf {{workspace}} endet am <b>{{date}}</b>."
+  },
   "backup": {
     "title": "Backup & Wiederherstellung",
     "intro": "Exportiere einen JSON-Snapshot aller Standorte, Netzwerke, Wi-Fi, Hosts, Schnittstellen und Labels in <name>{{name}}</name>. Ein Import <danger>ersetzt alles</danger> in diesem Arbeitsbereich — die Datei enthält keine echten IDs, du kannst sie also gefahrlos teilen oder zwischen Arbeitsbereichen verschieben.",

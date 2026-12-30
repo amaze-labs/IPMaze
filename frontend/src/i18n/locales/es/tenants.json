@@ -91,6 +91,22 @@
     },
     "membersLoadError": "No se han podido cargar los miembros."
   },
+  "access": {
+    "ends": "Fin del acceso",
+    "lastDay": "Último día de acceso",
+    "leavesOn": "El {{date}}, {{name}} deja {{workspace}} automáticamente. Puedes cambiar la fecha hasta entonces.",
+    "theyLeaveOn": "El {{date}} deja {{workspace}} automáticamente",
+    "until": "Acceso hasta el {{date}}",
+    "endsToday": "El acceso termina hoy",
+    "endsIn_one": "El acceso termina en {{count}} día",
+    "endsIn_other": "El acceso termina en {{count}} días",
+    "button": "Acceso",
+    "for": "Acceso de {{username}}",
+    "title": "Acceso de {{name}}",
+    "context": "{{role}} de {{workspace}}",
+    "dropped": "El acceso de {{name}} ya no tiene fin.",
+    "yours": "Tu acceso a {{workspace}} termina el <b>{{date}}</b>."
+  },
   "backup": {
     "title": "Copia de seguridad y restauración",
     "intro": "Exporta una instantánea JSON de todos los sitios, redes, Wi-Fi, hosts, interfaces y etiquetas de <name>{{name}}</name>. Importar <danger>reemplaza todo</danger> en este espacio de trabajo — el archivo no contiene IDs reales, así que se puede compartir o mover entre espacios de trabajo sin riesgo.",

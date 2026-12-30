@@ -1049,8 +1049,34 @@ class TenantMembership(SQLModel, table=True):
     is_owner: bool = Field(
         default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
+    # When a viewer's or a manager's access ends (#742), NULL = never: never
+    # read alone, `access_end` and `current` below.
+    access_ends_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+def access_end(membership: TenantMembership) -> Optional[datetime]:
+    """When this access ends (#742), None = never. An admin's never does: a
+    date there is left from a version that didn't know it, and says nothing."""
+    return None if membership.role == ROLE_ADMIN else membership.access_ends_at
+
+
+def has_ended(ends_at: Optional[datetime]) -> bool:
+    """The moment itself is already too late."""
+    return ends_at is not None and ends_at <= _now_utc()
+
+
+def current() -> ColumnElement[bool]:
+    """Whether a `TenantMembership` still makes a member (#742): in every query
+    that asks who is one (`tests/test_access_end_date.py` looks). From the date
+    on it doesn't: the job that deletes the row (`tenant_access.py`) only comes
+    later."""
+    return or_(
+        TenantMembership.role == ROLE_ADMIN,
+        TenantMembership.access_ends_at.is_(None),
+        TenantMembership.access_ends_at > _now_utc(),
+    )
 
 
 def owns(membership: TenantMembership) -> bool:
@@ -1083,6 +1109,8 @@ class TenantMemberRead(BaseModel):
     email: Optional[str] = None
     role: str
     is_owner: bool
+    # When their access ends (#742), null = never.
+    access_ends_at: Optional[datetime] = None
     # Surfaced so the members UI can render the same avatar treatment as the
     # rest of the app (uploaded avatar → Gravatar → initials).
     avatar_base64: Optional[str] = None
@@ -1095,6 +1123,8 @@ class TenantWithRoleRead(TenantRead):
     role: str
     # The caller is one of its owners (#738); the role is then `admin`.
     is_owner: bool
+    # When the caller's access ends (#742), null = never.
+    access_ends_at: Optional[datetime] = None
     # True when the workspace requires MFA and the caller doesn't meet it
     # (#414; a session opened with a passkey does): listed, so the switcher
     # can say why, but closed to them.
@@ -1132,18 +1162,43 @@ class TenantInvitation(SQLModel, table=True):
         default=None, foreign_key="user.id", ondelete="SET NULL"
     )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    # Until when it can be accepted: not the end of the access it gives.
     expires_at: datetime = Field(nullable=False, sa_type=UtcDateTime)
+    # The end of that access (#742), NULL = never.
+    access_ends_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+
+
+def _still_to_come(code: str) -> AfterValidator:
+    def check(value: datetime) -> datetime:
+        # Stored in UTC, where the last hours of the calendar don't exist for
+        # every offset (as `_check_last_seen`).
+        try:
+            value = value.astimezone(timezone.utc)
+        except OverflowError:
+            raise invalid(code)
+        if has_ended(value):
+            raise invalid(code)
+        return value
+
+    return AfterValidator(check)
+
+
+# When a viewer's or a manager's access ends (#742): aware, and still to come.
+AccessEnd = Annotated[AwareDatetime, _still_to_come("access_end_past"), OrUnixTime()]
 
 
 class InvitationCreate(BaseModel):
     identifier: str = Field(min_length=1, max_length=EMAIL_MAX)
     role: TenantRole
+    # When the access ends, null = never; not for an admin.
+    access_ends_at: Optional[AccessEnd] = None
 
 
 class TenantInvitationRead(BaseModel):
     id: UUID
     identifier: str
     role: str
+    access_ends_at: Optional[datetime] = None
     invited_by: Optional[str] = None
     created_at: datetime
     expires_at: datetime
@@ -1155,6 +1210,7 @@ class MyInvitationRead(BaseModel):
     tenant_name: str
     invited_by: Optional[str] = None
     role: str
+    access_ends_at: Optional[datetime] = None
     expires_at: datetime
 
 
@@ -1162,6 +1218,7 @@ class InvitationLinkRead(BaseModel):
     tenant_name: str
     invited_by: Optional[str] = None
     role: str
+    access_ends_at: Optional[datetime] = None
     email: Optional[str] = None
     expires_at: datetime
     can_register: bool
@@ -1182,8 +1239,12 @@ class InvitationRegister(BaseModel):
     take_email: bool = False
 
 
-class MemberRoleUpdate(BaseModel):
-    role: TenantRole
+class MemberUpdate(RefusesNull, BaseModel):
+    """What is left out stays as it is."""
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"role"})
+    role: Optional[TenantRole] = None
+    # When the access ends, null = never; not for an admin.
+    access_ends_at: Optional[AccessEnd] = None
 
 
 # =====================================================================
@@ -1271,20 +1332,8 @@ def _stored_limits(value: Any) -> Any:
 StoredTokenLimits = Annotated[TokenLimits, BeforeValidator(_stored_limits)]
 
 
-def _check_expiry(value: datetime) -> datetime:
-    # Stored in UTC, where the last hours of the calendar don't exist for
-    # every offset (as `_check_last_seen`).
-    try:
-        value = value.astimezone(timezone.utc)
-    except OverflowError:
-        raise invalid("token_expiry_past")
-    if value <= _now_utc():
-        raise invalid("token_expiry_past")
-    return value
-
-
 # When a token stops working (#741): aware, and still to come.
-TokenExpiry = Annotated[AwareDatetime, AfterValidator(_check_expiry), OrUnixTime()]
+TokenExpiry = Annotated[AwareDatetime, _still_to_come("token_expiry_past"), OrUnixTime()]
 
 
 class TenantToken(SQLModel, table=True):

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import threading
 import time
@@ -242,7 +243,9 @@ def test_the_job_runs_at_the_start_and_stops_with_the_app(app, monkeypatch):
     assert over.is_set()
 
 
-def test_the_job_goes_on_after_an_error(app, monkeypatch, caplog):
+def test_the_job_goes_on_after_an_error(monkeypatch, caplog):
+    """Its own job, not another server's: the one of the session may still be
+    at its first run, and would be counted here."""
     runs = []
 
     def fails():
@@ -251,9 +254,14 @@ def test_the_job_goes_on_after_an_error(app, monkeypatch, caplog):
 
     monkeypatch.setattr(account_deletion, "delete_due_accounts", fails)
     monkeypatch.setattr(account_deletion, "JOB_INTERVAL", timedelta(milliseconds=20))
-    with TestClient(app), caplog.at_level(logging.ERROR):
-        assert _until(lambda: len(runs) >= 3)
+
+    async def until_the_third() -> None:
+        stop = asyncio.Event()
+        job = asyncio.create_task(account_deletion.run_job(stop))
+        assert await asyncio.to_thread(_until, lambda: len(runs) >= 3)
+        stop.set()
+        await asyncio.wait_for(job, 5)
+
+    with caplog.at_level(logging.ERROR):
+        asyncio.run(until_the_third())
     assert "the database is away" in caplog.text
-    stopped = len(runs)
-    time.sleep(0.1)
-    assert len(runs) == stopped

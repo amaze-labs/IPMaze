@@ -1388,3 +1388,51 @@ def test_token_expiry_and_workspaces_there_and_back(tmp_path):
         old: "hash-old", svc: "hash-svc",
         kept: f"kept-{kept}", ends: f"expiring-{ends}", svc_ends: f"expiring-{svc_ends}",
     }
+
+
+def test_access_end_date_there_and_back(tmp_path):
+    """#742: who is there or invited has no end date, as before. Going back,
+    the version before doesn't know the rule: who has one is out of the tenant,
+    with their default workspace moved, and so are the invitations with one."""
+    db = tmp_path / "access.db"
+    _alembic(db, "upgrade", "d9a3f6c81e52")
+    acme, other, stays, ends, bare, ada, token, inv, dated = (uuid.uuid4().hex for _ in range(9))
+    con = sqlite3.connect(db)
+    for tenant in (acme, other):
+        _insert(con, "tenant", id=tenant, name=tenant)
+    for user, role, personal in ((stays, "viewer", 1), (ends, "manager", 1), (bare, "viewer", 0), (ada, "admin", 1)):
+        _insert(con, "user", id=user, username=user, default_tenant_id=acme, personal_workspace=personal)
+        _insert(con, "tenant_membership", id=user, tenant_id=acme, user_id=user, role=role)
+    _insert(con, "tenant_membership", id=other, tenant_id=other, user_id=bare, role="viewer")
+    _insert(con, "user_api_token", id=token, user_id=ends, token_hash="hash", scope="read", kept=1)
+    _insert(con, "user_api_token_workspace", token_id=token, membership_id=ends)
+    _insert(con, "tenant_invitation", id=inv, tenant_id=acme, role="viewer", identifier="bob",
+            expires_at="2050-01-01 00:00:00.000000")
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+
+    con = sqlite3.connect(db)
+    assert con.execute("SELECT count(*), count(access_ends_at) FROM tenant_membership").fetchone() == (5, 0)
+    assert con.execute("SELECT id, access_ends_at FROM tenant_invitation").fetchall() == [(inv, None)]
+    assert con.execute("SELECT count(*) FROM user_api_token_workspace").fetchone() == (1,)
+    con.execute(
+        "UPDATE tenant_membership SET access_ends_at = '2050-01-01 00:00:00.000000' WHERE id IN (?, ?, ?)",
+        (ends, bare, ada),  # on ada, an admin, it says nothing
+    )
+    _insert(con, "tenant_invitation", id=dated, tenant_id=acme, role="viewer", identifier="carol",
+            expires_at="2050-01-01 00:00:00.000000", access_ends_at="2050-01-01 00:00:00.000000")
+    con.commit()
+    con.close()
+
+    _alembic(db, "downgrade", "d9a3f6c81e52")
+
+    con = sqlite3.connect(db)
+    assert {i for i, in con.execute("SELECT id FROM tenant_membership")} == {stays, ada, other}
+    assert con.execute("SELECT id FROM tenant_invitation").fetchall() == [(inv,)]
+    assert con.execute("SELECT count(*) FROM user_api_token_workspace").fetchone() == (0,)
+    assert dict(con.execute('SELECT id, default_tenant_id FROM "user"')) == {
+        stays: acme, ada: acme, ends: None, bare: other,
+    }
+    con.close()

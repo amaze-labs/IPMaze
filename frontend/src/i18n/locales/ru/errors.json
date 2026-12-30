@@ -1,4 +1,6 @@
 {
+  "access_end_not_for_admin": "У доступа admin нет даты окончания: она может быть только у viewer или manager",
+  "access_end_past": "Дата окончания уже прошла: выберите будущую",
   "access_point_not_found": "Точка доступа не найдена",
   "account_delete_browser_only": "Для удаления учётной записи нужен сеанс в браузере, а не API-токен",
   "account_deletion_changed": "Тем временем ваши рабочие пространства изменились. Проверьте список ещё раз.",
@@ -223,6 +225,7 @@
   "invalid_token": "Неверный токен",
   "invalid_value": "{{message}}",
   "inventory_label_not_found": "Метка «{{label}}» не найдена",
+  "invitation_access_ended": "Доступ по этому приглашению уже закончился: нужно новое приглашение",
   "invitation_already_member": "Уже участник этого рабочего пространства",
   "invitation_browser_only": "Чтобы принять приглашение, нужен сеанс в браузере, а не API-токен",
   "invitation_cannot_register": "По этому приглашению нельзя создать учётную запись",

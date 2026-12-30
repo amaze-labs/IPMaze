@@ -90,6 +90,21 @@
     },
     "membersLoadError": "メンバーを読み込めませんでした。"
   },
+  "access": {
+    "ends": "アクセスの終了",
+    "lastDay": "アクセスの最終日",
+    "leavesOn": "{{name}} は {{date}} に自動的に {{workspace}} から外れます。それまでは日付を変更できます。",
+    "theyLeaveOn": "{{date}} に自動的に {{workspace}} から外れます",
+    "until": "アクセスは {{date}} まで",
+    "endsToday": "アクセスは今日終了します",
+    "endsIn_other": "アクセスはあと {{count}} 日で終了します",
+    "button": "アクセス",
+    "for": "{{username}} のアクセス",
+    "title": "{{name}} のアクセス",
+    "context": "{{workspace}} の {{role}}",
+    "dropped": "{{name}} のアクセスの終了日はなくなりました。",
+    "yours": "{{workspace}} へのアクセスは <b>{{date}}</b> に終了します。"
+  },
   "backup": {
     "title": "バックアップと復元",
     "intro": "<name>{{name}}</name> のすべての拠点、ネットワーク、Wi-Fi、ホスト、インターフェース、ラベルを JSON のスナップショットとしてエクスポートします。インポートするとこのワークスペースの<danger>すべてが置き換わります</danger>。ファイルには実際の ID が含まれないため、安全に共有したり、ワークスペース間で移したりできます。",

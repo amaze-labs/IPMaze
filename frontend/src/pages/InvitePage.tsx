@@ -26,6 +26,7 @@ import { NewPasswordFields } from "@/components/auth/PasswordFields";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { OIDC_LOGIN_URL } from "@/pages/LoginPage";
+import { accessEnded, lastDay } from "@/lib/accessEnd";
 import { formatDate } from "@/lib/formatDate";
 import { usePageTitle } from "@/lib/pageTitle";
 import {
@@ -41,7 +42,7 @@ const errorBox =
  *  workspace signed in, sign in first (and come back here), create the
  *  account the link invites, or decline — the link is the credential. */
 export function InvitePage() {
-  const { t } = useTranslation(["tenants", "auth", "settings"]);
+  const { t } = useTranslation(["tenants", "auth", "settings", "errors"]);
   usePageTitle(t("invitePage.title"));
   const [params] = useSearchParams();
   const token = params.get("token") ?? "";
@@ -123,6 +124,20 @@ export function InvitePage() {
     </Button>
   );
 
+  if (accessEnded(invitation.access_ends_at)) {
+    return (
+      <AuthShell title={title} subtitle={<InvitedBy invitation={invitation} />}>
+        <div className={`${authCard} space-y-5`}>
+          <p className="text-sm text-default-500 leading-relaxed text-center">
+            {t("errors:invitation_access_ended")}
+          </p>
+          <ToTheApp />
+          {declineButton}
+        </div>
+      </AuthShell>
+    );
+  }
+
   return (
     <AuthShell title={title} subtitle={<InvitedBy invitation={invitation} />}>
       {user ? (
@@ -170,9 +185,13 @@ function InvitedBy({ invitation }: { invitation: InvitationLink }) {
 function Expires({ invitation }: { invitation: InvitationLink }) {
   const { t } = useTranslation(["tenants", "auth", "settings"]);
   return (
-    <p className="text-xs text-default-400 text-center">
-      {t("invitePage.expires", { date: formatDate(invitation.expires_at) })}
-    </p>
+    <div className="space-y-1 text-center text-xs text-default-400">
+      {/* The access it gives (#742); the line below is the invitation's. */}
+      {invitation.access_ends_at && (
+        <p className="text-default-500">{t("access.until", { date: lastDay(invitation.access_ends_at) })}</p>
+      )}
+      <p>{t("invitePage.expires", { date: formatDate(invitation.expires_at) })}</p>
+    </div>
   );
 }
 

@@ -34,9 +34,11 @@ from models import (
     TenantInvitation,
     TenantMembership,
     User,
+    current,
 )
 from passkeys import session_claims
 from routers._personal import needs_workspace_choice, personal_workspace_exists
+from tenant_access import access_fields, end_if_over
 from usernames import username_taken
 from token_workspaces import forget_personal, refuse_kept
 from rate_limit import enforce, invitation_token_limiter, rate_key, register_limiter
@@ -78,7 +80,7 @@ def _audit(
         target_type="invitation",
         target_id=str(inv.id),
         target_label=label,
-        metadata={"role": inv.role},
+        metadata={"role": inv.role, **access_fields(inv.access_ends_at)},
         **request_fields(request),
     )
     request.state.audit_handled = True
@@ -110,18 +112,23 @@ def _accept(
     already a member) and audit it, all in one transaction. Shared by the
     in-app and the link accept, and by link sign-up (whose new account is
     only flushed, so it commits with the claim or not at all)."""
-    tenant_id, role = inv.tenant_id, inv.role
+    tenant_id, role, ends_at = inv.tenant_id, inv.role, inv.access_ends_at
     # Before anything is written: the workspace may be going with its only
     # owner's account (#681), and its invitations with it.
     lock_row(session, Tenant, tenant_id, key_share=True)
     if session.exec(select(TenantInvitation.id).where(TenantInvitation.id == inv.id)).first() is None:
         raise api_error(code)
+    invitations.refuse_if_access_ended(inv)
+    # Somebody whose access here ended starts again: another membership, which
+    # the tokens kept to the first one don't follow (#742).
+    end_if_over(session, tenant_id, user_id)
     _audit(request, session, inv, "invitation.accept", user_id=user_id, label=username)
     _claim(session, inv, code)
     existing = session.exec(
         select(TenantMembership).where(
             TenantMembership.tenant_id == tenant_id,
             TenantMembership.user_id == user_id,
+            current(),
         )
     ).first()
     if existing is None:
@@ -139,7 +146,9 @@ def _accept(
         # Never an owner (#738): those are named among the members.
         # Before they join: where nobody is one yet, every admin counts as one.
         name_owners(session, [tenant_id])
-        session.add(TenantMembership(tenant_id=tenant_id, user_id=user_id, role=role))
+        session.add(TenantMembership(
+            tenant_id=tenant_id, user_id=user_id, role=role, access_ends_at=ends_at,
+        ))
         message = "You joined the workspace"
     else:
         message = "You're already a member of this workspace"
@@ -193,6 +202,7 @@ def list_my_invitations(
             tenant_name=tenant_name,
             invited_by=inviter,
             role=inv.role,
+            access_ends_at=inv.access_ends_at,
             expires_at=inv.expires_at,
         )
         for inv, tenant_name, inviter in rows
@@ -218,6 +228,7 @@ def lookup_link(
         tenant_name=tenant.name,
         invited_by=_inviter_name(session, inv),
         role=inv.role,
+        access_ends_at=inv.access_ends_at,
         email=inv.email,
         expires_at=inv.expires_at,
         can_register=invitations.can_register(session, inv),

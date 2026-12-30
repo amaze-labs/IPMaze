@@ -566,6 +566,33 @@ member list; an invitation can't.
 To delete a workspace, an owner types its name. It goes at once, for every
 member.
 
+#### Access that ends on a date
+
+A viewer's or a manager's access can end by itself: after 30 days, after 90, or
+on a date you pick. Choose it in the invitation, or later with *Access* in the
+member list. It ends at the end of that day, in the time zone of your browser.
+
+- Until then an admin can move the date or take it away. The member list shows
+  it, in amber from 14 days before.
+- The person reads the date in the invitation, in its email (there in UTC) and
+  at the top of every page of the workspace.
+- From that moment they are not a member any more. Their personal API tokens
+  stop working in the workspace too; its service tokens keep working. The audit
+  log records it within about an hour.
+- To let them back in, send a new invitation.
+- If the date of a pending invitation goes by, nobody can accept it: send a new
+  one.
+- An admin's access has no end date. Making somebody an admin or an owner takes
+  their date away, and it doesn't come back if you lower their role later.
+
+Members and invitations from before this was added have no end date.
+
+> **Going back to an earlier version.** An earlier version doesn't know about
+> end dates and would keep these people in for ever. So the database downgrade
+> removes from the workspace every viewer and manager whose access has an end
+> date, even one still to come, and deletes the invitations that carry one.
+> Invite them again afterwards.
+
 #### Requiring two-factor in a workspace
 
 In the workspace settings an admin can turn on *Require two-factor
