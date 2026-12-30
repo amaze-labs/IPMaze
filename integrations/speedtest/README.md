@@ -10,7 +10,7 @@ Image: `ghcr.io/amaze-labs/ipmaze-speedtest:latest` (or a release version, e.g.
 `:1.2.3`), published by the **Release** workflow. Configure with the
 env vars below; a ready-to-fill template lives in
 [`.env.example`](.env.example). `IPMAZE_TOKEN` is either a per-user
-static `ipmz_…` token minted from *Settings → API tokens*
+static `ipmz_…` token minted from *Settings → Personal tokens*
 with the **read-write** scope (a `read` token's report returns 403), or
 a tenant service-account `ipmzt_…` token minted by a tenant admin from
 the tenant's token panel. Both work in `local` and `oidc` auth modes and
@@ -133,7 +133,7 @@ cycle.
 ## Quick start
 
 1. In IPMaze, open the Site and copy its id from the address bar
-   (`/sites/<id>`), and create a read-write token (*Settings → API tokens*).
+   (`/sites/<id>`), and create a read-write token (*Settings → Personal tokens*).
    The site's *Edit* dialog also has a prefilled block for this, under
    *Speedtest agent*.
 2. Fill an env file from the template:
@@ -175,7 +175,7 @@ know: the results of two would mix in one history.
 | --------------------------------- | -------- | ------------------------------------ | ------------------------------------------------------------------------------------------- |
 | `IPMAZE_URL`                      | yes      | —                                    | Base URL of your IPMaze deployment, no trailing slash.                                      |
 | `IPMAZE_SITE_ID`                  | yes      | —                                    | UUID of the Site to report under. From the URL on the Site details page.                   |
-| `IPMAZE_TOKEN`                    | yes      | —                                    | User static API token (`ipmz_…`, read-write, Settings → API tokens) OR tenant service-account token (`ipmzt_…`, manager role). |
+| `IPMAZE_TOKEN`                    | yes      | —                                    | User static API token (`ipmz_…`, read-write, Settings → Personal tokens) OR tenant service-account token (`ipmzt_…`, manager role). |
 | `IPMAZE_EXTRA_HEADERS`            | no       | (empty)                              | Extra headers for the report request only, as one line of JSON: `{"Name":"value"}` ([Behind an access gateway](#behind-an-access-gateway)). Never sent to the speedtest servers or the public-IP lookup. |
 | `AGENT_ENGINE`                    | no       | `librespeed`                         | `librespeed` or `ookla` ([Two engines](#two-engines)).                                      |
 | `AGENT_ACCEPT_OOKLA_LICENSE`      | with `ookla` | —                                | `true` once you have read and accept Ookla's terms ([Ookla](#ookla)). Anything else is not an acceptance. Ignored by LibreSpeed. |

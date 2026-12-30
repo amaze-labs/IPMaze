@@ -8,7 +8,7 @@
     "label": "設定のタブ",
     "profile": "プロフィール",
     "security": "セキュリティ",
-    "apiTokens": "API トークン",
+    "apiTokens": "個人トークン",
     "appearance": "外観",
     "offline": "オフライン"
   },
@@ -111,28 +111,17 @@
     "notSaved": "ワークスペースはまだ保存されていません。IPMaze に接続でき次第保存されます。"
   },
   "apiTokens": {
-    "title": "API トークン",
-    "intro": "スクリプトや CLI から IPMaze の API を呼び出すには、<code>Authorization: Bearer</code> ヘッダーで送信します。各トークンが読み取り・変更できる範囲は自分で選べます。あなた自身の権限を超えることはありません。",
+    "title": "個人トークン",
+    "intro": "自分のスクリプトやツール用です。<b>あなた</b>として動作し、共有ワークスペースでの変更はあなたの名前で記録されます。",
     "ready": "<b>{{name}}</b> を作成しました。今すぐコピーしてください。二度と表示されません。",
     "copyKind": "API トークン",
     "loading": "トークンを読み込み中…",
     "loadFailed": "API トークンを読み込めませんでした。",
-    "newName": "{{name}} の新しい名前",
-    "saveName": "名前を保存",
-    "cancelRename": "名前の変更をキャンセル",
-    "rename": "{{name}} の名前を変更",
     "revoke": "{{name}} を失効",
     "revokeTitle": "<mono>{{name}}</mono> を失効させますか？",
     "revokeBody": "このトークンを使っているものは直ちに動作しなくなります。他のトークンには影響しません。この操作は元に戻せません。",
     "revokeConfirm": "トークンを失効",
-    "renameFailed": "トークンの名前を変更できませんでした。",
-    "revokeFailed": "トークンを失効できませんでした。",
-    "makeReadOnly": "{{name}} を読み取り専用にする",
-    "readOnlyTitle": "<mono>{{name}}</mono> を読み取り専用にしますか？",
-    "readOnlyBody": "読み取りは引き続きできますが、以降の書き込みはすべて拒否されます。再び読み書き可能にするには、新しいトークンが必要です。",
-    "readOnlyConfirm": "読み取り専用にする",
-    "readOnlyFailed": "トークンのスコープを変更できませんでした。",
-    "everyWorkspace": "これらのトークンは、あなたが開けるすべてのワークスペースであなたとして動作します。サービスには、共有ワークスペース専用のトークンを使ってください（ワークスペースを管理 → トークン）。"
+    "revokeFailed": "トークンを失効できませんでした。"
   },
   "mfa": {
     "title": "二要素認証",

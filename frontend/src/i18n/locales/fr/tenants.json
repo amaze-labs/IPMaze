@@ -54,7 +54,8 @@
       "title": "Convertir en personnel",
       "hint": "Déplace toutes les données dans ton espace de travail personnel et dissout l'espace partagé. Ton espace personnel doit être vide.",
       "confirmTitle": "Convertir {{name}} en personnel ?",
-      "confirmDescription": "Toutes les données de cet espace partagé passent dans <b>ton espace de travail personnel</b>, puis l'espace partagé est dissous : <b>tous les autres membres sont retirés et tous les tokens de compte de service sont supprimés</b>. Ton espace de travail personnel doit d'abord être vide. C'est irréversible."
+      "confirmDescription": "Toutes les données de cet espace partagé passent dans <b>ton espace de travail personnel</b>, puis l'espace partagé est dissous : <b>tous les autres membres sont retirés et tous les tokens de compte de service sont supprimés</b>. Ton espace de travail personnel doit d'abord être vide. C'est irréversible.",
+      "tokens": "Les tokens personnels limités à cet espace partagé cessent d'y fonctionner, et ceux qui fonctionnent dans ton espace de travail personnel auront accès à ces données."
     },
     "delete": {
       "title": "Supprimer cet espace de travail",
@@ -107,8 +108,8 @@
     "warnings": "Avertissements d'import"
   },
   "tokens": {
-    "title": "Comptes de service et tokens API",
-    "intro": "Des tokens de longue durée pour l'automatisation, les CLI et les agents. Chacun agit dans <b>cet espace uniquement</b>, comme un compte de service — pas comme un utilisateur, et ne lit et ne modifie que ce que tu choisis.",
+    "title": "Tokens de service",
+    "intro": "Pour l'automatisation, les services et les agents. Chacun appartient à <b>cet espace</b>, pas à une personne : il continue de fonctionner quand quelqu'un s'en va, et le journal d'audit l'affiche sous son propre nom.",
     "ready": "<b>{{name}}</b> est prêt. Copie-le maintenant — tu ne le reverras plus.",
     "copyKind": "token pour {{name}}",
     "empty": "Aucun token pour l'instant. Crées-en un ci-dessus pour que l'automatisation agisse dans cet espace.",
@@ -202,7 +203,7 @@
     "replaceBody": "Cela va <b>supprimer définitivement</b> chaque site, réseau, Wi-Fi, hôte, interface et étiquette que tu possèdes, et les remplacer par le contenu du fichier importé. Cette action est irréversible.",
     "replaceConfirm": "Tout remplacer",
     "convertTitle": "Convertir en espace partagé",
-    "convertHint": "Déplace tout ton espace de travail personnel vers un nouvel espace partagé dont tu seras l'owner — pratique quand un projet perso devient quelque chose que tu veux partager. Ton espace personnel disparaît.",
+    "convertHint": "Déplace tout ton espace de travail personnel vers un nouvel espace partagé dont tu seras l'owner — pratique quand un projet perso devient quelque chose que tu veux partager. Ton espace personnel disparaît. Les tokens limités à ton espace de travail personnel cessent de fonctionner.",
     "convert": "Convertir en espace partagé…",
     "delete": "Supprimer toutes les données",
     "deleteHint": "Supprime définitivement chaque site, réseau, Wi-Fi, hôte, interface, étiquette et cluster de <b>ton espace de travail personnel</b>. Ton espace et ton compte restent, et les espaces partagés dont tu es membre ne sont pas touchés. C'est irréversible.",
@@ -211,7 +212,7 @@
     "deleteBody": "Cela supprime définitivement <b>chaque site, réseau, Wi-Fi, hôte, interface, étiquette et cluster personnel</b> que tu possèdes. Ton espace et ton compte restent, et les espaces partagés dont tu es membre ne sont pas touchés. C'est irréversible.",
     "deleteConfirm": "Tout supprimer",
     "remove": "Supprimer l'espace personnel",
-    "removeHint": "Il est vide. Tu peux le recréer quand tu veux.",
+    "removeHint": "Il est vide. Tu peux le recréer quand tu veux. Les tokens limités à ton espace de travail personnel cessent de fonctionner.",
     "holdsData": "Ton espace de travail personnel contient des données. Vide-le d'abord."
   }
 }

@@ -742,7 +742,7 @@ export function WorkspaceSettingsPage() {
                   {/* ======================== ADMIN-ONLY TABS ======================== */}
                   {isAdmin && (
                     <WorkspacePanel id="tokens">
-                      <TenantTokensSection tenantId={id} />
+                      <TenantTokensSection tenantId={id} tenantName={tenant.name} />
                     </WorkspacePanel>
                   )}
                   {canExport && (
@@ -887,6 +887,7 @@ export function WorkspaceSettingsPage() {
                   i18nKey="settings.convert.confirmDescription"
                   components={{ b: <span className="font-medium text-foreground" /> }}
                 />
+                <p className="mt-2">{t("settings.convert.tokens")}</p>
                 {otherOwners.length > 0 && (
                   <p className="mt-2">
                     {t("settings.owner.others", {

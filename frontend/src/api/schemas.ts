@@ -178,19 +178,29 @@ export const TenantTokenSchema = z.object({
   created_at: z.string(),
   last_used_at: z.string().nullable(),
   last_used_from: z.string().nullish(),
+  expires_at: z.string().nullish(),
 });
 export const TenantTokenCreatedSchema = TenantTokenSchema.extend({ token: z.string() });
 
 export const TenantTokenCreateSchema = z.object({
   name: z.string().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
   role: z.enum(TOKEN_ROLES),
-  limits: TokenLimitsSchema.optional(),
+  limits: TokenLimitsSchema.nullish(),
+  expires_at: z.string().nullish(),
 });
 
 // A user's personal `ipmz_` API token (#319). Only its hash is stored: the
 // token itself is in the create response, once. Mirrors API_TOKEN_SCOPES.
 export const API_TOKEN_SCOPES = ["read", "read-write"] as const;
 export type ApiTokenScope = (typeof API_TOKEN_SCOPES)[number];
+
+// The workspaces a personal token is kept to (#741); null = every one, those
+// joined later too. With nothing left in it the token works nowhere.
+export const TokenWorkspacesSchema = z.object({
+  personal: z.boolean(),
+  tenant_ids: z.array(z.string().uuid()),
+});
+export type TokenWorkspaces = z.infer<typeof TokenWorkspacesSchema>;
 
 export const ApiTokenSchema = z.object({
   id: z.string().uuid(),
@@ -201,13 +211,17 @@ export const ApiTokenSchema = z.object({
   created_at: z.string(),
   last_used_at: z.string().nullable(),
   last_used_from: z.string().nullish(),
+  expires_at: z.string().nullish(),
+  workspaces: TokenWorkspacesSchema.nullish(),
 });
 export const ApiTokenCreatedSchema = ApiTokenSchema.extend({ token: z.string() });
 
 export const ApiTokenCreateSchema = z.object({
   name: z.string().trim().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
   scope: z.enum(API_TOKEN_SCOPES),
-  limits: TokenLimitsSchema.optional(),
+  limits: TokenLimitsSchema.nullish(),
+  expires_at: z.string().nullish(),
+  workspaces: TokenWorkspacesSchema.nullish(),
 });
 
 export type ApiToken = z.infer<typeof ApiTokenSchema>;

@@ -85,7 +85,7 @@
     "title": "Convert to tenant",
     "context": "Your personal workspace",
     "body": "Moves <b>all</b> of your personal sites, networks, Wi-Fi, hosts, interfaces, labels and clusters into a new shared tenant where you'll be the owner.",
-    "personalGoes": "Your personal workspace goes away. Scripts that use your own API keys must then send X-Tenant-ID."
+    "personalGoes": "Your personal workspace goes away. Scripts that use your own API keys must then send X-Tenant-ID. Tokens kept to your personal workspace stop working."
   },
   "noMatches": {
     "title": "No {{plural}} match",

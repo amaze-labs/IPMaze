@@ -1345,3 +1345,46 @@ def test_every_admin_is_an_owner_after_the_upgrade(tmp_path):
                                (tenants["Nobody's"],)).fetchone() == (0,)
             con.rollback()
         con.close()
+
+
+def test_token_expiry_and_workspaces_there_and_back(tmp_path):
+    """#741: the tokens there never expire and work everywhere, as before.
+    Going back, the version before knows neither rule: a token that expires or
+    is kept to some workspaces stops working, the others keep theirs."""
+    db = tmp_path / "tokens.db"
+    _alembic(db, "upgrade", "b5d8c2f4a917")
+    user, tenant, member, old, svc, kept, ends, svc_ends = (uuid.uuid4().hex for _ in range(8))
+    con = sqlite3.connect(db)
+    _insert(con, "user", id=user, username="migration-probe")
+    _insert(con, "tenant", id=tenant, name="site-a")
+    _insert(con, "tenant_membership", id=member, tenant_id=tenant, user_id=user, role="admin")
+    _insert(con, "user_api_token", id=old, user_id=user, token_hash="hash-old", scope="read")
+    _insert(con, "tenant_token", id=svc, tenant_id=tenant, token_hash="hash-svc", role="viewer")
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "head")
+
+    con = sqlite3.connect(db)
+    assert con.execute("SELECT id, token_hash, expires_at, kept, in_personal FROM user_api_token").fetchall() == [
+        (old, "hash-old", None, 0, 0)
+    ]
+    assert con.execute("SELECT id, token_hash, expires_at FROM tenant_token").fetchall() == [(svc, "hash-svc", None)]
+    _insert(con, "user_api_token", id=kept, user_id=user, token_hash="hash-kept", scope="read", kept=1)
+    _insert(con, "user_api_token_workspace", token_id=kept, membership_id=member)
+    _insert(con, "user_api_token", id=ends, user_id=user, token_hash="hash-ends", scope="read",
+            expires_at="2050-01-01 00:00:00.000000")
+    _insert(con, "tenant_token", id=svc_ends, tenant_id=tenant, token_hash="hash-svc-ends", role="viewer",
+            expires_at="2050-01-01 00:00:00.000000")
+    con.commit()
+    con.close()
+
+    _alembic(db, "downgrade", "b5d8c2f4a917")
+
+    con = sqlite3.connect(db)
+    hashes = dict(con.execute("SELECT id, token_hash FROM user_api_token UNION SELECT id, token_hash FROM tenant_token"))
+    con.close()
+    assert hashes == {
+        old: "hash-old", svc: "hash-svc",
+        kept: f"kept-{kept}", ends: f"expiring-{ends}", svc_ends: f"expiring-{svc_ends}",
+    }

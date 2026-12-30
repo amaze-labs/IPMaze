@@ -17,7 +17,6 @@ import {
   TenantTokenCreatedSchema,
   TokenAddress,
   TokenAddressSchema,
-  TokenLimits,
   InvitationCreate,
   TenantInvitation,
   TenantInvitationSchema,
@@ -172,16 +171,16 @@ export async function createTenantToken(
   return TenantTokenCreatedSchema.parse(data);
 }
 
-// PATCH /api/tenants/{id}/tokens/{tokenId} — admin-only. What a token reads
-// and, a manager one, changes (#688); null = everything.
-export async function limitTenantToken(
+// PATCH /api/tenants/{id}/tokens/{tokenId} — admin-only. Only what is given
+// changes; null for `limits` = everything, for `expires_at` = never (#741).
+export async function updateTenantToken(
   tenantId: string,
   tokenId: string,
-  limits: TokenLimits | null,
+  changes: Partial<Pick<TenantToken, "name" | "role" | "limits" | "expires_at">>,
 ): Promise<TenantToken> {
   const data = await apiFetch<unknown>(`/api/tenants/${tenantId}/tokens/${tokenId}`, {
     method: "PATCH",
-    json: { limits },
+    json: changes,
   });
   return TenantTokenSchema.parse(data);
 }

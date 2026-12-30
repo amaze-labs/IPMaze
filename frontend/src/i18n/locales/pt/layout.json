@@ -87,7 +87,7 @@
     "title": "Converter em espaço de trabalho compartilhado",
     "context": "Seu espaço de trabalho pessoal",
     "body": "Move <b>todos</b> os seus sites, redes, Wi-Fi, hosts, interfaces, etiquetas e clusters pessoais para um novo espaço de trabalho compartilhado, do qual você será o owner.",
-    "personalGoes": "Seu espaço de trabalho pessoal deixa de existir. Scripts que usam suas próprias chaves de API precisarão enviar X-Tenant-ID."
+    "personalGoes": "Seu espaço de trabalho pessoal deixa de existir. Scripts que usam suas próprias chaves de API precisarão enviar X-Tenant-ID. Os tokens limitados ao seu espaço de trabalho pessoal deixam de funcionar."
   },
   "noMatches": {
     "title": "Sem {{plural}} correspondentes",

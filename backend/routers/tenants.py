@@ -58,6 +58,8 @@ from audit import record_audit, request_fields
 from routers._iface_wifi import hold_wifi_links
 from routers._personal import oldest_tenant_id, personal_workspace_exists
 from routers._token_limits import settle_limits
+from token_expiry import expiry_change, refuse_change_if_expired
+from token_workspaces import refuse_kept, refuse_outside
 
 # Every endpoint requires an authenticated caller. Note: tenant-management
 # routes resolve the tenant from the URL PATH and explicitly do NOT consult
@@ -95,8 +97,9 @@ def _require_member(
     that doesn't exist too, as `get_context` answers: the two must not be
     told apart), and hold the workspace's MFA policy (#414: 403
     `workspace_mfa_required`) unless `mfa_gap_ok` — only leaving the
-    workspace is open to a member who doesn't meet it. Returns the
-    membership."""
+    workspace is open to a member who doesn't meet it. A token kept to other
+    workspaces is refused before any of it (#741). Returns the membership."""
+    refuse_outside(request, tenant_id)
     membership = _load_membership(session, tenant_id, user_id)
     if membership is None:
         raise api_error("not_a_member")
@@ -193,13 +196,16 @@ def _audit_tenant_event(
 @router.post("/api/tenants", status_code=201, response_model=TenantRead, tags=["tenants"])
 def create_tenant(
     tenant: TenantCreate,
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
     """Any authenticated user can create a tenant. The creator is its first
     member, and its owner: an admin who can also delete it and name others. A
     personal workspace stays; who has none and is in no tenant gets this one
-    as the default."""
+    as the default. Not with a token kept to some workspaces, which would never
+    be in the new one (403)."""
+    refuse_kept(request)
     refuse_if_scheduled(session, user_data["user_id"])  # holds the user
     db_tenant = Tenant(**tenant.model_dump())
     session.add(db_tenant)
@@ -239,12 +245,14 @@ def list_my_tenants(
 ):
     """Tenants the caller belongs to, each annotated with the caller's role,
     and with whether they are an owner of it (`is_owner`). Feeds the tenant
-    switcher in the SPA."""
+    switcher in the SPA. A token kept to some workspaces sees only those."""
+    kept = request.state.token_workspaces
     rows = session.exec(
         select(Tenant, TenantMembership)
         .join(TenantMembership, TenantMembership.tenant_id == Tenant.id)
         .where(TenantMembership.user_id == user_data["user_id"])
     ).all()
+    rows = [(tenant, m) for tenant, m in rows if kept is None or kept.allows(tenant.id)]
     lacks_mfa = lacks_required_mfa(
         session.get(User, user_data["user_id"]), signed_in_with=request.state.signed_in_with
     )
@@ -789,6 +797,7 @@ def create_token(
         name=payload.name,
         role=payload.role,
         limits=limits,
+        expires_at=payload.expires_at,
         token_hash=hash_api_token(value),
         hint=value[-4:],
         created_by=user_data["user_id"],
@@ -799,7 +808,12 @@ def create_token(
         request, session, user_data,
         action="tenant_token.create", tenant_id=tenant_id,
         target_type="tenant_token", target_id=str(token.id),
-        target_label=token.name, metadata={"role": token.role, **({"limits": limits} if limits else {})},
+        target_label=token.name,
+        metadata={
+            "role": token.role,
+            **({"limits": limits} if limits else {}),
+            **({"expires_at": token.expires_at.isoformat()} if token.expires_at else {}),
+        },
     )
     session.commit()
     session.refresh(token)
@@ -873,16 +887,19 @@ def update_token(
     """Admin-only. Rename and/or switch the role (manager<->viewer), and
     change what it reads and writes (#688; null = everything its role allows).
     A manager with limits that becomes a viewer keeps what it reads; a viewer
-    that becomes a manager writes nothing until its limits say it. The token
-    value itself is immutable. 404 if the
-    token is missing or belongs to another tenant."""
+    that becomes a manager writes nothing until its limits say it. `expires_at`
+    moves when it stops working (#741; null = never). The token value itself is
+    immutable, and an expired token can only be deleted (409). 404 if the token
+    is missing or belongs to another tenant."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
 
     token = _load_token(session, tenant_id, token_id)
     if token is None:
         raise api_error("tenant_token_not_found")
 
-    previous_role, previous_limits = token.role, token.limits
+    refuse_change_if_expired(token)
+
+    previous_role, previous_limits, previous_expiry = token.role, token.limits, token.expires_at
     token.limits = settle_limits(
         token.limits, payload, can_write=(payload.role or token.role) != ROLE_VIEWER
     )
@@ -906,6 +923,14 @@ def update_token(
             target_type="tenant_token", target_id=str(token.id),
             target_label=token.name,
             metadata={"limits": token.limits, "previous_limits": previous_limits},
+        )
+    if token.expires_at != previous_expiry:
+        _audit_tenant_event(
+            request, session, user_data,
+            action="tenant_token.expiry", tenant_id=tenant_id,
+            target_type="tenant_token", target_id=str(token.id),
+            target_label=token.name,
+            metadata=expiry_change(token.expires_at, previous_expiry),
         )
     session.commit()
     session.refresh(token)
@@ -952,8 +977,11 @@ def revoke_token(
 # events (tenant_id NULL) — their logins, password and token changes — and
 # never another member's (#413): joining a workspace must not hand its
 # admins the member's sign-in IPs and account history, which belong to no
-# workspace and may predate the membership.
-def _audit_scope(tenant_id: UUID, caller_id: UUID):
+# workspace and may predate the membership. A token kept to some workspaces
+# (#741) gets the tenant's alone: the account's events are of none of them.
+def _audit_scope(request: Request, tenant_id: UUID, caller_id: UUID):
+    if request.state.token_workspaces is not None:
+        return AuditEvent.tenant_id == tenant_id
     return or_(
         AuditEvent.tenant_id == tenant_id,
         and_(
@@ -981,7 +1009,7 @@ def list_audit(
     """Admin-only audit log for this tenant. Newest-first, paginated."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
 
-    conds = [_audit_scope(tenant_id, user_data["user_id"])]
+    conds = [_audit_scope(request, tenant_id, user_data["user_id"])]
     if category is not None:
         conds.append(AuditEvent.category == category)
     if action is not None:
@@ -1023,7 +1051,7 @@ def list_audit_actions(
     _require_admin(request, session, tenant_id, user_data["user_id"])
     rows = session.exec(
         select(AuditEvent.action)
-        .where(_audit_scope(tenant_id, user_data["user_id"]))
+        .where(_audit_scope(request, tenant_id, user_data["user_id"]))
         .distinct()
     ).all()
     return sorted(rows)

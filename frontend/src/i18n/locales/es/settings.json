@@ -8,7 +8,7 @@
     "label": "Pestañas de ajustes",
     "profile": "Perfil",
     "security": "Seguridad",
-    "apiTokens": "Tokens de API",
+    "apiTokens": "Tokens personales",
     "appearance": "Apariencia",
     "offline": "Sin conexión"
   },
@@ -112,28 +112,17 @@
     "notSaved": "El espacio de trabajo aún no está guardado: lo estará en cuanto IPMaze esté accesible."
   },
   "apiTokens": {
-    "title": "Tokens de API",
-    "intro": "Envía uno en la cabecera <code>Authorization: Bearer</code> para llamar a la API de IPMaze desde scripts y CLIs. Tú eliges qué lee y modifica cada uno, y ninguno puede hacer más que tú.",
+    "title": "Tokens personales",
+    "intro": "Para tus propios scripts y herramientas. Actúan como <b>tú</b>, y lo que modifican en un espacio compartido se registra a tu nombre.",
     "ready": "<b>{{name}}</b> está listo. Cópialo ahora — no volverás a verlo.",
     "copyKind": "token de API",
     "loading": "Cargando tokens…",
     "loadFailed": "No se pudieron cargar tus tokens de API.",
-    "newName": "Nuevo nombre para {{name}}",
-    "saveName": "Guardar nombre",
-    "cancelRename": "Cancelar el cambio de nombre",
-    "rename": "Renombrar {{name}}",
     "revoke": "Revocar {{name}}",
     "revokeTitle": "¿Revocar <mono>{{name}}</mono>?",
     "revokeBody": "Todo lo que use este token dejará de funcionar de inmediato. Tus otros tokens no se ven afectados. No se puede deshacer.",
     "revokeConfirm": "Revocar token",
-    "renameFailed": "No se pudo renombrar el token.",
-    "revokeFailed": "No se pudo revocar el token.",
-    "makeReadOnly": "Hacer {{name}} de solo lectura",
-    "readOnlyTitle": "¿Hacer <mono>{{name}}</mono> de solo lectura?",
-    "readOnlyBody": "El token sigue funcionando para leer; desde ahora se rechaza toda escritura. Para volver a lectura y escritura hace falta un token nuevo.",
-    "readOnlyConfirm": "Hacer de solo lectura",
-    "readOnlyFailed": "No se pudo cambiar el alcance del token.",
-    "everyWorkspace": "Estos tokens actúan en tu nombre en todos los espacios de trabajo que puedes abrir. Para un servicio, usa los tokens propios de un espacio compartido (Gestionar espacio de trabajo → Tokens)."
+    "revokeFailed": "No se pudo revocar el token."
   },
   "mfa": {
     "title": "Autenticación en dos pasos",

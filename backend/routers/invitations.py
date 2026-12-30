@@ -38,6 +38,7 @@ from models import (
 from passkeys import session_claims
 from routers._personal import needs_workspace_choice, personal_workspace_exists
 from usernames import username_taken
+from token_workspaces import forget_personal, refuse_kept
 from rate_limit import enforce, invitation_token_limiter, rate_key, register_limiter
 
 router = APIRouter(tags=["invitations"])
@@ -131,6 +132,7 @@ def _accept(
         # it has, and one that waited with no workspace lands here.
         if needs_workspace_choice(session, user):
             user.personal_workspace = False
+            forget_personal(session, user_id)
         if user.default_tenant_id is None and not personal_workspace_exists(session, user):
             user.default_tenant_id = tenant_id
         session.add(user)
@@ -165,10 +167,13 @@ def _by_token(session: Session, token: str) -> TenantInvitation:
 
 @router.get("/api/invitations", response_model=list[MyInvitationRead])
 def list_my_invitations(
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """The live invitations addressed to my account, newest first."""
+    """The live invitations addressed to my account, newest first. Not for a
+    token kept to some workspaces (403): these are all to other ones."""
+    refuse_kept(request)
     rows = session.exec(
         select(TenantInvitation, Tenant.name, User.username)
         .join(Tenant, Tenant.id == TenantInvitation.tenant_id)
@@ -342,6 +347,7 @@ def decline_invitation(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
+    refuse_kept(request)
     inv = _mine_live(session, invitation_id, user_data["user_id"])
     tenant_id = inv.tenant_id
     _audit(
