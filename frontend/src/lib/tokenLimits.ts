@@ -7,7 +7,7 @@ import type { TokenLimitArea, TokenLimitCatalogue, TokenLimitKind, TokenLimits }
 export type Choice = TokenLimits | null;
 /** What the token gets of a property when it reads. */
 export type Level = "show" | "alias" | "hide";
-export type Property = { area: TokenLimitArea; key: string; kind: TokenLimitKind; alias: boolean; writable: boolean };
+export type Property = { area: TokenLimitArea; key: string; kind: TokenLimitKind; alias: boolean; writable: boolean; readable: boolean };
 /** What it does with one, or with a group of them. */
 export type Mode = "none" | "read" | "write" | "both";
 /** What it does with whole records. */
@@ -15,12 +15,12 @@ export type RecordAction = "create" | "delete";
 /** `readOnly`: the token can't write, so nothing here offers it. */
 export type Catalogue = TokenLimitCatalogue & { readOnly?: boolean };
 
-/** The catalogue of a token that only reads: nothing in it can be written,
- *  and the purposes that write are out. */
+/** The catalogue of a token that only reads: nothing in it can be written, so
+ *  what is only sent to IPMaze and the purposes that write are out. */
 export const forReader = (catalogue: TokenLimitCatalogue): Catalogue => ({
   ...catalogue,
   readOnly: true,
-  areas: catalogue.areas.map((a) => ({ ...a, properties: a.properties.map((p) => ({ ...p, writable: false })) })),
+  areas: catalogue.areas.map((a) => ({ ...a, properties: a.properties.filter((p) => p.readable).map((p) => ({ ...p, writable: false })) })),
   purposes: catalogue.purposes.filter((p) => !p.limits || !changes(p.limits)),
 });
 
@@ -33,7 +33,8 @@ export const propertiesOf = (catalogue: Catalogue): Property[] =>
 
 export const hasArea = (choice: Choice, area: string) => choice === null || !!choice.areas[area];
 
-export function levelOf(choice: Choice, p: { area: string; key: string }): Level {
+export function levelOf(choice: Choice, p: { area: string; key: string; readable?: boolean }): Level {
+  if (p.readable === false) return "hide";
   if (choice === null) return "show";
   const chosen = choice.areas[p.area];
   if (chosen?.show?.includes(p.key)) return "show";
@@ -43,16 +44,21 @@ export function levelOf(choice: Choice, p: { area: string; key: string }): Level
 export const writes = (choice: Choice, p: Property) =>
   p.writable && (choice === null || !!choice.areas[p.area]?.write?.includes(p.key));
 
+/** Whether the area has records that a token creates or deletes. */
+export const hasRecords = (catalogue: Catalogue, area: string) =>
+  !!catalogue.areas.find((a) => a.key === area)?.records;
+
 /** Whether the token creates, or deletes, the records of an area. */
 export const does = (catalogue: Catalogue, choice: Choice, action: RecordAction, area: string) =>
-  !catalogue.readOnly && (choice === null || !!choice.areas[area]?.[action]);
+  !catalogue.readOnly && hasRecords(catalogue, area) && (choice === null || !!choice.areas[area]?.[action]);
 
 type State = { level: Level; write: boolean };
 const stateOf = (choice: Choice, p: Property): State => ({ level: levelOf(choice, p), write: writes(choice, p) });
 
-/** Only a name has an alias, and what IPMaze works out nobody writes. */
+/** Only a name has an alias, what IPMaze works out nobody writes, and what is
+ *  only sent to it nobody reads. */
 const allowed = (p: Property, s: State): State => ({
-  level: s.level === "alias" && !p.alias ? "hide" : s.level,
+  level: !p.readable || (s.level === "alias" && !p.alias) ? "hide" : s.level,
   write: s.write && p.writable,
 });
 
@@ -153,12 +159,13 @@ export function missingToCreate(catalogue: Catalogue, choice: Choice, area: stri
 }
 
 /** What these properties share, in the areas that are on; null when none of
- *  their areas is. One that nobody can write doesn't make a group mixed. */
+ *  their areas is. One that nobody can write, or read, doesn't make a group
+ *  mixed. */
 export function commonMode(choice: Choice, props: Property[]): Mode | "mixed" | null {
   const on = props.filter((p) => hasArea(choice, p.area));
   if (on.length === 0) return null;
   const written = new Set(on.filter((p) => p.writable).map((p) => writes(choice, p)));
-  const reading = new Set(on.map((p) => levelOf(choice, p) !== "hide"));
+  const reading = new Set(on.filter((p) => p.readable).map((p) => levelOf(choice, p) !== "hide"));
   if (written.size > 1 || reading.size > 1) return "mixed";
   const write = written.has(true);
   const read = reading.has(true);
@@ -172,9 +179,13 @@ export function commonAlias(choice: Choice, props: Property[]): boolean | null {
   return levels.length === 0 ? null : levels.every((l) => l === "alias");
 }
 
-/** The modes a group can take: writing only where something can be written. */
-export const modesOf = (props: Property[]): Mode[] =>
-  props.some((p) => p.writable) ? ["none", "read", "write", "both"] : ["none", "read"];
+/** The modes a group can take: reading and writing only where something can
+ *  be read, or written. */
+export function modesOf(props: Property[]): Mode[] {
+  const read = props.some((p) => p.readable);
+  const write = props.some((p) => p.writable);
+  return ["none", ...(read ? ["read" as const] : []), ...(write ? ["write" as const] : []), ...(read && write ? ["both" as const] : [])];
+}
 
 /** What a click on these properties does next: read, written, both, neither,
  *  and round again. A mixed group is closed first. */
@@ -186,6 +197,8 @@ export function nextMode(choice: Choice, props: Property[]): Mode | null {
   return modes[(modes.indexOf(now) + 1) % modes.length];
 }
 
+/** How many properties there are to read. */
+export const countReadable = (props: Property[]) => props.filter((p) => p.readable).length;
 /** How many properties the token reads, an alias included. */
 export const countRead = (choice: Choice, props: Property[]) =>
   props.filter((p) => levelOf(choice, p) !== "hide").length;
@@ -198,7 +211,7 @@ export const toText = (limits: TokenLimits) =>
 
 export type TextError =
   | { code: "syntax" | "areas" | "version" | "empty" }
-  | { code: "area" | "list" | "property" | "alias" | "readOnly" | "notWritable" | "flag"; name: string };
+  | { code: "area" | "list" | "property" | "alias" | "readOnly" | "notReadable" | "notWritable" | "noRecords" | "flag"; name: string };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -227,6 +240,7 @@ export function fromText(catalogue: Catalogue, text: string): { limits: TokenLim
         const p = known.properties.find((q) => q.key === key);
         const name = `${area}.${String(key)}`;
         if (!p) return { error: { code: "property", name } };
+        if (which !== "write" && !p.readable) return { error: { code: "notReadable", name } };
         if (which === "alias" && (!p.alias || lists.show.includes(p.key))) return { error: { code: "alias", name } };
         if (which === "write" && !p.writable) return { error: { code: catalogue.readOnly ? "readOnly" : "notWritable", name } };
         lists[which].push(p.key);
@@ -238,6 +252,7 @@ export function fromText(catalogue: Catalogue, text: string): { limits: TokenLim
       const name = `${area}.${which}`;
       if (typeof flag !== "boolean") return { error: { code: "flag", name } };
       if (flag && catalogue.readOnly) return { error: { code: "readOnly", name } };
+      if (flag && !known.records) return { error: { code: "noRecords", name: area } };
       flags[which] = flag;
     }
     limits.areas[area] = { ...lists, ...flags };

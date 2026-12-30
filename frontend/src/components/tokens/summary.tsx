@@ -1,7 +1,7 @@
 import { Trans, useTranslation } from "react-i18next";
 
 import { locale } from "@/i18n";
-import { countRead, countWritten, does, hasArea, propertiesOf, type Catalogue, type Choice, type RecordAction } from "@/lib/tokenLimits";
+import { countRead, countReadable, countWritten, does, hasArea, propertiesOf, type Catalogue, type Choice, type RecordAction } from "@/lib/tokenLimits";
 
 /** What the choice comes to, in words: the window's footer, and the line under
  *  a limited token in its list (`short`: without what later versions add). */
@@ -37,7 +37,7 @@ export function LimitsSummary({ catalogue, choice, short = false }: { catalogue:
       <Trans
         t={t}
         i18nKey={catalogue.readOnly ? "summary.reads" : "summary.readsAndWrites"}
-        values={{ shown: countRead(choice, all), total: all.length, written: countWritten(choice, all) }}
+        values={{ shown: countRead(choice, all), total: countReadable(all), written: countWritten(choice, all) }}
         components={b}
       />
       {records && ` ${records}`}

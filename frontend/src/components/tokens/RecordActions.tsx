@@ -5,6 +5,7 @@ import { ToggleSwitch } from "@/components/ui/fields";
 import {
   does,
   hasArea,
+  hasRecords,
   missingToCreate,
   setAction,
   type Catalogue,
@@ -19,9 +20,13 @@ interface Props {
   onChange: (choice: Choice) => void;
 }
 
+/** The areas where there is something to create or delete, of the open ones. */
+const openAreas = ({ catalogue, choice, areas }: Props) => areas.filter((a) => hasArea(choice, a) && hasRecords(catalogue, a));
+
 /** One of the two switches, for the open ones among these areas. */
-export function ActionToggle({ action, label, catalogue, choice, areas, onChange }: Props & { action: RecordAction; label: string }) {
-  const open = areas.filter((a) => hasArea(choice, a));
+export function ActionToggle({ action, label, ...props }: Props & { action: RecordAction; label: string }) {
+  const { catalogue, choice, onChange } = props;
+  const open = openAreas(props);
   return (
     <ToggleSwitch
       size="sm"
@@ -35,9 +40,10 @@ export function ActionToggle({ action, label, catalogue, choice, areas, onChange
 
 /** Creating and deleting whole records (#688): neither follows from what the
  *  token writes, so each is said on its own. */
-export function RecordActions({ catalogue, choice, areas, onChange }: Props) {
+export function RecordActions(props: Props) {
   const { t } = useTranslation("tokenLimits");
-  const open = areas.filter((a) => hasArea(choice, a));
+  const { catalogue, choice, areas, onChange } = props;
+  const open = openAreas(props);
   const missing = open.flatMap((a) => missingToCreate(catalogue, choice, a).map((p) => `${a}.${p}`));
   return (
     <div className="space-y-3">

@@ -10,8 +10,10 @@ import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 import {
   commonMode,
   countRead,
+  countReadable,
   countWritten,
   hasArea,
+  hasRecords,
   modesOf,
   nextMode,
   propertiesOf,
@@ -79,7 +81,7 @@ export function TokenLimitsMap({
           <span className="min-w-0">
             <span className="block truncate font-mono text-xs">{withArea ? `${p.area}.${p.key}` : p.key}</span>
             <span className="block truncate text-[11px] text-default-500">
-              {t(!catalogue.readOnly && !p.writable ? "legend.fixed" : `kinds.${p.kind}.title`)}
+              {t(!p.readable ? "legend.sent" : !catalogue.readOnly && !p.writable ? "legend.fixed" : `kinds.${p.kind}.title`)}
             </span>
           </span>
           <AccessSwitch
@@ -105,7 +107,7 @@ export function TokenLimitsMap({
             <Trans
               t={t}
               i18nKey={catalogue.readOnly ? "summary.reads" : "summary.readsAndWrites"}
-              values={{ shown: countRead(choice, props), total: props.length, written: countWritten(choice, props) }}
+              values={{ shown: countRead(choice, props), total: countReadable(props), written: countWritten(choice, props) }}
               components={{ b: <span className="font-medium text-foreground" /> }}
             />
           </p>
@@ -115,7 +117,7 @@ export function TokenLimitsMap({
           </div>
         </div>
         {hasArea(choice, area) && list(props)}
-        {!catalogue.readOnly && hasArea(choice, area) && (
+        {!catalogue.readOnly && hasArea(choice, area) && hasRecords(catalogue, area) && (
           <div className="border-t border-foreground/[0.06] pt-3">
             <RecordActions catalogue={catalogue} choice={choice} areas={[area]} onChange={onChange} />
           </div>
@@ -223,16 +225,18 @@ export function TokenLimitsMap({
                       <td className="pl-2">{areaSwitch(area, true)}</td>
                       {!catalogue.readOnly && (["create", "delete"] as const).map((action) => (
                         <td key={action}>
-                          <div className="flex justify-center">
-                            <ActionToggle
-                              action={action}
-                              label={t(`records.${action}.in`, { area: t(`areas.${area}`) })}
-                              catalogue={catalogue}
-                              choice={choice}
-                              areas={[area]}
-                              onChange={onChange}
-                            />
-                          </div>
+                          {hasRecords(catalogue, area) && (
+                            <div className="flex justify-center">
+                              <ActionToggle
+                                action={action}
+                                label={t(`records.${action}.in`, { area: t(`areas.${area}`) })}
+                                catalogue={catalogue}
+                                choice={choice}
+                                areas={[area]}
+                                onChange={onChange}
+                              />
+                            </div>
+                          )}
                         </td>
                       ))}
                     </tr>

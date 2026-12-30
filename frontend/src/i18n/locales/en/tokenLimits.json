@@ -39,6 +39,10 @@
       "title": "Sync from another system",
       "hint": "Reads and writes names, notes, hardware identifiers, details and links. It creates records and never deletes one. It leaves the SSH options out"
     },
+    "scanner": {
+      "title": "Scanner",
+      "hint": "Sends what answers on your networks, for IPMaze to compare. It reads nothing and changes no record"
+    },
     "everything": {
       "title": "Everything",
       "hint": "What a read token reads without limits, Wi-Fi passwords included",
@@ -110,7 +114,8 @@
     "reservations": "Reservations",
     "groups": "Labels",
     "overlays": "Overlays",
-    "pages": "Documentation"
+    "pages": "Documentation",
+    "scans": "Network scans"
   },
   "modes": {
     "none": "No access",
@@ -133,7 +138,8 @@
   "legend": {
     "alias": "Alias in place of the name",
     "nothing": "Nothing",
-    "fixed": "Worked out by IPMaze, nobody writes it"
+    "fixed": "Worked out by IPMaze, nobody writes it",
+    "sent": "Only sent to IPMaze, nobody reads it"
   },
   "records": {
     "title": "Whole records",
@@ -203,6 +209,8 @@
       "property": "There is no property called {{name}}.",
       "alias": "{{name}} can't be an alias: only a name can, and only when it isn't shown.",
       "readOnly": "This token only reads: {{name}} can't be here.",
+      "notReadable": "{{name}} is only sent to IPMaze: nobody reads it.",
+      "noRecords": "There is nothing to create or delete in {{name}}.",
       "notWritable": "{{name}} is worked out by IPMaze: nobody writes it.",
       "flag": "{{name}} is true or false."
     }

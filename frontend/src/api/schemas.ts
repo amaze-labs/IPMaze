@@ -115,7 +115,7 @@ export const TOKEN_LIMIT_KINDS = [
 export type TokenLimitKind = (typeof TOKEN_LIMIT_KINDS)[number];
 export const TOKEN_LIMIT_AREAS = [
   "sites", "networks", "hosts", "interfaces", "appliances", "ports", "lines", "wifis", "vips",
-  "reservations", "groups", "overlays", "pages",
+  "reservations", "groups", "overlays", "pages", "scans",
 ] as const;
 export type TokenLimitArea = (typeof TOKEN_LIMIT_AREAS)[number];
 
@@ -124,16 +124,25 @@ export const TokenLimitCatalogueSchema = z.object({
   areas: z.array(
     z.object({
       key: z.enum(TOKEN_LIMIT_AREAS),
+      // False = nothing here that a token creates or deletes.
+      records: z.boolean(),
       // What a token must write to create one of these.
       create_needs: z.array(z.string()),
       properties: z.array(
-        z.object({ key: z.string(), kind: z.enum(TOKEN_LIMIT_KINDS), alias: z.boolean(), writable: z.boolean() }),
+        z.object({
+          key: z.string(),
+          kind: z.enum(TOKEN_LIMIT_KINDS),
+          alias: z.boolean(),
+          writable: z.boolean(),
+          // False = only sent to IPMaze (#595).
+          readable: z.boolean(),
+        }),
       ),
     }),
   ),
   purposes: z.array(
     z.object({
-      key: z.enum(["agent", "free", "inventory", "monitoring", "sync", "everything"]),
+      key: z.enum(["agent", "free", "inventory", "monitoring", "sync", "scanner", "everything"]),
       limits: TokenLimitsSchema.nullable(),
     }),
   ),

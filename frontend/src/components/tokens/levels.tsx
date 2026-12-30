@@ -122,20 +122,24 @@ const READ = {
   hide: "border border-foreground/20",
 };
 
+const written = (on: boolean) => (on ? "bg-warning" : "border border-foreground/20");
+
 /** One property: its left half is reading, its right half writing. A property
- *  nobody writes, and a token that only reads, has one square. */
-export function Mark({ level, write }: { level: keyof typeof READ; write: boolean | null }) {
+ *  nobody writes, and a token that only reads, has one square; so has one
+ *  that nobody reads. */
+export function Mark({ level, write }: { level: keyof typeof READ | null; write: boolean | null }) {
+  if (level === null) return <span aria-hidden className={cn("inline-block size-2.5 shrink-0 rounded-[3px]", written(!!write))} />;
   if (write === null) return <span aria-hidden className={cn("inline-block size-2.5 shrink-0 rounded-[3px]", READ[level])} />;
   return (
     <span aria-hidden className="inline-flex h-2.5 w-[18px] shrink-0 gap-px">
       <span className={cn("flex-1 rounded-l-[3px]", READ[level])} />
-      <span className={cn("flex-1 rounded-r-[3px]", write ? "bg-warning" : "border border-foreground/20")} />
+      <span className={cn("flex-1 rounded-r-[3px]", written(write))} />
     </span>
   );
 }
 
 export const PropertyMark = ({ choice, property }: { choice: Choice; property: Property }) => (
-  <Mark level={levelOf(choice, property)} write={property.writable ? writes(choice, property) : null} />
+  <Mark level={property.readable ? levelOf(choice, property) : null} write={property.writable ? writes(choice, property) : null} />
 );
 
 /** What the marks say. */
@@ -154,6 +158,7 @@ export function MarkLegend({ readOnly }: { readOnly?: boolean }) {
         { key: "alias", label: t("legend.alias"), mark: <Mark level="alias" write={false} /> },
         { key: "none", label: t("legend.nothing"), mark: <Mark level="hide" write={false} /> },
         { key: "fixed", label: t("legend.fixed"), mark: <Mark level="show" write={null} /> },
+        { key: "sent", label: t("legend.sent"), mark: <Mark level={null} write /> },
       ];
   return (
     <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-default-500">
