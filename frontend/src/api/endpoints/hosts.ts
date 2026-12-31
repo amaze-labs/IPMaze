@@ -7,6 +7,7 @@ import {
   HostOverviewSchema,
   HostSchema,
   HostUpdate,
+  InterfaceCreate,
 } from "@/api/schemas";
 
 export async function listHosts(): Promise<Host[]> {
@@ -19,7 +20,10 @@ export async function getHost(id: string): Promise<Host> {
   return HostSchema.parse(data);
 }
 
-export async function createHost(input: HostCreate): Promise<Host> {
+/** `interface`: its first one, saved with it, both or neither (#742). */
+export async function createHost(
+  input: HostCreate & { interface?: Omit<InterfaceCreate, "host_id"> },
+): Promise<Host> {
   const data = await apiFetch<unknown>("/api/hosts", {
     method: "POST",
     json: input,

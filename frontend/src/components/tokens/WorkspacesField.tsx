@@ -1,9 +1,10 @@
-import { useId, type ReactNode } from "react";
-import { Building2, Check, Home, type LucideIcon } from "lucide-react";
+import { useId } from "react";
+import { Building2, Home, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { TokenWorkspaces } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
+import { CheckChip, ChoiceRow, choiceCard, choiceChips } from "@/components/common/ChoiceCard";
 import { fieldLabel } from "@/components/ui/fields";
 import { cn } from "@/lib/utils";
 
@@ -56,48 +57,31 @@ export function WorkspacesField({
   return (
     <fieldset className="min-w-0">
       <legend className={fieldLabel}>{t("worksIn.label")}</legend>
-      <div className="overflow-hidden rounded-[14px] border border-foreground/[0.08]">
+      <div className={choiceCard}>
         {options.length > 0 && (
-          <Row
+          <ChoiceRow
             name={id}
             on={!every}
             title={single ? t("worksIn.onlyOne", { name: single.name }) : t("worksIn.only")}
             onPick={() => onChange({ ...value, every: false })}
           >
             {!every && !single && (
-              <div className="flex flex-wrap gap-2 pb-3 pl-[42px] pr-3.5">
+              <div className={choiceChips}>
                 {options.map((o) => (
-                  <label
+                  <CheckChip
                     key={o.key}
-                    className={cn(
-                      "inline-flex h-8 min-w-0 cursor-pointer items-center gap-2 rounded-[10px] border px-3 text-[13px] transition-colors has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-primary/60",
-                      o.on ? "border-primary/50 bg-primary/10" : "border-foreground/[0.12] text-default-600 hover:text-foreground",
-                    )}
+                    icon={o.icon}
+                    on={o.on}
+                    onToggle={() => onChange({ every: false, picked: o.toggled })}
                   >
-                    <input
-                      type="checkbox"
-                      className="sr-only"
-                      checked={o.on}
-                      onChange={() => onChange({ every: false, picked: o.toggled })}
-                    />
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "grid size-4 shrink-0 place-items-center rounded-[5px] border",
-                        o.on ? "border-primary bg-primary text-primary-foreground" : "border-default-400",
-                      )}
-                    >
-                      {o.on && <Check size={11} strokeWidth={3} />}
-                    </span>
-                    <o.icon size={14} aria-hidden className="shrink-0" />
-                    <span className="truncate">{o.name}</span>
-                  </label>
+                    {o.name}
+                  </CheckChip>
                 ))}
               </div>
             )}
-          </Row>
+          </ChoiceRow>
         )}
-        <Row
+        <ChoiceRow
           name={id}
           on={every}
           title={t("worksIn.every")}
@@ -109,43 +93,5 @@ export function WorkspacesField({
         {isNowhere(value) && (emptied ? t("worksIn.emptied") : t("errors:token_workspaces_empty"))}
       </p>
     </fieldset>
-  );
-}
-
-function Row({
-  name,
-  on,
-  title,
-  hint,
-  onPick,
-  children,
-}: {
-  name: string;
-  on: boolean;
-  title: string;
-  hint?: string;
-  onPick: () => void;
-  children?: ReactNode;
-}) {
-  return (
-    <div className={cn("border-foreground/[0.08] not-first:border-t", on && "bg-primary/[0.07]")}>
-      <label className="flex cursor-pointer items-start gap-3 px-3.5 py-3 has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-primary/60">
-        <input type="radio" name={name} className="sr-only" checked={on} onChange={onPick} />
-        <span
-          aria-hidden
-          className={cn(
-            "mt-px grid size-[18px] shrink-0 place-items-center rounded-full border-2",
-            on ? "border-primary bg-primary" : "border-default-400",
-          )}
-        >
-          {on && <span className="size-[7px] rounded-full bg-primary-foreground" />}
-        </span>
-        <span className="min-w-0">
-          <span className="block text-sm">{title}</span>
-          {hint && <span className="block text-xs text-default-500">{hint}</span>}
-        </span>
-      </label>
-      {children}
-    </div>
   );
 }

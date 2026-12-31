@@ -11,9 +11,10 @@ import { listSites } from "@/api/endpoints/sites";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import type { ApplianceOverview, Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
-import { useTenant } from "@/auth/TenantContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
 import { SplitListShell } from "@/components/common/SplitList";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { VipFormModal } from "@/components/vips/VipFormModal";
@@ -46,7 +47,7 @@ export function VipsPage() {
   const { vipId = null } = useParams<{ vipId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWrite } = useTenant();
+  const { canAdd: canWrite, canChange, siteless } = useSiteAccess();
   const [filters, setFilters] = useSiteScopedFilters<Filters>({ siteId: null });
   const onSiteChange = useCallback((siteId: string | null) => setFilters({ siteId }), [setFilters]);
   const keepSite = useKeepSite();
@@ -127,6 +128,8 @@ export function VipsPage() {
     );
   }
 
+  if (siteless) return <NoSiteAccess />;
+
   const detailOnPhone = !!vipId;
   return (
     // md+: the shell's full-bleed column is the viewport, so each pane
@@ -167,7 +170,7 @@ export function VipsPage() {
           appliances={appliances}
           vips={vips}
           vipCount={scoped.length}
-          canWrite={canWrite}
+          canWrite={canChange(selected?.id)}
           onEdit={() => {
             setEditing(selected ?? null);
             setFormOpen(true);

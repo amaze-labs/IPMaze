@@ -15,6 +15,7 @@ import { Network, NetworkAppliance, NetworkCreate, Site, Wifi } from "@/api/sche
 import { createNetwork, updateNetwork } from "@/api/endpoints/networks";
 import { ChipInput, chipPreset } from "@/components/common/ChipInput";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { useTenant } from "@/auth/TenantContext";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
@@ -244,6 +245,7 @@ export function NetworkFormModal({
   const { t } = useTranslation(["networks", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
+  const { canWriteAll } = useSiteAccess();
   const isEdit = !!network;
 
   const {
@@ -571,7 +573,7 @@ export function NetworkFormModal({
                             value={field.value}
                             onChange={(id) => field.onChange(id ?? "")}
                             onCreateNew={
-                              canWrite ? () => setSiteModalOpen(true) : undefined
+                              canWriteAll ? () => setSiteModalOpen(true) : undefined
                             }
                             createLabel={t("form.createSite")}
                             getKey={(s) => s.id}
@@ -628,7 +630,7 @@ export function NetworkFormModal({
                             selectedIds={field.value}
                             onChange={field.onChange}
                             onCreateNew={
-                              canWrite ? () => setWifiModalOpen(true) : undefined
+                              canWriteAll ? () => setWifiModalOpen(true) : undefined
                             }
                             createLabel={t("form.createWifi")}
                             getKey={(w) => w.id}

@@ -20,6 +20,7 @@ import {
   type SiteNameOf,
 } from "./HostInterfaceCells";
 import { tableHead } from "@/components/common/Section";
+import { hides } from "@/lib/hidden";
 
 export type { SiteNameOf } from "./HostInterfaceCells";
 
@@ -39,10 +40,10 @@ function columnsFor(row: HostOverview, ctx: IfaceCtx) {
   const ifs = row.interfaces;
   return {
     bond: ifs.some((i) => hasBondBridge(i, ctx)),
-    cabled: row.kind === "physical" || ifs.some((i) => i.cabled_to !== null || i.wifi !== null),
+    cabled: row.kind === "physical" || ifs.some((i) => i.cabled_to !== null || i.wifi !== null || hides(i, "cabled_to")),
     // Only a box has sockets (#726).
     port: row.kind === "physical",
-    bridges: row.kind === "virtual" || ifs.some((i) => i.bridges.length > 0),
+    bridges: row.kind === "virtual" || ifs.some((i) => i.bridges.length > 0 || hides(i, "bridges")),
   };
 }
 
@@ -171,9 +172,9 @@ function InterfaceRow({
   if (iface.network) lands.push(<NetworkCell key="n" iface={iface} ctx={ctx} />);
   if (hasBondBridge(iface, ctx)) lands.push(<BondBridgeCell key="b" iface={iface} ctx={ctx} />);
   if (hasPort(iface, ctx)) lands.push(<PortCell key="p" iface={iface} ctx={ctx} />);
-  if (iface.cabled_to || iface.wifi) lands.push(<CabledToCell key="c" iface={iface} ctx={ctx} />);
+  if (iface.cabled_to || iface.wifi || hides(iface, "cabled_to")) lands.push(<CabledToCell key="c" iface={iface} ctx={ctx} />);
   if (iface.link_speed) lands.push(<ExpectedSpeedCell key="s" iface={iface} />);
-  if (iface.bridges.length > 0) lands.push(<VmBridgesCell key="v" iface={iface} ctx={ctx} />);
+  if (iface.bridges.length > 0 || hides(iface, "bridges")) lands.push(<VmBridgesCell key="v" iface={iface} ctx={ctx} />);
   if (iface.mac) lands.push(<MacCell key="m" iface={iface} />);
   const act = actions?.(iface);
 

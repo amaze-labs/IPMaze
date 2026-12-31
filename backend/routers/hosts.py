@@ -28,7 +28,9 @@ from routers._ha import (
     refuse_mixed_clusters,
     runs_something,
 )
+from routers._host_site import load_host_sites
 from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
+from routers.interfaces import add_interface, hold_first_interface
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -225,7 +227,10 @@ def create_host(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
-    """Create a host; its interfaces are separate (`POST /api/interfaces`).
+    """Create a host, and its first interface with it when `interface` is
+    given: both or neither. The others are separate (`POST /api/interfaces`).
+    Whoever is limited to some sites creates it at one of them: with an
+    interface on a network there, or placed by its nodes or its cluster.
     `kind` is `physical` or `virtual`. Only a virtual host has parents:
     `parent_host_ids` lists the physical nodes it may run on (all in one
     cluster), `parent_host_id` the current one, optional — leave it empty
@@ -258,6 +263,8 @@ def create_host(
     )
     session.add(db_host)
     session.flush()  # populate db_host.id
+    if host.interface is not None:
+        hold_first_interface(session, ctx, db_host.id, host.interface)
 
     for lid in set(host.label_ids):
         session.add(HostLabel(host_id=db_host.id, label_id=lid))
@@ -267,6 +274,11 @@ def create_host(
         session, db_host.id, ctx, eff_set or [], host.kind, db_host.id
     )
     db_host.parent_host_id = primary  # after its check: an unknown one is a 404
+    session.flush()
+    if host.interface is not None:
+        add_interface(session, ctx, db_host.id, host.interface)
+    if ctx.sites is not None and load_host_sites(session, [db_host.id]).get(db_host.id) is None:
+        raise api_error("host_needs_your_site")
 
     session.commit()
     session.refresh(db_host)

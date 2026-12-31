@@ -24,7 +24,7 @@ import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
 import { listWifis } from "@/api/endpoints/wifis";
 import type { ApplianceOverview, Bond, NetworkAppliance, OverviewPort } from "@/api/schemas";
-import { useTenant } from "@/auth/TenantContext";
+import { useCanChange } from "@/auth/siteAccess";
 import { ApplianceFormModal } from "@/components/appliances/ApplianceFormModal";
 import { AppliancePortFormModal } from "@/components/appliances/AppliancePortFormModal";
 import { ConnectPortModal } from "@/components/appliances/ConnectPortModal";
@@ -53,13 +53,14 @@ import { MentionsSection } from "@/components/pages/MentionsSection";
 import { ApplianceAddressesSection } from "@/components/appliances/ApplianceAddressesSection";
 import { PublicAddressesSection } from "@/components/common/PublicAddressesSection";
 import { Button } from "@/components/ui/Button";
-import { airPortIds, airUplink, applianceIp, broadcasts, isAirPort, numberRanges, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort } from "@/lib/appliances";
+import { airPortIds, airUplink, applianceIp, broadcasts, isAirPort, numberRanges, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort, peerHidden } from "@/lib/appliances";
 import { poeLine, poeName, poeShort, takesPoe } from "@/lib/poe";
 import { portName, printedNumber } from "@/lib/ports";
 import { siteVlans } from "@/lib/vlans";
 import { byUplinkRole, uplinkKind } from "@/lib/uplinks";
 import { locale } from "@/i18n";
 import { usePageTitle } from "@/lib/pageTitle";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
 
 function Count({ n, label, className }: { n: ReactNode; label: string; className?: string }) {
   return (
@@ -146,7 +147,7 @@ export function ApplianceDetailsPage() {
   const { applianceId = "" } = useParams<{ applianceId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWrite } = useTenant();
+  const canWrite = useCanChange(applianceId);
   const { t } = useTranslation(["appliances", "common"]);
 
   // Host and interface renames elsewhere don't invalidate ["appliances"].
@@ -213,12 +214,12 @@ export function ApplianceDetailsPage() {
     const ports = new Set<string>(airPortIds(appliancesQ.data ?? []));
     for (const l of linksQ.data ?? []) {
       if (l.peer_interface_id) ifaces.add(l.peer_interface_id);
-      ports.add(l.port_id);
+      if (l.port_id) ports.add(l.port_id);
       if (l.peer_port_id) ports.add(l.peer_port_id);
     }
     for (const hl of hostLinksQ.data ?? []) {
-      ifaces.add(hl.interface_a_id);
-      ifaces.add(hl.interface_b_id);
+      if (hl.interface_a_id) ifaces.add(hl.interface_a_id);
+      if (hl.interface_b_id) ifaces.add(hl.interface_b_id);
     }
     return { ifaces, ports };
   }, [appliancesQ.data, linksQ.data, hostLinksQ.data]);
@@ -361,13 +362,16 @@ export function ApplianceDetailsPage() {
     return `${hostsQ.data?.find((x) => x.id === b.host_id)?.hostname ?? t("connect.hostFallback")} · ${b.name}`;
   };
   const portBond = a.bonds.find((b) => b.id === portEditing?.bond_id);
+  // An access point's cable goes to something this access doesn't see (#742).
+  const hiddenPorts = a.ports.filter(peerHidden);
+  const hiddenUplink = isAp && hiddenPorts.length > 0;
   const plain = appliancesQ.data?.find((x) => x.id === a.id) ?? null;
 
   const ip = applianceIp(a);
   const ipNetwork = a.management_ip ? a.management_network : a.addresses[0]?.network ?? a.management_network;
   const answerParts = {
     values: {
-      peer: air ? air.name : up?.peer ? peerLabel(up.peer) : "",
+      peer: air ? air.name : up?.peer ? peerLabel(up.peer) : hiddenUplink ? t("common:cantSee") : "",
       ssids: t("detail.answer.ssidCount", { count: a.wifis.length }),
       clients: t("detail.answer.clientCount", { count: a.wifi_clients.length }),
       used: portsInUse(a),
@@ -386,10 +390,10 @@ export function ApplianceDetailsPage() {
         ? "detail.answer.apClientsUplinkedAir"
         : "detail.answer.apUplinkedAir"
       : a.wifi_clients.length > 0
-      ? up?.peer
+      ? up?.peer || hiddenUplink
         ? "detail.answer.apClientsUplinked"
         : "detail.answer.apClientsNoUplink"
-      : up?.peer
+      : up?.peer || hiddenUplink
         ? "detail.answer.apUplinked"
         : "detail.answer.apNoUplink"
     : up?.peer
@@ -688,7 +692,13 @@ export function ApplianceDetailsPage() {
                 )
             )}
           </div>
-          {!air && toAppliances.length === 0 && <p className="text-[13px] text-default-400">{isAp ? t("detail.notConnected") : t("detail.none")}</p>}
+          {hiddenPorts.map((p) => (
+            <div key={`hidden-${p.id}`} className="flex items-center gap-2.5 border-t border-foreground/[0.06] py-2 text-[13px] first:border-t-0">
+              <span className="min-w-[60px] shrink-0 font-mono text-[11.5px] text-default-400">{portName(p, a.kind)}</span>
+              <HiddenEnd />
+            </div>
+          ))}
+          {!air && toAppliances.length === 0 && hiddenPorts.length === 0 && <p className="text-[13px] text-default-400">{isAp ? t("detail.notConnected") : t("detail.none")}</p>}
         </Section>
       </div>}
 

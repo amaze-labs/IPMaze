@@ -5,10 +5,11 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type { TokenLimits, TokenWorkspaces } from "@/api/schemas";
+import type { SiteLimit, TokenLimits, TokenWorkspaces } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
 import { Chip } from "@/components/common/Chip";
 import { Fact, SOON_DAYS } from "@/components/common/Fact";
+import { SitesFact } from "@/components/tenants/SiteLimit";
 import { BriefLimits } from "@/components/tokens/summary";
 import { TokenAddresses, type AddressesQuery } from "@/components/tokens/TokenAddresses";
 import { useTokenLimits } from "@/components/tokens/useTokenLimits";
@@ -39,6 +40,7 @@ export function TokenRow({
   hint,
   readOnly,
   workspaces,
+  sites,
   addresses,
   deleteLabel,
   onEdit,
@@ -52,6 +54,8 @@ export function TokenRow({
   /** Where a personal one works, null = everywhere; a service token's place
    *  is the list it is in. */
   workspaces?: TokenWorkspaces | null;
+  /** The sites a service token is kept to (#742), null = every one. */
+  sites?: SiteLimit | null;
   addresses: AddressesQuery;
   deleteLabel: string;
   onEdit: () => void;
@@ -82,6 +86,7 @@ export function TokenRow({
           </div>
           <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-default-600 max-sm:flex-col">
             {workspaces !== undefined && <Where workspaces={workspaces} />}
+            {sites !== undefined && <SitesFact sites={sites} />}
             {token.limits && catalogue && (
               <Fact icon={SlidersHorizontal}>
                 <BriefLimits catalogue={readOnly ? forReader(catalogue) : catalogue} choice={token.limits} />

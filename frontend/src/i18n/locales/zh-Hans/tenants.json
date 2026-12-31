@@ -28,7 +28,7 @@
       "hint": "在此用密码登录的成员，须先在“设置 → 安全”中启用双重验证，或改用通行密钥登录，才能打开此工作区。单点登录账户由其身份提供方管理；服务令牌照常可用。"
     },
     "invite": {
-      "title": "邀请",
+      "title": "添加成员",
       "send": "发送邀请",
       "sent": "邀请已发送",
       "conflict": "已是此工作区的成员。",
@@ -39,6 +39,14 @@
     },
     "identifier": "用户名或邮箱",
     "members": "成员",
+    "filter": {
+      "search": "姓名、用户名、邮箱…",
+      "allRoles": "所有角色",
+      "anyAccess": "所有访问",
+      "sites": "仅部分站点",
+      "ends": "有截止日期",
+      "attention": "需要处理"
+    },
     "you": "（你）",
     "roleFor": "{{username}} 的角色",
     "remove": "移除 {{username}}",
@@ -100,10 +108,44 @@
     "endsIn_other": "访问将在 {{count}} 天后结束",
     "button": "访问",
     "for": "{{username}} 的访问权限",
-    "title": "{{name}} 的访问权限",
+    "title": "{{name}} 可以看到什么",
     "context": "{{workspace}} 的 {{role}}",
     "dropped": "{{name}} 的访问权限不再有截止日期。",
-    "yours": "你对 {{workspace}} 的访问将于 <b>{{date}}</b> 结束。"
+    "yours": "你对 {{workspace}} 的访问将于 <b>{{date}}</b> 结束。",
+    "droppedSites": "{{name}} 现在可以看到所有站点。",
+    "droppedBoth": "{{name}} 现在可以看到所有站点，且访问权限不再有截止日期。",
+    "seeing": "在 {{workspace}} 中，你只能看到 <b>{{sites}}</b>。",
+    "seeingNowhere": "你在 {{workspace}} 中可以看到的站点已不存在。请向 admin 申请访问其他站点。",
+    "nowhereTitle": "你目前无权访问这里的任何站点",
+    "nowhereHint": "owner 或 admin 可以为你授予访问权限。",
+    "yoursEnds": "你的访问将于 <b>{{date}}</b> 结束。"
+  },
+  "sees": {
+    "label": "可以看到",
+    "every": "全部",
+    "everyHint": "所有站点，以及不属于任何站点的内容",
+    "only": "仅这些站点",
+    "noSites": "此工作区还没有站点。",
+    "wifiPasswords": "包括 Wi-Fi 密码",
+    "emptied": "此访问权限所限的站点已不存在：现在什么都看不到。请选择其他站点，或选择“全部”。",
+    "summary": {
+      "sites_other": "{{sites}}，及其网络、主机、网络设备和 Wi-Fi 名称",
+      "changes": "可以更改仅属于所选站点的内容。其他站点也在使用的内容为只读",
+      "wifiPasswords": "Wi-Fi 密码",
+      "otherSites": "其他站点，以及不属于任何站点的内容",
+      "administration": "成员、令牌、审计日志和备份",
+      "pages": "文档页面",
+      "seen": "可以看到：",
+      "unseen": "看不到："
+    },
+    "freeText": "描述和备注按原文显示：其中可能提到其他站点。",
+    "copies": "已经阅读、复制或离线保存的内容无法收回。",
+    "everySite": "所有站点",
+    "nowhere": "没有剩余站点",
+    "onlyOne": "仅 {{name}}",
+    "some_other": "{{count}} 个站点",
+    "invited": "你将只能看到 {{sites}}",
+    "invitedNowhere": "此邀请所对应的站点已不存在：你将什么都看不到。"
   },
   "backup": {
     "title": "备份与恢复",

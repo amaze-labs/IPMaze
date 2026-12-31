@@ -38,7 +38,7 @@ from routers._iface_wifi import interface_cabled, interface_on_wifi
 from routers._ip_validation import hold_interface, hold_new_interface, validate_interface_placement
 from routers._public_addresses import take_own_ip
 from routers._cloud import refuse_cloud_ports
-from routers._scope import ctx_owns, owner_fields, scope_list, scoped_get
+from routers._scope import ctx_owns, in_sites, owner_fields, scope_list, scoped_get
 from routers._wireless_uplink import over_air
 
 router = APIRouter(dependencies=[Depends(get_context)])
@@ -238,11 +238,11 @@ def _collect_members(
     for mid in dict.fromkeys(member_ids):  # dedup, keep order
         if bond.appliance_id is not None:
             m = session.get(AppliancePort, mid)
-            if m is None or m.appliance_id != bond.appliance_id:
+            if m is None or m.appliance_id != bond.appliance_id or not in_sites(m, ctx):
                 raise api_error("bond_member_not_appliance_port", member_id=mid)
         else:
             m = session.get(Interface, mid)
-            if m is None or m.host_id != bond.host_id:
+            if m is None or m.host_id != bond.host_id or not in_sites(m, ctx):
                 raise api_error("bond_member_not_host_interface", member_id=mid)
         if not ctx_owns(m, ctx):
             raise api_error("bond_member_out_of_scope", member_id=mid)

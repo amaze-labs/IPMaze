@@ -55,6 +55,7 @@ from routers import (
     password_reset,
     public_addresses,
     reservations,
+    site_access,
     site_overview,
     wifi_overview,
     wifi_vault,
@@ -1156,6 +1157,7 @@ app.include_router(pages.router)
 app.include_router(site_vpns.router)
 # Before sites.router: /api/sites/{site_id} is UUID-typed (see host_overview).
 app.include_router(site_overview.router)
+app.include_router(site_access.router)
 app.include_router(sites.router)
 app.include_router(tenants.router)
 app.include_router(invitations.router)

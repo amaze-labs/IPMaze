@@ -11,8 +11,9 @@ import { listLabels } from "@/api/endpoints/labels";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listSites } from "@/api/endpoints/sites";
 import type { Cluster, Host, HostOverview, Label, Ref } from "@/api/schemas";
-import { useTenant } from "@/auth/TenantContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { EmptyState, NoMatches } from "@/components/common/EmptyState";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
 import { listCount } from "@/components/common/SplitList";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { HostFormModal } from "@/components/hosts/HostFormModal";
@@ -74,7 +75,7 @@ function hostFromOverview(row: HostOverview): Host {
 export function HostsPage() {
   const { t } = useTranslation(["hosts", "common", "networks"]);
   usePageTitle(t("common:entities.hosts"));
-  const { canWrite } = useTenant();
+  const { canAdd: canWrite, canChange, siteless } = useSiteAccess();
 
   const overviewQuery = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
   const sitesQuery = useQuery({ queryKey: ["sites"], queryFn: listSites });
@@ -249,6 +250,8 @@ export function HostsPage() {
         }}
       />
     );
+  } else if (siteless) {
+    body = <NoSiteAccess />;
   } else if (rows.length === 0) {
     body = (
       <EmptyState
@@ -307,7 +310,7 @@ export function HostsPage() {
           hostsById={hostsById}
           siteNameById={siteNameById}
           density={density}
-          canWrite={canWrite}
+          canChange={canChange}
           onEdit={onEdit}
           editPendingId={editPendingId}
         />
@@ -337,7 +340,7 @@ export function HostsPage() {
         hostsById={hostsById}
         siteNameById={siteNameById}
         density={density}
-        canWrite={canWrite}
+        canChange={canChange}
         onEdit={onEdit}
         editPendingId={editPendingId}
         hide={hide}
@@ -423,7 +426,7 @@ export function HostsPage() {
           <span className="font-mono text-sm font-normal tabular-nums text-default-400">· {split ? listCount(splitRows.length, rows.length, f.matchActive) : count}</span>
         )}
       </h1>
-      <ReadOnlyTooltip show={!canWrite}>
+      <ReadOnlyTooltip show={!canWrite} whole={siteless}>
         <Button
           variant="primary"
           startContent={<Plus size={16} />}

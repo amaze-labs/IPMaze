@@ -152,13 +152,22 @@ def settle_host_sites(
     evidence = _direct_sites(session, set().union(*nodes.values(), *members.values()))
     out = dict(direct)
     for host_id in silent:
-        for others in (nodes[host_id], members[clusters.get(host_id)] - {host_id}):
-            said = {evidence[other] for other in others if other in evidence}
-            if said:
-                if len(said) == 1:
-                    out[host_id] = next(iter(said))
-                break
+        site_id = settled_site(evidence, nodes[host_id], members[clusters.get(host_id)] - {host_id})
+        if site_id is not None:
+            out[host_id] = site_id
     return out
+
+
+def settled_site(
+    evidence: Mapping[UUID, Optional[UUID]], nodes: Iterable[UUID], members: Iterable[UUID]
+) -> Optional[UUID]:
+    """The site of a host nothing votes for, from what the others say by
+    themselves (`evidence`): its nodes, else its cluster's other members."""
+    for others in (nodes, members):
+        said = {evidence[other] for other in others if other in evidence}
+        if said:
+            return next(iter(said)) if len(said) == 1 else None
+    return None
 
 
 def load_host_sites(

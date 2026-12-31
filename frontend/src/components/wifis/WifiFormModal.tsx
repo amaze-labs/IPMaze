@@ -18,6 +18,7 @@ import { useWifiVault, type OpenWifi } from "@/auth/WifiVaultContext";
 import { encryptSecret } from "@/lib/wifiVault";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import {
@@ -121,6 +122,8 @@ export function WifiFormModal({
   const encrypted = !!vault.state?.enabled || !!wifi?.sealed;
   const locked = encrypted && !vault.key;
   const sealed = !!wifi?.sealed;
+  // An access without the passwords (#742) neither reads nor writes one.
+  const { seesPasswords } = useSiteAccess();
 
   const {
     control,
@@ -138,7 +141,7 @@ export function WifiFormModal({
   const password = useWatch({ control, name: "password" });
   const security = useWatch({ control, name: "security" });
   const enterprise = isEnterpriseSecurity(security);
-  const missing = passwordMissing({ security, password, sealed });
+  const missing = passwordMissing({ security, password, sealed, hidden: !seesPasswords });
 
   const [showPw, setShowPw] = useState(false);
   const [pwCopied, setPwCopied] = useState(false);
@@ -158,7 +161,8 @@ export function WifiFormModal({
       // another field would undo a link made elsewhere meanwhile (#576).
       if (hideNetworks || (wifi && sameIds(values.network_ids, wifi.network_ids))) delete payload.network_ids;
       // Enterprise: null drops a stored password, sealed or not.
-      if (sealed && !isEnterpriseSecurity(values.security)) delete payload.password; // kept as stored
+      if (!seesPasswords) delete payload.password;
+      else if (sealed && !isEnterpriseSecurity(values.security)) delete payload.password; // kept as stored
       else if (encrypted && payload.password) {
         // The key is checked against the vault the server holds now: one
         // changed since the unlock would store a password nobody can read.
@@ -276,9 +280,9 @@ export function WifiFormModal({
                         if (errors.security) void trigger("security");
                       }}
                       id="wifi-password"
-                      isDisabled={locked}
-                      placeholder={sealed ? "••••••••" : undefined}
-                      description={locked ? t(sealed ? "vault.lockedKeep" : "vault.lockedSet") : undefined}
+                      isDisabled={locked || !seesPasswords}
+                      placeholder={sealed || (!seesPasswords && isEdit) ? "••••••••" : undefined}
+                      description={!seesPasswords ? t(isEdit ? "form.passwordHiddenKeep" : "form.passwordHiddenNew") : locked ? t(sealed ? "vault.lockedKeep" : "vault.lockedSet") : undefined}
                       type={showPw ? "text" : "password"}
                       aria-label={t("join.password")}
                       autoComplete="off"

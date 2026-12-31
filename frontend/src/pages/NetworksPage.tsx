@@ -25,9 +25,10 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ApplianceAddressesGoNote } from "@/components/common/ApplianceAddressesGoNote";
 import { LinesGoNote } from "@/components/common/LinesGoNote";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
 import { SplitListShell } from "@/components/common/SplitList";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
-import { useTenant } from "@/auth/TenantContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { useKeepSite, useSiteScopedFilters } from "@/lib/useSiteScope";
 import { looksLikeIp } from "@/lib/ipSearch";
 import { ipInCidr } from "@/lib/ip";
@@ -62,7 +63,7 @@ export function NetworksPage() {
   const { networkId = null } = useParams<{ networkId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWrite } = useTenant();
+  const { canAdd: canWrite, canWriteAll, canChange, siteless } = useSiteAccess();
   const [filters, setFilters] = useSiteScopedFilters<Filters>({ siteId: null });
   const onSiteChange = useCallback((siteId: string | null) => setFilters({ siteId }), [setFilters]);
 
@@ -287,6 +288,8 @@ export function NetworksPage() {
   );
   const backToList = useCallback(() => navigate(keepSite("/networks")), [navigate, keepSite]);
 
+  if (siteless) return <NoSiteAccess />;
+
   // ---- render ------------------------------------------------------------
   let listPane: ReactNode;
   if (networksQ.isLoading || sitesQ.isLoading) {
@@ -362,6 +365,7 @@ export function NetworksPage() {
             addressesLoading={addressesQ.isLoading}
             highlightIp={shownHighlight}
             onHighlight={setHighlightIp}
+            canEdit={canWriteAll}
             canWrite={canWrite}
             onEdit={() => setEditOpen(true)}
             onDelete={() => setDeleteOpen(true)}
@@ -381,7 +385,7 @@ export function NetworksPage() {
             highlightIp={shownHighlight}
             onHighlight={setHighlightIp}
             aggregate={aggregate}
-            canWrite={canWrite}
+            canWrite={canChange(selected?.id)}
             onEdit={() => {
               setEditing(selected);
               setEditOpen(true);

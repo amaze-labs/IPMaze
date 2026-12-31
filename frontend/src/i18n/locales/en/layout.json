@@ -142,6 +142,8 @@
     }
   },
   "readOnly": "Read-only (viewer role)",
+  "readOnlySites": "Your access is limited to some sites",
+  "readOnlyShared": "Also used where you can't see: read-only",
   "picker": {
     "createNew": "Create new",
     "noItems": "No items available",

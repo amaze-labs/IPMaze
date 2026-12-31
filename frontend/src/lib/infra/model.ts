@@ -266,6 +266,8 @@ export function buildInfraModel(input: {
   const vpnSeen = new Set<string>();
   const vpns: InfraModel["vpns"] = [];
   for (const v of input.vpns) {
+    // An end at a site this access doesn't see (#742): nothing to draw it to.
+    if (!v.site_a_id || !v.site_b_id || !v.ip_a || !v.ip_b) continue;
     const key = [v.site_a_id, v.site_b_id].sort().join(":");
     if (vpnSeen.has(key)) continue;
     vpnSeen.add(key);

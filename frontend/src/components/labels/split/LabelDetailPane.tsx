@@ -137,12 +137,12 @@ export default function LabelDetailPane(p: LabelDetailPaneProps) {
           <p className="mt-2 text-sm text-default-500">{label.description || <span className="text-default-400">{t("detail.noDescription")}</span>}</p>
         </div>
         <div className="flex gap-2 max-sm:w-full">
-          <ReadOnlyTooltip show={!p.canWrite}>
+          <ReadOnlyTooltip show={!p.canWrite} whole>
             <Button variant="outline" size="sm" startContent={<Pencil size={13} />} isDisabled={!p.canWrite} onPress={p.onEdit}>
               {t("common:actions.edit")}
             </Button>
           </ReadOnlyTooltip>
-          <ReadOnlyTooltip show={!p.canWrite}>
+          <ReadOnlyTooltip show={!p.canWrite} whole>
             <Button variant="danger-soft" size="sm" startContent={<Trash2 size={13} />} isDisabled={!p.canWrite} onPress={p.onDelete}>
               {t("common:actions.delete")}
             </Button>

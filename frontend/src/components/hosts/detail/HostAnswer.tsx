@@ -1,3 +1,4 @@
+import { endHidden } from "@/lib/hostConnections";
 import type { ReactElement, ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -7,7 +8,7 @@ import { PublicOf } from "@/components/common/PublicAddressesField";
 import { section } from "@/components/common/Section";
 import { guestsOf, type HostsById } from "@/components/hosts/parts/HostBits";
 import i18n, { locale } from "@/i18n";
-import { currentNodeId } from "@/lib/hostTree";
+import { currentNodeId, nodesHidden } from "@/lib/hostTree";
 import { wifiConnection } from "@/lib/interfaces";
 import { poeName, poeShort } from "@/lib/poe";
 import { cabledPortName, cabledPrintedNumber } from "@/lib/ports";
@@ -168,6 +169,7 @@ function via(iface: HostOverviewInterface, row: HostOverview, byId: Map<string, 
  *  it is known, never a guess). */
 function placement(row: HostOverview, hostsById: HostsById): ReactNode {
   const n = row.parent_host_ids.length;
+  if (nodesHidden(row) && currentNodeId(row) === null) return <Say k="runsOn" values={{ node: i18n.t("common:cantSee") }} />;
   if (n === 0) return i18n.t("hosts:answer.noNode");
   const cluster = row.derived_cluster?.name;
   const currentId = currentNodeId(row);
@@ -216,8 +218,8 @@ export function HostAnswer({
   const onlyPublic = !primary && publics.length > 0;
   const moreIps = row.interfaces.filter((i) => i.ip && i.id !== primary?.id).length;
   const wired = isVm
-    ? row.interfaces.filter((i) => i.bridges.length > 0).length
-    : row.interfaces.filter((i) => i.cabled_to).length;
+    ? row.interfaces.filter((i) => i.bridges.length > 0 || endHidden(i)).length
+    : row.interfaces.filter((i) => i.cabled_to || endHidden(i)).length;
   // On the air (#204): counted apart, and only when there is any.
   const wireless = isVm ? 0 : row.interfaces.filter((i) => i.wifi).length;
   const guests = !isVm && row.guest_ids.length > 0 && peersKnown ? guestsOf(row, hostsById) : null;

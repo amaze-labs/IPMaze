@@ -29,13 +29,16 @@ import { listPages } from "@/api/endpoints/pages";
 import { getSite, getSiteOverview, listSiteSpeedtests, listSites, listSitesOverview } from "@/api/endpoints/sites";
 import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { getNavLinks } from "@/api/endpoints/ui";
+import { getSiteAccess } from "@/api/endpoints/tenants";
 import { listVips } from "@/api/endpoints/vips";
 import { getWifi, getWifiOverview, listWifis, listWifisOverview } from "@/api/endpoints/wifis";
 import { getWifiVault } from "@/api/endpoints/wifiVault";
 import { ApiError } from "@/api/client";
 import {
-  copyMisses, type FillRecord, isShowingCopy, readFill, saveFill, setFillProgress, useOfflineCopyOn,
+  copyMisses, type FillRecord, forgetScope, isShowingCopy, readFill, saveFill, setFillProgress, useOfflineCopyOn,
 } from "@/api/offlineCache";
+import { useTenant } from "@/auth/TenantContext";
+import { limitKey } from "@/lib/siteLimit";
 
 const EVERY_MS = 30 * 60 * 1000;
 const RETRY_MS = 5 * 60 * 1000;
@@ -68,7 +71,7 @@ async function runAll(jobs: Job[], stop: () => boolean, onDone: (done: number) =
 
 /** How many responses are missing from the copy; null when it stopped before
  *  the end (another workspace, IPMaze unreachable). */
-async function prefetchWorkspace(scope: string | null, stop: () => boolean): Promise<number | null> {
+async function prefetchWorkspace(scope: string | null, limited: boolean, passwords: boolean, stop: () => boolean): Promise<number | null> {
   const halt = () => stop() || isShowingCopy() || !navigator.onLine;
   const before = await copyMisses();
   // The lists — the details below are read off the first ones.
@@ -82,9 +85,12 @@ async function prefetchWorkspace(scope: string | null, stop: () => boolean): Pro
   ]);
   if (halt()) return null;
   const jobs: Job[] = [
-    listSitesOverview, listWifisOverview, listNetworkUsage, listHosts, listClusters, listLabels, listPages, listAppliances,
+    listSitesOverview, listWifisOverview, listNetworkUsage, listHosts, listClusters, listLabels, listAppliances,
     listVips, listInterfaces, () => listSiteVpns(), listHostLinks, () => listBonds(), listApplianceLinks,
-    listInterfaceBridges, getNavLinks, getAppVersion, () => getWifiVault(),
+    listInterfaceBridges, getNavLinks, getAppVersion,
+    // What an access kept to some sites (#742) is refused is not missing.
+    ...(limited ? [getSiteAccess] : [listPages]),
+    ...(passwords ? [() => getWifiVault()] : []),
     ...hosts.map((h) => () => getHostOverview(h.id)),
     ...sites.flatMap((s) => [
       () => getSiteOverview(s.id),
@@ -113,18 +119,34 @@ const isDue = (last: FillRecord | null) =>
  *  account keeps one on this device (#398). */
 export function useOfflinePrefetch(scope: string | null) {
   const on = useOfflineCopyOn();
+  const { tenants, refreshTenants } = useTenant();
+  // The access it is filled with (#742): another one starts over.
+  const sites = tenants.find((w) => w.id === scope)?.sites;
+  const sees = limitKey(sites);
+  const passwords = !sites || sites.wifi_passwords;
   useEffect(() => {
     if (!on) return;
     let cancelled = false;
     let running = false;
     const fill = async () => {
       // Read even offline: Settings says what the copy holds.
-      const last = await readFill(scope);
+      let last = await readFill(scope);
+      if (cancelled) return;
+      // With no record nobody knows whose access filled what is there; offline
+      // it stays, it is all there is to read.
+      if (last ? (last.sees ?? "") !== sees : navigator.onLine) {
+        await forgetScope(scope);
+        last = null;
+      }
       if (cancelled || !navigator.onLine || !isDue(last)) return;
-      const missing = await prefetchWorkspace(scope, () => cancelled);
+      // Written before the first answer: a fill cut short says it too.
+      if (!last) await saveFill(scope, (last = { savedAt: null, triedAt: 0, missing: 0, sees }));
+      // As it is now: a tab may be open since before it changed.
+      if (scope !== null) await refreshTenants();
+      const missing = await prefetchWorkspace(scope, sees !== "", passwords, () => cancelled);
       if (missing === null || cancelled) return;
       const now = Date.now();
-      await saveFill(scope, { savedAt: missing ? (last?.savedAt ?? null) : now, triedAt: now, missing });
+      await saveFill(scope, { savedAt: missing ? last.savedAt : now, triedAt: now, missing, sees });
     };
     const tick = () => {
       if (cancelled || running || document.hidden) return;
@@ -149,5 +171,5 @@ export function useOfflinePrefetch(scope: string | null) {
       document.removeEventListener("visibilitychange", tick);
       window.removeEventListener("online", tick);
     };
-  }, [scope, on]);
+  }, [scope, on, sees, passwords, refreshTenants]);
 }

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { NotebookText, RefreshCw, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { deletePage, listPages, PAGES_KEY } from "@/api/endpoints/pages";
+import { deletePage, PAGES_KEY } from "@/api/endpoints/pages";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -13,6 +14,7 @@ import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { PageDetailPane } from "@/components/pages/PageDetailPane";
 import { PageEditPane } from "@/components/pages/PageEditPane";
 import { PageListPane } from "@/components/pages/PageListPane";
+import { usePages } from "@/components/pages/usePages";
 import { useRecords } from "@/components/pages/useRecords";
 import { getPageDraft, NEW_PAGE, setPageDraft } from "@/lib/pageDrafts";
 import { usePageTitle } from "@/lib/pageTitle";
@@ -30,8 +32,9 @@ export function DocumentationPage() {
   const editAsked = useSearchParams()[0].has("edit");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWrite, activeTenantId: scope } = useTenant();
-  const pagesQ = useQuery({ queryKey: PAGES_KEY, queryFn: listPages });
+  const { activeTenantId: scope } = useTenant();
+  const { canWriteAll: canWrite, limited } = useSiteAccess();
+  const pagesQ = usePages();
   const records = useRecords();
   const page = pagesQ.data?.find((p) => p.id === pageId);
   const isNew = pageId === NEW_PAGE;
@@ -51,6 +54,8 @@ export function DocumentationPage() {
     },
   });
 
+  // An access kept to some sites has no pages (#742): an old link, a change of workspace.
+  if (limited) return <Navigate to="/" replace />;
   if (!pagesQ.data) {
     return (
       <div className="flex min-h-0 w-full flex-1">

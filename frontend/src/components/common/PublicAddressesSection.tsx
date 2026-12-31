@@ -6,6 +6,7 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { deletePublicAddress } from "@/api/endpoints/publicAddresses";
 import type { PublicAddressRow, SiteOverview, SiteUplink } from "@/api/schemas";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { useTenant } from "@/auth/TenantContext";
 import { Chip } from "@/components/common/Chip";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -51,6 +52,7 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
   const { t } = useTranslation(["publicAddresses", "sites", "common"]);
   const [settingUp, setSettingUp] = useState(false);
   const { canWrite } = useTenant();
+  const { canChange } = useSiteAccess();
   const queryClient = useQueryClient();
   const now = useNow();
   const [draft, setDraft] = useState<PublicAddressDraft | null>(null);
@@ -113,7 +115,7 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
                   {note && <span className="min-w-0 break-words text-xs text-default-400">{note}</span>}
                 </span>
               )}
-              {canWrite && r.id && (
+              {r.id && canChange(r.id) && (
                 <span className="ml-auto flex shrink-0 gap-0.5">
                   <Button isIconOnly variant="ghost" size="sm" className={iconButton} aria-label={t("row.edit", { address: r.address })} onPress={() => setDraft({ row: r })}>
                     <Pencil size={13} aria-hidden />
@@ -155,7 +157,7 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
           <span className="text-xs text-default-400">
             {/* A line from before #610 (an offline copy) has its address and no rows. */}
             {u.public_addresses.length ? <span className="font-mono">{u.public_addresses.join(", ")}</span> : t("line.none")}
-            {canWrite && u.id && (
+            {u.id && canChange(u.id) && (
               <>
                 {" · "}
                 <button type="button" className="min-h-10 text-link hover:underline sm:min-h-6" onClick={() => setDraft({ uplinkId: u.id })}>

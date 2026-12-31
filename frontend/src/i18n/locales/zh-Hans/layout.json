@@ -139,6 +139,8 @@
     }
   },
   "readOnly": "只读（viewer 角色）",
+  "readOnlySites": "你的访问仅限部分站点",
+  "readOnlyShared": "在你看不到的地方也有使用：只读",
   "picker": {
     "createNew": "新建",
     "noItems": "没有可选项",

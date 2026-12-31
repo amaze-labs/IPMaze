@@ -28,7 +28,7 @@
       "hint": "Members who sign in with a password here can't open this workspace until they turn on two-factor in Settings → Security, or sign in with a passkey instead. Single sign-on accounts are left to their provider; service tokens keep working."
     },
     "invite": {
-      "title": "Invite",
+      "title": "Add member",
       "send": "Send invitation",
       "sent": "Invitation sent",
       "conflict": "Already a member of this workspace.",
@@ -39,6 +39,14 @@
     },
     "identifier": "Username or email",
     "members": "Members",
+    "filter": {
+      "search": "Name, username, email…",
+      "allRoles": "All roles",
+      "anyAccess": "Any access",
+      "sites": "Only some sites",
+      "ends": "Has an end date",
+      "attention": "Needs attention"
+    },
     "you": "(you)",
     "roleFor": "Role for {{username}}",
     "remove": "Remove {{username}}",
@@ -102,10 +110,46 @@
     "endsIn_other": "Access ends in {{count}} days",
     "button": "Access",
     "for": "Access of {{username}}",
-    "title": "{{name}}'s access",
+    "title": "What {{name}} can see",
     "context": "{{role}} of {{workspace}}",
     "dropped": "{{name}}'s access no longer ends.",
-    "yours": "Your access to {{workspace}} ends on <b>{{date}}</b>."
+    "yours": "Your access to {{workspace}} ends on <b>{{date}}</b>.",
+    "droppedSites": "{{name}} sees every site now.",
+    "droppedBoth": "{{name}} sees every site now, and their access no longer ends.",
+    "seeing": "You see only <b>{{sites}}</b> in {{workspace}}.",
+    "seeingNowhere": "The sites you could see in {{workspace}} are gone. Ask an admin for access to another one.",
+    "nowhereTitle": "You have no access to any site here at the moment",
+    "nowhereHint": "An owner or an admin can give it to you.",
+    "yoursEnds": "Your access ends on <b>{{date}}</b>."
+  },
+  "sees": {
+    "label": "Can see",
+    "every": "Everything",
+    "everyHint": "All sites, and what has no site",
+    "only": "Only these sites",
+    "noSites": "This workspace has no site yet.",
+    "wifiPasswords": "Wi-Fi passwords too",
+    "emptied": "The sites this access was kept to are gone: it sees nothing. Choose others, or Everything.",
+    "summary": {
+      "sites_one": "{{sites}}, with its networks, hosts, appliances and Wi-Fi names",
+      "sites_other": "{{sites}}, with their networks, hosts, appliances and Wi-Fi names",
+      "changes": "Can change what is only at the sites chosen. What is also used at another site is read-only",
+      "wifiPasswords": "Wi-Fi passwords",
+      "otherSites": "Other sites, and what has no site",
+      "administration": "Members, tokens, audit log and backup",
+      "pages": "Documentation pages",
+      "seen": "Sees: ",
+      "unseen": "Doesn't see: "
+    },
+    "freeText": "Descriptions and notes are shown as they are written: they may name other sites.",
+    "copies": "What was already read, copied or saved offline can't be taken back.",
+    "everySite": "Every site",
+    "nowhere": "No site left",
+    "onlyOne": "{{name}} only",
+    "some_one": "{{count}} site",
+    "some_other": "{{count}} sites",
+    "invited": "You will see only {{sites}}",
+    "invitedNowhere": "The sites this invitation was for are gone: you will see nothing."
   },
   "backup": {
     "title": "Backup & restore",

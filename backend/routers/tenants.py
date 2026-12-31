@@ -30,6 +30,7 @@ from models import (
     TenantInvitation,
     TenantInvitationRead,
     MemberUpdate,
+    SiteLimit,
     User,
     access_end,
     build_gravatar_url,
@@ -39,7 +40,7 @@ from models import (
 import invitations
 from openapi_contract import datetime_query
 import mailer
-from db_lock import lock_row
+from db_lock import hold_and_refresh, lock_row
 from dependencies import (
     generate_tenant_token,
     get_session,
@@ -52,14 +53,17 @@ from dependencies import (
 from account_deletion import name_owners, owned_by, refuse_if_scheduled
 from api_errors import api_error
 import rate_limit
+import site_access
 import token_addresses
 from account_schedule import closing_fields, closing_workspaces, other_owners, tenant_read
 from logging_config import get_logger
 from rate_limit import enforce, invitation_create_limiter
 from audit import record_audit, request_fields
 from routers._iface_wifi import hold_wifi_links
+from site_choice import held_limit_of, hold_choice, keep_to, limit_of, limits_of, names_of, site_change, site_fields
 from routers._personal import oldest_tenant_id, personal_workspace_exists
 from routers._token_limits import settle_limits
+from site_routes import check_site_route
 from tenant_access import access_change, access_fields, remove_membership
 from token_expiry import expiry_change, refuse_change_if_expired
 from token_workspaces import refuse_kept, refuse_outside
@@ -112,6 +116,8 @@ def _require_member(
         require_workspace_mfa(
             session, tenant_id, user_id, signed_in_with=request.state.signed_in_with
         )
+    if site_access.access_of(session, membership) is not None:
+        check_site_route(request)
     return membership
 
 
@@ -150,7 +156,7 @@ def _held_tenant(
     return session.get(Tenant, tenant_id, populate_existing=True)
 
 
-def _member_read(user: User, membership: TenantMembership) -> TenantMemberRead:
+def _member_read(user: User, membership: TenantMembership, sites: Optional[SiteLimit]) -> TenantMemberRead:
     return TenantMemberRead(
         user_id=user.id,
         username=user.username,
@@ -159,6 +165,7 @@ def _member_read(user: User, membership: TenantMembership) -> TenantMemberRead:
         role=membership.role,
         is_owner=owns(membership),
         access_ends_at=access_end(membership),
+        sites=sites,
         avatar_base64=user.avatar_base64,
         gravatar_url=build_gravatar_url(user.email),
     )
@@ -252,8 +259,9 @@ def list_my_tenants(
     """Tenants the caller belongs to, each annotated with the caller's role,
     and with whether they are an owner of it (`is_owner`). Feeds the tenant
     switcher in the SPA. `access_ends_at` is when the caller's access ends
-    (#742), null = never: from then on the tenant isn't here. A token kept to
-    some workspaces sees only those."""
+    (#742), null = never: from then on the tenant isn't here; `sites` is what
+    they are kept to there, null = they see everything. A token kept to some
+    workspaces sees only those."""
     kept = request.state.token_workspaces
     rows = session.exec(
         select(Tenant, TenantMembership)
@@ -265,11 +273,12 @@ def list_my_tenants(
         session.get(User, user_data["user_id"]), signed_in_with=request.state.signed_in_with
     )
     closing = closing_workspaces(session, [tenant.id for tenant, _ in rows])
+    limits = limits_of(session, [m for _, m in rows])
     return [
         TenantWithRoleRead(
             **tenant.model_dump(), **closing_fields(closing.get(tenant.id)),
             role=membership.role, is_owner=owns(membership),
-            access_ends_at=access_end(membership),
+            access_ends_at=access_end(membership), sites=limits.get(membership.id),
             mfa_blocked=tenant.require_mfa and lacks_mfa,
         )
         for tenant, membership in rows
@@ -397,14 +406,20 @@ def list_members(
     user_data: dict = Depends(verify_jwt),
 ):
     """Any member can list the tenant's members; `access_ends_at` is when
-    somebody's access ends (#742), null = never."""
-    _require_member(request, session, tenant_id, user_data["user_id"])
-    rows = session.exec(
+    somebody's access ends (#742), null = never, and `sites` what they are
+    kept to, null = everything; with no site left they see nothing. A member
+    kept to some sites gets their own row alone."""
+    own = _require_member(request, session, tenant_id, user_data["user_id"])
+    query = (
         select(User, TenantMembership)
         .join(TenantMembership, TenantMembership.user_id == User.id)
         .where(TenantMembership.tenant_id == tenant_id, current())
-    ).all()
-    return [_member_read(user, membership) for user, membership in rows]
+    )
+    if site_access.access_of(session, own) is not None:
+        query = query.where(User.id == own.user_id)
+    rows = session.exec(query).all()
+    limits = limits_of(session, [m for _, m in rows])
+    return [_member_read(user, m, limits.get(m.id)) for user, m in rows]
 
 
 @router.post(
@@ -425,8 +440,9 @@ def create_invitation(
     matched is never reported: the answer is the same for an existing
     account, an unknown one and a bare address. `access_ends_at` (#742) is when
     the access it gives ends, for a viewer or a manager: another date than
-    `expires_at`, until when it can be accepted. Inviting the same identifier
-    again replaces the invitation, date included."""
+    `expires_at`, until when it can be accepted. `sites` keeps them to some of
+    its sites, with the Wi-Fi passwords there or without; null = everything.
+    Inviting the same identifier again replaces the invitation, both included."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
     if payload.role == ROLE_ADMIN and payload.access_ends_at is not None:
         raise api_error("access_end_not_for_admin")
@@ -439,6 +455,7 @@ def create_invitation(
     invitee = resolution.invitee
     if invitee is not None and _load_membership(session, tenant_id, invitee.id) is not None:
         raise api_error("invitation_already_member")
+    sites = hold_choice(session, tenant_id, payload.role, payload.sites)
     invitations.prune_expired(session, tenant_id, now)
     # Re-inviting replaces (= resends): one live row per typed identifier.
     for old in session.exec(
@@ -463,7 +480,7 @@ def create_invitation(
         expires_at=now + invitations.TTL,
         access_ends_at=payload.access_ends_at,
     )
-    session.add(inv)
+    keep_to(session, inv, sites)
     if resolution.email:
         tenant = session.get(Tenant, tenant_id)
         link = f"{mailer.public_base_url()}/invite?token={token}"
@@ -475,6 +492,7 @@ def create_invitation(
             has_account=invitee is not None,
             can_sign_up=resolution.signup_allowed,
             access_ends_at=payload.access_ends_at,
+            site_names=names_of(session, sites),
         )
         # Capped per workspace and address, per inviter and per instance
         # (#458); over it no mail goes out and the answer is the same 201.
@@ -489,18 +507,20 @@ def create_invitation(
         request, session, user_data,
         action="invitation.create", tenant_id=tenant_id,
         target_type="invitation", target_id=str(inv.id), target_label=identifier,
-        metadata={"role": payload.role, **access_fields(payload.access_ends_at)},
+        metadata={"role": payload.role, **access_fields(payload.access_ends_at), **site_fields(session, sites)},
     )
     session.commit()
     session.refresh(inv)
-    return _invitation_read(inv, user_data["username"])
+    return _invitation_read(inv, user_data["username"], sites)
 
 
-def _invitation_read(inv: TenantInvitation, inviter: Optional[str]) -> TenantInvitationRead:
+def _invitation_read(
+    inv: TenantInvitation, inviter: Optional[str], sites: Optional[SiteLimit]
+) -> TenantInvitationRead:
     return TenantInvitationRead(
         id=inv.id, identifier=inv.identifier, role=inv.role, invited_by=inviter,
         created_at=inv.created_at, expires_at=inv.expires_at,
-        access_ends_at=inv.access_ends_at,
+        access_ends_at=inv.access_ends_at, sites=sites,
     )
 
 
@@ -527,7 +547,8 @@ def list_invitations(
         )
         .order_by(TenantInvitation.created_at.desc())
     ).all()
-    return [_invitation_read(inv, name) for inv, name in rows]
+    limits = limits_of(session, [inv for inv, _ in rows])
+    return [_invitation_read(inv, name, limits.get(inv.id)) for inv, name in rows]
 
 
 @router.delete(
@@ -592,20 +613,23 @@ def _held_for_owners(
 
 def _change_access(
     request: Request, session: Session, user_data: dict, membership: TenantMembership, user: Optional[User],
-    role: str, ends_at: Optional[datetime],
+    role: str, ends_at: Optional[datetime], sites: Optional[SiteLimit],
 ) -> None:
-    """Give the member this role and this end of the access (#742), and write
-    a date that moved in the audit log."""
-    old = access_end(membership)
+    """Give the member this role, this end of the access and these sites
+    (#742), and write what moved of the last two in the audit log."""
+    changed = {
+        **access_change(ends_at, access_end(membership)),
+        **site_change(session, sites, limit_of(session, membership)),
+    }
     membership.role, membership.access_ends_at = role, ends_at
-    session.add(membership)
-    if ends_at != old:
+    keep_to(session, membership, sites)
+    if changed:
         _audit_tenant_event(
             request, session, user_data,
             action="member.access_change", tenant_id=membership.tenant_id,
             target_type="user", target_id=str(membership.user_id),
             target_label=user.username if user else None,
-            metadata=access_change(ends_at, old),
+            metadata=changed,
         )
 
 
@@ -624,19 +648,28 @@ def update_member_role(
     user_data: dict = Depends(verify_jwt),
 ):
     """Admin-only, and on an owner only another owner or themselves. Change a
-    member's role, when their access ends, or both; what is left out stays. A
+    member's role, when their access ends, what they see; what is left out stays. A
     role other than admin takes the owner's mark away too, so it is refused on
     the last owner; admin leaves an owner one.
 
     `access_ends_at` (#742) is for a viewer or a manager, null = never: from
     that moment they are not a member, and only a new invitation brings them
-    back. Becoming an admin, or stopping being one, takes the date there off."""
+    back. `sites` is for them too: the only sites they see from the next request
+    on, set whole, null = everything. Becoming an admin, or stopping being one,
+    takes both off."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
     membership = _held_member(request, session, tenant_id, user_data["user_id"], member_user_id)
 
     old_role, role = membership.role, payload.role or membership.role
     if role == ROLE_ADMIN and payload.access_ends_at is not None:
         raise api_error("access_end_not_for_admin")
+    # Left out it stays; an admin has neither, and whoever stops being one
+    # starts with neither.
+    keeps = ROLE_ADMIN not in (old_role, role)
+    if keeps and "sites" not in payload.model_fields_set:
+        sites = held_limit_of(session, membership)
+    else:
+        sites = hold_choice(session, tenant_id, role, payload.sites)
     was_owner = owns(membership)
     if was_owner and role != ROLE_ADMIN and other_owners(session, tenant_id, member_user_id) == 0:
         raise api_error("last_owner")
@@ -658,13 +691,13 @@ def update_member_role(
         )
     # An admin's row may have a date from the version before, long gone: as a
     # viewer they would be out at once.
-    keeps = "access_ends_at" not in payload.model_fields_set and ROLE_ADMIN not in (old_role, role)
-    ends_at = membership.access_ends_at if keeps else payload.access_ends_at
-    _change_access(request, session, user_data, membership, user, role, ends_at)
+    dated = "access_ends_at" in payload.model_fields_set or not keeps
+    ends_at = payload.access_ends_at if dated else membership.access_ends_at
+    _change_access(request, session, user_data, membership, user, role, ends_at, sites)
 
     session.commit()
     session.refresh(membership)
-    return _member_read(user, membership)
+    return _member_read(user, membership, sites)
 
 
 @router.delete(
@@ -725,9 +758,9 @@ def add_owner(
     user_data: dict = Depends(verify_jwt),
 ):
     """Owners only. Make a member an owner of the tenant (#738), and an admin
-    if they weren't, whose access no longer ends: they can then delete it, and
-    name and remove owners, the caller included. No body; on somebody who is an
-    owner already it changes nothing. A 409 `owner_unavailable`: not this
+    if they weren't, who sees everything and whose access no longer ends: they
+    can then delete it, and name and remove owners, the caller included. No
+    body; on somebody who is an owner already it changes nothing. A 409 `owner_unavailable`: not this
     person, for now."""
     membership = _held_for_owners(request, session, tenant_id, user_data["user_id"], member_user_id)
     # Their account too, after the tenant as when an account is deleted: it may
@@ -737,7 +770,7 @@ def add_owner(
     if user is None:
         raise api_error("member_not_found")
     if owns(membership):
-        return _member_read(user, membership)
+        return _member_read(user, membership, None)
     if user.delete_after is not None:
         raise api_error("owner_unavailable")
     old_role = membership.role
@@ -748,8 +781,8 @@ def add_owner(
         target_type="user", target_id=str(member_user_id), target_label=user.username,
         metadata={"old_role": old_role},
     )
-    _change_access(request, session, user_data, membership, user, ROLE_ADMIN, None)
-    read = _member_read(user, membership)
+    _change_access(request, session, user_data, membership, user, ROLE_ADMIN, None, None)
+    read = _member_read(user, membership, None)
     session.commit()
     return read
 
@@ -773,18 +806,18 @@ def remove_owner(
     membership = _held_for_owners(request, session, tenant_id, user_data["user_id"], member_user_id)
     user = session.get(User, member_user_id)
     if not owns(membership):
-        return _member_read(user, membership)
+        return _member_read(user, membership, limit_of(session, membership))
     if other_owners(session, tenant_id, member_user_id) == 0:
         raise api_error("last_owner")
     membership.is_owner = False
     membership.access_ends_at = None  # left by a version that didn't know it
-    session.add(membership)
+    keep_to(session, membership, None)
     _audit_tenant_event(
         request, session, user_data,
         action="member.owner_remove", tenant_id=tenant_id,
         target_type="user", target_id=str(member_user_id), target_label=user.username,
     )
-    read = _member_read(user, membership)
+    read = _member_read(user, membership, None)
     session.commit()
     return read
 
@@ -808,9 +841,11 @@ def _load_token(
     return token
 
 
-def _token_read(token: TenantToken, used_from: Optional[str] = None) -> TenantTokenRead:
+def _token_read(
+    token: TenantToken, sites: Optional[SiteLimit], used_from: Optional[str] = None
+) -> TenantTokenRead:
     read = TenantTokenRead.model_validate(token, from_attributes=True)
-    return read.model_copy(update={"last_used_from": used_from})
+    return read.model_copy(update={"last_used_from": used_from, "sites": sites})
 
 
 @router.post(
@@ -827,11 +862,13 @@ def create_token(
     user_data: dict = Depends(verify_jwt),
 ):
     """Admin-only. Mint a new service-account token for this tenant. The
-    role is manager|viewer (model-validated; admin is rejected). The token
-    is returned here ONCE: only its hash is stored (#323)."""
+    role is manager|viewer (model-validated; admin is rejected). `sites` keeps
+    it to some of the sites (#742), next to its `limits`. The token is returned
+    here ONCE: only its hash is stored (#323)."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
 
     limits = settle_limits(None, payload, can_write=payload.role != ROLE_VIEWER)
+    sites = hold_choice(session, tenant_id, payload.role, payload.sites)
     value = generate_tenant_token()
     token = TenantToken(
         tenant_id=tenant_id,
@@ -843,8 +880,7 @@ def create_token(
         hint=value[-4:],
         created_by=user_data["user_id"],
     )
-    session.add(token)
-    session.flush()  # populate token.id for the audit row
+    keep_to(session, token, sites)
     _audit_tenant_event(
         request, session, user_data,
         action="tenant_token.create", tenant_id=tenant_id,
@@ -854,12 +890,13 @@ def create_token(
             "role": token.role,
             **({"limits": limits} if limits else {}),
             **({"expires_at": token.expires_at.isoformat()} if token.expires_at else {}),
+            **site_fields(session, sites),
         },
     )
     session.commit()
     session.refresh(token)
     return TenantTokenCreated(
-        **_token_read(token).model_dump(), token=value,
+        **_token_read(token, sites).model_dump(), token=value,
     )
 
 
@@ -885,7 +922,8 @@ def list_tokens(
         .order_by(TenantToken.created_at)
     ).all()
     used_from = token_addresses.last_used_from(session, rows)
-    return [_token_read(t, used_from.get(t.id)) for t in rows]
+    limits = limits_of(session, rows)
+    return [_token_read(t, limits.get(t.id), used_from.get(t.id)) for t in rows]
 
 
 @router.get(
@@ -929,7 +967,8 @@ def update_token(
     change what it reads and writes (#688; null = everything its role allows).
     A manager with limits that becomes a viewer keeps what it reads; a viewer
     that becomes a manager writes nothing until its limits say it. `expires_at`
-    moves when it stops working (#741; null = never). The token value itself is
+    moves when it stops working (#741; null = never), and `sites`, set whole,
+    the ones it is kept to (#742; null = all). The token value itself is
     immutable, and an expired token can only be deleted (409). 404 if the token
     is missing or belongs to another tenant."""
     _require_admin(request, session, tenant_id, user_data["user_id"])
@@ -938,13 +977,19 @@ def update_token(
     if token is None:
         raise api_error("tenant_token_not_found")
 
+    choosing = "sites" in payload.model_fields_set
+    if choosing:
+        sites = hold_choice(session, tenant_id, payload.role or token.role, payload.sites)
+        # As it is now: another save may have chosen others meanwhile.
+        hold_and_refresh(session, token)
     refuse_change_if_expired(token)
+    previous_sites = limit_of(session, token)
 
     previous_role, previous_limits, previous_expiry = token.role, token.limits, token.expires_at
     token.limits = settle_limits(
         token.limits, payload, can_write=(payload.role or token.role) != ROLE_VIEWER
     )
-    for key, value in payload.model_dump(exclude_unset=True, exclude={"limits"}).items():
+    for key, value in payload.model_dump(exclude_unset=True, exclude={"limits", "sites"}).items():
         setattr(token, key, value)
     session.add(token)
     # A viewer token turned manager writes from then on: audited like its
@@ -973,9 +1018,20 @@ def update_token(
             target_label=token.name,
             metadata=expiry_change(token.expires_at, previous_expiry),
         )
+    if not choosing:
+        sites = previous_sites
+    elif sites != previous_sites:
+        keep_to(session, token, sites)
+        _audit_tenant_event(
+            request, session, user_data,
+            action="tenant_token.sites", tenant_id=tenant_id,
+            target_type="tenant_token", target_id=str(token.id),
+            target_label=token.name,
+            metadata=site_change(session, sites, previous_sites),
+        )
     session.commit()
     session.refresh(token)
-    return _token_read(token, token_addresses.last_used_from(session, [token]).get(token.id))
+    return _token_read(token, sites, token_addresses.last_used_from(session, [token]).get(token.id))
 
 
 @router.delete(

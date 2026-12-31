@@ -28,7 +28,7 @@
       "hint": "Mitglieder, die sich hier mit einem Passwort anmelden, können diesen Arbeitsbereich erst öffnen, wenn sie die Zwei-Faktor-Authentifizierung unter Einstellungen → Sicherheit aktivieren oder sich stattdessen mit einem Passkey anmelden. Single-Sign-On-Konten überlässt man ihrem Anbieter; Service-Tokens funktionieren weiter."
     },
     "invite": {
-      "title": "Einladen",
+      "title": "Mitglied hinzufügen",
       "send": "Einladung senden",
       "sent": "Einladung gesendet",
       "conflict": "Bereits Mitglied dieses Arbeitsbereichs.",
@@ -39,6 +39,14 @@
     },
     "identifier": "Benutzername oder E-Mail",
     "members": "Mitglieder",
+    "filter": {
+      "search": "Name, Benutzername, E-Mail…",
+      "allRoles": "Alle Rollen",
+      "anyAccess": "Jeder Zugriff",
+      "sites": "Einige Standorte",
+      "ends": "Mit Enddatum",
+      "attention": "Zu prüfen"
+    },
     "you": "(du)",
     "roleFor": "Rolle für {{username}}",
     "remove": "{{username}} entfernen",
@@ -102,10 +110,46 @@
     "endsIn_other": "Zugriff endet in {{count}} Tagen",
     "button": "Zugriff",
     "for": "Zugriff von {{username}}",
-    "title": "Zugriff von {{name}}",
+    "title": "Was {{name}} sehen kann",
     "context": "{{role}} in {{workspace}}",
     "dropped": "Der Zugriff von {{name}} endet nicht mehr.",
-    "yours": "Dein Zugriff auf {{workspace}} endet am <b>{{date}}</b>."
+    "yours": "Dein Zugriff auf {{workspace}} endet am <b>{{date}}</b>.",
+    "droppedSites": "{{name}} sieht jetzt alle Standorte.",
+    "droppedBoth": "{{name}} sieht jetzt alle Standorte, und der Zugriff endet nicht mehr.",
+    "seeing": "In {{workspace}} siehst du nur <b>{{sites}}</b>.",
+    "seeingNowhere": "Die Standorte, die du in {{workspace}} sehen konntest, gibt es nicht mehr. Bitte einen Admin um Zugriff auf einen anderen.",
+    "nowhereTitle": "Du hast hier im Moment auf keinen Standort Zugriff",
+    "nowhereHint": "Ein Owner oder ein Admin kann ihn dir geben.",
+    "yoursEnds": "Dein Zugriff endet am <b>{{date}}</b>."
+  },
+  "sees": {
+    "label": "Sieht",
+    "every": "Alles",
+    "everyHint": "Alle Standorte und was keinen Standort hat",
+    "only": "Nur diese Standorte",
+    "noSites": "Dieser Arbeitsbereich hat noch keinen Standort.",
+    "wifiPasswords": "Auch Wi-Fi-Passwörter",
+    "emptied": "Die Standorte dieses Zugriffs gibt es nicht mehr: Er zeigt nichts. Wähle andere oder „Alles“.",
+    "summary": {
+      "sites_one": "{{sites}} mit Netzwerken, Hosts, Netzwerkgeräten und Wi-Fi-Namen",
+      "sites_other": "{{sites}} mit ihren Netzwerken, Hosts, Netzwerkgeräten und Wi-Fi-Namen",
+      "changes": "Kann ändern, was nur an den gewählten Standorten ist. Was auch an einem anderen Standort verwendet wird, ist schreibgeschützt",
+      "wifiPasswords": "Wi-Fi-Passwörter",
+      "otherSites": "Andere Standorte und was keinen Standort hat",
+      "administration": "Mitglieder, Token, Audit-Log und Backup",
+      "pages": "Dokumentationsseiten",
+      "seen": "Sieht: ",
+      "unseen": "Sieht nicht: "
+    },
+    "freeText": "Beschreibungen und Notizen werden so angezeigt, wie sie geschrieben sind: Sie können andere Standorte nennen.",
+    "copies": "Was schon gelesen, kopiert oder offline gespeichert wurde, lässt sich nicht zurückholen.",
+    "everySite": "Alle Standorte",
+    "nowhere": "Kein Standort übrig",
+    "onlyOne": "Nur {{name}}",
+    "some_one": "{{count}} Standort",
+    "some_other": "{{count}} Standorte",
+    "invited": "Du wirst nur {{sites}} sehen",
+    "invitedNowhere": "Die Standorte dieser Einladung gibt es nicht mehr: Du wirst nichts sehen."
   },
   "backup": {
     "title": "Backup & Wiederherstellung",

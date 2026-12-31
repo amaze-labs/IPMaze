@@ -12,7 +12,7 @@ import type { WifiOverview } from "@/api/schemas";
 import { useOpenWifi, type OpenWifi } from "@/auth/WifiVaultContext";
 import { WifiVaultBar } from "@/components/wifis/WifiVaultBar";
 import { deleteWifi, getWifi, getWifiOverview, wifiOverviewKey } from "@/api/endpoints/wifis";
-import { useTenant } from "@/auth/TenantContext";
+import { useCanChange } from "@/auth/siteAccess";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -62,6 +62,23 @@ function JoinTile({ wifi, canWrite, onJoin, onPrint, onEdit }: { wifi: OpenWifi;
         </p>
         <div className="mt-3 flex flex-col gap-2.5">
           <p className="text-sm text-default-600">{t("enterprise.howToJoin")}</p>
+          {facts}
+        </div>
+      </div>
+    );
+  }
+  if (wifi.hidden) {
+    // Not in this access (#742): nothing to join with, and who can give it.
+    return (
+      <div className={tile}>
+        <p className={eyebrowRow}>
+          <KeyRound size={12} aria-hidden /> {t("detail.howToJoin")}
+        </p>
+        <div className="mt-3 flex flex-col items-start gap-3">
+          <p className="flex w-full gap-2.5 rounded-xl border border-foreground/10 bg-foreground/[0.03] px-3.5 py-3 text-sm leading-relaxed text-default-600">
+            <EyeOff size={16} className="mt-[3px] shrink-0 text-default-400" aria-hidden />
+            <span>{t("detail.passwordHidden")}</span>
+          </p>
           {facts}
         </div>
       </div>
@@ -222,7 +239,7 @@ export function WifiDetailsPage() {
   const { wifiId } = useParams<{ wifiId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWrite } = useTenant();
+  const canWrite = useCanChange(wifiId);
   const { t } = useTranslation(["wifis", "common"]);
 
   const wifiQuery = useQuery({

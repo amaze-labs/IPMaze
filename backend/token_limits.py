@@ -1444,14 +1444,17 @@ SHAPES |= {
 
 
 def apply_shape(shape: str, row: dict, limits: Limits) -> dict:
-    """`row` with what the token can't read as null, and named in `_withheld`."""
+    """`row` with what the token can't read as null, and named in `_withheld`,
+    next to what its sites (#742) left out before."""
     rules = SHAPES[shape]
-    out, withheld = {}, []
+    out, withheld = {}, set(row.get(WITHHELD, ()))
     for field, value in row.items():
+        if field == WITHHELD:
+            continue
         rule = rules.get(field) or COMMON.get(field, NEVER)
         shown = rule.apply(value, row, limits)
         if shown is HIDDEN:
-            withheld.append(field)
+            withheld.add(field)
             shown = None
         out[field] = shown
     if withheld:

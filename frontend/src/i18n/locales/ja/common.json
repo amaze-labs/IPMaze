@@ -62,6 +62,7 @@
     "personal": "個人",
     "workspace": "ワークスペース"
   },
+  "cantSee": "あなたには見えない項目",
   "states": {
     "free": "空き",
     "used": "使用中",

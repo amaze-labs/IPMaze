@@ -62,6 +62,7 @@
     "personal": "个人",
     "workspace": "工作区"
   },
+  "cantSee": "你看不到的内容",
   "states": {
     "free": "空闲",
     "used": "已用",

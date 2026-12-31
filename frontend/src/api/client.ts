@@ -292,6 +292,10 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     if (body.code === "personal_workspace_missing" || body.code === "not_a_member") {
       window.dispatchEvent(new CustomEvent("ipmaze:workspace-gone"));
     }
+    // Kept to other sites than this tab knows (#742).
+    if (body.code === "site_access_route" || body.code === "wifi_passwords_hidden") {
+      window.dispatchEvent(new CustomEvent("ipmaze:access-changed"));
+    }
     if (body.code === "workspace_closing") {
       window.dispatchEvent(new CustomEvent("ipmaze:workspace-closing"));
     }

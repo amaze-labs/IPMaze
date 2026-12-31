@@ -142,6 +142,8 @@
     }
   },
   "readOnly": "Nur lesen (Rolle viewer)",
+  "readOnlySites": "Dein Zugriff ist auf einige Standorte beschränkt",
+  "readOnlyShared": "Wird auch dort verwendet, wo du nichts siehst: nur lesen",
   "picker": {
     "createNew": "Neu erstellen",
     "noItems": "Keine Einträge verfügbar",
