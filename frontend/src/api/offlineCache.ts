@@ -70,18 +70,37 @@ async function saveMe(): Promise<void> {
 // The responses that carry Wi-Fi passwords, and the vault that opens them.
 const WIFI_SECRETS = /^\/api\/(wifis|wifi-vault)(\/|$)/;
 
-// How many times each scope's Wi-Fi passwords were swapped here. `apiFetch`
-// takes it before a request: an answer asked for before a swap may still hold
-// the old passwords, and is not saved after it.
-const swaps = new Map<string, number>();
-export const wifiSwaps = (scope: string | null | undefined): number => swaps.get(scope || "personal") ?? 0;
+// Changes every time something is taken out of the copy: Wi-Fi passwords that
+// were swapped, a workspace read with another access (#742), all of it. Taken
+// before a request, it tells an answer that may hold what was just removed,
+// which is not saved any more, and a fill that has to start over. In
+// `localStorage`, because the other tabs write into the same copy (#755), and
+// counted here too: that one may be full. Changed before a removal and again
+// after it: what another tab saved meanwhile may have gone with the rest.
+const CUT_KEY = "ipmaze.offline.cut";
+let cutsHere = 0;
+export function copyCut(): string {
+  try {
+    return `${cutsHere} ${localStorage.getItem(CUT_KEY)}`;
+  } catch {
+    return `${cutsHere}`;
+  }
+}
+function cutCopy(): void {
+  cutsHere++;
+  try {
+    localStorage.setItem(CUT_KEY, `${Date.now()}.${Math.random()}`);
+  } catch {
+    /* storage unavailable or full: only this tab knows */
+  }
+}
 
 /** The passwords of `scope` were just encrypted, re-encrypted or cleared
  *  (#544): what the copy holds of them goes NOW, not at the next fill, which is
  *  made due (within a minute) so the Wi-Fis can be read offline again. Only
  *  this browser's copy: another one keeps its own until its next fill. */
 export async function forgetWifiSecrets(scope: string | null): Promise<void> {
-  swaps.set(scope || "personal", wifiSwaps(scope) + 1);
+  cutCopy();
   if (!available()) return;
   try {
     await Promise.all(writes);
@@ -93,19 +112,21 @@ export async function forgetWifiSecrets(scope: string | null): Promise<void> {
       if (url.searchParams.get(SCOPE_PARAM) !== (scope || "personal") || !WIFI_SECRETS.test(url.pathname)) continue;
       if (await cache.delete(req)) gone++;
     }
-    // A fill in progress may already have counted them as saved.
-    misses += gone;
     const last = await readFill(scope);
     if (gone && last) await saveFill(scope, { ...last, triedAt: 0, missing: last.missing + gone });
+    cutCopy();
   } catch {
-    // The copy can't be edited: better none than one with the old passwords.
+    // The copy can't be edited (Chromium doesn't list one of 50,000 answers):
+    // better none than one with the old passwords. `/me` is still true.
     await forgetAll();
+    await saveMe();
   }
 }
 
 /** This person sees other sites of `scope` than when the copy was filled
  *  (#742): what it holds of that workspace goes, the rest stays. */
 export async function forgetScope(scope: string | null): Promise<void> {
+  cutCopy();
   if (!available()) return;
   try {
     await Promise.all(writes);
@@ -114,71 +135,111 @@ export async function forgetScope(scope: string | null): Promise<void> {
       // `/me` is saved under the personal key, and says whose copy it is.
       if (new URL(req.url).searchParams.get(SCOPE_PARAM) === (scope || "personal") && new URL(req.url).pathname !== ME)
         await cache.delete(req);
+    // Another tab may have filled it again meanwhile, and lost some of it here.
+    await cache.delete(fillKey(scope));
+    cutCopy();
     setFill(scope, { record: null });
   } catch {
-    // The copy can't be edited: better none than one with too much in it.
+    // The same: better none than one with too much in it.
     await forgetAll();
+    await saveMe();
   }
 }
 
 /** Save `copy` — a clone the caller took BEFORE reading the body. Only while
  *  the signed-in account has the copy on for this device. `asked` is
- *  `wifiSwaps(scope)` as it was when the request left. */
-export async function remember(url: URL, scope: string | null | undefined, copy: Response, asked: number): Promise<void> {
+ *  `copyCut()` as it was when the request left. */
+export async function remember(url: URL, scope: string | null | undefined, copy: Response, asked: string): Promise<void> {
   if (url.pathname === ME) {
     lastMe = { key: keyOf(url, scope), copy };
     return;
   }
   if (!copyOn()) return;
-  if (asked !== wifiSwaps(scope) && WIFI_SECRETS.test(url.pathname)) {
-    misses++;
-    return;
-  }
-  const write = caches
-    .open(CACHE_NAME)
-    .then((c) => c.put(keyOf(url, scope), copy))
+  const key = keyOf(url, scope);
+  await track(async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await put(cache, key, sizes ? await measured(key, copy, sizes) : copy, asked);
+  });
+}
+
+/** Save an answer asked for when `copyCut()` was `asked`, unless it changed. */
+async function put(cache: Cache, key: string, res: Response, asked: string): Promise<void> {
+  if (asked !== copyCut()) return;
+  await cache.put(key, res);
+  // Another tab may have emptied the copy while this was being written.
+  if (asked !== copyCut()) await cache.delete(key);
+}
+
+/** One write into the copy; whether it landed. */
+async function track(save: () => Promise<void>): Promise<boolean> {
+  let ok = true;
+  const write = save()
     // Quota, private mode, a body cut short: the page doesn't care, the fill
     // does (`copyMisses`).
     .catch(() => {
+      ok = false;
       misses++;
     })
     .finally(() => writes.delete(write));
   writes.add(write);
   await write;
+  return ok;
 }
 
-/** Save each row of a list response under its single-row query URL (e.g.
- *  `/api/hosts/overview?host_id=<id>`), so offline reads don't ask twice
- *  (#755). */
-export async function rememberRows<T>(
-  path: string,
-  param: string,
-  rows: readonly T[],
-  getId: (row: T) => string,
+/** What a request for `path` would answer, known from another answer. */
+export type KnownAnswer = { path: string; body: unknown };
+
+/** Save answers read off a list under the URLs the pages ask for (e.g.
+ *  `/api/hosts/overview?host_id=<id>`), so they aren't asked one by one
+ *  (#755). They can be tens of thousands, a minute of writes: each is a write
+ *  of its own, so whoever clears the copy waits for one and not for all, and
+ *  `stop` is asked before each. */
+export async function rememberAnswers(
+  answers: readonly KnownAnswer[],
   scope: string | null | undefined,
-  asked: number,
+  asked: string,
+  stop: () => boolean,
 ): Promise<void> {
-  if (!copyOn() || rows.length === 0) return;
-  if (asked !== wifiSwaps(scope) && WIFI_SECRETS.test(path)) {
-    misses += rows.length;
+  if (!copyOn() || answers.length === 0) return;
+  const headers = { date: new Date().toUTCString(), "content-type": "application/json" };
+  const cache = await caches.open(CACHE_NAME).catch(() => null);
+  if (!cache) {
+    misses++;
     return;
   }
-  const date = new Date().toUTCString();
-  const write = caches
-    .open(CACHE_NAME)
-    .then(async (cache) => {
-      for (const row of rows) {
-        const url = new URL(path, window.location.origin);
-        url.searchParams.set(param, getId(row));
-        await cache.put(keyOf(url, scope), Response.json([row], { headers: { date } }));
-      }
-    })
-    .catch(() => {
-      misses++;
-    })
-    .finally(() => writes.delete(write));
-  writes.add(write);
-  await write;
+  for (const { path, body } of answers) {
+    if (stop() || !copyOn() || asked !== copyCut()) return;
+    const key = keyOf(new URL(path, window.location.origin), scope);
+    const bytes = new TextEncoder().encode(JSON.stringify(body));
+    // One that fails is enough to make the fill incomplete.
+    if (!(await track(() => put(cache, key, new Response(bytes, { headers }), asked)))) return;
+    sizes?.set(key, bytes.length);
+  }
+}
+
+// How big each answer saved since the fill began is, by key: one saved twice
+// counts once. Null until a fill begins: only a fill needs it.
+let sizes: Map<string, number> | null = null;
+
+export function startMeasuring(): void {
+  sizes = new Map();
+}
+
+/** Bytes saved since `startMeasuring`, once every write has ended. */
+export async function measuredBytes(): Promise<number> {
+  await Promise.all(writes);
+  let total = 0;
+  for (const n of sizes?.values() ?? []) total += n;
+  sizes = null;
+  return total;
+}
+
+// `Content-Length` is missing behind a proxy that compresses: the body says it.
+async function measured(key: string, res: Response, into: Map<string, number>): Promise<Response> {
+  if (!res.body) return res;
+  const body = await res.blob();
+  into.set(key, body.size);
+  return new Response(body, { status: res.status, headers: res.headers });
 }
 
 // Responses that did not make it into the copy since the page loaded: a write
@@ -216,6 +277,8 @@ export type FillRecord = {
   missing: number;
   /** Consecutive failed or incomplete fills, for retry backoff (#755). */
   failures?: number;
+  /** How big the last whole copy was when it was saved. */
+  bytes?: number;
   /** `limitKey` of the access it was filled with (#742). */
   sees?: string;
 };
@@ -232,7 +295,9 @@ function setFill(scope: string | null, next: Partial<FillState>) {
   fillListeners.forEach((l) => l());
 }
 
-export async function readFill(scope: string | null): Promise<FillRecord | null> {
+/** With `sees`, a record of another access is not shown in Settings: the copy
+ *  it speaks of is about to go. */
+export async function readFill(scope: string | null, sees?: string): Promise<FillRecord | null> {
   let record: FillRecord | null = null;
   try {
     const saved = await (await caches.open(CACHE_NAME)).match(fillKey(scope));
@@ -244,7 +309,7 @@ export async function readFill(scope: string | null): Promise<FillRecord | null>
   // knows the last fill failed, and doesn't start over every minute.
   const known = fills.get(scope || "personal")?.record;
   if (!record && known && known.missing > 0) record = known;
-  setFill(scope, { record });
+  setFill(scope, { record: sees === undefined || (record?.sees ?? "") === sees ? record : null });
   return record;
 }
 
@@ -341,6 +406,7 @@ export function useOfflineCopyOn(): boolean {
 }
 
 export async function forgetAll(): Promise<void> {
+  cutCopy();
   status = { offline: false, savedAt: null };
   emit();
   fills.clear();
@@ -356,6 +422,7 @@ export async function forgetAll(): Promise<void> {
   } catch {
     /* nothing to clear */
   }
+  cutCopy();
 }
 
 // ---- "showing the saved copy" state, for the banner ----------------------

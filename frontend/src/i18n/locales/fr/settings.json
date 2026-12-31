@@ -107,6 +107,8 @@
     "unsupported": "Ce navigateur ne peut la garder qu'en HTTPS.",
     "saving": "Enregistrement de l'espace de travail : {{done}} sur {{total}}. Restez connecté jusqu'à la fin.",
     "saved": "Tout l'espace de travail est enregistré : {{ago}}.",
+    "savedSize": "Tout l'espace de travail est enregistré : {{ago}}, environ {{size}}.",
+    "lastWhole": "Dernière copie complète : {{ago}}.",
     "incomplete": "La copie est incomplète ou n'est pas à jour : tout n'a pas pu être enregistré. IPMaze réessaie dans l'heure.",
     "notSaved": "L'espace de travail n'est pas encore enregistré : il le sera dès qu'IPMaze sera joignable."
   },
