@@ -417,6 +417,11 @@ while IPMaze is open. Every page still asks the server first; only when the requ
 saved copy, with a banner saying how old it is. It is read-only: changes need
 the server. Other workspaces are kept only for the pages you opened in them.
 
+With IPMaze open in several tabs of one browser, one of them refreshes the copy
+for all. When the server is slow to answer, it is asked for one thing at a time:
+a large workspace may take a few minutes. **Settings → Offline** says how old
+the copy is and about how much space it takes.
+
 The copy needs HTTPS (or `localhost`), like the app install itself, and holds
 what the pages show, Wi-Fi passwords included. Signing out deletes it (it is
 saved again at your next sign-in there), and so does an expired session the next time IPMaze answers.

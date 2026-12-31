@@ -107,6 +107,8 @@
     "unsupported": "This browser can keep one only over HTTPS.",
     "saving": "Saving the workspace: {{done}} of {{total}}. Stay connected until it ends.",
     "saved": "The whole workspace is saved: {{ago}}.",
+    "savedSize": "The whole workspace is saved: {{ago}}, about {{size}}.",
+    "lastWhole": "Last whole copy: {{ago}}.",
     "incomplete": "The copy is incomplete or out of date: not everything could be saved. IPMaze tries again within an hour.",
     "notSaved": "The workspace isn't saved yet: it is as soon as IPMaze can be reached."
   },

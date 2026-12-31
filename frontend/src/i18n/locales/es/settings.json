@@ -107,6 +107,8 @@
     "unsupported": "Este navegador solo puede guardarla mediante HTTPS.",
     "saving": "Guardando el espacio de trabajo: {{done}} de {{total}}. Sigue conectado hasta que termine.",
     "saved": "Todo el espacio de trabajo está guardado: {{ago}}.",
+    "savedSize": "Todo el espacio de trabajo está guardado: {{ago}}, unos {{size}}.",
+    "lastWhole": "Última copia completa: {{ago}}.",
     "incomplete": "La copia está incompleta o desactualizada: no se pudo guardar todo. IPMaze lo intenta de nuevo en el plazo de una hora.",
     "notSaved": "El espacio de trabajo aún no está guardado: lo estará en cuanto IPMaze esté accesible."
   },
