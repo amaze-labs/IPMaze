@@ -2,7 +2,7 @@
 
 **Status:** implemented. It corrects the contributor's plan for #632 (`2026-12-24-appliance-port-tagging`, on their branch) after checking it against `main` at `d9db6e4b`.
 
-**Goal:** record which VLANs an appliance port carries, untagged and tagged, and carry them in the page, the API, export and import (points 1 to 3 of #632). Finding a free port for a VLAN (point 4) is a second pull request, so the description says `Refs #632`.
+**Goal:** record which VLANs an appliance port carries, untagged and tagged, and carry them in the page, the API, export and import (points 1 to 3 of #632).
 
 ## What changes from the first plan
 
@@ -40,7 +40,7 @@ Kept as they were: plain ids with no link to a network, empty means "not recorde
 - [ ] Tests, group: add keeps what each port has; remove 30 from `20-40` leaves `20-29,31-40`; set replaces; null clears ports that differ; two of the three together are 422; one port of another appliance is 404 with nothing written.
 - [ ] Tests, cable: a port on VLAN 10 and a host on a VLAN 20 network save in any order.
 - [ ] Tests, virtual: 409 on the port and on the group; becoming virtual clears both.
-- [ ] Migration: two nullable columns, nothing filled in. `down_revision` is the head when the branch starts (`b5d8c2f4a917`, #739): check again before the PR.
+- [ ] Migration: two nullable columns, nothing filled in. `down_revision` is the head when the branch starts (`a6e2d4b8c057`, #745).
 - [ ] Tokens: `untagged_vlan` and `tagged_vlans` in the `ports` details, in both `_PORT` tables and in the overview's shape; `whole_bond` and `ports-vlans` in `token_writes.py`; both fields in what `virtual` clears.
 - [ ] `uv run alembic check`, `uv run python -m api_errors export`, tests.
 

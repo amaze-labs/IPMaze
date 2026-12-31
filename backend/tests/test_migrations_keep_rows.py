@@ -580,7 +580,7 @@ def test_a_poe_port_keeps_poe_with_no_standard(tmp_path):
 def test_a_port_starts_with_no_vlan_recorded(tmp_path):
     """#632: nothing is filled in, and going back loses only the two columns."""
     db = tmp_path / "vlans.db"
-    _alembic(db, "upgrade", "b5d8c2f4a917")
+    _alembic(db, "upgrade", "a6e2d4b8c057")
     con = sqlite3.connect(db)
     user, site, sw = (uuid.uuid4().hex for _ in range(3))
     _insert(con, "user", id=user, username="migration-probe")
@@ -600,7 +600,7 @@ def test_a_port_starts_with_no_vlan_recorded(tmp_path):
     con.close()
     assert before == [(1, "lan", "1G", 1, "uplink")]
 
-    _alembic(db, "downgrade", "b5d8c2f4a917")
+    _alembic(db, "downgrade", "a6e2d4b8c057")
     con = sqlite3.connect(db)
     assert con.execute(kept).fetchall() == before
     con.close()

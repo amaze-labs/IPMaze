@@ -4,7 +4,7 @@ Two nullable columns and nothing filled in: a port from before has none
 recorded, and the version before keeps serving beside this one.
 
 Revision ID: c4e19a7d3b62
-Revises: b5d8c2f4a917
+Revises: a6e2d4b8c057
 Create Date: 2026-12-30 17:30:00.000000
 
 """
@@ -19,7 +19,7 @@ import sqlmodel
 
 # revision identifiers, used by Alembic.
 revision: str = 'c4e19a7d3b62'
-down_revision: Union[str, Sequence[str], None] = 'b5d8c2f4a917'
+down_revision: Union[str, Sequence[str], None] = 'a6e2d4b8c057'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
