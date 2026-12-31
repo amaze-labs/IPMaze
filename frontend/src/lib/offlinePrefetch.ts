@@ -10,8 +10,9 @@
 // is visible, a few requests at a time, and stops as soon as a request is
 // answered from the copy (IPMaze is unreachable: there is nothing to refresh).
 // A fill counts as full only when every response was read AND written (#537);
-// one that left something out says so and runs again after 5 minutes, one
-// cut short by the network as soon as it is back.
+// one that left something out says so and runs again after 5 minutes, then 10,
+// 20, 40 and at most an hour while it keeps failing (#755); one cut short by
+// the network as soon as it is back.
 
 import { useEffect } from "react";
 
@@ -76,30 +77,25 @@ async function runAll(jobs: Job[], stop: () => boolean, onDone: (done: number) =
 async function prefetchWorkspace(scope: string | null, limited: boolean, passwords: boolean, stop: () => boolean): Promise<number | null> {
   const halt = () => stop() || isShowingCopy() || !navigator.onLine;
   const before = await copyMisses();
-  const asked = wifiSwaps(scope);
-  // The lists — the details below are read off the first ones.
-  const [hosts, sites, siteOverviews, appliances, wifis, wifiOverviews, networks, overlays] = await Promise.all([
-    listHostsOverview(),
-    listSites(),
-    listSitesOverview(),
-    listAppliancesOverview(),
-    listWifis(),
-    listWifisOverview(),
-    listNetworks(),
-    listOverlays(),
-  ]);
+  // The lists the details below are read off: without one of them there is
+  // nothing to go on with, so only those are here.
+  const [sites, wifis, networks, overlays] = await Promise.all([listSites(), listWifis(), listNetworks(), listOverlays()]);
   if (halt()) return null;
-  // Each overview list already carries the exact rows its single-row query
-  // (getHostOverview, getSiteOverview, getApplianceOverview, getWifiOverview)
-  // returns, so save them directly instead of asking twice (#755).
-  await Promise.all([
-    rememberRows("/api/hosts/overview", "host_id", hosts, (h) => h.id, scope, asked),
-    rememberRows("/api/sites/overview", "site_id", siteOverviews, (s) => s.site_id, scope, asked),
-    rememberRows("/api/appliances/overview", "appliance_id", appliances, (a) => a.id, scope, asked),
-    rememberRows("/api/wifis/overview", "wifi_id", wifiOverviews, (w) => w.wifi_id, scope, asked),
-  ]);
-  if (halt()) return null;
+  // An overview list carries the very rows its single-row query answers: they
+  // are saved from it, not asked again one by one (#755). A job like the
+  // others: a list that fails leaves out its own rows and nothing else.
+  const withRows =
+    <T,>(list: () => Promise<T[]>, path: string, param: string, idOf: (row: T) => string): Job =>
+    async () => {
+      const asked = wifiSwaps(scope);
+      const rows = await list();
+      if (!halt()) await rememberRows(path, param, rows, idOf, scope, asked);
+    };
   const jobs: Job[] = [
+    withRows(listHostsOverview, "/api/hosts/overview", "host_id", (h) => h.id),
+    withRows(listSitesOverview, "/api/sites/overview", "site_id", (s) => s.site_id),
+    withRows(listAppliancesOverview, "/api/appliances/overview", "appliance_id", (a) => a.id),
+    withRows(listWifisOverview, "/api/wifis/overview", "wifi_id", (w) => w.wifi_id),
     listNetworkUsage, listHosts, listClusters, listLabels, listAppliances,
     listVips, listInterfaces, () => listSiteVpns(), listHostLinks, () => listBonds(), listApplianceLinks,
     listInterfaceBridges, getNavLinks, getAppVersion,
