@@ -12,6 +12,7 @@ import gaps from "./locales/en/gaps.json";
 import home from "./locales/en/home.json";
 import hosts from "./locales/en/hosts.json";
 import infrastructure from "./locales/en/infrastructure.json";
+import inLine from "./locales/en/inLine.json";
 import labels from "./locales/en/labels.json";
 import layout from "./locales/en/layout.json";
 import networks from "./locales/en/networks.json";
@@ -35,6 +36,7 @@ export const en = {
   home,
   hosts,
   infrastructure,
+  inLine,
   labels,
   layout,
   networks,

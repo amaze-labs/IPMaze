@@ -11,6 +11,7 @@ const SRC = new URL("../src/", import.meta.url).pathname;
 const NOT_FILLED = {
   getAccountDeletion: "deleting the account needs a connection, never saved (offlineCache.ts)",
   getHost: "read when the host editor opens, and a change needs a connection",
+  getInLineOverview: "its page has no route until its API is there (#749)",
   getMfaStatus: "account security, never saved (offlineCache.ts)",
   getPasswordPolicy: "changing a password needs a connection",
   getTenant: "workspace administration needs a connection",
@@ -18,6 +19,7 @@ const NOT_FILLED = {
   listApiTokenAddresses: "credentials, never saved (offlineCache.ts)",
   listApiTokens: "credentials, never saved (offlineCache.ts)",
   listAuditActions: "workspace administration needs a connection",
+  listInLineOverview: "its page has no route until its API is there (#749)",
   listMyInvitations: "answering an invitation needs a connection",
   listPasskeys: "account security, never saved (offlineCache.ts)",
   listTenantAudit: "workspace administration needs a connection",

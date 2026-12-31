@@ -1543,6 +1543,26 @@ export const UplinkSchema = z.preprocess(
 );
 export type Uplink = z.infer<typeof UplinkSchema>;
 
+/** What goes through one position: a cable, read from `a` to `b`, or a line,
+ *  read from its port (`a`) to the provider, `b` null. A position in `used`
+ *  with none here is taken by something the reader can't see (#742). */
+export const InLinePassSchema = z.object({
+  // 1 on a device that has only one.
+  position: z.number().int(),
+  a: PortPeerSchema,
+  b: PortPeerSchema.nullable(),
+  uplink: z.object({ id: z.string().uuid(), kind: z.enum(UPLINK_KINDS), carrier: z.string().nullable() }).nullable(),
+  path: pathSteps,
+  // The end this injector powers: it is the nearest supply to it.
+  powers: z.enum(["a", "b"]).nullable(),
+});
+export type InLinePass = z.infer<typeof InLinePassSchema>;
+
+export const InLineOverviewSchema = InLineDeviceSchema.extend({ passes: z.array(InLinePassSchema) });
+export type InLineOverview = z.infer<typeof InLineOverviewSchema>;
+
+export type InLineWrite = Pick<InLineDevice, "kind" | "name" | "site_id" | "model" | "description" | "positions" | "poe_standard">;
+
 // A superset of AppliancePort, so a row goes straight to the port modals.
 export const OverviewPortSchema = AppliancePortSchema.extend({
   peer: PortPeerSchema.nullable(),

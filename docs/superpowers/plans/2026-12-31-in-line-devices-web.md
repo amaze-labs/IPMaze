@@ -49,6 +49,6 @@
 
 **Files:** `frontend/src/pages/{InLineDevicesPage,InLineDeviceDetailsPage}.tsx`, `frontend/src/components/inLine/`, `frontend/src/api/endpoints/inLineDevices.ts`, `App.tsx`, `Sidebar.tsx`, `locales/en/inLine.json`.
 
-- [ ] List, form, page of one device and the warning before deleting, as in frames 1, 2, 3 and 8, in both themes and at phone width.
-- [ ] The route and the menu entry are added only together with the API (step 5), so the branch can be merged with `main` at any time.
-- [ ] Commit.
+- [x] List, form, page of one device and the warning before deleting, as in frames 1, 2, 3 and 8, in both themes and at phone width.
+- [ ] The route and the menu entry are added only together with the API (step 5), so the branch can be merged with `main` at any time. The two reads then move from `NOT_FILLED` (`scripts/check-offline-fill.mjs`) to `src/lib/offlinePrefetch.ts`.
+- [x] Commit.

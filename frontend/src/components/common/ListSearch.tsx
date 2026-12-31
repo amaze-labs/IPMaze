@@ -6,12 +6,23 @@ import { cn } from "@/lib/utils";
 
 /** The search field of a list: a filter like its pills, matched by
  *  `matchesSearch`. It takes no key of its own: "/" is the global search. */
-export function ListSearch({ value, onChange, className }: { value: string; onChange: (v: string) => void; className?: string }) {
+export function ListSearch({
+  value,
+  onChange,
+  placeholder,
+  className,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  /** For a list with no addresses to search by. */
+  placeholder?: string;
+  className?: string;
+}) {
   const { t } = useTranslation("common");
   return (
     <TextInput
       aria-label={t("listSearch.label")}
-      placeholder={t("listSearch.placeholder")}
+      placeholder={placeholder ?? t("listSearch.placeholder")}
       size="sm"
       value={value}
       onValueChange={onChange}
