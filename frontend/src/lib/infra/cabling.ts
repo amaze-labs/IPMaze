@@ -1,10 +1,12 @@
-import { isCellularMedia, type ApplianceOverview, type HostOverview, type OverviewPort, type PortPeer } from "@/api/schemas";
+import { isCellularMedia, type ApplianceOverview, type HostOverview, type OverviewPort, type PathStep, type PortPeer } from "@/api/schemas";
 import { isCloudKind } from "@/lib/cloud";
 import { airUplink, broadcasts, isAirPort, isCopper, peerLabel, portsInUse } from "@/lib/appliances";
 import i18n from "@/i18n";
 import { applianceKindLabel, COL, Drawing, limitSub, textW, vlanColor } from "@/lib/infra/draw";
-import { BOXGAP, fanLevels, fanW, levelAmong, levelsH, levelY, placeFan, spareX, splitRows, stackFan, STUB, type CablingLayout, type FanBox, type Span, type TurnedWire } from "@/lib/infra/cablingFans";
+import { BOXGAP, fanLevels, fanW, levelAmong, levelsH, levelY, placeFan, splitRows, stackFan, STUB, type CablingLayout, type FanBox, type Span, type TurnedWire } from "@/lib/infra/cablingFans";
+import { clearShift, drawTag, dropLevels, pastTags, panelParents, panelTree, TAGH, tagOf, tagW, throughTags, wayThrough, type Leaf, type Run, type Stop, type Tag } from "@/lib/infra/cablingPanels";
 import { ICON } from "@/lib/infra/icons";
+import { pathText, stepText } from "@/lib/inLine";
 import { speedLimit, type HostCable, type HostLink, type InfraModel, type SiteModel, type WifiClient } from "@/lib/infra/model";
 import { lineHosts, nodeOf, portCarriers, routerClouds, runsOn, standsOn } from "@/lib/infra/routing";
 import { resolvePanel, type Cell } from "@/lib/panelLayout";
@@ -83,6 +85,16 @@ import { uplinkCloud, type WanCloud } from "@/lib/uplinks";
  * is none). With something cabled to its own ports it is a column itself, and
  * so is everything it goes through; the dashed line then runs in the channel
  * like a cable.
+ *
+ * What sits in the middle of a cable (#749) is `cablingPanels.ts`: a patch
+ * panel of the site stands under the switches, everything else is a tag on
+ * the cable, just before its box, and the box writes the whole path. The
+ * switches that feed a panel are the last row, and their cables that go to it
+ * leave downwards, every other one upwards, whatever row of the panel its
+ * port is in. A host with a cable through a panel hangs there with all its
+ * cables. A cable between two columns stays in the channel, its label saying
+ * what it goes through. A modem is a tag on the Internet wire of its column,
+ * or a word beside the wire that hangs from a box.
  */
 const HEAD = 300, PCOL = 54, GAPW = 30, PW = 44, PH = 32, SWH = 150;
 // channels: an empty one is just the ports' stubs; a track leaves room for its label
@@ -99,7 +111,10 @@ const WAN_STUB = 14;
 
 type Occupant = { kind: "host"; host: HostOverview; cable: HostCable } | { kind: "appliance"; appliance: ApplianceOverview; port: OverviewPort | null };
 /** A port: x from the column's left edge, y from the panel's top. */
-interface PortGeo { x: number; y: number; up: boolean; rx: number; ry: number; cell: Cell<OverviewPort> }
+interface PortGeo { x: number; y: number; up: boolean; rx: number; ry: number; cell: Cell<OverviewPort>;
+  /** Its cable leaves the other way, past the row of ports there (#749): from
+   *  its own edge to `x`, `y`, between two ports. */
+  round?: [number, number][] }
 /** An access point's box and the ones uplinked to it over the air (#580),
  *  beyond it: `w` and `h` are the whole tree's. */
 interface AirTree { a: ApplianceOverview; size: BoxSize; w: number; h: number; kids: AirTree[] }
@@ -117,7 +132,7 @@ const withClouds = (t: HostTree): number => (t.clouds.length ? 1 : 0) + t.kids.r
 interface HostKid { tree: HostTree; label: string; cables: { color: string }[] }
 /** A box in a fan: x from the column's left edge. No port = over the air,
  *  from the panel's edge at `edgeX`. */
-interface Slot extends FanBox { o: Occupant; port: OverviewPort | null; edgeX: number; up: boolean; size: BoxSize; tree: AirTree | null; hostTree: HostTree | null; clouds: HungCloud[] }
+interface Slot extends FanBox { o: Occupant; port: OverviewPort | null; edgeX: number; up: boolean; size: BoxSize; tree: AirTree | null; hostTree: HostTree | null; clouds: HungCloud[]; tags: Tag[] }
 interface Column {
   a: ApplianceOverview;
   /** What it takes on the panel row, above it and below it (from its left edge). */
@@ -154,6 +169,10 @@ interface BoxSize { w: number; h: number; chipW: number; perRow: number }
  *  joined to each. */
 const wanPorts = (a: ApplianceOverview) => (a.kind === "router" ? a.ports.filter((p) => p.role === "wan") : []);
 const wanTags = (wans: OverviewPort[]) => wans.map((w) => portTag(w, "WAN ")).join(" · ");
+/** What a line goes through (#749), as tags on its wire, and as words. */
+const lineTags = (u: WanCloud["uplink"]): Tag[] => (u?.path ?? []).map(tagOf);
+const lineSub = (u: WanCloud["uplink"]) => (u?.path.length ? ` → ${pathText(u.path)}` : "");
+const cloudGap = (clouds: Pick<WanCloud, "uplink">[]) => CLOUD.gap + Math.max(0, ...clouds.map((c) => lineTags(c.uplink).length)) * TAGH;
 const CLOUD_GAP = 40;
 const cloudsW = (n: number) => n * CLOUD.w + Math.max(0, n - 1) * CLOUD_GAP;
 /** Draws one of them: its line's name and carrier, or plain Internet. */
@@ -164,13 +183,17 @@ function wanCloud(d: Drawing, wc: Pick<WanCloud, "uplink">, cx: number, y: numbe
 const vlanSub = (vlan: number | null) => (vlan != null ? ` · VLAN ${vlan}` : "");
 /** ` · max 1G` when the two ends of a port's cable run at different speeds. */
 const portLimit = (p: OverviewPort) => limitSub(speedLimit(p, p.peer));
+const throughSub = (path: PathStep[]) => (path.length ? ` · ${i18n.t("infrastructure:cabling.through", { path: pathText(path) })}` : "");
+/** The whole way of a cable, from its port (#749). */
+const wayOf = (a: ApplianceOverview, port: OverviewPort) => [`${a.name} ${portTag(port)}`, ...port.path.map(stepText)].join(" → ");
+const wayLines = (c: HostCable) => [wayOf(c.appliance, c.port), `${c.ifName}${vlanSub(c.vlan)}${portLimit(c.port)}`];
 const cableSub = (c: HostCable) => `${c.port.role === "mgmt" && !c.port.label ? "MGMT" : portTag(c.port, i18n.t("infrastructure:cabling.portPrefix"))} · ${c.ifName}${vlanSub(c.vlan)}${portLimit(c.port)}`;
 
 /** Beside the cable from a panel to an appliance's box. */
 const linkText = (port: OverviewPort, far: OverviewPort) => `${portTag(port)} ⇄ ${portTag(far)}${portLimit(port)}`;
 
 /** A cable between two hosts, read from one of them. */
-const seenFrom = (l: HostLink, id: string) => ({ limit: l.limit, ...(l.a.id === id ? { mine: l.aIf, far: l.b, farIf: l.bIf } : { mine: l.bIf, far: l.a, farIf: l.aIf }) });
+const seenFrom = (l: HostLink, id: string) => ({ limit: l.limit, ...(l.a.id === id ? { mine: l.aIf, far: l.b, farIf: l.bIf, path: l.path } : { mine: l.bIf, far: l.a, farIf: l.aIf, path: [...l.path].reverse() }) });
 
 /** The way out of each port of a virtual appliance, from the records. */
 const portWays = (node: HostOverview, a: ApplianceOverview) =>
@@ -350,6 +373,25 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     }
   }
 
+  // ---- the patch panels (#749) ----------------------------------------------
+  const isPanel = (x: PathStep) => x.kind === "patch_panel" && m.inLineById.get(x.id)?.site_id === s.site.id;
+  const stopsOf = (p: OverviewPort) => p.path.filter(isPanel).map((x): Stop => ({ id: x.id, position: x.position ?? 1 }));
+  // a cable between two columns stays in the channel
+  const toBox = [...s.hostCables.map((c) => c.port), ...s.links.flatMap((l) => (bandIds.has(l.a.id) && bandIds.has(l.b.id) ? [] : [bandIds.has(l.a.id) ? l.aPort : l.bPort]))];
+  const parents = panelParents(toBox.map(stopsOf).filter((x) => x.length > 0));
+  /** One step as a tag; a panel of another site says which. */
+  const tagHere = (x: PathStep): Tag => {
+    const at = x.kind === "patch_panel" && !isPanel(x) && m.inLineById.get(x.id)?.site_id;
+    const name = at && m.sites.find((o) => o.site.id === at)?.site.name;
+    return name ? { ...tagOf(x), text: `${stepText(x)} · ${name}` } : tagOf(x);
+  };
+  /** The panels a cable is drawn through, and what is a tag on it. */
+  const wayDrawn = (p: OverviewPort) => {
+    const stops = wayThrough(stopsOf(p), parents), on = new Set(stops.map((x) => x.id));
+    return { stops, tags: p.path.filter((x) => !on.has(x.id)).map(tagHere) };
+  };
+  const hostsThru = new Set(s.hostCables.filter((c) => wayDrawn(c.port).stops.length).map((c) => c.host.id));
+
   // ---- who sits at which port (first come: a host / an appliance once) -----
   const placedHost = new Set<string>();
   const placedAppl = new Map<string, { band: string; port: string }>();
@@ -358,7 +400,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
   for (const a of order) {
     const here = new Map<string, Occupant>();
     for (const c of cablesOf.get(a.id) ?? []) {
-      if (placedHost.has(c.host.id)) extras.push(c);
+      if (placedHost.has(c.host.id) || (hostsThru.has(c.host.id) && !wayDrawn(c.port).stops.length)) extras.push(c);
       else {
         placedHost.add(c.host.id);
         here.set(c.port.id, { kind: "host", host: c.host, cable: c });
@@ -372,6 +414,19 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     }
     occ.set(a.id, here);
   }
+  // off their switch, and under the panel their cable goes through
+  const thru: { band: ApplianceOverview; port: OverviewPort; o: Occupant }[] = [];
+  for (const a of order) {
+    for (const [id, o] of [...occ.get(a.id)!]) {
+      const port = a.ports.find((p) => p.id === id)!;
+      if (!wayDrawn(port).stops.length) continue;
+      occ.get(a.id)!.delete(id);
+      thru.push({ band: a, port, o });
+    }
+  }
+  const thruAppl = new Set(thru.flatMap((t) => (t.o.kind === "appliance" ? [t.o.appliance.id] : [])));
+  const thruMore = extras.filter((c) => hostsThru.has(c.host.id));
+  for (const c of thruMore) extras.splice(extras.indexOf(c), 1);
 
   // ---- the hosts cabled to a host (#667): beyond the first one that reaches
   // them, else (no appliance on the way) a group of their own
@@ -403,13 +458,15 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     apart.push(h);
     hangFrom([h.id]);
   }
-  const inChannel = s.hostLinks.filter((l) => !drawnLinks.has(l) && l.a !== l.b && atPort.has(l.a.id) && atPort.has(l.b.id));
+  const inChannel = s.hostLinks.filter((l) => !drawnLinks.has(l) && l.a !== l.b && [l.a, l.b].every((h) => atPort.has(h.id) && !hostsThru.has(h.id)));
   // no straight way between the two boxes: said in both
   const alsoCabled = (h: HostOverview) =>
     (linksOf.get(h.id) ?? [])
       .filter((l) => !drawnLinks.has(l) && !inChannel.includes(l))
       .map((l) => seenFrom(l, h.id))
-      .map(({ mine, far, farIf, limit }) => `${mine} ⇄ ${far.hostname} ${farIf}${limitSub(limit)}`);
+      .map(({ mine, far, farIf, limit, path }) => `${mine} ⇄ ${far.hostname} ${farIf}${limitSub(limit)}${throughSub(path)}`);
+  // its other cables, when they go through something
+  const alsoThrough = (h: HostOverview) => extras.filter((c) => c.host.id === h.id && c.port.path.length).flatMap(wayLines);
 
   // ---- the Internet lines of the hosts (#597) and of the virtual routers
   // (#584), by the box they hang from
@@ -437,7 +494,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
       const where = h.kind !== "virtual" ? i18n.t("infrastructure:cabling.notCabled") : node ? i18n.t("infrastructure:sheet.rows.on", { node: node.hostname }) : i18n.t("infrastructure:scene.nodeUnknown");
       alone.push({ id: h.id, frame: hostLook(h, vlanColor(firstVlan(h))), where });
     }
-    for (const { uplink, iface } of (!drawn && !at && here.get(h.id)) || own) hang(box, uplink, [box === h.id ? null : h.hostname, iface.label].filter(Boolean).join(" · "));
+    for (const { uplink, iface } of (!drawn && !at && here.get(h.id)) || own) hang(box, uplink, [box === h.id ? null : h.hostname, iface.label].filter(Boolean).join(" · ") + lineSub(uplink));
   }
   for (const a of s.appliances) {
     const lines = a.virtual ? routerClouds(m, a).filter((c) => c.uplink) : [];
@@ -445,7 +502,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     const node = nodeOf(m, a);
     const drawn = !!node && placedHost.has(node.id);
     if (!drawn) alone.push({ id: a.id, frame: applLook(a), where: runsOn(m, a)! });
-    for (const c of lines) hang(drawn ? node.id : a.id, c.uplink, [drawn ? a.name : null, wanTags(c.ports)].filter(Boolean).join(" · "));
+    for (const c of lines) hang(drawn ? node.id : a.id, c.uplink, [drawn ? a.name : null, wanTags(c.ports)].filter(Boolean).join(" · ") + lineSub(c.uplink));
   }
 
   // ---- a host's box and what hangs from it ---------------------------------
@@ -466,15 +523,15 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
       });
     });
   };
-  const hostTreeOf = (host: HostOverview, line: string | null, vlan: number | null): HostTree => {
+  const hostTreeOf = (host: HostOverview, own: string[], vlan: number | null): HostTree => {
     const node = host.kind === "virtual" ? nodeOf(m, host) : null;
-    const lines = [...(line ? [line] : []), ...(host.kind !== "virtual" ? [] : [node ? i18n.t("infrastructure:sheet.rows.on", { node: node.hostname }) : i18n.t("infrastructure:scene.nodeUnknown")]), ...alsoCabled(host)];
+    const lines = [...own, ...(host.kind !== "virtual" ? [] : [node ? i18n.t("infrastructure:sheet.rows.on", { node: node.hostname }) : i18n.t("infrastructure:scene.nodeUnknown")]), ...alsoCabled(host), ...alsoThrough(host)];
     const size = hostSize(s, host, lines, vmsIn(host));
     const clouds = hung.get(host.id) ?? [];
     const kids = (beyond.get(host.id) ?? []).map(({ host: far, links }): HostKid => {
       const { farIf } = seenFrom(links[0], host.id);
-      const label = links.map((l) => seenFrom(l, host.id)).map((x) => `${x.mine} ⇄ ${x.farIf}${limitSub(x.limit)}`).join(" + ");
-      const tree = hostTreeOf(far, `${host.hostname} · ${farIf}${vlanSub(links[0].vlan)}`, links[0].vlan);
+      const label = links.map((l) => seenFrom(l, host.id)).map((x) => `${x.mine} ⇄ ${x.farIf}${limitSub(x.limit)}${throughSub(x.path)}`).join(" + ");
+      const tree = hostTreeOf(far, [`${host.hostname} · ${farIf}${vlanSub(links[0].vlan)}`], links[0].vlan);
       // the label starts at the box's middle
       return { tree: { ...tree, r: Math.max(tree.r, textW(label, 13) + 14) }, label, cables: links.map((l) => ({ color: vlanColor(l.vlan) })) };
     });
@@ -522,10 +579,65 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
   inChannel.forEach((l) => { bump(l.a.id); bump(l.b.id); });
   // the cable an appliance's box hangs from, not one of its others
   const hangs = (id: string, l: SiteModel["links"][number]) => [l.aPort.id, l.bPort.id].includes(placedAppl.get(id)?.port ?? "");
-  for (const l of s.links) for (const x of [l.a, l.b]) if (placedAppl.has(x.id) && !hangs(x.id, l)) bump(x.id);
+  for (const l of s.links) for (const x of [l.a, l.b]) if (placedAppl.has(x.id) && !thruAppl.has(x.id) && !hangs(x.id, l)) bump(x.id);
   const idOf = (o: Occupant) => (o.kind === "host" ? o.host.id : o.appliance.id);
-  /** The columns, `first` telling the ones that start a row. */
-  const columns = (first: (i: number) => boolean): Column[] => order.map((a, i) => {
+  // ---- what hangs from the patch panels --------------------------------------
+  const labels: (() => void)[] = [];
+  const feeders = new Map<string, Set<string>>(); // appliance id → its ports whose cables go down
+  const feed = (a: ApplianceOverview, port: OverviewPort, look: Run["look"]): Run => {
+    feeders.set(a.id, (feeders.get(a.id) ?? new Set()).add(port.id));
+    return { key: port.id, stops: wayDrawn(port).stops, look };
+  };
+  const linkLook = (mine: OverviewPort, far: OverviewPort | null) => (mine.bond_id && far?.bond_id ? { strokeColor: COL.lag, strokeWidth: 4 } : { strokeColor: COL.ink, strokeWidth: 3 });
+  const leaves = thru.map(({ band, port, o }): Leaf => {
+    const { tags } = wayDrawn(port);
+    if (o.kind === "host") {
+      const more = thruMore.filter((c) => c.host.id === o.host.id);
+      const t = hostTreeOf(o.host, [o.cable, ...more].flatMap(wayLines), o.cable.vlan);
+      return {
+        runs: [o.cable, ...more].map((c) => feed(c.appliance, c.port, { strokeColor: vlanColor(c.vlan), strokeWidth: 2 })),
+        tags, size: t.size, w: 2 * Math.max(t.l, t.r), extra: t.h - t.size.h, alone: withClouds(t) > 0,
+        draw: (cx, y) => drawHostTree(t, cx, y, false),
+      };
+    }
+    // its other cables come down beside the first one's
+    const more = s.links.flatMap((l) => {
+      const [mine, at, far] = l.a.id === o.appliance.id ? [l.aPort, l.b, l.bPort] : [l.bPort, l.a, l.aPort];
+      return [l.a.id, l.b.id].includes(o.appliance.id) && !hangs(o.appliance.id, l) && bandIds.has(at.id) ? [{ at, far, look: linkLook(far, mine) }] : [];
+    });
+    const where = [{ at: band, far: port }, ...more].map((x) => wayOf(x.at, x.far)).join("\n");
+    const t = treeOf(o.appliance, where);
+    const clouds = routerClouds(m, o.appliance).map((wc) => ({ uplink: wc.uplink, tag: wanTags(wc.ports) + lineSub(wc.uplink) }));
+    return {
+      runs: [feed(band, port, linkLook(port, o.port)), ...more.map((x) => feed(x.at, x.far, x.look))],
+      tags, size: t.size, w: Math.max(t.w, cloudsW(clouds.length)), extra: clouds.length ? CLOUD.gap + CLOUD.h : t.h - t.size.h, alone: clouds.length > 0,
+      draw: (cx, y) => {
+        applBox(d, cx - t.size.w / 2, y, o.appliance, o.port, null, t.size, pinnedTo(o.appliance), where);
+        drawAirKids(t, cx - t.w / 2, y, false);
+        internet(d, cx, y + t.size.h, false, clouds);
+      },
+    };
+  });
+  // one that only a cable of the channel, or a line, goes through stands
+  // there too, with nothing below it
+  const standing = new Set(feeders.keys()), drawnThru = new Set(leaves.flatMap((l) => l.runs[0].stops.map((x) => x.id)));
+  const bare = new Set<string>();
+  for (const l of s.links) {
+    for (const x of stopsOf(l.aPort)) {
+      if (drawnThru.has(x.id)) continue;
+      bare.add(x.id);
+      for (const a of [l.a, l.b]) if (bandIds.has(a.id)) standing.add(a.id);
+    }
+  }
+  const lines = order.flatMap((a) => a.ports.flatMap((p) => p.uplink ?? []));
+  for (const x of [...s.hostLinks, ...lines].flatMap((l) => l.path.filter(isPanel))) if (!drawnThru.has(x.id)) bare.add(x.id);
+  const roots = !order.length ? [] : [...new Set([...leaves.map((l) => l.runs[0].stops[0].id), ...bare])]
+    .map((id) => panelTree(d, m.inLineById, id, leaves.filter((l) => l.runs[0].stops[0].id === id), 0, layout, labels));
+  if (roots.length && !standing.size) standing.add(order[order.length - 1].id);
+
+  /** The columns, `first` telling the ones that start a row. The ones in
+   *  `over` stand over the patch panels: nothing else hangs below them. */
+  const columns = (first: (i: number) => boolean, over: (a: ApplianceOverview) => boolean): Column[] => order.map((a, i) => {
     const panel = resolvePanel(a.ports, a.panel_layout);
     const here = occ.get(a.id)!;
     // the panel starts past the column's own texts (drawn 18 in), never on them
@@ -541,21 +653,28 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     const ports = new Map<string, PortGeo>();
     for (const c of panel.cells) {
       const rx = xs[c.col - 1] + (PCOL - PW) / 2, ry = c.span ? 59 : c.row === 1 ? 34 : 84;
-      const up = c.row === 1 || !!c.span;
-      ports.set(c.port.id, { x: rx + PW / 2, y: up ? ry : ry + PH, up, rx, ry, cell: c });
+      const own = c.row === 1 || !!c.span, up = over(a) ? !feeders.get(a.id)?.has(c.port.id) : own;
+      const at = { x: rx + PW / 2, y: up ? ry : ry + PH, up, rx, ry, cell: c };
+      if (up === own || panel.rows === 1 || c.span) ports.set(c.port.id, at);
+      else {
+        // between two ports of the other row, and between the two rows
+        const x = at.x + (own ? 24 : -24), y = own ? 72 : 78;
+        ports.set(c.port.id, { ...at, x, y, round: [[at.x, own ? ry + PH : ry], [at.x, y]] });
+      }
     }
     const fan = (up: boolean): Slot[] =>
       panel.cells
-        .filter((c) => (c.row === 1 || !!c.span) === up && here.has(c.port.id))
+        .filter((c) => ports.get(c.port.id)!.up === up && here.has(c.port.id))
         .sort((p, q) => ports.get(p.port.id)!.x - ports.get(q.port.id)!.x)
         .map((c) => {
           const o = here.get(c.port.id)!;
-          const tree = o.kind === "appliance" ? treeOf(o.appliance, applWhere(o.port, o.appliance, null)) : null;
-          const hostTree = o.kind === "host" ? hostTreeOf(o.host, cableSub(o.cable), o.cable.vlan) : null;
+          const tags = c.port.path.map(tagHere);
+          const tree = o.kind === "appliance" ? treeOf(o.appliance, tags.length ? wayOf(a, c.port) : applWhere(o.port, o.appliance, null)) : null;
+          const hostTree = o.kind === "host" ? hostTreeOf(o.host, tags.length ? wayLines(o.cable) : [cableSub(o.cable)], o.cable.vlan) : null;
           const size = (hostTree ?? tree!).size;
           // a router drawn here carries its Internet beyond its box, an
           // access point the ones uplinked to it; a host's are in its tree
-          const clouds = o.kind === "host" ? [] : routerClouds(m, o.appliance).map((wc) => ({ uplink: wc.uplink, tag: wanTags(wc.ports) }));
+          const clouds = o.kind === "host" ? [] : routerClouds(m, o.appliance).map((wc) => ({ uplink: wc.uplink, tag: wanTags(wc.ports) + lineSub(wc.uplink) }));
           const h = (hostTree ?? tree!).h;
           // as wide on both sides: its box is in the slot's middle, and so
           // is the start of what is said beside its cable
@@ -563,14 +682,14 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
           const w = 2 * Math.max(hostTree ? Math.max(hostTree.l, hostTree.r) : tree!.w / 2, said);
           const extra = clouds.length ? CLOUD.h + CLOUD.gap : h - size.h;
           const alone = clouds.length > 0 || (!!hostTree && withClouds(hostTree) > 0);
-          return { o, port: c.port, edgeX: 0, up, w, h: size.h, extra, size, tree, hostTree, clouds, claim: Math.max(w, cloudsW(clouds.length)), alone, spare: spare.get(idOf(o)) ?? 0, x: 0, dy: 0, lane: null };
+          return { o, port: c.port, edgeX: 0, up, w, h: size.h + tags.length * TAGH, extra, size, tree, hostTree, clouds, tags, claim: Math.max(w, cloudsW(clouds.length)), alone, spare: spare.get(idOf(o)) ?? 0, x: 0, dy: 0, lane: null };
         });
     // over the air, from the panel's edge: left of every port, so first in the fan
     const airSlots = airKids(a)
       .filter((k) => !bandIds.has(k.id))
       .map((k, i): Slot => {
         const tree = treeOf(k, applWhere(null, k, null));
-        return { o: { kind: "appliance", appliance: k, port: null }, port: null, edgeX: airX(i), up: true, w: tree.w, h: tree.size.h, extra: tree.h - tree.size.h, size: tree.size, tree, hostTree: null, clouds: [], claim: tree.w, alone: true, spare: spare.get(k.id) ?? 0, x: 0, dy: 0, lane: null };
+        return { o: { kind: "appliance", appliance: k, port: null }, port: null, edgeX: airX(i), up: true, w: tree.w, h: tree.size.h, extra: tree.h - tree.size.h, size: tree.size, tree, hostTree: null, clouds: [], tags: [], claim: tree.w, alone: true, spare: spare.get(k.id) ?? 0, x: 0, dy: 0, lane: null };
       });
     const slots = { up: [...airSlots, ...fan(true)], down: fan(false) };
     const stacks = { up: stackFan(slots.up, layout, swW), down: stackFan(slots.down, layout, swW) };
@@ -582,15 +701,19 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     const wps = wanPorts(a), wgs = wps.map((w) => ports.get(w.id)).filter((g) => !!g);
     const rows = new Set(wgs.filter((g) => !g.cell.span).map((g) => (g.up ? "up" : "down")));
     const own = rows.size === 1 ? [...rows][0] : null;
-    const freeSide = (side: "up" | "down") => !slots[side].length;
+    const freeSide = (side: "up" | "down") => !slots[side].length && (side === "up" || !over(a));
     const wan = !wps.length ? null : rows.size > 1 ? "left" : own ? (freeSide(own) ? own : "left") : freeSide("up") ? "up" : freeSide("down") ? "down" : "left";
-    const left = wan === "left" ? CLOUD.w + 80 : 0;
-    const nClouds = routerClouds(m, a).length;
+    const lines = routerClouds(m, a), nClouds = lines.length;
+    // beside the panel, room on the wire for what the line goes through
+    const via = Math.max(0, ...lines.map((c) => lineTags(c.uplink).reduce((t, x) => t + tagW(x) + 14, 0)));
+    const aside = 80 + (via ? via + 20 : 0);
+    const left = wan === "left" ? CLOUD.w + aside : 0;
     const inner = Math.max(swW, fanW(stacks.up), fanW(stacks.down), wan && wan !== "left" ? cloudsW(nClouds) : 0);
     const mid = left + inner / 2, panelX = mid - swW / 2;
     for (const g of ports.values()) {
       g.x += panelX;
       g.rx += panelX;
+      g.round = g.round?.map(([x, y]) => [x + panelX, y]);
     }
     for (const sl of airSlots) sl.edgeX += panelX;
     // over the panel, wider only when the fan is
@@ -619,9 +742,9 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     // Beside the panel, the first column's Internet wires go out left, where
     // nothing stands; another's go up, past its own fan and in a place no
     // neighbour's takes. Never down, onto the groups under the columns.
-    let exitX = panelX - 80;
+    let exitX = panelX - aside;
     if (wan === "left" && !first(i)) {
-      exitX = Math.min(panelX, layers.up?.[0] ?? panelX) - 80;
+      exitX = Math.min(panelX, layers.up?.[0] ?? panelX) - aside;
       layers.panel[0] = Math.min(layers.panel[0], exitX);
       layers.up = [exitX, layers.up?.[1] ?? exitX];
     }
@@ -630,7 +753,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
   });
   const fanH = (c: Column, up: boolean) => {
     const l = c.slots[up ? "up" : "down"];
-    const cloud = c.wan === (up ? "up" : "down") ? CLOUD.gap + CLOUD.h : 0;
+    const cloud = c.wan === (up ? "up" : "down") ? cloudGap(routerClouds(m, c.a)) + CLOUD.h : 0;
     return Math.max(cloud, l.length ? c.depth[up ? "up" : "down"] + Math.max(...l.map((sl) => sl.dy + sl.h + sl.extra)) : 0);
   };
   const spanOf = (c: Column): Span => {
@@ -638,13 +761,21 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     return [Math.min(...all.map((v) => v[0])), Math.max(...all.map((v) => v[1]))];
   };
   // The panels in rows, by what each column takes when they are all on one.
-  const rowOf = splitRows(
-    columns((i) => !i).map((c) => ({ w: spanOf(c)[1] - spanOf(c)[0], h: fanH(c, true) + fanH(c, false) + SWH + 260 })),
-    layout, COLGAP, 700,
-  );
+  // The ones that feed a patch panel are the last row, right above it.
+  const anyPanel = roots.length > 0;
+  const takes = () => columns((i) => !i, () => anyPanel).map((c) => ({ w: spanOf(c)[1] - spanOf(c)[0], h: fanH(c, true) + fanH(c, false) + SWH + 260 }));
+  let rowOf = splitRows(takes(), layout, COLGAP, 700 + Math.max(0, ...roots.map((t) => t.h)));
+  if (anyPanel && rowOf.some(Boolean)) {
+    const above = order.filter((a) => !standing.has(a.id)), below = order.filter((a) => standing.has(a.id));
+    order.splice(0, order.length, ...above, ...below);
+    airN.clear();
+    const rows = above.length ? splitRows(takes().slice(0, above.length), layout, COLGAP, 700) : [];
+    rowOf = [...rows, ...below.map(() => Math.max(-1, ...rows) + 1)];
+  }
+  const split = rowOf.some(Boolean);
   const starts = (i: number) => !i || rowOf[i] !== rowOf[i - 1];
   airN.clear();
-  const cols = columns(starts);
+  const cols = columns(starts, (a) => anyPanel && (!split || standing.has(a.id)));
   cols.forEach((c, i) => (c.row = rowOf[i]));
   const rowN = Math.max(0, ...rowOf) + 1;
   const colOf = new Map(cols.map((c, i) => [c.a.id, i]));
@@ -675,7 +806,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     if (!b) return null;
     const k = (extraCount.get(id) ?? 0) + 1;
     extraCount.set(id, k);
-    return { col: b.col, x: b.slot.lane ? b.slot.lane.more[k - 1] ?? b.slot.lane.x : freeX(b.col, b.slot.up, inX(b.slot) + spareX(b.slot, k)), up: b.slot.up, slot: b.slot };
+    return { col: b.col, x: b.slot.lane ? b.slot.lane.more[k - 1] ?? b.slot.lane.x : freeX(b.col, b.slot.up, inX(b.slot) + pastTags(b.slot.tags, b.slot, k)), up: b.slot.up, slot: b.slot };
   };
   const portEnd = (applianceId: string, portId: string): End | null => {
     const col = colOf.get(applianceId);
@@ -690,21 +821,22 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
   }
   for (const l of inChannel) {
     const from = boxEnd(l.a.id), to = boxEnd(l.b.id);
-    if (from && to) routes.push({ s: from, e: to, color: vlanColor(l.vlan), width: 2, label: `${l.a.hostname} ${l.aIf} ⇄ ${l.bIf} ${l.b.hostname}${limitSub(l.limit)}` });
+    if (from && to) routes.push({ s: from, e: to, color: vlanColor(l.vlan), width: 2, label: `${l.a.hostname} ${l.aIf} ⇄ ${l.bIf} ${l.b.hostname}${limitSub(l.limit)}${throughSub(l.path)}` });
   }
   for (const l of s.links) {
     const lag = !!(l.aPort.bond_id && l.bPort.bond_id);
     const color = lag ? COL.lag : COL.ink, width = lag ? 4 : 3;
+    if (thruAppl.has(l.a.id) || thruAppl.has(l.b.id)) continue;
     const pa = portEnd(l.a.id, l.aPort.id), pb = portEnd(l.b.id, l.bPort.id);
     if (pa && pb) {
-      routes.push({ s: pa, e: pb, color, width, label: `${l.a.name} ${portTag(l.aPort)} ⇄ ${portTag(l.bPort)} ${l.b.name}${portLimit(l.aPort)}` });
+      routes.push({ s: pa, e: pb, color, width, label: `${l.a.name} ${portTag(l.aPort)} ⇄ ${portTag(l.bPort)} ${l.b.name}${portLimit(l.aPort)}${throughSub(l.aPort.path)}` });
       continue;
     }
     // a router or AP drawn at one column, cabled to another or once more to it
     for (const [appl, to, ap] of [[l.a, pb, l.aPort], [l.b, pa, l.bPort]] as const) {
       if (!to || !placedAppl.has(appl.id) || hangs(appl.id, l)) continue;
       const from = boxEnd(appl.id);
-      if (from) routes.push({ s: from, e: to, color, width, label: `${appl.name} ${portTag(ap)} ⇄ ${portTag(to.port!.cell.port)}${portLimit(ap)}` });
+      if (from) routes.push({ s: from, e: to, color, width, label: `${appl.name} ${portTag(ap)} ⇄ ${portTag(to.port!.cell.port)}${portLimit(ap)}${throughSub(ap.path)}` });
     }
   }
   // from an access point's uplink to the panel it goes through (#580)
@@ -899,18 +1031,19 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
   const nearY = (c: Column, sl: Slot) => fanEdge(c, sl.up) + (sl.up ? -sl.dy - sl.h : sl.dy);
   /** A stacked box: where its cables come in, from the lane they run down. */
   const boxL = (c: Column, sl: Slot) => c.x + sl.x + (sl.w - sl.size.w) / 2;
+  /** The top of its box: its tags stand between it and the panel. */
+  const boxY = (c: Column, sl: Slot) => nearY(c, sl) + (sl.up ? 0 : sl.tags.length * TAGH);
   const intoBox = (c: Column, sl: Slot, x: number): [number, number][] => {
     const first = Math.min(32, sl.size.h / 2), step = Math.min(9, (first - 6) / Math.max(1, sl.spare));
-    const y = nearY(c, sl) + first + (sl.up ? step : -step) * (1 + sl.lane!.more.indexOf(x));
+    const y = boxY(c, sl) + first + (sl.up ? step : -step) * (1 + sl.lane!.more.indexOf(x));
     return [[c.x + x, y], [boxL(c, sl), y]];
   };
   const endY = (e: End) => {
     const c = cols[e.col];
-    return e.port ? e.port.y : e.edge ? (e.up ? 0 : SWH) : e.slot?.lane ? intoBox(c, e.slot, e.x)[0][1] : fanEdge(c, e.up);
+    return e.port ? e.port.y : e.edge ? (e.up ? 0 : SWH) : e.slot?.lane ? intoBox(c, e.slot, e.x)[0][1] : fanEdge(c, e.up) + (e.up ? -1 : 1) * (e.slot?.tags.length ?? 0) * TAGH;
   };
 
   // ---- draw: cables first, then panels and boxes over them, labels last -----
-  const labels: (() => void)[] = [];
   // every vertical run through the channels, so a label can sit clear of them
   const verticals: { x: number; y1: number; y2: number }[] = [];
   const line = (pts: [number, number][], o: Parameters<Drawing["line"]>[1]) => {
@@ -921,21 +1054,25 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
   };
   // A cable leaves its port, not the panel's border (#209): the stretch
   // inside the panel is drawn again over the panel's fill.
-  const stubs: { c: Column; x: number; y1: number; y2: number; color: string; width: number; dashed?: boolean }[] = [];
+  const stubs: { c: Column; port: PortGeo | null; x: number; y1: number; y2: number; color: string; width: number; dashed?: boolean }[] = [];
   const down = (c: Column, pts: [number, number][]) => pts.map(([x, y]): [number, number] => [x, y + c.y]);
   const turnY = (c: Column, up: boolean, level: number) => (up ? -chan(c.row, true) - levelY(level) : SWH + chan(c.row, false) + levelY(level));
   /** A cable of a fan: from its port, to its level, to its box. */
   const fanLine = (c: Column, port: PortGeo, sl: Slot, hx: number, level: number, color: string, width: number) => {
     const px = c.x + port.x, x = c.x + hx, turn = turnY(c, sl.up, level);
-    stubs.push({ c, x: px, y1: port.y, y2: sl.up ? 0 : SWH, color, width });
+    stubs.push({ c, port, x: px, y1: port.y, y2: sl.up ? 0 : SWH, color, width });
+    // the first one goes through the tags, its others past them
+    const dir = sl.up ? -1 : 1, near = fanEdge(c, sl.up) + dir * sl.dy;
+    const tagged = sl.tags.length && hx === inX(sl) ? throughTags(sl.tags, x, c.y + near, dir, sl.lane ? boxL(c, sl) : null) : null;
     line(
       down(c, [
         [px, port.y],
         ...(Math.abs(px - x) < 1 ? [] : ([[px, turn], [x, turn]] as [number, number][])),
-        ...(sl.lane ? intoBox(c, sl, hx) : ([[x, fanEdge(c, sl.up)]] as [number, number][])),
+        ...(tagged ? tagged.end.map(([ex, ey]): [number, number] => [ex, ey - c.y]) : sl.lane ? intoBox(c, sl, hx) : ([[x, near + dir * sl.tags.length * TAGH]] as [number, number][])),
       ]),
       { strokeColor: color, strokeWidth: width },
     );
+    tagged?.draw(d, labels, { strokeColor: color, strokeWidth: width });
   };
   for (const c of cols) {
     for (const up of [true, false]) {
@@ -983,7 +1120,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     if (r.e.slot?.lane) pts.push([boxL(B, r.e.slot), y2]);
     line(pts, { strokeColor: r.color, strokeWidth: r.width, strokeStyle: r.dashed ? "dashed" : "solid" });
     for (const [e, x, y] of [[r.s, x1, y1 - A.y], [r.e, x2, y2 - B.y]] as const) {
-      if (e.port) stubs.push({ c: cols[e.col], x, y1: y, y2: e.port.up ? 0 : SWH, color: r.color, width: r.width, dashed: r.dashed });
+      if (e.port) stubs.push({ c: cols[e.col], port: e.port, x, y1: y, y2: e.port.up ? 0 : SWH, color: r.color, width: r.width, dashed: r.dashed });
     }
     for (const run of r.label ? runs : []) {
       // along its own track, at the first stretch no vertical crosses; past
@@ -1001,7 +1138,42 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     }
   }
 
-  let top = 0, bottom = SWH;
+  let top = 0, bottom = SWH, left = minX, right = maxX;
+  // ---- the patch panels, under the row that feeds them -----------------------
+  if (anyPanel) {
+    const row = rowN - 1, under = cols.filter((c) => c.row === row), y0 = under[0].y + SWH + chan(row, false);
+    const from = new Map(under.flatMap((c) => [...c.ports.values()].map((g) => [g.cell.port.id, { c, g, x: c.x + g.x }] as const)));
+    const lo = Math.min(...under.map((c) => c.x + c.panelX)), hi = Math.max(...under.map((c) => c.x + c.panelX + c.swW));
+    // each under the ports its cables leave, one beside the other
+    const GAP = 80;
+    const placed = roots
+      .map((t) => {
+        const off = [...t.feeds].map(([key, f]) => from.get(key)!.x - f.x);
+        return { t, want: off.length ? off.reduce((n, x) => n + x, 0) / off.length : (lo + hi) / 2, at: 0 };
+      })
+      .sort((a, b) => a.want - b.want);
+    placed.forEach((p, i) => (p.at = i ? Math.max(p.want, placed[i - 1].at + (placed[i - 1].t.w + p.t.w) / 2 + GAP) : p.want));
+    const back = placed.reduce((n, p) => n + p.at - p.want, 0) / placed.length;
+    const wide = placed.reduce((n, p) => n + p.t.w + GAP, -GAP), first = placed[0].at - back - placed[0].t.w / 2;
+    // within the row above, or in its middle when wider
+    const start = wide > hi - lo ? (lo + hi - wide) / 2 : Math.min(hi - wide, Math.max(lo, first));
+    placed.forEach((p) => (p.at += start - (first + back)));
+    const xs = [...from.values()].filter((p) => !p.g.up).map((p) => p.x);
+    for (const p of placed) p.at += clearShift([...p.t.feeds.values()].map((f) => p.at + f.x), xs);
+    const drops = placed.flatMap((p) => [...p.t.feeds].map(([key, f]) => ({ ...from.get(key)!, px: from.get(key)!.x, hx: p.at + f.x, look: f.look })));
+    const levels = dropLevels(drops), y = y0 + levelsH(levels);
+    drops.forEach((w, i) => {
+      const turn = y0 + levelY(levels[i]);
+      stubs.push({ c: w.c, port: w.g, x: w.px, y1: w.g.y, y2: SWH, color: w.look.strokeColor, width: w.look.strokeWidth });
+      line([[w.px, w.c.y + w.g.y], ...(levels[i] < 0 ? [] : ([[w.px, turn], [w.hx, turn]] as [number, number][])), [w.hx, y]], w.look);
+    });
+    for (const { t, at } of placed) {
+      t.draw(at, y);
+      bottom = Math.max(bottom, y + t.h);
+      left = Math.min(left, at - t.w / 2);
+      right = Math.max(right, at + t.w / 2);
+    }
+  }
   for (const c of cols) {
     const x0 = c.x + c.panelX, from = d.els.length, v0 = verticals.length;
     // the appliance, its ports as its panel draws them
@@ -1012,7 +1184,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     d.text({ x: x0 + 18, y: 118, text: panelNote, size: 13, color: COL.mute });
     if (c.wifi) wifiBox(d, x0 + c.wifi.x, 10, c.wifi.size, c.wifi.clients);
     for (const st of stubs) {
-      if (st.c === c && st.x > x0 && st.x < x0 + c.swW) d.line([[st.x, st.y1], [st.x, st.y2]], { strokeColor: st.color, strokeWidth: st.width, strokeStyle: st.dashed ? "dashed" : "solid" });
+      if (st.c === c && st.x > x0 && st.x < x0 + c.swW) d.line([...(st.port?.round ?? []).map(([x, y]): [number, number] => [c.x + x, y]), [st.x, st.y1], [st.x, st.y2]], { strokeColor: st.color, strokeWidth: st.width, strokeStyle: st.dashed ? "dashed" : "solid" });
     }
     for (const g of c.ports.values()) {
       const p = g.cell.port, px = c.x + g.rx;
@@ -1025,10 +1197,10 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     // the occupants, at the edge of their fan
     for (const up of [true, false]) {
       for (const sl of c.slots[up ? "up" : "down"]) {
-        const bx = c.x + sl.x, by = nearY(c, sl), out = () => wayOut(c, up);
-        if (sl.hostTree) drawHostTree(sl.hostTree, bx + sl.w / 2, by, up, out);
-        else if (sl.o.kind === "appliance") applBox(d, bx + (sl.w - sl.size.w) / 2, by, sl.o.appliance, sl.o.port, null, sl.size, pinnedTo(sl.o.appliance));
-        if (sl.tree?.kids.length) drawAirKids(sl.tree, bx, by, up);
+        const bx = c.x + sl.x, by = nearY(c, sl), at = boxY(c, sl), out = () => wayOut(c, up);
+        if (sl.hostTree) drawHostTree(sl.hostTree, bx + sl.w / 2, at, up, out);
+        else if (sl.o.kind === "appliance") applBox(d, bx + (sl.w - sl.size.w) / 2, at, sl.o.appliance, sl.o.port, null, sl.size, pinnedTo(sl.o.appliance), sl.tags.length ? wayOf(c.a, sl.port!) : undefined);
+        if (sl.tree?.kids.length) drawAirKids(sl.tree, bx, at, up);
         if (sl.clouds.length) internet(d, bx + sl.w / 2, up ? by : by + sl.h, up, sl.clouds, out());
         top = Math.min(top, c.y + by - (up ? sl.extra : 0));
         bottom = Math.max(bottom, c.y + by + sl.h + (up ? 0 : sl.extra));
@@ -1039,6 +1211,8 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     const wcs = routerClouds(m, c.a);
     if (c.wan && wcs.length) {
       const dash = (pts: [number, number][]) => line(pts, { strokeStyle: "dashed", strokeColor: COL.mute, strokeWidth: 1 });
+      // out of the port, round the row beside it when it goes the other way
+      const leave = (g: PortGeo, y = g.y) => [...(g.round ?? []), [g.x, g.round ? g.y : y] as [number, number]].map(([x, y]): [number, number] => [c.x + x, y]);
       const geo = (wc: WanCloud) => wc.ports.map((w) => c.ports.get(w.id)).filter((g) => !!g);
       if (c.wan === "left") {
         // each port out of its own row to the stub level, along it to the
@@ -1056,11 +1230,16 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
           if (!gs.length) dash([[ex, cy], [x0, cy]]);
           for (const g of gs) {
             const stub = WAN_STUB - 5 + Math.min(k, 2) * 6, sy = g.up ? -stub : SWH + stub;
-            dash([[c.x + g.x, g.y], [c.x + g.x, sy], [bus, sy], [bus, cy], [ex, cy]]);
+            dash([...leave(g), [c.x + g.x, sy], [bus, sy], [bus, cy], [ex, cy]]);
           }
           if (out != null) dash([[ex, cy], [ex, out]]);
           // on up out of the site, drawn once its frame is known
           else if (!first) verticals.push({ x: ex, y1: -Infinity, y2: cy });
+          let tx = bus - 14;
+          for (const t of lineTags(wc.uplink)) {
+            const x = (tx -= tagW(t) + 14) + 14 + tagW(t) / 2;
+            labels.push(() => drawTag(d, x, c.y + cy, t));
+          }
           wanCloud(d, wc, ex - CLOUD.w / 2, cy - CLOUD.h / 2, [ex, out ?? cy], "left", first ? "left" : out == null ? "top" : "right");
           d.withCloud(d.text({ x: ex - 70, y: cy - CLOUD.h / 2 - 24, text: wanTags(wc.ports), size: 15, color: COL.mute }));
         });
@@ -1070,16 +1249,17 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
         const up = c.wan === "up";
         const all = wcs.flatMap(geo);
         const px = all.length ? c.x + all.reduce((t, g) => t + g.x, 0) / all.length : x0 + c.swW / 2;
-        const edge = up ? -chan(c.row, true) - CLOUD.gap : SWH + chan(c.row, false) + CLOUD.gap;
+        const gap = cloudGap(wcs), start = up ? -chan(c.row, true) : SWH + chan(c.row, false), edge = start + (up ? -gap : gap);
         wcs.forEach((wc, k) => {
           const cx = px + (k - (wcs.length - 1) / 2) * (CLOUD.w + CLOUD_GAP);
           // one join level per cloud, so two clouds' lines never share one
-          const join = up ? edge + (CLOUD.gap * (k + 1)) / (wcs.length + 1) : edge - (CLOUD.gap * (k + 1)) / (wcs.length + 1);
+          const level = CLOUD.gap - (CLOUD.gap * (k + 1)) / (wcs.length + 1), join = start + (up ? -level : level);
+          lineTags(wc.uplink).forEach((t, i) => labels.push(() => drawTag(d, cx, c.y + start + (up ? -1 : 1) * (CLOUD.gap + 4 + i * TAGH), t)));
           const gs = geo(wc), out = wayOut(c, up), end = out ?? edge;
           if (!gs.length) dash([[cx, up ? 0 : SWH], [cx, end]]);
-          else if (gs.length === 1 && Math.abs(c.x + gs[0].x - cx) < 1) dash([[cx, up ? gs[0].ry : gs[0].ry + PH], [cx, end]]);
+          else if (gs.length === 1 && Math.abs(c.x + gs[0].x - cx) < 1) dash([...leave(gs[0], up ? gs[0].ry : gs[0].ry + PH), [cx, end]]);
           else {
-            for (const g of gs) dash([[c.x + g.x, up ? g.ry : g.ry + PH], [c.x + g.x, join], [cx, join]]);
+            for (const g of gs) dash([...leave(g, up ? g.ry : g.ry + PH), [c.x + g.x, join], [cx, join]]);
             dash([[cx, join], [cx, end]]);
           }
           wanCloud(d, wc, cx, up ? edge - CLOUD.h : edge, [cx, end], up ? "top" : "bottom", out == null ? undefined : "right");
@@ -1096,13 +1276,13 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
   labels.forEach((f) => f());
 
   // ---- what has no place on a column ---------------------------------------
-  const width = Math.max(1100, maxX - minX);
+  const width = Math.max(1100, right - left);
   let y = bottom + (cols.length ? 180 : 0);
   // The Internet wires of the boxes above run straight down out of the frame:
   // what stands under the columns goes between them (#698).
   const wires = d.clouds.slice(c0).filter((c) => c.toward === "bottom" && c.exit !== "right").map((c) => d.boxOf(c.els[0]).x + c.attach[0]).sort((a, b) => a - b);
   const walls = [-Infinity, ...wires, Infinity];
-  const roomy = walls.slice(1).map((hi, i): Span => [Math.max(minX, walls[i] + 40), hi - 40]).filter(([a, b]) => b > a);
+  const roomy = walls.slice(1).map((hi, i): Span => [Math.max(left, walls[i] + 40), hi - 40]).filter(([a, b]) => b > a);
   /** A dashed group of chips; `aps` (a roaming block) heads it with
    *  the APs its clients move between, and its chips are dashed too. */
   const loose = (title: string, chips: Frame[], aps: ApplianceOverview[] = []) => {
@@ -1116,11 +1296,11 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     // as few rows as there are, in the first room that gives them; one that
     // makes the site wider only when no other holds it
     const { a: x, per } = roomy
-      .map(([a, b]) => ({ a, b, end: Math.min(b, a < maxX ? Math.max(maxX, minX + width) : Infinity) }))
+      .map(([a, b]) => ({ a, b, end: Math.min(b, a < right ? Math.max(right, left + width) : Infinity) }))
       .map(({ a, b, end }) => ({ a, room: b - a, per: Math.max(3, Math.floor((Math.min(end - a, width) - 40) / (cw + 6))) }))
       .map(({ a, room, per }) => {
         const n = Math.min(per, chips.length), w = Math.max(n * (cw + 6) + 34, least);
-        return { a, per, off: (w > room ? 1e6 : 0) + Math.max(0, a + w - Math.max(maxX, minX + width)) + Math.ceil(chips.length / per) * 200 };
+        return { a, per, off: (w > room ? 1e6 : 0) + Math.max(0, a + w - Math.max(right, left + width)) + Math.ceil(chips.length / per) * 200 };
       })
       .reduce((p, q) => (q.off < p.off ? q : p));
     const rows = Math.ceil(chips.length / per);
@@ -1156,7 +1336,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
   // Left over: really uncabled, or (an AP on an AP) cabled to no column.
   // This row goes past those Internet wires.
   const clearOf = (x: number, w: number) => wires.reduce((at, wx) => (wx > at - 20 && wx < at + w + 20 ? wx + 40 : at), x);
-  let lx = minX;
+  let lx = left;
   for (const a of s.appliances.filter((x) => !x.virtual && !bandIds.has(x.id) && !placedAppl.has(x.id) && !localAir(s, x))) {
     const far = a.ports.find((p) => p.peer)?.peer ?? null;
     const tree = treeOf(a, applWhere(null, a, far));
@@ -1167,7 +1347,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
   }
   // Cabled to each other and to no appliance (#667).
   if (apart.length) {
-    const trees = apart.map((h) => hostTreeOf(h, vlanSub(firstVlan(h)).replace(" · ", "") || null, firstVlan(h)));
+    const trees = apart.map((h) => hostTreeOf(h, [vlanSub(firstVlan(h)).replace(" · ", "")].filter(Boolean), firstVlan(h)));
     const head = i18n.t("infrastructure:cabling.hostsOnly");
     const w = Math.max(textW(head, 20) + 40, trees.reduce((t, x) => t + x.l + x.r + BOXGAP, -BOXGAP) + 40);
     lx = clearOf(lx, w);
@@ -1330,11 +1510,11 @@ function hostBox(d: Drawing, s: SiteModel, x: number, y: number, h: HostOverview
   }
 }
 
-function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: OverviewPort | null, far: PortPeer | null, size: BoxSize, clients: AirChip[] = []) {
+function applBox(d: Drawing, x: number, y: number, a: ApplianceOverview, port: OverviewPort | null, far: PortPeer | null, size: BoxSize, clients: AirChip[] = [], where = applWhere(port, a, far)) {
   d.rect({ x, y, width: size.w, height: size.h, strokeColor: COL.appl, backgroundColor: COL.applBg, strokeWidth: 2 });
   d.text({ x: x + 16, y: y + 12, text: a.name, size: 26, link: `/appliances/${a.id}` });
   d.text({ x: x + 16, y: y + 48, text: a.model ?? applianceKindLabel(a.kind), size: 15, color: COL.mute });
-  d.text({ x: x + 16, y: y + 76, text: applWhere(port, a, far), size: 14, color: COL.appl });
+  d.text({ x: x + 16, y: y + 76, text: where, size: 14, color: COL.appl });
   if (clients.length) wifiBox(d, x + 10, y + 100, { ...size, w: size.w - 20, h: size.h - 112 }, clients);
 }
 

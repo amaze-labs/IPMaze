@@ -1471,6 +1471,38 @@ export type PublicAddressRow = z.infer<typeof PublicAddressRowSchema>;
 /** The rows of an overview; none from an answer older than #610. */
 const publicAddressRows = z.array(PublicAddressRowSchema).default([]);
 
+// What sits in the middle of a connection (#749): a cable or an Internet line
+// goes through it, and keeps its own two ends.
+export const IN_LINE_KINDS = ["patch_panel", "wall_socket", "poe_injector", "surge_protector", "modem", "ont"] as const;
+export type InLineKind = (typeof IN_LINE_KINDS)[number];
+
+/** One step of a cable or of a line, in order from the end that is read. */
+export const PathStepSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  kind: z.enum(IN_LINE_KINDS),
+  // Null on a device that has only one.
+  position: z.number().int().nullable(),
+});
+export type PathStep = z.infer<typeof PathStepSchema>;
+/** None from an answer older than #749. */
+const pathSteps = z.array(PathStepSchema).default([]);
+
+export const InLineDeviceSchema = z.object({
+  id: z.string().uuid(),
+  kind: z.enum(IN_LINE_KINDS),
+  name: z.string(),
+  site_id: z.string().uuid(),
+  model: z.string().nullable(),
+  description: z.string().nullable(),
+  // How many cables can go through it, and the ones in use.
+  positions: z.number().int(),
+  used: z.array(z.number().int()),
+  // An injector's; null = not recorded.
+  poe_standard: z.enum(POE_STANDARDS).nullable(),
+});
+export type InLineDevice = z.infer<typeof InLineDeviceSchema>;
+
 // The Internet line a router's WAN port is on (#361). Closed sets, twins of
 // `ALLOWED_UPLINK_KINDS` / `ALLOWED_UPLINK_ROLES` in models.py.
 export const UPLINK_KINDS = ["fiber", "dsl", "cable", "cellular", "satellite", "wireless", "other"] as const;
@@ -1505,6 +1537,8 @@ export const UplinkSchema = z.preprocess(
     id: z.string().uuid(),
     port_id: z.string().uuid().nullable(),
     interface_id: z.string().uuid().nullable().default(null),
+    // From the port or the interface towards the provider.
+    path: pathSteps,
   }),
 );
 export type Uplink = z.infer<typeof UplinkSchema>;
@@ -1519,6 +1553,8 @@ export const OverviewPortSchema = AppliancePortSchema.extend({
   // The lower of the two ends' speeds (#726); null = one is not recorded.
   link_speed: z.enum(PORT_SPEEDS).nullable().optional(),
   uplink: UplinkSchema.nullable().optional(),
+  // What its cable goes through, from this port outwards (#749).
+  path: pathSteps,
 });
 export type OverviewPort = z.infer<typeof OverviewPortSchema>;
 
@@ -1972,6 +2008,8 @@ export const HostOverviewInterfaceSchema = z.object({
   represents_bond_id: z.string().uuid().nullable(),
   bridged_to_interface_id: z.string().uuid().nullable(),
   cabled_to: CabledToSchema.nullable(),
+  // What its cable goes through, from this interface outwards (#749).
+  path: pathSteps,
   wifi: InterfaceWifiSchema.nullable(),
   bridges: z.array(HostOverviewBridgeSchema),
   // The Internet line it is on.

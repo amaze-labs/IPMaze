@@ -205,6 +205,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
     created_at: "",
     updated_at: "",
     peer: null,
+    path: [],
   });
 
   // The ports as the save leaves them: each at its place with its slot's
