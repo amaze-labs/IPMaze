@@ -4,10 +4,22 @@ import { twMerge } from "tailwind-merge";
 
 import { locale } from "@/i18n";
 
-/** The list pane of a split view (Networks, VIPs, Labels): one width for all
- *  of them, the full column on a phone. */
+/** The list pane of a split view (Networks, VIPs, Labels, Documentation, the
+ *  Hosts' Split): one width for all of them, the full column where one pane is
+ *  shown at a time. Both are on screen from `lg` (#767): at `md` the sidebar
+ *  and this list left the detail 128px. */
 export const splitListPane =
-  "flex h-full min-h-0 w-full flex-col bg-content1 md:w-[380px] md:shrink-0 md:border-r md:border-foreground/[0.06]";
+  "flex h-full min-h-0 w-full flex-col bg-content1 lg:w-[380px] lg:shrink-0 lg:border-r lg:border-foreground/[0.06]";
+
+/** What holds the list pane. Below `lg` it gives its place to the open detail.
+ *  The heights start at `md`, not `lg`: from there the shell's full-bleed
+ *  column is the viewport, so a pane scrolls on its own, alone or not. */
+export const splitListSide = (detailOpen: boolean) =>
+  detailOpen ? "hidden lg:flex lg:min-h-0 lg:flex-col" : "flex w-full flex-col md:min-h-0 lg:w-auto";
+
+/** What holds the detail pane: below `lg` only while something is open. */
+export const splitDetailSide = (detailOpen: boolean) =>
+  detailOpen ? "flex min-w-0 flex-1 flex-col md:min-h-0" : "hidden lg:flex lg:min-h-0 lg:min-w-0 lg:flex-1 lg:flex-col";
 
 /** The count next to a list's title: the total, or "shown / total" in the
  *  one mono form every list uses once a search, a filter or a scope narrows it. */
