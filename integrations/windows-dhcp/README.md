@@ -32,8 +32,10 @@ those files. How they get there is yours to choose:
 Not collected: IPv6 scopes (IPMaze is IPv4), other options, policies,
 reservation-level options, superscopes, MAC filters.
 
-A scope served by two servers (failover, or a split scope) is one network: the
-pool covers both ranges.
+A scope served by two servers of one site (failover, or a split scope) is one
+network: the pool covers both ranges. On servers of **different sites** the same
+subnet is two networks, one at each, with their own hosts. If those servers are
+failover partners, give the scope one `site` under `scopes`.
 
 ## Appliances and roles by name
 
@@ -67,15 +69,21 @@ Changing the rules later:
 
 - A role is filled in where there is none, or where it is `other`. A role you
   chose in IPMaze stays.
-- A synced host that now matches `applianceByName` is **deleted and made again as
-  an appliance**, unless you worked on it. Use `-DryRun` first.
+- A synced host that now matches `applianceByName` stays a host, with a warning,
+  until a run with `-Prune` **deletes it and makes it again as an appliance**,
+  unless you worked on it. Use `-DryRun` first. A client can choose the name in
+  its lease, so with `includeLeases` keep these expressions strict.
 - An appliance never becomes a host, nor changes type: IPMaze can't change it.
   Delete it there and the next run makes it again.
 
 ## Set it up
 
 1. In IPMaze, create the **sites**, then an API token: `read-write`, or a
-   workspace's `manager` service token (`ipmzt_...`).
+   workspace's `manager` service token (`ipmzt_...`). Leave it without limits,
+   or let it at least read and write sites, networks, hosts, interfaces and
+   appliances, private addresses included: the "Sync" preset can't create
+   networks. `-Prune` keeps every record the token can't see all of, so to
+   delete it has to read the other areas too.
 
 2. Copy the scripts to the host, say `C:\IPMazeDhcp`, and unblock them if they
    came from a download:
@@ -117,8 +125,16 @@ Changing the rules later:
 ### Scheduled task
 
 Run as a dedicated service account. Restrict the folder to it and to
-administrators: whoever can change the scripts or the configuration can use the
-token. Repeat for the sync script, a little later.
+administrators, first: whoever can change the scripts or the configuration can
+use the token, and whoever can write a snapshot decides what is written to
+IPMaze.
+
+```powershell
+# S-1-5-32-544 and S-1-5-18: Administrators and SYSTEM, in any language
+icacls C:\IPMazeDhcp /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' 'EXAMPLE\svc-ipmaze:(OI)(CI)M'
+```
+
+Then the task. Repeat for the sync script, a little later.
 
 ```powershell
 $script = "& 'C:\IPMazeDhcp\Export-IpmazeDhcp.ps1' -OutputDirectory 'C:\IPMazeDhcp\snapshots' *>> 'C:\IPMazeDhcp\export.log'; exit `$LASTEXITCODE"
@@ -135,7 +151,7 @@ Register-ScheduledTask -TaskName 'IPMaze DHCP export' -Action $action -Trigger $
 | `ipmazeUrl` | | Or `IPMAZE_URL`. Use `https` |
 | `snapshotPath` | | Or `-SnapshotPath` |
 | `servers` | | `name` and `site` (an existing IPMaze site) of each DHCP server |
-| `scopes` | | Per subnet (`10.20.30.0/24`): `site`, `vlan` |
+| `scopes` | | Per subnet (`10.20.30.0/24`): `site`, `vlan`, for every server that has it. A subnet at two sites with different VLANs: leave it out and type them in IPMaze |
 | `includeScopes` / `excludeScopes` | all / none | Lists of subnets |
 | `applianceByName` / `roleByName` | none | See [above](#appliances-and-roles-by-name) |
 | `includeLeases` | `false` | Also needs `-IncludeLeases` on the collector |
@@ -163,16 +179,17 @@ edit them in DHCP**. An empty description or a missing option erases nothing.
 - An interface you set to `static` or `none` in IPMaze is left as it is.
 - **Networks are never deleted.** A scope that is gone is only reported.
 - Appliance names are unique in IPMaze. One already documented by that name is
-  skipped, and two of the sync's own get the address after the name.
-- Hosts and appliances are deleted only with `-Prune` (but see the change of
-  rules above), and only when every configured server
-  has a fresh, complete snapshot, the record's subnet is in one of them, and you
-  haven't worked on it since (labels, cluster, a role of your own, model, ports,
-  Wi-Fi, a cable, a second interface and the like). Editing only its name or description does not count.
-  Deleting more than half of its records (and more than five) also takes `-Force`.
+  skipped, and two of the sync's own get the site or the address after the name.
+- Hosts and appliances are deleted only with `-Prune`, and only when every
+  configured server has a fresh, complete snapshot, the record's subnet is in one
+  of them, the token can see the whole record, and you haven't worked on it since
+  (labels, cluster, a role of your own, SSH options, model, ports, a port's type
+  or speed, Wi-Fi, a cable, a second interface and the like). Editing only its
+  name or description does not count. Deleting more than half of its records (and
+  more than five) also takes `-Force`.
 
 Run one sync per workspace. If you must run two, give each its own
-`externalSource` and don't let them share a subnet.
+`externalSource` and don't let them share a subnet at the same site.
 
 Snapshots list your devices, addresses and MACs: store and move them as you
 would an export of IPMaze. The sync trusts what they say.

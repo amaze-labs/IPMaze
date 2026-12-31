@@ -25,6 +25,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 INTEGRATION = HERE.parent
+sys.path.insert(0, str(ROOT / "backend"))
+import token_limits  # noqa: E402
+
 PWSH = os.environ.get("PWSH") or ("powershell" if os.name == "nt" else "pwsh")
 
 SCOPE = {
@@ -93,9 +96,9 @@ class Ipmaze(unittest.TestCase):
             "servers": [{"name": "dhcp01", "site": "site-a"}],
         }
         opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-        account = {"username": f"u{self.dir.name}"[:30].replace("_", "x"), "password": "correct horse battery staple"}
-        self._send(opener, "POST", "/api/register", account)
-        self._send(opener, "POST", "/api/login", account)
+        self.account = {"username": f"u{self.dir.name}"[:30].replace("_", "x"), "password": "correct horse battery staple"}
+        self._send(opener, "POST", "/api/register", self.account)
+        self._send(opener, "POST", "/api/login", self.account)
         self.token = self._send(opener, "POST", "/api/users/me/api-tokens", {"name": "dhcp", "scope": "read-write"})["token"]
         self.site = self.api("POST", "/api/sites", {"name": "site-a"})
 
@@ -329,12 +332,122 @@ class Ipmaze(unittest.TestCase):
         self.sync()
         self.assertIn("created=0 updated=0 deleted=0", self.sync("-Prune"))
 
-    def test_a_typed_network_at_another_site_gets_nothing(self):
+    # ---- one subnet, two sites (#724) --------------------------------------
+
+    def placed(self):
+        """{(site, subnet): network} and {(site, ip): host}."""
+        sites = {s["id"]: s["name"] for s in self.api("GET", "/api/sites")}
+        rows = self.api("GET", "/api/networks")
+        networks = {(sites[n["site_id"]], n["subnet"]): n for n in rows}
+        self.assertEqual(len(networks), len(rows))
+        hosts = {
+            (sites[i["network"]["site_id"]], i["ip"]): h
+            for h in self.api("GET", "/api/hosts/overview") for i in h["interfaces"]
+        }
+        return networks, hosts
+
+    def branch(self, *reservations):
+        """A second server, at site-b, with the subnet of the first."""
+        self.api("POST", "/api/sites", {"name": "site-b"})
+        self.servers["dhcp02"] = {"options": {}, "scopes": [dict(
+            copy.deepcopy(SCOPE), name="Branch", end="10.20.0.150", leases=[], reservations=list(reservations))]}
+        self.config["servers"].append({"name": "dhcp02", "site": "site-b"})
+        self.collect(servers="dhcp01,dhcp02")
+
+    def test_one_subnet_at_two_sites_is_two_networks(self):
+        nas = {"ip": "10.20.0.30", "mac": "02-00-00-00-00-30", "name": "branch-nas", "description": ""}
+        # the same card, name and address as at site-a
+        self.branch(nas, copy.deepcopy(SCOPE["reservations"][0]))
+        self.sync()
+        networks, hosts = self.placed()
+        self.assertEqual(
+            {site: n["dhcp_end"] for (site, _), n in networks.items()},
+            {"site-a": "10.20.0.200", "site-b": "10.20.0.150"})
+        self.assertEqual(set(hosts), {
+            ("site-a", "10.20.0.10"), ("site-a", "10.20.0.11"), ("site-b", "10.20.0.10"), ("site-b", "10.20.0.30")})
+        self.assertEqual(hosts["site-b", "10.20.0.30"]["hostname"], "branch-nas")
+        self.assertIn("created=0 updated=0 deleted=0", self.sync("-Prune"))
+
+        # gone at one site only
+        self.servers["dhcp02"]["scopes"][0]["reservations"] = [nas]
+        self.collect(servers="dhcp01,dhcp02")
+        self.sync("-Prune")
+        left = self.placed()[1]
+        self.assertEqual(set(hosts) - set(left), {("site-b", "10.20.0.10")})
+        self.assertEqual({k: h["id"] for k, h in left.items()}, {k: hosts[k]["id"] for k in left})
+
+    def test_a_typed_twin_at_another_site_is_left_alone(self):
         other = self.api("POST", "/api/sites", {"name": "site-b"})
-        self.api("POST", "/api/networks", {"subnet": "10.20.0.0/24", "site_id": other["id"]})
+        typed = self.api("POST", "/api/networks", {
+            "subnet": "10.20.0.0/24", "site_id": other["id"], "description": "hand made"})
         self.collect()
-        self.assertIn("at another site", self.sync())
-        self.assertEqual(self.hosts(), {})
+        self.sync("-Prune")
+        networks, hosts = self.placed()
+        self.assertEqual(set(networks), {("site-a", "10.20.0.0/24"), ("site-b", "10.20.0.0/24")})
+        twin = networks["site-b", "10.20.0.0/24"]
+        self.assertEqual((twin["id"], twin["description"], twin["dhcp_start"]), (typed["id"], "hand made", None))
+        self.assertEqual({site for site, _ in hosts}, {"site-a"})
+
+    def test_a_scope_given_another_site_moves(self):
+        self.api("POST", "/api/sites", {"name": "site-b"})
+        self.collect()
+        self.sync()
+        networks, hosts = self.placed()
+        self.config["servers"][0]["site"] = "site-b"
+        self.sync("-Prune")
+        moved, there = self.placed()
+        self.assertEqual(set(moved), {("site-b", "10.20.0.0/24")})
+        self.assertEqual(moved["site-b", "10.20.0.0/24"]["id"], networks["site-a", "10.20.0.0/24"]["id"])
+        self.assertEqual({h["id"] for h in there.values()}, {h["id"] for h in hosts.values()})
+
+    def test_a_missing_server_keeps_its_site(self):
+        self.branch()
+        (self.snapshots / "dhcp-dhcp01.json").rename(self.dir / "later.json")
+        self.sync()  # site-b only
+        self.assertEqual({site for site, _ in self.placed()[0]}, {"site-b"})
+        (self.dir / "later.json").rename(self.snapshots / "dhcp-dhcp01.json")
+        (self.snapshots / "dhcp-dhcp02.json").unlink()
+        # ours at site-b may be the scope of the server that is missing
+        self.assertIn("can't tell if it moved", self.sync(expect=1))
+        self.assertEqual({site for site, _ in self.placed()[0]}, {"site-b"})
+
+    # ---- what -Prune must not delete ---------------------------------------
+
+    def test_prune_keeps_a_host_with_ssh_options_or_a_port(self):
+        self.reserve(("ssh01", 20), ("port01", 21), ("plain01", 22))
+        self.sync()
+        hosts = self.hosts()
+        self.api("PUT", f"/api/hosts/{hosts['ssh01']['id']}", {"ssh_options": "Port 2222"})
+        self.api("PUT", f"/api/interfaces/{hosts['port01']['interfaces'][0]['id']}", {"media": "RJ45", "speed": "1G"})
+        self.reserve()
+        self.sync("-Prune")
+        self.assertEqual(set(self.hosts()), {"ssh01", "port01"})
+
+    def limited_token(self, *without):
+        """A token that reads and writes everything but these areas."""
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        self._send(opener, "POST", "/api/login", self.account)
+        areas = frozenset(token_limits.AREAS) - set(without)
+        shown = frozenset(p for p in token_limits.PROPERTIES if p.split(".")[0] in areas)
+        limits = token_limits.Limits(areas, shown, frozenset(), shown - token_limits.READ_ONLY, areas, areas)
+        return self._send(opener, "POST", "/api/users/me/api-tokens", {
+            "name": "limited", "scope": "read-write", "limits": limits.stored()})["token"]
+
+    def test_prune_keeps_what_the_token_cannot_see(self):
+        self.config.update(self.RULES)
+        self.reserve(("cabled01", 20), ("sw-01", 21))
+        self.sync()
+        (card,) = self.hosts()["cabled01"]["interfaces"]
+        typed = self.api("POST", "/api/hosts", {"hostname": "typed", "kind": "physical"})
+        far = self.api("POST", "/api/interfaces", {"host_id": typed["id"], "name": "eth0"})
+        self.api("POST", f"/api/interfaces/{card['id']}/link", {"peer_interface_id": far["id"]})
+        self.reserve()
+        # The cable is hidden from this token, not missing.
+        self.assertIn("can't see all of it", self.sync("-Prune", token=self.limited_token("ports")))
+        self.assertEqual((set(self.hosts()), set(self.appliances())), ({"cabled01", "typed"}, {"sw-01"}))
+        # One that sees everything keeps the cabled host and deletes the rest.
+        self.sync("-Prune", token=self.limited_token())
+        self.assertEqual((set(self.hosts()), set(self.appliances())), ({"cabled01", "typed"}, set()))
 
     def test_quoted_boolean_is_refused(self):
         self.collect()
@@ -395,7 +508,9 @@ class Ipmaze(unittest.TestCase):
         label = self.api("POST", "/api/labels", {"name": "keep-me"})
         self.api("PUT", f"/api/hosts/{self.hosts()['sw-02']['id']}", {"label_ids": [label["id"]]})
         self.config.update(self.RULES)
-        self.sync()
+        self.assertIn("only -Prune deletes it", self.sync())
+        self.assertEqual((self.appliances(), set(self.hosts())), ({}, {"sw-01", "sw-02", "printer01"}))
+        self.sync("-Prune")
         self.assertEqual(list(self.appliances()), ["sw-01"])
         hosts = self.hosts()
         self.assertEqual(set(hosts), {"sw-02", "printer01"})

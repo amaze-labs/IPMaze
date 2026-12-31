@@ -1,6 +1,6 @@
 {
   "ipmazeUrl": "https://ipmaze.example.com",
-  "snapshotPath": "C:\\ProgramData\\IPMazeDhcp\\snapshots",
+  "snapshotPath": "C:\\IPMazeDhcp\\snapshots",
   "maxSnapshotAgeHours": 48,
   "includeLeases": false,
   "prune": false,

@@ -6,8 +6,9 @@
   Scopes become networks, reservations become hosts with a `reserved`
   interface, and (optionally) active leases become hosts with a `dhcp`
   interface. Names that match applianceByName become routers, switches or
-  access points instead, and roleByName sets a host's role. It writes only rows whose external_source is its own, and never
-  deletes a network. Runs on Windows PowerShell 5.1 or PowerShell 7.
+  access points instead, and roleByName sets a host's role. The same subnet at
+  two sites is two networks. It writes only rows whose external_source is its
+  own, and never deletes a network. Runs on Windows PowerShell 5.1 or PowerShell 7.
 
 .PARAMETER ConfigPath
   JSON configuration, see config.example.json.
@@ -22,7 +23,9 @@
   Say what would change; write nothing.
 
 .PARAMETER Prune
-  Delete the hosts and appliances this script created whose reservation (or lease) is gone.
+  Delete the hosts and appliances this script created whose reservation (or
+  lease) is gone, and make a host that applianceByName now matches again as an
+  appliance. Without it nothing is deleted.
 
 .PARAMETER Force
   Let -Prune delete more than half of what this script owns.
@@ -238,7 +241,7 @@ if (-not $SnapshotPath) { Stop-Config 'set snapshotPath or pass -SnapshotPath' }
 if (-not (Test-Path -LiteralPath $SnapshotPath -PathType Container)) { Stop-Config "no snapshot folder $SnapshotPath" }
 $maxAge = [double](Get-Prop $config 'maxSnapshotAgeHours' 48)
 $syncLeases = Get-Switch 'includeLeases'
-$pruneConfigured = Get-Switch 'prune'
+$pruning = [bool]$Prune -or (Get-Switch 'prune')
 $include = @(Get-Prop $config 'includeScopes' @())
 $exclude = @(Get-Prop $config 'excludeScopes' @())
 $scopeSettings = Get-Prop $config 'scopes'
@@ -324,6 +327,7 @@ function Get-OptionValues($Scope, $ServerOptions, [int]$Id) {
     return @()
 }
 
+# By subnet AND site: private ranges repeat, and IPMaze holds one per site.
 $desired = [ordered]@{}
 $protected = @{}    # subnets whose hosts -Prune must leave alone
 
@@ -346,18 +350,16 @@ foreach ($item in $usable) {
             $protected[$cidr] = $true
             continue
         }
-        if (-not $desired.Contains($cidr)) {
-            $desired[$cidr] = [pscustomobject]@{
+        $place = "$cidr|$site"
+        if (-not $desired.Contains($place)) {
+            $desired[$place] = [pscustomobject]@{
                 Cidr = $cidr; Subnet = $subnet; Site = [string]$site; Vlan = (Get-Prop $settings 'vlan')
                 Name = ''; Start = $null; End = $null; Gateway = $null; Dns = @(); Notes = [ordered]@{}
                 Exclusions = [ordered]@{}; Servers = New-Object System.Collections.Generic.List[string]
                 Active = $false; Reservations = [ordered]@{}; Leases = [ordered]@{}
             }
         }
-        $net = $desired[$cidr]
-        if ($net.Site -ne $site) {
-            Write-Log "${cidr}: servers map it to different sites ($($net.Site), $site): IPMaze holds a subnet once. The first wins" 'WARN'
-        }
+        $net = $desired[$place]
         $net.Servers.Add($name)
         if ([string]$scope.state -eq 'Active') { $net.Active = $true }
         if (-not $net.Name) {
@@ -423,6 +425,14 @@ foreach ($item in $usable) {
     }
 }
 
+$sitesOf = @{}           # subnet -> the sites DHCP has it at
+foreach ($net in @($desired.Values)) { $sitesOf[$net.Cidr] = @($sitesOf[$net.Cidr] | Where-Object { $_ }) + $net.Site }
+foreach ($cidr in @($sitesOf.Keys)) {
+    if ($sitesOf[$cidr].Count -gt 1) {
+        Write-Log "${cidr}: on servers of different sites ($($sitesOf[$cidr] -join ', ')), so a network at each. If they are failover partners, give it one site under scopes"
+    }
+}
+
 # ---- what IPMaze holds -------------------------------------------------------
 
 try {
@@ -436,13 +446,48 @@ catch {
     exit 1
 }
 
-$ownHosts = @{}          # external_id -> host
+$siteNetworks = @{}      # subnet -> its networks, a mesh's range left out
+foreach ($n in $networks) {
+    if ($n -and $n.kind -ne 'mesh') { $siteNetworks[$n.subnet] = @($siteNetworks[$n.subnet] | Where-Object { $_ }) + $n }
+}
+
+# The networks of a record of ours that have the subnet its external_id names.
+function Get-HomeNetworks($Row) {
+    $parts = ([string]$Row.external_id) -split '\|'
+    $cidr = $parts[0]
+    if ($cidr -eq 'lease') { $cidr = $parts[1] }
+    # An appliance has a management network, a host those of its interfaces.
+    if ($Row.PSObject.Properties['hostname']) { $all = @($Row.interfaces | Where-Object { $_ } | ForEach-Object { $_.network }) }
+    else { $all = @($Row.management_network) }
+    return @($all | Where-Object { $_ -and $_.subnet -eq $cidr } | ForEach-Object { [string]$_.id })
+}
+
+# An external_id says the subnet and the device, not the site: the same one may
+# be at two. So ours are filed by network, or, moved out of it by hand, by site.
+function Add-Own($Map, $Row) {
+    $places = @(Get-HomeNetworks $Row)
+    if ($places.Count -eq 0) { $places = @("site:$($Row.site_id)", '') }
+    foreach ($place in $places) {
+        $key = "$place|$($Row.external_id)"
+        if (-not $Map.ContainsKey($key)) { $Map[$key] = $Row }
+    }
+}
+
+function Find-Own($Map, $Net, $Network, [string]$Id) {
+    $places = @([string]$Network.id, "site:$($Network.site_id)")
+    # With the subnet in one place only, there is no doubt whose it is.
+    if (@($sitesOf[$Net.Cidr]).Count -le 1 -and @($siteNetworks[$Net.Cidr]).Count -le 1) { $places += '' }
+    foreach ($place in $places) {
+        if ($Map.ContainsKey("$place|$Id")) { return $Map["$place|$Id"] }
+    }
+    return $null
+}
+
+$ownHosts = @{}          # where it is | external_id -> host
 $interfacesByNetwork = @{}
 foreach ($h in $hosts) {
     if ($null -eq $h) { continue }
-    if ($h.external_source -eq $source -and $h.external_id -and -not $ownHosts.ContainsKey($h.external_id)) {
-        $ownHosts[$h.external_id] = $h
-    }
+    if ($h.external_source -eq $source -and $h.external_id) { Add-Own $ownHosts $h }
     foreach ($i in @($h.interfaces)) {
         if ($null -eq $i -or $null -eq $i.network) { continue }
         $nid = [string]$i.network.id
@@ -451,19 +496,43 @@ foreach ($h in $hosts) {
     }
 }
 $appliances = New-Object System.Collections.Generic.List[object]
-$ownApps = @{}           # external_id -> appliance
+$ownApps = @{}           # where it is | external_id -> appliance
 foreach ($a in $applianceRows) {
     if ($null -eq $a) { continue }
     $appliances.Add($a)
-    if ($a.external_source -eq $source -and $a.external_id -and -not $ownApps.ContainsKey($a.external_id)) {
-        $ownApps[$a.external_id] = $a
-    }
+    if ($a.external_source -eq $source -and $a.external_id) { Add-Own $ownApps $a }
 }
 $claimed = @{}           # id of a record of ours that DHCP still has
 $ownIds = @{}
 foreach ($h in @($ownHosts.Values)) { $ownIds[[string]$h.id] = $true }
 
 # ---- networks ------------------------------------------------------------------
+
+$taken = @{}             # id of a network of IPMaze that is a scope of this run
+
+# The network of IPMaze a scope is, or none: the one at its site. Failing that,
+# ours at a site where DHCP has the subnet no more: the scope was given another.
+function Select-Network($Net, [string]$SiteId) {
+    $same = @($siteNetworks[$Net.Cidr] | Where-Object { $_ -and -not $taken.ContainsKey([string]$_.id) })
+    $here = @($same | Where-Object { $_.site_id -eq $SiteId })
+    if ($here.Count -gt 0) {
+        # A cloud site's virtual network may have the subnet too.
+        return @(
+            @($here | Where-Object { $_.external_source -eq $source })
+            @($here | Where-Object { -not $_.cloud_network_id })
+            $here
+        ) | Select-Object -First 1
+    }
+    $elsewhere = @($sites | Where-Object { $_ -and $sitesOf[$Net.Cidr] -contains $_.name } | ForEach-Object { [string]$_.id })
+    $left = @($same | Where-Object { $_.external_source -eq $source -and $elsewhere -notcontains [string]$_.site_id })
+    if ($left.Count -eq 0) { return $null }
+    if (-not $complete -or $protected.ContainsKey($Net.Cidr)) {
+        # It may be the scope of the server that is missing.
+        throw "ours is at another site than $($Net.Site), and not every server was read: can't tell if it moved, nothing is written"
+    }
+    if ($left.Count -eq 1) { return $left[0] }
+    return $null
+}
 
 function Sync-Network($Net) {
     $matching = @($sites | Where-Object { $_ -and $_.name -eq $Net.Site })
@@ -490,8 +559,8 @@ function Sync-Network($Net) {
     if (@($Net.Dns).Count -gt 0) { $want.dhcp_dns = @($Net.Dns) }
     if ($null -ne $Net.Vlan) { $want.vlan = [int]$Net.Vlan }
 
-    $found = @($networks | Where-Object { $_ -and $_.subnet -eq $Net.Cidr -and $_.kind -ne 'mesh' })
-    if ($found.Count -eq 0) {
+    $current = Select-Network $Net $want.site_id
+    if ($null -eq $current) {
         $body = [ordered]@{ subnet = $Net.Cidr; external_source = $source; external_id = $Net.Cidr }
         foreach ($k in $want.Keys) { $body[$k] = $want[$k] }
         $created = Invoke-Change 'POST' '/api/networks' $body "create network $($Net.Cidr) at $($Net.Site)" 'created'
@@ -499,15 +568,10 @@ function Sync-Network($Net) {
         return [pscustomobject]@{ id = $null; site_id = $want.site_id; gateway = $Net.Gateway }
     }
 
-    $current = $found[0]
     $changes = [ordered]@{}
     foreach ($k in $want.Keys) {
         $have = Get-Prop $current $k
         if ((@($have) -join ',') -cne (@($want[$k]) -join ',')) { $changes[$k] = $want[$k] }
-    }
-    if ($current.external_source -ne $source -and $current.site_id -ne $want.site_id) {
-        Write-Log "$($Net.Cidr): IPMaze has this subnet, not ours, at another site than $($Net.Site): nothing is written to it" 'WARN'
-        return $null
     }
     if ($changes.Count -eq 0) { return $current }
     if ($current.external_source -ne $source) {
@@ -554,8 +618,10 @@ function Get-Class([string]$Name) {
     return [pscustomobject]@{ Kind = $null; Role = $role }
 }
 
-# A host somebody has worked on since: deleting it would lose that work.
+# A host somebody has worked on since: deleting it would lose that work. What
+# is looked at here goes in $signs too.
 function Test-Curated($HostRow) {
+    if ($HostRow.ssh_options -or @($HostRow.bonds | Where-Object { $_ }).Count -gt 0) { return $true }
     if (@($HostRow.labels).Count -gt 0 -or $HostRow.cluster -or @($HostRow.parent_host_ids).Count -gt 0) { return $true }
     # A role the rules would not have given was chosen by a person.
     if ($HostRow.role -and $HostRow.role -ne 'other' -and $HostRow.role -ne (Get-Class $HostRow.hostname).Role) { return $true }
@@ -564,7 +630,7 @@ function Test-Curated($HostRow) {
     if (@($HostRow.interfaces).Count -gt 1 -or @($HostRow.public_addresses).Count -gt 0) { return $true }
     foreach ($i in @($HostRow.interfaces)) {
         if ($i -and ($i.cabled_to -or $i.wifi -or $i.uplink -or @($i.bridges).Count -gt 0)) { return $true }
-        if ($i -and ($i.addressing -in @('static', 'none') -or $i.name -or $i.tagged -or $i.poe_needed)) { return $true }
+        if ($i -and ($i.addressing -in @('static', 'none') -or $i.name -or $i.tagged -or $i.poe_needed -or $i.media -or $i.speed)) { return $true }
     }
     return $false
 }
@@ -579,7 +645,32 @@ function Test-CuratedAppliance($Row) {
     $born = 0
     if ($Row.kind -eq 'ap') { $born = 1 }
     if ($ports.Count -gt $born) { return $true }
-    return (@($ports | Where-Object { $_.peer -or $_.uplink }).Count -gt 0)
+    return (@($ports | Where-Object { $_.peer -or $_.uplink -or $_.speed -or $_.untagged_vlan -or $_.tagged_vlans }).Count -gt 0)
+}
+
+$signs = @{
+    host      = @('labels', 'cluster', 'parent_host_ids', 'role', 'kind', 'guest_ids', 'appliances', 'interfaces', 'public_addresses', 'ssh_options', 'bonds')
+    interface = @('cabled_to', 'wifi', 'uplink', 'bridges', 'addressing', 'name', 'tagged', 'poe_needed', 'media', 'speed')
+    appliance = @('model', 'panel_layout', 'virtual', 'integrated_ap', 'poe_needed', 'managed', 'addresses', 'public_addresses', 'wifis',
+        'wifi_clients', 'wireless_path', 'wireless_aps', 'bonds', 'parent_host_ids', 'ports')
+    port      = @('peer', 'uplink', 'speed', 'untagged_vlan', 'tagged_vlans')
+}
+
+# A token with limits, or kept to some sites, gets null for what it may not
+# read, and the field's name in _withheld: null there is not "nothing recorded".
+function Test-Hidden($Row, [string]$What) {
+    return (@($Row._withheld | Where-Object { $_ -and $signs[$What] -contains $_ }).Count -gt 0)
+}
+
+# Why a record of ours must not be deleted, or $null.
+function Get-KeepReason($Row) {
+    $isHost = [bool]$Row.PSObject.Properties['hostname']
+    if ($isHost) { $hidden = (Test-Hidden $Row 'host') -or @($Row.interfaces | Where-Object { $_ -and (Test-Hidden $_ 'interface') }).Count -gt 0 }
+    else { $hidden = (Test-Hidden $Row 'appliance') -or @($Row.ports | Where-Object { $_ -and (Test-Hidden $_ 'port') }).Count -gt 0 }
+    if ($hidden) { return "this token can't see all of it, so not whether it was edited" }
+    if ($isHost) { $curated = Test-Curated $Row } else { $curated = Test-CuratedAppliance $Row }
+    if ($curated) { return 'it was edited in IPMaze' }
+    return $null
 }
 
 # Which of our host's interfaces is the one this record describes.
@@ -685,9 +776,13 @@ function Set-ApplianceRecord($Row, $Network, $Want, [string]$What) {
         return
     }
     if ($other) {
-        # Two of ours, say two cards of one device.
+        # Two of ours, say two cards of one device, or one at each site.
         $suffix = $Want.Mac
         if ($Want.Ip) { $suffix = $Want.Ip }
+        if ([string]$other.site_id -ne [string]$Network.site_id) {
+            $at = Limit-Text (@($sites | Where-Object { $_ -and $_.id -eq $Network.site_id } | ForEach-Object { $_.name }) -join '') 60
+            if (Get-Namesake "$name ($at)" $id) { $suffix = "$at, $suffix" } else { $suffix = $at }
+        }
         $name = "$name ($suffix)"
     }
 
@@ -701,7 +796,7 @@ function Set-ApplianceRecord($Row, $Network, $Want, [string]$What) {
         if ($Want.Mac) { $body.management_mac = $Want.Mac }
         $made = Invoke-Change 'POST' '/api/appliances' $body "create $(Format-Appliance $name $Want.Kind) ($What)" 'created'
         if ($made) { $claimed[[string]$made.id] = $true }
-        $appliances.Add([pscustomobject]@{ id = [string](Get-Prop $made 'id' ''); name = $name; external_source = $source })
+        $appliances.Add([pscustomobject]@{ id = [string](Get-Prop $made 'id' ''); name = $name; external_source = $source; site_id = [string]$Network.site_id })
         return
     }
 
@@ -740,10 +835,13 @@ function New-Want($Record, [string]$Fallback, [string]$Addressing, [string]$Desc
 function Initialize-Write($Item, [string]$NetworkId) {
     $want = $Item.Want
     if ($Item.Host -and $want.Kind) {
-        # The rules now call this host an appliance. It is replaced, unless
-        # somebody worked on it.
-        if (Test-Curated $Item.Host) {
-            Write-Log "$(Format-Host $Item.Host.hostname $Item.Host.role): the rules say $($want.Kind), but the host was edited in IPMaze; it stays a host" 'WARN'
+        # The rules now call this host an appliance. Its name may be one its
+        # client chose, so it is replaced only when this run may delete, and
+        # nobody worked on it.
+        $keep = Get-KeepReason $Item.Host
+        if (-not $keep -and -not $pruning) { $keep = 'only -Prune deletes it to make it again' }
+        if ($keep) {
+            Write-Log "$(Format-Host $Item.Host.hostname $Item.Host.role): the rules say $($want.Kind), but it stays a host: $keep" 'WARN'
             $want.Kind = $null
         }
         elseif (Get-Namesake $want.Hostname '') {
@@ -790,8 +888,10 @@ function Sync-Records($Net, $Network) {
     # A record of ours is matched first by its key, then by its address (the
     # card was replaced), then by the lease it was before being reserved.
     foreach ($r in $reservations) {
-        if ($ownApps.ContainsKey($r.Id)) { $mineApp[$r.Id] = $ownApps[$r.Id]; $claimed[[string]$ownApps[$r.Id].id] = $true }
-        elseif ($ownHosts.ContainsKey($r.Id)) { $mineHost[$r.Id] = $ownHosts[$r.Id]; $claimed[[string]$ownHosts[$r.Id].id] = $true }
+        $app = Find-Own $ownApps $Net $Network $r.Id
+        if ($app) { $mineApp[$r.Id] = $app; $claimed[[string]$app.id] = $true; continue }
+        $own = Find-Own $ownHosts $Net $Network $r.Id
+        if ($own) { $mineHost[$r.Id] = $own; $claimed[[string]$own.id] = $true }
     }
     foreach ($r in $reservations) {
         if ($mineHost.ContainsKey($r.Id) -or $mineApp.ContainsKey($r.Id)) { continue }
@@ -814,8 +914,10 @@ function Sync-Records($Net, $Network) {
         }
         if ($mineHost.ContainsKey($r.Id) -or -not $r.Mac) { continue }
         $leaseId = "lease|$($Net.Cidr)|$($r.Mac)"
-        if ($ownApps.ContainsKey($leaseId)) { $mineApp[$r.Id] = $ownApps[$leaseId]; $claimed[[string]$ownApps[$leaseId].id] = $true }
-        elseif ($ownHosts.ContainsKey($leaseId)) { $mineHost[$r.Id] = $ownHosts[$leaseId]; $claimed[[string]$ownHosts[$leaseId].id] = $true }
+        $app = Find-Own $ownApps $Net $Network $leaseId
+        if ($app) { $mineApp[$r.Id] = $app; $claimed[[string]$app.id] = $true; continue }
+        $own = Find-Own $ownHosts $Net $Network $leaseId
+        if ($own) { $mineHost[$r.Id] = $own; $claimed[[string]$own.id] = $true }
     }
 
     $interfaces = @()
@@ -891,9 +993,12 @@ function Sync-Records($Net, $Network) {
     foreach ($l in $leases) {
         if ($reservedMacs -contains $l.Mac) { continue }
         $ownHost = $null
-        $ownApp = $null
-        if ($ownApps.ContainsKey($l.Id)) { $ownApp = $ownApps[$l.Id]; $claimed[[string]$ownApp.id] = $true }
-        elseif ($ownHosts.ContainsKey($l.Id)) { $ownHost = $ownHosts[$l.Id]; $claimed[[string]$ownHost.id] = $true }
+        $ownApp = Find-Own $ownApps $Net $Network $l.Id
+        if ($ownApp) { $claimed[[string]$ownApp.id] = $true }
+        else {
+            $ownHost = Find-Own $ownHosts $Net $Network $l.Id
+            if ($ownHost) { $claimed[[string]$ownHost.id] = $true }
+        }
         if (-not $ownHost -and -not $ownApp -and
             (@($interfaces | Where-Object { $_.Data.mac -eq $l.Mac }).Count -gt 0 -or $applianceMacs -contains $l.Mac)) {
             $script:Stats.skipped++
@@ -924,6 +1029,7 @@ foreach ($net in @($desired.Values)) {
     try {
         $network = Sync-Network $net
         if ($null -eq $network) { $protected[$net.Cidr] = $true; continue }
+        if ($network.id) { $taken[[string]$network.id] = $true }
         Sync-Records $net $network
     }
     catch {
@@ -933,14 +1039,15 @@ foreach ($net in @($desired.Values)) {
 }
 
 foreach ($n in $networks) {
-    if ($n -and $n.external_source -eq $source -and -not $desired.Contains($n.subnet) -and -not $protected.ContainsKey($n.subnet) -and $complete) {
-        Write-Log "network $($n.subnet) is on no DHCP server any more; its hosts are not pruned, delete them in IPMaze if it is gone"
+    if ($n -and $n.external_source -eq $source -and -not $taken.ContainsKey([string]$n.id) -and -not $protected.ContainsKey($n.subnet) -and $complete) {
+        $at = @($sites | Where-Object { $_ -and $_.id -eq $n.site_id } | ForEach-Object { $_.name }) -join ''
+        Write-Log "network $($n.subnet) at $at is on no DHCP server any more; its hosts are not pruned, delete them in IPMaze if it is gone"
     }
 }
 
 # ---- pruning -------------------------------------------------------------------------
 
-if ($Prune -or $pruneConfigured) {
+if ($pruning) {
     $scopeCount = $desired.Count
     if (-not $complete) { Write-Log 'prune skipped: a server has no fresh, complete snapshot' 'WARN' }
     elseif ($scopeCount -eq 0) { Write-Log 'prune skipped: the snapshots hold no scope' 'WARN' }
@@ -959,7 +1066,11 @@ if ($Prune -or $pruneConfigured) {
                 if ($isLease) { $cidr = $parts[1] }
                 # Only subnets this run read: another job, or a server no longer
                 # listed, may own the rest.
-                if (-not $desired.Contains($cidr) -or $protected.ContainsKey($cidr)) { continue }
+                if (-not $sitesOf.ContainsKey($cidr) -or $protected.ContainsKey($cidr)) { continue }
+                # The same subnet at a site this run did not read is not its own either.
+                $at = @(Get-HomeNetworks $h)
+                if ($at.Count -eq 0) { $at = @($siteNetworks[$cidr] | Where-Object { $_ } | ForEach-Object { [string]$_.id }) }
+                if (@($at | Where-Object { -not $taken.ContainsKey($_) }).Count -gt 0) { continue }
                 if ($isLease -and -not $leasesKnown) { continue }
                 $h
             })
@@ -970,13 +1081,14 @@ if ($Prune -or $pruneConfigured) {
             foreach ($h in $stale) {
                 # An appliance has a name, a host a hostname.
                 if ($h.PSObject.Properties['hostname']) {
-                    $label = Format-Host $h.hostname $h.role; $path = "/api/hosts/$($h.id)"; $curated = Test-Curated $h
+                    $label = Format-Host $h.hostname $h.role; $path = "/api/hosts/$($h.id)"
                 }
                 else {
-                    $label = Format-Appliance $h.name $h.kind; $path = "/api/appliances/$($h.id)"; $curated = Test-CuratedAppliance $h
+                    $label = Format-Appliance $h.name $h.kind; $path = "/api/appliances/$($h.id)"
                 }
-                if ($curated) {
-                    Write-Log "$label is gone from DHCP but was edited in IPMaze: kept" 'WARN'
+                $keep = Get-KeepReason $h
+                if ($keep) {
+                    Write-Log "$label is gone from DHCP but kept: $keep" 'WARN'
                     continue
                 }
                 try { Invoke-Change 'DELETE' $path $null "delete $label ($($h.external_id))" 'deleted' | Out-Null }
