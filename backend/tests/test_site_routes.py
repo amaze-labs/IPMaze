@@ -374,6 +374,7 @@ def test_who_sees_everything_has_the_same_answers_and_queries(app, user_client, 
     """`access_of` aside, nothing runs for them: no query, no pass over the answer."""
     monkeypatch.setattr(site_answers, "site_answer", None)
     monkeypatch.setattr(site_access, "Reach", None)
+    monkeypatch.setattr(site_access, "with_loader_criteria", None)
     seen: list[str] = []
     listen = lambda *a: seen.append(a[2])  # noqa: E731
     event.listen(engine, "before_cursor_execute", listen)
@@ -383,7 +384,7 @@ def test_who_sees_everything_has_the_same_answers_and_queries(app, user_client, 
             assert r.status_code == 200 and "_withheld" not in r.text
     finally:
         event.remove(engine, "before_cursor_execute", listen)
-    assert seen and not any("json_each" in q for q in seen)
+    assert seen
 
 
 # --- errors -----------------------------------------------------------------
