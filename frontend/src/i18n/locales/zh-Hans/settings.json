@@ -107,7 +107,7 @@
     "unsupported": "此浏览器仅能通过 HTTPS 保存副本。",
     "saving": "正在保存工作区：{{done}} / {{total}}。请保持联网直到完成。",
     "saved": "整个工作区已保存：{{ago}}。",
-    "incomplete_other": "副本不完整：{{count}} 项无法保存。IPMaze 会在几分钟内重试。",
+    "incomplete": "副本不完整或不是最新的：部分内容无法保存。IPMaze 会在一小时内重试。",
     "notSaved": "工作区尚未保存：一旦能连接 IPMaze 即会保存。"
   },
   "apiTokens": {

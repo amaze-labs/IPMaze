@@ -51,7 +51,7 @@ function FillStatus() {
       {progress
         ? t("offline.saving", progress)
         : incomplete
-          ? t("offline.incomplete", { count: record.missing })
+          ? t("offline.incomplete")
           : ago
             ? t("offline.saved", { ago })
             : t("offline.notSaved")}
