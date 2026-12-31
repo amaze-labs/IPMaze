@@ -32,7 +32,7 @@ is queued: the next fix is the one that counts.
 
 `IPMAZE_TOKEN` must be able to change the site:
 
-- a personal static `ipmz_…` token from *Settings → API tokens* with the
+- a personal static `ipmz_…` token from *Settings → Personal tokens* with the
   **read-write** scope (a `read` token gets 403), or
 - a workspace service-account `ipmzt_…` token with the **manager** role
   (a `viewer` token gets 403).

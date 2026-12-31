@@ -8,7 +8,6 @@ import {
   ApiTokenSchema,
   TokenAddress,
   TokenAddressSchema,
-  TokenLimits,
   User,
   UserSchema,
 } from "@/api/schemas";
@@ -83,29 +82,17 @@ export async function createApiToken(input: ApiTokenCreate): Promise<ApiTokenCre
   return ApiTokenCreatedSchema.parse(data);
 }
 
-export async function renameApiToken(id: string, name: string): Promise<ApiToken> {
+// Only what is given changes. The scope only goes down (#386): `read-write` →
+// `read`, same token; raising it is a new token (`api_token_scope_raise`).
+// null for `limits` = everything, for `expires_at` = never, for `workspaces` =
+// every one. An expired token can only be deleted (#741).
+export async function updateApiToken(
+  id: string,
+  changes: Partial<Pick<ApiToken, "name" | "limits" | "expires_at" | "workspaces">> & { scope?: "read" },
+): Promise<ApiToken> {
   const data = await apiFetch<unknown>(`/api/users/me/api-tokens/${id}`, {
     method: "PATCH",
-    json: { name },
-  });
-  return ApiTokenSchema.parse(data);
-}
-
-// The scope only goes down (#386): `read-write` → `read`, same token.
-// Raising it is a new token; the API refuses it (`api_token_scope_raise`).
-export async function makeApiTokenReadOnly(id: string): Promise<ApiToken> {
-  const data = await apiFetch<unknown>(`/api/users/me/api-tokens/${id}`, {
-    method: "PATCH",
-    json: { scope: "read" },
-  });
-  return ApiTokenSchema.parse(data);
-}
-
-// What a token reads and, a read-write one, changes (#688); null = everything.
-export async function limitApiToken(id: string, limits: TokenLimits | null): Promise<ApiToken> {
-  const data = await apiFetch<unknown>(`/api/users/me/api-tokens/${id}`, {
-    method: "PATCH",
-    json: { limits },
+    json: changes,
   });
   return ApiTokenSchema.parse(data);
 }

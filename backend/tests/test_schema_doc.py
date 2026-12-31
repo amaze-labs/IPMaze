@@ -31,7 +31,7 @@ def _string_branch(prop: dict) -> dict:
 # request model that carries the field is listed, so an Update that forgot
 # the shared type shows here.
 CLOSED_SETS = [
-    *[(s, "role", m.ALLOWED_TENANT_ROLES) for s in ("InvitationCreate", "MemberRoleUpdate")],
+    *[(s, "role", m.ALLOWED_TENANT_ROLES) for s in ("InvitationCreate", "MemberUpdate")],
     *[(s, "role", m.ALLOWED_TOKEN_ROLES) for s in ("TenantTokenCreate", "TenantTokenUpdate")],
     *[(s, "scope", m.API_TOKEN_SCOPES) for s in ("UserApiTokenCreate", "UserApiTokenUpdate")],
     *[(s, "security", m.ALLOWED_SECURITY) for s in ("WifiCreate", "WifiUpdate")],

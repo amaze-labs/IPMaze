@@ -33,6 +33,8 @@ export const TenantWithRoleSchema = TenantSchema.extend({
   // The workspace requires two-factor and the caller hasn't turned it on
   // (#414): listed, but closed to them — never the active scope.
   mfa_blocked: z.boolean().optional().default(false),
+  // When the access ends (#742), null = never.
+  access_ends_at: z.string().nullable().optional(),
 });
 
 // A member row for the tenant members UI (role + identity).
@@ -45,6 +47,8 @@ export const TenantMemberSchema = z.object({
   is_owner: z.boolean().optional().default(false),
   avatar_base64: z.string().nullable().optional(),
   gravatar_url: z.string().nullable().optional(),
+  // When the access ends (#742), null = never.
+  access_ends_at: z.string().nullable().optional(),
 });
 
 export const TenantCreateSchema = z.object({
@@ -58,6 +62,8 @@ export const TenantUpdateSchema = TenantCreateSchema.partial();
 export const InvitationCreateSchema = z.object({
   identifier: z.string().min(1, { error: () => i18n.t("validation:identifierRequired") }),
   role: z.enum(TENANT_ROLES),
+  // When the access ends (#742), null = never.
+  access_ends_at: z.string().nullable().optional(),
 });
 
 // A pending invitation as the workspace's admin sees it.
@@ -67,7 +73,10 @@ export const TenantInvitationSchema = z.object({
   role: z.enum(TENANT_ROLES),
   invited_by: z.string().nullable(),
   created_at: z.string(),
+  // Until when it can be accepted.
   expires_at: z.string(),
+  // When the access it gives ends (#742), null = never.
+  access_ends_at: z.string().nullable().optional(),
 });
 
 // An invitation as the invitee sees it (GET /api/invitations).
@@ -78,6 +87,8 @@ export const MyInvitationSchema = z.object({
   invited_by: z.string().nullable(),
   role: z.enum(TENANT_ROLES),
   expires_at: z.string(),
+  // When the access ends (#742), null = never.
+  access_ends_at: z.string().nullable().optional(),
 });
 
 // POST /api/invitations/link/lookup — what the /invite page shows.
@@ -89,6 +100,8 @@ export const InvitationLinkSchema = z.object({
   expires_at: z.string(),
   can_register: z.boolean(),
   bound: z.boolean(),
+  // When the access ends (#742), null = never.
+  access_ends_at: z.string().nullable().optional(),
 });
 
 // What a token is limited to (#688), as the API stores it: an area left out is
@@ -178,19 +191,29 @@ export const TenantTokenSchema = z.object({
   created_at: z.string(),
   last_used_at: z.string().nullable(),
   last_used_from: z.string().nullish(),
+  expires_at: z.string().nullish(),
 });
 export const TenantTokenCreatedSchema = TenantTokenSchema.extend({ token: z.string() });
 
 export const TenantTokenCreateSchema = z.object({
   name: z.string().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
   role: z.enum(TOKEN_ROLES),
-  limits: TokenLimitsSchema.optional(),
+  limits: TokenLimitsSchema.nullish(),
+  expires_at: z.string().nullish(),
 });
 
 // A user's personal `ipmz_` API token (#319). Only its hash is stored: the
 // token itself is in the create response, once. Mirrors API_TOKEN_SCOPES.
 export const API_TOKEN_SCOPES = ["read", "read-write"] as const;
 export type ApiTokenScope = (typeof API_TOKEN_SCOPES)[number];
+
+// The workspaces a personal token is kept to (#741); null = every one, those
+// joined later too. With nothing left in it the token works nowhere.
+export const TokenWorkspacesSchema = z.object({
+  personal: z.boolean(),
+  tenant_ids: z.array(z.string().uuid()),
+});
+export type TokenWorkspaces = z.infer<typeof TokenWorkspacesSchema>;
 
 export const ApiTokenSchema = z.object({
   id: z.string().uuid(),
@@ -201,13 +224,17 @@ export const ApiTokenSchema = z.object({
   created_at: z.string(),
   last_used_at: z.string().nullable(),
   last_used_from: z.string().nullish(),
+  expires_at: z.string().nullish(),
+  workspaces: TokenWorkspacesSchema.nullish(),
 });
 export const ApiTokenCreatedSchema = ApiTokenSchema.extend({ token: z.string() });
 
 export const ApiTokenCreateSchema = z.object({
   name: z.string().trim().min(1, { error: () => i18n.t("validation:nameRequired") }).max(120, { error: () => i18n.t("validation:maxChars", { n: 120 }) }),
   scope: z.enum(API_TOKEN_SCOPES),
-  limits: TokenLimitsSchema.optional(),
+  limits: TokenLimitsSchema.nullish(),
+  expires_at: z.string().nullish(),
+  workspaces: TokenWorkspacesSchema.nullish(),
 });
 
 export type ApiToken = z.infer<typeof ApiTokenSchema>;

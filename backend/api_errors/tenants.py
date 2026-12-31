@@ -14,6 +14,9 @@ ERRORS: dict[str, tuple[int | None, str]] = {
         409,
         "This person can't become an owner right now. Choose someone else.",
     ),
+    # ---- an access with an end date (#742) --------------------------------
+    "access_end_past": (422, "The end date has already passed: choose one still to come"),
+    "access_end_not_for_admin": (422, "An admin's access has no end date: only a viewer or a manager can have one"),
     "tenant_token_not_found": (404, "Token not found"),
     "mfa_policy_needs_own_mfa": (
         409,
@@ -30,6 +33,10 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "invitation_already_member": (409, "Already a member of this workspace"),
     "invitation_not_found": (404, "Invitation not found"),
     "invitation_invalid": (400, "This invitation is invalid or has expired."),
+    "invitation_access_ended": (
+        409,
+        "The access this invitation gives has already ended: a new invitation is needed",
+    ),
     "invitation_for_another_account": (403, "This invitation is for another account"),
     "invitation_cannot_register": (400, "This invitation can't create an account"),
     # ---- routers/workspace.py ---------------------------------------------

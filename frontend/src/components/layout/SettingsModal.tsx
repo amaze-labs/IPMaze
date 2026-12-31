@@ -823,7 +823,7 @@ export function SettingsModal({
 
                 {/* =========================== API TOKENS (#319) ==================== */}
                 <SettingsPanel id="api-token">
-                  <ApiTokensSection />
+                  <ApiTokensSection onLeave={onClose} />
                 </SettingsPanel>
 
                 {/* ========================= APPEARANCE ========================= */}

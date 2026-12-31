@@ -8,7 +8,7 @@
     "label": "Schede delle impostazioni",
     "profile": "Profilo",
     "security": "Sicurezza",
-    "apiTokens": "Token API",
+    "apiTokens": "Token personali",
     "appearance": "Aspetto",
     "offline": "Offline"
   },
@@ -112,28 +112,17 @@
     "notSaved": "Il workspace non è ancora salvato: lo sarà appena IPMaze è raggiungibile."
   },
   "apiTokens": {
-    "title": "Token API",
-    "intro": "Mandane uno nell'header <code>Authorization: Bearer</code> per chiamare l'API di IPMaze da script e CLI. Scegli tu cosa legge e modifica ognuno, e nessuno può fare più di quello che puoi fare tu.",
+    "title": "Token personali",
+    "intro": "Per i tuoi script e strumenti. Agiscono come <b>te</b>, e quello che modificano in un workspace condiviso è registrato a tuo nome.",
     "ready": "<b>{{name}}</b> è pronto. Copialo ora — non lo vedrai più.",
     "copyKind": "token API",
     "loading": "Caricamento token…",
     "loadFailed": "Impossibile caricare i tuoi token API.",
-    "newName": "Nuovo nome per {{name}}",
-    "saveName": "Salva nome",
-    "cancelRename": "Annulla rinomina",
-    "rename": "Rinomina {{name}}",
     "revoke": "Revoca {{name}}",
     "revokeTitle": "Revocare <mono>{{name}}</mono>?",
     "revokeBody": "Tutto ciò che usa questo token smette subito di funzionare. Gli altri token non sono toccati. L'operazione non può essere annullata.",
     "revokeConfirm": "Revoca token",
-    "renameFailed": "Impossibile rinominare il token.",
-    "revokeFailed": "Impossibile revocare il token.",
-    "makeReadOnly": "Rendi {{name}} di sola lettura",
-    "readOnlyTitle": "Rendere <mono>{{name}}</mono> di sola lettura?",
-    "readOnlyBody": "Il token continua a funzionare per le letture; da ora ogni scrittura viene rifiutata. Per tornare a lettura e scrittura serve un token nuovo.",
-    "readOnlyConfirm": "Rendi di sola lettura",
-    "readOnlyFailed": "Impossibile cambiare lo scope del token.",
-    "everyWorkspace": "Questi token agiscono a tuo nome in ogni workspace che puoi aprire. Per un servizio, usa i token propri di un workspace condiviso (Gestisci workspace → Token)."
+    "revokeFailed": "Impossibile revocare il token."
   },
   "mfa": {
     "title": "Autenticazione a due fattori",

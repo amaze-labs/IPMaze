@@ -114,6 +114,10 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" "$IPMAZE_URL/api/sites"
 Only API tokens are accepted in that header. The web app's session lives in
 a cookie and can't be used as a bearer token.
 
+A token that has [expired](authentication.md#when-a-token-expires) gets `401`
+with the code `token_expired` on every call: trying again doesn't help, a
+person has to create a new one.
+
 ### What a limited token gets
 
 A [limited token](authentication.md#limited-tokens) uses the same endpoints,
@@ -198,6 +202,20 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" \
   -H "X-Tenant-ID: 6f1c…" "$IPMAZE_URL/api/hosts"
 ```
 
+A personal token [kept to some workspaces](authentication.md#where-a-token-works)
+answers `403` (`token_workspace_not_allowed`) in any other, whether you belong
+to it or not. For such a token:
+
+- without the header, your personal workspace has to be in its list;
+- `GET /api/tenants` lists only the tenants in its list;
+- the three calls of a site's agents (below) go by the workspace the site is
+  in;
+- creating a tenant, and reading or declining your invitations, are refused:
+  they are about workspaces that can't be in its list.
+
+`GET /api/users/me` still says which workspace opens by default
+(`default_tenant_id`), even when it isn't one the token works in.
+
 A [personal workspace is optional](authentication.md#the-personal-workspace-is-optional).
 Without one, a request that names no tenant answers `409`
 (`personal_workspace_missing`): it never falls into a tenant you didn't name.
@@ -227,7 +245,7 @@ Workspace admin. Listing is open to a personal token; create and cancel need a b
 
 | Route | |
 | --- | --- |
-| `POST /api/tenants/{id}/invitations` | `{"identifier": "bob", "role": "viewer"}`, a username or an email. Browser session only (`403` for an API token). Always `201` with the same shape whether the account exists or not; `409` if that person is already a member; `422` for an unknown role or a blank identifier; `429` past 10 a minute per admin. |
+| `POST /api/tenants/{id}/invitations` | `{"identifier": "bob", "role": "viewer"}`, a username or an email, and optionally [`access_ends_at`](#an-access-that-ends). Browser session only (`403` for an API token). Always `201` with the same shape whether the account exists or not; `409` if that person is already a member; `422` for an unknown role or a blank identifier; `429` past 10 a minute per admin. |
 | `GET /api/tenants/{id}/invitations` | the pending ones |
 | `DELETE /api/tenants/{id}/invitations/{invitation_id}` | cancel; browser session only (`403` for an API token) |
 
@@ -242,7 +260,8 @@ The invited person, signed in:
 | `POST /api/invitations/{id}/decline` | |
 
 Accept and decline answer `404` when the invitation isn't yours, or is gone:
-cancelled, expired, or already accepted or declined.
+cancelled, expired, or already accepted or declined. Accepting, by link too, is
+a `409` `invitation_access_ended` when the access it gives has already ended.
 
 Emailed link (the token goes in the JSON body, not the URL; 10 a minute per
 IP; an invalid or expired one is `400`):
@@ -253,6 +272,27 @@ IP; an invalid or expired one is `400`):
 | `POST /api/invitations/link/accept` | `{"token": "…"}`, signed in with a browser session (`403` for an API token); `403` if the invitation is for another account |
 | `POST /api/invitations/link/decline` | `{"token": "…"}`, public |
 | `POST /api/invitations/link/register` | `{"token", "username", "password", "full_name"}`, public, local mode only: creates the account, joins and signs it in |
+
+### An access that ends
+
+`access_ends_at` is the moment a viewer's or a manager's access ends, `null` =
+never. It is in the members, the invitations and, for your own access, in
+`GET /api/tenants`. An invitation's `expires_at` is another thing: until when it
+can be accepted.
+
+`PATCH /api/tenants/{id}/members/{user_id}` (workspace admin, browser session
+only) takes `role`, `access_ends_at` or both, and leaves alone what you don't
+send:
+
+```json
+{"access_ends_at": "2027-03-30T21:59:59Z"}
+```
+
+The time needs its offset and must be still to come (`422` `access_end_past`).
+An admin can't have one (`422` `access_end_not_for_admin`), and a role change to
+or from admin takes it away. From that moment the person is not a member: they
+are in no list, and their calls with the workspace's `X-Tenant-ID`, tokens
+included, answer `403` like those of anybody else.
 
 ### Owners
 

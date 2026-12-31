@@ -1,53 +1,32 @@
-import { useCallback, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import {
-  Cable, Cpu, EyeOff, FilePlus, FileText, Globe, Key, ListChecks, MapPin, Network, SlidersHorizontal, Tag, type LucideIcon,
-} from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { useCallback, useId, useMemo, useState } from "react";
+import { Building2, ChevronDown, ChevronRight, Key, ShieldMinus, User } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
-import { getTokenLimits } from "@/api/endpoints/tokenLimits";
-import type { TokenLimitCatalogue, TokenLimitKind, TokenLimits, TokenPurposeKey } from "@/api/schemas";
+import type { TokenLimitCatalogue, TokenLimitKind, TokenLimits, TokenPurposeKey, TokenWorkspaces } from "@/api/schemas";
+import { useTenant } from "@/auth/TenantContext";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { eyebrow } from "@/components/common/Section";
 import { Segmented } from "@/components/common/Segmented";
+import { ExpiryField, expiresAt, expiryOf, isPast, isSameExpiry, type Expiry } from "@/components/tokens/ExpiryField";
 import { AccessSwitch } from "@/components/tokens/levels";
 import { RecordActions } from "@/components/tokens/RecordActions";
-import { LimitsSummary } from "@/components/tokens/summary";
+import { ServiceTokenLinks } from "@/components/tokens/ServiceTokenLinks";
+import { BriefLimits, LimitsSummary } from "@/components/tokens/summary";
 import { TokenLimitsJson } from "@/components/tokens/TokenLimitsJson";
 import { TokenLimitsMap } from "@/components/tokens/TokenLimitsMap";
 import { TokenPreview } from "@/components/tokens/TokenPreview";
+import { useTokenLimits } from "@/components/tokens/useTokenLimits";
+import { isNowhere, sameWorkspaces, WorkspacesField, type WorksIn } from "@/components/tokens/WorkspacesField";
 import { Button } from "@/components/ui/Button";
 import { fieldLabel, TextInput } from "@/components/ui/fields";
-import {
-  Modal, ModalBody, ModalColumns, ModalError, ModalFooter, ModalHeader, ModalSection, modalSection,
-} from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { changes, forReader, propertiesOf, sameChoice, spelledOut, type Catalogue, type Choice } from "@/lib/tokenLimits";
 import { cn } from "@/lib/utils";
 
-const KIND_GROUPS: { title: "oftenPrivate" | "usuallyNeeded"; icon: LucideIcon; kinds: { kind: TokenLimitKind; icon: LucideIcon }[] }[] = [
-  {
-    title: "oftenPrivate",
-    icon: EyeOff,
-    kinds: [
-      { kind: "names", icon: Tag },
-      { kind: "notes", icon: FileText },
-      { kind: "location", icon: MapPin },
-      { kind: "ids", icon: Cpu },
-      { kind: "public", icon: Globe },
-      { kind: "secrets", icon: Key },
-    ],
-  },
-  {
-    title: "usuallyNeeded",
-    icon: ListChecks,
-    kinds: [
-      { kind: "private", icon: Network },
-      { kind: "details", icon: SlidersHorizontal },
-      { kind: "links", icon: Cable },
-    ],
-  },
+const KIND_GROUPS: { title: "oftenPrivate" | "usuallyNeeded"; kinds: TokenLimitKind[] }[] = [
+  { title: "oftenPrivate", kinds: ["names", "notes", "location", "ids", "public", "secrets"] },
+  { title: "usuallyNeeded", kinds: ["private", "details", "links"] },
 ];
-
-export const useTokenLimits = (enabled = true) =>
-  useQuery({ queryKey: ["token-limits"], queryFn: getTokenLimits, staleTime: Infinity, enabled });
 
 /** A token that can write starts from a purpose that does. */
 const purposesOf = (catalogue: Catalogue) =>
@@ -55,34 +34,59 @@ const purposesOf = (catalogue: Catalogue) =>
     ? catalogue.purposes
     : [...catalogue.purposes].sort((a, b) => Number(!!b.limits && changes(b.limits)) - Number(!!a.limits && changes(a.limits)));
 
+/** What a token is made of. `limits` null = everything, `expires_at` null =
+ *  never, `workspaces` null = every one. */
+export interface TokenValues {
+  name: string;
+  readOnly: boolean;
+  limits: TokenLimits | null;
+  expires_at: string | null;
+  workspaces: TokenWorkspaces | null;
+}
+
 interface TokenWindowProps {
   isOpen: boolean;
   onClose: () => void;
-  /** The token whose limits change; absent = a new token. One that is
-   *  `readOnly` never writes: nothing here offers it. */
-  token?: { name: string; limits?: TokenLimits | null; readOnly: boolean };
-  /** The workspace a service token belongs to: the preview reads it. */
-  tenant?: string;
-  /** `limits` null = everything. */
-  onSubmit: (value: { name: string; readOnly: boolean; limits: TokenLimits | null }) => void;
+  /** The token that changes; absent = a new one. */
+  token?: Pick<TokenValues, "name" | "readOnly"> & {
+    limits?: TokenLimits | null;
+    expires_at?: string | null;
+    workspaces?: TokenWorkspaces | null;
+  };
+  /** The workspace a service token belongs to; absent = a personal token. */
+  tenant?: { id: string; name: string };
+  /** A link leaves the dialog this one was opened from. */
+  onLeave?: () => void;
+  /** `changed` holds only what differs from the token: what somebody else
+   *  changed meanwhile is not written over. */
+  onSubmit: (values: TokenValues, changed: Partial<TokenValues>) => void;
   isPending: boolean;
   error?: string | null;
 }
 
-/** The one place a token is made and changed (#688): whether it writes, what
- *  it is for, then each kind of information and what it does with whole
- *  records, next to what the token would get. Advanced says the same choices
- *  property by property, as a map or as JSON. */
+/** The one place a token is made and changed (#688, #741), of a person or of a
+ *  service: its name, where it works, whether it writes and until when. Then
+ *  what it can see: what it is for, each kind of information and what it does
+ *  with whole records, next to what the token would get; a personal one has
+ *  that folded. Advanced says the same choices property by property, as a map
+ *  or as JSON. */
 export function TokenWindow({ isOpen, onClose, ...rest }: TokenWindowProps) {
   const { t } = useTranslation("tokenLimits");
   const { data, isError } = useTokenLimits(isOpen);
+  const [unfolded, setUnfolded] = useState(false);
+  const wide = !!rest.tenant || unfolded;
   return (
-    <Modal isOpen={isOpen} onOpenChange={(o) => !o && onClose()} size="xl" className="sm:h-[85vh]">
+    <Modal
+      isOpen={isOpen}
+      onOpenChange={(o) => !o && onClose()}
+      size={wide ? "xl" : "md"}
+      className={wide ? "sm:h-[85vh]" : undefined}
+    >
       {data ? (
-        <WindowContent known={data} onClose={onClose} {...rest} />
+        <WindowContent known={data} onClose={onClose} limitsOpen={wide} onFold={() => setUnfolded(!unfolded)} {...rest} />
       ) : (
         <>
-          <ModalHeader icon={Key} title={t(rest.token ? "title.edit" : "title.new")} />
+          <Header {...rest} />
           <ModalBody>{isError && <ModalError>{t("loadFailed")}</ModalError>}</ModalBody>
         </>
       )}
@@ -90,26 +94,51 @@ export function TokenWindow({ isOpen, onClose, ...rest }: TokenWindowProps) {
   );
 }
 
+function Header({ token, tenant }: Pick<TokenWindowProps, "token" | "tenant">) {
+  const { t } = useTranslation("tokenLimits");
+  return (
+    <ModalHeader
+      icon={Key}
+      title={t(token ? "title.edit" : tenant ? "title.newService" : "title.newPersonal")}
+      context={[tenant?.name, token?.name].filter(Boolean).join(" · ") || undefined}
+    />
+  );
+}
+
 function WindowContent({
   known,
   token,
   tenant,
+  limitsOpen,
+  onFold,
+  onLeave,
   onClose,
   onSubmit,
   isPending,
   error,
-}: Omit<TokenWindowProps, "isOpen"> & { known: TokenLimitCatalogue }) {
+}: Omit<TokenWindowProps, "isOpen"> & { known: TokenLimitCatalogue; limitsOpen: boolean; onFold: () => void }) {
   const { t } = useTranslation(["tokenLimits", "common"]);
-  // Chosen once, with the token: one that reads never writes later.
+  const { activeTenantId, hasPersonal } = useTenant();
+  const panel = useId();
   const [readOnly, setReadOnly] = useState(token?.readOnly ?? true);
   const catalogue: Catalogue = useMemo(() => (readOnly ? forReader(known) : known), [known, readOnly]);
   const purposes = purposesOf(catalogue);
   const stored: Choice = token?.limits ?? null;
 
-  const [name, setName] = useState("");
-  const [purpose, setPurpose] = useState<TokenPurposeKey | null>(
-    // Null: a token whose limits are nobody's preset.
-    (token ? purposes.find((p) => sameChoice(catalogue, p.limits, stored)) : purposes[0])?.key ?? null,
+  const [name, setName] = useState(token?.name ?? "");
+  const [expiry, setExpiry] = useState<Expiry>(() => expiryOf(token?.expires_at));
+  const [worksIn, setWorksIn] = useState<WorksIn>(() => {
+    // The workspace that is open; an account with none is left with "every".
+    const open = { personal: activeTenantId === null && hasPersonal, tenant_ids: activeTenantId ? [activeTenantId] : [] };
+    if (token) return { every: !token.workspaces, picked: token.workspaces ?? open };
+    return { every: activeTenantId === null && !hasPersonal, picked: open };
+  });
+
+  const matching = (c: Catalogue, value: Choice) => purposesOf(c).find((p) => sameChoice(c, p.limits, value))?.key ?? null;
+  // Null: limits that are nobody's preset. A personal token starts with
+  // everything, its limits being folded.
+  const [purpose, setPurpose] = useState<TokenPurposeKey | null>(() =>
+    token || !tenant ? matching(catalogue, stored) : purposes[0].key,
   );
   const base: Choice = purpose ? (purposes.find((p) => p.key === purpose)?.limits ?? null) : stored;
   const [choice, setChoice] = useState<Choice>(base);
@@ -118,136 +147,141 @@ function WindowContent({
   const [invalid, setInvalid] = useState(false);
   const [resets, setResets] = useState(0); // the JSON starts again from the reset choice
   const onInvalid = useCallback((v: boolean) => setInvalid(v), []);
+  const [confirmLower, setConfirmLower] = useState(false);
 
   const all = propertiesOf(catalogue);
-  const changed = !sameChoice(catalogue, choice, base);
+  const custom = !sameChoice(catalogue, choice, base);
   const empty = choice !== null && Object.values(choice.areas).every((a) => !a);
-  const unchanged = !!token && sameChoice(catalogue, choice, stored);
 
-  /** The purpose stays when it fits; a choice made by hand always does. */
-  const switchAccess = (reads: boolean) => {
-    const next = reads ? forReader(known) : known;
-    const options = purposesOf(next);
-    const kept = options.find((p) => p.key === purpose && (reads || !p.limits || changes(p.limits))) ?? options[0];
-    setReadOnly(reads);
-    setPurpose(kept.key);
-    setChoice(changed ? choice && spelledOut(next, choice) : kept.limits);
+  const restart = () => {
     setInvalid(false);
     setResets((n) => n + 1);
   };
+  const switchAccess = (reads: boolean) => {
+    const next = reads ? forReader(known) : known;
+    setReadOnly(reads);
+    restart();
+    // A token that exists keeps what it sees: only its writing goes.
+    if (token) return setPurpose(matching(next, choice));
+    // The purpose stays when it fits; a choice made by hand always does.
+    const options = purposesOf(next);
+    const kept = options.find((p) => p.key === purpose && (reads || !p.limits || changes(p.limits))) ?? options[0];
+    setPurpose(kept.key);
+    setChoice(custom ? choice && spelledOut(next, choice) : kept.limits);
+  };
 
-  const canSubmit = !invalid && !empty && !unchanged && (!!token || !!name.trim());
+  const until = expiresAt(expiry);
+  const values: TokenValues = {
+    name: name.trim(),
+    readOnly,
+    limits: choice && spelledOut(catalogue, choice),
+    expires_at: until?.toISOString() ?? null,
+    workspaces: worksIn.every ? null : worksIn.picked,
+  };
+  const changed: Partial<TokenValues> = {};
+  if (token) {
+    if (values.name !== token.name) changed.name = values.name;
+    if (readOnly !== token.readOnly) changed.readOnly = readOnly;
+    if (!sameChoice(catalogue, choice, stored)) changed.limits = values.limits;
+    if (!isSameExpiry(expiry, expiryOf(token.expires_at))) changed.expires_at = values.expires_at;
+    if (!tenant && !sameWorkspaces(values.workspaces, token.workspaces ?? null)) changed.workspaces = values.workspaces;
+  }
+  // The list a token was left with when its owner went out of every workspace
+  // in it: not a mistake of this form.
+  const emptied = !!token?.workspaces && isNowhere({ every: false, picked: token.workspaces });
+  const canSubmit =
+    !!values.name &&
+    !invalid &&
+    !empty &&
+    until !== undefined &&
+    !isPast(expiry) &&
+    (!!tenant || emptied || !isNowhere(worksIn)) &&
+    (!token || Object.keys(changed).length > 0);
 
-  return (
-    <form
-      className="flex min-h-0 flex-1 flex-col"
-      onSubmit={(e) => {
-        e.preventDefault();
-        e.stopPropagation(); // a portal still bubbles to the form that opened it
-        if (canSubmit && !isPending) {
-          onSubmit({ name: name.trim(), readOnly, limits: choice && spelledOut(catalogue, choice) });
-        }
-      }}
-    >
-      <ModalHeader
-        icon={Key}
-        title={t(token ? "title.edit" : "title.new")}
-        context={token?.name}
+  const pick = (key: TokenPurposeKey, limits: Choice) => {
+    setPurpose(key);
+    setChoice(limits);
+    restart();
+  };
+
+  const access = (
+    <div>
+      <p className={fieldLabel}>{t("access.label")}</p>
+      <Segmented
+        label={t("access.label")}
+        value={readOnly ? "read" : "write"}
+        onChange={(id) => (id === "read") !== readOnly && switchAccess(id === "read")}
+        options={[
+          { id: "read", label: t("access.read") },
+          { id: "write", label: t("access.readWrite"), isDisabled: !!token?.readOnly },
+        ]}
       />
-      <ModalBody className="gap-5 py-5">
-        <div className={cn("flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:justify-between", token ? "sm:items-center" : "sm:items-end")}>
-          {token ? (
-            <p className="max-w-prose text-xs leading-relaxed text-default-500">{t("editHint")}</p>
-          ) : (
-            <div className="flex flex-col gap-4 sm:flex-1 sm:flex-row sm:items-end">
-              <TextInput
-                label={t("name")}
-                placeholder={t("namePlaceholder")}
-                className="sm:min-w-48 sm:max-w-sm sm:flex-1"
-                value={name}
-                onValueChange={setName}
-                maxLength={64}
-                autoFocus
-              />
-              <Segmented
-                label={t("access.label")}
-                value={readOnly ? "read" : "write"}
-                onChange={(id) => (id === "read") !== readOnly && switchAccess(id === "read")}
-                className="self-start sm:self-auto"
-                options={[
-                  { id: "read", label: t("access.read") },
-                  { id: "write", label: t("access.write") },
-                ]}
-              />
-            </div>
-          )}
+      {token?.readOnly && <p className="mt-2 pl-1 text-xs text-default-500">{t("access.fixed")}</p>}
+    </div>
+  );
+
+  const limits = (
+    <div className="space-y-5">
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <p id={`${panel}-purpose`} className={cn(fieldLabel, "!mb-0")}>{t("purpose")}</p>
           <Segmented
+            size="sm"
             label={t("view.label")}
             value={view}
             onChange={setView}
-            className="self-start sm:self-auto"
             options={[
               { id: "guided", label: t("view.guided") },
               { id: "advanced", label: t("view.advanced") },
             ]}
           />
         </div>
-
-        <div className="space-y-2">
-          <p id="token-purpose" className={fieldLabel}>{t("purpose")}</p>
-          <div role="group" aria-labelledby="token-purpose" className="flex flex-wrap gap-2">
-            {purposes.map((p) => {
-              const on = p.key === purpose && !changed;
-              return (
-                <button
-                  key={p.key}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => {
-                    setPurpose(p.key);
-                    setChoice(p.limits);
-                    setInvalid(false);
-                    setResets((n) => n + 1);
-                  }}
-                  className={cn(
-                    "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60",
-                    on
-                      ? "border-primary/50 bg-primary/15 text-foreground"
-                      : "border-foreground/[0.08] text-default-500 hover:text-foreground",
-                  )}
-                >
-                  {t(`purposes.${p.key}.title`)}
-                </button>
-              );
-            })}
-            {(changed || !purpose) && (
-              <span className="rounded-full border border-dashed border-primary/50 px-3 py-1.5 text-xs font-medium">
-                {t("purposes.custom")}
-              </span>
-            )}
-          </div>
-          {purpose && !changed && <p className="text-xs text-default-500">{t(purpose === "everything" && !readOnly ? "purposes.everything.hintWrites" : `purposes.${purpose}.hint`)}</p>}
+        <div role="group" aria-labelledby={`${panel}-purpose`} className="flex flex-wrap gap-2">
+          {purposes.map((p) => {
+            const on = p.key === purpose && !custom;
+            return (
+              <button
+                key={p.key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => pick(p.key, p.limits)}
+                className={cn(
+                  "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60",
+                  on
+                    ? "border-primary/50 bg-primary/15 text-foreground"
+                    : "border-foreground/[0.08] text-default-500 hover:text-foreground",
+                )}
+              >
+                {t(`purposes.${p.key}.title`)}
+              </button>
+            );
+          })}
+          {(custom || !purpose) && (
+            <span className="rounded-full border border-dashed border-primary/50 px-3 py-1.5 text-xs font-medium">
+              {t("purposes.custom")}
+            </span>
+          )}
         </div>
+        {purpose && !custom && (
+          <p className="text-xs text-default-500">
+            {t(purpose === "everything" && !readOnly ? "purposes.everything.hintWrites" : `purposes.${purpose}.hint`)}
+          </p>
+        )}
+      </div>
 
-        {view === "guided" ? (
-          <ModalColumns at="lg" className="min-[900px]:grid-cols-[minmax(0,1fr)_20rem]">
-            <div className="space-y-5">
-              {KIND_GROUPS.map((group) => (
-                <ModalSection key={group.title} icon={group.icon} title={t(group.title)}>
-                  <div className="@container -my-2.5">
-                  {group.kinds.map(({ kind, icon: Icon }) => (
-                    <div key={kind} className="flex flex-col gap-2 py-2.5 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4">
-                      <div className="flex min-w-0 items-start gap-3">
-                        <Icon size={15} className="mt-0.5 shrink-0 text-default-400" />
-                        <div className="min-w-0">
-                          <p className="text-sm">{t(`kinds.${kind}.title`)}</p>
-                          <p className="text-xs text-default-500">
-                            {t(`kinds.${kind}.hint`)}
-                            {kind === "secrets" && !readOnly && `. ${t("kinds.secrets.write")}`}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="@max-lg:pl-[27px]">
+      {view === "guided" ? (
+        <>
+          {/* Side by side while a kind is only read or not: writing makes its
+              switch as wide as the column. */}
+          <div className={cn("grid gap-x-8 gap-y-5", readOnly && "sm:grid-cols-2")}>
+            {KIND_GROUPS.map((group) => (
+              <section key={group.title} className="@container min-w-0">
+                <h3 className={eyebrow}>{t(group.title)}</h3>
+                <div className="mt-1 divide-y divide-foreground/[0.06]">
+                  {group.kinds.map((kind) => (
+                    <div key={kind} className="py-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                        <p className="text-sm">{t(`kinds.${kind}.title`)}</p>
                         <AccessSwitch
                           label={t(`kinds.${kind}.title`)}
                           props={all.filter((p) => p.kind === kind)}
@@ -256,85 +290,187 @@ function WindowContent({
                           onChange={setChoice}
                         />
                       </div>
+                      <p className="mt-1 text-xs text-default-500">
+                        {t(`kinds.${kind}.hint`)}
+                        {kind === "secrets" && !readOnly && `. ${t("kinds.secrets.write")}`}
+                      </p>
                     </div>
                   ))}
-                  </div>
-                </ModalSection>
-              ))}
-              {!readOnly && (
-                <ModalSection icon={FilePlus} title={t("records.title")}>
-                  <RecordActions
-                    catalogue={catalogue}
-                    choice={choice}
-                    areas={catalogue.areas.map((a) => a.key)}
-                    onChange={setChoice}
-                  />
-                </ModalSection>
-              )}
-            </div>
-            <div className="min-[900px]:sticky min-[900px]:top-0">
-              <TokenPreview catalogue={catalogue} choice={choice} tenant={tenant} />
-            </div>
-          </ModalColumns>
-        ) : (
-          <section className={modalSection}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <Segmented
-                size="sm"
-                label={t("view.advanced")}
-                value={format}
-                onChange={setFormat}
-                options={[
-                  { id: "map", label: t("view.map") },
-                  { id: "json", label: t("view.json") },
-                ]}
-              />
-              {(changed || invalid) && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onPress={() => {
-                    setChoice(base);
-                    setInvalid(false);
-                    setResets((n) => n + 1);
-                  }}
-                >
-                  {purpose ? t("reset", { purpose: t(`purposes.${purpose}.title`) }) : t("undo")}
-                </Button>
-              )}
-            </div>
-            {format === "map" ? (
-              <TokenLimitsMap catalogue={catalogue} choice={choice} onChange={setChoice} />
-            ) : (
-              <TokenLimitsJson
-                key={resets}
+                </div>
+              </section>
+            ))}
+          </div>
+          {!readOnly && (
+            <section className="space-y-3">
+              <h3 className={eyebrow}>{t("records.title")}</h3>
+              <RecordActions
                 catalogue={catalogue}
                 choice={choice}
+                areas={catalogue.areas.map((a) => a.key)}
                 onChange={setChoice}
-                onInvalid={onInvalid}
               />
+            </section>
+          )}
+        </>
+      ) : (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Segmented
+              size="sm"
+              label={t("view.advanced")}
+              value={format}
+              onChange={setFormat}
+              options={[
+                { id: "map", label: t("view.map") },
+                { id: "json", label: t("view.json") },
+              ]}
+            />
+            {(custom || invalid) && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onPress={() => {
+                  setChoice(base);
+                  restart();
+                }}
+              >
+                {purpose ? t("reset", { purpose: t(`purposes.${purpose}.title`) }) : t("undo")}
+              </Button>
             )}
-          </section>
-        )}
-      </ModalBody>
-      <ModalFooter className="flex-col max-sm:items-stretch sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between">
-        <div className="min-w-0 text-xs text-default-500">
-          {error ? (
-            <ModalError>{error}</ModalError>
-          ) : empty ? (
-            t("summary.nothing")
+          </div>
+          {format === "map" ? (
+            <TokenLimitsMap catalogue={catalogue} choice={choice} onChange={setChoice} />
           ) : (
-            <LimitsSummary catalogue={catalogue} choice={choice} />
+            <TokenLimitsJson key={resets} catalogue={catalogue} choice={choice} onChange={setChoice} onInvalid={onInvalid} />
           )}
         </div>
-        <div className="flex shrink-0 justify-end gap-2">
-          <Button type="button" variant="outline" onPress={onClose}>{t("common:actions.cancel")}</Button>
-          <Button type="submit" isLoading={isPending} isDisabled={!canSubmit}>
-            {t(token ? "common:actions.save" : "create")}
-          </Button>
+      )}
+    </div>
+  );
+
+  const previewed = limitsOpen && view === "guided";
+  const Chevron = limitsOpen ? ChevronDown : ChevronRight;
+  return (
+    <>
+      <form
+        className="flex min-h-0 flex-1 flex-col"
+        onSubmit={(e) => {
+          e.preventDefault();
+          e.stopPropagation(); // a portal still bubbles to the form that opened it
+          if (!canSubmit || isPending) return;
+          if (changed.readOnly) setConfirmLower(true);
+          else onSubmit(values, changed);
+        }}
+      >
+        <Header token={token} tenant={tenant} />
+        <ModalBody className="py-5">
+          <div className={cn("grid grid-cols-1 items-start gap-5", previewed && "min-[900px]:grid-cols-[minmax(0,1fr)_20rem]")}>
+            <div className="min-w-0 space-y-5">
+              {token ? (
+                <p className="text-xs leading-relaxed text-default-500">{t("editHint")}</p>
+              ) : (
+                <Note tenant={tenant} onLeave={onLeave} />
+              )}
+              <div className={cn(tenant && "flex flex-col gap-5 sm:flex-row")}>
+                <TextInput
+                  label={t("name")}
+                  placeholder={token ? undefined : t(tenant ? "namePlaceholder" : "namePlaceholderPersonal")}
+                  className="min-w-0 flex-1"
+                  value={name}
+                  onValueChange={setName}
+                  maxLength={120}
+                  autoFocus={!token}
+                />
+                {tenant && access}
+              </div>
+              {!tenant && <WorkspacesField value={worksIn} emptied={emptied} onChange={setWorksIn} />}
+              {!tenant && access}
+              <ExpiryField value={expiry} stored={token?.expires_at} onChange={setExpiry} />
+              {tenant ? (
+                limits
+              ) : (
+                <section className="rounded-[14px] border border-foreground/[0.08]">
+                  <button
+                    type="button"
+                    aria-expanded={limitsOpen}
+                    aria-controls={panel}
+                    onClick={onFold}
+                    className="flex min-h-[46px] w-full items-center gap-2.5 rounded-[14px] px-3.5 py-2.5 text-left text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60"
+                  >
+                    <Chevron size={15} aria-hidden className="shrink-0 text-default-500" />
+                    <span className="font-medium">{t("limit.title")}</span>
+                    <span className="ml-auto text-right text-xs text-default-500">
+                      <BriefLimits catalogue={catalogue} choice={choice} />
+                    </span>
+                  </button>
+                  {limitsOpen && <div id={panel} className="border-t border-foreground/[0.08] p-3.5 sm:p-4">{limits}</div>}
+                </section>
+              )}
+            </div>
+            {previewed && (
+              <div className="min-w-0 min-[900px]:sticky min-[900px]:top-0">
+                <TokenPreview catalogue={catalogue} choice={choice} tenant={tenant?.id} />
+              </div>
+            )}
+          </div>
+        </ModalBody>
+        <ModalFooter className="flex-col max-sm:items-stretch sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between">
+          <div className="min-w-0 text-xs text-default-500">
+            {error ? (
+              <ModalError>{error}</ModalError>
+            ) : empty ? (
+              t("summary.nothing")
+            ) : (
+              limitsOpen && <LimitsSummary catalogue={catalogue} choice={choice} />
+            )}
+          </div>
+          <div className="flex shrink-0 justify-end gap-2">
+            <Button type="button" variant="outline" onPress={onClose}>{t("common:actions.cancel")}</Button>
+            <Button type="submit" isLoading={isPending} isDisabled={!canSubmit}>
+              {t(token ? "common:actions.save" : "create")}
+            </Button>
+          </div>
+        </ModalFooter>
+      </form>
+
+      {/* Never the other way (#386): a token that reads writes no more. */}
+      <ConfirmDialog
+        isOpen={confirmLower}
+        onClose={() => setConfirmLower(false)}
+        onConfirm={() => {
+          setConfirmLower(false);
+          onSubmit(values, changed);
+        }}
+        title={
+          <Trans t={t} i18nKey="lower.title" values={{ name: token?.name }} components={{ mono: <span className="font-mono" /> }} />
+        }
+        description={t("lower.body")}
+        confirmLabel={t("lower.confirm")}
+        cancelLabel={t("common:actions.cancel")}
+        variant="warning"
+        icon={<ShieldMinus size={18} strokeWidth={2} />}
+      />
+    </>
+  );
+}
+
+/** Who a new token is: the person who makes it, or the workspace. */
+function Note({ tenant, onLeave }: Pick<TokenWindowProps, "tenant" | "onLeave">) {
+  const { t } = useTranslation("tokenLimits");
+  const Icon = tenant ? Building2 : User;
+  return (
+    <div className="flex gap-3 rounded-[14px] border border-primary/[0.28] bg-primary/[0.07] px-4 py-3.5 text-[13px] leading-relaxed">
+      <Icon size={17} aria-hidden className="mt-0.5 shrink-0 text-link" />
+      {tenant ? (
+        <p>{t("note.tenant", { name: tenant.name })}</p>
+      ) : (
+        <div className="min-w-0 space-y-1.5">
+          <p className="text-sm font-semibold">{t("note.title")}</p>
+          <p>{t("note.body")}</p>
+          <ServiceTokenLinks where="note" onLeave={() => onLeave?.()} />
         </div>
-      </ModalFooter>
-    </form>
+      )}
+    </div>
   );
 }

@@ -54,7 +54,8 @@
       "title": "In persönlichen umwandeln",
       "hint": "Verschiebt alle Daten in deinen persönlichen Arbeitsbereich und löst den gemeinsamen auf. Dein persönlicher Arbeitsbereich muss leer sein.",
       "confirmTitle": "{{name}} in persönlichen umwandeln?",
-      "confirmDescription": "Alle Daten dieses Arbeitsbereichs wandern in <b>deinen persönlichen Arbeitsbereich</b>, dann wird der gemeinsame Arbeitsbereich aufgelöst: <b>alle anderen Mitglieder werden entfernt und alle Service-Account-Tokens gelöscht</b>. Dein persönlicher Arbeitsbereich muss vorher leer sein. Das kann nicht rückgängig gemacht werden."
+      "confirmDescription": "Alle Daten dieses Arbeitsbereichs wandern in <b>deinen persönlichen Arbeitsbereich</b>, dann wird der gemeinsame Arbeitsbereich aufgelöst: <b>alle anderen Mitglieder werden entfernt und alle Service-Account-Tokens gelöscht</b>. Dein persönlicher Arbeitsbereich muss vorher leer sein. Das kann nicht rückgängig gemacht werden.",
+      "tokens": "Persönliche Tokens, die nur in diesem Arbeitsbereich gelten, funktionieren dort nicht mehr, und die, die in deinem persönlichen Arbeitsbereich funktionieren, erreichen dann diese Daten."
     },
     "delete": {
       "title": "Diesen Arbeitsbereich löschen",
@@ -90,6 +91,22 @@
     },
     "membersLoadError": "Die Mitglieder konnten nicht geladen werden."
   },
+  "access": {
+    "ends": "Zugriff endet",
+    "lastDay": "Letzter Tag des Zugriffs",
+    "leavesOn": "Am {{date}} verlässt {{name}} {{workspace}} automatisch. Bis dahin kannst du das Datum ändern.",
+    "theyLeaveOn": "Am {{date}} endet die Mitgliedschaft in {{workspace}} automatisch",
+    "until": "Zugriff bis {{date}}",
+    "endsToday": "Zugriff endet heute",
+    "endsIn_one": "Zugriff endet in {{count}} Tag",
+    "endsIn_other": "Zugriff endet in {{count}} Tagen",
+    "button": "Zugriff",
+    "for": "Zugriff von {{username}}",
+    "title": "Zugriff von {{name}}",
+    "context": "{{role}} in {{workspace}}",
+    "dropped": "Der Zugriff von {{name}} endet nicht mehr.",
+    "yours": "Dein Zugriff auf {{workspace}} endet am <b>{{date}}</b>."
+  },
   "backup": {
     "title": "Backup & Wiederherstellung",
     "intro": "Exportiere einen JSON-Snapshot aller Standorte, Netzwerke, Wi-Fi, Hosts, Schnittstellen und Labels in <name>{{name}}</name>. Ein Import <danger>ersetzt alles</danger> in diesem Arbeitsbereich — die Datei enthält keine echten IDs, du kannst sie also gefahrlos teilen oder zwischen Arbeitsbereichen verschieben.",
@@ -107,8 +124,8 @@
     "warnings": "Import-Warnungen"
   },
   "tokens": {
-    "title": "Service-Accounts & API-Tokens",
-    "intro": "Langlebige Tokens für Automatisierung, CLIs und Agents. Jedes handelt <b>nur in diesem Arbeitsbereich</b>, als Service-Account — nicht als Benutzer, und liest und ändert nur, was du auswählst.",
+    "title": "Service-Tokens",
+    "intro": "Für Automatisierung, Dienste und Agents. Jedes gehört <b>diesem Arbeitsbereich</b>, nicht einer Person: Es funktioniert weiter, wenn jemand geht, und das Audit-Log zeigt es unter seinem eigenen Namen.",
     "ready": "<b>{{name}}</b> ist bereit. Kopiere es jetzt — du siehst es nicht noch einmal.",
     "copyKind": "Token für {{name}}",
     "empty": "Noch keine Tokens. Erstelle oben eins, damit Automatisierung in diesem Arbeitsbereich handeln kann.",
@@ -202,7 +219,7 @@
     "replaceBody": "Das <b>löscht endgültig</b> jeden Standort, jedes Netzwerk, Wi-Fi, jeden Host, jede Schnittstelle und jedes Label, das dir gehört, und ersetzt sie durch den Inhalt der importierten Datei. Das kann nicht rückgängig gemacht werden.",
     "replaceConfirm": "Alles ersetzen",
     "convertTitle": "In gemeinsamen Arbeitsbereich umwandeln",
-    "convertHint": "Verschiebe alles aus deinem persönlichen Arbeitsbereich in einen neuen gemeinsamen Arbeitsbereich, in dem du Owner bist — praktisch, wenn ein Nebenprojekt zu etwas wird, das du teilen willst. Dein persönlicher Arbeitsbereich fällt weg.",
+    "convertHint": "Verschiebe alles aus deinem persönlichen Arbeitsbereich in einen neuen gemeinsamen Arbeitsbereich, in dem du Owner bist — praktisch, wenn ein Nebenprojekt zu etwas wird, das du teilen willst. Dein persönlicher Arbeitsbereich fällt weg. Tokens, die nur in deinem persönlichen Arbeitsbereich gelten, funktionieren dann nicht mehr.",
     "convert": "In gemeinsamen Arbeitsbereich umwandeln…",
     "delete": "Alle Daten löschen",
     "deleteHint": "Lösche endgültig jeden Standort, jedes Netzwerk, Wi-Fi, jeden Host, jede Schnittstelle, jedes Label und jeden Cluster in <b>deinem persönlichen Arbeitsbereich</b>. Dein Arbeitsbereich und dein Konto bleiben, und gemeinsame Arbeitsbereiche, denen du angehörst, sind nicht betroffen. Das kann nicht rückgängig gemacht werden.",
@@ -211,7 +228,7 @@
     "deleteBody": "Das entfernt endgültig <b>jeden persönlichen Standort, jedes Netzwerk, Wi-Fi, jeden Host, jede Schnittstelle, jedes Label und jeden Cluster</b>, die dir gehören. Dein Arbeitsbereich und dein Konto bleiben, und gemeinsame Arbeitsbereiche, denen du angehörst, sind nicht betroffen. Das kann nicht rückgängig gemacht werden.",
     "deleteConfirm": "Alles löschen",
     "remove": "Persönlichen Arbeitsbereich entfernen",
-    "removeHint": "Er ist leer. Du kannst ihn jederzeit wieder erstellen.",
+    "removeHint": "Er ist leer. Du kannst ihn jederzeit wieder erstellen. Tokens, die nur in deinem persönlichen Arbeitsbereich gelten, funktionieren dann nicht mehr.",
     "holdsData": "Dein persönlicher Arbeitsbereich enthält Daten. Leere ihn zuerst."
   }
 }

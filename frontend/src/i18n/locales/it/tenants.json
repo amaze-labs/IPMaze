@@ -54,7 +54,8 @@
       "title": "Converti in personale",
       "hint": "Sposta tutti i dati nel tuo workspace personale e scioglie quello condiviso. Il workspace personale deve essere vuoto.",
       "confirmTitle": "Convertire {{name}} in personale?",
-      "confirmDescription": "Tutti i dati di questo workspace passano nel <b>tuo workspace personale</b>, poi il workspace condiviso viene sciolto: <b>tutti gli altri membri vengono rimossi e tutti i token dei service account eliminati</b>. Il tuo workspace personale deve prima essere vuoto. L'operazione non può essere annullata."
+      "confirmDescription": "Tutti i dati di questo workspace passano nel <b>tuo workspace personale</b>, poi il workspace condiviso viene sciolto: <b>tutti gli altri membri vengono rimossi e tutti i token dei service account eliminati</b>. Il tuo workspace personale deve prima essere vuoto. L'operazione non può essere annullata.",
+      "tokens": "I token personali limitati a questo workspace smettono di funzionarci, e quelli che funzionano nel tuo workspace personale potranno accedere a questi dati."
     },
     "delete": {
       "title": "Elimina questo workspace",
@@ -90,6 +91,22 @@
     },
     "membersLoadError": "Impossibile caricare i membri."
   },
+  "access": {
+    "ends": "Fine dell'accesso",
+    "lastDay": "Ultimo giorno di accesso",
+    "leavesOn": "Il {{date}} {{name}} esce automaticamente da {{workspace}}. Fino ad allora puoi cambiare la data.",
+    "theyLeaveOn": "Il {{date}} esce automaticamente da {{workspace}}",
+    "until": "Accesso fino al {{date}}",
+    "endsToday": "L'accesso finisce oggi",
+    "endsIn_one": "L'accesso finisce tra {{count}} giorno",
+    "endsIn_other": "L'accesso finisce tra {{count}} giorni",
+    "button": "Accesso",
+    "for": "Accesso di {{username}}",
+    "title": "Accesso di {{name}}",
+    "context": "{{role}} di {{workspace}}",
+    "dropped": "L'accesso di {{name}} non ha più una fine.",
+    "yours": "Il tuo accesso a {{workspace}} finisce il <b>{{date}}</b>."
+  },
   "backup": {
     "title": "Backup e ripristino",
     "intro": "Esporta uno snapshot JSON di tutti i siti, reti, Wi-Fi, host, interfacce ed etichette di <name>{{name}}</name>. L'importazione <danger>sostituisce tutto</danger> in questo workspace — il file non contiene ID reali, quindi puoi condividerlo o spostarlo tra workspace senza rischi.",
@@ -107,8 +124,8 @@
     "warnings": "Avvisi dell'importazione"
   },
   "tokens": {
-    "title": "Service account e token API",
-    "intro": "Token a lunga durata per automazioni, CLI e agent. Ognuno agisce <b>solo in questo workspace</b>, come service account — non come utente, e legge e modifica solo quello che scegli.",
+    "title": "Token di servizio",
+    "intro": "Per automazioni, servizi e agent. Ognuno appartiene a <b>questo workspace</b>, non a una persona: continua a funzionare quando qualcuno se ne va, e il registro attività lo mostra con il suo nome.",
     "ready": "<b>{{name}}</b> è pronto. Copialo ora — non lo vedrai più.",
     "copyKind": "token per {{name}}",
     "empty": "Ancora nessun token. Creane uno qui sopra per permettere alle automazioni di agire in questo workspace.",
@@ -202,7 +219,7 @@
     "replaceBody": "Verranno <b>eliminati definitivamente</b> tutti i siti, reti, Wi-Fi, host, interfacce ed etichette che possiedi, e sostituiti con il contenuto del file importato. L'operazione non può essere annullata.",
     "replaceConfirm": "Sostituisci tutto",
     "convertTitle": "Converti in workspace condiviso",
-    "convertHint": "Sposta tutto il contenuto del tuo workspace personale in un nuovo workspace condiviso di cui sarai owner — utile quando un progetto personale cresce e vuoi condividerlo. Il tuo workspace personale non ci sarà più.",
+    "convertHint": "Sposta tutto il contenuto del tuo workspace personale in un nuovo workspace condiviso di cui sarai owner — utile quando un progetto personale cresce e vuoi condividerlo. Il tuo workspace personale non ci sarà più. I token limitati al tuo workspace personale smettono di funzionare.",
     "convert": "Converti in workspace condiviso…",
     "delete": "Elimina tutti i dati",
     "deleteHint": "Elimina definitivamente tutti i siti, reti, Wi-Fi, host, interfacce, etichette e cluster del <b>tuo workspace personale</b>. Il workspace e il tuo account restano, e i workspace condivisi di cui fai parte non vengono toccati. L'operazione non può essere annullata.",
@@ -211,7 +228,7 @@
     "deleteBody": "Vengono rimossi definitivamente <b>tutti i siti, reti, Wi-Fi, host, interfacce, etichette e cluster personali</b> che possiedi. Il workspace e il tuo account restano, e i workspace condivisi di cui fai parte non vengono toccati. L'operazione non può essere annullata.",
     "deleteConfirm": "Elimina tutto",
     "remove": "Rimuovi il workspace personale",
-    "removeHint": "È vuoto. Puoi ricrearlo quando vuoi.",
+    "removeHint": "È vuoto. Puoi ricrearlo quando vuoi. I token limitati al tuo workspace personale smettono di funzionare.",
     "holdsData": "Il tuo workspace personale contiene dati. Prima svuotalo."
   }
 }

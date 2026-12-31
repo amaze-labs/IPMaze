@@ -13,7 +13,6 @@ from uuid import UUID
 
 from fastapi import BackgroundTasks, Request, Response
 from sqlalchemy import or_, update as sql_update
-from sqlalchemy.exc import DBAPIError
 from sqlmodel import Session, select
 
 import account_schedule
@@ -24,7 +23,7 @@ from db_lock import hold_and_refresh, lock_row, lock_rows
 from audit import record_audit
 from dependencies import SECRET_KEY, engine, verify_password
 from identity_proof import check_passkey, hold_while_signed_in, spend_code, throttle_proofs
-from logging_config import db_message, get_logger
+from logging_config import get_logger, log_failure
 from models import DeletionStep as Step
 from models import (
     OWNED_MODELS,
@@ -37,11 +36,13 @@ from models import (
     TenantMembership,
     User,
     UserPasskey,
+    current,
     nobody_owning,
     owning,
     owns,
 )
 from routers._iface_wifi import hold_wifi_links
+from tenant_access import remove_ended_members
 
 log = get_logger("account_deletion")
 
@@ -73,12 +74,12 @@ class WorkspaceFate:
 
 def workspaces_of(session: Session, user_id: UUID) -> list[WorkspaceFate]:
     """The shared workspaces the user is in, by name."""
-    mine = select(TenantMembership.tenant_id).where(TenantMembership.user_id == user_id)
+    mine = select(TenantMembership.tenant_id).where(TenantMembership.user_id == user_id, current())
     members: dict[UUID, list[tuple[TenantMembership, datetime | None]]] = {}
     for row, delete_after in session.exec(
         select(TenantMembership, User.delete_after)
         .join(User, User.id == TenantMembership.user_id)
-        .where(TenantMembership.tenant_id.in_(mine))
+        .where(TenantMembership.tenant_id.in_(mine), current())
     ):
         members.setdefault(row.tenant_id, []).append((row, delete_after))
     tenants = session.exec(select(Tenant).where(Tenant.id.in_(mine))).all()
@@ -478,7 +479,7 @@ def tell_members(
         for member in session.exec(
             select(User)
             .join(TenantMembership, TenantMembership.user_id == User.id)
-            .where(TenantMembership.tenant_id == tenant_id, User.id != user_id)
+            .where(TenantMembership.tenant_id == tenant_id, User.id != user_id, current())
         ):
             if not _has_proven_address(member):
                 continue
@@ -545,14 +546,6 @@ def delete_account(session: Session, user_id: UUID) -> bool:
     return True
 
 
-def _log_failure(exc: Exception, what: str) -> None:
-    """With its traceback, but for the database's: that one can hold a row."""
-    if isinstance(exc, DBAPIError):
-        log.error("%s: %s: %s", what, type(exc).__name__, db_message(exc))
-    else:
-        log.error("%s", what, exc_info=exc)
-
-
 def delete_due_accounts() -> int:
     """Delete every account whose day has passed, each in its own transaction:
     one that fails is logged, stays for the next run and stops nobody else.
@@ -571,7 +564,7 @@ def delete_due_accounts() -> int:
                     continue
                 session.commit()
         except Exception as exc:  # noqa: BLE001 — the others still go
-            _log_failure(exc, f"Could not delete the account of user_id={user_id}")
+            log_failure(log, exc, f"Could not delete the account of user_id={user_id}")
             continue
         deleted += 1
         log.info("Account deleted at the end of its wait: user_id=%s", user_id)
@@ -598,7 +591,7 @@ def name_missing_owners() -> int:
                     continue
                 session.commit()
         except Exception as exc:  # noqa: BLE001 — the others still get theirs
-            _log_failure(exc, f"Could not name the owners of tenant_id={tenant_id}")
+            log_failure(log, exc, f"Could not name the owners of tenant_id={tenant_id}")
             continue
         named_in += 1
         log.info("The admins of a tenant without an owner are its owners now: tenant_id=%s", tenant_id)
@@ -606,17 +599,21 @@ def name_missing_owners() -> int:
 
 
 async def run_job(stop: asyncio.Event) -> None:
-    """`name_missing_owners`, then `delete_due_accounts`, now and every
-    `JOB_INTERVAL`, until `stop`. With no wait set too: somebody may be
-    scheduled from before, or have chosen a day."""
+    """`remove_ended_members`, `name_missing_owners`, then
+    `delete_due_accounts`, now and every `JOB_INTERVAL`, until `stop`. With no
+    wait set too: somebody may be scheduled from before, or have chosen a day."""
     while not stop.is_set():
+        try:
+            await asyncio.to_thread(remove_ended_members)
+        except Exception as exc:  # noqa: BLE001 — nothing depends on it
+            log_failure(log, exc, "Could not look for the accesses that ended")
         try:
             await asyncio.to_thread(name_missing_owners)
         except Exception as exc:  # noqa: BLE001 — nobody's deletion waits for it
-            _log_failure(exc, "Could not look for the tenants without an owner")
+            log_failure(log, exc, "Could not look for the tenants without an owner")
         try:
             await asyncio.to_thread(delete_due_accounts)
         except Exception as exc:  # noqa: BLE001 — the database is away: next time
-            _log_failure(exc, "Could not look for the accounts to delete")
+            log_failure(log, exc, "Could not look for the accounts to delete")
         with suppress(asyncio.TimeoutError):
             await asyncio.wait_for(stop.wait(), JOB_INTERVAL.total_seconds())

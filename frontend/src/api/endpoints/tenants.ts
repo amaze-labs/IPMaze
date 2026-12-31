@@ -17,7 +17,6 @@ import {
   TenantTokenCreatedSchema,
   TokenAddress,
   TokenAddressSchema,
-  TokenLimits,
   InvitationCreate,
   TenantInvitation,
   TenantInvitationSchema,
@@ -123,6 +122,20 @@ export async function updateTenantMemberRole(
   return TenantMemberSchema.parse(data);
 }
 
+// The same route: when a viewer's or a manager's access ends (#742), null =
+// never.
+export async function setTenantMemberAccessEnd(
+  tenantId: string,
+  userId: string,
+  endsAt: string | null,
+): Promise<TenantMember> {
+  const data = await apiFetch<unknown>(
+    `/api/tenants/${tenantId}/members/${userId}`,
+    { method: "PATCH", json: { access_ends_at: endsAt } },
+  );
+  return TenantMemberSchema.parse(data);
+}
+
 // PUT /api/tenants/{id}/owners/{userId} — owners only. Make a member an owner
 // (and an admin).
 export async function addTenantOwner(tenantId: string, userId: string): Promise<TenantMember> {
@@ -172,16 +185,16 @@ export async function createTenantToken(
   return TenantTokenCreatedSchema.parse(data);
 }
 
-// PATCH /api/tenants/{id}/tokens/{tokenId} — admin-only. What a token reads
-// and, a manager one, changes (#688); null = everything.
-export async function limitTenantToken(
+// PATCH /api/tenants/{id}/tokens/{tokenId} — admin-only. Only what is given
+// changes; null for `limits` = everything, for `expires_at` = never (#741).
+export async function updateTenantToken(
   tenantId: string,
   tokenId: string,
-  limits: TokenLimits | null,
+  changes: Partial<Pick<TenantToken, "name" | "role" | "limits" | "expires_at">>,
 ): Promise<TenantToken> {
   const data = await apiFetch<unknown>(`/api/tenants/${tenantId}/tokens/${tokenId}`, {
     method: "PATCH",
-    json: { limits },
+    json: changes,
   });
   return TenantTokenSchema.parse(data);
 }

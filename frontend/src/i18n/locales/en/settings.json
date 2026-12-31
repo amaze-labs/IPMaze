@@ -8,7 +8,7 @@
     "label": "Settings tabs",
     "profile": "Profile",
     "security": "Security",
-    "apiTokens": "API tokens",
+    "apiTokens": "Personal tokens",
     "appearance": "Appearance",
     "offline": "Offline"
   },
@@ -112,28 +112,17 @@
     "notSaved": "The workspace isn't saved yet: it is as soon as IPMaze can be reached."
   },
   "apiTokens": {
-    "title": "API tokens",
-    "intro": "Send one in the <code>Authorization: Bearer</code> header to call the IPMaze API from scripts and CLIs. You choose what each one reads and changes, and it never does more than you can.",
+    "title": "Personal tokens",
+    "intro": "For your own scripts and tools. They act as <b>you</b>, and what they change in a tenant is logged under your name.",
     "ready": "<b>{{name}}</b> is ready. Copy it now — you won't see it again.",
     "copyKind": "API token",
     "loading": "Loading tokens…",
     "loadFailed": "Could not load your API tokens.",
-    "newName": "New name for {{name}}",
-    "saveName": "Save name",
-    "cancelRename": "Cancel rename",
-    "rename": "Rename {{name}}",
     "revoke": "Revoke {{name}}",
     "revokeTitle": "Revoke <mono>{{name}}</mono>?",
     "revokeBody": "Anything using this token stops working immediately. Your other tokens are not affected. This cannot be undone.",
     "revokeConfirm": "Revoke token",
-    "renameFailed": "Could not rename the token.",
-    "revokeFailed": "Could not revoke the token.",
-    "makeReadOnly": "Make {{name}} read-only",
-    "readOnlyTitle": "Make <mono>{{name}}</mono> read-only?",
-    "readOnlyBody": "The token keeps working for reads; every write it makes is refused from now on. Making it read-write again takes a new token.",
-    "readOnlyConfirm": "Make read-only",
-    "readOnlyFailed": "Could not change the token's scope.",
-    "everyWorkspace": "These tokens act as you in every workspace you can open. For a service, use a tenant's own tokens (Manage tenant → Tokens)."
+    "revokeFailed": "Could not revoke the token."
   },
   "mfa": {
     "title": "Two-factor authentication",

@@ -5,13 +5,14 @@ import type { MyInvitation } from "@/api/schemas";
 import { acceptInvitation, declineInvitation } from "@/api/endpoints/invitations";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
+import { accessEnded, lastDay } from "@/lib/accessEnd";
 import { formatDate } from "@/lib/formatDate";
 
 /** The signed-in user's pending invitations, each with Accept (which enters
  *  the workspace) and Decline: the switcher's dialog, and the pages of an
  *  account with no workspace (#735). */
 export function InvitationList({ invitations }: { invitations: MyInvitation[] }) {
-  const { t } = useTranslation("tenants");
+  const { t } = useTranslation(["tenants", "errors"]);
   const queryClient = useQueryClient();
   const { enterWorkspace } = useTenant();
 
@@ -57,9 +58,19 @@ export function InvitationList({ invitations }: { invitations: MyInvitation[] })
                     role: t(`roles.${inv.role}`),
                   })}
             </p>
-            <p className="text-[13px] text-default-400">
-              {t("invitations.expires", { date: formatDate(inv.expires_at) })}
-            </p>
+            {/* The access it gives (#742); the last line is the invitation's. */}
+            {accessEnded(inv.access_ends_at) ? (
+              <p className="text-[13px] text-danger">{t("errors:invitation_access_ended")}</p>
+            ) : (
+              <>
+                {inv.access_ends_at && (
+                  <p className="text-[13px] text-default-500">{t("access.until", { date: lastDay(inv.access_ends_at) })}</p>
+                )}
+                <p className="text-[13px] text-default-400">
+                  {t("invitations.expires", { date: formatDate(inv.expires_at) })}
+                </p>
+              </>
+            )}
           </div>
           <div className="flex shrink-0 gap-2">
             <Button
@@ -72,7 +83,7 @@ export function InvitationList({ invitations }: { invitations: MyInvitation[] })
             </Button>
             <Button
               variant="primary"
-              isDisabled={busy}
+              isDisabled={busy || accessEnded(inv.access_ends_at)}
               isLoading={accept.isPending && accept.variables === inv.id}
               onPress={() => accept.mutate(inv.id)}
             >

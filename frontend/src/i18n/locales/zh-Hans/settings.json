@@ -8,7 +8,7 @@
     "label": "设置标签页",
     "profile": "个人资料",
     "security": "安全",
-    "apiTokens": "API 令牌",
+    "apiTokens": "个人令牌",
     "appearance": "外观",
     "offline": "离线"
   },
@@ -111,28 +111,17 @@
     "notSaved": "工作区尚未保存：一旦能连接 IPMaze 即会保存。"
   },
   "apiTokens": {
-    "title": "API 令牌",
-    "intro": "在 <code>Authorization: Bearer</code> 请求头中发送令牌，即可从脚本和命令行工具调用 IPMaze API。每个令牌可读取和修改哪些内容由你决定，且永远不会超出你本人的权限。",
+    "title": "个人令牌",
+    "intro": "用于你自己的脚本和工具。它们以<b>你</b>的身份操作，在共享工作区中所做的修改会记在你的名下。",
     "ready": "<b>{{name}}</b> 已就绪。请立即复制，之后不会再显示。",
     "copyKind": "API 令牌",
     "loading": "正在加载令牌…",
     "loadFailed": "无法加载你的 API 令牌。",
-    "newName": "{{name}} 的新名称",
-    "saveName": "保存名称",
-    "cancelRename": "取消重命名",
-    "rename": "重命名 {{name}}",
     "revoke": "吊销 {{name}}",
     "revokeTitle": "吊销 <mono>{{name}}</mono>？",
     "revokeBody": "任何使用此令牌的程序都会立即失效。其他令牌不受影响。此操作无法撤销。",
     "revokeConfirm": "吊销令牌",
-    "renameFailed": "无法重命名令牌。",
-    "revokeFailed": "无法吊销令牌。",
-    "makeReadOnly": "将 {{name}} 设为只读",
-    "readOnlyTitle": "将 <mono>{{name}}</mono> 设为只读？",
-    "readOnlyBody": "令牌仍可用于读取；从现在起它的所有写操作都会被拒绝。要恢复读写需要新建令牌。",
-    "readOnlyConfirm": "设为只读",
-    "readOnlyFailed": "无法更改令牌的权限范围。",
-    "everyWorkspace": "这些令牌在你能打开的每个工作区中都以你的身份操作。用于服务时，请使用共享工作区自己的令牌（管理工作区 → 令牌）。"
+    "revokeFailed": "无法吊销令牌。"
   },
   "mfa": {
     "title": "双重验证",

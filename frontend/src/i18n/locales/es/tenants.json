@@ -54,7 +54,8 @@
       "title": "Convertir en personal",
       "hint": "Mueve todos los datos a tu espacio de trabajo personal y disuelve el espacio compartido. Requiere un espacio de trabajo personal vacío.",
       "confirmTitle": "¿Convertir {{name}} en personal?",
-      "confirmDescription": "Todos los datos de este espacio de trabajo se mueven a <b>tu espacio de trabajo personal</b> y luego se disuelve el espacio compartido: <b>se quitan todos los demás miembros y se eliminan todos los tokens de cuentas de servicio</b>. Tu espacio de trabajo personal debe estar vacío antes. No se puede deshacer."
+      "confirmDescription": "Todos los datos de este espacio de trabajo se mueven a <b>tu espacio de trabajo personal</b> y luego se disuelve el espacio compartido: <b>se quitan todos los demás miembros y se eliminan todos los tokens de cuentas de servicio</b>. Tu espacio de trabajo personal debe estar vacío antes. No se puede deshacer.",
+      "tokens": "Los tokens personales limitados a este espacio de trabajo dejan de funcionar en él, y los que funcionan en tu espacio de trabajo personal podrán acceder a estos datos."
     },
     "delete": {
       "title": "Eliminar este espacio de trabajo",
@@ -90,6 +91,22 @@
     },
     "membersLoadError": "No se han podido cargar los miembros."
   },
+  "access": {
+    "ends": "Fin del acceso",
+    "lastDay": "Último día de acceso",
+    "leavesOn": "El {{date}}, {{name}} deja {{workspace}} automáticamente. Puedes cambiar la fecha hasta entonces.",
+    "theyLeaveOn": "El {{date}} deja {{workspace}} automáticamente",
+    "until": "Acceso hasta el {{date}}",
+    "endsToday": "El acceso termina hoy",
+    "endsIn_one": "El acceso termina en {{count}} día",
+    "endsIn_other": "El acceso termina en {{count}} días",
+    "button": "Acceso",
+    "for": "Acceso de {{username}}",
+    "title": "Acceso de {{name}}",
+    "context": "{{role}} de {{workspace}}",
+    "dropped": "El acceso de {{name}} ya no tiene fin.",
+    "yours": "Tu acceso a {{workspace}} termina el <b>{{date}}</b>."
+  },
   "backup": {
     "title": "Copia de seguridad y restauración",
     "intro": "Exporta una instantánea JSON de todos los sitios, redes, Wi-Fi, hosts, interfaces y etiquetas de <name>{{name}}</name>. Importar <danger>reemplaza todo</danger> en este espacio de trabajo — el archivo no contiene IDs reales, así que se puede compartir o mover entre espacios de trabajo sin riesgo.",
@@ -107,8 +124,8 @@
     "warnings": "Avisos de importación"
   },
   "tokens": {
-    "title": "Cuentas de servicio y tokens de API",
-    "intro": "Tokens de larga duración para automatización, CLIs y agentes. Cada uno actúa <b>solo en este espacio de trabajo</b>, como una cuenta de servicio — no como un usuario, y lee y modifica solo lo que elijas.",
+    "title": "Tokens de servicio",
+    "intro": "Para automatización, servicios y agentes. Cada uno pertenece a <b>este espacio de trabajo</b>, no a una persona: sigue funcionando cuando alguien se va, y el registro de auditoría lo muestra con su propio nombre.",
     "ready": "<b>{{name}}</b> está listo. Cópialo ahora — no volverás a verlo.",
     "copyKind": "token de {{name}}",
     "empty": "Aún no hay tokens. Crea uno arriba para que la automatización actúe en este espacio de trabajo.",
@@ -202,7 +219,7 @@
     "replaceBody": "Esto <b>eliminará de forma permanente</b> todos los sitios, redes, Wi-Fi, hosts, interfaces y etiquetas que tienes ahora, y los reemplazará con el contenido del archivo importado. Esta acción no se puede deshacer.",
     "replaceConfirm": "Reemplazar todo",
     "convertTitle": "Convertir en espacio compartido",
-    "convertHint": "Mueve todo lo de tu espacio de trabajo personal a un nuevo espacio de trabajo compartido donde serás owner — útil cuando un proyecto personal crece y quieres compartirlo. Tu espacio de trabajo personal desaparece.",
+    "convertHint": "Mueve todo lo de tu espacio de trabajo personal a un nuevo espacio de trabajo compartido donde serás owner — útil cuando un proyecto personal crece y quieres compartirlo. Tu espacio de trabajo personal desaparece. Los tokens limitados a tu espacio de trabajo personal dejan de funcionar.",
     "convert": "Convertir en espacio compartido…",
     "delete": "Eliminar todos los datos",
     "deleteHint": "Elimina de forma permanente todos los sitios, redes, Wi-Fi, hosts, interfaces, etiquetas y clústeres de <b>tu espacio de trabajo personal</b>. Tu espacio de trabajo y tu cuenta se mantienen, y los espacios de trabajo compartidos a los que perteneces no se ven afectados. No se puede deshacer.",
@@ -211,7 +228,7 @@
     "deleteBody": "Esto elimina de forma permanente <b>todos tus sitios, redes, Wi-Fi, hosts, interfaces, etiquetas y clústeres personales</b>. Tu espacio de trabajo y tu cuenta se mantienen, y los espacios de trabajo compartidos a los que perteneces no se ven afectados. No se puede deshacer.",
     "deleteConfirm": "Eliminar todo",
     "remove": "Quitar el espacio de trabajo personal",
-    "removeHint": "Está vacío. Puedes volver a crearlo cuando quieras.",
+    "removeHint": "Está vacío. Puedes volver a crearlo cuando quieras. Los tokens limitados a tu espacio de trabajo personal dejan de funcionar.",
     "holdsData": "Tu espacio de trabajo personal contiene datos. Vacíalo primero."
   }
 }

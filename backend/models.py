@@ -1050,8 +1050,34 @@ class TenantMembership(SQLModel, table=True):
     is_owner: bool = Field(
         default=False, nullable=False, sa_column_kwargs={"server_default": "0"}
     )
+    # When a viewer's or a manager's access ends (#742), NULL = never: never
+    # read alone, `access_end` and `current` below.
+    access_ends_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
     updated_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+
+
+def access_end(membership: TenantMembership) -> Optional[datetime]:
+    """When this access ends (#742), None = never. An admin's never does: a
+    date there is left from a version that didn't know it, and says nothing."""
+    return None if membership.role == ROLE_ADMIN else membership.access_ends_at
+
+
+def has_ended(ends_at: Optional[datetime]) -> bool:
+    """The moment itself is already too late."""
+    return ends_at is not None and ends_at <= _now_utc()
+
+
+def current() -> ColumnElement[bool]:
+    """Whether a `TenantMembership` still makes a member (#742): in every query
+    that asks who is one (`tests/test_access_end_date.py` looks). From the date
+    on it doesn't: the job that deletes the row (`tenant_access.py`) only comes
+    later."""
+    return or_(
+        TenantMembership.role == ROLE_ADMIN,
+        TenantMembership.access_ends_at.is_(None),
+        TenantMembership.access_ends_at > _now_utc(),
+    )
 
 
 def owns(membership: TenantMembership) -> bool:
@@ -1084,6 +1110,8 @@ class TenantMemberRead(BaseModel):
     email: Optional[str] = None
     role: str
     is_owner: bool
+    # When their access ends (#742), null = never.
+    access_ends_at: Optional[datetime] = None
     # Surfaced so the members UI can render the same avatar treatment as the
     # rest of the app (uploaded avatar → Gravatar → initials).
     avatar_base64: Optional[str] = None
@@ -1096,6 +1124,8 @@ class TenantWithRoleRead(TenantRead):
     role: str
     # The caller is one of its owners (#738); the role is then `admin`.
     is_owner: bool
+    # When the caller's access ends (#742), null = never.
+    access_ends_at: Optional[datetime] = None
     # True when the workspace requires MFA and the caller doesn't meet it
     # (#414; a session opened with a passkey does): listed, so the switcher
     # can say why, but closed to them.
@@ -1133,18 +1163,43 @@ class TenantInvitation(SQLModel, table=True):
         default=None, foreign_key="user.id", ondelete="SET NULL"
     )
     created_at: datetime = Field(default_factory=_now_utc, nullable=False, sa_type=UtcDateTime)
+    # Until when it can be accepted: not the end of the access it gives.
     expires_at: datetime = Field(nullable=False, sa_type=UtcDateTime)
+    # The end of that access (#742), NULL = never.
+    access_ends_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+
+
+def _still_to_come(code: str) -> AfterValidator:
+    def check(value: datetime) -> datetime:
+        # Stored in UTC, where the last hours of the calendar don't exist for
+        # every offset (as `_check_last_seen`).
+        try:
+            value = value.astimezone(timezone.utc)
+        except OverflowError:
+            raise invalid(code)
+        if has_ended(value):
+            raise invalid(code)
+        return value
+
+    return AfterValidator(check)
+
+
+# When a viewer's or a manager's access ends (#742): aware, and still to come.
+AccessEnd = Annotated[AwareDatetime, _still_to_come("access_end_past"), OrUnixTime()]
 
 
 class InvitationCreate(BaseModel):
     identifier: str = Field(min_length=1, max_length=EMAIL_MAX)
     role: TenantRole
+    # When the access ends, null = never; not for an admin.
+    access_ends_at: Optional[AccessEnd] = None
 
 
 class TenantInvitationRead(BaseModel):
     id: UUID
     identifier: str
     role: str
+    access_ends_at: Optional[datetime] = None
     invited_by: Optional[str] = None
     created_at: datetime
     expires_at: datetime
@@ -1156,6 +1211,7 @@ class MyInvitationRead(BaseModel):
     tenant_name: str
     invited_by: Optional[str] = None
     role: str
+    access_ends_at: Optional[datetime] = None
     expires_at: datetime
 
 
@@ -1163,6 +1219,7 @@ class InvitationLinkRead(BaseModel):
     tenant_name: str
     invited_by: Optional[str] = None
     role: str
+    access_ends_at: Optional[datetime] = None
     email: Optional[str] = None
     expires_at: datetime
     can_register: bool
@@ -1183,8 +1240,12 @@ class InvitationRegister(BaseModel):
     take_email: bool = False
 
 
-class MemberRoleUpdate(BaseModel):
-    role: TenantRole
+class MemberUpdate(RefusesNull, BaseModel):
+    """What is left out stays as it is."""
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"role"})
+    role: Optional[TenantRole] = None
+    # When the access ends, null = never; not for an admin.
+    access_ends_at: Optional[AccessEnd] = None
 
 
 # =====================================================================
@@ -1272,6 +1333,10 @@ def _stored_limits(value: Any) -> Any:
 StoredTokenLimits = Annotated[TokenLimits, BeforeValidator(_stored_limits)]
 
 
+# When a token stops working (#741): aware, and still to come.
+TokenExpiry = Annotated[AwareDatetime, _still_to_come("token_expiry_past"), OrUnixTime()]
+
+
 class TenantToken(SQLModel, table=True):
     __tablename__ = "tenant_token"
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -1290,6 +1355,8 @@ class TenantToken(SQLModel, table=True):
     limits: Optional[dict] = Field(
         default=None, sa_column=Column("limits", JSON(none_as_null=True), nullable=True)
     )
+    # From this moment on it is refused (#741). NULL = never.
+    expires_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
     # Who minted the token. SET NULL if that user is later deleted — the
     # token keeps working; we just lose the "created by" attribution.
     created_by: Optional[UUID] = Field(
@@ -1304,6 +1371,8 @@ class TenantTokenCreate(BaseModel):
     role: TokenRole
     # What it reads and writes (#688); omitted = no limits.
     limits: Optional[TokenLimitsIn] = None
+    # When it stops working (#741); omitted = never.
+    expires_at: Optional[TokenExpiry] = None
 
 
 class TenantTokenRead(BaseModel):
@@ -1318,6 +1387,8 @@ class TenantTokenRead(BaseModel):
     # The address of that call; null once older than the audit log keeps.
     last_used_from: Optional[str] = None
     limits: Optional[StoredTokenLimits] = None
+    # When it stops working, or stopped; null = never.
+    expires_at: Optional[datetime] = None
 
 
 class TenantTokenCreated(TenantTokenRead):
@@ -1326,13 +1397,15 @@ class TenantTokenCreated(TenantTokenRead):
 
 
 class TenantTokenUpdate(RefusesNull, BaseModel):
-    """Partial update: rename and/or switch role (manager<->viewer), and
-    change what the token reads and writes (#688; null = everything its role
-    allows). The token value itself is immutable — rotate by deleting + re-minting."""
+    """Partial update: rename and/or switch role (manager<->viewer), change
+    what the token reads and writes (#688; null = everything its role allows)
+    and when it expires (#741; null = never). The token value itself is
+    immutable — rotate by deleting + re-minting."""
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "role"})
     name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
     role: Optional[TokenRole] = None
     limits: Optional[TokenLimitsIn] = None
+    expires_at: Optional[TokenExpiry] = None
 
 
 # =====================================================================
@@ -4637,6 +4710,25 @@ class UserApiToken(SQLModel, table=True):
     limits: Optional[dict] = Field(
         default=None, sa_column=Column("limits", JSON(none_as_null=True), nullable=True)
     )
+    # From this moment on it is refused (#741). NULL = never.
+    expires_at: Optional[datetime] = Field(default=None, sa_type=UtcDateTime)
+    # Kept to some workspaces (#741): Personal when `in_personal`, and the ones
+    # in `UserApiTokenWorkspace`. False = every workspace of the person. A mark
+    # of its own, so that a list that lost its last workspace never reads as
+    # "every": read them together, through `token_workspaces`.
+    kept: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+    in_personal: bool = Field(default=False, nullable=False, sa_column_kwargs={"server_default": "0"})
+
+
+class UserApiTokenWorkspace(SQLModel, table=True):
+    """A shared workspace a kept token works in (#741). It names the person's
+    MEMBERSHIP: when that ends, however it ends, the token loses the workspace
+    with it, and being invited again doesn't give it back."""
+    __tablename__ = "user_api_token_workspace"
+    token_id: UUID = Field(foreign_key="user_api_token.id", primary_key=True, ondelete="CASCADE")
+    membership_id: UUID = Field(
+        foreign_key="tenant_membership.id", primary_key=True, index=True, ondelete="CASCADE"
+    )
 
 
 ApiTokenScope = Annotated[str, _one_of(API_TOKEN_SCOPES, "api_token_scope_invalid")]
@@ -4733,22 +4825,46 @@ class AccountDeletionProgress(BaseModel):
     email_sent: Optional[bool]
 
 
+class TokenWorkspaces(BaseModel):
+    """The workspaces a personal token is kept to (#741). An answer with
+    neither is a token that lost them all: it works nowhere."""
+    personal: bool = False
+    tenant_ids: List[UUID] = PydanticField(default_factory=list, max_length=1000)
+
+
+def _check_workspaces(value: TokenWorkspaces) -> TokenWorkspaces:
+    if not value.personal and not value.tenant_ids:
+        raise invalid("token_workspaces_empty")
+    return value
+
+
+TokenWorkspacesIn = Annotated[TokenWorkspaces, AfterValidator(_check_workspaces)]
+
+
 class UserApiTokenCreate(BaseModel):
     name: str = Field(min_length=1, max_length=NAME_MAX)
     scope: ApiTokenScope
     # What it reads and writes (#688); omitted = no limits.
     limits: Optional[TokenLimitsIn] = None
+    # When it stops working (#741); omitted = never.
+    expires_at: Optional[TokenExpiry] = None
+    # Where it works (#741); omitted = every workspace, future ones too.
+    workspaces: Optional[TokenWorkspacesIn] = None
 
 
 class UserApiTokenUpdate(RefusesNull, BaseModel):
     """Rename, lower the scope (#386) and/or change what the token reads and
-    writes (#688; null = everything its scope allows). Each field is optional, an omitted one is left
-    as it is. The scope only goes down (`read-write` → `read`); more is a new
-    token (#319), refused in the route."""
+    writes (#688; null = everything its scope allows), when it expires (#741;
+    null = never) and where it works (null = every workspace). Each field is
+    optional, an omitted one is left as it is. The scope only goes down
+    (`read-write` → `read`); more is a new token (#319), refused in the
+    route."""
     NOT_NULL: ClassVar[frozenset[str]] = frozenset({"name", "scope"})
     name: Optional[str] = Field(default=None, min_length=1, max_length=NAME_MAX)
     scope: Optional[ApiTokenScope] = None
     limits: Optional[TokenLimitsIn] = None
+    expires_at: Optional[TokenExpiry] = None
+    workspaces: Optional[TokenWorkspacesIn] = None
 
 
 class UserApiTokenRead(BaseModel):
@@ -4761,6 +4877,10 @@ class UserApiTokenRead(BaseModel):
     # The address of that call; null once older than the audit log keeps.
     last_used_from: Optional[str] = None
     limits: Optional[StoredTokenLimits] = None
+    # When it stops working, or stopped; null = never.
+    expires_at: Optional[datetime] = None
+    # Null = every workspace of the person, future ones too.
+    workspaces: Optional[TokenWorkspaces] = None
 
 
 class UserApiTokenCreated(UserApiTokenRead):

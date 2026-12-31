@@ -29,6 +29,7 @@ from models import (
     Tenant,
     TenantCreate,
     TenantMembership,
+    current,
     TenantRead,
     TenantToken,
     User,
@@ -43,8 +44,11 @@ from audit import record_audit, request_fields
 from db_lock import hold_and_refresh, lock_row
 from logging_config import get_logger
 from routers._iface_wifi import hold_wifi_links
-from routers._personal import oldest_tenant_id, personal_workspace_exists, personal_workspace_is_empty
+from routers._personal import (
+    default_tenant_id, oldest_tenant_id, personal_workspace_exists, personal_workspace_is_empty,
+)
 from routers.users import _to_user_read
+from token_workspaces import forget_personal
 
 log = get_logger("workspace")
 
@@ -118,9 +122,10 @@ def close_personal_workspace(
         raise api_error("personal_workspace_not_empty")
     if user.personal_workspace is not False:
         user.personal_workspace = False
+        forget_personal(session, user.id)
         # A vault goes with its workspace: this one guards nothing (#351).
         user.wifi_vault = None
-        if user.default_tenant_id is None:
+        if default_tenant_id(session, user) is None:
             user.default_tenant_id = oldest_tenant_id(session, user.id)
         session.add(user)
         _audit_personal(request, session, user, "personal.close")
@@ -251,6 +256,8 @@ def convert_personal_to_tenant(
             .values(tenant_id=tenant.id)
         )
     owner.personal_workspace = False
+    # A token kept to Personal doesn't follow the data into the tenant (#741).
+    forget_personal(session, user_id)
     owner.default_tenant_id = tenant.id
     # The Wi-Fi vault follows the passwords it encrypts (#351).
     if owner.wifi_vault is not None:
@@ -292,6 +299,7 @@ def _tenant_to_convert(request: Request, session: Session, tenant_id: UUID, user
         .where(
             TenantMembership.tenant_id == tenant_id,
             TenantMembership.user_id == user_id,
+            current(),
         )
         .execution_options(populate_existing=True)
     ).first()

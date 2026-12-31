@@ -1,4 +1,5 @@
-"""Error codes: limited tokens (#688). See api_errors/__init__.py.
+"""Error codes: limited tokens (#688), and when and where a token works
+(#741). See api_errors/__init__.py.
 
 `limited_token_*` is what a limited token gets for a call it can't make, the
 rest what a wrong choice of limits gets."""
@@ -15,4 +16,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "token_limits_alias": (422, "{name} can't be sent as an alias: only a name can, and only when it isn't shown"),
     "token_limits_not_writable": (422, "{name} is worked out by IPMaze: no token writes it"),
     "token_limits_empty": (422, "Choose at least one kind of record the token reads or writes"),
+    "token_expiry_past": (422, "A token's expiry must be a time still to come"),
+    "token_expired_no_change": (409, "This token has expired and can't be changed: delete it and create a new one"),
+    "token_workspaces_empty": (422, "Choose at least one workspace the token works in"),
+    "token_workspace_not_member": (422, "You can only choose workspaces you are a member of"),
 }
