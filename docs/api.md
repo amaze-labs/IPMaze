@@ -321,7 +321,9 @@ sees nothing.
 A caller kept to some sites uses the same endpoints and gets only what is at
 those sites; the rest is a `404`, as if it didn't exist. `GET /api/site-access`
 says which sites they are and, in `read_only_ids`, which of the records the
-caller sees it can't change. In the answers:
+caller sees it can't change. Its own sites are not among them: a manager edits
+their record, but can't create a site or delete one (`403`
+`outside_your_sites`). In the answers:
 
 - A value that would name something hidden is `null`, or left out of its list,
   and the field is in `_withheld`, as for a

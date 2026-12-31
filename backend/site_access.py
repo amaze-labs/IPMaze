@@ -76,7 +76,7 @@ class Limited:
     postgresql: bool = False
     # From the start of a request that writes to its commit.
     writing: bool = False
-    # A site's agent: what it reports changes the site itself.
+    # A site's agent: its report drops the old speed tests of the site.
     reports: bool = False
     # What the save touched, (table, key) -> "new", "changed" or "deleted";
     # what its deletions change; and each of those rows as it was before.
@@ -407,8 +407,6 @@ def _check(session: Session, limited: Limited, before: Reach, after: Reach) -> N
     sites, touched, dependents = limited.access.site_ids, limited.touched, limited.dependents
 
     def theirs(reach: Reach, at: At) -> bool:
-        if limited.reports and at[0] is Site:
-            return at[1] in sites
         return reach.changes(*at, sites)
 
     def left_theirs(at: At) -> bool:
@@ -432,6 +430,8 @@ def _check(session: Session, limited: Limited, before: Reach, after: Reach) -> N
         # A Wi-Fi or a cluster of other sites too may lose their part.
         return _VANISH[at[0]][1] or not after.at(*at)
 
+    if any(KINDS[at[0]].stays and how != "changed" for at, how in touched.items()):
+        raise api_error("outside_your_sites")
     # One this save made, and dropped with what it points at, was nobody's.
     there = after.rows.answers(lambda at: before.rows.get(*at) is not None, dependents)
     dependents = {at for at, yes in there.items() if yes}

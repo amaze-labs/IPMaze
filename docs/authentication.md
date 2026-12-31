@@ -489,7 +489,9 @@ or later, from the list. *Wi-Fi passwords too* is off until you tick it.
   [limits](#limited-tokens) which properties of them. The preview shows the
   result of the two.
 - The token of a [speedtest agent](../integrations/speedtest/README.md) can be
-  kept to its own site: it reports there, and can't edit the site.
+  kept to its own site: it reports there and sees no other. It needs the
+  manager role to report, so it can also edit what is at that site, the site's
+  record included.
 - A personal token has no choice of its own: it sees what its owner sees.
 
 ### Where a token is used from
@@ -638,8 +640,10 @@ A **manager** kept to some sites changes what is only at those sites:
 - A new host has to be at one of their sites from the start: they choose its
   network in the same form. A new Wi-Fi needs one of their networks, a new
   cluster a host or a VIP of theirs.
-- Sites, labels and meshes are not theirs to create, edit or delete, their own
-  sites included. They can use the labels and the meshes they see.
+- The record of their own sites is theirs to edit, the public addresses
+  included. They can't create a site, nor delete one of theirs.
+- Labels and meshes are not theirs to create, edit or delete. They can use the
+  ones they see.
 - A change that would make something leave their sites is refused, and so is
   deleting something that is used where they can't see.
 

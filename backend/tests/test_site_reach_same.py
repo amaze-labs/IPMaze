@@ -331,7 +331,7 @@ def test_a_save_is_refused_for_the_same_reason(connection, monkeypatch, seed):
 
     def both(session, limited, *reaches):
         after = plain.Reach(session.connection(), odd.tenant)
-        code, gone = plain.refusal(before, after, limited.touched, limited.access.site_ids, limited.reports)
+        code, gone = plain.refusal(before, after, limited.touched, limited.access.site_ids)
         try:
             check(session, limited, *reaches)
             got = None

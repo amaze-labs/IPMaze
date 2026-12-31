@@ -52,6 +52,8 @@ class Kind:
     ends: tuple[str, ...] = ()
     # Never changed by somebody kept to some sites.
     fixed: bool = False
+    # Theirs to edit, never to make or to delete.
+    stays: bool = False
 
 
 def _those(model: type[SQLModel], rows: Iterable, column: str = "id") -> list[At]:
@@ -59,7 +61,7 @@ def _those(model: type[SQLModel], rows: Iterable, column: str = "id") -> list[At
 
 
 KINDS: dict[type[SQLModel], Kind] = {
-    Site: Kind(lambda r, s: [s.id], fixed=True),
+    Site: Kind(lambda r, s: [s.id], stays=True),
     # A mesh range has no site: it is where its mesh is.
     Network: Kind(lambda r, n: [n.site_id] if n.site_id else _those(Overlay, r.rows.by(Overlay, "network_id", n.id))),
     NetworkAppliance: Kind(lambda r, a: [a.site_id]),

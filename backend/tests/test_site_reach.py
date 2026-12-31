@@ -183,10 +183,12 @@ def test_a_mesh_shows_the_part_at_their_sites(net):
     assert not _changes(net, m.Overlay, mesh, *both) and not _changes(net, m.Network, mesh_range, *both)
 
 
-def test_a_page_and_a_site_are_never_theirs_to_change(net):
+def test_a_page_is_never_theirs_and_a_site_is(net):
     page = net.add(m.Page(title="Notes", body="", revision=1))
     assert not _sees(net, m.Page, page, net.milan, net.rome)
-    assert _sees(net, m.Site, net.milan, net.milan) and not _changes(net, m.Site, net.milan, net.milan)
+    assert not _changes(net, m.Page, page, net.milan, net.rome)
+    assert _sees(net, m.Site, net.milan, net.milan) and _changes(net, m.Site, net.milan, net.milan)
+    assert not _sees(net, m.Site, net.rome, net.milan) and not _changes(net, m.Site, net.rome, net.milan)
 
 
 def test_another_workspace_is_not_in_it(net):

@@ -24,7 +24,8 @@ export function useSiteAccess() {
       limited,
       /** The Wi-Fi passwords come with this access. */
       seesPasswords: !limited || !!sites?.wifi_passwords,
-      /** What belongs to no site: a new site, label, mesh or page. */
+      /** What belongs to no site: a new site, label, mesh or page. And deleting
+       *  a site: they only edit theirs. */
       canWriteAll: canWrite && !limited,
       /** This record: not one also used where they don't see. Not known yet
        *  (or none given): no. */

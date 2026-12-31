@@ -392,6 +392,7 @@ def test_all_they_can_do_at_their_site(app, milan_only, world):
     do(f"DELETE {O}/sites/{{site_id}}")
     do("POST sites/{site_id}/agent/report", {"download_mbps": 1, "upload_mbps": 1, "ping_ms": 1, "public_ip": "198.51.100.1"})
     do("PUT sites/{site_id}/public-ip", {"public_ip": "198.51.100.2"})
+    do("PUT sites/{site_id}", {"description": "x"})
 
     do("DELETE public-addresses/{address_id}", address_id=address)
     do("DELETE reservations/{reservation_id}", reservation_id=kept)
@@ -405,8 +406,8 @@ def test_all_they_can_do_at_their_site(app, milan_only, world):
     do("DELETE hosts/{host_id}", host_id=vm)
     do("DELETE networks/{network_id}", network_id=lan)
 
-    not_theirs = {f"{method} {path}" for path in ("labels", "sites", "overlays", "site-vpns") for method in ("POST",)} | {
-        f"{method} {path}" for path in ("labels/{label_id}", "sites/{site_id}", "overlays/{overlay_id}", "site-vpns/{vpn_id}")
+    not_theirs = {f"POST {path}" for path in ("labels", "sites", "overlays", "site-vpns")} | {"DELETE sites/{site_id}"} | {
+        f"{method} {path}" for path in ("labels/{label_id}", "overlays/{overlay_id}", "site-vpns/{vpn_id}")
         for method in ("PUT", "DELETE")
     }
     assert {route for route, _ in _writes(app)} - done == not_theirs
@@ -428,13 +429,45 @@ def test_what_belongs_to_the_whole_workspace(milan_only, world):
     milan, _, both = world
     _refused(
         milan_only, OUTSIDE,
-        ("POST", "sites", {"name": "new"}), ("PUT", f"sites/{milan['site']}", {"name": "new"}),
-        ("DELETE", f"sites/{milan['site']}", None), ("POST", "labels", {"name": "new"}),
+        ("POST", "sites", {"name": "new"}), ("DELETE", f"sites/{milan['site']}", None),
+        ("POST", "labels", {"name": "new"}),
         ("PUT", f"labels/{milan['label']}", {"name": "new"}), ("DELETE", f"labels/{milan['label']}", None),
         ("POST", "overlays", {"name": "new", "provider": "vpn", "topology": "mesh", "subnet": "100.78.0.0/24"}),
         ("PUT", f"overlays/{both['mesh']}", {"name": "new"}), ("DELETE", f"overlays/{both['mesh']}", None),
         ("POST", "clusters", {"name": "new"}), ("POST", "wifis", {"ssid": "new"}),
     )
+
+
+_SITE = {
+    "name": "new", "description": "x", "latitude": 45.0, "longitude": 9.0, "icon_emoji": "🏠", "download_mbps": 100,
+    "upload_mbps": 50, "public_subnet": "203.0.113.0/29", "speedtest_expected": True, "cloud": True, "region": "r",
+    "zone": "z", "color": "lime", "image_base64": None,
+}
+
+
+def test_the_record_of_their_own_site(user_client, acme, erin, world, keep):  # noqa: F811
+    """Every field of it, and no other site is made, seen or deleted."""
+    milan, rome, _ = world
+    site, empty = f"/api/sites/{milan['site']}", f"/api/sites/{milan['vnet']}"
+    keep(UUID(milan["site"]), UUID(milan["vnet"]))
+    was = _rome(_data(), rome)
+    assert set(_SITE) == set(m.SiteUpdate.model_fields)
+    for field, value in _SITE.items():
+        body = {k: _SITE[k] for k in ("latitude", "longitude")} if field in ("latitude", "longitude") else {field: value}
+        r = erin.put(site, json=body)
+        assert r.status_code == 200, (field, r.text)
+        if field != "public_subnet":  # its records are read apart
+            assert r.json()[field] == value
+    assert _SITE["public_subnet"] in erin.get("/api/public-addresses").text
+    assert user_client.get(site, headers=_in(acme)).json()["name"] == "new"
+    # An empty one too: it isn't what is in it that keeps it.
+    _refused(erin, OUTSIDE, ("DELETE", site[5:], None), ("DELETE", empty[5:], None), ("POST", "sites", {"name": "other"}))
+    for method in ("PUT", "DELETE"):
+        r = erin.request(method, f"/api/sites/{rome['site']}", json={"name": "x"} if method == "PUT" else None)
+        assert _said(r) == (404, "site_not_found")
+    taken = erin.put(site, json={"name": MARK})
+    assert taken.status_code == 409 and MARK not in taken.text
+    assert _rome(_data(), rome) == was
 
 
 NOWHERE_YET = (422, "host_needs_your_site")
@@ -464,8 +497,8 @@ def test_which_records_they_see_and_cant_change(user_client, acme, milan_only, w
     body = said.json()
     assert body["site_ids"] == [milan["site"]]
     fixed = set(body["read_only_ids"])
-    assert {both[k] for k in ("host", "wifi", "cluster", "vpn", "mesh")} | {milan["label"], milan["site"]} <= fixed
-    assert not fixed & {milan[k] for k in ("node", "vm", "lan", "wifi", "cluster", "router", "nic", "vip")}
+    assert {both[k] for k in ("host", "wifi", "cluster", "vpn", "mesh")} | {milan["label"]} <= fixed
+    assert not fixed & {milan[k] for k in ("site", "node", "vm", "lan", "wifi", "cluster", "router", "nic", "vip")}
     assert not fixed & (set(rome.values()) | {both["there"]})
     everything = user_client.get("/api/site-access", headers=_in(acme))
     assert everything.json() == {"site_ids": None, "read_only_ids": []}
@@ -539,10 +572,13 @@ def test_a_service_token(make_client, user_client, acme, world, keep, role):  # 
     for node, site, manager in ((milan["node"], milan["site"], 200), (rome["node"], rome["site"], 404)):
         for r in (
             c.put(f"/api/hosts/{node}", json={"description": "x"}),
+            c.put(f"/api/sites/{site}", json={"description": "x", "public_subnet": "203.0.113.0/29"}),
             c.post(f"/api/sites/{site}/agent/report", json=_BODIES["POST sites/{site_id}/agent/report"]),
         ):
             assert r.status_code == (manager if role == "manager" else 403 if site == milan["site"] else r.status_code)
             assert r.status_code != 200 or site == milan["site"]
+    for r in (c.post("/api/sites", json={"name": "new"}), c.delete(f"/api/sites/{milan['site']}")):
+        assert r.status_code == 403 and (role == "viewer" or _said(r) == OUTSIDE)
     assert c.get("/api/sites").json()[0]["id"] == milan["site"] and len(c.get("/api/sites").json()) == 1
 
 

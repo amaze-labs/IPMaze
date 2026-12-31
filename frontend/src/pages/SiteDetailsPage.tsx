@@ -66,7 +66,9 @@ export function SiteDetailsPage() {
   const { siteId } = useParams<{ siteId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWriteAll: canWrite } = useSiteAccess();
+  // Kept to some sites they edit theirs, and never delete one (#742).
+  const { canWriteAll, canChange } = useSiteAccess();
+  const canEdit = canChange(siteId);
   const now = useNow();
 
   const siteQuery = useQuery({
@@ -180,7 +182,8 @@ export function SiteDetailsPage() {
       <SiteDetailHeader
         site={site}
         overview={overview}
-        canWrite={canWrite}
+        canEdit={canEdit}
+        canDelete={canWriteAll}
         onEdit={openEdit}
         onDelete={() => setConfirmDeleteOpen(true)}
         isDeleting={deleteMutation.isPending}
@@ -190,7 +193,7 @@ export function SiteDetailsPage() {
       <SiteFactTiles
         site={site}
         overview={overview}
-        canWrite={canWrite}
+        canWrite={canEdit}
         onEdit={openEdit}
         now={now}
       />

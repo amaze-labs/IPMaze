@@ -44,6 +44,8 @@ class Kind:
     ends: tuple[str, ...] = ()
     # Never changed by somebody kept to some sites.
     fixed: bool = False
+    # Theirs to edit, never to make or to delete.
+    stays: bool = False
 
 
 def _union(*sites: Iterable[UUID]) -> Sites:
@@ -51,7 +53,7 @@ def _union(*sites: Iterable[UUID]) -> Sites:
 
 
 KINDS: dict[type[SQLModel], Kind] = {
-    Site: Kind(lambda r, s: {s.id}, fixed=True),
+    Site: Kind(lambda r, s: {s.id}, stays=True),
     # A mesh range has no site: it is where its mesh is.
     Network: Kind(lambda r, n: {n.site_id} if n.site_id else r.of_all(Overlay, r.by(Overlay, "network_id", n.id))),
     NetworkAppliance: Kind(lambda r, a: {a.site_id}),
@@ -350,14 +352,16 @@ _VANISH = ((Host, True), (Wifi, False), (Cluster, False))
 
 
 def refusal(
-    before: Reach, after: Reach, touched: dict[tuple[type, Any], str], sites: Sites, reports: bool,
+    before: Reach, after: Reach, touched: dict[tuple[type, Any], str], sites: Sites,
 ) -> tuple[Optional[str], set[tuple[type, Any]]]:
     """The code a save is refused with, None if it isn't, and the records that
     would vanish, when that is why."""
 
     def theirs(reach: Reach, model: type, key: Any) -> bool:
-        return key in sites if reports and model is Site else reach.changes(model, key, sites)
+        return reach.changes(model, key, sites)
 
+    if any(KINDS[model].stays and how != "changed" for (model, _), how in touched.items()):
+        return "outside_your_sites", set()
     deleted = [at for at, how in touched.items() if how == "deleted"]
     if not all(theirs(before, *at) for at in deleted):
         return "outside_your_sites", set()
