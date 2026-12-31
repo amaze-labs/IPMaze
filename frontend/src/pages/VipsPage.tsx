@@ -15,7 +15,7 @@ import { useSiteAccess } from "@/auth/siteAccess";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
 import { NoSiteAccess } from "@/components/common/NoSiteAccess";
-import { SplitListShell } from "@/components/common/SplitList";
+import { SplitListShell, splitDetailSide, splitListSide } from "@/components/common/SplitList";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { VipFormModal } from "@/components/vips/VipFormModal";
 import VipDetailPane from "@/components/vips/split/VipDetailPane";
@@ -105,7 +105,7 @@ export function VipsPage() {
     const err = (vipsQ.error ?? networksQ.error) as Error | null;
     return (
       <div className="flex min-h-0 w-full flex-1">
-        <div className="flex w-full flex-col md:w-auto md:min-h-0">
+        <div className={splitListSide(false)}>
           <SplitListShell title={t("common:entities.vips")} label={t("listLabel")}>
             {loading ? undefined : (
               <EmptyState
@@ -130,12 +130,12 @@ export function VipsPage() {
 
   if (siteless) return <NoSiteAccess />;
 
-  const detailOnPhone = !!vipId;
+  const detailOpen = !!vipId;
   return (
-    // md+: the shell's full-bleed column is the viewport, so each pane
-    // scrolls on its own. Phones: one pane at a time, on the page scroll.
+    // lg+: both panes; below, one at a time. From md the shell's full-bleed
+    // column is the viewport and a pane scrolls on its own, on a phone the page does.
     <div className="flex min-h-0 w-full flex-1">
-      <div className={detailOnPhone ? "hidden md:flex md:min-h-0 md:flex-col" : "flex w-full flex-col md:w-auto md:min-h-0"}>
+      <div className={splitListSide(detailOpen)}>
         <VipListPane
           vips={scoped}
           scopedCount={scoped.length}
@@ -155,11 +155,7 @@ export function VipsPage() {
           }}
         />
       </div>
-      <div
-        className={
-          detailOnPhone ? "flex min-w-0 flex-1 flex-col md:min-h-0" : "hidden md:flex md:min-h-0 md:min-w-0 md:flex-1 md:flex-col"
-        }
-      >
+      <div className={splitDetailSide(detailOpen)}>
         <VipDetailPane
           vip={selected}
           notFound={notFound}

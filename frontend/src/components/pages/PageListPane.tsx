@@ -24,7 +24,7 @@ function Outline({ page }: { page: Page }) {
   }, [page.body]);
   if (!shown.length) return null;
   return (
-    <nav aria-label={t("list.outline")} className="pb-2.5 pl-4 pr-3 max-md:hidden">
+    <nav aria-label={t("list.outline")} className="pb-2.5 pl-4 pr-3 max-lg:hidden">
       {shown.map((h) => (
         <Link
           key={h.id}

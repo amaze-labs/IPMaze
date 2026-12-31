@@ -117,7 +117,7 @@ function MeshDetail({
         className="sticky top-0 z-10 bg-background/80 backdrop-blur-xl border-b border-foreground/[0.06] px-4 md:px-6 py-4"
       >
         <div className="flex items-start gap-3 flex-wrap">
-          <Button variant="ghost" isIconOnly size="sm" aria-label={t("detail.back")} className="md:hidden shrink-0" onPress={onBack}>
+          <Button variant="ghost" isIconOnly size="sm" aria-label={t("detail.back")} className="lg:hidden shrink-0" onPress={onBack}>
             <ArrowLeft size={18} />
           </Button>
 
