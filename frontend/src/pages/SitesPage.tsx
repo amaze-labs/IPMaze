@@ -8,6 +8,7 @@ import { SITES_OVERVIEW_KEY, listSites, listSitesOverview } from "@/api/endpoint
 import type { Site, SiteOverview } from "@/api/schemas";
 import { useSiteAccess } from "@/auth/siteAccess";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { SiteCard, type SitePeer } from "@/components/sites/SiteCard";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
@@ -50,7 +51,7 @@ const NO_PEERS: SitePeer[] = [];
 export function SitesPage() {
   const { t } = useTranslation(["sites", "common"]);
   usePageTitle(t("common:entities.sites"));
-  const { canWriteAll: canWrite, limited } = useSiteAccess();
+  const { canWriteAll: canWrite, siteless } = useSiteAccess();
   const now = useNow();
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -110,12 +111,14 @@ export function SitesPage() {
         action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => sitesQuery.refetch() }}
       />
     );
+  } else if (siteless) {
+    body = <NoSiteAccess />;
   } else if (sites.length === 0) {
     body = (
       <EmptyState
         icon={<MapPin size={24} />}
         title={t("page.emptyTitle")}
-        description={limited ? undefined : t("page.emptyDescription")}
+        description={t("page.emptyDescription")}
         action={canWrite ? { label: t("page.add"), icon: <Plus size={14} />, onClick: () => setCreateOpen(true) } : undefined}
       />
     );

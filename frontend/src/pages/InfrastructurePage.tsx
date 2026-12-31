@@ -15,12 +15,14 @@ import { listVips } from "@/api/endpoints/vips";
 import { listWifis } from "@/api/endpoints/wifis";
 import type { HostOverview } from "@/api/schemas";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { Segmented } from "@/components/common/Segmented";
 import { FontSample } from "@/components/infrastructure/FontSample";
 import type { ExportKind } from "@/components/infrastructure/InfraCanvas";
 import { IpSheet } from "@/components/infrastructure/IpSheet";
+import { useSiteless } from "@/auth/siteAccess";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
@@ -123,6 +125,7 @@ export function InfrastructurePage() {
     setParams(next, { replace: true });
   };
 
+  const siteless = useSiteless();
   const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites });
   const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks });
   const hostsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
@@ -197,6 +200,8 @@ export function InfrastructurePage() {
 
   const hostItems = useMemo(() => (model ? [...model.hostById.values()] : []), [model]);
   const answer = scene?.answer;
+
+  if (siteless) return <NoSiteAccess />;
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col px-4 pt-5 sm:px-7 md:h-full">

@@ -4,6 +4,7 @@ import { Eye } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { listSites } from "@/api/endpoints/sites";
+import { useSiteless } from "@/auth/siteAccess";
 import { useTenant } from "@/auth/TenantContext";
 import { SOON_DAYS } from "@/components/common/Fact";
 import { PageBanner } from "@/components/layout/PageBanner";
@@ -18,13 +19,13 @@ const components = { b: <span className="font-semibold text-foreground" /> };
 export function AccessBanner() {
   const { t } = useTranslation("tenants");
   const { tenants, activeTenantId } = useTenant();
+  const nowhere = useSiteless();
   const workspace = tenants.find((w) => w.id === activeTenantId);
   const kept = workspace?.sites ?? null;
   // Theirs are the only ones the list has.
   const { data: sites } = useQuery({ queryKey: ["sites"], queryFn: listSites, enabled: !!kept });
   const at = workspace?.access_ends_at;
   if (!workspace || (!at && !kept)) return null;
-  const nowhere = kept?.site_ids.length === 0;
   const soon = !!at && differenceInCalendarDays(new Date(at), new Date()) <= SOON_DAYS;
   const values = { workspace: workspace.name, date: at ? lastDay(at) : "", sites: formatList((sites ?? []).map((s) => s.name)) };
   return (

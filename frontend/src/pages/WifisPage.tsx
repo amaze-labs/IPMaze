@@ -10,8 +10,8 @@ import type { Site, WifiOverview } from "@/api/schemas";
 import { useOpenWifis, type OpenWifi } from "@/auth/WifiVaultContext";
 import { WifiVaultBar } from "@/components/wifis/WifiVaultBar";
 import { useSiteAccess } from "@/auth/siteAccess";
-import { useTenant } from "@/auth/TenantContext";
 import { EmptyState, NoMatches } from "@/components/common/EmptyState";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { Button } from "@/components/ui/Button";
 import { WifiCard } from "@/components/wifis/WifiCard";
@@ -37,8 +37,7 @@ const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensiti
 export function WifisPage() {
   const { t } = useTranslation(["wifis", "common"]);
   usePageTitle(t("common:entities.wifi"));
-  const { canWrite } = useTenant();
-  const { canChange } = useSiteAccess();
+  const { canAdd: canWrite, canChange, siteless } = useSiteAccess();
   const [filters, setFilters] = useSiteScopedFilters<WifiFilters>(emptyWifiFilters);
   const patch = (p: Partial<WifiFilters>) => setFilters({ ...filters, ...p });
   const [sort, setSort] = usePersistedChoice<WifiSort>("ipmaze.wifis.sort", WIFI_SORTS, "name");
@@ -116,6 +115,8 @@ export function WifisPage() {
         action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => void wifisQuery.refetch() }}
       />
     );
+  } else if (siteless) {
+    body = <NoSiteAccess />;
   } else if (wifis.length === 0) {
     body = (
       <EmptyState
@@ -140,7 +141,7 @@ export function WifisPage() {
         </h1>
         <div className="flex items-center gap-2">
         <WifiVaultBar />
-        <ReadOnlyTooltip show={!canWrite}>
+        <ReadOnlyTooltip show={!canWrite} whole={siteless}>
           <Button
             variant="primary"
             startContent={<Plus size={16} />}

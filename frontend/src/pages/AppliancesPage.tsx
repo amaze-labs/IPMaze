@@ -12,11 +12,12 @@ import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
 import { listWifis } from "@/api/endpoints/wifis";
 import type { ApplianceKind, ApplianceOverview } from "@/api/schemas";
-import { useTenant } from "@/auth/TenantContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { ApplianceCard } from "@/components/appliances/ApplianceCard";
 import { ApplianceFormModal } from "@/components/appliances/ApplianceFormModal";
 import { ApplianceKindIcon, KIND_ORDER, KIND_PLURAL } from "@/components/appliances/parts";
 import { EmptyState, NoMatches } from "@/components/common/EmptyState";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
 import { ListSearch } from "@/components/common/ListSearch";
 import { Pill } from "@/components/common/Pill";
 import { eyebrow } from "@/components/common/Section";
@@ -46,7 +47,7 @@ export function AppliancesPage() {
   const { t } = useTranslation(["appliances", "common"]);
   usePageTitle(t("common:entities.appliances"));
   const navigate = useNavigate();
-  const { canWrite } = useTenant();
+  const { canAdd: canWrite, siteless } = useSiteAccess();
   const [filters, setFilters] = useSiteScopedFilters<Filters>(EMPTY);
   const patch = (p: Partial<Filters>) => setFilters({ ...filters, ...p });
   const [createOpen, setCreateOpen] = useState(false);
@@ -95,6 +96,8 @@ export function AppliancesPage() {
         action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => void rowsQ.refetch() }}
       />
     );
+  } else if (siteless) {
+    body = <NoSiteAccess />;
   } else if (rows.length === 0) {
     body = (
       <EmptyState
@@ -117,7 +120,7 @@ export function AppliancesPage() {
             </span>
           )}
         </h1>
-        <ReadOnlyTooltip show={!canWrite}>
+        <ReadOnlyTooltip show={!canWrite} whole={siteless}>
           <Button variant="primary" startContent={<Plus size={16} />} isDisabled={!canWrite} aria-label={t("list.add")} onPress={() => setCreateOpen(true)}>
             <span className="hidden sm:inline">{t("list.add")}</span>
           </Button>

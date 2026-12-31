@@ -12,9 +12,9 @@ import { listClusters } from "@/api/endpoints/clusters";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import type { ApplianceOverview, Cluster, HostOverview, Network, Site, Vip } from "@/api/schemas";
 import { useSiteAccess } from "@/auth/siteAccess";
-import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
 import { SplitListShell } from "@/components/common/SplitList";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { VipFormModal } from "@/components/vips/VipFormModal";
@@ -47,8 +47,7 @@ export function VipsPage() {
   const { vipId = null } = useParams<{ vipId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWrite } = useTenant();
-  const { canChange } = useSiteAccess();
+  const { canAdd: canWrite, canChange, siteless } = useSiteAccess();
   const [filters, setFilters] = useSiteScopedFilters<Filters>({ siteId: null });
   const onSiteChange = useCallback((siteId: string | null) => setFilters({ siteId }), [setFilters]);
   const keepSite = useKeepSite();
@@ -128,6 +127,8 @@ export function VipsPage() {
       </div>
     );
   }
+
+  if (siteless) return <NoSiteAccess />;
 
   const detailOnPhone = !!vipId;
   return (

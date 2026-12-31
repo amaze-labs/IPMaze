@@ -110,6 +110,8 @@
     "droppedBoth": "{{name}} agora vê todos os sites, e o acesso não tem mais fim.",
     "seeing": "Em {{workspace}} você vê apenas <b>{{sites}}</b>.",
     "seeingNowhere": "Os sites que você podia ver em {{workspace}} não existem mais. Peça a um admin acesso a outro.",
+    "nowhereTitle": "No momento você não tem acesso a nenhum site aqui",
+    "nowhereHint": "Um owner ou um admin pode dar esse acesso.",
     "yoursEnds": "Seu acesso termina em <b>{{date}}</b>."
   },
   "sees": {

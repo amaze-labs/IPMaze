@@ -108,6 +108,8 @@
     "droppedBoth": "{{name}} 现在可以看到所有站点，且访问权限不再有截止日期。",
     "seeing": "在 {{workspace}} 中，你只能看到 <b>{{sites}}</b>。",
     "seeingNowhere": "你在 {{workspace}} 中可以看到的站点已不存在。请向 admin 申请访问其他站点。",
+    "nowhereTitle": "你目前无权访问这里的任何站点",
+    "nowhereHint": "owner 或 admin 可以为你授予访问权限。",
     "yoursEnds": "你的访问将于 <b>{{date}}</b> 结束。"
   },
   "sees": {

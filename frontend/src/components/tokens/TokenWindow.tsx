@@ -141,6 +141,7 @@ function WindowContent({
   });
 
   const [canSee, setCanSee] = useState<CanSee>(() => canSeeOf(token?.sites));
+  const [tries, setTries] = useState(0);
 
   const matching = (c: Catalogue, value: Choice) => purposesOf(c).find((p) => sameChoice(c, p.limits, value))?.key ?? null;
   // Null: limits that are nobody's preset. A personal token starts with
@@ -201,13 +202,14 @@ function WindowContent({
   const emptied = !!token?.workspaces && isNowhere({ every: false, picked: token.workspaces });
   // The same for a service token, whose sites were all deleted.
   const siteless = token?.sites?.site_ids.length === 0;
+  const isSiteMissing = !!tenant && !siteless && seesNothing(canSee);
   const canSubmit =
     !!values.name &&
     !invalid &&
     !empty &&
     until !== undefined &&
     !isPast(expiry) &&
-    (tenant ? siteless || !seesNothing(canSee) : emptied || !isNowhere(worksIn)) &&
+    (!!tenant || emptied || !isNowhere(worksIn)) &&
     (!token || Object.keys(changed).length > 0);
 
   const pick = (key: TokenPurposeKey, limits: Choice) => {
@@ -371,6 +373,7 @@ function WindowContent({
           e.preventDefault();
           e.stopPropagation(); // a portal still bubbles to the form that opened it
           if (!canSubmit || isPending) return;
+          if (isSiteMissing) return setTries((n) => n + 1);
           if (changed.readOnly) setConfirmLower(true);
           else onSubmit(values, changed);
         }}
@@ -398,7 +401,7 @@ function WindowContent({
               </div>
               {!tenant && <WorkspacesField value={worksIn} emptied={emptied} onChange={setWorksIn} />}
               {!tenant && access}
-              {tenant && <SitesField value={canSee} emptied={siteless} onChange={setCanSee} />}
+              {tenant && <SitesField value={canSee} emptied={siteless} tries={tries} onChange={setCanSee} />}
               <ExpiryField value={expiry} stored={token?.expires_at} onChange={setExpiry} />
               {tenant ? (
                 limits
@@ -438,7 +441,7 @@ function WindowContent({
               limitsOpen && (
                 <div className="flex flex-wrap gap-x-4 gap-y-1">
                   <div><LimitsSummary catalogue={catalogue} choice={choice} /></div>
-                  {!canSee.every && <SitesFact sites={canSee} />}
+                  {!canSee.every && !isSiteMissing && <SitesFact sites={canSee} />}
                 </div>
               )
             )}

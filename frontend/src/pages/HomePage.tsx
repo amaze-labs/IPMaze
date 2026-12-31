@@ -22,6 +22,7 @@ import { listVips } from "@/api/endpoints/vips";
 import { WIFIS_OVERVIEW_KEY, listWifis, listWifisOverview } from "@/api/endpoints/wifis";
 import { useSiteAccess } from "@/auth/siteAccess";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
 import { AddressSpace, Counters, Failed, RolesBars, SitesTable, type Counter } from "@/components/home/parts";
 import { Segmented } from "@/components/common/Segmented";
 import { SiteFormModal } from "@/components/sites/SiteFormModal";
@@ -48,7 +49,7 @@ const SITE_VIEWS = ["map", "logical"] as const;
 export function HomePage() {
   const { t } = useTranslation(["home", "sites", "common"]);
   usePageTitle();
-  const { canWriteAll: canWrite, limited } = useSiteAccess();
+  const { canWriteAll: canWrite, siteless } = useSiteAccess();
   const [createOpen, setCreateOpen] = useState(false);
   const [siteView, setSiteView] = usePersistedChoice("ipmaze.home.siteView", SITE_VIEWS, "map");
   const siteViewRow = useRef<HTMLDivElement>(null);
@@ -147,13 +148,14 @@ export function HomePage() {
       />
     );
   }
+  if (siteless) return <NoSiteAccess />;
   if (sites.length === 0) {
     return (
       <>
         <EmptyState
           icon={<MapPin size={24} />}
           title={t("sites:page.emptyTitle")}
-          description={limited ? undefined : t("sites:page.emptyDescription")}
+          description={t("sites:page.emptyDescription")}
           action={canWrite ? { label: t("sites:page.add"), icon: <Plus size={14} />, onClick: () => setCreateOpen(true) } : undefined}
         />
         <SiteFormModal isOpen={createOpen} onClose={() => setCreateOpen(false)} site={null} />

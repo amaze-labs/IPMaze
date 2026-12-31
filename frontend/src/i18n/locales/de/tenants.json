@@ -110,6 +110,8 @@
     "droppedBoth": "{{name}} sieht jetzt alle Standorte, und der Zugriff endet nicht mehr.",
     "seeing": "In {{workspace}} siehst du nur <b>{{sites}}</b>.",
     "seeingNowhere": "Die Standorte, die du in {{workspace}} sehen konntest, gibt es nicht mehr. Bitte einen Admin um Zugriff auf einen anderen.",
+    "nowhereTitle": "Du hast hier im Moment auf keinen Standort Zugriff",
+    "nowhereHint": "Ein Owner oder ein Admin kann ihn dir geben.",
     "yoursEnds": "Dein Zugriff endet am <b>{{date}}</b>."
   },
   "sees": {

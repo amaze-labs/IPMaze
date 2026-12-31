@@ -25,10 +25,10 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ApplianceAddressesGoNote } from "@/components/common/ApplianceAddressesGoNote";
 import { LinesGoNote } from "@/components/common/LinesGoNote";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
 import { SplitListShell } from "@/components/common/SplitList";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { useSiteAccess } from "@/auth/siteAccess";
-import { useTenant } from "@/auth/TenantContext";
 import { useKeepSite, useSiteScopedFilters } from "@/lib/useSiteScope";
 import { looksLikeIp } from "@/lib/ipSearch";
 import { ipInCidr } from "@/lib/ip";
@@ -63,8 +63,7 @@ export function NetworksPage() {
   const { networkId = null } = useParams<{ networkId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWrite } = useTenant();
-  const { canWriteAll, canChange } = useSiteAccess();
+  const { canAdd: canWrite, canWriteAll, canChange, siteless } = useSiteAccess();
   const [filters, setFilters] = useSiteScopedFilters<Filters>({ siteId: null });
   const onSiteChange = useCallback((siteId: string | null) => setFilters({ siteId }), [setFilters]);
 
@@ -288,6 +287,8 @@ export function NetworksPage() {
     [selected]
   );
   const backToList = useCallback(() => navigate(keepSite("/networks")), [navigate, keepSite]);
+
+  if (siteless) return <NoSiteAccess />;
 
   // ---- render ------------------------------------------------------------
   let listPane: ReactNode;

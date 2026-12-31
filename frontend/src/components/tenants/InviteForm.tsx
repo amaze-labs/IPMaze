@@ -27,9 +27,11 @@ export function InviteForm({ tenant, onInvited }: { tenant: { id: string; name: 
   });
   const [expiry, setExpiry] = useState<Expiry>(NEVER);
   const [canSee, setCanSee] = useState<CanSee>(EVERYTHING);
+  const [tries, setTries] = useState(0);
   const role = watch("role");
   // An admin sees everything, for as long as they are one.
   const isLimitable = role !== "admin";
+  const isSiteMissing = isLimitable && seesNothing(canSee);
   const until = isLimitable ? expiresAt(expiry) : null;
 
   const [sent, setSent] = useState(false);
@@ -40,6 +42,7 @@ export function InviteForm({ tenant, onInvited }: { tenant: { id: string; name: 
       reset();
       setExpiry(NEVER);
       setCanSee(EVERYTHING);
+      setTries(0);
       onInvited();
       setSent(true);
       setTimeout(() => setSent(false), 1500);
@@ -49,13 +52,17 @@ export function InviteForm({ tenant, onInvited }: { tenant: { id: string; name: 
   return (
     <form
       className="space-y-4"
-      onSubmit={handleSubmit((data) =>
-        mutation.mutate({
-          ...data,
-          access_ends_at: until?.toISOString() ?? null,
-          sites: isLimitable ? limitOf(canSee) : null,
-        }),
-      )}
+      onSubmit={(e) => {
+        if (isSiteMissing) setTries((n) => n + 1);
+        void handleSubmit((data) => {
+          if (isSiteMissing) return;
+          mutation.mutate({
+            ...data,
+            access_ends_at: until?.toISOString() ?? null,
+            sites: isLimitable ? limitOf(canSee) : null,
+          });
+        })(e);
+      }}
     >
       <Controller
         control={control}
@@ -87,7 +94,7 @@ export function InviteForm({ tenant, onInvited }: { tenant: { id: string; name: 
       />
       {isLimitable && (
         <>
-          <SitesField value={canSee} onChange={setCanSee} />
+          <SitesField value={canSee} tries={tries} onChange={setCanSee} />
           <AccessEndField workspace={tenant.name} value={expiry} onChange={setExpiry} />
           <SitesSummary value={canSee} canChange={role === "manager"} />
         </>
@@ -97,7 +104,7 @@ export function InviteForm({ tenant, onInvited }: { tenant: { id: string; name: 
         variant="primary"
         className="font-medium"
         startContent={<UserPlus size={15} />}
-        isDisabled={until === undefined || (isLimitable && (isPast(expiry) || seesNothing(canSee)))}
+        isDisabled={until === undefined || (isLimitable && isPast(expiry))}
         isLoading={mutation.isPending}
       >
         {sent ? t("settings.invite.sent") : t("settings.invite.send")}

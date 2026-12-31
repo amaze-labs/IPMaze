@@ -108,6 +108,8 @@
     "droppedBoth": "{{name}} はすべての拠点を見られるようになり、アクセスの終了日もなくなりました。",
     "seeing": "{{workspace}} で見られるのは <b>{{sites}}</b> だけです。",
     "seeingNowhere": "{{workspace}} で見られた拠点はなくなりました。別の拠点へのアクセスを admin に依頼してください。",
+    "nowhereTitle": "現在、ここでアクセスできる拠点はありません",
+    "nowhereHint": "owner か admin がアクセスを付与できます。",
     "yoursEnds": "アクセスは <b>{{date}}</b> に終了します。"
   },
   "sees": {

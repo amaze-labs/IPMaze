@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, MapPin, Minus } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -23,24 +23,36 @@ function useSiteNames(ids: string[]): string[] {
 export function SitesField({
   value,
   emptied,
+  tries = 0,
   onChange,
 }: {
   value: CanSee;
   /** The sites it was kept to are all gone: said without asking for one. */
   emptied?: boolean;
+  /** How many saves were refused for want of a site: asking for one is a hint
+   *  until then, or until the last one chosen is taken off. */
+  tries?: number;
   onChange: (value: CanSee) => void;
 }) {
   const { t } = useTranslation(["tenants", "errors"]);
   const { data: sites } = useQuery({ queryKey: ["sites"], queryFn: listSites });
   const id = useId();
-  const toggle = (site: string) =>
-    onChange({
-      ...value,
-      site_ids: value.site_ids.includes(site) ? value.site_ids.filter((x) => x !== site) : [...value.site_ids, site],
-    });
+  const [refused, setRefused] = useState(false);
+  const field = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    setRefused(tries > 0);
+    // The button is far below, in a token's window.
+    if (tries) field.current?.scrollIntoView({ block: "nearest" });
+  }, [tries]);
+  const toggle = (site: string) => {
+    const site_ids = value.site_ids.includes(site) ? value.site_ids.filter((x) => x !== site) : [...value.site_ids, site];
+    setRefused(site_ids.length === 0);
+    onChange({ ...value, site_ids });
+  };
+  const tone = emptied ? "text-warning" : refused ? "text-danger" : "text-default-500";
 
   return (
-    <fieldset className="min-w-0">
+    <fieldset ref={field} className="min-w-0">
       <legend className={fieldLabel}>{t("sees.label")}</legend>
       <div className={choiceCard}>
         <ChoiceRow
@@ -48,7 +60,10 @@ export function SitesField({
           on={value.every}
           title={t("sees.every")}
           hint={t("sees.everyHint")}
-          onPick={() => onChange({ ...value, every: true })}
+          onPick={() => {
+            setRefused(false);
+            onChange({ ...value, every: true });
+          }}
         />
         <ChoiceRow
           name={id}
@@ -82,8 +97,9 @@ export function SitesField({
           )}
         </ChoiceRow>
       </div>
-      <p aria-live="polite" className={cn("mt-2 pl-1 text-xs empty:hidden", emptied ? "text-warning" : "text-danger")}>
-        {seesNothing(value) && (emptied ? t("sees.emptied") : t("errors:site_access_empty"))}
+      <p aria-live="polite" className={cn("mt-2 pl-1 text-xs empty:hidden", tone)}>
+        {/* Keyed: the same words are read out again once they are an error. */}
+        {seesNothing(value) && <span key={tone}>{emptied ? t("sees.emptied") : t("errors:site_access_empty")}</span>}
       </p>
     </fieldset>
   );

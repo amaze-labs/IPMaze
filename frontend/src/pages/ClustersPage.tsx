@@ -11,12 +11,12 @@ import { listSites } from "@/api/endpoints/sites";
 import { listVips } from "@/api/endpoints/vips";
 import type { Cluster, Host, HostOverview, Vip } from "@/api/schemas";
 import { useSiteAccess } from "@/auth/siteAccess";
-import { useTenant } from "@/auth/TenantContext";
 import { ClusterBoard } from "@/components/clusters/board/ClusterBoard";
 import { ClusterInspector } from "@/components/clusters/board/ClusterInspector";
 import { ClusterFormModal } from "@/components/clusters/ClusterFormModal";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
 import { NotFound } from "@/components/common/NotFound";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { section } from "@/components/common/Section";
@@ -53,8 +53,7 @@ export function ClustersPage() {
   const { clusterId = null } = useParams<{ clusterId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWrite } = useTenant();
-  const { canChange } = useSiteAccess();
+  const { canAdd: canWrite, canChange, siteless } = useSiteAccess();
   const [filters, setFilters] = useSiteScopedFilters<Filters>({ siteId: null });
   const siteId = filters.siteId;
   const keepSite = useKeepSite();
@@ -147,6 +146,8 @@ export function ClustersPage() {
         }}
       />
     );
+  } else if (siteless) {
+    body = <NoSiteAccess />;
   } else if (clusters.length === 0) {
     body = (
       <EmptyState
@@ -169,7 +170,7 @@ export function ClustersPage() {
             </span>
           )}
         </h1>
-        <ReadOnlyTooltip show={!canWrite}>
+        <ReadOnlyTooltip show={!canWrite} whole={siteless}>
           <Button variant="primary" startContent={<Plus size={16} />} isDisabled={!canWrite} aria-label={t("page.add")} onPress={openCreate}>
             <span className="hidden sm:inline">{t("page.add")}</span>
           </Button>

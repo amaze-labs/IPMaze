@@ -96,10 +96,12 @@ function Content({
   const [stored] = useState({ endsAt: member.access_ends_at ?? null, sites: member.sites ?? null });
   const [expiry, setExpiry] = useState<Expiry>(() => expiryOf(stored.endsAt));
   const [canSee, setCanSee] = useState<CanSee>(() => canSeeOf(stored.sites));
+  const [tries, setTries] = useState(0);
   const until = expiresAt(expiry);
   const sites = limitOf(canSee);
   // The sites were deleted: the date can change without picking others.
   const siteless = stored.sites?.site_ids.length === 0;
+  const isSiteMissing = !siteless && seesNothing(canSee);
   const changes = {
     ...(!isSameExpiry(expiry, expiryOf(stored.endsAt)) && { access_ends_at: until?.toISOString() ?? null }),
     ...(!sameLimit(sites, stored.sites) && { sites }),
@@ -124,7 +126,7 @@ function Content({
         context={t("access.context", { role: t(`roles.${member.role}`), workspace: tenant.name })}
       />
       <ModalBody className="gap-4 py-5">
-        <SitesField value={canSee} emptied={siteless} onChange={setCanSee} />
+        <SitesField value={canSee} emptied={siteless} tries={tries} onChange={setCanSee} />
         <AccessEndField workspace={tenant.name} name={name} value={expiry} stored={stored.endsAt} onChange={setExpiry} />
         <SitesSummary value={canSee} canChange={member.role === "manager"} />
         {changes.sites && <p className="text-xs leading-relaxed text-default-500">{t("sees.copies")}</p>}
@@ -139,11 +141,10 @@ function Content({
           isDisabled={
             until === undefined ||
             (!!changes.access_ends_at && isPast(expiry)) ||
-            (!siteless && seesNothing(canSee)) ||
             Object.keys(changes).length === 0
           }
           isLoading={mutation.isPending}
-          onPress={() => mutation.mutate()}
+          onPress={() => (isSiteMissing ? setTries((n) => n + 1) : mutation.mutate())}
         >
           {t("common:actions.save")}
         </Button>
