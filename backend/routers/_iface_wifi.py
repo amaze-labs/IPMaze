@@ -190,11 +190,13 @@ def _drop_links(session: Session, network_ids: set[UUID], wifi_ids: set[UUID]) -
     used = session.exec(
         select(func.count())
         .select_from(Interface)
-        .where(Interface.network_id.in_(network_ids), Interface.wifi_id.in_(wifi_ids))
+        .where(ids_in(session, Interface.network_id, network_ids), ids_in(session, Interface.wifi_id, wifi_ids))
     ).one()
     if not used:
         for link in session.exec(
-            select(NetworkWifi).where(NetworkWifi.network_id.in_(network_ids), NetworkWifi.wifi_id.in_(wifi_ids))
+            select(NetworkWifi).where(
+                ids_in(session, NetworkWifi.network_id, network_ids), ids_in(session, NetworkWifi.wifi_id, wifi_ids)
+            )
         ).all():
             session.delete(link)
     return used

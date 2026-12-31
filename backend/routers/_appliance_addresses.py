@@ -18,6 +18,7 @@ from sqlmodel import Session, select
 
 from api_errors import api_error, from_value_error
 from db_lock import lock_row
+from db_types import ids_in
 from models import (
     ApplianceAddress,
     ApplianceAddressWrite,
@@ -39,7 +40,9 @@ def load_appliance_addresses(session: Session, appliance_ids: Iterable[UUID]) ->
     out: dict[UUID, list[ApplianceAddress]] = defaultdict(list)
     ids = set(appliance_ids)
     if ids:
-        for row in session.exec(select(ApplianceAddress).where(ApplianceAddress.appliance_id.in_(ids))).all():
+        for row in session.exec(
+            select(ApplianceAddress).where(ids_in(session, ApplianceAddress.appliance_id, ids))
+        ).all():
             out[row.appliance_id].append(row)
     for rows in out.values():
         rows.sort(key=lambda r: (address_sort_key(r.ip), str(r.network_id)))

@@ -21,6 +21,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from api_errors import api_error
+from db_types import ids_in
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
@@ -116,7 +117,7 @@ def read_wifis_overview(
             select(NetworkWifi.wifi_id, Network).join(Network, Network.id == NetworkWifi.network_id),
             Network,
             ctx,
-        ).where(NetworkWifi.wifi_id.in_(target_ids))
+        ).where(ids_in(session, NetworkWifi.wifi_id, target_ids))
     ).all():
         net_by_id[n.id] = n
         nets_by_wifi[wid].append(n)
@@ -128,18 +129,22 @@ def read_wifis_overview(
     aps_by_wifi: dict[UUID, list[NetworkAppliance]] = defaultdict(list)
     for appliance_id, wid in session.exec(
         select(ApplianceWifi.appliance_id, ApplianceWifi.wifi_id).where(
-            ApplianceWifi.wifi_id.in_(target_ids)
+            ids_in(session, ApplianceWifi.wifi_id, target_ids)
         )
     ).all():
         if appliance_id in appliances:
             aps_by_wifi[wid].append(appliances[appliance_id])
 
     clients_by_wifi: dict[UUID, list[WifiClient]] = defaultdict(list)
-    wireless = session.exec(scope_list(select(Interface), Interface, ctx).where(Interface.wifi_id.in_(target_ids))).all()
+    wireless = session.exec(
+        scope_list(select(Interface), Interface, ctx).where(ids_in(session, Interface.wifi_id, target_ids))
+    ).all()
     if wireless:
         hosts = {
             h.id: h
-            for h in session.exec(scope_list(select(Host), Host, ctx).where(Host.id.in_({i.host_id for i in wireless}))).all()
+            for h in session.exec(
+                scope_list(select(Host), Host, ctx).where(ids_in(session, Host.id, {i.host_id for i in wireless}))
+            ).all()
         }
         aps_of = interface_ap_ids(session, [i.id for i in wireless])
         for i in wireless:

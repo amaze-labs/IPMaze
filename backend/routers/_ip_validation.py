@@ -26,6 +26,7 @@ from uuid import UUID
 
 from api_errors import api_error, from_value_error
 from db_lock import lock_row
+from db_types import ids_in
 from sqlmodel import Session, select
 
 from models import (
@@ -270,7 +271,7 @@ def load_addresses_in_use(session: Session, networks: list[Network], recorded: l
     if not ids:
         return out
     for nid, ip, addressing in session.exec(everywhere(
-        select(Interface.network_id, Interface.ip, Interface.addressing).where(Interface.network_id.in_(ids))
+        select(Interface.network_id, Interface.ip, Interface.addressing).where(ids_in(session, Interface.network_id, ids))
     )).all():
         if addressing == "dhcp":
             out[nid].dhcp_clients += 1
@@ -278,22 +279,24 @@ def load_addresses_in_use(session: Session, networks: list[Network], recorded: l
             out[nid].hosts.add(str(ip_address(ip)))
             if addressing == "reserved":
                 out[nid].dhcp_reserved += 1
-    for nid, ip in session.exec(everywhere(select(Vip.network_id, Vip.ip).where(Vip.network_id.in_(ids)))).all():
+    for nid, ip in session.exec(everywhere(
+        select(Vip.network_id, Vip.ip).where(ids_in(session, Vip.network_id, ids))
+    )).all():
         if ip:
             out[nid].vips.add(str(ip_address(ip)))
     for nid, ip in session.exec(everywhere(
         select(NetworkAppliance.management_network_id, NetworkAppliance.management_ip).where(
-            NetworkAppliance.management_network_id.in_(ids), NetworkAppliance.management_ip.is_not(None),
+            ids_in(session, NetworkAppliance.management_network_id, ids), NetworkAppliance.management_ip.is_not(None),
         )
     )).all():
         if ip:
             out[nid].appliances.add(str(ip_address(ip)))
     for nid, ip in session.exec(everywhere(
-        select(ApplianceAddress.network_id, ApplianceAddress.ip).where(ApplianceAddress.network_id.in_(ids))
+        select(ApplianceAddress.network_id, ApplianceAddress.ip).where(ids_in(session, ApplianceAddress.network_id, ids))
     )).all():
         out[nid].appliances.add(str(ip_address(ip)))
     for nid, ip in session.exec(everywhere(
-        select(IpReservation.network_id, IpReservation.ip).where(IpReservation.network_id.in_(ids))
+        select(IpReservation.network_id, IpReservation.ip).where(ids_in(session, IpReservation.network_id, ids))
     )).all():
         out[nid].reservations.add(str(ip_address(ip)))
     # A hostless mesh member's address (#401) is a node on the mesh, like a
@@ -302,7 +305,7 @@ def load_addresses_in_use(session: Session, networks: list[Network], recorded: l
         select(Overlay.network_id, OverlayMember.overlay_ip)
         .join(Overlay, Overlay.id == OverlayMember.overlay_id)
         .where(
-            Overlay.network_id.in_(ids),
+            ids_in(session, Overlay.network_id, ids),
             OverlayMember.host_id.is_(None),
             OverlayMember.overlay_ip.is_not(None),
         )

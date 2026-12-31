@@ -20,6 +20,7 @@ from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from db_lock import lock_row, lock_rows
+from db_types import ids_in
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     ApplianceLink,
@@ -64,7 +65,7 @@ def _members_of(session: Session, bonds: list[Bond]) -> dict[UUID, list]:
             continue
         for m in session.exec(
             select(model)
-            .where(model.bond_id.in_(ids))
+            .where(ids_in(session, model.bond_id, ids))
             .order_by(model.bond_order.asc().nulls_last(), *tail)
         ).all():
             out[m.bond_id].append(m)
@@ -200,7 +201,7 @@ def _serialize_bonds(session: Session, bonds: list[Bond]) -> list[dict]:
     host_bonds = [b.id for b in bonds if b.host_id is not None]
     devices = {
         d.represents_bond_id: d
-        for d in session.exec(select(Interface).where(Interface.represents_bond_id.in_(host_bonds))).all()
+        for d in session.exec(select(Interface).where(ids_in(session, Interface.represents_bond_id, host_bonds))).all()
     } if host_bonds else {}
     return [_bond_read(b, members[b.id], devices.get(b.id)) for b in bonds]
 
