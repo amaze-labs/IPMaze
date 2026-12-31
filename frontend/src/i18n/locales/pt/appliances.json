@@ -231,6 +231,47 @@
     "poeTakes": "Uma destas portas recebe PoE, então não pode fornecê-lo.",
     "apply": "Aplicar"
   },
+  "vlans": {
+    "untagged": "Untagged",
+    "tagged": "Tagged",
+    "untaggedField": "VLAN untagged",
+    "taggedField": "VLANs tagged",
+    "all": "Todas as VLANs",
+    "allHint": "Todas as VLANs, inclusive as adicionadas depois.",
+    "notRecorded": "Não registrada",
+    "placeholder": "ID ou faixa: 40, 60-65",
+    "remove": "Remover {{vlan}}",
+    "untaggedInvalid": "Uma só VLAN, de 1 a 4094.",
+    "taggedInvalid": "IDs e faixas de 1 a 4094, por exemplo 20, 60-65.",
+    "both": "A VLAN {{vlan}} está registrada como untagged e como tagged.",
+    "wan": "As VLANs do provedor, não as deste site: elas não mostram o nome de uma rede.",
+    "lag": "Salvas em cada porta de <lag>{{name}}</lag>: {{ports}}.",
+    "group": {
+      "title": "VLANs destas portas",
+      "lagToo": "Também {{ports}}: as portas de um LAG têm as mesmas VLANs.",
+      "differ": "São diferentes",
+      "leftAlone": "Ficam como estão.",
+      "clearAll_one": "Limpar em {{count}} porta",
+      "clearAll_other": "Limpar em todas as {{count}}",
+      "clears_one": "Remove a VLAN untagged de {{count}} porta.",
+      "clears_other": "Remove a VLAN untagged de {{count}} portas.",
+      "way": {
+        "add": "Adicionar",
+        "remove": "Remover",
+        "set": "Definir"
+      },
+      "will": {
+        "add_one": "Adiciona {{list}} a {{count}} porta. As VLANs que ela tem ficam.",
+        "add_other": "Adiciona {{list}} a {{count}} portas. As VLANs que elas têm ficam.",
+        "remove_one": "Remove {{list}} de {{count}} porta. As outras ficam.",
+        "remove_other": "Remove {{list}} de {{count}} portas. As outras ficam.",
+        "set_one": "{{count}} porta terá só {{list}}.",
+        "set_other": "{{count}} portas terão só {{list}}.",
+        "clear_one": "Remove as VLANs tagged de {{count}} porta.",
+        "clear_other": "Remove as VLANs tagged de {{count}} portas."
+      }
+    }
+  },
   "connect": {
     "hostFallback": "host",
     "title": "Conectar porta",

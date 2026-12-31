@@ -218,6 +218,41 @@
     "poeTakes": "このポートの 1 つは PoE を受電するため、給電できません。",
     "apply": "適用"
   },
+  "vlans": {
+    "untagged": "タグなし",
+    "tagged": "タグ付き",
+    "untaggedField": "タグなし VLAN",
+    "taggedField": "タグ付き VLAN",
+    "all": "すべての VLAN",
+    "allHint": "後から追加されるものも含む、すべての VLAN です。",
+    "notRecorded": "未登録",
+    "placeholder": "ID または範囲：40, 60-65",
+    "remove": "{{vlan}} を削除",
+    "untaggedInvalid": "1 から 4094 の VLAN を 1 つ指定してください。",
+    "taggedInvalid": "1 から 4094 の ID と範囲で指定してください（例：20, 60-65）。",
+    "both": "VLAN {{vlan}} はタグなしとタグ付きの両方で登録されています。",
+    "wan": "この拠点ではなくプロバイダーの VLAN のため、ネットワーク名は表示されません。",
+    "lag": "<lag>{{name}}</lag> のすべてのポートに保存されます：{{ports}}。",
+    "group": {
+      "title": "これらのポートの VLAN",
+      "lagToo": "{{ports}} も対象です：LAG のポートは同じ VLAN を持ちます。",
+      "differ": "ポートごとに異なります",
+      "leftAlone": "そのまま残ります。",
+      "clearAll_other": "{{count}} 個すべてでクリア",
+      "clears_other": "{{count}} 個のポートのタグなし VLAN をクリアします。",
+      "way": {
+        "add": "追加",
+        "remove": "削除",
+        "set": "設定"
+      },
+      "will": {
+        "add_other": "{{count}} 個のポートに {{list}} を追加します。既存の VLAN は残ります。",
+        "remove_other": "{{count}} 個のポートから {{list}} を削除します。ほかの VLAN は残ります。",
+        "set_other": "{{count}} 個のポートの VLAN は {{list}} だけになります。",
+        "clear_other": "{{count}} 個のポートのタグ付き VLAN をクリアします。"
+      }
+    }
+  },
   "connect": {
     "hostFallback": "ホスト",
     "title": "ポートを接続",

@@ -44,6 +44,7 @@ from db_types import UtcDateTime
 from page_links import PAGE_LINK_KINDS, bad_link
 import schema_doc
 import token_limits
+import vlan_ranges
 from schema_doc import OrUnixTime, SchemaDoc, enum_of
 from ssh_options import SSH_OPTION_NAMES, SSH_OPTIONS_MAX, normalize_ssh_options
 
@@ -1935,6 +1936,10 @@ Ipv4Subnet = Annotated[str, _normalized(_normalize_ipv4_subnet, "cidr_invalid"),
 NetworkAddress = Annotated[str, _normalized(_normalize_ip, "ip_format_invalid"), schema_doc.IP_ANY]
 # 4095 is reserved by 802.1Q and 4096 doesn't fit the 12-bit VID.
 Vlan = Annotated[Int, _within(1, 4094, "vlan_out_of_range")]
+# Several, as text (#632): blank = null.
+VlanRanges = Annotated[
+    Optional[str], AfterValidator(vlan_ranges.normalize), schema_doc.VLAN_RANGES.but(blank_ok=True)
+]
 
 
 class NetworkBase(SQLModel):
@@ -3643,6 +3648,13 @@ class AppliancePortBase(SQLModel):
     # supplies or takes, never both; an access point's is on the appliance.
     poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
     role: PortRole = Field(default=PORT_ROLE_DEFAULT, max_length=10)
+    # The VLANs it carries (#632). Plain ids, never links to networks; the
+    # same one may be in both: what arrives untagged and what leaves tagged
+    # are two settings. Null = not recorded.
+    untagged_vlan: Optional[Vlan] = Field(
+        default=None, description="The VLAN of what arrives untagged (PVID, native VLAN); null = not recorded.",
+    )
+    tagged_vlans: VlanRanges = Field(default=None, max_length=vlan_ranges.VLAN_RANGES_MAX)
     # A virtual appliance's port is one of its virtual NICs (#584); a front
     # panel's port has none here.
     mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
@@ -3744,6 +3756,14 @@ class AppliancePortUpdate(RefusesNull, SQLModel):
     # Omit to leave as is, null = the port takes no PoE (#634).
     poe_needed: Optional[PoeNeed] = Field(default=None, max_length=8)
     role: Optional[PortRole] = Field(default=None, max_length=10)
+    # Omit to leave as is, null = not recorded.
+    untagged_vlan: Optional[Vlan] = None
+    tagged_vlans: VlanRanges = Field(default=None, max_length=vlan_ranges.VLAN_RANGES_MAX)
+    whole_bond: Optional[bool] = Field(
+        default=None,
+        description="`true` gives the VLANs this save sends to every port of the bond the port is in: a switch "
+        "sets them on the LAG, not on one member.",
+    )
     # A virtual appliance's port only.
     mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
     # Replaces the set; omitted or null keeps it.
@@ -4293,6 +4313,26 @@ class AppliancePortsPoe(BaseModel):
     @model_validator(mode="after")
     def _check_standard(self):
         poe_with_standard(self.poe, self.poe_standard)
+        return self
+
+
+class AppliancePortsVlans(BaseModel):
+    """PUT /api/appliances/{id}/ports-vlans (#632): the VLANs of a group of
+    ports, all or none. The tagged ones are set, added or taken off, one of
+    the three."""
+    port_ids: List[UUID] = Field(min_length=1, max_length=PANEL_PORTS_MAX)
+    untagged_vlan: Optional[Vlan] = Field(default=None, description="Omitted: each port keeps its own; null clears it.")
+    tagged_vlans: VlanRanges = Field(
+        default=None, max_length=vlan_ranges.VLAN_RANGES_MAX,
+        description="Replaces what each port has. Omitted: each keeps its own; null clears it.",
+    )
+    add_tagged: VlanRanges = Field(default=None, max_length=vlan_ranges.VLAN_RANGES_MAX)
+    remove_tagged: VlanRanges = Field(default=None, max_length=vlan_ranges.VLAN_RANGES_MAX)
+
+    @model_validator(mode="after")
+    def _check_one_way(self):
+        if ("tagged_vlans" in self.model_fields_set) + bool(self.add_tagged) + bool(self.remove_tagged) > 1:
+            raise invalid("port_vlans_one_way")
         return self
 
 

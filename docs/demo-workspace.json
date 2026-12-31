@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2026-12-29T19:20:05.573565Z",
+  "exported_at": "2026-12-30T16:23:54.659557Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -7562,6 +7562,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "wan",
+      "untagged_vlan": null,
+      "tagged_vlans": "835",
       "mac": null,
       "bridge_refs": []
     },
@@ -7577,6 +7579,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7592,6 +7596,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7607,6 +7613,8 @@
       "poe_standard": "passive",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7622,6 +7630,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": "10,20,30,50,99",
       "mac": null,
       "bridge_refs": []
     },
@@ -7637,6 +7647,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7652,6 +7664,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "wan",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7667,6 +7681,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "wan",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7682,6 +7698,8 @@
       "poe_standard": "af",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 10,
+      "tagged_vlans": "20,30,50,99",
       "mac": null,
       "bridge_refs": []
     },
@@ -7697,6 +7715,8 @@
       "poe_standard": "af",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 10,
+      "tagged_vlans": "20,30,50,99",
       "mac": null,
       "bridge_refs": []
     },
@@ -7712,6 +7732,8 @@
       "poe_standard": "af",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 10,
+      "tagged_vlans": "20,30,50,99",
       "mac": null,
       "bridge_refs": []
     },
@@ -7727,6 +7749,8 @@
       "poe_standard": "af",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 30,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7742,6 +7766,8 @@
       "poe_standard": "af",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 10,
+      "tagged_vlans": "20",
       "mac": null,
       "bridge_refs": []
     },
@@ -7757,6 +7783,8 @@
       "poe_standard": "af",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 10,
+      "tagged_vlans": "20",
       "mac": null,
       "bridge_refs": []
     },
@@ -7772,6 +7800,8 @@
       "poe_standard": "af",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 30,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7787,6 +7817,8 @@
       "poe_standard": "af",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 30,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7802,6 +7834,8 @@
       "poe_standard": "at",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 20,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7817,6 +7851,8 @@
       "poe_standard": "at",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 30,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7832,6 +7868,8 @@
       "poe_standard": "at",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 30,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7847,6 +7885,8 @@
       "poe_standard": "at",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 30,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7862,6 +7902,8 @@
       "poe_standard": "at",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 99,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7877,6 +7919,8 @@
       "poe_standard": "at",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 99,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7892,6 +7936,8 @@
       "poe_standard": "at",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 99,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7907,6 +7953,8 @@
       "poe_standard": "at",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 30,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7922,6 +7970,8 @@
       "poe_standard": "at",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 30,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7937,6 +7987,8 @@
       "poe_standard": "at",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 30,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7952,6 +8004,8 @@
       "poe_standard": "at",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 30,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7967,6 +8021,8 @@
       "poe_standard": "at",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 99,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7982,6 +8038,8 @@
       "poe_standard": "bt4",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 20,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -7997,6 +8055,8 @@
       "poe_standard": "bt4",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 99,
+      "tagged_vlans": "10,20,30,60-65",
       "mac": null,
       "bridge_refs": []
     },
@@ -8012,6 +8072,8 @@
       "poe_standard": "bt3",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 99,
+      "tagged_vlans": "20,30",
       "mac": null,
       "bridge_refs": []
     },
@@ -8027,6 +8089,8 @@
       "poe_standard": "bt3",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": 99,
+      "tagged_vlans": "20,30,99",
       "mac": null,
       "bridge_refs": []
     },
@@ -8042,6 +8106,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "uplink",
+      "untagged_vlan": null,
+      "tagged_vlans": "1-4094",
       "mac": null,
       "bridge_refs": []
     },
@@ -8057,6 +8123,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8072,6 +8140,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8087,6 +8157,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8102,6 +8174,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "uplink",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8117,6 +8191,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "uplink",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8132,6 +8208,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "wan",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8147,6 +8225,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8162,6 +8242,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8177,6 +8259,8 @@
       "poe_standard": "at",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8192,6 +8276,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8207,6 +8293,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "wan",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8222,6 +8310,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "wan",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8237,6 +8327,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8252,6 +8344,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8267,6 +8361,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8282,6 +8378,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8297,6 +8395,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8312,6 +8412,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8327,6 +8429,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8342,6 +8446,8 @@
       "poe_standard": "af",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8357,6 +8463,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "uplink",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8372,6 +8480,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "wan",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8387,6 +8497,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8402,6 +8514,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8417,6 +8531,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8432,6 +8548,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8447,6 +8565,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "wan",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8462,6 +8582,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8477,6 +8599,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8492,6 +8616,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8507,6 +8633,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8522,6 +8650,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8537,6 +8667,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8552,6 +8684,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8567,6 +8701,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8582,6 +8718,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8597,6 +8735,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8612,6 +8752,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8627,6 +8769,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8642,6 +8786,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "mgmt",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8657,6 +8803,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8672,6 +8820,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8687,6 +8837,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8702,6 +8854,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8717,6 +8871,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8732,6 +8888,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8747,6 +8905,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8762,6 +8922,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8777,6 +8939,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8792,6 +8956,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8807,6 +8973,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "uplink",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8822,6 +8990,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "uplink",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8837,6 +9007,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "uplink",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8852,6 +9024,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8867,6 +9041,8 @@
       "poe_standard": "af",
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8882,6 +9058,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8897,6 +9075,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8912,6 +9092,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8927,6 +9109,8 @@
       "poe_standard": null,
       "poe_needed": "at",
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8942,6 +9126,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8957,6 +9143,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8972,6 +9160,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -8987,6 +9177,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -9002,6 +9194,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -9017,6 +9211,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -9032,6 +9228,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "uplink",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -9047,6 +9245,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "uplink",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -9062,6 +9262,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "wan",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": "02:00:5E:10:50:01",
       "bridge_refs": [
         "if_1"
@@ -9079,6 +9281,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": "02:00:5E:10:50:02",
       "bridge_refs": [
         "if_158"
@@ -9096,6 +9300,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "wan",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": "02:00:5E:30:40:01",
       "bridge_refs": [
         "if_141"
@@ -9113,6 +9319,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": "02:00:5E:30:40:11",
       "bridge_refs": [
         "if_141"
@@ -9130,6 +9338,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "wan",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": "02:00:5E:30:40:02",
       "bridge_refs": [
         "if_142"
@@ -9147,6 +9357,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": "02:00:5E:30:40:12",
       "bridge_refs": [
         "if_142"
@@ -9164,6 +9376,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "uplink",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": "02:00:5E:10:60:02",
       "bridge_refs": [
         "if_1",
@@ -9182,6 +9396,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "wan",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -9197,6 +9413,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -9212,6 +9430,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "access",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     },
@@ -9227,6 +9447,8 @@
       "poe_standard": null,
       "poe_needed": null,
       "role": "uplink",
+      "untagged_vlan": null,
+      "tagged_vlans": null,
       "mac": null,
       "bridge_refs": []
     }
@@ -9789,20 +10011,20 @@
   ],
   "host_links": [
     {
-      "interface_a_ref": "if_144",
-      "interface_b_ref": "if_145"
+      "interface_a_ref": "if_145",
+      "interface_b_ref": "if_144"
     },
     {
-      "interface_a_ref": "if_167",
-      "interface_b_ref": "if_166"
+      "interface_a_ref": "if_166",
+      "interface_b_ref": "if_167"
     },
     {
       "interface_a_ref": "if_168",
       "interface_b_ref": "if_169"
     },
     {
-      "interface_a_ref": "if_171",
-      "interface_b_ref": "if_170"
+      "interface_a_ref": "if_170",
+      "interface_b_ref": "if_171"
     }
   ],
   "interface_bridges": [

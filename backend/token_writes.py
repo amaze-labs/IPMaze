@@ -143,7 +143,7 @@ _APPLIANCE = {
 }
 _PORT_DEFAULTS = own("ports", "speed media poe poe_standard")
 _PORT = {
-    **own("ports", "number printed_number label poe_needed role mac"),
+    **own("ports", "number printed_number label poe_needed role mac untagged_vlan tagged_vlans"),
     **_PORT_DEFAULTS,
     "bridge_interface_ids": w("interfaces.bridged_to_interface_id"),
 }
@@ -290,7 +290,7 @@ WRITES: dict[tuple[str, str], Write] = {
             {**_also(_drop(_APPLIANCE, "kind"), integrated_ap="appliances.wifi_ids",
                      parent_host_id=_BRIDGES, parent_host_ids=_BRIDGES,
                      virtual="appliances.panel_layout appliances.parent_host_ids ports.speed ports.media ports.poe"
-                             f" ports.poe_standard ports.poe_needed ports.mac {_BRIDGES}"),
+                             f" ports.poe_standard ports.poe_needed ports.mac ports.untagged_vlan ports.tagged_vlans {_BRIDGES}"),
              # A cloud component keeps its kind, and the refusal says so.
              "kind": w("appliances.kind"),
              # The address it copies may be the stored one.
@@ -316,8 +316,17 @@ WRITES: dict[tuple[str, str], Write] = {
         fields={"port_ids": FREE, **own("ports", "poe poe_standard")},
         shape="ApplianceRead", named=("appliances.name", "appliance_id"),
     ),
+    ("PUT", "/api/appliances/{appliance_id}/ports-vlans"): Write(
+        fields={
+            "port_ids": FREE,
+            **own("ports", "untagged_vlan tagged_vlans"),
+            "add_tagged": w("ports.tagged_vlans", reads=("ports.tagged_vlans",)),
+            "remove_tagged": w("ports.tagged_vlans", reads=("ports.tagged_vlans",)),
+        },
+        shape="ApplianceRead", named=("appliances.name", "appliance_id"),
+    ),
     **_crud(_PORTS, "port_id", "ports", "AppliancePortRead", _PORT,
-            {**_PORT, "remove_uplink": w("lines:delete")}, "ports.label"),
+            {**_PORT, "remove_uplink": w("lines:delete"), "whole_bond": w(reads=("ports.bond",))}, "ports.label"),
     ("POST", f"{_PORTS}/{{port_id}}/link"): Write(
         ("ports.links",), {"peer_port_id": FREE, "peer_interface_id": FREE},
         shape="ApplianceLinkRead", shown=("ports.links",),

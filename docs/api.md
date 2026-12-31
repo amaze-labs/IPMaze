@@ -586,6 +586,38 @@ curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: appl
   is the speed to expect from a cable: the lower of its two ends, `null` while
   one of them is not recorded. It is worked out, never measured.
 
+## The VLANs of a switch port
+
+A port of an appliance records the VLANs it carries: `untagged_vlan` is one ID
+(the PVID, or native VLAN), `tagged_vlans` is text with IDs and ranges:
+
+```bash
+curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d '{"untagged_vlan":10,"tagged_vlans":"20,30,60-65"}' \
+  "$IPMAZE_URL/api/appliances/$APPLIANCE_ID/ports/$PORT_ID"
+```
+
+- `null` means not recorded. A field you leave out keeps its value.
+- `"1-4094"` is every VLAN, and the app shows it as "All VLANs".
+- The text comes back in order, with neighbours joined: `20,21,22` is stored as
+  `20-22`.
+- The same VLAN can be in both fields. A VLAN needs no network with that ID, and
+  the two ends of a cable are never compared.
+- With `"whole_bond": true` the VLANs you send go to every port of the bond the
+  port is in. Without it, only this port changes.
+
+To change several ports in one request:
+
+```bash
+curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"port_ids\":[\"$PORT_A\",\"$PORT_B\"],\"add_tagged\":\"50\"}" \
+  "$IPMAZE_URL/api/appliances/$APPLIANCE_ID/ports-vlans"
+```
+
+`add_tagged` and `remove_tagged` leave the other tagged VLANs of each port alone,
+`tagged_vlans` replaces them: send one of the three. `untagged_vlan` can go with
+any of them. If one port can't be changed, none is.
+
 ## A router that runs as a VM
 
 A firewall or a switch that is a VM is an appliance with `virtual` set, not a

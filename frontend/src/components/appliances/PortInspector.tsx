@@ -18,6 +18,8 @@ import { poeFields, poeLine, poeName, poeShort, poeSupply, suppliesPoe, takesPoe
 import { portName } from "@/lib/ports";
 import { uplinkLine, uplinkRole } from "@/lib/uplinks";
 import { cn } from "@/lib/utils";
+import type { VlanNames } from "@/lib/vlans";
+import { PortsVlans, VlanRows } from "@/components/appliances/PortVlans";
 import { eyebrow } from "@/components/common/Section";
 import { Chip } from "@/components/common/Chip";
 
@@ -201,6 +203,7 @@ function PoeLine({ state, text }: { state: PoeState; text: string }) {
 export function PortInspector({
   a,
   port,
+  vlanNames,
   canWrite,
   onClose,
   onEdit,
@@ -213,6 +216,7 @@ export function PortInspector({
 }: {
   a: ApplianceOverview;
   port: OverviewPort | null;
+  vlanNames: VlanNames;
   canWrite: boolean;
   onClose: () => void;
   onEdit: () => void;
@@ -265,6 +269,7 @@ export function PortInspector({
               ? poeLine(poeSupply(port), true)
               : t("inspector.no")}
         </span>
+        <VlanRows managed={a.managed} port={port} names={vlanNames} />
       </div>
       {port.uplink && (
         <div className="flex flex-col gap-0.5 rounded-2xl border border-foreground/[0.1] px-3 py-2.5 text-[12.5px]">
@@ -413,6 +418,7 @@ function PortsPoe({ a, ports, canWrite }: { a: ApplianceOverview; ports: Overvie
 export function SelectionInspector({
   a,
   ids,
+  vlanNames,
   canWrite,
   onClear,
   onRemove,
@@ -420,6 +426,7 @@ export function SelectionInspector({
 }: {
   a: ApplianceOverview;
   ids: string[];
+  vlanNames: VlanNames;
   canWrite: boolean;
   onClear: () => void;
   onRemove: (portId: string) => void;
@@ -487,6 +494,7 @@ export function SelectionInspector({
         </Button>
       </ReadOnlyTooltip>
       <PortsPoe a={a} ports={picked} canWrite={canWrite} />
+      <PortsVlans a={a} ports={picked} names={vlanNames} canWrite={canWrite} />
     </div>
   );
 }

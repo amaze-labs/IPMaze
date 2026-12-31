@@ -218,11 +218,16 @@ def test_no_cable_no_bond_no_panel_no_poe(api, lab):
     r = api.c.post("/api/bonds", json={
         "name": "lag1", "mode": "lacp", "appliance_id": fw["id"], "member_ids": [p["id"] for p in ports]})
     _refused(r, 409, "port_virtual")
-    for body in ({"speed": "1G"}, {"media": "RJ45"}, {"poe": True}, {"poe_needed": "at"}):
+    for body in ({"speed": "1G"}, {"media": "RJ45"}, {"poe": True}, {"poe_needed": "at"},
+                 {"untagged_vlan": 10}, {"tagged_vlans": "20,30"}):
         _refused(_edit_port(api, fw, ports[0], **body), 409, "port_virtual")
         _refused(api.c.post(f"/api/appliances/{fw['id']}/ports", json=body), 409, "port_virtual")
     poe = {"port_ids": [ports[0]["id"]], "poe": True}
     _refused(api.c.put(f"/api/appliances/{fw['id']}/ports-poe", json=poe), 409, "appliance_virtual")
+    vlans = {"port_ids": [ports[0]["id"]], "untagged_vlan": 10}
+    _refused(api.c.put(f"/api/appliances/{fw['id']}/ports-vlans", json=vlans), 409, "appliance_virtual")
+    # saying none is fine
+    assert _edit_port(api, fw, ports[0], untagged_vlan=None, tagged_vlans=None).status_code == 200
     layout = {"blocks": [{"first": 1, "last": 2}]}
     _refused(_edit(api, fw, panel_layout=layout), 409, "appliance_virtual")
 
@@ -245,7 +250,7 @@ def test_what_only_a_virtual_one_has(api, lab):
 def test_becoming_virtual_clears_the_front_panel(api, lab):
     gw = api.appliance(lab["site"]["id"], "gw-a", kind="router", ports=None)
     port = _port(api, gw, number=1, label="lan", speed="1G", media="RJ45", poe=True, poe_standard="at")
-    powered = _port(api, gw, number=3, media="RJ45", poe_needed="at")
+    powered = _port(api, gw, number=3, media="RJ45", poe_needed="at", untagged_vlan=10, tagged_vlans="20,30")
     cabled = _port(api, gw, number=2)
     link = api._post(f"/api/appliances/{gw['id']}/ports/{cabled['id']}/link", {"peer_interface_id": lab["br_a"]["id"]})
     assert link
@@ -259,7 +264,8 @@ def test_becoming_virtual_clears_the_front_panel(api, lab):
     one = next(p for p in row["ports"] if p["id"] == port["id"])
     assert (row["virtual"], row["panel_layout"], len(row["ports"])) == (True, None, 3)
     assert (one["label"], one["speed"], one["media"], one["poe"], one["poe_standard"]) == ("lan", None, None, False, None)
-    assert next(p for p in row["ports"] if p["id"] == powered["id"])["poe_needed"] is None
+    was_powered = next(p for p in row["ports"] if p["id"] == powered["id"])
+    assert [was_powered[k] for k in ("poe_needed", "untagged_vlan", "tagged_vlans")] == [None] * 3
 
 
 def test_a_bond_keeps_it_physical(api, lab):
@@ -426,6 +432,7 @@ def test_what_the_import_refuses(api, doc):
         ("import_row_invalid", lambda d: _of(d, "fw-a").update(panel_layout={"blocks": [{"first": 1, "last": 2}]})),
         ("import_row_invalid", lambda d: _ports_of(d, "fw-a")[0].update(media="RJ45")),
         ("import_row_invalid", lambda d: _ports_of(d, "fw-a")[0].update(poe_needed="at")),
+        ("import_row_invalid", lambda d: _ports_of(d, "fw-a")[0].update(tagged_vlans="20")),
         ("import_row_invalid", lambda d: _ports_of(d, "sw-core")[0].update(mac=MAC)),
         ("import_row_invalid", lambda d: _ports_of(d, "fw-a")[0].update(mac="not-a-mac")),
         ("import_interface_ref_not_found", lambda d: _ports_of(d, "fw-a")[0].update(bridge_refs=["i_nope"])),

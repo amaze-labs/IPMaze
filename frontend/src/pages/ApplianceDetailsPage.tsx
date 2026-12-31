@@ -56,6 +56,7 @@ import { Button } from "@/components/ui/Button";
 import { airPortIds, airUplink, applianceIp, broadcasts, isAirPort, numberRanges, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort } from "@/lib/appliances";
 import { poeLine, poeName, poeShort, takesPoe } from "@/lib/poe";
 import { portName, printedNumber } from "@/lib/ports";
+import { siteVlans } from "@/lib/vlans";
 import { byUplinkRole, uplinkKind } from "@/lib/uplinks";
 import { locale } from "@/i18n";
 import { usePageTitle } from "@/lib/pageTitle";
@@ -197,9 +198,8 @@ export function ApplianceDetailsPage() {
     setLayoutOpen(true);
     navigate(location.pathname, { replace: true, state: null });
   }, [openLayout, q.data, navigate, location.pathname]);
-  const wiring = !!selected || !!editing;
   const appliancesQ = useQuery({ queryKey: ["appliances"], queryFn: listAppliances });
-  const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks, enabled: wiring });
+  const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks });
   const wifisQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis, enabled: !!editing });
   const interfacesQ = useQuery({ queryKey: ["interfaces"], queryFn: listInterfaces, enabled: !!selected });
   const hostsQ = useQuery({ queryKey: ["hosts"], queryFn: listHosts, enabled: !!selected || !!bondAction });
@@ -251,6 +251,8 @@ export function ApplianceDetailsPage() {
       navigate("/appliances");
     },
   });
+
+  const vlanNames = useMemo(() => siteVlans(networksQ.data ?? [], a?.site_id), [networksQ.data, a?.site_id]);
 
   usePageTitle(a?.name, t("common:entities.appliances"));
   if (q.isLoading) {
@@ -358,6 +360,7 @@ export function ApplianceDetailsPage() {
     if (b.appliance_id) return `${appliancesQ.data?.find((x) => x.id === b.appliance_id)?.name ?? t("detail.applianceFallback")} · ${b.name}`;
     return `${hostsQ.data?.find((x) => x.id === b.host_id)?.hostname ?? t("connect.hostFallback")} · ${b.name}`;
   };
+  const portBond = a.bonds.find((b) => b.id === portEditing?.bond_id);
   const plain = appliancesQ.data?.find((x) => x.id === a.id) ?? null;
 
   const ip = applianceIp(a);
@@ -600,7 +603,7 @@ export function ApplianceDetailsPage() {
           ) : (
             <div className="grid gap-[18px] @4xl:grid-cols-[minmax(0,1fr)_300px] @4xl:items-start">
               <div className="flex min-w-0 flex-col gap-3.5">
-                <FrontPanel appliance={a} selectedIds={pickedSet} onSelect={select} radioSelected={radioOpen} onSelectRadio={selectRadio} />
+                <FrontPanel appliance={a} vlanNames={vlanNames} selectedIds={pickedSet} onSelect={select} radioSelected={radioOpen} onSelectRadio={selectRadio} />
                 <FrontPanelLegend appliance={a} />
                 {free.length > 0 && (
                   <p className="text-xs text-default-400">
@@ -617,6 +620,7 @@ export function ApplianceDetailsPage() {
                 <SelectionInspector
                   a={a}
                   ids={picked}
+                  vlanNames={vlanNames}
                   canWrite={canWrite}
                   onClear={() => setPickedIds([])}
                   onRemove={(id) => setPickedIds((cur) => cur.filter((x) => x !== id))}
@@ -628,6 +632,7 @@ export function ApplianceDetailsPage() {
                 <PortInspector
                   a={a}
                   port={selected}
+                  vlanNames={vlanNames}
                   canWrite={canWrite}
                   onClose={() => setPickedIds([])}
                   onEdit={() => selected && setPortEditing(selected)}
@@ -768,7 +773,10 @@ export function ApplianceDetailsPage() {
         applianceId={a.id}
         applianceName={a.name}
         applianceKind={a.kind}
+        managed={a.managed}
         siteId={a.site_id}
+        vlanNames={vlanNames}
+        bond={portBond && { name: portBond.name, ports: a.ports.filter((p) => p.bond_id === portBond.id).map((p) => portName(p, a.kind)).join(", ") }}
         port={portEditing}
       />
       <ConnectPortModal
