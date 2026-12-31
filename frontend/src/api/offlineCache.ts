@@ -147,6 +147,39 @@ export async function remember(url: URL, scope: string | null | undefined, copy:
   await write;
 }
 
+/** Save each row of a list response under its single-row query URL (e.g.
+ *  `/api/hosts/overview?host_id=<id>`), so offline reads don't ask twice
+ *  (#755). */
+export async function rememberRows(
+  path: string,
+  param: string,
+  rows: readonly { id: string }[],
+  scope: string | null | undefined,
+  asked: number,
+): Promise<void> {
+  if (!copyOn() || rows.length === 0) return;
+  if (asked !== wifiSwaps(scope) && WIFI_SECRETS.test(path)) {
+    misses += rows.length;
+    return;
+  }
+  const date = new Date().toUTCString();
+  const write = caches
+    .open(CACHE_NAME)
+    .then(async (cache) => {
+      for (const row of rows) {
+        const url = new URL(path, window.location.origin);
+        url.searchParams.set(param, row.id);
+        await cache.put(keyOf(url, scope), Response.json([row], { headers: { date } }));
+      }
+    })
+    .catch(() => {
+      misses++;
+    })
+    .finally(() => writes.delete(write));
+  writes.add(write);
+  await write;
+}
+
 // Responses that did not make it into the copy since the page loaded: a write
 // that failed, or an answer that came FROM the copy.
 let misses = 0;
@@ -180,6 +213,8 @@ export type FillRecord = {
   triedAt: number;
   /** Responses that fill could not read or save. */
   missing: number;
+  /** Consecutive failed or incomplete fills, for retry backoff (#755). */
+  failures?: number;
   /** `limitKey` of the access it was filled with (#742). */
   sees?: string;
 };

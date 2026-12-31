@@ -15,33 +15,35 @@
 
 import { useEffect } from "react";
 
-import { getApplianceOverview, listApplianceLinks, listAppliances, listAppliancesOverview } from "@/api/endpoints/appliances";
+import { listApplianceLinks, listAppliances, listAppliancesOverview } from "@/api/endpoints/appliances";
 import { getAppVersion } from "@/api/endpoints/auth";
 import { listBonds } from "@/api/endpoints/bonds";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listHostLinks, listInterfaceBridges } from "@/api/endpoints/hostLinks";
-import { getHostOverview, listHosts, listHostsOverview } from "@/api/endpoints/hosts";
+import { listHosts, listHostsOverview } from "@/api/endpoints/hosts";
 import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listLabels } from "@/api/endpoints/labels";
 import { listNetworkAddresses, listNetworks, listNetworkUsage } from "@/api/endpoints/networks";
 import { listMeshSites, listOverlayMembers, listOverlayRoutes, listOverlays } from "@/api/endpoints/overlays";
 import { listPages } from "@/api/endpoints/pages";
-import { getSite, getSiteOverview, listSiteSpeedtests, listSites, listSitesOverview } from "@/api/endpoints/sites";
+import { getSite, listSiteSpeedtests, listSites, listSitesOverview } from "@/api/endpoints/sites";
 import { listSiteVpns } from "@/api/endpoints/siteVpns";
 import { getNavLinks } from "@/api/endpoints/ui";
 import { getSiteAccess } from "@/api/endpoints/tenants";
 import { listVips } from "@/api/endpoints/vips";
-import { getWifi, getWifiOverview, listWifis, listWifisOverview } from "@/api/endpoints/wifis";
+import { getWifi, listWifis, listWifisOverview } from "@/api/endpoints/wifis";
 import { getWifiVault } from "@/api/endpoints/wifiVault";
 import { ApiError } from "@/api/client";
 import {
-  copyMisses, type FillRecord, forgetScope, isShowingCopy, readFill, saveFill, setFillProgress, useOfflineCopyOn,
+  copyMisses, type FillRecord, forgetScope, isShowingCopy, readFill, rememberRows, saveFill, setFillProgress,
+  useOfflineCopyOn, wifiSwaps,
 } from "@/api/offlineCache";
 import { useTenant } from "@/auth/TenantContext";
 import { limitKey } from "@/lib/siteLimit";
 
 const EVERY_MS = 30 * 60 * 1000;
 const RETRY_MS = 5 * 60 * 1000;
+const MAX_RETRY_MS = 60 * 60 * 1000;
 const PARALLEL = 4;
 
 type Job = () => Promise<unknown>;
@@ -74,32 +76,42 @@ async function runAll(jobs: Job[], stop: () => boolean, onDone: (done: number) =
 async function prefetchWorkspace(scope: string | null, limited: boolean, passwords: boolean, stop: () => boolean): Promise<number | null> {
   const halt = () => stop() || isShowingCopy() || !navigator.onLine;
   const before = await copyMisses();
+  const asked = wifiSwaps(scope);
   // The lists — the details below are read off the first ones.
-  const [hosts, sites, appliances, wifis, networks, overlays] = await Promise.all([
+  const [hosts, sites, siteOverviews, appliances, wifis, wifiOverviews, networks, overlays] = await Promise.all([
     listHostsOverview(),
     listSites(),
+    listSitesOverview(),
     listAppliancesOverview(),
     listWifis(),
+    listWifisOverview(),
     listNetworks(),
     listOverlays(),
   ]);
   if (halt()) return null;
+  // Each overview list already carries the exact rows its single-row query
+  // (getHostOverview, getSiteOverview, getApplianceOverview, getWifiOverview)
+  // returns, so save them directly instead of asking twice (#755).
+  await Promise.all([
+    rememberRows("/api/hosts/overview", "host_id", hosts, scope, asked),
+    rememberRows("/api/sites/overview", "site_id", siteOverviews, scope, asked),
+    rememberRows("/api/appliances/overview", "appliance_id", appliances, scope, asked),
+    rememberRows("/api/wifis/overview", "wifi_id", wifiOverviews, scope, asked),
+  ]);
+  if (halt()) return null;
   const jobs: Job[] = [
-    listSitesOverview, listWifisOverview, listNetworkUsage, listHosts, listClusters, listLabels, listAppliances,
+    listNetworkUsage, listHosts, listClusters, listLabels, listAppliances,
     listVips, listInterfaces, () => listSiteVpns(), listHostLinks, () => listBonds(), listApplianceLinks,
     listInterfaceBridges, getNavLinks, getAppVersion,
     // What an access kept to some sites (#742) is refused is not missing.
     ...(limited ? [getSiteAccess] : [listPages]),
     ...(passwords ? [() => getWifiVault()] : []),
-    ...hosts.map((h) => () => getHostOverview(h.id)),
     ...sites.flatMap((s) => [
-      () => getSiteOverview(s.id),
       () => getSite(s.id),
       () => listSiteVpns(s.id),
       ...(s.latest_speedtest ? [() => listSiteSpeedtests(s.id, { limit: 1000 })] : []),
     ]),
-    ...appliances.map((a) => () => getApplianceOverview(a.id)),
-    ...wifis.flatMap((w) => [() => getWifiOverview(w.id), () => getWifi(w.id)]),
+    ...wifis.map((w) => () => getWifi(w.id)),
     ...networks.map((n) => () => listNetworkAddresses(n.id)),
     ...overlays.flatMap((o) => [() => listOverlayRoutes(o.id), () => listOverlayMembers(o.id), () => listMeshSites(o.id)]),
   ];
@@ -112,8 +124,11 @@ async function prefetchWorkspace(scope: string | null, limited: boolean, passwor
   return failed + (await copyMisses()) - before;
 }
 
+const retryDelayMs = (failures: number) =>
+  Math.min(RETRY_MS * 2 ** Math.max(0, failures - 1), MAX_RETRY_MS);
+
 const isDue = (last: FillRecord | null) =>
-  !last || Date.now() - last.triedAt >= (last.missing > 0 ? RETRY_MS : EVERY_MS);
+  !last || Date.now() - last.triedAt >= (last.missing > 0 ? retryDelayMs(last.failures ?? 1) : EVERY_MS);
 
 /** Keep the offline copy of the active workspace filled — only while the
  *  account keeps one on this device (#398). */
@@ -143,10 +158,32 @@ export function useOfflinePrefetch(scope: string | null) {
       if (!last) await saveFill(scope, (last = { savedAt: null, triedAt: 0, missing: 0, sees }));
       // As it is now: a tab may be open since before it changed.
       if (scope !== null) await refreshTenants();
-      const missing = await prefetchWorkspace(scope, sees !== "", passwords, () => cancelled);
+      let missing: number | null;
+      try {
+        missing = await prefetchWorkspace(scope, sees !== "", passwords, () => cancelled);
+      } catch {
+        // Record the failure and back off so a failing list doesn't retry
+        // every minute forever (#755).
+        if (!cancelled && navigator.onLine && !isShowingCopy()) {
+          await saveFill(scope, {
+            savedAt: last.savedAt,
+            triedAt: Date.now(),
+            missing: Math.max(last.missing, 1),
+            sees,
+            failures: (last.failures ?? 0) + 1,
+          });
+        }
+        return;
+      }
       if (missing === null || cancelled) return;
       const now = Date.now();
-      await saveFill(scope, { savedAt: missing ? last.savedAt : now, triedAt: now, missing, sees });
+      await saveFill(scope, {
+        savedAt: missing ? last.savedAt : now,
+        triedAt: now,
+        missing,
+        sees,
+        failures: missing ? (last.failures ?? 0) + 1 : 0,
+      });
     };
     const tick = () => {
       if (cancelled || running || document.hidden) return;
