@@ -2,7 +2,8 @@
 // Fails when a page reads an endpoint the offline copy is never filled with
 // (#537): offline, that page is blank unless it happened to be opened online.
 // Every endpoint function a `queryFn` calls is either called by
-// src/lib/offlinePrefetch.ts or listed here with the reason it isn't.
+// src/lib/offlinePrefetch.ts, or reads the single row of a list whose rows
+// that file saves (#755), or is listed here with the reason it isn't.
 // Run by `npm run build`; it reads the sources only, no `dist` needed.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -30,8 +31,23 @@ const NOT_FILLED = {
   previewTokenLimits: "creating or limiting a token needs a connection, never saved (offlineCache.ts)",
 };
 
-const fill = readFileSync(join(SRC, "lib/offlinePrefetch.ts"), "utf8").replace(/^import[^;]*;/gm, "");
+// Without the imports and the comments: a name there fills nothing.
+const fill = readFileSync(join(SRC, "lib/offlinePrefetch.ts"), "utf8")
+  .replace(/^import[^;]*;/gm, "")
+  .replace(/\/\*[\s\S]*?\*\//g, "")
+  .replace(/(^|\s)\/\/.*$/gm, "$1");
 const filled = new Set(fill.match(/\b\w+\b/g));
+
+// The rows saved from a list, as `"/api/hosts/overview", "host_id"`: the
+// endpoint function that asks for that path with that parameter is filled too.
+const rows = [...fill.matchAll(/"(\/api\/[^"]+)",\s*"(\w+)"/g)].map(([, path, param]) => `${path}?${param}=\${`);
+for (const file of readdirSync(join(SRC, "api/endpoints")).filter((f) => f.endsWith(".ts"))) {
+  const text = readFileSync(join(SRC, "api/endpoints", file), "utf8");
+  for (const fn of text.split(/^export /m)) {
+    const name = fn.match(/^async function (\w+)/)?.[1];
+    if (name && rows.some((r) => fn.includes(`\`${r}`))) filled.add(name);
+  }
+}
 
 const failures = [];
 const seen = new Set();
