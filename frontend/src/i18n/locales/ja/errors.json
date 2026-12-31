@@ -28,6 +28,7 @@
   "appliance_address_twice": "IP {{ip}} がネットワーク {{subnet}} でこの機器に 2 回登録されています",
   "appliance_bond_no_network": "ネットワーク / IP を持てるのはホストのボンドだけです（機器のポートは持ちません）",
   "appliance_cabled": "{{name}} にはケーブル接続済みまたはボンド内のポートがあります。仮想にする前に切断してください",
+  "appliance_cloud_duplicate": "クラウドコンポーネントは複製できません。新しく追加してください",
   "appliance_cloud_field": "種類が{{kind}}の機器に{{field}}はありません",
   "appliance_cloud_port": "{{name}} はクラウドコンポーネントのため、ポート、ケーブル、ボンドはありません",
   "appliance_gateway_needs_address": "ゲートウェイとして登録するには、機器に IP とそのネットワークを指定してください",

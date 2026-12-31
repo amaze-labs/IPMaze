@@ -557,6 +557,7 @@
   "ssh_option_repeated": "Linha {{line}}: {{option}} aparece vezes demais",
   "ssh_option_value_invalid": "Linha {{line}}: {{option}} tem um valor não permitido",
   "ssh_options_too_long": "As opções SSH podem ter no máximo {{max}} caracteres",
+  "appliance_cloud_duplicate": "Um componente de nuvem não pode ser duplicado: adicione um novo",
   "appliance_cloud_field": "Um equipamento do tipo {{kind}} não tem {{field}}",
   "appliance_cloud_port": "{{name}} é um componente de nuvem: não tem portas, cabos nem bonds",
   "appliance_kind_cloud": "{{name}} não pode mudar entre componente de nuvem e dispositivo: adicione um novo",

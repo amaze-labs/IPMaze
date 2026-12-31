@@ -149,6 +149,11 @@ _PORT = {
     **_PORT_DEFAULTS,
     "bridge_interface_ids": w("interfaces.bridged_to_interface_id"),
 }
+# `routers/_appliance_copy.py`, the site and the Wi-Fis with it.
+_DUPLICATED = tuple(f"{area}.{p}" for area, props in (
+    ("appliances", "kind model description managed poe_needed integrated_ap virtual panel_layout site_id wifi_ids"),
+    ("ports", "number printed_number label speed media poe poe_standard poe_needed role untagged_vlan tagged_vlans"),
+) for p in props.split())
 _LINE = {
     **own("lines", "kind role carrier download_mbps upload_mbps public_addresses"),
     "public_address": w(PUBLIC_ADDRESSES),
@@ -301,6 +306,13 @@ WRITES: dict[tuple[str, str], Write] = {
              "management_record_as_gateway": w(
                  _GATEWAY, reads=("appliances.management_ip", "appliances.network_ids"))},
             "appliances.name"),
+    # What is copied is read and written, whatever the original holds: a copy
+    # that lacks some of it, or a refusal only then, would tell.
+    ("POST", "/api/appliances/{appliance_id}/duplicate"): Write(
+        ("appliances:create", "ports:create", *_DUPLICATED),
+        {"name": w("appliances.name"), "site_id": w("appliances.site_id"), "copy_labels": FREE},
+        reads=_DUPLICATED, shape="ApplianceRead",
+    ),
     # The ports outside the new drawing go, the missing ones are made.
     ("PUT", "/api/appliances/{appliance_id}/panel"): Write(
         ("ports:create", "ports:delete"),

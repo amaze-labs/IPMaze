@@ -557,6 +557,7 @@
   "ssh_option_repeated": "Riga {{line}}: {{option}} è presente troppe volte",
   "ssh_option_value_invalid": "Riga {{line}}: {{option}} ha un valore non ammesso",
   "ssh_options_too_long": "Le opzioni SSH possono avere al massimo {{max}} caratteri",
+  "appliance_cloud_duplicate": "Un componente cloud non si può duplicare: aggiungine uno nuovo",
   "appliance_cloud_field": "Un apparato di tipo {{kind}} non ha {{field}}",
   "appliance_cloud_port": "{{name}} è un componente cloud: non ha porte, cavi né bond",
   "appliance_kind_cloud": "{{name}} non può passare da componente cloud a dispositivo o viceversa: aggiungine uno nuovo",
