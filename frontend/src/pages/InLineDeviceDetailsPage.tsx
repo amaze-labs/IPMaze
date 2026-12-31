@@ -95,7 +95,7 @@ export function InLineDeviceDetailsPage() {
   usePageTitle(d?.name, t("title"));
 
   const remove = useMutation({
-    mutationFn: () => deleteInLineDevice(deviceId),
+    mutationFn: (id: string) => deleteInLineDevice(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["in-line-devices"] });
       invalidateWiring(queryClient);
@@ -265,7 +265,7 @@ export function InLineDeviceDetailsPage() {
       <ConfirmDialog
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}
-        onConfirm={() => remove.mutate()}
+        onConfirm={() => remove.mutate(d.id)}
         title={<Trans t={t} i18nKey="detail.delete.title" values={{ name: d.name }} components={{ mono: <span className="font-mono" /> }} />}
         description={
           <>
