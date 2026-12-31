@@ -14,6 +14,7 @@ scripted.
 - [A host with its first interface](#a-host-with-its-first-interface)
 - [Port types and speeds](#port-types-and-speeds)
 - [A router that runs as a VM](#a-router-that-runs-as-a-vm)
+- [Duplicating an appliance](#duplicating-an-appliance)
 - [Public addresses](#public-addresses)
 - [Cloud sites](#cloud-sites)
 - [Documentation pages](#documentation-pages)
@@ -750,6 +751,31 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   broadcasts are removed with it; it is a `409` while an interface joins it by
   name (`ap_clients_pinned_wifi`) or an access point is uplinked to it
   (`integrated_ap_has_uplinks`).
+
+## Duplicating an appliance
+
+A second switch, router or access point like one you already have:
+
+```bash
+curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"name\":\"sw-office\",\"site_id\":\"$OTHER_SITE_ID\",\"copy_labels\":false}" \
+  "$IPMAZE_URL/api/appliances/$APPLIANCE_ID/duplicate"
+```
+
+- Only `name` is required. Without `site_id` the new one is at the same site.
+  Send `"copy_labels": false` when the port labels name what is plugged in.
+- Copied: the kind, model, description and settings, the front panel, every port
+  with its settings and VLANs, and the Wi-Fis it broadcasts.
+- Not copied: addresses and MACs, cables, bonds, Internet lines, a wireless
+  uplink, the nodes and bridges of a virtual one, `external_source` and
+  `external_id`.
+- What a provider runs at a [cloud site](#cloud-sites) can't be duplicated:
+  `409 appliance_cloud_duplicate`.
+- It is all or nothing. A [limited token](#writing-with-a-limited-token) needs to
+  read and write everything that is copied, labels included, and to create
+  appliances and ports. An access kept to [some sites](#an-access-to-some-sites)
+  is refused (`403 outside_your_sites`) when the original broadcasts a Wi-Fi it
+  doesn't see.
 
 ## Public addresses
 
