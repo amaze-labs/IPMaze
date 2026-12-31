@@ -14,11 +14,13 @@ from __future__ import annotations
 import json
 import re
 from collections import defaultdict
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
+from uuid import UUID
 
 from fastapi import Request
 from sqlmodel import Session
 
+import site_rows
 from api_errors import REGISTRY, api_error, template_fields
 from dependencies import SAFE_METHODS, SITE_OWNED_ROUTES
 from models import (
@@ -26,7 +28,7 @@ from models import (
     InterfaceBridge, NetworkAppliance,
 )
 from site_access import Limited, limit_session
-from site_reach import Reach
+from site_reach import SHAPES, Reach, Sites, target_of
 from site_routes import check_site_route
 from token_limits import WITHHELD
 
@@ -128,7 +130,9 @@ def site_answer(status: int, content_type: str, body: bytes, limited: Optional[L
         return body  # text (metrics, inventories) is written from what the queries gave
     if not content_type.startswith("application/json"):
         raise RuntimeError(f"{content_type} in an answer about some sites")
-    return _dump(_Scrubber(limited).clean(json.loads(body)))
+    answer = json.loads(body)
+    scrubber = _Scrubber(limited, answer)
+    return _dump(scrubber.clean(answer)) if scrubber.hides else body
 
 
 def _dump(answer: Any) -> bytes:
@@ -153,27 +157,95 @@ def _has_values(code: str) -> bool:
     return code not in REGISTRY or bool(template_fields(REGISTRY[code][1]))
 
 
-def hidden_ends(reach: Reach, seen: frozenset[str]) -> dict[str, set[str]]:
-    """The records they see whose other end they don't: id -> its fields."""
+_ENDS_BY_NAME = {name: [end[:3] for end in ENDS if end[3] == name] for *_, name in ENDS}
+
+
+# The table a field like `host_id` most likely names: only where to look first.
+_TABLE_OF_FIELD = {
+    column: target_of(model, column)
+    for model, shape in SHAPES.items() for column in shape.ids if column not in shape.keys or len(shape.keys) > 1
+}
+
+
+class _Named:
+    """What an answer names: the ids `_Scrubber` asks about, and the fields
+    that show the other end of a record."""
+
+    def __init__(self, answer: Any):
+        self.texts: dict[str, str] = {}  # each id, and a field it is in
+        self.ends: set[tuple[str, str]] = set()
+        self.fields: set[str] = set()
+        self._walk(answer)
+
+    def _walk(self, value: Any) -> None:
+        if isinstance(value, list):
+            for v in value:
+                if isinstance(v, (dict, list)):
+                    self._walk(v)
+        if not isinstance(value, dict):
+            return
+        self.fields.update(value)
+        record = value.get("id")
+        if isinstance(record, str):
+            self.texts.setdefault(record, "id")
+            self.ends.update((record, name) for name in _ENDS_BY_NAME.keys() & value.keys())
+        for name, v in value.items():
+            if name in NOT_RECORDS or name in NOT_IDS:
+                continue
+            if isinstance(v, str):
+                if name.endswith("_id"):
+                    self.texts[v] = name
+            elif isinstance(v, list) and name.endswith("_ids"):
+                self.texts.update((i, name[:-1]) for i in v if isinstance(i, str))
+            elif isinstance(v, (dict, list)):
+                self._walk(v)
+
+
+def hidden_ends(reach: Reach, sites: Sites, asked: Iterable[tuple[UUID, str]]) -> dict[str, set[str]]:
+    """Of these records and their fields, the ones empty because the other end
+    is hidden: id -> its fields."""
+    rows, asked = reach.rows, set(asked)
+    # For a long answer, first which links there are at all.
+    first = len(asked) > site_rows.LONG
+
+    def hides(end: tuple[type, str, str], key: UUID) -> bool:
+        model, here, there = end
+        if first and not rows.has(model):
+            return False
+        others = [i for row in rows.by(model, here, key) if (i := getattr(row, there)) is not None]
+        return not all(rows.every(lambda i: reach.sees(target_of(model, there), i, sites), others))
+
+    found = rows.answers(lambda ask: any(rows.every(lambda end: hides(end, ask[0]), _ENDS_BY_NAME[ask[1]])), asked)
     out: dict[str, set[str]] = defaultdict(set)
-    for model, here, there, name in ENDS:
-        for row in reach.rows[model].values():
-            this, other = getattr(row, here), getattr(row, there)
-            if this is not None and other is not None and str(this) in seen and str(other) not in seen:
-                out[str(this)].add(name)
+    for (key, name), hidden in found.items():
+        if hidden:
+            out[str(key)].add(name)
     return out
 
 
 class _Scrubber:
-    def __init__(self, limited: Limited):
-        self.seen = frozenset(str(i) for ids in limited.visible.values() for i in ids)
-        self.ends = hidden_ends(limited.reach, self.seen)
+    def __init__(self, limited: Limited, answer: Any):
+        named, reach, sites = _Named(answer), limited.reach, limited.access.site_ids
+        # The drawings have longer ids, with several in them (`vpn:<id>`).
+        ids = {text: [UUID(i) for i in _UUID.findall(text.lower())] for text in named.texts}
+        seen = limited.known()
+        likely = {i: _TABLE_OF_FIELD.get(named.texts[text]) for text, of in ids.items() for i in of if i not in seen}
+        judged = reach.rows.answers(lambda i: reach.sees_id(i, sites, likely[i]), likely)
+        seen |= {i for i, yes in judged.items() if yes}
+        self.shown = frozenset(text for text, of in ids.items() if seen.issuperset(of))
+        self.ends = hidden_ends(reach, sites, (
+            (UUID(text), name) for text, name in named.ends if _UUID.fullmatch(text)
+        ))
         self.never = frozenset() if limited.access.wifi_passwords else {"password"}
+        # Whether anything in this answer has to go.
+        self.hides = bool(
+            len(self.shown) < len(ids) or self.ends or not named.fields.isdisjoint({*self.never, WITHHELD})
+        )
 
     def _hidden(self, value: Any) -> bool:
-        """Whether this id names something they may not see. The drawings have
-        longer ones, with several in them (`vpn:<id>`)."""
-        return isinstance(value, str) and any(i not in self.seen for i in _UUID.findall(value.lower()))
+        """Whether this id names something they may not see. One that wasn't
+        looked at counts as hidden."""
+        return isinstance(value, str) and value not in self.shown
 
     def _hidden_record(self, value: Any) -> bool:
         return isinstance(value, dict) and self._hidden(value.get("id"))

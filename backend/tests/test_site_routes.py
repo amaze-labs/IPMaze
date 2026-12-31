@@ -20,7 +20,7 @@ from api_errors import REGISTRY, api_error, template_fields
 from dependencies import engine, get_context
 from openapi_contract import _calls
 from site_access import SiteAccess
-from site_reach import KINDS, Reach
+from site_reach import KINDS, Reach, rows_of
 from site_routes import ALLOWED
 from tests.conftest import join, login, register
 from tests.test_authorization_matrix import DEMO, _ids_for
@@ -173,7 +173,7 @@ def _mark_hidden(tenant: str, sites: frozenset[UUID]) -> set[str]:
     returns what must not go out: their ids, and the addresses nobody visible has."""
     secrets, public = set(), set()
     with Session(engine) as s:
-        reach = Reach(s.connection(), UUID(tenant))
+        reach = Reach(rows_of(s.connection, UUID(tenant)))
         for model, kind in KINDS.items():
             if kind.of is not None:
                 continue
@@ -200,7 +200,7 @@ def _reads(app, tenant: str, sites: frozenset[UUID], answer) -> list[tuple[str, 
     """(path, text) of every GET of a workspace; where it takes a record, on
     some they see and some they don't."""
     with Session(engine) as s:
-        visible = Reach(s.connection(), UUID(tenant)).visible(sites)
+        visible = Reach(rows_of(s.connection, UUID(tenant))).visible(sites)
     out = []
     for method, path, scoped in _routes(app):
         if method != "GET" or not scoped or f"GET {path}" in CLOSED:
@@ -244,7 +244,7 @@ def test_no_read_has_a_hidden_id(app, erin, acme, demo, keep):
     for name, site in demo.items():
         keep(site)
         with Session(engine) as s:
-            visible = Reach(s.connection(), UUID(acme)).visible(frozenset({site}))
+            visible = Reach(rows_of(s.connection, UUID(acme))).visible(frozenset({site}))
             hidden = {str(i) for model, kind in KINDS.items() if kind.of is None
                       for i in s.exec(select(model.id).where(model.tenant_id == UUID(acme))).all()
                       if i not in visible[model]}

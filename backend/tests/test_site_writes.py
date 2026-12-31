@@ -14,6 +14,7 @@ from sqlmodel import Session, SQLModel, select
 
 import models as m
 import site_access
+from api_errors import ApiError
 from dependencies import engine
 from site_access import SiteAccess, limit_session
 from site_reach import KINDS
@@ -675,3 +676,40 @@ def test_two_saves_know_nothing_of_each_other(world, acme):  # noqa: F811
     with Session(engine) as s:
         assert site_access._KEY not in s.info
         assert len(s.exec(select(m.Site.id)).all()) == 4
+
+
+# --- a save that undoes a part of itself --------------------------------------
+
+def _saving(tenant, site: str) -> Session:
+    s = Session(engine)
+    limit_session(s, UUID(str(tenant)), SiteAccess(frozenset({UUID(site)})), writing=True)
+    return s
+
+
+def test_pointed_at_and_deleted_by_the_same_save(world, acme):  # noqa: F811
+    """The database drops the pointer by itself: the hidden host was changed all the same."""
+    milan, rome, _ = world
+    before = _data()
+    with _saving(acme, milan["site"]) as s:
+        s.get(m.Host, UUID(rome["node"])).cluster_id = UUID(milan["cluster"])
+        s.flush()
+        s.delete(s.get(m.Cluster, UUID(milan["cluster"])))
+        with pytest.raises(ApiError) as refused:
+            s.commit()
+        s.rollback()
+    assert refused.value.code in {OUTSIDE[1], USED[1]}
+    assert _data() == before
+
+
+def test_made_and_dropped_by_the_same_save_is_nobodys(world, acme):  # noqa: F811
+    milan, _, _ = world
+    before = _data()
+    with _saving(acme, milan["site"]) as s:
+        made = m.Host(hostname="brief", kind="virtual", tenant_id=UUID(str(acme)))
+        s.add(made)
+        s.flush()
+        s.add(m.HostLabel(host_id=made.id, label_id=UUID(milan["label"])))
+        s.flush()
+        s.delete(made)
+        s.commit()
+    assert _data() == before

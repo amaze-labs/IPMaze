@@ -11,7 +11,7 @@ from sqlmodel import Session, SQLModel, select
 import models as m
 from dependencies import engine
 from routers._host_site import load_host_sites
-from site_reach import KINDS, NOT_DATA, Reach
+from site_reach import KINDS, NOT_DATA, Reach, rows_of
 
 COLOR = "#112233"
 
@@ -41,7 +41,7 @@ class Net:
 
     def reach(self) -> Reach:
         self.s.flush()
-        return Reach(self.s.connection(), self.tenant)
+        return Reach(rows_of(self.s.connection, self.tenant))
 
 
 @pytest.fixture
@@ -190,7 +190,8 @@ def test_a_page_and_a_site_are_never_theirs_to_change(net):
 
 
 def test_another_workspace_is_not_in_it(net):
-    first = net.reach()
+    both = frozenset({net.milan, net.rome})
+    first = net.reach().visible(both)
     other = Net(net.s)
-    assert other.lan_milan not in net.reach().rows[m.Network]
-    assert first.rows[m.Network].keys() == net.reach().rows[m.Network].keys()
+    assert net.reach().at(m.Network, other.lan_milan) == frozenset()
+    assert net.reach().visible(both | {other.milan, other.rome}) == first

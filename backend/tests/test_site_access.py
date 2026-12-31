@@ -170,6 +170,7 @@ PAST_THE_FILTER = {
     ("db_lock.py", "connection"): "`read_snapshot`: BEGIN",
     ("site_access.py", "connection"): "works out the filter itself",
     ("site_reach.py", "__table__"): "the same",
+    ("site_rows.py", "connection"): "the same",
     ("models.py", "text"): "the WHERE of an index",
 }
 RAW = {
@@ -191,6 +192,8 @@ def _past_the_filter() -> set[tuple[str, str]]:
                 called = getattr(node.func, "id", getattr(node.func, "attr", None))
                 if called in RAW:
                     found.add((name, "connection" if called == "exec_driver_sql" else called))
+            elif isinstance(node, ast.Attribute) and node.attr == "connection":  # handed on, called elsewhere
+                found.add((name, "connection"))
     return found
 
 
