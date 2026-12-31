@@ -25,6 +25,7 @@
 
 ## Read first
 
+- `GET /api/counts` — how many sites, networks (without the mesh ranges), hosts, appliances, VIPs, clusters, Wi-Fis and labels there are: don't download a list to count it.
 - `GET /api/sites/overview` — per site: networks, usage, hosts, appliances, VPNs, and the meshes it is in (`meshes`: routing peers, exposed entries, state).
 - `GET /api/networks/usage` — every network's used / free / DHCP counts and its next free address.
 - `GET /api/networks/{id}/addresses` — every allocated address of a network and who holds it (`kind`: gateway, host, vip, appliance, member — a mesh VPN's device with no host —, reservation, reserved). A public address recorded at the network's site is one of them, with whoever has it, or as a `reservation` with a `public_address_id` while nobody does.
