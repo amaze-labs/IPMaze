@@ -33,6 +33,7 @@ from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from db_lock import lock_row, lock_rows
+from db_types import ids_in
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     CLOUD_ADDRESS_KINDS,
@@ -155,8 +156,8 @@ def _links_for_ports(
     return session.exec(
         select(ApplianceLink).where(
             or_(
-                ApplianceLink.port_id.in_(port_ids),
-                ApplianceLink.peer_port_id.in_(port_ids),
+                ids_in(session, ApplianceLink.port_id, port_ids),
+                ids_in(session, ApplianceLink.peer_port_id, port_ids),
             )
         )
     ).all()
@@ -172,20 +173,20 @@ def _serialize_appliances(session: Session, appliances: list[NetworkAppliance]) 
     ports: dict[UUID, list[AppliancePort]] = {i: [] for i in ids}
     owner: dict[UUID, UUID] = {}
     for p in session.exec(
-        select(AppliancePort).where(AppliancePort.appliance_id.in_(ids)).order_by(AppliancePort.number)
+        select(AppliancePort).where(ids_in(session, AppliancePort.appliance_id, ids)).order_by(AppliancePort.number)
     ).all():
         ports[p.appliance_id].append(p)
         owner[p.id] = p.appliance_id
     wifis: dict[UUID, list[UUID]] = {i: [] for i in ids}
     for appliance_id, wifi_id in session.exec(
-        select(ApplianceWifi.appliance_id, ApplianceWifi.wifi_id).where(ApplianceWifi.appliance_id.in_(ids))
+        select(ApplianceWifi.appliance_id, ApplianceWifi.wifi_id).where(ids_in(session, ApplianceWifi.appliance_id, ids))
     ).all():
         wifis[appliance_id].append(wifi_id)
     # Every link with one of the ports on EITHER endpoint: on both appliances
     # when it joins two of them, once when both ends are on one. By subquery:
     # the ports can be more than a statement takes parameters.
     links: dict[UUID, list[ApplianceLink]] = {i: [] for i in ids}
-    ours = select(AppliancePort.id).where(AppliancePort.appliance_id.in_(ids))
+    ours = select(AppliancePort.id).where(ids_in(session, AppliancePort.appliance_id, ids))
     for ln in session.exec(
         select(ApplianceLink).where(or_(ApplianceLink.port_id.in_(ours), ApplianceLink.peer_port_id.in_(ours)))
     ).all():

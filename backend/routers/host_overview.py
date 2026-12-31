@@ -24,6 +24,7 @@ from pydantic import BaseModel
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
+from db_types import ids_in
 from dependencies import RequestContext, get_context, get_session
 from models import (
     ApplianceLink,
@@ -250,7 +251,7 @@ def read_hosts_overview(
         scope_list(
             select(HostLabel.host_id, Label)
             .join(Label, Label.id == HostLabel.label_id)
-            .where(HostLabel.host_id.in_(target_ids)),
+            .where(ids_in(session, HostLabel.host_id, target_ids)),
             Label,
             ctx,
         )
@@ -263,7 +264,7 @@ def read_hosts_overview(
     guests_by_node: dict[UUID, list[UUID]] = {hid: [] for hid in target_ids}
     for hp in session.exec(
         select(HostParent)
-        .where(or_(HostParent.vm_host_id.in_(target_ids), HostParent.parent_host_id.in_(target_ids)))
+        .where(or_(ids_in(session, HostParent.vm_host_id, target_ids), ids_in(session, HostParent.parent_host_id, target_ids)))
         .order_by(HostParent.created_at, HostParent.parent_host_id)
     ).all():
         if hp.vm_host_id not in all_hosts or hp.parent_host_id not in all_hosts:
@@ -278,7 +279,7 @@ def read_hosts_overview(
         scope_list(
             select(ApplianceParent.host_id, NetworkAppliance)
             .join(NetworkAppliance, NetworkAppliance.id == ApplianceParent.appliance_id)
-            .where(ApplianceParent.host_id.in_(target_ids))
+            .where(ids_in(session, ApplianceParent.host_id, target_ids))
             .order_by(NetworkAppliance.name, NetworkAppliance.id),
             NetworkAppliance,
             ctx,
@@ -289,13 +290,13 @@ def read_hosts_overview(
         )
 
     ifaces = session.exec(
-        scope_list(select(Interface), Interface, ctx).where(Interface.host_id.in_(target_ids))
+        scope_list(select(Interface), Interface, ctx).where(ids_in(session, Interface.host_id, target_ids))
     ).all()
     iface_ids = [i.id for i in ifaces]
     ifaces_by_id = {i.id: i for i in ifaces}
 
     bonds = session.exec(
-        scope_list(select(Bond), Bond, ctx).where(Bond.host_id.in_(target_ids))
+        scope_list(select(Bond), Bond, ctx).where(ids_in(session, Bond.host_id, target_ids))
     ).all()
 
     appliance_cable: dict[UUID, CabledTo] = {}
@@ -311,7 +312,7 @@ def read_hosts_overview(
                     select(ApplianceLink, AppliancePort, NetworkAppliance)
                     .join(AppliancePort, AppliancePort.id == ApplianceLink.port_id)
                     .join(NetworkAppliance, NetworkAppliance.id == AppliancePort.appliance_id)
-                    .where(ApplianceLink.peer_interface_id.in_(iface_ids)),
+                    .where(ids_in(session, ApplianceLink.peer_interface_id, iface_ids)),
                     ApplianceLink,
                     ctx,
                 ),
@@ -343,7 +344,7 @@ def read_hosts_overview(
             )
         for hl in session.exec(
             scope_list(select(HostLink), HostLink, ctx).where(
-                or_(HostLink.interface_a_id.in_(iface_ids), HostLink.interface_b_id.in_(iface_ids))
+                or_(ids_in(session, HostLink.interface_a_id, iface_ids), ids_in(session, HostLink.interface_b_id, iface_ids))
             )
         ).all():
             # Canonical order in storage: either side may be ours (both, for
@@ -354,7 +355,7 @@ def read_hosts_overview(
                 host_peer[hl.interface_b_id] = hl.interface_a_id
         bridges_raw = session.exec(
             scope_list(select(InterfaceBridge), InterfaceBridge, ctx).where(
-                InterfaceBridge.vm_interface_id.in_(iface_ids)
+                ids_in(session, InterfaceBridge.vm_interface_id, iface_ids)
             )
         ).all()
 
@@ -363,7 +364,7 @@ def read_hosts_overview(
     far_ifaces = dict(ifaces_by_id)
     if far_ids:
         for i in session.exec(
-            scope_list(select(Interface), Interface, ctx).where(Interface.id.in_(far_ids))
+            scope_list(select(Interface), Interface, ctx).where(ids_in(session, Interface.id, far_ids))
         ).all():
             far_ifaces[i.id] = i
 

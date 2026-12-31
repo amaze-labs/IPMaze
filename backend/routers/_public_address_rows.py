@@ -15,6 +15,7 @@ from uuid import UUID
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
+from db_types import ids_in
 from models import (
     NETWORK_KIND_MESH,
     AppliancePort,
@@ -282,7 +283,7 @@ class PublicAddressLists:
                 select(Interface, Host, Network)
                 .join(Host, Host.id == Interface.host_id)
                 .join(Network, Network.id == Interface.network_id, isouter=True)
-                .where(Interface.id.in_(interface_ids))
+                .where(ids_in(session, Interface.id, interface_ids))
             ).all()
             host_sites = load_host_sites(session, {h.id for _, h, _ in found})
             for i, h, n in found:
@@ -292,7 +293,7 @@ class PublicAddressLists:
                 )
         if vip_ids:
             for v, n in session.exec(
-                select(Vip, Network).join(Network, Network.id == Vip.network_id).where(Vip.id.in_(vip_ids))
+                select(Vip, Network).join(Network, Network.id == Vip.network_id).where(ids_in(session, Vip.id, vip_ids))
             ).all():
                 out[v.id] = PublicAddressHolder(
                     kind="vip", id=v.id, name=v.hostname, label=None, ip=v.ip, host_id=None,
@@ -302,7 +303,7 @@ class PublicAddressLists:
             ports = session.exec(
                 select(AppliancePort, NetworkAppliance)
                 .join(NetworkAppliance, NetworkAppliance.id == AppliancePort.appliance_id)
-                .where(AppliancePort.id.in_(port_ids))
+                .where(ids_in(session, AppliancePort.id, port_ids))
             ).all()
             rank = load_unnumbered_indexes(session, {a.id for _, a in ports})
             for p, a in ports:
@@ -312,7 +313,7 @@ class PublicAddressLists:
                     unnumbered_index=rank.get(p.id), media=p.media, **site_of(a.site_id),
                 )
         if appliance_ids:
-            for a in session.exec(select(NetworkAppliance).where(NetworkAppliance.id.in_(appliance_ids))).all():
+            for a in session.exec(select(NetworkAppliance).where(ids_in(session, NetworkAppliance.id, appliance_ids))).all():
                 out[a.id] = PublicAddressHolder(
                     kind="appliance", id=a.id, name=a.name, label=None, ip=None, host_id=None,
                     **(_NO_PORT | {"appliance_id": a.id, "appliance_name": a.name}), **site_of(a.site_id),

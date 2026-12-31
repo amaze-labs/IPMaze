@@ -20,6 +20,7 @@ from uuid import UUID
 
 from sqlmodel import Session, select
 
+from db_types import ids_in
 from models import (
     AppliancePort,
     Host,
@@ -76,7 +77,7 @@ def public_address_sites(session: Session, interfaces: Iterable[Interface]) -> d
         return {}
     rows = session.exec(
         select(PublicAddress.interface_id, PublicAddress.site_id, PublicAddress.uplink_id)
-        .where(PublicAddress.interface_id.in_(ids))
+        .where(ids_in(session, PublicAddress.interface_id, ids))
     ).all()
     line_ids = {uplink_id for _, _, uplink_id in rows if uplink_id is not None}
     line_sites: dict[UUID, Optional[UUID]] = {}
@@ -85,12 +86,12 @@ def public_address_sites(session: Session, interfaces: Iterable[Interface]) -> d
             select(Uplink.id, NetworkAppliance.site_id)
             .join(AppliancePort, AppliancePort.id == Uplink.port_id)
             .join(NetworkAppliance, NetworkAppliance.id == AppliancePort.appliance_id)
-            .where(Uplink.id.in_(line_ids))
+            .where(ids_in(session, Uplink.id, line_ids))
         ).all())
         routers = dict(session.exec(
             select(Uplink.id, Interface)
             .join(Interface, Interface.id == Uplink.interface_id)
-            .where(Uplink.id.in_(line_ids))
+            .where(ids_in(session, Uplink.id, line_ids))
         ).all())
         by_interface = load_router_line_sites(session, routers.values(), networks_only=True)
         line_sites.update({line: by_interface[i.id] for line, i in routers.items()})
@@ -109,8 +110,8 @@ def _networks_of(session: Session, interfaces: Iterable[Interface]) -> tuple[dic
     ids = {i.network_id for i in interfaces if i.network_id is not None}
     if not ids:
         return {}, set()
-    networks = session.exec(select(Network).where(Network.id.in_(ids))).all()
-    overlays = session.exec(select(Overlay).where(Overlay.network_id.in_(ids))).all()
+    networks = session.exec(select(Network).where(ids_in(session, Network.id, ids))).all()
+    overlays = session.exec(select(Overlay).where(ids_in(session, Overlay.network_id, ids))).all()
     return {n.id: n for n in networks}, site_excluded_network_ids(networks, overlays)
 
 
@@ -119,7 +120,7 @@ def _direct_sites(
 ) -> dict[UUID, Optional[UUID]]:
     if not host_ids:
         return {}
-    interfaces = session.exec(select(Interface).where(Interface.host_id.in_(host_ids))).all()
+    interfaces = session.exec(select(Interface).where(ids_in(session, Interface.host_id, host_ids))).all()
     return derive_host_sites(
         interfaces, *_networks_of(session, interfaces),
         None if networks_only else public_address_sites(session, interfaces),
@@ -136,17 +137,17 @@ def settle_host_sites(
     if not silent:
         return dict(direct)
     clusters = dict(session.exec(
-        select(Host.id, Host.cluster_id).where(Host.id.in_(silent), Host.cluster_id.is_not(None))
+        select(Host.id, Host.cluster_id).where(ids_in(session, Host.id, silent), Host.cluster_id.is_not(None))
     ).all())
     nodes: dict[UUID, set[UUID]] = defaultdict(set)
     for vm_id, node_id in session.exec(
-        select(HostParent.vm_host_id, HostParent.parent_host_id).where(HostParent.vm_host_id.in_(silent))
+        select(HostParent.vm_host_id, HostParent.parent_host_id).where(ids_in(session, HostParent.vm_host_id, silent))
     ).all():
         nodes[vm_id].add(node_id)
     members: dict[UUID, set[UUID]] = defaultdict(set)
     if clusters:
         for host_id, cluster_id in session.exec(
-            select(Host.id, Host.cluster_id).where(Host.cluster_id.in_(set(clusters.values())))
+            select(Host.id, Host.cluster_id).where(ids_in(session, Host.cluster_id, clusters.values()))
         ).all():
             members[cluster_id].add(host_id)
     evidence = _direct_sites(session, set().union(*nodes.values(), *members.values()))

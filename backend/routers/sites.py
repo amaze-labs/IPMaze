@@ -11,6 +11,7 @@ import site_access
 from account_schedule import refuse_if_read_only
 from api_errors import api_error, from_value_error
 from db_lock import lock_row, lock_rows
+from db_types import ids_in
 from models import (
     next_site_color,
     ROLE_VIEWER,
@@ -261,7 +262,7 @@ def _latest_speedtests_by_site(
             SiteSpeedtest.site_id.label("site_id"),
             func.max(SiteSpeedtest.measured_at).label("measured_at"),
         )
-        .where(SiteSpeedtest.site_id.in_(site_ids))
+        .where(ids_in(session, SiteSpeedtest.site_id, site_ids))
         .group_by(SiteSpeedtest.site_id)
         .subquery()
     )

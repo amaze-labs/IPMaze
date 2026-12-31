@@ -24,6 +24,7 @@ from sqlmodel import Session, or_, select
 
 from api_errors import api_error
 from db_lock import lock_row
+from db_types import ids_in
 from models import (
     CLOUD_APPLIANCE_KINDS,
     WAY_OUT_KINDS,
@@ -216,7 +217,7 @@ def _network_ids(session: Session, column: Any, appliance_ids: Iterable[UUID]) -
     """The subnets whose `column` names each, in address order: one query."""
     ids, out = list(appliance_ids), defaultdict(list)
     if ids:
-        for n in _networks(session, column.in_(ids)):
+        for n in _networks(session, ids_in(session, column, ids)):
             out[getattr(n, column.key)].append(n)
     return {
         key: [n.id for n in sorted(rows, key=lambda n: (address_sort_key(n.subnet), str(n.id)))]

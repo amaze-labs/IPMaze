@@ -20,6 +20,7 @@ from sqlmodel import Session, select
 
 from api_errors import ApiError, api_error
 from db_lock import lock_row
+from db_types import ids_in
 from models import (
     CLOUD_ADDRESS_KINDS,
     NETWORK_KIND_MESH,
@@ -170,10 +171,12 @@ def load_lines(session: Session, uplinks: Iterable[Uplink]) -> dict[UUID, Line]:
     ports = {p.id: (p, a) for p, a in session.exec(
         select(AppliancePort, NetworkAppliance)
         .join(NetworkAppliance, NetworkAppliance.id == AppliancePort.appliance_id)
-        .where(AppliancePort.id.in_(port_ids))
+        .where(ids_in(session, AppliancePort.id, port_ids))
     ).all()} if port_ids else {}
     interfaces = {i.id: (i, h) for i, h in session.exec(
-        select(Interface, Host).join(Host, Host.id == Interface.host_id).where(Interface.id.in_(interface_ids))
+        select(Interface, Host)
+        .join(Host, Host.id == Interface.host_id)
+        .where(ids_in(session, Interface.id, interface_ids))
     ).all()} if interface_ids else {}
     line_sites = load_router_line_sites(session, [i for i, _ in interfaces.values()])
     out: dict[UUID, Line] = {}
@@ -204,7 +207,7 @@ def load_recorded(session: Session, owner: Any, *where: Any) -> list[Recorded]:
     ).all()
     line_ids = {r.uplink_id for r in rows if r.uplink_id is not None}
     lines = load_lines(
-        session, session.exec(select(Uplink).where(Uplink.id.in_(line_ids))).all()
+        session, session.exec(select(Uplink).where(ids_in(session, Uplink.id, line_ids))).all()
     ) if line_ids else {}
     out = [
         Recorded(r, lines.get(r.uplink_id), r.site_id if r.uplink_id is None else lines[r.uplink_id].site_id)
@@ -232,7 +235,7 @@ def addresses_by(session: Session, column: Any, ids: Iterable[UUID]) -> dict[UUI
             select(
                 column, PublicAddress.address, PublicAddress.interface_id, PublicAddress.vip_id,
                 PublicAddress.port_id, PublicAddress.appliance_id,
-            ).where(column.in_(ids))
+            ).where(ids_in(session, column, ids))
         ).all():
             # On a line, what its router has comes first: it is the line's address.
             held = column.key == "uplink_id" and any(h is not None for h in holder)

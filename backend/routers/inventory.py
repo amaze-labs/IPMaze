@@ -24,6 +24,7 @@ from fastapi.responses import PlainTextResponse, Response
 from sqlmodel import Session, select
 
 from api_errors import api_error
+from db_types import ids_in
 from dependencies import RequestContext, get_context, get_session
 from models import Cluster, Host, HostLabel, Interface, Label, Network, Overlay, Site
 from routers._host_site import derive_host_sites, public_address_sites, settle_host_sites
@@ -82,7 +83,7 @@ def _collect(session: Session, ctx: RequestContext, label: str):
     ).all()
     host_ids = [h.id for h in hosts]
     ifaces = session.exec(
-        scope_list(select(Interface), Interface, ctx).where(Interface.host_id.in_(host_ids))
+        scope_list(select(Interface), Interface, ctx).where(ids_in(session, Interface.host_id, host_ids))
     ).all() if host_ids else []
     networks = {n.id: n for n in session.exec(scope_list(select(Network), Network, ctx)).all()}
     overlay_nets = site_excluded_network_ids(
@@ -177,7 +178,7 @@ def ansible_inventory(
             scope_list(
                 select(HostLabel.host_id, Label.name)
                 .join(Label, Label.id == HostLabel.label_id)
-                .where(HostLabel.host_id.in_(host_ids), Label.id != lbl.id),
+                .where(ids_in(session, HostLabel.host_id, host_ids), Label.id != lbl.id),
                 Label,
                 ctx,
             )
