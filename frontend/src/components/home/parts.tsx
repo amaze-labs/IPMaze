@@ -209,13 +209,15 @@ export function AddressSpace({
 
 // ---- 4. Sites table -----------------------------------------------------------
 
-const COLS_LINK = "md:grid-cols-[minmax(130px,1fr)_minmax(150px,1.2fr)_minmax(150px,1.2fr)_90px_120px_56px]";
-const COLS = "md:grid-cols-[minmax(130px,1fr)_minmax(180px,1.6fr)_90px_120px_56px]";
+// The columns show from 48.5rem of card, what `COLS_LINK` needs with its gaps: the
+// window says nothing about it, the sidebar takes its part (#765).
+const COLS_LINK = "@[48.5rem]:grid-cols-[minmax(130px,1fr)_minmax(150px,1.2fr)_minmax(150px,1.2fr)_90px_120px_56px]";
+const COLS = "@[48.5rem]:grid-cols-[minmax(130px,1fr)_minmax(180px,1.6fr)_90px_120px_56px]";
 
 function Cell({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
     <div className={cn("min-w-0", className)}>
-      <span className={cn(tableHead, "mb-0.5 block md:hidden")}>{label}</span>
+      <span className={cn(tableHead, "mb-0.5 block @[48.5rem]:hidden")}>{label}</span>
       <div className="flex min-w-0 items-center gap-2 font-mono text-xs tabular-nums">{children}</div>
     </div>
   );
@@ -235,15 +237,15 @@ export function SitesTable({ sites, overview }: { sites: Site[]; overview: Map<s
     t("sitesTable.tunnels"),
   ];
   return (
-    <Section title={t("common:entities.sites")} right={sites.length}>
-      <div className={cn("hidden gap-x-4 pb-2 md:grid", cols)}>
+    <Section title={t("common:entities.sites")} right={sites.length} className="@container">
+      <div className={cn("hidden gap-x-4 pb-2 @[48.5rem]:grid", cols)}>
         {heads.map((h) => (
           <span key={h} className={tableHead}>
             {h}
           </span>
         ))}
       </div>
-      <div className="flex flex-col gap-2.5 md:gap-0">
+      <div className="flex flex-col gap-2.5 @[48.5rem]:gap-0">
         {sites.map((s) => {
           const o = overview?.get(s.id);
           const line = linkLine(s);
@@ -255,19 +257,19 @@ export function SitesTable({ sites, overview }: { sites: Site[]; overview: Map<s
               key={s.id}
               className={cn(
                 "grid grid-cols-2 items-center gap-x-4 gap-y-2.5 rounded-2xl border border-foreground/[0.08] p-3",
-                "md:rounded-none md:border-0 md:border-t md:px-0 md:py-2.5",
+                "@[48.5rem]:rounded-none @[48.5rem]:border-0 @[48.5rem]:border-t @[48.5rem]:px-0 @[48.5rem]:py-2.5",
                 cols
               )}
             >
               <Link
                 to={`/sites/${s.id}`}
-                className="col-span-2 min-w-0 truncate text-sm font-semibold hover:underline md:col-span-1"
+                className="col-span-2 min-w-0 truncate text-sm font-semibold hover:underline @[48.5rem]:col-span-1"
               >
                 {s.icon_emoji && <span aria-hidden className="mr-1.5">{s.icon_emoji}</span>}
                 {s.name}
               </Link>
               {withLink && (
-                <Cell label={t("sitesTable.link")} className="col-span-2 md:col-span-1">
+                <Cell label={t("sitesTable.link")} className="col-span-2 @[48.5rem]:col-span-1">
                   {line ? (
                     <LinkLine line={line} />
                   ) : (
@@ -275,7 +277,7 @@ export function SitesTable({ sites, overview }: { sites: Site[]; overview: Map<s
                   )}
                 </Cell>
               )}
-              <Cell label={t("space.title")} className="col-span-2 md:col-span-1">
+              <Cell label={t("space.title")} className="col-span-2 @[48.5rem]:col-span-1">
                 <Space o={o} compact />
               </Cell>
               <Cell label={t("common:entities.hosts")}>

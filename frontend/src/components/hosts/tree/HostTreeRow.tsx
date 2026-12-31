@@ -23,13 +23,16 @@ import {
   type HostsById,
 } from "../parts/HostBits";
 
-/** Guides | name line | Addresses | Updated. Phones keep two columns and
- *  move the addresses under the name (see `HostTreeRow`). */
+/** Guides | name line | Addresses | Updated. A tree narrower than
+ *  `@2xl` keeps two columns and moves the addresses under the name: its own
+ *  width decides, not the window's, which the sidebar shares (#765). */
 export const ROW_GRID =
-  "grid grid-cols-[auto_minmax(0,1fr)] md:grid-cols-[auto_minmax(0,1fr)_minmax(0,280px)_84px] lg:grid-cols-[auto_minmax(0,1fr)_316px_100px]";
+  "grid grid-cols-[auto_minmax(0,1fr)] @2xl:grid-cols-[auto_minmax(0,1fr)_316px_100px]";
+/** `@2xl` (42rem) in px, for the rows' estimated height. */
+export const TREE_COLUMNS_MIN = 672;
 /** The same columns without the guides, for the column header. */
 export const HEAD_GRID =
-  "md:grid-cols-[minmax(0,1fr)_minmax(0,280px)_84px] lg:grid-cols-[minmax(0,1fr)_316px_100px]";
+  "@2xl:grid-cols-[minmax(0,1fr)_316px_100px]";
 
 /** Where a row sits in the tree, as drawn: `lines[i]` says whether the
  *  ancestor at level i+1 still has siblings below (its guide continues),
@@ -48,10 +51,10 @@ export interface RowFrame {
 
 const stop = (e: MouseEvent) => e.stopPropagation();
 
-/** Tree guides: 12px per level on phones, 20px from `md`. */
+/** Tree guides: 12px per level in a narrow tree, 20px from `@2xl`. */
 export function Guides({ lines, last, depth, className = "" }: { lines: boolean[]; last: boolean; depth: number; className?: string }) {
   if (depth === 0) return <span className={className} aria-hidden />;
-  const cell = "relative w-3 md:w-5 shrink-0";
+  const cell = "relative w-3 @2xl:w-5 shrink-0";
   const vline = "before:absolute before:left-1/2 before:top-0 before:border-l before:border-default-300/70";
   return (
     <span className={`flex self-stretch ${className}`} aria-hidden>
@@ -235,9 +238,9 @@ export function HostTreeRow(p: HostTreeRowProps): ReactNode {
     <div
       data-row
       onClick={p.onTogglePanel}
-      className={`group/row ${ROW_GRID} cursor-pointer border-b border-foreground/[0.05] px-3 md:pl-4 ${tone} [:focus-visible>&]:ring-1 [:focus-visible>&]:ring-inset [:focus-visible>&]:ring-primary/60`}
+      className={`group/row ${ROW_GRID} cursor-pointer border-b border-foreground/[0.05] px-3 @2xl:pl-4 ${tone} [:focus-visible>&]:ring-1 [:focus-visible>&]:ring-inset [:focus-visible>&]:ring-primary/60`}
     >
-      <Guides lines={frame.lines} last={frame.last} depth={frame.depth} className="row-span-2 md:row-span-1" />
+      <Guides lines={frame.lines} last={frame.last} depth={frame.depth} className="row-span-2 @2xl:row-span-1" />
       <div className={`flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 pr-2 ${frame.compact ? "min-h-7 py-0.5" : "min-h-8 py-1.5"} ${fade}`}>
         {/* One unbreakable unit: a long hostname truncates on its line
             instead of wrapping away from its caret and icon. */}
@@ -250,7 +253,7 @@ export function HostTreeRow(p: HostTreeRowProps): ReactNode {
         {guests && (
           <span
             id={aggId(row.id)}
-            className="max-md:ml-auto inline-flex h-[18px] items-center rounded-full border border-foreground/[0.10] px-1.5 text-[10.5px] text-default-400 whitespace-nowrap"
+            className="@max-2xl:ml-auto inline-flex h-[18px] items-center rounded-full border border-foreground/[0.10] px-1.5 text-[10.5px] text-default-400 whitespace-nowrap"
             title={t("treeView.vmsWhoseNode", { host: row.hostname })}
           >
             {t("common:counts.vms", { count: p.guestCount })}
@@ -258,15 +261,15 @@ export function HostTreeRow(p: HostTreeRowProps): ReactNode {
         )}
         {row.cluster && row.cluster.id !== p.groupClusterId && <ClusterRefChip cluster={row.cluster} />}
         <PlacementTag row={row} hostsById={p.hostsById} inAnyOf={p.inAnyOf} />
-        <span className="hidden md:inline-flex">
+        <span className="hidden @2xl:inline-flex">
           <LabelChips labels={row.labels} max={4} />
         </span>
       </div>
-      {/* 46px = caret + icon + their gaps: phone addresses line up under the hostname. */}
-      <div id={addrId(row.id)} className={`col-start-2 md:col-start-auto flex min-w-0 flex-col justify-center pb-2 pl-[46px] md:pl-0 md:pr-2 ${frame.compact ? "md:py-0.5" : "md:py-1.5"} ${fade}`}>
+      {/* 46px = caret + icon + their gaps: in a narrow tree the addresses line up under the hostname. */}
+      <div id={addrId(row.id)} className={`col-start-2 @2xl:col-start-auto flex min-w-0 flex-col justify-center pb-2 pl-[46px] @2xl:pl-0 @2xl:pr-2 ${frame.compact ? "@2xl:py-0.5" : "@2xl:py-1.5"} ${fade}`}>
         <HostAddresses row={row} lines={frame.compact ? "one" : "addressed"} />
       </div>
-      <div className={`relative hidden md:flex items-center justify-end ${fade}`}>
+      <div className={`relative hidden @2xl:flex items-center justify-end ${fade}`}>
         {upd && (
           <span
             className={`font-mono tabular-nums text-[11px] text-default-400 whitespace-nowrap group-hover/row:invisible group-focus-within/row:invisible pointer-coarse:invisible ${p.editPending ? "invisible" : ""}`}
