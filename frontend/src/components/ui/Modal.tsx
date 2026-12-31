@@ -258,8 +258,11 @@ export function ModalSection({
   return (
     <section className={cn(onPage ? pageSection : modalSection, className)}>
       <div className="-mb-1 flex flex-wrap items-center gap-2">
-        {Icon && <Icon aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-default-400" />}
-        <h3 className={eyebrow}>{title}</h3>
+        {/* One group: a long title wraps beside its icon, never under it. */}
+        <div className="flex min-w-0 items-center gap-2">
+          {Icon && <Icon aria-hidden size={14} strokeWidth={1.75} className="shrink-0 text-default-400" />}
+          <h3 className={eyebrow}>{title}</h3>
+        </div>
         {right != null && <div className="ml-auto">{right}</div>}
       </div>
       {children}

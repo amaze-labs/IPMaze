@@ -93,6 +93,7 @@ def test_a_member_without_mfa_is_kept_out(workspace):
     # Listed, so the switcher can say why — and the rest of the account works.
     (row,) = bob.get("/api/tenants").json()
     assert row["mfa_blocked"] is True and row["require_mfa"] is True
+    assert bob.post("/api/personal").status_code == 200
     assert bob.get("/api/sites").status_code == 200              # personal scope
     (row,) = alice.get("/api/tenants").json()
     assert row["mfa_blocked"] is False
@@ -259,6 +260,8 @@ PROTECTED = [
     ("GET", f"{WORKSPACE}/members", None),
     ("PATCH", f"{WORKSPACE}/members/{{member_user_id}}", {"role": "manager"}),
     ("DELETE", f"{WORKSPACE}/members/{{member_user_id}}", None),
+    ("PUT", f"{WORKSPACE}/owners/{{member_user_id}}", None),
+    ("DELETE", f"{WORKSPACE}/owners/{{member_user_id}}", None),
     ("GET", f"{WORKSPACE}/invitations", None),
     ("POST", f"{WORKSPACE}/invitations", {"identifier": "erin", "role": "viewer"}),
     ("DELETE", f"{WORKSPACE}/invitations/{{invitation_id}}", None),
@@ -276,14 +279,14 @@ every_place = pytest.mark.parametrize("call", PROTECTED, ids=lambda c: f"{c[0]} 
 
 @pytest.fixture
 def passkey_admin(user_client, make_client, monkeypatch):
-    """bob, an admin with a passkey and no TOTP, in a workspace whose policy
+    """bob, an owner with a passkey and no TOTP, in a workspace whose policy
     alice turned on: his authenticator, and the ids the calls name."""
     monkeypatch.setenv("PUBLIC_BASE_URL", URL)
     alice, bob, carol = user_client, _bob(make_client), make_client()
     register(carol, "carol")
     login(carol, "carol")
     t = _tenant(alice)
-    join(alice, bob, t, "bob", "admin")
+    join(alice, bob, t, "bob", "owner")
     join(alice, carol, t, "carol", "viewer")
     ids = {
         "tenant_id": t,

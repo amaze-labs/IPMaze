@@ -51,7 +51,7 @@ import { isMeshNetwork } from "@/lib/networks";
 import { SearchTrigger } from "@/components/common/SearchTrigger";
 import { SettingsModal } from "./SettingsModal";
 import { TenantSwitcher } from "./TenantSwitcher";
-import { CreateTenantModal } from "./CreateTenantModal";
+import { CreateWorkspaceModal } from "./CreateWorkspaceModal";
 
 /**
  * `siteScope` marks the entries whose page can be narrowed to one site,
@@ -220,7 +220,7 @@ export function Sidebar({
   const { user } = useAuth();
   const location = useLocation();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [createTenantOpen, setCreateTenantOpen] = useState(false);
+  const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
   // The workspace whose settings are open (null = closed).
 
   // The site the user is working in, carried into the entries that can be
@@ -326,11 +326,11 @@ export function Sidebar({
         <TenantSwitcher
           onSelect={handleNavClick}
           onCreate={() => {
-            setCreateTenantOpen(true);
+            setCreateWorkspaceOpen(true);
             handleNavClick();
           }}
           // A page (#510): no sidebar item matches it, so none is selected.
-          onManage={(tenantId) => navigate(`/workspaces/${tenantId}`)}
+          onManage={(id) => navigate(`/workspaces/${id}`)}
         />
       </div>
 
@@ -513,9 +513,9 @@ export function Sidebar({
         onClose={() => setSettingsOpen(false)}
       />
 
-      <CreateTenantModal
-        isOpen={createTenantOpen}
-        onClose={() => setCreateTenantOpen(false)}
+      <CreateWorkspaceModal
+        isOpen={createWorkspaceOpen}
+        onClose={() => setCreateWorkspaceOpen(false)}
       />
 
     </>

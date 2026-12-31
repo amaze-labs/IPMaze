@@ -34,7 +34,7 @@ a variable.
 
 Start from a clean database with `rm backend/database.db` and a restart: the
 schema is recreated by the migrations. To have something to look at, import
-[`docs/demo-workspace.json`](demo-workspace.json) from *Settings → Data*.
+[`docs/demo-workspace.json`](demo-workspace.json) from *Manage workspace → Backup*.
 
 ## Tests and checks
 

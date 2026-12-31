@@ -3,7 +3,7 @@ import os
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Annotated, Optional, Tuple
+from typing import TYPE_CHECKING, Annotated, Optional, Tuple
 from uuid import UUID
 
 from sqlalchemy import delete, event, inspect
@@ -27,6 +27,9 @@ from fastapi.security import (
     HTTPBearer,
 )
 from dotenv import load_dotenv
+
+if TYPE_CHECKING:
+    from token_workspaces import Kept
 
 # Load .env if present (no-op if the file doesn't exist)
 load_dotenv()
@@ -574,7 +577,7 @@ static_token_scheme = HTTPBearer(
     scheme_name="StaticAPIToken",
     description=(
         "Static API token (prefix `ipmz_`). Create one from "
-        "Settings → API tokens in the SPA, `read` or `read-write`. "
+        "Settings → Personal tokens in the SPA, `read` or `read-write`. "
         "Long-lived; not a session."
     ),
     auto_error=False,
@@ -596,11 +599,16 @@ def resolve_api_token(request: Request, session: Session, token: str):
     403 for a `read` token on a non-safe method, or when the account is
     suspended (#681): it works again after a cancel. Records its last use and
     from which address, at most once per `API_TOKEN_LAST_USED_RESOLUTION`. A token with limits
-    (#688) is a 403 on a route that doesn't know how to apply them."""
+    (#688) is a 403 on a route that doesn't know how to apply them. An expired
+    one (#741) is a 401 before all of this, and leaves no trace of the call.
+    What it is kept to goes on `request.state.token_workspaces`: whoever knows
+    which workspace the call is about checks it."""
     from account_schedule import is_suspended
     from limited_answers import limit_request
     from models import API_TOKEN_SCOPE_READ, User, UserApiToken
     from token_addresses import record_use
+    from token_expiry import is_expired
+    from token_workspaces import kept_to
 
     tok = session.exec(
         select(UserApiToken).where(
@@ -613,8 +621,11 @@ def resolve_api_token(request: Request, session: Session, token: str):
         # leak); too many from one IP within the window answer 429.
         _throttle_invalid_token(request)
         raise api_error("invalid_token")
+    if is_expired(tok):
+        raise api_error("token_expired")
     if is_suspended(user):
         raise api_error("account_suspended")
+    request.state.token_workspaces = kept_to(session, [tok]).get(tok.id)
     record_use(request, session, tok, API_TOKEN_LAST_USED_RESOLUTION)
     if tok.scope == API_TOKEN_SCOPE_READ and request.method not in SAFE_METHODS:
         raise api_error("read_only_token")
@@ -689,12 +700,15 @@ def verify_jwt_suspended_too(
     `request.state.signed_in_with` says how the session was opened:
     "passkey", or None for any other way, an API token included.
     `request.state.session_token` is what the accepted session cookie says, or
-    None for an API token: `session_is_over` and `revoke_session` take it."""
+    None for an API token: `session_is_over` and `revoke_session` take it.
+    `request.state.token_workspaces` is what an API token is kept to (#741),
+    None for every other caller: see token_workspaces.py."""
     # Lazy import to keep dependencies importable before models is fully loaded.
     from models import User
 
     request.state.signed_in_with = None
     request.state.session_token = None
+    request.state.token_workspaces = None
 
     if header_creds is not None:
         token = header_creds.credentials
@@ -899,6 +913,40 @@ class RequestContext:
     # to the answer by `LimitedAnswerMiddleware`: a route needs it only when it
     # writes text.
     limits: Optional[Limits] = None
+    # What the `ipmz_` token is kept to (#741), None for every other caller.
+    # `get_context` has checked the scope: only a route judged by something
+    # else (`SITE_OWNED_ROUTES`) looks at it.
+    kept: Optional["Kept"] = None
+
+
+# What a site's agent calls with a personal key and no `X-Tenant-ID` (method,
+# route path): the caller is judged by the SITE, its membership included
+# (`site_accessible`, `require_site_writable`), never by the scope of the
+# request. So they need no personal workspace (#735). A route that reads or
+# writes by scope never goes here.
+SITE_OWNED_ROUTES = frozenset({
+    ("POST", "/api/sites/{site_id}/agent/report"),
+    ("PUT", "/api/sites/{site_id}/public-ip"),
+    ("GET", "/api/sites/{site_id}/speedtests"),
+})
+
+
+def _refuse_without_personal(request: Request, session: Session, user_id: UUID) -> None:
+    """409 for a request that names no tenant from an account with no personal
+    workspace (#735): it never falls into a tenant the caller didn't name. 403
+    first for a token that isn't kept to Personal (#741)."""
+    # Lazy imports keep this module importable before models is fully loaded.
+    from models import User
+    from routers._personal import personal_workspace_exists
+    from token_workspaces import refuse_outside
+
+    route = request.scope.get("route")
+    if (request.method, getattr(route, "path", None)) in SITE_OWNED_ROUTES:
+        return
+    refuse_outside(request, None)
+    user = session.get(User, user_id)
+    if user is None or not personal_workspace_exists(session, user):
+        raise api_error("personal_workspace_missing")
 
 
 def get_context(
@@ -906,7 +954,7 @@ def get_context(
     # A UUID, in the schema too (#421); the check below stays the runtime one.
     x_tenant_id: Optional[Annotated[str, schema_doc.UUID]] = Header(
         default=None, alias="X-Tenant-ID",
-        description="The shared workspace to work in; absent = the personal one.",
+        description="The shared workspace to work in; absent = the personal one (409 if you have none).",
     ),
     cookie_token: Optional[str] = Depends(cookie_scheme),
     header_creds: Optional[HTTPAuthorizationCredentials] = Depends(
@@ -928,13 +976,17 @@ def get_context(
         lands on the context;
       - anything else → delegate to `verify_jwt` (cookie session).
     Both user paths then apply the `X-Tenant-ID` membership logic: no
-    header = personal scope; a header must be a UUID (400) naming a tenant
-    the caller belongs to (403 otherwise). Either way a write is a 403 in a
+    header = personal scope, a 409 for an account without one (#735); a header must be a UUID (400) naming a tenant
+    the caller belongs to (403 otherwise). A token kept to some workspaces
+    (#741) is a 403 in any other, asked first. Either way a write is a 403 in a
     workspace whose admins are all suspended (#681)."""
     from account_schedule import refuse_if_read_only
     from limited_answers import STATE_KEY, limit_context, limit_request
+    from token_expiry import is_expired
+    from token_workspaces import refuse_outside
 
     request.state.signed_in_with = None  # `verify_jwt` sets it for a session
+    request.state.token_workspaces = None  # `resolve_api_token` does
     # ---- Tenant service-account token path (ipmzt_) ----
     if header_creds is not None and header_creds.credentials.startswith(
         TENANT_TOKEN_PREFIX
@@ -955,6 +1007,8 @@ def get_context(
             # tokens gets 429s, whichever prefix it tries.
             _throttle_invalid_token(request)
             raise api_error("invalid_token")
+        if is_expired(tok):  # (#741)
+            raise api_error("token_expired")
         record_use(request, session, tok, API_TOKEN_LAST_USED_RESOLUTION)
         if request.method not in SAFE_METHODS:
             refuse_if_read_only(session, tok.tenant_id)
@@ -991,11 +1045,14 @@ def get_context(
         username = user_data["username"]
     signed_in_with = request.state.signed_in_with
     limits = getattr(request.state, STATE_KEY, None)
+    kept = request.state.token_workspaces
 
     if x_tenant_id is None:
+        _refuse_without_personal(request, session, user_id)
         ctx = RequestContext(
             user_id=user_id, username=username, tenant_id=None, role=None,
             token_scope=token_scope, signed_in_with=signed_in_with, limits=limits,
+            kept=kept,
         )
         request.state.audit_ctx = ctx
         limit_context(request, session, ctx)
@@ -1005,15 +1062,17 @@ def get_context(
         tenant_id = UUID(x_tenant_id)
     except (ValueError, AttributeError):
         raise api_error("invalid_tenant_header")
+    refuse_outside(request, tenant_id)
 
     # Lazy import keeps this module importable before models is fully loaded
     # (same pattern as verify_jwt).
-    from models import TenantMembership
+    from models import TenantMembership, current
 
     membership = session.exec(
         select(TenantMembership).where(
             TenantMembership.tenant_id == tenant_id,
             TenantMembership.user_id == user_id,
+            current(),  # on every request: an access may have ended (#742)
         )
     ).first()
     if membership is None:
@@ -1030,6 +1089,7 @@ def get_context(
         token_scope=token_scope,
         signed_in_with=signed_in_with,
         limits=limits,
+        kept=kept,
     )
     request.state.audit_ctx = ctx
     limit_context(request, session, ctx)

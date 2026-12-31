@@ -119,6 +119,7 @@ def write_placement(session: Session, ctx: RequestContext, appliance: NetworkApp
             if virtual:
                 port.speed = port.media = port.poe_standard = port.poe_needed = None
                 port.poe = False
+                port.untagged_vlan = port.tagged_vlans = None
             else:
                 port.mac = None
             session.add(port)

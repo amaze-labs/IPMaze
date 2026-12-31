@@ -47,7 +47,7 @@ Use these renderings everywhere. "as is" = never translated.
 | English | it | de | fr | es | pt (Brasil) | zh-Hans | ja | ru |
 |---|---|---|---|---|---|---|---|---|
 | VLAN, DHCP, VIP, SSID, LAG, MAC, IP, CIDR, PoE, SFP, RJ45, VM, API, MFA, TOTP, OIDC, Wi-Fi, uplink, overlay, speedtest, token, passkey | as is | as is | as is | as is | as is | as is, but uplink 上行链路, overlay 叠加网络, speedtest 测速, token 令牌, passkey 通行密钥 | as is, but uplink アップリンク, overlay オーバーレイ, speedtest 速度テスト, token トークン, passkey パスキー | as is, but uplink аплинк, overlay оверлей, speedtest замер скорости, token токен, passkey ключ доступа |
-| admin / manager / viewer (roles) | as is | as is | as is | as is | as is | as is | as is | as is |
+| owner / admin / manager / viewer (roles) | as is | as is | as is | as is | as is | as is | as is | as is |
 | workspace (also "tenant") | workspace | Arbeitsbereich | espace de travail | espacio de trabajo | espaço de trabalho | 工作区 | ワークスペース | рабочее пространство |
 | Personal (workspace) | Personale | Persönlich | Personnel | Personal | Pessoal | 个人 | 個人 | Личное |
 | site | sito | Standort | site | sitio | site | 站点 | 拠点 | площадка |
@@ -69,6 +69,7 @@ Use these renderings everywhere. "as is" = never translated.
 | free / used | libero / usato | frei / belegt | libre / utilisé | libre / usado | livre / usado | 空闲 / 已用 | 空き / 使用中 | свободно / занято |
 | next free | prossimo libero | nächste freie | prochaine libre | siguiente libre | próximo livre | 下一个空闲 | 次の空き | следующий свободный |
 | DHCP pool / lease | pool DHCP / lease | DHCP-Pool / Lease | plage DHCP / bail | pool DHCP / concesión | pool DHCP / concessão | DHCP 地址池 / 租约 | DHCP プール / リース | пул DHCP / аренда |
+| untagged / tagged (a VLAN on a port, #632) | untagged / tagged | ungetaggt / getaggt | non tagué / tagué | sin etiquetar / etiquetada | untagged / tagged | 未标记 / 已标记 | タグなし / タグ付き | нетегированный / тегированный |
 | label | etichetta | Label | étiquette | etiqueta | etiqueta | 标签 | ラベル | метка |
 | cluster | cluster | Cluster | cluster | clúster | cluster | 集群 | クラスタ | кластер |
 | node | nodo | Knoten | nœud | nodo | nó | 节点 | ノード | узел |

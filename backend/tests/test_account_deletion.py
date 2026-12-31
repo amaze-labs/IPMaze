@@ -68,7 +68,7 @@ def test_the_preview_says_what_goes_and_what_stays(user_client, make_client):
     _workspace(user_client, "solo")
     team, shared = _workspace(user_client, "team"), _workspace(user_client, "shared")
     bob = _member(make_client, user_client, team, "bob", "viewer")
-    join(user_client, bob, shared, "bob", "admin")
+    join(user_client, bob, shared, "bob", "owner")
 
     assert _fates(user_client) == [
         ("shared", "kept", 1), ("solo", "deleted", 0), ("team", "deleted", 1),
@@ -168,7 +168,7 @@ def _rows(model) -> list:
         return s.exec(select(model)).all()
 
 
-def test_a_workspace_without_another_admin_goes_with_the_account(user_client, make_client):
+def test_a_workspace_without_another_owner_goes_with_the_account(user_client, make_client):
     team = _workspace(user_client, "team")
     bob = _member(make_client, user_client, team, "bob", "manager")
     _site(bob, "site-a", team)
@@ -181,9 +181,9 @@ def test_a_workspace_without_another_admin_goes_with_the_account(user_client, ma
     assert [u.username for u in _rows(User)] == ["bob"]
 
 
-def test_a_workspace_with_another_admin_stays(user_client, make_client):
+def test_a_workspace_with_another_owner_stays(user_client, make_client):
     team, solo = _workspace(user_client, "team"), _workspace(user_client, "solo")
-    bob = _member(make_client, user_client, team, "bob", "admin")
+    bob = _member(make_client, user_client, team, "bob", "owner")
     _site(user_client, "site-a", team)
     _site(user_client, "site-b", solo)
 
@@ -202,10 +202,10 @@ def test_a_manager_or_viewer_can_always_delete_the_account(user_client, make_cli
     assert [t.name for t in _rows(Tenant)] == ["team"]
 
 
-def test_leaving_still_keeps_the_last_admin(user_client):
+def test_leaving_still_keeps_the_last_owner(user_client):
     team = _workspace(user_client, "team")
     me = user_client.get("/api/users/me").json()["id"]
-    assert _said(user_client.delete(f"/api/tenants/{team}/members/{me}")) == (409, "last_admin")
+    assert _said(user_client.delete(f"/api/tenants/{team}/members/{me}")) == (409, "last_owner")
 
 
 @pytest.mark.parametrize("body", [None, {}, {"password": PASSWORD}])
@@ -230,7 +230,7 @@ def test_a_factor_added_after_the_proof_is_asked_for(user_client, no_mail):
 
 def test_a_list_that_is_not_the_current_one_deletes_nothing(user_client, make_client):
     solo, shared = _workspace(user_client, "solo"), _workspace(user_client, "shared")
-    _member(make_client, user_client, shared, "bob", "admin")
+    _member(make_client, user_client, shared, "bob", "owner")
     prove_deletion(user_client)
     for wrong in ([], [shared], [solo, shared]):
         assert _said(_delete(user_client, wrong)) == CHANGED
@@ -254,7 +254,7 @@ def test_the_session_ends_with_the_account(user_client, make_client):
 
 def test_the_deletion_is_audited_with_its_workspaces(user_client, make_client):
     team, shared = _workspace(user_client, "team"), _workspace(user_client, "shared")
-    _member(make_client, user_client, shared, "bob", "admin")
+    _member(make_client, user_client, shared, "bob", "owner")
     assert delete_account(user_client, [team]).status_code == 200
     [event] = [e for e in _rows(AuditEvent) if e.action == "user.delete"]
     assert (event.actor_label, event.actor_user_id, event.tenant_id) == ("alice", None, None)

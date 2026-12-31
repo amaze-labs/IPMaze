@@ -26,6 +26,7 @@ from uuid import UUID
 
 from typing import Optional
 
+import vlan_ranges
 from fastapi import APIRouter, Depends, Query
 from api_errors import api_error, from_value_error
 from sqlalchemy import or_
@@ -53,6 +54,7 @@ from models import (
     AppliancePortRead,
     AppliancePortUpdate,
     AppliancePortsPoe,
+    AppliancePortsVlans,
     ApplianceRead,
     ApplianceWifi,
     HostLink,
@@ -336,10 +338,13 @@ def _assert_wan_allowed(appliance: NetworkAppliance, role: str | None) -> None:
 
 
 def _refuse_on_virtual(appliance: NetworkAppliance, values: dict) -> None:
-    """A virtual appliance's port is a virtual NIC (#584): no speed, media or
-    PoE there, and no MAC or bridge on a front panel's port. Saying none is
-    always fine."""
-    if appliance.virtual and any(values.get(k) for k in ("speed", "media", "poe", "poe_standard", "poe_needed")):
+    """A virtual appliance's port is a virtual NIC (#584): no speed, media,
+    PoE or VLANs there (its VLAN is its bridge's), and no MAC or bridge on a
+    front panel's port. Saying none is always fine."""
+    if appliance.virtual and any(
+        values.get(k)
+        for k in ("speed", "media", "poe", "poe_standard", "poe_needed", "untagged_vlan", "tagged_vlans")
+    ):
         raise api_error("port_virtual")
     if not appliance.virtual and any(values.get(k) for k in ("mac", "bridge_interface_ids")):
         raise api_error("appliance_not_virtual")
@@ -946,7 +951,8 @@ def update_port(
     ctx: RequestContext = Depends(get_context),
 ):
     """`bridge_interface_ids` (a virtual appliance's port) replaces the
-    bridges it is on, omitted or null keeps them."""
+    bridges it is on, omitted or null keeps them. `whole_bond` gives the VLANs
+    sent to every port of its bond."""
     require_write(ctx)
     hold_nodes(session, ctx, nodes_of_bridges(session, ctx, payload.bridge_interface_ids or ()))
     a = _held_appliance(session, ctx, appliance_id)
@@ -956,6 +962,7 @@ def update_port(
     _refuse_on_virtual(a, data)
     bridge_ids = data.pop("bridge_interface_ids", None)
     remove_uplink = data.pop("remove_uplink", False)
+    whole_bond = data.pop("whole_bond", False)
     _assert_wan_allowed(a, data.get("role", port.role))
     _assert_poe_needed_allowed(a, data.get("poe_needed"))
     # The intrinsic uplink keeps its identity (number 0, role uplink, no
@@ -1022,6 +1029,12 @@ def update_port(
         setattr(port, key, value)
 
     session.add(port)
+    vlans = {k: data[k] for k in ("untagged_vlan", "tagged_vlans") if k in data}
+    if whole_bond and vlans and port.bond_id is not None:
+        for member in session.exec(select(AppliancePort).where(AppliancePort.bond_id == port.bond_id)).all():
+            for key, value in vlans.items():
+                setattr(member, key, value)
+            session.add(member)
     if bridge_ids is not None:
         write_port_bridges(session, ctx, a, port, bridge_ids)
     session.commit()
@@ -1059,6 +1072,47 @@ def update_ports_poe(
                 raise from_value_error(error)
         port.poe = payload.poe
         port.poe_standard = payload.poe_standard
+        session.add(port)
+    session.commit()
+    session.refresh(a)
+    return _serialize_appliance(session, a)
+
+
+@router.put(
+    "/api/appliances/{appliance_id}/ports-vlans",
+    response_model=ApplianceRead,
+    tags=["appliances"],
+)
+def update_ports_vlans(
+    appliance_id: UUID,
+    payload: AppliancePortsVlans,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Change the VLANs of a group of ports (#632). What is omitted stays as
+    each port has it. The tagged ones are set (`tagged_vlans`), added to what
+    each port has (`add_tagged`) or taken off it (`remove_tagged`), one of the
+    three. All or nothing: a port of another appliance is a 404, with nothing
+    written."""
+    require_write(ctx)
+    a = _held_appliance(session, ctx, appliance_id)
+    if a.virtual:
+        raise api_error("appliance_virtual", name=a.name)
+    by_id = {p.id: p for p in _ports_for_appliance(session, a.id)}
+    add, remove = vlan_ranges.parse(payload.add_tagged or ""), vlan_ranges.parse(payload.remove_tagged or "")
+    for port_id in set(payload.port_ids):
+        port = by_id.get(port_id)
+        if port is None:
+            raise api_error("port_not_found")
+        if "untagged_vlan" in payload.model_fields_set:
+            port.untagged_vlan = payload.untagged_vlan
+        if "tagged_vlans" in payload.model_fields_set:
+            port.tagged_vlans = payload.tagged_vlans
+        elif add or remove:
+            tagged = vlan_ranges.to_text((vlan_ranges.parse(port.tagged_vlans or "") | add) - remove)
+            if tagged and len(tagged) > vlan_ranges.VLAN_RANGES_MAX:
+                raise api_error("vlan_ranges_too_long", max_length=vlan_ranges.VLAN_RANGES_MAX)
+            port.tagged_vlans = tagged
         session.add(port)
     session.commit()
     session.refresh(a)

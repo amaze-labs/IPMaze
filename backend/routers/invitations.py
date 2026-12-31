@@ -9,10 +9,11 @@ from sqlmodel import Session, delete, select
 
 import invitations
 import password_reset
+from account_deletion import name_owners
 from account_email import accounts_with_email
 from api_errors import api_error
 from audit import record_audit, request_fields
-from db_lock import lock_row
+from db_lock import hold_and_refresh, lock_row
 from dependencies import (
     assert_password_compliant,
     auth_config,
@@ -33,9 +34,13 @@ from models import (
     TenantInvitation,
     TenantMembership,
     User,
+    current,
 )
 from passkeys import session_claims
+from routers._personal import needs_workspace_choice, personal_workspace_exists
+from tenant_access import access_fields, end_if_over
 from usernames import username_taken
+from token_workspaces import forget_personal, refuse_kept
 from rate_limit import enforce, invitation_token_limiter, rate_key, register_limiter
 
 router = APIRouter(tags=["invitations"])
@@ -75,7 +80,7 @@ def _audit(
         target_type="invitation",
         target_id=str(inv.id),
         target_label=label,
-        metadata={"role": inv.role},
+        metadata={"role": inv.role, **access_fields(inv.access_ends_at)},
         **request_fields(request),
     )
     request.state.audit_handled = True
@@ -107,22 +112,43 @@ def _accept(
     already a member) and audit it, all in one transaction. Shared by the
     in-app and the link accept, and by link sign-up (whose new account is
     only flushed, so it commits with the claim or not at all)."""
-    tenant_id, role = inv.tenant_id, inv.role
+    tenant_id, role, ends_at = inv.tenant_id, inv.role, inv.access_ends_at
     # Before anything is written: the workspace may be going with its only
-    # admin's account (#681), and its invitations with it.
+    # owner's account (#681), and its invitations with it.
     lock_row(session, Tenant, tenant_id, key_share=True)
     if session.exec(select(TenantInvitation.id).where(TenantInvitation.id == inv.id)).first() is None:
         raise api_error(code)
+    invitations.refuse_if_access_ended(inv)
+    # Somebody whose access here ended starts again: another membership, which
+    # the tokens kept to the first one don't follow (#742).
+    end_if_over(session, tenant_id, user_id)
     _audit(request, session, inv, "invitation.accept", user_id=user_id, label=username)
     _claim(session, inv, code)
     existing = session.exec(
         select(TenantMembership).where(
             TenantMembership.tenant_id == tenant_id,
             TenantMembership.user_id == user_id,
+            current(),
         )
     ).first()
     if existing is None:
-        session.add(TenantMembership(tenant_id=tenant_id, user_id=user_id, role=role))
+        user = session.get(User, user_id)
+        hold_and_refresh(session, user)
+        # Whoever starts from an invitation came for that workspace: a new
+        # account gets no personal one next to it (#735). Any other keeps what
+        # it has, and one that waited with no workspace lands here.
+        if needs_workspace_choice(session, user):
+            user.personal_workspace = False
+            forget_personal(session, user_id)
+        if user.default_tenant_id is None and not personal_workspace_exists(session, user):
+            user.default_tenant_id = tenant_id
+        session.add(user)
+        # Never an owner (#738): those are named among the members.
+        # Before they join: where nobody is one yet, every admin counts as one.
+        name_owners(session, [tenant_id])
+        session.add(TenantMembership(
+            tenant_id=tenant_id, user_id=user_id, role=role, access_ends_at=ends_at,
+        ))
         message = "You joined the workspace"
     else:
         message = "You're already a member of this workspace"
@@ -150,10 +176,13 @@ def _by_token(session: Session, token: str) -> TenantInvitation:
 
 @router.get("/api/invitations", response_model=list[MyInvitationRead])
 def list_my_invitations(
+    request: Request,
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """The live invitations addressed to my account, newest first."""
+    """The live invitations addressed to my account, newest first. Not for a
+    token kept to some workspaces (403): these are all to other ones."""
+    refuse_kept(request)
     rows = session.exec(
         select(TenantInvitation, Tenant.name, User.username)
         .join(Tenant, Tenant.id == TenantInvitation.tenant_id)
@@ -173,6 +202,7 @@ def list_my_invitations(
             tenant_name=tenant_name,
             invited_by=inviter,
             role=inv.role,
+            access_ends_at=inv.access_ends_at,
             expires_at=inv.expires_at,
         )
         for inv, tenant_name, inviter in rows
@@ -198,6 +228,7 @@ def lookup_link(
         tenant_name=tenant.name,
         invited_by=_inviter_name(session, inv),
         role=inv.role,
+        access_ends_at=inv.access_ends_at,
         email=inv.email,
         expires_at=inv.expires_at,
         can_register=invitations.can_register(session, inv),
@@ -327,6 +358,7 @@ def decline_invitation(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
+    refuse_kept(request)
     inv = _mine_live(session, invitation_id, user_data["user_id"])
     tenant_id = inv.tenant_id
     _audit(

@@ -18,6 +18,7 @@ import { eyebrow } from "@/components/common/Section";
 import { listMyInvitations } from "@/api/endpoints/invitations";
 import { InvitationsModal } from "@/components/layout/InvitationsModal";
 import { cn } from "@/lib/utils";
+import { memberRole } from "@/lib/memberRole";
 import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
 
 /** The trigger's workspace tile: flat, hairline ring, no glow. */
@@ -32,10 +33,11 @@ const MANAGE_KEY = "__manage__";
 const INVITATIONS_KEY = "__invitations__";
 
 interface TenantSwitcherProps {
-  /** Fired when the "Create tenant" item is picked. */
+  /** Fired when the "Create workspace" item is picked. */
   onCreate?: () => void;
-  /** Fired with the active tenant's id when "Manage tenant" is picked. */
-  onManage?: (tenantId: string) => void;
+  /** Fired with the active tenant's id when "Manage tenant" is picked, or
+   *  "personal" for Personal's "Manage workspace" (#740). */
+  onManage?: (workspaceId: string) => void;
   /** Fired after any selection — used to close the mobile drawer. */
   onSelect?: () => void;
 }
@@ -46,7 +48,7 @@ export function TenantSwitcher({
   onSelect,
 }: TenantSwitcherProps) {
   const { t } = useTranslation(["layout", "common"]);
-  const { tenants, activeTenantId, personalHidden, setActiveTenant } =
+  const { tenants, activeTenantId, hasPersonal, setActiveTenant } =
     useTenant();
   const active = tenants.find((x) => x.id === activeTenantId) ?? null;
   const [invitationsOpen, setInvitationsOpen] = useState(false);
@@ -56,6 +58,7 @@ export function TenantSwitcher({
     refetchOnWindowFocus: true,
   });
   const pending = invitations.length;
+  const manageLabel = active ? "tenantSwitcher.manage" : "tenantSwitcher.manageWorkspace";
 
   const handleAction = (key: Key) => {
     const k = String(key);
@@ -69,7 +72,7 @@ export function TenantSwitcher({
       return;
     }
     if (k === MANAGE_KEY) {
-      if (active) onManage?.(active.id);
+      onManage?.(active?.id ?? "personal");
       onSelect?.();
       return;
     }
@@ -101,7 +104,7 @@ export function TenantSwitcher({
             {active ? active.name : t("common:entities.personal")}
           </span>
           <span className={cn(eyebrow, "block")}>
-            {active ? t(`roles.${active.role}`) : t("common:entities.workspace")}
+            {active ? t(`roles.${memberRole(active)}`) : t("common:entities.workspace")}
           </span>
         </span>
         {pending > 0 ? (
@@ -127,8 +130,8 @@ export function TenantSwitcher({
                   id={INVITATIONS_KEY}
                   textValue={t("tenantSwitcher.pendingItem", { count: pending })}
                 >
-                  <Mail size={16} className="text-primary" />
-                  <Label className="font-normal text-primary">
+                  <Mail size={16} className="text-link" />
+                  <Label className="font-normal text-link">
                     {t("tenantSwitcher.pendingItem", { count: pending })}
                   </Label>
                 </Dropdown.Item>
@@ -139,9 +142,8 @@ export function TenantSwitcher({
 
           <Dropdown.Section>
             <Header className={eyebrow}>{t("common:entities.workspace")}</Header>
-            {/* Hidden by the user's preference (#294), never while they
-                belong to no tenant. */}
-            {personalHidden ? null : (
+            {/* A personal workspace is optional (#735). */}
+            {hasPersonal && (
               <Dropdown.Item id={PERSONAL_KEY} textValue={t("common:entities.personal")}>
                 <Home size={16} className="text-default-500 shrink-0" />
                 <Label className="flex-1 font-normal">{t("common:entities.personal")}</Label>
@@ -169,7 +171,7 @@ export function TenantSwitcher({
                     />
                   ) : null}
                   <Chip size="sm" color="accent" variant="soft" className="rounded-full">
-                    {t(`roles.${tenant.role}`)}
+                    {t(`roles.${memberRole(tenant)}`)}
                   </Chip>
                   {activeTenantId === tenant.id ? (
                     <Check size={16} className="text-primary" />
@@ -182,20 +184,20 @@ export function TenantSwitcher({
           <Separator />
 
           <Dropdown.Section>
-            {/* "Manage tenant" only makes sense inside a tenant. */}
-            {active ? (
-              <Dropdown.Item id={MANAGE_KEY} textValue={t("tenantSwitcher.manage")}>
+            {/* The settings page of the workspace in use. */}
+            {active || (hasPersonal && activeTenantId === null) ? (
+              <Dropdown.Item id={MANAGE_KEY} textValue={t(manageLabel)}>
                 <Settings2 size={16} className="text-default-500" />
-                <Label className="font-normal">{t("tenantSwitcher.manage")}</Label>
+                <Label className="font-normal">{t(manageLabel)}</Label>
               </Dropdown.Item>
             ) : null}
             <Dropdown.Item
               id={CREATE_KEY}
               textValue={t("tenantSwitcher.create")}
-              className="text-primary data-[hovered=true]:text-primary"
+              className="text-link data-[hovered=true]:text-link"
             >
-              <Plus size={16} className="text-primary" />
-              <Label className="font-normal text-primary">{t("tenantSwitcher.create")}</Label>
+              <Plus size={16} className="text-link" />
+              <Label className="font-normal text-link">{t("tenantSwitcher.create")}</Label>
             </Dropdown.Item>
           </Dropdown.Section>
         </Dropdown.Menu>

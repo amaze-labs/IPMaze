@@ -42,7 +42,7 @@ const scopeId = (scope: string | null) => scope ?? "personal";
 
 export function WifiVaultProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const { activeTenantId } = useTenant();
+  const { activeTenantId, hasPersonal } = useTenant();
   const queryClient = useQueryClient();
   const [keys, setKeys] = useState<Record<string, Unlocked>>({});
   // Decrypted values per key, so a re-render never decrypts twice.
@@ -54,7 +54,8 @@ export function WifiVaultProvider({ children }: { children: ReactNode }) {
   const { data: state } = useQuery({
     queryKey: wifiVaultKey(activeTenantId),
     queryFn: () => getWifiVault(),
-    enabled: !!user && !user.suspended,
+    // No workspace at all (#735): there is none to ask about.
+    enabled: !!user && !user.suspended && (activeTenantId !== null || hasPersonal),
   });
 
   const setKeyFor = useCallback((scope: string | null, unlocked: Unlocked | undefined) => {

@@ -82,6 +82,7 @@ def test_read_write_token_of_a_viewer_is_read_only_in_the_tenant(user_client, ma
     register(other, "bob")
     login(other, "bob")
     join(user_client, other, tenant["id"], "bob", "viewer")
+    assert other.post("/api/personal").status_code == 200
     c = _bearer(make_client, _create(other)["token"])
     hdrs = {"X-Tenant-ID": tenant["id"]}
     assert c.get("/api/sites", headers=hdrs).status_code == 200

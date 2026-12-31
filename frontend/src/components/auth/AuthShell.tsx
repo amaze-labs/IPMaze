@@ -17,6 +17,8 @@ export const authButton =
 /** `authButton` without the glow, for the outline secondary action. */
 export const authButtonPlain = "!rounded-2xl !h-[52px] font-semibold text-[15px]";
 
+const WIDTH = { sm: "max-w-sm", md: "max-w-[460px]", lg: "max-w-[940px]" } as const;
+
 interface AuthShellProps {
   /** The gradient heading under the logo. Omit it (with `subtitle`) for a
    *  bare column, as the connecting states use. */
@@ -24,21 +26,24 @@ interface AuthShellProps {
   subtitle?: ReactNode;
   /** `slide-up` for a page, `fade-in` for a transient state. */
   animation?: "slide-up" | "fade-in";
+  /** The column: `sm` for a form, `md` for a page of text, `lg` for two cards. */
+  width?: keyof typeof WIDTH;
   /** The version and the project's links under the content: login and register. */
   showAbout?: boolean;
   children: ReactNode;
 }
 
 /**
- * The one frame of the signed-out pages (#172): the dot-grid background, a
- * centred `max-w-sm` column with vertical room so a card never touches the
- * edges of a short or landscape phone, and the brand block — the pulsing
- * logo, the gradient title and its subtitle.
+ * The one frame of the signed-out pages (#172), and of those shown in place
+ * of the app: the dot-grid background, a centred column with vertical room so
+ * a card never touches the edges of a short or landscape phone, and the brand
+ * block — the pulsing logo, the gradient title and its subtitle.
  */
 export function AuthShell({
   title,
   subtitle,
   animation = "slide-up",
+  width = "sm",
   showAbout = false,
   children,
 }: AuthShellProps) {
@@ -47,7 +52,7 @@ export function AuthShell({
     <div className="relative min-h-dvh flex items-center justify-center px-4 py-10 overflow-hidden">
       <AuroraBackground />
       <div
-        className={`relative w-full max-w-sm ${
+        className={`relative w-full ${WIDTH[width]} ${
           animation === "fade-in" ? "animate-fade-in" : "animate-slide-up"
         }`}
       >

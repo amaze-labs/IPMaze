@@ -154,6 +154,10 @@ class OverviewPort(BaseModel):
     poe_out: Optional[PoeState]
     poe_in: Optional[PoeState]
     role: str
+    # The VLANs it carries (#632), null = not recorded: an id, and text of
+    # ids and ranges ("20,30,60-65").
+    untagged_vlan: Optional[int]
+    tagged_vlans: Optional[str]
     # A virtual appliance's port (#584): its MAC and the bridges it is on.
     mac: Optional[str]
     bridges: list[PortBridge]
@@ -474,6 +478,8 @@ def read_appliances_overview(
             poe_needed=needed,
             poe_in=poe_state(needed, bool(peer.port_poe), peer.port_poe_standard) if powered_here else None,
             role=p.role,
+            untagged_vlan=p.untagged_vlan,
+            tagged_vlans=p.tagged_vlans,
             mac=p.mac,
             bridges=bridges.get(p.id, []),
             bond_id=p.bond_id,

@@ -129,7 +129,7 @@ def test_a_wrong_active_until_is_refused(user_client, until, code):
 
 def test_the_preview_gives_the_dates(user_client, make_client, wait, until):
     team = _workspace(user_client, "team")
-    _member(make_client, user_client, team, "bob", "admin")
+    _member(make_client, user_client, team, "bob", "owner")
     _schedule("bob", delete_after=_in(50))
 
     seen = _preview(user_client)
@@ -207,10 +207,10 @@ def test_no_new_workspace_while_scheduled(user_client, until):
     assert _rows(Tenant) == []
 
 
-def test_with_no_wait_a_workspace_goes_with_its_later_admin(user_client, make_client):
+def test_with_no_wait_a_workspace_goes_with_its_later_owner(user_client, make_client):
     team = _workspace(user_client, "team")
     solo = _workspace(user_client, "solo")
-    _member(make_client, user_client, team, "bob", "admin")
+    _member(make_client, user_client, team, "bob", "owner")
     _schedule("bob", suspended_from=_in(5), delete_after=_in(5))
 
     assert delete_account(user_client, [team, solo]).json() == GONE

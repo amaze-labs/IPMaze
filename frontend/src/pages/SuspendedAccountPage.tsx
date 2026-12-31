@@ -44,13 +44,20 @@ export function SuspendedAccountPage() {
             <p className="text-sm text-default-500">{formatApiError(preview.error)}</p>
           ) : (
             <ul className="divide-y divide-foreground/[0.06] rounded-medium border border-foreground/[0.08]">
-              <Row name={t("common:entities.personal")} day={dates?.delete_after} />
+              {user?.personal_workspace && (
+                <Row name={t("common:entities.personal")} day={dates?.delete_after} />
+              )}
               {preview.data.workspaces
                 .filter((w) => w.outcome === "deleted")
                 .map((w) => (
                   <Row key={w.id} name={w.name} day={deletedOn(w, dates ?? null)} />
                 ))}
             </ul>
+          )}
+          {preview.data?.workspaces.some((w) => w.outcome === "deleted" && w.other_members > 0) && (
+            <p className="mt-2 pl-1 text-xs leading-relaxed text-default-500">
+              {t("suspended.handOver")}
+            </p>
           )}
         </section>
         <Button

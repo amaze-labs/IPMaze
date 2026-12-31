@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import threading
 import time
@@ -48,6 +49,7 @@ def test_an_account_goes_when_its_day_has_passed(user_client, make_client):
     _site(user_client, "site-a", team)
     assert user_client.post("/api/sites", json={"name": "home"}).status_code == 201
     bob = _member(make_client, user_client, team, "bob", "manager")
+    assert bob.post("/api/personal").status_code == 200
     assert bob.post("/api/sites", json={"name": "bob-home"}).status_code == 201
 
     _due(delete_after=datetime.now(timezone.utc) + timedelta(seconds=30))
@@ -154,10 +156,10 @@ def test_a_cancel_that_came_later_finds_nobody(user_client):
     assert _names() == set()
 
 
-def test_two_admins_and_the_workspace_goes_with_the_later(user_client, make_client):
+def test_two_owners_and_the_workspace_goes_with_the_later(user_client, make_client):
     team = _workspace(user_client, "team")
     _site(user_client, "site-a", team)
-    _member(make_client, user_client, team, "bob", "admin")
+    _member(make_client, user_client, team, "bob", "owner")
     _member(make_client, user_client, team, "carl", "viewer")
     _due("alice")
     _due("bob", delete_after=SOON)
@@ -168,20 +170,20 @@ def test_two_admins_and_the_workspace_goes_with_the_later(user_client, make_clie
     assert (_names(), _names(Tenant), _names(Site)) == ({"carl"}, set(), set())
 
 
-def test_two_admins_due_together_take_the_workspace(user_client, make_client):
+def test_two_owners_due_together_take_the_workspace(user_client, make_client):
     """The app was off for both days."""
     team = _workspace(user_client, "team")
-    _member(make_client, user_client, team, "bob", "admin")
+    _member(make_client, user_client, team, "bob", "owner")
     _due("alice")
     _due("bob")
     assert delete_due_accounts() == 2
     assert (_names(), _names(Tenant)) == (set(), set())
 
 
-def test_a_workspace_with_a_new_admin_stays(user_client, make_client):
+def test_a_workspace_with_a_new_owner_stays(user_client, make_client):
     team = _workspace(user_client, "team")
     _site(user_client, "site-a", team)
-    bob = _member(make_client, user_client, team, "bob", "admin")
+    bob = _member(make_client, user_client, team, "bob", "owner")
     _due("alice")
     assert delete_due_accounts() == 1
     assert _names(Tenant) == {"team"}
@@ -196,7 +198,7 @@ def test_a_workspace_joined_while_it_waited_is_for_the_next_run(user_client, mak
     login(bob, "bob")
     _workspace(bob, "team")
     _due()
-    real, seen = account_deletion._admin_of, []
+    real, seen = account_deletion.owned_by, []
 
     def changes(session, user_id):
         found = real(session, user_id)
@@ -204,7 +206,7 @@ def test_a_workspace_joined_while_it_waited_is_for_the_next_run(user_client, mak
         return found if len(seen) == 1 else found | {_rows(Tenant)[0].id}
 
     with monkeypatch.context() as m:
-        m.setattr(account_deletion, "_admin_of", changes)
+        m.setattr(account_deletion, "owned_by", changes)
         assert delete_due_accounts() == 0
     assert _names() == {"alice", "bob"}
     assert delete_due_accounts() == 1
@@ -241,7 +243,9 @@ def test_the_job_runs_at_the_start_and_stops_with_the_app(app, monkeypatch):
     assert over.is_set()
 
 
-def test_the_job_goes_on_after_an_error(app, monkeypatch, caplog):
+def test_the_job_goes_on_after_an_error(monkeypatch, caplog):
+    """Its own job, not another server's: the one of the session may still be
+    at its first run, and would be counted here."""
     runs = []
 
     def fails():
@@ -250,9 +254,14 @@ def test_the_job_goes_on_after_an_error(app, monkeypatch, caplog):
 
     monkeypatch.setattr(account_deletion, "delete_due_accounts", fails)
     monkeypatch.setattr(account_deletion, "JOB_INTERVAL", timedelta(milliseconds=20))
-    with TestClient(app), caplog.at_level(logging.ERROR):
-        assert _until(lambda: len(runs) >= 3)
+
+    async def until_the_third() -> None:
+        stop = asyncio.Event()
+        job = asyncio.create_task(account_deletion.run_job(stop))
+        assert await asyncio.to_thread(_until, lambda: len(runs) >= 3)
+        stop.set()
+        await asyncio.wait_for(job, 5)
+
+    with caplog.at_level(logging.ERROR):
+        asyncio.run(until_the_third())
     assert "the database is away" in caplog.text
-    stopped = len(runs)
-    time.sleep(0.1)
-    assert len(runs) == stopped

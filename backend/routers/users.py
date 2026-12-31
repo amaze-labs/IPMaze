@@ -7,7 +7,13 @@ from sqlmodel import Session, select
 
 from account_schedule import is_suspended
 from api_errors import ApiError, api_error
-from account_email import claim_own_email, email_shared, email_taken
+from account_email import (
+    accounts_with_email,
+    claim_own_email,
+    email_shared,
+    email_taken,
+    typed_address,
+)
 from usernames import username_taken
 from models import (
     check_username,
@@ -16,6 +22,7 @@ from models import (
     UserRead,
     UserUpdate,
     TenantMembership,
+    current,
     RegisterRequest,
     LoginRequest,
     PasswordChangeRequest,
@@ -59,8 +66,14 @@ from identity_proof import hold_while_signed_in
 from logging_config import get_logger
 from mfa import create_pending_token, set_pending_cookie
 from passkeys import session_claims
-from routers._personal import personal_workspace_is_empty
+from routers._personal import (
+    default_tenant_id, needs_workspace_choice, personal_workspace_exists, personal_workspace_is_empty,
+)
 from routers._token_limits import settle_limits
+from token_expiry import expiry_change, refuse_change_if_expired
+from token_workspaces import (
+    Kept, hold_choice, keep_to, kept_to, named_workspaces, refuse_outside, workspaces_read,
+)
 from rate_limit import (
     account_reauth_limiter,
     enforce,
@@ -128,7 +141,7 @@ def _require_current_password(user: User, password: Optional[str]) -> None:
 
 
 def _to_user_read(session: Session, user: User) -> UserRead:
-    personal_empty = personal_workspace_is_empty(session, user.id)
+    has_personal = personal_workspace_exists(session, user)
     return UserRead(
         id=user.id,
         username=user.username,
@@ -136,16 +149,11 @@ def _to_user_read(session: Session, user: User) -> UserRead:
         email=user.email,
         avatar_base64=user.avatar_base64,
         gravatar_url=build_gravatar_url(user.email),
-        default_tenant_id=user.default_tenant_id,
-        # The EFFECTIVE value (#294): a row that lands in Personal through the
-        # API, or a default tenant deleted under the user (SET NULL), brings
-        # Personal back without anyone touching the preference.
-        hide_personal_workspace=(
-            user.hide_personal_workspace
-            and personal_empty
-            and user.default_tenant_id is not None
-        ),
-        personal_workspace_empty=personal_empty,
+        default_tenant_id=default_tenant_id(session, user),
+        personal_workspace=has_personal,
+        needs_workspace_choice=needs_workspace_choice(session, user),
+        hide_personal_workspace=not has_personal,
+        personal_workspace_empty=personal_workspace_is_empty(session, user.id),
         mfa_enabled=user.mfa_enabled,
         language=user.language,
         email_shared=email_shared(user),
@@ -295,9 +303,9 @@ def login(
     http_request: Request,
     session: Session = Depends(get_session),
 ) -> dict:
-    """Password sign-in for the web app: sets the `access_token` session
-    cookie, which is never accepted as a bearer token — a script uses an API
-    token instead. With two-factor on it sets no session and answers
+    """Password sign-in for the web app, by username or by email: sets the
+    `access_token` session cookie, which is never accepted as a bearer token —
+    a script uses an API token instead. With two-factor on it sets no session and answers
     `{"mfa_required": true}`; `POST /api/login/mfa` completes it."""
     _reject_in_oidc_mode("password_login_disabled")
     # Per client IP (one box spraying many accounts) and per username
@@ -309,11 +317,19 @@ def login(
     # registration trims, and a password manager sends back `alice ` as it
     # was typed there. The exact name wins, so an account stored with a
     # space before #472 still signs in. The per-username limit counts the
-    # trimmed name — padding one with spaces buys no attempts.
+    # trimmed name — padding one with spaces buys no attempts — and an email
+    # in the one spelling that names it. The two are counted apart: one
+    # shared limit would tell anyone which account an email belongs to.
     typed, trimmed = request.username, request.username.strip()
-    on_probation = throttle_login(rate_key(http_request), trimmed)
+    address = typed_address(trimmed)
+    on_probation = throttle_login(rate_key(http_request), address or trimmed)
     found = session.exec(select(User).where(User.username.in_([typed, trimmed]))).all()
     user = next((u for u in found if u.username == typed), found[0] if found else None)
+    # An email: the account that holds it, as recovery finds it. Only a name
+    # from before #472, or one of single sign-on, can have an `@` too: the
+    # local account with that name comes first.
+    if address and not (user and user.password_hash):
+        user = next(iter(accounts_with_email(session, address)), None)
     # Reject password login for OIDC-provisioned users (password_hash is None
     # on those). Same generic 401 to avoid leaking whether the username
     # exists — and the same Argon2 work either way (dummy hash) so the
@@ -375,7 +391,7 @@ def login(
     # The HttpOnly cookie is the ONLY channel for the JWT session.
     # Swagger reaches authenticated endpoints via the same-origin cookie
     # set here; the legacy "paste the token into Authorize" flow is gone.
-    # CLI / agents use a static `ipmz_…` token (Settings → API tokens).
+    # CLI / agents use a static `ipmz_…` token (Settings → Personal tokens).
     set_access_token_cookie(response, access_token)
 
     log.info("User logged in: %s (id=%s)", user.username, user.id)
@@ -488,36 +504,27 @@ def update_user(
         elif not claim_own_email(session, user_db):
             raise api_error("email_taken")
 
-    # Default workspace: None clears it (Personal); a non-null id must name a
-    # tenant the caller currently belongs to. We check membership rather than
+    # Default workspace: None is Personal, for who has one (#735); a non-null
+    # id must name a tenant the caller currently belongs to. We check membership rather than
     # mere existence so a user can't pin a workspace they can't actually see.
     if "default_tenant_id" in update_data:
         new_default = update_data["default_tenant_id"]
+        old_default = default_tenant_id(session, user_db)
+        if new_default != old_default:
+            refuse_outside(http_request, new_default)
         if new_default is not None:
             membership = session.exec(
                 select(TenantMembership).where(
                     TenantMembership.tenant_id == new_default,
                     TenantMembership.user_id == user_db.id,
+                    current(),
                 )
             ).first()
             if membership is None:
                 raise api_error("default_tenant_not_member")
-
-    # Hiding Personal (#294). Checked against the default AFTER this update,
-    # so one PUT can hide it and move the default to a tenant together.
-    if update_data.get("hide_personal_workspace") is None:
-        update_data.pop("hide_personal_workspace", None)  # null = leave it
-    if update_data.get("hide_personal_workspace"):
-        default_after = update_data.get(
-            "default_tenant_id", user_db.default_tenant_id
-        )
-        if default_after is None:
-            raise api_error("hide_personal_needs_default")
-        if not personal_workspace_is_empty(session, user_db.id):
-            raise api_error("personal_workspace_not_empty")
-    elif "default_tenant_id" in update_data and update_data["default_tenant_id"] is None:
-        # Personal as the default means Personal on screen.
-        update_data["hide_personal_workspace"] = False
+        # Resending the null that is there changes nothing, and is no error.
+        elif old_default is not None and not personal_workspace_exists(session, user_db):
+            raise api_error("personal_workspace_missing")
 
     # If the username is being changed, verify it's not already taken.
     new_username = update_data.get("username")
@@ -651,7 +658,7 @@ def logout_all_sessions(
     """Revoke every outstanding session cookie for the caller by bumping
     `session_version` (the JWT "sv" claim stops matching), then clear the
     cookie on this response too. Static `ipmz_` API tokens are NOT
-    affected — revoke those from Settings → API tokens. A browser session
+    affected — revoke those from Settings → Personal tokens. A browser session
     only (#399): a leaked token must not sign its owner out of every browser."""
     require_browser_session(http_request, "account_sign_in_browser_only")
     user_db = session.get(User, user_data["user_id"])
@@ -682,9 +689,11 @@ def logout_all_sessions(
 _TOKEN_SESSION_ONLY = "api_tokens_browser_only"
 
 
-def _token_read(tok: UserApiToken, used_from: Optional[str] = None) -> UserApiTokenRead:
+def _token_read(
+    tok: UserApiToken, kept: Optional[Kept], used_from: Optional[str] = None
+) -> UserApiTokenRead:
     read = UserApiTokenRead.model_validate(tok, from_attributes=True)
-    return read.model_copy(update={"last_used_from": used_from})
+    return read.model_copy(update={"last_used_from": used_from, "workspaces": workspaces_read(kept)})
 
 
 def _my_token(session: Session, user_id: UUID, token_id: UUID) -> UserApiToken:
@@ -712,7 +721,8 @@ def list_my_api_tokens(
         .order_by(UserApiToken.created_at)
     ).all()
     used_from = token_addresses.last_used_from(session, rows)
-    return [_token_read(t, used_from.get(t.id)) for t in rows]
+    kept = kept_to(session, rows)
+    return [_token_read(t, kept.get(t.id), used_from.get(t.id)) for t in rows]
 
 
 @router.get(
@@ -745,30 +755,42 @@ def create_my_api_token(
     session: Session = Depends(get_session),
     user_data: dict = Depends(verify_jwt),
 ):
-    """Mint a token. The response is the only place it is ever shown."""
+    """Mint a token. The response is the only place it is ever shown.
+    `expires_at` is when it stops working, omitted = never. `workspaces` are
+    the ones it works in: omitted, every workspace you have and will have;
+    named, those alone, and a tenant you leave is no longer one of them."""
     require_browser_session(http_request, _TOKEN_SESSION_ONLY)
     limits = settle_limits(None, body, can_write=body.scope != API_TOKEN_SCOPE_READ)
+    memberships = hold_choice(session, user_data["user_id"], body.workspaces)
     token = generate_api_token()
     tok = UserApiToken(
         user_id=user_data["user_id"],
         name=body.name,
         scope=body.scope,
         limits=limits,
+        expires_at=body.expires_at,
         token_hash=hash_api_token(token),
         hint=token[-4:],
     )
-    session.add(tok)
+    keep_to(session, tok, body.workspaces, memberships)
+    kept = kept_to(session, [tok]).get(tok.id)
     _audit_account(
         http_request, session,
         action="user.api_token.create",
         actor_user_id=user_data["user_id"],
         actor_label=user_data["username"],
-        metadata={"name": tok.name, "scope": tok.scope, **({"limits": limits} if limits else {})},
+        metadata={
+            "name": tok.name,
+            "scope": tok.scope,
+            **({"limits": limits} if limits else {}),
+            **({"expires_at": tok.expires_at.isoformat()} if tok.expires_at else {}),
+            **({"workspaces": named_workspaces(session, kept)} if kept else {}),
+        },
     )
     session.commit()
     session.refresh(tok)
     log.info("API token created for user_id=%s", user_data["user_id"])
-    return UserApiTokenCreated(**_token_read(tok).model_dump(), token=token)
+    return UserApiTokenCreated(**_token_read(tok, kept).model_dump(), token=token)
 
 
 @router.patch(
@@ -788,14 +810,20 @@ def rename_my_api_token(
     never goes up — a read-only token may sit somewhere trusted less because
     it couldn't write — so `read` → `read-write` is a 422: mint a new token.
     `limits` (#688) are what it reads and writes: more, less, or null for
-    everything its scope allows. Lowered to `read`, it keeps what it reads."""
+    everything its scope allows. Lowered to `read`, it keeps what it reads.
+    `expires_at` (#741) moves when it stops working, null = never; `workspaces`
+    replaces where it works, null = every workspace. An expired token can only
+    be deleted (409)."""
     require_browser_session(http_request, _TOKEN_SESSION_ONLY)
     tok = _my_token(session, user_data["user_id"], token_id)
+    refuse_change_if_expired(tok)
     # Refuse before touching anything, so a refused raise renames nothing.
     lowering = body.scope is not None and body.scope != tok.scope
     if lowering and body.scope != API_TOKEN_SCOPE_READ:
         raise api_error("api_token_scope_raise")
     limits = settle_limits(tok.limits, body, can_write=(body.scope or tok.scope) != API_TOKEN_SCOPE_READ)
+    moving = "workspaces" in body.model_fields_set
+    memberships = hold_choice(session, tok.user_id, body.workspaces) if moving else []
     if body.name is not None:
         old_name, tok.name = tok.name, body.name
         _audit_account(
@@ -823,10 +851,36 @@ def rename_my_api_token(
             actor_label=user_data["username"],
             metadata={"name": tok.name, "limits": limits, "previous_limits": old_limits},
         )
+    if "expires_at" in body.model_fields_set and body.expires_at != tok.expires_at:
+        old_expiry, tok.expires_at = tok.expires_at, body.expires_at
+        _audit_account(
+            http_request, session,
+            action="user.api_token.expiry",
+            actor_user_id=user_data["user_id"],
+            actor_label=user_data["username"],
+            metadata={"name": tok.name, **expiry_change(tok.expires_at, old_expiry)},
+        )
+    kept = kept_to(session, [tok]).get(tok.id)
+    if moving:
+        old_kept = kept
+        keep_to(session, tok, body.workspaces, memberships)
+        kept = kept_to(session, [tok]).get(tok.id)
+        if kept != old_kept:
+            _audit_account(
+                http_request, session,
+                action="user.api_token.workspaces",
+                actor_user_id=user_data["user_id"],
+                actor_label=user_data["username"],
+                metadata={
+                    "name": tok.name,
+                    "workspaces": named_workspaces(session, kept),
+                    "previous_workspaces": named_workspaces(session, old_kept),
+                },
+            )
     session.add(tok)
     session.commit()
     session.refresh(tok)
-    return _token_read(tok, token_addresses.last_used_from(session, [tok]).get(tok.id))
+    return _token_read(tok, kept, token_addresses.last_used_from(session, [tok]).get(tok.id))
 
 
 @router.delete("/api/users/me/api-tokens/{token_id}", tags=["users"])

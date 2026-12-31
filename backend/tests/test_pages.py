@@ -111,6 +111,7 @@ def test_in_a_workspace_a_viewer_reads_and_a_manager_writes(make_client):
     assert _put(manager, page, body="two")["updated_by"] == "max"
     # Personal pages are elsewhere.
     del manager.headers["X-Tenant-ID"]
+    assert manager.post("/api/personal").status_code == 200
     assert manager.get("/api/pages").json() == []
 
 
@@ -220,7 +221,7 @@ def test_a_page_never_keeps_a_record_from_being_deleted(api, lab):
 def test_pages_follow_their_workspace(api, lab):
     page = _page(api.c, body=_all_links(lab))
     tenant = api.c.post("/api/personal/convert-to-tenant", json={"name": "Team"}).json()["id"]
-    assert api.c.get("/api/pages").json() == []
+    assert api.c.get("/api/pages").json()["code"] == "personal_workspace_missing"
     shared = api.c.get("/api/pages", headers={"X-Tenant-ID": tenant}).json()
     assert page["body"] in [p["body"] for p in shared]
     assert api.c.post(f"/api/tenants/{tenant}/convert-to-personal").status_code == 200

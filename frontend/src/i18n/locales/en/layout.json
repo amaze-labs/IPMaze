@@ -16,6 +16,7 @@
   "deletion": {
     "account": "Your account will be suspended on {{suspended}} and deleted on {{deleted}}.",
     "accountOnce": "Your account will be deleted on {{deleted}}.",
+    "accountWorkspaces": "Deleted too: {{names}}. To keep a workspace, make another member an owner before {{date}}; after that you can only cancel the deletion.",
     "workspace": "This workspace will be deleted on {{deleted}}, read-only from {{readOnly}}.",
     "workspaceOnce": "This workspace will be deleted on {{deleted}}.",
     "workspaceReadOnly": "This workspace will be deleted on {{deleted}}. It is read-only.",
@@ -36,6 +37,7 @@
     "openSettings": "Open settings — signed in as {{user}}"
   },
   "roles": {
+    "owner": "Owner",
     "admin": "Admin",
     "manager": "Manager",
     "viewer": "Viewer"
@@ -43,7 +45,8 @@
   "tenantSwitcher": {
     "switch": "Switch workspace",
     "manage": "Manage tenant",
-    "create": "Create tenant",
+    "manageWorkspace": "Manage workspace",
+    "create": "Create workspace",
     "pendingBadge_one": "{{count}} pending invitation",
     "pendingBadge_other": "{{count}} pending invitations",
     "pendingItem_one": "Pending invitation · {{count}}",
@@ -54,14 +57,35 @@
   "form": {
     "optional": "(optional)"
   },
-  "createTenant": {
-    "title": "New tenant",
-    "context": "A shared workspace you can invite others into. You'll be its first admin."
+  "createWorkspace": {
+    "title": "New workspace",
+    "context": "Choose what it is for",
+    "advantage": "Advantage:",
+    "limit": "Limit:",
+    "personal": {
+      "private": "Only you see it",
+      "simple": "No members or roles to manage",
+      "keys": "Your own API keys, for your scripts",
+      "taken": "You already have one",
+      "submit": "Create personal workspace"
+    },
+    "tenant": {
+      "line": "Your company's network, run together",
+      "team": "Invite colleagues, each with a role",
+      "audit": "Audit log: know who changed what",
+      "mfa": "Can require two-factor from everyone",
+      "keys": "API keys that stay when someone leaves",
+      "customers": "A separate tenant for each customer or branch",
+      "owners": "More than one owner",
+      "members": "Members and roles to look after",
+      "submit": "Create tenant"
+    }
   },
   "convertTenant": {
     "title": "Convert to tenant",
     "context": "Your personal workspace",
-    "body": "Moves <b>all</b> of your personal sites, networks, Wi-Fi, hosts, interfaces, labels and clusters into a new shared tenant where you'll be the admin. Your personal workspace will be left empty."
+    "body": "Moves <b>all</b> of your personal sites, networks, Wi-Fi, hosts, interfaces, labels and clusters into a new shared tenant where you'll be the owner.",
+    "personalGoes": "Your personal workspace goes away. Scripts that use your own API keys must then send X-Tenant-ID. Tokens kept to your personal workspace stop working."
   },
   "noMatches": {
     "title": "No {{plural}} match",

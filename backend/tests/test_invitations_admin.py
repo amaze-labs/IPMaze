@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from tests.conftest import give_email, invite, join, login, register
 
-SHAPE = {"id", "identifier", "role", "invited_by", "created_at", "expires_at"}
+SHAPE = {"id", "identifier", "role", "invited_by", "created_at", "expires_at", "access_ends_at"}
 
 
 def _tenant(user_client) -> str:

@@ -16,6 +16,7 @@
   "deletion": {
     "account": "アカウントは {{suspended}} に停止され、{{deleted}} に削除されます。",
     "accountOnce": "アカウントは {{deleted}} に削除されます。",
+    "accountWorkspaces": "{{names}} も削除されます。ワークスペースを残すには、{{date}} より前に別のメンバーを owner にしてください。それ以降は、削除を取り消すしかありません。",
     "workspace": "このワークスペースは {{deleted}} に削除され、{{readOnly}} から読み取り専用になります。",
     "workspaceOnce": "このワークスペースは {{deleted}} に削除されます。",
     "workspaceReadOnly": "このワークスペースは {{deleted}} に削除されます。現在は読み取り専用です。",
@@ -36,6 +37,7 @@
     "openSettings": "設定を開く — {{user}} としてログイン中"
   },
   "roles": {
+    "owner": "owner",
     "admin": "admin",
     "manager": "manager",
     "viewer": "viewer"
@@ -43,6 +45,7 @@
   "tenantSwitcher": {
     "switch": "ワークスペースを切り替え",
     "manage": "ワークスペースを管理",
+    "manageWorkspace": "ワークスペースを管理",
     "create": "ワークスペースを作成",
     "pendingBadge_other": "保留中の招待 {{count}} 件",
     "pendingItem_other": "保留中の招待 · {{count}}",
@@ -52,14 +55,35 @@
   "form": {
     "optional": "（任意）"
   },
-  "createTenant": {
+  "createWorkspace": {
     "title": "新しいワークスペース",
-    "context": "他の人を招待できる共有ワークスペースです。あなたが最初の admin になります。"
+    "context": "用途を選んでください",
+    "advantage": "利点：",
+    "limit": "制限：",
+    "personal": {
+      "private": "見えるのは自分だけ",
+      "simple": "メンバーやロールの管理は不要",
+      "keys": "自分専用の API キーをスクリプトに",
+      "taken": "すでにあります",
+      "submit": "個人ワークスペースを作成"
+    },
+    "tenant": {
+      "line": "会社のネットワークをみんなで運用",
+      "team": "同僚をロールごとに招待",
+      "audit": "監査ログ：誰が何を変更したかわかる",
+      "mfa": "全員に二要素認証を求められる",
+      "keys": "誰かが抜けても残る API キー",
+      "customers": "顧客や支店ごとに別のワークスペース",
+      "owners": "owner を複数にできる",
+      "members": "メンバーとロールの管理が必要",
+      "submit": "共有ワークスペースを作成"
+    }
   },
   "convertTenant": {
     "title": "共有ワークスペースに変換",
     "context": "個人ワークスペース",
-    "body": "個人の拠点、ネットワーク、Wi-Fi、ホスト、インターフェース、ラベル、クラスタを<b>すべて</b>、あなたが admin になる新しい共有ワークスペースに移動します。個人ワークスペースは空になります。"
+    "body": "個人の拠点、ネットワーク、Wi-Fi、ホスト、インターフェース、ラベル、クラスタを<b>すべて</b>、あなたが owner になる新しい共有ワークスペースに移動します。",
+    "personalGoes": "個人ワークスペースはなくなります。自分の API キーを使うスクリプトは、以後 X-Tenant-ID を送る必要があります。個人ワークスペースだけで使えるトークンは使えなくなります。"
   },
   "noMatches": {
     "title": "一致する{{plural}}はありません",

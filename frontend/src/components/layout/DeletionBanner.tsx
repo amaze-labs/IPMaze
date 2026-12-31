@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
 import { CalendarX2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { useTenant } from "@/auth/TenantContext";
 import { ExportButton } from "@/components/common/ExportButton";
+import { PageBanner } from "@/components/layout/PageBanner";
 import { Button } from "@/components/ui/Button";
 import { formatDate } from "@/lib/formatDate";
 import { useCancelDeletion } from "@/lib/useCancelDeletion";
@@ -21,7 +21,7 @@ export function DeletionBanner() {
   return (
     <>
       {account && (
-        <Banner
+        <PageBanner icon={CalendarX2}
           action={
             <Button
               variant="outline"
@@ -35,10 +35,10 @@ export function DeletionBanner() {
           }
         >
           {account}
-        </Banner>
+        </PageBanner>
       )}
       {workspace?.read_only_from && workspace.delete_after && (
-        <Banner action={<ExportButton tenant={workspace.id} name={workspace.name} />}>
+        <PageBanner icon={CalendarX2} action={<ExportButton tenant={workspace.id} name={workspace.name} />}>
           {workspace.read_only
             ? t("deletion.workspaceReadOnly", { deleted: formatDate(workspace.delete_after) })
             : workspace.read_only_from === workspace.delete_after
@@ -47,23 +47,8 @@ export function DeletionBanner() {
                   readOnly: formatDate(workspace.read_only_from),
                   deleted: formatDate(workspace.delete_after),
                 })}
-        </Banner>
+        </PageBanner>
       )}
     </>
-  );
-}
-
-function Banner({ action, children }: { action: ReactNode; children: ReactNode }) {
-  return (
-    <div
-      role="status"
-      className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-warning/30 bg-warning/10 px-4 py-2 text-sm text-default-700"
-    >
-      <span className="flex min-w-0 items-center gap-2">
-        <CalendarX2 size={15} className="shrink-0 text-warning" aria-hidden />
-        <span>{children}</span>
-      </span>
-      {action}
-    </div>
   );
 }

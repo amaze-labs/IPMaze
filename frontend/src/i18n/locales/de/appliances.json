@@ -226,6 +226,47 @@
     "poeTakes": "Einer dieser Ports nimmt PoE auf, kann es also nicht liefern.",
     "apply": "Anwenden"
   },
+  "vlans": {
+    "untagged": "Ungetaggt",
+    "tagged": "Getaggt",
+    "untaggedField": "Ungetaggtes VLAN",
+    "taggedField": "Getaggte VLANs",
+    "all": "Alle VLANs",
+    "allHint": "Jedes VLAN, auch später hinzugefügte.",
+    "notRecorded": "Nicht erfasst",
+    "placeholder": "ID oder Bereich: 40, 60-65",
+    "remove": "{{vlan}} entfernen",
+    "untaggedInvalid": "Ein VLAN, von 1 bis 4094.",
+    "taggedInvalid": "IDs und Bereiche von 1 bis 4094, zum Beispiel 20, 60-65.",
+    "both": "VLAN {{vlan}} ist sowohl ungetaggt als auch getaggt erfasst.",
+    "wan": "Die VLANs des Anbieters, nicht die dieses Standorts: Sie zeigen keinen Netzwerknamen.",
+    "lag": "Wird auf jedem Port von <lag>{{name}}</lag> gespeichert: {{ports}}.",
+    "group": {
+      "title": "VLANs dieser Ports",
+      "lagToo": "Auch {{ports}}: Die Ports eines LAG haben dieselben VLANs.",
+      "differ": "Unterschiedlich",
+      "leftAlone": "Bleiben, wie sie sind.",
+      "clearAll_one": "Auf {{count}} Port leeren",
+      "clearAll_other": "Auf allen {{count}} leeren",
+      "clears_one": "Entfernt das ungetaggte VLAN von {{count}} Port.",
+      "clears_other": "Entfernt das ungetaggte VLAN von {{count}} Ports.",
+      "way": {
+        "add": "Hinzufügen",
+        "remove": "Entfernen",
+        "set": "Festlegen"
+      },
+      "will": {
+        "add_one": "Fügt {{list}} zu {{count}} Port hinzu. Seine VLANs bleiben.",
+        "add_other": "Fügt {{list}} zu {{count}} Ports hinzu. Ihre VLANs bleiben.",
+        "remove_one": "Entfernt {{list}} von {{count}} Port. Die anderen bleiben.",
+        "remove_other": "Entfernt {{list}} von {{count}} Ports. Die anderen bleiben.",
+        "set_one": "{{count}} Port hat danach nur {{list}}.",
+        "set_other": "{{count}} Ports haben danach nur {{list}}.",
+        "clear_one": "Entfernt die getaggten VLANs von {{count}} Port.",
+        "clear_other": "Entfernt die getaggten VLANs von {{count}} Ports."
+      }
+    }
+  },
   "connect": {
     "hostFallback": "Host",
     "title": "Port verbinden",

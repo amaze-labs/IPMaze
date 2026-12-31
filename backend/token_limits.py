@@ -60,7 +60,7 @@ AREAS: dict[str, dict[str, str]] = {
     ),
     "ports": _kinds(
         names="label", ids="mac",
-        details="number printed_number media speed role poe poe_standard poe_needed bond",
+        details="number printed_number media speed role poe poe_standard poe_needed bond untagged_vlan tagged_vlans",
         links="links",
     ),
     "lines": _kinds(
@@ -476,7 +476,7 @@ _FAR_PORT = {
     "interface": label(),
 }
 _PORT = {
-    **own("ports", "number printed_number speed media poe poe_standard role mac"),
+    **own("ports", "number printed_number speed media poe poe_standard role mac untagged_vlan tagged_vlans"),
     "label": name("ports.label", "id"),
     "appliance_id": KEEP,
     "bond_id": p("ports.bond"),
@@ -1399,7 +1399,8 @@ SHAPES |= {
     },
     "x:port": {
         **keep("_ref appliance_ref"),
-        **own("ports", "number printed_number speed media poe poe_standard poe_needed role mac"),
+        **own("ports", "number printed_number speed media poe poe_standard poe_needed role mac"
+              " untagged_vlan tagged_vlans"),
         "label": name("ports.label", "_ref"),
         "bridge_refs": p("interfaces.bridged_to_interface_id"),
     },

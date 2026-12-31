@@ -40,7 +40,7 @@ The integrations each have their own guide:
 - [`demo-workspace.json`](demo-workspace.json) — an invented workspace (six
   sites, two of them in a cloud, switches with their cabling, hosts, VMs, VIPs,
   clusters, Wi-Fi, bonds, mesh VPNs) with an example of everything IPMaze records. Import it
-  from *Settings → Data → Backup & restore* into an **empty** workspace:
+  from *Manage workspace → Backup* into an **empty** workspace:
   import replaces what is there.
 - [`demo-workspace-small.json`](demo-workspace-small.json) — one site of that
   workspace, without the documentation pages, small enough for the free plan

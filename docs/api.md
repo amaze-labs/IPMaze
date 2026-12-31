@@ -114,6 +114,10 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" "$IPMAZE_URL/api/sites"
 Only API tokens are accepted in that header. The web app's session lives in
 a cookie and can't be used as a bearer token.
 
+A token that has [expired](authentication.md#when-a-token-expires) gets `401`
+with the code `token_expired` on every call: trying again doesn't help, a
+person has to create a new one.
+
 ### What a limited token gets
 
 A [limited token](authentication.md#limited-tokens) uses the same endpoints,
@@ -198,6 +202,37 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" \
   -H "X-Tenant-ID: 6f1c…" "$IPMAZE_URL/api/hosts"
 ```
 
+A personal token [kept to some workspaces](authentication.md#where-a-token-works)
+answers `403` (`token_workspace_not_allowed`) in any other, whether you belong
+to it or not. For such a token:
+
+- without the header, your personal workspace has to be in its list;
+- `GET /api/tenants` lists only the tenants in its list;
+- the three calls of a site's agents (below) go by the workspace the site is
+  in;
+- creating a tenant, and reading or declining your invitations, are refused:
+  they are about workspaces that can't be in its list.
+
+`GET /api/users/me` still says which workspace opens by default
+(`default_tenant_id`), even when it isn't one the token works in.
+
+A [personal workspace is optional](authentication.md#the-personal-workspace-is-optional).
+Without one, a request that names no tenant answers `409`
+(`personal_workspace_missing`): it never falls into a tenant you didn't name.
+Only what a site's agents call works without the header, because it goes by the
+site's own workspace: `POST /api/sites/{id}/agent/report`,
+`PUT /api/sites/{id}/public-ip` and `GET /api/sites/{id}/speedtests`. An agent
+keeps reporting after you convert your personal workspace into a tenant.
+
+`GET /api/users/me` says whether you have one (`personal_workspace`). Two
+routes change it, both from a browser session only and both answering `200`
+with the account:
+
+- `POST /api/personal` creates it, empty. If you have it already, nothing
+  changes.
+- `POST /api/personal/close` removes it, only when it is empty (`409`
+  `personal_workspace_not_empty` otherwise).
+
 A service token (`ipmzt_…`) belongs to one workspace and always works in it:
 no header needed.
 
@@ -210,7 +245,7 @@ Workspace admin. Listing is open to a personal token; create and cancel need a b
 
 | Route | |
 | --- | --- |
-| `POST /api/tenants/{id}/invitations` | `{"identifier": "bob", "role": "viewer"}`, a username or an email. Browser session only (`403` for an API token). Always `201` with the same shape whether the account exists or not; `409` if that person is already a member; `422` for an unknown role or a blank identifier; `429` past 10 a minute per admin. |
+| `POST /api/tenants/{id}/invitations` | `{"identifier": "bob", "role": "viewer"}`, a username or an email, and optionally [`access_ends_at`](#an-access-that-ends). Browser session only (`403` for an API token). Always `201` with the same shape whether the account exists or not; `409` if that person is already a member; `422` for an unknown role or a blank identifier; `429` past 10 a minute per admin. |
 | `GET /api/tenants/{id}/invitations` | the pending ones |
 | `DELETE /api/tenants/{id}/invitations/{invitation_id}` | cancel; browser session only (`403` for an API token) |
 
@@ -225,7 +260,8 @@ The invited person, signed in:
 | `POST /api/invitations/{id}/decline` | |
 
 Accept and decline answer `404` when the invitation isn't yours, or is gone:
-cancelled, expired, or already accepted or declined.
+cancelled, expired, or already accepted or declined. Accepting, by link too, is
+a `409` `invitation_access_ended` when the access it gives has already ended.
 
 Emailed link (the token goes in the JSON body, not the URL; 10 a minute per
 IP; an invalid or expired one is `400`):
@@ -236,6 +272,45 @@ IP; an invalid or expired one is `400`):
 | `POST /api/invitations/link/accept` | `{"token": "…"}`, signed in with a browser session (`403` for an API token); `403` if the invitation is for another account |
 | `POST /api/invitations/link/decline` | `{"token": "…"}`, public |
 | `POST /api/invitations/link/register` | `{"token", "username", "password", "full_name"}`, public, local mode only: creates the account, joins and signs it in |
+
+### An access that ends
+
+`access_ends_at` is the moment a viewer's or a manager's access ends, `null` =
+never. It is in the members, the invitations and, for your own access, in
+`GET /api/tenants`. An invitation's `expires_at` is another thing: until when it
+can be accepted.
+
+`PATCH /api/tenants/{id}/members/{user_id}` (workspace admin, browser session
+only) takes `role`, `access_ends_at` or both, and leaves alone what you don't
+send:
+
+```json
+{"access_ends_at": "2027-03-30T21:59:59Z"}
+```
+
+The time needs its offset and must be still to come (`422` `access_end_past`).
+An admin can't have one (`422` `access_end_not_for_admin`), and a role change to
+or from admin takes it away. From that moment the person is not a member: they
+are in no list, and their calls with the workspace's `X-Tenant-ID`, tokens
+included, answer `403` like those of anybody else.
+
+### Owners
+
+An owner is an admin with one more mark (`is_owner` in
+`GET /api/tenants/{id}/members` and `GET /api/tenants`; `role` stays `admin`).
+Only an owner names or removes owners, changes the role of one or removes one
+from the workspace, deletes the workspace or converts it to personal (`403`
+`owner_required` otherwise). At least one always stays (`409` `last_owner`).
+
+| Route | |
+| --- | --- |
+| `PUT /api/tenants/{id}/owners/{user_id}` | makes a member an owner, whatever their role was. No body. |
+| `DELETE /api/tenants/{id}/owners/{user_id}` | makes an owner an admin again. No body. |
+
+Both answer `200` with the member, also when there was nothing to change, `404`
+for somebody who isn't a member, and need a browser session (`403` for an API
+token). `409` `owner_unavailable`: this person can't become an owner right now.
+An invitation never makes one: invite an admin, then name them.
 
 ## Examples
 
@@ -311,7 +386,7 @@ curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: appl
 ## Export and import
 
 `GET /api/export` returns the whole current workspace as one JSON document,
-the same file *Settings → Data → Backup & restore* downloads.
+the same file the *Backup* tab of *Manage workspace* (or *Manage tenant*) downloads.
 `POST /api/import` loads such a document back:
 
 ```bash
@@ -333,7 +408,7 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   its subnet is kept as it was, and the rest is loaded. The first 500 are
   listed, then how many more there were.
 - In a shared workspace, export and import are for admins. One exception: when
-  the accounts of all its admins are scheduled for deletion the workspace goes
+  the accounts of all its owners are scheduled for deletion the workspace goes
   with them (`delete_after` in `GET /api/tenants`), and until then any member can
   export it, from the web app and not with a token.
 - With a token, the document must keep the
@@ -510,6 +585,38 @@ curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: appl
 - `link_speed`, in `GET /api/hosts/overview` and `GET /api/appliances/overview`,
   is the speed to expect from a cable: the lower of its two ends, `null` while
   one of them is not recorded. It is worked out, never measured.
+
+## The VLANs of a switch port
+
+A port of an appliance records the VLANs it carries: `untagged_vlan` is one ID
+(the PVID, or native VLAN), `tagged_vlans` is text with IDs and ranges:
+
+```bash
+curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d '{"untagged_vlan":10,"tagged_vlans":"20,30,60-65"}' \
+  "$IPMAZE_URL/api/appliances/$APPLIANCE_ID/ports/$PORT_ID"
+```
+
+- `null` means not recorded. A field you leave out keeps its value.
+- `"1-4094"` is every VLAN, and the app shows it as "All VLANs".
+- The text comes back in order, with neighbours joined: `20,21,22` is stored as
+  `20-22`.
+- The same VLAN can be in both fields. A VLAN needs no network with that ID, and
+  the two ends of a cable are never compared.
+- With `"whole_bond": true` the VLANs you send go to every port of the bond the
+  port is in. Without it, only this port changes.
+
+To change several ports in one request:
+
+```bash
+curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"port_ids\":[\"$PORT_A\",\"$PORT_B\"],\"add_tagged\":\"50\"}" \
+  "$IPMAZE_URL/api/appliances/$APPLIANCE_ID/ports-vlans"
+```
+
+`add_tagged` and `remove_tagged` leave the other tagged VLANs of each port alone,
+`tagged_vlans` replaces them: send one of the three. `untagged_vlan` can go with
+any of them. If one port can't be changed, none is.
 
 ## A router that runs as a VM
 
@@ -698,7 +805,7 @@ names, never the others. Give the scraper a read-only token:
 
 - a shared workspace: a [service token](authentication.md#api-tokens) with
   the `viewer` role — it names its workspace, so no header is needed;
-- your personal workspace: a [personal token](authentication.md#api-tokens)
+- your personal workspace, if you have one: a [personal token](authentication.md#api-tokens)
   with the `read` scope.
 
 ```yaml

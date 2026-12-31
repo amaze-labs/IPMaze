@@ -4,7 +4,7 @@ import { AlertTriangle, Info } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/Button";
-import { Modal, ModalBody } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalError } from "@/components/ui/Modal";
 
 type Variant = "danger" | "warning" | "primary";
 
@@ -25,6 +25,8 @@ interface ConfirmDialogProps {
   /** Still finding out what the action takes with it: it can't be confirmed
    *  yet, but it can be left. */
   isChecking?: boolean;
+  /** Why the API refused, for a dialog that stays open on it. */
+  error?: ReactNode;
 }
 
 const VARIANT_STYLES: Record<Variant, { iconBox: string; defaultIcon: ReactNode }> = {
@@ -54,6 +56,7 @@ export function ConfirmDialog({
   icon,
   isLoading = false,
   isChecking = false,
+  error,
 }: ConfirmDialogProps) {
   const { t } = useTranslation("common");
   const styles = VARIANT_STYLES[variant];
@@ -94,6 +97,7 @@ export function ConfirmDialog({
           <div className="text-sm text-default-500 leading-relaxed">
             {description}
           </div>
+          <ModalError>{error}</ModalError>
         </ModalBody>
       )}
 

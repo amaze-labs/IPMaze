@@ -16,6 +16,7 @@
   "deletion": {
     "account": "Dein Konto wird am {{suspended}} gesperrt und am {{deleted}} gelöscht.",
     "accountOnce": "Dein Konto wird am {{deleted}} gelöscht.",
+    "accountWorkspaces": "Ebenfalls gelöscht werden: {{names}}. Um einen Arbeitsbereich zu behalten, mach vor dem {{date}} ein anderes Mitglied zum Owner; danach hilft nur noch, die Löschung abzubrechen.",
     "workspace": "Dieser Arbeitsbereich wird am {{deleted}} gelöscht und ist ab {{readOnly}} schreibgeschützt.",
     "workspaceOnce": "Dieser Arbeitsbereich wird am {{deleted}} gelöscht.",
     "workspaceReadOnly": "Dieser Arbeitsbereich wird am {{deleted}} gelöscht. Er ist schreibgeschützt.",
@@ -36,6 +37,7 @@
     "openSettings": "Einstellungen öffnen — angemeldet als {{user}}"
   },
   "roles": {
+    "owner": "Owner",
     "admin": "Admin",
     "manager": "Manager",
     "viewer": "Viewer"
@@ -43,6 +45,7 @@
   "tenantSwitcher": {
     "switch": "Arbeitsbereich wechseln",
     "manage": "Arbeitsbereich verwalten",
+    "manageWorkspace": "Arbeitsbereich verwalten",
     "create": "Arbeitsbereich erstellen",
     "pendingBadge_one": "{{count}} ausstehende Einladung",
     "pendingBadge_other": "{{count}} ausstehende Einladungen",
@@ -54,14 +57,35 @@
   "form": {
     "optional": "(optional)"
   },
-  "createTenant": {
+  "createWorkspace": {
     "title": "Neuer Arbeitsbereich",
-    "context": "Ein gemeinsamer Arbeitsbereich, in den du andere einladen kannst. Du wirst sein erster Admin."
+    "context": "Wähle, wofür er ist",
+    "advantage": "Vorteil:",
+    "limit": "Einschränkung:",
+    "personal": {
+      "private": "Nur du siehst ihn",
+      "simple": "Keine Mitglieder oder Rollen zu verwalten",
+      "keys": "Eigene API-Schlüssel für deine Skripte",
+      "taken": "Du hast schon einen",
+      "submit": "Persönlichen Arbeitsbereich erstellen"
+    },
+    "tenant": {
+      "line": "Das Netzwerk deiner Firma, gemeinsam betrieben",
+      "team": "Kollegen einladen, jeder mit einer Rolle",
+      "audit": "Protokoll: wissen, wer was geändert hat",
+      "mfa": "Zwei-Faktor kann für alle Pflicht sein",
+      "keys": "API-Schlüssel, die bleiben, wenn jemand geht",
+      "customers": "Ein eigener Arbeitsbereich je Kunde oder Standort",
+      "owners": "Mehr als ein Owner",
+      "members": "Mitglieder und Rollen wollen gepflegt werden",
+      "submit": "Gemeinsamen Arbeitsbereich erstellen"
+    }
   },
   "convertTenant": {
-    "title": "In Arbeitsbereich umwandeln",
+    "title": "In gemeinsamen Arbeitsbereich umwandeln",
     "context": "Dein persönlicher Arbeitsbereich",
-    "body": "Verschiebt <b>alle</b> deine persönlichen Standorte, Netzwerke, Wi-Fi, Hosts, Schnittstellen, Labels und Cluster in einen neuen gemeinsamen Arbeitsbereich, in dem du Admin bist. Dein persönlicher Arbeitsbereich bleibt leer."
+    "body": "Verschiebt <b>alle</b> deine persönlichen Standorte, Netzwerke, Wi-Fi, Hosts, Schnittstellen, Labels und Cluster in einen neuen gemeinsamen Arbeitsbereich, in dem du Owner bist.",
+    "personalGoes": "Dein persönlicher Arbeitsbereich fällt weg. Skripte mit deinen eigenen API-Schlüsseln müssen dann X-Tenant-ID senden. Tokens, die nur in deinem persönlichen Arbeitsbereich gelten, funktionieren dann nicht mehr."
   },
   "noMatches": {
     "title": "Keine {{plural}} gefunden",

@@ -215,6 +215,8 @@ def test_inviter_gone_reads_as_null(user_client, make_client):
     join_ = invite(user_client, t, "dave", "admin")
     rid = dave.get("/api/invitations").json()[0]["id"]
     assert dave.post(f"/api/invitations/{rid}/accept").status_code == 200
+    owner = user_client.put(f"/api/tenants/{t}/owners/{dave.get('/api/users/me').json()['id']}")
+    assert owner.status_code == 200, owner.text
     bob = _user(make_client, "bob")
     invite(user_client, t, "bob", "viewer")
     r = delete_account(user_client)

@@ -302,6 +302,23 @@ def test_a_write_only_property_is_replaced_never_emptied(writer):
         assert s.get(m.Wifi, UUID(ids["wifi_id"])).password == "a-new-long-password"
 
 
+def test_vlans_that_are_not_read_are_only_replaced(writer):
+    """#632: taking some off a port empties it as much as null does, and
+    adding some fails or not by what it has: too long a text would tell."""
+    ids = writer.demo()(("appliance_id", "port_id"))
+    with Session(_engine()) as s:
+        s.get(m.AppliancePort, UUID(ids["port_id"])).tagged_vlans = "10,20"
+        s.commit()
+    path, before = "/api/appliances/{appliance_id}/ports-vlans", _data()
+    writer(limits(show=t.PROPERTIES.keys() - {"ports.tagged_vlans"}))
+    for body in ({"add_tagged": "777"}, {"remove_tagged": "20"}, {"remove_tagged": "1-4094"}, {"tagged_vlans": None}, {"tagged_vlans": ""}):
+        r = writer.call("PUT", path, {"port_ids": [ids["port_id"]], **body}, appliance_id=ids["appliance_id"])
+        assert r.status_code in (403, 422) and r.json()["code"].startswith("limited_token_"), (body, r.text)
+    assert _data() == before
+    r = writer.call("PUT", path, {"port_ids": [ids["port_id"]], "tagged_vlans": "777"}, appliance_id=ids["appliance_id"])
+    assert r.status_code == 200 and '"777"' not in r.text and ",777" not in r.text
+
+
 def test_a_public_address_that_is_withheld_is_never_emptied(writer):
     """The property is read, this value of it isn't."""
     ids_of = writer.demo()
@@ -376,7 +393,7 @@ def test_a_stored_value_is_not_copied_where_it_can_be_read(writer):
 @pytest.mark.parametrize("path, field, also", [
     ("/api/appliances/{appliance_id}", "virtual",
      "ports.speed ports.media ports.poe ports.poe_standard ports.poe_needed ports.mac"
-     " interfaces.bridged_to_interface_id appliances.panel_layout appliances.parent_host_ids"),
+     " ports.untagged_vlan ports.tagged_vlans interfaces.bridged_to_interface_id appliances.panel_layout appliances.parent_host_ids"),
     ("/api/appliances/{appliance_id}", "parent_host_ids", "interfaces.bridged_to_interface_id"),
     ("/api/hosts/{host_id}", "parent_host_ids", "hosts.parent_host_id interfaces.bridged_to_interface_id"),
     ("/api/hosts/{host_id}", "parent_host_id", "hosts.parent_host_ids interfaces.bridged_to_interface_id"),
@@ -794,6 +811,7 @@ def _story(do) -> None:
             select(m.AppliancePort.number, m.AppliancePort.id).where(m.AppliancePort.appliance_id == UUID(switch))
         )}
     do("PUT", f"{A}/ports-poe", {"port_ids": [own[1], own[2]], "poe": True, "poe_standard": "at"}, appliance_id=switch)
+    do("PUT", f"{A}/ports-vlans", {"port_ids": [own[1], own[2]], "untagged_vlan": 10, "add_tagged": "777"}, appliance_id=switch)
     wan = do("POST", P, {"number": 9, "label": "zz-wan", "role": "wan"}, appliance_id=router)
     do("PUT", f"{P}/{{port_id}}", {"label": "zz-wan-2"}, appliance_id=router, port_id=wan)
     do("POST", f"{P}/{{port_id}}/link", {"peer_interface_id": eth[0]}, appliance_id=switch, port_id=own[1])
@@ -920,6 +938,10 @@ def test_a_token_that_only_writes_is_told_nothing(writer):
             # Recorded as a gateway, the stored address is copied: the token
             # has to read it.
             del answer["management_ip"]
+        if path.endswith("/ports-vlans"):
+            # Adding and taking off are only for a token that reads them.
+            for port in answer["ports"]:
+                del port["tagged_vlans"]
         text = json.dumps(answer)
         for told in names | {v for v in _strings(body) if not is_id(v)}:
             assert f'"{told}' not in text, (method, path, told, answer)

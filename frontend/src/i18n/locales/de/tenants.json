@@ -1,5 +1,6 @@
 {
   "roles": {
+    "owner": "Owner",
     "admin": "Admin",
     "manager": "Manager",
     "viewer": "Viewer"
@@ -43,7 +44,7 @@
     "remove": "{{username}} entfernen",
     "leave": {
       "title": "Diesen Arbeitsbereich verlassen",
-      "lastAdmin": "Du bist der letzte Admin — befördere zuerst jemand anderen.",
+      "lastOwner": "Du bist der einzige Owner: Ernenne einen weiteren oder lösche den Arbeitsbereich.",
       "hint": "Du verlierst den Zugriff auf die Ressourcen dieses Arbeitsbereichs.",
       "button": "Verlassen",
       "confirmTitle": "{{name}} verlassen?",
@@ -51,17 +52,60 @@
     },
     "convert": {
       "title": "In persönlichen umwandeln",
-      "hint": "Verschiebt alle Daten in deinen persönlichen Arbeitsbereich und löst diesen auf. Dein persönlicher Arbeitsbereich muss leer sein.",
+      "hint": "Verschiebt alle Daten in deinen persönlichen Arbeitsbereich und löst den gemeinsamen auf. Dein persönlicher Arbeitsbereich muss leer sein.",
       "confirmTitle": "{{name}} in persönlichen umwandeln?",
-      "confirmDescription": "Alle Daten dieses Arbeitsbereichs wandern in <b>deinen persönlichen Arbeitsbereich</b>, dann wird er aufgelöst: <b>alle anderen Mitglieder werden entfernt und alle Service-Account-Tokens gelöscht</b>. Dein persönlicher Arbeitsbereich muss vorher leer sein. Das kann nicht rückgängig gemacht werden."
+      "confirmDescription": "Alle Daten dieses Arbeitsbereichs wandern in <b>deinen persönlichen Arbeitsbereich</b>, dann wird der gemeinsame Arbeitsbereich aufgelöst: <b>alle anderen Mitglieder werden entfernt und alle Service-Account-Tokens gelöscht</b>. Dein persönlicher Arbeitsbereich muss vorher leer sein. Das kann nicht rückgängig gemacht werden.",
+      "tokens": "Persönliche Tokens, die nur in diesem Arbeitsbereich gelten, funktionieren dort nicht mehr, und die, die in deinem persönlichen Arbeitsbereich funktionieren, erreichen dann diese Daten."
     },
     "delete": {
       "title": "Diesen Arbeitsbereich löschen",
       "hint": "Entfernt den Arbeitsbereich und jede Ressource darin endgültig.",
       "button": "Löschen",
       "confirmTitle": "{{name}} löschen?",
-      "confirmDescription": "Das löscht den Arbeitsbereich und <b>jeden Standort, jedes Netzwerk, jeden Host und jede andere Ressource</b> darin endgültig. Das kann nicht rückgängig gemacht werden."
-    }
+      "confirmDescription": "Das löscht den Arbeitsbereich und <b>jeden Standort, jedes Netzwerk, jeden Host und jede andere Ressource</b> darin endgültig. Das kann nicht rückgängig gemacht werden.",
+      "othersLoseAccess_one": "{{count}} weiteres Mitglied verliert den Zugriff.",
+      "othersLoseAccess_other": "{{count}} weitere Mitglieder verlieren den Zugriff.",
+      "exportFirst": "Zuerst eine Kopie sichern",
+      "typeName": "Zur Bestätigung den Namen des Arbeitsbereichs eingeben"
+    },
+    "owner": {
+      "confirmTitle": "{{name}} zum Owner machen?",
+      "confirmDescription": "Diese Person kann dann den Arbeitsbereich löschen und dich entfernen.",
+      "confirm": "Zum Owner machen",
+      "new": "Neuer Owner",
+      "choose": "Mitglied auswählen",
+      "others": "Er hat noch weitere Owner: {{names}}."
+    },
+    "lastOwner": {
+      "description": "Du bist der einzige Owner dieses Arbeitsbereichs, und er braucht immer einen. Wähle, wer der neue Owner wird, oder lösche den Arbeitsbereich.",
+      "alone": "Du bist das einzige Mitglied, deshalb kann niemand sonst Owner werden. Lade zuerst jemanden ein oder lösche den Arbeitsbereich.",
+      "unavailable": "Im Moment kann kein anderer Owner diesen Arbeitsbereich übernehmen. Wähle einen neuen oder lösche den Arbeitsbereich.",
+      "unavailableAlone": "Im Moment kann kein anderer Owner diesen Arbeitsbereich übernehmen, und es gibt kein weiteres Mitglied zur Auswahl. Lade zuerst jemanden ein oder lösche den Arbeitsbereich.",
+      "canDelete": "Diese Person kann dann den Arbeitsbereich löschen.",
+      "named": "{{name}} ist jetzt Owner, aber du hast hier noch deine Rolle. Versuche den letzten Schritt noch einmal.",
+      "nameAndLeave": "Zum Owner machen und verlassen",
+      "nameAndChange": "Zum Owner machen und Rolle ändern",
+      "roleTitle": "Deine Rolle auf {{role}} ändern?",
+      "changeRole": "Rolle ändern",
+      "orDelete": "Oder für alle löschen"
+    },
+    "membersLoadError": "Die Mitglieder konnten nicht geladen werden."
+  },
+  "access": {
+    "ends": "Zugriff endet",
+    "lastDay": "Letzter Tag des Zugriffs",
+    "leavesOn": "Am {{date}} verlässt {{name}} {{workspace}} automatisch. Bis dahin kannst du das Datum ändern.",
+    "theyLeaveOn": "Am {{date}} endet die Mitgliedschaft in {{workspace}} automatisch",
+    "until": "Zugriff bis {{date}}",
+    "endsToday": "Zugriff endet heute",
+    "endsIn_one": "Zugriff endet in {{count}} Tag",
+    "endsIn_other": "Zugriff endet in {{count}} Tagen",
+    "button": "Zugriff",
+    "for": "Zugriff von {{username}}",
+    "title": "Zugriff von {{name}}",
+    "context": "{{role}} in {{workspace}}",
+    "dropped": "Der Zugriff von {{name}} endet nicht mehr.",
+    "yours": "Dein Zugriff auf {{workspace}} endet am <b>{{date}}</b>."
   },
   "backup": {
     "title": "Backup & Wiederherstellung",
@@ -76,18 +120,20 @@
     "noImport": "Kein Import vorbereitet.",
     "confirmTitle": "Alle Daten in {{name}} ersetzen?",
     "confirmDescription": "Das löscht <b>jeden Standort, jedes Netzwerk, jeden Host und jede andere Ressource</b> in diesem Arbeitsbereich endgültig und ersetzt sie durch den Inhalt der Datei. Das kann nicht rückgängig gemacht werden.",
-    "confirmLabel": "Daten ersetzen"
+    "confirmLabel": "Daten ersetzen",
+    "warnings": "Import-Warnungen"
   },
   "tokens": {
-    "title": "Service-Accounts & API-Tokens",
-    "intro": "Langlebige Tokens für Automatisierung, CLIs und Agents. Jedes handelt <b>nur in diesem Arbeitsbereich</b>, als Service-Account — nicht als Benutzer, und liest und ändert nur, was du auswählst.",
+    "title": "Service-Tokens",
+    "intro": "Für Automatisierung, Dienste und Agents. Jedes gehört <b>diesem Arbeitsbereich</b>, nicht einer Person: Es funktioniert weiter, wenn jemand geht, und das Audit-Log zeigt es unter seinem eigenen Namen.",
     "ready": "<b>{{name}}</b> ist bereit. Kopiere es jetzt — du siehst es nicht noch einmal.",
     "copyKind": "Token für {{name}}",
     "empty": "Noch keine Tokens. Erstelle oben eins, damit Automatisierung in diesem Arbeitsbereich handeln kann.",
     "revoke": "{{name}} widerrufen",
     "revokeTitle": "<mono>{{name}}</mono> widerrufen?",
     "revokeDescription": "Jede Automatisierung mit diesem Token funktioniert sofort nicht mehr. Bereits erstellte Ressourcen werden <b>nicht</b> gelöscht. Das kann nicht rückgängig gemacht werden.",
-    "revokeConfirm": "Token widerrufen"
+    "revokeConfirm": "Token widerrufen",
+    "loadError": "Die Tokens konnten nicht geladen werden."
   },
   "audit": {
     "title": "Audit-Log",
@@ -166,5 +212,23 @@
     "submitTakeEmail": "Konto erstellen und E-Mail übernehmen",
     "decline": "Ablehnen",
     "accept": "Annehmen"
+  },
+  "personal": {
+    "backupIntro": "Exportiere einen JSON-Snapshot aller Standorte, Netzwerke, Wi-Fi, Hosts, Schnittstellen und Labels in <b>deinem persönlichen Arbeitsbereich</b> (gemeinsame Arbeitsbereiche sicherst du in ihren eigenen Einstellungen). Ein Import <danger>ersetzt alles</danger> in deinem persönlichen Arbeitsbereich — die Datei enthält keine echten IDs, du kannst sie also gefahrlos teilen oder zwischen Konten verschieben.",
+    "replaceTitle": "Alle deine Daten ersetzen?",
+    "replaceBody": "Das <b>löscht endgültig</b> jeden Standort, jedes Netzwerk, Wi-Fi, jeden Host, jede Schnittstelle und jedes Label, das dir gehört, und ersetzt sie durch den Inhalt der importierten Datei. Das kann nicht rückgängig gemacht werden.",
+    "replaceConfirm": "Alles ersetzen",
+    "convertTitle": "In gemeinsamen Arbeitsbereich umwandeln",
+    "convertHint": "Verschiebe alles aus deinem persönlichen Arbeitsbereich in einen neuen gemeinsamen Arbeitsbereich, in dem du Owner bist — praktisch, wenn ein Nebenprojekt zu etwas wird, das du teilen willst. Dein persönlicher Arbeitsbereich fällt weg. Tokens, die nur in deinem persönlichen Arbeitsbereich gelten, funktionieren dann nicht mehr.",
+    "convert": "In gemeinsamen Arbeitsbereich umwandeln…",
+    "delete": "Alle Daten löschen",
+    "deleteHint": "Lösche endgültig jeden Standort, jedes Netzwerk, Wi-Fi, jeden Host, jede Schnittstelle, jedes Label und jeden Cluster in <b>deinem persönlichen Arbeitsbereich</b>. Dein Arbeitsbereich und dein Konto bleiben, und gemeinsame Arbeitsbereiche, denen du angehörst, sind nicht betroffen. Das kann nicht rückgängig gemacht werden.",
+    "deleted": "Alle Daten gelöscht.",
+    "deleteTitle": "Alle Daten löschen?",
+    "deleteBody": "Das entfernt endgültig <b>jeden persönlichen Standort, jedes Netzwerk, Wi-Fi, jeden Host, jede Schnittstelle, jedes Label und jeden Cluster</b>, die dir gehören. Dein Arbeitsbereich und dein Konto bleiben, und gemeinsame Arbeitsbereiche, denen du angehörst, sind nicht betroffen. Das kann nicht rückgängig gemacht werden.",
+    "deleteConfirm": "Alles löschen",
+    "remove": "Persönlichen Arbeitsbereich entfernen",
+    "removeHint": "Er ist leer. Du kannst ihn jederzeit wieder erstellen. Tokens, die nur in deinem persönlichen Arbeitsbereich gelten, funktionieren dann nicht mehr.",
+    "holdsData": "Dein persönlicher Arbeitsbereich enthält Daten. Leere ihn zuerst."
   }
 }
