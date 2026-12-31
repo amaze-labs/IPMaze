@@ -39,6 +39,14 @@
     },
     "identifier": "Benutzername oder E-Mail",
     "members": "Mitglieder",
+    "filter": {
+      "search": "Name, Benutzername, E-Mail…",
+      "allRoles": "Alle Rollen",
+      "anyAccess": "Jeder Zugriff",
+      "sites": "Einige Standorte",
+      "ends": "Mit Enddatum",
+      "attention": "Zu prüfen"
+    },
     "you": "(du)",
     "roleFor": "Rolle für {{username}}",
     "remove": "{{username}} entfernen",

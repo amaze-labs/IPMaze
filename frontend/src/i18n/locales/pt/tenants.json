@@ -39,6 +39,14 @@
     },
     "identifier": "Usuário ou e-mail",
     "members": "Membros",
+    "filter": {
+      "search": "Nome, usuário, e-mail…",
+      "allRoles": "Toda função",
+      "anyAccess": "Todo acesso",
+      "sites": "Alguns sites",
+      "ends": "Com data de fim",
+      "attention": "A verificar"
+    },
     "you": "(você)",
     "roleFor": "Função de {{username}}",
     "remove": "Remover {{username}}",

@@ -39,6 +39,14 @@
     },
     "identifier": "ユーザー名またはメールアドレス",
     "members": "メンバー",
+    "filter": {
+      "search": "名前、ユーザー名、メール…",
+      "allRoles": "すべてのロール",
+      "anyAccess": "全アクセス",
+      "sites": "一部の拠点のみ",
+      "ends": "終了日あり",
+      "attention": "要確認"
+    },
     "you": "（あなた）",
     "roleFor": "{{username}} のロール",
     "remove": "{{username}} を削除",

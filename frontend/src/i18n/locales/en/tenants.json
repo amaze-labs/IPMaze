@@ -39,6 +39,14 @@
     },
     "identifier": "Username or email",
     "members": "Members",
+    "filter": {
+      "search": "Name, username, email…",
+      "allRoles": "All roles",
+      "anyAccess": "Any access",
+      "sites": "Only some sites",
+      "ends": "Has an end date",
+      "attention": "Needs attention"
+    },
     "you": "(you)",
     "roleFor": "Role for {{username}}",
     "remove": "Remove {{username}}",

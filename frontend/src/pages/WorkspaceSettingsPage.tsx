@@ -8,7 +8,6 @@ import {
   Building2,
   Calendar,
   Download,
-  Eye,
   History,
   Key,
   KeyRound,
@@ -30,7 +29,6 @@ import {
   InvitationCreate,
   TenantMember,
   TenantRole,
-  TENANT_ROLES,
 } from "@/api/schemas";
 import {
   getTenant,
@@ -50,23 +48,21 @@ import { ApiError, formatApiError } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { UserAvatar } from "@/components/common/UserAvatar";
 import { Chip } from "@/components/common/Chip";
 import { Fact } from "@/components/common/Fact";
 import { NotFound } from "@/components/common/NotFound";
-import { AccessDialog, AccessEndFact } from "@/components/tenants/AccessEnd";
+import { AccessDialog, accessFacts } from "@/components/tenants/AccessEnd";
 import { SitesFact } from "@/components/tenants/SiteLimit";
 import { DeleteTenantDialog } from "@/components/tenants/DeleteTenantDialog";
 import { InviteDialog } from "@/components/tenants/InviteDialog";
 import { LastOwnerDialog } from "@/components/tenants/LastOwnerDialog";
+import { MembersSection } from "@/components/tenants/MembersSection";
 import { TenantTokensSection } from "@/components/tenants/TenantTokensSection";
 import { AuditLog } from "@/components/tenants/AuditLog";
 import { BackupSection } from "@/components/workspace/BackupSection";
 import { WorkspacePanel, WorkspaceTabs } from "@/components/workspace/SettingsTabs";
 import { Button } from "@/components/ui/Button";
 import {
-  SelectInput,
-  SelectItem,
   TextAreaInput,
   TextInput,
   ToggleSwitch,
@@ -76,11 +72,10 @@ import {
 import { accessEnded, lastDay } from "@/lib/accessEnd";
 import { formatDate } from "@/lib/formatDate";
 import { formatList } from "@/lib/formatList";
-import { MEMBER_ROLES, memberName, memberRole, type MemberRole } from "@/lib/memberRole";
+import { memberName, memberRole, type MemberRole } from "@/lib/memberRole";
 import { WifiVaultSection } from "@/components/wifis/WifiVaultSection";
 import { ModalSection, OnPageContext } from "@/components/ui/Modal";
 import { usePageTitle } from "@/lib/pageTitle";
-import { cn } from "@/lib/utils";
 
 // Tokens, Backup, Wi-Fi passwords and Audit log are admin-only (the API
 // refuses the rest), but for the export of a workspace about to be deleted.
@@ -93,8 +88,6 @@ const TABS = [
   { id: "audit", icon: History },
   { id: "danger", icon: TriangleAlert },
 ] as const;
-// What a member's or an invitation's access is, under their name.
-const facts = "mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-default-500";
 const ADMIN_ONLY = new Set<string>(["tokens", "backup", "wifi", "audit"]);
 
 /**
@@ -130,7 +123,6 @@ export function WorkspaceSettingsPage() {
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmConvert, setConfirmConvert] = useState(false);
-  const [removingUserId, setRemovingUserId] = useState<string | null>(null);
   // Who is about to become an owner: kept while its dialog closes.
   const [newOwner, setNewOwner] = useState<TenantMember | null>(null);
   // Kept while the window closes.
@@ -513,146 +505,24 @@ export function WorkspaceSettingsPage() {
 
                   {/* ============================ MEMBERS ============================ */}
                   <WorkspacePanel id="members">
-                    <ModalSection
-                      icon={Users}
-                      title={
-                        <>
-                          {t("settings.members")}
-                          {members.length > 0 && <span className="ml-2 text-default-400">{members.length}</span>}
-                        </>
-                      }
-                      right={
-                        isAdmin ? (
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            className="font-medium"
-                            startContent={<UserPlus size={14} />}
-                            onPress={() => setInviteOpen(true)}>
-                            {t("settings.invite.title")}
-                          </Button>
-                        ) : undefined
-                      }>
-                      {membersQuery.isLoading ? (
-                        <div className="flex items-center justify-center py-10">
-                          <Spinner color="accent" size="md" />
-                        </div>
-                      ) : membersQuery.isError ? (
-                        <p role="alert" className="text-xs text-danger">
-                          {t("settings.membersLoadError")}
-                        </p>
-                      ) : (
-                        <ul className="@container divide-y divide-foreground/[0.06]">
-                          {members.map((m) => {
-                            const isMe = m.user_id === user?.id;
-                            // An owner is the owners' business.
-                            const canChange = isAdmin && (isOwner || !m.is_owner);
-                            const canEnd = canChange && m.role !== "admin";
-                            return (
-                              <li
-                                key={m.user_id}
-                                className={cn(
-                                  "flex items-center gap-3 py-3 first:pt-0 last:pb-0",
-                                  // Three controls don't fit next to a name.
-                                  canEnd && "@max-lg:flex-wrap",
-                                )}>
-                                <UserAvatar
-                                  avatarBase64={m.avatar_base64}
-                                  gravatarUrl={m.gravatar_url}
-                                  name={m.full_name ?? m.username}
-                                  size="sm"
-                                />
-                                <div className="min-w-0 flex-1">
-                                  <p className="break-words text-sm font-medium">
-                                    {m.full_name ?? m.username}
-                                    {isMe && (
-                                      <span className="font-normal text-default-400">
-                                        {" "}
-                                        {t("settings.you")}
-                                      </span>
-                                    )}
-                                  </p>
-                                  <p className="break-all font-mono text-[11px] text-default-500">
-                                    @{m.username}
-                                    {m.email ? ` · ${m.email}` : ""}
-                                  </p>
-                                  {(m.sites || m.access_ends_at) && (
-                                    <p className={facts}>
-                                      {m.sites && <SitesFact sites={m.sites} />}
-                                      {m.access_ends_at && <AccessEndFact at={m.access_ends_at} />}
-                                    </p>
-                                  )}
-                                </div>
-
-                                <div
-                                  className={cn(
-                                    "flex shrink-0 items-center gap-2",
-                                    canEnd && "@max-lg:basis-full @max-lg:pl-11",
-                                  )}>
-                                  {canEnd && (
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="shrink-0 font-medium"
-                                      startContent={<Eye size={14} />}
-                                      aria-label={t("access.for", { username: m.username })}
-                                      onPress={() => {
-                                        setAccessOf(m);
-                                        setAccessOpen(true);
-                                      }}>
-                                      {t("access.button")}
-                                    </Button>
-                                  )}
-                                  {canChange ? (
-                                    <SelectInput
-                                      aria-label={t("settings.roleFor", { username: m.username })}
-                                      size="sm"
-                                      className="w-32 shrink-0"
-                                      value={memberRole(m)}
-                                      isDisabled={roleMutation.isPending}
-                                      onChange={(k) => {
-                                        if (k) changeRole(m, k as MemberRole);
-                                      }}>
-                                      {(isOwner ? MEMBER_ROLES : TENANT_ROLES).map((r) => (
-                                        <SelectItem
-                                          key={r}
-                                          id={r}
-                                          textValue={roleLabel(r)}>
-                                          {roleLabel(r)}
-                                        </SelectItem>
-                                      ))}
-                                    </SelectInput>
-                                  ) : (
-                                    <span className="w-32 shrink-0 pr-1 text-right text-xs text-default-500">
-                                      {roleLabel(memberRole(m))}
-                                    </span>
-                                  )}
-
-                                  {canChange && !isMe && (
-                                    <Button
-                                      isIconOnly
-                                      size="sm"
-                                      variant="ghost"
-                                      className="shrink-0 !rounded-full text-danger"
-                                      isLoading={
-                                        removeMutation.isPending &&
-                                        removingUserId === m.user_id
-                                      }
-                                      onPress={() => {
-                                        setRemovingUserId(m.user_id);
-                                        removeMutation.mutate(m.user_id);
-                                      }}
-                                      aria-label={t("settings.remove", { username: m.username })}>
-                                      <Trash2 size={15} />
-                                    </Button>
-                                  )}
-                                </div>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
-                    </ModalSection>
+                    <MembersSection
+                      key={id}
+                      members={members}
+                      isLoading={membersQuery.isLoading}
+                      isError={membersQuery.isError}
+                      userId={user?.id}
+                      isAdmin={isAdmin}
+                      isOwner={isOwner}
+                      isRoleBusy={roleMutation.isPending}
+                      removingId={removeMutation.isPending ? removeMutation.variables : undefined}
+                      onAdd={() => setInviteOpen(true)}
+                      onAccess={(m) => {
+                        setAccessOf(m);
+                        setAccessOpen(true);
+                      }}
+                      onRole={changeRole}
+                      onRemove={(m) => removeMutation.mutate(m.user_id)}
+                    />
 
                     {isAdmin && invitations.length > 0 && (
                       <ModalSection
@@ -686,7 +556,7 @@ export function WorkspaceSettingsPage() {
                                     <p className="mt-1 text-xs text-danger">{t("errors:invitation_access_ended")}</p>
                                   ) : (
                                     (inv.sites || inv.access_ends_at) && (
-                                      <p className={facts}>
+                                      <p className={accessFacts}>
                                         {inv.sites && <SitesFact sites={inv.sites} />}
                                         {inv.access_ends_at && (
                                           <Fact icon={Calendar}>{t("access.until", { date: lastDay(inv.access_ends_at) })}</Fact>

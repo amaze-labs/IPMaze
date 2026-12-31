@@ -44,6 +44,9 @@ export function AccessEndField({
   );
 }
 
+/** What a member's or an invitation's access is, under their name. */
+export const accessFacts = "mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-default-500";
+
 /** In a member's row: until when, amber from 14 days before. */
 export function AccessEndFact({ at }: { at: string }) {
   const { t } = useTranslation("tenants");

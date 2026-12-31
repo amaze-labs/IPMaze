@@ -39,6 +39,14 @@
     },
     "identifier": "用户名或邮箱",
     "members": "成员",
+    "filter": {
+      "search": "姓名、用户名、邮箱…",
+      "allRoles": "所有角色",
+      "anyAccess": "所有访问",
+      "sites": "仅部分站点",
+      "ends": "有截止日期",
+      "attention": "需要处理"
+    },
     "you": "（你）",
     "roleFor": "{{username}} 的角色",
     "remove": "移除 {{username}}",
