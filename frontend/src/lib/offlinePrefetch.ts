@@ -93,10 +93,10 @@ async function prefetchWorkspace(scope: string | null, limited: boolean, passwor
   // (getHostOverview, getSiteOverview, getApplianceOverview, getWifiOverview)
   // returns, so save them directly instead of asking twice (#755).
   await Promise.all([
-    rememberRows("/api/hosts/overview", "host_id", hosts, scope, asked),
-    rememberRows("/api/sites/overview", "site_id", siteOverviews, scope, asked),
-    rememberRows("/api/appliances/overview", "appliance_id", appliances, scope, asked),
-    rememberRows("/api/wifis/overview", "wifi_id", wifiOverviews, scope, asked),
+    rememberRows("/api/hosts/overview", "host_id", hosts, (h) => h.id, scope, asked),
+    rememberRows("/api/sites/overview", "site_id", siteOverviews, (s) => s.site_id, scope, asked),
+    rememberRows("/api/appliances/overview", "appliance_id", appliances, (a) => a.id, scope, asked),
+    rememberRows("/api/wifis/overview", "wifi_id", wifiOverviews, (w) => w.wifi_id, scope, asked),
   ]);
   if (halt()) return null;
   const jobs: Job[] = [

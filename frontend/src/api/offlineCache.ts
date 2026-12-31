@@ -150,10 +150,11 @@ export async function remember(url: URL, scope: string | null | undefined, copy:
 /** Save each row of a list response under its single-row query URL (e.g.
  *  `/api/hosts/overview?host_id=<id>`), so offline reads don't ask twice
  *  (#755). */
-export async function rememberRows(
+export async function rememberRows<T>(
   path: string,
   param: string,
-  rows: readonly { id: string }[],
+  rows: readonly T[],
+  getId: (row: T) => string,
   scope: string | null | undefined,
   asked: number,
 ): Promise<void> {
@@ -168,7 +169,7 @@ export async function rememberRows(
     .then(async (cache) => {
       for (const row of rows) {
         const url = new URL(path, window.location.origin);
-        url.searchParams.set(param, row.id);
+        url.searchParams.set(param, getId(row));
         await cache.put(keyOf(url, scope), Response.json([row], { headers: { date } }));
       }
     })
