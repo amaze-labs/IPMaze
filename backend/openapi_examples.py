@@ -73,6 +73,9 @@ EXAMPLES: dict[str, tuple[str, dict, dict]] = {
         "management_ip": "10.10.99.2",
         "site_id": placeholder_id("site"), "management_network_id": placeholder_id("network"),
     }),
+    "ApplianceDuplicate": ("appliances", {"_ref": "ap_5"}, {
+        "name": "sw-office", "site_id": placeholder_id("other site"),
+    }),
     "AppliancePortCreate": ("appliance_ports", {"_ref": "port_0"}, {
         "number": 1, "label": "WAN", "speed": "2.5G", "media": "RJ45", "poe": False, "role": "wan",
     }),

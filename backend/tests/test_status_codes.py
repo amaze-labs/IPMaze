@@ -17,6 +17,7 @@ CREATES = {
     ("post", "/api/pages"),
     ("post", "/api/bonds"),
     ("post", "/api/appliances"),
+    ("post", "/api/appliances/{appliance_id}/duplicate"),
     ("post", "/api/appliances/{appliance_id}/ports"),
     ("post", "/api/site-vpns"),
     ("post", "/api/interfaces/{interface_id}/link"),

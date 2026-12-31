@@ -28,6 +28,7 @@
   "appliance_address_twice": "IP {{ip}} is on this appliance twice in network {{subnet}}",
   "appliance_bond_no_network": "Only host bonds carry a network / IP (appliance ports have none)",
   "appliance_cabled": "{{name}} has a port with a cable or in a bond: disconnect it before making it virtual",
+  "appliance_cloud_duplicate": "A cloud component can't be duplicated: add a new one",
   "appliance_cloud_field": "An appliance of kind {{kind}} has no {{field}}",
   "appliance_cloud_port": "{{name}} is a cloud component: it has no ports, cables or bonds",
   "appliance_gateway_needs_address": "To record the gateway, give the appliance an IP and its network",

@@ -14,6 +14,7 @@ ALLOWED: dict[str, str] = {f"/api/{path}": methods for path, methods in {
     "appliances": "GET POST",
     "appliances/overview": "GET",
     "appliances/{appliance_id}": "GET PUT DELETE",
+    "appliances/{appliance_id}/duplicate": "POST",
     "appliances/{appliance_id}/panel": "PUT",
     "appliances/{appliance_id}/ports": "GET POST",
     "appliances/{appliance_id}/ports-poe": "PUT",

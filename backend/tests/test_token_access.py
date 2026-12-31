@@ -177,6 +177,7 @@ def _bodies(o):
             "cloud_network_id": {"@appliance_id": o["igw"]}, "way_out_network_ids": {"@appliance_id": o["igw"]},
             "subnet_ids": {"@appliance_id": o["vnet"]},
         }),
+        ("POST", "/api/appliances/{appliance_id}/duplicate"): ({"appliance_id": o["switch"]}, {"name": "sw-new"}, {}),
         ("POST", "/api/appliances/{appliance_id}/ports"): ({"appliance_id": o["router"]}, {"number": 9}, {}),
         ("PUT", "/api/appliances/{appliance_id}/ports/{port_id}"): (
             {"appliance_id": o["router"], "port_id": o["vm_port"]}, {}, {}),

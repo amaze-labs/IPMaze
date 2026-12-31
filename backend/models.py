@@ -4292,6 +4292,16 @@ class NetworkApplianceCreate(NetworkApplianceBase):
         return self
 
 
+class ApplianceDuplicate(SQLModel):
+    """What a copy of an appliance (#758) has of its own."""
+    name: str = Field(max_length=NAME_MAX)
+    # Omit or send null for the original's site.
+    site_id: Optional[UUID] = None
+    # False leaves the ports without a label, where the labels say what is
+    # plugged in.
+    copy_labels: bool = True
+
+
 class ApplianceRead(NetworkApplianceBase):
     id: UUID
     site_id: UUID

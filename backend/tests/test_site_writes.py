@@ -136,6 +136,7 @@ for _route, _new in (("POST appliances", {"kind": "router", "name": "new"}), ("P
     _field(_route, "node", "parent_host_id", "parent_host_ids", **_new, **_at, virtual=True)
     _field(_route, "router", "cloud_network_id", **{**_new, "kind": "igw"} if _new else {}, **_at)
     _field(_route, "lan", "subnet_ids", "way_out_network_ids", **{**_new, "kind": "igw"} if _new else {}, **_at)
+_field("POST appliances/{appliance_id}/duplicate", "site", "site_id", name="new")
 _field("POST appliances/{appliance_id}/ports", "bridge", "bridge_interface_ids", number=9)
 _field("PUT appliances/{appliance_id}/ports/{port_id}", "bridge", "bridge_interface_ids")
 _field("PUT appliances/{appliance_id}/ports-poe", "port", "port_ids", poe=True)
@@ -361,6 +362,8 @@ def test_all_they_can_do_at_their_site(app, milan_only, world):
     ports = {p["number"]: p["id"] for p in milan_only.get(f"/api/appliances/{switch}/ports").json()}
     do(f"PUT {A}/ports-poe", {"port_ids": [ports[1]], "poe": True}, appliance_id=switch)
     do(f"PUT {A}/ports-vlans", {"port_ids": [ports[1]], "untagged_vlan": 10, "add_tagged": "20-30"}, appliance_id=switch)
+    copied = do(f"POST {A}/duplicate", {"name": "sw-2"}, appliance_id=switch)
+    do(f"DELETE {A}", appliance_id=copied)
     port = do(f"POST {P}", {"number": 9}, appliance_id=switch)
     do(f"PUT {P}/{{port_id}}", {"label": "x"}, appliance_id=switch, port_id=port)
     do(f"POST {P}/{{port_id}}/link", {"peer_interface_id": far}, appliance_id=switch, port_id=port)

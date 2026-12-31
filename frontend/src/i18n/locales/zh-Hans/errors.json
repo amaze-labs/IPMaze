@@ -28,6 +28,7 @@
   "appliance_address_twice": "IP {{ip}} 在此网络设备的网络 {{subnet}} 中出现了两次",
   "appliance_bond_no_network": "只有主机的链路聚合带有网络 / IP（网络设备端口没有）",
   "appliance_cabled": "{{name}} 有端口接了线缆或在链路聚合中：请先断开，再改为虚拟",
+  "appliance_cloud_duplicate": "云组件无法复制：请新建一个",
   "appliance_cloud_field": "类型为{{kind}}的网络设备没有{{field}}",
   "appliance_cloud_port": "{{name}} 是云组件：没有端口、线缆或链路聚合",
   "appliance_gateway_needs_address": "要记录网关，请为网络设备设置 IP 及其网络",

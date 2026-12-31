@@ -405,6 +405,14 @@
       "drops": "L'enregistrement supprime ses nœuds d'exécution et les bridges de ses interfaces."
     }
   },
+  "duplicate": {
+    "action": "Dupliquer",
+    "title": "Dupliquer l'équipement",
+    "labels": "Copier les étiquettes des ports",
+    "labelsHint": "Décoche si elles indiquent ce qui est branché : rien n'est connecté au nouvel équipement.",
+    "notCopied": "Les adresses, câbles, bonds et lignes Internet ne sont pas copiés.",
+    "notCopiedVirtual": "Les adresses, les lignes Internet et les nœuds d'exécution ne sont pas copiés."
+  },
   "list": {
     "loadError": "Impossible de charger les équipements",
     "emptyTitle": "Aucun équipement pour l'instant",

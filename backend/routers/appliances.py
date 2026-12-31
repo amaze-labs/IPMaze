@@ -44,6 +44,7 @@ from models import (
     validate_unmanaged,
     ApplianceAddress,
     ApplianceAddressRead,
+    ApplianceDuplicate,
     ApplianceLink,
     ApplianceLinkCreate,
     ApplianceLinkRead,
@@ -85,6 +86,7 @@ from routers._appliance_addresses import (
     replace_addresses,
     validate_management_address,
 )
+from routers._appliance_copy import copy_appliance
 from routers._appliance_placement import (
     hold_nodes,
     load_parent_ids,
@@ -635,6 +637,44 @@ def create_appliance(
             include={"parent_host_ids", "parent_host_id"}, exclude_unset=True,
         ))
 
+    session.commit()
+    session.refresh(db)
+    return _serialize_appliance(session, db)
+
+
+@router.post(
+    "/api/appliances/{appliance_id}/duplicate", status_code=201, response_model=ApplianceRead, tags=["appliances"]
+)
+def duplicate_appliance(
+    appliance_id: UUID,
+    payload: ApplianceDuplicate,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """A new appliance like this one: its kind, model, description and
+    settings, its front panel, its ports with their settings and VLANs, the
+    Wi-Fis it broadcasts. At the same site unless `site_id` says another;
+    without the ports' labels when `copy_labels` is false.
+
+    Not copied: addresses and MACs, cables, bonds, Internet lines, a wireless
+    uplink, the nodes and bridges of a virtual one, `external_source` and
+    `external_id`. A cloud component can't be duplicated (409). A caller who
+    can't read or write all that is copied is refused (403)."""
+    require_write(ctx)
+    while True:
+        original = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+        if is_cloud_kind(original.kind):
+            raise api_error("appliance_cloud_duplicate")
+        found_at = original.site_id
+        site_id = payload.site_id or found_at
+        hold_site(session, ctx, site_id)
+        original = _held_appliance(session, ctx, appliance_id)
+        if original.site_id == found_at:
+            break
+        # Moved meanwhile, wherever the copy goes: look again at whether they
+        # see it (`_start_again` in `site_access.py`), and hold its new site.
+        session.rollback()
+    db = copy_appliance(session, ctx, original, name=payload.name, site_id=site_id, labels=payload.copy_labels)
     session.commit()
     session.refresh(db)
     return _serialize_appliance(session, db)
