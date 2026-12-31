@@ -1016,6 +1016,11 @@ SHAPES: dict[str, dict[str, Rule]] = {
     "IpReservationRead": {**own("reservations", "note network_id"), "ip": addr("reservations.ip")},
     "ClusterRead": {"name": name("groups.name", "id"), "description": p("groups.description")},
     "LabelRead": {"name": name("groups.name", "id"), "description": p("groups.description")},
+    # A number needs what its list needs.
+    "Counts": {
+        **{area: p(area) for area in ("sites", "networks", "hosts", "appliances", "vips", "wifis")},
+        "clusters": p("groups"), "labels": p("groups"),
+    },
     "PageRead": {"title": name("pages.title", "id"), "body": p("pages.body"), "revision": KEEP},
     # -- overlays
     "OverlayRead": {
@@ -1512,6 +1517,7 @@ ROUTES: dict[str, Route] = {
     "/api/clusters/{cluster_id}": _route("groups", shape="ClusterRead"),
     "/api/labels": _route("groups", shape="LabelRead"),
     "/api/labels/{label_id}": _route("groups", shape="LabelRead"),
+    "/api/counts": _route(shape="Counts"),
     "/api/public-addresses": _route("lines.public_addresses", shape="PublicAddressRead", site_id="lines.site_id"),
     "/api/public-addresses/{address_id}": _route("lines.public_addresses", shape="PublicAddressRead"),
     "/api/wifis": _route("wifis", shape="WifiRead"),

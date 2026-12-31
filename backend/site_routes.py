@@ -27,6 +27,7 @@ ALLOWED: dict[str, str] = {f"/api/{path}": methods for path, methods in {
     "bonds/{bond_id}/connect": "POST",
     "clusters": "GET POST",
     "clusters/{cluster_id}": "GET PUT DELETE",
+    "counts": "GET",
     "host-links": "GET",
     "hosts": "GET POST",
     "hosts/overview": "GET",

@@ -2295,3 +2295,17 @@ export const AuditEventSchema = z.object({
 });
 
 export type AuditEvent = z.infer<typeof AuditEventSchema>;
+
+// How many of each collection the workspace holds (#751).
+export const CountsSchema = z.object({
+  sites: z.number().int(),
+  networks: z.number().int(), // without the ranges of the mesh VPNs
+  hosts: z.number().int(),
+  appliances: z.number().int(),
+  vips: z.number().int(),
+  clusters: z.number().int(),
+  wifis: z.number().int(),
+  labels: z.number().int(),
+});
+
+export type Counts = z.infer<typeof CountsSchema>;

@@ -20,6 +20,7 @@ import { listApplianceLinks, listAppliances, listAppliancesOverview } from "@/ap
 import { getAppVersion } from "@/api/endpoints/auth";
 import { listBonds } from "@/api/endpoints/bonds";
 import { listClusters } from "@/api/endpoints/clusters";
+import { getCounts } from "@/api/endpoints/counts";
 import { listHostLinks, listInterfaceBridges } from "@/api/endpoints/hostLinks";
 import { listHosts, listHostsOverview } from "@/api/endpoints/hosts";
 import { listInterfaces } from "@/api/endpoints/interfaces";
@@ -96,7 +97,7 @@ async function prefetchWorkspace(scope: string | null, limited: boolean, passwor
     withRows(listSitesOverview, "/api/sites/overview", "site_id", (s) => s.site_id),
     withRows(listAppliancesOverview, "/api/appliances/overview", "appliance_id", (a) => a.id),
     withRows(listWifisOverview, "/api/wifis/overview", "wifi_id", (w) => w.wifi_id),
-    listNetworkUsage, listHosts, listClusters, listLabels, listAppliances,
+    getCounts, listNetworkUsage, listHosts, listClusters, listLabels, listAppliances,
     listVips, listInterfaces, () => listSiteVpns(), listHostLinks, () => listBonds(), listApplianceLinks,
     listInterfaceBridges, getNavLinks, getAppVersion,
     // What an access kept to some sites (#742) is refused is not missing.
