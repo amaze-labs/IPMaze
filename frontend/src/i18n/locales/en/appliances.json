@@ -400,6 +400,14 @@
       "drops": "Saving removes where it runs and the bridges of its interfaces."
     }
   },
+  "duplicate": {
+    "action": "Duplicate",
+    "title": "Duplicate appliance",
+    "labels": "Copy the port labels",
+    "labelsHint": "Untick it if they name what is plugged in: the new appliance has nothing connected.",
+    "notCopied": "Addresses, cables, bonds and Internet lines are not copied.",
+    "notCopiedVirtual": "Addresses, Internet lines and where it runs are not copied."
+  },
   "list": {
     "loadError": "Couldn't load the appliances",
     "emptyTitle": "No appliances yet",

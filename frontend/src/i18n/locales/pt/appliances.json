@@ -405,6 +405,14 @@
       "drops": "Ao salvar, são removidos os nós onde roda e as bridges das interfaces."
     }
   },
+  "duplicate": {
+    "action": "Duplicar",
+    "title": "Duplicar equipamento",
+    "labels": "Copiar as etiquetas das portas",
+    "labelsHint": "Desmarque se elas dizem o que está conectado: o novo equipamento não tem nada conectado.",
+    "notCopied": "Endereços, cabos, bonds e linhas de Internet não são copiados.",
+    "notCopiedVirtual": "Endereços, linhas de Internet e os nós onde roda não são copiados."
+  },
   "list": {
     "loadError": "Não foi possível carregar os equipamentos",
     "emptyTitle": "Nenhum equipamento ainda",

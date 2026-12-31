@@ -59,6 +59,15 @@ export async function createAppliance(
   return NetworkApplianceSchema.parse(data);
 }
 
+/** A new one like it: what is copied is the API's to say (#758). */
+export async function duplicateAppliance(
+  id: string,
+  input: { name: string; site_id: string; copy_labels: boolean },
+): Promise<NetworkAppliance> {
+  const data = await apiFetch<unknown>(`/api/appliances/${id}/duplicate`, { method: "POST", json: input });
+  return NetworkApplianceSchema.parse(data);
+}
+
 export async function updateAppliance(
   id: string,
   input: ApplianceUpdate,

@@ -400,6 +400,14 @@
       "drops": "Beim Speichern werden die Knoten und die Bridges der Schnittstellen entfernt."
     }
   },
+  "duplicate": {
+    "action": "Duplizieren",
+    "title": "Netzwerkgerät duplizieren",
+    "labels": "Port-Labels kopieren",
+    "labelsHint": "Nimm das Häkchen weg, wenn sie sagen, was angeschlossen ist: Am neuen Gerät ist nichts angeschlossen.",
+    "notCopied": "Adressen, Kabel, Bonds und Internetleitungen werden nicht kopiert.",
+    "notCopiedVirtual": "Adressen, Internetleitungen und die Knoten, auf denen es läuft, werden nicht kopiert."
+  },
   "list": {
     "loadError": "Die Netzwerkgeräte konnten nicht geladen werden",
     "emptyTitle": "Noch keine Netzwerkgeräte",

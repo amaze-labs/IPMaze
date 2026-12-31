@@ -5,7 +5,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Spinner } from "@heroui/react";
-import { Layers, LayoutGrid, MousePointerClick, Pencil, Printer, RefreshCw, Router, Trash2, Unplug, Wifi, Zap } from "lucide-react";
+import { CopyPlus, Layers, LayoutGrid, MousePointerClick, Pencil, Printer, RefreshCw, Router, Trash2, Unplug, Wifi, Zap } from "lucide-react";
 
 import {
   applianceOverviewKey,
@@ -29,6 +29,7 @@ import { ApplianceFormModal } from "@/components/appliances/ApplianceFormModal";
 import { AppliancePortFormModal } from "@/components/appliances/AppliancePortFormModal";
 import { ConnectPortModal } from "@/components/appliances/ConnectPortModal";
 import { CloudComponentSections, CloudWayOutSection } from "@/components/appliances/CloudComponentSections";
+import { DuplicateApplianceModal } from "@/components/appliances/DuplicateApplianceModal";
 import { FrontPanel, FrontPanelLegend } from "@/components/appliances/FrontPanel";
 import { ApplianceKindIcon, KIND_LABEL, KindChip, PeerAddressView, SyncedChip } from "@/components/appliances/parts";
 import { PanelLayoutModal } from "@/components/appliances/PanelLayoutModal";
@@ -170,6 +171,7 @@ export function ApplianceDetailsPage() {
     setPickedIds([]);
     setRadioPicked(false);
     setSelectMode(false);
+    setDuplicateOpen(false);
   }, [applianceId]);
   // A port deleted elsewhere (a layout save) drops out of the selection.
   const picked = pickedIds.filter((id) => a?.ports.some((p) => p.id === id));
@@ -183,6 +185,7 @@ export function ApplianceDetailsPage() {
   const [connecting, setConnecting] = useState<OverviewPort | null>(null);
   const [disconnecting, setDisconnecting] = useState<OverviewPort | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [duplicateOpen, setDuplicateOpen] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [bondCreateOpen, setBondCreateOpen] = useState(false);
@@ -423,12 +426,19 @@ export function ApplianceDetailsPage() {
             {a.description && <span className="text-default-400">· {a.description}</span>}
           </div>
         </div>
-        <div className="flex gap-2 max-sm:w-full">
+        <div className="flex flex-wrap gap-2 @max-2xl:w-full">
           <ReadOnlyTooltip show={!canWrite}>
             <Button variant="outline" size="sm" startContent={<Pencil size={13} />} isDisabled={!canWrite || !plain} onPress={() => setEditing(plain)}>
               {t("common:actions.edit")}
             </Button>
           </ReadOnlyTooltip>
+          {!cloud && (
+            <ReadOnlyTooltip show={!canWrite}>
+              <Button variant="outline" size="sm" startContent={<CopyPlus size={13} />} isDisabled={!canWrite} onPress={() => setDuplicateOpen(true)}>
+                {t("duplicate.action")}
+              </Button>
+            </ReadOnlyTooltip>
+          )}
           {!isVirtual && (
             <Button variant="outline" size="sm" startContent={<Printer size={13} />} onPress={() => setPrintOpen(true)}>
               {t("detail.printLabel")}
@@ -776,6 +786,7 @@ export function ApplianceDetailsPage() {
           setLayoutOpen(true);
         }}
       />
+      <DuplicateApplianceModal a={a} sites={sitesQ.data ?? []} isOpen={duplicateOpen} onClose={() => setDuplicateOpen(false)} />
       <PanelLayoutModal a={a} isOpen={layoutOpen} onClose={() => setLayoutOpen(false)} />
       <AppliancePortFormModal
         isOpen={!!portEditing}

@@ -405,6 +405,14 @@
       "drops": "Salvando si rimuovono i nodi su cui gira e i bridge delle interfacce."
     }
   },
+  "duplicate": {
+    "action": "Duplica",
+    "title": "Duplica apparato",
+    "labels": "Copia le etichette delle porte",
+    "labelsHint": "Togli la spunta se dicono cosa è collegato: al nuovo apparato non è collegato nulla.",
+    "notCopied": "Indirizzi, cavi, bond e linee Internet non vengono copiati.",
+    "notCopiedVirtual": "Indirizzi, linee Internet e nodi su cui gira non vengono copiati."
+  },
   "list": {
     "loadError": "Impossibile caricare gli apparati",
     "emptyTitle": "Ancora nessun apparato",
