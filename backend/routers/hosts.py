@@ -7,6 +7,7 @@ from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from db_lock import lock_row
+from db_types import ids_in
 from models import (
     Cluster,
     Host,
@@ -126,7 +127,7 @@ def _parents_by_host(
     if not host_ids:
         return {}
     rows = session.exec(
-        select(HostParent).where(HostParent.vm_host_id.in_(host_ids))
+        select(HostParent).where(ids_in(session, HostParent.vm_host_id, host_ids))
     ).all()
     out: dict[UUID, list[UUID]] = {hid: [] for hid in host_ids}
     for r in rows:
@@ -213,7 +214,7 @@ def _labels_by_host(
     if not host_ids:
         return {}
     rows = session.exec(
-        select(HostLabel).where(HostLabel.host_id.in_(host_ids))
+        select(HostLabel).where(ids_in(session, HostLabel.host_id, host_ids))
     ).all()
     out: dict[UUID, list[UUID]] = {hid: [] for hid in host_ids}
     for r in rows:

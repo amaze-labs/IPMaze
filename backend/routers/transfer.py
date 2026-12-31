@@ -46,6 +46,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from account_schedule import closing_workspaces
 from api_errors import ApiError, api_error, cut, invalid
 from db_lock import read_snapshot
+from db_types import ids_in
 from dependencies import (
     RequestContext,
     get_context,
@@ -907,7 +908,7 @@ def export_all(
     if appliance_bond_ids:
         for p in session.exec(
             select(AppliancePort)
-            .where(AppliancePort.bond_id.in_(appliance_bond_ids))
+            .where(ids_in(session, AppliancePort.bond_id, appliance_bond_ids))
             .order_by(
                 AppliancePort.bond_order.asc().nulls_last(),
                 AppliancePort.number,
@@ -918,7 +919,7 @@ def export_all(
     if host_bond_ids:
         for iface in session.exec(
             select(Interface)
-            .where(Interface.bond_id.in_(host_bond_ids))
+            .where(ids_in(session, Interface.bond_id, host_bond_ids))
             .order_by(
                 Interface.bond_order.asc().nulls_last(),
                 Interface.name,
@@ -932,7 +933,7 @@ def export_all(
     bond_device_ref: dict[UUID, str] = {}
     if host_bond_ids:
         for iface in session.exec(
-            select(Interface).where(Interface.represents_bond_id.in_(host_bond_ids))
+            select(Interface).where(ids_in(session, Interface.represents_bond_id, host_bond_ids))
         ).all():
             if iface.id in interface_ref:
                 bond_device_ref[iface.represents_bond_id] = interface_ref[iface.id]
@@ -942,7 +943,7 @@ def export_all(
     if appliances:
         aw_rows = session.exec(
             select(ApplianceWifi).where(
-                ApplianceWifi.appliance_id.in_([a.id for a in appliances])
+                ids_in(session, ApplianceWifi.appliance_id, [a.id for a in appliances])
             )
         ).all()
         for r in aw_rows:
@@ -958,7 +959,7 @@ def export_all(
     if hosts:
         host_ids = [h.id for h in hosts]
         hl_rows = session.exec(
-            select(HostLabel).where(HostLabel.host_id.in_(host_ids))
+            select(HostLabel).where(ids_in(session, HostLabel.host_id, host_ids))
         ).all()
         for r in hl_rows:
             if r.host_id in host_label_refs and r.label_id in label_ref:
@@ -968,7 +969,7 @@ def export_all(
     host_parent_refs: dict[UUID, list[str]] = {h.id: [] for h in hosts}
     if hosts:
         hp_rows = session.exec(
-            select(HostParent).where(HostParent.vm_host_id.in_(host_ids))
+            select(HostParent).where(ids_in(session, HostParent.vm_host_id, host_ids))
         ).all()
         for r in hp_rows:
             if r.vm_host_id in host_parent_refs and r.parent_host_id in host_ref:

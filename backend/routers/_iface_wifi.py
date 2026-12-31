@@ -35,6 +35,7 @@ from api_errors import api_error
 from sqlmodel import Session, func, or_, select
 
 from db_lock import lock_row, lock_rows
+from db_types import ids_in
 from dependencies import RequestContext
 from models import (
     NETWORK_KIND_MESH,
@@ -76,7 +77,7 @@ def interface_ap_ids(session: Session, interface_ids: Iterable[UUID]) -> dict[UU
     out: dict[UUID, list[UUID]] = {i: [] for i in ids}
     if ids:
         for iid, aid in session.exec(
-            select(InterfaceWifiAp.interface_id, InterfaceWifiAp.appliance_id).where(InterfaceWifiAp.interface_id.in_(ids))
+            select(InterfaceWifiAp.interface_id, InterfaceWifiAp.appliance_id).where(ids_in(session, InterfaceWifiAp.interface_id, ids))
         ).all():
             out[iid].append(aid)
     return out
