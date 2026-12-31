@@ -561,9 +561,10 @@ personal workspace. Once it is gone they get a `409`
 
 ### People and roles
 
-In the workspace settings (*Manage tenant* in the switcher), an admin invites
-people by username or email and gives each a role. Inviting by email needs
-email sending to be set up. Nobody joins without accepting:
+In the workspace settings (*Manage tenant* in the switcher), an admin opens
+*Members*, chooses *Add member* and invites people by username or email, each
+with a role. Inviting by email needs email sending to be set up. Nobody joins
+without accepting:
 
 | Role | Can |
 | --- | --- |

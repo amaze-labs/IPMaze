@@ -57,7 +57,7 @@ import { NotFound } from "@/components/common/NotFound";
 import { AccessDialog, AccessEndFact } from "@/components/tenants/AccessEnd";
 import { SitesFact } from "@/components/tenants/SiteLimit";
 import { DeleteTenantDialog } from "@/components/tenants/DeleteTenantDialog";
-import { InviteForm } from "@/components/tenants/InviteForm";
+import { InviteDialog } from "@/components/tenants/InviteDialog";
 import { LastOwnerDialog } from "@/components/tenants/LastOwnerDialog";
 import { TenantTokensSection } from "@/components/tenants/TenantTokensSection";
 import { AuditLog } from "@/components/tenants/AuditLog";
@@ -136,6 +136,7 @@ export function WorkspaceSettingsPage() {
   // Kept while the window closes.
   const [accessOf, setAccessOf] = useState<TenantMember | null>(null);
   const [accessOpen, setAccessOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [confirmOwner, setConfirmOwner] = useState(false);
   // What the only owner asked for; the same.
   const [lastOwnerWants, setLastOwnerWants] = useState<"leave" | TenantRole>("leave");
@@ -511,23 +512,25 @@ export function WorkspaceSettingsPage() {
                   </WorkspacePanel>
 
                   {/* ============================ MEMBERS ============================ */}
-                  {/* Admins: the members on the left, inviting on the right. */}
-                  <WorkspacePanel id="members" className={isAdmin ? "lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]" : "max-w-3xl"}>
-                    {isAdmin && (
-                      <ModalSection icon={UserPlus} title={t("settings.invite.title")} className="lg:col-start-2">
-                        <InviteForm tenant={{ id, name: tenant.name }} onInvited={invalidateInvitations} />
-                      </ModalSection>
-                    )}
-
+                  <WorkspacePanel id="members">
                     <ModalSection
                       icon={Users}
-                      title={t("settings.members")}
-                      className="lg:col-start-1 lg:row-span-2 lg:row-start-1"
+                      title={
+                        <>
+                          {t("settings.members")}
+                          {members.length > 0 && <span className="ml-2 text-default-400">{members.length}</span>}
+                        </>
+                      }
                       right={
-                        members.length > 0 ? (
-                          <span className="text-xs text-default-400">
-                            {members.length}
-                          </span>
+                        isAdmin ? (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            className="font-medium"
+                            startContent={<UserPlus size={14} />}
+                            onPress={() => setInviteOpen(true)}>
+                            {t("settings.invite.title")}
+                          </Button>
                         ) : undefined
                       }>
                       {membersQuery.isLoading ? (
@@ -655,7 +658,6 @@ export function WorkspaceSettingsPage() {
                       <ModalSection
                         icon={Mail}
                         title={t("settings.invite.pending")}
-                        className="lg:col-start-2"
                         right={
                           <span className="text-xs text-default-400">
                             {invitations.length}
@@ -828,6 +830,14 @@ export function WorkspaceSettingsPage() {
             isLoading={leaveMutation.isPending}
           />
 
+          {isAdmin && (
+            <InviteDialog
+              tenant={{ id, name: tenant.name }}
+              isOpen={inviteOpen}
+              onClose={() => setInviteOpen(false)}
+              onInvited={invalidateInvitations}
+            />
+          )}
           {accessOf && (
             <AccessDialog
               tenant={{ id, name: tenant.name }}

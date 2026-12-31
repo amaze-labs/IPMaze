@@ -28,7 +28,7 @@
       "hint": "Mitglieder, die sich hier mit einem Passwort anmelden, können diesen Arbeitsbereich erst öffnen, wenn sie die Zwei-Faktor-Authentifizierung unter Einstellungen → Sicherheit aktivieren oder sich stattdessen mit einem Passkey anmelden. Single-Sign-On-Konten überlässt man ihrem Anbieter; Service-Tokens funktionieren weiter."
     },
     "invite": {
-      "title": "Einladen",
+      "title": "Mitglied hinzufügen",
       "send": "Einladung senden",
       "sent": "Einladung gesendet",
       "conflict": "Bereits Mitglied dieses Arbeitsbereichs.",

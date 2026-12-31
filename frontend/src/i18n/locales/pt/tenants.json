@@ -28,7 +28,7 @@
       "hint": "Membros que entram aqui com uma senha não podem abrir este espaço de trabalho até ativarem a autenticação de dois fatores em Configurações → Segurança, ou entrarem com uma passkey em vez disso. Contas com login único ficam a cargo do provedor; os tokens de serviço continuam funcionando."
     },
     "invite": {
-      "title": "Convidar",
+      "title": "Adicionar membro",
       "send": "Enviar convite",
       "sent": "Convite enviado",
       "conflict": "Já é membro deste espaço de trabalho.",

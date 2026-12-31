@@ -28,7 +28,7 @@
       "hint": "Members who sign in with a password here can't open this workspace until they turn on two-factor in Settings → Security, or sign in with a passkey instead. Single sign-on accounts are left to their provider; service tokens keep working."
     },
     "invite": {
-      "title": "Invite",
+      "title": "Add member",
       "send": "Send invitation",
       "sent": "Invitation sent",
       "conflict": "Already a member of this workspace.",
