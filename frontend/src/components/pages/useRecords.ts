@@ -74,6 +74,7 @@ export function useRecords(links: PageLink[]): PageRecords {
     placeholderData: keepPreviousData,
     staleTime: 0,
   });
+  const askedIds = ids.join(" ");
   const names = named.data;
   const asked = named.isPlaceholderData ? undefined : names;
   const sites = useQuery({ queryKey: ["sites"], queryFn: listSites }).data;
@@ -109,7 +110,7 @@ export function useRecords(links: PageLink[]): PageRecords {
         const answer = await searchChoices({ purpose: "record", about: {}, q, chosen: [], all: false, apart: false, limit: FOUND }, signal).catch(() => null);
         return [...all, ...(answer?.choices ?? []).map(fromChoice)];
       },
-      isGone: (l) => !get(l) && (l.id === "deleted" || (!offline && isAsked(l) ? !!asked : !!read[l.kind])),
+      isGone: (l) => !get(l) && (l.id === "deleted" || (!offline && isAsked(l) ? !!asked && askedIds.split(" ").includes(l.id) : !!read[l.kind])),
     };
-  }, [offline, names, asked, sites, networks, hosts, appliances, vips, clusters, wifis, pages]);
+  }, [offline, names, asked, askedIds, sites, networks, hosts, appliances, vips, clusters, wifis, pages]);
 }

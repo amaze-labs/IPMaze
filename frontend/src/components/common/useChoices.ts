@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -95,7 +95,12 @@ export function useChoices(
   const context = JSON.stringify(Object.entries(about).filter(([, id]) => id).sort());
   // The picked ones whose name isn't known come first, were they ever too many.
   const names = new Set(known.map((c) => c.id));
-  const chosen = [...new Set([...picked, ...beside])].sort((a, b) => Number(names.has(a)) - Number(names.has(b)) || a.localeCompare(b)).slice(0, CHOSEN_MAX);
+  const wanted = [...new Set([...picked, ...beside])];
+  // More than one question takes: those with no answer yet go first, until every one has had it.
+  const waits = (id: string) => wanted.length > CHOSEN_MAX && saidOf.get(id) !== context;
+  const chosen = [...wanted]
+    .sort((a, b) => Number(waits(b)) - Number(waits(a)) || Number(names.has(a)) - Number(names.has(b)) || a.localeCompare(b))
+    .slice(0, CHOSEN_MAX);
   const limit = many ? MANY_LIMIT : ONE_LIMIT;
   const asked = useQuery({
     // Nothing of before when the form opens again.
@@ -119,6 +124,11 @@ export function useChoices(
   }
   // Asked by id and not in the answer: gone, and that is an answer too.
   if (answer && !asked.isPlaceholderData) for (const id of chosen) saidOf.set(id, context);
+  const [, askTheRest] = useReducer((n: number) => n + 1, 0);
+  const more = !!answer && !asked.isPlaceholderData && wanted.some(waits);
+  useEffect(() => {
+    if (more) askTheRest();
+  }, [more, asked.data]);
 
   const failed = settled && asked.isError && (!answer || asked.isPlaceholderData);
   const problem = offline || (failed && isDown(asked.error)) ? t("picker.needsConnection") : failed ? t("picker.failed") : null;
