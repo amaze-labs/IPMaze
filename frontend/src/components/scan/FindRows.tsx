@@ -9,6 +9,7 @@ import { useSiteAccess } from "@/auth/siteAccess";
 import { HiddenEnd } from "@/components/common/HiddenEnd";
 import { Button, buttonClass } from "@/components/ui/Button";
 import i18n, { locale } from "@/i18n";
+import { hides } from "@/lib/hidden";
 import { canIgnore, devicesOf, isHiddenDevice, isPoolUnknown, makerOf, offers, partyPath, scanOf, shortIp } from "@/lib/scanFinds";
 import { isPhone, useRowWindow } from "@/lib/useRowWindow";
 
@@ -45,9 +46,12 @@ function wording(f: ScanFinding, poolApart: boolean): { what: string; details: s
     case "address_not_recorded":
       return said(t("what.addressNotRecorded"), t(f.devices.length + (isHiddenDevice(f) ? 1 : 0) > 1 ? "detail.sharedMac" : "detail.noAddress"));
     case "different_device":
-      return said(t("what.differentDevice"), t("detail.seen", { who: namesOf(f.devices) || seenAs(f) }));
+      return said(
+        t("what.differentDevice"),
+        t("detail.seen", { who: hides(f, "devices") ? [i18n.t("common:cantSee"), seenAs(f)].filter(Boolean).join(" · ") : namesOf(f.devices) || seenAs(f) }),
+      );
     case "ip_conflict": {
-      const others = f.owner ? namesOf(f.devices) : "";
+      const others = f.owner ? listed([...f.devices.flatMap((d) => d.name ?? []), ...(hides(f, "devices") ? [i18n.t("common:cantSee")] : [])]) : "";
       return said(
         t("what.ipConflict"),
         t("detail.conflict", { count: f.macs.length, macs: f.macs.map((m) => m.mac).join(", ") }),

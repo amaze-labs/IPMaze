@@ -98,6 +98,7 @@
     "which": "Enregistrer {{ip}}",
     "nameOf": "Nom de {{ip}}",
     "needsName": "Il faut un nom",
+    "unsure": "L'enregistrement a peut-être été fait quand même : vérifie avant de réessayer.",
     "kind": "Type",
     "kindOf": "Type de {{ip}}",
     "leaseOf": "Bail de {{ip}}",

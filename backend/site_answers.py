@@ -280,10 +280,9 @@ class _Scrubber:
                 out[name] = self.clean(value)
                 if self._hidden_record(value) or (isinstance(value, list) and any(map(self._hidden_record, value))):
                     withheld.add(name)
-                    said.update(SAID_WITH_LIST.get(name, ()))
+                    said.update(n for n in SAID_WITH_LIST.get(name, ()) if record.get(n))
         withheld.update(self.ends.get(str(record.get("id")), ()))
         withheld |= self.never
-        said &= record.keys()
         withheld = (withheld | said) & record.keys()
         for name in said:
             out[name] = []

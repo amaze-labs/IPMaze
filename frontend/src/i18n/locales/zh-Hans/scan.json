@@ -88,6 +88,7 @@
     "which": "登记 {{ip}}",
     "nameOf": "{{ip}} 的名称",
     "needsName": "需要名称",
+    "unsure": "可能仍已登记：请先检查再重试。",
     "kind": "类型",
     "kindOf": "{{ip}} 的类型",
     "leaseOf": "{{ip}} 的租约",

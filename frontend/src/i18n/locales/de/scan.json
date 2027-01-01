@@ -93,6 +93,7 @@
     "which": "{{ip}} erfassen",
     "nameOf": "Name von {{ip}}",
     "needsName": "Braucht einen Namen",
+    "unsure": "Vielleicht wurde es trotzdem erfasst: Prüfe das, bevor du es noch einmal versuchst.",
     "kind": "Art",
     "kindOf": "Art von {{ip}}",
     "leaseOf": "Lease von {{ip}}",

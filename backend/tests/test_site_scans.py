@@ -89,3 +89,36 @@ def test_the_next_free_address_passes_over_what_answered_there(team, net, make_c
     r = alice.post(f"/api/sites/{milan}/agent/scan", headers=_in(t), json=_report(MILAN, (first, PHONE)))
     assert r.status_code == 204, r.text
     assert _call(make_client, made, path).json()["ip"] not in (first, None)
+
+
+def test_a_device_they_see_by_a_mac_they_do_not(team, net, make_client):  # noqa: F811
+    """A host at both sites answers at Milan with the MAC of its interface at
+    Rome: naming it would tell them that MAC."""
+    t, alice, milan, rome = team
+    host = alice.get("/api/interfaces", headers=_in(t)).json()[0]["host_id"]
+    r = alice.post("/api/interfaces", headers=_in(t), json={
+        "host_id": host, "name": "eth1", "network_id": net[MILAN], "ip": "10.0.0.20", "mac": PHONE,
+    })
+    assert r.status_code == 201, r.text
+    made = _make(alice, t, sites=_limit(milan))
+
+    def found(*answers):
+        r = alice.post(f"/api/sites/{milan}/agent/scan", headers=_in(t), json=_report(MILAN, *answers))
+        assert r.status_code == 204, r.text
+        [finding] = _call(make_client, made, "/api/scans").json()[0]["findings"]
+        return finding
+
+    hidden = found(("10.0.0.9", MAC))
+    assert (hidden["kind"], hidden["devices"], hidden["recorded"]) == ("address_changed", [], [])
+    assert {"devices", "recorded"} <= set(hidden["_withheld"])
+    # By the MAC they do see, it is named.
+    seen = found(("10.0.0.9", PHONE))
+    assert ([d["name"] for d in seen["devices"]], seen["recorded"]) == (["secret-nas"], ["10.0.0.20"])
+
+
+def test_nothing_is_withheld_that_was_not_there(team, net, make_client):  # noqa: F811
+    t, alice, milan, _ = team
+    alice.post(f"/api/sites/{milan}/agent/scan", headers=_in(t), json=_report(MILAN, ("10.0.0.9", MAC)))
+    made = _make(alice, t, sites=_limit(milan))
+    [finding] = _call(make_client, made, "/api/scans").json()[0]["findings"]
+    assert (finding["kind"], finding["_withheld"]) == ("address_not_recorded", ["devices"])

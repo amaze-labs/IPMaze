@@ -52,12 +52,14 @@ export function PickRecordDialog({
   const options = useMemo(() => {
     const siteName = new Map(sitesQ.data?.map((s) => [s.id, s.name]));
     const detail = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
-    const hosts = (hostsQ.data ?? []).filter((h) => canChange(h.id)).map((h): Option => ({
+    const hosts = (hostsQ.data ?? []).map((h): Option => ({
       id: h.id,
       name: h.hostname,
       detail: detail(t("pick.host"), siteName.get(h.site_id ?? ""), ...h.interfaces.map((i) => i.ip)),
       record: { kind: "host", id: h.id },
     }));
+    // A host also at a site they don't see takes an interface at theirs; an
+    // appliance is saved whole, so there it has to be all theirs (#742).
     // An unmanaged one has no address (#529), a cloud component no management
     // one (#717): there is nowhere to add this.
     const appliances = (appliancesQ.data ?? [])

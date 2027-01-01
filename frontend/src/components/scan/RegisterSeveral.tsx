@@ -107,6 +107,9 @@ async function register({ found, name, kind, addressing }: Row, atCloud: boolean
 /** Nobody answered, or the session is over: the next row would fail too. */
 const isCutOff = (err: unknown) => err instanceof ApiError && [0, 401, 502, 503, 504].includes(err.status);
 
+/** The same, where only the answer may have been lost. */
+const isUnsure = (err: unknown) => isCutOff(err) && (err as ApiError).status !== 401;
+
 /** Rows this heavy (three fields each) are drawn a screenful at a time sooner
  *  than a list of text. */
 const DRAWN_WHOLE = 40;
@@ -158,7 +161,9 @@ export function RegisterSeveral({ scans, onClose }: { scans: Scan[]; onClose: ()
           await register(row, cloudSites.has(row.found.site_id));
         } catch (err) {
           // Hosts may share a name, appliances may not.
-          after = { state: "refused", reason: formatApiError(err, { conflict: t("appliances:form.conflict") }) };
+          const reason = formatApiError(err, { conflict: t("appliances:form.conflict") });
+          // It may be saved: a second press would make another one.
+          after = isUnsure(err) ? { state: "refused", reason: `${reason} ${t("several.unsure")}`, on: false } : { state: "refused", reason };
           refused.add(row.key);
           cutOff = isCutOff(err);
         }

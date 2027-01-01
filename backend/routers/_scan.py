@@ -11,7 +11,7 @@ from ipaddress import IPv4Address, IPv4Network, ip_address
 from typing import Iterable, Optional
 from uuid import UUID
 
-from sqlalchemy import Row
+from sqlalchemy import Row, func
 from sqlmodel import Session, select
 
 from db_types import ids_in
@@ -52,6 +52,9 @@ from site_access import everywhere
 class NetworkInventory(Inventory):
     # By device and address: where that address is written, with its MAC.
     records: dict[tuple[UUID, IPv4Address], ScanFix] = field(default_factory=dict)
+    # For an access kept to some sites (#742), by device and MAC: an interface
+    # it doesn't see, where the device it does see has that MAC.
+    unseen: dict[tuple[UUID, str], UUID] = field(default_factory=dict)
 
     def add(self, device: Device, ip: str, here: Recorded, record: Optional[ScanFix] = None) -> None:
         """An address of a host or an appliance."""
@@ -118,6 +121,16 @@ def load_inventories(
         )
         for n in networks
     }
+    if ctx.sites is not None:
+        heard = set().union(*answered.values())
+        on = [i for i in interfaces if i.mac in heard]
+        seen = set(session.exec(select(Interface.id).where(ids_in(session, Interface.id, [i.id for i in on]))).all())
+        unseen = {(i.host_id, i.mac): i.id for i in on if i.id not in seen}
+        for i in on:
+            if i.id in seen:
+                unseen.pop((i.host_id, i.mac), None)
+        for inventory in out.values():
+            inventory.unseen = unseen
 
     def device(inventory: NetworkInventory, party_id: UUID) -> Device:
         if (found := inventory.devices.get(party_id)) is None:
@@ -217,16 +230,29 @@ def _after(scan: NetworkScan, least: timedelta, intervals: int) -> datetime:
     return scan.scanned_at + max(least, timedelta(seconds=intervals * (scan.interval_seconds or 0)))
 
 
-def load_scans(session: Session, networks: Iterable[Network]) -> dict[UUID, tuple[NetworkScan, list[Row]]]:
-    """The networks' last scans, each with its answers. One too old is none: its
-    scanner was removed. Neither is one whose answers are all outside the subnet:
-    the network was given another one since, and the scan says nothing of it."""
-    now, subnets = datetime.now(timezone.utc), {n.id: IPv4Network(n.subnet) for n in networks}
-    scans = {
+def _last_scans(session: Session, networks: list[Network]) -> dict[UUID, NetworkScan]:
+    """One too old is none: its scanner was removed."""
+    now = datetime.now(timezone.utc)
+    return {
         scan.network_id: scan
-        for scan in session.exec(select(NetworkScan).where(ids_in(session, NetworkScan.network_id, subnets))).all()
+        for scan in session.exec(
+            select(NetworkScan).where(ids_in(session, NetworkScan.network_id, [n.id for n in networks]))
+        ).all()
         if now <= _after(scan, timedelta(days=30), 3)
     }
+
+
+def _is_of(network: Network, ips: Iterable[str]) -> bool:
+    """Not when all that answered is outside the subnet: the network was given
+    another one since, and the scan says nothing of it."""
+    subnet, ips = IPv4Network(network.subnet), list(ips)
+    return not ips or any(IPv4Address(ip) in subnet for ip in ips)
+
+
+def load_scans(session: Session, networks: Iterable[Network]) -> dict[UUID, tuple[NetworkScan, list[Row]]]:
+    """The networks' last scans that still say something, each with its answers."""
+    networks = list(networks)
+    scans = _last_scans(session, networks)
     answers: dict[UUID, list[Row]] = defaultdict(list)
     for a in session.exec(  # the columns: a /20 may have 4,094 answers
         select(
@@ -236,8 +262,8 @@ def load_scans(session: Session, networks: Iterable[Network]) -> dict[UUID, tupl
     ).all():
         answers[a.network_id].append(a)
     return {
-        network_id: (scan, seen) for network_id, scan in scans.items()
-        if not (seen := answers[network_id]) or any(IPv4Address(a.ip) in subnets[network_id] for a in seen)
+        n.id: (scans[n.id], answers[n.id]) for n in networks
+        if n.id in scans and _is_of(n, (a.ip for a in answers[n.id]))
     }
 
 
@@ -247,7 +273,15 @@ def answered_ips(session: Session, ctx: RequestContext, networks: list[Network])
     the address it is given would tell."""
     if ctx.limits is not None and not ctx.limits.has("scans.findings"):
         return {}
-    return {network_id: {a.ip for a in seen} for network_id, (_, seen) in load_scans(session, networks).items()}
+    scans = _last_scans(session, networks)
+    # Asked with the usage of every network: one row each, never one an answer.
+    answered = {
+        network_id: ips.split(",") for network_id, ips in session.exec(
+            select(NetworkScanAnswer.network_id, func.aggregate_strings(NetworkScanAnswer.ip, ","))
+            .where(ids_in(session, NetworkScanAnswer.network_id, scans)).group_by(NetworkScanAnswer.network_id)
+        ).all()
+    }
+    return {n.id: set(answered[n.id]) for n in networks if n.id in answered and _is_of(n, answered[n.id])}
 
 
 def _targets(network: Network, scan: NetworkScan) -> list[IPv4Address]:
@@ -326,6 +360,17 @@ def _party(party: Party) -> ScanParty:
     return ScanParty(kind=party.kind, id=party.id, name=party.name)
 
 
+def _device(party: Party, finding: Finding, inventory: NetworkInventory) -> ScanParty:
+    """A device that the MACs say it is. Where they are only on an interface
+    that the caller doesn't see, naming it would tell that interface's MAC: it
+    goes under the interface's id, and `site_answers.py` takes it out like any
+    hidden record."""
+    told = [inventory.unseen.get((party.id, mac)) for mac in finding.macs]
+    if told and all(told):
+        return ScanParty(kind=party.kind, id=told[0], name=None)
+    return _party(party)
+
+
 def _finding(
     finding: Finding, inventory: NetworkInventory, owners: dict[str, set[Optional[UUID]]],
 ) -> ScanFinding:
@@ -337,7 +382,7 @@ def _finding(
         port=finding.port,
         pool=finding.pool,
         hint=finding.hint,
-        devices=[_party(d) for d in finding.devices],
+        devices=[_device(d, finding, inventory) for d in finding.devices],
         owner=finding.owner and _party(finding.owner),
         recorded=[str(a) for a in finding.recorded],
         recorded_in_pool=finding.recorded_in_pool,

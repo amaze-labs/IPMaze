@@ -368,7 +368,9 @@ An invitation never makes one: invite an admin, then name them.
 
 Next free address of a network, outside its DHCP pool. One that answered the
 network's [last scan](#network-scans) comes last, even if nothing is recorded
-there:
+there. A [limited token](#what-a-limited-token-gets) gets this only if it reads
+what the scans find; otherwise the answer leaves scans out of it, so try the
+address before you use it:
 
 ```bash
 curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" \
@@ -975,8 +977,10 @@ missing.
 
 A caller kept to [some sites](#an-access-to-some-sites) gets the scans of its
 networks, still compared with everything that is recorded: a device it can't see
-is not in `devices` or `owner`, and the field is in the finding's `_withheld`.
-Empty without that, the device is recorded nowhere.
+is not in `devices` or `owner`, and the field is in the finding's `_withheld`,
+with `recorded` and `fix` when they had something to say. Empty without that, the
+device is recorded nowhere. A device it does see, known only by the MAC of an
+interface at another site, counts as one it can't see.
 
 ### Ignoring a device
 

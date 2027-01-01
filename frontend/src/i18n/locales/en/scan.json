@@ -93,6 +93,7 @@
     "which": "Register {{ip}}",
     "nameOf": "Name of {{ip}}",
     "needsName": "Needs a name",
+    "unsure": "It may have been registered all the same: check before trying again.",
     "kind": "Kind",
     "kindOf": "Kind of {{ip}}",
     "leaseOf": "Lease of {{ip}}",

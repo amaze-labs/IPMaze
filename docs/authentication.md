@@ -633,7 +633,8 @@ sites* in the invitation, or later with *Access* in the member list.
   see shows as taken, without saying by whom.
 - **A [network scan](api.md#network-scans)** is compared with everything. A
   device recorded where they can't see is said to be one, without its name:
-  never "not recorded".
+  never "not recorded". So whoever can send a scan can find out that a MAC
+  address is recorded somewhere, but not on what or where.
 - **A name that is taken** is refused like for anybody else, so they can find
   out that it exists somewhere.
 

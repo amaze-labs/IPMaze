@@ -98,6 +98,7 @@
     "which": "Registrar {{ip}}",
     "nameOf": "Nombre de {{ip}}",
     "needsName": "Necesita un nombre",
+    "unsure": "Puede que se haya registrado de todos modos: compruébalo antes de volver a intentarlo.",
     "kind": "Tipo",
     "kindOf": "Tipo de {{ip}}",
     "leaseOf": "Concesión de {{ip}}",
