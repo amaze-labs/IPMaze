@@ -17,6 +17,7 @@ import {
   PortMedia,
   PortRole,
   PortSpeed,
+  PathStepInput,
   Uplink,
   UplinkSchema,
   UplinkInput,
@@ -201,6 +202,8 @@ export async function deletePortUplink(applianceId: string, portId: string, keep
 export interface ApplianceLinkInput {
   peer_port_id?: string | null;
   peer_interface_id?: string | null;
+  /** What it passes through (#749), from the port outwards. */
+  path?: PathStepInput[];
 }
 
 export async function linkPort(

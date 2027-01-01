@@ -24,20 +24,16 @@ export function PoeChip({ need, state }: { need: PoeNeed; state: PoeState | null
 
 const MARK: Record<PoeNeed, string> = { af: "", at: "+", bt3: "++", bt4: "++", passive: "P", unknown: "?" };
 
-/** The PoE a port supplies, under its number on the front panel: a bolt, +
- *  and ++ for the higher standards, P passive, ? not recorded. Solid while
- *  it powers a device, red when that device needs more. `className` places
- *  it elsewhere (the legend). */
+/** The PoE a port supplies, hanging under it on the front panel, and in its
+ *  legend: a bolt, + and ++ for the higher standards, P passive, ? not
+ *  recorded. Solid while it powers a device, red when that device needs more. */
 export function PoeStrip({
   supply,
   state,
-  onCable = false,
   className,
 }: {
   supply: PoeNeed;
   state?: PoeState | null;
-  /** The cell is filled with its peer's colour, light in both themes. */
-  onCable?: boolean;
   className?: string;
 }) {
   const on = state === "powered" || state === "short";
@@ -45,11 +41,11 @@ export function PoeStrip({
     <span
       aria-hidden
       className={cn(
-        "flex h-[14px] items-center justify-center gap-px font-mono text-[10px] font-bold leading-none",
-        className ?? "absolute inset-x-0 bottom-0 rounded-b-[6px]",
-        state === "powered" && "bg-neutral-900 text-amber-300",
+        "flex h-3 items-center justify-center gap-px font-mono text-[10px] font-bold leading-none",
+        className,
+        state === "powered" && "bg-neutral-900 text-amber-300 dark:bg-black dark:ring-1 dark:ring-inset dark:ring-white/20",
         state === "short" && "bg-red-600 text-white",
-        !on && (onCable ? "text-black/60" : "text-default-500 dark:text-default-400")
+        !on && "text-default-500 dark:text-default-400"
       )}
     >
       <Zap size={8} fill={on ? "currentColor" : "none"} strokeWidth={on ? 0 : 2.5} className="shrink-0" />

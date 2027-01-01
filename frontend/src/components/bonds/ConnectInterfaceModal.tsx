@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trans, useTranslation } from "react-i18next";
 import { Cable, Network as NetworkIcon, Server, Wifi as WifiIcon } from "lucide-react";
 
-import { Host, Interface, NetworkAppliance } from "@/api/schemas";
+import { Host, Interface, NetworkAppliance, PathStepInput } from "@/api/schemas";
 import { linkPort } from "@/api/endpoints/appliances";
 import { updateInterface } from "@/api/endpoints/interfaces";
 import { listNetworks } from "@/api/endpoints/networks";
@@ -12,6 +12,7 @@ import { attachBridge, linkInterface } from "@/api/endpoints/hostLinks";
 import { AppliancePortPicker, HostInterfacePicker, useInterfaceWhere, type FreeInterface } from "@/components/common/CableEndPicker";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { PathFields, usePathReady } from "@/components/inLine/PathFields";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, fieldLabel } from "@/components/ui/fields";
@@ -105,6 +106,9 @@ export function ConnectInterfaceModal({
   const [apIds, setApIds] = useState<Set<string>>(new Set());
   // Which of the network's Wi-Fis, asked only when it has several (#576).
   const [wifiId, setWifiId] = useState<string | null>(null);
+  // What the cable passes through (#749), from this interface outwards.
+  const [path, setPath] = useState<PathStepInput[]>([]);
+  const pathOk = usePathReady(path);
 
   const reset = () => {
     setApplianceId("");
@@ -113,6 +117,7 @@ export function ConnectInterfaceModal({
     setBridgePeerId("");
     setApIds(new Set());
     setWifiId(null);
+    setPath([]);
   };
 
   // A cable joins two things at ONE site (#376): where this interface is,
@@ -239,10 +244,12 @@ export function ConnectInterfaceModal({
       if (mode === "appliance") {
         return linkPort(applianceId, portId, {
           peer_interface_id: sourceInterface.id,
+          // Written from the port, so the other way round.
+          path: [...path].reverse(),
         });
       }
       if (mode === "host") {
-        return linkInterface(sourceInterface.id, hostPeerId);
+        return linkInterface(sourceInterface.id, hostPeerId, path);
       }
       if (mode === "wifi") {
         return updateInterface(sourceInterface.id, {
@@ -272,9 +279,9 @@ export function ConnectInterfaceModal({
 
   const canSubmit =
     mode === "appliance"
-      ? !!portId
+      ? !!portId && pathOk
       : mode === "host"
-        ? !!hostPeerId
+        ? !!hostPeerId && pathOk
         : mode === "wifi"
           ? !!wifi
           : !!bridgePeerId;
@@ -387,6 +394,10 @@ export function ConnectInterfaceModal({
                     {siteNote && <> {siteNote}</>}
                   </p>
                 </>
+              )}
+
+              {(mode === "appliance" || mode === "host") && (
+                <PathFields value={path} onChange={setPath} site={srcSite} from={sourceHost?.hostname ?? ""} />
               )}
 
               {/* --- Virtual · on another interface, a VM's node bridge included --- */}

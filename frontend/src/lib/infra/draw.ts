@@ -29,6 +29,10 @@ export const COL = {
   poe: "#f59e0b",
   net: "#4f46e5",
   lit: "#8b5cf6",
+  // what sits in the middle of a connection (#749)
+  inLine: "#475569",
+  inLineBg: "#e2e8f0",
+  inLineUsed: "#94a3b8",
   paper: "#fafafa",
   white: "#ffffff",
 };

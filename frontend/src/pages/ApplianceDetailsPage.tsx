@@ -50,12 +50,14 @@ import { PoeChip } from "@/components/common/Poe";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { detailTitle, section, Section } from "@/components/common/Section";
 import { Timestamps } from "@/components/common/Timestamps";
+import { PathInline } from "@/components/inLine/parts";
 import { MentionsSection } from "@/components/pages/MentionsSection";
 import { ApplianceAddressesSection } from "@/components/appliances/ApplianceAddressesSection";
 import { PublicAddressesSection } from "@/components/common/PublicAddressesSection";
 import { Button } from "@/components/ui/Button";
 import { airPortIds, airUplink, applianceIp, broadcasts, isAirPort, numberRanges, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort, peerHidden } from "@/lib/appliances";
-import { poeLine, poeName, poeShort, takesPoe } from "@/lib/poe";
+import { pathHidden } from "@/lib/pathSteps";
+import { poeLine, poeName, poeShort, shortFrom, takesPoe } from "@/lib/poe";
 import { portName, printedNumber } from "@/lib/ports";
 import { siteVlans } from "@/lib/vlans";
 import { byUplinkRole, uplinkKind } from "@/lib/uplinks";
@@ -87,14 +89,20 @@ function ConnectionRow({ a, p, onSelect }: { a: ApplianceOverview; p: OverviewPo
         {portName(p, a.kind)}
       </button>
       <PeerLink peer={peer} />
-      {peer.poe_needed && <PoeChip need={peer.poe_needed} state={p.poe_out} />}
+      {/* An injector on the cable powers it, not this port (#749). */}
+      {peer.poe_needed && !p.path.some((s) => s.kind === "poe_injector") && <PoeChip need={peer.poe_needed} state={p.poe_out} />}
       {p.bond_id && (
         <Chip mono tone="lag">
           {a.bonds.find((b) => b.id === p.bond_id)?.name ?? "LAG"}
         </Chip>
       )}
-      <span className="ml-auto shrink-0 font-mono text-xs text-default-400">
-        <PeerAddressView address={addr} showNone />
+      {/* Short of room the path wraps before the far end is cut. */}
+      <span className="ml-auto flex min-w-min shrink-[99] items-center gap-2.5">
+        <PathInline path={p.path} className="justify-end" />
+        {p.poe_injector && <PoeChip need={takesPoe(a, p) ?? "unknown"} state={p.poe_in} />}
+        <span className="shrink-0 font-mono text-xs text-default-400">
+          <PeerAddressView address={addr} showNone />
+        </span>
       </span>
     </div>
   );
@@ -341,8 +349,11 @@ export function ApplianceDetailsPage() {
     const need = takesPoe(a, p);
     return need ? [{ p, need }] : [];
   });
-  const poweredBy = [...new Set(takes.filter(({ p }) => p.poe_in === "powered").map(({ p }) => p.peer!.appliance_name!))];
-  const unpowered = takes.length > 0 && !takes.some(({ p }) => p.poe_in === "powered" || p.poe_in === "short");
+  const byPort = takes.filter(({ p }) => p.poe_in === "powered" && !p.poe_injector);
+  const byInjector = takes.flatMap(({ p }) => (p.poe_in === "powered" && p.poe_injector ? [p.poe_injector] : []));
+  const poweredBy = [...new Set(byPort.map(({ p }) => p.peer!.appliance_name!))];
+  // Cabled and with no state: its path goes where this access can't see.
+  const unpowered = !takes.some(({ p }) => pathHidden(p.path) && !p.poe_in) && takes.length > 0 && !takes.some(({ p }) => p.poe_in === "powered" || p.poe_in === "short");
   const select = (p: OverviewPort, additive: boolean) => {
     setRadioPicked(false);
     setPickedIds((cur) => {
@@ -551,12 +562,18 @@ export function ApplianceDetailsPage() {
               <Trans t={t} i18nKey="common:poe.poweredBy" values={{ name: new Intl.ListFormat(locale(), { type: "conjunction" }).format(poweredBy) }} components={answerParts.components} />
             </>
           )}
+          {byInjector.map((i) => (
+            <span key={i.id}>
+              {" "}
+              <Trans t={t} i18nKey="common:poe.injectorBy" values={{ name: i.name, standard: poeName(i.poe_standard ?? "unknown") }} components={answerParts.components} />
+            </span>
+          ))}
           {takes
             .filter(({ p }) => p.poe_in === "short")
             .map(({ p, need }) => (
               <span key={p.id} className="text-danger">
                 {" "}
-                {t("common:poe.shortThere", poeShort(need, p.peer!.port_poe_standard ?? "unknown"))}
+                {shortFrom(need, p.poe_injector, p.peer!.port_poe_standard)}
               </span>
             ))}
           {unpowered &&
@@ -696,6 +713,7 @@ export function ApplianceDetailsPage() {
             {takes.map(
               ({ p, need }) =>
                 p.poe_in &&
+                !p.poe_injector &&
                 p.peer?.port_poe && (
                   <div key={`poe-${p.id}`} className="flex items-center gap-2.5 border-t border-foreground/[0.06] py-2 text-[13px]">
                     <span className="min-w-[60px] shrink-0 font-mono text-[11.5px] text-default-400">{t("common:poe.power")}</span>

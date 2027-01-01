@@ -385,7 +385,7 @@
     "overviewError": "No se pudo cargar qué hay aquí ni los enlaces con otros sitios",
     "delete": {
       "title": "¿Eliminar {{name}}?",
-      "description": "Sus redes, equipos y VPN entre sitios se van con él, y también todas las interfaces de esas redes. Los hosts se quedan, sin esas direcciones. No se puede deshacer.",
+      "description": "Sus redes, equipos, dispositivos intermedios y VPN entre sitios se van con él, y también todas las interfaces de esas redes. Los hosts se quedan, sin esas direcciones. No se puede deshacer.",
       "confirm": "Eliminar sitio",
       "addresses_one": "Con él desaparece {{count}} dirección pública.",
       "addresses_other": "Con él desaparecen {{count}} direcciones públicas.",

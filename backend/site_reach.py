@@ -23,7 +23,7 @@ from sqlmodel import SQLModel
 
 from models import (
     ApplianceAddress, ApplianceLink, ApplianceParent, AppliancePort, AppliancePortBridge,
-    ApplianceWifi, Bond, Cluster, Host, HostLabel, HostLink, HostParent, Interface,
+    ApplianceWifi, Bond, Cluster, Host, HostLabel, HostLink, HostParent, InLineDevice, InLineStep, Interface,
     InterfaceBridge, InterfaceWifiAp, IpReservation, Label, NETWORK_KIND_MESH, Network,
     NetworkAppliance, NetworkScan, NetworkScanAnswer, NetworkScanIgnore, NetworkWifi, Overlay, OverlayMember, OverlayRoute, Page, PublicAddress,
     Site, SiteSpeedtest, SiteVpn, Uplink, Vip, VipAppliance, Wifi,
@@ -118,6 +118,14 @@ KINDS: dict[type[SQLModel], Kind] = {
     OverlayMember: Kind(lambda r, m: [(Host, m.host_id), (NetworkAppliance, m.appliance_id)]),
     OverlayRoute: Kind(lambda r, x: [x.site_id, (OverlayMember, x.router_member_id)], ends=("site_id",)),
     Page: Kind(lambda r, p: [], fixed=True),
+    InLineDevice: Kind(lambda r, d: [d.site_id]),
+    # Theirs to change with both: the device and the cable that goes through it.
+    InLineStep: Kind(
+        lambda r, x: [
+            (InLineDevice, x.device_id), (ApplianceLink, x.appliance_link_id), (HostLink, x.host_link_id),
+            (Uplink, x.uplink_id),
+        ], of="device_id",
+    ),
 }
 
 # How what is at some sites is found, starting from them: from a record at one
@@ -134,6 +142,7 @@ WAYS: tuple[tuple[type[SQLModel], Way], ...] = (
     (Site, ((SiteVpn, "site_a_id"),)),
     (Site, ((SiteVpn, "site_b_id"),)),
     (Site, ((OverlayRoute, "site_id"),)),
+    (Site, ((InLineDevice, "site_id"),)),
     (Network, ((Vip, "network_id"),)),
     (Network, ((IpReservation, "network_id"),)),
     (Network, ((NetworkWifi, "network_id"), (NetworkWifi, "wifi_id"))),
@@ -512,8 +521,11 @@ class Reach:
         """Settles that a host with an interface on a network of this site is
         at one of `sites`, wherever its other interfaces are."""
         networks = [n for n in self.rows.every(self._network, (n.id for n in self.rows.by(Network, "site_id", site_id))) if n]
-        for interfaces in self.rows.every(lambda n: self.rows.by(Interface, "network_id", n.id), networks):
-            self._is_at.update(((Host, i.host_id, sites), True) for i in interfaces)
+        found = self.rows.every(lambda n: self.rows.by(Interface, "network_id", n.id), networks)
+        hosts = {i.host_id for interfaces in found for i in interfaces}
+        # Only the scope's own, should an interface point at another's.
+        there = self.rows.every(lambda host_id: self.rows.get(Host, host_id), hosts)
+        self._is_at.update(((Host, h.id, sites), True) for h in there if h)
 
     def _beyond(self, item: At, ways: Iterable[Way]) -> list[At]:
         """The records these ways lead to."""

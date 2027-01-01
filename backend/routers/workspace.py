@@ -149,7 +149,8 @@ def delete_personal_workspace(
 
     Deletion order is cascade-safe; DB-level `ondelete` rules clean up the
     children we don't enumerate:
-      Site → Network → Interface, Vip, SiteSpeedtest; SiteVpn (via site FKs)
+      Site → Network → Interface, Vip, SiteSpeedtest; SiteVpn (via site FKs);
+             InLineDevice → InLineStep
       Host → Interface, HostLabel
       Label → HostLabel
       Wifi → clears network_wifi, appliance_wifi

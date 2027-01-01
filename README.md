@@ -17,6 +17,9 @@ site-to-site VPNs — in one place, with a web UI and a REST API.
 - **Switches, routers and access points** — a front panel drawn like the real
   one, what is plugged into each port, LAGs, PoE, the uplinks between them; a
   firewall that runs as a VM is one too, on the node it runs on.
+- **What a cable passes through** — patch panels, wall sockets, PoE injectors,
+  surge protectors, modems and ONTs, in the middle of a cable or of an Internet
+  line, with which position it uses.
 - **Cloud sites** — the virtual network with its ranges, the Internet, NAT and
   VPN gateways, the load balancers, and how each subnet reaches the Internet,
   or that it doesn't.

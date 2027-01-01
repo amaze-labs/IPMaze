@@ -130,6 +130,9 @@ def lab(api):
         "cluster": api._post("/api/clusters", {"name": "pve"}),
         "wifi": api._post("/api/wifis", {"ssid": "home | [2.4]"}),
         "page": _page(api.c, "Firewall rules"),
+        "in-line-device": api._post(
+            "/api/in-line-devices", {"name": "pp-rack", "kind": "patch_panel", "site_id": site["id"]}
+        ),
     }
 
 
@@ -164,6 +167,7 @@ def test_a_link_of_every_kind_survives_a_backup(api, lab):
         for kind, path in {
             "site": "/api/sites", "network": "/api/networks", "host": "/api/hosts",
             "appliance": "/api/appliances", "vip": "/api/vips", "cluster": "/api/clusters", "wifi": "/api/wifis",
+            "in-line-device": "/api/in-line-devices",
         }.items()
     }
     pages = {p["title"]: p for p in api.c.get("/api/pages").json()}

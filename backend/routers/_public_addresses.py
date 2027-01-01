@@ -42,6 +42,7 @@ from models import (
     parse_public_address,
     split_public_address,
 )
+from routers._in_line import load_paths, read_path, set_path
 from routers._host_site import load_host_sites, load_router_line_sites
 from routers._iface_label import interface_label
 from routers._port_name import load_unnumbered_indexes, port_name
@@ -246,10 +247,12 @@ def addresses_by(session: Session, column: Any, ids: Iterable[UUID]) -> dict[UUI
 def uplink_reads(session: Session, uplinks: Iterable[Uplink]) -> list[UplinkRead]:
     uplinks = list(uplinks)
     addresses = addresses_by(session, PublicAddress.uplink_id, [u.id for u in uplinks])
+    paths = load_paths(session, Uplink, [u.id for u in uplinks])
     return [
         UplinkRead.model_validate(u, from_attributes=True, update={
             "public_addresses": addresses.get(u.id, []),
             "public_address": next(iter(addresses.get(u.id, [])), None),
+            "path": read_path(paths.get(u.id, [])),
         })
         for u in uplinks
     ]
@@ -674,8 +677,8 @@ def write_line(
     session: Session, ctx: Any, owned: dict, payload: UplinkWrite, uplink: Optional[Uplink], **place: UUID
 ) -> UplinkRead:
     """The PUT of an Internet line, whole, on a port or on an interface
-    (`place`): the row, then its addresses. `hold_line` comes first."""
-    values = payload.model_dump(exclude={"public_address", "public_addresses", "make_wan"})
+    (`place`): the row, its addresses, then its path. `hold_line` comes first."""
+    values = payload.model_dump(exclude={"public_address", "public_addresses", "make_wan", "path"})
     if uplink is None:
         uplink = Uplink(**values, **place, tenant_id=ctx.tenant_id, **owned)
     else:
@@ -688,6 +691,8 @@ def write_line(
         set_line_addresses(session, ctx, owned, uplink, payload.public_addresses)
     else:
         write_old_field(session, ctx, owned, "public_address", payload.public_address, uplink=uplink)
+    if payload.path is not None:
+        set_path(session, ctx, uplink, payload.path)
     session.commit()
     session.refresh(uplink)
     return uplink_reads(session, [uplink])[0]

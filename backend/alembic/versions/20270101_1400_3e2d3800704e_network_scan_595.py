@@ -5,7 +5,7 @@ scan, and the devices somebody chose not to be told about. Only new tables and
 a new column with a default: nothing recorded changes.
 
 Revision ID: 3e2d3800704e
-Revises: 8620360f56fe
+Revises: afd2b8622ab7
 Create Date: 2027-01-01 13:00:10.751396
 
 """
@@ -20,7 +20,7 @@ import db_types
 
 # revision identifiers, used by Alembic.
 revision: str = '3e2d3800704e'
-down_revision: Union[str, Sequence[str], None] = '8620360f56fe'
+down_revision: Union[str, Sequence[str], None] = 'afd2b8622ab7'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

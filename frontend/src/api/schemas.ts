@@ -1522,6 +1522,45 @@ export type PublicAddressRow = z.infer<typeof PublicAddressRowSchema>;
 /** The rows of an overview; none from an answer older than #610. */
 const publicAddressRows = z.array(PublicAddressRowSchema).default([]);
 
+// What sits in the middle of a connection (#749): a cable or an Internet line
+// goes through it, and keeps its own two ends.
+export const IN_LINE_KINDS = ["patch_panel", "wall_socket", "poe_injector", "surge_protector", "modem", "ont"] as const;
+export type InLineKind = (typeof IN_LINE_KINDS)[number];
+
+/** One step of a cable or of a line, in order from the end that is read. At a
+ *  site this access doesn't see it keeps its place and is empty (#742). */
+export const PathStepSchema = z.object({
+  device_id: z.string().uuid().nullable(),
+  name: z.string().nullable(),
+  kind: z.enum(IN_LINE_KINDS).nullable(),
+  // Null on a device that has only one.
+  position: z.number().int().nullable(),
+});
+export type PathStep = z.infer<typeof PathStepSchema>;
+/** One as it is written: no position on a device that has only one. */
+export type PathStepInput = { device_id: string; position: number | null };
+/** None from an answer older than #749. */
+const pathSteps = z.array(PathStepSchema).default([]);
+
+/** The injector on its cable that powers a device, in place of the far port. */
+const PoeInjectorSchema = z.object({ id: z.string().uuid(), name: z.string(), poe_standard: z.enum(POE_STANDARDS).nullable() });
+export type PoeInjector = z.infer<typeof PoeInjectorSchema>;
+
+export const InLineDeviceSchema = z.object({
+  id: z.string().uuid(),
+  kind: z.enum(IN_LINE_KINDS),
+  name: z.string(),
+  site_id: z.string().uuid(),
+  model: z.string().nullable(),
+  description: z.string().nullable(),
+  // How many cables can go through it, and the ones in use.
+  positions: z.number().int(),
+  used: z.array(z.number().int()),
+  // An injector's; null = not recorded.
+  poe_standard: z.enum(POE_STANDARDS).nullable(),
+});
+export type InLineDevice = z.infer<typeof InLineDeviceSchema>;
+
 // The Internet line a router's WAN port is on (#361). Closed sets, twins of
 // `ALLOWED_UPLINK_KINDS` / `ALLOWED_UPLINK_ROLES` in models.py.
 export const UPLINK_KINDS = ["fiber", "dsl", "cable", "cellular", "satellite", "wireless", "other"] as const;
@@ -1538,8 +1577,8 @@ export const UplinkWriteSchema = z.object({
   upload_mbps: z.number().nullable(),
 });
 export type UplinkWrite = z.infer<typeof UplinkWriteSchema>;
-/** A save: without `public_addresses` the line keeps the ones it has. */
-export type UplinkInput = Omit<UplinkWrite, "public_addresses"> & Partial<Pick<UplinkWrite, "public_addresses">>;
+/** A save: without `public_addresses` or `path` the line keeps what it has. */
+export type UplinkInput = Omit<UplinkWrite, "public_addresses"> & Partial<Pick<UplinkWrite, "public_addresses">> & { path?: PathStepInput[] };
 export type UplinkKind = UplinkWrite["kind"];
 export type UplinkRole = UplinkWrite["role"];
 /** A line in an answer from before #610 (an offline copy) has one
@@ -1556,9 +1595,31 @@ export const UplinkSchema = z.preprocess(
     id: z.string().uuid(),
     port_id: z.string().uuid().nullable(),
     interface_id: z.string().uuid().nullable().default(null),
+    // From the port or the interface towards the provider.
+    path: pathSteps,
   }),
 );
 export type Uplink = z.infer<typeof UplinkSchema>;
+
+/** What goes through one position: a cable, read from `a` to `b`, or a line,
+ *  read from its port (`a`) to the provider, `b` null. A position in `used`
+ *  with none here is taken by something the reader can't see (#742). */
+export const InLinePassSchema = z.object({
+  // 1 on a device that has only one.
+  position: z.number().int(),
+  a: PortPeerSchema,
+  b: PortPeerSchema.nullable(),
+  uplink: z.object({ id: z.string().uuid(), kind: z.enum(UPLINK_KINDS), carrier: z.string().nullable() }).nullable(),
+  path: pathSteps,
+  // The end this injector powers: it is the nearest supply to it.
+  powers: z.enum(["a", "b"]).nullable(),
+});
+export type InLinePass = z.infer<typeof InLinePassSchema>;
+
+export const InLineOverviewSchema = InLineDeviceSchema.extend({ passes: z.array(InLinePassSchema) });
+export type InLineOverview = z.infer<typeof InLineOverviewSchema>;
+
+export type InLineWrite = Pick<InLineDevice, "kind" | "name" | "site_id" | "model" | "description" | "positions" | "poe_standard">;
 
 // A superset of AppliancePort, so a row goes straight to the port modals.
 export const OverviewPortSchema = AppliancePortSchema.extend({
@@ -1572,6 +1633,10 @@ export const OverviewPortSchema = AppliancePortSchema.extend({
   // The lower of the two ends' speeds (#726); null = one is not recorded.
   link_speed: z.enum(PORT_SPEEDS).nullable().optional(),
   uplink: UplinkSchema.nullable().optional(),
+  // What its cable goes through, from this port outwards (#749), and the
+  // injector on it that powers this end.
+  path: pathSteps,
+  poe_injector: PoeInjectorSchema.nullable().optional(),
 });
 export type OverviewPort = z.infer<typeof OverviewPortSchema>;
 
@@ -2028,6 +2093,10 @@ export const HostOverviewInterfaceSchema = z.object({
   represents_bond_id: z.string().uuid().nullable(),
   bridged_to_interface_id: z.string().uuid().nullable(),
   cabled_to: CabledToSchema.nullable(),
+  // What its cable goes through, from this interface outwards (#749), and the
+  // injector on it that powers this end.
+  path: pathSteps,
+  poe_injector: PoeInjectorSchema.nullable().optional(),
   _withheld: z.array(z.string()).optional(),
   wifi: InterfaceWifiSchema.nullable(),
   bridges: z.array(HostOverviewBridgeSchema),
@@ -2264,6 +2333,8 @@ export const SiteOverviewSchema = z.object({
       interface_label: z.string().nullable().default(null),
       // `catch`: an older answer named hosts here.
       shared_with: z.array(z.object({ appliance_id: z.string().uuid(), name: z.string() })).catch([]),
+      // From the port or the interface towards the provider (#749).
+      path: pathSteps,
       reported: z.boolean().nullable(),
     })),
   ),
@@ -2412,6 +2483,7 @@ export const CountsSchema = z.object({
   clusters: z.number().int(),
   wifis: z.number().int(),
   labels: z.number().int(),
+  in_line_devices: z.number().int().optional(), // not in a copy older than #749
 });
 
 export type Counts = z.infer<typeof CountsSchema>;

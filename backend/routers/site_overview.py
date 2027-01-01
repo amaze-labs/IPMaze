@@ -40,12 +40,14 @@ from models import (
     Overlay,
     OverlayMember,
     OverlayRoute,
+    PathStep,
     Site,
     SiteVpn,
 )
 from routers._cloud import CloudSubnet, cloud_subnets
 from routers._host_site import derive_host_sites, public_address_sites, router_line_site, settle_host_sites
 from routers._iface_label import interface_label
+from routers._in_line import load_paths, read_path
 from routers._port_name import load_unnumbered_indexes
 from routers._mesh import (
     MeshSiteOut,
@@ -147,6 +149,8 @@ class SiteUplink(BaseModel):
     public_addresses: list[str]
     # Deprecated (#610): the first of `public_addresses`.
     public_address: Optional[str]
+    # What it passes through (#749), from our end towards the provider.
+    path: list[PathStep]
     download_mbps: Optional[float]
     upload_mbps: Optional[float]
     reported: Optional[bool]
@@ -376,6 +380,10 @@ def read_sites_overview(
     ).all()
     pairs = load_router_pairs(session, ctx)
     uplink_rank = load_unnumbered_indexes(session, {appl.id for _, _, appl in uplink_rows})
+    host_lines = session.exec(
+        scope_list(select(Uplink, Interface).join(Interface, Interface.id == Uplink.interface_id), Uplink, ctx)
+    ).all()
+    paths = load_paths(session, Uplink, [u.id for u, *_ in [*uplink_rows, *host_lines]])
     values_of = addresses.by_line
     for u, port, appl in uplink_rows:
         uplinks_by_site[appl.site_id].append(
@@ -385,7 +393,7 @@ def read_sites_overview(
                 printed_number=port.printed_number, number_prefix=port.number_prefix, unnumbered_index=uplink_rank.get(port.id),
                 host_id=None, hostname=None, interface_id=None, interface_label=None,
                 shared_with=[SiteUplinkRouter(appliance_id=o.id, name=o.name) for o in pairs.get(appl.id, ())],
-                kind=u.kind, role=u.role, carrier=u.carrier,
+                kind=u.kind, role=u.role, carrier=u.carrier, path=read_path(paths.get(u.id, [])),
                 public_addresses=values_of.get(u.id, []),
                 public_address=next(iter(values_of.get(u.id, [])), None), download_mbps=u.download_mbps, upload_mbps=u.upload_mbps,
                 reported=_reported(sites[appl.site_id].current_public_ip, values_of.get(u.id, [])) if appl.site_id in sites else None,
@@ -393,9 +401,7 @@ def read_sites_overview(
         )
     # The ones on a host's interface (#597): a host that stands
     # nowhere has no site to list its line at.
-    for u, iface in session.exec(
-        scope_list(select(Uplink, Interface).join(Interface, Interface.id == Uplink.interface_id), Uplink, ctx)
-    ).all():
+    for u, iface in host_lines:
         h = hosts.get(iface.host_id)
         if h is None:
             continue
@@ -410,7 +416,7 @@ def read_sites_overview(
                 host_id=h.id, hostname=h.hostname, interface_id=iface.id,
                 interface_label=interface_label(iface, net),
                 shared_with=[],
-                kind=u.kind, role=u.role, carrier=u.carrier,
+                kind=u.kind, role=u.role, carrier=u.carrier, path=read_path(paths.get(u.id, [])),
                 public_addresses=values_of.get(u.id, []),
                 public_address=next(iter(values_of.get(u.id, [])), None), download_mbps=u.download_mbps, upload_mbps=u.upload_mbps,
                 reported=_reported(sites[sid].current_public_ip, values_of.get(u.id, [])) if sid in sites else None,

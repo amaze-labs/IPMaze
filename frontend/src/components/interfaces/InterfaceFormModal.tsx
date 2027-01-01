@@ -30,6 +30,7 @@ import { UplinkFields } from "@/components/common/UplinkFields";
 import { IpHint } from "@/components/networks/IpHint";
 import { FoundLine } from "@/components/scan/FoundLine";
 import { Segmented } from "@/components/common/Segmented";
+import { usePathReady } from "@/components/inLine/PathFields";
 import { PortTypeFields } from "@/components/interfaces/PortTypeFields";
 import { PoeNeedSection } from "@/components/common/Poe";
 import { useTenant } from "@/auth/TenantContext";
@@ -256,6 +257,7 @@ export function InterfaceFormModal({
   const publicsRef = useRef<PublicAddressesHandle>(null);
   const lineRef = useRef<PublicAddressesHandle>(null);
   const lineDraft = line ?? uplinkDraft(savedLine);
+  const pathOk = usePathReady(lineDraft.recorded ? lineDraft.path : []);
   const network = networks.find((n) => n.id === networkWatch);
   const shownPublics = publics ?? extraPublicAddresses(iface?.ip, iface?.public_addresses ?? []);
   const knownSite = network?.site_id ?? overview.data?.site_id;
@@ -753,6 +755,7 @@ export function InterfaceFormModal({
                 <UplinkFields
                   siteId={knownSite}
                   uplinkId={savedLine?.id}
+                  from={host?.hostname ?? ""}
                   addressesRef={lineRef}
                   value={lineDraft}
                   onChange={(next) => {
@@ -820,7 +823,7 @@ export function InterfaceFormModal({
                 form="interface-form"
                 variant="primary"
                 isLoading={isSubmitting || mutation.isPending}
-                isDisabled={!canWrite}
+                isDisabled={!canWrite || (isDirect && !pathOk)}
               >
                 {isEdit ? t("form.saveChanges") : t("ifaceForm.create")}
               </Button>

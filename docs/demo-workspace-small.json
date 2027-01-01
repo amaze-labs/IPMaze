@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2027-01-01T12:49:06.647849Z",
+  "exported_at": "2027-01-01T15:29:04.187587Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -3280,7 +3280,13 @@
       "role": "primary",
       "carrier": "Fibra Uno",
       "download_mbps": 1000.0,
-      "upload_mbps": 300.0
+      "upload_mbps": 300.0,
+      "path": [
+        {
+          "device_ref": "il_3",
+          "position": 1
+        }
+      ]
     },
     {
       "_ref": "u_1",
@@ -3290,7 +3296,8 @@
       "role": "failover",
       "carrier": "Mobile Co",
       "download_mbps": 150.0,
-      "upload_mbps": 50.0
+      "upload_mbps": 50.0,
+      "path": []
     },
     {
       "_ref": "u_2",
@@ -3300,7 +3307,8 @@
       "role": "failover",
       "carrier": "Sky Link",
       "download_mbps": 220.0,
-      "upload_mbps": 25.0
+      "upload_mbps": 25.0,
+      "path": []
     }
   ],
   "public_addresses": [
@@ -3345,104 +3353,194 @@
       "description": "IPv6 prefix of the line"
     }
   ],
+  "in_line_devices": [
+    {
+      "_ref": "il_0",
+      "site_ref": "s_0",
+      "kind": "patch_panel",
+      "name": "pp-rack",
+      "model": "24 × RJ45 keystone, 1U",
+      "description": "Basement rack, the runs to the rooms",
+      "positions": 24,
+      "poe_standard": null
+    },
+    {
+      "_ref": "il_1",
+      "site_ref": "s_0",
+      "kind": "wall_socket",
+      "name": "wo-living",
+      "model": null,
+      "description": "Behind the sofa",
+      "positions": 2,
+      "poe_standard": null
+    },
+    {
+      "_ref": "il_2",
+      "site_ref": "s_0",
+      "kind": "wall_socket",
+      "name": "wo-hall",
+      "model": null,
+      "description": null,
+      "positions": 1,
+      "poe_standard": null
+    },
+    {
+      "_ref": "il_3",
+      "site_ref": "s_0",
+      "kind": "ont",
+      "name": "ont-home",
+      "model": "GPON ONT, 2.5G port",
+      "description": "The provider's, on the basement wall",
+      "positions": 1,
+      "poe_standard": null
+    }
+  ],
   "appliance_links": [
     {
       "port_ref": "port_32",
       "peer_port_ref": "port_4",
-      "peer_interface_ref": null
+      "peer_interface_ref": null,
+      "path": []
     },
     {
       "port_ref": "port_30",
       "peer_port_ref": "port_36",
-      "peer_interface_ref": null
+      "peer_interface_ref": null,
+      "path": [
+        {
+          "device_ref": "il_0",
+          "position": 1
+        },
+        {
+          "device_ref": "il_1",
+          "position": 1
+        }
+      ]
     },
     {
       "port_ref": "port_31",
       "peer_port_ref": "port_37",
-      "peer_interface_ref": null
+      "peer_interface_ref": null,
+      "path": [
+        {
+          "device_ref": "il_0",
+          "position": 2
+        },
+        {
+          "device_ref": "il_2",
+          "position": 1
+        }
+      ]
     },
     {
       "port_ref": "port_8",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_0"
+      "peer_interface_ref": "if_0",
+      "path": []
     },
     {
       "port_ref": "port_20",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_2"
+      "peer_interface_ref": "if_2",
+      "path": []
     },
     {
       "port_ref": "port_9",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_3"
+      "peer_interface_ref": "if_3",
+      "path": []
     },
     {
       "port_ref": "port_21",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_5"
+      "peer_interface_ref": "if_5",
+      "path": []
     },
     {
       "port_ref": "port_10",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_6"
+      "peer_interface_ref": "if_6",
+      "path": []
     },
     {
       "port_ref": "port_22",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_8"
+      "peer_interface_ref": "if_8",
+      "path": []
     },
     {
       "port_ref": "port_12",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_9"
+      "peer_interface_ref": "if_9",
+      "path": []
     },
     {
       "port_ref": "port_13",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_10"
+      "peer_interface_ref": "if_10",
+      "path": []
     },
     {
       "port_ref": "port_27",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_19"
+      "peer_interface_ref": "if_19",
+      "path": []
     },
     {
       "port_ref": "port_18",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_20"
+      "peer_interface_ref": "if_20",
+      "path": []
     },
     {
       "port_ref": "port_19",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_21"
+      "peer_interface_ref": "if_21",
+      "path": []
     },
     {
       "port_ref": "port_16",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_22"
+      "peer_interface_ref": "if_22",
+      "path": [
+        {
+          "device_ref": "il_0",
+          "position": 3
+        }
+      ]
     },
     {
       "port_ref": "port_11",
       "peer_port_ref": null,
-      "peer_interface_ref": "if_41"
+      "peer_interface_ref": "if_41",
+      "path": []
     }
   ],
   "host_links": [
     {
       "interface_a_ref": "if_46",
-      "interface_b_ref": "if_45"
+      "interface_b_ref": "if_45",
+      "path": []
     },
     {
       "interface_a_ref": "if_57",
-      "interface_b_ref": "if_56"
+      "interface_b_ref": "if_56",
+      "path": []
     },
     {
       "interface_a_ref": "if_58",
-      "interface_b_ref": "if_59"
+      "interface_b_ref": "if_59",
+      "path": []
     },
     {
-      "interface_a_ref": "if_61",
-      "interface_b_ref": "if_60"
+      "interface_a_ref": "if_60",
+      "interface_b_ref": "if_61",
+      "path": [
+        {
+          "device_ref": "il_0",
+          "position": 24
+        }
+      ]
     }
   ],
   "interface_bridges": [

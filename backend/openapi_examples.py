@@ -94,6 +94,11 @@ EXAMPLES: dict[str, tuple[str, dict, dict]] = {
         "name": "bond0", "mode": "lacp",
         "host_id": placeholder_id("host"), "member_ids": [placeholder_id("interface"), placeholder_id("other interface")],
     }),
+    "InLineDeviceCreate": ("in_line_devices", {"_ref": "il_0"}, {
+        "kind": "patch_panel", "name": "pp-rack", "model": "24 × RJ45 keystone, 1U",
+        "description": "Basement rack, the runs to the rooms", "positions": 24,
+        "site_id": placeholder_id("site"),
+    }),
     "PageCreate": ("pages", {"_ref": "pg_2"}, {
         "title": "Restore a VM from backup",
     }),

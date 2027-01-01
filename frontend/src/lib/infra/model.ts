@@ -1,4 +1,4 @@
-import type { ApplianceOverview, HostOverview, MeshEntry, MeshRouter, Network, OverviewPort, PortSpeed, Site, SiteMesh, SiteOverview, SiteVpn, Vip, Wifi } from "@/api/schemas";
+import type { ApplianceOverview, HostOverview, InLineDevice, MeshEntry, MeshRouter, Network, OverviewPort, PathStep, PortSpeed, Site, SiteMesh, SiteOverview, SiteVpn, Vip, Wifi } from "@/api/schemas";
 import { currentNodeId } from "@/lib/hostTree";
 
 /**
@@ -48,6 +48,8 @@ export interface HostLink {
   vlan: number | null;
   /** The speed it is held to by the slower end. */
   limit: PortSpeed | null;
+  /** What it goes through, from `a` to `b` (#749). */
+  path: PathStep[];
 }
 
 /** A host interface on a Wi-Fi instead of a cable (#204). */
@@ -103,6 +105,8 @@ export interface InfraModel {
   vips: Pick<Vip, "id" | "ip" | "network_id" | "cluster_id" | "appliance_ids" | "public_addresses">[];
   /** The public addresses an appliance's port has (#584), by port id. */
   publicByPort: Map<string, string[]>;
+  /** What sits in the middle of the connections (#749), every site's. */
+  inLineById: Map<string, InLineDevice>;
 }
 
 export interface InfraMesh {
@@ -155,6 +159,7 @@ export function buildInfraModel(input: {
   overviews?: Pick<SiteOverview, "site_id" | "main_public_address" | "public_addresses">[];
   wifis: Pick<Wifi, "id" | "ssid">[];
   vips: InfraModel["vips"];
+  inLine: InLineDevice[];
 }): InfraModel {
   const hostById = new Map(input.hosts.map((h) => [h.id, h]));
   const applianceById = new Map(input.appliances.map((a) => [a.id, a]));
@@ -206,7 +211,7 @@ export function buildInfraModel(input: {
       const known = (...ids: (string | null)[]) => ids.filter((id) => id != null);
       const byNetwork = known(mine.siteId, theirs.siteId);
       hostLinks.push({
-        l: { a: h, aIf: mine.name, b: theirs.host, bIf: theirs.name, vlan: mine.vlan ?? theirs.vlan, limit: speedLimit(i, i.cabled_to) },
+        l: { a: h, aIf: mine.name, b: theirs.host, bIf: theirs.name, vlan: mine.vlan ?? theirs.vlan, limit: speedLimit(i, i.cabled_to), path: i.path },
         at: new Set(byNetwork.length ? byNetwork : known(h.site_id, theirs.host.site_id)),
       });
     }
@@ -283,5 +288,5 @@ export function buildInfraModel(input: {
     if (port) publicByPort.set(port, [...(publicByPort.get(port) ?? []), r.address]);
   }
 
-  return { sites, vpns, meshes, hostById, applianceById, networkById, ssidById, vips: input.vips, publicByPort };
+  return { sites, vpns, meshes, hostById, applianceById, networkById, ssidById, vips: input.vips, publicByPort, inLineById: new Map(input.inLine?.map((x) => [x.id, x])) };
 }

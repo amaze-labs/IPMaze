@@ -34,6 +34,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     "import_route_member_other_overlay": (422, "{label}: router member '{ref}' belongs to another overlay"),
     "import_port_ref_not_found": (422, "{label}: {field} '{ref}' does not match any port"),
     "import_uplink_ref_not_found": (422, "{label}: {field} '{ref}' does not match any uplink"),
+    "import_in_line_device_ref_not_found": (422, "{label}: {field} '{ref}' does not match any in-line device"),
     "import_vip_ref_not_found": (422, "{label}: {field} '{ref}' does not match any VIP"),
     "import_site_ref_not_found": (422, "{label}: {field} '{ref}' does not match any site"),
     "import_wifi_ref_not_found": (422, "{label}: {field} '{ref}' does not match any wifi"),

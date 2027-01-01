@@ -207,6 +207,11 @@ def test_only_counting_addresses_looks_everywhere():
         for path in BACKEND.rglob("*.py")
         if path.relative_to(BACKEND).parts[0] not in {"tests", ".venv"} and "everywhere(" in path.read_text(encoding="utf-8")
     }
-    # A scan is compared with everything recorded (#595), or what is hidden would
-    # be found as unknown.
-    assert users == {"site_access.py", "routers/_ip_validation.py", "routers/_scan.py"}
+    # ... and the in-line devices (#749): a position taken is taken whoever
+    # asks, and a step at a hidden site is told to be there. A scan is compared
+    # with everything recorded (#595), or what is hidden would be found as
+    # unknown.
+    assert users == {
+        "site_access.py", "routers/_ip_validation.py", "routers/_in_line.py", "routers/in_line_devices.py",
+        "routers/_scan.py",
+    }

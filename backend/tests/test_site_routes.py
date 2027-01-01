@@ -67,10 +67,12 @@ WITHHELD_VALUES = set("""
     ap_clients_pinned_off_site ap_clients_pinned_wifi appliance_cabled appliance_cloud_port
     appliance_holds_vip appliance_kind_cloud appliance_virtual cloud_component_in_use cloud_network_invalid
     cloud_site_required cloud_subnet_outside host_has_port host_on_wifi host_runs_vms host_takes_poe
+    in_line_in_use in_line_position_used
     integrated_ap_has_uplinks mesh_address_outside mesh_iface_exists mesh_iface_not_on_mesh
     mesh_member_address_taken mesh_router_listed_twice mesh_router_wrong_site network_ap_pinned_interface
     network_ap_pinned_interfaces network_gateway_recorded network_wifi_interface network_wifi_interfaces
-    pages_full public_address_at_site public_address_on_appliance public_address_on_interface
+    pages_full path_cable_only path_device_taken path_device_twice path_line_only path_position_missing
+    path_position_required path_position_taken public_address_at_site public_address_on_appliance public_address_on_interface
     public_address_on_line public_address_on_port public_address_on_vip site_cloud_in_use
     subnet_address_outside subnet_exists uplink_over_air vip_held_by_routers vip_router_no_address
     vip_router_only way_out_invalid way_out_other_network wifi_network_interface wifi_network_interfaces
@@ -241,7 +243,7 @@ def _reads(app, tenant: str, sites: frozenset[UUID], answer) -> list[tuple[str, 
             model = {"site_id": m.Site, "network_id": m.Network, "host_id": m.Host, "interface_id": m.Interface,
                      "vip_id": m.Vip, "cluster_id": m.Cluster, "label_id": m.Label, "wifi_id": m.Wifi,
                      "appliance_id": m.NetworkAppliance, "bond_id": m.Bond, "vpn_id": m.SiteVpn,
-                     "overlay_id": m.Overlay, "address_id": m.PublicAddress}[names[0]]
+                     "overlay_id": m.Overlay, "address_id": m.PublicAddress, "device_id": m.InLineDevice}[names[0]]
             assert len(names) == 1, path
             with Session(engine) as s:
                 ids = s.exec(select(model.id).where(model.tenant_id == UUID(tenant))).all()

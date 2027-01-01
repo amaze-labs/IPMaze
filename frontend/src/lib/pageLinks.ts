@@ -5,7 +5,7 @@
  */
 
 /** What a link can point at: `PAGE_LINK_KINDS` in `backend/page_links.py`. */
-export const PAGE_LINK_KINDS = ["site", "network", "host", "appliance", "vip", "cluster", "wifi", "page"] as const;
+export const PAGE_LINK_KINDS = ["site", "network", "host", "appliance", "vip", "cluster", "wifi", "page", "in-line-device"] as const;
 export type PageLinkKind = (typeof PAGE_LINK_KINDS)[number];
 
 export interface PageLink {

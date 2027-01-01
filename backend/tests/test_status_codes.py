@@ -9,6 +9,7 @@ CREATES = {
     ("post", "/api/networks"),
     ("post", "/api/public-addresses"),
     ("post", "/api/interfaces"),
+    ("post", "/api/in-line-devices"),
     ("post", "/api/hosts"),
     ("post", "/api/vips"),
     ("post", "/api/reservations"),

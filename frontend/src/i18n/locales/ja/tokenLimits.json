@@ -150,6 +150,7 @@
     "appliances": "ネットワーク機器",
     "ports": "ポート",
     "lines": "インターネット回線",
+    "in_line": "中間機器",
     "wifis": "Wi-Fi",
     "vips": "VIP",
     "reservations": "予約",

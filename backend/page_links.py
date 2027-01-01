@@ -17,7 +17,7 @@ from uuid import UUID
 
 # What a link can point at. Closed: the web app has a page for each. The twin
 # is `PAGE_LINK_KINDS` in `frontend/src/lib/pageLinks.ts`.
-PAGE_LINK_KINDS = ("site", "network", "host", "appliance", "vip", "cluster", "wifi", "page")
+PAGE_LINK_KINDS = ("site", "network", "host", "appliance", "vip", "cluster", "wifi", "page", "in-line-device")
 
 # In place of an id: the record was gone when the page was exported.
 DELETED = "deleted"

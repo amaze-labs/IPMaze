@@ -275,7 +275,7 @@ def test_overview_row_carries_every_key(api):
     assert set(row["interfaces"][0]) == {"id", "name", "label", "ip", "mac", "addressing", "tagged", "network",
                                           "bond_id", "represents_bond_id", "bridged_to_interface_id",
                                           "cabled_to", "wifi", "bridges", "poe_needed", "poe_in", "media", "speed", "link_speed",
-                                          "uplink", "public_addresses"}
+                                          "uplink", "public_addresses", "path", "poe_injector"}
     assert row["ssh"] == {"command": None, "url": None, "unavailable": "no_options"}
 
 

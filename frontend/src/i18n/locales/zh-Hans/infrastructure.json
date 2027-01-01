@@ -117,7 +117,9 @@
       "linkLag": "网络设备 ⇄ 网络设备，LAG"
     },
     "airUplink": "无线上行链路 → {{name}}",
-    "airLabel": "{{a}} → {{b}}，经无线"
+    "airLabel": "{{a}} → {{b}}，经无线",
+    "patchPanel": "配线架 · 已占用 {{used}}/{{total}}",
+    "through": "经 {{path}}"
   },
   "logical": {
     "gw": "网关 {{gw}}",
