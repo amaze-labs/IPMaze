@@ -208,7 +208,8 @@ class _Search:
 
     def _first(self, model: Any, name: Any, reasons: Any) -> list[UUID]:
         """The first records in the search's order, `reasons` being the ways
-        to find one, asked for only when there is a text."""
+        to find one, asked for only when there is a text. One may be deleted
+        before its row is read: see `_page`."""
         stmt = scope_list(select(model.id), model, self.ctx)
         order = [folded(name), model.id]
         if self.text:
@@ -240,6 +241,12 @@ class _Search:
     def _rows(self, model: Any, ids: Iterable[UUID]) -> dict[UUID, Any]:
         rows = self.session.exec(select(model).where(ids_in(self.session, model.id, ids))).all()
         return {row.id: row for row in rows}
+
+    def _page(self, model: Any, name: Any, reasons: Any) -> dict[UUID, Any]:
+        """`_first`, with their rows; without the ones deleted in between."""
+        ids = self._first(model, name, reasons)
+        rows = self._rows(model, ids) if ids else {}
+        return {i: rows[i] for i in ids if i in rows}
 
     # -------------------------------------------------- public addresses
 
@@ -372,7 +379,7 @@ class _Search:
         shown_networks = [n for f in found for n in holding.get(f[3].id, ())]
         twice = self._twice([n.id for n in shown_networks]) if shown_networks else {}
         cloud = self._names(NetworkAppliance.id, NetworkAppliance.name, (
-            n.cloud_network_id for n in shown_networks if twice[n.id][1]
+            n.cloud_network_id for n in shown_networks if twice.get(n.id, (False, False))[1]
         )) if shown_networks else {}
         return [
             SearchHit(
@@ -397,17 +404,16 @@ class _Search:
                     .where(Network.subnet.in_(around)), Network,
                 )
 
-        ids = self._first(Network, Network.subnet, reasons)
-        if not ids:
+        rows = self._page(Network, Network.subnet, reasons)
+        if not rows:
             return []
-        rows = self._rows(Network, ids)
-        twice = {i for i, (anywhere, _) in self._twice(ids).items() if anywhere}
-        named = [rows[i] for i in ids if i in twice]
+        twice = {i for i, (anywhere, _) in self._twice(list(rows)).items() if anywhere}
+        named = [rows[i] for i in rows if i in twice]
         sites = self._names(Site.id, Site.name, (n.site_id for n in named))
         cloud = self._names(NetworkAppliance.id, NetworkAppliance.name, (n.cloud_network_id for n in named))
         overlays = self._names(Overlay.network_id, Overlay.name, (n.id for n in named if n.kind == NETWORK_KIND_MESH))
         out = []
-        for n in (rows[i] for i in ids):
+        for n in rows.values():
             place = None
             if n.id in twice and n.kind == NETWORK_KIND_MESH:
                 place = SearchPlace(mesh=True, overlay=overlays.get(n.id))
@@ -481,12 +487,11 @@ class _Search:
             ).all()
             yield from self._known(Host, (self._hosts_at(named) if named else {}) | self._machine("host"))
 
-        ids = self._first(Host, Host.hostname, reasons)
-        if not ids:
+        rows = self._page(Host, Host.hostname, reasons)
+        if not rows:
             return []
-        rows = self._rows(Host, ids)
-        interfaces: dict[UUID, list[Interface]] = {i: [] for i in ids}
-        for i in self.session.exec(select(Interface).where(ids_in(self.session, Interface.host_id, ids))).all():
+        interfaces: dict[UUID, list[Interface]] = {i: [] for i in rows}
+        for i in self.session.exec(select(Interface).where(ids_in(self.session, Interface.host_id, rows))).all():
             interfaces[i.host_id].append(i)
         with_mac = {}
         for host_id, own in interfaces.items():
@@ -495,7 +500,7 @@ class _Search:
         hidden = self._hidden(i.network_id for own in interfaces.values() for i in own if i.ip)
         networks = self._rows(Network, {i.network_id for i in with_mac.values() if i and i.network_id})
         out = []
-        for h in (rows[i] for i in ids):
+        for h in rows.values():
             shown = self._as_machine("host", h.id)
             if shown is None and (i := with_mac[h.id]):
                 shown = {"mac": i.mac, "interface": interface_label(i, networks.get(i.network_id))}
@@ -567,22 +572,21 @@ class _Search:
                 )
             yield from self._known(a, self._listed())
 
-        ids = self._first(a, a.name, reasons)
-        if not ids:
+        rows = self._page(a, a.name, reasons)
+        if not rows:
             return []
-        rows = self._rows(a, ids)
         addresses = {i: [(x.management_network_id, x.management_ip)] for i, x in rows.items()}
-        for i, further in load_appliance_addresses(self.session, ids).items():
+        for i, further in load_appliance_addresses(self.session, rows).items():
             addresses[i] += [(r.network_id, r.ip) for r in further]
         hidden = self._hidden(network_id for own in addresses.values() for network_id, _ in own)
-        lines: dict[UUID, set[UUID]] = {i: set() for i in ids}
+        lines: dict[UUID, set[UUID]] = {i: set() for i in rows}
         for appliance_id, line_id in self.session.exec(
             select(AppliancePort.appliance_id, Uplink.id).join(Uplink, Uplink.port_id == AppliancePort.id)
-            .where(ids_in(self.session, AppliancePort.appliance_id, ids))
+            .where(ids_in(self.session, AppliancePort.appliance_id, rows))
         ).all():
             lines[appliance_id].add(line_id)
         out = []
-        for x in (rows[i] for i in ids):
+        for x in rows.values():
             shown = self._as_machine("appliance", x.id)
             if shown is None:
                 address = self._address([
@@ -600,20 +604,17 @@ class _Search:
             yield self._mine(self._about(Vip.id, Vip.description), Vip)
             yield from self._known(Vip, self._machine("vip"))
 
-        ids = self._first(Vip, Vip.hostname, reasons)
-        rows = self._rows(Vip, ids) if ids else {}
         return [
-            SearchHit(kind="vip", id=i, name=rows[i].hostname, **(self._as_machine("vip", i) or {"address": rows[i].ip}))
-            for i in ids
+            SearchHit(kind="vip", id=i, name=v.hostname, **(self._as_machine("vip", i) or {"address": v.ip}))
+            for i, v in self._page(Vip, Vip.hostname, reasons).items()
         ]
 
     def _named(self, kind: Kind, model: Any) -> list[SearchHit]:
-        ids = self._first(model, model.name, lambda: (
+        rows = self._page(model, model.name, lambda: (
             self._mine(self._says(model.id, model.name), model),
             self._mine(self._about(model.id, model.description), model),
         ))
-        rows = self._rows(model, ids) if ids else {}
-        return [SearchHit(kind=kind, id=i, name=rows[i].name, description=rows[i].description or None) for i in ids]
+        return [SearchHit(kind=kind, id=i, name=x.name, description=x.description or None) for i, x in rows.items()]
 
     def cluster(self) -> list[SearchHit]:
         return self._named("cluster", Cluster)
@@ -634,7 +635,7 @@ class _Search:
             .where(ids_in(self.session, Wifi.id, ids))
         ).all()}
         out = []
-        for i, ssid, description, security, band in (rows[i] for i in ids):
+        for i, ssid, description, security, band in (rows[i] for i in ids if i in rows):
             radio = bool(security or band)
             out.append(SearchHit(
                 kind="wifi", id=i, name=ssid, security=security or None, band=band or None,

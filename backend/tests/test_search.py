@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import re
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import event
@@ -14,6 +14,7 @@ from sqlmodel import Session, select
 import models as m
 import token_limits as t
 from dependencies import engine
+from routers.search import _Search
 from tests.test_search_cases import QUERIES, fill, find, uid
 from tests.test_site_routes import acme, demo, erin, keep  # noqa: F401 (fixtures)
 from tests.test_token_limits import limited  # noqa: F401 (fixture)
@@ -269,6 +270,17 @@ def test_the_addresses_of_others_are_not_read(shared):
     """The hosts at a site are looked for among the scope's own addresses."""
     read = [sql for sql in _ran(shared, "colo") if "interface.network_id IS NULL" in sql and "JOIN public_address" in sql]
     assert read and all("public_address.tenant_id = " in sql for sql in read)
+
+
+def test_a_record_deleted_meanwhile_is_left_out(filled, monkeypatch):
+    """Between the statement that finds the records and the one that reads
+    them: found, and not there any more."""
+    before = [find(filled, q if isinstance(q, str) else q[0]) for q in QUERIES]
+    first, twice = _Search._first, _Search._twice
+    monkeypatch.setattr(_Search, "_first", lambda self, *a: [uuid4(), *first(self, *a)])
+    assert [find(filled, q if isinstance(q, str) else q[0]) for q in QUERIES] == before
+    monkeypatch.setattr(_Search, "_twice", lambda self, ids: dict(list(twice(self, ids).items())[1:]))
+    assert find(filled, "10.50.1.9")["hits"]
 
 
 def test_the_statements_grow_neither_with_the_workspace_nor_with_the_hits(filled):
