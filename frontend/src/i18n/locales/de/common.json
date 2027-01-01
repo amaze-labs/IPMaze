@@ -66,6 +66,8 @@
   "cantSee": "Etwas, das du nicht sehen kannst",
   "states": {
     "free": "Frei",
+    "enabled": "Aktiviert",
+    "disabled": "Deaktiviert",
     "used": "Belegt",
     "reserved": "Reserviert",
     "none": "Keine",
@@ -218,6 +220,7 @@
     "fitCount_other": "{{count}} freie Ports passen zu {{media}}",
     "freeCount_one": "{{count}} freier Port",
     "freeCount_other": "{{count}} freie Ports",
+    "disabledCount": "{{count}} deaktiviert",
     "dimmed": "Abgeblendete Ports sind belegt oder von einem anderen Typ.",
     "dimmedInUse": "Abgeblendete Ports sind belegt.",
     "noPortFree": "Kein freier Port an {{name}}",
@@ -226,6 +229,7 @@
     "otherPortsFree_one": "{{count}} Port eines anderen Typs ist frei: {{types}}. Wähle ein anderes Netzwerkgerät oder zeige alle Ports an, wenn du ein Breakout-Kabel oder einen Adapter verwendest.",
     "otherPortsFree_other": "{{count}} Ports anderer Typen sind frei: {{types}}. Wähle ein anderes Netzwerkgerät oder zeige alle Ports an, wenn du ein Breakout-Kabel oder einen Adapter verwendest.",
     "otherInterfacesFree_one": "{{count}} freie Schnittstelle hat einen anderen Typ: {{types}}. Zeige alle Ports an, wenn du ein Breakout-Kabel oder einen Adapter verwendest.",
-    "otherInterfacesFree_other": "{{count}} freie Schnittstellen haben andere Typen: {{types}}. Zeige alle Ports an, wenn du ein Breakout-Kabel oder einen Adapter verwendest."
+    "otherInterfacesFree_other": "{{count}} freie Schnittstellen haben andere Typen: {{types}}. Zeige alle Ports an, wenn du ein Breakout-Kabel oder einen Adapter verwendest.",
+    "portDisabled": "{{port}} ist als deaktiviert erfasst. Verbinden ist trotzdem möglich: Der Port bleibt deaktiviert."
   }
 }

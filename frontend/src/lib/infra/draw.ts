@@ -25,6 +25,7 @@ export const COL = {
   lag: "#0891b2",
   // a port's marks, as the appliance page draws them (FrontPanel)
   hostPort: "#86efac",
+  off: "#e5e7eb", // a port turned off on the device
   wan: "#dc2626",
   poe: "#f59e0b",
   net: "#4f46e5",

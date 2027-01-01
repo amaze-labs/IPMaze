@@ -168,6 +168,7 @@
       "connectedAddr": "{{spec}}: conectado a {{peer}}, {{addr}}",
       "connectedAir": "{{spec}}: conectado por radio a {{peer}}",
       "free": "{{spec}}: libre",
+      "disabled": "{{spec}}: deshabilitado",
       "line": "{{spec}}: línea de Internet, {{line}}",
       "hole": "Hueco {{n}}",
       "holeUnnumbered": "Hueco"
@@ -182,6 +183,7 @@
     "cantSee": "a algo que no puedes ver",
     "overAir": "por radio",
     "free": "libre",
+    "disabled": "deshabilitado",
     "radio": "radio",
     "toInternet": "a Internet",
     "poeUnknown": "PoE, estándar sin registrar",
@@ -202,6 +204,7 @@
   },
   "inspector": {
     "free": "libre",
+    "disabled": "deshabilitado",
     "primary": "primario",
     "editBond": "Editar bond",
     "connectBond": "Conectar bond",
@@ -214,6 +217,7 @@
     "connectedTo": "Conectado a",
     "connectedAirTo": "Conectado por radio a",
     "freeLine": "Libre.",
+    "disabledLine": "Deshabilitado.",
     "onLineNoCable": "En su línea de Internet: no hay cable al módem registrado.",
     "editPort": "Editar puerto",
     "uplink": "Línea de Internet"
@@ -230,6 +234,7 @@
     "order": "En este orden: el primero es el primario de un bond active-backup.",
     "bond_one": "Bond de {{count}} puerto",
     "bond_other": "Bond de {{count}} puertos",
+    "state": "Estado de estos puertos",
     "bond_many": "Bond de {{count}} puertos",
     "poe": "PoE de estos puertos",
     "poeTakes": "Uno de estos puertos recibe PoE, así que no puede suministrarlo.",
@@ -332,7 +337,8 @@
       "upload": "Subida",
       "hint": "El proveedor, sus direcciones públicas y la suscripción."
     },
-    "poeHint": "Lo que el puerto puede suministrar. Un dispositivo cableado aquí que funciona con PoE aparece alimentado por él."
+    "poeHint": "Lo que el puerto puede suministrar. Un dispositivo cableado aquí que funciona con PoE aparece alimentado por él.",
+    "disabledHint": "Apagado en el equipo: no cuenta como libre."
   },
   "form": {
     "nameRequired": "El nombre es obligatorio",
@@ -482,6 +488,7 @@
     "selectPorts": "Seleccionar puertos",
     "noPorts": "Aún no hay puertos. Dibuja el panel frontal: sus bloques son los puertos, que se crean al guardarlo.",
     "free": "Libres: <mono>{{ranges}}</mono>",
+    "disabled": "Deshabilitados: <mono>{{ranges}}</mono>",
     "noHost": "Ningún host conectado.",
     "notConnected": "No conectado.",
     "none": "Ninguno.",

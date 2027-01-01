@@ -190,6 +190,8 @@ def _bodies(o):
             {"appliance_id": o["switch"]}, {"poe": True}, {}),
         ("PUT", "/api/appliances/{appliance_id}/ports-vlans"): (
             {"appliance_id": o["switch"]}, {"untagged_vlan": 10}, {}),
+        ("PUT", "/api/appliances/{appliance_id}/ports-disabled"): (
+            {"appliance_id": o["switch"]}, {"disabled": True}, {}),
         ("PUT", "/api/appliances/{appliance_id}/panel"): (
             {"appliance_id": o["switch"]}, {"panel_layout": None, "port_numbers": [{"number": 2}]}, {}),
         ("POST", "/api/appliances/{appliance_id}/ports/{port_id}/link"): (

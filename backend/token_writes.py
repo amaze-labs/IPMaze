@@ -147,14 +147,15 @@ _PORT_DEFAULTS = own("ports", "speed media poe poe_standard")
 _PORT = {
     # One property with the number (#636): clearing that clears it too.
     "number_prefix": w("ports.printed_number"),
-    **own("ports", "number printed_number label poe_needed role mac untagged_vlan tagged_vlans"),
+    **own("ports", "number printed_number label poe_needed role mac untagged_vlan tagged_vlans disabled"),
     **_PORT_DEFAULTS,
     "bridge_interface_ids": w("interfaces.bridged_to_interface_id"),
 }
 # `routers/_appliance_copy.py`, the site and the Wi-Fis with it.
 _DUPLICATED = tuple(f"{area}.{p}" for area, props in (
     ("appliances", "kind model description managed poe_needed integrated_ap virtual panel_layout site_id wifi_ids"),
-    ("ports", "number printed_number label speed media poe poe_standard poe_needed role untagged_vlan tagged_vlans"),
+    ("ports", "number printed_number label speed media poe poe_standard poe_needed role untagged_vlan tagged_vlans"
+              " disabled"),
 ) for p in props.split())
 _LINE = {
     **own("lines", "kind role carrier download_mbps upload_mbps public_addresses"),
@@ -312,7 +313,8 @@ WRITES: dict[tuple[str, str], Write] = {
             {**_also(_drop(_APPLIANCE, "kind"), integrated_ap="appliances.wifi_ids",
                      parent_host_id=_BRIDGES, parent_host_ids=_BRIDGES,
                      virtual="appliances.panel_layout appliances.parent_host_ids ports.speed ports.media ports.poe"
-                             f" ports.poe_standard ports.poe_needed ports.mac ports.untagged_vlan ports.tagged_vlans {_BRIDGES}"),
+                             f" ports.poe_standard ports.poe_needed ports.mac ports.untagged_vlan ports.tagged_vlans"
+                             f" ports.disabled {_BRIDGES}"),
              # A cloud component keeps its kind, and the refusal says so.
              "kind": w("appliances.kind"),
              # The address it copies may be the stored one.
@@ -353,6 +355,10 @@ WRITES: dict[tuple[str, str], Write] = {
             "add_tagged": w("ports.tagged_vlans", reads=("ports.tagged_vlans",)),
             "remove_tagged": w("ports.tagged_vlans", reads=("ports.tagged_vlans",)),
         },
+        shape="ApplianceRead", named=("appliances.name", "appliance_id"),
+    ),
+    ("PUT", "/api/appliances/{appliance_id}/ports-disabled"): Write(
+        fields={"port_ids": FREE, **own("ports", "disabled")},
         shape="ApplianceRead", named=("appliances.name", "appliance_id"),
     ),
     **_crud(_PORTS, "port_id", "ports", "AppliancePortRead", _PORT,

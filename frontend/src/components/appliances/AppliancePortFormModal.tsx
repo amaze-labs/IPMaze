@@ -31,6 +31,7 @@ import {
   SelectInput,
   SelectItem,
   TextInput,
+  ToggleSwitch,
   fieldLabel,
   fieldLabelSuffix,
 } from "@/components/ui/fields";
@@ -70,6 +71,7 @@ interface AppliancePortFormModalProps {
 const PRINTED_RE = /^\d{1,5}$/;
 const POE_WAYS = ["none", "supplies", "takes"] as const;
 const FormSchema = z.object({
+  disabled: z.boolean(),
   printed: z
     .string()
     .refine((v) => v.trim() === "" || (PRINTED_RE.test(v.trim()) && Number(v.trim()) <= 65535), {
@@ -90,6 +92,7 @@ const FormSchema = z.object({
 type FormValues = z.infer<typeof FormSchema>;
 
 const emptyForm = (): FormValues => ({
+  disabled: false,
   printed: "",
   label: "",
   speed: "",
@@ -102,6 +105,7 @@ const emptyForm = (): FormValues => ({
 });
 
 const fromPort = (p: AppliancePort & { uplink?: Uplink | null }): FormValues => ({
+  disabled: !!p.disabled,
   printed: printedNumber(p)?.toString() ?? "",
   label: p.label ?? "",
   speed: p.speed ?? "",
@@ -192,6 +196,7 @@ export function AppliancePortFormModal({
         speed: (values.speed || null) as PortSpeed | null,
         media: (values.media || null) as PortMedia | null,
         role: values.role,
+        disabled: values.disabled,
         ...poeFields(values.poe === "supplies" ? values.poeStandard : "none"),
         // An access point's need is on the appliance, never on a port.
         ...(applianceKind === "ap" ? {} : { poe_needed: values.poe === "takes" ? values.poeStandard : null }),
@@ -275,6 +280,22 @@ export function AppliancePortFormModal({
                   and the focus. */}
               <div className={cn("grid grid-cols-1 items-start gap-5", role === "wan" && "sm:grid-cols-2")}>
                 <div className="flex min-w-0 flex-col gap-5">
+                  <Controller
+                    control={control}
+                    name="disabled"
+                    render={({ field }) => (
+                      <ToggleSwitch
+                        isSelected={field.value}
+                        onValueChange={field.onChange}
+                        className="w-full rounded-2xl border border-foreground/[0.08] px-3.5 py-2.5 [&>*]:w-full [&>*]:flex-row-reverse [&>*]:justify-between"
+                      >
+                        <span className="flex min-w-0 flex-col">
+                          <span className="text-sm font-medium">{t("common:states.disabled")}</span>
+                          <span className="text-xs text-default-400">{t("portForm.disabledHint")}</span>
+                        </span>
+                      </ToggleSwitch>
+                    )}
+                  />
                   <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
                     {/* Name and number, media and speed, role and PoE. */}
                     <div>

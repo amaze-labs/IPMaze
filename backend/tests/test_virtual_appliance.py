@@ -219,15 +219,17 @@ def test_no_cable_no_bond_no_panel_no_poe(api, lab):
         "name": "lag1", "mode": "lacp", "appliance_id": fw["id"], "member_ids": [p["id"] for p in ports]})
     _refused(r, 409, "port_virtual")
     for body in ({"speed": "1G"}, {"media": "RJ45"}, {"poe": True}, {"poe_needed": "at"},
-                 {"untagged_vlan": 10}, {"tagged_vlans": "20,30"}):
+                 {"untagged_vlan": 10}, {"tagged_vlans": "20,30"}, {"disabled": True}):
         _refused(_edit_port(api, fw, ports[0], **body), 409, "port_virtual")
         _refused(api.c.post(f"/api/appliances/{fw['id']}/ports", json=body), 409, "port_virtual")
     poe = {"port_ids": [ports[0]["id"]], "poe": True}
     _refused(api.c.put(f"/api/appliances/{fw['id']}/ports-poe", json=poe), 409, "appliance_virtual")
     vlans = {"port_ids": [ports[0]["id"]], "untagged_vlan": 10}
     _refused(api.c.put(f"/api/appliances/{fw['id']}/ports-vlans", json=vlans), 409, "appliance_virtual")
+    off = {"port_ids": [ports[0]["id"]], "disabled": True}
+    _refused(api.c.put(f"/api/appliances/{fw['id']}/ports-disabled", json=off), 409, "appliance_virtual")
     # saying none is fine
-    assert _edit_port(api, fw, ports[0], untagged_vlan=None, tagged_vlans=None).status_code == 200
+    assert _edit_port(api, fw, ports[0], untagged_vlan=None, tagged_vlans=None, disabled=False).status_code == 200
     layout = {"blocks": [{"first": 1, "last": 2}]}
     _refused(_edit(api, fw, panel_layout=layout), 409, "appliance_virtual")
 

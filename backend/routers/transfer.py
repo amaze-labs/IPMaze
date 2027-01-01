@@ -589,6 +589,8 @@ class AppliancePortIn(BaseModel):
     # #632: absent in older documents = not recorded.
     untagged_vlan: Optional[Int] = None
     tagged_vlans: Annotated[Optional[str], schema_doc.VLAN_RANGES.but(blank_ok=True)] = None
+    # #707: absent in older documents = not disabled.
+    disabled: bool = False
     # A virtual appliance's port (#584): its MAC and the bridges it is on.
     mac: Optional[_Mac] = None
     bridge_refs: List[_Ref] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
@@ -1265,6 +1267,7 @@ def export_all(
                 "role": p.role,
                 "untagged_vlan": p.untagged_vlan,
                 "tagged_vlans": p.tagged_vlans,
+                "disabled": p.disabled,
                 "mac": p.mac,
                 "bridge_refs": [
                     interface_ref[b.interface_id] for b in port_bridges.get(p.id, ()) if b.interface_id in interface_ref
@@ -1753,6 +1756,7 @@ def _check_virtual_appliances(payload: "ImportPayload", warnings: "_Warnings") -
         what = _row("appliance_port", p.ref)
         if appliance.virtual and (
             p.speed or p.media or p.poe or p.poe_standard or p.poe_needed or p.untagged_vlan or p.tagged_vlans
+            or p.disabled
         ):
             raise _refused(what, "port_virtual")
         if not appliance.virtual and (p.mac or p.bridge_refs):
@@ -2170,7 +2174,7 @@ def import_all(
                 "number": p.number, "label": p.label, "speed": p.speed,
                 "media": p.media, "poe": p.poe, "poe_standard": p.poe_standard,
                 "poe_needed": p.poe_needed, "role": p.role, "mac": p.mac,
-                "untagged_vlan": p.untagged_vlan, "tagged_vlans": p.tagged_vlans,
+                "untagged_vlan": p.untagged_vlan, "tagged_vlans": p.tagged_vlans, "disabled": p.disabled,
             },
             _row("appliance_port", p.ref),
         )
@@ -3355,6 +3359,7 @@ def import_all(
             role=p.role,
             untagged_vlan=p.untagged_vlan,
             tagged_vlans=p.tagged_vlans,
+            disabled=p.disabled,
             mac=p.mac,
         )
         add(row)

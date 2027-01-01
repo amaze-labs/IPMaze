@@ -66,6 +66,8 @@
   "cantSee": "Quelque chose que tu ne peux pas voir",
   "states": {
     "free": "Libre",
+    "enabled": "Activé",
+    "disabled": "Désactivé",
     "used": "Utilisé",
     "reserved": "Réservé",
     "none": "Aucun",
@@ -231,6 +233,7 @@
     "fitCount_other": "{{count}} ports libres compatibles avec {{media}}",
     "freeCount_one": "{{count}} port libre",
     "freeCount_other": "{{count}} ports libres",
+    "disabledCount": "désactivés : {{count}}",
     "dimmed": "Les ports estompés sont utilisés ou d'un autre type.",
     "dimmedInUse": "Les ports estompés sont utilisés.",
     "noPortFree": "Aucun port libre sur {{name}}",
@@ -239,6 +242,7 @@
     "otherPortsFree_one": "Il a {{count}} port libre d'un autre type : {{types}}. Choisis un autre équipement, ou affiche tous les ports si tu utilises un câble breakout ou un adaptateur.",
     "otherPortsFree_other": "Il a {{count}} ports libres d'autres types : {{types}}. Choisis un autre équipement, ou affiche tous les ports si tu utilises un câble breakout ou un adaptateur.",
     "otherInterfacesFree_one": "{{count}} interface libre est d'un autre type : {{types}}. Affiche tous les ports si tu utilises un câble breakout ou un adaptateur.",
-    "otherInterfacesFree_other": "{{count}} interfaces libres sont d'autres types : {{types}}. Affiche tous les ports si tu utilises un câble breakout ou un adaptateur."
+    "otherInterfacesFree_other": "{{count}} interfaces libres sont d'autres types : {{types}}. Affiche tous les ports si tu utilises un câble breakout ou un adaptateur.",
+    "portDisabled": "{{port}} est enregistré comme désactivé. Tu peux tout de même le connecter : il reste désactivé."
   }
 }

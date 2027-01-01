@@ -109,6 +109,7 @@
       "toHost": "ホストへ",
       "toAppliance": "ネットワーク機器へ",
       "free": "空き",
+      "disabled": "無効",
       "poe": "PoE",
       "lag": "LAG",
       "wan": "WAN",

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Cable, Layers, Pencil, Trash2, TriangleAlert, Unplug, Wifi, X, Zap } from "lucide-react";
 
-import { updatePortsPoe } from "@/api/endpoints/appliances";
+import { updatePortsDisabled, updatePortsPoe } from "@/api/endpoints/appliances";
 import { isCellularMedia, portPoeAllowed, type ApplianceOverview, type OverviewPort, type PathStep, type PoeState, type PortPeer } from "@/api/schemas";
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { CableEnds } from "@/components/common/PortType";
@@ -15,6 +15,7 @@ import { EditPathButton } from "@/components/inLine/EditPathModal";
 import { PathSteps } from "@/components/inLine/parts";
 import { KindIcon } from "@/components/hosts/parts/HostBits";
 import { Button } from "@/components/ui/Button";
+import { SelectInput, SelectItem } from "@/components/ui/fields";
 import { airUplink, isAirPort, peerAddress, peerLabel, radioWifis, peerHidden } from "@/lib/appliances";
 import { poeFields, poeLine, poeName, poeShort, poeSupply, shortFrom, suppliesPoe, takesPoe, type PoeSupply } from "@/lib/poe";
 import { portName } from "@/lib/ports";
@@ -98,7 +99,7 @@ function BondBox({
               >
                 {portName(p, a.kind)}
               </button>
-              {p.peer ? <PeerLink peer={p.peer} /> : peerHidden(p) ? <HiddenEnd /> : <span className="text-default-400">{t("inspector.free")}</span>}
+              {p.peer ? <PeerLink peer={p.peer} /> : peerHidden(p) ? <HiddenEnd /> : <span className="text-default-400">{t(p.disabled ? "inspector.disabled" : "inspector.free")}</span>}
               {bond.mode === "active-backup" && i === 0 && (
                 <Chip uppercase className="ml-auto">
                   {t("inspector.primary")}
@@ -286,6 +287,7 @@ export function PortInspector({
             {port.role}
           </Chip>
         )}
+        {port.disabled && <Chip uppercase>{t("inspector.disabled")}</Chip>}
         <Button size="sm" variant="ghost" isIconOnly aria-label={t("inspector.closePort")} className="ml-auto text-default-400" onPress={onClose}>
           <X size={14} />
         </Button>
@@ -370,7 +372,7 @@ export function PortInspector({
       ) : (
         // On its Internet line, it is not free (#522): only the cable to the
         // modem is missing, and nothing asks for one. With a path (#749) it isn't.
-        !port.uplink?.path.length && <p className="text-[12.5px] text-default-400">{t(port.uplink ? "inspector.onLineNoCable" : "inspector.freeLine")}</p>
+        !port.uplink?.path.length && <p className="text-[12.5px] text-default-400">{t(port.uplink ? "inspector.onLineNoCable" : port.disabled ? "inspector.disabledLine" : "inspector.freeLine")}</p>
       )}
       <div className="flex flex-wrap gap-2">
         <ReadOnlyTooltip show={!canWrite}>
@@ -457,6 +459,53 @@ function PortsPoe({ a, ports, canWrite }: { a: ApplianceOverview; ports: Overvie
   );
 }
 
+/** Whether the picked ports are turned off on the device, set together (#707). */
+function PortsState({ a, ports, canWrite }: { a: ApplianceOverview; ports: OverviewPort[]; canWrite: boolean }) {
+  const { t } = useTranslation(["appliances", "common"]);
+  const queryClient = useQueryClient();
+  const off = ports.filter((p) => p.disabled).length;
+  const shared = off === 0 ? "enabled" : off === ports.length ? "disabled" : null;
+  const [picked, setPicked] = useState<"enabled" | "disabled" | null>(null);
+  const value = picked ?? shared;
+  const save = useMutation({
+    mutationFn: (disabled: boolean) => updatePortsDisabled(a.id, { port_ids: ports.map((p) => p.id), disabled }),
+    onSuccess: () => {
+      setPicked(null);
+      invalidateWiring(queryClient);
+    },
+  });
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-foreground/[0.08] pt-3">
+      <span className={eyebrow}>{t("selection.state")}</span>
+      <div className="flex items-center gap-2">
+        <SelectInput
+          size="sm"
+          aria-label={t("selection.state")}
+          value={value}
+          onChange={(k) => k != null && setPicked(k === "disabled" ? "disabled" : "enabled")}
+          isDisabled={!canWrite}
+          placeholder="—"
+          className="min-w-0 flex-1"
+        >
+          <SelectItem id="enabled" textValue={t("common:states.enabled")} />
+          <SelectItem id="disabled" textValue={t("common:states.disabled")} />
+        </SelectInput>
+        <ReadOnlyTooltip show={!canWrite}>
+          <Button
+            variant="outline"
+            size="sm"
+            isLoading={save.isPending}
+            isDisabled={!canWrite || !value || value === shared}
+            onPress={() => value && save.mutate(value === "disabled")}
+          >
+            {t("selection.apply")}
+          </Button>
+        </ReadOnlyTooltip>
+      </div>
+    </div>
+  );
+}
+
 /** Two or more ports picked (shift-click, or "Select ports"): their order is
  *  the bond's member order, the first one the primary of an active-backup. */
 export function SelectionInspector({
@@ -505,7 +554,7 @@ export function SelectionInspector({
             ) : peerHidden(p) ? (
               <HiddenEnd />
             ) : (
-              <span className="text-default-400">{t("inspector.free")}</span>
+              <span className="text-default-400">{t(p.disabled ? "inspector.disabled" : "inspector.free")}</span>
             )}
             <button
               type="button"
@@ -539,6 +588,7 @@ export function SelectionInspector({
           {t("selection.bond", { count: picked.length })}
         </Button>
       </ReadOnlyTooltip>
+      <PortsState a={a} ports={picked} canWrite={canWrite} />
       <PortsPoe a={a} ports={picked} canWrite={canWrite} />
       <PortsVlans a={a} ports={picked} names={vlanNames} canWrite={canWrite} />
     </div>

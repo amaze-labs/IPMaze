@@ -1,5 +1,6 @@
 import { useCallback, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
@@ -236,6 +237,10 @@ function PortPicker({
   const inUse = new Set(panel?.ports.filter(portInUse).map((p) => p.id));
   const free = ports.filter((p) => !takenPortIds.has(p.id) && !inUse.has(p.id)).sort((a, b) => a.number - b.number);
   const { isOther, picked, others, fitting, offered, showAll, setShowAll } = useOffered(own, free, value, onChange);
+  // One turned off on the device (#707) takes a cable all the same: offered,
+  // said, and not counted as free.
+  const off = offered.filter((p) => p.disabled).length;
+  const enabled = (list: AppliancePort[]) => list.filter((p) => !p.disabled).length;
   const offeredIds = new Set(offered.map((p) => p.id));
   const name = (p: AppliancePort) => portName(p, appliance.kind);
 
@@ -249,8 +254,9 @@ function PortPicker({
           {offered.length > 0 && (
             <span className="text-xs text-default-500">
               {own.media
-                ? t("cable.fitCount", { count: fitting.length, media: own.media })
-                : t("cable.freeCount", { count: free.length })}
+                ? t("cable.fitCount", { count: enabled(fitting), media: own.media })
+                : t("cable.freeCount", { count: enabled(free) })}
+              {off > 0 && ` · ${t("cable.disabledCount", { count: off })}`}
             </span>
           )}
         </div>
@@ -291,7 +297,7 @@ function PortPicker({
             searchText={(p) => `${name(p)} ${printedNumber(p) ?? ""} ${p.media ?? ""} ${p.role}`}
             getLabel={name}
             getTitle={name}
-            getDescription={(p) => p.role}
+            getDescription={(p) => [p.role, p.disabled && t("states.disabled")].filter(Boolean).join(" · ")}
             getEndContent={(p) => <PortTypeSpeed media={p.media} speed={p.speed} other={isOther(p)} dash />}
             getGroup={(p) => (isOther(p) ? t("cable.otherTypes") : null)}
             placeholder={t("cable.selectPort")}
@@ -300,6 +306,12 @@ function PortPicker({
       </div>
       {free.length > 0 && <ShowAllPorts own={own} value={showAll} onChange={setShowAll} />}
       {picked && <CableEnds own={own} far={picked} className="pl-1" />}
+      {picked?.disabled && (
+        <p role="status" className="flex items-start gap-2 pl-1 text-xs text-warning">
+          <TriangleAlert size={13} aria-hidden className="mt-0.5 shrink-0" />
+          {t("cable.portDisabled", { port: name(picked) })}
+        </p>
+      )}
     </div>
   );
 }

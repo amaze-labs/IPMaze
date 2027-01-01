@@ -637,6 +637,34 @@ def test_a_port_starts_with_no_vlan_recorded(tmp_path):
     con.close()
 
 
+def test_no_port_is_disabled_after_the_upgrade(tmp_path):
+    """#707: and going back loses only the column."""
+    db = tmp_path / "disabled.db"
+    _alembic(db, "upgrade", "afd2b8622ab7")
+    con = sqlite3.connect(db)
+    user, site, sw = (uuid.uuid4().hex for _ in range(3))
+    _insert(con, "user", id=user, username="migration-probe")
+    _insert(con, "site", id=site, name="A", user_id=user)
+    _insert(con, "network_appliance", id=sw, site_id=site, user_id=user, name="sw-probe", kind="switch")
+    _insert(con, "appliance_port", appliance_id=sw, number=1, label="lan", speed="1G", poe=1, role="uplink")
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "96fbd1ef4a2d")
+    con = sqlite3.connect(db)
+    kept = "SELECT number, label, speed, poe, role FROM appliance_port"
+    assert con.execute(kept).fetchall() == [(1, "lan", "1G", 1, "uplink")]
+    assert con.execute("SELECT disabled FROM appliance_port").fetchall() == [(0,)]
+    con.execute("UPDATE appliance_port SET disabled = 1")
+    con.commit()
+    con.close()
+
+    _alembic(db, "downgrade", "afd2b8622ab7")
+    con = sqlite3.connect(db)
+    assert con.execute(kept).fetchall() == [(1, "lan", "1G", 1, "uplink")]
+    con.close()
+
+
 def test_an_internet_line_on_an_interface_and_back(tmp_path):
     """#597: a port's line survives both ways; a line has exactly one of the
     port and the interface; the downgrade drops only the interface's."""

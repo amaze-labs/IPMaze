@@ -66,6 +66,8 @@
   "cantSee": "Something you can't see",
   "states": {
     "free": "Free",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
     "used": "Used",
     "reserved": "Reserved",
     "none": "None",
@@ -218,6 +220,7 @@
     "fitCount_other": "{{count}} free ports fit {{media}}",
     "freeCount_one": "{{count}} free port",
     "freeCount_other": "{{count}} free ports",
+    "disabledCount": "{{count}} disabled",
     "dimmed": "Dimmed ports are in use or of another type.",
     "dimmedInUse": "Dimmed ports are in use.",
     "noPortFree": "No free port on {{name}}",
@@ -226,6 +229,7 @@
     "otherPortsFree_one": "It has {{count}} free port of another type: {{types}}. Pick another appliance, or show all ports if you use a breakout cable or an adapter.",
     "otherPortsFree_other": "It has {{count}} free ports of other types: {{types}}. Pick another appliance, or show all ports if you use a breakout cable or an adapter.",
     "otherInterfacesFree_one": "{{count}} free interface is of another type: {{types}}. Show all ports if you use a breakout cable or an adapter.",
-    "otherInterfacesFree_other": "{{count}} free interfaces are of other types: {{types}}. Show all ports if you use a breakout cable or an adapter."
+    "otherInterfacesFree_other": "{{count}} free interfaces are of other types: {{types}}. Show all ports if you use a breakout cable or an adapter.",
+    "portDisabled": "{{port}} is recorded as disabled. You can still connect it: it stays disabled."
   }
 }

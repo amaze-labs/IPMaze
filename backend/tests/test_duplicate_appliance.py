@@ -101,7 +101,7 @@ def switch(api) -> dict:
     ports = [p["id"] for p in sw["ports"]]
     for port, body in (
         (ports[0], {"label": "nas-01", "untagged_vlan": 10, "tagged_vlans": "20,30-40", "printed_number": 9}),
-        (ports[1], {"poe": False, "poe_needed": "af", "role": "mgmt", "speed": "100M"}),
+        (ports[1], {"poe": False, "poe_needed": "af", "role": "mgmt", "speed": "100M", "disabled": True}),
     ):
         r = api.c.put(f"/api/appliances/{sw['id']}/ports/{port}", json=body)
         assert r.status_code == 200, r.text

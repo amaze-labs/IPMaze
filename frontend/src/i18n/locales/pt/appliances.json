@@ -168,6 +168,7 @@
       "connectedAddr": "{{spec}}: conectada a {{peer}}, {{addr}}",
       "connectedAir": "{{spec}}: conectada por rádio a {{peer}}",
       "free": "{{spec}}: livre",
+      "disabled": "{{spec}}: desativada",
       "line": "{{spec}}: linha de Internet, {{line}}",
       "hole": "Lugar vazio {{n}}",
       "holeUnnumbered": "Lugar vazio"
@@ -182,6 +183,7 @@
     "cantSee": "para algo que você não pode ver",
     "overAir": "por rádio",
     "free": "livre",
+    "disabled": "desativada",
     "radio": "rádio",
     "toInternet": "para a Internet",
     "poeUnknown": "PoE, padrão não registrado",
@@ -202,6 +204,7 @@
   },
   "inspector": {
     "free": "livre",
+    "disabled": "desativada",
     "primary": "primária",
     "editBond": "Editar bond",
     "connectBond": "Conectar bond",
@@ -214,6 +217,7 @@
     "connectedTo": "Conectada a",
     "connectedAirTo": "Conectada por rádio a",
     "freeLine": "Livre.",
+    "disabledLine": "Desativada.",
     "onLineNoCable": "Na sua linha de Internet: nenhum cabo para o modem registrado.",
     "editPort": "Editar porta",
     "uplink": "Linha de Internet"
@@ -231,6 +235,7 @@
     "bond_one": "Fazer bond de {{count}} porta",
     "bond_many": "Fazer bond de {{count}} portas",
     "bond_other": "Fazer bond de {{count}} portas",
+    "state": "Estado destas portas",
     "poe": "PoE destas portas",
     "poeTakes": "Uma destas portas recebe PoE, então não pode fornecê-lo.",
     "apply": "Aplicar"
@@ -332,7 +337,8 @@
       "upload": "Upload",
       "hint": "O provedor, seus endereços públicos e a assinatura."
     },
-    "poeHint": "O que a porta pode fornecer. Um dispositivo cabeado aqui que usa PoE aparece como alimentado por ela."
+    "poeHint": "O que a porta pode fornecer. Um dispositivo cabeado aqui que usa PoE aparece como alimentado por ela.",
+    "disabledHint": "Desligada no equipamento: não conta como livre."
   },
   "form": {
     "nameRequired": "O nome é obrigatório",
@@ -482,6 +488,7 @@
     "selectPorts": "Selecionar portas",
     "noPorts": "Nenhuma porta ainda. Desenhe o painel frontal: os blocos dele são as portas, criadas quando você salvar.",
     "free": "Livres: <mono>{{ranges}}</mono>",
+    "disabled": "Desativadas: <mono>{{ranges}}</mono>",
     "noHost": "Nenhum host conectado.",
     "notConnected": "Não conectado.",
     "none": "Nenhum.",

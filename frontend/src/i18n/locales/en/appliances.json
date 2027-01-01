@@ -166,6 +166,7 @@
       "connectedAddr": "{{spec}}: connected to {{peer}}, {{addr}}",
       "connectedAir": "{{spec}}: connected over the air to {{peer}}",
       "free": "{{spec}}: free",
+      "disabled": "{{spec}}: disabled",
       "line": "{{spec}}: Internet line, {{line}}",
       "hole": "Empty place {{n}}",
       "holeUnnumbered": "Empty place"
@@ -180,6 +181,7 @@
     "cantSee": "to something you can't see",
     "overAir": "over the air",
     "free": "free",
+    "disabled": "disabled",
     "radio": "radio",
     "toInternet": "to the Internet",
     "poeUnknown": "PoE, standard not recorded",
@@ -199,6 +201,7 @@
   },
   "inspector": {
     "free": "free",
+    "disabled": "disabled",
     "primary": "primary",
     "editBond": "Edit bond",
     "connectBond": "Connect bond",
@@ -211,6 +214,7 @@
     "connectedTo": "Connected to",
     "connectedAirTo": "Connected over the air to",
     "freeLine": "Free.",
+    "disabledLine": "Disabled.",
     "onLineNoCable": "On its Internet line: no cable to the modem recorded.",
     "editPort": "Edit port",
     "uplink": "Internet line"
@@ -226,6 +230,7 @@
     "order": "In this order: the first is the primary of an active-backup bond.",
     "bond_one": "Bond {{count}} port",
     "bond_other": "Bond {{count}} ports",
+    "state": "State of these ports",
     "poe": "PoE of these ports",
     "poeTakes": "One of these ports takes PoE, so it can't supply it.",
     "apply": "Apply"
@@ -327,7 +332,8 @@
       "upload": "Upload",
       "hint": "The provider, its public addresses and the subscription."
     },
-    "poeHint": "What the port can supply. A device cabled here that takes PoE shows as powered by it."
+    "poeHint": "What the port can supply. A device cabled here that takes PoE shows as powered by it.",
+    "disabledHint": "Turned off on the device: it does not count as free."
   },
   "form": {
     "nameRequired": "Name is required",
@@ -473,6 +479,7 @@
     "selectPorts": "Select ports",
     "noPorts": "No ports yet. Draw the front panel: its blocks are the ports, created when you save it.",
     "free": "Free: <mono>{{ranges}}</mono>",
+    "disabled": "Disabled: <mono>{{ranges}}</mono>",
     "noHost": "No host plugged in.",
     "notConnected": "Not connected.",
     "none": "None.",

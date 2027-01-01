@@ -812,6 +812,7 @@ def _story(do) -> None:
         )}
     do("PUT", f"{A}/ports-poe", {"port_ids": [own[1], own[2]], "poe": True, "poe_standard": "at"}, appliance_id=switch)
     do("PUT", f"{A}/ports-vlans", {"port_ids": [own[1], own[2]], "untagged_vlan": 10, "add_tagged": "777"}, appliance_id=switch)
+    do("PUT", f"{A}/ports-disabled", {"port_ids": [own[2]], "disabled": True}, appliance_id=switch)
     do("POST", f"{A}/duplicate", {"name": "zz-copy", "site_id": far}, appliance_id=switch)
     wan = do("POST", P, {"number": 9, "label": "zz-wan", "role": "wan"}, appliance_id=router)
     do("PUT", f"{P}/{{port_id}}", {"label": "zz-wan-2"}, appliance_id=router, port_id=wan)
