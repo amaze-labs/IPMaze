@@ -692,7 +692,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                         key={i}
                         onFocusCapture={() => setActive(i)}
                         className={cn(
-                          "flex flex-wrap items-center gap-x-2.5 gap-y-2 border-t border-foreground/[0.06] px-3.5 py-2.5 text-[12.5px] first:border-t-0",
+                          "flex flex-wrap items-center gap-x-2.5 gap-y-2 border-t border-foreground/[0.06] px-2.5 py-2.5 text-[12.5px] sm:px-3.5 first:border-t-0",
                           active === i && "bg-primary/[0.06]"
                         )}
                       >
@@ -712,7 +712,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
                           </span>
                         </span>
                         {/* What the device prints: From N, None, or each port its own. */}
-                        <span className="flex items-center gap-1.5">
+                        <span className="flex flex-wrap items-center gap-1.5">
                           <span className="text-default-500">{t("layout.block.numbersCaption")}</span>
                           <SelectInput
                             aria-label={t("layout.block.numbers", { n })}
