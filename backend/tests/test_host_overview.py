@@ -363,3 +363,17 @@ def test_overview_query_count_does_not_grow_with_hosts(api):
     for n in range(2, 6):
         _cabled_host(api, site, net, sw, n, sw["ports"][n - 1])
     assert _count_overview_queries(api) == one
+
+
+def test_overview_of_one_network(api):
+    site = api.site("site-a")["id"]
+    here, there = api.network(site, "10.20.0.0/24"), api.network(site, "10.30.0.0/24")
+    both, other = api.host("nas-01"), api.host("nas-02")
+    api.interface(both["id"], name="eth0", network_id=here["id"], ip="10.20.0.5")
+    api.interface(both["id"], name="eth1", network_id=there["id"], ip="10.30.0.5")
+    api.interface(other["id"], name="eth0", network_id=there["id"], ip="10.30.0.6")
+    rows = _ov(api, network_id=here["id"])
+    assert list(rows) == ["nas-01"]
+    assert [i["name"] for i in rows["nas-01"]["interfaces"]] == ["eth0", "eth1"]  # the whole row
+    assert set(_ov(api, network_id=there["id"])) == {"nas-01", "nas-02"}
+    assert _ov(api, network_id=str(uuid4())) == {}

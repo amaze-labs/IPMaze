@@ -2,7 +2,7 @@ import { ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { ComboBoxInput } from "@/components/ui/fields";
+import { ComboBoxInput, nothingToOffer, type RemoteItems } from "@/components/ui/fields";
 
 /**
  * Searchable single-select picker over a list of entities.
@@ -25,6 +25,10 @@ import { ComboBoxInput } from "@/components/ui/fields";
 // a record/object so the constraint is satisfied in practice.
 interface EntityAutocompleteProps<T extends object> {
   items: T[];
+
+  /** `items` are asked for while one types (`useChoices`), in the order to
+   *  show them: `sortBy` is not for these. */
+  remote?: RemoteItems;
 
   /** Selected id, or null/undefined when nothing is selected. */
   value: string | null | undefined;
@@ -98,6 +102,7 @@ interface EntityAutocompleteProps<T extends object> {
 
 export function EntityAutocomplete<T extends object>({
   items,
+  remote,
   value,
   onChange,
   getKey,
@@ -121,20 +126,24 @@ export function EntityAutocomplete<T extends object>({
   onCreateNew,
   createLabel,
 }: EntityAutocompleteProps<T>) {
-  const { t } = useTranslation("layout");
+  const { t } = useTranslation(["layout", "common"]);
   const sorted = sortBy ? [...items].sort(sortBy) : items;
-  const disabledFromEmpty = items.length === 0;
+  const disabledFromEmpty = items.length === 0 && nothingToOffer(remote);
+  // A value whose row hasn't come: never its id, and never dropped.
+  const unnamed = !!remote && !!value && !items.some((it) => getKey(it) === value);
+  const nameless = unnamed ? (remote.problem ?? t(remote.searching ? "common:states.loading" : "common:cantSee")) : undefined;
   // Surface inline-create even when the list is empty (no items yet is the
   // prime reason to create one); only hide it when explicitly disabled.
   const showCreate = !!onCreateNew && !isDisabled;
 
-  const disabled = isDisabled ?? disabledFromEmpty;
+  const disabled = isDisabled ?? (disabledFromEmpty && !unnamed);
 
   const picker = (
     <ComboBoxInput<T>
       id={id}
       aria-label={ariaLabel}
       items={sorted}
+      remote={remote}
       getKey={getKey}
       getLabel={getLabel ?? searchText}
       searchText={getLabel ? searchText : undefined}
@@ -145,7 +154,7 @@ export function EntityAutocomplete<T extends object>({
       selectedKey={value ? value : null}
       onSelectionChange={onChange}
       onClear={isClearable ? () => onChange(null) : undefined}
-      placeholder={disabledFromEmpty && emptyPlaceholder ? emptyPlaceholder : placeholder}
+      placeholder={nameless ?? (disabledFromEmpty && emptyPlaceholder ? emptyPlaceholder : placeholder)}
       isDisabled={disabled}
       isRequired={isRequired}
       isInvalid={isInvalid}

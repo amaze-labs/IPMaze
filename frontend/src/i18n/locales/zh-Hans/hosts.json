@@ -488,9 +488,7 @@
       "taggedAria": "接口 {{n}} 带标签"
     },
     "siteMoveLost_other": "另有 {{count}} 个接口会从其网络上解除",
-    "anAp": "一个 AP",
     "bridgedTo": "位于",
-    "node": "节点",
     "unnamed": "未命名",
     "partlySaved": "{{host}} 已保存，但并非所有接口都已保存。请修正被拒绝的接口后再次保存。",
     "reservedNeedsIp": "接口 {{n}}：DHCP 预留需要网络和地址。",

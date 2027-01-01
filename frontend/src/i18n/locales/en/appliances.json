@@ -277,7 +277,6 @@
     }
   },
   "connect": {
-    "hostFallback": "host",
     "title": "Connect port",
     "to": "Connect to",
     "hostInterface": "Host interface",
@@ -434,7 +433,6 @@
     "pinnedHere": "pinned here",
     "anyAp": "any AP",
     "loadError": "Couldn't load this appliance",
-    "applianceFallback": "appliance",
     "printLabel": "Print label",
     "count": {
       "ssids_one": "SSID",

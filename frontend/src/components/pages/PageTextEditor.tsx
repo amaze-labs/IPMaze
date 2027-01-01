@@ -88,7 +88,7 @@ function linkChips(records: () => PageRecords) {
  *  follows it, by kind. The kind with the best match comes first, so `@nas`
  *  then Enter is the host nas-01, not the site whose description says NAS. */
 function completeRecord(records: () => PageRecords, selfId: string) {
-  return (c: CompletionContext): CompletionResult | null => {
+  return async (c: CompletionContext): Promise<CompletionResult | null> => {
     const typed = c.matchBefore(/@[^\s@[\]()|]*/);
     // Not in an email address.
     if (!typed || (typed.from > 0 && /\w/.test(c.state.sliceDoc(typed.from - 1, typed.from)))) return null;
@@ -97,9 +97,13 @@ function completeRecord(records: () => PageRecords, selfId: string) {
       const at = r.name.toLowerCase().indexOf(q);
       return at === 0 ? 0 : at > 0 ? 1 : r.detail.toLowerCase().includes(q) ? 2 : 3;
     };
+    const stop = new AbortController();
+    c.addEventListener("abort", () => stop.abort(), { onDocChange: true });
+    const found = await records().find(q, stop.signal);
+    if (c.aborted) return null;
     const options = PAGE_LINK_KINDS.flatMap((kind, i) => {
-      const hits = records()
-        .all.filter((r) => r.kind === kind && r.id !== selfId)
+      const hits = found
+        .filter((r) => r.kind === kind && r.id !== selfId)
         .map((r) => ({ r, miss: missBy(r) }))
         .filter((h) => h.miss < 3)
         .sort((a, b) => a.miss - b.miss)

@@ -14,6 +14,7 @@ considered cabled. The appliance router enforces the same via its own
 `_interface_is_linked` (which also checks host_link).
 """
 
+from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -199,10 +200,15 @@ def delete_host_link(
 def read_host_links(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
+    host_id: Optional[UUID] = None,
 ):
-    """Flat list of every host-to-host link in scope — for the topology view
-    and the "cabled" display set in the UI."""
-    return session.exec(scope_list(select(HostLink), HostLink, ctx)).all()
+    """Flat list of every host-to-host link in scope, or of one host's — for
+    the topology view and the "cabled" display set in the UI."""
+    statement = scope_list(select(HostLink), HostLink, ctx)
+    if host_id is not None:
+        own = select(Interface.id).where(Interface.host_id == host_id)
+        statement = statement.where(or_(HostLink.interface_a_id.in_(own), HostLink.interface_b_id.in_(own)))
+    return session.exec(statement).all()
 
 
 # =====================================================================
@@ -329,9 +335,14 @@ def detach_bridge(
 def read_interface_bridges(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
+    host_id: Optional[UUID] = None,
 ):
-    """Flat list of every interface→bridge attachment in scope — for the
-    topology view and the connect UI."""
-    return session.exec(
-        scope_list(select(InterfaceBridge), InterfaceBridge, ctx)
-    ).all()
+    """Flat list of every interface→bridge attachment in scope, or of one
+    host's, at either end — for the topology view and the connect UI."""
+    statement = scope_list(select(InterfaceBridge), InterfaceBridge, ctx)
+    if host_id is not None:
+        own = select(Interface.id).where(Interface.host_id == host_id)
+        statement = statement.where(
+            or_(InterfaceBridge.vm_interface_id.in_(own), InterfaceBridge.bridge_interface_id.in_(own))
+        )
+    return session.exec(statement).all()

@@ -71,6 +71,7 @@
   "bridge_same_host": "The bridge must be on a different (parent) host",
   "bridge_target_interface_not_found": "The interface to sit on was not found",
   "bridge_to_self": "An interface can't sit on itself",
+  "choice_context_missing": "Say which record the choice is for",
   "cidr_invalid": "Must be a valid IPv4 CIDR",
   "cloud_component_in_use": "{{name}} can't leave its site: {{user}} still names it. Change that first",
   "cloud_network_invalid": "{{name}} is not a virtual network of this site",

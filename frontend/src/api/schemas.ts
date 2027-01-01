@@ -1429,6 +1429,7 @@ export const PortPeerSchema = z.object({
   bond_name: z.string().nullable(),
   bond_ip: z.string().nullable(),
   bond_addressing: AddressingSchema.nullable(),
+  _withheld: z.array(z.string()).optional(),
 });
 export type PortPeer = z.infer<typeof PortPeerSchema>;
 
@@ -2389,3 +2390,107 @@ export const CountsSchema = z.object({
 });
 
 export type Counts = z.infer<typeof CountsSchema>;
+
+// One row of the global search (#752), from the API or from `lib/search.ts`:
+// facts, the palette words them.
+export const SearchHitSchema = z.object({
+  kind: z.enum(["site", "network", "host", "appliance", "vip", "cluster", "wifi", "label", "in-line-device"]),
+  id: z.string().uuid(),
+  name: z.string(),
+  emoji: z.string().optional(),
+  type: z.string().optional(), // a host's, an appliance's or an in-line device's kind
+  // Why an address found it: `machine` = it has it as a public one.
+  found: z.enum(["network", "machine", "line", "free", "reported"]).optional(),
+  address: z.string().optional(),
+  mac: z.string().optional(),
+  interface: z.string().optional(),
+  description: z.string().optional(),
+  model: z.string().optional(),
+  security: z.string().optional(),
+  band: z.string().optional(),
+  vlan: z.number().int().optional(),
+  gateway: z.string().optional(),
+  // Only for a subnet the workspace has more than once (#724).
+  place: z
+    .object({
+      site: z.string().optional(),
+      cloud_network: z.string().optional(),
+      mesh: z.boolean().optional(),
+      overlay: z.string().optional(),
+    })
+    .optional(),
+  subnets: z.array(z.object({ subnet: z.string(), cloud_network: z.string().optional() })).optional(),
+  line: z.object({ carrier: z.string().optional(), kind: z.enum(UPLINK_KINDS) }).optional(),
+  site: z.string().optional(),
+});
+
+export type SearchHit = z.infer<typeof SearchHitSchema>;
+
+export const SearchAnswerSchema = z.object({
+  address: z.string().optional(), // the whole address that was typed, as the API writes it
+  hits: z.array(SearchHitSchema),
+});
+
+export type SearchAnswer = z.infer<typeof SearchAnswerSchema>;
+
+// One row of a form's picker (#752): what a field may be set to, from the API.
+const ChoicePortSchema = z.object({
+  number: z.number().int(),
+  label: z.string().optional(),
+  printed_number: z.number().int().optional(),
+  number_prefix: z.string().optional(),
+  media: z.enum(PORT_MEDIA).optional(),
+  unnumbered_index: z.number().int().optional(),
+});
+
+export const ChoiceSchema = z.object({
+  kind: z.enum(["host", "interface", "appliance", "port", "vip", "bond"]),
+  id: z.string().uuid(),
+  name: z.string(), // "" for a port: `port` names it
+  type: z.string().optional(), // a host's or an appliance's kind, a bond's mode
+  // The machine an interface, a port or a bond is on.
+  owner: z.string().optional(),
+  owner_id: z.string().uuid().optional(),
+  owner_type: z.string().optional(),
+  role: z.string().optional(), // a host's
+  description: z.string().optional(),
+  model: z.string().optional(),
+  cluster: z.string().optional(),
+  cluster_id: z.string().uuid().optional(),
+  // A host's own one on the network asked about.
+  interface: z.string().optional(),
+  interface_id: z.string().uuid().optional(),
+  address: z.string().optional(),
+  addressing: AddressingSchema.optional(),
+  subnet: z.string().optional(),
+  place: SearchHitSchema.shape.place,
+  site: z.string().optional(),
+  site_id: z.string().uuid().optional(),
+  media: z.enum(PORT_MEDIA).optional(),
+  speed: z.enum(PORT_SPEEDS).optional(),
+  other: z.boolean().optional(), // it doesn't take the plug of the end asked about
+  hidden: z.boolean().optional(), // its address is where this access can't see
+  port: ChoicePortSchema.optional(),
+  members: z.array(z.object({ media: z.enum(PORT_MEDIA).optional(), speed: z.enum(PORT_SPEEDS).optional() })).optional(),
+  // How an access point reaches the network: over the air `through` others,
+  // and the cable at the end.
+  uplink: z
+    .object({
+      through: z.array(z.string()),
+      owner: z.string().optional(),
+      owner_type: z.string().optional(),
+      port: ChoicePortSchema.optional(),
+      interface: z.string().optional(),
+      hidden: z.boolean().optional(),
+    })
+    .optional(),
+});
+
+export type Choice = z.infer<typeof ChoiceSchema>;
+
+export const ChoicesAnswerSchema = z.object({
+  choices: z.array(ChoiceSchema),
+  chosen: z.array(ChoiceSchema), // the ids the form has already, whatever they are
+});
+
+export type ChoicesAnswer = z.infer<typeof ChoicesAnswerSchema>;

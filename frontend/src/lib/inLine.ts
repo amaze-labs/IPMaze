@@ -1,7 +1,6 @@
 import type { InLineKind, InLineOverview, InLinePass, PathStep, PathStepInput, PortPeer } from "@/api/schemas";
 import { peerLabel } from "@/lib/appliances";
 import i18n from "@/i18n";
-import type { SearchFields } from "@/lib/inventorySearch";
 import { uplinkKind } from "@/lib/uplinks";
 
 /** One step as it is written everywhere: `pp-office 3`, or `inj-meeting` when
@@ -53,9 +52,3 @@ export const poweredNames = (d: Pick<InLineOverview, "passes">) =>
 
 /** Where its connections start, each name once: an appliance before a host. */
 export const passOrigins = (d: Pick<InLineOverview, "passes">) => [...new Set(d.passes.map((p) => peerName(p.a)).filter(Boolean))];
-
-export const inLineSearchFields = (d: InLineOverview, siteName: string | undefined): SearchFields => ({
-  texts: [d.name, d.model, d.description, siteName],
-  ips: [],
-  macs: [],
-});

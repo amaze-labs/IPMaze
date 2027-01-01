@@ -61,3 +61,9 @@ export async function listInterfaceBridges(): Promise<InterfaceBridge[]> {
   const data = await apiFetch<unknown>("/api/interface-bridges");
   return z.array(InterfaceBridgeSchema).parse(data);
 }
+
+/** The ones with an end on this host, the VM's or the bridge's. */
+export async function listHostBridges(hostId: string): Promise<InterfaceBridge[]> {
+  const data = await apiFetch<unknown>("/api/interface-bridges", { query: { host_id: hostId } });
+  return z.array(InterfaceBridgeSchema).parse(data);
+}

@@ -71,6 +71,35 @@ SHORT = {
     ("routers/clusters.py", "_sync_vip_membership", "target_set"): "the same",
     ("routers/host_links.py", "attach_bridge", "held"): "the hosts of two interfaces",
     ("routers/host_links.py", "create_host_link", "[iface.id, peer.id]"): "the two ends of a cable",
+    ("routers/search.py", "_hosts_at", "clusters"): "a subquery",
+    ("routers/search.py", "_hosts_at", "select(maybe.c[0])"): "a subquery",
+    ("routers/search.py", "_hosts_at", "some"): "a subquery",
+    ("routers/search.py", "_told", "select(Network.id)"): "a subquery",
+    ("routers/search.py", "_appliance_ways", "self.appliance_kinds"): "a closed set",
+    ("routers/search.py", "reasons", "self.in_line_kinds"): "a closed set",
+    ("routers/search.py", "reasons", "around"): "the subnets one address can be in, 33 or 129",
+    ("routers/search.py", "site", "prefixes(self.address)"): "the same",
+    ("routers/search_choices.py", "_elsewhere", "mesh"): "a subquery",
+    ("routers/search_choices.py", "_elsewhere", "public"): "a subquery",
+    ("routers/search_choices.py", "_here", "self._elsewhere(site_id)"): "a subquery",
+    ("routers/search_choices.py", "_plug", "family"): "a closed set",
+    ("routers/search_choices.py", "address_holder", "CLOUD_ADDRESS_KINDS"): "a closed set",
+    ("routers/search_choices.py", "address_holder", "select(own.host_id).join(Uplink, Uplink.interface_id == own.id)"): "a subquery",
+    ("routers/search_choices.py", "bond", "same_plug(media)"): "a closed set",
+    ("routers/search_choices.py", "bond", "select(ends.c.bond_id).where(or_(*pairs))"): "a subquery",
+    ("routers/search_choices.py", "bridge", "attached"): "a subquery",
+    ("routers/search_choices.py", "bridge", "nodes"): "a subquery",
+    ("routers/search_choices.py", "bridge", "taken"): "an interface and its bridge",
+    ("routers/search_choices.py", "interface", "ends"): "a subquery",
+    ("routers/search_choices.py", "mesh_peer", "CLOUD_APPLIANCE_KINDS"): "a closed set",
+    ("routers/appliances.py", "read_appliances", "further"): "a subquery",
+    ("routers/appliances.py", "read_appliances", "kind"): "a closed set",
+    ("routers/appliances.py", "read_appliances", "on_air"): "a subquery",
+    ("routers/appliances.py", "read_appliances", "seen"): "a subquery",
+    ("routers/appliances.py", "read_links", "own"): "a subquery",
+    ("routers/host_links.py", "read_host_links", "own"): "a subquery",
+    ("routers/host_overview.py", "read_hosts_overview", "seen"): "a subquery",
+    ("routers/host_links.py", "read_interface_bridges", "own"): "a subquery",
     ("routers/users.py", "login", "[typed, trimmed]"): "two spellings of one username",
 }
 
@@ -219,6 +248,8 @@ def _parameters_by_statement(app, client, tenant: str, label: str) -> dict[tuple
         names = tuple(re.findall(r"\{(\w+)\}", path))
         url = path.format(**_ids_for(names, None, UUID(tenant))) if names else path
         params = {"label": label} if path.startswith("/api/inventory/") else None
+        if path == "/api/search/choices":
+            params = {"purpose": "record"}  # the others: tests/test_search_choices.py
         event.listen(engine, "before_cursor_execute", listen)
         try:
             r = client.get(url, params=params, headers=_in(tenant))

@@ -10,6 +10,7 @@ import {
   AppliancePortSchema,
   ApplianceLink,
   ApplianceLinkSchema,
+  type ApplianceKind,
   ApplianceOverview,
   ApplianceOverviewSchema,
   PoeNeed,
@@ -47,6 +48,29 @@ export async function getApplianceOverview(id: string): Promise<ApplianceOvervie
 
 export async function listAppliances(): Promise<NetworkAppliance[]> {
   const data = await apiFetch<unknown>("/api/appliances");
+  return z.array(NetworkApplianceSchema).parse(data);
+}
+
+/** The virtual networks: what names a cloud subnet's place. */
+export async function listCloudNetworks(): Promise<NetworkAppliance[]> {
+  const data = await apiFetch<unknown>(`/api/appliances?kind=vnet`);
+  return z.array(NetworkApplianceSchema).parse(data);
+}
+
+export interface ApplianceFilter {
+  kind?: readonly ApplianceKind[];
+  site_id?: string;
+  /** With an address on it. */
+  network_id?: string;
+  /** That broadcast it. */
+  wifi_id?: string;
+}
+
+/** The few a form offers whole: a site's, a network's, a Wi-Fi's. */
+export async function listAppliancesWhere({ kind = [], ...filter }: ApplianceFilter): Promise<NetworkAppliance[]> {
+  const params = new URLSearchParams(Object.entries(filter).filter(([, id]) => id) as [string, string][]);
+  for (const k of kind) params.append("kind", k);
+  const data = await apiFetch<unknown>(`/api/appliances?${params}`);
   return z.array(NetworkApplianceSchema).parse(data);
 }
 
@@ -241,5 +265,11 @@ export async function unlinkPort(
 
 export async function listApplianceLinks(): Promise<ApplianceLink[]> {
   const data = await apiFetch<unknown>("/api/appliance-links");
+  return z.array(ApplianceLinkSchema).parse(data);
+}
+
+/** The cables of one host's interfaces. */
+export async function listHostApplianceLinks(hostId: string): Promise<ApplianceLink[]> {
+  const data = await apiFetch<unknown>("/api/appliance-links", { query: { host_id: hostId } });
   return z.array(ApplianceLinkSchema).parse(data);
 }

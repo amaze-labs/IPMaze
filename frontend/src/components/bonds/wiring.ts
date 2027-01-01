@@ -1,5 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 
+import { CHOICES_KEY } from "@/components/common/useChoices";
+
 /**
  * Invalidate every query touched by a bond/link change, so both the appliance
  * editor and the host editor refresh after any wiring operation.
@@ -18,6 +20,8 @@ export function invalidateWiring(qc: QueryClient): void {
     ["networks"],
     // …and the site overview aggregates both (allocation, a host's site).
     ["sites"],
+    // …and what the open pickers offer.
+    CHOICES_KEY,
   ]) {
     qc.invalidateQueries({ queryKey: key });
   }

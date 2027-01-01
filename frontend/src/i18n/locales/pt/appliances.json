@@ -282,7 +282,6 @@
     }
   },
   "connect": {
-    "hostFallback": "host",
     "title": "Conectar porta",
     "to": "Conectar a",
     "hostInterface": "Interface de host",
@@ -439,7 +438,6 @@
     "pinnedHere": "fixado aqui",
     "anyAp": "qualquer AP",
     "loadError": "Não foi possível carregar este equipamento",
-    "applianceFallback": "equipamento",
     "printLabel": "Imprimir etiqueta",
     "count": {
       "ssids_one": "SSID",

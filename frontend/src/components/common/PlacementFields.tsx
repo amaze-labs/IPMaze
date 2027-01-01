@@ -1,10 +1,9 @@
-import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { Cluster, Host } from "@/api/schemas";
+import type { Choice } from "@/api/schemas";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
-import { fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
-import { locale } from "@/i18n";
+import { useChoices } from "@/components/common/useChoices";
+import { fieldLabel, fieldLabelSuffix, nothingToOffer } from "@/components/ui/fields";
 
 /**
  * Where a VM, or a virtual appliance, may run (#133): the eligible nodes, then
@@ -13,28 +12,23 @@ import { locale } from "@/i18n";
  * not offered instead of coming back as a 422.
  */
 export function PlacementFields({
-  hosts,
-  clusters,
   selfId,
   nodeIds,
   primaryId,
+  isDisabled,
   onChange,
 }: {
-  hosts: Host[];
-  clusters: Cluster[];
   /** The host being edited: never its own node. */
   selfId?: string;
   nodeIds: string[];
   /** The current node, "" = unknown. Always within `nodeIds`. */
   primaryId: string;
+  isDisabled?: boolean;
   onChange: (nodeIds: string[], primaryId: string) => void;
 }) {
   const { t } = useTranslation(["hosts", "common"]);
-  const physical = useMemo(() => hosts.filter((h) => h.kind === "physical" && h.id !== selfId), [hosts, selfId]);
-  const candidates = useMemo(() => {
-    const first = physical.find((h) => nodeIds.includes(h.id));
-    return first ? physical.filter((h) => (h.cluster_id ?? null) === (first.cluster_id ?? null)) : physical;
-  }, [physical, nodeIds]);
+  const nodes = useChoices("node", { host_id: nodeIds[0] }, { value: nodeIds });
+  const items = nodes.items.filter((h) => h.id !== selfId);
 
   // "Unknown" is a real answer, not an empty field: under HA the current node
   // changes without anyone editing this form.
@@ -45,27 +39,25 @@ export function PlacementFields({
       <label htmlFor="placement-nodes" className={fieldLabel}>
         {t("hostForm.placementNodes")} <span className={fieldLabelSuffix}>{t("hostForm.placementSuffix")}</span>
       </label>
-      {physical.length === 0 ? (
+      {items.length === 0 && !nodeIds.length && nothingToOffer(nodes.remote) ? (
         <p className="text-xs text-default-500/80 italic pl-1 py-2">{t("hostForm.noPhysical")}</p>
       ) : (
         <>
-          <EntityMultiPicker<Host>
+          <EntityMultiPicker<Choice>
             id="placement-nodes"
+            isDisabled={isDisabled || undefined}
             ariaLabel={t("hostForm.placementNodes")}
-            items={candidates}
+            items={items}
+            remote={nodes.remote}
             selectedIds={nodeIds}
             // Never pick a current node on the user's behalf: an unlisted
             // primary falls back to "unknown", not to ids[0].
             onChange={(ids) => onChange(ids, ids.includes(primaryId) ? primaryId : "")}
             getKey={(h) => h.id}
-            searchText={(h) => h.hostname}
-            sortBy={(a, b) => a.hostname.localeCompare(b.hostname, locale(), { sensitivity: "base" })}
-            getTitle={(h) => h.hostname}
-            getDescription={(h) => {
-              const cluster = clusters.find((c) => c.id === h.cluster_id);
-              return [cluster?.name, h.description].filter(Boolean).join(" · ") || undefined;
-            }}
-            renderChip={(h) => h.hostname}
+            searchText={(h) => [h.name, h.cluster, h.description].filter(Boolean).join(" ")}
+            getTitle={(h) => h.name}
+            getDescription={(h) => [h.cluster, h.description].filter(Boolean).join(" · ") || undefined}
+            renderChip={(h) => h.name}
             placeholder={t("hostForm.addPlacement")}
             emptyPlaceholder={t("hostForm.noPhysicalAvailable")}
           />
@@ -81,6 +73,7 @@ export function PlacementFields({
                     type="button"
                     role="radio"
                     aria-checked={isPrimary}
+                    disabled={isDisabled}
                     onClick={() => onChange(nodeIds, id)}
                     className={
                       "flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left text-sm transition-colors " +
@@ -98,7 +91,7 @@ export function PlacementFields({
                       {isPrimary && <span className="h-2 w-2 rounded-full bg-primary" />}
                     </span>
                     {id ? (
-                      <span className="font-mono">{hosts.find((h) => h.id === id)?.hostname ?? id}</span>
+                      <span className="font-mono">{nodes.get(id)?.name ?? (nodes.remote.searching ? "…" : t("common:cantSee"))}</span>
                     ) : (
                       <span>{t("hostForm.unknownHa")}</span>
                     )}

@@ -5,24 +5,24 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import {
+  Choice,
   Cluster,
-  ClusterCreate,
+  ClusterUpdate,
   Host,
-  Interface,
   Network,
   Site,
   Vip,
 } from "@/api/schemas";
 import { createCluster, updateCluster } from "@/api/endpoints/clusters";
-import { updateHost } from "@/api/endpoints/hosts";
+import { getHost, listClusterHosts, updateHost } from "@/api/endpoints/hosts";
 import { clusterNodes } from "@/lib/placement";
-import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
 import { locale } from "@/i18n";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { useTenant } from "@/auth/TenantContext";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
+import { useChoices } from "@/components/common/useChoices";
 import { Button } from "@/components/ui/Button";
 import { TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import {
@@ -37,7 +37,6 @@ interface ClusterFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   cluster?: Cluster | null;
-  hosts: Host[];
   vips: Vip[];
   /** Fired with the freshly created cluster after a successful CREATE only. */
   onCreated?: (cluster: Cluster) => void;
@@ -57,18 +56,20 @@ const emptyForm = (): FormValues => ({
   vip_ids: [],
 });
 
+const NO_HOSTS: Host[] = [];
+
 const fromCluster = (
   c: Cluster,
-  hosts: Host[],
+  members: Host[],
   vips: Vip[]
 ): FormValues => ({
   name: c.name,
   description: c.description ?? "",
-  host_ids: hosts.filter((h) => h.cluster_id === c.id).map((h) => h.id),
+  host_ids: members.map((h) => h.id),
   vip_ids: vips.filter((v) => v.cluster_id === c.id).map((v) => v.id),
 });
 
-function buildPayload(values: FormValues): ClusterCreate {
+function buildPayload(values: FormValues) {
   return {
     name: values.name.trim(),
     description: values.description.trim() || null,
@@ -83,7 +84,6 @@ export function ClusterFormModal({
   isOpen,
   onClose,
   cluster,
-  hosts,
   vips,
   onCreated,
 }: ClusterFormModalProps) {
@@ -96,31 +96,35 @@ export function ClusterFormModal({
     control,
     handleSubmit,
     reset,
-    // `dirtyFields` is read here so that it is tracked: `keepDirtyValues` below.
-    formState: { errors, isSubmitting, dirtyFields: _dirty },
+    // Read here so that it is tracked: `keepDirtyValues` below needs it too.
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm<FormValues>({ defaultValues: emptyForm() });
 
   // A VM added to a cluster of physical machines is not made a member: it is
   // recorded as running on any of its nodes, the current one unknown unless it
   // was one of them (#133).
-  const physicalCluster = !!cluster && !!clusterNodes(cluster.id, hosts);
-  const nodesIn = (ids: string[]) => hosts.filter((h) => h.kind === "physical" && ids.includes(h.id)).map((h) => h.id);
-  const placed = (ids: string[]) =>
-    physicalCluster && nodesIn(ids).length > 0 ? hosts.filter((h) => ids.includes(h.id) && h.kind === "virtual" && h.cluster_id !== cluster!.id) : [];
+  const membersQ = useQuery({
+    queryKey: ["hosts", { cluster: cluster?.id }],
+    queryFn: () => listClusterHosts(cluster!.id),
+    enabled: isOpen && isEdit,
+    staleTime: 0,
+  });
+  const members = (isEdit && membersQ.data) || NO_HOSTS;
   const chosenIds = useWatch({ control, name: "host_ids" }) ?? [];
-  const placedNames = placed(chosenIds).map((h) => h.hostname);
-
-  // Sort hosts/vips alphabetically for the multi-select — stable order
-  // makes it easier to scan a long list.
-  const sortedHosts = useMemo(
+  const known = useMemo(
     () =>
-      [...hosts].sort((a, b) =>
-        a.hostname.localeCompare(b.hostname, locale(), {
-          sensitivity: "base",
-        })
-      ),
-    [hosts]
+      members.map((h): Choice => ({ kind: "host", id: h.id, name: h.hostname, type: h.kind, cluster_id: h.cluster_id ?? undefined, description: h.description ?? undefined })),
+    [members],
   );
+  const hosts = useChoices("host", {}, { value: chosenIds, known, enabled: isOpen });
+  const physicalCluster = !!cluster && !!clusterNodes(cluster.id, members);
+  const picked = (ids: string[], kind: string) => ids.flatMap((id) => hosts.get(id) ?? []).filter((h) => h.type === kind);
+  const nodesIn = (ids: string[]) => picked(ids, "physical").map((h) => h.id);
+  const placed = (ids: string[]) =>
+    physicalCluster && nodesIn(ids).length > 0 ? picked(ids, "virtual").filter((h) => h.cluster_id !== cluster!.id) : [];
+  const placedNames = placed(chosenIds).map((h) => h.name);
+
+  // Sorted for the multi-select: a long list is easier to scan.
   const sortedVips = useMemo(
     () =>
       // one held by routers (#664) can't join a cluster: 409
@@ -133,8 +137,8 @@ export function ClusterFormModal({
   );
 
   // Seeded when the form opens. A refetch while it is open (#551) only brings
-  // the fields nobody touched up to date — the members, when the hosts and
-  // VIPs land after the opening — never what was typed.
+  // the fields nobody touched up to date — the members, when they and
+  // the VIPs land after the opening — never what was typed.
   const seeded = useRef<string | null>(null);
   useEffect(() => {
     if (!isOpen) {
@@ -144,18 +148,22 @@ export function ClusterFormModal({
     const target = cluster?.id ?? "new";
     const again = seeded.current === target;
     seeded.current = target;
-    reset(cluster ? fromCluster(cluster, hosts, vips) : emptyForm(), again ? { keepDirtyValues: true } : undefined);
-  }, [isOpen, cluster, hosts, vips, reset]);
+    reset(cluster ? fromCluster(cluster, members, vips) : emptyForm(), again ? { keepDirtyValues: true } : undefined);
+  }, [isOpen, cluster, members, vips, reset]);
 
   const mutation = useMutation({
     meta: { conflict: t("form.conflict") },
     mutationFn: async (values: FormValues) => {
       const vms = placed(values.host_ids);
-      const payload = buildPayload({ ...values, host_ids: values.host_ids.filter((id) => !vms.some((v) => v.id === id)) });
+      const payload: ClusterUpdate & { name: string } = buildPayload({ ...values, host_ids: values.host_ids.filter((id) => !vms.some((v) => v.id === id)) });
       if (!isEdit) return createCluster(payload);
+      // Members nobody touched are left alone: what is shown may be older than
+      // what is recorded, or may never have come.
+      if (!membersQ.data || !dirtyFields.host_ids) delete payload.host_ids;
       const saved = await updateCluster(cluster!.id, payload);
       const nodes = nodesIn(values.host_ids);
-      for (const vm of vms) {
+      for (const { id } of vms) {
+        const vm = await getHost(id);
         const primary = vm.parent_host_id && nodes.includes(vm.parent_host_id) ? vm.parent_host_id : null;
         await updateHost(vm.id, { parent_host_ids: nodes, parent_host_id: primary });
       }
@@ -167,6 +175,7 @@ export function ClusterFormModal({
       // Membership sync changed host.cluster_id / vip.cluster_id, so
       // hosts and vips lists must be refetched too.
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      queryClient.invalidateQueries({ queryKey: ["interface-bridges"] });
       queryClient.invalidateQueries({ queryKey: ["vips"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
       // The site overview lists its clusters (name, members) and their VIPs count in the allocation.
@@ -175,10 +184,7 @@ export function ClusterFormModal({
     },
   });
 
-  // Sites + networks + interfaces are needed to enrich BOTH host and
-  // VIP rows with their network/site context. Cached app-wide via
-  // React Query, so this is free when the user has already visited
-  // other pages.
+  // What a VIP's row says: its network and site.
   const sitesQuery = useQuery({
     queryKey: ["sites"],
     queryFn: listSites,
@@ -186,10 +192,6 @@ export function ClusterFormModal({
   const networksQuery = useQuery({
     queryKey: ["networks"],
     queryFn: listNetworks,
-  });
-  const interfacesQuery = useQuery({
-    queryKey: ["interfaces"],
-    queryFn: listInterfaces,
   });
   const siteById = useMemo(() => {
     const m = new Map<string, Site>();
@@ -201,63 +203,12 @@ export function ClusterFormModal({
     for (const n of networksQuery.data ?? []) m.set(n.id, n);
     return m;
   }, [networksQuery.data]);
-  // host_id -> the host's interfaces, in creation order. We pick the
-  // first one as "primary" when enriching the host row description so
-  // that the layout mirrors the VIP picker (which shows IP · subnet ·
-  // site).
-  const interfacesByHost = useMemo(() => {
-    const m = new Map<string, Interface[]>();
-    for (const i of interfacesQuery.data ?? []) {
-      let arr = m.get(i.host_id);
-      if (!arr) {
-        arr = [];
-        m.set(i.host_id, arr);
-      }
-      arr.push(i);
-    }
-    return m;
-  }, [interfacesQuery.data]);
-
   const otherClusterLabel = (clusterId: string | null | undefined): string =>
     clusterId && clusterId !== cluster?.id
       ? t("form.otherCluster")
       : "";
 
-  // Resolve the host's primary interface (the first one we know of).
-  // Used both for searching and to enrich the dropdown row so it has
-  // a description as informative as the VIP one — without that, hosts
-  // with kind="physical" got a single-word sub-line which HeroUI
-  // rendered with very tight density and the rows looked glued
-  // together.
-  const primaryInterfaceContext = (h: Host) => {
-    const ifaces = interfacesByHost.get(h.id) ?? [];
-    const iface = ifaces[0];
-    if (!iface) return { ip: null, subnet: null, siteName: null };
-    const net = iface.network_id
-      ? networkById.get(iface.network_id)
-      : undefined;
-    const site = net?.site_id ? siteById.get(net.site_id) : undefined;
-    return {
-      ip: iface.ip,
-      subnet: net?.subnet ?? null,
-      siteName: site?.name ?? null,
-    };
-  };
-
-  const hostSearchText = (h: Host) => {
-    const ctx = primaryInterfaceContext(h);
-    return [
-      h.hostname,
-      h.description ?? "",
-      h.kind,
-      ctx.ip ?? "",
-      ctx.subnet ?? "",
-      ctx.siteName ?? "",
-      otherClusterLabel(h.cluster_id),
-    ]
-      .filter(Boolean)
-      .join(" ");
-  };
+  const hostSearchText = (h: Choice) => [h.name, h.description, h.type, h.address, h.subnet, h.site, otherClusterLabel(h.cluster_id)].filter(Boolean).join(" ");
 
   const vipSearchText = (v: Vip) => {
     const net = networkById.get(v.network_id);
@@ -364,30 +315,21 @@ export function ClusterFormModal({
                   <Controller
                     control={control}
                     name="host_ids"
-                    // Host picker — this is a 1:1 copy of the VIP picker
-                    // below, with `Vip` → `Host` and the data accessors
-                    // rewritten to go through the host's primary
-                    // interface (since a Host doesn't carry IP/network
-                    // directly). Description shape is IDENTICAL to the
-                    // VIP picker:  IP · subnet · site (+ moving warning).
                     render={({ field }) => (
-                      <EntityMultiPicker<Host>
+                      <EntityMultiPicker<Choice>
                         id="cluster-hosts"
                         ariaLabel={t("form.hostMembers")}
-                        items={sortedHosts}
+                        items={hosts.items}
+                        remote={hosts.remote}
+                        isDisabled={isEdit && !membersQ.data}
                         selectedIds={field.value}
                         onChange={field.onChange}
                         getKey={(h) => h.id}
                         searchText={hostSearchText}
-                        getTitle={(h) => h.hostname}
+                        getTitle={(h) => h.name}
                         getDescription={(h) => {
-                          const ctx = primaryInterfaceContext(h);
                           const movingNote = otherClusterLabel(h.cluster_id);
-                          const parts = [
-                            ctx.ip,
-                            ctx.subnet ?? null,
-                            ctx.siteName ?? null,
-                          ].filter(Boolean) as string[];
+                          const parts = [h.address, h.subnet, h.site].filter(Boolean) as string[];
                           const main =
                             parts.length > 0 ? parts.join("  ·  ") : "";
                           if (!main && !movingNote) return undefined;
@@ -407,7 +349,7 @@ export function ClusterFormModal({
                             </>
                           );
                         }}
-                        renderChip={(h) => h.hostname}
+                        renderChip={(h) => h.name}
                         placeholder={t("form.addHost")}
                         emptyPlaceholder={t("form.noHosts")}
                       />

@@ -57,6 +57,8 @@ from routers import (
     password_reset,
     public_addresses,
     reservations,
+    search,
+    search_choices,
     site_access,
     site_overview,
     wifi_overview,
@@ -1145,6 +1147,8 @@ app.include_router(appliances.router)
 app.include_router(bonds.router)
 app.include_router(clusters.router)
 app.include_router(counts.router)
+app.include_router(search.router)
+app.include_router(search_choices.router)
 app.include_router(host_links.router)
 app.include_router(in_line_devices.router)
 # host_overview must precede /api/hosts/{host_id}: that route is UUID-typed

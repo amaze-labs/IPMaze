@@ -263,7 +263,6 @@
     }
   },
   "connect": {
-    "hostFallback": "主机",
     "title": "连接端口",
     "to": "连接到",
     "hostInterface": "主机接口",
@@ -420,7 +419,6 @@
     "pinnedHere": "固定在此",
     "anyAp": "任意 AP",
     "loadError": "无法加载此网络设备",
-    "applianceFallback": "网络设备",
     "printLabel": "打印标签",
     "count": {
       "ssids_other": "个 SSID",

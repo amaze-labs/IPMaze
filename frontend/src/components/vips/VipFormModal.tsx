@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { locale } from "@/i18n";
 import { Cluster, Network, Vip, VipCreate } from "@/api/schemas";
-import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
+import { listAppliancesWhere } from "@/api/endpoints/appliances";
 import { createVip, listVips, updateVip } from "@/api/endpoints/vips";
 import { PublicAddressesField, recordPublicAddresses, splitPublicAddresses, type PublicAddressesHandle } from "@/components/common/PublicAddressesField";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
@@ -171,7 +171,11 @@ export function VipFormModal({
   const network = allNetworks.find((n) => n.id === networkIdWatch);
   const create = useSubnetCreate({ siteId: network?.site_id ?? preferredSiteId, anySite: true });
   // The routers that can hold it: the ones with an address on its network.
-  const appliancesQ = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview, enabled: isOpen });
+  const appliancesQ = useQuery({
+    queryKey: ["appliances", { routersOn: networkIdWatch }],
+    queryFn: () => listAppliancesWhere({ kind: ["router"], network_id: networkIdWatch }),
+    enabled: isOpen && !!networkIdWatch,
+  });
   const vipsQ = useQuery({ queryKey: ["vips"], queryFn: listVips, enabled: isOpen });
   const heldBy = useWatch({ control, name: "heldBy" });
   const chosenRouters = useWatch({ control, name: "appliance_ids" });
@@ -566,7 +570,6 @@ export function VipFormModal({
       <ClusterFormModal
         isOpen={clusterModalOpen}
         onClose={() => setClusterModalOpen(false)}
-        hosts={[]}
         vips={[]}
         onCreated={(createdCluster) => {
           queryClient.invalidateQueries({ queryKey: ["clusters"] });

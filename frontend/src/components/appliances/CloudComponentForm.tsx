@@ -1,11 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
 import type { CloudApplianceKind, Network, NetworkAppliance, Site } from "@/api/schemas";
-import { createAppliance, listAppliances, updateAppliance } from "@/api/endpoints/appliances";
+import { createAppliance, updateAppliance } from "@/api/endpoints/appliances";
 import { useTenant } from "@/auth/TenantContext";
 import { CloudKindTiles, type CloudTile } from "@/components/appliances/CloudKindTiles";
 import { KIND_ICON, KIND_LABEL, KindChip } from "@/components/appliances/parts";
@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextAreaInput, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalColumns, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { cloudNetworkOf, isCloudKind, standingAt } from "@/lib/cloud";
+import { amongParts, useCloudParts } from "@/lib/useCloudParts";
 import { invalidatePublicAddresses } from "@/lib/publicAddresses";
 
 const HAS_ADDRESSES: CloudApplianceKind[] = ["natgw", "vpngw", "lb"];
@@ -66,11 +67,11 @@ export function CloudComponentForm({ isOpen, onClose, appliance, sites, networks
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const isEdit = !!appliance;
-  const appliancesQ = useQuery({ queryKey: ["appliances"], queryFn: listAppliances, enabled: isOpen });
-  const appliances = appliancesQ.data ?? [];
 
   const { control, handleSubmit, reset, getValues, formState } = useForm<FormValues>();
   const [siteId, setSiteId] = useState(initialSiteId);
+  const parts = useCloudParts(siteId, isOpen);
+  const appliances = parts ?? [];
   const publicsRef = useRef<PublicAddressesHandle>(null);
   useEffect(() => {
     if (!isOpen) return;
@@ -113,7 +114,7 @@ export function CloudComponentForm({ isOpen, onClose, appliance, sites, networks
               ...(changed(ranges, appliance?.ranges) ? { ranges } : {}),
               ...(changed(subnets, appliance?.subnet_ids) ? { subnet_ids: subnets } : {}),
             }
-          : { cloud_network_id: standingAt([values.cloud_network_id], appliances, siteId)[0] || null }),
+          : { cloud_network_id: amongParts(values.cloud_network_id, parts) || null }),
         ...(HAS_ADDRESSES.includes(kind)
           ? {
               ...(changed(publics, appliance?.public_addresses) ? { public_addresses: publics } : {}),

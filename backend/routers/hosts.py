@@ -419,8 +419,11 @@ def read_hosts(
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
     external_source: Optional[str] = Query(default=None),
+    cluster_id: Optional[UUID] = None,
 ):
     statement = scope_list(select(Host), Host, ctx)
+    if cluster_id is not None:
+        statement = statement.where(Host.cluster_id == cluster_id)
     if external_source is not None:
         statement = statement.where(Host.external_source == external_source)
     hosts = session.exec(statement).all()

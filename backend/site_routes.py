@@ -68,6 +68,8 @@ ALLOWED: dict[str, str] = {f"/api/{path}": methods for path, methods in {
     "public-addresses/{address_id}": "GET PUT DELETE",
     "reservations": "GET POST",
     "reservations/{reservation_id}": "PUT DELETE",
+    "search": "GET",
+    "search/choices": "GET",
     "site-access": "GET",
     "site-vpns": "GET POST",
     "site-vpns/{vpn_id}": "GET PUT DELETE",

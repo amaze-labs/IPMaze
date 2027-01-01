@@ -81,6 +81,8 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     ),
     "admin_required": (403, "This action requires the tenant admin role"),
     # ---- not found (scoped_get and friends) -------------------------------
+    # /api/search/choices: a purpose that is about a record, and none was named.
+    "choice_context_missing": (422, "Say which record the choice is for"),
     "access_point_not_found": (404, "Access point not found"),
     "appliance_not_found": (404, "Appliance not found"),
     "bond_not_found": (404, "Bond not found"),

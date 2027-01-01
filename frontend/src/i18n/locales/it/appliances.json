@@ -282,7 +282,6 @@
     }
   },
   "connect": {
-    "hostFallback": "host",
     "title": "Collega porta",
     "to": "Collega a",
     "hostInterface": "Interfaccia host",
@@ -439,7 +438,6 @@
     "pinnedHere": "fissato qui",
     "anyAp": "qualsiasi AP",
     "loadError": "Impossibile caricare questo apparato",
-    "applianceFallback": "apparato",
     "printLabel": "Stampa etichetta",
     "count": {
       "ssids_one": "SSID",

@@ -12,7 +12,7 @@ import {
   setInterfaceUplink,
   updateInterface,
 } from "@/api/endpoints/interfaces";
-import { getHostOverview, listHosts } from "@/api/endpoints/hosts";
+import { getHostOverview } from "@/api/endpoints/hosts";
 import { getNextIp } from "@/api/endpoints/networks";
 import { ApiError } from "@/api/client";
 import { locale } from "@/i18n";
@@ -355,14 +355,7 @@ export function InterfaceFormModal({
   const searchNetwork = (n: Network) =>
     networkSearchText(n, placeOf(n));
 
-  // The host's name for the header, from the host list the host editor
-  // already holds in the cache.
-  const hostsQuery = useQuery({
-    queryKey: ["hosts"],
-    queryFn: listHosts,
-    enabled: isOpen,
-  });
-  const host = hostsQuery.data?.find((h) => h.id === hostId);
+  const host = overview.data;
   const hostName = host?.hostname;
   const ifaceName = iface?.name;
   const context =

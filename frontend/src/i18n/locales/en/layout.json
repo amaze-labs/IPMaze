@@ -120,6 +120,8 @@
     "placeholder": "Search names, addresses, descriptions…",
     "close": "Close search",
     "noMatches": "No matches.",
+    "searching": "Searching…",
+    "failed": "The search didn't work. Try again in a moment.",
     "startTyping": "Start typing to search.",
     "navigate": "navigate",
     "open": "open",
@@ -148,7 +150,11 @@
     "createNew": "Create new",
     "noItems": "No items available",
     "allSelected": "All items selected",
-    "noMatches": "No matches"
+    "noMatches": "No matches",
+    "searching": "Searching…",
+    "moreByTyping": "Type to find others",
+    "needsConnection": "Choosing needs a connection",
+    "failed": "The list couldn't be loaded"
   },
   "reorder": {
     "up": "Move {{name}} up",

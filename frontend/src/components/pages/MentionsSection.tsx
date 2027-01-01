@@ -6,10 +6,10 @@ import { twMerge } from "tailwind-merge";
 
 import type { Page } from "@/api/schemas";
 import { eyebrow, Section } from "@/components/common/Section";
-import type { PageLink } from "@/lib/pageLinks";
+import { linksIn, type PageLink } from "@/lib/pageLinks";
 import { mentionsOf, plainText, type Mention } from "@/lib/pageText";
 import { usePages } from "./usePages";
-import { useRecords } from "./useRecords";
+import { useRecords, type PageRecords } from "./useRecords";
 
 const PageMarkdownLine = lazy(() => import("./PageMarkdown").then((m) => ({ default: m.PageMarkdownLine })));
 
@@ -41,9 +41,7 @@ export function MentionsSection({ link, plain, className }: { link: PageLink; pl
   // Wrapped, so the first page is :first-child and drops its rule.
   const body = (
     <div>
-      {hits.map(({ page, lines }) => (
-        <PageMentions key={page.id} page={page} lines={lines} />
-      ))}
+      <MentionRows hits={hits} />
     </div>
   );
   return plain ? (
@@ -61,9 +59,14 @@ export function MentionsSection({ link, plain, className }: { link: PageLink; pl
   );
 }
 
-function PageMentions({ page, lines }: { page: Page; lines: Mention[] }) {
+/** Mounted only when a page links the record: what the lines link to is read. */
+function MentionRows({ hits }: { hits: { page: Page; lines: Mention[] }[] }) {
+  const records = useRecords(useMemo(() => hits.flatMap(({ lines }) => lines.slice(0, LINES).flatMap((l) => linksIn(l.text))), [hits]));
+  return hits.map(({ page, lines }) => <PageMentions key={page.id} page={page} lines={lines} records={records} />);
+}
+
+function PageMentions({ page, lines, records }: { page: Page; lines: Mention[]; records: PageRecords }) {
   const { t } = useTranslation("pages");
-  const records = useRecords();
   return (
     <div className="border-t border-foreground/[0.06] py-3 first:border-t-0 first:pt-0 last:pb-0">
       <Link to={`/pages/${page.id}`} className="inline-flex max-w-full items-center gap-2 text-[13px] font-medium text-link hover:underline">

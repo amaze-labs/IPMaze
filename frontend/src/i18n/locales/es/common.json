@@ -226,7 +226,6 @@
     "typeNotRecorded": "tipo no registrado",
     "noAddress": "sin dirección",
     "selectAppliance": "Selecciona un equipo",
-    "selectPort": "Selecciona un puerto",
     "showAll": "Mostrar todos los puertos",
     "showAllHint": "Para un transceptor, un adaptador o un cable breakout.",
     "otherTypes": "Otros tipos de puerto",
@@ -243,8 +242,6 @@
     "noInterfaceFits": "Ninguna interfaz libre es compatible con {{media}}",
     "otherPortsFree_one": "Tiene {{count}} puerto libre de otro tipo: {{types}}. Elige otro equipo, o muestra todos los puertos si usas un cable breakout o un adaptador.",
     "otherPortsFree_other": "Tiene {{count}} puertos libres de otros tipos: {{types}}. Elige otro equipo, o muestra todos los puertos si usas un cable breakout o un adaptador.",
-    "otherInterfacesFree_one": "{{count}} interfaz libre es de otro tipo: {{types}}. Muestra todos los puertos si usas un cable breakout o un adaptador.",
-    "otherInterfacesFree_other": "{{count}} interfaces libres son de otros tipos: {{types}}. Muestra todos los puertos si usas un cable breakout o un adaptador.",
     "portDisabled": "{{port}} está registrado como deshabilitado. Aun así puedes conectarlo: seguirá deshabilitado."
   }
 }

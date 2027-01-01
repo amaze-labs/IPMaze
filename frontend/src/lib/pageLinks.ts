@@ -34,3 +34,6 @@ const escapeName = (name: string) => name.replace(/\s+/g, " ").replace(/[\\`*_[\
 export const unescapeName = (written: string) => written.replace(/\\([\\`*_[\]<>|~&])/g, "$1");
 
 export const writePageLink = (l: PageLink, name: string) => `[${escapeName(name)}](ipmaze:${l.kind}/${l.id})`;
+
+/** Every record a text links to. */
+export const linksIn = (text: string): PageLink[] => [...text.matchAll(LINK_IN_TEXT)].map((m) => ({ kind: m[2] as PageLinkKind, id: m[3] }));

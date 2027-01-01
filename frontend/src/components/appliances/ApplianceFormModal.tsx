@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { LayoutGrid, Network as NetworkIcon, Plus, Router, Wifi as WifiIcon } from "lucide-react";
 import { z } from "zod";
@@ -14,15 +14,13 @@ import {
   Site,
   Wifi,
 } from "@/api/schemas";
-import { listAppliances } from "@/api/endpoints/appliances";
 import { CloudComponentForm, type CloudDraft } from "@/components/appliances/CloudComponentForm";
 import { CloudKindTiles, type CloudTile } from "@/components/appliances/CloudKindTiles";
 import { WayOutNetworksField } from "@/components/appliances/WayOut";
 import { BOX_APPLIANCE_KINDS, type CloudApplianceKind } from "@/api/schemas";
 import { isCloudKind, standingAt } from "@/lib/cloud";
+import { useCloudParts } from "@/lib/useCloudParts";
 import { createAppliance, updateAppliance } from "@/api/endpoints/appliances";
-import { listClusters } from "@/api/endpoints/clusters";
-import { listHosts } from "@/api/endpoints/hosts";
 import { PlacementFields } from "@/components/common/PlacementFields";
 import {
   ApplianceAddressesField,
@@ -241,8 +239,6 @@ function BoxForm({
   const hasRadio = watch("integrated_ap") && watchedKind === "router";
   const nodeIds = watch("parent_host_ids");
   const primaryId = watch("parent_host_id");
-  const hostsQ = useQuery({ queryKey: ["hosts"], queryFn: listHosts, enabled: isOpen && isVirtual });
-  const clustersQ = useQuery({ queryKey: ["clusters"], queryFn: listClusters, enabled: isOpen && isVirtual });
   // A box turned virtual loses its front panel; with a cable or a bond on a
   // port it is refused.
   const wasVirtual = appliance?.virtual ?? false;
@@ -312,7 +308,7 @@ function BoxForm({
     // `getValues`, not the watched kind: right after a reset it is the true one.
     if (isOpen && !appliance && atCloud && getValues("kind") !== "router") onCloudSite(draftNow(), "vnet");
   }, [atCloud, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
-  const appliancesQ = useQuery({ queryKey: ["appliances"], queryFn: listAppliances, enabled: isOpen && atCloud });
+  const cloudParts = useCloudParts(watchedSiteId, isOpen && atCloud);
 
   const mutation = useMutation({
     meta: { conflict: t("form.conflict") },
@@ -693,8 +689,6 @@ function BoxForm({
                       {!isVirtual && wasVirtual && <p className="text-xs text-warning">{t("form.virtual.drops")}</p>}
                       {isVirtual && (
                         <PlacementFields
-                          hosts={hostsQ.data ?? []}
-                          clusters={clustersQ.data ?? []}
                           nodeIds={nodeIds}
                           primaryId={primaryId}
                           onChange={(ids, primary) => {
@@ -838,7 +832,7 @@ function BoxForm({
                         siteId={watchedSiteId}
                         cloudNetworkId={null}
                         networks={networks}
-                        appliances={appliancesQ.data ?? []}
+                        appliances={cloudParts ?? []}
                         value={ways}
                         onChange={setWays}
                       />

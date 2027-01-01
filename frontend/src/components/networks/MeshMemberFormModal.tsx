@@ -1,12 +1,12 @@
 import { Waypoints, Server } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { ApiError } from "@/api/client";
 import {
   OVERLAY_MEMBER_KINDS,
-  type HostOverview,
+  type Choice,
   type Network,
   type Overlay,
   type OverlayMember,
@@ -17,9 +17,9 @@ import {
   updateOverlayMember,
   type OverlayMemberWrite,
 } from "@/api/endpoints/overlays";
-import { listHostsOverview } from "@/api/endpoints/hosts";
 import { getNextIp } from "@/api/endpoints/networks";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
+import { useChoices } from "@/components/common/useChoices";
 import { IpHint } from "@/components/networks/IpHint";
 import { invalidateMeshes } from "@/components/sites/MeshJoinModal";
 import { Button } from "@/components/ui/Button";
@@ -37,7 +37,6 @@ import {
   ModalHeader,
   ModalSection,
 } from "@/components/ui/Modal";
-import { locale } from "@/i18n";
 import { ipToInt } from "@/lib/subnet";
 
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
@@ -75,15 +74,10 @@ export function MeshMemberFormModal({
   // A router or an appliance stays what it is: the site dialog places them.
   const fixedPeer = !!member && (member.is_router || !!member.appliance_id);
 
-  const hostsQ = useQuery({
-    queryKey: ["hosts", "overview"],
-    queryFn: listHostsOverview,
-    enabled: isOpen && !fixedPeer,
-  });
-
   const [name, setName] = useState("");
   const [kind, setKind] = useState<OverlayMemberKind>("user_device");
   const [hostId, setHostId] = useState<string | null>(null);
+  const hosts = useChoices("host", {}, { value: hostId, label: (h) => h.name, enabled: isOpen && !fixedPeer });
   const [ip, setIp] = useState("");
   const [rangeFull, setRangeFull] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -140,9 +134,6 @@ export function MeshMemberFormModal({
     save.mutate(body);
   };
 
-  const hosts = [...(hostsQ.data ?? [])].sort((x, y) =>
-    x.hostname.localeCompare(y.hostname, locale(), { numeric: true }),
-  );
   const title = isEdit
     ? t("meshPane.members.editTitle")
     : t("meshPane.members.addTitle");
@@ -204,16 +195,17 @@ export function MeshMemberFormModal({
                   <label htmlFor="mesh-member-host" className={fieldLabel}>
                     {t("meshPane.members.host")}
                   </label>
-                  <EntityAutocomplete<HostOverview>
+                  <EntityAutocomplete<Choice>
                     id="mesh-member-host"
-                    items={hosts}
+                    items={hosts.items}
+                    remote={hosts.remote}
                     value={hostId}
                     onChange={setHostId}
                     getKey={(h) => h.id}
-                    searchText={(h) => `${h.hostname} ${h.description ?? ""}`}
-                    getLabel={(h) => h.hostname}
+                    searchText={(h) => `${h.name} ${h.description ?? ""}`}
+                    getLabel={(h) => h.name}
                     getTitle={(h) => (
-                      <span className="font-mono">{h.hostname}</span>
+                      <span className="font-mono">{h.name}</span>
                     )}
                     getDescription={(h) => h.description}
                     ariaLabel={t("meshPane.members.host")}

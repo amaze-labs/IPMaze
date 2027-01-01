@@ -117,12 +117,13 @@ function OwnIp({ iface }: { iface: HostOverviewInterface }) {
     return <CopyableValue value={iface.ip} kind="IP" className="font-mono tabular-nums text-xs text-foreground" />;
   }
   if (iface.addressing === "dhcp") return <span className="font-mono text-xs text-secondary">dhcp</span>;
+  if (hides(iface, "ip")) return <HiddenEnd className="text-xs" />;
   return dash;
 }
 
 export function NetworkCell({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
   const n = iface.network;
-  if (!n) return dash;
+  if (!n) return hides(iface, "network") ? <HiddenEnd className="text-xs" /> : dash;
   // A site-less network in the overview is a mesh VPN's range (#343).
   const site = n.site_id ? ctx.siteName(n.site_id) : undefined;
   const bits: ReactNode[] = [];

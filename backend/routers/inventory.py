@@ -103,7 +103,7 @@ def _collect(session: Session, ctx: RequestContext, label: str):
     skipped: list[str] = []
     by_name: dict[str, list[tuple[Host, str]]] = defaultdict(list)
     for h in hosts:
-        ip = first_own_address(ifaces_by_host[h.id], overlay_nets)
+        ip = first_own_address(ifaces_by_host[h.id], networks, overlay_nets)
         if ip is None:
             continue  # no fixed address: not reachable by one, not listed
         if hide_public and is_public(ip):

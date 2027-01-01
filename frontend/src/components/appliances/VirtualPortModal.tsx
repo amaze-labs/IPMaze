@@ -1,23 +1,22 @@
 import { EthernetPort } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { createAppliancePort, setPortUplink, updateAppliancePort } from "@/api/endpoints/appliances";
-import { listHosts } from "@/api/endpoints/hosts";
-import { listInterfaces } from "@/api/endpoints/interfaces";
-import { listNetworks } from "@/api/endpoints/networks";
-import { PORT_ROLES, type ApplianceOverview, type OverviewPort, type PortRole } from "@/api/schemas";
+import { PORT_ROLES, type ApplianceOverview, type Choice, type OverviewPort, type PortRole } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
+import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { LinesGoNote } from "@/components/common/LinesGoNote";
+import { useChoices } from "@/components/common/useChoices";
 import { UplinkFields } from "@/components/common/UplinkFields";
 import type { PublicAddressesHandle } from "@/components/common/PublicAddressesField";
 import { usePathReady } from "@/components/inLine/PathFields";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
-import { interfaceLabel } from "@/lib/interfaces";
+import { ownedName } from "@/lib/choices";
 import { portName } from "@/lib/ports";
 import { invalidatePublicAddresses } from "@/lib/publicAddresses";
 import { uplinkDraft, uplinkWrite, type UplinkDraft } from "@/lib/uplinks";
@@ -54,20 +53,8 @@ export function VirtualPortModal({ isOpen, onClose, a, port }: Props) {
     setUplink(uplinkDraft(port?.uplink));
   }, [isOpen, port]);
 
-  const hostsQ = useQuery({ queryKey: ["hosts"], queryFn: listHosts, enabled: isOpen });
-  const interfacesQ = useQuery({ queryKey: ["interfaces"], queryFn: listInterfaces, enabled: isOpen });
-  const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks, enabled: isOpen });
-  // The bridges of the nodes it may run on, like a VM's (a bond's member is
-  // the bond's: its device interface is what gets bridged).
-  const nodes = new Set(a.parents.map((p) => p.id));
-  const hostName = new Map((hostsQ.data ?? []).map((h) => [h.id, h.hostname]));
-  const candidates = (interfacesQ.data ?? [])
-    .filter((i) => nodes.has(i.host_id) && !i.bond_id)
-    .map((i) => ({
-      id: i.id,
-      label: `${hostName.get(i.host_id) ?? ""} · ${interfaceLabel(i, networksQ.data?.find((n) => n.id === i.network_id))}`,
-    }))
-    .sort((x, y) => x.label.localeCompare(y.label));
+  // The bridges of the nodes it may run on, like a VM's.
+  const offered = useChoices("bridge", { appliance_id: a.id }, { value: bridges, enabled: isOpen });
 
   const mutation = useMutation({
     mutationFn: async (draft: UplinkDraft) => {
@@ -145,21 +132,25 @@ export function VirtualPortModal({ isOpen, onClose, a, port }: Props) {
                 <TextInput id="vport-mac" aria-label="MAC" value={mac} onValueChange={setMac} className="font-mono" />
               </div>
               <div>
-                <label className={fieldLabel}>{t("virtual.bridges")}</label>
-                <SelectInput
-                  selectionMode="multiple"
-                  aria-label={t("virtual.bridges")}
-                  value={bridges}
-                  onChange={(keys) => setBridges(keys.map(String))}
-                  isDisabled={candidates.length === 0}
+                <label htmlFor="vport-bridges" className={fieldLabel}>{t("virtual.bridges")}</label>
+                <EntityMultiPicker<Choice>
+                  id="vport-bridges"
+                  ariaLabel={t("virtual.bridges")}
+                  items={offered.items}
+                  remote={offered.remote}
+                  selectedIds={bridges}
+                  onChange={setBridges}
+                  getKey={(i) => i.id}
+                  searchText={(i) => `${ownedName(i)} ${i.address ?? ""}`}
+                  getTitle={ownedName}
+                  getDescription={(i) => i.address}
+                  renderChip={ownedName}
+                  isDisabled={a.parents.length === 0}
                   placeholder="—"
-                >
-                  {candidates.map((c) => (
-                    <SelectItem key={c.id} id={c.id} textValue={c.label} />
-                  ))}
-                </SelectInput>
+                  emptyPlaceholder="—"
+                />
                 <p className="mt-1.5 pl-1 text-[11px] text-default-500">
-                  {t(nodes.size === 0 ? "virtual.noNode" : "virtual.bridgesHint")}
+                  {t(a.parents.length === 0 ? "virtual.noNode" : "virtual.bridgesHint")}
                 </p>
               </div>
               {port?.uplink && !(role === "wan" && uplink.recorded) && (

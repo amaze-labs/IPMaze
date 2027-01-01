@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Cable } from "lucide-react";
 
-import { Bond } from "@/api/schemas";
-import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
-import { listHostsOverview } from "@/api/endpoints/hosts";
+import type { Bond, Choice } from "@/api/schemas";
 import { connectBond, BondConnectResult } from "@/api/endpoints/bonds";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useChoices } from "@/components/common/useChoices";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import {
@@ -19,25 +18,19 @@ import {
 } from "@/components/ui/Modal";
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { fieldLabel } from "@/components/ui/fields";
-import { locale } from "@/i18n";
-import { mediaFit, memberTypes } from "@/lib/portMedia";
+import { ownedName } from "@/lib/choices";
+import { memberTypes } from "@/lib/portMedia";
 
 interface ConnectBondModalProps {
   isOpen: boolean;
   onClose: () => void;
   bond: Bond | null;
-  /** Candidate peer bonds (already filtered to valid pairings). */
-  peers: Bond[];
-  /** Human label for a peer bond (e.g. "core-sw · lag1"). */
-  peerLabel: (b: Bond) => string;
 }
 
 export function ConnectBondModal({
   isOpen,
   onClose,
   bond,
-  peers,
-  peerLabel,
 }: ConnectBondModalProps) {
   const { t } = useTranslation(["hosts", "common"]);
   const queryClient = useQueryClient();
@@ -52,21 +45,17 @@ export function ConnectBondModal({
     }
   }, [isOpen]);
 
-  // The members' types (#726), off the lists the other connect dialogs read.
-  const appliancesQ = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview, enabled: isOpen });
-  const hostsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview, enabled: isOpen });
-  const ends = useMemo(
-    () => new Map([...(appliancesQ.data ?? []).flatMap((a) => a.ports), ...(hostsQ.data ?? []).flatMap((h) => h.interfaces)].map((e) => [e.id, e])),
-    [appliancesQ.data, hostsQ.data]
+  // The far bonds come with the ones that take the same plug first, as in the
+  // other two dialogs; the bond itself is named the way they are.
+  const { items, get, remote } = useChoices(
+    "bond",
+    { bond_id: bond?.id },
+    { value: peerId, label: ownedName, beside: bond ? [bond.id] : [], enabled: isOpen && !!bond },
   );
-  const known = !!appliancesQ.data && !!hostsQ.data;
-  const membersOf = (b: Bond) => b.member_ids.map((id) => ends.get(id));
-  const typesOf = (b: Bond) => (known && b.member_ids.length ? ` · ${memberTypes(membersOf(b).map((e) => e ?? {})) || t("common:cable.typeNotRecorded")}` : "");
+  const own = get(bond?.id);
+  const typesOf = (b: Choice) => (b.members?.length ? ` · ${memberTypes(b.members) || t("common:cable.typeNotRecorded")}` : "");
   // Members are cabled in order: the first with the first.
-  const peer = peers.find((b) => b.id === peerId);
-  const isOther = (b: Bond) =>
-    !!bond && membersOf(bond).some((e, i) => mediaFit(e?.media, membersOf(b)[i]?.media) === "other");
-  const differ = !!peer && isOther(peer);
+  const differ = !!get(peerId)?.other;
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -98,8 +87,8 @@ export function ConnectBondModal({
             context={
               bond ? (
                 <>
-                  <span className="font-mono">{peerLabel(bond)}</span>
-                  {typesOf(bond)}
+                  <span className="font-mono">{own ? ownedName(own) : bond.name}</span>
+                  {own && typesOf(own)}
                 </>
               ) : undefined
             }
@@ -111,25 +100,19 @@ export function ConnectBondModal({
                 <label htmlFor="peer-bond" className={fieldLabel}>
                   {t("connectBond.peer")}
                 </label>
-                <EntityAutocomplete<Bond>
+                <EntityAutocomplete<Choice>
                   id="peer-bond"
                   ariaLabel={t("connectBond.peer")}
-                  items={peers}
+                  items={items}
+                  remote={remote}
                   value={peerId}
                   onChange={(id) => setPeerId(id ?? "")}
                   getKey={(b) => b.id}
-                  searchText={(b) => peerLabel(b)}
-                  // The ones that take the same plug first, as in the other two.
-                  sortBy={(a, b) =>
-                    Number(isOther(a)) - Number(isOther(b)) ||
-                    peerLabel(a).localeCompare(peerLabel(b), locale(), {
-                      sensitivity: "base",
-                    })
-                  }
-                  getTitle={(b) => <span className="font-mono">{peerLabel(b)}</span>}
+                  searchText={ownedName}
+                  getTitle={(b) => <span className="font-mono">{ownedName(b)}</span>}
                   inputClassName="font-mono"
                   getDescription={(b) =>
-                    t("connectBond.peerDescription", { count: b.member_ids.length, mode: b.mode }) + typesOf(b)
+                    t("connectBond.peerDescription", { count: b.members?.length ?? 0, mode: b.type }) + typesOf(b)
                   }
                   placeholder={t("connectBond.placeholder")}
                   emptyPlaceholder={t("connectBond.empty")}

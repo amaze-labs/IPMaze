@@ -15,6 +15,12 @@ export async function listHosts(): Promise<Host[]> {
   return z.array(HostSchema).parse(data);
 }
 
+/** A cluster's members. */
+export async function listClusterHosts(clusterId: string): Promise<Host[]> {
+  const data = await apiFetch<unknown>("/api/hosts", { query: { cluster_id: clusterId } });
+  return z.array(HostSchema).parse(data);
+}
+
 export async function getHost(id: string): Promise<Host> {
   const data = await apiFetch<unknown>(`/api/hosts/${id}`);
   return HostSchema.parse(data);
@@ -47,6 +53,12 @@ export async function deleteHost(id: string): Promise<void> {
 
 export async function listHostsOverview(): Promise<HostOverview[]> {
   const data = await apiFetch<unknown>("/api/hosts/overview");
+  return z.array(HostOverviewSchema).parse(data);
+}
+
+/** The hosts with an interface on one network. */
+export async function listHostsOverviewOn(networkId: string): Promise<HostOverview[]> {
+  const data = await apiFetch<unknown>(`/api/hosts/overview?network_id=${encodeURIComponent(networkId)}`);
   return z.array(HostOverviewSchema).parse(data);
 }
 

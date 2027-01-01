@@ -15,6 +15,12 @@ export async function listInterfaces(): Promise<Interface[]> {
   return z.array(InterfaceSchema).parse(data);
 }
 
+/** One host's, in its own order. */
+export async function listHostInterfaces(hostId: string): Promise<Interface[]> {
+  const data = await apiFetch<unknown>("/api/interfaces", { query: { host_id: hostId } });
+  return z.array(InterfaceSchema).parse(data);
+}
+
 export async function createInterface(input: InterfaceCreate): Promise<Interface> {
   const data = await apiFetch<unknown>("/api/interfaces", {
     method: "POST",

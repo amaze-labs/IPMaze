@@ -1,12 +1,11 @@
 import { SubnetPlace } from "@/components/common/SubnetPlace";
 import i18n from "@/i18n";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
-import { listAppliances } from "@/api/endpoints/appliances";
-import { standingAt } from "@/lib/cloud";
+import { amongParts, cloudPartsKey, useCloudParts } from "@/lib/useCloudParts";
 import { Network as NetworkIcon, MapPin } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, Controller, useWatch, type Control } from "react-hook-form";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { locale } from "@/i18n";
@@ -119,7 +118,7 @@ function CloudPlacementFields({ control, sites }: { control: Control<FormValues>
   const { t } = useTranslation("appliances");
   const [siteId, vnetId, value] = useWatch({ control, name: ["site_id", "cloud_network_id", "way_out"] });
   const cloud = !!sites.find((s) => s.id === siteId)?.cloud;
-  const { data: appliances = [] } = useQuery({ queryKey: ["appliances"], queryFn: listAppliances, enabled: cloud });
+  const appliances = useCloudParts(siteId, cloud) ?? [];
   if (!cloud) return null;
   const vnets = appliances.filter((a) => a.kind === "vnet" && a.site_id === siteId);
   const gateways = appliances.filter(
@@ -333,9 +332,9 @@ export function NetworkFormModal({
       // Moved to another site, the virtual network and the way out of the old
       // one don't follow.
       const cloud = !!allSites.find((s) => s.id === values.site_id)?.cloud;
-      const appliances = queryClient.getQueryData<NetworkAppliance[]>(["appliances"]) ?? [];
-      const wayOut = !cloud ? "" : values.way_out === "none" ? "none" : (standingAt([values.way_out], appliances, values.site_id)[0] ?? "");
-      const vnetId = cloud ? (standingAt([values.cloud_network_id], appliances, values.site_id)[0] ?? "") : "";
+      const parts = queryClient.getQueryData<NetworkAppliance[]>(cloudPartsKey(values.site_id));
+      const wayOut = !cloud ? "" : values.way_out === "none" ? "none" : amongParts(values.way_out, parts);
+      const vnetId = cloud ? amongParts(values.cloud_network_id, parts) : "";
       // Sent only when they change, as for the Wi-Fis.
       if (vnetId !== (network?.cloud_network_id ?? "")) payload.cloud_network_id = vnetId || null;
       if (wayOut !== (network ? wayOutValue(network) : "")) {

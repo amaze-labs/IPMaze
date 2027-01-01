@@ -120,6 +120,8 @@
     "placeholder": "Namen, Adressen, Beschreibungen suchen…",
     "close": "Suche schließen",
     "noMatches": "Keine Treffer.",
+    "searching": "Suche läuft…",
+    "failed": "Die Suche hat nicht funktioniert. Versuch es gleich noch einmal.",
     "startTyping": "Tippe, um zu suchen.",
     "navigate": "navigieren",
     "open": "öffnen",

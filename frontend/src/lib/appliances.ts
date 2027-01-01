@@ -1,4 +1,4 @@
-import type { ApplianceOverview, NetworkAppliance, OverviewPort, PortPeer } from "@/api/schemas";
+import type { ApplianceOverview, OverviewPort, PortPeer } from "@/api/schemas";
 import { poeName, suppliesPoe, takesPoe } from "@/lib/poe";
 import i18n from "@/i18n";
 import { cabledPortName, isIntrinsicUplink, portName, printedNumber } from "@/lib/ports";
@@ -28,8 +28,9 @@ export function peerLabel(peer: PortPeer): string {
 }
 
 /** What sits at the far end's address (#176): an IP we own, a DHCP lease,
- *  or no address by design (bridge member, trunk, VM uplink). */
-export type PeerAddress = { kind: "static"; ip: string } | { kind: "dhcp" } | { kind: "none" };
+ *  no address by design (bridge member, trunk, VM uplink), or one this access
+ *  doesn't see (#742). */
+export type PeerAddress = { kind: "static"; ip: string } | { kind: "dhcp" } | { kind: "none" } | { kind: "hidden" };
 
 /** The far end's address: the interface's own, or — for a host-bond member,
  *  which carries none of its own — the bond's device row's. Null for an
@@ -37,6 +38,7 @@ export type PeerAddress = { kind: "static"; ip: string } | { kind: "dhcp" } | { 
  *  the port inspector all draw from. */
 export function peerAddress(peer: PortPeer): PeerAddress | null {
   if (peer.kind !== "host") return null;
+  if (hides(peer, "interface_ip", "bond_ip")) return { kind: "hidden" };
   if (peer.interface_ip) return { kind: "static", ip: peer.interface_ip };
   const [ip, addressing] = peer.bond_name !== null ? [peer.bond_ip, peer.bond_addressing] : [null, peer.interface_addressing];
   if (ip) return { kind: "static", ip };
@@ -89,12 +91,6 @@ export const airUplink = (a: Pick<ApplianceOverview, "wireless_path">) => a.wire
  *  in it, and it takes none. */
 export const isAirPort = (a: Pick<ApplianceOverview, "kind" | "wireless_path">, p: Pick<OverviewPort, "number" | "role">) =>
   !!airUplink(a) && isIntrinsicUplink(p, a.kind);
-
-/** Those ports' ids, for the pickers of a cable's end: they take none. */
-export const airPortIds = (appliances: NetworkAppliance[]) =>
-  appliances
-    .filter((a) => a.wireless_uplink_id)
-    .flatMap((a) => a.ports.filter((p) => isIntrinsicUplink(p, a.kind)).map((p) => p.id));
 
 /** "4, 7–14, 26" */
 export function numberRanges(ns: number[], prefix = ""): string {

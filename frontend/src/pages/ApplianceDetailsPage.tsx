@@ -11,19 +11,15 @@ import {
   applianceOverviewKey,
   deleteAppliance,
   getApplianceOverview,
-  listApplianceLinks,
-  listAppliances,
+  listAppliancesWhere,
   unlinkPort,
   updateAppliance,
 } from "@/api/endpoints/appliances";
 import { deleteBond, listBonds } from "@/api/endpoints/bonds";
-import { listHostLinks } from "@/api/endpoints/hostLinks";
-import { listHosts } from "@/api/endpoints/hosts";
-import { listInterfaces } from "@/api/endpoints/interfaces";
 import { listNetworks } from "@/api/endpoints/networks";
 import { listSites } from "@/api/endpoints/sites";
 import { listWifis } from "@/api/endpoints/wifis";
-import type { ApplianceOverview, Bond, NetworkAppliance, OverviewPort } from "@/api/schemas";
+import type { ApplianceOverview, NetworkAppliance, OverviewPort } from "@/api/schemas";
 import { useCanChange } from "@/auth/siteAccess";
 import { ApplianceFormModal } from "@/components/appliances/ApplianceFormModal";
 import { AppliancePortFormModal } from "@/components/appliances/AppliancePortFormModal";
@@ -55,7 +51,7 @@ import { MentionsSection } from "@/components/pages/MentionsSection";
 import { ApplianceAddressesSection } from "@/components/appliances/ApplianceAddressesSection";
 import { PublicAddressesSection } from "@/components/common/PublicAddressesSection";
 import { Button } from "@/components/ui/Button";
-import { airPortIds, airUplink, applianceIp, broadcasts, isAirPort, numberRanges, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort, peerHidden } from "@/lib/appliances";
+import { airUplink, applianceIp, broadcasts, isAirPort, numberRanges, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort, peerHidden } from "@/lib/appliances";
 import { pathHidden } from "@/lib/pathSteps";
 import { poeLine, poeName, poeShort, shortFrom, takesPoe } from "@/lib/poe";
 import { portName, printedNumber } from "@/lib/ports";
@@ -186,8 +182,6 @@ export function ApplianceDetailsPage() {
   const selected = picked.length === 1 ? (a?.ports.find((p) => p.id === picked[0]) ?? null) : null;
   const pickedSet = new Set(picked);
 
-  // The editor and the port modals take the plain lists; load them once a
-  // port is open or the editor is (they are cached app-wide anyway).
   const [editing, setEditing] = useState<NetworkAppliance | null>(null);
   const [portEditing, setPortEditing] = useState<OverviewPort | null>(null);
   const [connecting, setConnecting] = useState<OverviewPort | null>(null);
@@ -210,30 +204,16 @@ export function ApplianceDetailsPage() {
     setLayoutOpen(true);
     navigate(location.pathname, { replace: true, state: null });
   }, [openLayout, q.data, navigate, location.pathname]);
-  const appliancesQ = useQuery({ queryKey: ["appliances"], queryFn: listAppliances });
+  // The editor takes the plain row, which is among its site's.
+  const ofSite = { kind: q.data ? [q.data.kind] : [], site_id: q.data?.site_id };
+  const appliancesQ = useQuery({ queryKey: ["appliances", ofSite], queryFn: () => listAppliancesWhere(ofSite), enabled: !!q.data });
   const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks });
   const wifisQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis, enabled: !!editing });
-  const interfacesQ = useQuery({ queryKey: ["interfaces"], queryFn: listInterfaces, enabled: !!selected });
-  const hostsQ = useQuery({ queryKey: ["hosts"], queryFn: listHosts, enabled: !!selected || !!bondAction });
-  const bondsQ = useQuery({ queryKey: ["bonds"], queryFn: () => listBonds(), enabled: !!bondAction });
-  const linksQ = useQuery({ queryKey: ["appliance-links"], queryFn: listApplianceLinks, enabled: !!selected });
-  const hostLinksQ = useQuery({ queryKey: ["host-links"], queryFn: listHostLinks, enabled: !!selected });
-
-  // Same rule as the editor: anything cabled anywhere is out of the picker.
-  const cabled = useMemo(() => {
-    const ifaces = new Set<string>();
-    const ports = new Set<string>(airPortIds(appliancesQ.data ?? []));
-    for (const l of linksQ.data ?? []) {
-      if (l.peer_interface_id) ifaces.add(l.peer_interface_id);
-      if (l.port_id) ports.add(l.port_id);
-      if (l.peer_port_id) ports.add(l.peer_port_id);
-    }
-    for (const hl of hostLinksQ.data ?? []) {
-      if (hl.interface_a_id) ifaces.add(hl.interface_a_id);
-      if (hl.interface_b_id) ifaces.add(hl.interface_b_id);
-    }
-    return { ifaces, ports };
-  }, [appliancesQ.data, linksQ.data, hostLinksQ.data]);
+  const bondsQ = useQuery({
+    queryKey: ["bonds", { appliance_id: applianceId }],
+    queryFn: () => listBonds({ appliance_id: applianceId }),
+    enabled: !!bondAction,
+  });
 
   const unlink = useMutation({
     // Over the air (#580) there is no cable to pull: the uplink is the access point's.
@@ -382,11 +362,6 @@ export function ApplianceDetailsPage() {
   };
   const fullBond = bondAction ? (bondsQ.data?.find((b) => b.id === bondAction.id) ?? null) : null;
   const overviewBond = bondAction ? a.bonds.find((b) => b.id === bondAction.id) : undefined;
-  // "<owner> · <bond>", for the connect-bond picker.
-  const bondPeerLabel = (b: Bond) => {
-    if (b.appliance_id) return `${appliancesQ.data?.find((x) => x.id === b.appliance_id)?.name ?? t("detail.applianceFallback")} · ${b.name}`;
-    return `${hostsQ.data?.find((x) => x.id === b.host_id)?.hostname ?? t("connect.hostFallback")} · ${b.name}`;
-  };
   const portBond = a.bonds.find((b) => b.id === portEditing?.bond_id);
   // An access point's cable goes to something this access doesn't see (#742).
   const hiddenPorts = a.ports.filter(peerHidden);
@@ -835,14 +810,8 @@ export function ApplianceDetailsPage() {
       <ConnectPortModal
         isOpen={!!connecting}
         onClose={() => setConnecting(null)}
-        applianceId={a.id}
+        appliance={a}
         port={connecting}
-        interfaces={interfacesQ.data ?? []}
-        hosts={hostsQ.data ?? []}
-        networks={networksQ.data ?? []}
-        appliances={appliancesQ.data ?? []}
-        connectedInterfaceIds={cabled.ifaces}
-        connectedPortIds={cabled.ports}
       />
       <BondFormModal
         isOpen={bondCreateOpen}
@@ -865,8 +834,6 @@ export function ApplianceDetailsPage() {
         isOpen={bondAction?.kind === "connect" && !!fullBond}
         onClose={() => setBondAction(null)}
         bond={bondAction?.kind === "connect" ? fullBond : null}
-        peers={(bondsQ.data ?? []).filter((b) => b.id !== fullBond?.id)}
-        peerLabel={bondPeerLabel}
       />
       <PrintLabelModal
         target={

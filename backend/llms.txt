@@ -18,7 +18,7 @@
 
 - JSON in and out. A create answers `201` with the new row; everything else `200` (one exception: `PUT /api/sites/{id}/public-ip`, `204`).
 - A `PUT` is a partial update: an omitted field is left as it is, `null` clears an optional one.
-- IPv4 only. Addresses are plain strings (`10.20.0.15`), networks CIDRs (`10.20.0.0/24`).
+- Networks and the addresses on them are IPv4 only; a public address may be IPv6 (`2001:db8::10`). Addresses are plain strings (`10.20.0.15`), networks CIDRs (`10.20.0.0/24`).
 - Errors IPMaze raises carry `{"detail": "<English>", "code": "<snake_case>", "params": {…}}`. Branch on `code` — a closed set, never renamed. `409` is a conflict (the address is taken, the port is already cabled), `422` a value that breaks a rule (FastAPI's list shape; IPMaze's own rules put their code in each entry's `type`), `404` something not in this workspace.
 - Ids are UUIDs and belong to one workspace; a row of another workspace is a `404`, never a `403`.
 - `DELETE` cascades: a site takes its site networks and their interfaces; a mesh network goes with its overlay, a host its interfaces, an appliance its ports and cables. Ask before deleting.
@@ -26,16 +26,18 @@
 ## Read first
 
 - `GET /api/counts` — how many sites, networks (without the mesh ranges), hosts, appliances, VIPs, clusters, Wi-Fis, labels and in-line devices there are: don't download a list to count it.
+- `GET /api/search?q=…` — the records a name, an address, a MAC (any notation), a VLAN, a description, a label or a site's name finds: at most `limit` (8) of each kind, the closest first. Ask it before you download a list to look something up. It doesn't say when there are more: make the text longer. Documentation pages aren't searched (read `GET /api/pages`), and a token with limits can't use it.
+- `GET /api/search/choices?purpose=…&q=…` — what can be picked for something, the first `limit` (20) that match: `interface` and `appliance` for the far end of a cable from `interface_id` or `port_id`, `node` for where a VM can run, `bridge`, `uplink` (an access point over the air), `bond`, `mesh_peer`, `address_holder`, or any `host` / `record`. `chosen` ids come back apart, with their name. The write still decides. A token with limits can't use it.
 - `GET /api/sites/overview` — per site: networks, usage, hosts, appliances, VPNs, and the meshes it is in (`meshes`: routing peers, exposed entries, state).
 - `GET /api/networks/usage` — every network's used / free / DHCP counts and its next free address.
 - `GET /api/networks/{id}/addresses` — every allocated address of a network and who holds it (`kind`: gateway, host, vip, appliance, member — a mesh VPN's device with no host —, reservation, reserved). A public address recorded at the network's site is one of them, with whoever has it, or as a `reservation` with a `public_address_id` while nobody does.
-- `GET /api/hosts/overview` — every host with its interfaces, addresses, labels, cluster, site and HA placement, in one call (`?host_id=` for one).
+- `GET /api/hosts/overview` — every host with its interfaces, addresses, labels, cluster, site and HA placement, in one call (`?host_id=` for one, `?network_id=` for the ones with an interface on a network).
 - `GET /api/appliances/overview`, `GET /api/wifis/overview` — the same for appliances (ports and what they are cabled to) and Wi-Fis (APs, networks, clients).
 - `GET /api/in-line-devices/overview` — every patch panel, wall socket, PoE injector, … with what goes through each position: both ends of the cable, or the Internet line (`?device_id=` for one).
 - `GET /api/topology` — the whole graph as nodes and edges (`?site_id=` or `?network_id=`).
 - `GET /api/export` — the whole workspace as one JSON document (records refer to each other by `s_0`, `n_3`, … instead of ids). Admins only in a shared workspace: a `403` there is the role, not the token. In one that is about to be deleted (`delete_after` in `GET /api/tenants`) any member can, in a browser, never with a token.
 
-To find who holds an address: list the networks (`GET /api/networks`), take the one whose CIDR contains it, read its `addresses`.
+To find who holds an address: `GET /api/search?q=10.20.0.15` names the networks that contain it, at most `limit` of them, then read the `addresses` of the one you mean (the same subnet may be at two sites).
 
 ## Write safely
 

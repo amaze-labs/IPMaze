@@ -21,8 +21,7 @@ import { InLineFormModal } from "@/components/inLine/InLineFormModal";
 import { InLineKindIcon, inLineKinds } from "@/components/inLine/parts";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem } from "@/components/ui/fields";
-import { inLineSearchFields } from "@/lib/inLine";
-import { matchesSearch } from "@/lib/inventorySearch";
+import { inLineSearchFields, matchesSearch } from "@/lib/inventorySearch";
 import { usePageTitle } from "@/lib/pageTitle";
 import { useSiteScopedFilters } from "@/lib/useSiteScope";
 

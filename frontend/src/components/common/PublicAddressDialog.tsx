@@ -1,22 +1,18 @@
 import { Globe } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
-import { listHostsOverview } from "@/api/endpoints/hosts";
-import { listNetworks } from "@/api/endpoints/networks";
 import { createPublicAddress, updatePublicAddress } from "@/api/endpoints/publicAddresses";
 import { getSite, listSitesOverview, SITES_OVERVIEW_KEY } from "@/api/endpoints/sites";
-import { listVips } from "@/api/endpoints/vips";
-import type { PublicAddressRow, PublicAddressUpdate, SiteUplink } from "@/api/schemas";
+import type { Choice, PublicAddressRow, PublicAddressUpdate, SiteUplink } from "@/api/schemas";
 import { PublicAddressHint } from "@/components/common/PublicAddressHint";
+import { useChoices } from "@/components/common/useChoices";
 import { Button } from "@/components/ui/Button";
 import { ComboBoxInput, SelectInput, SelectItem, TextInput, ToggleSwitch } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
-import { sameSiteOrUnknown, useCableSites } from "@/lib/cableSites";
-import { portName } from "@/lib/ports";
-import { publicAddressHint, type PublicAddressContext } from "@/lib/publicAddressHint";
+import { choicePortName, ownedName } from "@/lib/choices";
+import { holderName, publicAddressHint, type PublicAddressContext } from "@/lib/publicAddressHint";
 import { invalidatePublicAddresses, narrowestAround, parsePublicAddress } from "@/lib/publicAddresses";
 import { uplinkKind, uplinkName, uplinkRole } from "@/lib/uplinks";
 
@@ -30,17 +26,14 @@ export interface PublicAddressDraft {
 
 const NO_LINE = "none";
 
-interface HolderOption {
-  key: string;
-  name: string;
-  ip: string | null;
-  siteId: string | null;
-  /** Offered without asking: a router's port, a host with its own line. */
-  first: boolean;
-}
-
 /** What names a holder in a write. */
-const HOLDER_FIELD = { i: "interface_id", v: "vip_id", p: "port_id", a: "appliance_id" } as const;
+const HOLDER_FIELD = { interface: "interface_id", vip: "vip_id", port: "port_id", appliance: "appliance_id" } as const;
+type Holder = { kind: keyof typeof HOLDER_FIELD; id: string };
+
+const holderTitle = (c: Choice) => (c.port ? `${c.owner} · ${choicePortName(c.port, c.owner_type)}` : ownedName(c));
+
+/** The one that has it already, by name: shown before its row has come. */
+const savedHolder = (h: NonNullable<PublicAddressRow["holder"]>): Choice => ({ kind: h.kind, id: h.id, name: holderName(h), site_id: h.site_id ?? undefined });
 
 /** One address: what it is, the line it comes with and who has it (#610). */
 export function PublicAddressDialog({
@@ -64,17 +57,12 @@ export function PublicAddressDialog({
   const [entered, setEntered] = useState(false);
   // Undefined = not chosen by hand: the address says it.
   const [chosen, setChosen] = useState<string | null | undefined>(row ? row.uplink_id : undefined);
-  const initialHolder = row?.holder ? `${({ interface: "i", vip: "v", port: "p", appliance: "a" } as const)[row.holder.kind]}:${row.holder.id}` : null;
-  const [holder, setHolder] = useState<string | null>(initialHolder);
+  const initialHolder: Holder | null = row?.holder ?? null;
+  const [holder, setHolder] = useState<Holder | null>(initialHolder);
   const [note, setNote] = useState(row?.description ?? "");
 
   const siteQuery = useQuery({ queryKey: ["sites", siteId], queryFn: () => getSite(siteId!), enabled: !!siteId });
   const overviewQuery = useQuery({ queryKey: SITES_OVERVIEW_KEY, queryFn: listSitesOverview, enabled: !!siteId });
-  const hostsQuery = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
-  const vipsQuery = useQuery({ queryKey: ["vips"], queryFn: listVips });
-  const networksQuery = useQuery({ queryKey: ["networks"], queryFn: listNetworks });
-  const appliancesQuery = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview });
-  const sites = useCableSites(true);
   const [showAll, setShowAll] = useState(false);
   // In a cloud any machine can have one: all are offered, the hosts first.
   const cloud = !!siteQuery.data?.cloud;
@@ -97,54 +85,12 @@ export function PublicAddressDialog({
   const context: PublicAddressContext = { site, on: "record", self: { addressId: row?.id } };
 
   // The site's routers' ports (WAN first), then the hosts with their own line;
-  // the rest of the site only when asked.
-  const ports = (appliancesQuery.data ?? []).flatMap((a) =>
-    a.ports.map((p) => ({
-      key: `p:${p.id}`,
-      name: `${a.name} · ${portName(p, a.kind)}`,
-      ip: null,
-      siteId: a.site_id,
-      first: a.kind === "router",
-      wan: p.role === "wan",
-    })),
-  );
-  // The components that have public addresses of their own (#717).
-  const components = (appliancesQuery.data ?? [])
-    .filter((a) => a.kind === "natgw" || a.kind === "vpngw" || a.kind === "lb")
-    .map((a) => ({ key: `a:${a.id}`, name: a.name, ip: null, siteId: a.site_id, first: true }));
-  const hostIfaces = (hostsQuery.data ?? []).flatMap((h) => {
-    const own = h.interfaces.some((i) => i.uplink);
-    return h.interfaces
-      .filter((i) => !i.bond_id)
-      .map((i) => ({
-        key: `i:${i.id}`,
-        name: `${h.hostname} · ${i.label}`,
-        ip: i.ip,
-        siteId: sites.siteOf({ host_id: h.id, network_id: i.network?.id }),
-        first: own,
-      }));
-  });
-  const byName = (a: HolderOption, b: HolderOption) => a.name.localeCompare(b.name);
-  ports.sort((a, b) => Number(b.wan) - Number(a.wan) || byName(a, b));
-  hostIfaces.sort(byName);
-  const holders: HolderOption[] = [
-    ...components,
-    ...(cloud ? [...hostIfaces, ...ports] : [...ports, ...hostIfaces]),
-    ...(vipsQuery.data ?? [])
-      .map((v) => ({
-        key: `v:${v.id}`,
-        name: v.hostname,
-        ip: v.ip,
-        siteId: networksQuery.data?.find((n) => n.id === v.network_id)?.site_id ?? null,
-        first: false,
-      }))
-      .sort(byName),
-  ];
-  // Without a site nothing is narrowed. What has it already stays shown.
-  const offered = holders.filter((h) => h.key === holder || !siteId || (sameSiteOrUnknown(h.siteId, siteId) && (cloud || showAll || h.first)));
-  const held = holders.find((h) => h.key === holder) ?? null;
+  // the rest of the site only when asked. Without a site nothing is narrowed.
+  const known = useMemo(() => (row?.holder ? [savedHolder(row.holder)] : []), [row]);
+  const holders = useChoices("address_holder", { site_id: siteId }, { value: holder?.id, label: holderTitle, all: showAll, known });
+  const held = holders.get(holder?.id);
   const siteName = siteQuery.data?.name;
-  const heldAt = held?.siteId && held.siteId !== siteId ? overviewQuery.data && held.siteId : null;
+  const heldAt = held?.site_id && held.site_id !== siteId ? held.site_id : null;
   const otherSite = useQuery({ queryKey: ["sites", heldAt], queryFn: () => getSite(heldAt!), enabled: !!heldAt });
 
   const router = line?.appliance_name ?? line?.hostname;
@@ -162,7 +108,7 @@ export function PublicAddressDialog({
     mutationFn: async () => {
       const value = unchanged ? address : parsed![0];
       const description = note.trim() || null;
-      const holderIds = holder ? { [HOLDER_FIELD[holder[0] as keyof typeof HOLDER_FIELD]]: holder.slice(2) } : {};
+      const holderIds = holder ? { [HOLDER_FIELD[holder.kind]]: holder.id } : {};
       if (!row) {
         await createPublicAddress({ address: value, ...(lineId ? { uplink_id: lineId } : { site_id: siteId }), ...holderIds, description });
         return;
@@ -170,8 +116,8 @@ export function PublicAddressDialog({
       const changes: PublicAddressUpdate = {};
       if (value !== row.address) changes.address = value;
       if (lineId !== row.uplink_id) Object.assign(changes, lineId ? { uplink_id: lineId } : { site_id: siteId });
-      if (holder !== initialHolder) {
-        Object.assign(changes, holder ? holderIds : { [HOLDER_FIELD[initialHolder![0] as keyof typeof HOLDER_FIELD]]: null });
+      if (holder?.id !== initialHolder?.id) {
+        Object.assign(changes, holder ? holderIds : { [HOLDER_FIELD[initialHolder!.kind]]: null });
       }
       if (description !== (row.description ?? null)) changes.description = description;
       if (Object.keys(changes).length) await updatePublicAddress(row.id!, changes);
@@ -242,15 +188,19 @@ export function PublicAddressDialog({
                 <p id="public-address-holder" className="mb-1 text-sm">
                   {t("dialog.holder")}
                 </p>
-                <ComboBoxInput<HolderOption>
+                <ComboBoxInput<Choice>
                   aria-label={t("dialog.holder")}
-                  items={offered}
-                  getKey={(h) => h.key}
-                  getLabel={(h) => h.name}
-                  searchText={(h) => h.ip ?? ""}
-                  getDescription={(h) => h.ip}
-                  selectedKey={holder}
-                  onSelectionChange={setHolder}
+                  items={holders.items}
+                  remote={holders.remote}
+                  getKey={(h) => h.id}
+                  getLabel={holderTitle}
+                  searchText={(h) => h.address ?? ""}
+                  getDescription={(h) => h.address}
+                  selectedKey={holder?.id ?? null}
+                  onSelectionChange={(id) => {
+                    const picked = holders.get(id);
+                    setHolder(picked ? { kind: picked.kind as Holder["kind"], id: picked.id } : null);
+                  }}
                   onClear={() => setHolder(null)}
                   placeholder={router ? t("dialog.lineRouter", { name: router }) : t("dialog.nobody")}
                 />

@@ -263,7 +263,6 @@
     }
   },
   "connect": {
-    "hostFallback": "ホスト",
     "title": "ポートを接続",
     "to": "接続先",
     "hostInterface": "ホストのインターフェース",
@@ -420,7 +419,6 @@
     "pinnedHere": "ここに固定",
     "anyAp": "任意の AP",
     "loadError": "この機器を読み込めませんでした",
-    "applianceFallback": "ネットワーク機器",
     "printLabel": "ラベルを印刷",
     "count": {
       "ssids_other": "SSID",

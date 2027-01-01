@@ -122,6 +122,8 @@
     "placeholder": "Pesquisar nomes, endereços, descrições…",
     "close": "Fechar pesquisa",
     "noMatches": "Nenhum resultado.",
+    "searching": "Pesquisando…",
+    "failed": "A pesquisa falhou. Tente de novo daqui a pouco.",
     "startTyping": "Comece a digitar para pesquisar.",
     "navigate": "navegar",
     "open": "abrir",

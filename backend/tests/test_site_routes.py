@@ -214,6 +214,13 @@ def _reads(app, tenant: str, sites: frozenset[UUID], answer) -> list[tuple[str, 
             with Session(engine) as s:
                 labels = s.exec(select(m.Label.name).where(m.Label.tenant_id == UUID(tenant))).all()
             urls = [f"{path}?label={quote(x)}" for x in labels]
+        if path == "/api/search/choices":
+            about = {"interface": ("interface_id", m.Interface), "appliance": ("interface_id", m.Interface),
+                     "uplink": ("appliance_id", m.NetworkAppliance), "bridge": ("interface_id", m.Interface),
+                     "bond": ("bond_id", m.Bond), "mesh_peer": ("site_id", m.Site)}
+            urls = [f"{path}?purpose={x}&all=true&limit=50" for x in ("host", "node", "record", "address_holder")]
+            urls += [f"{path}?purpose={x}&all=true&limit=50&{name}={i}" for x, (name, model) in about.items()
+                     for i in list(visible[model])[:3]]
         if names:
             model = {"site_id": m.Site, "network_id": m.Network, "host_id": m.Host, "interface_id": m.Interface,
                      "vip_id": m.Vip, "cluster_id": m.Cluster, "label_id": m.Label, "wifi_id": m.Wifi,
@@ -271,6 +278,91 @@ def test_no_read_says_anything_hidden(app, erin, acme, demo, keep):
         if MARK in text or words:
             leaks.append((path, sorted(words)[:3] or text[max(0, text.index(MARK) - 80):][:120]))
     assert leaks == []
+
+
+def _also_on(site: UUID, far: UUID) -> set[str]:
+    """Hosts of `site` with an address on `far`, a network of another site, or
+    on a mesh, in every way a read shows one: first in the host's order (SSH,
+    the inventories), at the end of a cable, on a bond's device, on the air,
+    next to a public address. Returns those addresses."""
+    with Session(engine) as s:
+        here = s.exec(select(m.Network).where(m.Network.site_id == site, m.Network.kind != "mesh")).first()
+        mine = {"user_id": here.user_id, "tenant_id": here.tenant_id}
+        mesh = m.Network(subnet="10.99.0.0/24", kind="mesh", **mine)
+        label = m.Label(name="also-far", **mine)
+        wifi = m.Wifi(ssid="also-far", **mine)
+        box = m.NetworkAppliance(name="sw-also", kind="switch", site_id=site, **mine)
+        ap = m.NetworkAppliance(name="ap-also", kind="ap", site_id=site, **mine)
+        s.add_all([mesh, label, wifi, box, ap])
+        s.flush()
+        s.add_all([m.ApplianceWifi(appliance_id=ap.id, wifi_id=wifi.id),
+                   m.NetworkWifi(network_id=here.id, wifi_id=wifi.id)])
+        ips = set()
+        for n, network_id in enumerate((far, mesh.id)):
+            host = m.Host(hostname=f"also-{n}", kind="physical", role="server", ssh_options="User admin", **mine)
+            s.add(host)
+            s.flush()
+            s.add(m.HostLabel(host_id=host.id, label_id=label.id))
+            bond = m.Bond(name="bond0", host_id=host.id, **mine)
+            ports = [m.AppliancePort(appliance_id=box.id, number=2 * n + i, **mine) for i in (1, 2)]
+            s.add_all([bond, *ports])
+            s.flush()
+
+            def nic(name, position, **more):
+                ip = f"10.99.{n}.{position + 1}"
+                ips.add(ip)
+                i = m.Interface(host_id=host.id, name=name, position=position, network_id=network_id, ip=ip,
+                                addressing="static", **more, **mine)
+                s.add(i)
+                s.flush()
+                return i
+
+            cabled = nic("far0", 0)
+            nic("bond0", 1, represents_bond_id=bond.id)
+            air = nic("wlan0", 2, wifi_id=wifi.id)
+            member = m.Interface(host_id=host.id, name="eth1", position=4, bond_id=bond.id, bond_order=0,
+                                 addressing="none", **mine)
+            s.add_all([member, m.Interface(host_id=host.id, name="lan", position=3, network_id=here.id,
+                                           addressing="dhcp", **mine)])
+            s.flush()
+            s.add_all([m.InterfaceWifiAp(interface_id=air.id, appliance_id=ap.id),
+                       m.ApplianceLink(port_id=ports[0].id, peer_interface_id=cabled.id, **mine),
+                       m.ApplianceLink(port_id=ports[1].id, peer_interface_id=member.id, **mine),
+                       m.PublicAddress(address=f"198.51.100.{n + 1}", site_id=site, interface_id=cabled.id, **mine)])
+        s.commit()
+    return ips
+
+
+def test_no_read_says_an_address_on_a_hidden_network(app, erin, user_client, acme, demo, keep):
+    """An interface is theirs to see with its host, its network may not be."""
+    site, other = list(demo.values())[:2]
+    with Session(engine) as s:
+        far = s.exec(select(m.Network.id).where(m.Network.site_id == other, m.Network.kind != "mesh")).first()
+    ips = _also_on(site, far)
+
+    def said(answer) -> dict[str, set[str]]:
+        found = {}
+        for path, text in _reads(app, acme, frozenset({site}), answer):
+            if words := {ip for ip in ips if re.search(rf"(?<![\w.:]){re.escape(ip)}(?![\w.:])", text)}:
+                found[path] = words
+        return found
+
+    everywhere = said(lambda url: user_client.get(url, headers=_in(acme)))
+    # The reads that have them, or the rest would prove nothing.
+    assert {"/api/hosts/overview", "/api/appliances/overview", "/api/interfaces", "/api/inventory/ssh-config",
+            "/api/inventory/ansible"} <= everywhere.keys()
+    keep(site)
+    assert said(erin.get) == {}
+    hosts = {h["hostname"]: h for h in erin.get("/api/hosts/overview").json()}
+    # On another site's network the interface is that site's; on a mesh, the host's.
+    assert not any(i["name"] == "far0" for h in hosts.values() if h["hostname"] == "also-0" for i in h["interfaces"])
+    far0 = next(i for i in hosts["also-1"]["interfaces"] if i["name"] == "far0")
+    assert far0["ip"] is None and far0["_withheld"] == ["ip", "network"]
+    assert hosts["also-1"]["ssh"]["command"] is None
+    [box] = [a for a in erin.get("/api/appliances/overview").json() if a["name"] == "sw-also"]
+    for port in box["ports"][2:]:
+        withheld = "interface_ip" if port["number"] % 2 else "bond_ip"
+        assert port["peer"][withheld] is None and port["peer"]["_withheld"] == [withheld]
 
 
 def test_no_read_has_a_wifi_password(app, erin, acme, demo, keep, monkeypatch):

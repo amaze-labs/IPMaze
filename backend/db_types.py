@@ -6,9 +6,11 @@ from datetime import datetime, timezone
 from typing import Any, Iterable, Optional
 from uuid import UUID
 
-from sqlalchemy import String, any_, bindparam, false, func, select, type_coerce
+from sqlalchemy import Integer, String, any_, bindparam, false, func, select, type_coerce
 from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.functions import FunctionElement
 from sqlalchemy.types import DateTime, TypeDecorator, Uuid
 
 
@@ -67,3 +69,42 @@ def ids_in(session: Session, column: Any, ids: Iterable[UUID]) -> Any:
     # SQLite stores UUIDs as 32-character lowercase hex strings.
     listed = bindparam(None, value=json.dumps([v.hex for v in values]), type_=String(), unique=True)
     return type_coerce(column, String).in_(select(func.json_each(listed).table_valued("value").c.value))
+
+
+class folded(FunctionElement):
+    """`folded(text)`: in small letters, accented ones included, as Python's
+    and JavaScript's lower-case do; compared and sorted by code point (#752).
+
+    SQLite's own `lower()` knows A-Z only, so the engine registers Python's
+    (`dependencies.py`). PostgreSQL's follows the collation, which a database
+    made with `C` doesn't have: ICU's is named, in every usual build.
+    """
+    type = String()
+    inherit_cache = True
+
+
+@compiles(folded)
+def _folded_sqlite(element, compiler, **kw):
+    return f"ipmaze_lower({compiler.process(element.clauses, **kw)})"
+
+
+@compiles(folded, "postgresql")
+def _folded_postgresql(element, compiler, **kw):
+    return f"""(lower({compiler.process(element.clauses, **kw)} COLLATE "und-x-icu") COLLATE "C")"""
+
+
+class position_of(FunctionElement):
+    """`position_of(text, part)`: where `part` starts in `text`, from 1; 0 =
+    nowhere. No character of `part` is special, unlike in a LIKE."""
+    type = Integer()
+    inherit_cache = True
+
+
+@compiles(position_of)
+def _position_of_sqlite(element, compiler, **kw):
+    return f"instr({compiler.process(element.clauses, **kw)})"
+
+
+@compiles(position_of, "postgresql")
+def _position_of_postgresql(element, compiler, **kw):
+    return f"strpos({compiler.process(element.clauses, **kw)})"

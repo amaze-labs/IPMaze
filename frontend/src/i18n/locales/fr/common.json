@@ -224,7 +224,6 @@
     "typeNotRecorded": "type non renseigné",
     "noAddress": "aucune adresse",
     "selectAppliance": "Sélectionne un équipement",
-    "selectPort": "Sélectionne un port",
     "showAll": "Afficher tous les ports",
     "showAllHint": "Pour un transceiver, un adaptateur ou un câble breakout.",
     "otherTypes": "Autres types de port",
@@ -241,8 +240,6 @@
     "noInterfaceFits": "Aucune interface libre n'est compatible avec {{media}}",
     "otherPortsFree_one": "Il a {{count}} port libre d'un autre type : {{types}}. Choisis un autre équipement, ou affiche tous les ports si tu utilises un câble breakout ou un adaptateur.",
     "otherPortsFree_other": "Il a {{count}} ports libres d'autres types : {{types}}. Choisis un autre équipement, ou affiche tous les ports si tu utilises un câble breakout ou un adaptateur.",
-    "otherInterfacesFree_one": "{{count}} interface libre est d'un autre type : {{types}}. Affiche tous les ports si tu utilises un câble breakout ou un adaptateur.",
-    "otherInterfacesFree_other": "{{count}} interfaces libres sont d'autres types : {{types}}. Affiche tous les ports si tu utilises un câble breakout ou un adaptateur.",
     "portDisabled": "{{port}} est enregistré comme désactivé. Tu peux tout de même le connecter : il reste désactivé."
   }
 }
