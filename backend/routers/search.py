@@ -11,7 +11,8 @@ What a row says is `SearchHit`. The order: what identifies a record (its name,
 an address, a MAC, a VLAN) equal to the text, then starting with it, then
 containing it; a match in what is said ABOUT a record (a description, a label,
 its site) counts as the last; then the name, then the id. The database puts
-them in that order and cuts, never this module over a whole list.
+them in that order and cuts, never this module over a whole list; except the
+sites, read whole anyway because their addresses are put together here.
 
 Every read is an ORM SELECT, so an access kept to some sites (#742) matches,
 orders and describes with what it sees and nothing else: the filter is on the
