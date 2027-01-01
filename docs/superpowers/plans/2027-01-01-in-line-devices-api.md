@@ -1,6 +1,6 @@
 # In-line Devices: API and the rest — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** steps 4–7 of the design: the in-line devices stored, served, drawn and editable, with a demo, documentation and nine languages.
 
@@ -36,11 +36,11 @@
 
 **Produces:** `IN_LINE_KINDS`, `LINE_ONLY_KINDS = {"modem", "ont"}`, `CABLE_ONLY_KINDS = {"poe_injector"}`, `IN_LINE_POSITIONS_MAX = 144`, `PATH_MAX = 16`; `InLineDevice` (in `OWNED_MODELS`), `InLineStep(device_id, position, appliance_link_id, host_link_id, uplink_id, step)`; `InLineDeviceCreate / Update / Read`, `PathStepIn(device_id, position | None)`, `PathStep(device_id, name, kind, position)`.
 
-- [ ] Models, with the unique name per scope as on `network_appliance`, and the CHECKs on `positions`, `kind` and the one cable of a step
-- [ ] Migration; on PostgreSQL the triggers of the pages' one (#639), for `in_line_device`: a converted workspace, a deleted account
-- [ ] `KINDS`: a device is at its site; a step goes with its device (`of="device_id"`) and touches its device and its cable. `WAYS`: from the site to its devices. The same in the reference rules
-- [ ] `in_line_devices` in `GET /api/counts`; the device in convert-to-tenant / -personal
-- [ ] `alembic check` clean; `test_site_reach*.py`, `test_counts.py`, `test_migrations_keep_rows.py` pass; commit
+- [x] Models, with the unique name per scope as on `network_appliance`, and the CHECKs on `positions`, `kind` and the one cable of a step
+- [x] Migration; on PostgreSQL the triggers of the pages' one (#639), for `in_line_device`: a converted workspace, a deleted account
+- [x] `KINDS`: a device is at its site; a step goes with its device (`of="device_id"`) and touches its device and its cable. `WAYS`: from the site to its devices. The same in the reference rules
+- [x] `in_line_devices` in `GET /api/counts`; the device in convert-to-tenant / -personal
+- [x] `alembic check` clean; `test_site_reach*.py`, `test_counts.py`, `test_migrations_keep_rows.py` pass; commit
 
 ### Task 2: Rules and routes
 
@@ -51,10 +51,10 @@
 - `load_paths(session, cables) -> dict[UUID, list[PathStep]]`: in stored order, by the cable's id; a hidden device's step has its id and nothing else, and `site_answers.py` takes the id away
 - `PUT /api/appliances/{appliance_id}/ports/{port_id}/link/path`, `PUT /api/interfaces/{interface_id}/link/path`, body and answer `{path}`; `path` on the two connects and on a line's PUT
 
-- [ ] Tests first: the four rules on kinds, position required / refused / out of range, taken (409 naming the device and the position), device twice, 17 steps, device of another workspace (404), turned paths for both kinds of cable and for a line, same path saved twice, reorder, empty list, null on a line keeps it, disconnect and delete of a port free the positions, delete of a device leaves the cable
-- [ ] Device rules: name taken, site or kind changed in use, `positions` below the highest in use, `poe_standard` on another kind, a port that becomes cellular while its line has a path
-- [ ] `test_concurrent_writes.py`: two cables to one position; a path and a device that shrinks
-- [ ] Implement; the whole suite but the tables of Tasks 3–5 passes; commit
+- [x] Tests first: the four rules on kinds, position required / refused / out of range, taken (409 naming the device and the position), device twice, 17 steps, device of another workspace (404), turned paths for both kinds of cable and for a line, same path saved twice, reorder, empty list, null on a line keeps it, disconnect and delete of a port free the positions, delete of a device leaves the cable
+- [x] Device rules: name taken, site or kind changed in use, `positions` below the highest in use, `poe_standard` on another kind, a port that becomes cellular while its line has a path
+- [x] `test_concurrent_writes.py`: two cables to one position; a path and a device that shrinks
+- [x] Implement; the whole suite but the tables of Tasks 3–5 passes; commit
 
 ### Task 3: Reads
 
@@ -62,26 +62,26 @@
 
 **Produces:** `path` on `OverviewPort`, `OverviewInterface`, `UplinkRead`, `SiteUplink` and the topology's cable edges; `poe_injector: {id, name, poe_standard} | null` on the end that takes PoE; `supply(path) -> Injector | None | UNKNOWN` in `_poe.py`; `GET /api/in-line-devices/overview?device_id=` with `used` and `passes[]` (`position, a, b, uplink, path, powers`).
 
-- [ ] Tests: nearest injector wins from each end; no standard recorded is `powered`; the far port's `poe_out` is null; a hidden step before any injector makes the state null (not known); a host-to-host cable through an injector powers the end that needs it
-- [ ] Implement; `test_ids_in.py` and the query-count tests pass; commit
+- [x] Tests: nearest injector wins from each end; no standard recorded is `powered`; the far port's `poe_out` is null; a hidden step before any injector makes the state null (not known); a host-to-host cable through an injector powers the end that needs it
+- [x] Implement; `test_ids_in.py` and the query-count tests pass; commit
 
 ### Task 4: Who sees and writes what
 
 **Files:** `site_answers.py` (`SAID_WITH["device_id"]`), `site_routes.py`, `token_limits.py`, `token_writes.py`, their tests
 
-- [ ] Area `in_line`: names `name`; notes `description`; ids `model`; details `kind positions poe_standard`; links `site_id`. A cable's path needs `ports.links` and the area, a line's the line's property and the area; `used` and `passes` need both. The PoE state needs the injector's standard too
-- [ ] Writing a path needs to read the area (it replaces the set); deleting a device needs the cables and the lines too
-- [ ] Sites: a step at a hidden site keeps its place and says nothing; a position taken by a hidden cable is in `used` with no pass; a limited member can't take the device off a cable of another site
-- [ ] `test_token_limits.py`, `test_token_writes.py`, `test_site_*.py`, `test_authorization_matrix.py` pass; commit
+- [x] Area `in_line`: names `name`; notes `description`; ids `model`; details `kind positions poe_standard`; links `site_id`. A cable's path needs `ports.links` and the area, a line's the line's property and the area; `used` and `passes` need both. The PoE state needs the injector's standard too
+- [x] Writing a path needs to read the area (it replaces the set); deleting a device needs the cables and the lines too
+- [x] Sites: a step at a hidden site keeps its place and says nothing; a position taken by a hidden cable is in `used` with no pass; a limited member can't take the device off a cable of another site
+- [x] `test_token_limits.py`, `test_token_writes.py`, `test_site_*.py`, `test_authorization_matrix.py` pass; commit
 
 ### Task 5: Export, import, links, demo
 
 **Files:** `routers/transfer.py`, `routers/_import_document.py`, `page_links.py`, `openapi_examples.py`, `llms.txt`, `docs/demo-workspace.json`, `docs/demo-workspace-small.json`, tests
 
-- [ ] `in_line_devices` (`_ref` `il_N`, `site_ref`), `path: [{device_ref, position}]` on `appliance_links`, `host_links`, `uplinks`; a host link the import turns round turns its path
-- [ ] `ipmaze:in-line-device/<id>`
-- [ ] The demo, through the app: each kind once, a panel of 24 with several cables, a socket after it, an injector before an access point with and without a standard, a modem and an ONT on a line, a host-to-host cable with a path; then the small copy
-- [ ] The whole backend suite and the API contract pass; commit
+- [x] `in_line_devices` (`_ref` `il_N`, `site_ref`), `path: [{device_ref, position}]` on `appliance_links`, `host_links`, `uplinks`; a host link the import turns round turns its path
+- [x] `ipmaze:in-line-device/<id>`
+- [x] The demo, through the app: each kind once, a panel of 24 with several cables, a socket after it, an injector before an access point with and without a standard, a modem and an ONT on a line, a host-to-host cable with a path; then the small copy
+- [x] The whole backend suite and the API contract pass; commit
 
 ### Task 6: The pages get their route
 
@@ -91,12 +91,12 @@
 
 ### Task 7: Connect, ports, interfaces
 
-- [ ] "Passes through" in the connect dialogs, "Edit path" on a cable, the path under "Connected to" and next to each device in the lists, the injector in the PoE texts, "Take off the cable" in a position; each against the frames on the canvas
-- [ ] Cabling drawn from the demo's real paths, light and dark; commit
+- [x] "Passes through" in the connect dialogs, "Edit path" on a cable, the path under "Connected to" and next to each device in the lists, the injector in the PoE texts, "Take off the cable" in a position; each against the frames on the canvas
+- [x] Cabling drawn from the demo's real paths, light and dark; commit
 
 ### Task 8: Internet lines
 
-- [ ] The path in the line's form and panel; a modem shown instead of "no cable to the modem recorded"; the drawing's line tags from real data; commit
+- [x] The path in the line's form and panel; a modem shown instead of "no cable to the modem recorded"; the drawing's line tags from real data; commit
 
 ### Task 9: Finish
 

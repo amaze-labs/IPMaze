@@ -777,6 +777,40 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   is refused (`403 outside_your_sites`) when the original broadcasts a Wi-Fi it
   doesn't see.
 
+## What a cable passes through
+
+A patch panel, a wall socket, a PoE injector, a surge protector, a modem or an
+ONT is an **in-line device**: it sits in the middle of a cable or of an Internet
+line, never at an end of one. This records a panel, then a cable through it:
+
+```bash
+panel=$(curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"site_id\":\"$SITE_ID\",\"kind\":\"patch_panel\",\"name\":\"pp-rack\",\"positions\":24}" \
+  "$IPMAZE_URL/api/in-line-devices" | jq -r .id)
+curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"peer_interface_id\":\"$INTERFACE_ID\",\"path\":[{\"device_id\":\"$panel\",\"position\":7}]}" \
+  "$IPMAZE_URL/api/appliances/$APPLIANCE_ID/ports/$PORT_ID/link"
+```
+
+- `path` is in order from the end in the URL outwards; on an Internet line,
+  from the router or the host towards the provider. The other end reads the same
+  path the other way round.
+- To change it on a connected cable, `PUT` the whole `path` to `…/link/path`, on
+  the port or on the interface; `[]` removes it. On a line it goes with `PUT …/uplink`,
+  which keeps it when it is left out.
+- `position` is required on a device with more than one, and each position takes
+  one cable (`409 path_position_taken`).
+- A modem and an ONT go only on a line, a PoE injector only on a cable. A
+  cellular port has no path: it is its own modem.
+- Disconnecting the cable or deleting the line frees the positions. Deleting the
+  device leaves its cables connected.
+- What an injector powers reads `poe_in` against the injector's `poe_standard`,
+  not the far port's, and names it in `poe_injector`. With an injector and a port
+  that both supply PoE, the nearest to the device is the one that counts.
+
+`GET /api/in-line-devices/overview` lists every device with what goes through
+each position.
+
 ## Public addresses
 
 An address a provider gives a site, one IP or a whole subnet, is recorded once,
