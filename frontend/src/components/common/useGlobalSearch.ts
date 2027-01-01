@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 import { ApiError } from "@/api/client";
 import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
@@ -15,6 +15,7 @@ import { listVips } from "@/api/endpoints/vips";
 import { listWifis } from "@/api/endpoints/wifis";
 import { isUpstreamDown, useOfflineStatus } from "@/api/offlineCache";
 import type { SearchAnswer } from "@/api/schemas";
+import { useTenant } from "@/auth/TenantContext";
 import { KIND_LABEL as APPLIANCE_LABEL } from "@/components/appliances/parts";
 import { COUNTS_KEY } from "@/lib/counts";
 import { SEARCH_IN_BROWSER_MAX, searchLists } from "@/lib/search";
@@ -43,6 +44,7 @@ const NOTHING: SearchAnswer = { hits: [] };
 export function useGlobalSearch(query: string, isOpen: boolean): GlobalSearch {
   const text = query.trim();
   const { offline } = useOfflineStatus();
+  const { activeTenantId } = useTenant();
   const counts = useQuery({ queryKey: COUNTS_KEY, queryFn: getCounts, enabled: isOpen });
   const small = counts.data && counts.data.hosts + counts.data.appliances <= SEARCH_IN_BROWSER_MAX;
   const here = isOpen && (offline || !!small);
@@ -114,10 +116,13 @@ export function useGlobalSearch(query: string, isOpen: boolean): GlobalSearch {
   }, [text]);
   const settled = rested === text;
   const asked = useQuery({
-    queryKey: ["search", text, kinds],
+    queryKey: ["search", activeTenantId, text, kinds],
     queryFn: ({ signal }) => search(text, kinds, signal),
     enabled: remote && settled,
-    placeholderData: keepPreviousData,
+    // The older text's rows while the new ones come, never another workspace's.
+    // Written here and not `keepPreviousData`: a function that stays the same is
+    // not called again, and its rows would outlive the reset of a switch.
+    placeholderData: (previous, query) => (query?.queryKey[1] === activeTenantId ? previous : undefined),
     staleTime: 0,
     retry: (failures, error) => failures < 1 && !isDown(error),
   });
