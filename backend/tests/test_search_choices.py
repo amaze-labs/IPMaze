@@ -353,6 +353,54 @@ def test_a_port_is_found_by_the_number_its_device_prints(filled):  # noqa: F811
     assert "number_prefix" not in row["port"]
 
 
+def test_an_unnumbered_port_is_found_by_the_name_it_is_shown_with(filled):  # noqa: F811
+    """Its media and its rank (`_port_name.py`), however many there are."""
+    add(*(port("sw-core", n, media="SFP+", printed_number=None) for n in range(10, 38)))
+    change(m.AppliancePort, "sw-core/12", label="to the roof")
+    change(m.AppliancePort, "sw-core/13", printed_number=1)
+    add(
+        port("sw-core", 40, media="USB", printed_number=None),
+        port("sw-core", 41, printed_number=None), port("sw-core", 42, printed_number=None),
+        m.NetworkAppliance(id=uid("ap-z"), name="ap-z", kind="ap", site_id=uid("site-a")),
+        port("ap-z", 0, media="RJ45"), *(port("ap-z", n, media="RJ45", printed_number=None) for n in (1, 2)),
+    )
+    site = {"site_id": uid("site-a"), "all": True}
+    ports = [r for r in ask(filled, "address_holder", q="sw-core SFP+ 21", **site)["choices"] if "port" in r]
+    assert [(r["owner"], r["port"]["number"], r["port"]["unnumbered_index"]) for r in ports] == [("sw-core", 31, 21)]
+    # Every one that has a rank, by the name the API's own answer gives it.
+    with Session(engine) as s:
+        ids = list(s.exec(select(m.AppliancePort.id).where(
+            m.AppliancePort.appliance_id.in_([uid("sw-core"), uid("ap-z")]))))
+    rows = ask(filled, "address_holder", chosen=ids, **site)["chosen"]
+    ranked = [r for r in rows if "unnumbered_index" in r["port"] and "label" not in r["port"]]
+    assert len(ranked) == 26 + 2 + 2
+    for r in ranked:
+        name = f"{r['owner']} {r['port'].get('media', 'Unnumbered port')} {r['port']['unnumbered_index']}"
+        assert ask(filled, "address_holder", q=name, **site)["choices"][0]["id"] == r["id"], name
+    assert offered(filled, "address_holder", q="SFP+ 2", **site)[0] == "sw-core/11"
+    # Not by a rank nobody is shown: the labelled one's, the access point's uplink's.
+    assert offered(filled, "address_holder", q="SFP+ 3", **site) == ["sw-core/23", "sw-core/33"]
+    assert offered(filled, "address_holder", q="ap-z RJ45 3", **site) == []
+    # A lone one has no rank, and an empty label is none.
+    add(port("ap-z", 3, printed_number=None))
+    assert offered(filled, "address_holder", q="ap-z unnumbered port", **site) == ["ap-z/3"]
+    change(m.AppliancePort, "sw-core/31", label="")
+    assert offered(filled, "address_holder", q="sw-core SFP+ 21", **site) == ["sw-core/31"]
+
+
+def test_a_port_named_in_full_comes_first(filled):  # noqa: F811
+    """Each word is in all of them: "21" is in the appliance's own name."""
+    add(
+        m.NetworkAppliance(id=uid("sw-21"), name="sw-21", kind="switch", site_id=uid("site-a")),
+        *(port("sw-21", n, media="SFP+", printed_number=None) for n in range(1, 29)),
+        *(port("sw-21", 30 + n, printed_number=21, number_prefix=f"{n}/") for n in range(1, 29)),
+        *(port("sw-21", 60 + n, printed_number=n) for n in range(1, 29)),
+    )
+    for q, number in (("sw-21 SFP+ 21", 21), ("SW-21 · SFP+ 28", 28), ("sw-21 Port 21", 81), ("sw-21 28/21", 58)):
+        rows = ask(filled, "address_holder", q=q, all=True)["choices"]
+        assert rows[0]["port"]["number"] == number, q
+
+
 # ---------------------------------------------------------- who may see
 
 

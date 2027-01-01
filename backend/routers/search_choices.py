@@ -411,6 +411,24 @@ class _Choices(_Search):
 
     # --------------------------------------------------- public addresses
 
+    def _ports(self, *where: Any) -> Any:
+        """The scope's ports with what each is named by. `ranked` is the name
+        of an unnumbered one, with its rank when it shares its media on its
+        appliance: the rule of `unnumbered_indexes` and `port_name`, in SQL.
+        In the same read as the rest: a join to the ranks takes SQLite minutes."""
+        a, p = NetworkAppliance, AppliancePort
+        free = and_(p.printed_number.is_(None), or_(a.kind != "ap", p.number != AP_UPLINK_PORT_NUMBER))
+        group = {"partition_by": (p.appliance_id, p.media, free)}
+        rank = " " + cast(func.row_number().over(**group, order_by=p.number), String)
+        ranked = case((
+            and_(free, func.coalesce(p.label, "") == ""),
+            func.coalesce(p.media, "Unnumbered port") + case((func.count().over(**group) > 1, rank), else_=""),
+        ))
+        return self._mine(select(
+            p.id, p.number, p.label, p.media, p.role, p.printed_number, (p.number_prefix + cast(p.printed_number, String)).label("printed"),
+            a.id.label("owner_id"), a.name.label("owner"), (ranked if self.words else literal(None, String)).label("ranked"),
+        ), p).join(a, a.id == p.appliance_id).where(*where).subquery()
+
     def address_holder(self) -> Found:
         """Who may have a public address of a site: first what usually does,
         a router's port, a cloud component, a host with a line of its own;
@@ -419,17 +437,21 @@ class _Choices(_Search):
         site = None if self.about.site_id is None else self._get(Site, self.about.site_id, "site_not_found")
         near = self._near(site and site.id)
         whole = self.everything or site is None or site.cloud
-        a, p = NetworkAppliance, AppliancePort
+        a = NetworkAppliance
         components = self._ids(self._appliances().where(a.kind.in_(CLOUD_ADDRESS_KINDS), *near))
 
+        p = self._ports(*near, *([] if whole else [a.kind == "router"])).c
+        names = [folded(p.label), folded(p.printed), func.lower(p.ranked)]
         stmt, rank = self._typed(
-            self._mine(select(p.id), p).join(a, a.id == p.appliance_id).where(*near),
-            [folded(a.name), folded(p.label), folded(p.number_prefix + cast(p.printed_number, String))],
+            select(p.id), [folded(p.owner), *names],
             [literal("port ") + cast(p.printed_number, String), func.lower(p.media), func.lower(p.role)],
         )
-        if not whole:
-            stmt = stmt.where(a.kind == "router")
-        ports = self._ids(stmt.order_by(case((p.role == "wan", 0), else_=1), *rank, folded(a.name), a.id, p.number))
+        # The one named in full, before those that only have its words: "21" is in "sw-21" too.
+        full = or_(*(folded(p.owner) + " " + n == " ".join(self.words) for n in (*names, "port " + names[1])))
+        first = [case((full, 0), else_=1)] if self.words else []
+        ports = self._ids(stmt.order_by(
+            *first, case((p.role == "wan", 0), else_=1), *rank, folded(p.owner), p.owner_id, p.number,
+        ))
 
         stmt = self._interfaces().where(Interface.bond_id.is_(None))
         if not whole:

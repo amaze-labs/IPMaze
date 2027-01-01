@@ -8,7 +8,8 @@ ports count, so labelling one never renames the others; an access point's
 intrinsic uplink is "Uplink" and is left out. Never stored: every read model
 that names a port asks here. The SPA's twin (`unnumberedIndexes` in
 `frontend/src/lib/panelDraft.ts`) is only for the layout editor's draft —
-keep the two in step.
+keep the two in step. So is the one in SQL that finds a port by this name
+(`_ports` in `search_choices.py`).
 """
 
 from __future__ import annotations
