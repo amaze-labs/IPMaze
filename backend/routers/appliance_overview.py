@@ -7,7 +7,8 @@ address (and, for a bond member, the host bond and the address its device row
 carries) — plus the appliance's bonds in member order and the Wi-Fis it
 broadcasts, so the SPA never stitches ports, links, interfaces, hosts and
 bonds together. Built from a FIXED number of bulk queries whatever the
-appliance count.
+appliance count; asked for one appliance, the access points it goes through,
+or that go through it, over the air are one more for each hop.
 
 Every key is always present (`null` / `[]`): the frontend schema is
 nullable-not-optional, so never serialize with `exclude_none`.

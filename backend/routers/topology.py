@@ -62,7 +62,6 @@ from routers._iface_label import interface_label
 from routers._in_line import load_paths, read_path
 from routers._link_speed import link_speed
 from routers._port_name import unnumbered_indexes
-from routers._scope import scoped_get
 from routers._topology_rows import load_rows
 from routers._host_site import derive_host_sites, public_address_sites, settle_host_sites
 from routers._mesh import site_excluded_network_ids
@@ -190,7 +189,7 @@ def get_topology(
     focus_overlay_ids: set[UUID] = set()
     if site_id is not None:
         scope = "site"
-        focus_site = scoped_get(session, Site, site_id, ctx, "site_not_found")
+        focus_site = sites_by_id[site_id]
 
         inc_sites = {focus_site.id}
         inc_networks = {n.id for n in networks if n.site_id == focus_site.id}
@@ -260,9 +259,7 @@ def get_topology(
 
     elif network_id is not None:
         scope = "network"
-        focus_net = scoped_get(
-            session, Network, network_id, ctx, "network_not_found"
-        )
+        focus_net = networks_by_id[network_id]
 
         inc_networks = {focus_net.id}
         inc_sites = (
@@ -390,6 +387,12 @@ def get_topology(
         }
     else:
         inc_overlays = {o.id for o in overlays}
+
+    # The rows were not read in one go: one that another names may have been
+    # deleted in between. Taken out in place: the nodes follow these sets' order.
+    inc_sites -= inc_sites - sites_by_id.keys()
+    inc_appliances -= inc_appliances - {a.id for a in appliances}
+    inc_overlays -= inc_overlays - {o.id for o in overlays}
 
     # ---- build nodes ----
     nodes: dict[str, TopoNode] = {}

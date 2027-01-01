@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
+from api_errors import api_error
 from db_types import ids_in
 from dependencies import RequestContext
 from models import (
@@ -71,6 +72,9 @@ class TopologyRows:
         return ids_in(self._session, column, ids)
 
     def around_site(self, site_id: UUID) -> None:
+        self.sites.need([site_id])
+        if site_id not in self.sites:
+            raise api_error("site_not_found")
         self.networks.find(Network.site_id == site_id)
         self.appliances.find(NetworkAppliance.site_id == site_id)
         self.vips.find(self._in(Vip.network_id, self.networks))
@@ -81,7 +85,7 @@ class TopologyRows:
         ))
         self.hosts.need(self.interfaces[i].host_id for i in here)
         self.vpns.find(or_(SiteVpn.site_a_id == site_id, SiteVpn.site_b_id == site_id))
-        self.sites.need([site_id, *(i for v in self.vpns.values() for i in (v.site_a_id, v.site_b_id))])
+        self.sites.need(i for v in self.vpns.values() for i in (v.site_a_id, v.site_b_id))
         # The overlays that touch it bring every member, with all its
         # interfaces, and every site they route to.
         self._overlays_of(OverlayRoute.site_id == site_id)
@@ -99,6 +103,8 @@ class TopologyRows:
 
     def around_network(self, network_id: UUID) -> None:
         self.networks.need([network_id])
+        if network_id not in self.networks:
+            raise api_error("network_not_found")
         self.interfaces.find(Interface.network_id == network_id)
         self.vips.find(Vip.network_id == network_id)
         self.hosts.need(i.host_id for i in self.interfaces.values())

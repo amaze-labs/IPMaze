@@ -1,7 +1,8 @@
 """Asking for one record reads only what is around it (#754), and answers what
 the whole list answers for it: on workspaces made at random, for every record,
 with and without an access kept to some sites. What it reads is counted, not
-timed: it doesn't grow with the rest of the workspace."""
+timed: it doesn't grow with the rest of the workspace. And it is read in more
+than one go, so what goes between two of them is left out of the answer."""
 
 from __future__ import annotations
 
@@ -10,13 +11,14 @@ from typing import Any, Callable, Optional
 from uuid import UUID
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy import delete, event
 from sqlmodel import Session, select
 
 import models as m
 from api_errors import ApiError
 from dependencies import RequestContext, RequestSession, engine
 from routers._host_site import hosts_maybe_at, load_host_sites
+from routers._scope import scoped_get
 from routers import topology
 from routers._topology_rows import TopologyRows
 from routers.appliance_overview import read_appliances_overview
@@ -25,6 +27,8 @@ from routers.site_overview import SiteOverview, read_sites_overview
 from routers.topology import get_topology
 from site_access import SiteAccess, limit_session
 from tests.test_site_reach_same import _MANY, Odd, connection, long_lists, references  # noqa: F401 (fixtures)
+from tests.test_token_limits import without
+from token_limits import Limits
 
 SEEN = datetime(2026, 5, 1, tzinfo=timezone.utc)
 
@@ -142,8 +146,8 @@ class Full(Odd):
                         self.save(self.row(model, tenant))
         self.ids = ids
 
-    def ctx(self) -> RequestContext:
-        return RequestContext(user_id=None, username="t", tenant_id=self.tenant, role="viewer")
+    def ctx(self, limits: Optional[Limits] = None) -> RequestContext:
+        return RequestContext(user_id=None, username="t", tenant_id=self.tenant, role="viewer", limits=limits)
 
     def session(self, sites: Optional[frozenset]) -> RequestSession:
         s = RequestSession(self.connection, join_transaction_mode="create_savepoint")
@@ -274,40 +278,51 @@ def test_one_site_reads_what_is_around_it(connection, reads):  # noqa: F811
     does_not_grow(odd, reads, [(read_sites_overview, i) for i in odd.asked(m.Site)])
 
 
-def graph(*args: Any) -> Any:
-    """The answer, or the id it stops on: these workspaces have a few rows that
-    point into another one, which no route stores and no graph is drawn from."""
-    try:
-        return answer(get_topology, *args)
-    except KeyError as e:
-        return repr(e)
-
-
 class Everything(TopologyRows):
     """The whole scope for a graph with a filter, in the order the rows were
     recorded in: what one read gives depends on the index SQLite picks, which
     changes from a database to the next."""
 
-    def __init__(self, session: Any, ctx: RequestContext, *_: Any):
+    def __init__(self, session: Any, ctx: RequestContext, site_id: Optional[UUID], network_id: Optional[UUID]):
+        if site_id is not None:
+            scoped_get(session, m.Site, site_id, ctx, "site_not_found")
+        else:
+            scoped_get(session, m.Network, network_id, ctx, "network_not_found")
         super().__init__(session, ctx, whole=True)
 
     def listed(self, name: str) -> list[Any]:
         return sorted(getattr(self, name).values(), key=lambda row: (row.created_at, str(row.id)))
 
 
-@pytest.mark.parametrize("seed", range(8))
-def test_topology(connection, seed, monkeypatch):  # noqa: F811
+def same_graphs(odd: Full, s: Session, ctx: RequestContext, monkeypatch) -> None:
     """The route picks what is in a graph: here it does from what is around
     the site or the network, and from everything."""
+    asked = [*((i, None) for i in odd.asked(m.Site)), *((None, i) for i in odd.asked(m.Network))]
+    around = [answer(get_topology, *one, s, ctx) for one in asked]
+    with monkeypatch.context() as plain:
+        plain.setattr(topology, "load_rows", Everything)
+        for one, found in zip(asked, around, strict=True):
+            assert found == answer(get_topology, *one, s, ctx), one
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_topology(connection, seed, monkeypatch):  # noqa: F811
     odd = Full(connection, seed)
     for sites in (None, *odd.some_sites()):
         with odd.session(sites) as s:
-            asked = [*((i, None) for i in odd.asked(m.Site)), *((None, i) for i in odd.asked(m.Network))]
-            around = [graph(*one, s, odd.ctx()) for one in asked]
-            with monkeypatch.context() as plain:
-                plain.setattr(topology, "load_rows", Everything)
-                for one, found in zip(asked, around, strict=True):
-                    assert found == graph(*one, s, odd.ctx()), one
+            same_graphs(odd, s, odd.ctx(), monkeypatch)
+
+
+# What a graph with a filter leaves out for a token that doesn't read it.
+_LINKS = ("overlays.members", "overlays.routes", "overlays.site_vpns", "networks.cloud_network_id")
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_topology_of_a_limited_token(connection, seed, monkeypatch):  # noqa: F811
+    odd = Full(connection, seed)
+    with odd.session(None) as s:
+        for hidden in (*((one,) for one in _LINKS), _LINKS):
+            same_graphs(odd, s, odd.ctx(without(*hidden)), monkeypatch)
 
 
 @pytest.mark.parametrize("model", [m.Site, m.Network])
@@ -316,3 +331,66 @@ def test_one_graph_reads_what_is_around_it(connection, reads, model):  # noqa: F
     does_not_grow(odd, reads, [
         (get_topology, *((i, None) if model is m.Site else (None, i))) for i in odd.asked(model)
     ])
+
+
+@pytest.mark.parametrize("model", [m.Site, m.Network])
+def test_a_graph_that_is_refused_reads_one_record(connection, reads, model):  # noqa: F811
+    """Another workspace's, one at a site they don't see, and nobody's: the
+    record is looked for, and nothing around it."""
+    odd = Full(connection, 8)
+    refused = 0
+    for sites in (None, frozenset(odd.sites[:1])):
+        with odd.session(sites) as s:
+            for i in odd.asked(model):
+                one = (i, None) if model is m.Site else (None, i)
+                if isinstance(answer(get_topology, *one, s, odd.ctx()), str):
+                    refused += 1
+                    s.expunge_all()
+                    assert reads(get_topology, *one, s, odd.ctx()) == (1, 0), i
+    assert refused > 5
+
+
+_ONE = {
+    "host": (m.Host, read_hosts_overview, lambda i: (i, None)),
+    "hosts of a network": (m.Network, read_hosts_overview, lambda i: (None, i)),
+    "appliance": (m.NetworkAppliance, read_appliances_overview, lambda i: (i,)),
+    "site": (m.Site, read_sites_overview, lambda i: (i,)),
+    "graph of a site": (m.Site, get_topology, lambda i: (i, None)),
+    "graph of a network": (m.Network, get_topology, lambda i: (None, i)),
+}
+
+
+@pytest.mark.parametrize("what", _ONE)
+def test_what_goes_between_two_reads_is_left_out(connection, what):  # noqa: F811
+    """A request reads the rows that point at a record and the record apart:
+    for each of its reads, all the rows of that kind but the one asked for are
+    deleted just before it. The answer has less in it, and is an answer."""
+    model, call, args = _ONE[what]
+    odd = Full(connection, 1)
+
+    def deleting_before(nth: int, kept: UUID) -> int:
+        """How many reads there were."""
+        done = 0
+
+        def one_read(state):
+            nonlocal done
+            if state.is_select:
+                if done == nth:
+                    kind = state.statement.column_descriptions[0]["entity"]
+                    connection.execute(delete(kind).where(kind.id != kept) if hasattr(kind, "id") else delete(kind))
+                done += 1
+
+        undone = connection.begin_nested()
+        event.listen(Session, "do_orm_execute", one_read)
+        try:
+            with odd.session(None) as s:
+                call(*args(kept), s, odd.ctx())
+        finally:
+            event.remove(Session, "do_orm_execute", one_read)
+            undone.rollback()
+        return done
+
+    for i in odd.ids[model, odd.tenant][:6]:
+        nth = 1  # the first looks for the record itself
+        while nth < deleting_before(nth, i):
+            nth += 1
