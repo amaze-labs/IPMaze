@@ -437,9 +437,10 @@ class _Search:
             ))
         return out
 
-    def _hosts_at(self, site_ids: list[UUID], *where: Any) -> dict[UUID, int]:
+    def _hosts_at(self, site_ids: Iterable[UUID], *where: Any, fits: Any = None) -> dict[UUID, int]:
         """The hosts at these sites, as the overview derives a host's site
-        (`load_host_sites`): enough of them, by name, for a page of hits."""
+        (`load_host_sites`): enough of them, by name, for a page of hits.
+        `fits`, given the site of each, says which of them count."""
         # Whoever may be there: by a network, by a public address of an
         # interface with none, or, when no network says where it is itself, by
         # a node it runs on or by its cluster.
@@ -460,6 +461,9 @@ class _Search:
                 select(Interface.id).join(Network, Network.id == Interface.network_id)
                 .where(Interface.host_id == host_id, Network.site_id.is_not(None))
                 .where(~exists(select(Overlay.id).where(Overlay.network_id == Network.id)))
+                # Asked of each guest found: as a join PostgreSQL expects one
+                # of them, and compares every guest with every host there.
+                .offset(0)
             )
 
         maybe = union(
@@ -473,7 +477,8 @@ class _Search:
         for block in (stmt.limit(_SITE_BLOCK), stmt.offset(_SITE_BLOCK)):
             ids = self.session.exec(block).all()
             sites = load_host_sites(self.session, ids)
-            there += [i for i in ids if sites.get(i) in wanted]
+            at = {i: sites[i] for i in ids if sites.get(i) in wanted}
+            there += at if fits is None else fits(at)
             if len(there) >= self.limit or len(ids) < _SITE_BLOCK:
                 break
         return dict.fromkeys(there[:self.limit], CONTAINS)

@@ -25,7 +25,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from sqlalchemy import String, and_, case, cast, literal, or_, union_all
+from sqlalchemy import Integer, String, and_, case, cast, literal, or_, union_all
 from sqlalchemy.orm import aliased
 from sqlmodel import Session, func, select
 
@@ -337,6 +337,42 @@ class _Choices(_Search):
 
     # -------------------------------------------------------------- hosts
 
+    def _host_says(self) -> list:
+        """For each word, whether it is in a host's own name or description."""
+        return [
+            or_(position_of(folded(Host.hostname), w) > 0, func.coalesce(position_of(folded(Host.description), w), 0) > 0)
+            for w in self.words
+        ]
+
+    def _host_ways(self):
+        """And by every word, each in what the host says or in the name of
+        its site: the sites that say one are read, then the hosts there."""
+        yield from super()._host_ways()
+        if not self.words or self.words == [self.text]:
+            return
+        said = self._host_says()
+        yield self._mine(select(Host.id.label("id"), literal(CONTAINS, Integer).label("rank")), Host).where(*said)
+        named = [(position_of(folded(Site.name), w) > 0) for w in self.words]
+        sites = {
+            site_id: says for site_id, *says in self.session.exec(
+                self._mine(select(Site.id, *(n.label(f"w{i}") for i, n in enumerate(named))), Site).where(or_(*named))
+            )
+        }
+        if not sites:
+            return
+
+        def fits(at: dict[UUID, UUID]) -> list[UUID]:
+            own = {
+                host_id: says for host_id, *says in self.session.exec(
+                    select(Host.id, *(s.label(f"w{i}") for i, s in enumerate(said))).where(ids_in(self.session, Host.id, at))
+                )
+            }
+            return [i for i, site_id in at.items() if i in own and all(a or b for a, b in zip(own[i], sites[site_id]))]
+
+        # What no site says, the host does.
+        alone = [s for s, *says in zip(said, *sites.values()) if not any(says)]
+        yield from self._known(Host, self._hosts_at(sites, *alone, fits=fits))
+
     def host(self) -> Found:
         return [("host", self._first(Host, Host.hostname, self._host_ways))]
 
@@ -354,14 +390,10 @@ class _Choices(_Search):
     def mesh_peer(self) -> Found:
         """Who may route a site into a mesh: its hosts, its appliances."""
         site = self._get(Site, self.about.site_id, "site_not_found")
-        said = [
-            or_(position_of(folded(Host.hostname), w) > 0, position_of(folded(Host.description), w) > 0)
-            for w in self.words
-        ]
         appliances = self._appliances().where(
             NetworkAppliance.site_id == site.id, NetworkAppliance.kind.not_in(CLOUD_APPLIANCE_KINDS),
         )
-        return [("host", list(self._hosts_at([site.id], *said))), ("appliance", self._ids(appliances))]
+        return [("host", list(self._hosts_at([site.id], *self._host_says()))), ("appliance", self._ids(appliances))]
 
     def record(self) -> Found:
         a = NetworkAppliance

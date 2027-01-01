@@ -298,6 +298,46 @@ def test_what_an_access_point_may_go_through(filled):  # noqa: F811
         {"through": [], **cable}, {"through": ["ap-1"], **cable}, {"through": ["ap-2", "ap-1"], **cable}, None]
 
 
+# ------------------------------------------- a host's name and its site
+
+
+def test_a_host_is_found_by_its_name_and_its_site(filled):  # noqa: F811
+    """The site it is shown at: its addresses', else its node's, else its
+    cluster's (`derive_host_sites`)."""
+    add(
+        m.Cluster(id=uid("k8s"), name="k8s", type="kubernetes"),
+        m.Host(id=uid("k8s-1"), hostname="k8s-1", kind="physical", role="server", cluster_id=uid("k8s")),
+        nic("k8s-1", "eth0", "a-20", ip="10.20.0.201"),
+        m.Host(id=uid("k8s-2"), hostname="k8s-2", kind="physical", role="server", cluster_id=uid("k8s"),
+               description="Spare node"),
+    )
+    rows = ask(filled, "host")["choices"]
+    sites = {r["site"] for r in rows if "site" in r}
+    assert len(sites) > 1
+    shown = {r["id"]: r.get("site") for r in rows}
+    assert [shown[str(uid(n))] for n in ("nas-a", "vm-on-node", "k8s-2")] == ["site-a"] * 3
+    for row in rows:
+        for site in sites:
+            for q in (f"{row['name']} {site}", f"{site.upper()} · {row['name']}"):
+                found = [r["id"] for r in ask(filled, "host", q=q)["choices"]]
+                assert (row["id"] in found) == (row.get("site") == site), q
+    # Each word where it is: the site's, the description, the name.
+    assert offered(filled, "host", q="a k8s spare site") == ["k8s-2"]
+    assert offered(filled, "record", q="k8s-2 site-a") == ["k8s-2"]
+    # All of them the host's own: no site has to say one.
+    assert offered(filled, "host", q="node k8s") == ["k8s-2"]
+    assert offered(filled, "host", q="k8s-2 site-a nowhere") == []
+    # Half typed: what parts the two is not a word.
+    assert offered(filled, "host", q="nas-01 ·") == ["nas-01", "nas-01", "nas-010"]
+
+
+def test_the_site_of_a_host_is_searched_only_where_it_is_seen(shared, erin, keep):  # noqa: F811
+    assert offered(shared, "host", q="nas-01 site-a") == ["nas-01"]
+    keep(uid("site-b"))
+    assert offered(erin, "host", q="nas-01 site-b") == ["nas-01"]
+    assert offered(erin, "host", q="nas-01 site-a") == []
+
+
 # ---------------------------------------------------------------- bonds
 
 
@@ -545,6 +585,8 @@ def test_the_statements_grow_neither_with_the_workspace_nor_with_the_rows(filled
         ("appliance", {"port_id": uid("rt-a/2")}), ("uplink", {"appliance_id": uid("ap-hall")}),
         ("bridge", {"interface_id": uid("node-1/eth0")}), ("address_holder", {"site_id": uid("site-a"), "all": True}),
         ("mesh_peer", {"site_id": uid("site-a"), "network_id": uid("mesh-1")}),
+        # Each site says other words of these, and each host the rest.
+        ("host", {"q": "site 0 1 2 3 4 5"}), ("record", {"q": "site 0 1 2 3 4 5"}),
     )
 
     def statements() -> dict:
@@ -559,13 +601,18 @@ def test_the_statements_grow_neither_with_the_workspace_nor_with_the_rows(filled
             for purpose, context in asked:
                 ran.clear()
                 ask(filled, purpose, **context)
-                out[purpose] = (len(ran), max(ran))
+                out[purpose, context.get("q")] = (len(ran), max(ran))
             return out
         finally:
             event.remove(engine, "before_cursor_execute", statement)
 
     # One of each first: a kind with no row at all asks less.
-    add(nic("node-1", "vmbr0"), m.NetworkAppliance(name="ap-x", kind="ap", site_id=uid("Étage nord")))
+    add(
+        nic("node-1", "vmbr0"), m.NetworkAppliance(name="ap-x", kind="ap", site_id=uid("Étage nord")),
+        m.Host(id=uid("more-012345"), hostname="more-012345", kind="physical", role="server"),
+        nic("more-012345", "eth0", "a-20", ip="10.20.0.119"),
+        m.Site(name="site 012345"),
+    )
     before = statements()
     more = []
     for i in range(40):
@@ -574,6 +621,7 @@ def test_the_statements_grow_neither_with_the_workspace_nor_with_the_rows(filled
             nic(f"more-{i}", "eth0", "a-20", ip=f"10.20.0.{i + 120}"), nic("node-1", f"vmbr{i + 1}"),
             m.NetworkAppliance(id=uid(f"ap-{i}"), name=f"ap-{i:02}", kind="ap", site_id=uid("Étage nord")),
             m.NetworkAppliance(name=f"sw-{i:02}", kind="switch", site_id=uid("site-a")),
+            m.Site(name=f"site {i:02} {i * 37 % 1000:03}"),
         ]
     add(*more)
     after = statements()
