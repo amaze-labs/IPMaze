@@ -247,7 +247,7 @@ def test_a_limited_token_is_refused_and_a_plain_one_is_not(limited, user_client)
     assert limited.get("/api/search", everything).status_code == 403
 
 
-def _statements(client, q) -> int:
+def _ran(client, q) -> list[str]:
     ran = []
 
     def statement(_conn, _cursor, sql, *_):
@@ -258,7 +258,17 @@ def _statements(client, q) -> int:
         find(client, q)
     finally:
         event.remove(engine, "before_cursor_execute", statement)
-    return len(ran)
+    return ran
+
+
+def _statements(client, q) -> int:
+    return len(_ran(client, q))
+
+
+def test_the_addresses_of_others_are_not_read(shared):
+    """The hosts at a site are looked for among the scope's own addresses."""
+    read = [sql for sql in _ran(shared, "colo") if "interface.network_id IS NULL" in sql and "JOIN public_address" in sql]
+    assert read and all("public_address.tenant_id = " in sql for sql in read)
 
 
 def test_the_statements_grow_neither_with_the_workspace_nor_with_the_hits(filled):

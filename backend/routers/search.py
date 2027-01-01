@@ -430,8 +430,10 @@ class _Search:
         near = union(
             select(Interface.host_id).join(Network, Network.id == Interface.network_id)
             .where(ids_in(self.session, Network.site_id, site_ids)),
-            select(Interface.host_id).join(PublicAddress, PublicAddress.interface_id == Interface.id)
-            .where(Interface.network_id.is_(None)),
+            self._mine(
+                select(Interface.host_id).join(PublicAddress, PublicAddress.interface_id == Interface.id)
+                .where(Interface.network_id.is_(None)), PublicAddress,
+            ),
         ).subquery()
         some = select(near.c.host_id)
         clusters = select(member.cluster_id).where(member.id.in_(some), member.cluster_id.is_not(None))
