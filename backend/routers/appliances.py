@@ -106,6 +106,7 @@ from routers._cloud import (
     set_way_out_networks,
     way_out_network_ids,
 )
+from routers._port_name import printed_name
 from routers._public_addresses import (
     addresses_by,
     hold_kept_addresses,
@@ -311,11 +312,13 @@ def _default_port(
 
 
 def printed_number_taken(
-    session: Session, appliance_id: UUID, printed: int, exclude_port_id: UUID | None = None
+    session: Session, appliance_id: UUID, prefix: str, printed: int, exclude_port_id: UUID | None = None
 ) -> bool:
-    """Whether another port of the appliance already prints `printed` (#519)."""
+    """Whether another port of the appliance already prints `printed` after
+    the same prefix (#519, #636)."""
     q = select(AppliancePort.id).where(
         AppliancePort.appliance_id == appliance_id,
+        AppliancePort.number_prefix == prefix,
         AppliancePort.printed_number == printed,
     )
     if exclude_port_id is not None:
@@ -956,9 +959,18 @@ def create_port(
     # #519: a caller that only knows `number` gets it printed, unless another
     # port already prints it — never a 409 for a field it didn't send.
     if "printed_number" not in payload.model_fields_set:
-        values["printed_number"] = None if printed_number_taken(session, a.id, number) else number
-    elif payload.printed_number is not None and printed_number_taken(session, a.id, payload.printed_number):
-        raise api_error("port_printed_number_taken", printed_number=payload.printed_number)
+        values["printed_number"] = (
+            None if printed_number_taken(session, a.id, payload.number_prefix, number) else number
+        )
+        if values["printed_number"] is None:
+            values["number_prefix"] = ""
+    elif payload.printed_number is None:
+        if payload.number_prefix:
+            raise api_error("port_prefix_without_number")
+    elif printed_number_taken(session, a.id, payload.number_prefix, payload.printed_number):
+        raise api_error(
+            "port_printed_number_taken", printed_number=printed_name(payload.number_prefix, payload.printed_number)
+        )
 
     port = AppliancePort(
         **values,
@@ -1013,6 +1025,7 @@ def update_port(
         data.get("number", port.number) != port.number
         or data.get("role", port.role) != "uplink"
         or data.get("printed_number") is not None
+        or data.get("number_prefix")
     ):
         raise api_error("ap_uplink_fixed")
     if (
@@ -1057,12 +1070,18 @@ def update_port(
         # long as the two never parted.
         if "printed_number" not in data and port.printed_number == port.number:
             data["printed_number"] = data["number"]
-    if (
-        data.get("printed_number") is not None
-        and data["printed_number"] != port.printed_number
-        and printed_number_taken(session, a.id, data["printed_number"], exclude_port_id=port.id)
+    # The prefix goes with the number (#636): it leaves with it, and is kept
+    # when only the number changes.
+    printed = data.get("printed_number", port.printed_number)
+    prefix = data.get("number_prefix", port.number_prefix)
+    if printed is None:
+        if data.get("number_prefix"):
+            raise api_error("port_prefix_without_number")
+        data["number_prefix"] = ""
+    elif (prefix, printed) != (port.number_prefix, port.printed_number) and printed_number_taken(
+        session, a.id, prefix, printed, exclude_port_id=port.id
     ):
-        raise api_error("port_printed_number_taken", printed_number=data["printed_number"])
+        raise api_error("port_printed_number_taken", printed_number=printed_name(prefix, printed))
 
     if uplink is not None and remove_uplink:
         session.delete(uplink)
@@ -1342,25 +1361,32 @@ def update_panel(
     # place when nobody else does, then the listed places override.
     deleted_ids = {p.id for p in to_delete}
     survivors_by_place = {final[p.id]: p for p in ports if p.id not in deleted_ids}
-    printed: dict[int, Optional[int]] = {n: p.printed_number for n, p in survivors_by_place.items()}
-    listed = {e.number: e.printed_number for e in payload.printed_numbers}
-    for n, value in listed.items():
+    # As (prefix, number), #636; no number, no prefix.
+    Printed = tuple[str, Optional[int]]
+    none: Printed = ("", None)
+    printed: dict[int, Printed] = {
+        n: (p.number_prefix, p.printed_number) for n, p in survivors_by_place.items()
+    }
+    listed: dict[int, Printed] = {}
+    for e in payload.printed_numbers:
+        prefix = printed.get(e.number, none)[0] if e.number_prefix is None else e.number_prefix
+        listed[e.number] = none if e.printed_number is None else (prefix, e.printed_number)
+    for n in listed:
         port = survivors_by_place.get(n)
         if port is not None and _is_intrinsic_uplink(a, port):
             raise api_error("ap_uplink_fixed")
         if port is None and n not in to_create:
             raise api_error("panel_printed_place_empty", number=n)
-    kept = {v for n, v in printed.items() if n not in listed and v is not None}
+    used = {v for n, v in printed.items() if n not in listed} | set(listed.values())
     for n in to_create:
-        printed[n] = listed[n] if n in listed else (None if n in kept or n in listed.values() else n)
-    for n, value in listed.items():
-        printed[n] = value
-    seen_printed: set[int] = set()
+        printed[n] = none if ("", n) in used else ("", n)
+    printed.update(listed)
+    seen_printed: set[Printed] = set()
     for value in printed.values():
-        if value is None:
+        if value == none:
             continue
         if value in seen_printed:
-            raise api_error("port_printed_number_taken", printed_number=value)
+            raise api_error("port_printed_number_taken", printed_number=printed_name(*value))
         seen_printed.add(value)
 
     for port in to_delete:
@@ -1378,14 +1404,16 @@ def update_panel(
         session.add(p)
     session.flush()
     # Printed numbers in two steps too: a renumbering (1, 2, 3 → 2, 3, 1)
-    # never meets the unique (appliance, printed_number) halfway.
-    changing = [p for p in survivors_by_place.values() if printed[final[p.id]] != p.printed_number]
+    # never meets the unique (appliance, prefix, printed_number) halfway.
+    changing = [
+        p for p in survivors_by_place.values() if printed[final[p.id]] != (p.number_prefix, p.printed_number)
+    ]
     for p in changing:
-        p.printed_number = None
+        p.number_prefix, p.printed_number = none
         session.add(p)
     session.flush()
     for p in changing:
-        p.printed_number = printed[final[p.id]]
+        p.number_prefix, p.printed_number = printed[final[p.id]]
         session.add(p)
     session.flush()
     for n in to_create:
@@ -1394,7 +1422,7 @@ def update_panel(
             payload.port_defaults,
         )
         port = _default_port(a, n, defaults, ctx)
-        port.printed_number = printed[n]
+        port.number_prefix, port.printed_number = printed[n]
         session.add(port)
 
     a.panel_layout = layout.model_dump() if layout is not None else None

@@ -228,6 +228,15 @@ def test_ports_numbered_unnumbered_and_off_their_place(doc):
     assert any(p.get("printed_number") not in (None, p["number"]) for p in ports)
 
 
+def test_one_number_twice_on_an_appliance_with_two_prefixes(doc):
+    """#636: sw-spine counts each group of ports on its own (`1/1/1`, `1/2/1`);
+    its management port has no prefix."""
+    [spine] = [a["_ref"] for a in doc["appliances"] if a["name"] == "sw-spine"]
+    ports = [p for p in doc["appliance_ports"] if p["appliance_ref"] == spine]
+    assert len({p["number_prefix"] for p in ports if p["printed_number"] == 1}) > 2
+    assert any(p["number_prefix"] == "" and p["printed_number"] is not None for p in ports)
+
+
 def test_every_case_of_poe(demo_client, doc):
     """#583: a device its port powers, one whose port is not enough, one whose
     port gives nothing; a need and a supply with no standard recorded; every

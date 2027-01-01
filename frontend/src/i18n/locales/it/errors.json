@@ -510,6 +510,7 @@
   "panel_port_move_outside_layout": "La porta {{number}} non è in nessun blocco del layout",
   "panel_hole_port_connected": "La porta {{number}} è collegata (un cavo, un bond o un uplink): scollegala prima di rimuoverla",
   "port_poe_standard_invalid": "poe_standard deve essere {{allowed}}",
+  "port_prefix_without_number": "Un prefisso va davanti a un numero stampato: questa porta non ne ha",
   "port_poe_standard_off": "Una porta con uno standard PoE fornisce PoE: poe non può essere false",
   "poe_needed_invalid": "poe_needed deve essere {{allowed}}",
   "poe_needed_ap_only": "Solo un access point registra su sé stesso il PoE richiesto: su uno switch o un router va sulla porta che lo riceve",

@@ -298,9 +298,14 @@ export function ApplianceDetailsPage() {
   const toAppliances = cabledPorts.filter((p) => p.peer!.kind === "appliance");
   // By the printed numbers (#519); a port with none is named ("SFP+ 2").
   const freePorts = a.ports.filter((p) => !portInUse(p) && !isAirPort(a, p));
-  const freeNumbers = freePorts.map(printedNumber).filter((n): n is number => n !== null);
+  const freeNumbers = new Map<string, number[]>(); // by prefix (#636)
+  for (const p of freePorts) {
+    const n = printedNumber(p);
+    const prefix = p.number_prefix ?? "";
+    if (n !== null) freeNumbers.set(prefix, [...(freeNumbers.get(prefix) ?? []), n]);
+  }
   const freeNamed = freePorts.filter((p) => printedNumber(p) === null).map((p) => portName(p, a.kind, { lower: true }));
-  const free = [...(freeNumbers.length ? [numberRanges(freeNumbers)] : []), ...freeNamed];
+  const free = [...[...freeNumbers].map(([prefix, ns]) => numberRanges(ns, prefix)), ...freeNamed];
   const uplinks = a.ports
     .filter((p) => p.uplink)
     .map((p) => ({
@@ -312,6 +317,7 @@ export function ApplianceDetailsPage() {
       port_label: p.label ?? null,
       port_media: p.media ?? null,
       printed_number: printedNumber(p),
+      number_prefix: p.number_prefix,
       unnumbered_index: p.unnumbered_index ?? null,
       host_id: null,
       hostname: null,

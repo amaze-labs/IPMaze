@@ -27,7 +27,7 @@ APPLIANCE_NOT_COPIED = frozenset({
     "ranges", "cloud_network_id",
 })
 PORT_COPIED = frozenset({
-    "number", "printed_number", "label", "speed", "media", "poe", "poe_standard", "poe_needed", "role",
+    "number", "printed_number", "number_prefix", "label", "speed", "media", "poe", "poe_standard", "poe_needed", "role",
     "untagged_vlan", "tagged_vlans",
 })
 PORT_NOT_COPIED = frozenset({

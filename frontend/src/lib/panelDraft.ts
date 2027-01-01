@@ -1,8 +1,8 @@
 // The front-panel layout editor's draft (#519): blocks of SLOTS, left to
 // right, each a port, a port this save creates, or an empty place. The
 // editor works on slots only; places (`AppliancePort.number`) are worked
-// out once, on save, by `planDraft`. The printed number lives on the slot
-// and travels with the port.
+// out once, on save, by `planDraft`. The printed number lives on the slot,
+// with what goes before it (`prefix`, #636), and travels with the port.
 //
 // Pure functions that never mutate their input. Type-only imports and no
 // runtime `@/` import, so the module also loads under Node's type
@@ -18,8 +18,8 @@ export interface Defaults {
 }
 
 export type FilledSlot =
-  | { kind: "port"; id: string; printed: number | null }
-  | { kind: "new"; key: string; printed: number | null };
+  | { kind: "port"; id: string; printed: number | null; prefix: string }
+  | { kind: "new"; key: string; printed: number | null; prefix: string };
 
 /** An empty place remembers the slot Remove took out of it, so Restore puts
  *  that port back rather than a new one. */
@@ -34,14 +34,14 @@ export interface DraftBlock {
   defaults: Defaults;
 }
 
-export type Numbering = { kind: "none" } | { kind: "from"; n: number } | { kind: "custom" };
+export type Numbering = { kind: "none" } | { kind: "from"; n: number; prefix: string } | { kind: "custom" };
 
 export interface SlotRef {
   block: number;
   index: number;
 }
 
-export type DraftPort = Pick<OverviewPort, "id" | "number" | "printed_number" | "role">;
+export type DraftPort = Pick<OverviewPort, "id" | "number" | "printed_number" | "number_prefix" | "role">;
 
 /** Where an access point's built-in uplink (place 0, never a slot) is drawn:
  *  "lead" = first in the block whose slots start at place 1, a block of its
@@ -58,7 +58,13 @@ const isApUplink = (p: { number: number; role?: string }, kind: ApplianceKind | 
 const printedOf = (p: { number: number; printed_number?: number | null }) =>
   p.printed_number === undefined ? p.number : p.printed_number;
 
+const prefixOf = (p: { number_prefix?: string | null }) => p.number_prefix ?? "";
+
 const numbered = (s: Slot): s is Extract<Slot, { printed: number | null }> => s.kind !== "hole";
+
+/** Every number of the draft with what goes before it. */
+const numbersOf = (blocks: DraftBlock[]) =>
+  blocks.flatMap((b) => b.slots.flatMap((s) => (numbered(s) && s.printed !== null ? [{ n: s.printed, prefix: s.prefix }] : [])));
 
 const withSlots = (b: DraftBlock, slots: Slot[]): DraftBlock => ({ ...b, slots });
 
@@ -88,8 +94,8 @@ export function draftFromSaved(
       if (holes.has(n)) slots.push({ kind: "hole" });
       else if (p) {
         placed.add(p.id);
-        slots.push({ kind: "port", id: p.id, printed: printedOf(p) });
-      } else slots.push({ kind: "new", key: newKey(), printed: n });
+        slots.push({ kind: "port", id: p.id, printed: printedOf(p), prefix: prefixOf(p) });
+      } else slots.push({ kind: "new", key: newKey(), printed: n, prefix: "" });
     }
     return { slots, rows: b.rows, order: b.order, align: b.align, gap_after: b.gap_after, defaults: defaultsFor(b) };
   }).filter((b) => b.slots.length > 0);
@@ -112,7 +118,7 @@ export function draftFromSaved(
       holes: [],
     };
     out.push({
-      slots: outside.map((p) => ({ kind: "port", id: p.id, printed: printedOf(p) })),
+      slots: outside.map((p) => ({ kind: "port", id: p.id, printed: printedOf(p), prefix: prefixOf(p) })),
       rows,
       order: "columns",
       align: null,
@@ -136,8 +142,8 @@ export function uplinkOf(ports: DraftPort[], blocks: PanelBlock[], kind: Applian
 
 // ---- numbers per block ---------------------------------------------------
 
-/** None (no slot numbered), From N (slot i prints N + i, empty places
- *  counted), or Custom (anything else). A block of empty places only is None. */
+/** None (no slot numbered), From N (slot i prints N + i after one prefix,
+ *  empty places counted), or Custom (anything else). A block of empty places only is None. */
 export function numberingOf(b: DraftBlock): Numbering {
   const slots = b.slots.map((s, i) => [s, i] as const).filter(([s]) => numbered(s)) as [
     Extract<Slot, { printed: number | null }>,
@@ -147,7 +153,7 @@ export function numberingOf(b: DraftBlock): Numbering {
   if (slots.some(([s]) => s.printed === null)) return { kind: "custom" };
   const [s0, i0] = slots[0];
   const n = s0.printed! - i0;
-  if (n >= 0 && slots.every(([s, i]) => s.printed === n + i)) return { kind: "from", n };
+  if (n >= 0 && slots.every(([s, i]) => s.printed === n + i && s.prefix === s0.prefix)) return { kind: "from", n, prefix: s0.prefix };
   return { kind: "custom" };
 }
 
@@ -157,14 +163,56 @@ export function holeNumber(b: DraftBlock, index: number): number | null {
   return num.kind === "from" ? num.n + index : null;
 }
 
-export function setNumbering(b: DraftBlock, n: { kind: "none" } | { kind: "from"; n: number }): DraftBlock {
+export function setNumbering(b: DraftBlock, n: { kind: "none" } | { kind: "from"; n: number; prefix: string }): DraftBlock {
   return withSlots(
     b,
-    b.slots.map((s, i) => (numbered(s) ? { ...s, printed: n.kind === "from" ? n.n + i : null } : s)),
+    b.slots.map((s, i) =>
+      numbered(s) ? { ...s, ...(n.kind === "from" ? { printed: n.n + i, prefix: n.prefix } : { printed: null, prefix: "" }) } : s,
+    ),
+  );
+}
+
+/** What goes before the block's numbers (#636): "" = nothing, null = its
+ *  ports don't agree (one was dragged in from another block). */
+export function prefixOfBlock(b: DraftBlock): string | null {
+  const all = new Set(numbersOf([b]).map((x) => x.prefix));
+  return all.size > 1 ? null : ([...all][0] ?? "");
+}
+
+/** The number block `i` starts from with `prefix`: on from the other blocks
+ *  that have it; a prefix of its own starts over, from 1, or from 0 on a
+ *  device that counts from 0. */
+export function startWith(blocks: DraftBlock[], i: number, prefix: string): number {
+  const same = numbersOf(blocks.filter((_, k) => k !== i)).filter((x) => x.prefix === prefix);
+  if (same.length) return Math.max(...same.map((x) => x.n)) + 1;
+  return numbersOf(blocks).some((x) => x.n === 0) ? 0 : 1;
+}
+
+/** Give block `i` a prefix. Under From N the number is proposed again
+ *  (`startWith`); numbers corrected by hand stay as they are. */
+export function setPrefix(blocks: DraftBlock[], i: number, prefix: string): DraftBlock[] {
+  const b = blocks[i];
+  return replaceBlock(
+    blocks,
+    i,
+    numberingOf(b).kind === "from"
+      ? setNumbering(b, { kind: "from", n: startWith(blocks, i, prefix), prefix })
+      : withSlots(b, b.slots.map((s) => (numbered(s) && s.printed !== null ? { ...s, prefix } : s))),
   );
 }
 
 // ---- count, split, regroup -----------------------------------------------
+
+/** The number after the block's last one, and its prefix; null = its ports
+ *  print none. Custom: on from the last numbered port's prefix. */
+export function carryOn(b: DraftBlock): { n: number; prefix: string } | null {
+  const num = numberingOf(b);
+  if (num.kind === "none") return null;
+  if (num.kind === "from") return { n: num.n + b.slots.length, prefix: num.prefix };
+  const all = numbersOf([b]);
+  const { prefix } = all[all.length - 1];
+  return { n: Math.max(...all.filter((x) => x.prefix === prefix).map((x) => x.n)) + 1, prefix };
+}
 
 /** Grow with ports to create (numbered on from the block's numbering) or
  *  drop the trailing slots. `count` >= 1. */
@@ -172,19 +220,13 @@ export function setCount(b: DraftBlock, count: number, newKey: () => string): Dr
   const len = b.slots.length;
   if (count === len) return b;
   if (count < len) return withSlots(b, b.slots.slice(0, Math.max(1, count)));
-  const num = numberingOf(b);
-  let next =
-    num.kind === "custom"
-      ? Math.max(...b.slots.filter(numbered).map((s) => s.printed ?? -1)) + 1
-      : null;
-  if (next !== null && next < 0) next = null;
-  const added: Slot[] = [];
-  for (let i = len; i < count; i++) {
-    let printed: number | null = null;
-    if (num.kind === "from") printed = num.n + i;
-    else if (num.kind === "custom" && next !== null) printed = next++;
-    added.push({ kind: "new", key: newKey(), printed });
-  }
+  const next = carryOn(b);
+  const added: Slot[] = Array.from({ length: count - len }, (_, i) => ({
+    kind: "new",
+    key: newKey(),
+    printed: next && next.n + i,
+    prefix: next?.prefix ?? "",
+  }));
   return withSlots(b, [...b.slots, ...added]);
 }
 
@@ -293,8 +335,9 @@ export function restoreHole(blocks: DraftBlock[], at: SlotRef, newKey: () => str
   const s = slotAt(blocks, at);
   if (!s || s.kind !== "hole") return blocks;
   const b = blocks[at.block];
-  const n = holeNumber(b, at.index);
-  const back: Slot = s.was ? { ...s.was, printed: n ?? s.was.printed } : { kind: "new", key: newKey(), printed: n };
+  const num = numberingOf(b);
+  const own = num.kind === "from" ? { printed: num.n + at.index, prefix: num.prefix } : null;
+  const back: Slot = s.was ? { ...s.was, ...own } : { kind: "new", key: newKey(), ...(own ?? { printed: null, prefix: "" }) };
   return replaceBlock(blocks, at.block, withSlots(b, b.slots.map((x, j) => (j === at.index ? back : x))));
 }
 
@@ -309,15 +352,14 @@ export function removePlace(blocks: DraftBlock[], at: SlotRef): DraftBlock[] {
 
 // ---- checks ----------------------------------------------------------------
 
-/** The first printed number two slots would share (the API refuses it), else null. */
-export function printedProblem(blocks: DraftBlock[]): number | null {
-  const seen = new Set<number>();
-  for (const b of blocks) {
-    for (const s of b.slots) {
-      if (!numbered(s) || s.printed === null) continue;
-      if (seen.has(s.printed)) return s.printed;
-      seen.add(s.printed);
-    }
+/** The first number two slots would share after the same prefix (the API
+ *  refuses it), as the device says it ("1/2/1"), else null. */
+export function printedProblem(blocks: DraftBlock[]): string | null {
+  const seen = new Set<string>();
+  for (const { n, prefix } of numbersOf(blocks)) {
+    const key = JSON.stringify([prefix, n]);
+    if (seen.has(key)) return `${prefix}${n}`;
+    seen.add(key);
   }
   return null;
 }
@@ -361,7 +403,7 @@ export interface DraftPlan {
   layout: PanelBlock[];
   port_numbers: { port_id: string; number: number }[];
   range_defaults: { first: number; last: number; speed: PortSpeed | null; media: PortMedia | null; poe: boolean; poe_standard: PoeStandard | null }[];
-  printed_numbers: { number: number; printed_number: number | null }[];
+  printed_numbers: { number: number; printed_number: number | null; number_prefix: string }[];
   /** Draft block → the place its first slot takes. */
   bases: number[];
   /** Layout block → its draft block (null: an AP's uplink on its own). */
@@ -468,10 +510,11 @@ export function planDraft(blocks: DraftBlock[], ports: DraftPort[], kind: Applia
         places.set(s.id, place);
         const p = byId.get(s.id);
         if (p && p.number !== place) port_numbers.push({ port_id: s.id, number: place });
-        if (!p || s.printed !== printedOf(p)) printed_numbers.push({ number: place, printed_number: s.printed });
+        if (!p || s.printed !== printedOf(p) || s.prefix !== prefixOf(p))
+          printed_numbers.push({ number: place, printed_number: s.printed, number_prefix: s.prefix });
       } else {
         places.set(s.key, place);
-        printed_numbers.push({ number: place, printed_number: s.printed });
+        printed_numbers.push({ number: place, printed_number: s.printed, number_prefix: s.prefix });
       }
     });
     const last = base + b.slots.length - 1;
