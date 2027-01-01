@@ -1388,9 +1388,10 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
 
 /** A port as the appliance page draws it (FrontPanel, #215): its fill says
  *  what it is cabled to, a red border the WAN, an amber dot PoE, a cyan bar
- *  under it a LAG member, a dashed border an uplink over the air (#580). */
-function portCell(d: Drawing, x: number, y: number, p: Pick<OverviewPort, "peer" | "role" | "poe" | "bond_id" | "media" | "_withheld">, air = false) {
-  const fill = peerHidden(p) ? COL.mute : !p.peer ? COL.white : p.peer.kind === "appliance" ? COL.appl : COL.hostPort;
+ *  under it a LAG member, a bar across it one turned off on the device (#707),
+ *  a dashed border an uplink over the air (#580). */
+function portCell(d: Drawing, x: number, y: number, p: Pick<OverviewPort, "peer" | "role" | "poe" | "bond_id" | "media" | "disabled" | "_withheld">, air = false) {
+  const fill = peerHidden(p) ? COL.mute : !p.peer ? (p.disabled ? COL.off : COL.white) : p.peer.kind === "appliance" ? COL.appl : COL.hostPort;
   const wan = p.role === "wan";
   const look = air
     ? { strokeColor: COL.appl, strokeWidth: 2, strokeStyle: "dashed" as const, backgroundColor: COL.applBg }
@@ -1400,6 +1401,8 @@ function portCell(d: Drawing, x: number, y: number, p: Pick<OverviewPort, "peer"
     d.ellipse({ x, y, width: PW, height: PH, ...look });
     d.label(x + PW / 2, y + PH / 2 - 7, p.media!, { size: 11, color: COL.ink });
   } else d.rect({ x, y, width: PW, height: PH, ...look, roundness: isCopper(p) ? { type: 3 } : null });
+  // in two pieces: the number is between them
+  if (p.disabled) for (const [from, to] of [[0, 0.26], [0.74, 1]]) d.line([[x + 3 + (PW - 6) * from, y + PH - 3 - (PH - 6) * from], [x + 3 + (PW - 6) * to, y + PH - 3 - (PH - 6) * to]], { strokeColor: p.peer ? COL.ink : COL.mute, strokeWidth: 2 });
   if (p.poe) d.ellipse({ x: x + PW - 11, y: y + 4, width: 7, height: 7, strokeColor: COL.poe, backgroundColor: COL.poe });
   if (p.bond_id) d.line([[x + 3, y + PH + 6], [x + PW - 3, y + PH + 6]], { strokeColor: COL.lag, strokeWidth: 3 });
 }
@@ -1439,13 +1442,14 @@ export function cablingLinkKinds(sites: SiteModel[]): { plain: boolean; lag: boo
 /** The appliance page's port legend (FrontPanelLegend), above the drawing,
  *  then the cables: appliance to appliance (plain, LAG) and the VLAN colours
  *  of the host cables and boxes (#216), wrapped to its width. */
-export function cablingLegend(d: Drawing, x: number, y: number, vlans: (number | null)[] = [], links = { plain: false, lag: false, air: false }) {
-  const port = (o: Partial<Pick<OverviewPort, "peer" | "role" | "poe" | "bond_id">>) =>
+export function cablingLegend(d: Drawing, x: number, y: number, vlans: (number | null)[] = [], links = { plain: false, lag: false, air: false }, disabled = false) {
+  const port = (o: Partial<Pick<OverviewPort, "peer" | "role" | "poe" | "bond_id" | "disabled">>) =>
     ({ peer: null, role: "access", poe: false, bond_id: null, media: "RJ45", ...o }) as const;
   const items: [string, ReturnType<typeof port>][] = [
     [i18n.t("infrastructure:cabling.legend.toHost"), port({ peer: { kind: "host" } as PortPeer })],
     [i18n.t("infrastructure:cabling.legend.toAppliance"), port({ peer: { kind: "appliance" } as PortPeer })],
     [i18n.t("infrastructure:cabling.legend.free"), port({})],
+    ...(disabled ? [[i18n.t("infrastructure:cabling.legend.disabled"), port({ disabled: true })] as [string, ReturnType<typeof port>]] : []),
     [i18n.t("infrastructure:cabling.legend.poe"), port({ poe: true })],
     [i18n.t("infrastructure:cabling.legend.lag"), port({ bond_id: "lag" })],
     [i18n.t("infrastructure:cabling.legend.wan"), port({ role: "wan" })],

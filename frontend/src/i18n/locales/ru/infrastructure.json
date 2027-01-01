@@ -127,6 +127,7 @@
       "toHost": "к хосту",
       "toAppliance": "к устройству",
       "free": "свободен",
+      "disabled": "отключён",
       "poe": "PoE",
       "lag": "LAG",
       "wan": "WAN",

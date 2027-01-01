@@ -55,6 +55,7 @@ from models import (
     AppliancePortDefaults,
     AppliancePortRead,
     AppliancePortUpdate,
+    AppliancePortsDisabled,
     AppliancePortsPoe,
     AppliancePortsVlans,
     ApplianceRead,
@@ -350,11 +351,12 @@ def _assert_wan_allowed(appliance: NetworkAppliance, role: str | None) -> None:
 
 def _refuse_on_virtual(appliance: NetworkAppliance, values: dict) -> None:
     """A virtual appliance's port is a virtual NIC (#584): no speed, media,
-    PoE or VLANs there (its VLAN is its bridge's), and no MAC or bridge on a
-    front panel's port. Saying none is always fine."""
+    PoE or VLANs there (its VLAN is its bridge's), nor turned off like a
+    socket is (#707), and no MAC or bridge on a front panel's port. Saying none is always fine."""
     if appliance.virtual and any(
         values.get(k)
-        for k in ("speed", "media", "poe", "poe_standard", "poe_needed", "untagged_vlan", "tagged_vlans")
+        for k in ("speed", "media", "poe", "poe_standard", "poe_needed", "untagged_vlan", "tagged_vlans",
+                  "disabled")
     ):
         raise api_error("port_virtual")
     if not appliance.virtual and any(values.get(k) for k in ("mac", "bridge_interface_ids")):
@@ -1204,6 +1206,36 @@ def update_ports_vlans(
             if tagged and len(tagged) > vlan_ranges.VLAN_RANGES_MAX:
                 raise api_error("vlan_ranges_too_long", max_length=vlan_ranges.VLAN_RANGES_MAX)
             port.tagged_vlans = tagged
+        session.add(port)
+    session.commit()
+    session.refresh(a)
+    return _serialize_appliance(session, a)
+
+
+@router.put(
+    "/api/appliances/{appliance_id}/ports-disabled",
+    response_model=ApplianceRead,
+    tags=["appliances"],
+)
+def update_ports_disabled(
+    appliance_id: UUID,
+    payload: AppliancePortsDisabled,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """Record a group of ports as turned off on the device, or on again
+    (#707). Their cables stay. All or nothing: a port of another appliance is
+    a 404, with nothing written."""
+    require_write(ctx)
+    a = _held_appliance(session, ctx, appliance_id)
+    if a.virtual:
+        raise api_error("appliance_virtual", name=a.name)
+    by_id = {p.id: p for p in _ports_for_appliance(session, a.id)}
+    for port_id in set(payload.port_ids):
+        port = by_id.get(port_id)
+        if port is None:
+            raise api_error("port_not_found")
+        port.disabled = payload.disabled
         session.add(port)
     session.commit()
     session.refresh(a)

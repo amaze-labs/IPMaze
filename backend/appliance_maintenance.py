@@ -24,6 +24,7 @@ def intrinsic_uplink_values(appliance_id, *, user_id, tenant_id, created_by_toke
         "label": AP_UPLINK_PORT_LABEL,
         "role": "uplink",
         "poe": False,
+        "disabled": False,
         "user_id": user_id,
         "tenant_id": tenant_id,
         "created_by_token_id": created_by_token_id,

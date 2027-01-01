@@ -28,7 +28,7 @@ APPLIANCE_NOT_COPIED = frozenset({
 })
 PORT_COPIED = frozenset({
     "number", "printed_number", "number_prefix", "label", "speed", "media", "poe", "poe_standard", "poe_needed", "role",
-    "untagged_vlan", "tagged_vlans",
+    "untagged_vlan", "tagged_vlans", "disabled",
 })
 PORT_NOT_COPIED = frozenset({
     "id", "appliance_id", "user_id", "tenant_id", "created_by_token_id", "created_at", "updated_at",

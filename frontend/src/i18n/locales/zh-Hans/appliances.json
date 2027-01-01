@@ -161,6 +161,7 @@
       "connectedAddr": "{{spec}}：已连接到 {{peer}}，{{addr}}",
       "connectedAir": "{{spec}}：经无线连接到 {{peer}}",
       "free": "{{spec}}：空闲",
+      "disabled": "{{spec}}：已禁用",
       "line": "{{spec}}：互联网线路，{{line}}",
       "hole": "空位 {{n}}",
       "holeUnnumbered": "空位"
@@ -175,6 +176,7 @@
     "cantSee": "连到你看不到的内容",
     "overAir": "经由无线",
     "free": "空闲",
+    "disabled": "已禁用",
     "radio": "无线电",
     "toInternet": "连到互联网",
     "poeUnknown": "PoE，标准未记录",
@@ -193,6 +195,7 @@
   },
   "inspector": {
     "free": "空闲",
+    "disabled": "已禁用",
     "primary": "主成员",
     "editBond": "编辑链路聚合",
     "connectBond": "连接链路聚合",
@@ -205,6 +208,7 @@
     "connectedTo": "连接到",
     "connectedAirTo": "经无线连接到",
     "freeLine": "空闲。",
+    "disabledLine": "已禁用。",
     "onLineNoCable": "位于其互联网线路上：未记录到调制解调器的线缆。",
     "editPort": "编辑端口",
     "uplink": "互联网线路"
@@ -218,6 +222,7 @@
     "oneBond": "{{list}}。一个端口最多属于一个链路聚合。",
     "order": "按此顺序：第一个是 active-backup 链路聚合的主成员。",
     "bond_other": "聚合 {{count}} 个端口",
+    "state": "这些端口的状态",
     "poe": "这些端口的 PoE",
     "poeTakes": "其中一个端口取用 PoE，因此不能供电。",
     "apply": "应用"
@@ -312,7 +317,8 @@
       "upload": "上行",
       "hint": "提供商、其公网地址和订阅套餐。"
     },
-    "poeHint": "端口可提供的供电。接到此处且取用 PoE 的设备会显示为由它供电。"
+    "poeHint": "端口可提供的供电。接到此处且取用 PoE 的设备会显示为由它供电。",
+    "disabledHint": "已在设备上关闭：不计为空闲。"
   },
   "form": {
     "nameRequired": "必须填写名称",
@@ -451,6 +457,7 @@
     "selectPorts": "选择端口",
     "noPorts": "还没有端口。请绘制前面板：其区块即端口，保存时创建。",
     "free": "空闲：<mono>{{ranges}}</mono>",
+    "disabled": "已禁用：<mono>{{ranges}}</mono>",
     "noHost": "没有插入任何主机。",
     "notConnected": "未连接。",
     "none": "无。",

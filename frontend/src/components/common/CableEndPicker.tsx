@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { applianceOverviewKey, getApplianceOverview } from "@/api/endpoints/appliances";
@@ -231,6 +232,10 @@ function PortPicker({
   // uplink of an access point over the air takes none (#580).
   const free = ports.filter((p) => !portInUse(p) && !isAirPort(panel!, p) && !("port_id" in from && from.port_id === p.id));
   const { picked, others, fitting, offered, showAll, setShowAll } = useOffered(own, free, value, onChange);
+  // One turned off on the device (#707) takes a cable all the same: offered,
+  // said, and not counted as free.
+  const off = offered.filter((p) => p.disabled).length;
+  const enabled = (list: OverviewPort[]) => list.filter((p) => !p.disabled).length;
   const offeredIds = new Set(offered.map((p) => p.id));
   const name = (p: OverviewPort) => portName(p, panel?.kind);
 
@@ -244,8 +249,9 @@ function PortPicker({
           {offered.length > 0 && (
             <span className="text-xs text-default-500">
               {own.media
-                ? t("cable.fitCount", { count: fitting.length, media: own.media })
-                : t("cable.freeCount", { count: free.length })}
+                ? t("cable.fitCount", { count: enabled(fitting), media: own.media })
+                : t("cable.freeCount", { count: enabled(free) })}
+              {off > 0 && ` · ${t("cable.disabledCount", { count: off })}`}
             </span>
           )}
         </div>
@@ -282,6 +288,12 @@ function PortPicker({
       </div>
       {free.length > 0 && <ShowAllPorts own={own} value={showAll} onChange={setShowAll} />}
       {picked && <CableEnds own={own} far={picked} className="pl-1" />}
+      {picked?.disabled && (
+        <p role="status" className="flex items-start gap-2 pl-1 text-xs text-warning">
+          <TriangleAlert size={13} aria-hidden className="mt-0.5 shrink-0" />
+          {t("cable.portDisabled", { port: name(picked) })}
+        </p>
+      )}
     </div>
   );
 }

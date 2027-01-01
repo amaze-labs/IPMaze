@@ -685,6 +685,22 @@ curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: appl
 `tagged_vlans` replaces them: send one of the three. `untagged_vlan` can go with
 any of them. If one port can't be changed, none is.
 
+## A port that is turned off
+
+`disabled` says that a port of an appliance is turned off on the device, so it
+isn't taken for a free one:
+
+```bash
+curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"port_ids\":[\"$PORT_A\",\"$PORT_B\"],\"disabled\":true}" \
+  "$IPMAZE_URL/api/appliances/$APPLIANCE_ID/ports-disabled"
+```
+
+- For one port, send `disabled` to `PUT /api/appliances/{appliance_id}/ports/{port_id}`.
+- It is only recorded. A disabled port keeps its cable and can be given one, and
+  its PoE and VLANs stay as they are.
+- A virtual appliance's port can't be disabled.
+
 ## A router that runs as a VM
 
 A firewall or a switch that is a VM is an appliance with `virtual` set, not a

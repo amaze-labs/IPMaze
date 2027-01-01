@@ -121,6 +121,8 @@ class OverviewPort(BaseModel):
     # ids and ranges ("20,30,60-65").
     untagged_vlan: Optional[int]
     tagged_vlans: Optional[str]
+    # Turned off on the device (#707), with a cable or without.
+    disabled: bool
     # A virtual appliance's port (#584): its MAC and the bridges it is on.
     mac: Optional[str]
     bridges: list[PortBridge]
@@ -415,6 +417,7 @@ def read_appliances_overview(
             role=p.role,
             untagged_vlan=p.untagged_vlan,
             tagged_vlans=p.tagged_vlans,
+            disabled=p.disabled,
             mac=p.mac,
             bridges=bridges.get(p.id, []),
             bond_id=p.bond_id,

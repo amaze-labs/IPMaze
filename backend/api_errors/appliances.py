@@ -72,7 +72,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # ---- virtual appliances (#584) ----------------------------------------
     "appliance_virtual": (409, "{name} is virtual: it has no front panel, no PoE and no VLANs on its ports"),
     "appliance_cabled": (409, "{name} has a port with a cable or in a bond: disconnect it before making it virtual"),
-    "port_virtual": (409, "A virtual appliance's port has no cable, bond, speed, media, PoE or VLANs"),
+    "port_virtual": (409, "A virtual appliance's port has no cable, bond, speed, media, PoE or VLANs, and is never disabled"),
     "port_number_required": (422, "Give the port its place on the front panel (number)"),
     "port_not_connected": (404, "This port is not connected"),
 }

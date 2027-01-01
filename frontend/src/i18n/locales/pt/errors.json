@@ -557,7 +557,7 @@
   "public_address_on_port": "{{address}} já está em {{appliance}}, {{port}}.",
   "appliance_virtual": "{{name}} é virtual: não tem painel frontal, PoE nem VLANs nas portas",
   "appliance_cabled": "{{name}} tem uma porta com cabo ou em um bond: desconecte-a antes de torná-lo virtual",
-  "port_virtual": "A porta de um equipamento virtual não tem cabo, bond, velocidade, mídia, PoE nem VLANs",
+  "port_virtual": "A porta de um equipamento virtual não tem cabo, bond, velocidade, mídia, PoE nem VLANs, e nunca fica desativada",
   "port_vlans_one_way": "Defina as VLANs tagged, adicione algumas ou remova algumas: uma coisa por vez",
   "port_number_required": "Informe o lugar da porta no painel frontal (número)",
   "uplink_on_mesh_interface": "Uma interface em uma rede mesh não está em uma linha de Internet",

@@ -144,6 +144,8 @@ export interface AppliancePortInput {
   role?: PortRole;
   untagged_vlan?: number | null;
   tagged_vlans?: string | null;
+  /** Turned off on the device (#707). */
+  disabled?: boolean;
   /** A virtual appliance's port only. */
   mac?: string | null;
   /** Replaces the set of bridges; omitted keeps it. */
@@ -201,6 +203,16 @@ export async function updatePortsVlans(
   },
 ): Promise<NetworkAppliance> {
   const data = await apiFetch<unknown>(`/api/appliances/${applianceId}/ports-vlans`, { method: "PUT", json: input });
+  return NetworkApplianceSchema.parse(data);
+}
+
+/** Record a group of ports as turned off on the device, or on again, all or
+ *  none (#707). */
+export async function updatePortsDisabled(
+  applianceId: string,
+  input: { port_ids: string[]; disabled: boolean },
+): Promise<NetworkAppliance> {
+  const data = await apiFetch<unknown>(`/api/appliances/${applianceId}/ports-disabled`, { method: "PUT", json: input });
   return NetworkApplianceSchema.parse(data);
 }
 

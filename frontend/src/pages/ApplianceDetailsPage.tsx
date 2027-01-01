@@ -285,15 +285,21 @@ export function ApplianceDetailsPage() {
   const toHosts = cabledPorts.filter((p) => p.peer!.kind === "host");
   const toAppliances = cabledPorts.filter((p) => p.peer!.kind === "appliance");
   // By the printed numbers (#519); a port with none is named ("SFP+ 2").
-  const freePorts = a.ports.filter((p) => !portInUse(p) && !isAirPort(a, p));
-  const freeNumbers = new Map<string, number[]>(); // by prefix (#636)
-  for (const p of freePorts) {
-    const n = printedNumber(p);
-    const prefix = p.number_prefix ?? "";
-    if (n !== null) freeNumbers.set(prefix, [...(freeNumbers.get(prefix) ?? []), n]);
-  }
-  const freeNamed = freePorts.filter((p) => printedNumber(p) === null).map((p) => portName(p, a.kind, { lower: true }));
-  const free = [...[...freeNumbers].map(([prefix, ns]) => numberRanges(ns, prefix)), ...freeNamed];
+  const listed = (ports: typeof a.ports) => {
+    const numbers = new Map<string, number[]>(); // by prefix (#636)
+    for (const p of ports) {
+      const n = printedNumber(p);
+      const prefix = p.number_prefix ?? "";
+      if (n !== null) numbers.set(prefix, [...(numbers.get(prefix) ?? []), n]);
+    }
+    const named = ports.filter((p) => printedNumber(p) === null).map((p) => portName(p, a.kind, { lower: true }));
+    return [...[...numbers].map(([prefix, ns]) => numberRanges(ns, prefix)), ...named].join(", ");
+  };
+  // One turned off on the device (#707) is not free, cabled or not.
+  const portLists = [
+    ["detail.free", listed(a.ports.filter((p) => !p.disabled && !portInUse(p) && !isAirPort(a, p)))],
+    ["detail.disabled", listed(a.ports.filter((p) => p.disabled))],
+  ] as const;
   const uplinks = a.ports
     .filter((p) => p.uplink)
     .map((p) => ({
@@ -617,15 +623,17 @@ export function ApplianceDetailsPage() {
               <div className="flex min-w-0 flex-col gap-3.5">
                 <FrontPanel appliance={a} vlanNames={vlanNames} selectedIds={pickedSet} onSelect={select} radioSelected={radioOpen} onSelectRadio={selectRadio} />
                 <FrontPanelLegend appliance={a} />
-                {free.length > 0 && (
-                  <p className="text-xs text-default-400">
-                    <Trans
-                      t={t}
-                      i18nKey="detail.free"
-                      values={{ ranges: free.join(", ") }}
-                      components={{ mono: <span className="font-mono text-default-600" /> }}
-                    />
-                  </p>
+                {portLists.some(([, ranges]) => ranges) && (
+                  <div className="flex flex-col gap-1 text-xs text-default-400">
+                    {portLists.map(
+                      ([key, ranges]) =>
+                        ranges && (
+                          <p key={key}>
+                            <Trans t={t} i18nKey={key} values={{ ranges }} components={{ mono: <span className="font-mono text-default-600" /> }} />
+                          </p>
+                        ),
+                    )}
+                  </div>
                 )}
               </div>
               {picked.length > 1 ? (

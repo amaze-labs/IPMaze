@@ -115,6 +115,7 @@
       "toHost": "zu einem Host",
       "toAppliance": "zu einem Netzwerkgerät",
       "free": "frei",
+      "disabled": "deaktiviert",
       "poe": "PoE",
       "lag": "LAG",
       "wan": "WAN",

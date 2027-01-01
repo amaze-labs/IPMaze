@@ -66,6 +66,8 @@
   "cantSee": "Qualcosa che non puoi vedere",
   "states": {
     "free": "Libero",
+    "enabled": "Abilitata",
+    "disabled": "Disabilitata",
     "used": "Usato",
     "reserved": "Prenotato",
     "none": "Nessuno",
@@ -232,12 +234,14 @@
     "fitCount_other": "{{count}} porte libere compatibili con {{media}}",
     "freeCount_one": "{{count}} porta libera",
     "freeCount_other": "{{count}} porte libere",
+    "disabledCount": "disabilitate: {{count}}",
     "dimmed": "Le porte attenuate sono in uso o di un altro tipo.",
     "dimmedInUse": "Le porte attenuate sono in uso.",
     "noPortFree": "Nessuna porta libera su {{name}}",
     "noPortFits": "Nessuna porta libera su {{name}} è compatibile con {{media}}",
     "noInterfaceFits": "Nessuna interfaccia libera è compatibile con {{media}}",
     "otherPortsFree_one": "Ha {{count}} porta libera di un altro tipo: {{types}}. Scegli un altro apparato, o mostra tutte le porte se usi un cavo breakout o un adattatore.",
-    "otherPortsFree_other": "Ha {{count}} porte libere di altri tipi: {{types}}. Scegli un altro apparato, o mostra tutte le porte se usi un cavo breakout o un adattatore."
+    "otherPortsFree_other": "Ha {{count}} porte libere di altri tipi: {{types}}. Scegli un altro apparato, o mostra tutte le porte se usi un cavo breakout o un adattatore.",
+    "portDisabled": "{{port}} è registrata come disabilitata. Puoi collegarla comunque: resta disabilitata."
   }
 }

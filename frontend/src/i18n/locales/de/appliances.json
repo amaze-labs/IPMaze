@@ -166,6 +166,7 @@
       "connectedAddr": "{{spec}}: verbunden mit {{peer}}, {{addr}}",
       "connectedAir": "{{spec}}: über Funk verbunden mit {{peer}}",
       "free": "{{spec}}: frei",
+      "disabled": "{{spec}}: deaktiviert",
       "line": "{{spec}}: Internetleitung, {{line}}",
       "hole": "Leerer Platz {{n}}",
       "holeUnnumbered": "Leerer Platz"
@@ -180,6 +181,7 @@
     "cantSee": "zu etwas, das du nicht sehen kannst",
     "overAir": "über Funk",
     "free": "frei",
+    "disabled": "deaktiviert",
     "radio": "Funk",
     "toInternet": "ins Internet",
     "poeUnknown": "PoE, Standard nicht erfasst",
@@ -199,6 +201,7 @@
   },
   "inspector": {
     "free": "frei",
+    "disabled": "deaktiviert",
     "primary": "primär",
     "editBond": "Bond bearbeiten",
     "connectBond": "Bond verbinden",
@@ -211,6 +214,7 @@
     "connectedTo": "Verbunden mit",
     "connectedAirTo": "Über Funk verbunden mit",
     "freeLine": "Frei.",
+    "disabledLine": "Deaktiviert.",
     "onLineNoCable": "An seiner Internetleitung: kein Kabel zum Modem erfasst.",
     "editPort": "Port bearbeiten",
     "uplink": "Internetleitung"
@@ -226,6 +230,7 @@
     "order": "In dieser Reihenfolge: der erste ist der primäre eines Active-Backup-Bonds.",
     "bond_one": "{{count}} Port bonden",
     "bond_other": "{{count}} Ports bonden",
+    "state": "Status dieser Ports",
     "poe": "PoE dieser Ports",
     "poeTakes": "Einer dieser Ports nimmt PoE auf, kann es also nicht liefern.",
     "apply": "Anwenden"
@@ -326,7 +331,8 @@
       "upload": "Upload",
       "hint": "Der Anbieter, seine öffentlichen Adressen und der Vertrag."
     },
-    "poeHint": "Was der Port liefern kann. Ein hier verkabeltes Gerät, das PoE aufnimmt, erscheint als von ihm versorgt."
+    "poeHint": "Was der Port liefern kann. Ein hier verkabeltes Gerät, das PoE aufnimmt, erscheint als von ihm versorgt.",
+    "disabledHint": "Am Gerät abgeschaltet: zählt nicht als frei."
   },
   "form": {
     "nameRequired": "Name ist erforderlich",
@@ -471,6 +477,7 @@
     "selectPorts": "Ports wählen",
     "noPorts": "Noch keine Ports. Zeichne die Frontansicht: ihre Blöcke sind die Ports, erstellt beim Speichern.",
     "free": "Frei: <mono>{{ranges}}</mono>",
+    "disabled": "Deaktiviert: <mono>{{ranges}}</mono>",
     "noHost": "Kein Host angeschlossen.",
     "notConnected": "Nicht verbunden.",
     "none": "Keine.",

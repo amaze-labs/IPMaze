@@ -66,6 +66,8 @@
   "cantSee": "Algo que você não pode ver",
   "states": {
     "free": "Livre",
+    "enabled": "Ativada",
+    "disabled": "Desativada",
     "used": "Usado",
     "reserved": "Reservado",
     "none": "Nenhum",
@@ -232,12 +234,14 @@
     "fitCount_other": "{{count}} portas livres compatíveis com {{media}}",
     "freeCount_one": "{{count}} porta livre",
     "freeCount_other": "{{count}} portas livres",
+    "disabledCount": "desativadas: {{count}}",
     "dimmed": "As portas esmaecidas estão em uso ou são de outro tipo.",
     "dimmedInUse": "As portas esmaecidas estão em uso.",
     "noPortFree": "Nenhuma porta livre em {{name}}",
     "noPortFits": "Nenhuma porta livre em {{name}} é compatível com {{media}}",
     "noInterfaceFits": "Nenhuma interface livre é compatível com {{media}}",
     "otherPortsFree_one": "Ele tem {{count}} porta livre de outro tipo: {{types}}. Escolha outro equipamento, ou mostre todas as portas se você usa um cabo breakout ou um adaptador.",
-    "otherPortsFree_other": "Ele tem {{count}} portas livres de outros tipos: {{types}}. Escolha outro equipamento, ou mostre todas as portas se você usa um cabo breakout ou um adaptador."
+    "otherPortsFree_other": "Ele tem {{count}} portas livres de outros tipos: {{types}}. Escolha outro equipamento, ou mostre todas as portas se você usa um cabo breakout ou um adaptador.",
+    "portDisabled": "{{port}} está registrada como desativada. Ainda assim você pode conectá-la: ela continua desativada."
   }
 }

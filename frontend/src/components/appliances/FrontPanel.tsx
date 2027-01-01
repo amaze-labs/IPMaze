@@ -16,6 +16,26 @@ import { RadioBadge } from "@/components/appliances/RadioBadge";
 import { cn } from "@/lib/utils";
 import { HiddenEnd } from "@/components/common/HiddenEnd";
 
+/** The bar across a port turned off on the device (#707), in two pieces: what
+ *  the cell says stays readable between them. Whole on the thumbnail and in
+ *  the legend, where it says nothing. */
+function OffBar({ whole = false }: { whole?: boolean }) {
+  return (
+    <svg aria-hidden className="pointer-events-none absolute inset-[2px] h-[calc(100%-4px)] w-[calc(100%-4px)] overflow-visible opacity-70">
+      <g stroke="currentColor" strokeWidth={1.5} strokeLinecap="round">
+        {whole ? (
+          <line x1="0" y1="100%" x2="100%" y2="0" />
+        ) : (
+          <>
+            <line x1="0" y1="100%" x2="26%" y2="74%" />
+            <line x1="74%" y1="26%" x2="100%" y2="0" />
+          </>
+        )}
+      </g>
+    </svg>
+  );
+}
+
 type GridTrack = { kind: "copper" | "cage" | "cell" | "gap" } | { kind: "handle"; block: number; after: number };
 
 /** Where a dragged port lands (#519): on a port (the two swap), beside one
@@ -44,6 +64,9 @@ const sameDrop = (a: PanelDrop | null, b: PanelDrop | null) => JSON.stringify(a)
  * it supplies, solid while it powers a device, red when that device needs
  * more. Every cell keeps its size and the strip counts for no alignment: with
  * any PoE port, all the cells leave room for one below them.
+ *
+ * A port turned off on the device (#707) has a bar across it: grey with no
+ * cable, else still in the colour of what it is cabled to.
  *
  * One that broadcasts Wi-Fi (#630) has its `RadioBadge` on the top right
  * corner: the frame is then outside the scroller, with a wider right side, so
@@ -198,7 +221,7 @@ export function FrontPanel({
     // A WAN port on its recorded Internet line is in use (#522), a cable or not.
     // An access point's uplink over the air (#580): in use, by no cable.
     const air = isAirPort(appliance, p) ? airUplink(appliance) : null;
-    const state = air ? "air" : fresh ? "new" : onLine(p) ? "line" : peerHidden(p) ? "hidden" : !p.peer ? "free" : p.peer.kind === "host" ? "host" : "appliance";
+    const state = air ? "air" : fresh ? "new" : onLine(p) ? "line" : peerHidden(p) ? "hidden" : !p.peer ? (p.disabled ? "disabled" : "free") : p.peer.kind === "host" ? "host" : "appliance";
     const framed = lg && !!supply; // what goes round the port goes round its strip too
     const powering = framed && (p.poe_out === "powered" || p.poe_out === "short");
     const outline = cn(
@@ -213,6 +236,7 @@ export function FrontPanel({
       cage && !cell && (lg ? "rounded-[3px]" : "rounded-[2px]"),
       cell && "rounded-full gap-0.5",
       state === "free" && "bg-background text-default-500 dark:text-default-400",
+      state === "disabled" && "bg-default-200 text-default-600 dark:bg-default-300 dark:text-default-500",
       state === "hidden" && "bg-default-300 text-default-700",
       state === "host" && "bg-success/85 text-black/70",
       state === "appliance" && "bg-appliance/90 text-black/70",
@@ -231,6 +255,7 @@ export function FrontPanel({
     const insertSide = over?.kind === "insert" && over.toId === p.id ? over.side : null;
     const marks = (
       <>
+        {p.disabled && <OffBar />}
         {lg &&
           (cell ? (
             <>
@@ -272,9 +297,17 @@ export function FrontPanel({
         )}
       </>
     );
-    if (!lg) return <span key={p.id} className={cls} style={place(c)} />;
+    if (!lg) {
+      return (
+        <span key={p.id} className={cls} style={place(c)}>
+          {p.disabled && <OffBar whole />}
+        </span>
+      );
+    }
 
-    const spec = portSpec(appliance, p);
+    const bare = portSpec(appliance, p);
+    // With no cable it is said in place of "free".
+    const spec = p.disabled && state !== "disabled" ? `${bare} · ${t("common:states.disabled")}` : bare;
     const addr = p.peer ? peerAddressText(peerAddress(p.peer)) : null;
     const lag = p.bond_id ? bondName.get(p.bond_id) : null;
     const tip = (
@@ -298,7 +331,7 @@ export function FrontPanel({
         ) : p.uplink ? (
           <span className="text-default-600">→ {[uplinkKind(p.uplink), p.uplink.carrier].filter(Boolean).join(" · ")}</span>
         ) : (
-          <span className="text-default-400">{t("common:states.free")}</span>
+          <span className={p.disabled ? "text-default-600" : "text-default-400"}>{t(p.disabled ? "common:states.disabled" : "common:states.free")}</span>
         )}
         {lag && <span className="font-mono text-lag-fg">{t("panel.lag", { name: lag })}</span>}
         {!fresh && <VlanTip port={p} names={vlanNames} />}
@@ -329,7 +362,7 @@ export function FrontPanel({
           ? t("panel.aria.connected", { spec, peer: t("common:cantSee") })
         : p.uplink
           ? t("panel.aria.line", { spec, line: uplinkKind(p.uplink) })
-          : t("panel.aria.free", { spec });
+          : t(p.disabled ? "panel.aria.disabled" : "panel.aria.free", { spec });
     return (
       <Tooltip
         key={p.id}
@@ -350,7 +383,9 @@ export function FrontPanel({
           !off &&
             (state === "free"
               ? cn("transition-colors hover:bg-content2", p.role !== "wan" && "hover:ring-foreground/30")
-              : "transition-[filter] hover:brightness-125")
+              : state === "disabled"
+                ? "transition-colors hover:bg-default-300 dark:hover:bg-default-200"
+                : "transition-[filter] hover:brightness-125")
         )}
         triggerProps={{
           "aria-label": label,
@@ -514,10 +549,11 @@ export function FrontPanel({
 
 /** What the drawing of THIS appliance shows: the "to the Internet" swatch
  *  only with a recorded Internet line (#522), the PoE marks only for what its
- *  ports supply (#583), "radio" only when it broadcasts (#630). */
+ *  ports supply (#583), "disabled" only with one (#707), "radio" only when it broadcasts (#630). */
 export function FrontPanelLegend({ appliance }: { appliance: Pick<ApplianceOverview, "kind" | "ports" | "wireless_path" | "integrated_ap"> }) {
   const { t } = useTranslation(["appliances", "common"]);
   const lines = appliance.ports.some(onLine);
+  const disabled = appliance.ports.some((p) => p.disabled);
   const poe = appliance.ports.filter((p) => suppliesPoe(p, appliance.kind));
   const supplies = new Set(poe.map(poeSupply));
   // Both bt types are drawn, and called, PoE++: one entry.
@@ -535,6 +571,14 @@ export function FrontPanelLegend({ appliance }: { appliance: Pick<ApplianceOverv
       {airUplink(appliance) && item("h-2.5 w-2.5 rounded-[3px] border border-dashed border-appliance", t("legend.overAir"))}
       {appliance.ports.some(peerHidden) && item("h-2.5 w-2.5 rounded-[3px] bg-default-300", t("legend.cantSee"))}
       {item("h-2.5 w-2.5 rounded-[3px] ring-1 ring-inset ring-foreground/25", t("legend.free"))}
+      {disabled && (
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="relative inline-block h-2.5 w-2.5 rounded-[3px] bg-default-200 text-default-600 dark:bg-default-300 dark:text-default-500">
+            <OffBar whole />
+          </span>
+          {t("legend.disabled")}
+        </span>
+      )}
       {item("h-0.5 w-3 rounded-full bg-lag", "LAG")}
       {item("h-2.5 w-2.5 rounded-[3px] ring-[1.5px] ring-inset ring-danger", "WAN")}
       {lines && item("h-2.5 w-2.5 rounded-[3px] bg-danger/20 ring-[1.5px] ring-inset ring-danger dark:bg-danger/30", t("legend.toInternet"))}

@@ -435,7 +435,7 @@
   "port_self_link": "ポートを自分自身に接続することはできません",
   "port_speed_invalid": "speed は {{allowed}} のいずれかである必要があります",
   "port_speed_media_mismatch": "{{media}} ポートは {{speed}} で動作できません（対応：{{speeds}}）",
-  "port_virtual": "仮想機器のポートには、ケーブル、ボンド、速度、メディア、PoE、VLAN を設定できません",
+  "port_virtual": "仮想機器のポートには、ケーブル、ボンド、速度、メディア、PoE、VLAN を設定できず、無効にもできません",
   "port_vlans_one_way": "タグ付き VLAN の設定、追加、削除は一度に 1 つだけ指定してください",
   "port_zero_reserved": "ポート 0 は、アクセスポイントに固有のアップリンク用に予約されています",
   "primary_parent_not_eligible": "主となる親は対象ノードのいずれかである必要があります",

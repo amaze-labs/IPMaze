@@ -120,6 +120,7 @@
       "toHost": "para um host",
       "toAppliance": "para um equipamento",
       "free": "livre",
+      "disabled": "desativada",
       "poe": "PoE",
       "lag": "LAG",
       "wan": "WAN",

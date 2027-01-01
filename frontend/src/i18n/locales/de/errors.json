@@ -554,7 +554,7 @@
   "public_address_on_port": "{{address}} liegt bereits auf {{appliance}}, {{port}}.",
   "appliance_virtual": "{{name}} ist virtuell: es hat weder Frontblende noch PoE noch VLANs an seinen Ports",
   "appliance_cabled": "{{name}} hat einen Port mit Kabel oder in einem Bond: trenne ihn, bevor du es virtuell machst",
-  "port_virtual": "Ein Port eines virtuellen Geräts hat weder Kabel, Bond, Geschwindigkeit, Medium, PoE noch VLANs",
+  "port_virtual": "Ein Port eines virtuellen Geräts hat weder Kabel, Bond, Geschwindigkeit, Medium, PoE noch VLANs und ist nie deaktiviert",
   "port_vlans_one_way": "Lege die getaggten VLANs fest, füge welche hinzu oder entferne welche: nur eins auf einmal",
   "port_number_required": "Gib den Platz des Ports auf der Frontblende an (Nummer)",
   "uplink_on_mesh_interface": "Eine Schnittstelle in einem Mesh-Netzwerk liegt auf keiner Internetleitung",

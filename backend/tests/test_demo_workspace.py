@@ -261,6 +261,14 @@ def test_one_number_twice_on_an_appliance_with_two_prefixes(doc):
     assert any(p["number_prefix"] == "" and p["printed_number"] is not None for p in ports)
 
 
+def test_a_disabled_port_with_a_cable_and_without(doc):
+    """#707: on sw-spine, next to ports that are not."""
+    cabled = {ref for l in doc["appliance_links"] for ref in (l["port_ref"], l["peer_port_ref"])}
+    off = [p for p in doc["appliance_ports"] if p["disabled"]]
+    assert {p["_ref"] in cabled for p in off} == {True, False}
+    assert any(not p["disabled"] for p in doc["appliance_ports"] if p["appliance_ref"] == off[0]["appliance_ref"])
+
+
 def test_every_case_of_poe(demo_client, doc):
     """#583: a device its port powers, one whose port is not enough, one whose
     port gives nothing; a need and a supply with no standard recorded; every
