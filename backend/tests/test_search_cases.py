@@ -64,6 +64,8 @@ QUERIES = [
     "999.1.1.1", "120", "20",
     # a MAC, in part and in any notation
     "02:00:00:00:00", "02:00:00:00:00:01", "0200.0000.0002", "02-00-00-00-00-03", "020000000004",
+    # and what only looks like one: in capitals, this ligature is two Fs
+    "0200000000ﬀ", "0200000000ff",
     # public addresses: a machine's of each kind, a line's, nobody's, the agent's, one's own IP inside a subnet
     "203.0.113", "203.0.113.2", "203.0.113.3", "203.0.113.4", "203.0.113.6", "198.51.100.5", "198.51.100.66", "198.51.100.77",
     "192.0.2.70", "192.0.2.20", "192.0.2.21", "2001:db8::10", "2001:DB8:0:0::10", "2001:db8::", "::1",
@@ -159,7 +161,7 @@ def rows() -> list:
         m.AppliancePort(id=uid("rt-a/2"), appliance_id=uid("rt-a"), number=2, media="RJ45"),
         None,
         m.HostParent(vm_host_id=uid("vm-on-node"), parent_host_id=uid("node-1")),
-        nic("node-1", "a-20", ip="10.20.0.11"),
+        nic("node-1", "a-20", ip="10.20.0.11", mac="02:00:00:00:00:FF"),
         nic("nas-a", "a-20", ip="10.20.0.5", mac="02:00:00:00:00:01"),
         nic("nas-a", "a-20", name="eth1", ip="10.20.0.50"),
         nic("nas-b", "b-20", ip="10.20.0.5"),

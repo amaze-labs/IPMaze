@@ -22,8 +22,9 @@ export interface Asked {
 /** A whole MAC, whatever the separators (`AA:BB:…`, `aa-bb-…`, Cisco
  *  `aabb.ccdd.eeff`, spaced), as the API writes it. */
 function typedMac(text: string): string | undefined {
-  const bare = text.replace(/[:\-.\s]/g, "").toUpperCase();
-  return /^[0-9A-F]{12}$/.test(bare) ? bare.match(/../g)!.join(":") : undefined;
+  const bare = text.replace(/[:\-.\s]/g, "");
+  // Tested as typed: in capitals, the ligature "ﬀ" is two Fs.
+  return /^[0-9A-Fa-f]{12}$/.test(bare) ? bare.toUpperCase().match(/../g)!.join(":") : undefined;
 }
 
 export function askedFor(query: string): Asked {
