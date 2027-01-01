@@ -101,6 +101,7 @@ class PortPeer(BaseModel):
     # What the far port's name needs (#519): its printed number, else its
     # media and its rank among the unnumbered ports of that media.
     port_printed_number: Optional[int]
+    port_number_prefix: Optional[str]
     port_media: Optional[str]
     port_unnumbered_index: Optional[int]
     # The PoE the far port supplies (#583); null for a host interface.
@@ -136,6 +137,7 @@ class OverviewPort(BaseModel):
     # #519: the number on the device (null = none), and the rank that names
     # an unnumbered port among those of its media ("SFP+ 2").
     printed_number: Optional[int]
+    number_prefix: str
     unnumbered_index: Optional[int]
     label: Optional[str]
     speed: Optional[str]
@@ -424,6 +426,7 @@ def read_appliances_overview(
                     "port_label": fp.label,
                     "port_role": fp.role,
                     "port_printed_number": fp.printed_number,
+                    "port_number_prefix": fp.number_prefix,
                     "port_media": fp.media,
                     "port_unnumbered_index": rank.get(fp.id),
                     "port_poe": fp.poe,
@@ -468,6 +471,7 @@ def read_appliances_overview(
             appliance_id=p.appliance_id,
             number=p.number,
             printed_number=p.printed_number,
+            number_prefix=p.number_prefix,
             unnumbered_index=rank.get(p.id),
             label=p.label,
             speed=p.speed,

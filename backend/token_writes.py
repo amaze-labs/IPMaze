@@ -145,14 +145,14 @@ _APPLIANCE = {
 }
 _PORT_DEFAULTS = own("ports", "speed media poe poe_standard")
 _PORT = {
-    **own("ports", "number printed_number label poe_needed role mac untagged_vlan tagged_vlans"),
+    **own("ports", "number printed_number number_prefix label poe_needed role mac untagged_vlan tagged_vlans"),
     **_PORT_DEFAULTS,
     "bridge_interface_ids": w("interfaces.bridged_to_interface_id"),
 }
 # `routers/_appliance_copy.py`, the site and the Wi-Fis with it.
 _DUPLICATED = tuple(f"{area}.{p}" for area, props in (
     ("appliances", "kind model description managed poe_needed integrated_ap virtual panel_layout site_id wifi_ids"),
-    ("ports", "number printed_number label speed media poe poe_standard poe_needed role untagged_vlan tagged_vlans"),
+    ("ports", "number printed_number number_prefix label speed media poe poe_standard poe_needed role untagged_vlan tagged_vlans"),
 ) for p in props.split())
 _LINE = {
     **own("lines", "kind role carrier download_mbps upload_mbps public_addresses"),
@@ -324,6 +324,7 @@ WRITES: dict[tuple[str, str], Write] = {
             "port_numbers": w("ports.number", fields={"port_id": FREE, "number": w("ports.number")}),
             "printed_numbers": w("ports.printed_number", fields={
                 "number": FREE, "printed_number": w("ports.printed_number"),
+                "number_prefix": w("ports.number_prefix"),
             }),
         },
         shape="ApplianceRead", named=("appliances.name", "appliance_id"),

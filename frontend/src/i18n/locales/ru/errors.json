@@ -408,6 +408,7 @@
   "port_poe_copper_only": "PoE бывает только на меди: у порта {{media}} его быть не может",
   "port_poe_needed_ap": "Точка доступа указывает требуемый PoE на самой себе, а не на порту",
   "port_poe_standard_invalid": "poe_standard должен быть одним из: {{allowed}}",
+  "port_prefix_without_number": "Префикс ставится перед напечатанным номером: у этого порта номера нет",
   "port_poe_standard_off": "Порт со стандартом PoE подаёт питание: poe не может быть false",
   "port_printed_number_taken": "Другой порт этого устройства уже имеет номер {{printed_number}}",
   "port_range_reversed": "Первый порт диапазона не должен быть после последнего",

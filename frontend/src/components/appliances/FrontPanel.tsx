@@ -162,9 +162,28 @@ export function FrontPanel({
   };
   const template = grid.map((g) => width[g.kind]).join(" ");
 
+  // What goes before the numbers (#636), once above the ports that share it:
+  // a run of columns, over the gap between two blocks too. The cells keep the
+  // number alone.
+  const prefixAt = new Map<number, string | null>(); // logical column → its ports' prefix, null = they differ
+  for (const { port, col } of lg ? panel.cells : []) {
+    const prefix = printedNumber(port) === null ? "" : (port.number_prefix ?? "");
+    prefixAt.set(col, prefixAt.has(col) && prefixAt.get(col) !== prefix ? null : prefix);
+  }
+  const captions: { prefix: string; from: number; to: number }[] = [];
+  panel.tracks.forEach((kind, i) => {
+    if (kind === "gap" || !prefixAt.has(i + 1)) return;
+    const prefix = prefixAt.get(i + 1);
+    const last = captions[captions.length - 1];
+    if (last && last.prefix === prefix) last.to = i + 1;
+    else captions.push({ prefix: prefix ?? "", from: i + 1, to: i + 1 });
+  });
+  const captioned = captions.some((c) => c.prefix);
+  const top = captioned ? 1 : 0; // the captions' row
+
   const place = (c: Cell<OverviewPort>): CSSProperties => ({
     gridColumn: gridCol[c.col],
-    gridRow: c.span ? "1 / span 2" : c.row,
+    gridRow: c.span ? `${1 + top} / span 2` : c.row + top,
     alignSelf: c.span ? "center" : undefined,
   });
 
@@ -355,7 +374,7 @@ export function FrontPanel({
 
   // An empty place a block keeps for a removed port (#511).
   const hole = (h: HoleCell) => {
-    const style: CSSProperties = { gridColumn: gridCol[h.col], gridRow: h.row };
+    const style: CSSProperties = { gridColumn: gridCol[h.col], gridRow: h.row + top };
     const cls = cn(
       "flex items-center justify-center border border-dashed border-foreground/15 font-mono tabular-nums text-default-300",
       lg ? cn(tall ? "h-10" : "h-7", "rounded-[6px] text-[10.5px]") : "h-3 rounded-[3px]"
@@ -403,7 +422,7 @@ export function FrontPanel({
             ? cn("grid min-w-min", lg ? "p-3 pb-4 pr-1" : "p-1.5 pr-1")
             : cn("inline-grid", frame, lg ? "p-3 pb-4" : "p-1.5")
         )}
-        style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${panel.rows}, auto)`, justifyContent: "start" }}
+        style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${panel.rows + top}, auto)`, justifyContent: "start" }}
         {...(onDrop && {
           // The panel takes every drop, so a gap between cells keeps the
           // last target the pointer showed.
@@ -422,6 +441,21 @@ export function FrontPanel({
           },
         })}
       >
+        {captions.map(
+          (c) =>
+            c.prefix && (
+              // The ports' names say it too, so a screen reader needs no caption.
+              <span
+                key={`p${c.from}`}
+                aria-hidden
+                title={c.prefix}
+                className="truncate border-b border-link/40 pb-0.5 font-mono text-[10.5px] font-semibold text-link"
+                style={{ gridColumn: `${gridCol[c.from]} / ${gridCol[c.to] + 1}`, gridRow: 1 }}
+              >
+                {c.prefix}
+              </span>
+            )
+        )}
         {panel.cells.map(cell)}
         {panel.holes.map(hole)}
         {grid.map((g, i) =>
@@ -434,7 +468,7 @@ export function FrontPanel({
               onClick={() => onSplit?.(g.block, g.after)}
               onDragOver={() => dragId && point(null)}
               className="group relative flex items-center justify-center rounded-[4px] text-transparent hover:bg-primary/15 hover:text-link focus-visible:bg-primary/15 focus-visible:text-link focus-visible:outline-none"
-              style={{ gridColumn: i + 1, gridRow: `1 / span ${panel.rows}` }}
+              style={{ gridColumn: i + 1, gridRow: `${1 + top} / span ${panel.rows}` }}
             >
               <Plus size={10} strokeWidth={3} aria-hidden />
             </button>
