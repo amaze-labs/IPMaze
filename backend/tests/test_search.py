@@ -4,6 +4,7 @@ and the rows themselves are in `test_search_cases.py`, shared with the browser."
 from __future__ import annotations
 
 import json
+import re
 from uuid import UUID
 
 import pytest
@@ -101,6 +102,102 @@ def test_every_site_kept_to_answers_what_its_lists_hold(user_client, erin, acme,
             assert r.status_code == 200, r.text
             for hit in r.json()["hits"]:
                 assert hit["id"] in allowed[hit["kind"]], (q, hit)
+
+
+def _across(site: UUID, far: UUID, *, said: bool) -> None:
+    """At `site`: two appliances with an address on `far`, a network of another
+    site, the management one and a further one, and a host that is also on a
+    mesh VPN nobody at the site is in. `said`: each of those addresses is
+    also written in the description of the other one."""
+    with Session(engine) as s:
+        here = s.exec(select(m.Network).where(m.Network.site_id == site)).first()
+        mine = {"user_id": here.user_id, "tenant_id": here.tenant_id}
+        mesh = m.Network(subnet="10.99.0.0/24", kind="mesh", **mine)
+        box = {"kind": "switch", "model": "Model Q", "site_id": site, **mine}
+        one = m.NetworkAppliance(name="edge-2", management_ip="10.30.0.88", management_network_id=far,
+                                 description="10.30.0.89" if said else None, **box)
+        two = m.NetworkAppliance(name="edge-1", description="10.30.0.88" if said else None, **box)
+        host = m.Host(hostname="edge-h2", kind="physical", role="server", **mine)
+        other = m.Host(hostname="edge-h1", kind="physical", role="server",
+                       description="10.99.0.7" if said else None, **mine)
+        s.add_all([mesh, one, two, host, other])
+        s.flush()
+        s.add(m.ApplianceAddress(appliance_id=two.id, network_id=far, ip="10.30.0.89"))
+        for h in (host, other):
+            s.add(m.Interface(host_id=h.id, name="lan", network_id=here.id, addressing="dhcp", **mine))
+        s.add(m.Interface(host_id=host.id, name="wg0", network_id=mesh.id, ip="10.99.0.7", addressing="static", **mine))
+        # Two owners of one value: a public subnet of the host, and the mesh.
+        lan = s.exec(select(m.Interface).where(m.Interface.host_id == other.id)).one()
+        s.add(m.PublicAddress(address="10.99.0.0/29", site_id=site, interface_id=lan.id, **mine))
+        s.commit()
+
+
+def test_an_address_on_a_hidden_network_is_neither_found_nor_told(shared, erin, keep):  # noqa: F811
+    _across(uid("site-b"), uid("nord"), said=True)
+
+    def found(client, q):
+        return [(h["kind"], h["name"]) for h in find(client, q)["hits"] if h["name"].startswith("edge-")]
+
+    assert found(shared, "10.30.0.88") == [("appliance", "edge-2"), ("appliance", "edge-1")]
+    assert found(shared, "10.30.0.89") == [("appliance", "edge-1"), ("appliance", "edge-2")]
+    assert found(shared, "10.99.0.7") == [("host", "edge-h2"), ("host", "edge-h1")]
+    keep(uid("site-b"))
+    # By what is written about them, and in the order that gives.
+    assert found(erin, "10.30.0.88") == [("appliance", "edge-1")]
+    assert found(erin, "10.30.0.89") == [("appliance", "edge-2")]
+    # `edge-h1` has the public subnet, and no own address says otherwise.
+    assert find(erin, "10.99.0.7")["hits"] == [
+        {"kind": "host", "id": str(_id("edge-h1")), "name": "edge-h1", "type": "physical", "found": "machine",
+         "address": "10.99.0.7", "site": "site-b"}]
+    told = find(erin, "edge")["hits"]
+    assert [(h["name"], h.get("address"), h.get("model")) for h in told] == [
+        ("edge-h1", None, None), ("edge-h2", None, None), ("edge-1", None, "Model Q"), ("edge-2", None, "Model Q")]
+
+
+def _id(hostname: str) -> UUID:
+    with Session(engine) as s:
+        return s.exec(select(m.Host.id).where(m.Host.hostname == hostname)).one()
+
+
+def test_a_kept_member_is_told_only_what_their_lists_say(user_client, erin, acme, demo, keep):  # noqa: F811
+    """Whatever a hit says is in the lists they can read, and an address or a
+    MAC those withhold finds nothing but the network or the site around it."""
+    lists = ("sites", "sites/overview", "networks", "hosts/overview", "interfaces", "appliances", "appliances/overview",
+             "vips", "clusters", "wifis", "labels", "public-addresses", "overlays")
+
+    def read() -> str:
+        answers = [erin.get(f"/api/{path}") for path in lists]
+        assert {r.status_code for r in answers} == {200}
+        return " ".join(r.text for r in answers)
+
+    values = re.compile(r"(?<![\w.:])(?:\d+\.\d+\.\d+\.\d+|(?:[0-9A-F]{2}:){5}[0-9A-F]{2})(?![\w.:])")
+    sites = [UUID(str(i)) for i in demo.values()]
+    with Session(engine) as s:
+        networks = {n.site_id: n.id for n in s.exec(select(m.Network).where(m.Network.site_id.is_not(None)))}
+    here = next(i for i in sites if i in networks)
+    _across(here, next(n for i, n in networks.items() if i != here), said=False)
+    whole = {path: user_client.get(f"/api/{path}", headers={"X-Tenant-ID": acme}).json() for path in lists}
+    every = set(values.findall(json.dumps(whole)))
+    withheld: set[str] = set()
+    for site in sites:
+        keep(site)
+        theirs = read()
+        known = set(values.findall(theirs))
+        for q in ("", "a", "e", "1", "10.", "edge", "192.168.", *sorted(known)[:5]):
+            for hit in erin.get("/api/search", params={"q": q, "limit": 50}).json()["hits"]:
+                for field in ("name", "address", "mac", "interface", "description", "model", "gateway", "site"):
+                    # An address that was asked for comes back as it was typed.
+                    if (value := hit.get(field)) is not None and not (field == "address" and hit.get("found")):
+                        assert json.dumps(value, ensure_ascii=False) in theirs, (q, field, hit)
+        # All that is withheld of the records they do see; some of the rest.
+        ids = {row.get("id") or row.get("site_id") for path in lists for row in erin.get(f"/api/{path}").json()}
+        seen = [row for rows in whole.values() for row in rows if (row.get("id") or row.get("site_id")) in ids]
+        near = set(values.findall(json.dumps(seen))) - known
+        for hidden in sorted(near) + sorted(every - known - near)[::20]:
+            withheld.add(hidden)
+            for hit in find(erin, hidden)["hits"]:
+                assert hit["kind"] in ("site", "network") and hit["found"] != "machine", (hidden, hit)
+    assert {"10.30.0.88", "10.30.0.89"} <= withheld
 
 
 def test_a_hidden_record_takes_no_place(shared, erin, keep):  # noqa: F811

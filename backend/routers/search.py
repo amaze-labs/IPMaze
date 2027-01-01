@@ -15,7 +15,9 @@ them in that order and cuts, never this module over a whole list.
 
 Every read is an ORM SELECT, so an access kept to some sites (#742) matches,
 orders and describes with what it sees and nothing else: the filter is on the
-session and reaches the subqueries (`tests/test_search.py`). The statements are
+session and reaches the subqueries (`tests/test_search.py`). One thing it can't
+do: a record they see may have an address on a network they don't, so an
+address is matched through `_told` and shown less `_hidden`. The statements are
 as many whatever the workspace holds.
 """
 
@@ -217,6 +219,22 @@ class _Search:
     def _mine(self, stmt: Any, model: Any):
         return scope_list(stmt, model, self.ctx)
 
+    def _told(self, stmt: Any, network_id: Any):
+        """Of rows with an address of their own, the ones whose network the
+        caller sees too: kept to some sites, they may see a machine and not
+        the network of one of its addresses, and every other read then
+        withholds the address (`SAID_WITH`, `ENDS` in `site_answers.py`)."""
+        if self.ctx.sites is None:
+            return stmt
+        return stmt.where(or_(network_id.is_(None), network_id.in_(select(Network.id))))
+
+    def _hidden(self, network_ids: Iterable[Optional[UUID]]) -> set[UUID]:
+        """`_told` for the rows of a page: the networks the caller can't see."""
+        ids = {i for i in network_ids if i is not None}
+        if self.ctx.sites is None or not ids:
+            return set()
+        return ids - set(self.session.exec(select(Network.id).where(ids_in(self.session, Network.id, ids))).all())
+
     def _rows(self, model: Any, ids: Iterable[UUID]) -> dict[UUID, Any]:
         rows = self.session.exec(select(model).where(ids_in(self.session, model.id, ids))).all()
         return {row.id: row for row in rows}
@@ -267,9 +285,8 @@ class _Search:
             return None
         if row.address != self.address:
             for model in (Interface, Vip):
-                if self.session.exec(
-                    self._mine(select(model.id), model).where(model.ip == self.address).limit(1)
-                ).first():
+                own = self._mine(select(model.id), model).where(model.ip == self.address)
+                if self.session.exec(self._told(own, model.network_id).limit(1)).first():
                     return None
         holder = row.holder
         where = self.lists.sites.get(holder.site_id or site.id)
@@ -438,7 +455,9 @@ class _Search:
             yield self._mine(
                 self._about(HostLabel.host_id, Label.name).join(Label, Label.id == HostLabel.label_id), Label
             )
-            yield self._mine(self._says(Interface.host_id, Interface.ip, fold=func.lower), Interface)
+            yield self._told(
+                self._mine(self._says(Interface.host_id, Interface.ip, fold=func.lower), Interface), Interface.network_id
+            )
             yield self._mine(self._says(Interface.host_id, Interface.mac, fold=func.lower), Interface)
             yield self._mine(
                 self._says(Interface.host_id, PublicAddress.address, fold=func.lower)
@@ -460,6 +479,7 @@ class _Search:
         for host_id, own in interfaces.items():
             own.sort(key=interface_sort_key)
             with_mac[host_id] = next((i for i in own if self.mac and i.mac == self.mac), None)
+        hidden = self._hidden(i.network_id for own in interfaces.values() for i in own if i.ip)
         networks = self._rows(Network, {i.network_id for i in with_mac.values() if i and i.network_id})
         out = []
         for h in (rows[i] for i in ids):
@@ -467,7 +487,9 @@ class _Search:
             if shown is None and (i := with_mac[h.id]):
                 shown = {"mac": i.mac, "interface": interface_label(i, networks.get(i.network_id))}
             if shown is None:
-                address = self._address([i.ip for i in interfaces[h.id]], first=not h.description)
+                address = self._address(
+                    [i.ip for i in interfaces[h.id] if i.network_id not in hidden], first=not h.description
+                )
                 shown = {"address": address} if address else {"description": h.description or None}
             out.append(SearchHit(kind="host", id=h.id, name=h.hostname, type=h.kind, **shown))
         return out
@@ -513,12 +535,14 @@ class _Search:
             yield self._mine(self._about(a.id, a.description), a)
             yield self._mine(self._about(a.id, a.model), a)
             yield self._mine(self._about(a.id, Site.name).join(Site, Site.id == a.site_id), a)
-            yield self._mine(self._says(a.id, a.management_ip, fold=func.lower), a)
+            yield self._told(
+                self._mine(self._says(a.id, a.management_ip, fold=func.lower), a), a.management_network_id
+            )
             yield self._mine(self._says(a.id, a.management_mac, fold=func.lower), a)
             own = ApplianceAddress
-            yield self._mine(
+            yield self._told(self._mine(
                 self._says(own.appliance_id, own.ip, fold=func.lower).join(a, a.id == own.appliance_id), a
-            )
+            ), own.network_id)
             port = AppliancePort
             yield self._mine(
                 self._says(port.appliance_id, port.mac, fold=func.lower).join(a, a.id == port.appliance_id), a
@@ -534,7 +558,10 @@ class _Search:
         if not ids:
             return []
         rows = self._rows(a, ids)
-        addresses = load_appliance_addresses(self.session, ids)
+        addresses = {i: [(x.management_network_id, x.management_ip)] for i, x in rows.items()}
+        for i, further in load_appliance_addresses(self.session, ids).items():
+            addresses[i] += [(r.network_id, r.ip) for r in further]
+        hidden = self._hidden(network_id for own in addresses.values() for network_id, _ in own)
         lines: dict[UUID, set[UUID]] = {i: set() for i in ids}
         for appliance_id, line_id in self.session.exec(
             select(AppliancePort.appliance_id, Uplink.id).join(Uplink, Uplink.port_id == AppliancePort.id)
@@ -546,7 +573,7 @@ class _Search:
             shown = self._as_machine("appliance", x.id)
             if shown is None:
                 address = self._address([
-                    x.management_ip, *(r.ip for r in addresses[x.id]),
+                    *(ip for network_id, ip in addresses[x.id] if network_id not in hidden),
                     *(r.address for r in self.lists.of(lines[x.id], x.id)), *(x.ranges or ()),
                 ])
                 shown = {"address": address} if address else {"model": x.model or None}
