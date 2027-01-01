@@ -33,6 +33,7 @@ body:
         - Position agent
         - MazeDNS sync
         - Ansible inventory plugin
+        - Windows DHCP sync
         - A new integration
         - Documentation
         - Not sure

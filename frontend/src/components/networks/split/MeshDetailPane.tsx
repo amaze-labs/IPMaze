@@ -35,6 +35,9 @@ export interface MeshDetailPaneProps {
   addressesLoading: boolean;
   highlightIp: string | null;
   onHighlight: (ip: string | null) => void;
+  /** The mesh itself, which belongs to the whole workspace. */
+  canEdit: boolean;
+  /** What is on it: members, routes, addresses. */
   canWrite: boolean;
   onEdit: () => void;
   onDelete: () => void;
@@ -63,6 +66,7 @@ function MeshDetail({
   addressesLoading,
   highlightIp,
   onHighlight,
+  canEdit,
   canWrite,
   onEdit,
   onDelete,
@@ -113,7 +117,7 @@ function MeshDetail({
         className="sticky top-0 z-10 bg-background/80 backdrop-blur-xl border-b border-foreground/[0.06] px-4 md:px-6 py-4"
       >
         <div className="flex items-start gap-3 flex-wrap">
-          <Button variant="ghost" isIconOnly size="sm" aria-label={t("detail.back")} className="md:hidden shrink-0" onPress={onBack}>
+          <Button variant="ghost" isIconOnly size="sm" aria-label={t("detail.back")} className="lg:hidden shrink-0" onPress={onBack}>
             <ArrowLeft size={18} />
           </Button>
 
@@ -141,13 +145,13 @@ function MeshDetail({
 
           {manual && (
             <div className="flex gap-1.5 shrink-0 ml-auto">
-              <ReadOnlyTooltip show={!canWrite}>
-                <Button variant="outline" size="sm" isDisabled={!canWrite} onPress={onEdit} startContent={<Pencil size={13} />}>
+              <ReadOnlyTooltip show={!canEdit} whole>
+                <Button variant="outline" size="sm" isDisabled={!canEdit} onPress={onEdit} startContent={<Pencil size={13} />}>
                   {t("meshPane.edit")}
                 </Button>
               </ReadOnlyTooltip>
-              <ReadOnlyTooltip show={!canWrite}>
-                <Button variant="danger-soft" size="sm" isDisabled={!canWrite} onPress={onDelete} startContent={<Trash2 size={13} />}>
+              <ReadOnlyTooltip show={!canEdit} whole>
+                <Button variant="danger-soft" size="sm" isDisabled={!canEdit} onPress={onDelete} startContent={<Trash2 size={13} />}>
                   {t("common:actions.delete")}
                 </Button>
               </ReadOnlyTooltip>

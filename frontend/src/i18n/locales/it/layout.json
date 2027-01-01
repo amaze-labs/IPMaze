@@ -145,6 +145,8 @@
     }
   },
   "readOnly": "Sola lettura (ruolo viewer)",
+  "readOnlySites": "Il tuo accesso è limitato ad alcuni siti",
+  "readOnlyShared": "Usato anche dove non puoi vedere: sola lettura",
   "picker": {
     "createNew": "Crea nuovo",
     "noItems": "Nessun elemento disponibile",

@@ -107,8 +107,9 @@
     "unsupported": "Este navegador só consegue mantê-la via HTTPS.",
     "saving": "Salvando o espaço de trabalho: {{done}} de {{total}}. Fique conectado até terminar.",
     "saved": "Todo o espaço de trabalho está salvo: {{ago}}.",
-    "incomplete_one": "A cópia está incompleta: não foi possível salvar {{count}} item. O IPMaze tenta de novo em alguns minutos.",
-    "incomplete_other": "A cópia está incompleta: não foi possível salvar {{count}} itens. O IPMaze tenta de novo em alguns minutos.",
+    "savedSize": "Todo o espaço de trabalho está salvo: {{ago}}, cerca de {{size}}.",
+    "lastWhole": "Última cópia completa: {{ago}}.",
+    "incomplete": "A cópia está incompleta ou desatualizada: não foi possível salvar tudo. O IPMaze tenta de novo em até uma hora.",
     "notSaved": "O espaço de trabalho ainda não está salvo: será assim que o IPMaze estiver acessível."
   },
   "apiTokens": {

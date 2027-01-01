@@ -1,0 +1,31 @@
+{
+  "ipmazeUrl": "https://ipmaze.example.com",
+  "snapshotPath": "C:\\IPMazeDhcp\\snapshots",
+  "maxSnapshotAgeHours": 48,
+  "includeLeases": false,
+  "prune": false,
+  "servers": [
+    { "name": "dhcp01.example.com", "site": "site-a" },
+    { "name": "dhcp02.example.com", "site": "site-b" }
+  ],
+  "scopes": {
+    "10.20.30.0/24": { "site": "site-b", "vlan": 30 }
+  },
+  "excludeScopes": [],
+  "applianceByName": {
+    "^(rtr|router|gw)([-_0-9]|$)": "router",
+    "^(sw|switch)([-_0-9]|$)": "switch",
+    "^(ap|wap)([-_0-9]|$)": "ap"
+  },
+  "roleByName": {
+    "^(srv|server)": "server",
+    "^(nas|truenas|unraid)": "storage",
+    "(printer|^hp|^brother|^epson)": "printer",
+    "(chromecast|shield|roku|appletv|sonos|denon)": "media",
+    "(cam|doorbell|nvr)": "surveillance",
+    "(shelly|tasmota|esp|hue|lutron|zigbee)": "smart_home",
+    "(iphone|ipad|pixel|galaxy|android)": "mobile",
+    "(^ups|^pdu)": "power",
+    "^(pc|ws|laptop)([-_0-9]|$)": "workstation"
+  }
+}

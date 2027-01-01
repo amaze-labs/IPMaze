@@ -77,6 +77,7 @@ import { ReorderControls, moveItem, useDragReorder } from "@/components/common/R
 import { airPortIds } from "@/lib/appliances";
 import { interfaceLabel, wifiConnection } from "@/lib/interfaces";
 import { Segmented } from "@/components/common/Segmented";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import {
@@ -110,7 +111,9 @@ import { portName, rankUnnumbered } from "@/lib/ports";
 import { PortTypeSpeed } from "@/components/common/PortType";
 import { HostConnections } from "@/components/hosts/HostConnections";
 import { ApplianceKindIcon } from "@/components/appliances/parts";
-import { hasSocket, takesConnection } from "@/lib/hostConnections";
+import { endHidden, hasSocket, takesConnection } from "@/lib/hostConnections";
+import { hides } from "@/lib/hidden";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
 import { useVmBridges } from "@/lib/useVmBridges";
 import { isMeshNetwork, networkDetail, networkOrder, networkSearchText } from "@/lib/networks";
 import { useNetworkPlace } from "@/lib/useNetworkPlace";
@@ -584,6 +587,7 @@ export function HostFormModal({
   const { t } = useTranslation(["hosts", "common"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
+  const { canWriteAll } = useSiteAccess();
   const isEdit = !!host;
   // Already on this host's page: no way "out" to offer.
   const onHostPage = useMatch("/hosts/:hostId")?.params.hostId === host?.id;
@@ -635,7 +639,7 @@ export function HostFormModal({
   const [staged, setStaged] = useState<StagedIface[]>([]);
   // What a create that failed halfway already saved (#551): the host, and its
   // interfaces by `tmpId`, each as it was sent. The next Save completes it.
-  const created = useRef<{ host: Host; ifaces: Map<string, { id: string; sent: string }> } | null>(null);
+  const created = useRef<{ host: Host; ifaces: Map<string, { id: string | null; sent: string }> } | null>(null);
   // The host is saved but not all of its interfaces: said in the form.
   const [stagedError, setStagedError] = useState<string | null>(null);
 
@@ -892,7 +896,7 @@ export function HostFormModal({
   }
   const connectedPortIds = new Set<string>(airPortIds(appliances));
   for (const l of allLinks) {
-    connectedPortIds.add(l.port_id);
+    if (l.port_id) connectedPortIds.add(l.port_id);
     if (l.peer_port_id) connectedPortIds.add(l.peer_port_id);
   }
   // interface id -> the link that cables it (peer_interface_id), if any.
@@ -925,10 +929,10 @@ export function HostFormModal({
   // interface id -> the interface at the other end of its host-to-host cable.
   const hostLinkPeer = new Map<string, string>();
   for (const hl of allHostLinks) {
-    connectedInterfaceIds.add(hl.interface_a_id);
-    connectedInterfaceIds.add(hl.interface_b_id);
-    hostLinkPeer.set(hl.interface_a_id, hl.interface_b_id);
-    hostLinkPeer.set(hl.interface_b_id, hl.interface_a_id);
+    const { interface_a_id: a, interface_b_id: b } = hl;
+    if (a) connectedInterfaceIds.add(a);
+    if (b) connectedInterfaceIds.add(b);
+    if (a && b) hostLinkPeer.set(a, b).set(b, a);
   }
 
   const bondPeerLabel = (b: Bond) => {
@@ -954,8 +958,8 @@ export function HostFormModal({
     mutationFn: async (u: Unplugging) => {
       if (u.what === "cable") {
         const link = linkByInterface.get(u.iface.id);
-        const info = link ? portInfo.get(link.port_id) : undefined;
-        if (!link || !info) return;
+        const info = link?.port_id ? portInfo.get(link.port_id) : undefined;
+        if (!link?.port_id || !info) return;
         await unlinkPort(info.applianceId, link.port_id);
       } else if (u.what === "hostlink") {
         await unlinkInterface(u.iface.id);
@@ -1062,40 +1066,59 @@ export function HostFormModal({
         if (orderChanged) await setHostInterfaceOrder(host!.id, orderedIds);
         return updated;
       }
-      // Create the host first, then persist each staged interface against the
-      // new host id, sequentially. On the first interface failure we stop and
+      // Create the host with its first interface, both or neither (#742: an
+      // access kept to some sites can't save a host that is at none of them),
+      // then persist the others against the new host id, sequentially. On the first interface failure we stop and
       // throw; the host already exists, so the next Save goes on from there
       // (#551): what was saved is updated, removed or left alone, never
       // created twice. onSettled still refreshes both lists.
       // An error of the host's own is not one of an interface.
       let hostSaved = !created.current;
-      created.current ??= { host: await createHost(payload), ifaces: new Map() };
-      const { ifaces: saved } = created.current;
       const physical = values.kind === "physical";
       const rows = staged.filter((s) => stagedHasContent(s, physical));
+      if (!created.current) {
+        // One on a site's network, if any: it is what puts the host at a site.
+        const first = rows.find((r) => networks.some((n) => n.id === r.network_id && n.site_id)) ?? rows[0];
+        const { host_id: _, ...iface } = first ? stagedPayload(first, "", physical) : { host_id: "" };
+        const host = await createHost(first ? { ...payload, interface: iface as Omit<InterfaceCreate, "host_id"> } : payload);
+        created.current = { host, ifaces: new Map() };
+        // The answer is the host: the interface's id is looked up if a later
+        // save needs it.
+        if (first) created.current.ifaces.set(first.tmpId, { id: null, sent: JSON.stringify(stagedPayload(first, host.id, physical)) });
+      }
+      const { ifaces: saved } = created.current;
+      const hostId = created.current.host.id;
+      const idOf = async (s: { id: string | null }) => {
+        if (s.id) return s.id;
+        const others = new Set([...saved.values()].map((x) => x.id));
+        const found = (await listInterfaces()).find((i) => i.host_id === hostId && !i.represents_bond_id && !others.has(i.id));
+        if (!found) throw new Error(t("hostForm.partlySaved", { host: created.current!.host.hostname }));
+        return (s.id = found.id);
+      };
       try {
         // First what frees an address another row may be taking.
         for (const [tmpId, s] of [...saved]) {
           if (rows.some((row) => row.tmpId === tmpId)) continue;
-          await deleteInterface(s.id);
+          await deleteInterface(await idOf(s));
           saved.delete(tmpId);
         }
         // Then the ports' types and speeds: a host that has one can't become a
         // VM (#726).
         if (!physical && created.current.host.kind === "physical") {
           for (const [tmpId, s] of saved) {
-            await updateInterface(s.id, { media: null, speed: null });
-            saved.set(tmpId, { id: s.id, sent: "" });
+            const id = await idOf(s);
+            await updateInterface(id, { media: null, speed: null });
+            saved.set(tmpId, { id, sent: "" });
           }
         }
         if (!hostSaved) created.current.host = await updateHost(created.current.host.id, payload);
         hostSaved = true;
         for (const row of rows) {
-          const iface = stagedPayload(row, created.current.host.id, physical);
+          const iface = stagedPayload(row, hostId, physical);
           const sent = JSON.stringify(iface);
           const before = saved.get(row.tmpId);
           if (before?.sent === sent) continue;
-          const { id } = before ? await updateInterface(before.id, iface) : await createInterface(iface);
+          const { id } = before ? await updateInterface(await idOf(before), iface) : await createInterface(iface);
           saved.set(row.tmpId, { id, sent });
         }
       } catch (err) {
@@ -1244,7 +1267,7 @@ export function HostFormModal({
                             selectedIds={field.value}
                             onChange={field.onChange}
                             onCreateNew={
-                              canWrite ? () => setLabelModalOpen(true) : undefined
+                              canWriteAll ? () => setLabelModalOpen(true) : undefined
                             }
                             createLabel={t("hostForm.createLabel")}
                             getKey={(l) => l.id}
@@ -1382,7 +1405,7 @@ export function HostFormModal({
                               placeOnNodes(watchedKind, id ?? "", before);
                             }}
                             onCreateNew={
-                              canWrite ? () => setClusterModalOpen(true) : undefined
+                              canWriteAll ? () => setClusterModalOpen(true) : undefined
                             }
                             createLabel={t("hostForm.createCluster")}
                             getKey={(c) => c.id}
@@ -1547,7 +1570,7 @@ export function HostFormModal({
                               const link = iface
                                 ? linkByInterface.get(iface.id)
                                 : undefined;
-                              const linkPortInfo = link
+                              const linkPortInfo = link?.port_id
                                 ? portInfo.get(link.port_id)
                                 : undefined;
                               // A host-to-host cable (#74): the interface on the
@@ -1561,14 +1584,20 @@ export function HostFormModal({
                               const hostPeerLabel = hostPeer
                                 ? `${hostsById.get(hostPeer.host_id)?.hostname ?? t("detail.actions.fallbackHost")} · ${labelOf(hostPeer)}`
                                 : t("hostForm.anotherHost");
-                              const cabled = !!link || !!hostPeerId;
+                              const drawn = previewRow?.interfaces.find((i) => i.id === iface?.id);
+                              // Goes where this access doesn't see (#742).
+                              const cantSee = !!drawn && endHidden(drawn);
+                              const cutOff = !!drawn && hides(drawn, "cabled_to");
+                              const cabled = !!link || !!hostPeerId || cutOff;
                               const air = airOf(iface);
                               // What a Disconnect here takes it off.
                               const farEnd = air
                                 ? t("detail.actions.peerWifi", { conn: air })
                                 : linkPortInfo
                                   ? `${linkPortInfo.applianceName} · ${linkPortInfo.portName}`
-                                  : hostPeerLabel;
+                                  : cantSee
+                                    ? t("common:cantSee")
+                                    : hostPeerLabel;
                               // Virtual wiring: intra-host bridge pointer +
                               // (VMs) bridge attachments on parent nodes.
                               const bridgedToIface = iface?.bridged_to_interface_id
@@ -1580,6 +1609,7 @@ export function HostFormModal({
                               const hasConnection =
                                 cabled ||
                                 !!air ||
+                                cantSee ||
                                 !!bridgedToIface ||
                                 ifaceBridges.length > 0;
                               return (
@@ -1712,6 +1742,7 @@ export function HostFormModal({
                                             <span className="min-w-0 break-words">{air}</span>
                                           </span>
                                         )}
+                                        {cantSee && <HiddenEnd className="text-[11px]" />}
                                         {hostPeerId && (
                                           <span className="flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-success-fg">
                                             <ArrowRight size={11} className="shrink-0" />
@@ -1803,7 +1834,7 @@ export function HostFormModal({
                                             );
                                           })}
                                         {!hasConnection &&
-                                          !previewRow?.interfaces.find((i) => i.id === iface?.id)?.uplink &&
+                                          !drawn?.uplink &&
                                           (!iface || takesConnection(iface, network, vmBridges)) && (
                                           <span className="text-default-400/60 italic text-[11px]">
                                             {t("hostForm.notConnected")}
@@ -1822,13 +1853,13 @@ export function HostFormModal({
                                       iface &&
                                       !iface.represents_bond_id &&
                                       (cabled || air ? (
-                                        <ReadOnlyTooltip show={!canWrite}>
+                                        <ReadOnlyTooltip show={!canWrite || cutOff}>
                                           <Button
                                             type="button"
                                             variant="ghost"
                                             size="sm"
                                             className="h-7 px-2 min-w-0 text-default-400 hover:text-danger rounded-full"
-                                            isDisabled={!canWrite}
+                                            isDisabled={!canWrite || cutOff}
                                             onPress={() =>
                                               setUnplugging(
                                                 air

@@ -11,8 +11,10 @@ scripted.
 - [Export and import](#export-and-import)
 - [Ansible inventory and ssh_config](#ansible-inventory-and-ssh_config)
 - [Addresses of a router](#addresses-of-a-router)
+- [A host with its first interface](#a-host-with-its-first-interface)
 - [Port types and speeds](#port-types-and-speeds)
 - [A router that runs as a VM](#a-router-that-runs-as-a-vm)
+- [Duplicating an appliance](#duplicating-an-appliance)
 - [Public addresses](#public-addresses)
 - [Cloud sites](#cloud-sites)
 - [Documentation pages](#documentation-pages)
@@ -245,7 +247,7 @@ Workspace admin. Listing is open to a personal token; create and cancel need a b
 
 | Route | |
 | --- | --- |
-| `POST /api/tenants/{id}/invitations` | `{"identifier": "bob", "role": "viewer"}`, a username or an email, and optionally [`access_ends_at`](#an-access-that-ends). Browser session only (`403` for an API token). Always `201` with the same shape whether the account exists or not; `409` if that person is already a member; `422` for an unknown role or a blank identifier; `429` past 10 a minute per admin. |
+| `POST /api/tenants/{id}/invitations` | `{"identifier": "bob", "role": "viewer"}`, a username or an email, and optionally [`access_ends_at`](#an-access-that-ends) and [`sites`](#an-access-to-some-sites). Browser session only (`403` for an API token). Always `201` with the same shape whether the account exists or not; `409` if that person is already a member; `422` for an unknown role or a blank identifier; `429` past 10 a minute per admin. |
 | `GET /api/tenants/{id}/invitations` | the pending ones |
 | `DELETE /api/tenants/{id}/invitations/{invitation_id}` | cancel; browser session only (`403` for an API token) |
 
@@ -281,8 +283,8 @@ never. It is in the members, the invitations and, for your own access, in
 can be accepted.
 
 `PATCH /api/tenants/{id}/members/{user_id}` (workspace admin, browser session
-only) takes `role`, `access_ends_at` or both, and leaves alone what you don't
-send:
+only) takes `role`, `access_ends_at` and [`sites`](#an-access-to-some-sites), and
+leaves alone what you don't send:
 
 ```json
 {"access_ends_at": "2027-03-30T21:59:59Z"}
@@ -293,6 +295,55 @@ An admin can't have one (`422` `access_end_not_for_admin`), and a role change to
 or from admin takes it away. From that moment the person is not a member: they
 are in no list, and their calls with the workspace's `X-Tenant-ID`, tokens
 included, answer `403` like those of anybody else.
+
+### An access to some sites
+
+A viewer, a manager or a service token can be
+[kept to some sites](authentication.md#access-to-some-sites):
+
+```json
+{"sites": {"site_ids": ["6f1c…"], "wifi_passwords": false}}
+```
+
+`sites` is `null` for whoever sees everything. It is in the members, the
+invitations and the service tokens, and for your own access in
+`GET /api/tenants`. An admin sets it, in a browser session, when creating an
+invitation or a service token and with their `PATCH`: left out it stays as it is,
+`null` gives everything back. Who is invited reads the names, in `site_names`.
+An empty `site_ids` in an answer is an access whose sites were all deleted: it
+sees nothing.
+
+| `422` code | Meaning |
+|---|---|
+| `site_access_empty` | `site_ids` is empty |
+| `site_access_unknown` | one of them isn't a site of this workspace |
+| `site_access_not_for_admin` | an admin sees every site |
+
+A caller kept to some sites uses the same endpoints and gets only what is at
+those sites; the rest is a `404`, as if it didn't exist. `GET /api/site-access`
+says which sites they are and, in `read_only_ids`, which of the records the
+caller sees it can't change. Its own sites are not among them: a manager edits
+their record, but can't create a site or delete one (`403`
+`outside_your_sites`). In the answers:
+
+- A value that would name something hidden is `null`, or left out of its list,
+  and the field is in `_withheld`, as for a
+  [limited token](#what-a-limited-token-gets): the `peer` of a port that is
+  cabled to something hidden, the far site of a VPN. So `null` in `_withheld`
+  never means free or empty.
+- `password` is always in `_withheld` without `wifi_passwords`, whether one is
+  recorded or not.
+- An error that could name something hidden is `details_withheld`, with the
+  same status: `params.reason` is the code it would have had.
+
+| Code | Meaning |
+|---|---|
+| `403` `site_access_route` | this endpoint isn't open to an access kept to some sites (export, import, documentation pages, audit log, …) |
+| `403` `outside_your_sites` | the request changes something that isn't only at the caller's sites. Nothing was changed |
+| `403` `wifi_passwords_hidden` | the request writes a Wi-Fi password, or asks how they are encrypted, without `wifi_passwords` |
+| `409` `used_outside_your_sites` | deleting this would change something the caller can't see |
+| `409` `leaves_your_sites` | after this change, what `params.name` names would be at none of the caller's sites |
+| `422` `host_needs_your_site` | a new host has to be at one of the caller's sites: create it [with its first interface](#a-host-with-its-first-interface) |
 
 ### Owners
 
@@ -544,6 +595,22 @@ curl -fsS -X PUT -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: appl
 - Any appliance can have them, a switch that routes included. An unmanaged one
   has no address at all.
 
+## A host with its first interface
+
+`POST /api/hosts` takes an optional `interface`, saved together with the host:
+both or neither. It has the fields of `POST /api/interfaces`, without `host_id`:
+
+```bash
+curl -fsS -X POST -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"hostname\":\"nas-01\",\"kind\":\"physical\",\"interface\":{\"network_id\":\"$NETWORK_ID\",\"ip\":\"10.20.0.15\"}}" \
+  "$IPMAZE_URL/api/hosts"
+```
+
+The answer is the host. Its other interfaces are added with
+`POST /api/interfaces`, as always. Whoever is
+[kept to some sites](#an-access-to-some-sites) creates a host this way, unless
+its cluster or its nodes already say it is at one of them.
+
 ## VLANs and bridges on one cable
 
 A cable belongs to one interface, the physical one. What shares it sits on that
@@ -684,6 +751,31 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   broadcasts are removed with it; it is a `409` while an interface joins it by
   name (`ap_clients_pinned_wifi`) or an access point is uplinked to it
   (`integrated_ap_has_uplinks`).
+
+## Duplicating an appliance
+
+A second switch, router or access point like one you already have:
+
+```bash
+curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application/json" \
+  -d "{\"name\":\"sw-office\",\"site_id\":\"$OTHER_SITE_ID\",\"copy_labels\":false}" \
+  "$IPMAZE_URL/api/appliances/$APPLIANCE_ID/duplicate"
+```
+
+- Only `name` is required. Without `site_id` the new one is at the same site.
+  Send `"copy_labels": false` when the port labels name what is plugged in.
+- Copied: the kind, model, description and settings, the front panel, every port
+  with its settings and VLANs, and the Wi-Fis it broadcasts.
+- Not copied: addresses and MACs, cables, bonds, Internet lines, a wireless
+  uplink, the nodes and bridges of a virtual one, `external_source` and
+  `external_id`.
+- What a provider runs at a [cloud site](#cloud-sites) can't be duplicated:
+  `409 appliance_cloud_duplicate`.
+- It is all or nothing. A [limited token](#writing-with-a-limited-token) needs to
+  read and write everything that is copied, labels included, and to create
+  appliances and ports. An access kept to [some sites](#an-access-to-some-sites)
+  is refused (`403 outside_your_sites`) when the original broadcasts a Wi-Fi it
+  doesn't see.
 
 ## Public addresses
 

@@ -1,6 +1,6 @@
 import i18n, { locale } from "@/i18n";
 
-import { isCacheable, isUpstreamDown, markLive, markServedFromCopy, recall, remember, signedInAccount, wifiSwaps } from "./offlineCache";
+import { copyCut, isCacheable, isUpstreamDown, markLive, markServedFromCopy, recall, remember, signedInAccount } from "./offlineCache";
 
 // Active tenant scope for the whole SPA. `null` means no header sent, which
 // is "Personal" scope (tenant_id IS NULL) — or, for an account without a
@@ -198,7 +198,7 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
 
   // Network first, then the copy saved on this device (#331, offlineCache.ts).
   const cacheable = isCacheable(opts.method, url);
-  const asked = wifiSwaps(scope);
+  const asked = copyCut();
   const fromCopy = async () => {
     const saved = cacheable ? await recall(url, scope) : undefined;
     if (saved) markServedFromCopy(saved);
@@ -291,6 +291,10 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
     // was deleted or left, or Personal was removed in another tab.
     if (body.code === "personal_workspace_missing" || body.code === "not_a_member") {
       window.dispatchEvent(new CustomEvent("ipmaze:workspace-gone"));
+    }
+    // Kept to other sites than this tab knows (#742).
+    if (body.code === "site_access_route" || body.code === "wifi_passwords_hidden") {
+      window.dispatchEvent(new CustomEvent("ipmaze:access-changed"));
     }
     if (body.code === "workspace_closing") {
       window.dispatchEvent(new CustomEvent("ipmaze:workspace-closing"));

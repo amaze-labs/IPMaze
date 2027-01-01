@@ -25,9 +25,10 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ApplianceAddressesGoNote } from "@/components/common/ApplianceAddressesGoNote";
 import { LinesGoNote } from "@/components/common/LinesGoNote";
 import { EmptyState } from "@/components/common/EmptyState";
-import { SplitListShell } from "@/components/common/SplitList";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
+import { SplitListShell, splitDetailSide, splitListSide } from "@/components/common/SplitList";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
-import { useTenant } from "@/auth/TenantContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { useKeepSite, useSiteScopedFilters } from "@/lib/useSiteScope";
 import { looksLikeIp } from "@/lib/ipSearch";
 import { ipInCidr } from "@/lib/ip";
@@ -46,9 +47,9 @@ interface Filters {
 const flattenRoutes = (results: { data?: OverlayRoute[] }[]): OverlayRoute[] =>
   results.flatMap((r) => r.data ?? []);
 
-/** Same breakpoint as Tailwind's `md:`, where both panes are on screen. */
-const SPLIT_MEDIA = "(min-width: 768px)";
-const isSplit = () => typeof window !== "undefined" && window.matchMedia?.(SPLIT_MEDIA).matches === true;
+/** Same breakpoint as Tailwind's `md:`, where a pane scrolls on its own. */
+const PANES_SCROLL_MEDIA = "(min-width: 768px)";
+const panesScroll = () => typeof window !== "undefined" && window.matchMedia?.(PANES_SCROLL_MEDIA).matches === true;
 
 /**
  * Networks split view: the list pane on the left, the selected network on
@@ -62,7 +63,7 @@ export function NetworksPage() {
   const { networkId = null } = useParams<{ networkId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWrite } = useTenant();
+  const { canAdd: canWrite, canWriteAll, canChange, siteless } = useSiteAccess();
   const [filters, setFilters] = useSiteScopedFilters<Filters>({ siteId: null });
   const onSiteChange = useCallback((siteId: string | null) => setFilters({ siteId }), [setFilters]);
 
@@ -169,7 +170,7 @@ export function NetworksPage() {
   useLayoutEffect(() => {
     const prev = prevNetworkId.current;
     prevNetworkId.current = networkId;
-    if (prev === networkId || isSplit()) return;
+    if (prev === networkId || panesScroll()) return;
     window.scrollTo(0, networkId ? 0 : listScrollY.current);
   }, [networkId]);
 
@@ -287,6 +288,8 @@ export function NetworksPage() {
   );
   const backToList = useCallback(() => navigate(keepSite("/networks")), [navigate, keepSite]);
 
+  if (siteless) return <NoSiteAccess />;
+
   // ---- render ------------------------------------------------------------
   let listPane: ReactNode;
   if (networksQ.isLoading || sitesQ.isLoading) {
@@ -334,21 +337,15 @@ export function NetworksPage() {
     );
   }
 
-  const detailOnPhone = !!networkId;
+  const detailOpen = !!networkId;
   return (
-    // md+: the shell's full-bleed column is the viewport, so each pane
-    // scrolls on its own. Phones: one pane at a time, on the page scroll.
+    // lg+: both panes; below, one at a time. From md the shell's full-bleed
+    // column is the viewport and a pane scrolls on its own, on a phone the page does.
     <div className="flex w-full flex-1 min-h-0">
-      <div className={detailOnPhone ? "hidden md:flex md:min-h-0 md:flex-col" : "flex w-full flex-col md:w-auto md:min-h-0"}>
+      <div className={splitListSide(detailOpen)}>
         {listPane}
       </div>
-      <div
-        className={
-          detailOnPhone
-            ? "flex min-w-0 flex-1 flex-col md:min-h-0"
-            : "hidden md:flex md:min-h-0 md:min-w-0 md:flex-1 md:flex-col"
-        }
-      >
+      <div className={splitDetailSide(detailOpen)}>
         {networksQ.isLoading && networkId ? (
           <div className="flex flex-1 items-center justify-center py-24">
             <Spinner color="accent" size="lg" />
@@ -362,6 +359,7 @@ export function NetworksPage() {
             addressesLoading={addressesQ.isLoading}
             highlightIp={shownHighlight}
             onHighlight={setHighlightIp}
+            canEdit={canWriteAll}
             canWrite={canWrite}
             onEdit={() => setEditOpen(true)}
             onDelete={() => setDeleteOpen(true)}
@@ -381,7 +379,7 @@ export function NetworksPage() {
             highlightIp={shownHighlight}
             onHighlight={setHighlightIp}
             aggregate={aggregate}
-            canWrite={canWrite}
+            canWrite={canChange(selected?.id)}
             onEdit={() => {
               setEditing(selected);
               setEditOpen(true);

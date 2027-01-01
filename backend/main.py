@@ -38,6 +38,7 @@ from routers import (
     auth_oidc,
     bonds,
     clusters,
+    counts,
     host_links,
     host_overview,
     inventory,
@@ -55,6 +56,7 @@ from routers import (
     password_reset,
     public_addresses,
     reservations,
+    site_access,
     site_overview,
     wifi_overview,
     wifi_vault,
@@ -331,7 +333,7 @@ _OPENAPI_TAGS = [
     {"name": "transfer", "description": "Export and import of a whole workspace as one JSON document."},
     {"name": "metrics", "description": "Prometheus scrape of the workspace."},
     {"name": "tenants", "description": "Shared workspaces: members, roles, service tokens, audit log."},
-    {"name": "workspace", "description": "Personal workspace: wipe, convert to or from a shared one."},
+    {"name": "workspace", "description": "How many records it holds. Personal workspace: wipe, convert to or from a shared one."},
     {"name": "users", "description": "Accounts, sign-in, API tokens, two-factor."},
     {"name": "auth", "description": "Sign-in configuration, password policy and reset, OIDC."},
     {"name": "ui", "description": "Settings the web app reads."},
@@ -1140,6 +1142,7 @@ app.include_router(appliance_overview.router)
 app.include_router(appliances.router)
 app.include_router(bonds.router)
 app.include_router(clusters.router)
+app.include_router(counts.router)
 app.include_router(host_links.router)
 # host_overview must precede /api/hosts/{host_id}: that route is UUID-typed
 # and would answer 422 for the literal "overview".
@@ -1156,6 +1159,7 @@ app.include_router(pages.router)
 app.include_router(site_vpns.router)
 # Before sites.router: /api/sites/{site_id} is UUID-typed (see host_overview).
 app.include_router(site_overview.router)
+app.include_router(site_access.router)
 app.include_router(sites.router)
 app.include_router(tenants.router)
 app.include_router(invitations.router)

@@ -16,7 +16,7 @@ from dependencies import get_session, get_context, require_write, RequestContext
 from db_lock import lock_row
 from routers._iface_wifi import network_wifi_links, set_interface_aps, set_wifi_networks, wifi_network_ids
 from routers._scope import owner_fields, scope_list, scoped_get
-from routers._wifi_vault import assert_password_fits_scope, get_vault
+from routers._wifi_vault import assert_password_fits_scope, get_vault, require_wifi_passwords
 
 router = APIRouter(dependencies=[Depends(get_context)])
 
@@ -33,6 +33,8 @@ def create_wifi(
     ctx: RequestContext = Depends(get_context),
 ):
     require_write(ctx)
+    if wifi.password is not None:
+        require_wifi_passwords(ctx)
     # All or nothing (#351): an encrypted scope takes only envelopes, a
     # plain one only plain text — whatever client sends it.
     assert_password_fits_scope(wifi.password, get_vault(session, ctx))
@@ -63,6 +65,7 @@ def update_wifi(
     changes = wifi.model_dump(exclude_unset=True)
     network_ids = changes.pop("network_ids", None)
     if "password" in changes:
+        require_wifi_passwords(ctx)
         assert_password_fits_scope(changes["password"], get_vault(session, ctx))
 
     for key, value in changes.items():

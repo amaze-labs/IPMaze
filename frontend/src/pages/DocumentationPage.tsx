@@ -1,18 +1,20 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { NotebookText, RefreshCw, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { deletePage, listPages, PAGES_KEY } from "@/api/endpoints/pages";
+import { deletePage, PAGES_KEY } from "@/api/endpoints/pages";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { useTenant } from "@/auth/TenantContext";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
-import { SplitListShell } from "@/components/common/SplitList";
+import { SplitListShell, splitDetailSide, splitListSide } from "@/components/common/SplitList";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { PageDetailPane } from "@/components/pages/PageDetailPane";
 import { PageEditPane } from "@/components/pages/PageEditPane";
 import { PageListPane } from "@/components/pages/PageListPane";
+import { usePages } from "@/components/pages/usePages";
 import { useRecords } from "@/components/pages/useRecords";
 import { getPageDraft, NEW_PAGE, setPageDraft } from "@/lib/pageDrafts";
 import { usePageTitle } from "@/lib/pageTitle";
@@ -30,8 +32,9 @@ export function DocumentationPage() {
   const editAsked = useSearchParams()[0].has("edit");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWrite, activeTenantId: scope } = useTenant();
-  const pagesQ = useQuery({ queryKey: PAGES_KEY, queryFn: listPages });
+  const { activeTenantId: scope } = useTenant();
+  const { canWriteAll: canWrite, limited } = useSiteAccess();
+  const pagesQ = usePages();
   const records = useRecords();
   const page = pagesQ.data?.find((p) => p.id === pageId);
   const isNew = pageId === NEW_PAGE;
@@ -51,10 +54,12 @@ export function DocumentationPage() {
     },
   });
 
+  // An access kept to some sites has no pages (#742): an old link, a change of workspace.
+  if (limited) return <Navigate to="/" replace />;
   if (!pagesQ.data) {
     return (
       <div className="flex min-h-0 w-full flex-1">
-        <div className="flex w-full flex-col md:w-auto md:min-h-0">
+        <div className={splitListSide(false)}>
           <SplitListShell title={t("common:entities.documentation")} label={t("list.label")}>
             {pagesQ.isError ? (
               <EmptyState
@@ -71,13 +76,13 @@ export function DocumentationPage() {
   }
 
   return (
-    // md+: the shell's full-bleed column is the viewport, so each pane
-    // scrolls on its own. Phones: one pane at a time, on the page scroll.
+    // lg+: both panes; below, one at a time. From md the shell's full-bleed
+    // column is the viewport and a pane scrolls on its own, on a phone the page does.
     <div className="flex min-h-0 w-full flex-1">
-      <div className={pageId ? "hidden md:flex md:min-h-0 md:flex-col" : "flex w-full flex-col md:w-auto md:min-h-0"}>
+      <div className={splitListSide(!!pageId)}>
         <PageListPane pages={pagesQ.data} selectedId={pageId} scope={scope} canWrite={canWrite} onCreate={() => navigate(`/pages/${NEW_PAGE}`)} />
       </div>
-      <div className={pageId ? "flex min-w-0 flex-1 flex-col md:min-h-0" : "hidden md:flex md:min-h-0 md:min-w-0 md:flex-1 md:flex-col"}>
+      <div className={splitDetailSide(!!pageId)}>
         {isEditing ? (
           <PageEditPane
             key={`${scope}/${pageId}`}

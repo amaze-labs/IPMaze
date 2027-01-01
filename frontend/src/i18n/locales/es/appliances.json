@@ -176,6 +176,7 @@
   "legend": {
     "toHost": "a un host",
     "toAppliance": "a un equipo",
+    "cantSee": "a algo que no puedes ver",
     "overAir": "por radio",
     "free": "libre",
     "radio": "radio",
@@ -403,6 +404,14 @@
       "cabled": "Un puerto tiene un cable o está en un bond: desconéctalos primero o el guardado se rechaza.",
       "drops": "Al guardar se eliminan los nodos donde se ejecuta y los bridges de sus interfaces."
     }
+  },
+  "duplicate": {
+    "action": "Duplicar",
+    "title": "Duplicar equipo",
+    "labels": "Copiar las etiquetas de los puertos",
+    "labelsHint": "Desmárcalo si indican lo que está conectado: el equipo nuevo no tiene nada conectado.",
+    "notCopied": "Las direcciones, los cables, los bonds y las líneas de Internet no se copian.",
+    "notCopiedVirtual": "Las direcciones, las líneas de Internet y los nodos donde se ejecuta no se copian."
   },
   "list": {
     "loadError": "No se pudieron cargar los equipos",

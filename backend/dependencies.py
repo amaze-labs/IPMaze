@@ -29,6 +29,7 @@ from fastapi.security import (
 from dotenv import load_dotenv
 
 if TYPE_CHECKING:
+    from site_access import SiteAccess
     from token_workspaces import Kept
 
 # Load .env if present (no-op if the file doesn't exist)
@@ -917,6 +918,10 @@ class RequestContext:
     # `get_context` has checked the scope: only a route judged by something
     # else (`SITE_OWNED_ROUTES`) looks at it.
     kept: Optional["Kept"] = None
+    # The sites a member or a service token is kept to (#742), None = all of
+    # them. `site_access.py` holds the session to it: a route looks at it only
+    # to say so, never to filter.
+    sites: Optional["SiteAccess"] = None
 
 
 # What a site's agent calls with a personal key and no `X-Tenant-ID` (method,
@@ -982,6 +987,8 @@ def get_context(
     workspace whose admins are all suspended (#681)."""
     from account_schedule import refuse_if_read_only
     from limited_answers import STATE_KEY, limit_context, limit_request
+    from site_access import access_of
+    from site_answers import limit_to_sites
     from token_expiry import is_expired
     from token_workspaces import refuse_outside
 
@@ -1020,10 +1027,12 @@ def get_context(
             role=tok.role,
             service_account_id=tok.id,
             limits=limits,
+            sites=access_of(session, tok),
         )
         # Stash the resolved context so the post-response audit middleware
         # knows the actor + tenant without redoing auth.
         request.state.audit_ctx = ctx
+        limit_to_sites(request, session, ctx)
         limit_context(request, session, ctx)
         return ctx
 
@@ -1090,8 +1099,10 @@ def get_context(
         signed_in_with=signed_in_with,
         limits=limits,
         kept=kept,
+        sites=access_of(session, membership),
     )
     request.state.audit_ctx = ctx
+    limit_to_sites(request, session, ctx)
     limit_context(request, session, ctx)
     return ctx
 

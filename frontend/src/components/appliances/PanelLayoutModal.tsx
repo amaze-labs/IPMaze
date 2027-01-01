@@ -24,7 +24,7 @@ import { Segmented } from "@/components/common/Segmented";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput, ToggleSwitch } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
-import { numberRanges, peerLabel } from "@/lib/appliances";
+import { numberRanges, peerLabel, peerHidden } from "@/lib/appliances";
 import {
   draftFromSaved,
   holeNumber,
@@ -283,7 +283,7 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
 
   // Connected = cabled, in a bond or on an Internet line: never removed alone.
   const connection = (p: OverviewPort) =>
-    p.peer ? t("layout.selection.cabled") : p.bond_id ? t("layout.selection.bonded") : p.uplink ? t("layout.selection.uplink") : null;
+    p.peer || peerHidden(p) ? t("layout.selection.cabled") : p.bond_id ? t("layout.selection.bonded") : p.uplink ? t("layout.selection.uplink") : null;
   const selectedPort = selected && "id" in selected ? (draftPorts.find((p) => p.id === selected.id) ?? null) : null;
   const selectedHole =
     selected && "hole" in selected && draft[selected.hole.block]?.slots[selected.hole.index]?.kind === "hole" ? selected.hole : null;
@@ -400,8 +400,9 @@ export function PanelLayoutModal({ a, isOpen, onClose }: { a: ApplianceOverview;
   const consequence = (p: OverviewPort) => {
     const bond = p.bond_id ? (a.bonds.find((b) => b.id === p.bond_id)?.name ?? t("layout.itsBond")) : null;
     const name = portName(p, a.kind);
-    if (p.peer && bond) return t("layout.consequence.cabledBond", { name, peer: peerLabel(p.peer), bond });
-    if (p.peer) return t("layout.consequence.cabled", { name, peer: peerLabel(p.peer) });
+    const peer = p.peer ? peerLabel(p.peer) : peerHidden(p) ? t("common:cantSee") : null;
+    if (peer && bond) return t("layout.consequence.cabledBond", { name, peer, bond });
+    if (peer) return t("layout.consequence.cabled", { name, peer });
     if (bond) return t("layout.consequence.bond", { name, bond });
     return null;
   };

@@ -43,7 +43,7 @@ export function HostSplitDetail({ title, context, open, rows, networkId, onBack,
 
   return (
     <div className="flex flex-col gap-4 px-4 py-5 md:px-5">
-      <BackLink onClick={onBack} label={t("common:entities.hosts")} className="md:hidden" />
+      <BackLink onClick={onBack} label={t("common:entities.hosts")} className="lg:hidden" />
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="min-w-0 text-xl font-semibold tracking-tight">{title}</h2>
         {context != null && <span className="text-sm text-default-400">{context}</span>}

@@ -19,10 +19,12 @@ import { CopyableValue } from "@/components/common/CopyableValue";
 import { PublicOf } from "@/components/common/PublicAddressesField";
 import { extraPublicAddresses } from "@/lib/publicAddresses";
 import i18n from "@/i18n";
-import { hasSocket, isUnconnected } from "@/lib/hostConnections";
+import { hasSocket, isUnconnected, endHidden } from "@/lib/hostConnections";
 import { RESERVED_SPLIT, wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
 import { useVmBridges } from "@/lib/useVmBridges";
+import { hides } from "@/lib/hidden";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
 import { useHostHref } from "./HostBits";
 
 /** Site id → its name, for the network's site link. */
@@ -259,7 +261,7 @@ export function CabledToCell({ iface, ctx }: { iface: HostOverviewInterface; ctx
 /** Whether the interface has a socket of its own, so a port to show. */
 export const hasPort = (iface: HostOverviewInterface, ctx: IfaceCtx) =>
   ctx.physical &&
-  hasSocket(iface, { cabled: !!iface.cabled_to, air: !!iface.wifi, network: iface.network, vmBridges: ctx.vmBridges });
+  hasSocket(iface, { cabled: !!iface.cabled_to || endHidden(iface), air: !!iface.wifi, network: iface.network, vmBridges: ctx.vmBridges });
 
 /** The interface's port (#726): its type and speed, "—" on one that has no
  *  socket of its own. */
@@ -291,6 +293,7 @@ function ConnectionEnd({ iface, ctx }: { iface: HostOverviewInterface; ctx: Ifac
     );
   }
   if (!c) {
+    if (hides(iface, "cabled_to")) return <HiddenEnd className="text-xs" />;
     return isUnconnected(iface, ctx.vmBridges) ? <span className="text-default-500">{t("hostForm.notConnected")}</span> : dash;
   }
   if (c.kind === "appliance") {
@@ -331,7 +334,8 @@ function ConnectionEnd({ iface, ctx }: { iface: HostOverviewInterface; ctx: Ifac
 
 /** A VM interface's bridges on its nodes: `pve-01 · vmbr0`, one per line. */
 export function VmBridgesCell({ iface, ctx }: { iface: HostOverviewInterface; ctx: IfaceCtx }) {
-  if (iface.bridges.length === 0) return dash;
+  const more = hides(iface, "bridges");
+  if (iface.bridges.length === 0 && !more) return dash;
   return (
     <span className="flex flex-col">
       {iface.bridges.map((b) => (
@@ -340,6 +344,7 @@ export function VmBridgesCell({ iface, ctx }: { iface: HostOverviewInterface; ct
           <span className="text-default-400"> · {b.interface}</span>
         </Link>
       ))}
+      {more && <HiddenEnd className="text-xs" />}
     </span>
   );
 }

@@ -5,6 +5,7 @@ import { offlineCopySupported, setOfflineCopy, useFillState, useOfflineCopyOn } 
 import { useTenant } from "@/auth/TenantContext";
 import { ModalSection } from "@/components/ui/Modal";
 import { ToggleSwitch } from "@/components/ui/fields";
+import { locale } from "@/i18n";
 import { shortAgo } from "@/lib/shortAgo";
 import { useNow } from "@/lib/useNow";
 
@@ -36,6 +37,16 @@ export function OfflineCopySection() {
   );
 }
 
+/** `210 MB`, `1.4 MB`, `640 kB`, in the user's language. */
+const sizeOf = (bytes: number) => {
+  const mega = bytes >= 1e6;
+  return (bytes / (mega ? 1e6 : 1e3)).toLocaleString(locale(), {
+    style: "unit",
+    unit: mega ? "megabyte" : "kilobyte",
+    maximumFractionDigits: mega && bytes < 1e7 ? 1 : 0,
+  });
+};
+
 /** Whether the active workspace can be read offline yet (#537): going offline
  *  before the copy is whole leaves pages out, and nothing else says so. */
 function FillStatus() {
@@ -47,14 +58,20 @@ function FillStatus() {
   const ago = age === null || age === t("common:time.justNow") ? age : t("common:time.ago", { age });
   const incomplete = !progress && !!record && record.missing > 0;
   return (
-    <p role="status" className={`text-xs ${incomplete ? "text-warning" : "text-default-500"}`}>
-      {progress
-        ? t("offline.saving", progress)
-        : incomplete
-          ? t("offline.incomplete", { count: record.missing })
-          : ago
-            ? t("offline.saved", { ago })
-            : t("offline.notSaved")}
-    </p>
+    <div role="status" className="space-y-1 text-xs text-default-500">
+      <p className={incomplete ? "text-warning" : undefined}>
+        {progress
+          ? t("offline.saving", progress)
+          : incomplete
+            ? t("offline.incomplete")
+            : ago
+              ? record?.bytes
+                ? t("offline.savedSize", { ago, size: sizeOf(record.bytes) })
+                : t("offline.saved", { ago })
+              : t("offline.notSaved")}
+      </p>
+      {/* What there is to read if IPMaze went down now (#755). */}
+      {(progress || incomplete) && ago && <p>{t("offline.lastWhole", { ago })}</p>}
+    </div>
   );
 }

@@ -23,6 +23,7 @@ import {
   authCard,
 } from "@/components/auth/AuthShell";
 import { NewPasswordFields } from "@/components/auth/PasswordFields";
+import { InvitedSites } from "@/components/tenants/SiteLimit";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { OIDC_LOGIN_URL } from "@/pages/LoginPage";
@@ -187,6 +188,7 @@ function Expires({ invitation }: { invitation: InvitationLink }) {
   return (
     <div className="space-y-1 text-center text-xs text-default-400">
       {/* The access it gives (#742); the line below is the invitation's. */}
+      <InvitedSites names={invitation.site_names} />
       {invitation.access_ends_at && (
         <p className="text-default-500">{t("access.until", { date: lastDay(invitation.access_ends_at) })}</p>
       )}

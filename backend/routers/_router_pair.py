@@ -15,6 +15,7 @@ from sqlmodel import Session, and_, exists, or_, select
 
 from api_errors import api_error
 from db_lock import lock_rows
+from db_types import ids_in
 from dependencies import RequestContext
 from models import (
     ApplianceAddress,
@@ -47,7 +48,7 @@ def vip_router_ids(session: Session, vip_ids: Iterable[UUID]) -> dict[UUID, list
         for vip_id, appliance_id in session.exec(
             select(VipAppliance.vip_id, VipAppliance.appliance_id)
             .join(NetworkAppliance, NetworkAppliance.id == VipAppliance.appliance_id)
-            .where(VipAppliance.vip_id.in_(ids))
+            .where(ids_in(session, VipAppliance.vip_id, ids))
             .order_by(NetworkAppliance.name, NetworkAppliance.id)
         ).all():
             out[vip_id].append(appliance_id)

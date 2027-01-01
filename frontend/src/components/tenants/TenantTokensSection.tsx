@@ -159,6 +159,7 @@ export function TenantTokensSection({ tenantId, tenantName }: TenantTokensSectio
               token={tok}
               hint={`ipmzt_…${tok.hint}`}
               readOnly={tok.role === "viewer"}
+              sites={tok.sites ?? null}
               addresses={{
                 queryKey: ["tenant", tenantId, "tokens", tok.id, "addresses"],
                 queryFn: () => listTenantTokenAddresses(tenantId, tok.id),

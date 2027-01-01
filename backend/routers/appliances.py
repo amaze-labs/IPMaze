@@ -33,6 +33,7 @@ from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from db_lock import lock_row, lock_rows
+from db_types import ids_in
 from dependencies import get_session, get_context, require_write, RequestContext
 from models import (
     CLOUD_ADDRESS_KINDS,
@@ -44,6 +45,7 @@ from models import (
     validate_unmanaged,
     ApplianceAddress,
     ApplianceAddressRead,
+    ApplianceDuplicate,
     ApplianceLink,
     ApplianceLinkCreate,
     ApplianceLinkRead,
@@ -85,6 +87,7 @@ from routers._appliance_addresses import (
     replace_addresses,
     validate_management_address,
 )
+from routers._appliance_copy import copy_appliance
 from routers._appliance_placement import (
     hold_nodes,
     load_parent_ids,
@@ -153,8 +156,8 @@ def _links_for_ports(
     return session.exec(
         select(ApplianceLink).where(
             or_(
-                ApplianceLink.port_id.in_(port_ids),
-                ApplianceLink.peer_port_id.in_(port_ids),
+                ids_in(session, ApplianceLink.port_id, port_ids),
+                ids_in(session, ApplianceLink.peer_port_id, port_ids),
             )
         )
     ).all()
@@ -170,20 +173,20 @@ def _serialize_appliances(session: Session, appliances: list[NetworkAppliance]) 
     ports: dict[UUID, list[AppliancePort]] = {i: [] for i in ids}
     owner: dict[UUID, UUID] = {}
     for p in session.exec(
-        select(AppliancePort).where(AppliancePort.appliance_id.in_(ids)).order_by(AppliancePort.number)
+        select(AppliancePort).where(ids_in(session, AppliancePort.appliance_id, ids)).order_by(AppliancePort.number)
     ).all():
         ports[p.appliance_id].append(p)
         owner[p.id] = p.appliance_id
     wifis: dict[UUID, list[UUID]] = {i: [] for i in ids}
     for appliance_id, wifi_id in session.exec(
-        select(ApplianceWifi.appliance_id, ApplianceWifi.wifi_id).where(ApplianceWifi.appliance_id.in_(ids))
+        select(ApplianceWifi.appliance_id, ApplianceWifi.wifi_id).where(ids_in(session, ApplianceWifi.appliance_id, ids))
     ).all():
         wifis[appliance_id].append(wifi_id)
     # Every link with one of the ports on EITHER endpoint: on both appliances
     # when it joins two of them, once when both ends are on one. By subquery:
     # the ports can be more than a statement takes parameters.
     links: dict[UUID, list[ApplianceLink]] = {i: [] for i in ids}
-    ours = select(AppliancePort.id).where(AppliancePort.appliance_id.in_(ids))
+    ours = select(AppliancePort.id).where(ids_in(session, AppliancePort.appliance_id, ids))
     for ln in session.exec(
         select(ApplianceLink).where(or_(ApplianceLink.port_id.in_(ours), ApplianceLink.peer_port_id.in_(ours)))
     ).all():
@@ -635,6 +638,44 @@ def create_appliance(
             include={"parent_host_ids", "parent_host_id"}, exclude_unset=True,
         ))
 
+    session.commit()
+    session.refresh(db)
+    return _serialize_appliance(session, db)
+
+
+@router.post(
+    "/api/appliances/{appliance_id}/duplicate", status_code=201, response_model=ApplianceRead, tags=["appliances"]
+)
+def duplicate_appliance(
+    appliance_id: UUID,
+    payload: ApplianceDuplicate,
+    session: Session = Depends(get_session),
+    ctx: RequestContext = Depends(get_context),
+):
+    """A new appliance like this one: its kind, model, description and
+    settings, its front panel, its ports with their settings and VLANs, the
+    Wi-Fis it broadcasts. At the same site unless `site_id` says another;
+    without the ports' labels when `copy_labels` is false.
+
+    Not copied: addresses and MACs, cables, bonds, Internet lines, a wireless
+    uplink, the nodes and bridges of a virtual one, `external_source` and
+    `external_id`. A cloud component can't be duplicated (409). A caller who
+    can't read or write all that is copied is refused (403)."""
+    require_write(ctx)
+    while True:
+        original = scoped_get(session, NetworkAppliance, appliance_id, ctx, "appliance_not_found")
+        if is_cloud_kind(original.kind):
+            raise api_error("appliance_cloud_duplicate")
+        found_at = original.site_id
+        site_id = payload.site_id or found_at
+        hold_site(session, ctx, site_id)
+        original = _held_appliance(session, ctx, appliance_id)
+        if original.site_id == found_at:
+            break
+        # Moved meanwhile, wherever the copy goes: look again at whether they
+        # see it (`_start_again` in `site_access.py`), and hold its new site.
+        session.rollback()
+    db = copy_appliance(session, ctx, original, name=payload.name, site_id=site_id, labels=payload.copy_labels)
     session.commit()
     session.refresh(db)
     return _serialize_appliance(session, db)

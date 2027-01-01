@@ -14,7 +14,7 @@ export function ListSearch({
 }: {
   value: string;
   onChange: (v: string) => void;
-  /** For a list with no addresses to search by. */
+  /** What it looks at, where that isn't an inventory's name, IP, MAC, site. */
   placeholder?: string;
   className?: string;
 }) {

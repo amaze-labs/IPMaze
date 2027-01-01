@@ -18,6 +18,7 @@ from sqlmodel import Session, select
 
 from api_errors import api_error, from_value_error
 from db_lock import lock_row
+from db_types import ids_in
 from models import (
     ApplianceAddress,
     ApplianceAddressWrite,
@@ -31,7 +32,7 @@ from models import (
 from routers._ip_validation import consume_reservation, validate_ip_in_network
 from routers._mesh import refuse_mesh_network
 from routers._public_addresses import Taker, address_sort_key
-from routers._scope import scope_list, scoped_get
+from routers._scope import scope_list, scoped_get, seen_ids
 
 
 def load_appliance_addresses(session: Session, appliance_ids: Iterable[UUID]) -> dict[UUID, list[ApplianceAddress]]:
@@ -39,7 +40,9 @@ def load_appliance_addresses(session: Session, appliance_ids: Iterable[UUID]) ->
     out: dict[UUID, list[ApplianceAddress]] = defaultdict(list)
     ids = set(appliance_ids)
     if ids:
-        for row in session.exec(select(ApplianceAddress).where(ApplianceAddress.appliance_id.in_(ids))).all():
+        for row in session.exec(
+            select(ApplianceAddress).where(ids_in(session, ApplianceAddress.appliance_id, ids))
+        ).all():
             out[row.appliance_id].append(row)
     for rows in out.values():
         rows.sort(key=lambda r: (address_sort_key(r.ip), str(r.network_id)))
@@ -64,7 +67,7 @@ def hold_networks(
     further = set(further_ids)
     wanted = select(Network.id).where(Network.id.in_(further | {management_id} - {None}))
     own = set(session.exec(scope_list(wanted, Network, ctx)).all())
-    if further - own:
+    if further - seen_ids(session, Network, own, ctx):
         raise api_error("network_not_found")
     for network_id in sorted(own):
         lock_row(session, Network, network_id)

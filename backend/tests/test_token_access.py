@@ -111,6 +111,8 @@ def _id_fields(model, path=()):
 def _put(body, path, record_id):
     """`body` with the id at `path`: a set of one where a set goes."""
     name, *rest = path
+    if rest and isinstance(body.get(name), dict):  # one record, not a list of them
+        return {**body, name: _put(body[name], rest, record_id)}
     if rest:
         return {**body, name: [_put((body.get(name) or [{}])[0], rest, record_id)]}
     return {**body, name: [record_id] if name.endswith("_ids") else record_id}
@@ -175,6 +177,7 @@ def _bodies(o):
             "cloud_network_id": {"@appliance_id": o["igw"]}, "way_out_network_ids": {"@appliance_id": o["igw"]},
             "subnet_ids": {"@appliance_id": o["vnet"]},
         }),
+        ("POST", "/api/appliances/{appliance_id}/duplicate"): ({"appliance_id": o["switch"]}, {"name": "sw-new"}, {}),
         ("POST", "/api/appliances/{appliance_id}/ports"): ({"appliance_id": o["router"]}, {"number": 9}, {}),
         ("PUT", "/api/appliances/{appliance_id}/ports/{port_id}"): (
             {"appliance_id": o["router"], "port_id": o["vm_port"]}, {}, {}),
@@ -193,7 +196,13 @@ def _bodies(o):
         ("POST", "/api/bonds/{bond_id}/connect"): ({"bond_id": o["bond"]}, {}, {}),
         ("POST", "/api/clusters"): ({}, {"name": "cl-new"}, {}),
         ("PUT", "/api/clusters/{cluster_id}"): ({"cluster_id": o["cluster"]}, {}, {}),
-        ("POST", "/api/hosts"): ({}, {"hostname": "vm-new", "kind": "virtual"}, {}),
+        ("POST", "/api/hosts"): ({}, {"hostname": "vm-new", "kind": "virtual"}, {
+            "network_id": {"interface": {}},
+            "wifi_id": {"kind": "physical", "interface": {"network_id": o["net"], "addressing": "dhcp"}},
+            **{f: {"kind": "physical", "interface": {
+                "network_id": o["net"], "addressing": "dhcp", "wifi_id": o["wifi"]}}
+               for f in ("wifi_ap_id", "wifi_ap_ids")},
+        }),
         ("PUT", "/api/hosts/{host_id}"): ({"host_id": o["vm"]}, {}, {}),
         ("PUT", "/api/hosts/{host_id}/interfaces/order"): ({"host_id": o["host"]}, {}, {}),
         ("POST", "/api/interfaces"): ({}, {"host_id": o["host"], "name": "eth-new"}, {

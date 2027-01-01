@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from api_errors import api_error
+from db_types import ids_in
 from dependencies import RequestContext
 from models import (
     NETWORK_KIND_MESH,
@@ -207,7 +208,7 @@ def mesh_appliance_sites(
         a.id: a
         for a in session.exec(
             scope_list(select(NetworkAppliance), NetworkAppliance, ctx).where(
-                NetworkAppliance.id.in_(appliance_ids)
+                ids_in(session, NetworkAppliance.id, appliance_ids)
             )
         ).all()
     }
@@ -273,7 +274,7 @@ def mesh_interfaces(
     for i in sorted(
         session.exec(
             select(Interface).where(
-                Interface.network_id.in_(network_ids), Interface.host_id.in_(host_ids)
+                ids_in(session, Interface.network_id, network_ids), ids_in(session, Interface.host_id, host_ids)
             )
         ).all(),
         key=interface_sort_key,
@@ -390,7 +391,7 @@ def mesh_sites(
     sites = {
         s.id: s
         for s in session.exec(
-            scope_list(select(Site), Site, ctx).where(Site.id.in_(all_site_ids))
+            scope_list(select(Site), Site, ctx).where(ids_in(session, Site.id, all_site_ids))
         ).all()
     } if all_site_ids else {}
 
@@ -399,7 +400,7 @@ def mesh_sites(
         h.id: h
         for h in session.exec(
             scope_list(select(Host), Host, ctx).where(
-                Host.id.in_({m.host_id for m in members if m.host_id is not None})
+                ids_in(session, Host.id, {m.host_id for m in members if m.host_id is not None})
             )
         ).all()
     } if members else {}

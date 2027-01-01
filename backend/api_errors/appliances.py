@@ -50,6 +50,7 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # ---- routers/_cloud.py (#717) -----------------------------------------
     "cloud_site_required": (422, "{site} is not a cloud site: cloud components, virtual networks and ways out are only at one"),
     "appliance_kind_cloud": (409, "{name} can't change between a cloud component and a device: add a new one"),
+    "appliance_cloud_duplicate": (409, "A cloud component can't be duplicated: add a new one"),
     "appliance_cloud_port": (409, "{name} is a cloud component: it has no ports, cables or bonds"),
     "cloud_subnet_outside": (422, "{subnet} is not inside the ranges of {name}"),
     "cloud_network_not_found": (404, "Virtual network not found"),

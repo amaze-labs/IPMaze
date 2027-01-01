@@ -8,15 +8,17 @@ import { FrontPanel } from "@/components/appliances/FrontPanel";
 import { ApplianceKindIcon, KindChip, SyncedChip } from "@/components/appliances/parts";
 import { Chip } from "@/components/common/Chip";
 import { card } from "@/components/common/Section";
-import { airUplink, applianceIp, broadcasts, peerLabel, portsInUse, uplinkPort } from "@/lib/appliances";
+import { airUplink, applianceIp, broadcasts, peerLabel, portsInUse, uplinkPort, peerHidden } from "@/lib/appliances";
 import { isIntrinsicUplink } from "@/lib/ports";
+import { nodesHidden } from "@/lib/hostTree";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
 
 /** One appliance: what it is, where it is managed, its front panel and what it
  *  is uplinked to. An AP, or a router with one (#630), says what it broadcasts. An AP
  *  draws its panel only when it has ports besides its own uplink (#609): the
  *  footer names that one. */
 export function ApplianceCard({ a }: { a: ApplianceOverview }) {
-  const { t } = useTranslation("appliances");
+  const { t } = useTranslation(["appliances", "common"]);
   const used = portsInUse(a);
   const up = uplinkPort(a);
   const air = airUplink(a);
@@ -79,7 +81,9 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
       {hasPanel && <FrontPanel appliance={a} size="sm" />}
       {a.virtual && !cloud && (
         <p className="truncate text-xs text-default-400">
-          {a.parents.length === 0 ? (
+          {nodesHidden(a) && !node ? (
+            <HiddenEnd />
+          ) : a.parents.length === 0 ? (
             t("virtual.notRecorded")
           ) : (
             <>
@@ -115,7 +119,7 @@ export function ApplianceCard({ a }: { a: ApplianceOverview }) {
                 components={{ mono: <span className="font-mono text-default-600" /> }}
               />
             ) : (
-              t("card.uplinkNotConnected")
+              t(a.ports.some(peerHidden) ? "common:cantSee" : "card.uplinkNotConnected")
             )}
           </span>
         ) : (

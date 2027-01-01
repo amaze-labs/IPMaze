@@ -27,6 +27,14 @@ def get_vault(session: Session, ctx: RequestContext) -> Optional[dict]:
     return owner.wifi_vault if owner is not None else None
 
 
+def require_wifi_passwords(ctx: RequestContext) -> None:
+    """403 for an access kept to some sites (#742) that doesn't read the Wi-Fi
+    passwords: it doesn't write one either, not even the one in place, or
+    saving would tell a right guess from a wrong one."""
+    if ctx.sites is not None and not ctx.sites.wifi_passwords:
+        raise api_error("wifi_passwords_hidden")
+
+
 def set_vault(session: Session, ctx: RequestContext, vault: Optional[dict]) -> None:
     owner = _scope_owner(session, ctx)
     owner.wifi_vault = vault

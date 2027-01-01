@@ -45,9 +45,10 @@ export const canJoinByQr = (security: string | null | undefined): boolean => !is
 
 /** The network has a shared password and it isn't recorded here (#706). A
  *  sealed one (#351) is recorded, only locked. Nothing to join with is
- *  offered then: a QR code without it would call the network open. */
-export const passwordMissing = (w: { security?: string | null; password?: string | null; sealed: boolean }): boolean =>
-  !!w.security && !isEnterpriseSecurity(w.security) && !w.password && !w.sealed;
+ *  offered then: a QR code without it would call the network open. One this
+ *  access isn't shown (#742, `hidden`) isn't said to be missing either. */
+export const passwordMissing = (w: { security?: string | null; password?: string | null; sealed: boolean; hidden?: boolean }): boolean =>
+  !!w.security && !isEnterpriseSecurity(w.security) && !w.password && !w.sealed && !w.hidden;
 
 export type PasswordRun = { kind: "digit" | "symbol" | "letter"; text: string };
 

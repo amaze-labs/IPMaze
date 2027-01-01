@@ -122,6 +122,8 @@ _INTERFACE = {
     "wifi_ap_id": w("interfaces.wifi_ap_ids"),
     "public_addresses": w(PUBLIC_ADDRESSES, "lines.interface_id"),
 }
+# A host's first one, saved with it (#742).
+_FIRST_INTERFACE = _drop(_INTERFACE, "host_id", "bridged_to_interface_id")
 _APPLIANCE = {
     **own("appliances", "kind name model description management_mac managed poe_needed"
           f" wireless_uplink_id virtual integrated_ap site_id wifi_ids parent_host_ids {_EXTERNAL} panel_layout"
@@ -147,6 +149,11 @@ _PORT = {
     **_PORT_DEFAULTS,
     "bridge_interface_ids": w("interfaces.bridged_to_interface_id"),
 }
+# `routers/_appliance_copy.py`, the site and the Wi-Fis with it.
+_DUPLICATED = tuple(f"{area}.{p}" for area, props in (
+    ("appliances", "kind model description managed poe_needed integrated_ap virtual panel_layout site_id wifi_ids"),
+    ("ports", "number printed_number label speed media poe poe_standard poe_needed role untagged_vlan tagged_vlans"),
+) for p in props.split())
 _LINE = {
     **own("lines", "kind role carrier download_mbps upload_mbps public_addresses"),
     "public_address": w(PUBLIC_ADDRESSES),
@@ -256,7 +263,9 @@ WRITES: dict[tuple[str, str], Write] = {
     **_crud("/api/sites", "site_id", "sites", "SiteRead", _SITE, _SITE, "sites.name"),
     **_crud("/api/networks", "network_id", "networks", "NetworkRead", _NETWORK, _drop(_NETWORK, "kind"),
             "networks.subnet"),
-    **_crud("/api/hosts", "host_id", "hosts", "HostRead", _HOST,
+    **_crud("/api/hosts", "host_id", "hosts", "HostRead",
+            {**_HOST, "interface": w("interfaces:create", "interfaces.host_id", seen_with=("interfaces",),
+                                     fields=_FIRST_INTERFACE)},
             _also(_HOST, kind=f"hosts.parent_host_id hosts.parent_host_ids {_BRIDGES}", cluster_id=_NODE_MOVES,
                   parent_host_id=_BRIDGES, parent_host_ids=f"hosts.parent_host_id {_BRIDGES}"), "hosts.hostname"),
     ("PUT", "/api/hosts/{host_id}/interfaces/order"): Write(
@@ -297,6 +306,13 @@ WRITES: dict[tuple[str, str], Write] = {
              "management_record_as_gateway": w(
                  _GATEWAY, reads=("appliances.management_ip", "appliances.network_ids"))},
             "appliances.name"),
+    # What is copied is read and written, whatever the original holds: a copy
+    # that lacks some of it, or a refusal only then, would tell.
+    ("POST", "/api/appliances/{appliance_id}/duplicate"): Write(
+        ("appliances:create", "ports:create", *_DUPLICATED),
+        {"name": w("appliances.name"), "site_id": w("appliances.site_id"), "copy_labels": FREE},
+        reads=_DUPLICATED, shape="ApplianceRead",
+    ),
     # The ports outside the new drawing go, the missing ones are made.
     ("PUT", "/api/appliances/{appliance_id}/panel"): Write(
         ("ports:create", "ports:delete"),
@@ -726,4 +742,4 @@ def write_answer(method: str, path: str, answer: Any, limits: Limits) -> Any:
 
 def _only_ids(answer: dict) -> dict:
     kept = {k: answer[k] for k in ("id", "created_at", "updated_at") if k in answer}
-    return {**kept, "_withheld": sorted(answer.keys() - kept.keys())}
+    return {**kept, "_withheld": sorted(answer.keys() - kept.keys() - {"_withheld"})}

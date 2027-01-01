@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { MyInvitation } from "@/api/schemas";
 import { acceptInvitation, declineInvitation } from "@/api/endpoints/invitations";
 import { useTenant } from "@/auth/TenantContext";
+import { InvitedSites } from "@/components/tenants/SiteLimit";
 import { Button } from "@/components/ui/Button";
 import { accessEnded, lastDay } from "@/lib/accessEnd";
 import { formatDate } from "@/lib/formatDate";
@@ -63,6 +64,7 @@ export function InvitationList({ invitations }: { invitations: MyInvitation[] })
               <p className="text-[13px] text-danger">{t("errors:invitation_access_ended")}</p>
             ) : (
               <>
+                <InvitedSites names={inv.site_names} />
                 {inv.access_ends_at && (
                   <p className="text-[13px] text-default-500">{t("access.until", { date: lastDay(inv.access_ends_at) })}</p>
                 )}

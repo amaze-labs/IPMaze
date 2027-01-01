@@ -29,6 +29,8 @@ def access_fields(ends_at: Optional[datetime]) -> dict:
 
 def access_change(new: Optional[datetime], old: Optional[datetime]) -> dict:
     """The audit's metadata of a moved date; null = never."""
+    if new == old:
+        return {}
     return {
         "access_ends_at": new and new.isoformat(),
         "previous_access_ends_at": old and old.isoformat(),

@@ -28,7 +28,7 @@
       "hint": "Les membres qui se connectent ici avec un mot de passe ne peuvent pas ouvrir cet espace tant qu'ils n'ont pas activé l'authentification à deux facteurs dans Paramètres → Sécurité, ou ne se connectent pas plutôt avec une passkey. Les comptes en authentification unique relèvent de leur fournisseur ; les tokens de service continuent de fonctionner."
     },
     "invite": {
-      "title": "Inviter",
+      "title": "Ajouter un membre",
       "send": "Envoyer l'invitation",
       "sent": "Invitation envoyée",
       "conflict": "Déjà membre de cet espace de travail.",
@@ -39,6 +39,14 @@
     },
     "identifier": "Nom d'utilisateur ou e-mail",
     "members": "Membres",
+    "filter": {
+      "search": "Nom, nom d'utilisateur, e-mail…",
+      "allRoles": "Tous les rôles",
+      "anyAccess": "Tous les accès",
+      "sites": "Certains sites",
+      "ends": "Avec date de fin",
+      "attention": "À vérifier"
+    },
     "you": "(toi)",
     "roleFor": "Rôle de {{username}}",
     "remove": "Retirer {{username}}",
@@ -102,10 +110,46 @@
     "endsIn_other": "L'accès se termine dans {{count}} jours",
     "button": "Accès",
     "for": "Accès de {{username}}",
-    "title": "Accès de {{name}}",
+    "title": "Ce que {{name}} peut voir",
     "context": "{{role}} de {{workspace}}",
     "dropped": "L'accès de {{name}} n'a plus de fin.",
-    "yours": "Ton accès à {{workspace}} se termine le <b>{{date}}</b>."
+    "yours": "Ton accès à {{workspace}} se termine le <b>{{date}}</b>.",
+    "droppedSites": "{{name}} voit maintenant tous les sites.",
+    "droppedBoth": "{{name}} voit maintenant tous les sites, et son accès n'a plus de fin.",
+    "seeing": "Dans {{workspace}}, tu ne vois que <b>{{sites}}</b>.",
+    "seeingNowhere": "Les sites que tu pouvais voir dans {{workspace}} n'existent plus. Demande à un admin l'accès à un autre.",
+    "nowhereTitle": "Tu n'as accès à aucun site ici pour le moment",
+    "nowhereHint": "Un owner ou un admin peut te le donner.",
+    "yoursEnds": "Ton accès se termine le <b>{{date}}</b>."
+  },
+  "sees": {
+    "label": "Peut voir",
+    "every": "Tout",
+    "everyHint": "Tous les sites, et ce qui n'a pas de site",
+    "only": "Seulement ces sites",
+    "noSites": "Cet espace de travail n'a pas encore de site.",
+    "wifiPasswords": "Les mots de passe Wi-Fi aussi",
+    "emptied": "Les sites auxquels cet accès était limité n'existent plus : il ne voit rien. Choisis-en d'autres, ou Tout.",
+    "summary": {
+      "sites_one": "{{sites}}, avec ses réseaux, hôtes, équipements et noms Wi-Fi",
+      "sites_other": "{{sites}}, avec leurs réseaux, hôtes, équipements et noms Wi-Fi",
+      "changes": "Peut modifier ce qui n'est que sur les sites choisis. Ce qui sert aussi sur un autre site est en lecture seule",
+      "wifiPasswords": "Mots de passe Wi-Fi",
+      "otherSites": "Les autres sites, et ce qui n'a pas de site",
+      "administration": "Membres, tokens, journal d'audit et sauvegarde",
+      "pages": "Pages de documentation",
+      "seen": "Voit : ",
+      "unseen": "Ne voit pas : "
+    },
+    "freeText": "Les descriptions et les notes s'affichent telles qu'elles sont écrites : elles peuvent nommer d'autres sites.",
+    "copies": "Ce qui a déjà été lu, copié ou enregistré hors ligne ne peut pas être repris.",
+    "everySite": "Tous les sites",
+    "nowhere": "Plus aucun site",
+    "onlyOne": "{{name}} seulement",
+    "some_one": "{{count}} site",
+    "some_other": "{{count}} sites",
+    "invited": "Tu ne verras que {{sites}}",
+    "invitedNowhere": "Les sites de cette invitation n'existent plus : tu ne verras rien."
   },
   "backup": {
     "title": "Sauvegarde et restauration",

@@ -6,7 +6,6 @@ import { listAppliances } from "@/api/endpoints/appliances";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import { listNetworks } from "@/api/endpoints/networks";
-import { listPages, PAGES_KEY } from "@/api/endpoints/pages";
 import { listSites } from "@/api/endpoints/sites";
 import { listVips } from "@/api/endpoints/vips";
 import { listWifis } from "@/api/endpoints/wifis";
@@ -16,6 +15,7 @@ import i18n from "@/i18n";
 import { clusterColor } from "@/lib/clusterColor";
 import { ROLE_META } from "@/lib/hostRoles";
 import type { PageLink, PageLinkKind } from "@/lib/pageLinks";
+import { usePages } from "./usePages";
 
 /** A record a page can link to, as its chip and the `@` list show it. */
 export interface PageRecord extends PageLink {
@@ -48,7 +48,7 @@ export function useRecords(): PageRecords {
   const vips = useQuery({ queryKey: ["vips"], queryFn: listVips }).data;
   const clusters = useQuery({ queryKey: ["clusters"], queryFn: listClusters }).data;
   const wifis = useQuery({ queryKey: ["wifis"], queryFn: listWifis }).data;
-  const pages = useQuery({ queryKey: PAGES_KEY, queryFn: listPages }).data;
+  const pages = usePages().data;
 
   return useMemo(() => {
     const read: Record<PageLinkKind, PageRecord[] | undefined> = {

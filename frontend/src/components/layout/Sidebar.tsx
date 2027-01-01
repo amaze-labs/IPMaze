@@ -34,20 +34,14 @@ import { SITE_PARAM } from "@/lib/useSiteScope";
 import { ProjectLinks } from "@/components/common/AboutLine";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { eyebrow } from "@/components/common/Section";
+import { COUNTS_KEY } from "@/lib/counts";
 import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import { useAuth } from "@/auth/AuthContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { getAppVersion } from "@/api/endpoints/auth";
 import { getNavLinks } from "@/api/endpoints/ui";
-import { listSites } from "@/api/endpoints/sites";
-import { listNetworks } from "@/api/endpoints/networks";
-import { listHosts } from "@/api/endpoints/hosts";
-import { listAppliances } from "@/api/endpoints/appliances";
-import { listVips } from "@/api/endpoints/vips";
-import { listClusters } from "@/api/endpoints/clusters";
-import { listWifis } from "@/api/endpoints/wifis";
-import { listLabels } from "@/api/endpoints/labels";
+import { getCounts } from "@/api/endpoints/counts";
 import { locale } from "@/i18n";
-import { isMeshNetwork } from "@/lib/networks";
 import { SearchTrigger } from "@/components/common/SearchTrigger";
 import { SettingsModal } from "./SettingsModal";
 import { TenantSwitcher } from "./TenantSwitcher";
@@ -100,35 +94,18 @@ const NAV_ITEMS: {
 
 /**
  * How many of each collection the workspace holds (#385), for the count
- * beside each Inventory entry. Read off the lists the pages and the search
- * already query, under the same keys, so the sidebar adds no endpoint, every
- * write that invalidates a list updates its count, and the offline copy
- * (filled by `lib/offlinePrefetch.ts`) answers it too. Whole workspace,
- * never narrowed by the `?site=` scope the links carry. An entry with no
- * data yet (loading, failed) has no count, so a `0` never flashes before
- * the real number; Infrastructure is a view, not a collection.
+ * beside each Inventory entry: numbers the API counts (#751), never lists
+ * downloaded to be measured. Asked again after every write
+ * (`refreshCountsAfterWrites`), and in the offline copy. Whole workspace,
+ * never narrowed by the `?site=` scope the links carry. A number not known
+ * (loading, failed) is left out, so a `0` never stands for it; Infrastructure
+ * is a view, not a collection.
  */
 function useNavCounts(): Partial<Record<NavEntity, number>> {
-  const sites = useQuery({ queryKey: ["sites"], queryFn: listSites });
-  const networks = useQuery({ queryKey: ["networks"], queryFn: listNetworks });
-  const hosts = useQuery({ queryKey: ["hosts"], queryFn: listHosts });
-  const appliances = useQuery({ queryKey: ["appliances"], queryFn: listAppliances });
-  const vips = useQuery({ queryKey: ["vips"], queryFn: listVips });
-  const clusters = useQuery({ queryKey: ["clusters"], queryFn: listClusters });
-  const wifis = useQuery({ queryKey: ["wifis"], queryFn: listWifis });
-  const labels = useQuery({ queryKey: ["labels"], queryFn: listLabels });
-  return {
-    sites: sites.data?.length,
-    // A mesh VPN's range (#343) is not a site network: the Home's counter
-    // leaves it out, and so does this one.
-    networks: networks.data?.filter((n) => !isMeshNetwork(n)).length,
-    hosts: hosts.data?.length,
-    appliances: appliances.data?.length,
-    vips: vips.data?.length,
-    clusters: clusters.data?.length,
-    wifi: wifis.data?.length,
-    labels: labels.data?.length,
-  };
+  const { data } = useQuery({ queryKey: COUNTS_KEY, queryFn: getCounts });
+  if (!data) return {};
+  const { wifis: wifi, ...counts } = data;
+  return { ...counts, wifi };
 }
 
 /** Pages that mirror `?site=` — see `siteScope` above. */
@@ -216,6 +193,7 @@ export function Sidebar({
   onSearchOpen,
 }: SidebarProps) {
   const { t } = useTranslation(["layout", "common"]);
+  const { limited } = useSiteAccess();
   const navigate = useNavigate();
   const { user } = useAuth();
   const location = useLocation();
@@ -360,15 +338,18 @@ export function Sidebar({
             />
           )}
         </NavLink>
-        <NavLink to="/pages" onClick={handleNavClick} className={navRowClass}>
-          {({ isActive }) => (
-            <NavRowContent
-              isActive={isActive}
-              icon={NotebookText}
-              label={t("common:entities.documentation")}
-            />
-          )}
-        </NavLink>
+        {/* A page belongs to no site: an access kept to some reads none (#742). */}
+        {!limited && (
+          <NavLink to="/pages" onClick={handleNavClick} className={navRowClass}>
+            {({ isActive }) => (
+              <NavRowContent
+                isActive={isActive}
+                icon={NotebookText}
+                label={t("common:entities.documentation")}
+              />
+            )}
+          </NavLink>
+        )}
       </nav>
 
       <p className={cn(eyebrow, "px-3 mb-2")}>

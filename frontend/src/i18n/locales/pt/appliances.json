@@ -176,6 +176,7 @@
   "legend": {
     "toHost": "para um host",
     "toAppliance": "para um equipamento",
+    "cantSee": "para algo que você não pode ver",
     "overAir": "por rádio",
     "free": "livre",
     "radio": "rádio",
@@ -403,6 +404,14 @@
       "cabled": "Uma porta tem cabo ou está em um bond: desconecte antes, ou o salvamento será recusado.",
       "drops": "Ao salvar, são removidos os nós onde roda e as bridges das interfaces."
     }
+  },
+  "duplicate": {
+    "action": "Duplicar",
+    "title": "Duplicar equipamento",
+    "labels": "Copiar as etiquetas das portas",
+    "labelsHint": "Desmarque se elas dizem o que está conectado: o novo equipamento não tem nada conectado.",
+    "notCopied": "Endereços, cabos, bonds e linhas de Internet não são copiados.",
+    "notCopiedVirtual": "Endereços, linhas de Internet e os nós onde roda não são copiados."
   },
   "list": {
     "loadError": "Não foi possível carregar os equipamentos",

@@ -30,24 +30,26 @@ if [ "${LATEST:-true}" = "true" ]; then tags+=(--tag "${IMAGE}:latest"); fi
 
 # GHCR sometimes 404s a manifest it accepted seconds earlier: the digests are
 # in the registry but briefly not readable through /v2/.../manifests, and
-# `imagetools create` fails on an otherwise perfect build. Retry instead of
-# making the operator re-run the whole workflow.
+# `imagetools create` fails on an otherwise perfect build. The new tag can be
+# as late (#763), so an attempt is good once it can be read too. Retry instead
+# of making the operator re-run the whole workflow: writing it again changes
+# nothing.
 for attempt in 1 2 3 4 5; do
   # The manifest list carries `source` too (#282) — GHCR reads it there for a
   # multi-arch image; a retagged unchanged image gets it the same way.
   if docker buildx imagetools create \
        --annotation "index:org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
        --annotation "index:org.opencontainers.image.licenses=AGPL-3.0-or-later" \
-       "${tags[@]}" "${sources[@]}"; then
+       "${tags[@]}" "${sources[@]}" \
+     && docker buildx imagetools inspect "${IMAGE}:${VERSION}"; then
     echo "Published ${IMAGE}:${VERSION} on attempt ${attempt}."
-    docker buildx imagetools inspect "${IMAGE}:${VERSION}"
     exit 0
   fi
   if [ "$attempt" -lt 5 ]; then
     wait=$((attempt * 10))
-    echo "::warning::imagetools create failed (attempt ${attempt}/5) — GHCR may not have propagated a digest yet; retrying in ${wait}s"
+    echo "::warning::could not publish or read back ${IMAGE}:${VERSION} (attempt ${attempt}/5) — GHCR may not have propagated it yet; retrying in ${wait}s"
     sleep "$wait"
   fi
 done
-echo "::error::could not publish ${IMAGE}:${VERSION} after 5 attempts"
+echo "::error::could not publish and read back ${IMAGE}:${VERSION} after 5 attempts"
 exit 1

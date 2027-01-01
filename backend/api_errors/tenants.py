@@ -17,6 +17,19 @@ ERRORS: dict[str, tuple[int | None, str]] = {
     # ---- an access with an end date (#742) --------------------------------
     "access_end_past": (422, "The end date has already passed: choose one still to come"),
     "access_end_not_for_admin": (422, "An admin's access has no end date: only a viewer or a manager can have one"),
+    # ---- an access kept to some sites (#742) ------------------------------
+    "site_access_empty": (422, "Choose at least one site"),
+    "site_access_unknown": (422, "One of the chosen sites isn't in this tenant"),
+    "site_access_not_for_admin": (422, "An admin sees every site: only a viewer or a manager can be kept to some"),
+    "site_access_route": (403, "Your access is limited to some sites and doesn't include this"),
+    "details_withheld": (
+        409, "This was refused. The reason may name something you can't see, so only its code is shown: {reason}",
+    ),
+    "outside_your_sites": (403, "This would change something that isn't only at your sites"),
+    "used_outside_your_sites": (409, "Something you can't see uses it"),
+    "host_needs_your_site": (422, "Choose a network, so this host is at one of your sites"),
+    # Its last interface there, a Wi-Fi's last network: it would vanish.
+    "leaves_your_sites": (409, "After this {name} would no longer be at one of your sites, and you would lose sight of it"),
     "tenant_token_not_found": (404, "Token not found"),
     "mfa_policy_needs_own_mfa": (
         409,

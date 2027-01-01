@@ -28,7 +28,7 @@
       "hint": "ここでパスワードでログインするメンバーは、「設定 → セキュリティ」で二要素認証を有効にするか、パスキーでログインするまで、このワークスペースを開けません。シングルサインオンのアカウントはプロバイダーに任せます。サービストークンは引き続き使えます。"
     },
     "invite": {
-      "title": "招待",
+      "title": "メンバーを追加",
       "send": "招待を送信",
       "sent": "招待を送信しました",
       "conflict": "すでにこのワークスペースのメンバーです。",
@@ -39,6 +39,14 @@
     },
     "identifier": "ユーザー名またはメールアドレス",
     "members": "メンバー",
+    "filter": {
+      "search": "名前、ユーザー名、メール…",
+      "allRoles": "すべてのロール",
+      "anyAccess": "全アクセス",
+      "sites": "一部の拠点のみ",
+      "ends": "終了日あり",
+      "attention": "要確認"
+    },
     "you": "（あなた）",
     "roleFor": "{{username}} のロール",
     "remove": "{{username}} を削除",
@@ -100,10 +108,44 @@
     "endsIn_other": "アクセスはあと {{count}} 日で終了します",
     "button": "アクセス",
     "for": "{{username}} のアクセス",
-    "title": "{{name}} のアクセス",
+    "title": "{{name}} が見られるもの",
     "context": "{{workspace}} の {{role}}",
     "dropped": "{{name}} のアクセスの終了日はなくなりました。",
-    "yours": "{{workspace}} へのアクセスは <b>{{date}}</b> に終了します。"
+    "yours": "{{workspace}} へのアクセスは <b>{{date}}</b> に終了します。",
+    "droppedSites": "{{name}} はすべての拠点を見られるようになりました。",
+    "droppedBoth": "{{name}} はすべての拠点を見られるようになり、アクセスの終了日もなくなりました。",
+    "seeing": "{{workspace}} で見られるのは <b>{{sites}}</b> だけです。",
+    "seeingNowhere": "{{workspace}} で見られた拠点はなくなりました。別の拠点へのアクセスを admin に依頼してください。",
+    "nowhereTitle": "現在、ここでアクセスできる拠点はありません",
+    "nowhereHint": "owner か admin がアクセスを付与できます。",
+    "yoursEnds": "アクセスは <b>{{date}}</b> に終了します。"
+  },
+  "sees": {
+    "label": "見られるもの",
+    "every": "すべて",
+    "everyHint": "すべての拠点と、拠点のないもの",
+    "only": "選んだ拠点のみ",
+    "noSites": "このワークスペースにはまだ拠点がありません。",
+    "wifiPasswords": "Wi-Fi パスワードも",
+    "emptied": "このアクセスの対象だった拠点はなくなり、何も見えません。別の拠点か「すべて」を選んでください。",
+    "summary": {
+      "sites_other": "{{sites}} と、そのネットワーク、ホスト、ネットワーク機器、Wi-Fi 名",
+      "changes": "選んだ拠点だけにあるものを変更できます。別の拠点でも使われているものは読み取り専用です",
+      "wifiPasswords": "Wi-Fi パスワード",
+      "otherSites": "ほかの拠点と、拠点のないもの",
+      "administration": "メンバー、トークン、監査ログ、バックアップ",
+      "pages": "ドキュメントのページ",
+      "seen": "見えるもの: ",
+      "unseen": "見えないもの: "
+    },
+    "freeText": "説明とメモは書かれたとおりに表示されます。ほかの拠点の名前が含まれることがあります。",
+    "copies": "すでに読まれた、コピーされた、またはオフラインで保存された内容は取り消せません。",
+    "everySite": "すべての拠点",
+    "nowhere": "拠点なし",
+    "onlyOne": "{{name}} のみ",
+    "some_other": "{{count}} 拠点",
+    "invited": "見られるのは {{sites}} だけです",
+    "invitedNowhere": "この招待の対象だった拠点はなくなりました。何も見えません。"
   },
   "backup": {
     "title": "バックアップと復元",

@@ -19,6 +19,7 @@ from uuid import UUID
 
 from sqlmodel import Session, select
 
+from db_types import ids_in
 from models import AP_UPLINK_PORT_NUMBER, AppliancePort, NetworkAppliance
 
 
@@ -64,6 +65,6 @@ def load_unnumbered_indexes(session: Session, appliance_ids: Iterable[UUID]) -> 
     rows = session.exec(
         select(AppliancePort, NetworkAppliance.kind)
         .join(NetworkAppliance, NetworkAppliance.id == AppliancePort.appliance_id)
-        .where(AppliancePort.appliance_id.in_(ids), AppliancePort.printed_number.is_(None))
+        .where(ids_in(session, AppliancePort.appliance_id, ids), AppliancePort.printed_number.is_(None))
     ).all()
     return unnumbered_indexes((p for p, _ in rows), {p.appliance_id: kind for p, kind in rows})

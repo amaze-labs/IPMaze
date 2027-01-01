@@ -14,6 +14,7 @@
 import type { HostOverview, HostRole, Ref, SiteColor } from "@/api/schemas";
 import { ROLE_META, roleRank } from "@/lib/hostRoles";
 import i18n, { locale } from "@/i18n";
+import { hides } from "@/lib/hidden";
 
 export type TreeNode =
   | { type: "site"; key: string; siteId: string | null; name: string; color: SiteColor | null; hosts: number; vms: number; children: TreeNode[] }
@@ -61,9 +62,12 @@ export type HostNames = ReadonlyMap<string, { hostname: string }>;
  * the rows, the inline panel and the detail page all place a VM by.
  * (`parent_host_ids` has no duplicates: `host_parent` is keyed by the pair.)
  */
-export function currentNodeId(row: Pick<HostOverview, "parent_host_id" | "parent_host_ids">): string | null {
-  return row.parent_host_id ?? (row.parent_host_ids.length === 1 ? row.parent_host_ids[0] : null);
+export function currentNodeId(row: Pick<HostOverview, "parent_host_id" | "parent_host_ids" | "_withheld">): string | null {
+  return row.parent_host_id ?? (row.parent_host_ids.length === 1 && !nodesHidden(row) ? row.parent_host_ids[0] : null);
 }
+
+/** It may run on a node this access doesn't see (#742), a virtual appliance too. */
+export const nodesHidden = (row: Pick<HostOverview, "_withheld">) => hides(row, "parent_host_ids", "parents");
 
 /** A VM is known to run on `nodeId` (the rule `place` nests by). */
 const runsOn = (vm: HostOverview, nodeId: string) => currentNodeId(vm) === nodeId;
@@ -427,7 +431,7 @@ export function groupHosts(
   // moved there — or when it is HA with none of its eligible nodes present.
   // It does run on a hypervisor, we just cannot draw it. Why the node is
   // missing (a filter, the `?site=` scope) is not ours to say.
-  const placed = (r: HostOverview) => r.kind === "virtual" && (r.parent_host_id != null || r.parent_host_ids.length > 0);
+  const placed = (r: HostOverview) => r.kind === "virtual" && (r.parent_host_id != null || r.parent_host_ids.length > 0 || nodesHidden(r));
   const hidden = rest.filter(placed);
   const none = rest.filter((r) => !placed(r));
   if (hidden.length > 0) out.push({ key: "node:hidden", label: i18n.t("hosts:tree.nodeNotShown"), rows: hidden });

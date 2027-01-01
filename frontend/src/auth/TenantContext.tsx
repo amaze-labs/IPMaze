@@ -17,6 +17,7 @@ import { TenantWithRole, TenantRole } from "@/api/schemas";
 import { listTenants } from "@/api/endpoints/tenants";
 import { useAuth } from "@/auth/AuthContext";
 import { FullPageSpinner } from "@/components/common/FullPageSpinner";
+import { limitKey } from "@/lib/siteLimit";
 import { takeJoinedTenant } from "@/lib/inviteResume";
 
 // Initial scope on login/reload is the server-side `user.default_tenant_id`
@@ -208,6 +209,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   const refreshTenants = useCallback(async () => {
     try {
       const list = await listTenants();
+      const before = tenantsRef.current;
       commitTenants(list);
       setLoadFailed(false);
       // If the active tenant disappeared, scope just flipped (see `applyScope`)
@@ -215,10 +217,14 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       // The scope as it is NOW: a switch made while the list was loading stays.
       const previous = scopeRef.current;
       if (applyScope(previous, list) !== previous) reloadFor(previous);
+      // Kept to other sites than before (#742): what is on screen may not be
+      // theirs to see any more.
+      else if (limitKey(before.find((w) => w.id === previous)?.sites) !== limitKey(list.find((w) => w.id === previous)?.sites))
+        void queryClient.resetQueries();
     } catch {
       /* keep current state on transient failure */
     }
-  }, [applyScope, commitTenants, reloadFor]);
+  }, [applyScope, commitTenants, reloadFor, queryClient]);
 
   // A call in the active workspace answered `workspace_mfa_required` (#414:
   // the admin just turned the policy on, or this account turned two-factor
@@ -264,7 +270,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   }, [refresh, refreshTenants]);
 
   // A write was refused because the workspace is about to be deleted (#681):
-  // the banner and `canWrite` follow, the write's own toast says why.
+  // the banner and `canWrite` follow, the write's own toast says why. The same
+  // when the access was kept to some sites meanwhile (#742).
   useEffect(() => {
     let reading = false;
     const onClosing = () => {
@@ -275,7 +282,11 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       });
     };
     window.addEventListener("ipmaze:workspace-closing", onClosing);
-    return () => window.removeEventListener("ipmaze:workspace-closing", onClosing);
+    window.addEventListener("ipmaze:access-changed", onClosing);
+    return () => {
+      window.removeEventListener("ipmaze:workspace-closing", onClosing);
+      window.removeEventListener("ipmaze:access-changed", onClosing);
+    };
   }, [refreshTenants]);
 
   const setActiveTenant = useCallback(

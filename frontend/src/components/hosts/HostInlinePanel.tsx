@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { ExternalLink, Pencil } from "lucide-react";
 
 import type { HostOverview } from "@/api/schemas";
-import { currentNodeId } from "@/lib/hostTree";
+import { currentNodeId, nodesHidden } from "@/lib/hostTree";
 import { CopyableValue } from "@/components/common/CopyableValue";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { SyncedChip } from "@/components/appliances/parts";
@@ -21,6 +21,7 @@ import {
 import { HostInterfacesTable, type SiteNameOf } from "./parts/HostInterfacesTable";
 import { CurrentMark, HaChip } from "./detail/HostPlacementSection";
 import { eyebrow } from "@/components/common/Section";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
 
 export interface HostInlinePanelProps {
   row: HostOverview;
@@ -95,7 +96,9 @@ function Placement({ row, hostsById }: { row: HostOverview; hostsById: HostsById
     return (
       <>
         <Heading title={t("detail.placement.title")} count={row.parent_host_ids.length} />
-        {row.parent_host_ids.length === 0 ? (
+        {nodesHidden(row) && currentId === null ? (
+          <HiddenEnd className="text-xs" />
+        ) : row.parent_host_ids.length === 0 ? (
           <p className="text-xs text-default-400 italic">{t("inline.noPlacement")}</p>
         ) : (
           <div className="flex flex-wrap items-center gap-1.5">

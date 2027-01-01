@@ -176,6 +176,7 @@
   "legend": {
     "toHost": "vers un hôte",
     "toAppliance": "vers un équipement",
+    "cantSee": "vers quelque chose que tu ne peux pas voir",
     "overAir": "par radio",
     "free": "libre",
     "radio": "radio",
@@ -403,6 +404,14 @@
       "cabled": "Un port est câblé ou dans un bond : déconnectez-les d'abord, sinon l'enregistrement est refusé.",
       "drops": "L'enregistrement supprime ses nœuds d'exécution et les bridges de ses interfaces."
     }
+  },
+  "duplicate": {
+    "action": "Dupliquer",
+    "title": "Dupliquer l'équipement",
+    "labels": "Copier les étiquettes des ports",
+    "labelsHint": "Décoche si elles indiquent ce qui est branché : rien n'est connecté au nouvel équipement.",
+    "notCopied": "Les adresses, câbles, bonds et lignes Internet ne sont pas copiés.",
+    "notCopiedVirtual": "Les adresses, les lignes Internet et les nœuds d'exécution ne sont pas copiés."
   },
   "list": {
     "loadError": "Impossible de charger les équipements",

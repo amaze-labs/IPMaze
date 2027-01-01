@@ -8,10 +8,10 @@ import { deleteLabel, listLabels } from "@/api/endpoints/labels";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import { listSites } from "@/api/endpoints/sites";
 import type { HostOverview, Label } from "@/api/schemas";
-import { useTenant } from "@/auth/TenantContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
-import { SplitListShell } from "@/components/common/SplitList";
+import { SplitListShell, splitDetailSide, splitListSide } from "@/components/common/SplitList";
 import { useFullBleedLayout } from "@/components/layout/PageLayoutContext";
 import { LabelFormModal } from "@/components/labels/LabelFormModal";
 import LabelDetailPane from "@/components/labels/split/LabelDetailPane";
@@ -34,7 +34,7 @@ export function LabelsPage() {
   const { labelId = null } = useParams<{ labelId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWrite } = useTenant();
+  const { canWriteAll: canWrite } = useSiteAccess();
 
   const labelsQ = useQuery({ queryKey: ["labels"], queryFn: listLabels });
   const rowsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
@@ -87,7 +87,7 @@ export function LabelsPage() {
     const err = (labelsQ.error ?? rowsQ.error) as Error | null;
     return (
       <div className="flex min-h-0 w-full flex-1">
-        <div className="flex w-full flex-col md:w-auto md:min-h-0">
+        <div className={splitListSide(false)}>
           <SplitListShell title={t("common:entities.labels")} label={t("page.listLabel")}>
             {loading ? undefined : (
               <EmptyState
@@ -110,12 +110,12 @@ export function LabelsPage() {
     );
   }
 
-  const detailOnPhone = !!labelId;
+  const detailOpen = !!labelId;
   return (
-    // md+: the shell's full-bleed column is the viewport, so each pane
-    // scrolls on its own. Phones: one pane at a time, on the page scroll.
+    // lg+: both panes; below, one at a time. From md the shell's full-bleed
+    // column is the viewport and a pane scrolls on its own, on a phone the page does.
     <div className="flex min-h-0 w-full flex-1">
-      <div className={detailOnPhone ? "hidden md:flex md:min-h-0 md:flex-col" : "flex w-full flex-col md:w-auto md:min-h-0"}>
+      <div className={splitListSide(detailOpen)}>
         <LabelListPane
           labels={shown}
           counts={counts}
@@ -125,13 +125,7 @@ export function LabelsPage() {
           onCreate={openCreate}
         />
       </div>
-      <div
-        className={
-          detailOnPhone
-            ? "flex min-w-0 flex-1 flex-col md:min-h-0"
-            : "hidden md:flex md:min-h-0 md:min-w-0 md:flex-1 md:flex-col"
-        }
-      >
+      <div className={splitDetailSide(detailOpen)}>
         <LabelDetailPane
           label={selected}
           notFound={notFound}

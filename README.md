@@ -106,6 +106,7 @@ API with an API token. None is needed: the app is complete without them.
 | [Position agent](integrations/position/README.md) | Keeps a mobile site's map position current from a GPS source (Signal K, gpsd, NMEA 0183, any JSON API). |
 | [MazeDNS](integrations/mazedns/README.md) | Publishes hosts, appliances and VIPs as local DNS records. |
 | [Ansible inventory plugin](integrations/ansible/README.md) | Gives Ansible the hosts that carry a label, read at every run. Not a container: one file, copied next to your playbooks. |
+| [Windows DHCP sync](integrations/windows-dhcp/README.md) | Records DHCP scopes and reservations, from segmented networks too. Not a container: two PowerShell scripts. |
 
 ## Documentation
 
