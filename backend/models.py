@@ -3745,6 +3745,11 @@ class AppliancePortBase(SQLModel):
         default=None, description="The VLAN of what arrives untagged (PVID, native VLAN); null = not recorded.",
     )
     tagged_vlans: VlanRanges = Field(default=None, max_length=vlan_ranges.VLAN_RANGES_MAX)
+    disabled: bool = Field(
+        default=False,
+        description="Turned off on the device (#707). Only recorded: it refuses no cable, drops none, and says "
+        "nothing about the port's PoE.",
+    )
     # A virtual appliance's port is one of its virtual NICs (#584); a front
     # panel's port has none here.
     mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
@@ -3831,7 +3836,7 @@ class AppliancePortRead(AppliancePortBase):
 
 
 class AppliancePortUpdate(RefusesNull, SQLModel):
-    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"number", "number_prefix", "poe", "role"})
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"number", "number_prefix", "poe", "role", "disabled"})
     # The create's bounds (#431): a number outside them was stored, and the
     # appliance could no longer be read (AppliancePortRead refused it).
     number: Optional[PortNumber] = None
@@ -3856,6 +3861,7 @@ class AppliancePortUpdate(RefusesNull, SQLModel):
         description="`true` gives the VLANs this save sends to every port of the bond the port is in: a switch "
         "sets them on the LAG, not on one member.",
     )
+    disabled: Optional[bool] = None
     # A virtual appliance's port only.
     mac: Optional[Mac] = Field(default=None, max_length=MAC_MAX)
     # Replaces the set; omitted or null keeps it.
@@ -4605,6 +4611,13 @@ class AppliancePortsVlans(BaseModel):
         if ("tagged_vlans" in self.model_fields_set) + bool(self.add_tagged) + bool(self.remove_tagged) > 1:
             raise invalid("port_vlans_one_way")
         return self
+
+
+class AppliancePortsDisabled(BaseModel):
+    """PUT /api/appliances/{id}/ports-disabled (#707): a group of ports turned
+    off on the device, or on again, all or none."""
+    port_ids: List[UUID] = Field(min_length=1, max_length=PANEL_PORTS_MAX)
+    disabled: bool
 
 
 class PanelPortNumber(BaseModel):

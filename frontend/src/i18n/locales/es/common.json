@@ -66,6 +66,8 @@
   "cantSee": "Algo que no puedes ver",
   "states": {
     "free": "Libre",
+    "enabled": "Habilitado",
+    "disabled": "Deshabilitado",
     "used": "Usado",
     "reserved": "Reservado",
     "none": "Ninguno",
@@ -233,6 +235,7 @@
     "fitCount_other": "{{count}} puertos libres compatibles con {{media}}",
     "freeCount_one": "{{count}} puerto libre",
     "freeCount_other": "{{count}} puertos libres",
+    "disabledCount": "deshabilitados: {{count}}",
     "dimmed": "Los puertos atenuados están en uso o son de otro tipo.",
     "dimmedInUse": "Los puertos atenuados están en uso.",
     "noPortFree": "Ningún puerto libre en {{name}}",
@@ -241,6 +244,7 @@
     "otherPortsFree_one": "Tiene {{count}} puerto libre de otro tipo: {{types}}. Elige otro equipo, o muestra todos los puertos si usas un cable breakout o un adaptador.",
     "otherPortsFree_other": "Tiene {{count}} puertos libres de otros tipos: {{types}}. Elige otro equipo, o muestra todos los puertos si usas un cable breakout o un adaptador.",
     "otherInterfacesFree_one": "{{count}} interfaz libre es de otro tipo: {{types}}. Muestra todos los puertos si usas un cable breakout o un adaptador.",
-    "otherInterfacesFree_other": "{{count}} interfaces libres son de otros tipos: {{types}}. Muestra todos los puertos si usas un cable breakout o un adaptador."
+    "otherInterfacesFree_other": "{{count}} interfaces libres son de otros tipos: {{types}}. Muestra todos los puertos si usas un cable breakout o un adaptador.",
+    "portDisabled": "{{port}} está registrado como deshabilitado. Aun así puedes conectarlo: seguirá deshabilitado."
   }
 }

@@ -1,6 +1,6 @@
 {
   "$schema": "ipmaze-export-v1",
-  "exported_at": "2027-01-01T12:33:26.839406Z",
+  "exported_at": "2027-01-01T16:08:02.115356Z",
   "exported_by": "demo",
   "sites": [
     {
@@ -2446,6 +2446,7 @@
       "role": "wan",
       "untagged_vlan": null,
       "tagged_vlans": "835",
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2464,6 +2465,7 @@
       "role": "access",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2482,6 +2484,7 @@
       "role": "access",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2500,6 +2503,7 @@
       "role": "access",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2518,6 +2522,7 @@
       "role": "access",
       "untagged_vlan": null,
       "tagged_vlans": "10,20,30,50,99",
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2536,6 +2541,7 @@
       "role": "access",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2554,6 +2560,7 @@
       "role": "wan",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2572,6 +2579,7 @@
       "role": "wan",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2590,6 +2598,7 @@
       "role": "access",
       "untagged_vlan": 10,
       "tagged_vlans": "20,30,50,99",
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2608,6 +2617,7 @@
       "role": "access",
       "untagged_vlan": 10,
       "tagged_vlans": "20,30,50,99",
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2626,6 +2636,7 @@
       "role": "access",
       "untagged_vlan": 10,
       "tagged_vlans": "20,30,50,99",
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2644,6 +2655,7 @@
       "role": "access",
       "untagged_vlan": 30,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2662,6 +2674,7 @@
       "role": "access",
       "untagged_vlan": 10,
       "tagged_vlans": "20",
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2680,6 +2693,7 @@
       "role": "access",
       "untagged_vlan": 10,
       "tagged_vlans": "20",
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2698,6 +2712,7 @@
       "role": "access",
       "untagged_vlan": 30,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2716,6 +2731,7 @@
       "role": "access",
       "untagged_vlan": 30,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2734,6 +2750,7 @@
       "role": "access",
       "untagged_vlan": 20,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2752,6 +2769,7 @@
       "role": "access",
       "untagged_vlan": 30,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2770,6 +2788,7 @@
       "role": "access",
       "untagged_vlan": 30,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2788,6 +2807,7 @@
       "role": "access",
       "untagged_vlan": 30,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2806,6 +2826,7 @@
       "role": "access",
       "untagged_vlan": 99,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2824,6 +2845,7 @@
       "role": "access",
       "untagged_vlan": 99,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2842,6 +2864,7 @@
       "role": "access",
       "untagged_vlan": 99,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2860,6 +2883,7 @@
       "role": "access",
       "untagged_vlan": 30,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2878,6 +2902,7 @@
       "role": "access",
       "untagged_vlan": 30,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2896,6 +2921,7 @@
       "role": "access",
       "untagged_vlan": 30,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2914,6 +2940,7 @@
       "role": "access",
       "untagged_vlan": 30,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2932,6 +2959,7 @@
       "role": "access",
       "untagged_vlan": 99,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2950,6 +2978,7 @@
       "role": "access",
       "untagged_vlan": 20,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2968,6 +2997,7 @@
       "role": "access",
       "untagged_vlan": 99,
       "tagged_vlans": "10,20,30,60-65",
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -2986,6 +3016,7 @@
       "role": "access",
       "untagged_vlan": 99,
       "tagged_vlans": "20,30",
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -3004,6 +3035,7 @@
       "role": "access",
       "untagged_vlan": 99,
       "tagged_vlans": "20,30,99",
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -3022,6 +3054,7 @@
       "role": "uplink",
       "untagged_vlan": null,
       "tagged_vlans": "1-4094",
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -3040,6 +3073,7 @@
       "role": "access",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -3058,6 +3092,7 @@
       "role": "access",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -3076,6 +3111,7 @@
       "role": "access",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -3094,6 +3130,7 @@
       "role": "uplink",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -3112,6 +3149,7 @@
       "role": "uplink",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -3130,6 +3168,7 @@
       "role": "access",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -3148,6 +3187,7 @@
       "role": "access",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -3166,6 +3206,7 @@
       "role": "access",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -3184,6 +3225,7 @@
       "role": "access",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -3202,6 +3244,7 @@
       "role": "uplink",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": null,
       "bridge_refs": []
     },
@@ -3220,6 +3263,7 @@
       "role": "wan",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": "02:00:5E:10:50:01",
       "bridge_refs": [
         "if_1"
@@ -3240,6 +3284,7 @@
       "role": "access",
       "untagged_vlan": null,
       "tagged_vlans": null,
+      "disabled": false,
       "mac": "02:00:5E:10:50:02",
       "bridge_refs": [
         "if_53"
@@ -3493,23 +3538,23 @@
   ],
   "host_links": [
     {
-      "interface_a_ref": "if_46",
-      "interface_b_ref": "if_45",
+      "interface_a_ref": "if_45",
+      "interface_b_ref": "if_46",
       "path": []
     },
     {
-      "interface_a_ref": "if_56",
-      "interface_b_ref": "if_57",
+      "interface_a_ref": "if_57",
+      "interface_b_ref": "if_56",
       "path": []
     },
     {
-      "interface_a_ref": "if_58",
-      "interface_b_ref": "if_59",
+      "interface_a_ref": "if_59",
+      "interface_b_ref": "if_58",
       "path": []
     },
     {
-      "interface_a_ref": "if_61",
-      "interface_b_ref": "if_60",
+      "interface_a_ref": "if_60",
+      "interface_b_ref": "if_61",
       "path": [
         {
           "device_ref": "il_0",

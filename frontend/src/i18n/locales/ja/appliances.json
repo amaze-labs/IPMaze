@@ -161,6 +161,7 @@
       "connectedAddr": "{{spec}}：{{peer}} に接続、{{addr}}",
       "connectedAir": "{{spec}}：{{peer}} に無線で接続",
       "free": "{{spec}}：空き",
+      "disabled": "{{spec}}：無効",
       "line": "{{spec}}：インターネット回線、{{line}}",
       "hole": "空きスペース {{n}}",
       "holeUnnumbered": "空きスペース"
@@ -175,6 +176,7 @@
     "cantSee": "見えない項目へ",
     "overAir": "無線",
     "free": "空き",
+    "disabled": "無効",
     "radio": "電波",
     "toInternet": "インターネットへ",
     "poeUnknown": "PoE（規格未登録）",
@@ -193,6 +195,7 @@
   },
   "inspector": {
     "free": "空き",
+    "disabled": "無効",
     "primary": "プライマリ",
     "editBond": "ボンドを編集",
     "connectBond": "ボンドを接続",
@@ -205,6 +208,7 @@
     "connectedTo": "接続先",
     "connectedAirTo": "無線の接続先",
     "freeLine": "空き。",
+    "disabledLine": "無効。",
     "onLineNoCable": "インターネット回線上：モデムへのケーブルは未登録です。",
     "editPort": "ポートを編集",
     "uplink": "インターネット回線"
@@ -218,6 +222,7 @@
     "oneBond": "{{list}}。1 つのポートが属せるボンドは 1 つまでです。",
     "order": "この順になります：先頭が active-backup ボンドのプライマリです。",
     "bond_other": "{{count}} 個のポートをボンド化",
+    "state": "これらのポートの状態",
     "poe": "これらのポートの PoE",
     "poeTakes": "このポートの 1 つは PoE を受電するため、給電できません。",
     "apply": "適用"
@@ -313,7 +318,8 @@
       "upload": "上り",
       "hint": "プロバイダー、そのパブリックアドレス、契約内容。"
     },
-    "poeHint": "ポートが供給できるものです。ここに接続した PoE 受電機器は、このポートから給電されていると表示されます。"
+    "poeHint": "ポートが供給できるものです。ここに接続した PoE 受電機器は、このポートから給電されていると表示されます。",
+    "disabledHint": "機器側でオフになっています。空きとしては数えません。"
   },
   "form": {
     "nameRequired": "名前は必須です",
@@ -453,6 +459,7 @@
     "selectPorts": "ポートを選択",
     "noPorts": "ポートはまだありません。前面パネルを描くと、そのブロックが保存時にポートになります。",
     "free": "空き：<mono>{{ranges}}</mono>",
+    "disabled": "無効：<mono>{{ranges}}</mono>",
     "noHost": "接続されているホストはありません。",
     "notConnected": "未接続です。",
     "none": "なし。",

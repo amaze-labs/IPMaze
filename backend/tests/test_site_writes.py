@@ -142,6 +142,7 @@ _field("POST appliances/{appliance_id}/ports", "bridge", "bridge_interface_ids",
 _field("PUT appliances/{appliance_id}/ports/{port_id}", "bridge", "bridge_interface_ids")
 _field("PUT appliances/{appliance_id}/ports-poe", "port", "port_ids", poe=True)
 _field("PUT appliances/{appliance_id}/ports-vlans", "port", "port_ids", untagged_vlan=10)
+_field("PUT appliances/{appliance_id}/ports-disabled", "port", "port_ids", disabled=True)
 _field("PUT appliances/{appliance_id}/panel", "port", "port_numbers[].port_id",
        panel_layout={"blocks": [{"first": 1, "last": 6}]}, port_numbers=[{"number": 3}])
 _field("POST appliances/{appliance_id}/ports/{port_id}/link", "free", "peer_interface_id")
@@ -378,6 +379,7 @@ def test_all_they_can_do_at_their_site(app, milan_only, world):
     ports = {p["number"]: p["id"] for p in milan_only.get(f"/api/appliances/{switch}/ports").json()}
     do(f"PUT {A}/ports-poe", {"port_ids": [ports[1]], "poe": True}, appliance_id=switch)
     do(f"PUT {A}/ports-vlans", {"port_ids": [ports[1]], "untagged_vlan": 10, "add_tagged": "20-30"}, appliance_id=switch)
+    do(f"PUT {A}/ports-disabled", {"port_ids": [ports[1]], "disabled": True}, appliance_id=switch)
     copied = do(f"POST {A}/duplicate", {"name": "sw-2"}, appliance_id=switch)
     do(f"DELETE {A}", appliance_id=copied)
     port = do(f"POST {P}", {"number": 9}, appliance_id=switch)

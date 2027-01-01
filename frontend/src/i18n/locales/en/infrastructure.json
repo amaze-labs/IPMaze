@@ -115,6 +115,7 @@
       "toHost": "to a host",
       "toAppliance": "to an appliance",
       "free": "free",
+      "disabled": "disabled",
       "poe": "PoE",
       "lag": "LAG",
       "wan": "WAN",

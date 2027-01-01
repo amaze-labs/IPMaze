@@ -66,6 +66,8 @@
   "cantSee": "你看不到的内容",
   "states": {
     "free": "空闲",
+    "enabled": "已启用",
+    "disabled": "已禁用",
     "used": "已用",
     "reserved": "已预留",
     "none": "无",
@@ -205,12 +207,14 @@
     "differentTypes": "端口类型不同：需要光模块或转接器。仍然可以连接。",
     "fitCount_other": "{{count}} 个空闲端口适合 {{media}}",
     "freeCount_other": "{{count}} 个空闲端口",
+    "disabledCount": "{{count}} 个已禁用",
     "dimmed": "变暗的端口已被占用或类型不同。",
     "dimmedInUse": "变暗的端口已被占用。",
     "noPortFree": "{{name}} 上没有空闲端口",
     "noPortFits": "{{name}} 上没有适合 {{media}} 的空闲端口",
     "noInterfaceFits": "没有适合 {{media}} 的空闲接口",
     "otherPortsFree_other": "它有 {{count}} 个其他类型的空闲端口：{{types}}。请选择其他网络设备；如果使用分支线缆或转接器，请显示所有端口。",
-    "otherInterfacesFree_other": "有 {{count}} 个其他类型的空闲接口：{{types}}。如果使用分支线缆或转接器，请显示所有端口。"
+    "otherInterfacesFree_other": "有 {{count}} 个其他类型的空闲接口：{{types}}。如果使用分支线缆或转接器，请显示所有端口。",
+    "portDisabled": "{{port}} 记录为已禁用。仍然可以连接：它会保持禁用。"
   }
 }

@@ -1361,6 +1361,9 @@ export const AppliancePortSchema = z.object({
   // and ranges ("20,30,60-65", lib/vlans.ts). Optional for an offline copy.
   untagged_vlan: z.number().int().nullable().optional(),
   tagged_vlans: z.string().nullable().optional(),
+  // Turned off on the device (#707), with a cable or without. Optional for an
+  // offline copy.
+  disabled: z.boolean().optional(),
   // Link-aggregation membership — null = not in a bond.
   bond_id: z.string().uuid().nullable().optional(),
   // A virtual appliance's port is one of its virtual NICs: its MAC and the

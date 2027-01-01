@@ -435,7 +435,7 @@
   "port_self_link": "端口不能链接到自身",
   "port_speed_invalid": "speed 必须是 {{allowed}} 之一",
   "port_speed_media_mismatch": "{{media}} 端口不能以 {{speed}} 运行（支持 {{speeds}}）",
-  "port_virtual": "虚拟网络设备的端口没有线缆、链路聚合、速率、介质、PoE 或 VLAN",
+  "port_virtual": "虚拟网络设备的端口没有线缆、链路聚合、速率、介质、PoE 或 VLAN，也不能禁用",
   "port_vlans_one_way": "设置、添加或移除已标记 VLAN：每次只能选一种",
   "port_zero_reserved": "端口 0 保留给接入点的固有上行链路",
   "primary_parent_not_eligible": "主父节点必须是可选节点之一",

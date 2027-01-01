@@ -557,7 +557,7 @@
   "public_address_on_port": "{{address}} est déjà sur {{appliance}}, {{port}}.",
   "appliance_virtual": "{{name}} est virtuel : il n'a ni face avant, ni PoE, ni VLAN sur ses ports",
   "appliance_cabled": "{{name}} a un port câblé ou dans un bond : déconnectez-le avant de le rendre virtuel",
-  "port_virtual": "Le port d'un équipement virtuel n'a ni câble, ni bond, ni vitesse, ni support, ni PoE, ni VLAN",
+  "port_virtual": "Le port d'un équipement virtuel n'a ni câble, ni bond, ni vitesse, ni support, ni PoE, ni VLAN, et n'est jamais désactivé",
   "port_vlans_one_way": "Définis les VLAN tagués, ajoutes-en ou retires-en : une seule chose à la fois",
   "port_number_required": "Indiquez la place du port sur la face avant (numéro)",
   "uplink_on_mesh_interface": "Une interface sur un réseau maillé n'est pas sur une ligne Internet",

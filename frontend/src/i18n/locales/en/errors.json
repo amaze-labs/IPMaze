@@ -435,7 +435,7 @@
   "port_self_link": "A port cannot be linked to itself",
   "port_speed_invalid": "speed must be one of {{allowed}}",
   "port_speed_media_mismatch": "A {{media}} port can't run at {{speed}} (it takes {{speeds}})",
-  "port_virtual": "A virtual appliance's port has no cable, bond, speed, media, PoE or VLANs",
+  "port_virtual": "A virtual appliance's port has no cable, bond, speed, media, PoE or VLANs, and is never disabled",
   "port_vlans_one_way": "Set the tagged VLANs, add some or take some off: one at a time",
   "port_zero_reserved": "Port 0 is reserved for an access point's intrinsic uplink",
   "primary_parent_not_eligible": "The primary parent must be one of the eligible nodes",

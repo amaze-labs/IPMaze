@@ -109,6 +109,7 @@
       "toHost": "连到主机",
       "toAppliance": "连到网络设备",
       "free": "空闲",
+      "disabled": "已禁用",
       "poe": "PoE",
       "lag": "LAG",
       "wan": "WAN",

@@ -182,7 +182,7 @@ export function InfrastructurePage() {
       const cabled = shownSites.filter(hasCabling);
       if (!cabled.length) return { elements: [], answer: null };
       drawSites(d, model, cabled, (s) => drawCablingSite(d, model, s, layout), t("scene.cablingTitle"), layout);
-      cablingLegend(d, 1500, d.bbox().y + 20, cablingVlans(cabled), cablingLinkKinds(cabled));
+      cablingLegend(d, 1500, d.bbox().y + 20, cablingVlans(cabled), cablingLinkKinds(cabled), cabled.some((x) => x.appliances.some((a) => a.ports.some((p) => p.disabled))));
     }
     return { elements: d.els, answer };
     // The scene's words are drawn into it: a new language draws it again.

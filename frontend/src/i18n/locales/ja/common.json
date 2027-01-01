@@ -66,6 +66,8 @@
   "cantSee": "あなたには見えない項目",
   "states": {
     "free": "空き",
+    "enabled": "有効",
+    "disabled": "無効",
     "used": "使用中",
     "reserved": "予約済み",
     "none": "なし",
@@ -205,12 +207,14 @@
     "differentTypes": "ポートの種類が異なります。トランシーバーまたはアダプターが必要ですが、接続はできます。",
     "fitCount_other": "{{media}} に合う空きポート: {{count}}",
     "freeCount_other": "空きポート: {{count}}",
+    "disabledCount": "無効: {{count}}",
     "dimmed": "薄く表示されたポートは、使用中か別の種類です。",
     "dimmedInUse": "薄く表示されたポートは使用中です。",
     "noPortFree": "{{name}} に空きポートがありません",
     "noPortFits": "{{name}} に {{media}} に合う空きポートがありません",
     "noInterfaceFits": "{{media}} に合う空きインターフェースがありません",
     "otherPortsFree_other": "別の種類の空きポートが {{count}} 個あります: {{types}}。別の機器を選ぶか、ブレイクアウトケーブルやアダプターを使う場合はすべてのポートを表示してください。",
-    "otherInterfacesFree_other": "別の種類の空きインターフェースが {{count}} 個あります: {{types}}。ブレイクアウトケーブルやアダプターを使う場合はすべてのポートを表示してください。"
+    "otherInterfacesFree_other": "別の種類の空きインターフェースが {{count}} 個あります: {{types}}。ブレイクアウトケーブルやアダプターを使う場合はすべてのポートを表示してください。",
+    "portDisabled": "{{port}} は無効として登録されています。接続はできますが、無効のままです。"
   }
 }

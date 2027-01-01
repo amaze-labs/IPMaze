@@ -168,6 +168,7 @@
       "connectedAddr": "{{spec}}: collegata a {{peer}}, {{addr}}",
       "connectedAir": "{{spec}}: collegata via radio a {{peer}}",
       "free": "{{spec}}: libera",
+      "disabled": "{{spec}}: disabilitata",
       "line": "{{spec}}: linea Internet, {{line}}",
       "hole": "Posto vuoto {{n}}",
       "holeUnnumbered": "Posto vuoto"
@@ -182,6 +183,7 @@
     "cantSee": "verso qualcosa che non puoi vedere",
     "overAir": "via radio",
     "free": "libera",
+    "disabled": "disabilitata",
     "radio": "radio",
     "toInternet": "verso Internet",
     "poeUnknown": "PoE, standard non registrato",
@@ -202,6 +204,7 @@
   },
   "inspector": {
     "free": "libera",
+    "disabled": "disabilitata",
     "primary": "primaria",
     "editBond": "Modifica bond",
     "connectBond": "Collega bond",
@@ -214,6 +217,7 @@
     "connectedTo": "Collegata a",
     "connectedAirTo": "Collegata via radio a",
     "freeLine": "Libera.",
+    "disabledLine": "Disabilitata.",
     "onLineNoCable": "Sulla sua linea Internet: nessun cavo verso il modem registrato.",
     "editPort": "Modifica porta",
     "uplink": "Linea Internet"
@@ -231,6 +235,7 @@
     "bond_one": "Metti in bond {{count}} porta",
     "bond_many": "Metti in bond {{count}} porte",
     "bond_other": "Metti in bond {{count}} porte",
+    "state": "Stato di queste porte",
     "poe": "PoE di queste porte",
     "poeTakes": "Una di queste porte riceve PoE, quindi non può fornirlo.",
     "apply": "Applica"
@@ -332,7 +337,8 @@
       "upload": "Upload",
       "hint": "Il provider, i suoi indirizzi pubblici e l'abbonamento."
     },
-    "poeHint": "Quello che la porta può fornire. Un dispositivo cablato qui che si alimenta in PoE risulta alimentato da questa porta."
+    "poeHint": "Quello che la porta può fornire. Un dispositivo cablato qui che si alimenta in PoE risulta alimentato da questa porta.",
+    "disabledHint": "Spenta sull’apparato: non conta come libera."
   },
   "form": {
     "nameRequired": "Il nome è obbligatorio",
@@ -482,6 +488,7 @@
     "selectPorts": "Seleziona porte",
     "noPorts": "Ancora nessuna porta. Disegna il pannello frontale: i suoi blocchi sono le porte, create al salvataggio.",
     "free": "Libere: <mono>{{ranges}}</mono>",
+    "disabled": "Disabilitate: <mono>{{ranges}}</mono>",
     "noHost": "Nessun host collegato.",
     "notConnected": "Non collegata.",
     "none": "Nessuno.",
