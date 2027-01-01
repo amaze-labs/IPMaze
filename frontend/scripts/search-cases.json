@@ -36,6 +36,7 @@
       {"id": "42825c43-70a9-55dc-b23a-4a3209df0c42", "hostname": "web-05", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []},
       {"id": "5dbbf756-2249-5cb9-b9b4-259ca353b226", "hostname": "node-2", "kind": "physical", "description": "No address yet", "site_id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "labels": [], "interfaces": []},
       {"id": "5f817f1c-9267-534e-9ab0-863fb6861cf3", "hostname": "web-06", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []},
+      {"id": "84df208e-f269-58b3-b23a-c4b0efc13cfa", "hostname": "roaming", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": [{"ip": null, "mac": null, "label": "eth0", "public_addresses": []}]},
       {"id": "872c2fac-1057-5399-9c2c-94dec0735914", "hostname": "nas-010", "kind": "physical", "description": null, "site_id": "dbc62e4b-fbae-5989-9aa4-a06800bcbabb", "labels": [], "interfaces": [{"ip": "10.30.0.10", "mac": "02:00:00:00:00:04", "label": "eth0", "public_addresses": []}]},
       {"id": "8a247c68-4b73-5f7d-859e-3820dc09c5cf", "hostname": "web-07", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []},
       {"id": "8e8d5e7b-5e5a-50f1-b710-f4adfcc1e30b", "hostname": "ﬀbox", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []},
@@ -63,7 +64,7 @@
       {"id": "85fe2808-7a9c-57b3-88cf-c1580c0ca2e0", "name": "vnet-two", "kind": "vnet", "description": null, "model": null, "site_id": "704c9157-0795-5653-8fdb-12f1d8d9d318", "management_ip": null, "management_mac": null, "ranges": null, "addresses": [], "public_addresses": [], "ports": []},
       {"id": "b8c1fa1e-988c-5eaf-aea8-290760eb7492", "name": "ap-hall", "kind": "ap", "description": null, "model": null, "site_id": "dbc62e4b-fbae-5989-9aa4-a06800bcbabb", "management_ip": "10.30.0.2", "management_mac": null, "ranges": null, "addresses": [], "public_addresses": [], "ports": []},
       {"id": "cc6b1f45-5760-5a5f-acc5-2ada1fc8f56c", "name": "igw-one", "kind": "igw", "description": null, "model": null, "site_id": "704c9157-0795-5653-8fdb-12f1d8d9d318", "management_ip": null, "management_mac": null, "ranges": null, "addresses": [], "public_addresses": [], "ports": []},
-      {"id": "e531bf41-e5ba-5c6e-b988-6ff6c0bf92f9", "name": "rt-a", "kind": "router", "description": "Edge", "model": null, "site_id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "management_ip": "10.20.0.1", "management_mac": null, "ranges": null, "addresses": [{"ip": "10.20.200.1"}], "public_addresses": [{"address": "203.0.113.0/29"}, {"address": "203.0.113.2"}, {"address": "203.0.113.3"}, {"address": "203.0.113.4"}], "ports": [{"mac": "02:00:00:00:00:03"}, {"mac": null}]},
+      {"id": "e531bf41-e5ba-5c6e-b988-6ff6c0bf92f9", "name": "rt-a", "kind": "router", "description": "Edge", "model": null, "site_id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "management_ip": "10.20.0.1", "management_mac": null, "ranges": null, "addresses": [{"ip": "10.20.200.1"}], "public_addresses": [{"address": "198.51.100.130"}, {"address": "203.0.113.0/29"}, {"address": "203.0.113.2"}, {"address": "203.0.113.3"}, {"address": "203.0.113.4"}], "ports": [{"mac": "02:00:00:00:00:03"}, {"mac": null}, {"mac": null}]},
       {"id": "e8a616a3-c3a7-5cc5-a918-6f31a3e0e492", "name": "rt-b", "kind": "router", "description": null, "model": "Model X", "site_id": "b8ba6b5d-7f42-59d6-a38c-912387407368", "management_ip": null, "management_mac": null, "ranges": null, "addresses": [], "public_addresses": [], "ports": []},
       {"id": "ed37de17-b6d7-5dee-a68a-2044fd43dcb1", "name": "lb-one", "kind": "lb", "description": null, "model": null, "site_id": "704c9157-0795-5653-8fdb-12f1d8d9d318", "management_ip": null, "management_mac": null, "ranges": null, "addresses": [], "public_addresses": [{"address": "192.0.2.70"}], "ports": []}
     ],
@@ -322,6 +323,10 @@
     {"q": "::ffff:192.0.2.20", "applianceKinds": [], "hits": []},
     {"q": "::ffff:0:0", "applianceKinds": [], "hits": []},
     {"q": "::ffff:1", "applianceKinds": [], "address": "::ffff:1", "hits": []},
+    {"q": "198.51.100.130", "applianceKinds": [], "address": "198.51.100.130", "hits": [
+      {"kind": "appliance", "id": "e531bf41-e5ba-5c6e-b988-6ff6c0bf92f9", "name": "rt-a", "type": "router", "address": "198.51.100.130"}]},
+    {"q": "198.51.100.13", "applianceKinds": [], "address": "198.51.100.13", "hits": [
+      {"kind": "appliance", "id": "e531bf41-e5ba-5c6e-b988-6ff6c0bf92f9", "name": "rt-a", "type": "router", "address": "198.51.100.130"}]},
     {"q": "  nas-01 ", "applianceKinds": [], "hits": [
       {"kind": "host", "id": "a8165486-e062-54b7-a0b5-5136bc99c3f2", "name": "nas-01", "type": "physical", "description": "ZFS mirror"},
       {"kind": "host", "id": "ca60df0b-af4d-542a-824f-74960b756d1b", "name": "nas-01", "type": "physical", "address": "10.20.0.5"},

@@ -249,16 +249,16 @@ class PublicAddressLists:
         # Every row of every place, the one it is inside of, and the ones of
         # each line, host and appliance, by their position: `of` reads only
         # its own.
-        self._rows: list[PublicAddressRow] = []
+        self.rows: list[PublicAddressRow] = []
         self._parent: list[Optional[int]] = []
         self._on_line: dict[UUID, list[int]] = defaultdict(list)
         self._of: dict[UUID, list[int]] = defaultdict(list)
         for key in sorted(self._places, key=str):
             above: list[int] = []
             for row in self._places[key].rows:
-                at = len(self._rows)
+                at = len(self.rows)
                 del above[row.depth:]
-                self._rows.append(row)
+                self.rows.append(row)
                 self._parent.append(above[-1] if above else None)
                 above.append(at)
                 if row.listed_uplink_id is not None:
@@ -334,5 +334,5 @@ class PublicAddressLists:
             while outer is not None:
                 depth += outer in mine
                 outer = self._parent[outer]
-            out.append(self._rows[at].model_copy(update={"depth": depth}))
+            out.append(self.rows[at].model_copy(update={"depth": depth}))
         return out

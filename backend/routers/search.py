@@ -526,10 +526,10 @@ class _Search:
         router_of = {
             r.line.uplink.id: r.line.appliance.id for r in self.lists.recorded if r.line and r.line.appliance
         }
-        for s in self.sites:
-            for row in self.lists.site(s.id).rows:
-                add(router_of.get(row.listed_uplink_id), row.address)
-                add(row.holder and row.holder.appliance_id, row.address)
+        # Every list, not only the sites': a line may be at none.
+        for row in self.lists.rows:
+            add(router_of.get(row.listed_uplink_id), row.address)
+            add(row.holder and row.holder.appliance_id, row.address)
         for i, ranges in self.session.exec(
             self._mine(select(NetworkAppliance.id, NetworkAppliance.ranges), NetworkAppliance)
             .where(NetworkAppliance.ranges.is_not(None))
