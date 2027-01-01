@@ -8,7 +8,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { deleteInLineDevice, getInLineOverview, inLineOverviewKey, setPath, type PathEnd } from "@/api/endpoints/inLineDevices";
 import { listSites } from "@/api/endpoints/sites";
 import type { InLineOverview, InLinePass } from "@/api/schemas";
-import { useTenant } from "@/auth/TenantContext";
+import { useCanChange, useSiteAccess } from "@/auth/siteAccess";
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { BackLink } from "@/components/common/BackLink";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -86,11 +86,12 @@ function PassBox({ pass, selfId }: { pass: InLinePass; selfId: string }) {
 /** Change where the connection goes, or only take this device off it. */
 function PassActions({ pass, d }: { pass: InLinePass; d: InLineOverview }) {
   const { t } = useTranslation(["inLine", "common"]);
-  const { canWrite } = useTenant();
+  const { canChange } = useSiteAccess();
   const queryClient = useQueryClient();
   const line = !!pass.uplink;
   const { a } = pass;
   const farHidden = !line && !pass.b;
+  const canWrite = [a, pass.b].every((p) => !p || canChange(p.appliance_id ?? p.host_id));
   const end: PathEnd =
     a.kind === "host"
       ? { line, host_id: a.host_id!, interface_id: a.interface_id! }
@@ -123,7 +124,7 @@ export function InLineDeviceDetailsPage() {
   const { t } = useTranslation(["inLine", "common"]);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { canWrite } = useTenant();
+  const canWrite = useCanChange(deviceId);
   const q = useQuery({ queryKey: inLineOverviewKey(deviceId), queryFn: () => getInLineOverview(deviceId), refetchOnMount: "always" });
   const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites });
   // The device it was picked on, too: another one opens with nothing picked.

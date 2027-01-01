@@ -8,9 +8,10 @@ import { useNavigate } from "react-router-dom";
 import { IN_LINE_OVERVIEW_KEY, listInLineOverview } from "@/api/endpoints/inLineDevices";
 import { listSites } from "@/api/endpoints/sites";
 import { IN_LINE_KINDS, type InLineKind, type InLineOverview } from "@/api/schemas";
-import { useTenant } from "@/auth/TenantContext";
+import { useSiteAccess } from "@/auth/siteAccess";
 import { EmptyState, NoMatches } from "@/components/common/EmptyState";
 import { ListSearch } from "@/components/common/ListSearch";
+import { NoSiteAccess } from "@/components/common/NoSiteAccess";
 import { Pill } from "@/components/common/Pill";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { eyebrow } from "@/components/common/Section";
@@ -42,7 +43,7 @@ export function InLineDevicesPage() {
   const { t } = useTranslation(["inLine", "common"]);
   usePageTitle(t("title"));
   const navigate = useNavigate();
-  const { canWrite } = useTenant();
+  const { canAdd: canWrite, siteless } = useSiteAccess();
   const [filters, setFilters] = useSiteScopedFilters<Filters>(EMPTY);
   const patch = (p: Partial<Filters>) => setFilters({ ...filters, ...p });
   const [createOpen, setCreateOpen] = useState(false);
@@ -81,6 +82,8 @@ export function InLineDevicesPage() {
         action={{ label: t("common:actions.retry"), icon: <RefreshCw size={14} />, onClick: () => void rowsQ.refetch() }}
       />
     );
+  } else if (siteless) {
+    body = <NoSiteAccess />;
   } else if (rows.length === 0) {
     body = (
       <EmptyState
@@ -103,7 +106,7 @@ export function InLineDevicesPage() {
             </span>
           )}
         </h1>
-        <ReadOnlyTooltip show={!canWrite}>
+        <ReadOnlyTooltip show={!canWrite} whole={siteless}>
           <Button variant="primary" startContent={<Plus size={16} />} isDisabled={!canWrite} aria-label={t("list.add")} onPress={() => setCreateOpen(true)}>
             <span className="hidden sm:inline">{t("list.add")}</span>
           </Button>
