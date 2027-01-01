@@ -205,6 +205,16 @@ def test_the_chosen_ones_come_back_whatever_they_are(filled):  # noqa: F811
     assert [r["kind"] for r in answer["chosen"]] == ["vip", "port", "appliance"]
 
 
+def test_the_chosen_ones_apart_take_no_place_among_the_first(filled):  # noqa: F811
+    every = ask(filled, "host")["choices"]
+    first = [r["id"] for r in every[:2]]
+    answer = ask(filled, "host", limit=2, chosen=first)
+    assert [r["id"] for r in answer["choices"]] == first
+    answer = ask(filled, "host", limit=2, chosen=first, apart=True)
+    assert [r["id"] for r in answer["choices"]] == [r["id"] for r in every[2:4]]
+    assert [r["id"] for r in answer["chosen"]] == first
+
+
 # ---------------------------------------------------------------- hosts
 
 
@@ -379,6 +389,15 @@ def test_a_hidden_record_takes_no_place(shared, erin, keep):  # noqa: F811
     assert offered(erin, "host", limit=1) == ["nas-01"]
 
 
+def test_a_hidden_network_is_not_asked_about(shared, erin, keep):  # noqa: F811
+    add(nic("nas-b", "far", "nord", ip="10.30.0.77"))
+    params = {"purpose": "host", "network_id": str(uid("nord"))}
+    assert "10.30.0.77" in shared.get("/api/search/choices", params=params).text
+    keep(uid("site-b"))
+    r = erin.get("/api/search/choices", params=params)
+    assert (r.status_code, r.json()["code"]) == (404, "network_not_found")
+
+
 # ------------------------------------------------------- narrowed lists
 
 
@@ -386,9 +405,10 @@ def test_a_hidden_network_finds_no_appliance(shared, erin, keep):  # noqa: F811
     add(m.NetworkAppliance(
         id=uid("sw-b"), name="sw-b", kind="switch", site_id=uid("site-b"), management_ip="10.30.0.3",
         management_network_id=uid("nord"),
-    ))
+    ), m.NetworkAppliance(id=uid("sw-c"), name="sw-c", kind="switch", site_id=uid("site-b")),
+        m.ApplianceAddress(appliance_id=uid("sw-c"), network_id=uid("nord"), ip="10.30.0.4"))
     path = f"/api/appliances?network_id={uid('nord')}"
-    assert {a["name"] for a in shared.get(path).json()} == {"ap-hall", "sw-b"}
+    assert {a["name"] for a in shared.get(path).json()} == {"ap-hall", "sw-b", "sw-c"}
     keep(uid("site-b"))
     assert "sw-b" in {a["name"] for a in erin.get("/api/appliances").json()}
     assert erin.get(path).json() == []

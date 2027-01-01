@@ -351,8 +351,6 @@ class _Choices(_Search):
     def mesh_peer(self) -> Found:
         """Who may route a site into a mesh: its hosts, its appliances."""
         site = self._get(Site, self.about.site_id, "site_not_found")
-        if self.about.network_id is not None:
-            self._get(Network, self.about.network_id, "network_not_found")
         said = [
             or_(position_of(folded(Host.hostname), w) > 0, position_of(folded(Host.description), w) > 0)
             for w in self.words
@@ -618,8 +616,15 @@ class _Choices(_Search):
             )
         return out
 
-    def answer(self, purpose: Purpose, chosen: list[UUID]) -> ChoicesAnswer:
+    def answer(self, purpose: Purpose, chosen: list[UUID], apart: bool) -> ChoicesAnswer:
+        if self.about.network_id is not None:  # a host's row says its address there
+            self._get(Network, self.about.network_id, "network_not_found")
+        limit = self.limit
+        if apart:
+            self.limit += len(chosen)
         found: Found = getattr(self, purpose)()
+        if apart:
+            found = [(kind, [i for i in ids if i not in chosen][:limit]) for kind, ids in found]
         describe: dict[str, Callable[[list[UUID]], dict[UUID, Choice]]] = {
             "host": self._host_rows, "interface": self._interface_rows, "appliance": self._appliance_rows,
             "port": self._port_rows, "vip": self._vip_rows, "bond": self._bond_rows,
@@ -651,6 +656,7 @@ def search_choices(
     q: Annotated[str, Query(max_length=Q_MAX)] = "",
     chosen: Annotated[Optional[list[UUID]], Query(max_length=CHOSEN_MAX)] = None,
     everything: Annotated[bool, Query(alias="all")] = False,
+    apart: bool = False,
     host_id: Optional[UUID] = None,
     interface_id: Optional[UUID] = None,
     port_id: Optional[UUID] = None,
@@ -664,7 +670,8 @@ def search_choices(
 ):
     """What a form may choose: the first `limit` records (of each kind) that
     are eligible for the `purpose` and have every word of `q`, and the records
-    `chosen` names, whatever they are. It never says that there are more: a
+    `chosen` names, whatever they are (with `apart`, only there and not among
+    the first as well). It never says that there are more: a
     longer text finds fewer. Saving is judged by the route that saves.
 
     - `host`: any host. `record`: any host or appliance.
@@ -688,4 +695,4 @@ def search_choices(
         host_id=host_id, interface_id=interface_id, port_id=port_id, appliance_id=appliance_id, bond_id=bond_id,
         site_id=site_id, network_id=network_id,
     )
-    return _Choices(session, ctx, q, limit, about, everything).answer(purpose, chosen or [])
+    return _Choices(session, ctx, q, limit, about, everything).answer(purpose, chosen or [], apart)

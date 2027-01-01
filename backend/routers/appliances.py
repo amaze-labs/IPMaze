@@ -701,7 +701,7 @@ def read_appliances(
         statement = statement.where(NetworkAppliance.site_id == site_id)
     if network_id is not None:
         seen = select(Network.id).where(Network.id == network_id)  # a hidden one is on nobody (#742)
-        further = select(ApplianceAddress.appliance_id).where(ApplianceAddress.network_id == network_id)
+        further = select(ApplianceAddress.appliance_id).where(ApplianceAddress.network_id.in_(seen))
         statement = statement.where(
             or_(NetworkAppliance.management_network_id.in_(seen), NetworkAppliance.id.in_(further))
         )
