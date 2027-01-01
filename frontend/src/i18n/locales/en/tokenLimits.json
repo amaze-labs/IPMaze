@@ -146,6 +146,7 @@
     "appliances": "Appliances",
     "ports": "Ports",
     "lines": "Internet lines",
+    "in_line": "In-line devices",
     "wifis": "Wi-Fi",
     "vips": "VIPs",
     "reservations": "Reservations",

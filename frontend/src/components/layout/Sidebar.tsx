@@ -8,6 +8,7 @@ import {
   Boxes,
   CreditCard,
   ExternalLink,
+  GitCommitHorizontal,
   Globe,
   Home,
   LayoutDashboard,
@@ -63,7 +64,7 @@ import { CreateWorkspaceModal } from "./CreateWorkspaceModal";
  * Sites and Labels have no site scope: Labels are not site-bound, and
  * the site list is where you go to pick a different one.
  */
-type NavEntity = "sites" | "networks" | "hosts" | "appliances" | "vips" | "clusters" | "wifi" | "labels" | "infrastructure";
+type NavEntity = "sites" | "networks" | "hosts" | "appliances" | "in_line_devices" | "vips" | "clusters" | "wifi" | "labels" | "infrastructure";
 
 const NAV_ITEMS: {
   path: string;
@@ -80,6 +81,7 @@ const NAV_ITEMS: {
     icon: Router,
     siteScope: "mirror",
   },
+  { path: "/in-line-devices", entity: "in_line_devices", icon: GitCommitHorizontal, siteScope: "mirror" },
   { path: "/vips", entity: "vips", icon: Waypoints, siteScope: "mirror" },
   { path: "/clusters", entity: "clusters", icon: Boxes, siteScope: "mirror" },
   { path: "/wifis", entity: "wifi", icon: Wifi, siteScope: "mirror" },
@@ -96,7 +98,7 @@ const NAV_ITEMS: {
  * How many of each collection the workspace holds (#385), for the count
  * beside each Inventory entry: numbers the API counts (#751), never lists
  * downloaded to be measured. Asked again after every write
- * (`refreshCountsAfterWrites`), and in the offline copy. Whole workspace,
+ * (`refreshAfterWrites`), and in the offline copy. Whole workspace,
  * never narrowed by the `?site=` scope the links carry. A number not known
  * (loading, failed) is left out, so a `0` never stands for it; Infrastructure
  * is a view, not a collection.

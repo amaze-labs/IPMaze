@@ -159,7 +159,7 @@ export function buildInfraModel(input: {
   overviews?: Pick<SiteOverview, "site_id" | "main_public_address" | "public_addresses">[];
   wifis: Pick<Wifi, "id" | "ssid">[];
   vips: InfraModel["vips"];
-  inLine?: InLineDevice[];
+  inLine: InLineDevice[];
 }): InfraModel {
   const hostById = new Map(input.hosts.map((h) => [h.id, h]));
   const applianceById = new Map(input.appliances.map((a) => [a.id, a]));

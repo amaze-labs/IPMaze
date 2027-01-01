@@ -5,8 +5,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview, setPortUplink } from "@/api/endpoints/appliances";
+import { isCellularMedia } from "@/api/schemas";
 import type { PublicAddressesHandle } from "@/components/common/PublicAddressesField";
 import { UplinkFields } from "@/components/common/UplinkFields";
+import { usePathReady } from "@/components/inLine/PathFields";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, fieldLabel } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
@@ -51,6 +53,7 @@ export function SetUpLineDialog({
     recorded: true,
     addresses: seen ? [seen] : [],
   }));
+  const pathOk = usePathReady(draft.path);
   const [routerId, setRouterId] = useState<string | null>(null);
   const [portId, setPortId] = useState<string | null>(null);
 
@@ -139,7 +142,7 @@ export function SetUpLineDialog({
                     {router && !ports.length && <ModalError>{t("setUp.noPort")}</ModalError>}
                   </div>
                 </div>
-                <UplinkFields fixed value={draft} onChange={change} siteId={siteId} addressesRef={addresses} />
+                <UplinkFields fixed value={draft} onChange={change} siteId={siteId} from={isCellularMedia(port?.media) ? undefined : (router?.name ?? "")} addressesRef={addresses} />
               </form>
             )}
           </ModalBody>
@@ -148,7 +151,7 @@ export function SetUpLineDialog({
               {t("common:actions.cancel")}
             </Button>
             {!none && (
-              <Button type="submit" form="set-up-line-form" variant="primary" isLoading={save.isPending} isDisabled={!router || !port}>
+              <Button type="submit" form="set-up-line-form" variant="primary" isLoading={save.isPending} isDisabled={!router || !port || !pathOk}>
                 {t("common:actions.save")}
               </Button>
             )}

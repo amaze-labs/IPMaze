@@ -105,5 +105,24 @@
     "conflict": "An in-line device with this name already exists.",
     "create": "Create device",
     "save": "Save changes"
+  },
+  "path": {
+    "through": "Passes through",
+    "edit": "Edit path",
+    "editLine": "Edit the line's path",
+    "position": "Position",
+    "positionOf": "Position on {{name}}",
+    "pick": "Pick a device",
+    "addCable": "Add a device on this cable",
+    "addLine": "Add a device on this line",
+    "remove": "Take {{name}} off",
+    "free_one": "{{count}} position free",
+    "free_other": "{{count}} positions free",
+    "noneLeft": "No other device to add at this site.",
+    "orderCable": "In order, from <mono>{{from}}</mono>. The cable still joins the two ends: these only say where it goes.",
+    "orderLine": "In order, from <mono>{{from}}</mono> towards the provider.",
+    "hidden": "It also passes where you can't see, so it can't be changed from here.",
+    "takeOffCable": "Take off the cable",
+    "takeOffLine": "Take off the line"
   }
 }

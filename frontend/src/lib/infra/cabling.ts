@@ -374,21 +374,21 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
   }
 
   // ---- the patch panels (#749) ----------------------------------------------
-  const isPanel = (x: PathStep) => x.kind === "patch_panel" && m.inLineById.get(x.id)?.site_id === s.site.id;
-  const stopsOf = (p: OverviewPort) => p.path.filter(isPanel).map((x): Stop => ({ id: x.id, position: x.position ?? 1 }));
+  const isPanel = (x: PathStep) => x.kind === "patch_panel" && m.inLineById.get(x.device_id ?? "")?.site_id === s.site.id;
+  const stopsOf = (p: OverviewPort) => p.path.filter(isPanel).map((x): Stop => ({ id: x.device_id!, position: x.position ?? 1 }));
   // a cable between two columns stays in the channel
   const toBox = [...s.hostCables.map((c) => c.port), ...s.links.flatMap((l) => (bandIds.has(l.a.id) && bandIds.has(l.b.id) ? [] : [bandIds.has(l.a.id) ? l.aPort : l.bPort]))];
   const parents = panelParents(toBox.map(stopsOf).filter((x) => x.length > 0));
   /** One step as a tag; a panel of another site says which. */
   const tagHere = (x: PathStep): Tag => {
-    const at = x.kind === "patch_panel" && !isPanel(x) && m.inLineById.get(x.id)?.site_id;
+    const at = x.kind === "patch_panel" && !isPanel(x) && m.inLineById.get(x.device_id ?? "")?.site_id;
     const name = at && m.sites.find((o) => o.site.id === at)?.site.name;
     return name ? { ...tagOf(x), text: `${stepText(x)} · ${name}` } : tagOf(x);
   };
   /** The panels a cable is drawn through, and what is a tag on it. */
   const wayDrawn = (p: OverviewPort) => {
     const stops = wayThrough(stopsOf(p), parents), on = new Set(stops.map((x) => x.id));
-    return { stops, tags: p.path.filter((x) => !on.has(x.id)).map(tagHere) };
+    return { stops, tags: p.path.filter((x) => !on.has(x.device_id ?? "")).map(tagHere) };
   };
   const hostsThru = new Set(s.hostCables.filter((c) => wayDrawn(c.port).stops.length).map((c) => c.host.id));
 
@@ -630,7 +630,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
     }
   }
   const lines = order.flatMap((a) => a.ports.flatMap((p) => p.uplink ?? []));
-  for (const x of [...s.hostLinks, ...lines].flatMap((l) => l.path.filter(isPanel))) if (!drawnThru.has(x.id)) bare.add(x.id);
+  for (const x of [...s.hostLinks, ...lines].flatMap((l) => l.path.filter(isPanel))) if (!drawnThru.has(x.device_id!)) bare.add(x.device_id!);
   const roots = !order.length ? [] : [...new Set([...leaves.map((l) => l.runs[0].stops[0].id), ...bare])]
     .map((id) => panelTree(d, m.inLineById, id, leaves.filter((l) => l.runs[0].stops[0].id === id), 0, layout, labels));
   if (roots.length && !standing.size) standing.add(order[order.length - 1].id);

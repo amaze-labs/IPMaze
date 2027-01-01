@@ -24,6 +24,7 @@ import { setPortUplink, updateAppliancePort } from "@/api/endpoints/appliances";
 import { PoeSelect } from "@/components/common/Poe";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { UplinkFields } from "@/components/common/UplinkFields";
+import { usePathReady } from "@/components/inLine/PathFields";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import {
@@ -166,6 +167,7 @@ export function AppliancePortFormModal({
   const role = watch("role");
   const uplink = watch("uplink");
   const cellular = isCellularMedia(media);
+  const pathOk = usePathReady(role === "wan" && uplink.recorded ? uplink.path : []);
   const vlansShown = (managed && !cellular) || (!!port && hasVlans(port));
   // A cellular modem is a WAN port, and WAN is router-only.
   const mediaOptions = PORT_MEDIA.filter((m) => !isCellularMedia(m) || applianceKind === "router" || m === port?.media);
@@ -490,6 +492,7 @@ export function AppliancePortFormModal({
                         none={t("portForm.uplink.none")}
                         siteId={siteId}
                         uplinkId={port?.uplink?.id}
+                        from={cellular ? undefined : (applianceName ?? "")}
                         addressesRef={addresses}
                       />
                     )}
@@ -509,7 +512,7 @@ export function AppliancePortFormModal({
                 form="port-form"
                 variant="primary"
                 isLoading={isSubmitting || mutation.isPending}
-                isDisabled={!canWrite}
+                isDisabled={!canWrite || !pathOk}
               >
                 {t("portForm.saveChanges")}
               </Button>

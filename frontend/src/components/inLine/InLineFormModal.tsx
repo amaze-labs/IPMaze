@@ -112,7 +112,6 @@ export function InLineFormModal({
     },
     meta: { conflict: t("form.conflict") },
     onSuccess: (saved) => {
-      queryClient.invalidateQueries({ queryKey: ["in-line-devices"] });
       // Its name and its standard are in every path it is on.
       invalidateWiring(queryClient);
       onClose();

@@ -1,17 +1,33 @@
-import type { InLineKind, InLineOverview, InLinePass, PathStep, PortPeer } from "@/api/schemas";
+import type { InLineKind, InLineOverview, InLinePass, PathStep, PathStepInput, PortPeer } from "@/api/schemas";
 import { peerLabel } from "@/lib/appliances";
+import i18n from "@/i18n";
 import type { SearchFields } from "@/lib/inventorySearch";
 import { uplinkKind } from "@/lib/uplinks";
 
 /** One step as it is written everywhere: `pp-office 3`, or `inj-meeting` when
  *  there is only one position (#749). */
-export const stepText = (s: Pick<PathStep, "name" | "position">) => (s.position == null ? s.name : `${s.name} ${s.position}`);
+export const stepText = (s: Pick<PathStep, "name" | "position">) =>
+  s.name == null ? i18n.t("common:cantSee") : s.position == null ? s.name : `${s.name} ${s.position}`;
 
 /** The steps of a cable or of a line, in their order. */
 export const pathText = (path: Pick<PathStep, "name" | "position">[]) => path.map(stepText).join(" → ");
 
 /** The kinds that take several cables; the others are on one. */
 export const manyPositions = (kind: InLineKind) => kind === "patch_panel" || kind === "wall_socket" || kind === "surge_protector";
+
+/** A modem and an ONT are on an Internet line only, an injector on a cable only. */
+export const goesOn = (kind: InLineKind, line: boolean) => (line ? kind !== "poe_injector" : kind !== "modem" && kind !== "ont");
+
+/** The positions a path can take on a device: the free ones and its own. */
+export function freePositions(d: Pick<InLineOverview, "id" | "positions" | "used">, recorded: PathStep[]): number[] {
+  const own = recorded.find((s) => s.device_id === d.id);
+  const used = new Set(d.used.filter((n) => !own || n !== (own.position ?? 1)));
+  return Array.from({ length: d.positions }, (_, i) => i + 1).filter((n) => !used.has(n));
+}
+
+/** Each position said, where the device has more than one. */
+export const pathReady = (path: PathStepInput[], devices: Pick<InLineOverview, "id" | "positions">[]) =>
+  path.every((s) => s.position != null || (devices.find((d) => d.id === s.device_id)?.positions ?? 1) === 1);
 
 /** What is met along a connection, in the order it is read: a cable from its
  *  first end, a line from the provider. */

@@ -3,8 +3,9 @@ import { ArrowRight, Cable, EthernetPort, Globe, HdmiPort, Plug, PlugZap, Shield
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
-import type { InLineKind, InLinePass } from "@/api/schemas";
+import type { InLineKind, InLinePass, PathStep } from "@/api/schemas";
 import { PeerLink } from "@/components/appliances/PortInspector";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
 import { Chip } from "@/components/common/Chip";
 import i18n from "@/i18n";
 import { nodeText, passNodes, stepText, type PassNode } from "@/lib/inLine";
@@ -51,18 +52,49 @@ function Node({ n, selfId }: { n: PassNode; selfId?: string }) {
       </span>
     );
   }
-  if (n.step.id === selfId) return <span className="min-w-0 truncate font-semibold">{stepText(n.step)}</span>;
+  if (selfId && n.step.device_id === selfId) return <span className="min-w-0 truncate font-semibold">{stepText(n.step)}</span>;
+  return <StepLink step={n.step} />;
+}
+
+/** One step, linking to its page; hidden, it only says there is one (#742). */
+function StepLink({ step, className }: { step: PathStep; className?: string }) {
+  if (!step.device_id || !step.kind) return <HiddenEnd className={className} />;
   return (
-    <Link to={`/in-line-devices/${n.step.id}`} className="inline-flex min-w-0 items-center gap-1.5 text-default-600 hover:underline">
-      <InLineKindIcon kind={n.step.kind} size={13} />
-      <span className="truncate">{stepText(n.step)}</span>
+    <Link to={`/in-line-devices/${step.device_id}`} className={cn("inline-flex min-w-0 items-center gap-1.5 font-mono text-default-600 hover:underline", className)}>
+      <InLineKindIcon kind={step.kind} size={13} />
+      <span className="truncate">{stepText(step)}</span>
     </Link>
+  );
+}
+
+/** What a cable or a line passes through, one step under the other. */
+export function PathSteps({ path, className }: { path: PathStep[]; className?: string }) {
+  return (
+    <ol className={cn("flex flex-col gap-1 text-[12.5px]", className)}>
+      {path.map((s, i) => (
+        <li key={s.device_id ?? i} className="flex min-w-0">
+          <StepLink step={s} />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The same in a row, beside the device at the end. */
+export function PathInline({ path, className }: { path: PathStep[]; className?: string }) {
+  if (!path.length) return null;
+  return (
+    <span className={cn("inline-flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px]", className)}>
+      {path.map((s, i) => (
+        <StepLink key={s.device_id ?? i} step={s} />
+      ))}
+    </span>
   );
 }
 
 /** A connection on one line, without the device it is shown on. */
 export function PassRow({ pass, selfId }: { pass: InLinePass; selfId: string }) {
-  const nodes = passNodes(pass).filter((n) => n.kind !== "step" || n.step.id !== selfId);
+  const nodes = passNodes(pass).filter((n) => n.kind !== "step" || n.step.device_id !== selfId);
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[13px]">
       {nodes.map((n, i) => (

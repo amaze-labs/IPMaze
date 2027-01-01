@@ -5,7 +5,7 @@ import { Cable, GitCommitHorizontal, Pencil, Printer, RefreshCw, Trash2, X } fro
 import { Trans, useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { deleteInLineDevice, getInLineOverview, inLineOverviewKey } from "@/api/endpoints/inLineDevices";
+import { deleteInLineDevice, getInLineOverview, inLineOverviewKey, setPath, type PathEnd } from "@/api/endpoints/inLineDevices";
 import { listSites } from "@/api/endpoints/sites";
 import type { InLineOverview, InLinePass } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
@@ -17,12 +17,15 @@ import { NotFound } from "@/components/common/NotFound";
 import { PrintLabelModal } from "@/components/common/PrintLabelModal";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { detailTitle, eyebrow, Section, section } from "@/components/common/Section";
+import { EditPathButton } from "@/components/inLine/EditPathModal";
 import { InLineFormModal } from "@/components/inLine/InLineFormModal";
 import { InLineKindChip, InLineKindIcon, inLineKind, PassChain, PassRow } from "@/components/inLine/parts";
 import { PositionStrip } from "@/components/inLine/PositionStrip";
+import { MentionsSection } from "@/components/pages/MentionsSection";
 import { Button } from "@/components/ui/Button";
 import { locale } from "@/i18n";
-import { passOrigins, poweredNames } from "@/lib/inLine";
+import { nodeText, passNodes, passOrigins, poweredNames } from "@/lib/inLine";
+import { pathDraft, pathHidden } from "@/lib/pathSteps";
 import { usePageTitle } from "@/lib/pageTitle";
 import { poeName } from "@/lib/poe";
 
@@ -60,7 +63,12 @@ function PositionPane({ d, position, onClose }: { d: InLineOverview; position: n
           <X size={14} />
         </Button>
       </div>
-      {pass ? <PassBox pass={pass} selfId={d.id} /> : <p className="text-[12.5px] text-default-400">{t(d.used.includes(position) ? "detail.usedPosition" : "detail.freePosition")}</p>}
+      {pass ? (
+        <>
+          <PassBox pass={pass} selfId={d.id} />
+          <PassActions pass={pass} d={d} />
+        </>
+      ) : <p className="text-[12.5px] text-default-400">{t(d.used.includes(position) ? "detail.usedPosition" : "detail.freePosition")}</p>}
     </div>
   );
 }
@@ -71,6 +79,38 @@ function PassBox({ pass, selfId }: { pass: InLinePass; selfId: string }) {
     <div className="flex flex-col gap-1 rounded-2xl border border-foreground/[0.1] px-3 py-2.5 text-[12.5px]">
       <span className={eyebrow}>{t(pass.uplink ? "detail.line" : "detail.cable")}</span>
       <PassChain pass={pass} selfId={selfId} />
+    </div>
+  );
+}
+
+/** Change where the connection goes, or only take this device off it. */
+function PassActions({ pass, d }: { pass: InLinePass; d: InLineOverview }) {
+  const { t } = useTranslation(["inLine", "common"]);
+  const { canWrite } = useTenant();
+  const queryClient = useQueryClient();
+  const line = !!pass.uplink;
+  const { a } = pass;
+  const end: PathEnd =
+    a.kind === "host"
+      ? { line, host_id: a.host_id!, interface_id: a.interface_id! }
+      : { line, appliance_id: a.appliance_id!, port_id: a.port_id! };
+  const takeOff = useMutation({
+    mutationFn: () => setPath(end, pathDraft(pass.path).filter((s) => s.device_id !== d.id)),
+    onSuccess: () => invalidateWiring(queryClient),
+  });
+  const ends = passNodes(pass).filter((n) => n.kind !== "step").map(nodeText);
+  return (
+    <div className="flex flex-wrap gap-2">
+      <EditPathButton
+        label={t("path.edit")}
+        canWrite={canWrite}
+        target={{ end, path: pass.path, site: d.site_id, from: (a.kind === "host" ? a.hostname : a.appliance_name) ?? "", context: ends.join(" → ") }}
+      />
+      <ReadOnlyTooltip show={!canWrite}>
+        <Button variant="outline" size="sm" startContent={<X size={13} />} isLoading={takeOff.isPending} isDisabled={!canWrite || pathHidden(pass.path)} onPress={() => takeOff.mutate()}>
+          {t(line ? "path.takeOffLine" : "path.takeOffCable")}
+        </Button>
+      </ReadOnlyTooltip>
     </div>
   );
 }
@@ -97,7 +137,6 @@ export function InLineDeviceDetailsPage() {
   const remove = useMutation({
     mutationFn: (id: string) => deleteInLineDevice(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["in-line-devices"] });
       invalidateWiring(queryClient);
       navigate("/in-line-devices");
     },
@@ -234,10 +273,15 @@ export function InLineDeviceDetailsPage() {
               ))}
             </div>
           ) : (
-            <PassChain pass={passes[0]} selfId={d.id} />
+            <div className="flex flex-col gap-3">
+              <PassChain pass={passes[0]} selfId={d.id} />
+              <PassActions pass={passes[0]} d={d} />
+            </div>
           )}
         </Section>
       )}
+
+      <MentionsSection link={{ kind: "in-line-device", id: d.id }} />
 
       <InLineFormModal isOpen={!!editing} onClose={() => setEditing(null)} device={editing} sites={sitesQ.data ?? []} />
       <PrintLabelModal

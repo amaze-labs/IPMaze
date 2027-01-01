@@ -10,7 +10,7 @@ import { guestsOf, type HostsById } from "@/components/hosts/parts/HostBits";
 import i18n, { locale } from "@/i18n";
 import { currentNodeId, nodesHidden } from "@/lib/hostTree";
 import { wifiConnection } from "@/lib/interfaces";
-import { poeName, poeShort } from "@/lib/poe";
+import { poeName, shortFrom } from "@/lib/poe";
 import { cabledPortName, cabledPrintedNumber } from "@/lib/ports";
 import { extraPublicAddresses, publicAddressesText } from "@/lib/publicAddresses";
 
@@ -226,8 +226,10 @@ export function HostAnswer({
 
   // Over PoE (#583): who powers it, or why nobody does. One sentence each.
   const takes = row.interfaces.filter((i) => i.poe_needed);
-  const poweredBy = [...new Set(takes.filter((i) => i.poe_in === "powered").map((i) => i.cabled_to?.appliance_name ?? ""))].filter(Boolean);
-  const unpowered = poweredBy.length === 0 && takes.length > 0 && !takes.some((i) => i.poe_in === "short");
+  const poweredBy = [...new Set(takes.filter((i) => i.poe_in === "powered" && !i.poe_injector).map((i) => i.cabled_to?.appliance_name ?? ""))].filter(Boolean);
+  const byInjector = takes.flatMap((i) => (i.poe_in === "powered" && i.poe_injector ? [i.poe_injector] : []));
+  // Cabled and with no state: its path goes where this access can't see.
+  const unpowered = poweredBy.length === 0 && byInjector.length === 0 && !takes.some((i) => i.cabled_to && !i.poe_in) && takes.length > 0 && !takes.some((i) => i.poe_in === "short");
 
   const parts: ReactNode[] = [];
   if (primary) {
@@ -292,12 +294,23 @@ export function HostAnswer({
             />
           </>
         )}
+        {byInjector.map((i) => (
+          <span key={i.id}>
+            {" "}
+            <Trans
+              t={t}
+              i18nKey="common:poe.injectorBy"
+              values={{ name: i.name, standard: poeName(i.poe_standard ?? "unknown") }}
+              components={{ b: <b className="font-semibold text-foreground" /> }}
+            />
+          </span>
+        ))}
         {takes
           .filter((i) => i.poe_in === "short")
           .map((i) => (
             <span key={i.id} className="text-danger">
               {" "}
-              {t("common:poe.shortThere", poeShort(i.poe_needed!, i.cabled_to?.port_poe_standard ?? "unknown"))}
+              {shortFrom(i.poe_needed!, i.poe_injector, i.cabled_to?.port_poe_standard)}
             </span>
           ))}
         {unpowered &&
