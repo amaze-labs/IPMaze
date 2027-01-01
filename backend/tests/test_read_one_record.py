@@ -17,6 +17,7 @@ import models as m
 from api_errors import ApiError
 from dependencies import RequestContext, RequestSession, engine
 from routers._host_site import hosts_maybe_at, load_host_sites
+from routers.appliance_overview import read_appliances_overview
 from routers.host_overview import read_hosts_overview
 from site_access import SiteAccess, limit_session
 from tests.test_site_reach_same import _MANY, Odd, connection, long_lists, references  # noqa: F401 (fixtures)
@@ -230,3 +231,16 @@ def test_one_host_reads_what_is_around_it(connection, reads):  # noqa: F811
         *((read_hosts_overview, i, None) for i in odd.asked(m.Host)),
         *((read_hosts_overview, None, i) for i in odd.asked(m.Network)),
     ])
+
+
+@pytest.mark.parametrize("seed", range(10))
+def test_appliances(connection, seed):  # noqa: F811
+    odd = Full(connection, seed)
+    for sites in (None, *odd.some_sites()):
+        with odd.session(sites) as s:
+            rows_of_the_list(odd, s, read_appliances_overview, "appliance_not_found", m.NetworkAppliance)
+
+
+def test_one_appliance_reads_what_is_around_it(connection, reads):  # noqa: F811
+    odd = Full(connection, 1)
+    does_not_grow(odd, reads, [(read_appliances_overview, i) for i in odd.asked(m.NetworkAppliance)])

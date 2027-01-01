@@ -66,6 +66,8 @@ SHORT = {
     ("routers/_router_pair.py", "hold_vip_routers", "ids"): "the routers a request names",
     ("routers/_router_pair.py", "refuse_leaving_vips", "set(network_ids)"): "one appliance's networks",
     ("routers/_wireless_uplink.py", "_uplink_cabled", "port"): "a subquery",
+    ("routers/appliance_overview.py", "read_appliances_overview", "here"): "a subquery",
+    ("routers/appliance_overview.py", "read_appliances_overview", "joined"): "a subquery",
     ("routers/appliances.py", "_serialize_appliances", "ours"): "a subquery",
     ("routers/appliances.py", "create_link", "owners"): "the two ends of a cable",
     ("routers/bonds.py", "backfill_bond_devices", "with_device"): "a subquery",
