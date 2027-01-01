@@ -9,10 +9,11 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Iterable, Literal, Optional
+from typing import Any, Collection, Iterable, Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel
+from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from db_types import ids_in
@@ -23,11 +24,13 @@ from models import (
     Interface,
     Network,
     NetworkAppliance,
+    PublicAddress,
     Site,
+    Uplink,
     Vip,
     split_public_address,
 )
-from routers._host_site import load_host_sites
+from routers._host_site import hosts_maybe_at, load_host_sites
 from routers._iface_label import interface_label
 from routers._ip_validation import load_addresses_in_use, network_allocation
 from routers._port_name import load_unnumbered_indexes
@@ -214,19 +217,40 @@ def compose_site(
     return SiteAddresses(out, detected)
 
 
-class PublicAddressLists:
-    """The lists of a whole scope, loaded once: no query per site or host."""
+@dataclass(frozen=True)
+class Around:
+    """Whose lists are asked for: these sites', these lines', and what these
+    hosts and appliances have."""
+    site_ids: Collection[UUID] = ()
+    line_ids: Collection[UUID] = ()
+    host_ids: Collection[UUID] = ()
+    appliance_ids: Collection[UUID] = ()
 
-    def __init__(self, session: Session, ctx: Any):
-        self.recorded = recorded = load_recorded(session, ctx)
+
+class PublicAddressLists:
+    """The lists of a whole scope, loaded once: no query per site or host.
+    With `around`, only the places they are in, each one whole: a row's depth,
+    its line and its network depend on what else comes in there (#754)."""
+
+    def __init__(self, session: Session, ctx: Any, around: Optional[Around] = None):
+        self._session, self._ctx, self._whole = session, ctx, around is None
+        self.sites: dict[UUID, Site] = {}
+        if around is None:
+            recorded, at = load_recorded(session, ctx), ()
+            self._load_sites()
+        else:
+            recorded, place_sites = self._recorded_around(around)
+            at = (ids_in(session, Network.site_id, place_sites),)
+            self._load_sites(place_sites)
+        self.recorded = recorded
         # Each line's values, in the lists' order.
         self.by_line: dict[UUID, list[str]] = defaultdict(list)
         for r in recorded:
             if r.row.uplink_id is not None:
                 self.by_line[r.row.uplink_id].append(r.row.address)
-        self.sites = {s.id: s for s in session.exec(scope_list(select(Site), Site, ctx)).all()}
+        place_keys = set(self.sites)
         networks = [
-            n for n in session.exec(scope_list(select(Network), Network, ctx)).all()
+            n for n in session.exec(scope_list(select(Network), Network, ctx).where(*at)).all()
             if n.site_id is not None and n.kind != NETWORK_KIND_MESH and not is_private_address(n.subnet)
         ]
         in_use = load_addresses_in_use(session, networks, recorded)
@@ -241,7 +265,7 @@ class PublicAddressLists:
             use = in_use[n.id]
             public[n.site_id].append((n, network_allocation(n, use.ips).used(use.dhcp_clients)))
         self._places: dict[Any, SiteAddresses] = {}
-        for key in {*self.sites, *places}:
+        for key in {*place_keys, *places}:
             site = self.sites.get(key)
             self._places[key] = compose_site(
                 places.get(key, ()), public.get(key, ()), holders,
@@ -268,6 +292,37 @@ class PublicAddressLists:
                 if owner:
                     self._of[owner].append(at)
 
+    def _load_sites(self, ids: Optional[set[UUID]] = None) -> None:
+        stmt = scope_list(select(Site), Site, self._ctx)
+        if ids is not None:
+            stmt = stmt.where(ids_in(self._session, Site.id, ids))
+        self.sites.update((s.id, s) for s in self._session.exec(stmt).all())
+
+    def _recorded_around(self, around: Around) -> tuple[list[Recorded], set[UUID]]:
+        """Every record of the places asked for, and the sites among those."""
+        session, ctx = self._session, self._ctx
+        found = load_recorded(session, ctx, or_(
+            ids_in(session, PublicAddress.uplink_id, around.line_ids),
+            PublicAddress.interface_id.in_(select(Interface.id).where(ids_in(session, Interface.host_id, around.host_ids))),
+            PublicAddress.port_id.in_(select(AppliancePort.id).where(ids_in(session, AppliancePort.appliance_id, around.appliance_ids))),
+            ids_in(session, PublicAddress.appliance_id, around.appliance_ids),
+        )) if around.line_ids or around.host_ids or around.appliance_ids else []
+        sites = {r.site_id for r in found if r.site_id is not None} | set(around.site_ids)
+        alone = {r.row.uplink_id for r in found if r.site_id is None}
+        if not sites and not alone:
+            return [], sites
+        lines = select(Uplink.id).join(AppliancePort, AppliancePort.id == Uplink.port_id).join(
+            NetworkAppliance, NetworkAppliance.id == AppliancePort.appliance_id
+        ).where(ids_in(session, NetworkAppliance.site_id, sites))
+        own_lines = select(Uplink.id).join(Interface, Interface.id == Uplink.interface_id).where(
+            ids_in(session, Interface.host_id, hosts_maybe_at(session, sites))
+        )
+        recorded = load_recorded(session, ctx, or_(
+            ids_in(session, PublicAddress.site_id, sites), PublicAddress.uplink_id.in_(lines),
+            PublicAddress.uplink_id.in_(own_lines), ids_in(session, PublicAddress.uplink_id, alone),
+        ))
+        return [r for r in recorded if r.site_id in sites or r.row.uplink_id in alone], sites
+
     def _holders(self, session: Session, recorded: list[Recorded]) -> dict[UUID, PublicAddressHolder]:
         interface_ids = {r.row.interface_id for r in recorded if r.row.interface_id is not None}
         vip_ids = {r.row.vip_id for r in recorded if r.row.vip_id is not None}
@@ -276,8 +331,7 @@ class PublicAddressLists:
         out: dict[UUID, PublicAddressHolder] = {}
 
         def site_of(site_id: Optional[UUID]) -> dict:
-            site = self.sites.get(site_id)
-            return {"site_id": site.id if site else None, "site_name": site.name if site else None}
+            return {"site_id": site_id, "site_name": None}
 
         if interface_ids:
             found = session.exec(
@@ -320,6 +374,11 @@ class PublicAddressLists:
                     kind="appliance", id=a.id, name=a.name, label=None, ip=None, host_id=None,
                     **(_NO_PORT | {"appliance_id": a.id, "appliance_name": a.name}), **site_of(a.site_id),
                 )
+        if not self._whole:
+            self._load_sites({h.site_id for h in out.values() if h.site_id is not None} - self.sites.keys())
+        for holder in out.values():
+            site = self.sites.get(holder.site_id)
+            holder.site_id, holder.site_name = (site.id, site.name) if site else (None, None)
         return out
 
     def site(self, site_id: UUID) -> SiteAddresses:

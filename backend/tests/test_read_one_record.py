@@ -1,0 +1,232 @@
+"""Asking for one record reads only what is around it (#754), and answers what
+the whole list answers for it: on workspaces made at random, for every record,
+with and without an access kept to some sites. What it reads is counted, not
+timed: it doesn't grow with the rest of the workspace."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any, Callable, Optional
+from uuid import UUID
+
+import pytest
+from sqlalchemy import event
+from sqlmodel import Session, select
+
+import models as m
+from api_errors import ApiError
+from dependencies import RequestContext, RequestSession, engine
+from routers._host_site import hosts_maybe_at, load_host_sites
+from routers.host_overview import read_hosts_overview
+from site_access import SiteAccess, limit_session
+from tests.test_site_reach_same import _MANY, Odd, connection, long_lists, references  # noqa: F401 (fixtures)
+
+SEEN = datetime(2026, 5, 1, tzinfo=timezone.utc)
+
+
+class Full(Odd):
+    """`Odd` says what points at what; here the rows also have the values the
+    overviews and the topology are made of."""
+
+    def __init__(self, connection, seed: int):
+        self.subnets: dict[UUID, str] = {}
+        super().__init__(connection, seed)
+        self.seldom()
+
+    def made(self, model: type, **values: Any) -> UUID:
+        row = self.row(model, self.tenant)
+        for name, value in {**{fk.parent.name: None for fk, _ in references(model)}, **values}.items():
+            setattr(row, name, value)
+        self.save(row)
+        return row.id
+
+    def seldom(self) -> None:
+        """What chance alone hardly ever makes: access points one behind the
+        other up to a cable, and a tunnel between two gateways of ours."""
+        here, there = self.random.sample(self.sites, 2)
+
+        def box(kind: str, site: UUID, **values: Any) -> UUID:
+            return self.made(m.NetworkAppliance, kind=kind, integrated_ap=False, site_id=site, **values)
+
+        switch, *aps = box("switch", there), box("ap", here)
+        for _ in range(3):
+            aps.append(box("ap", here, wireless_uplink_id=aps[-1]))
+        ports = [self.made(m.AppliancePort, appliance_id=a, number=n) for a, n in ((aps[0], 0), (switch, 1), (switch, 2))]
+        self.made(m.ApplianceLink, port_id=ports[0], peer_port_id=ports[1])
+        for site, address in ((here, "198.51.100.40"), (there, "198.51.100.48/29")):
+            self.made(m.PublicAddress, site_id=site, appliance_id=box("vpngw", site), address=address)
+        self.made(m.SiteVpn, site_a_id=here, site_b_id=there, ip_a="198.51.100.40", ip_b="198.51.100.50")
+
+    def public(self) -> str:
+        return f"198.51.100.{self.random.randrange(32)}"
+
+    def public_subnet(self) -> str:
+        size = self.random.choice([28, 29, 30])
+        step = 2 ** (32 - size)
+        return f"198.51.100.{self.random.randrange(32 // step) * step}/{size}"
+
+    def row(self, model: type, tenant: UUID) -> Any:
+        r, row = self.random, super().row(model, tenant)
+
+        def some(*values: Any) -> Any:
+            return r.choice(values)
+
+        if model is m.Site:
+            row.current_public_ip = some(None, self.public())
+        elif model is m.Network:
+            if row.kind != m.NETWORK_KIND_MESH and r.random() < 0.3:
+                row.subnet = self.public_subnet()
+            self.subnets[row.id] = row.subnet
+        elif model is m.NetworkAppliance:
+            row.kind = some("switch", "router", "router", "ap", "ap", "vnet", "igw", "natgw", "vpngw", "lb")
+            row.integrated_ap = row.kind == "router" and r.random() < 0.5
+            row.virtual = row.kind in m.CLOUD_APPLIANCE_KINDS or (row.kind == "router" and r.random() < 0.3)
+            row.poe_needed = some(None, "af") if row.kind == "ap" else None
+        elif model is m.AppliancePort:
+            row.number = some(0, row.number, row.number)
+            row.printed_number = some(None, None, row.number)
+            row.media, row.speed = some(None, "RJ45", "SFP", "SFP+"), some(None, "1G", "10G")
+            row.role, row.bond_order = some("access", "wan", "uplink"), some(None, 0, 1)
+            row.poe_standard = some(None, "af", "at")
+            row.poe = row.poe_standard is not None
+        elif model is m.Host:
+            row.kind, row.role = some("physical", "virtual"), some(*sorted(m.ALLOWED_HOST_ROLES))
+        elif model is m.Interface:
+            row.name = some(None, "eth0", "eth1", row.name)
+            row.addressing = "static" if row.ip else some("dhcp", "none")
+            row.media, row.speed, row.bond_order = some(None, "RJ45"), some(None, "1G"), some(None, 0, 1)
+            row.poe_needed = some(None, None, "at")
+            if row.ip and row.network_id in self.subnets:
+                row.ip = f"{self.subnets[row.network_id].rpartition('.')[0]}.{r.randrange(1, 32)}"
+        elif model is m.Uplink:
+            row.role = some(*sorted(m.ALLOWED_UPLINK_ROLES))
+        elif model is m.PublicAddress:
+            row.address = some(self.public(), self.public(), self.public_subnet())
+        elif model is m.SiteVpn:
+            row.ip_a, row.ip_b = self.public(), self.public()
+        elif model is m.InLineDevice:
+            row.kind, row.positions = some(*m.ALLOWED_IN_LINE_KINDS), 200
+        elif model is m.OverlayMember:
+            row.kind, row.is_router, row.connected = "server", some(True, False), some(True, False)
+            row.last_seen, row.overlay_ip = some(None, SEEN), some(None, "100.64.0.9")
+        elif model is m.OverlayRoute:
+            row.metric, row.enabled = some(10, 20), r.random() < 0.8
+            row.subnet = some("10.0.0.0/16", "192.0.2.0/24", self.subnets.get(row.network_id, row.subnet))
+        return row
+
+    def more(self, times: int) -> None:
+        """As much again, `times` times, that nothing of the first points at
+        and that points at nothing of it."""
+        ids = self.ids
+        for _ in range(times):
+            self.ids = {key: [] for key in ids}
+            for model, many in _MANY:
+                for tenant, count in ((self.tenants[1], 2), (self.tenant, many)):
+                    for _ in range(count):
+                        self.save(self.row(model, tenant))
+        self.ids = ids
+
+    def ctx(self) -> RequestContext:
+        return RequestContext(user_id=None, username="t", tenant_id=self.tenant, role="viewer")
+
+    def session(self, sites: Optional[frozenset]) -> RequestSession:
+        s = RequestSession(self.connection, join_transaction_mode="create_savepoint")
+        if sites is not None:
+            limit_session(s, self.tenant, SiteAccess(sites))
+        return s
+
+    def asked(self, model: type) -> list[UUID]:
+        """Every id of the kind, the other workspace's too, and nobody's."""
+        return [*self.ids[model, self.tenant], *self.ids[model, self.tenants[1]], self.id()]
+
+
+def answer(call: Callable[..., Any], *args: Any) -> Any:
+    try:
+        return call(*args)
+    except ApiError as e:
+        return e.code
+
+
+def rows_of_the_list(odd: Full, s: Session, read: Callable[..., list], missing: str, model: type) -> None:
+    """Each record alone is its row of the list, or the error."""
+    rows = {row.id: row for row in read(None, s, odd.ctx())}
+    for i in odd.asked(model):
+        assert answer(read, i, s, odd.ctx()) == ([rows[i]] if i in rows else missing), i
+
+
+@pytest.fixture
+def reads():
+    """The statements and the rows of a call."""
+    done = [0, 0]
+
+    def statement(*_):
+        done[0] += 1
+
+    def rows(state):
+        if state.is_select:
+            found = state.invoke_statement().freeze()
+            done[1] += len(found.data)
+            return found()
+
+    def of(call, *args) -> tuple[int, int]:
+        done[:] = 0, 0
+        answer(call, *args)
+        return done[0], done[1]
+
+    event.listen(engine, "before_cursor_execute", statement)
+    event.listen(Session, "do_orm_execute", rows)
+    yield of
+    event.remove(engine, "before_cursor_execute", statement)
+    event.remove(Session, "do_orm_execute", rows)
+
+
+def does_not_grow(odd: Full, reads, asked: list[tuple], answers: Callable[..., Any] = answer) -> None:
+    """The same rows and trips for each of these, once there is four times as
+    much; and the same answer."""
+    def costs():
+        out = []
+        for sites in (None, frozenset(odd.sites[:2])):
+            for call, *args in asked:
+                with odd.session(sites) as s:
+                    out.append((call.__name__, args, reads(call, *args, s, odd.ctx()), answers(call, *args, s, odd.ctx())))
+        return out
+
+    before = costs()
+    assert any(rows > 20 for _, _, (_, rows), _ in before)  # it does count
+    odd.more(3)
+    for was, now in zip(before, costs(), strict=True):
+        assert was == now
+
+
+@pytest.mark.parametrize("seed", range(40, 80))
+def test_no_host_of_a_site_is_missed(connection, seed):  # noqa: F811
+    """`hosts_maybe_at` has every host whose derived Site is one of these."""
+    odd = Full(connection, seed)
+    for sites in (None, *odd.some_sites()):
+        with odd.session(sites) as s:
+            at = load_host_sites(s, odd.ids[m.Host, odd.tenant])
+            for site in odd.sites:
+                assert {h for h, where in at.items() if where == site} <= hosts_maybe_at(s, [site])
+
+
+@pytest.mark.parametrize("seed", range(10))
+def test_hosts(connection, seed):  # noqa: F811
+    odd = Full(connection, seed)
+    for sites in (None, *odd.some_sites()):
+        with odd.session(sites) as s:
+            rows_of_the_list(odd, s, lambda i, *rest: read_hosts_overview(i, None, *rest), "host_not_found", m.Host)
+            every = read_hosts_overview(None, None, s, odd.ctx())
+            for net in odd.asked(m.Network):
+                on_it = set(s.exec(select(m.Interface.host_id).join(m.Network, m.Network.id == m.Interface.network_id).where(m.Network.id == net)).all())
+                there = [row for row in every if row.id in on_it]
+                assert read_hosts_overview(None, net, s, odd.ctx()) == there, net
+                for row in every[:3]:
+                    assert read_hosts_overview(row.id, net, s, odd.ctx()) == [r for r in there if r.id == row.id]
+
+
+def test_one_host_reads_what_is_around_it(connection, reads):  # noqa: F811
+    odd = Full(connection, 1)
+    does_not_grow(odd, reads, [
+        *((read_hosts_overview, i, None) for i in odd.asked(m.Host)),
+        *((read_hosts_overview, None, i) for i in odd.asked(m.Network)),
+    ])
