@@ -33,7 +33,7 @@ from api_errors import api_error
 from db_types import folded, ids_in, position_of
 from dependencies import RequestContext, get_context, get_session
 from models import (
-    AP_UPLINK_PORT_NUMBER, CLOUD_ADDRESS_KINDS, CLOUD_APPLIANCE_KINDS, NETWORK_KIND_MESH, ApplianceLink, ApplianceParent, AppliancePort,
+    AP_UPLINK_PORT_NUMBER, CLOUD_ADDRESS_KINDS, CLOUD_APPLIANCE_KINDS, NETWORK_KIND_MESH, PORT_PLUGS, ApplianceLink, ApplianceParent, AppliancePort,
     Bond, Cluster, Host, HostLink, HostParent, Interface, InterfaceBridge, Network, NetworkAppliance, Overlay,
     PublicAddress, Site, Uplink, Vip, broadcasting, same_plug,
 )
@@ -401,15 +401,17 @@ class _Choices(_Search):
 
     # -------------------------------------------------------------- bonds
 
-    def _bond_media(self) -> Any:
-        """Every bond's members in their order (`_members_of`), by place."""
+    def _bond_media(self, *bond: UUID) -> Any:
+        """The members of every bond, or of this one, in their order
+        (`_members_of`), by place, and the plug each takes (`same_plug`)."""
         def members(model: Any, *tail: Any) -> Any:
             place = func.row_number().over(
                 partition_by=model.bond_id, order_by=(model.bond_order.is_(None), model.bond_order, *tail),
             )
-            return self._mine(select(model.bond_id, place.label("place"), model.media), model).where(
-                model.bond_id.is_not(None)
-            )
+            plug = case(*((model.media.in_(types), i) for i, types in enumerate(PORT_PLUGS)), else_=-1)
+            return self._mine(
+                select(model.bond_id, place.label("place"), model.media, plug.label("plug")), model,
+            ).where(model.bond_id.is_not(None), *(model.bond_id == b for b in bond))
 
         return union_all(
             members(AppliancePort, AppliancePort.number), members(Interface, Interface.name, Interface.ip),
@@ -431,15 +433,12 @@ class _Choices(_Search):
             stmt = stmt.where(Bond.appliance_id.is_not(None))
         owner = func.coalesce(NetworkAppliance.name, Host.hostname)
         stmt, rank = self._typed(stmt, [folded(owner), folded(Bond.name)])
-        first = []
-        ends = self._bond_media()
-        pairs = [
-            and_(ends.c.place == place, ends.c.media.is_not(None), ends.c.media.not_in(same_plug(media)))
-            for place, media in enumerate(self.own, 1) if media
-        ]
-        if pairs:
-            first = [case((Bond.id.in_(select(ends.c.bond_id).where(or_(*pairs))), 1), else_=0)]
-        return [("bond", self._ids(stmt.order_by(*first, *rank, folded(owner), folded(Bond.name), Bond.id)))]
+        near, far = self._bond_media(own.id), self._bond_media()
+        two_plugs = select(far.c.bond_id).join(near, near.c.place == far.c.place).where(
+            near.c.media.is_not(None), far.c.media.is_not(None), or_(near.c.plug != far.c.plug, near.c.plug == -1),
+        )
+        last = case((Bond.id.in_(two_plugs), 1), else_=0)
+        return [("bond", self._ids(stmt.order_by(last, *rank, folded(owner), folded(Bond.name), Bond.id)))]
 
     # --------------------------------------------------- public addresses
 

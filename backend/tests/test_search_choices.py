@@ -362,6 +362,27 @@ def test_the_other_end_of_a_bond(filled):  # noqa: F811
     assert offered(filled, "bond", bond_id=uid("copper")) == ["nas-01/other-host", "node-1/host-bond", "sw-core/fiber"]
 
 
+def test_a_bond_of_any_number_of_members_has_another_end(filled):  # noqa: F811
+    """One condition per member was more than SQLite takes."""
+    n = 600
+
+    def bond(name, **kw):
+        return m.Bond(id=uid(name), name=name, mode="802.3ad", **kw)
+
+    def ports(appliance, name, **last):
+        return [port(appliance, 100 + i, bond_id=uid(name), bond_order=i, **({"media": "SFP+"} | (last if i == n - 1 else {})))
+                for i in range(n)]
+
+    add(
+        bond("wide", host_id=uid("node-1")), bond("a-last", appliance_id=uid("rt-a")), bond("z-same", appliance_id=uid("sw-core")),
+        *(nic("node-1", f"w{i:03}", bond_id=uid("wide"), bond_order=i, media="SFP28") for i in range(n)),
+        *ports("rt-a", "a-last", media="RJ45"), *ports("sw-core", "z-same", media=None),
+    )
+    # Only the last pair of the first one is of two plugs.
+    assert offered(filled, "bond", bond_id=uid("wide")) == ["sw-core/z-same", "rt-a/a-last"]
+    assert offered(filled, "bond", bond_id=uid("a-last")) == ["sw-core/z-same", "node-1/wide"]
+
+
 # ----------------------------------------------------- public addresses
 
 
