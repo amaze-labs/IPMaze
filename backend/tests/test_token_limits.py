@@ -22,7 +22,10 @@ from tests.conftest import join
 ALL = t.Limits(frozenset(t.AREAS), frozenset(t.PROPERTIES))
 
 # GET routes of a workspace's data a limited token can't use at all.
-CLOSED = {"/api/site-access"}  # what the app's screens ask about a person
+CLOSED = {
+    "/api/site-access",  # what the app's screens ask about a person
+    "/api/search",  # a match alone says what a hidden value contains
+}
 
 
 def _engine():

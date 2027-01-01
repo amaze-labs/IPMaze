@@ -71,6 +71,12 @@ SHORT = {
     ("routers/clusters.py", "_sync_vip_membership", "target_set"): "the same",
     ("routers/host_links.py", "attach_bridge", "held"): "the hosts of two interfaces",
     ("routers/host_links.py", "create_host_link", "[iface.id, peer.id]"): "the two ends of a cable",
+    ("routers/search.py", "_hosts_at", "clusters"): "a subquery",
+    ("routers/search.py", "_hosts_at", "select(maybe.c[0])"): "a subquery",
+    ("routers/search.py", "_hosts_at", "some"): "a subquery",
+    ("routers/search.py", "reasons", "self.appliance_kinds"): "a closed set",
+    ("routers/search.py", "reasons", "around"): "the subnets one address can be in, 33 or 129",
+    ("routers/search.py", "site", "prefixes(self.address)"): "the same",
     ("routers/users.py", "login", "[typed, trimmed]"): "two spellings of one username",
 }
 

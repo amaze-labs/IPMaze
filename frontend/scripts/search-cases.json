@@ -1,0 +1,326 @@
+{
+  "lists": {
+    "sites": [
+      {"id": "3f162c8b-d2e2-5716-8d40-5e50e1c05792", "name": "colo", "description": null, "icon_emoji": null},
+      {"id": "704c9157-0795-5653-8fdb-12f1d8d9d318", "name": "cloud-a", "description": null, "icon_emoji": null},
+      {"id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "name": "site-a", "description": "Two racks and a UPS", "icon_emoji": "🏠"},
+      {"id": "b8ba6b5d-7f42-59d6-a38c-912387407368", "name": "site-b", "description": "Backup room", "icon_emoji": null},
+      {"id": "dbc62e4b-fbae-5989-9aa4-a06800bcbabb", "name": "Étage nord", "description": null, "icon_emoji": null}
+    ],
+    "sitesOverview": [
+      {"site_id": "3f162c8b-d2e2-5716-8d40-5e50e1c05792", "main_public_address": "192.0.2.16/28", "detected": {"address": "198.51.100.77"}, "uplinks": [], "public_addresses": [{"id": "b86fd1a7-be7c-538e-89dd-ed97d7e34a62", "address": "192.0.2.16/28", "listed_uplink_id": null, "holder": {"kind": "interface", "id": "e46daae4-f415-569b-9eef-6c791ca432bf", "host_id": "a0a853ba-7e47-5387-aad4-36a35b508e6b", "appliance_id": null, "site_id": "3f162c8b-d2e2-5716-8d40-5e50e1c05792"}}, {"id": "2ccac092-b5ce-5b65-be79-780cae609478", "address": "2001:db8::10", "listed_uplink_id": null, "holder": {"kind": "interface", "id": "e46daae4-f415-569b-9eef-6c791ca432bf", "host_id": "a0a853ba-7e47-5387-aad4-36a35b508e6b", "appliance_id": null, "site_id": "3f162c8b-d2e2-5716-8d40-5e50e1c05792"}}]},
+      {"site_id": "704c9157-0795-5653-8fdb-12f1d8d9d318", "main_public_address": "192.0.2.70", "detected": null, "uplinks": [], "public_addresses": [{"id": "22a5f7b6-a207-5b90-90ed-b85264dacfda", "address": "192.0.2.70", "listed_uplink_id": null, "holder": {"kind": "appliance", "id": "ed37de17-b6d7-5dee-a68a-2044fd43dcb1", "host_id": null, "appliance_id": "ed37de17-b6d7-5dee-a68a-2044fd43dcb1", "site_id": "704c9157-0795-5653-8fdb-12f1d8d9d318"}}]},
+      {"site_id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "main_public_address": "203.0.113.0/29", "detected": null, "uplinks": [{"id": "684fbad7-a47e-5894-a876-134af15da2ce", "carrier": "Example Net", "kind": "fiber"}], "public_addresses": [{"id": "2bc5157c-7e71-57c8-a82a-f51a44b9e93b", "address": "203.0.113.0/29", "listed_uplink_id": "684fbad7-a47e-5894-a876-134af15da2ce", "holder": null}, {"id": "457a0e1c-32b3-5ab9-afe2-31ac426fa6e1", "address": "203.0.113.2", "listed_uplink_id": "684fbad7-a47e-5894-a876-134af15da2ce", "holder": {"kind": "vip", "id": "6c738e0c-24b8-52de-b4be-da48982e0766", "host_id": null, "appliance_id": null, "site_id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b"}}, {"id": "cfb343e8-9c4f-5f4c-bf2d-87fc2c372639", "address": "203.0.113.3", "listed_uplink_id": "684fbad7-a47e-5894-a876-134af15da2ce", "holder": {"kind": "interface", "id": "01413fdb-1172-5ece-b54f-fae36eb23baf", "host_id": "9b3b6618-0449-5cf4-ba1a-1bd2727132bc", "appliance_id": null, "site_id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b"}}, {"id": "036cacb8-0882-5788-ab02-71c6c9be5564", "address": "203.0.113.4", "listed_uplink_id": "684fbad7-a47e-5894-a876-134af15da2ce", "holder": {"kind": "port", "id": "be546956-666d-544a-af84-49668c37e173", "host_id": null, "appliance_id": "e531bf41-e5ba-5c6e-b988-6ff6c0bf92f9", "site_id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b"}}]},
+      {"site_id": "b8ba6b5d-7f42-59d6-a38c-912387407368", "main_public_address": "198.51.100.64/30", "detected": null, "uplinks": [], "public_addresses": [{"id": "4e3782d3-d926-5d7f-9577-ad80c41fdd48", "address": "198.51.100.64/30", "listed_uplink_id": null, "holder": {"kind": "interface", "id": "cd40e131-4275-5109-b2d2-676485177094", "host_id": "ca60df0b-af4d-542a-824f-74960b756d1b", "appliance_id": null, "site_id": "b8ba6b5d-7f42-59d6-a38c-912387407368"}}, {"id": "290f7bdb-035b-57a7-b309-4bf9586df747", "address": "198.51.100.5", "listed_uplink_id": null, "holder": null}]},
+      {"site_id": "dbc62e4b-fbae-5989-9aa4-a06800bcbabb", "main_public_address": null, "detected": null, "uplinks": [], "public_addresses": []}
+    ],
+    "networks": [
+      {"id": "02b8e891-8268-5a56-80f3-cca3841fd0ab", "subnet": "10.20.0.0/24", "gateway": "10.20.0.1", "vlan": 20, "kind": "site", "site_id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "cloud_network_id": null},
+      {"id": "190d4186-bad9-5695-87ab-21a93c2cdedc", "subnet": "100.64.0.0/24", "gateway": null, "vlan": null, "kind": "mesh", "site_id": null, "cloud_network_id": null},
+      {"id": "3cef0acc-d84b-55f5-82ea-14f56dc9b72f", "subnet": "192.0.2.16/28", "gateway": null, "vlan": null, "kind": "site", "site_id": "3f162c8b-d2e2-5716-8d40-5e50e1c05792", "cloud_network_id": null},
+      {"id": "a6f4c81a-e9b5-5125-9783-720257f013b2", "subnet": "100.64.0.0/24", "gateway": null, "vlan": null, "kind": "mesh", "site_id": null, "cloud_network_id": null},
+      {"id": "bb4ae412-2433-5c6b-966f-26e899b34179", "subnet": "10.20.0.0/16", "gateway": null, "vlan": 1, "kind": "site", "site_id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "cloud_network_id": null},
+      {"id": "c2bf7418-6b8e-5c87-a814-383338be7ba4", "subnet": "10.50.1.0/24", "gateway": null, "vlan": null, "kind": "site", "site_id": "704c9157-0795-5653-8fdb-12f1d8d9d318", "cloud_network_id": "85fe2808-7a9c-57b3-88cf-c1580c0ca2e0"},
+      {"id": "cb411db1-1527-5b60-a3a0-bc69d4304bba", "subnet": "10.50.1.0/24", "gateway": null, "vlan": null, "kind": "site", "site_id": "704c9157-0795-5653-8fdb-12f1d8d9d318", "cloud_network_id": "0bb8969c-6fd1-5bef-a75d-a4e8bb6ee859"},
+      {"id": "cd4a844e-104a-581b-9c5d-a1db87a9d985", "subnet": "10.20.0.0/24", "gateway": null, "vlan": 120, "kind": "site", "site_id": "b8ba6b5d-7f42-59d6-a38c-912387407368", "cloud_network_id": null},
+      {"id": "f0a2512d-d62b-5d5c-9f25-a6ac9fd2d332", "subnet": "10.30.0.0/24", "gateway": "10.30.0.1", "vlan": null, "kind": "site", "site_id": "dbc62e4b-fbae-5989-9aa4-a06800bcbabb", "cloud_network_id": null}
+    ],
+    "overlays": [
+      {"name": "mesh-one", "network_id": "190d4186-bad9-5695-87ab-21a93c2cdedc"},
+      {"name": "mesh-two", "network_id": "a6f4c81a-e9b5-5125-9783-720257f013b2"}
+    ],
+    "hosts": [
+      {"id": "08525a0e-1751-5565-b70d-0dc002908350", "hostname": "web-09", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []},
+      {"id": "2b0b93c8-74b9-54ad-be8a-4117b66868e6", "hostname": "web-04", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []},
+      {"id": "32b0766c-4644-5542-87ce-32619b5b9b80", "hostname": "Éclair", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []},
+      {"id": "42825c43-70a9-55dc-b23a-4a3209df0c42", "hostname": "web-05", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []},
+      {"id": "5dbbf756-2249-5cb9-b9b4-259ca353b226", "hostname": "node-2", "kind": "physical", "description": "No address yet", "site_id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "labels": [], "interfaces": []},
+      {"id": "5f817f1c-9267-534e-9ab0-863fb6861cf3", "hostname": "web-06", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []},
+      {"id": "872c2fac-1057-5399-9c2c-94dec0735914", "hostname": "nas-010", "kind": "physical", "description": null, "site_id": "dbc62e4b-fbae-5989-9aa4-a06800bcbabb", "labels": [], "interfaces": [{"ip": "10.30.0.10", "mac": "02:00:00:00:00:04", "label": "eth0", "public_addresses": []}]},
+      {"id": "8a247c68-4b73-5f7d-859e-3820dc09c5cf", "hostname": "web-07", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []},
+      {"id": "8e8d5e7b-5e5a-50f1-b710-f4adfcc1e30b", "hostname": "ﬀbox", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []},
+      {"id": "8fea536e-8741-5c7e-b306-9ebfc7b19e93", "hostname": "éclair-2", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []},
+      {"id": "9b3b6618-0449-5cf4-ba1a-1bd2727132bc", "hostname": "node-1", "kind": "physical", "description": null, "site_id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "labels": [], "interfaces": [{"ip": "10.20.0.11", "mac": null, "label": "eth0", "public_addresses": ["203.0.113.3"]}]},
+      {"id": "a0a853ba-7e47-5387-aad4-36a35b508e6b", "hostname": "rented-1", "kind": "physical", "description": null, "site_id": "3f162c8b-d2e2-5716-8d40-5e50e1c05792", "labels": [], "interfaces": [{"ip": null, "mac": "02:00:00:00:00:05", "label": "eth0", "public_addresses": ["192.0.2.16/28", "2001:db8::10"]}]},
+      {"id": "a4941049-819f-5f67-909c-e9cfeb5870ea", "hostname": "web-02", "kind": "physical", "description": null, "site_id": "dbc62e4b-fbae-5989-9aa4-a06800bcbabb", "labels": [], "interfaces": [{"ip": "10.30.0.102", "mac": null, "label": "eth0", "public_addresses": []}]},
+      {"id": "a8165486-e062-54b7-a0b5-5136bc99c3f2", "hostname": "nas-01", "kind": "physical", "description": "ZFS mirror", "site_id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "labels": [], "interfaces": [{"ip": "10.20.0.5", "mac": "02:00:00:00:00:01", "label": "eth0", "public_addresses": []}, {"ip": "10.20.0.50", "mac": null, "label": "eth1", "public_addresses": []}]},
+      {"id": "a9065451-c0a8-52c2-bc20-fd821ab650bc", "hostname": "a-web", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []},
+      {"id": "abd7d0d4-4ef0-5a51-af9b-da30d0a58b37", "hostname": "rented-2", "kind": "physical", "description": null, "site_id": "3f162c8b-d2e2-5716-8d40-5e50e1c05792", "labels": [], "interfaces": [{"ip": "192.0.2.20", "mac": null, "label": "eth0", "public_addresses": []}]},
+      {"id": "b11b85c1-45c6-5a09-9323-bba1ec5936d5", "hostname": "web-10", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []},
+      {"id": "b5a93cc6-d167-554a-aeb7-4b7f407312f2", "hostname": "backup-nas", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []},
+      {"id": "ca1c6209-704a-5bb3-b698-a30971bca834", "hostname": "vm-on-node", "kind": "virtual", "description": null, "site_id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "labels": [], "interfaces": []},
+      {"id": "ca60df0b-af4d-542a-824f-74960b756d1b", "hostname": "nas-01", "kind": "physical", "description": null, "site_id": "b8ba6b5d-7f42-59d6-a38c-912387407368", "labels": [{"name": "critical"}], "interfaces": [{"ip": "10.20.0.5", "mac": null, "label": "eth0", "public_addresses": ["198.51.100.64/30"]}]},
+      {"id": "df43272b-aed7-5a97-980d-f9fdb90508a0", "hostname": "web-01", "kind": "physical", "description": null, "site_id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "labels": [], "interfaces": [{"ip": "10.20.0.101", "mac": null, "label": "eth0", "public_addresses": []}]},
+      {"id": "e80580d1-a20d-509d-9cd3-c610c7142209", "hostname": "100a-ready", "kind": "physical", "description": "a\\b", "site_id": null, "labels": [], "interfaces": []},
+      {"id": "effa3d68-92cf-5b2c-be75-6a498b393efa", "hostname": "web-03", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []},
+      {"id": "f0f17a08-f102-52fb-98f3-be060afad585", "hostname": "😀box", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": [{"ip": "100.64.0.5", "mac": null, "label": "eth0", "public_addresses": []}]},
+      {"id": "f47bdb10-9caa-5eac-8ad4-1bbbc0e7e957", "hostname": "100%_ready", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []},
+      {"id": "fbfc7b68-8a53-56b5-97a7-32742c6dde89", "hostname": "web-08", "kind": "physical", "description": null, "site_id": null, "labels": [], "interfaces": []}
+    ],
+    "appliances": [
+      {"id": "0bb8969c-6fd1-5bef-a75d-a4e8bb6ee859", "name": "vnet-one", "kind": "vnet", "description": null, "model": null, "site_id": "704c9157-0795-5653-8fdb-12f1d8d9d318", "management_ip": null, "management_mac": null, "ranges": ["10.50.0.0/16"], "addresses": [], "public_addresses": [], "ports": []},
+      {"id": "359d76d4-da0a-51dc-bcb3-e06cc6ef9be1", "name": "sw-core", "kind": "switch", "description": null, "model": "Model X", "site_id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "management_ip": null, "management_mac": "02:00:00:00:00:02", "ranges": null, "addresses": [], "public_addresses": [], "ports": []},
+      {"id": "85fe2808-7a9c-57b3-88cf-c1580c0ca2e0", "name": "vnet-two", "kind": "vnet", "description": null, "model": null, "site_id": "704c9157-0795-5653-8fdb-12f1d8d9d318", "management_ip": null, "management_mac": null, "ranges": null, "addresses": [], "public_addresses": [], "ports": []},
+      {"id": "b8c1fa1e-988c-5eaf-aea8-290760eb7492", "name": "ap-hall", "kind": "ap", "description": null, "model": null, "site_id": "dbc62e4b-fbae-5989-9aa4-a06800bcbabb", "management_ip": "10.30.0.2", "management_mac": null, "ranges": null, "addresses": [], "public_addresses": [], "ports": []},
+      {"id": "cc6b1f45-5760-5a5f-acc5-2ada1fc8f56c", "name": "igw-one", "kind": "igw", "description": null, "model": null, "site_id": "704c9157-0795-5653-8fdb-12f1d8d9d318", "management_ip": null, "management_mac": null, "ranges": null, "addresses": [], "public_addresses": [], "ports": []},
+      {"id": "e531bf41-e5ba-5c6e-b988-6ff6c0bf92f9", "name": "rt-a", "kind": "router", "description": "Edge", "model": null, "site_id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "management_ip": "10.20.0.1", "management_mac": null, "ranges": null, "addresses": [{"ip": "10.20.200.1"}], "public_addresses": [{"address": "203.0.113.0/29"}, {"address": "203.0.113.2"}, {"address": "203.0.113.3"}, {"address": "203.0.113.4"}], "ports": [{"mac": "02:00:00:00:00:03"}, {"mac": null}]},
+      {"id": "e8a616a3-c3a7-5cc5-a918-6f31a3e0e492", "name": "rt-b", "kind": "router", "description": null, "model": "Model X", "site_id": "b8ba6b5d-7f42-59d6-a38c-912387407368", "management_ip": null, "management_mac": null, "ranges": null, "addresses": [], "public_addresses": [], "ports": []},
+      {"id": "ed37de17-b6d7-5dee-a68a-2044fd43dcb1", "name": "lb-one", "kind": "lb", "description": null, "model": null, "site_id": "704c9157-0795-5653-8fdb-12f1d8d9d318", "management_ip": null, "management_mac": null, "ranges": null, "addresses": [], "public_addresses": [{"address": "192.0.2.70"}], "ports": []}
+    ],
+    "vips": [
+      {"id": "6c738e0c-24b8-52de-b4be-da48982e0766", "hostname": "www", "ip": "10.20.0.200", "description": "Web pair"},
+      {"id": "e39352ed-35b0-5474-ac4d-3c5930f93f27", "hostname": "ha", "ip": "10.20.0.201", "description": null}
+    ],
+    "clusters": [
+      {"id": "4678f48e-9e6e-53d3-9c13-dbd66056a5d1", "name": "web", "description": null},
+      {"id": "ebc41655-52b3-5dc7-8516-2cd760e3d189", "name": "pve", "description": "Three hypervisors"}
+    ],
+    "wifis": [
+      {"id": "8fa1e6f4-8b4c-539f-9058-e22c9e4d0530", "ssid": "home-net", "description": "Hidden", "security": "WPA3", "band": "5 Ghz"},
+      {"id": "dc46c4af-f6c5-5b01-90cc-51e0feb19066", "ssid": "visitors", "description": "Near the UPS", "security": null, "band": null}
+    ],
+    "labels": [
+      {"id": "8ad8cbad-98df-55b6-b0c9-49fc6d0a31f1", "name": "Box", "description": null},
+      {"id": "8c0fbdac-59ef-585b-bea4-da1226ab947c", "name": "critical", "description": "Call somebody"}
+    ]
+  },
+  "cases": [
+    {"q": "", "applianceKinds": [], "hits": [
+      {"kind": "site", "id": "704c9157-0795-5653-8fdb-12f1d8d9d318", "name": "cloud-a", "address": "192.0.2.70"},
+      {"kind": "site", "id": "3f162c8b-d2e2-5716-8d40-5e50e1c05792", "name": "colo", "address": "192.0.2.16/28"},
+      {"kind": "site", "id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "name": "site-a", "emoji": "🏠", "address": "203.0.113.0/29"},
+      {"kind": "site", "id": "b8ba6b5d-7f42-59d6-a38c-912387407368", "name": "site-b", "address": "198.51.100.64/30"},
+      {"kind": "site", "id": "dbc62e4b-fbae-5989-9aa4-a06800bcbabb", "name": "Étage nord"},
+      {"kind": "network", "id": "bb4ae412-2433-5c6b-966f-26e899b34179", "name": "10.20.0.0/16", "vlan": 1},
+      {"kind": "network", "id": "02b8e891-8268-5a56-80f3-cca3841fd0ab", "name": "10.20.0.0/24", "vlan": 20, "gateway": "10.20.0.1", "place": {"site": "site-a"}},
+      {"kind": "network", "id": "cd4a844e-104a-581b-9c5d-a1db87a9d985", "name": "10.20.0.0/24", "vlan": 120, "place": {"site": "site-b"}},
+      {"kind": "network", "id": "f0a2512d-d62b-5d5c-9f25-a6ac9fd2d332", "name": "10.30.0.0/24", "gateway": "10.30.0.1"},
+      {"kind": "network", "id": "c2bf7418-6b8e-5c87-a814-383338be7ba4", "name": "10.50.1.0/24", "place": {"site": "cloud-a", "cloud_network": "vnet-two"}},
+      {"kind": "network", "id": "cb411db1-1527-5b60-a3a0-bc69d4304bba", "name": "10.50.1.0/24", "place": {"site": "cloud-a", "cloud_network": "vnet-one"}},
+      {"kind": "network", "id": "190d4186-bad9-5695-87ab-21a93c2cdedc", "name": "100.64.0.0/24", "place": {"mesh": true, "overlay": "mesh-one"}},
+      {"kind": "network", "id": "a6f4c81a-e9b5-5125-9783-720257f013b2", "name": "100.64.0.0/24", "place": {"mesh": true, "overlay": "mesh-two"}},
+      {"kind": "host", "id": "f47bdb10-9caa-5eac-8ad4-1bbbc0e7e957", "name": "100%_ready", "type": "physical"},
+      {"kind": "host", "id": "e80580d1-a20d-509d-9cd3-c610c7142209", "name": "100a-ready", "type": "physical", "description": "a\\b"},
+      {"kind": "host", "id": "a9065451-c0a8-52c2-bc20-fd821ab650bc", "name": "a-web", "type": "physical"},
+      {"kind": "host", "id": "b5a93cc6-d167-554a-aeb7-4b7f407312f2", "name": "backup-nas", "type": "physical"},
+      {"kind": "host", "id": "a8165486-e062-54b7-a0b5-5136bc99c3f2", "name": "nas-01", "type": "physical", "description": "ZFS mirror"},
+      {"kind": "host", "id": "ca60df0b-af4d-542a-824f-74960b756d1b", "name": "nas-01", "type": "physical", "address": "10.20.0.5"},
+      {"kind": "host", "id": "872c2fac-1057-5399-9c2c-94dec0735914", "name": "nas-010", "type": "physical", "address": "10.30.0.10"},
+      {"kind": "host", "id": "9b3b6618-0449-5cf4-ba1a-1bd2727132bc", "name": "node-1", "type": "physical", "address": "10.20.0.11"},
+      {"kind": "appliance", "id": "b8c1fa1e-988c-5eaf-aea8-290760eb7492", "name": "ap-hall", "type": "ap", "address": "10.30.0.2"},
+      {"kind": "appliance", "id": "cc6b1f45-5760-5a5f-acc5-2ada1fc8f56c", "name": "igw-one", "type": "igw"},
+      {"kind": "appliance", "id": "ed37de17-b6d7-5dee-a68a-2044fd43dcb1", "name": "lb-one", "type": "lb", "address": "192.0.2.70"},
+      {"kind": "appliance", "id": "e531bf41-e5ba-5c6e-b988-6ff6c0bf92f9", "name": "rt-a", "type": "router", "address": "10.20.0.1"},
+      {"kind": "appliance", "id": "e8a616a3-c3a7-5cc5-a918-6f31a3e0e492", "name": "rt-b", "type": "router", "model": "Model X"},
+      {"kind": "appliance", "id": "359d76d4-da0a-51dc-bcb3-e06cc6ef9be1", "name": "sw-core", "type": "switch", "model": "Model X"},
+      {"kind": "appliance", "id": "0bb8969c-6fd1-5bef-a75d-a4e8bb6ee859", "name": "vnet-one", "type": "vnet", "address": "10.50.0.0/16"},
+      {"kind": "appliance", "id": "85fe2808-7a9c-57b3-88cf-c1580c0ca2e0", "name": "vnet-two", "type": "vnet"},
+      {"kind": "vip", "id": "e39352ed-35b0-5474-ac4d-3c5930f93f27", "name": "ha", "address": "10.20.0.201"},
+      {"kind": "vip", "id": "6c738e0c-24b8-52de-b4be-da48982e0766", "name": "www", "address": "10.20.0.200"},
+      {"kind": "cluster", "id": "ebc41655-52b3-5dc7-8516-2cd760e3d189", "name": "pve", "description": "Three hypervisors"},
+      {"kind": "cluster", "id": "4678f48e-9e6e-53d3-9c13-dbd66056a5d1", "name": "web"},
+      {"kind": "wifi", "id": "8fa1e6f4-8b4c-539f-9058-e22c9e4d0530", "name": "home-net", "security": "WPA3", "band": "5 Ghz"},
+      {"kind": "wifi", "id": "dc46c4af-f6c5-5b01-90cc-51e0feb19066", "name": "visitors", "description": "Near the UPS"},
+      {"kind": "label", "id": "8ad8cbad-98df-55b6-b0c9-49fc6d0a31f1", "name": "Box"},
+      {"kind": "label", "id": "8c0fbdac-59ef-585b-bea4-da1226ab947c", "name": "critical", "description": "Call somebody"}]},
+    {"q": "nas-01", "applianceKinds": [], "hits": [
+      {"kind": "host", "id": "a8165486-e062-54b7-a0b5-5136bc99c3f2", "name": "nas-01", "type": "physical", "description": "ZFS mirror"},
+      {"kind": "host", "id": "ca60df0b-af4d-542a-824f-74960b756d1b", "name": "nas-01", "type": "physical", "address": "10.20.0.5"},
+      {"kind": "host", "id": "872c2fac-1057-5399-9c2c-94dec0735914", "name": "nas-010", "type": "physical", "address": "10.30.0.10"}]},
+    {"q": "NAS", "applianceKinds": [], "hits": [
+      {"kind": "host", "id": "a8165486-e062-54b7-a0b5-5136bc99c3f2", "name": "nas-01", "type": "physical", "description": "ZFS mirror"},
+      {"kind": "host", "id": "ca60df0b-af4d-542a-824f-74960b756d1b", "name": "nas-01", "type": "physical", "address": "10.20.0.5"},
+      {"kind": "host", "id": "872c2fac-1057-5399-9c2c-94dec0735914", "name": "nas-010", "type": "physical", "address": "10.30.0.10"},
+      {"kind": "host", "id": "b5a93cc6-d167-554a-aeb7-4b7f407312f2", "name": "backup-nas", "type": "physical"}]},
+    {"q": "web", "applianceKinds": [], "hits": [
+      {"kind": "host", "id": "df43272b-aed7-5a97-980d-f9fdb90508a0", "name": "web-01", "type": "physical", "address": "10.20.0.101"},
+      {"kind": "host", "id": "a4941049-819f-5f67-909c-e9cfeb5870ea", "name": "web-02", "type": "physical", "address": "10.30.0.102"},
+      {"kind": "host", "id": "effa3d68-92cf-5b2c-be75-6a498b393efa", "name": "web-03", "type": "physical"},
+      {"kind": "host", "id": "2b0b93c8-74b9-54ad-be8a-4117b66868e6", "name": "web-04", "type": "physical"},
+      {"kind": "host", "id": "42825c43-70a9-55dc-b23a-4a3209df0c42", "name": "web-05", "type": "physical"},
+      {"kind": "host", "id": "5f817f1c-9267-534e-9ab0-863fb6861cf3", "name": "web-06", "type": "physical"},
+      {"kind": "host", "id": "8a247c68-4b73-5f7d-859e-3820dc09c5cf", "name": "web-07", "type": "physical"},
+      {"kind": "host", "id": "fbfc7b68-8a53-56b5-97a7-32742c6dde89", "name": "web-08", "type": "physical"},
+      {"kind": "vip", "id": "6c738e0c-24b8-52de-b4be-da48982e0766", "name": "www", "address": "10.20.0.200"},
+      {"kind": "cluster", "id": "4678f48e-9e6e-53d3-9c13-dbd66056a5d1", "name": "web"}]},
+    {"q": "box", "applianceKinds": [], "hits": [
+      {"kind": "host", "id": "8e8d5e7b-5e5a-50f1-b710-f4adfcc1e30b", "name": "ﬀbox", "type": "physical"},
+      {"kind": "host", "id": "f0f17a08-f102-52fb-98f3-be060afad585", "name": "😀box", "type": "physical", "address": "100.64.0.5"},
+      {"kind": "label", "id": "8ad8cbad-98df-55b6-b0c9-49fc6d0a31f1", "name": "Box"}]},
+    {"q": "nothing-has-this", "applianceKinds": [], "hits": []},
+    {"q": "é", "applianceKinds": [], "hits": [
+      {"kind": "site", "id": "dbc62e4b-fbae-5989-9aa4-a06800bcbabb", "name": "Étage nord"},
+      {"kind": "host", "id": "32b0766c-4644-5542-87ce-32619b5b9b80", "name": "Éclair", "type": "physical"},
+      {"kind": "host", "id": "8fea536e-8741-5c7e-b306-9ebfc7b19e93", "name": "éclair-2", "type": "physical"},
+      {"kind": "host", "id": "872c2fac-1057-5399-9c2c-94dec0735914", "name": "nas-010", "type": "physical", "address": "10.30.0.10"},
+      {"kind": "host", "id": "a4941049-819f-5f67-909c-e9cfeb5870ea", "name": "web-02", "type": "physical", "address": "10.30.0.102"},
+      {"kind": "appliance", "id": "b8c1fa1e-988c-5eaf-aea8-290760eb7492", "name": "ap-hall", "type": "ap", "address": "10.30.0.2"}]},
+    {"q": "ÉCLAIR", "applianceKinds": [], "hits": [
+      {"kind": "host", "id": "32b0766c-4644-5542-87ce-32619b5b9b80", "name": "Éclair", "type": "physical"},
+      {"kind": "host", "id": "8fea536e-8741-5c7e-b306-9ebfc7b19e93", "name": "éclair-2", "type": "physical"}]},
+    {"q": "%", "applianceKinds": [], "hits": [
+      {"kind": "host", "id": "f47bdb10-9caa-5eac-8ad4-1bbbc0e7e957", "name": "100%_ready", "type": "physical"}]},
+    {"q": "_", "applianceKinds": [], "hits": [
+      {"kind": "host", "id": "f47bdb10-9caa-5eac-8ad4-1bbbc0e7e957", "name": "100%_ready", "type": "physical"}]},
+    {"q": "\\", "applianceKinds": [], "hits": [
+      {"kind": "host", "id": "e80580d1-a20d-509d-9cd3-c610c7142209", "name": "100a-ready", "type": "physical", "description": "a\\b"}]},
+    {"q": "0%_", "applianceKinds": [], "hits": [
+      {"kind": "host", "id": "f47bdb10-9caa-5eac-8ad4-1bbbc0e7e957", "name": "100%_ready", "type": "physical"}]},
+    {"q": "critical", "applianceKinds": [], "hits": [
+      {"kind": "host", "id": "ca60df0b-af4d-542a-824f-74960b756d1b", "name": "nas-01", "type": "physical", "address": "10.20.0.5"},
+      {"kind": "label", "id": "8c0fbdac-59ef-585b-bea4-da1226ab947c", "name": "critical", "description": "Call somebody"}]},
+    {"q": "mirror", "applianceKinds": [], "hits": [
+      {"kind": "host", "id": "a8165486-e062-54b7-a0b5-5136bc99c3f2", "name": "nas-01", "type": "physical", "description": "ZFS mirror"}]},
+    {"q": "ups", "applianceKinds": [], "hits": [
+      {"kind": "site", "id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "name": "site-a", "emoji": "🏠", "address": "203.0.113.0/29"},
+      {"kind": "wifi", "id": "dc46c4af-f6c5-5b01-90cc-51e0feb19066", "name": "visitors", "description": "Near the UPS"}]},
+    {"q": "étage", "applianceKinds": [], "hits": [
+      {"kind": "site", "id": "dbc62e4b-fbae-5989-9aa4-a06800bcbabb", "name": "Étage nord"},
+      {"kind": "host", "id": "872c2fac-1057-5399-9c2c-94dec0735914", "name": "nas-010", "type": "physical", "address": "10.30.0.10"},
+      {"kind": "host", "id": "a4941049-819f-5f67-909c-e9cfeb5870ea", "name": "web-02", "type": "physical", "address": "10.30.0.102"},
+      {"kind": "appliance", "id": "b8c1fa1e-988c-5eaf-aea8-290760eb7492", "name": "ap-hall", "type": "ap", "address": "10.30.0.2"}]},
+    {"q": "colo", "applianceKinds": [], "hits": [
+      {"kind": "site", "id": "3f162c8b-d2e2-5716-8d40-5e50e1c05792", "name": "colo", "address": "192.0.2.16/28"},
+      {"kind": "host", "id": "a0a853ba-7e47-5387-aad4-36a35b508e6b", "name": "rented-1", "type": "physical"},
+      {"kind": "host", "id": "abd7d0d4-4ef0-5a51-af9b-da30d0a58b37", "name": "rented-2", "type": "physical", "address": "192.0.2.20"}]},
+    {"q": "hypervisors", "applianceKinds": [], "hits": [
+      {"kind": "cluster", "id": "ebc41655-52b3-5dc7-8516-2cd760e3d189", "name": "pve", "description": "Three hypervisors"}]},
+    {"q": "Model X", "applianceKinds": [], "hits": [
+      {"kind": "appliance", "id": "e8a616a3-c3a7-5cc5-a918-6f31a3e0e492", "name": "rt-b", "type": "router", "model": "Model X"},
+      {"kind": "appliance", "id": "359d76d4-da0a-51dc-bcb3-e06cc6ef9be1", "name": "sw-core", "type": "switch", "model": "Model X"}]},
+    {"q": "wpa3", "applianceKinds": [], "hits": [
+      {"kind": "wifi", "id": "8fa1e6f4-8b4c-539f-9058-e22c9e4d0530", "name": "home-net", "security": "WPA3", "band": "5 Ghz"}]},
+    {"q": "ghz", "applianceKinds": [], "hits": [
+      {"kind": "wifi", "id": "8fa1e6f4-8b4c-539f-9058-e22c9e4d0530", "name": "home-net", "security": "WPA3", "band": "5 Ghz"}]},
+    {"q": "passphrase", "applianceKinds": [], "hits": []},
+    {"q": "10.20.0", "applianceKinds": [], "hits": [
+      {"kind": "network", "id": "bb4ae412-2433-5c6b-966f-26e899b34179", "name": "10.20.0.0/16", "vlan": 1},
+      {"kind": "network", "id": "02b8e891-8268-5a56-80f3-cca3841fd0ab", "name": "10.20.0.0/24", "vlan": 20, "gateway": "10.20.0.1", "place": {"site": "site-a"}},
+      {"kind": "network", "id": "cd4a844e-104a-581b-9c5d-a1db87a9d985", "name": "10.20.0.0/24", "vlan": 120, "place": {"site": "site-b"}},
+      {"kind": "host", "id": "a8165486-e062-54b7-a0b5-5136bc99c3f2", "name": "nas-01", "type": "physical", "address": "10.20.0.5"},
+      {"kind": "host", "id": "ca60df0b-af4d-542a-824f-74960b756d1b", "name": "nas-01", "type": "physical", "address": "10.20.0.5"},
+      {"kind": "host", "id": "9b3b6618-0449-5cf4-ba1a-1bd2727132bc", "name": "node-1", "type": "physical", "address": "10.20.0.11"},
+      {"kind": "host", "id": "df43272b-aed7-5a97-980d-f9fdb90508a0", "name": "web-01", "type": "physical", "address": "10.20.0.101"},
+      {"kind": "appliance", "id": "e531bf41-e5ba-5c6e-b988-6ff6c0bf92f9", "name": "rt-a", "type": "router", "address": "10.20.0.1"},
+      {"kind": "vip", "id": "e39352ed-35b0-5474-ac4d-3c5930f93f27", "name": "ha", "address": "10.20.0.201"},
+      {"kind": "vip", "id": "6c738e0c-24b8-52de-b4be-da48982e0766", "name": "www", "address": "10.20.0.200"}]},
+    {"q": "10.20.0.1", "applianceKinds": [], "address": "10.20.0.1", "hits": [
+      {"kind": "site", "id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "name": "site-a", "emoji": "🏠", "found": "network", "address": "10.20.0.1", "subnets": [{"subnet": "10.20.0.0/24"}]},
+      {"kind": "site", "id": "b8ba6b5d-7f42-59d6-a38c-912387407368", "name": "site-b", "found": "network", "address": "10.20.0.1", "subnets": [{"subnet": "10.20.0.0/24"}]},
+      {"kind": "network", "id": "bb4ae412-2433-5c6b-966f-26e899b34179", "name": "10.20.0.0/16", "found": "network", "address": "10.20.0.1", "vlan": 1},
+      {"kind": "network", "id": "02b8e891-8268-5a56-80f3-cca3841fd0ab", "name": "10.20.0.0/24", "found": "network", "address": "10.20.0.1", "vlan": 20, "place": {"site": "site-a"}},
+      {"kind": "network", "id": "cd4a844e-104a-581b-9c5d-a1db87a9d985", "name": "10.20.0.0/24", "found": "network", "address": "10.20.0.1", "vlan": 120, "place": {"site": "site-b"}},
+      {"kind": "host", "id": "9b3b6618-0449-5cf4-ba1a-1bd2727132bc", "name": "node-1", "type": "physical", "address": "10.20.0.11"},
+      {"kind": "host", "id": "df43272b-aed7-5a97-980d-f9fdb90508a0", "name": "web-01", "type": "physical", "address": "10.20.0.101"},
+      {"kind": "appliance", "id": "e531bf41-e5ba-5c6e-b988-6ff6c0bf92f9", "name": "rt-a", "type": "router", "address": "10.20.0.1"}]},
+    {"q": "10.20.0.5", "applianceKinds": [], "address": "10.20.0.5", "hits": [
+      {"kind": "site", "id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "name": "site-a", "emoji": "🏠", "found": "network", "address": "10.20.0.5", "subnets": [{"subnet": "10.20.0.0/24"}]},
+      {"kind": "site", "id": "b8ba6b5d-7f42-59d6-a38c-912387407368", "name": "site-b", "found": "network", "address": "10.20.0.5", "subnets": [{"subnet": "10.20.0.0/24"}]},
+      {"kind": "network", "id": "bb4ae412-2433-5c6b-966f-26e899b34179", "name": "10.20.0.0/16", "found": "network", "address": "10.20.0.5", "vlan": 1},
+      {"kind": "network", "id": "02b8e891-8268-5a56-80f3-cca3841fd0ab", "name": "10.20.0.0/24", "found": "network", "address": "10.20.0.5", "vlan": 20, "place": {"site": "site-a"}},
+      {"kind": "network", "id": "cd4a844e-104a-581b-9c5d-a1db87a9d985", "name": "10.20.0.0/24", "found": "network", "address": "10.20.0.5", "vlan": 120, "place": {"site": "site-b"}},
+      {"kind": "host", "id": "a8165486-e062-54b7-a0b5-5136bc99c3f2", "name": "nas-01", "type": "physical", "address": "10.20.0.5"},
+      {"kind": "host", "id": "ca60df0b-af4d-542a-824f-74960b756d1b", "name": "nas-01", "type": "physical", "address": "10.20.0.5"}]},
+    {"q": "010.020.000.005", "applianceKinds": [], "address": "10.20.0.5", "hits": [
+      {"kind": "site", "id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "name": "site-a", "emoji": "🏠", "found": "network", "address": "10.20.0.5", "subnets": [{"subnet": "10.20.0.0/24"}]},
+      {"kind": "site", "id": "b8ba6b5d-7f42-59d6-a38c-912387407368", "name": "site-b", "found": "network", "address": "10.20.0.5", "subnets": [{"subnet": "10.20.0.0/24"}]},
+      {"kind": "network", "id": "bb4ae412-2433-5c6b-966f-26e899b34179", "name": "10.20.0.0/16", "found": "network", "address": "10.20.0.5", "vlan": 1},
+      {"kind": "network", "id": "02b8e891-8268-5a56-80f3-cca3841fd0ab", "name": "10.20.0.0/24", "found": "network", "address": "10.20.0.5", "vlan": 20, "place": {"site": "site-a"}},
+      {"kind": "network", "id": "cd4a844e-104a-581b-9c5d-a1db87a9d985", "name": "10.20.0.0/24", "found": "network", "address": "10.20.0.5", "vlan": 120, "place": {"site": "site-b"}},
+      {"kind": "host", "id": "a8165486-e062-54b7-a0b5-5136bc99c3f2", "name": "nas-01", "type": "physical", "address": "10.20.0.5"},
+      {"kind": "host", "id": "ca60df0b-af4d-542a-824f-74960b756d1b", "name": "nas-01", "type": "physical", "address": "10.20.0.5"}]},
+    {"q": "10.20.7.7", "applianceKinds": [], "address": "10.20.7.7", "hits": [
+      {"kind": "site", "id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "name": "site-a", "emoji": "🏠", "found": "network", "address": "10.20.7.7", "subnets": [{"subnet": "10.20.0.0/16"}]},
+      {"kind": "network", "id": "bb4ae412-2433-5c6b-966f-26e899b34179", "name": "10.20.0.0/16", "found": "network", "address": "10.20.7.7", "vlan": 1}]},
+    {"q": "10.50.1.9", "applianceKinds": [], "address": "10.50.1.9", "hits": [
+      {"kind": "site", "id": "704c9157-0795-5653-8fdb-12f1d8d9d318", "name": "cloud-a", "found": "network", "address": "10.50.1.9", "subnets": [{"subnet": "10.50.1.0/24", "cloud_network": "vnet-two"}, {"subnet": "10.50.1.0/24", "cloud_network": "vnet-one"}]},
+      {"kind": "network", "id": "c2bf7418-6b8e-5c87-a814-383338be7ba4", "name": "10.50.1.0/24", "found": "network", "address": "10.50.1.9", "place": {"site": "cloud-a", "cloud_network": "vnet-two"}},
+      {"kind": "network", "id": "cb411db1-1527-5b60-a3a0-bc69d4304bba", "name": "10.50.1.0/24", "found": "network", "address": "10.50.1.9", "place": {"site": "cloud-a", "cloud_network": "vnet-one"}}]},
+    {"q": "100.64.0.9", "applianceKinds": [], "address": "100.64.0.9", "hits": [
+      {"kind": "network", "id": "190d4186-bad9-5695-87ab-21a93c2cdedc", "name": "100.64.0.0/24", "found": "network", "address": "100.64.0.9", "place": {"mesh": true, "overlay": "mesh-one"}},
+      {"kind": "network", "id": "a6f4c81a-e9b5-5125-9783-720257f013b2", "name": "100.64.0.0/24", "found": "network", "address": "100.64.0.9", "place": {"mesh": true, "overlay": "mesh-two"}}]},
+    {"q": "10.20.0.0/24", "applianceKinds": [], "hits": [
+      {"kind": "network", "id": "02b8e891-8268-5a56-80f3-cca3841fd0ab", "name": "10.20.0.0/24", "vlan": 20, "gateway": "10.20.0.1", "place": {"site": "site-a"}},
+      {"kind": "network", "id": "cd4a844e-104a-581b-9c5d-a1db87a9d985", "name": "10.20.0.0/24", "vlan": 120, "place": {"site": "site-b"}}]},
+    {"q": "1.1.1.1", "applianceKinds": [], "address": "1.1.1.1", "hits": []},
+    {"q": "999.1.1.1", "applianceKinds": [], "hits": []},
+    {"q": "120", "applianceKinds": [], "hits": [
+      {"kind": "network", "id": "cd4a844e-104a-581b-9c5d-a1db87a9d985", "name": "10.20.0.0/24", "vlan": 120, "place": {"site": "site-b"}}]},
+    {"q": "20", "applianceKinds": [], "hits": [
+      {"kind": "site", "id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "name": "site-a", "emoji": "🏠", "address": "203.0.113.0/29"},
+      {"kind": "network", "id": "02b8e891-8268-5a56-80f3-cca3841fd0ab", "name": "10.20.0.0/24", "vlan": 20, "gateway": "10.20.0.1", "place": {"site": "site-a"}},
+      {"kind": "network", "id": "bb4ae412-2433-5c6b-966f-26e899b34179", "name": "10.20.0.0/16", "vlan": 1},
+      {"kind": "network", "id": "cd4a844e-104a-581b-9c5d-a1db87a9d985", "name": "10.20.0.0/24", "vlan": 120, "place": {"site": "site-b"}},
+      {"kind": "host", "id": "9b3b6618-0449-5cf4-ba1a-1bd2727132bc", "name": "node-1", "type": "physical", "address": "10.20.0.11"},
+      {"kind": "host", "id": "a0a853ba-7e47-5387-aad4-36a35b508e6b", "name": "rented-1", "type": "physical"},
+      {"kind": "host", "id": "a8165486-e062-54b7-a0b5-5136bc99c3f2", "name": "nas-01", "type": "physical", "address": "10.20.0.5"},
+      {"kind": "host", "id": "ca60df0b-af4d-542a-824f-74960b756d1b", "name": "nas-01", "type": "physical", "address": "10.20.0.5"},
+      {"kind": "host", "id": "abd7d0d4-4ef0-5a51-af9b-da30d0a58b37", "name": "rented-2", "type": "physical", "address": "192.0.2.20"},
+      {"kind": "host", "id": "df43272b-aed7-5a97-980d-f9fdb90508a0", "name": "web-01", "type": "physical", "address": "10.20.0.101"},
+      {"kind": "appliance", "id": "e531bf41-e5ba-5c6e-b988-6ff6c0bf92f9", "name": "rt-a", "type": "router", "address": "203.0.113.0/29"},
+      {"kind": "vip", "id": "e39352ed-35b0-5474-ac4d-3c5930f93f27", "name": "ha", "address": "10.20.0.201"},
+      {"kind": "vip", "id": "6c738e0c-24b8-52de-b4be-da48982e0766", "name": "www", "address": "10.20.0.200"}]},
+    {"q": "02:00:00:00:00", "applianceKinds": [], "hits": [
+      {"kind": "host", "id": "a8165486-e062-54b7-a0b5-5136bc99c3f2", "name": "nas-01", "type": "physical", "description": "ZFS mirror"},
+      {"kind": "host", "id": "872c2fac-1057-5399-9c2c-94dec0735914", "name": "nas-010", "type": "physical", "address": "10.30.0.10"},
+      {"kind": "host", "id": "a0a853ba-7e47-5387-aad4-36a35b508e6b", "name": "rented-1", "type": "physical"},
+      {"kind": "appliance", "id": "e531bf41-e5ba-5c6e-b988-6ff6c0bf92f9", "name": "rt-a", "type": "router", "address": "10.20.0.1"},
+      {"kind": "appliance", "id": "359d76d4-da0a-51dc-bcb3-e06cc6ef9be1", "name": "sw-core", "type": "switch", "model": "Model X"}]},
+    {"q": "02:00:00:00:00:01", "applianceKinds": [], "hits": [
+      {"kind": "host", "id": "a8165486-e062-54b7-a0b5-5136bc99c3f2", "name": "nas-01", "type": "physical", "mac": "02:00:00:00:00:01", "interface": "eth0"}]},
+    {"q": "0200.0000.0002", "applianceKinds": [], "hits": [
+      {"kind": "appliance", "id": "359d76d4-da0a-51dc-bcb3-e06cc6ef9be1", "name": "sw-core", "type": "switch", "model": "Model X"}]},
+    {"q": "02-00-00-00-00-03", "applianceKinds": [], "hits": [
+      {"kind": "appliance", "id": "e531bf41-e5ba-5c6e-b988-6ff6c0bf92f9", "name": "rt-a", "type": "router", "address": "10.20.0.1"}]},
+    {"q": "020000000004", "applianceKinds": [], "hits": [
+      {"kind": "host", "id": "872c2fac-1057-5399-9c2c-94dec0735914", "name": "nas-010", "type": "physical", "mac": "02:00:00:00:00:04", "interface": "eth0"}]},
+    {"q": "203.0.113", "applianceKinds": [], "hits": [
+      {"kind": "site", "id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "name": "site-a", "emoji": "🏠", "address": "203.0.113.0/29"},
+      {"kind": "host", "id": "9b3b6618-0449-5cf4-ba1a-1bd2727132bc", "name": "node-1", "type": "physical", "address": "10.20.0.11"},
+      {"kind": "appliance", "id": "e531bf41-e5ba-5c6e-b988-6ff6c0bf92f9", "name": "rt-a", "type": "router", "address": "203.0.113.0/29"}]},
+    {"q": "203.0.113.2", "applianceKinds": [], "address": "203.0.113.2", "hits": [
+      {"kind": "appliance", "id": "e531bf41-e5ba-5c6e-b988-6ff6c0bf92f9", "name": "rt-a", "type": "router", "address": "203.0.113.2"},
+      {"kind": "vip", "id": "6c738e0c-24b8-52de-b4be-da48982e0766", "name": "www", "found": "machine", "address": "203.0.113.2", "site": "site-a"}]},
+    {"q": "203.0.113.3", "applianceKinds": [], "address": "203.0.113.3", "hits": [
+      {"kind": "host", "id": "9b3b6618-0449-5cf4-ba1a-1bd2727132bc", "name": "node-1", "type": "physical", "found": "machine", "address": "203.0.113.3", "site": "site-a"},
+      {"kind": "appliance", "id": "e531bf41-e5ba-5c6e-b988-6ff6c0bf92f9", "name": "rt-a", "type": "router", "address": "203.0.113.3"}]},
+    {"q": "203.0.113.4", "applianceKinds": [], "address": "203.0.113.4", "hits": [
+      {"kind": "appliance", "id": "e531bf41-e5ba-5c6e-b988-6ff6c0bf92f9", "name": "rt-a", "type": "router", "found": "machine", "address": "203.0.113.4", "site": "site-a"}]},
+    {"q": "203.0.113.6", "applianceKinds": [], "address": "203.0.113.6", "hits": [
+      {"kind": "site", "id": "8318f727-afaa-5a8e-abb9-e3aae2247b2b", "name": "site-a", "emoji": "🏠", "found": "line", "address": "203.0.113.6", "line": {"carrier": "Example Net", "kind": "fiber"}}]},
+    {"q": "198.51.100.5", "applianceKinds": [], "address": "198.51.100.5", "hits": [
+      {"kind": "site", "id": "b8ba6b5d-7f42-59d6-a38c-912387407368", "name": "site-b", "found": "free", "address": "198.51.100.5"}]},
+    {"q": "198.51.100.66", "applianceKinds": [], "address": "198.51.100.66", "hits": [
+      {"kind": "host", "id": "ca60df0b-af4d-542a-824f-74960b756d1b", "name": "nas-01", "type": "physical", "found": "machine", "address": "198.51.100.66", "site": "site-b"}]},
+    {"q": "198.51.100.77", "applianceKinds": [], "address": "198.51.100.77", "hits": [
+      {"kind": "site", "id": "3f162c8b-d2e2-5716-8d40-5e50e1c05792", "name": "colo", "found": "reported", "address": "198.51.100.77"}]},
+    {"q": "192.0.2.70", "applianceKinds": [], "address": "192.0.2.70", "hits": [
+      {"kind": "site", "id": "704c9157-0795-5653-8fdb-12f1d8d9d318", "name": "cloud-a", "address": "192.0.2.70"},
+      {"kind": "appliance", "id": "ed37de17-b6d7-5dee-a68a-2044fd43dcb1", "name": "lb-one", "type": "lb", "found": "machine", "address": "192.0.2.70", "site": "cloud-a"}]},
+    {"q": "192.0.2.20", "applianceKinds": [], "address": "192.0.2.20", "hits": [
+      {"kind": "site", "id": "3f162c8b-d2e2-5716-8d40-5e50e1c05792", "name": "colo", "found": "network", "address": "192.0.2.20", "subnets": [{"subnet": "192.0.2.16/28"}]},
+      {"kind": "network", "id": "3cef0acc-d84b-55f5-82ea-14f56dc9b72f", "name": "192.0.2.16/28", "found": "network", "address": "192.0.2.20"},
+      {"kind": "host", "id": "abd7d0d4-4ef0-5a51-af9b-da30d0a58b37", "name": "rented-2", "type": "physical", "address": "192.0.2.20"}]},
+    {"q": "192.0.2.21", "applianceKinds": [], "address": "192.0.2.21", "hits": [
+      {"kind": "site", "id": "3f162c8b-d2e2-5716-8d40-5e50e1c05792", "name": "colo", "found": "network", "address": "192.0.2.21", "subnets": [{"subnet": "192.0.2.16/28"}]},
+      {"kind": "network", "id": "3cef0acc-d84b-55f5-82ea-14f56dc9b72f", "name": "192.0.2.16/28", "found": "network", "address": "192.0.2.21"},
+      {"kind": "host", "id": "a0a853ba-7e47-5387-aad4-36a35b508e6b", "name": "rented-1", "type": "physical", "found": "machine", "address": "192.0.2.21", "site": "colo"}]},
+    {"q": "2001:db8::10", "applianceKinds": [], "address": "2001:db8::10", "hits": [
+      {"kind": "host", "id": "a0a853ba-7e47-5387-aad4-36a35b508e6b", "name": "rented-1", "type": "physical", "found": "machine", "address": "2001:db8::10", "site": "colo"}]},
+    {"q": "2001:DB8:0:0::10", "applianceKinds": [], "address": "2001:db8::10", "hits": [
+      {"kind": "host", "id": "a0a853ba-7e47-5387-aad4-36a35b508e6b", "name": "rented-1", "type": "physical", "found": "machine", "address": "2001:db8::10", "site": "colo"}]},
+    {"q": "2001:db8::", "applianceKinds": [], "address": "2001:db8::", "hits": [
+      {"kind": "host", "id": "a0a853ba-7e47-5387-aad4-36a35b508e6b", "name": "rented-1", "type": "physical"}]},
+    {"q": "::1", "applianceKinds": [], "address": "::1", "hits": [
+      {"kind": "host", "id": "a0a853ba-7e47-5387-aad4-36a35b508e6b", "name": "rented-1", "type": "physical"}]},
+    {"q": "  nas-01 ", "applianceKinds": [], "hits": [
+      {"kind": "host", "id": "a8165486-e062-54b7-a0b5-5136bc99c3f2", "name": "nas-01", "type": "physical", "description": "ZFS mirror"},
+      {"kind": "host", "id": "ca60df0b-af4d-542a-824f-74960b756d1b", "name": "nas-01", "type": "physical", "address": "10.20.0.5"},
+      {"kind": "host", "id": "872c2fac-1057-5399-9c2c-94dec0735914", "name": "nas-010", "type": "physical", "address": "10.30.0.10"}]},
+    {"q": "Router", "applianceKinds": ["router"], "hits": [
+      {"kind": "appliance", "id": "e531bf41-e5ba-5c6e-b988-6ff6c0bf92f9", "name": "rt-a", "type": "router", "address": "10.20.0.1"},
+      {"kind": "appliance", "id": "e8a616a3-c3a7-5cc5-a918-6f31a3e0e492", "name": "rt-b", "type": "router", "model": "Model X"}]},
+    {"q": "sw", "applianceKinds": ["switch"], "hits": [
+      {"kind": "appliance", "id": "359d76d4-da0a-51dc-bcb3-e06cc6ef9be1", "name": "sw-core", "type": "switch", "model": "Model X"}]}
+  ]
+}

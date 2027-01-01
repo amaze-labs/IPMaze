@@ -99,6 +99,10 @@ if engine.dialect.name == "sqlite":
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.execute("PRAGMA secure_delete=ON")
         cursor.close()
+        # `db_types.folded`: SQLite's own lower() knows A-Z only.
+        dbapi_connection.create_function(
+            "ipmaze_lower", 1, lambda text: text if text is None else text.lower(), deterministic=True
+        )
 
 
 class RequestSession(Session):
