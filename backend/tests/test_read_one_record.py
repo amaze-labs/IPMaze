@@ -19,6 +19,7 @@ from dependencies import RequestContext, RequestSession, engine
 from routers._host_site import hosts_maybe_at, load_host_sites
 from routers.appliance_overview import read_appliances_overview
 from routers.host_overview import read_hosts_overview
+from routers.site_overview import SiteOverview, read_sites_overview
 from site_access import SiteAccess, limit_session
 from tests.test_site_reach_same import _MANY, Odd, connection, long_lists, references  # noqa: F401 (fixtures)
 
@@ -74,6 +75,7 @@ class Full(Odd):
 
         if model is m.Site:
             row.current_public_ip = some(None, self.public())
+            row.cloud = some(False, True)
         elif model is m.Network:
             if row.kind != m.NETWORK_KIND_MESH and r.random() < 0.3:
                 row.subnet = self.public_subnet()
@@ -150,7 +152,7 @@ def answer(call: Callable[..., Any], *args: Any) -> Any:
 
 def rows_of_the_list(odd: Full, s: Session, read: Callable[..., list], missing: str, model: type) -> None:
     """Each record alone is its row of the list, or the error."""
-    rows = {row.id: row for row in read(None, s, odd.ctx())}
+    rows = {row.site_id if isinstance(row, SiteOverview) else row.id: row for row in read(None, s, odd.ctx())}
     for i in odd.asked(model):
         assert answer(read, i, s, odd.ctx()) == ([rows[i]] if i in rows else missing), i
 
@@ -244,3 +246,16 @@ def test_appliances(connection, seed):  # noqa: F811
 def test_one_appliance_reads_what_is_around_it(connection, reads):  # noqa: F811
     odd = Full(connection, 1)
     does_not_grow(odd, reads, [(read_appliances_overview, i) for i in odd.asked(m.NetworkAppliance)])
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_sites(connection, seed):  # noqa: F811
+    odd = Full(connection, seed)
+    for sites in (None, *odd.some_sites()):
+        with odd.session(sites) as s:
+            rows_of_the_list(odd, s, read_sites_overview, "site_not_found", m.Site)
+
+
+def test_one_site_reads_what_is_around_it(connection, reads):  # noqa: F811
+    odd = Full(connection, 1)
+    does_not_grow(odd, reads, [(read_sites_overview, i) for i in odd.asked(m.Site)])

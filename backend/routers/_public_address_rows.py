@@ -299,7 +299,8 @@ class PublicAddressLists:
         self.sites.update((s.id, s) for s in self._session.exec(stmt).all())
 
     def _recorded_around(self, around: Around) -> tuple[list[Recorded], set[UUID]]:
-        """Every record of the places asked for, and the sites among those."""
+        """Every record of the places asked for, with a few of others (a line
+        of a host that turned out to be elsewhere), and the sites among those."""
         session, ctx = self._session, self._ctx
         found = load_recorded(session, ctx, or_(
             ids_in(session, PublicAddress.uplink_id, around.line_ids),
@@ -317,11 +318,10 @@ class PublicAddressLists:
         own_lines = select(Uplink.id).join(Interface, Interface.id == Uplink.interface_id).where(
             ids_in(session, Interface.host_id, hosts_maybe_at(session, sites))
         )
-        recorded = load_recorded(session, ctx, or_(
+        return load_recorded(session, ctx, or_(
             ids_in(session, PublicAddress.site_id, sites), PublicAddress.uplink_id.in_(lines),
             PublicAddress.uplink_id.in_(own_lines), ids_in(session, PublicAddress.uplink_id, alone),
-        ))
-        return [r for r in recorded if r.site_id in sites or r.row.uplink_id in alone], sites
+        )), sites
 
     def _holders(self, session: Session, recorded: list[Recorded]) -> dict[UUID, PublicAddressHolder]:
         interface_ids = {r.row.interface_id for r in recorded if r.row.interface_id is not None}

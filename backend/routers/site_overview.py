@@ -23,6 +23,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
+from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from api_errors import api_error
@@ -44,8 +45,9 @@ from models import (
     Site,
     SiteVpn,
 )
+from routers._around import ById
 from routers._cloud import CloudSubnet, cloud_subnets
-from routers._host_site import derive_host_sites, public_address_sites, router_line_site, settle_host_sites
+from routers._host_site import derive_host_sites, hosts_maybe_at, public_address_sites, router_line_site, settle_host_sites
 from routers._iface_label import interface_label
 from routers._in_line import load_paths, read_path
 from routers._port_name import load_unnumbered_indexes
@@ -58,7 +60,7 @@ from routers._mesh import (
 )
 from routers._ip_validation import load_addresses_in_use, network_allocation
 from routers._overlay_state import route_set_redundant, route_set_state
-from routers._public_address_rows import DetectedAddress, PublicAddressLists, PublicAddressRow
+from routers._public_address_rows import Around, DetectedAddress, PublicAddressLists, PublicAddressRow
 from routers._public_addresses import UPLINK_ROLE_ORDER, contains
 from routers._router_pair import load_router_pairs
 from routers._scope import scope_list
@@ -213,8 +215,12 @@ def read_sites_overview(
     (its routing peers, its exposed entries and their state; `state` null =
     not tracked). A cloud site also lists its `subnets`, each with the virtual
     network it is in and what it goes out through. `site_id` narrows it to one."""
-    sites = {s.id: s for s in session.exec(scope_list(select(Site), Site, ctx)).all()}
+    # Without a filter everything in scope is read; with one, what is around
+    # the site (#754), and the same code works on it.
+    whole = site_id is None
+    sites = ById(session, ctx, Site, whole=whole)
     if site_id is not None:
+        sites.need([site_id])
         if site_id not in sites:
             raise api_error("site_not_found")
         targets = [sites[site_id]]
@@ -223,16 +229,47 @@ def read_sites_overview(
     if not targets:
         return []
 
-    # ---- networks: the same used addresses as /api/networks/usage ----
-    networks = session.exec(scope_list(select(Network), Network, ctx)).all()
-    networks_by_id = {n.id: n for n in networks}
-    addresses = PublicAddressLists(session, ctx)
-    in_use = load_addresses_in_use(session, networks, addresses.recorded)
+    target_ids = {s.id for s in targets}
+
+    networks = ById(session, ctx, Network, whole=whole)
+    hosts = ById(session, ctx, Host, whole=whole)
+    appliances = ById(session, ctx, NetworkAppliance, whole=whole)
+    overlays = ById(session, ctx, Overlay, whole=whole)
+    members = ById(session, ctx, OverlayMember, whole=whole)
+    overlay_routes = ById(session, ctx, OverlayRoute, whole=whole)
+    if not whole:
+        networks.find(Network.site_id == site_id)
+        appliances.find(NetworkAppliance.site_id == site_id)
+        appliances.need(i for n in networks.values() for i in (n.cloud_network_id, n.way_out_id))
+        # Who may be here, in every way a host's Site is derived: decided
+        # below, on all their votes.
+        maybe_here = hosts_maybe_at(session, [site_id])
+        # The overlays the site has a part in, whole: what it peers with and
+        # their state are read off all their members and routes.
+        overlay_routes.find(OverlayRoute.site_id == site_id)
+        members.find(OverlayMember.is_router, or_(
+            ids_in(session, OverlayMember.host_id, maybe_here), ids_in(session, OverlayMember.appliance_id, appliances),
+        ))
+        overlays.need(x.overlay_id for x in [*overlay_routes.values(), *members.values()])
+        members.find(ids_in(session, OverlayMember.overlay_id, overlays))
+        overlay_routes.find(ids_in(session, OverlayRoute.overlay_id, overlays))
+        routing = {x.router_member_id for x in overlay_routes.values()}
+        members.need(routing)
+        hosts.need(maybe_here)
+        hosts.need(x.host_id for x in members.values() if x.is_router or x.id in routing)
+
     # The site votes. One with no network votes too, through its public
     # addresses (#610).
-    iface_rows = session.exec(
-        scope_list(select(Interface.id, Interface.host_id, Interface.network_id), Interface, ctx)
-    ).all()
+    votes = scope_list(select(Interface.id, Interface.host_id, Interface.network_id), Interface, ctx)
+    iface_rows = session.exec(votes if whole else votes.where(ids_in(session, Interface.host_id, hosts))).all()
+    networks.need(i.network_id for i in iface_rows)
+    if not whole:
+        overlays.find(ids_in(session, Overlay.network_id, networks))  # their networks don't vote
+
+    # ---- networks: the same used addresses as /api/networks/usage ----
+    counted = [n for n in networks.values() if n.site_id in target_ids]  # a mesh range belongs to no site's totals
+    addresses = PublicAddressLists(session, ctx, None if whole else Around(site_ids=target_ids))
+    in_use = load_addresses_in_use(session, counted, addresses.recorded)
 
     net_totals: dict[UUID, dict[str, int]] = defaultdict(
         lambda: dict(
@@ -240,9 +277,7 @@ def read_sites_overview(
             dhcp_pool=0, dhcp_clients=0, dhcp_free=0, free=0,
         )
     )
-    for net in networks:
-        if net.site_id is None:
-            continue  # a mesh range belongs to no site's totals
+    for net in counted:
         alloc = network_allocation(net, in_use[net.id].ips)
         t = net_totals[net.site_id]
         t["networks"] += 1
@@ -256,13 +291,11 @@ def read_sites_overview(
         t["free"] += alloc.free()
 
     # ---- hosts, their derived site, clusters and placement ----
-    hosts = {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx)).all()}
-    overlays = {o.id: o for o in session.exec(scope_list(select(Overlay), Overlay, ctx)).all()}
-    overlay_network_ids = site_excluded_network_ids(networks, overlays.values())
+    overlay_network_ids = site_excluded_network_ids(networks.values(), overlays.values())
     host_site = settle_host_sites(
         session,
         derive_host_sites(
-            [r for r in iface_rows if r.host_id in hosts], networks_by_id, overlay_network_ids,
+            [r for r in iface_rows if r.host_id in hosts], networks, overlay_network_ids,
             public_address_sites(session, iface_rows),
         ),
         hosts,
@@ -272,56 +305,59 @@ def read_sites_overview(
         if sid is not None:
             hosts_by_site[sid].append(hosts[hid])
 
-    clusters = {c.id: c for c in session.exec(scope_list(select(Cluster), Cluster, ctx)).all()}
+    nodes = hosts.keys() if whole else {h.id for h in hosts_by_site[site_id]}
+    clusters = ById(session, ctx, Cluster, whole=whole)
+    clusters.need(hosts[i].cluster_id for i in nodes)
     guests_by_node: dict[UUID, set[UUID]] = defaultdict(set)
-    if hosts:
-        for vm_id, parent_id in session.exec(
-            select(HostParent.vm_host_id, HostParent.parent_host_id).where(
-                ids_in(session, HostParent.parent_host_id, hosts)
-            )
-        ).all():
+    if nodes:
+        placed = session.exec(
+            select(HostParent.vm_host_id, HostParent.parent_host_id).where(ids_in(session, HostParent.parent_host_id, nodes))
+        ).all()
+        hosts.need(vm_id for vm_id, _ in placed)
+        for vm_id, parent_id in placed:
             if vm_id in hosts:
                 guests_by_node[parent_id].add(vm_id)
 
     appliance_counts: dict[UUID, dict[str, int]] = defaultdict(lambda: dict(router=0, switch=0, ap=0))
-    appliances = {a.id: a for a in session.exec(scope_list(select(NetworkAppliance), NetworkAppliance, ctx)).all()}
     for a in appliances.values():
         if a.kind in appliance_counts[a.site_id]:  # a cloud component is no box to count
             appliance_counts[a.site_id][a.kind] += 1
     subnets_by_site: dict[UUID, list[CloudSubnet]] = defaultdict(list)
-    for nid, subnet in cloud_subnets(networks, appliances).items():
-        site = sites.get(networks_by_id[nid].site_id)  # gone between two reads: not listed
+    for nid, subnet in cloud_subnets(networks.values(), appliances).items():
+        site = sites.get(networks[nid].site_id)  # gone between two reads: not listed
         if site is not None and site.cloud:
             subnets_by_site[site.id].append(subnet)
 
     # ---- links to other sites ----
-    vpns = session.exec(scope_list(select(SiteVpn), SiteVpn, ctx)).all()
+    tunnels = scope_list(select(SiteVpn), SiteVpn, ctx)
+    vpns = session.exec(
+        tunnels if whole else tunnels.where(or_(SiteVpn.site_a_id == site_id, SiteVpn.site_b_id == site_id))
+    ).all()
+    mesh_members: dict[UUID, list[OverlayMember]] = defaultdict(list)
+    for m in members.values():
+        mesh_members[m.overlay_id].append(m)
+    mesh_routes: dict[UUID, list[OverlayRoute]] = defaultdict(list)
+    for r in overlay_routes.values():
+        mesh_routes[r.overlay_id].append(r)
+    mesh_appliances = mesh_appliance_sites(
+        session, ctx, {m.appliance_id for m in members.values() if m.appliance_id is not None},
+    )
+    # The sites at the other ends, by name.
+    sites.need(i for v in vpns for i in (v.site_a_id, v.site_b_id))
+    sites.need([
+        *(r.site_id for r in overlay_routes.values()), *(a.site_id for a in mesh_appliances.values()),
+        *(host_site.get(m.host_id) for m in members.values() if m.is_router),
+    ])
 
     # Every row, disabled ones included: the state rule must see the SAME
     # set topology builds (a disabled router is a router that is not usable,
     # so it degrades the set and counts toward redundancy). A set is LISTED
     # only when at least one of its rows is enabled — an all-disabled set is
-    # not advertised. The router member comes along in the same statement
-    # (FK, never NULL).
+    # not advertised.
     route_sets: dict[tuple[UUID, UUID, str], list[OverlayRoute]] = defaultdict(list)
-    members_by_id: dict[UUID, OverlayMember] = {}
-    for route, member in session.exec(
-        scope_list(
-            scope_list(
-                select(OverlayRoute, OverlayMember).join(
-                    OverlayMember, OverlayMember.id == OverlayRoute.router_member_id
-                ),
-                OverlayRoute,
-                ctx,
-            ),
-            OverlayMember,
-            ctx,
-        )
-    ).all():
-        if route.overlay_id not in overlays or route.site_id not in sites:
-            continue
-        members_by_id[member.id] = member
-        route_sets[(route.site_id, route.overlay_id, route.subnet)].append(route)
+    for route in overlay_routes.values():
+        if route.router_member_id in members and route.overlay_id in overlays and route.site_id in sites:
+            route_sets[(route.site_id, route.overlay_id, route.subnet)].append(route)
     listed_sets = {k: rows for k, rows in route_sets.items() if any(r.enabled for r in rows)}
     sites_by_overlay: dict[UUID, set[UUID]] = defaultdict(set)
     for sid, oid, _subnet in listed_sets:
@@ -330,29 +366,18 @@ def read_sites_overview(
     # ---- meshes: `build_mesh_sites` per overlay over ONE set of loads ----
     # `host_site` above already holds every host's derived site with mesh
     # ranges kept out of the vote, which is what `mesh_router_sites` gives.
-    mesh_members: dict[UUID, list[OverlayMember]] = defaultdict(list)
-    for m in session.exec(scope_list(select(OverlayMember), OverlayMember, ctx)).all():
-        mesh_members[m.overlay_id].append(m)
-    mesh_routes: dict[UUID, list[OverlayRoute]] = defaultdict(list)
-    for r in session.exec(scope_list(select(OverlayRoute), OverlayRoute, ctx)).all():
-        mesh_routes[r.overlay_id].append(r)
     mesh_ifaces = mesh_interfaces(
         session,
         {o.network_id for o in overlays.values() if o.network_id is not None},
         {m.host_id for ms in mesh_members.values() for m in ms if m.host_id is not None},
     )
-    mesh_appliances = mesh_appliance_sites(
-        session, ctx,
-        {m.appliance_id for ms in mesh_members.values() for m in ms if m.appliance_id is not None},
-    )
-    target_ids = {s.id for s in targets}
     meshes_by_site: dict[UUID, list[SiteMesh]] = defaultdict(list)
     for o in overlays.values():
         if not mesh_members[o.id] and not mesh_routes[o.id]:
             continue
         for row in build_mesh_sites(
             o, mesh_members[o.id], mesh_routes[o.id], host_site, sites, hosts,
-            networks_by_id.get(o.network_id) if o.network_id is not None else None,
+            networks.get(o.network_id),
             mesh_ifaces, target_ids, mesh_appliances,
         ):
             meshes_by_site[row.site_id].append(SiteMesh(
@@ -369,20 +394,18 @@ def read_sites_overview(
     out: list[SiteOverview] = []
     # Internet lines (#361): every uplink of a router's WAN port, by site.
     uplinks_by_site: dict[UUID, list[SiteUplink]] = defaultdict(list)
-    uplink_rows = session.exec(
-        scope_list(
-            select(Uplink, AppliancePort, NetworkAppliance)
-            .join(AppliancePort, AppliancePort.id == Uplink.port_id)
-            .join(NetworkAppliance, NetworkAppliance.id == AppliancePort.appliance_id),
-            Uplink,
-            ctx,
-        )
-    ).all()
-    pairs = load_router_pairs(session, ctx)
+    lines = scope_list(
+        select(Uplink, AppliancePort, NetworkAppliance)
+        .join(AppliancePort, AppliancePort.id == Uplink.port_id)
+        .join(NetworkAppliance, NetworkAppliance.id == AppliancePort.appliance_id),
+        Uplink,
+        ctx,
+    )
+    uplink_rows = session.exec(lines if whole else lines.where(NetworkAppliance.site_id == site_id)).all()
+    pairs = load_router_pairs(session, ctx, None if whole else {appl.id for _, _, appl in uplink_rows})
     uplink_rank = load_unnumbered_indexes(session, {appl.id for _, _, appl in uplink_rows})
-    host_lines = session.exec(
-        scope_list(select(Uplink, Interface).join(Interface, Interface.id == Uplink.interface_id), Uplink, ctx)
-    ).all()
+    lines = scope_list(select(Uplink, Interface).join(Interface, Interface.id == Uplink.interface_id), Uplink, ctx)
+    host_lines = session.exec(lines if whole else lines.where(ids_in(session, Interface.host_id, maybe_here))).all()
     paths = load_paths(session, Uplink, [u.id for u, *_ in [*uplink_rows, *host_lines]])
     values_of = addresses.by_line
     for u, port, appl in uplink_rows:
@@ -405,8 +428,8 @@ def read_sites_overview(
         h = hosts.get(iface.host_id)
         if h is None:
             continue
-        net = networks_by_id.get(iface.network_id) if iface.network_id is not None else None
-        sid = router_line_site(iface, networks_by_id, overlay_network_ids, host_site)
+        net = networks.get(iface.network_id)
+        sid = router_line_site(iface, networks, overlay_network_ids, host_site)
         if sid is None:
             continue
         uplinks_by_site[sid].append(
@@ -481,7 +504,7 @@ def read_sites_overview(
                     provider=o.provider,
                     subnet=subnet,
                     network_id=exact,
-                    state=route_set_state(rows, members_by_id),
+                    state=route_set_state(rows, members),
                     redundant=route_set_redundant(rows),
                     peer_site_ids=sorted(sites_by_overlay[oid] - {sid}, key=str),
                 )
