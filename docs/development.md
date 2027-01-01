@@ -170,9 +170,10 @@ Other workflows:
   *Actions > Checks > Run workflow*, or `gh workflow run checks.yml --ref
   <branch>`. It checks what the branch changed since it left `main`, then
   publishes the same images with no approval to wait for, of the branch as it
-  is, tagged `branch-<name>-<commit>`. It needs the branch to have this workflow: merge
-  `main` into an older one. An image published for the first time may start out
-  private: its package has to be made public before others can pull it.
+  is, tagged `branch-<name>-<commit>`. It needs the branch to have this
+  workflow: merge `main` into an older one. An image published for the first
+  time may start out private: its package has to be made public before others
+  can pull it.
 - **`verify-*`** are those checks: the backend tests, migration check, lock
   check and dependency audit (also weekly), an API contract run (Schemathesis checking
   the API against its own `/openapi.json`, with the same requests every time;
