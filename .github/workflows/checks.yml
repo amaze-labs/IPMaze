@@ -11,7 +11,7 @@ name: Checks
 # because its paths are untouched would block the pull request for ever.
 #
 # By hand, on a branch that has no pull request yet (Actions > Checks > Run
-# workflow): the same checks, then its images to try them.
+# workflow): the same checks, then its images, to try them.
 on:
   workflow_dispatch: {}
   pull_request: {}
@@ -73,8 +73,8 @@ jobs:
           rehearse=false
           [ -n "$base" ] && git diff --quiet "$base" HEAD -- .github/workflows .github/actions .github/scripts .github/what-to-check.json \
             || rehearse=true
-          # Images to try are offered when this changes one, and then they are
-          # all built: one tag for the whole deployment.
+          # A pull request offers images to try when it changes one, and then
+          # they are all built: one tag for the whole deployment.
           .github/scripts/what-changed.sh "$base" > "$RUNNER_TEMP/images"
           .github/scripts/what-changed.sh "" > "$RUNNER_TEMP/all"
           # A change to what decides the checks runs them all.
@@ -179,13 +179,15 @@ jobs:
           echo "Every check this change needs has passed."
 
   # Every image, as this pull request or this branch makes it and all under one
-  # tag, for a test deployment: offered when it changes at least one. None is
-  # the last release's under a new tag, `main` may have changed it since. The
-  # `preview` environment makes it start only when one of its
-  # reviewers approves it (Review deployments, on the run), once every check
-  # has passed; never required, so a pull request merges without it. Not on a
-  # fork: its code would be published under our name, and its token can't push
-  # anyway.
+  # tag, for a test deployment. None is the last release's under a new tag,
+  # `main` may have changed it since. Always once every check has passed:
+  # - on a pull request, when it changes at least one image. The `preview`
+  #   environment holds it until one of its reviewers approves it (Review
+  #   deployments, on the run); never required, so a pull request merges
+  #   without it. Not on a fork: its code would be published under our name,
+  #   and its token can't push anyway;
+  # - by hand on a branch, at once: starting it was the decision, and only who
+  #   can write to the repository can.
   # The conditions name `ready`: GitHub's implicit success() would skip these
   # jobs whenever a verify-* had nothing to check (#480).
   preview:
@@ -194,10 +196,10 @@ jobs:
     if: >-
       !cancelled() && needs.ready.result == 'success' &&
       (github.event_name == 'workflow_dispatch' ||
-       github.event.pull_request.head.repo.full_name == github.repository) &&
-      (needs.changes.outputs.rebuild || '[]') != '[]'
+       (github.event.pull_request.head.repo.full_name == github.repository &&
+        (needs.changes.outputs.rebuild || '[]') != '[]'))
     runs-on: ubuntu-latest
-    environment: preview
+    environment: ${{ github.event_name != 'workflow_dispatch' && 'preview' || '' }}
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
