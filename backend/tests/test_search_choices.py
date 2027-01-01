@@ -416,6 +416,29 @@ def test_a_hidden_network_finds_no_appliance(shared, erin, keep):  # noqa: F811
     assert shared.get(path).json() != [] == erin.get(path).json()
 
 
+def test_a_hidden_wifi_finds_no_appliance(shared, erin, keep):  # noqa: F811
+    add(m.NetworkAppliance(id=uid("ap-b"), name="ap-b", kind="ap", site_id=uid("site-b")),
+        m.ApplianceWifi(appliance_id=uid("ap-b"), wifi_id=uid("wifi-open")))
+    path = f"/api/appliances?wifi_id={uid('wifi-open')}"
+    assert [a["name"] for a in shared.get(path).json()] == ["ap-b"]
+    keep(uid("site-b"))
+    assert "ap-b" in {a["name"] for a in erin.get("/api/appliances").json()}
+    assert erin.get(path).json() == []
+
+
+def test_an_end_cabled_to_a_hidden_one_is_not_free(shared, erin, keep):  # noqa: F811
+    add(
+        nic("nas-b", "eth5"), nic("nas-b", "eth6"), nic("nas-b", "eth7"), nic("nas-a", "eth8"),
+        port("rt-b", 42), port("rt-a", 43),
+        m.HostLink(interface_a_id=uid("nas-b/eth5"), interface_b_id=uid("nas-a/eth8")),
+        m.ApplianceLink(port_id=uid("rt-a/43"), peer_interface_id=uid("nas-b/eth6")),
+    )
+    keep(uid("site-b"))
+    names = offered(erin, "interface", port_id=uid("rt-b/42"))
+    assert "nas-01/eth7" in names
+    assert not {"nas-01/eth5", "nas-01/eth6"} & set(names)
+
+
 def test_the_lists_of_one_host(filled):  # noqa: F811
     add(
         nic("node-1", "vmbr0"), nic("vm-on-node", "ens18"), nic("node-2", "eth0"),

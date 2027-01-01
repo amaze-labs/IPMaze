@@ -706,7 +706,8 @@ def read_appliances(
             or_(NetworkAppliance.management_network_id.in_(seen), NetworkAppliance.id.in_(further))
         )
     if wifi_id is not None:
-        on_air = select(ApplianceWifi.appliance_id).where(ApplianceWifi.wifi_id == wifi_id)
+        seen = select(Wifi.id).where(Wifi.id == wifi_id)  # a hidden one is on no appliance (#742)
+        on_air = select(ApplianceWifi.appliance_id).where(ApplianceWifi.wifi_id.in_(seen))
         statement = statement.where(NetworkAppliance.id.in_(on_air))
     if external_source is not None:
         statement = statement.where(
