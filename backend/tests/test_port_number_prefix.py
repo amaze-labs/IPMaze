@@ -159,3 +159,18 @@ def test_import_checks_the_prefix_and_an_older_document_has_none(api):
     assert api.c.post("/api/import", json=older).status_code == 200
     sw = api.c.get("/api/appliances").json()[0]
     assert {p["number_prefix"] for p in _ports(api, sw["id"])} == {""}
+
+
+def test_a_limited_token_has_one_property_for_the_prefix_and_the_number():
+    """Clearing the number clears its prefix, and a name needs both: whoever
+    may read or write one may the other."""
+    import token_limits as t
+    import token_writes as tw
+
+    shown = [f for shape in t.SHAPES.values() for f in [getattr(shape, "fields", shape)] if "number_prefix" in f]
+    assert shown and all(f["number_prefix"].needs == f["printed_number"].needs for f in shown)
+    for route in (("POST", ""), ("PUT", "/{port_id}")):
+        fields = tw.WRITES[route[0], "/api/appliances/{appliance_id}/ports" + route[1]].fields
+        assert fields["number_prefix"].needs == fields["printed_number"].needs
+    panel = tw.WRITES["PUT", "/api/appliances/{appliance_id}/panel"].fields["printed_numbers"].fields
+    assert panel["number_prefix"].needs == panel["printed_number"].needs
