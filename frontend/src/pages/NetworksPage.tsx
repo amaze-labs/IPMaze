@@ -478,7 +478,7 @@ export function NetworksPage() {
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={2} />}
         isLoading={deleteMutation.isPending}
-        isChecking={hostRowsQ.isFetching}
+        isChecking={hostRowsQ.isFetching || applianceRowsQ.isFetching}
       />
     </div>
   );
