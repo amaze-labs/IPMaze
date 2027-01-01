@@ -17,9 +17,12 @@ import models as m
 from api_errors import ApiError
 from dependencies import RequestContext, RequestSession, engine
 from routers._host_site import hosts_maybe_at, load_host_sites
+from routers import topology
+from routers._topology_rows import TopologyRows
 from routers.appliance_overview import read_appliances_overview
 from routers.host_overview import read_hosts_overview
 from routers.site_overview import SiteOverview, read_sites_overview
+from routers.topology import get_topology
 from site_access import SiteAccess, limit_session
 from tests.test_site_reach_same import _MANY, Odd, connection, long_lists, references  # noqa: F401 (fixtures)
 
@@ -44,8 +47,9 @@ class Full(Odd):
 
     def seldom(self) -> None:
         """What chance alone hardly ever makes: access points one behind the
-        other up to a cable, and a tunnel between two gateways of ours."""
-        here, there = self.random.sample(self.sites, 2)
+        other up to a cable, a tunnel between two gateways of ours, and a mesh
+        that joins two sites a third one has tunnels to, through a router."""
+        here, there, beyond = self.random.sample(self.sites, 3)
 
         def box(kind: str, site: UUID, **values: Any) -> UUID:
             return self.made(m.NetworkAppliance, kind=kind, integrated_ap=False, site_id=site, **values)
@@ -58,6 +62,10 @@ class Full(Odd):
         for site, address in ((here, "198.51.100.40"), (there, "198.51.100.48/29")):
             self.made(m.PublicAddress, site_id=site, appliance_id=box("vpngw", site), address=address)
         self.made(m.SiteVpn, site_a_id=here, site_b_id=there, ip_a="198.51.100.40", ip_b="198.51.100.50")
+        self.made(m.SiteVpn, site_a_id=here, site_b_id=beyond, ip_a="198.51.100.40", ip_b="203.0.113.9")
+        mesh = self.made(m.Overlay)
+        router = self.made(m.OverlayMember, overlay_id=mesh, appliance_id=box("router", there), is_router=True)
+        self.made(m.OverlayRoute, overlay_id=mesh, router_member_id=router, site_id=beyond, subnet="10.0.0.0/16")
 
     def public(self) -> str:
         return f"198.51.100.{self.random.randrange(32)}"
@@ -92,6 +100,9 @@ class Full(Odd):
             row.role, row.bond_order = some("access", "wan", "uplink"), some(None, 0, 1)
             row.poe_standard = some(None, "af", "at")
             row.poe = row.poe_standard is not None
+        elif model is m.ApplianceLink:
+            if row.peer_port_id and row.peer_interface_id:  # one far end, as every route stores it
+                setattr(row, some("peer_port_id", "peer_interface_id"), None)
         elif model is m.Host:
             row.kind, row.role = some("physical", "virtual"), some(*sorted(m.ALLOWED_HOST_ROLES))
         elif model is m.Interface:
@@ -109,6 +120,8 @@ class Full(Odd):
             row.ip_a, row.ip_b = self.public(), self.public()
         elif model is m.InLineDevice:
             row.kind, row.positions = some(*m.ALLOWED_IN_LINE_KINDS), 200
+        elif model is m.Overlay:
+            row.topology = some("mesh", "hub_spoke")
         elif model is m.OverlayMember:
             row.kind, row.is_router, row.connected = "server", some(True, False), some(True, False)
             row.last_seen, row.overlay_ip = some(None, SEEN), some(None, "100.64.0.9")
@@ -183,7 +196,7 @@ def reads():
     event.remove(Session, "do_orm_execute", rows)
 
 
-def does_not_grow(odd: Full, reads, asked: list[tuple], answers: Callable[..., Any] = answer) -> None:
+def does_not_grow(odd: Full, reads, asked: list[tuple]) -> None:
     """The same rows and trips for each of these, once there is four times as
     much; and the same answer."""
     def costs():
@@ -191,7 +204,7 @@ def does_not_grow(odd: Full, reads, asked: list[tuple], answers: Callable[..., A
         for sites in (None, frozenset(odd.sites[:2])):
             for call, *args in asked:
                 with odd.session(sites) as s:
-                    out.append((call.__name__, args, reads(call, *args, s, odd.ctx()), answers(call, *args, s, odd.ctx())))
+                    out.append((call.__name__, args, reads(call, *args, s, odd.ctx()), answer(call, *args, s, odd.ctx())))
         return out
 
     before = costs()
@@ -259,3 +272,47 @@ def test_sites(connection, seed):  # noqa: F811
 def test_one_site_reads_what_is_around_it(connection, reads):  # noqa: F811
     odd = Full(connection, 1)
     does_not_grow(odd, reads, [(read_sites_overview, i) for i in odd.asked(m.Site)])
+
+
+def graph(*args: Any) -> Any:
+    """The answer, or the id it stops on: these workspaces have a few rows that
+    point into another one, which no route stores and no graph is drawn from."""
+    try:
+        return answer(get_topology, *args)
+    except KeyError as e:
+        return repr(e)
+
+
+class Everything(TopologyRows):
+    """The whole scope for a graph with a filter, in the order the rows were
+    recorded in: what one read gives depends on the index SQLite picks, which
+    changes from a database to the next."""
+
+    def __init__(self, session: Any, ctx: RequestContext, *_: Any):
+        super().__init__(session, ctx, whole=True)
+
+    def listed(self, name: str) -> list[Any]:
+        return sorted(getattr(self, name).values(), key=lambda row: (row.created_at, str(row.id)))
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_topology(connection, seed, monkeypatch):  # noqa: F811
+    """The route picks what is in a graph: here it does from what is around
+    the site or the network, and from everything."""
+    odd = Full(connection, seed)
+    for sites in (None, *odd.some_sites()):
+        with odd.session(sites) as s:
+            asked = [*((i, None) for i in odd.asked(m.Site)), *((None, i) for i in odd.asked(m.Network))]
+            around = [graph(*one, s, odd.ctx()) for one in asked]
+            with monkeypatch.context() as plain:
+                plain.setattr(topology, "load_rows", Everything)
+                for one, found in zip(asked, around, strict=True):
+                    assert found == graph(*one, s, odd.ctx()), one
+
+
+@pytest.mark.parametrize("model", [m.Site, m.Network])
+def test_one_graph_reads_what_is_around_it(connection, reads, model):  # noqa: F811
+    odd = Full(connection, 8)
+    does_not_grow(odd, reads, [
+        (get_topology, *((i, None) if model is m.Site else (None, i))) for i in odd.asked(model)
+    ])

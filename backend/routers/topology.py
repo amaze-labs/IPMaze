@@ -35,7 +35,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from sqlmodel import Session, select
+from sqlmodel import Session
 
 from api_errors import api_error
 from dependencies import get_session, get_context, RequestContext
@@ -62,7 +62,8 @@ from routers._iface_label import interface_label
 from routers._in_line import load_paths, read_path
 from routers._link_speed import link_speed
 from routers._port_name import unnumbered_indexes
-from routers._scope import scope_list, scoped_get
+from routers._scope import scoped_get
+from routers._topology_rows import load_rows
 from routers._host_site import derive_host_sites, public_address_sites, settle_host_sites
 from routers._mesh import site_excluded_network_ids
 from routers._overlay_state import (
@@ -120,11 +121,6 @@ def _nid(node_type: str, obj_id) -> str:
     return f"{node_type}:{obj_id}"
 
 
-def _all(session: Session, model, ctx: RequestContext) -> list:
-    """Every in-scope row of `model` (one batched SELECT)."""
-    return list(session.exec(scope_list(select(model), model, ctx)).all())
-
-
 # ---------------------------------------------------------------------
 # Route
 # ---------------------------------------------------------------------
@@ -142,23 +138,25 @@ def get_topology(
     if site_id is not None and network_id is not None:
         raise api_error("topology_scope_exclusive")
 
-    # ---- batched, scope-filtered reads (no N+1) ----
-    sites = _all(session, Site, ctx)
-    networks = _all(session, Network, ctx)
-    appliances = _all(session, NetworkAppliance, ctx)
+    # ---- batched, scope-filtered reads (no N+1): everything, or with a
+    # filter what its graph can touch (#754) ----
+    rows = load_rows(session, ctx, site_id, network_id)
+    sites = rows.listed("sites")
+    networks = rows.listed("networks")
+    appliances = rows.listed("appliances")
     appliance_addresses = load_appliance_addresses(session, [a.id for a in appliances])
-    hosts = _all(session, Host, ctx)
-    vips = _all(session, Vip, ctx)
-    interfaces = _all(session, Interface, ctx)
-    ports = _all(session, AppliancePort, ctx)
-    links = _all(session, ApplianceLink, ctx)
-    host_links = _all(session, HostLink, ctx)
-    interface_bridges = _all(session, InterfaceBridge, ctx)
-    vpns = _all(session, SiteVpn, ctx)
-    bonds = _all(session, Bond, ctx)
-    overlays = _all(session, Overlay, ctx)
-    overlay_members = _all(session, OverlayMember, ctx)
-    overlay_routes = _all(session, OverlayRoute, ctx)
+    hosts = rows.listed("hosts")
+    vips = rows.listed("vips")
+    interfaces = rows.listed("interfaces")
+    ports = rows.listed("ports")
+    links = rows.listed("links")
+    host_links = rows.listed("host_links")
+    interface_bridges = rows.listed("interface_bridges")
+    vpns = rows.listed("vpns")
+    bonds = rows.listed("bonds")
+    overlays = rows.listed("overlays")
+    overlay_members = rows.listed("overlay_members")
+    overlay_routes = rows.listed("overlay_routes")
 
     # Networks that ARE an overlay's address range. They are a virtual
     # address space, not a location, so they must not vote on where a
@@ -297,7 +295,8 @@ def get_topology(
         linked = {focus_net.way_out_id} if reads("networks.way_out_id") else set()
         if reads("networks.cloud_network_id"):
             linked.add(focus_net.cloud_network_id)
-        inc_appliances |= linked & {a.id for a in appliances}
+        known = {a.id for a in appliances}
+        inc_appliances |= {i for i in linked if i in known}
         # Network scope does not surface site-to-site VPNs.
         inc_vpns = set()
 

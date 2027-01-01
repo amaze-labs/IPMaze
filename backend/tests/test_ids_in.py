@@ -65,6 +65,7 @@ SHORT = {
     ("routers/_public_address_rows.py", "_recorded_around", "select(Interface.id).where(ids_in(session, Interface.host_id, around.host_ids))"): "a subquery",
     ("routers/_router_pair.py", "hold_vip_routers", "ids"): "the routers a request names",
     ("routers/_router_pair.py", "refuse_leaving_vips", "set(network_ids)"): "one appliance's networks",
+    ("routers/_topology_rows.py", "around_network", "select(ApplianceAddress.appliance_id).where(ApplianceAddress.network_id == network_id)"): "a subquery",
     ("routers/_wireless_uplink.py", "_uplink_cabled", "port"): "a subquery",
     ("routers/appliance_overview.py", "read_appliances_overview", "here"): "a subquery",
     ("routers/appliance_overview.py", "read_appliances_overview", "joined"): "a subquery",
