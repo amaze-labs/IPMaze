@@ -28,8 +28,9 @@ export function peerLabel(peer: PortPeer): string {
 }
 
 /** What sits at the far end's address (#176): an IP we own, a DHCP lease,
- *  or no address by design (bridge member, trunk, VM uplink). */
-export type PeerAddress = { kind: "static"; ip: string } | { kind: "dhcp" } | { kind: "none" };
+ *  no address by design (bridge member, trunk, VM uplink), or one this access
+ *  doesn't see (#742). */
+export type PeerAddress = { kind: "static"; ip: string } | { kind: "dhcp" } | { kind: "none" } | { kind: "hidden" };
 
 /** The far end's address: the interface's own, or — for a host-bond member,
  *  which carries none of its own — the bond's device row's. Null for an
@@ -37,6 +38,7 @@ export type PeerAddress = { kind: "static"; ip: string } | { kind: "dhcp" } | { 
  *  the port inspector all draw from. */
 export function peerAddress(peer: PortPeer): PeerAddress | null {
   if (peer.kind !== "host") return null;
+  if (hides(peer, "interface_ip", "bond_ip")) return { kind: "hidden" };
   if (peer.interface_ip) return { kind: "static", ip: peer.interface_ip };
   const [ip, addressing] = peer.bond_name !== null ? [peer.bond_ip, peer.bond_addressing] : [null, peer.interface_addressing];
   if (ip) return { kind: "static", ip };

@@ -1424,6 +1424,7 @@ export const PortPeerSchema = z.object({
   bond_name: z.string().nullable(),
   bond_ip: z.string().nullable(),
   bond_addressing: AddressingSchema.nullable(),
+  _withheld: z.array(z.string()).optional(),
 });
 export type PortPeer = z.infer<typeof PortPeerSchema>;
 

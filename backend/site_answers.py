@@ -24,7 +24,7 @@ import site_rows
 from api_errors import REGISTRY, api_error, template_fields
 from dependencies import SAFE_METHODS, SITE_OWNED_ROUTES
 from models import (
-    ApplianceAddress, ApplianceLink, ApplianceParent, AppliancePortBridge, HostLink, HostParent,
+    ApplianceAddress, ApplianceLink, ApplianceParent, AppliancePortBridge, HostLink, HostParent, Interface,
     InterfaceBridge, NetworkAppliance,
 )
 from site_access import Limited, limit_session
@@ -70,7 +70,13 @@ ENDS = (
     (NetworkAppliance, "id", "management_network_id", "management_ip"),
     (NetworkAppliance, "id", "wireless_uplink_id", "wireless_path"),
     (NetworkAppliance, "wireless_uplink_id", "id", "wireless_aps"),
+    # Theirs to see with its host, when its network (a mesh) is not.
+    (Interface, "id", "network_id", "network"),
+    (Interface, "id", "network_id", "ip"),
 )
+# The same address in a record that names the interface as `interface_id`; the
+# last one is its bond's, on the bond's device.
+INTERFACE_IPS = frozenset({"ip", "interface_ip", "bond_ip"})
 
 # The errors that keep their values: they repeat what was sent, or say a limit
 # or a closed set. Any other may name a record: `tests/test_site_routes.py` has
@@ -189,6 +195,9 @@ class _Named:
         if isinstance(record, str):
             self.texts.setdefault(record, "id")
             self.ends.update((record, name) for name in _ENDS_BY_NAME.keys() & value.keys())
+        interface = value.get("interface_id")
+        if isinstance(interface, str):
+            self.ends.update((interface, name) for name in INTERFACE_IPS if value.get(name) is not None)
         for name, v in value.items():
             if name in NOT_RECORDS or name in NOT_IDS:
                 continue
@@ -215,7 +224,19 @@ def hidden_ends(reach: Reach, sites: Sites, asked: Iterable[tuple[UUID, str]]) -
         others = [i for row in rows.by(model, here, key) if (i := getattr(row, there)) is not None]
         return not all(rows.every(lambda i: reach.sees(target_of(model, there), i, sites), others))
 
-    found = rows.answers(lambda ask: any(rows.every(lambda end: hides(end, ask[0]), _ENDS_BY_NAME[ask[1]])), asked)
+    on_network = (Interface, "id", "network_id")
+
+    def empty(ask: tuple[UUID, str]) -> bool:
+        key, name = ask
+        if name == "interface_ip":
+            return hides(on_network, key)
+        if name == "bond_ip":
+            member = rows.get(Interface, key)
+            devices = rows.by(Interface, "represents_bond_id", member.bond_id) if member and member.bond_id else []
+            return any(rows.every(lambda device: hides(on_network, device.id), devices))
+        return any(rows.every(lambda end: hides(end, key), _ENDS_BY_NAME[name]))
+
+    found = rows.answers(empty, asked)
     out: dict[str, set[str]] = defaultdict(set)
     for (key, name), hidden in found.items():
         if hidden:
@@ -275,6 +296,8 @@ class _Scrubber:
                 if self._hidden_record(value) or (isinstance(value, list) and any(map(self._hidden_record, value))):
                     withheld.add(name)
         withheld.update(self.ends.get(str(record.get("id")), ()))
+        of_interface = self.ends.get(str(record.get("interface_id")), ())
+        withheld.update(n for n in of_interface if n in INTERFACE_IPS and record.get(n) is not None)
         withheld |= self.never
         withheld &= record.keys()
         for name in withheld:

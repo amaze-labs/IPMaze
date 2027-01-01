@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { ApplianceKind } from "@/api/schemas";
 import type { PeerAddress } from "@/lib/appliances";
 import { Chip } from "@/components/common/Chip";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
 import i18n from "@/i18n";
 import { cn } from "@/lib/utils";
 
@@ -72,6 +73,7 @@ export function PeerAddressView({ address, showNone = false }: { address: PeerAd
   const { t } = useTranslation("appliances");
   if (!address) return null;
   if (address.kind === "static") return <span className="font-mono tabular-nums">{address.ip}</span>;
+  if (address.kind === "hidden") return <HiddenEnd className="font-sans text-xs" />;
   if (address.kind === "dhcp") {
     return (
       <span

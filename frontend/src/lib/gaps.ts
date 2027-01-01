@@ -6,6 +6,7 @@
  * Every check is ONE place: the page lists them, the Home counts the
  * objects they name.
  */
+import { hides } from "@/lib/hidden";
 import { endHidden } from "@/lib/hostConnections";
 import type { ApplianceOverview, HostOverview, Wifi, WifiOverview } from "@/api/schemas";
 import i18n, { locale } from "@/i18n";
@@ -55,7 +56,7 @@ function hostNoSite(h: HostOverview): string | null {
 
 /** A host has an address: a static IP or a DHCP interface. The one rule the
  *  "Hosts with no address" check and the Hosts split view's count share. */
-export const hasAddress = (h: HostOverview) => h.interfaces.some((i) => i.ip || i.addressing === "dhcp" || i.public_addresses?.length);
+export const hasAddress = (h: HostOverview) => h.interfaces.some((i) => i.ip || i.addressing === "dhcp" || i.public_addresses?.length || hides(i, "ip"));
 
 /** The ids of the cloud sites (#528) in a site list. */
 export const cloudSiteIds = (sites: { id: string; cloud?: boolean }[] | undefined): ReadonlySet<string> =>
@@ -129,7 +130,7 @@ export function computeGaps(
       kind: "host",
       count: (count) => i18n.t("common:counts.hosts", { count }),
       items: hostItems((h) => {
-        const names = h.interfaces.filter((i) => i.addressing === "static" && !i.ip).map((i) => i.label);
+        const names = h.interfaces.filter((i) => i.addressing === "static" && !i.ip && !hides(i, "ip")).map((i) => i.label);
         return names.length ? names.join(", ") : null;
       }),
     },

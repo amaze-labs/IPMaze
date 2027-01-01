@@ -1,4 +1,5 @@
 import { endHidden } from "@/lib/hostConnections";
+import { hides } from "@/lib/hidden";
 import type { ReactElement, ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -216,6 +217,8 @@ export function HostAnswer({
     i ? extraPublicAddresses(i.ip, i.public_addresses) : []
   );
   const onlyPublic = !primary && publics.length > 0;
+  // It has one, on a network this access doesn't see (#742).
+  const hiddenAddress = !primary && !onlyPublic && row.interfaces.some((i) => hides(i, "ip"));
   const moreIps = row.interfaces.filter((i) => i.ip && i.id !== primary?.id).length;
   const wired = isVm
     ? row.interfaces.filter((i) => i.bridges.length > 0 || endHidden(i)).length
@@ -244,7 +247,7 @@ export function HostAnswer({
     );
   } else if (onlyPublic) {
     parts.push(t("answer.publicOnly", { address: publicAddressesText(publics) }));
-  } else {
+  } else if (!hiddenAddress) {
     parts.push(row.interfaces.length === 0 ? t("answer.noInterfaces") : t("answer.interfacesNoAddress", { count: row.interfaces.length }));
   }
   if (isVm && (row.parent_host_ids.length === 0 || peersKnown)) parts.push(placement(row, hostsById));
@@ -263,7 +266,7 @@ export function HostAnswer({
           {primary?.ip ?? (primary ? "DHCP" : (publicAddressesText(publics) ?? "—"))}
         </b>
         <span className="text-[13px] text-default-400">
-          {primary?.network?.subnet ?? (primary ? "" : onlyPublic ? t("common:publicWord") : t("answer.noAddress"))}
+          {primary?.network?.subnet ?? (primary ? "" : onlyPublic ? t("common:publicWord") : hiddenAddress ? t("common:cantSee") : t("answer.noAddress"))}
           {primary?.network && <SubnetPlace id={primary.network.id} />}
         </span>
         {!onlyPublic && <PublicOf ip={primary?.ip} addresses={publics} copy className="ml-2 text-[15px]" />}
@@ -280,7 +283,7 @@ export function HostAnswer({
             {p}
           </span>
         ))}
-        .
+        {parts.length > 0 && "."}
         {poweredBy.length > 0 && (
           <>
             {" "}

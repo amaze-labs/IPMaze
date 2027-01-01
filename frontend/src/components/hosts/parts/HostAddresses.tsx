@@ -3,7 +3,9 @@ import { useTranslation } from "react-i18next";
 
 import { SubnetPlace } from "@/components/common/SubnetPlace";
 import type { HostOverview, HostOverviewInterface } from "@/api/schemas";
+import { HiddenEnd } from "@/components/common/HiddenEnd";
 import { PublicOf } from "@/components/common/PublicAddressesField";
+import { hides } from "@/lib/hidden";
 import { extraPublicAddresses, publicAddressesText } from "@/lib/publicAddresses";
 
 /** Lines kept in `compact` mode before the rest fold into `+N`. */
@@ -59,6 +61,8 @@ function Line({
         <span className="font-sans text-[11px] text-default-400">{t("publicWord")}</span>
       </>
     );
+  } else if (hides(iface, "ip")) {
+    addr = <HiddenEnd className="font-sans text-xs" />;
   } else {
     addr = <span className="text-default-400/60">—</span>;
   }

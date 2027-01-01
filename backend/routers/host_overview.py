@@ -507,7 +507,7 @@ def read_hosts_overview(
                 kind=h.kind,
                 role=h.role,
                 ssh_options=h.ssh_options,
-                ssh=ssh_connect(h.ssh_options, first_own_address(ifaces_by_host[h.id], overlay_network_ids)),
+                ssh=ssh_connect(h.ssh_options, first_own_address(ifaces_by_host[h.id], networks_by_id, overlay_network_ids)),
                 external_source=h.external_source,
                 external_id=h.external_id,
                 created_at=h.created_at,
