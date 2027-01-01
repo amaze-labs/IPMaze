@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { ApiError } from "@/api/client";
 import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
 import { listClusters } from "@/api/endpoints/clusters";
 import { getCounts } from "@/api/endpoints/counts";
@@ -13,17 +12,13 @@ import { search } from "@/api/endpoints/search";
 import { listSites, listSitesOverview, SITES_OVERVIEW_KEY } from "@/api/endpoints/sites";
 import { listVips } from "@/api/endpoints/vips";
 import { listWifis } from "@/api/endpoints/wifis";
-import { isUpstreamDown, useOfflineStatus } from "@/api/offlineCache";
+import { useOfflineStatus } from "@/api/offlineCache";
 import type { SearchAnswer } from "@/api/schemas";
 import { useTenant } from "@/auth/TenantContext";
 import { KIND_LABEL as APPLIANCE_LABEL } from "@/components/appliances/parts";
+import { isDown, PAUSE_MS } from "@/components/common/useChoices";
 import { COUNTS_KEY } from "@/lib/counts";
 import { SEARCH_IN_BROWSER_MAX, searchLists } from "@/lib/search";
-
-/** How long the typing rests before the API is asked. */
-const PAUSE_MS = 200;
-
-const isDown = (error: unknown) => error instanceof ApiError && (error.status === 0 || isUpstreamDown(error.status));
 
 interface GlobalSearch {
   answer: SearchAnswer;

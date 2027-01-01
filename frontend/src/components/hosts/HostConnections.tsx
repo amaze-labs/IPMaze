@@ -80,7 +80,7 @@ function End({ name, detail, inside = [], className }: { name: ReactNode; detail
 export function HostConnections({ row, links }: { row: HostOverview; links?: boolean }) {
   const { t } = useTranslation("hosts");
   const hostHref = useHostHref();
-  const vmBridges = useVmBridges();
+  const vmBridges = useVmBridges(links ? undefined : { row });
   const connections = hostConnections(row);
   const unconnected = row.interfaces.filter((i) => isUnconnected(i, vmBridges)).map((i) => i.label);
 

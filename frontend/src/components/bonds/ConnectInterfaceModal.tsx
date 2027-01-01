@@ -3,15 +3,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trans, useTranslation } from "react-i18next";
 import { Cable, Network as NetworkIcon, Server, Wifi as WifiIcon } from "lucide-react";
 
-import { Host, Interface, NetworkAppliance } from "@/api/schemas";
-import { linkPort } from "@/api/endpoints/appliances";
+import { Choice, Host, Interface } from "@/api/schemas";
+import { linkPort, listAppliancesWhere } from "@/api/endpoints/appliances";
 import { updateInterface } from "@/api/endpoints/interfaces";
 import { listNetworks } from "@/api/endpoints/networks";
+import { listSites } from "@/api/endpoints/sites";
 import { listWifis } from "@/api/endpoints/wifis";
 import { attachBridge, linkInterface } from "@/api/endpoints/hostLinks";
-import { AppliancePortPicker, HostInterfacePicker, useInterfaceWhere, type FreeInterface } from "@/components/common/CableEndPicker";
+import { AppliancePortPicker, HostInterfacePicker } from "@/components/common/CableEndPicker";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { useChoices } from "@/components/common/useChoices";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, fieldLabel } from "@/components/ui/fields";
@@ -23,8 +25,8 @@ import {
 } from "@/components/ui/Modal";
 import { invalidateWiring } from "@/components/bonds/wiring";
 import { locale } from "@/i18n";
-import { sameSiteOrUnknown, useCableSites } from "@/lib/cableSites";
 import { broadcasts } from "@/lib/appliances";
+import { ownedName } from "@/lib/choices";
 import { networkWifis } from "@/lib/networks";
 import { typeAndSpeed } from "@/lib/portMedia";
 
@@ -34,28 +36,24 @@ import { typeAndSpeed } from "@/lib/portMedia";
 // it joins (#363).
 type ConnMode = "appliance" | "host" | "bridge" | "wifi";
 
-/** What the modal reads of an interface: a full `Interface` fits, and so does
- *  one built from a `/api/hosts/overview` row (the host detail page). */
+/** What the modal reads of an interface: a `/api/hosts/overview` row has it. */
 export type ConnectIface = Pick<
   Interface,
   | "id"
   | "host_id"
-  | "name"
-  | "ip"
-  | "addressing"
   | "bond_id"
-  | "represents_bond_id"
-  | "bridged_to_interface_id"
   | "network_id"
-  | "wifi_id"
   | "media"
   | "speed"
 > & {
   /** What to call it on screen (#201) — required where `name` may be null. */
   label: string;
 };
-/** What the modal reads of a host (a `Host` or an overview row). */
-export type ConnectHost = Pick<Host, "id" | "hostname" | "kind" | "parent_host_ids">;
+/** What the modal reads of a host. */
+export type ConnectHost = Pick<Host, "id" | "hostname" | "kind"> & {
+  /** Where it is (derived): an interface with no network is there. */
+  site_id: string | null;
+};
 
 interface ConnectInterfaceModalProps {
   isOpen: boolean;
@@ -64,20 +62,6 @@ interface ConnectInterfaceModalProps {
   sourceInterface: ConnectIface | null;
   /** Its host — a VM additionally offers parent-node bridges. */
   sourceHost: ConnectHost | null;
-  appliances: NetworkAppliance[];
-  /** Every interface in scope (host-interface / bridge candidates). */
-  interfaces: ConnectIface[];
-  hosts: ConnectHost[];
-  /** Appliance port ids already cabled anywhere — filtered out. */
-  connectedPortIds: Set<string>;
-  /**
-   * Interface ids already cabled point-to-point (appliance peer OR host link).
-   * Used ONLY for the "host interface" mode (cabled-once); bridges are
-   * many-to-many and ignore this.
-   */
-  connectedInterfaceIds: Set<string>;
-  /** Bridges this VM interface is already attached to — excluded in bridge mode. */
-  attachedBridgeIds: Set<string>;
 }
 
 export function ConnectInterfaceModal({
@@ -85,12 +69,6 @@ export function ConnectInterfaceModal({
   onClose,
   sourceInterface,
   sourceHost,
-  appliances,
-  interfaces,
-  hosts,
-  connectedPortIds,
-  connectedInterfaceIds,
-  attachedBridgeIds,
 }: ConnectInterfaceModalProps) {
   const { t } = useTranslation(["hosts", "common"]);
   const queryClient = useQueryClient();
@@ -115,22 +93,6 @@ export function ConnectInterfaceModal({
     setWifiId(null);
   };
 
-  // A cable joins two things at ONE site (#376): where this interface is,
-  // and the appliances / peer interfaces there (an end of unknown site is
-  // offered everywhere).
-  const sites = useCableSites(isOpen);
-  const srcSite = sourceInterface ? sites.siteOf(sourceInterface) : null;
-  const siteAppliances = useMemo(
-    // A virtual appliance (#584) takes no cable.
-    () => appliances.filter((a) => !a.virtual && sameSiteOrUnknown(srcSite, a.site_id)),
-    [appliances, srcSite],
-  );
-  const siteNote = srcSite
-    ? t("connectIface.onlySite", { site: sites.siteName(srcSite) ?? "" })
-    : sites.ready
-      ? t("connectIface.everySite")
-      : null;
-
   const own = { media: sourceInterface?.media ?? null, speed: sourceInterface?.speed ?? null };
   const isVm = sourceHost?.kind === "virtual";
   // A VM is bridged and a bond member cabled: neither goes on the air.
@@ -138,23 +100,39 @@ export function ConnectInterfaceModal({
   // Nor does one with a port recorded (#726): it is said, never cleared here.
   const hasPort = !!(own.media || own.speed);
 
+  // A cable joins two things at ONE site (#376): what is offered is where this
+  // interface is, and anything whose site isn't known.
+  const from = { interface_id: sourceInterface?.id ?? "" };
+
   // An interface joins a Wi-Fi of its own network (#204); with several
   // (#576) the user says which.
   const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks, enabled: isOpen });
   const wifisQ = useQuery({ queryKey: ["wifis"], queryFn: listWifis, enabled: isOpen && canAir });
   const ifaceNetwork = networksQ.data?.find((n) => n.id === sourceInterface?.network_id);
+  const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites, enabled: isOpen });
+  const srcSite = ifaceNetwork?.site_id ?? sourceHost?.site_id ?? null;
+  const siteNote =
+    networksQ.data && sitesQ.data
+      ? srcSite
+        ? t("connectIface.onlySite", { site: sitesQ.data.find((s) => s.id === srcSite)?.name ?? "" })
+        : t("connectIface.everySite")
+      : null;
   const airWifis = useMemo(() => networkWifis(ifaceNetwork, wifisQ.data ?? []), [ifaceNetwork, wifisQ.data]);
   const wifi = airWifis.length === 1 ? airWifis[0] : airWifis.find((w) => w.id === wifiId);
   // An AP carries the Wi-Fi's subnet only on its own site (#207): the same
   // SSID at another site is delivered on that site's network.
+  const apsAt = { site_id: ifaceNetwork?.site_id ?? "", wifi_id: wifi?.id };
+  const apsQ = useQuery({
+    queryKey: ["appliances", apsAt],
+    queryFn: () => listAppliancesWhere(apsAt),
+    enabled: isOpen && mode === "wifi" && !!wifi && !!apsAt.site_id,
+  });
   const wifiAps = useMemo(
     () =>
-      wifi && ifaceNetwork
-        ? appliances
-            .filter((a) => broadcasts(a) && a.wifi_ids.includes(wifi.id) && a.site_id === ifaceNetwork.site_id)
-            .sort((a, b) => a.name.localeCompare(b.name, locale(), { sensitivity: "base" }))
-        : [],
-    [appliances, wifi, ifaceNetwork],
+      (apsQ.data ?? [])
+        .filter(broadcasts)
+        .sort((a, b) => a.name.localeCompare(b.name, locale(), { sensitivity: "base" })),
+    [apsQ.data],
   );
 
   // A VM's interface is bridged, not cabled: open on the mode it can use.
@@ -165,73 +143,17 @@ export function ConnectInterfaceModal({
     }
   }, [isOpen, isVm]);
 
-  const hostsById = useMemo(
-    () => new Map(hosts.map((h) => [h.id, h])),
-    [hosts],
-  );
-  const interfaceWhere = useInterfaceWhere(networksQ.data);
-
-  const parentIds = useMemo(
-    () => new Set(sourceHost?.parent_host_ids ?? []),
-    [sourceHost],
-  );
-
-  // ---- per-mode candidate lists ----
-  // Host-to-host cable (#74): a free interface on ANOTHER host. Point-to-point,
-  // so already-cabled interfaces are excluded, and what has no socket: a VM's
-  // interface, a bond's own row.
-  const hostCandidates = useMemo((): FreeInterface[] => {
-    if (!sourceInterface) return [];
-    return interfaces.filter(
-      (i) =>
-        !i.represents_bond_id &&
-        hostsById.get(i.host_id)?.kind !== "virtual" &&
-        i.id !== sourceInterface.id &&
-        i.host_id !== sourceInterface.host_id &&
-        !connectedInterfaceIds.has(i.id) &&
-        !i.wifi_id &&
-        !sites.isTunnel(i) &&
-        sameSiteOrUnknown(srcSite, sites.siteOf(i)),
-    ).map((i) => ({
-      id: i.id,
-      label: `${hostsById.get(i.host_id)?.hostname ?? t("detail.actions.fallbackHost")} · ${i.label}`,
-      where: interfaceWhere(i),
-      media: i.media,
-      speed: i.speed,
-    }));
-  }, [interfaces, sourceInterface, hostsById, interfaceWhere, connectedInterfaceIds, srcSite, sites.siteOf, sites.isTunnel, t]);
-
-  // Virtual bridge (#75): same-host interfaces ("bridged to"), or — for VMs —
-  // interfaces on the eligible parent nodes (many-to-many, minus existing).
-  const bridgeCandidates = useMemo(() => {
-    if (!sourceInterface) return [];
-    return interfaces.filter((i) => {
-      if (i.id === sourceInterface.id) return false;
-      if (i.host_id === sourceInterface.host_id) {
-        // A bond MEMBER is enslaved to its bond and can't be a bridge port —
-        // the bond's own interface (bond0) is the thing to bridge to.
-        if (i.bond_id) return false;
-        return i.id !== sourceInterface.bridged_to_interface_id;
-      }
-      return isVm && parentIds.has(i.host_id) && !attachedBridgeIds.has(i.id);
-    });
-  }, [interfaces, sourceInterface, isVm, parentIds, attachedBridgeIds]);
-
-  const ifaceLabelWithHost = (i: ConnectIface) => {
-    const h = hostsById.get(i.host_id);
-    return `${h?.hostname ?? t("detail.actions.fallbackHost")} · ${i.label}`;
-  };
-  const bridgeTitle = (i: ConnectIface) =>
-    i.host_id === sourceInterface?.host_id ? i.label : ifaceLabelWithHost(i);
-  const bridgeDesc = (i: ConnectIface) =>
-    [
-      i.host_id === sourceInterface?.host_id
-        ? t("connectIface.bridgedThisHost")
-        : t("connectIface.bridgeParentNode"),
-      i.ip ?? undefined,
-    ]
-      .filter(Boolean)
-      .join("  ·  ");
+  // Virtual bridge (#75): on an interface of the same host ("bridged to"), or —
+  // for a VM — on one of its nodes' (many-to-many).
+  const onThisHost = (c: Choice) => c.owner_id === sourceInterface?.host_id;
+  const bridgeTitle = (c: Choice) => (onThisHost(c) ? c.name : ownedName(c));
+  const bridgeDesc = (c: Choice) =>
+    [t(onThisHost(c) ? "connectIface.bridgedThisHost" : "connectIface.bridgeParentNode"), c.address].filter(Boolean).join("  ·  ");
+  const bridges = useChoices("bridge", from, {
+    value: bridgePeerId,
+    label: bridgeTitle,
+    enabled: isOpen && mode === "bridge" && !!sourceInterface,
+  });
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -251,8 +173,8 @@ export function ConnectInterfaceModal({
         });
       }
       // bridge
-      const peer = interfaces.find((i) => i.id === bridgePeerId);
-      if (peer && peer.host_id === sourceInterface.host_id) {
+      const peer = bridges.get(bridgePeerId);
+      if (peer && onThisHost(peer)) {
         // Intra-host: vmbr0 → vlan69.
         return updateInterface(sourceInterface.id, {
           bridged_to_interface_id: bridgePeerId,
@@ -353,8 +275,7 @@ export function ConnectInterfaceModal({
                 <>
                   <AppliancePortPicker
                     own={own}
-                    appliances={siteAppliances}
-                    takenPortIds={connectedPortIds}
+                    from={from}
                     applianceId={applianceId}
                     portId={portId}
                     onChange={(appliance, port) => {
@@ -375,7 +296,7 @@ export function ConnectInterfaceModal({
                 <>
                   <HostInterfacePicker
                     own={own}
-                    items={hostCandidates}
+                    from={from}
                     value={hostPeerId}
                     onChange={setHostPeerId}
                     label={t("connectIface.peerHost")}
@@ -395,21 +316,17 @@ export function ConnectInterfaceModal({
                   <label htmlFor="ci-bridge" className={fieldLabel}>
                     {t("connectIface.bridgeIface")}
                   </label>
-                  <EntityAutocomplete<ConnectIface>
+                  <EntityAutocomplete<Choice>
                     id="ci-bridge"
                     ariaLabel={t("connectIface.bridgeIface")}
-                    items={bridgeCandidates}
+                    items={bridges.items}
+                    remote={bridges.remote}
                     value={bridgePeerId}
                     onChange={(id) => setBridgePeerId(id ?? "")}
                     getKey={(i) => i.id}
                     searchText={(i) => `${bridgeTitle(i)} ${bridgeDesc(i)}`}
                     getLabel={bridgeTitle}
                     inputClassName="font-mono"
-                    sortBy={(a, b) =>
-                      bridgeTitle(a).localeCompare(bridgeTitle(b), locale(), {
-                        sensitivity: "base",
-                      })
-                    }
                     getTitle={(i) => (
                       <span className="font-mono">{bridgeTitle(i)}</span>
                     )}

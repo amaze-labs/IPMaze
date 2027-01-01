@@ -935,14 +935,6 @@ export function HostFormModal({
     if (a && b) hostLinkPeer.set(a, b).set(b, a);
   }
 
-  const bondPeerLabel = (b: Bond) => {
-    if (b.appliance_id) {
-      const a = appliances.find((x) => x.id === b.appliance_id);
-      return `${a?.name ?? t("detail.actions.fallbackAppliance")} · ${b.name}`;
-    }
-    return `${host?.hostname ?? t("detail.actions.fallbackHost")} · ${b.name}`;
-  };
-
   const ifaceDeleteMutation = useMutation({
     mutationFn: async (id: string) => deleteInterface(id),
     onSuccess: () => {
@@ -2152,19 +2144,7 @@ export function HostFormModal({
             const i = hostInterfaces.find((x) => x.id === connectingInterfaceId);
             return i ? { ...i, label: labelOf(i) } : null;
           })()}
-          sourceHost={host}
-          appliances={appliances}
-          interfaces={allInterfaces.map((i) => ({ ...i, label: labelOf(i) }))}
-          hosts={allHosts}
-          connectedPortIds={connectedPortIds}
-          connectedInterfaceIds={connectedInterfaceIds}
-          attachedBridgeIds={
-            new Set(
-              connectingInterfaceId
-                ? bridgesByVmIface.get(connectingInterfaceId) ?? []
-                : []
-            )
-          }
+          sourceHost={{ id: host.id, hostname: host.hostname, kind: host.kind, site_id: previewRow?.site_id ?? null }}
         />
       )}
 
@@ -2202,8 +2182,6 @@ export function HostFormModal({
         isOpen={!!connectingBond}
         onClose={() => setConnectingBond(null)}
         bond={connectingBond}
-        peers={allBonds.filter((b) => b.appliance_id)}
-        peerLabel={bondPeerLabel}
       />
 
       <ConfirmDialog

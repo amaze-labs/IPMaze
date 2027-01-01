@@ -8,7 +8,7 @@ import { RefreshCw, Server, Trash2, Unplug } from "lucide-react";
 import { ApiError } from "@/api/client";
 import type { Cluster, Host, HostOverviewInterface, Label } from "@/api/schemas";
 import { deleteHost, getHost, getHostOverview, listHostsOverview } from "@/api/endpoints/hosts";
-import { listAppliances, unlinkPort } from "@/api/endpoints/appliances";
+import { listHostApplianceLinks, unlinkPort } from "@/api/endpoints/appliances";
 import { detachBridge, unlinkInterface } from "@/api/endpoints/hostLinks";
 import { updateInterface } from "@/api/endpoints/interfaces";
 import { listSites } from "@/api/endpoints/sites";
@@ -40,14 +40,12 @@ import {
   type ConnectIface,
 } from "@/components/bonds/ConnectInterfaceModal";
 import { invalidateWiring } from "@/components/bonds/wiring";
-import { airPortIds } from "@/lib/appliances";
 import { wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
 import { hostUplinks } from "@/lib/uplinks";
 import { SITE_PARAM } from "@/lib/useSiteScope";
 import { usePageTitle } from "@/lib/pageTitle";
 import i18n from "@/i18n";
-import { hides } from "@/lib/hidden";
 
 const NO_LABELS: Label[] = [];
 const NO_CLUSTERS: Cluster[] = [];
@@ -61,15 +59,9 @@ const isNotFound = (err: unknown) =>
 const asConnectIface = (hostId: string, i: HostOverviewInterface): ConnectIface => ({
   id: i.id,
   host_id: hostId,
-  name: i.name,
   label: i.label,
-  ip: i.ip,
-  addressing: i.addressing,
   bond_id: i.bond_id,
-  bridged_to_interface_id: i.bridged_to_interface_id,
   network_id: i.network?.id ?? null,
-  wifi_id: i.wifi?.wifi_id ?? null,
-  represents_bond_id: i.represents_bond_id,
   media: i.media,
   speed: i.speed,
 });
@@ -124,9 +116,6 @@ export function HostDetailsPage() {
   // Every row: guests, eligible nodes and neighbours are other hosts.
   const rowsQuery = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview });
   const sitesQuery = useQuery({ queryKey: ["sites"], queryFn: listSites });
-  // Port names and cabled ports for the Connect modal (its `links` cover
-  // both ends of every appliance link).
-  const appliancesQuery = useQuery({ queryKey: ["appliances"], queryFn: listAppliances });
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
@@ -196,27 +185,6 @@ export function HostDetailsPage() {
   );
   const siteName = (id: string) => siteNames.get(id);
 
-  // ---- Connect modal inputs, from the overview rows ----
-  const allIfaces = useMemo(
-    () => rows.flatMap((r) => r.interfaces.map((i) => asConnectIface(r.id, i))),
-    [rows]
-  );
-  const connectedInterfaceIds = useMemo(
-    () => new Set(rows.flatMap((r) => r.interfaces.filter((i) => i.cabled_to || i.wifi || hides(i, "cabled_to")).map((i) => i.id))),
-    [rows]
-  );
-  const appliances = useMemo(() => appliancesQuery.data ?? [], [appliancesQuery.data]);
-  const connectedPortIds = useMemo(() => {
-    const s = new Set<string>(airPortIds(appliances));
-    for (const a of appliances) {
-      for (const l of a.links) {
-        if (l.port_id) s.add(l.port_id);
-        if (l.peer_port_id) s.add(l.peer_port_id);
-      }
-    }
-    return s;
-  }, [appliances]);
-
   const deleteMutation = useMutation({
     mutationFn: async () => deleteHost(hostId as string),
     onSuccess: () => {
@@ -236,13 +204,10 @@ export function HostDetailsPage() {
       if (iface.wifi) return updateInterface(iface.id, { wifi_id: null });
       const c = iface.cabled_to;
       if (c?.kind === "host") return unlinkInterface(iface.id);
-      const owner = appliances.find((a) => a.id === c?.appliance_id);
-      const link =
-        owner?.links.find((l) => l.peer_interface_id === iface.id) ??
-        appliances.flatMap((a) => a.links).find((l) => l.peer_interface_id === iface.id);
-      const ownerId = owner?.id ?? appliances.find((a) => a.ports.some((p) => p.id === link?.port_id))?.id;
-      if (!link?.port_id || !ownerId) throw new Error(t("detailPage.portNotFound"));
-      return unlinkPort(ownerId, link.port_id);
+      // The row names the appliance, the cable its port.
+      const link = (await listHostApplianceLinks(hostId as string)).find((l) => l.peer_interface_id === iface.id);
+      if (!link?.port_id || !c?.appliance_id) throw new Error(t("detailPage.portNotFound"));
+      return unlinkPort(c.appliance_id, link.port_id);
     },
     onSuccess: () => {
       invalidateWiring(queryClient);
@@ -395,12 +360,6 @@ export function HostDetailsPage() {
         onClose={() => setConnectIface(null)}
         sourceInterface={connectIface ? asConnectIface(row.id, connectIface) : null}
         sourceHost={row}
-        appliances={appliances}
-        interfaces={allIfaces}
-        hosts={rows}
-        connectedPortIds={connectedPortIds}
-        connectedInterfaceIds={connectedInterfaceIds}
-        attachedBridgeIds={new Set((connectIface?.bridges ?? []).map((b) => b.bridge_interface_id))}
       />
 
       <ConfirmDialog

@@ -6,7 +6,7 @@ import type {
   ReactNode,
   Ref,
 } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CloseButton,
   ComboBox,
@@ -497,8 +497,32 @@ export function ToggleSwitch({
   );
 }
 
+/** A list that is asked for while one types (`useChoices`) instead of being
+ *  here whole: `items` are its first rows and the picked one. */
+export interface RemoteItems {
+  /** What is looked for: "" while nothing is, the picked one's own name included. */
+  q: string;
+  /** The rows are an older text's, or none has come yet. */
+  searching: boolean;
+  /** Why it can't be asked, in words. */
+  problem: string | null;
+  /** As many as are ever shown: a longer text may find others. */
+  more: boolean;
+  /** Whether a row is an answer to `q`, and not only the picked one. */
+  offered: (key: string) => boolean;
+  onText: (text: string) => void;
+  onOpen: () => void;
+}
+
+/** With nothing typed and everything answered: no row means there is none. A
+ *  list that is here whole always is. */
+export const nothingToOffer = (remote: RemoteItems | undefined) =>
+  !remote || (!remote.q && !remote.searching && !remote.problem && !remote.more);
+
 export interface ComboBoxInputProps<T extends object> {
   items: T[];
+  /** `items` come from the API, which does the filtering. */
+  remote?: RemoteItems;
   getKey: (item: T) => string;
   /** What the input shows once the item is picked ("10.10.0.0/24 · VLAN
    *  10"). Typing filters on it AND on `searchText`. */
@@ -565,6 +589,7 @@ function matchesWords(haystack: string, query: string) {
  */
 export function ComboBoxInput<T extends object>({
   items,
+  remote,
   getKey,
   getLabel,
   searchText,
@@ -596,6 +621,21 @@ export function ComboBoxInput<T extends object>({
     words.set(label, `${words.get(label) ?? ""} ${label} ${searchText?.(it) ?? ""}`);
   }
   const showClear = !!onClear && selectedKey != null && !isDisabled;
+  // The field gone with its text: what is looked for goes too.
+  const onText = remote?.onText;
+  useEffect(() => () => onText?.(""), [onText]);
+  const offered = remote && new Set(items.filter((it) => remote.offered(getKey(it))).map(getLabel));
+  const filter = (text: string, query: string) => {
+    // The older rows are narrowed here while the new ones come.
+    if (!remote || (remote.q && remote.searching)) return matchesWords(words.get(text) ?? text, query);
+    return !remote.q || offered!.has(text);
+  };
+  const noRows = () => {
+    if (remote?.problem) return remote.problem;
+    if (remote?.searching) return i18n.t("layout:picker.searching");
+    return i18n.t(remote?.more ? "layout:picker.moreByTyping" : "layout:picker.noMatches");
+  };
+  const note = remote && items.length > 0 && (remote.problem ?? (remote.more ? i18n.t("layout:picker.moreByTyping") : null));
   const option = (item: T) => (
     <SelectItem
       key={getKey(item)}
@@ -618,8 +658,12 @@ export function ComboBoxInput<T extends object>({
       selectedKey={selectedKey}
       onSelectionChange={(key) => onSelectionChange(key == null ? null : String(key))}
       inputValue={inputValue}
-      onInputChange={onInputChange}
-      defaultFilter={(text, query) => matchesWords(words.get(text) ?? text, query)}
+      onInputChange={(text) => {
+        onInputChange?.(text);
+        onText?.(text);
+      }}
+      onOpenChange={(open) => open && remote?.onOpen()}
+      defaultFilter={filter}
       isDisabled={isDisabled}
       isRequired={isRequired}
       isInvalid={isInvalid}
@@ -649,7 +693,7 @@ export function ComboBoxInput<T extends object>({
       <ComboBox.Popover className="border border-foreground/[0.08] bg-content1/95 backdrop-blur-xl">
         <ListBox
           className="max-h-64 overflow-y-auto p-2"
-          renderEmptyState={() => <div className="px-3 py-2 text-sm text-default-500">{i18n.t("layout:picker.noMatches")}</div>}
+          renderEmptyState={() => <div className="px-3 py-2 text-sm text-default-500">{noRows()}</div>}
         >
           {groups
             ? groups.map((group) => (
@@ -660,6 +704,7 @@ export function ComboBoxInput<T extends object>({
               ))
             : option}
         </ListBox>
+        {note && <p className="border-t border-foreground/[0.06] px-3 py-2 text-[11px] text-default-500">{note}</p>}
       </ComboBox.Popover>
     </ComboBox>
   );

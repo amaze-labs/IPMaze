@@ -1,29 +1,35 @@
-import { useCallback, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
-import type { Addressing, AppliancePort, Network, NetworkAppliance } from "@/api/schemas";
+import { applianceOverviewKey, getApplianceOverview } from "@/api/endpoints/appliances";
+import type { Choice, OverviewPort } from "@/api/schemas";
 import { FrontPanel } from "@/components/appliances/FrontPanel";
 import { KIND_LABEL } from "@/components/appliances/parts";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { CableEnds, PortTypeSpeed, type CableEnd } from "@/components/common/PortType";
-import { ToggleSwitch, fieldLabel } from "@/components/ui/fields";
+import { isDown, useChoices } from "@/components/common/useChoices";
+import { ToggleSwitch, fieldLabel, nothingToOffer } from "@/components/ui/fields";
 import { locale } from "@/i18n";
-import { portInUse } from "@/lib/appliances";
+import { isAirPort, portInUse } from "@/lib/appliances";
+import { interfaceWhere, ownedName } from "@/lib/choices";
 import { mediaFit, typeAndSpeed } from "@/lib/portMedia";
-import { portName, printedNumber, rankUnnumbered } from "@/lib/ports";
-import { useSubnetPlace } from "@/lib/useSubnetLabel";
+import { portName } from "@/lib/ports";
 
 /*
  * The far end of a new cable, picked the same way from both connect dialogs
  * (#726): `HostInterfacePicker` or `AppliancePortPicker`. `own` is the end
- * the dialog was opened on. Only what takes its plug is offered (`mediaFit`),
- * a type not recorded included, until "Show all ports" is on; with no type on
- * `own` there is nothing to filter by, and no switch; nor with nothing free.
+ * the dialog was opened on, `from` its id: the API says what can be cabled to
+ * it (#752). Only what takes its plug is offered (`mediaFit`, and the API's
+ * twin of it), a type not recorded included, until "Show all ports" is on;
+ * with no type on `own` there is nothing to filter by, and no switch.
  */
 
-const byName = (a: string, b: string) => a.localeCompare(b, locale(), { sensitivity: "base", numeric: true });
+/** The end the cable starts from. */
+export type CableFrom = { interface_id: string } | { port_id: string };
+
+/** Not while its dialog closes: the end is gone by then. */
+const hasEnd = (from: CableFrom) => Object.values(from).some(Boolean);
 
 /** The switch, and what is offered with it on or off. */
 function useOffered<T extends { id: string } & CableEnd>(own: CableEnd, free: T[], pickedId: string, onPick: (id: string) => void) {
@@ -76,30 +82,9 @@ function NothingFits({ title, children }: { title: string; children?: string }) 
 const typesOf = (items: CableEnd[]) =>
   new Intl.ListFormat(locale(), { type: "conjunction" }).format([...new Set(items.map((it) => it.media!))]);
 
-export interface FreeInterface extends CableEnd {
-  id: string;
-  /** "nas-01 · enp3s0f0" */
-  label: string;
-  /** Its address and network. */
-  where: string;
-}
-
-/** What `where` says: the address, "DHCP" or "no address", and the network. */
-export function useInterfaceWhere(networks: Network[] | undefined) {
-  const { t } = useTranslation("common");
-  const subnetPlace = useSubnetPlace();
-  return useCallback(
-    (i: { ip?: string | null; addressing?: Addressing; network_id?: string | null }) => {
-      const net = networks?.find((n) => n.id === i.network_id);
-      return [i.ip ?? (i.addressing === "dhcp" ? "DHCP" : t("cable.noAddress")), net?.subnet, net && subnetPlace(net)].filter(Boolean).join(" · ");
-    },
-    [networks, subnetPlace, t],
-  );
-}
-
 export function HostInterfacePicker({
   own,
-  items,
+  from,
   value,
   onChange,
   label,
@@ -107,7 +92,7 @@ export function HostInterfacePicker({
   emptyPlaceholder,
 }: {
   own: CableEnd;
-  items: FreeInterface[];
+  from: CableFrom;
   value: string;
   onChange: (id: string) => void;
   label: string;
@@ -116,39 +101,50 @@ export function HostInterfacePicker({
 }) {
   const { t } = useTranslation("common");
   const id = useId();
-  const { isOther, picked, others, offered, showAll, setShowAll } = useOffered(own, items, value, onChange);
+  const [all, setAll] = useState(false);
+  // One of another type stays picked whatever the switch says: it is on then.
+  const [otherPicked, setOtherPicked] = useState(false);
+  const showAll = all || otherPicked;
+  const { items, get, remote } = useChoices("interface", from, { value, label: ownedName, all: showAll, enabled: hasEnd(from) });
+  const picked = get(value);
+  if (!!picked?.other !== otherPicked) setOtherPicked(!!picked?.other);
   return (
     <div className="flex flex-col gap-4">
       <div>
         <label htmlFor={id} className={fieldLabel}>
           {label}
         </label>
-        {!offered.length && others.length ? (
-          <NothingFits title={t("cable.noInterfaceFits", { media: own.media })}>
-            {t("cable.otherInterfacesFree", { count: others.length, types: typesOf(others) })}
-          </NothingFits>
+        {!items.length && own.media && !showAll && nothingToOffer(remote) ? (
+          <NothingFits title={t("cable.noInterfaceFits", { media: own.media })} />
         ) : (
-          <EntityAutocomplete<FreeInterface>
+          <EntityAutocomplete<Choice>
             id={id}
             ariaLabel={label}
-            items={offered}
+            items={items}
+            remote={remote}
             value={value}
             onChange={(next) => onChange(next ?? "")}
-            getKey={(i) => i.id}
-            searchText={(i) => `${i.label} ${i.where} ${i.media ?? ""}`}
-            getLabel={(i) => i.label}
+            getKey={(c) => c.id}
+            searchText={(c) => `${ownedName(c)} ${interfaceWhere(c)} ${c.media ?? ""}`}
+            getLabel={ownedName}
             inputClassName="font-mono"
-            sortBy={(a, b) => Number(isOther(a)) - Number(isOther(b)) || byName(a.label, b.label)}
-            getTitle={(i) => <span className="font-mono">{i.label}</span>}
-            getDescription={(i) => <span className="font-mono">{i.where}</span>}
-            getEndContent={(i) => <PortTypeSpeed media={i.media} speed={i.speed} other={isOther(i)} dash />}
-            getGroup={(i) => (isOther(i) ? t("cable.otherTypes") : null)}
+            getTitle={(c) => <span className="font-mono">{ownedName(c)}</span>}
+            getDescription={(c) => <span className="font-mono">{interfaceWhere(c)}</span>}
+            getEndContent={(c) => <PortTypeSpeed media={c.media} speed={c.speed} other={c.other} dash />}
+            getGroup={(c) => (c.other ? t("cable.otherTypes") : null)}
             placeholder={placeholder}
             emptyPlaceholder={emptyPlaceholder}
           />
         )}
       </div>
-      {items.length > 0 && <ShowAllPorts own={own} value={showAll} onChange={setShowAll} />}
+      <ShowAllPorts
+        own={own}
+        value={showAll}
+        onChange={(on) => {
+          setAll(on);
+          if (!on && picked?.other) onChange("");
+        }}
+      />
       {picked && <CableEnds own={own} far={picked} className="pl-1" />}
     </div>
   );
@@ -156,17 +152,14 @@ export function HostInterfacePicker({
 
 export function AppliancePortPicker({
   own,
-  appliances,
-  takenPortIds,
+  from,
   applianceId,
   portId,
   onChange,
   emptyPlaceholder,
 }: {
   own: CableEnd;
-  /** The ones it can be cabled to. */
-  appliances: NetworkAppliance[];
-  takenPortIds: ReadonlySet<string>;
+  from: CableFrom;
   applianceId: string;
   portId: string;
   onChange: (applianceId: string, portId: string) => void;
@@ -174,70 +167,72 @@ export function AppliancePortPicker({
 }) {
   const { t } = useTranslation(["common", "appliances"]);
   const id = useId();
+  const { items, get, remote } = useChoices("appliance", from, { value: applianceId, label: (c) => c.name, enabled: hasEnd(from) });
+  const picked = get(applianceId);
   return (
     <div className="flex flex-col gap-4">
       <div>
         <label htmlFor={id} className={fieldLabel}>
           {t("fields.appliance")}
         </label>
-        <EntityAutocomplete<NetworkAppliance>
+        <EntityAutocomplete<Choice>
           id={id}
           ariaLabel={t("fields.appliance")}
-          items={appliances}
+          items={items}
+          remote={remote}
           value={applianceId}
           onChange={(next) => onChange(next ?? "", "")}
           getKey={(a) => a.id}
           searchText={(a) => a.name}
           inputClassName="font-mono"
-          sortBy={(a, b) => byName(a.name, b.name)}
           getTitle={(a) => <span className="font-mono">{a.name}</span>}
-          getDescription={(a) => KIND_LABEL[a.kind]}
+          getDescription={(a) => a.type && KIND_LABEL[a.type as keyof typeof KIND_LABEL]}
           placeholder={t("cable.selectAppliance")}
           emptyPlaceholder={emptyPlaceholder}
         />
       </div>
-      {appliances
-        .filter((a) => a.id === applianceId)
-        .map((a) => (
-          <PortPicker
-            key={a.id}
-            own={own}
-            appliance={a}
-            takenPortIds={takenPortIds}
-            value={portId}
-            onChange={(next) => onChange(a.id, next)}
-          />
-        ))}
+      {picked && (
+        <PortPicker
+          key={picked.id}
+          own={own}
+          from={from}
+          appliance={picked}
+          value={portId}
+          onChange={(next) => onChange(picked.id, next)}
+        />
+      )}
     </div>
   );
 }
 
-/** One of an appliance's ports, on its front panel; in a list while the
- *  panel can't be drawn. */
+/** One of an appliance's ports, on its front panel. */
 function PortPicker({
   own,
+  from,
   appliance,
-  takenPortIds,
   value,
   onChange,
 }: {
   own: CableEnd;
-  appliance: NetworkAppliance;
-  takenPortIds: ReadonlySet<string>;
+  from: CableFrom;
+  appliance: Choice;
   value: string;
   onChange: (id: string) => void;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useTranslation(["common", "layout"]);
   const id = useId();
-  const overviewQ = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview, refetchOnMount: "always" });
-  const panel = overviewQ.data?.find((a) => a.id === appliance.id);
-  const ports = rankUnnumbered(appliance.ports, appliance.kind);
-  // One on its Internet line is in use with no cable of ours (#522).
-  const inUse = new Set(panel?.ports.filter(portInUse).map((p) => p.id));
-  const free = ports.filter((p) => !takenPortIds.has(p.id) && !inUse.has(p.id)).sort((a, b) => a.number - b.number);
-  const { isOther, picked, others, fitting, offered, showAll, setShowAll } = useOffered(own, free, value, onChange);
+  const { data: panel, error } = useQuery({
+    queryKey: applianceOverviewKey(appliance.id),
+    queryFn: () => getApplianceOverview(appliance.id),
+    refetchOnMount: "always",
+  });
+  const ports = panel?.ports ?? [];
+  // One on its Internet line is in use with no cable of ours (#522), and the
+  // uplink of an access point over the air takes none (#580).
+  const free = ports.filter((p) => !portInUse(p) && !isAirPort(panel!, p) && !("port_id" in from && from.port_id === p.id));
+  const { picked, others, fitting, offered, showAll, setShowAll } = useOffered(own, free, value, onChange);
   const offeredIds = new Set(offered.map((p) => p.id));
-  const name = (p: AppliancePort) => portName(p, appliance.kind);
+  const name = (p: OverviewPort) => portName(p, panel?.kind);
 
   return (
     <div className="flex flex-col gap-4">
@@ -254,7 +249,11 @@ function PortPicker({
             </span>
           )}
         </div>
-        {!offered.length ? (
+        {!panel ? (
+          <p className="text-sm text-default-500">
+            {error ? t(isDown(error) ? "layout:picker.needsConnection" : "layout:picker.failed") : t("states.loading")}
+          </p>
+        ) : !offered.length ? (
           others.length ? (
             <NothingFits title={t("cable.noPortFits", { name: appliance.name, media: own.media })}>
               {t("cable.otherPortsFree", { count: others.length, types: typesOf(others) })}
@@ -262,7 +261,7 @@ function PortPicker({
           ) : (
             <NothingFits title={t("cable.noPortFree", { name: appliance.name })} />
           )
-        ) : panel?.ports.length ? (
+        ) : (
           <>
             <FrontPanel
               appliance={panel}
@@ -279,23 +278,6 @@ function PortPicker({
               )}
             </div>
           </>
-        ) : overviewQ.isPending ? (
-          <p className="text-sm text-default-500">{t("states.loading")}</p>
-        ) : (
-          <EntityAutocomplete<AppliancePort>
-            ariaLabel={t("fields.port")}
-            items={offered}
-            value={value}
-            onChange={(next) => onChange(next ?? "")}
-            getKey={(p) => p.id}
-            searchText={(p) => `${name(p)} ${printedNumber(p) ?? ""} ${p.media ?? ""} ${p.role}`}
-            getLabel={name}
-            getTitle={name}
-            getDescription={(p) => p.role}
-            getEndContent={(p) => <PortTypeSpeed media={p.media} speed={p.speed} other={isOther(p)} dash />}
-            getGroup={(p) => (isOther(p) ? t("cable.otherTypes") : null)}
-            placeholder={t("cable.selectPort")}
-          />
         )}
       </div>
       {free.length > 0 && <ShowAllPorts own={own} value={showAll} onChange={setShowAll} />}

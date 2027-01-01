@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Chip, type ChipColor, type ChipTone } from "@/components/common/Chip";
-import { ComboBoxInput } from "@/components/ui/fields";
+import { ComboBoxInput, nothingToOffer, type RemoteItems } from "@/components/ui/fields";
 
 /**
  * Searchable multi-select picker.
@@ -30,6 +30,10 @@ import { ComboBoxInput } from "@/components/ui/fields";
 // generic constraint (`Iterable<object>`).
 interface EntityMultiPickerProps<T extends object> {
   items: T[];
+
+  /** `items` are asked for while one types (`useChoices`), in the order to
+   *  show them: `sortBy` is not for these. */
+  remote?: RemoteItems;
 
   /** Currently selected ids. */
   selectedIds: string[];
@@ -81,6 +85,7 @@ interface EntityMultiPickerProps<T extends object> {
 
 export function EntityMultiPicker<T extends object>({
   items,
+  remote,
   selectedIds,
   onChange,
   getKey,
@@ -123,9 +128,11 @@ export function EntityMultiPicker<T extends object>({
     return sortBy ? filtered.sort(sortBy) : filtered;
   }, [items, selectedSet, getKey, sortBy]);
 
-  const disabledFromEmpty = items.length === 0;
+  const disabledFromEmpty = items.length === 0 && nothingToOffer(remote);
   const allPicked =
-    !disabledFromEmpty && availableItems.length === 0;
+    !disabledFromEmpty && availableItems.length === 0 && nothingToOffer(remote);
+  // Picked, and their rows still on the way.
+  const unnamed = remote && (remote.searching || remote.problem) ? selectedIds.length - selectedItems.length : 0;
 
   const add = (key: string) => {
     if (selectedSet.has(key)) return;
@@ -136,7 +143,7 @@ export function EntityMultiPicker<T extends object>({
 
   return (
     <div className="space-y-2">
-      {selectedItems.length > 0 && (
+      {selectedItems.length + unnamed > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {selectedItems.map((item) => {
             const key = getKey(item);
@@ -151,6 +158,11 @@ export function EntityMultiPicker<T extends object>({
               </Chip>
             );
           })}
+          {Array.from({ length: unnamed }, (_, i) => (
+            <Chip key={i} mono tone="neutral" className="h-6">
+              …
+            </Chip>
+          ))}
         </div>
       )}
 
@@ -158,6 +170,7 @@ export function EntityMultiPicker<T extends object>({
         id={id}
         aria-label={ariaLabel}
         items={availableItems}
+        remote={remote}
         // Force re-mount when selection changes so the internal filter
         // resets and doesn't show "no matches" after a pick.
         key={selectedIds.length}

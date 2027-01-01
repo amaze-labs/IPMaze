@@ -150,7 +150,11 @@
     "createNew": "Create new",
     "noItems": "No items available",
     "allSelected": "All items selected",
-    "noMatches": "No matches"
+    "noMatches": "No matches",
+    "searching": "Searching…",
+    "moreByTyping": "Type to find others",
+    "needsConnection": "Choosing needs a connection",
+    "failed": "The list couldn't be loaded"
   },
   "reorder": {
     "up": "Move {{name}} up",

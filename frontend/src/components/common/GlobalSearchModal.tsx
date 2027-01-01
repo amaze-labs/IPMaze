@@ -19,6 +19,7 @@ import type { TFunction } from "i18next";
 import { Trans, useTranslation } from "react-i18next";
 
 import i18n from "@/i18n";
+import { placeText } from "@/lib/choices";
 import type { ApplianceKind, Page, SearchHit as Found } from "@/api/schemas";
 import { KIND_ICON as APPLIANCE_ICON, KIND_LABEL as APPLIANCE_LABEL } from "@/components/appliances/parts";
 import { eyebrow } from "@/components/common/Section";
@@ -127,12 +128,6 @@ const KIND_ORDER: Kind[] = [
 ];
 
 type T = TFunction<["layout", "common"]>;
-
-/** Where a subnet the workspace has twice is. */
-function placeText(place: NonNullable<Found["place"]>): string {
-  if (place.mesh) return place.overlay ? i18n.t("networks:meshOf", { name: place.overlay }) : i18n.t("networks:mesh");
-  return [place.site, place.cloud_network].filter(Boolean).join("  ·  ");
-}
 
 /** Why this row is here, or what tells it from the others. */
 function secondLine(hit: Found, t: T): ReactNode {

@@ -18,7 +18,13 @@ const NOT_FILLED = {
   getTokenLimits: "creating or limiting a token needs a connection, never saved (offlineCache.ts)",
   listApiTokenAddresses: "credentials, never saved (offlineCache.ts)",
   listApiTokens: "credentials, never saved (offlineCache.ts)",
+  listAppliancesWhere: "read by a form, and a change needs a connection",
   listAuditActions: "workspace administration needs a connection",
+  listClusterHosts: "read by a form, and a change needs a connection",
+  listHostApplianceLinks: "read by a form, and a change needs a connection",
+  listHostBridges: "read by a form, and a change needs a connection",
+  listHostInterfaces: "read by a form, and a change needs a connection",
+  listHostsOverviewOn: "read when a network is about to be deleted, and a change needs a connection",
   listMyInvitations: "answering an invitation needs a connection",
   listPasskeys: "account security, never saved (offlineCache.ts)",
   listTenantAudit: "workspace administration needs a connection",
@@ -28,8 +34,10 @@ const NOT_FILLED = {
   listTenantTokens: "credentials, never saved (offlineCache.ts)",
   lookupEmailLink: "confirming an email needs a connection",
   lookupInvitationLink: "answering an invitation needs a connection",
+  namesOf: "the copy's own lists name the records instead",
   previewTokenLimits: "creating or limiting a token needs a connection, never saved (offlineCache.ts)",
   search: "the copy's own lists are searched instead (offlineCache.ts)",
+  searchChoices: "choosing in a form is a change, and a change needs a connection",
 };
 
 // Without the imports and the comments: a name there fills nothing.

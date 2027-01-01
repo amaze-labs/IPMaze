@@ -6,8 +6,8 @@ import { ChevronDown, ChevronUp, Layers } from "lucide-react";
 import { Addressing, Bond, BOND_MODES, BondMode, Network } from "@/api/schemas";
 import { createBond, updateBond } from "@/api/endpoints/bonds";
 import { getNextIp } from "@/api/endpoints/networks";
-import { listHosts } from "@/api/endpoints/hosts";
-import { listAppliances } from "@/api/endpoints/appliances";
+import { getHostOverview } from "@/api/endpoints/hosts";
+import { applianceOverviewKey, getApplianceOverview } from "@/api/endpoints/appliances";
 import { ApiError } from "@/api/client";
 import { locale } from "@/i18n";
 import { networkDetail, networkSearchText } from "@/lib/networks";
@@ -194,24 +194,20 @@ export function BondFormModal({
     },
   });
 
-  // The owner's name for the header, from the host / appliance list the
-  // parent editor already holds in the cache.
+  // The owner's name for the header, from the row its page or form shows.
   const hostId = parent?.host_id ?? bond?.host_id ?? null;
   const applianceId = parent?.appliance_id ?? bond?.appliance_id ?? null;
-  const hostsQuery = useQuery({
-    queryKey: ["hosts"],
-    queryFn: listHosts,
+  const hostQuery = useQuery({
+    queryKey: ["hosts", "overview", hostId],
+    queryFn: () => getHostOverview(hostId!),
     enabled: isOpen && !!hostId,
   });
-  const appliancesQuery = useQuery({
-    queryKey: ["appliances"],
-    queryFn: listAppliances,
+  const applianceQuery = useQuery({
+    queryKey: applianceOverviewKey(applianceId ?? ""),
+    queryFn: () => getApplianceOverview(applianceId!),
     enabled: isOpen && !hostId && !!applianceId,
   });
-  const owner = hostsQuery.data?.find((h) => h.id === hostId);
-  const ownerName = hostId
-    ? owner?.hostname
-    : appliancesQuery.data?.find((a) => a.id === applianceId)?.name;
+  const ownerName = hostId ? hostQuery.data?.hostname : applianceQuery.data?.name;
 
   const memberCount = ordered.length || bond?.member_ids.length || 0;
   const memberText = isHostBond

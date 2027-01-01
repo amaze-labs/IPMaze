@@ -1,44 +1,30 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Cable, Network as NetworkIcon, Server, Wifi } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import {
-  ApplianceOverview,
-  AppliancePort,
-  Host,
-  Interface,
-  Network,
-  NetworkAppliance,
-} from "@/api/schemas";
-import { APPLIANCES_OVERVIEW_KEY, linkPort, listAppliancesOverview, updateAppliance } from "@/api/endpoints/appliances";
-import { AppliancePortPicker, HostInterfacePicker, useInterfaceWhere } from "@/components/common/CableEndPicker";
+import type { ApplianceOverview, AppliancePort, Choice } from "@/api/schemas";
+import { linkPort, updateAppliance } from "@/api/endpoints/appliances";
+import { listSites } from "@/api/endpoints/sites";
+import { AppliancePortPicker, HostInterfacePicker } from "@/components/common/CableEndPicker";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { invalidateWiring } from "@/components/bonds/wiring";
+import { useChoices } from "@/components/common/useChoices";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/common/Segmented";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
-import { airUplink, broadcasts, peerLabel, uplinkPort, peerHidden } from "@/lib/appliances";
+import { choicePortName } from "@/lib/choices";
 import { typeAndSpeed } from "@/lib/portMedia";
 import { isIntrinsicUplink, portName } from "@/lib/ports";
-import { interfaceLabel } from "@/lib/interfaces";
-import { sameSiteOrUnknown, useCableSites } from "@/lib/cableSites";
 import { fieldLabel } from "@/components/ui/fields";
 
 interface ConnectPortModalProps {
   isOpen: boolean;
   onClose: () => void;
-  applianceId: string;
+  appliance: ApplianceOverview;
   port: AppliancePort | null;
-  interfaces: Interface[];
-  hosts: Host[];
-  networks: Network[];
-  appliances: NetworkAppliance[];
-  /** Interface ids already cabled anywhere — filtered out of the picker. */
-  connectedInterfaceIds: Set<string>;
-  /** Port ids already cabled anywhere — filtered out of the picker. */
-  connectedPortIds: Set<string>;
 }
 
 type TargetType = "interface" | "port" | "air";
@@ -46,14 +32,8 @@ type TargetType = "interface" | "port" | "air";
 export function ConnectPortModal({
   isOpen,
   onClose,
-  applianceId,
+  appliance,
   port,
-  interfaces,
-  hosts,
-  networks,
-  appliances,
-  connectedInterfaceIds,
-  connectedPortIds,
 }: ConnectPortModalProps) {
   const { t } = useTranslation(["appliances", "common"]);
   const queryClient = useQueryClient();
@@ -75,99 +55,44 @@ export function ConnectPortModal({
     }
   }, [isOpen]);
 
-  const hostsById = useMemo(
-    () => new Map(hosts.map((h) => [h.id, h])),
-    [hosts],
-  );
-  const networksById = useMemo(
-    () => new Map(networks.map((n) => [n.id, n])),
-    [networks],
-  );
-
-  // The appliance whose port we are cabling, and the peer's — both needed to
-  // name a port, since only an AP's port 0 is its intrinsic uplink (#136).
-  const source = appliances.find((a) => a.id === applianceId);
   // A cable joins two things at ONE site (#376): the appliance's.
-  const sites = useCableSites(isOpen);
-  const site = source?.site_id ?? null;
-
-  // Interfaces that can take this cable: not cabled yet, not on a Wi-Fi
-  // (#204), not a VM's (bridged, never cabled), a bond's device row (its
-  // members are cabled) nor a mesh tunnel (`wt0`), and not at another site.
-  const freeInterfaces = useMemo(
-    () =>
-      interfaces.filter(
-        (i) =>
-          !connectedInterfaceIds.has(i.id) &&
-          !i.wifi_id &&
-          !i.represents_bond_id &&
-          hostsById.get(i.host_id)?.kind !== "virtual" &&
-          !sites.isTunnel(i) &&
-          sameSiteOrUnknown(site, sites.siteOf(i)),
-      ),
-    [interfaces, connectedInterfaceIds, hostsById, site, sites.siteOf, sites.isTunnel],
-  );
-
-  // Other appliances of its site (can't cable a port to its own appliance).
-  // A virtual one (#584) takes no cable.
-  const otherAppliances = useMemo(
-    () => appliances.filter((a) => a.id !== applianceId && !a.virtual && sameSiteOrUnknown(site, a.site_id)),
-    [appliances, applianceId, site],
-  );
-  const sourceKind = source?.kind;
+  const sitesQ = useQuery({ queryKey: ["sites"], queryFn: listSites, enabled: isOpen });
+  const site = appliance.site_id;
   const own = { media: port?.media ?? null, speed: port?.speed ?? null };
-  const takenPortIds = useMemo(() => new Set([...connectedPortIds, ...(port ? [port.id] : [])]), [connectedPortIds, port]);
+  const from = { port_id: port?.id ?? "" };
 
   // An access point's own uplink can also go over the air (#580): to another
   // access point of its site that doesn't itself go through this one, or to a
   // router with an integrated one (#630).
-  const canAir = !!port && !!source && isIntrinsicUplink(port, source.kind);
-  const overviewQ = useQuery({
-    queryKey: APPLIANCES_OVERVIEW_KEY,
-    queryFn: listAppliancesOverview,
-    enabled: isOpen && canAir,
-    refetchOnMount: "always",
-  });
-  const airAps = useMemo(
-    () =>
-      (overviewQ.data ?? []).filter(
-        (a) =>
-          broadcasts(a) &&
-          a.id !== applianceId &&
-          sameSiteOrUnknown(site, a.site_id) &&
-          !a.wireless_path.some((h) => h.id === applianceId),
-      ),
-    [overviewQ.data, applianceId, site],
+  const canAir = !!port && isIntrinsicUplink(port, appliance.kind);
+  const aps = useChoices(
+    "uplink",
+    { appliance_id: appliance.id },
+    { value: airApId, label: (a) => a.name, enabled: isOpen && canAir && targetType === "air" },
   );
   /** How an access point offered is uplinked itself. */
-  const airApDesc = (a: ApplianceOverview) => {
-    if (a.kind === "router") return t("form.kind.router");
-    if (airUplink(a)) {
-      const way = [...a.wireless_path.map((h) => h.name), a.wireless_path_peer?.appliance_name].filter(Boolean);
-      return t("connect.apWireless", { path: way.join(" → ") });
+  const airApDesc = (a: Choice) => {
+    if (a.type === "router") return t("form.kind.router");
+    const up = a.uplink;
+    if (up?.through.length) return t("connect.apWireless", { path: [...up.through, up.owner].filter(Boolean).join(" → ") });
+    if (up?.owner) {
+      const end = up.port ? choicePortName(up.port, up.owner_type, { lower: true }) : up.interface;
+      return t("connect.apCabled", { peer: `${up.owner} · ${end}` });
     }
-    const up = uplinkPort(a);
-    return up?.peer ? t("connect.apCabled", { peer: peerLabel(up.peer) }) : t(a.ports.some(peerHidden) ? "common:cantSee" : "card.uplinkNotConnected");
+    return t(up?.hidden ? "common:cantSee" : "card.uplinkNotConnected");
   };
-
-  const interfaceWhere = useInterfaceWhere(networks);
 
   const mutation = useMutation({
     mutationFn: async (): Promise<unknown> => {
       if (!port) throw new Error("No port selected");
-      if (targetType === "air") return updateAppliance(applianceId, { wireless_uplink_id: airApId });
+      if (targetType === "air") return updateAppliance(appliance.id, { wireless_uplink_id: airApId });
       if (targetType === "interface") {
-        return linkPort(applianceId, port.id, { peer_interface_id: interfaceId });
+        return linkPort(appliance.id, port.id, { peer_interface_id: interfaceId });
       }
-      return linkPort(applianceId, port.id, { peer_port_id: peerPortId });
+      return linkPort(appliance.id, port.id, { peer_port_id: peerPortId });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["appliances"] });
-      queryClient.invalidateQueries({ queryKey: ["appliance", applianceId] });
-      queryClient.invalidateQueries({ queryKey: ["appliance-links"] });
-      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
-      // The host interface's `cabled_to` on the hosts overview rows.
-      queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      invalidateWiring(queryClient);
       onClose();
     },
   });
@@ -192,7 +117,7 @@ export function ConnectPortModal({
             context={
               port && (
                 <span className="font-mono">
-                  {[source?.name, portName(port, sourceKind), typeAndSpeed(own.media, own.speed)].filter(Boolean).join(" · ")}
+                  {[appliance.name, portName(port, appliance.kind), typeAndSpeed(own.media, own.speed)].filter(Boolean).join(" · ")}
                 </span>
               )
             }
@@ -221,32 +146,26 @@ export function ConnectPortModal({
                   <label htmlFor="connect-ap" className={fieldLabel}>
                     {t("connect.ap")}
                   </label>
-                  <EntityAutocomplete<ApplianceOverview>
+                  <EntityAutocomplete<Choice>
                     id="connect-ap"
                     ariaLabel={t("connect.ap")}
-                    items={airAps}
+                    items={aps.items}
+                    remote={aps.remote}
                     value={airApId}
                     onChange={(id) => setAirApId(id ?? "")}
                     getKey={(a) => a.id}
                     searchText={(a) => a.name}
                     getLabel={(a) => a.name}
-                    sortBy={(a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })}
                     getTitle={(a) => <span className="font-mono">{a.name}</span>}
                     getDescription={airApDesc}
                     placeholder={t("connect.selectAp")}
-                    emptyPlaceholder={overviewQ.isPending ? t("common:states.loading") : t("connect.noOtherAps")}
+                    emptyPlaceholder={t("connect.noOtherAps")}
                   />
                 </div>
               ) : targetType === "interface" ? (
                 <HostInterfacePicker
                   own={own}
-                  items={freeInterfaces.map((i) => ({
-                    id: i.id,
-                    label: `${hostsById.get(i.host_id)?.hostname ?? t("connect.hostFallback")} · ${interfaceLabel(i, networksById.get(i.network_id ?? ""))}`,
-                    where: interfaceWhere(i),
-                    media: i.media,
-                    speed: i.speed,
-                  }))}
+                  from={from}
                   value={interfaceId}
                   onChange={setInterfaceId}
                   label={t("connect.hostInterface")}
@@ -256,8 +175,7 @@ export function ConnectPortModal({
               ) : (
                 <AppliancePortPicker
                   own={own}
-                  appliances={otherAppliances}
-                  takenPortIds={takenPortIds}
+                  from={from}
                   applianceId={peerApplianceId}
                   portId={peerPortId}
                   onChange={(appliance, picked) => {
@@ -271,7 +189,7 @@ export function ConnectPortModal({
               <p className="text-[11px] text-default-500 pl-1 inline-flex items-center gap-1.5">
                 {targetType === "air" ? <Wifi size={12} className="shrink-0" /> : <Cable size={12} className="shrink-0" />}
                 {t(targetType === "air" ? "connect.airNote" : "connect.hiddenNote")}
-                {site && ` ${t(targetType === "air" ? "connect.onlySiteAir" : "connect.onlySite", { site: sites.siteName(site) ?? "" })}`}
+                {site && ` ${t(targetType === "air" ? "connect.onlySiteAir" : "connect.onlySite", { site: sitesQ.data?.find((s) => s.id === site)?.name ?? "" })}`}
               </p>
 
             </div>
