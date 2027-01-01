@@ -122,6 +122,8 @@
     "placeholder": "Cerca nomi, indirizzi, descrizioni…",
     "close": "Chiudi la ricerca",
     "noMatches": "Nessun risultato.",
+    "searching": "Ricerca in corso…",
+    "failed": "La ricerca non è riuscita. Riprova tra poco.",
     "startTyping": "Inizia a scrivere per cercare.",
     "navigate": "naviga",
     "open": "apri",

@@ -27,8 +27,9 @@ const CACHE_NAME = "ipmaze-api-v1";
 const SCOPE_PARAM = "__ipmaze_scope";
 
 // What the copy never holds: credentials lists, MFA state, passkeys,
-// what deleting the account would take, the full export.
-const NEVER = [/^\/api\/token-limits/, /^\/api\/users\/me\/(api-tokens|mfa|passkeys|deletion)/, /^\/api\/tenants\/[^/]+\/tokens/, /^\/api\/export/, /^\/api\/metrics/];
+// what deleting the account would take, the full export. Nor a search: the
+// copy's own lists are searched instead (#752).
+const NEVER = [/^\/api\/token-limits/, /^\/api\/users\/me\/(api-tokens|mfa|passkeys|deletion)/, /^\/api\/tenants\/[^/]+\/tokens/, /^\/api\/export/, /^\/api\/metrics/, /^\/api\/search/];
 
 const available = () => typeof caches !== "undefined";
 

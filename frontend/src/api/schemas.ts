@@ -2309,3 +2309,45 @@ export const CountsSchema = z.object({
 });
 
 export type Counts = z.infer<typeof CountsSchema>;
+
+// One row of the global search (#752), from the API or from `lib/search.ts`:
+// facts, the palette words them.
+export const SearchHitSchema = z.object({
+  kind: z.enum(["site", "network", "host", "appliance", "vip", "cluster", "wifi", "label"]),
+  id: z.string().uuid(),
+  name: z.string(),
+  emoji: z.string().optional(),
+  type: z.string().optional(), // a host's or an appliance's kind
+  // Why an address found it: `machine` = it has it as a public one.
+  found: z.enum(["network", "machine", "line", "free", "reported"]).optional(),
+  address: z.string().optional(),
+  mac: z.string().optional(),
+  interface: z.string().optional(),
+  description: z.string().optional(),
+  model: z.string().optional(),
+  security: z.string().optional(),
+  band: z.string().optional(),
+  vlan: z.number().int().optional(),
+  gateway: z.string().optional(),
+  // Only for a subnet the workspace has more than once (#724).
+  place: z
+    .object({
+      site: z.string().optional(),
+      cloud_network: z.string().optional(),
+      mesh: z.boolean().optional(),
+      overlay: z.string().optional(),
+    })
+    .optional(),
+  subnets: z.array(z.object({ subnet: z.string(), cloud_network: z.string().optional() })).optional(),
+  line: z.object({ carrier: z.string().optional(), kind: z.enum(UPLINK_KINDS) }).optional(),
+  site: z.string().optional(),
+});
+
+export type SearchHit = z.infer<typeof SearchHitSchema>;
+
+export const SearchAnswerSchema = z.object({
+  address: z.string().optional(), // the whole address that was typed, as the API writes it
+  hits: z.array(SearchHitSchema),
+});
+
+export type SearchAnswer = z.infer<typeof SearchAnswerSchema>;

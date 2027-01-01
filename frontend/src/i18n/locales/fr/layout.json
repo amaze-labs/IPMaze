@@ -122,6 +122,8 @@
     "placeholder": "Rechercher noms, adresses, descriptions…",
     "close": "Fermer la recherche",
     "noMatches": "Aucun résultat.",
+    "searching": "Recherche en cours…",
+    "failed": "La recherche a échoué. Réessaie dans un instant.",
     "startTyping": "Commence à taper pour rechercher.",
     "navigate": "naviguer",
     "open": "ouvrir",

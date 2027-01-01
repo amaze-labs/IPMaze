@@ -29,6 +29,7 @@ const NOT_FILLED = {
   lookupEmailLink: "confirming an email needs a connection",
   lookupInvitationLink: "answering an invitation needs a connection",
   previewTokenLimits: "creating or limiting a token needs a connection, never saved (offlineCache.ts)",
+  search: "the copy's own lists are searched instead (offlineCache.ts)",
 };
 
 // Without the imports and the comments: a name there fills nothing.

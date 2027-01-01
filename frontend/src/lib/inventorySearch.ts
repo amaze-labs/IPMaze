@@ -1,37 +1,33 @@
 /**
- * The ONE text match of the app: the Hosts and Appliances search fields and
- * the global search find the same things — name, description, IP, MAC in any
- * notation, label, model, site. Pure: no React, no I/O.
+ * What a search looks in, for the fields of the Hosts and Appliances pages and
+ * for the global search (`search.ts`) alike. The match itself is
+ * `textMatch.ts`. Pure: no React, no I/O.
  */
 import type { ApplianceOverview, HostOverview } from "@/api/schemas";
-import { canonicalIp, normalizeMac } from "@/lib/hostSearch";
+import { askedFor, rankOf, type Texts } from "@/lib/textMatch";
 
 export interface SearchFields {
-  /** Matched as substrings, any case. */
-  texts: (string | null | undefined)[];
-  ips: (string | null | undefined)[];
-  macs: (string | null | undefined)[];
+  /** What identifies the record: its name, its addresses, its MACs. */
+  says: Texts;
+  /** What is said about it: a description, a label, its site. */
+  about?: Texts;
 }
 
 /** An empty query matches everything. */
-export function matchesSearch(query: string, f: SearchFields): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  if ([...f.texts, ...f.ips, ...f.macs].some((s) => s?.toLowerCase().includes(q))) return true;
-  const mac = normalizeMac(q);
-  if (mac !== null && f.macs.some((m) => m && normalizeMac(m) === mac)) return true;
-  const ip = canonicalIp(q);
-  return ip !== null && f.ips.includes(ip);
-}
+export const matchesSearch = (query: string, f: SearchFields): boolean => rankOf(askedFor(query), f.says, f.about) !== null;
 
 export const hostSearchFields = (h: HostOverview, siteName: string | undefined): SearchFields => ({
-  texts: [h.hostname, h.description, siteName, ...h.labels.map((l) => l.name)],
-  ips: h.interfaces.flatMap((i) => [i.ip, ...i.public_addresses]),
-  macs: h.interfaces.map((i) => i.mac),
+  says: [h.hostname, ...h.interfaces.flatMap((i) => [i.ip, i.mac, ...i.public_addresses])],
+  about: [h.description, siteName, ...h.labels.map((l) => l.name)],
 });
 
+/** Every address of an appliance, the management one first. */
+export const applianceAddresses = (a: ApplianceOverview): string[] =>
+  [a.management_ip, ...a.addresses.map((x) => x.ip), ...a.public_addresses.map((x) => x.address), ...(a.ranges ?? [])].filter(
+    (ip): ip is string => !!ip,
+  );
+
 export const applianceSearchFields = (a: ApplianceOverview, siteName: string | undefined): SearchFields => ({
-  texts: [a.name, a.description, a.model, siteName],
-  ips: [a.management_ip, ...a.addresses.map((x) => x.ip), ...a.public_addresses.map((x) => x.address), ...(a.ranges ?? [])],
-  macs: [a.management_mac, ...a.ports.map((p) => p.mac)],
+  says: [a.name, ...applianceAddresses(a), a.management_mac, ...a.ports.map((p) => p.mac)],
+  about: [a.description, a.model, siteName],
 });

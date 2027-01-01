@@ -118,6 +118,8 @@
     "placeholder": "搜索名称、地址、描述…",
     "close": "关闭搜索",
     "noMatches": "无匹配项。",
+    "searching": "正在搜索…",
+    "failed": "搜索失败，请稍后再试。",
     "startTyping": "输入内容开始搜索。",
     "navigate": "导航",
     "open": "打开",

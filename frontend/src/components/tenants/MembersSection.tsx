@@ -129,7 +129,7 @@ export function MembersSection({
     (m) =>
       (!role || memberRole(m) === role) &&
       (!access || ACCESS[access](m)) &&
-      matchesSearch(search, { texts: [m.full_name, `@${m.username}`, m.email], ips: [], macs: [] }),
+      matchesSearch(search, { says: [m.full_name, `@${m.username}`, m.email] }),
   );
   const isFiltering = !!(search.trim() || role || access);
 

@@ -2,6 +2,8 @@ import type { Network, Wifi } from "@/api/schemas";
 import i18n, { locale } from "@/i18n";
 import { ipToInt } from "@/lib/subnet";
 
+export { repeatedSubnets } from "@/lib/repeatedSubnets";
+
 const vlanText = (vlan: number) => i18n.t("networks:vlan", { vlan });
 
 /**
@@ -91,28 +93,6 @@ export function networkPlace(
   }
   const parts = [n.site_id && siteNameById.get(n.site_id), n.cloud_network_id && cloudNetworkNameById?.get(n.cloud_network_id)];
   return parts.filter(Boolean).join("  ·  ") || undefined;
-}
-
-type Repeat = "here" | "elsewhere";
-const repeats = new WeakMap<Network[], Map<string, Repeat>>();
-
-/** The networks whose subnet the workspace has more than once (#724), by id:
- *  `here` = twice at its own site (two virtual networks), `elsewhere` = only
- *  at other ones. A bare subnet doesn't say which of them is meant. Kept per
- *  list, so every row of a page may ask. */
-export function repeatedSubnets(networks: Network[]): Map<string, Repeat> {
-  let out = repeats.get(networks);
-  if (!out) {
-    const bySubnet = new Map<string, Network[]>();
-    for (const n of networks) bySubnet.set(n.subnet, [...(bySubnet.get(n.subnet) ?? []), n]);
-    out = new Map();
-    for (const same of bySubnet.values()) {
-      if (same.length < 2) continue;
-      for (const n of same) out.set(n.id, same.some((o) => o !== n && o.site_id === n.site_id) ? "here" : "elsewhere");
-    }
-    repeats.set(networks, out);
-  }
-  return out;
 }
 
 /** A network's Wi-Fis (#576: it may have several), by SSID. */

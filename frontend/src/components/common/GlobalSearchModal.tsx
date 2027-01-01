@@ -1,9 +1,6 @@
-import { repeatedSubnets } from "@/lib/networks";
-import { useNetworkPlace } from "@/lib/useNetworkPlace";
 import { isCloudKind } from "@/lib/cloud";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import {
   Boxes,
   CornerDownLeft,
@@ -18,28 +15,19 @@ import {
   Wifi as WifiIcon,
   X,
 } from "lucide-react";
+import type { TFunction } from "i18next";
 import { Trans, useTranslation } from "react-i18next";
 
 import i18n from "@/i18n";
-import { listSites, listSitesOverview, SITES_OVERVIEW_KEY } from "@/api/endpoints/sites";
-import { listNetworks } from "@/api/endpoints/networks";
-import type { Network } from "@/api/schemas";
-import { listHostsOverview } from "@/api/endpoints/hosts";
-import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
-import { listVips } from "@/api/endpoints/vips";
-import { listClusters } from "@/api/endpoints/clusters";
-import { listWifis } from "@/api/endpoints/wifis";
-import { listLabels } from "@/api/endpoints/labels";
+import type { ApplianceKind, Page, SearchHit as Found } from "@/api/schemas";
 import { KIND_ICON as APPLIANCE_ICON, KIND_LABEL as APPLIANCE_LABEL } from "@/components/appliances/parts";
 import { eyebrow } from "@/components/common/Section";
+import { useGlobalSearch } from "@/components/common/useGlobalSearch";
 import { usePages } from "@/components/pages/usePages";
 import { Modal } from "@/components/ui/Modal";
 import { cn } from "@/lib/utils";
-import { ipInCidr, looksLikeIp } from "@/lib/ip";
-import { normalizeMac } from "@/lib/hostSearch";
-import { applianceSearchFields, hostSearchFields, matchesSearch } from "@/lib/inventorySearch";
-import { addressContains } from "@/lib/publicAddresses";
-import { findPublicAddress, findSitesForIp } from "@/lib/siteSearch";
+import { first } from "@/lib/search";
+import { askedFor, CONTAINS, rankOf } from "@/lib/textMatch";
 import { uplinkKind } from "@/lib/uplinks";
 import { lineWith } from "@/lib/pageText";
 import { siteLabel } from "@/lib/siteEmoji";
@@ -50,9 +38,10 @@ import { siteLabel } from "@/lib/siteEmoji";
  *
  * Searches every resource type and groups results by category so the
  * distinction stays clear. Every result opens its own page (a split
- * view selects it). A host matches on its hostname, its description
- * and the IPs of its interfaces, read off the hosts overview (the
- * Hosts page's cache).
+ * view selects it). What is found, and in which order, comes from
+ * `useGlobalSearch` (#752): the lists the browser holds or, for a large
+ * workspace, the API. Here the rows are only worded. The documentation
+ * pages are always searched here.
  *
  * The ONE search of the app (#206): the pages have no field of their own.
  * The current page's group comes first (`groupOrder`), and an address
@@ -66,16 +55,7 @@ interface GlobalSearchModalProps {
   onClose: () => void;
 }
 
-type Kind =
-  | "site"
-  | "network"
-  | "host"
-  | "appliance"
-  | "vip"
-  | "cluster"
-  | "wifi"
-  | "label"
-  | "page";
+type Kind = Found["kind"] | "page";
 
 interface SearchHit {
   kind: Kind;
@@ -146,9 +126,87 @@ const KIND_ORDER: Kind[] = [
   "page",
 ];
 
-/** Hard cap on rows per category to keep the palette scannable; the
- *  global cap across all groups is enforced separately. */
-const PER_GROUP_LIMIT = 8;
+type T = TFunction<["layout", "common"]>;
+
+/** Where a subnet the workspace has twice is. */
+function placeText(place: NonNullable<Found["place"]>): string {
+  if (place.mesh) return place.overlay ? i18n.t("networks:meshOf", { name: place.overlay }) : i18n.t("networks:mesh");
+  return [place.site, place.cloud_network].filter(Boolean).join("  ·  ");
+}
+
+/** Why this row is here, or what tells it from the others. */
+function secondLine(hit: Found, t: T): ReactNode {
+  const { address: ip } = hit;
+  const address = ip && <Mono>{ip}</Mono>;
+  if (hit.found === "machine") {
+    return <Trans t={t} i18nKey="search.publicOf" values={{ ip, site: hit.site }} components={MONO} />;
+  }
+  switch (hit.kind) {
+    case "site": {
+      if (hit.found === "network") {
+        const subnet = hit.subnets?.map((s) => (s.cloud_network ? `${s.subnet} (${s.cloud_network})` : s.subnet)).join(", ");
+        return <Trans t={t} i18nKey="search.ownsIn" values={{ ip, subnet }} components={MONO} />;
+      }
+      if (!hit.found) return address ?? hit.description;
+      return (
+        <Trans
+          t={t}
+          i18nKey={hit.line ? "search.publicLine" : hit.found === "free" ? "search.publicFree" : "search.publicSeen"}
+          values={{ ip, line: hit.line ? (hit.line.carrier ?? uplinkKind(hit.line)) : "" }}
+          components={MONO}
+        />
+      );
+    }
+    case "network": {
+      const { vlan, gateway } = hit;
+      const parts = [
+        hit.place && placeText(hit.place),
+        hit.found ? (
+          <Trans t={t} i18nKey={vlan != null ? "search.holdsVlan" : "search.holds"} values={{ ip, vlan }} components={MONO} />
+        ) : (
+          vlan != null && t("search.vlan", { vlan })
+        ),
+        gateway && <Trans t={t} i18nKey="search.gateway" values={{ gateway }} components={MONO} />,
+      ].filter(Boolean);
+      return parts.length > 0 && parts.map((part, i) => <Fragment key={i}>{i > 0 && " · "}{part}</Fragment>);
+    }
+    case "host":
+      if (hit.mac) {
+        return (
+          <>
+            <Mono>{hit.mac}</Mono> · {hit.interface}
+          </>
+        );
+      }
+      return address ?? hit.description ?? t(`search.hostKinds.${hit.type as "physical" | "virtual"}`);
+    case "appliance": {
+      const kind = hit.type as ApplianceKind;
+      return (
+        <>
+          {APPLIANCE_LABEL[kind]} · {address ?? hit.model ?? (isCloudKind(kind) ? "" : t("search.noManagementIp"))}
+        </>
+      );
+    }
+    case "wifi":
+      return [hit.security, hit.band].filter(Boolean).join(" · ") || hit.description;
+    default:
+      return address ?? hit.description;
+  }
+}
+
+function toRow(hit: Found, t: T): SearchHit {
+  const to = `/${hit.kind}s/${hit.id}`;
+  return {
+    kind: hit.kind,
+    id: hit.id,
+    primary: hit.kind === "site" ? siteLabel({ name: hit.name, icon_emoji: hit.emoji }) : hit.name,
+    mono: hit.kind !== "site" && hit.kind !== "label",
+    secondary: secondLine(hit, t),
+    icon: hit.kind === "appliance" ? APPLIANCE_ICON[hit.type as ApplianceKind] : undefined,
+    // found by an address: the network page points at it (#206)
+    to: hit.kind === "network" && hit.found ? `${to}?ip=${encodeURIComponent(hit.address!)}` : to,
+  };
+}
 
 export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
   const { t } = useTranslation(["layout", "common"]);
@@ -159,339 +217,47 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Fetch every resource type. Cached app-wide, so opening the palette
-  // doesn't trigger network traffic if the user has already browsed
-  // those pages.
-  const sitesQuery = useQuery({
-    queryKey: ["sites"],
-    queryFn: listSites,
-    enabled: isOpen,
-  });
-  const networksQuery = useQuery({
-    queryKey: ["networks"],
-    queryFn: listNetworks,
-    enabled: isOpen,
-  });
-  const placeOf = useNetworkPlace(isOpen);
-  // Where the public addresses are (#610).
-  const overviewsQuery = useQuery({
-    queryKey: SITES_OVERVIEW_KEY,
-    queryFn: listSitesOverview,
-    enabled: isOpen,
-  });
-  // The overview, not /api/hosts: it carries the interfaces (so a host
-  // is found by IP) and it is the Hosts page's cache.
-  const hostsQuery = useQuery({
-    queryKey: ["hosts", "overview"],
-    queryFn: listHostsOverview,
-    enabled: isOpen,
-  });
-  const appliancesQuery = useQuery({
-    queryKey: APPLIANCES_OVERVIEW_KEY,
-    queryFn: listAppliancesOverview,
-    enabled: isOpen,
-  });
-  const vipsQuery = useQuery({
-    queryKey: ["vips"],
-    queryFn: listVips,
-    enabled: isOpen,
-  });
-  const clustersQuery = useQuery({
-    queryKey: ["clusters"],
-    queryFn: listClusters,
-    enabled: isOpen,
-  });
-  const wifisQuery = useQuery({
-    queryKey: ["wifis"],
-    queryFn: listWifis,
-    enabled: isOpen,
-  });
-  const labelsQuery = useQuery({
-    queryKey: ["labels"],
-    queryFn: listLabels,
-    enabled: isOpen,
-  });
+  const { answer, searching, failed } = useGlobalSearch(query, isOpen);
   const pagesQuery = usePages(isOpen);
 
-  // Reset query state every time the palette opens — old queries
-  // shouldn't linger after Esc-then-/.
+  // The old text goes as the palette closes, not as it opens again: the API
+  // would be asked for it first.
   useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) {
       setQuery("");
       setActiveIdx(0);
-      // Autofocus after the modal animation has placed the input.
-      const t = setTimeout(() => inputRef.current?.focus(), 50);
-      return () => clearTimeout(t);
+      return;
     }
+    // Autofocus after the modal animation has placed the input.
+    const t = setTimeout(() => inputRef.current?.focus(), 50);
+    return () => clearTimeout(t);
   }, [isOpen]);
 
   // ---- build hits ---------------------------------------------------
   const groups: Record<Kind, SearchHit[]> = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const matches = (haystack: (string | null | undefined)[]) => {
-      if (!q) return true;
-      return haystack.some((s) => s && s.toLowerCase().includes(q));
-    };
-
-    const out: Record<Kind, SearchHit[]> = {
-      site: [],
-      network: [],
-      host: [],
-      appliance: [],
-      vip: [],
-      cluster: [],
-      wifi: [],
-      label: [],
-      page: [],
-    };
-
-    // An address: the network holding it, and the site that owns it
-    // (network first, then its public addresses).
-    const ip = looksLikeIp(query.trim()) ? query.trim() : null;
-    const overviews = overviewsQuery.data ?? [];
-    const sites = sitesQuery.data ?? [];
-    const overviewBySite = new Map(overviews.map((o) => [o.site_id, o]));
-
-    // A public address a machine has opens that machine. A subnet around it
-    // says less than the machine whose own IP it is.
-    const found = ip ? findPublicAddress(ip, overviews) : null;
-    const around = !!ip && !!found?.row && !addressContains(ip, found.row.address);
-    const own = [...(hostsQuery.data ?? []).flatMap((h) => h.interfaces), ...(vipsQuery.data ?? [])].some((x) => x.ip === ip);
-    const holder = around && own ? null : (found?.row?.holder ?? null);
-    if (holder) {
-      const site = sites.find((x) => x.id === (holder.site_id ?? found!.siteId));
-      const kind = holder.kind === "vip" ? "vip" : "host";
-      const id = holder.kind === "vip" ? holder.id : holder.host_id!;
-      out[kind].push({
-        kind,
-        id,
-        primary: holder.name,
-        mono: true,
-        secondary: <Trans t={t} i18nKey="search.publicOf" values={{ ip, site: site?.name }} components={MONO} />,
-        to: `/${kind}s/${id}`,
-      });
-    }
-
-    const networks = networksQuery.data ?? [];
-    const repeated = repeatedSubnets(networks);
-    // At one site, a subnet it has twice is told by its virtual network.
-    const inSite = (n: Network) => {
-      const vnet = repeated.get(n.id) === "here" ? placeOf({ ...n, site_id: null }) : undefined;
-      return vnet ? `${n.subnet} (${vnet})` : n.subnet;
-    };
-    const owners = ip ? findSitesForIp(ip, sites, networks, overviews) : [];
-    // With a machine to open, the site is not a hit for its public address.
-    const siteHits = owners.filter((o) => !(o.public && holder));
-    for (const siteHit of siteHits) {
-      const row = siteHit.public?.row;
-      const line = row && overviewBySite.get(siteHit.site.id)?.uplinks.find((u) => u.id === row.listed_uplink_id);
-      out.site.push({
-        kind: "site",
-        id: siteHit.site.id,
-        primary: siteLabel(siteHit.site),
-        mono: false,
-        secondary: siteHit.networks ? (
-          <Trans t={t} i18nKey="search.ownsIn" values={{ ip, subnet: siteHit.networks.map(inSite).join(", ") }} components={MONO} />
-        ) : (
-          <Trans
-            t={t}
-            i18nKey={line ? "search.publicLine" : row ? "search.publicFree" : "search.publicSeen"}
-            values={{ ip, line: line ? (line.carrier ?? uplinkKind(line)) : "" }}
-            components={MONO}
-          />
-        ),
-        to: `/sites/${siteHit.site.id}`,
-      });
-    }
-    for (const s of sites) {
-      if (siteHits.some((h) => h.site.id === s.id)) continue;
-      const overview = overviewBySite.get(s.id);
-      const main = overview?.main_public_address;
-      // Also by an address recorded there that nobody has (#610); one a
-      // machine has is found as that machine.
-      const free = overview?.public_addresses.find((r) => r.id && !r.holder && matches([r.address]))?.address;
-      const byMain = matches([s.name, s.description, main]);
-      if (byMain || free) {
-        const address = byMain ? main : free;
-        out.site.push({
-          kind: "site",
-          id: s.id,
-          primary: siteLabel(s),
-          mono: false,
-          secondary: address ? <Mono>{address}</Mono> : s.description ?? undefined,
-          to: `/sites/${s.id}`,
-        });
-      }
-    }
-    for (const n of networks) {
-      const place = repeated.has(n.id) ? placeOf(n) : undefined;
-      const holds = !!ip && ipInCidr(ip, n.subnet);
-      if (matches([n.subnet, n.gateway, String(n.vlan ?? "")]) || holds) {
-        out.network.push({
-          kind: "network",
-          id: n.id,
-          primary: n.subnet,
-          mono: true,
-          secondary:
-            holds || place || n.vlan != null || n.gateway ? (
-              <>
-                {place}
-                {place && (holds || n.vlan != null || n.gateway) && " · "}
-                {holds ? (
-                  <Trans
-                    t={t}
-                    i18nKey={n.vlan != null ? "search.holdsVlan" : "search.holds"}
-                    values={{ ip, vlan: n.vlan }}
-                    components={MONO}
-                  />
-                ) : (
-                  <>
-                    {n.vlan != null && t("search.vlan", { vlan: n.vlan })}
-                    {n.vlan != null && n.gateway && " · "}
-                    {n.gateway && <Trans t={t} i18nKey="search.gateway" values={{ gateway: n.gateway }} components={MONO} />}
-                  </>
-                )}
-              </>
-            ) : undefined,
-          // found by an address: the network page points at it (#206)
-          to: holds ? `/networks/${n.id}?ip=${encodeURIComponent(ip!)}` : `/networks/${n.id}`,
-        });
-      }
-    }
-    // Hosts and appliances match as their list pages' search does.
-    const siteName = new Map(sites.map((s) => [s.id, s.name]));
-    const mac = normalizeMac(query);
-    for (const h of hostsQuery.data ?? []) {
-      // Only the first ones are shown: with thousands of hosts, going through
-      // them all blocked the page, the palette closed included (#615).
-      if (out.host.length >= PER_GROUP_LIMIT) break;
-      if (out.host.some((hit) => hit.id === h.id)) continue;
-      const ips = h.interfaces.flatMap((i) => (i.ip ? [i.ip] : []));
-      const macHit = mac ? h.interfaces.find((i) => i.mac && normalizeMac(i.mac) === mac) : undefined;
-      if (matchesSearch(query, hostSearchFields(h, h.site_id ? siteName.get(h.site_id) : undefined))) {
-        // Found by an address: show that one, it is what was asked for.
-        const hitIp = q ? ips.find((ip) => ip.toLowerCase().includes(q)) : undefined;
-        const shownIp = hitIp ?? (h.description ? undefined : ips[0]);
-        out.host.push({
-          kind: "host",
-          id: h.id,
-          primary: h.hostname,
-          mono: true,
-          secondary: macHit ? (
-            <>
-              <Mono>{macHit.mac}</Mono> · {macHit.label}
-            </>
-          ) : shownIp ? (
-            <Mono>{shownIp}</Mono>
-          ) : (
-            h.description ?? t(`search.hostKinds.${h.kind}`)
-          ),
-          to: `/hosts/${h.id}`,
-        });
-      }
-    }
-    for (const a of appliancesQuery.data ?? []) {
-      const kindLabel = APPLIANCE_LABEL[a.kind];
-      const ips = [a.management_ip, ...a.addresses.map((x) => x.ip), ...a.public_addresses.map((x) => x.address), ...(a.ranges ?? [])].filter((ip): ip is string => !!ip);
-      if (matches([kindLabel]) || matchesSearch(query, applianceSearchFields(a, siteName.get(a.site_id)))) {
-        // Found by an address (#624): show that one, as for a host.
-        const shownIp = (q ? ips.find((ip) => ip.toLowerCase().includes(q)) : undefined) ?? ips[0];
-        out.appliance.push({
-          kind: "appliance",
-          id: a.id,
-          primary: a.name,
-          mono: true,
-          icon: APPLIANCE_ICON[a.kind],
-          secondary: (
-            <>
-              {kindLabel} · {shownIp ? <Mono>{shownIp}</Mono> : a.model ?? (isCloudKind(a.kind) ? "" : t("search.noManagementIp"))}
-            </>
-          ),
-          to: `/appliances/${a.id}`,
-        });
-      }
-    }
-    for (const v of vipsQuery.data ?? []) {
-      if (out.vip.some((hit) => hit.id === v.id)) continue;
-      if (matches([v.hostname, v.ip, v.description])) {
-        out.vip.push({
-          kind: "vip",
-          id: v.id,
-          primary: v.hostname,
-          mono: true,
-          secondary: <Mono>{v.ip}</Mono>,
-          to: `/vips/${v.id}`,
-        });
-      }
-    }
-    for (const c of clustersQuery.data ?? []) {
-      if (matches([c.name, c.description])) {
-        out.cluster.push({
-          kind: "cluster",
-          id: c.id,
-          primary: c.name,
-          mono: true,
-          secondary: c.description ?? undefined,
-          to: `/clusters/${c.id}`,
-        });
-      }
-    }
-    for (const w of wifisQuery.data ?? []) {
-      if (matches([w.ssid, w.description, w.security, w.band])) {
-        out.wifi.push({
-          kind: "wifi",
-          id: w.id,
-          primary: w.ssid,
-          mono: true,
-          secondary: [w.security, w.band].filter(Boolean).join(" · ") ||
-            w.description ||
-            undefined,
-          to: `/wifis/${w.id}`,
-        });
-      }
-    }
-    for (const l of labelsQuery.data ?? []) {
-      if (matches([l.name, l.description])) {
-        out.label.push({
-          kind: "label",
-          id: l.id,
-          primary: l.name,
-          mono: false,
-          secondary: l.description ?? undefined,
-          to: `/labels/${l.id}`,
-        });
-      }
-    }
+    const out = Object.fromEntries(KIND_ORDER.map((k) => [k, []])) as unknown as Record<Kind, SearchHit[]>;
+    for (const hit of answer.hits) out[hit.kind].push(toRow(hit, t));
+    if (!isOpen) return out;
 
     // By title, or by a line of the text: that line says why it is here (#639).
-    for (const p of pagesQuery.data ?? []) {
-      if (out.page.length >= PER_GROUP_LIMIT) break;
-      const line = q ? lineWith(p, q) : null;
-      if (matches([p.title]) || line) {
-        out.page.push({ kind: "page", id: p.id, primary: p.title, mono: false, secondary: line ?? undefined, to: `/pages/${p.id}` });
-      }
-    }
-
-    // Cap each group to keep the palette tidy.
-    for (const k of KIND_ORDER) {
-      out[k] = out[k].slice(0, PER_GROUP_LIMIT);
-    }
+    const asked = askedFor(query);
+    const lines = new Map<string, string | null>();
+    const rank = (p: Page) => {
+      const byTitle = rankOf(asked, [p.title]);
+      const line = asked.text ? lineWith(p, asked.text) : null;
+      lines.set(p.id, line);
+      return byTitle ?? (line ? CONTAINS : null);
+    };
+    out.page = first(pagesQuery.data ?? [], (p) => p.title, rank).map((p) => ({
+      kind: "page",
+      id: p.id,
+      primary: p.title,
+      mono: false,
+      secondary: lines.get(p.id) ?? undefined,
+      to: `/pages/${p.id}`,
+    }));
     return out;
-  }, [
-    query,
-    sitesQuery.data,
-    overviewsQuery.data,
-    networksQuery.data,
-    placeOf,
-    hostsQuery.data,
-    appliancesQuery.data,
-    vipsQuery.data,
-    clustersQuery.data,
-    wifisQuery.data,
-    labelsQuery.data,
-    pagesQuery.data,
-    t,
-  ]);
+  }, [answer, query, isOpen, pagesQuery.data, t]);
 
   // Flat list of hits in display order — used for keyboard navigation.
   const flatHits = useMemo(() => {
@@ -532,7 +298,8 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
         setActiveIdx((i) => (i - 1 + totalCount) % totalCount);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const hit = flatHits[activeIdx];
+      // Not one of an older text's rows: what was typed is still being searched.
+      const hit = searching ? undefined : flatHits[activeIdx];
       if (hit) pickHit(hit);
     } else if (e.key === "Escape") {
       e.preventDefault();
@@ -565,6 +332,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck="false"
+          maxLength={200} // the API's own
           autoFocus
         />
         <kbd className="hidden sm:inline-flex items-center justify-center h-6 px-2 rounded-md bg-foreground/[0.06] border border-foreground/[0.10] text-[10px] font-mono uppercase tracking-wider text-default-500">
@@ -582,10 +350,17 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
 
       {/* Results */}
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto py-2 pb-safe-modal sm:!pb-2">
-        {totalCount === 0 ? (
-          <div className="px-5 py-10 text-center text-sm text-default-500">
-            {query.trim() ? t("search.noMatches") : t("search.startTyping")}
+        {failed && (
+          <div role="alert" className="px-5 py-3 text-center text-sm text-danger">
+            {t("search.failed")}
           </div>
+        )}
+        {totalCount === 0 ? (
+          !failed && (
+            <div className="px-5 py-10 text-center text-sm text-default-500">
+              {searching ? t("search.searching") : query.trim() ? t("search.noMatches") : t("search.startTyping")}
+            </div>
+          )
         ) : (
           <>
             {order.map((kind) => {
