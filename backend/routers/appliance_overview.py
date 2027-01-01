@@ -94,6 +94,7 @@ class OverviewPort(BaseModel):
     # #519: the number on the device (null = none), and the rank that names
     # an unnumbered port among those of its media ("SFP+ 2").
     printed_number: Optional[int]
+    number_prefix: str
     unnumbered_index: Optional[int]
     label: Optional[str]
     speed: Optional[str]
@@ -399,6 +400,7 @@ def read_appliances_overview(
             appliance_id=p.appliance_id,
             number=p.number,
             printed_number=p.printed_number,
+            number_prefix=p.number_prefix,
             unnumbered_index=rank.get(p.id),
             label=p.label,
             speed=p.speed,

@@ -144,7 +144,7 @@ export function PublicAddressesSection({ uplinks, rows, detected, siteId = null,
       </Link>
     );
     const port =
-      u.port_number === null ? "" : portTag({ number: u.port_number, label: u.port_label, printed_number: u.printed_number, media: u.port_media, unnumbered_index: u.unnumbered_index }, "WAN ");
+      u.port_number === null ? "" : portTag({ number: u.port_number, label: u.port_label, printed_number: u.printed_number, number_prefix: u.number_prefix, media: u.port_media, unnumbered_index: u.unnumbered_index }, "WAN ");
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
         <Icon size={14} className="shrink-0 text-default-400" aria-hidden />

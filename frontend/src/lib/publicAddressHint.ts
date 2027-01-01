@@ -44,7 +44,7 @@ const muted = (text: string): PublicAddressHintText => ({ tone: "muted", text })
 /** `vps-01 · eth0`: who has it. */
 export function holderName(h: NonNullable<PublicAddressRow["holder"]>): string {
   if (h.kind !== "port") return [h.name, h.label].filter(Boolean).join(" · ");
-  const port = { number: -1, role: "access" as const, label: h.label, printed_number: h.printed_number ?? null, media: h.media, unnumbered_index: h.unnumbered_index };
+  const port = { number: -1, role: "access" as const, label: h.label, printed_number: h.printed_number ?? null, number_prefix: h.number_prefix, media: h.media, unnumbered_index: h.unnumbered_index };
   return `${h.appliance_name ?? h.name} · ${portName(port, undefined)}`;
 }
 

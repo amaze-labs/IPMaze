@@ -427,6 +427,7 @@
   "port_poe_needed_ap": "An access point records the PoE it needs on itself, not on a port",
   "port_poe_standard_invalid": "poe_standard must be one of {{allowed}}",
   "port_poe_standard_off": "A port with a PoE standard supplies PoE: poe can't be false",
+  "port_prefix_without_number": "A prefix goes before a printed number: this port has none",
   "port_printed_number_taken": "Another port of this appliance is already number {{printed_number}}",
   "port_range_reversed": "A range's first port must not be after its last",
   "port_ranges_overlap": "Two default ranges cover the same port",

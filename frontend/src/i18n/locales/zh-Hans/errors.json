@@ -426,6 +426,7 @@
   "port_poe_copper_only": "PoE 仅限铜缆：{{media}} 端口不能有 PoE",
   "port_poe_needed_ap": "接入点在设备本身记录所需 PoE，而不是在端口上",
   "port_poe_standard_invalid": "poe_standard 必须是 {{allowed}} 之一",
+  "port_prefix_without_number": "前缀加在印刷编号之前：此端口没有编号",
   "port_poe_standard_off": "指定了 PoE 标准的端口即提供 PoE：poe 不能为 false",
   "port_printed_number_taken": "此网络设备上已有另一个端口的编号为 {{printed_number}}",
   "port_range_reversed": "范围的起始端口不能在结束端口之后",

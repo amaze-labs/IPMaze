@@ -221,7 +221,7 @@ export function AppliancePortFormModal({
       onClose();
     },
     // Two saves racing for one number reach the unique constraint (#519).
-    meta: { conflict: t("portForm.numberTaken", { n: printedValue.trim() }) },
+    meta: { conflict: t("portForm.numberTaken", { n: `${port?.number_prefix ?? ""}${printedValue.trim()}` }) },
   });
 
   return (
@@ -318,7 +318,12 @@ export function AppliancePortFormModal({
                               inputMode="numeric"
                               isInvalid={!!errors.printed}
                               errorMessage={errors.printed?.message}
-                              description={t("portForm.numberHint")}
+                              description={
+                                port?.number_prefix
+                                  ? `${t("portForm.numberHint")} ${t("portForm.prefixHint", { prefix: port.number_prefix })}`
+                                  : t("portForm.numberHint")
+                              }
+                              startContent={port?.number_prefix ? <span className="font-mono">{port.number_prefix}</span> : undefined}
                             />
                           )}
                         />

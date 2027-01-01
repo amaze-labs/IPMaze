@@ -94,6 +94,7 @@ class CabledTo(BaseModel):
     # What the port's name needs (#519): its printed number, else its media
     # and its rank among the unnumbered ports of that media.
     port_printed_number: Optional[int]
+    port_number_prefix: Optional[str]
     port_media: Optional[str]
     port_unnumbered_index: Optional[int]
     # The PoE the port supplies (#583); null for a host interface.
@@ -343,6 +344,7 @@ def read_hosts_overview(
                 port_label=port.label,
                 port_role=port.role,
                 port_printed_number=port.printed_number,
+                port_number_prefix=port.number_prefix,
                 port_media=port.media,
                 port_unnumbered_index=rank.get(port.id),
                 port_poe=port.poe,
@@ -398,6 +400,7 @@ def read_hosts_overview(
             port_label=None,
             port_role=None,
             port_printed_number=None,
+            port_number_prefix=None,
             port_media=None,
             port_unnumbered_index=None,
             port_poe=None,

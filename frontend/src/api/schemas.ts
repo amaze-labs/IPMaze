@@ -1342,6 +1342,7 @@ export const AppliancePortSchema = z.object({
   // What the device prints next to the socket; null = none. Missing only in
   // an offline copy from before #519, where it was the number.
   printed_number: z.number().int().nullable().optional(),
+  number_prefix: z.string().nullable().optional(),
   // Read models only: the rank naming an unnumbered port among those of its
   // media on the appliance ("SFP+ 2"); null when numbered or alone.
   unnumbered_index: z.number().int().nullable().optional(),
@@ -1401,6 +1402,7 @@ export const PortPeerSchema = z.object({
   // What the far port's name needs (#519); optional for an offline copy
   // from before it.
   port_printed_number: z.number().int().nullable().optional(),
+  port_number_prefix: z.string().nullable().optional(),
   port_media: z.string().nullable().optional(),
   port_unnumbered_index: z.number().int().nullable().optional(),
   // The PoE the far port supplies, and what the far device needs over this
@@ -1490,6 +1492,7 @@ export const PublicAddressRowSchema = z.object({
       appliance_name: z.string().nullable().optional(),
       port_id: z.string().uuid().nullable().optional(),
       printed_number: z.number().int().nullable().optional(),
+      number_prefix: z.string().nullable().optional(),
       unnumbered_index: z.number().int().nullable().optional(),
       media: z.string().nullable().optional(),
     })
@@ -1919,7 +1922,7 @@ export const AppliancePanelUpdateSchema = z.object({
   // What the port at each FINAL place prints (#519), applied last; it names
   // the ports this save creates too. Unlisted ports keep theirs.
   printed_numbers: z
-    .array(z.object({ number: z.number().int(), printed_number: z.number().int().nullable() }))
+    .array(z.object({ number: z.number().int(), printed_number: z.number().int().nullable(), number_prefix: z.string() }))
     .optional(),
 });
 export type AppliancePanelUpdate = z.infer<typeof AppliancePanelUpdateSchema>;
@@ -2023,6 +2026,7 @@ export const CabledToSchema = z.object({
   // What the port's name needs (#519); optional for an offline copy from
   // before it.
   port_printed_number: z.number().int().nullable().optional(),
+  port_number_prefix: z.string().nullable().optional(),
   port_media: z.string().nullable().optional(),
   port_unnumbered_index: z.number().int().nullable().optional(),
   // The PoE the port supplies (#583); optional for an offline copy.
@@ -2307,6 +2311,7 @@ export const SiteOverviewSchema = z.object({
       port_label: z.string().nullable(),
       port_media: z.string().nullable(),
       printed_number: z.number().int().nullable().optional(),
+      number_prefix: z.string().nullable().optional(),
       unnumbered_index: z.number().int().nullable().optional(),
       // …or on a host's interface. `shared_with`: the other router appliances
       // recorded on the same VIP (a pair, one line).

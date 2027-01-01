@@ -136,6 +136,7 @@ class SiteUplink(BaseModel):
     # #519: the WAN port's printed number, and its rank among the unnumbered
     # ports of its media ("SFP+ 2").
     printed_number: Optional[int]
+    number_prefix: Optional[str]
     unnumbered_index: Optional[int]
     host_id: Optional[UUID]
     hostname: Optional[str]
@@ -389,7 +390,7 @@ def read_sites_overview(
             SiteUplink(
                 id=u.id, appliance_id=appl.id, appliance_name=appl.name, port_id=port.id, port_number=port.number,
                 port_label=port.label, port_media=port.media,
-                printed_number=port.printed_number, unnumbered_index=uplink_rank.get(port.id),
+                printed_number=port.printed_number, number_prefix=port.number_prefix, unnumbered_index=uplink_rank.get(port.id),
                 host_id=None, hostname=None, interface_id=None, interface_label=None,
                 shared_with=[SiteUplinkRouter(appliance_id=o.id, name=o.name) for o in pairs.get(appl.id, ())],
                 kind=u.kind, role=u.role, carrier=u.carrier, path=read_path(paths.get(u.id, [])),
@@ -411,7 +412,7 @@ def read_sites_overview(
         uplinks_by_site[sid].append(
             SiteUplink(
                 id=u.id, appliance_id=None, appliance_name=None, port_id=None, port_number=None,
-                port_label=None, port_media=None, printed_number=None, unnumbered_index=None,
+                port_label=None, port_media=None, printed_number=None, number_prefix=None, unnumbered_index=None,
                 host_id=h.id, hostname=h.hostname, interface_id=iface.id,
                 interface_label=interface_label(iface, net),
                 shared_with=[],

@@ -11,7 +11,7 @@ import i18n, { locale } from "@/i18n";
 import { currentNodeId, nodesHidden } from "@/lib/hostTree";
 import { wifiConnection } from "@/lib/interfaces";
 import { poeName, shortFrom } from "@/lib/poe";
-import { cabledPortName, cabledPrintedNumber } from "@/lib/ports";
+import { cabledPortName, cabledPrintedName } from "@/lib/ports";
 import { extraPublicAddresses, publicAddressesText } from "@/lib/publicAddresses";
 
 /** One figure of the box: a big mono number and what it counts, as on the
@@ -72,12 +72,13 @@ function cableText(c: CabledTo): string {
 }
 
 /** A LAG's ports on one switch, in bond order: `port 5+6` (the printed
- *  numbers, #519), or the names when any is named or unnumbered
+ *  numbers, #519; `1/1/5+1/1/6` with a prefix, #636), or the names when any is named or unnumbered
  *  (`uplink-a + uplink-b`, `SFP+ 1 + SFP+ 2`). */
 function lagPorts(cables: CabledTo[]): string {
-  const printed = cables.map(cabledPrintedNumber);
+  const printed = cables.map(cabledPrintedName);
   if (cables.every((c, i) => !c.port_label && printed[i] !== null)) {
-    return i18n.t("hosts:answer.lagPorts", { ports: printed.join("+") });
+    const ports = printed.join("+");
+    return cables.some((c) => c.port_number_prefix) ? ports : i18n.t("hosts:answer.lagPorts", { ports });
   }
   return cables.map((c) => cabledPortName(c, { lower: true })).join(" + ");
 }

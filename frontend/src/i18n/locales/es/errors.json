@@ -528,6 +528,7 @@
   "panel_port_move_outside_layout": "El puerto {{number}} no está en ningún bloque del layout",
   "panel_hole_port_connected": "El puerto {{number}} está conectado (un cable, un bond o un uplink): desconéctalo antes de quitarlo",
   "port_poe_standard_invalid": "poe_standard debe ser {{allowed}}",
+  "port_prefix_without_number": "Un prefijo va delante de un número impreso: este puerto no tiene",
   "port_poe_standard_off": "Un puerto con estándar PoE suministra PoE: poe no puede ser false",
   "poe_needed_invalid": "poe_needed debe ser {{allowed}}",
   "poe_needed_ap_only": "Solo un punto de acceso registra en sí mismo el PoE que necesita: en un switch o un router va en el puerto que lo recibe",

@@ -7,8 +7,8 @@ account. The steps hang from the cables and follow them by themselves. The
 next release drops the triggers.
 
 Revision ID: afd2b8622ab7
-Revises: c7f3a9e1d468
-Create Date: 2027-01-01 12:18:30.797246
+Revises: 8620360f56fe
+Create Date: 2027-01-01 13:00:00
 
 """
 from typing import Sequence, Union
@@ -21,7 +21,7 @@ import db_types
 
 # revision identifiers, used by Alembic.
 revision: str = 'afd2b8622ab7'
-down_revision: Union[str, Sequence[str], None] = 'c7f3a9e1d468'
+down_revision: Union[str, Sequence[str], None] = '8620360f56fe'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

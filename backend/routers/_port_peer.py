@@ -28,6 +28,7 @@ class PortPeer(BaseModel):
     # What the far port's name needs (#519): its printed number, else its
     # media and its rank among the unnumbered ports of that media.
     port_printed_number: Optional[int]
+    port_number_prefix: Optional[str]
     port_media: Optional[str]
     port_unnumbered_index: Optional[int]
     # The PoE the far port supplies (#583); null for a host interface.
@@ -71,6 +72,7 @@ def port_peer(appliance: NetworkAppliance, port: AppliancePort, unnumbered_index
         "port_label": port.label,
         "port_role": port.role,
         "port_printed_number": port.printed_number,
+        "port_number_prefix": port.number_prefix,
         "port_media": port.media,
         "port_unnumbered_index": unnumbered_index,
         "port_poe": port.poe,

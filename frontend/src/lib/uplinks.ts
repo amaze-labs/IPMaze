@@ -82,7 +82,7 @@ export function uplinkWhere(u: SiteUplink): string {
   const end =
     u.port_number === null
       ? u.interface_label
-      : portTag({ number: u.port_number, label: u.port_label, printed_number: u.printed_number, media: u.port_media, unnumbered_index: u.unnumbered_index }, "WAN ");
+      : portTag({ number: u.port_number, label: u.port_label, printed_number: u.printed_number, number_prefix: u.number_prefix, media: u.port_media, unnumbered_index: u.unnumbered_index }, "WAN ");
   return [u.appliance_name ?? u.hostname, end].filter(Boolean).join(" · ");
 }
 

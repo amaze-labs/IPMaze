@@ -106,6 +106,8 @@ export interface AppliancePortInput {
   /** The number printed on the device; null = none. Omitted on create: the
    *  place, when no other port prints it. */
   printed_number?: number | null;
+  /** What goes before it (#636); "" = nothing. */
+  number_prefix?: string;
   label?: string | null;
   speed?: PortSpeed | null;
   media?: PortMedia | null;

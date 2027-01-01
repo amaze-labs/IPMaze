@@ -9,7 +9,11 @@ name: Checks
 # its last job is, on a pull request, "Ready to merge", the ONE check `main`
 # requires. The verify-* can't be required themselves: one that doesn't start
 # because its paths are untouched would block the pull request for ever.
+#
+# By hand, on a branch that has no pull request yet (Actions > Checks > Run
+# workflow): the same checks, then its images, to try them.
 on:
+  workflow_dispatch: {}
   pull_request: {}
   push:
     branches: [main]
@@ -36,9 +40,13 @@ jobs:
     outputs:
       verify: ${{ steps.changed.outputs.verify }}
       rehearse: ${{ steps.changed.outputs.rehearse }}
+      rebuild: ${{ steps.changed.outputs.rebuild }}
+      build_matrix: ${{ steps.changed.outputs.build_matrix }}
+      images: ${{ steps.changed.outputs.images }}
     steps:
       # On a pull request, its merge into `main`: the first parent is `main`.
-      # On `main`, the whole history: the last release is found from the tags.
+      # Otherwise the whole history: on `main` the last release is found from
+      # the tags, on a branch started by hand where it left `main`.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,18 +61,30 @@ jobs:
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
             base=$(git rev-parse HEAD^1)
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$GITHUB_REF_TYPE" != "branch" ] || [ "$GITHUB_REF_NAME" = "main" ]; then
+              echo "::error::started by hand it is for a branch, not for $GITHUB_REF_NAME: every push to main already runs it"
+              exit 1
+            fi
+            base=$(git merge-base origin/main HEAD)
           else
             base=$(.github/scripts/next-version.sh --previous)
           fi
           rehearse=false
           [ -n "$base" ] && git diff --quiet "$base" HEAD -- .github/workflows .github/actions .github/scripts .github/what-to-check.json \
             || rehearse=true
+          # A pull request offers images to try when it changes one, and then
+          # they are all built: one tag for the whole deployment.
+          .github/scripts/what-changed.sh "$base" > "$RUNNER_TEMP/images"
+          .github/scripts/what-changed.sh "" > "$RUNNER_TEMP/all"
           # A change to what decides the checks runs them all.
           [ -n "$base" ] && git diff --quiet "$base" HEAD -- .github/workflows/checks.yml .github/scripts/what-changed.sh .github/what-to-check.json \
             || base=""
           .github/scripts/what-changed.sh "$base" > "$RUNNER_TEMP/changed"
           {
             grep '^verify=' "$RUNNER_TEMP/changed"
+            grep '^rebuild=' "$RUNNER_TEMP/images"
+            grep -E '^(images|build_matrix)=' "$RUNNER_TEMP/all"
             echo "rehearse=$rehearse"
           } | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
@@ -127,7 +147,9 @@ jobs:
     uses: ./.github/workflows/rehearse-release.yml
 
   ready:
-    name: ${{ github.event_name == 'pull_request' && 'Ready to merge' || 'Ready to release' }}
+    # By hand it has a name of its own: it checked the branch as it is, not
+    # merged into `main`, and must not pass for the check `main` requires.
+    name: ${{ github.event_name == 'pull_request' && 'Ready to merge' || github.event_name == 'push' && 'Ready to release' || 'Ready to try' }}
     needs: [changes, secrets, backend, frontend, image, speedtest, position, mazedns, ansible, windows-dhcp, rehearsal]
     # always(), not !cancelled(): GitHub counts a skipped required check as
     # passed, so a cancelled run would open the way to `main`.
@@ -156,52 +178,64 @@ jobs:
           fi
           echo "Every check this change needs has passed."
 
-  # The app's image of this pull request, for a test deployment. The
-  # `preview` environment makes it start only when one of its reviewers
-  # approves it (Review deployments, on the run), once every check has passed;
-  # never required, so a pull request merges without it. Not on a fork: its
-  # code would be published under our name, and its token can't push anyway.
+  # Every image, as this pull request or this branch makes it and all under one
+  # tag, for a test deployment. None is the last release's under a new tag,
+  # `main` may have changed it since. Always once every check has passed:
+  # - on a pull request, when it changes at least one image. The `preview`
+  #   environment holds it until one of its reviewers approves it (Review
+  #   deployments, on the run); never required, so a pull request merges
+  #   without it. Not on a fork: its code would be published under our name,
+  #   and its token can't push anyway;
+  # - by hand on a branch, at once: starting it was the decision, and only who
+  #   can write to the repository can.
   # The conditions name `ready`: GitHub's implicit success() would skip these
   # jobs whenever a verify-* had nothing to check (#480).
   preview:
-    name: Preview image
+    name: Preview images
     needs: [changes, ready]
     if: >-
       !cancelled() && needs.ready.result == 'success' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      contains(fromJSON(needs.changes.outputs.verify || '[]'), 'image')
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.pull_request.head.repo.full_name == github.repository &&
+        (needs.changes.outputs.rebuild || '[]') != '[]'))
     runs-on: ubuntu-latest
-    environment: preview
+    environment: ${{ github.event_name != 'workflow_dispatch' && 'preview' || '' }}
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
-      # The commit is in the tag, so a tag never moves to another image.
+      # The commit is in the tag, so a tag never moves to another image. Of a
+      # branch's name it keeps what a tag can hold.
       - name: Name the tag
         id: tag
         env:
           NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: echo "tag=pr-${NUMBER}-${HEAD_SHA::7}" | tee -a "$GITHUB_OUTPUT"
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "$NUMBER" ]; then
+            name="pr-${NUMBER}"
+          else
+            name=$(tr -cs 'a-zA-Z0-9' '-' <<<"${GITHUB_REF_NAME,,}")
+            name="branch-${name::60}"
+          fi
+          echo "tag=${name%-}-${HEAD_SHA::7}" | tee -a "$GITHUB_OUTPUT"
 
   preview-build:
-    name: Build the preview (${{ matrix.arch }})
-    needs: preview
+    name: Build the preview of ${{ matrix.key }} (${{ matrix.arch }})
+    needs: [changes, preview]
     if: "!cancelled() && needs.preview.result == 'success'"
     strategy:
-      matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-latest
-          - arch: arm64
-            runner: ubuntu-24.04-arm
+      # Skipped jobs still evaluate their matrix: never hand fromJSON an empty string.
+      matrix: ${{ fromJSON(needs.changes.outputs.build_matrix || '{"include":[]}') }}
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/amaze-labs/ipmaze
+      IMAGE: ghcr.io/amaze-labs/${{ matrix.name }}
     steps:
-      # The merge of the pull request into `main`: what a release would build.
+      # Of a pull request, its merge into `main`: what a release would build.
+      # Of a branch, the branch as it is.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -216,28 +250,30 @@ jobs:
         uses: ./.github/actions/build-by-digest
         with:
           image: ${{ env.IMAGE }}
-          context: .
-          platform: linux/${{ matrix.arch }}
+          context: ${{ matrix.context }}
+          platform: ${{ matrix.platform }}
           version: ${{ needs.preview.outputs.tag }}
 
       - name: Upload digest
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: preview-digests-${{ matrix.arch }}
+          name: preview-digests-${{ matrix.key }}-${{ matrix.arch }}
           path: ${{ runner.temp }}/digests/*
           if-no-files-found: error
           retention-days: 1
 
   preview-publish:
-    name: Publish the preview
-    needs: [preview, preview-build]
+    name: Publish the preview of ${{ matrix.key }}
+    needs: [changes, preview, preview-build]
     if: "!cancelled() && needs.preview-build.result == 'success'"
     runs-on: ubuntu-latest
+    strategy:
+      matrix: ${{ fromJSON(needs.changes.outputs.images || '{"include":[]}') }}
     permissions:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/amaze-labs/ipmaze
+      IMAGE: ghcr.io/amaze-labs/${{ matrix.name }}
       VERSION: ${{ needs.preview.outputs.tag }}
     steps:
       - name: Checkout
@@ -257,7 +293,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: ${{ runner.temp }}/digests
-          pattern: preview-digests-*
+          pattern: preview-digests-${{ matrix.key }}-*
           merge-multiple: true
 
       - name: Tag it
