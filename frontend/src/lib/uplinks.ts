@@ -42,15 +42,16 @@ const mbps = (v: string) => {
 };
 
 /** The addresses and the path go only when they were changed: a write replaces
- *  the set, and one recorded meanwhile would be deleted. */
-export const uplinkWrite = (d: UplinkDraft): UplinkInput => ({
+ *  the set, and one recorded meanwhile would be deleted. On a cellular port
+ *  (`modem`) there is no path: what was picked before it became one is left. */
+export const uplinkWrite = (d: UplinkDraft, modem = false): UplinkInput => ({
   kind: d.kind,
   role: d.role,
   carrier: d.carrier.trim() || null,
   ...(d.addresses.join() !== d.had.join() && { public_addresses: d.addresses }),
   download_mbps: mbps(d.down),
   upload_mbps: mbps(d.up),
-  ...(!pathHidden(d.through) && JSON.stringify(d.path) !== JSON.stringify(pathDraft(d.through)) && { path: d.path }),
+  ...(!modem && !pathHidden(d.through) && JSON.stringify(d.path) !== JSON.stringify(pathDraft(d.through)) && { path: d.path }),
 });
 
 /**

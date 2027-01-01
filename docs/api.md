@@ -809,7 +809,8 @@ curl -fsS -H "Authorization: Bearer $IPMAZE_TOKEN" -H "Content-Type: application
   that both supply PoE, the nearest to the device is the one that counts.
 
 `GET /api/in-line-devices/overview` lists every device with what goes through
-each position.
+each position. Only what passes on a connected cable or line is recorded: a
+socket already patched to the switch, with nothing plugged in, reads as free.
 
 ## Public addresses
 

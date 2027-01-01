@@ -53,7 +53,6 @@ export function SetUpLineDialog({
     recorded: true,
     addresses: seen ? [seen] : [],
   }));
-  const pathOk = usePathReady(draft.path);
   const [routerId, setRouterId] = useState<string | null>(null);
   const [portId, setPortId] = useState<string | null>(null);
 
@@ -63,6 +62,8 @@ export function SetUpLineDialog({
     .filter((p) => !p.uplink)
     .sort((a, b) => Number(b.role === "wan") - Number(a.role === "wan") || a.number - b.number);
   const port = ports.find((p) => p.id === portId) ?? null;
+  const cellular = isCellularMedia(port?.media);
+  const pathOk = usePathReady(cellular ? [] : draft.path);
 
   // The subscription is the main line's: another use doesn't take it along.
   const change = (next: UplinkDraft) => {
@@ -73,7 +74,7 @@ export function SetUpLineDialog({
 
   const save = useMutation({
     mutationFn: (list: string[]) =>
-      setPortUplink(router!.id, port!.id, { ...uplinkWrite({ ...draft, addresses: list }), make_wan: port!.role !== "wan" }),
+      setPortUplink(router!.id, port!.id, { ...uplinkWrite({ ...draft, addresses: list }, cellular), make_wan: port!.role !== "wan" }),
     onSuccess: () => {
       invalidatePublicAddresses(queryClient);
       onClose();
@@ -142,7 +143,7 @@ export function SetUpLineDialog({
                     {router && !ports.length && <ModalError>{t("setUp.noPort")}</ModalError>}
                   </div>
                 </div>
-                <UplinkFields fixed value={draft} onChange={change} siteId={siteId} from={isCellularMedia(port?.media) ? undefined : (router?.name ?? "")} addressesRef={addresses} />
+                <UplinkFields fixed value={draft} onChange={change} siteId={siteId} from={cellular ? undefined : (router?.name ?? "")} addressesRef={addresses} />
               </form>
             )}
           </ModalBody>

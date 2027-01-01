@@ -35,7 +35,7 @@ import {
   fieldLabelSuffix,
 } from "@/components/ui/fields";
 import { cn } from "@/lib/utils";
-import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalError, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import i18n from "@/i18n";
 import { poeFields } from "@/lib/poe";
 import { isIntrinsicUplink, portName, printedNumber } from "@/lib/ports";
@@ -125,7 +125,7 @@ export function AppliancePortFormModal({
   bond,
   port,
 }: AppliancePortFormModalProps) {
-  const { t } = useTranslation(["appliances", "common"]);
+  const { t } = useTranslation(["appliances", "common", "errors"]);
   const queryClient = useQueryClient();
   const { canWrite } = useTenant();
   const addresses = useRef<PublicAddressesHandle>(null);
@@ -167,7 +167,11 @@ export function AppliancePortFormModal({
   const role = watch("role");
   const uplink = watch("uplink");
   const cellular = isCellularMedia(media);
-  const pathOk = usePathReady(role === "wan" && uplink.recorded ? uplink.path : []);
+  const lineKept = role === "wan" && uplink.recorded;
+  const pathOk = usePathReady(lineKept && !cellular ? uplink.path : []);
+  // The port is written before its line, so what the line goes through comes
+  // off first, with "Edit path": said here, where the API would refuse it.
+  const pathInTheWay = cellular && lineKept && !!port?.uplink?.path.length;
   const vlansShown = (managed && !cellular) || (!!port && hasVlans(port));
   // A cellular modem is a WAN port, and WAN is router-only.
   const mediaOptions = PORT_MEDIA.filter((m) => !isCellularMedia(m) || applianceKind === "router" || m === port?.media);
@@ -209,7 +213,7 @@ export function AppliancePortFormModal({
         ...(port!.uplink && !keep ? { remove_uplink: true } : {}),
       });
       if (keep) {
-        await setPortUplink(applianceId, port!.id, uplinkWrite(values.uplink));
+        await setPortUplink(applianceId, port!.id, uplinkWrite(values.uplink, isCellularMedia(values.media)));
       }
       return saved;
     },
@@ -486,6 +490,7 @@ export function AppliancePortFormModal({
                   )}
                 </div>
 
+                {pathInTheWay && <ModalError>{t("errors:port_line_has_path")}</ModalError>}
                 {role === "wan" && (
                   <Controller
                     control={control}
@@ -517,7 +522,7 @@ export function AppliancePortFormModal({
                 form="port-form"
                 variant="primary"
                 isLoading={isSubmitting || mutation.isPending}
-                isDisabled={!canWrite || !pathOk}
+                isDisabled={!canWrite || !pathOk || pathInTheWay}
               >
                 {t("portForm.saveChanges")}
               </Button>

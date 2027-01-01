@@ -10,6 +10,7 @@ import { guestsOf, type HostsById } from "@/components/hosts/parts/HostBits";
 import i18n, { locale } from "@/i18n";
 import { currentNodeId, nodesHidden } from "@/lib/hostTree";
 import { wifiConnection } from "@/lib/interfaces";
+import { pathHidden } from "@/lib/pathSteps";
 import { poeName, shortFrom } from "@/lib/poe";
 import { cabledPortName, cabledPrintedName } from "@/lib/ports";
 import { extraPublicAddresses, publicAddressesText } from "@/lib/publicAddresses";
@@ -230,7 +231,7 @@ export function HostAnswer({
   const poweredBy = [...new Set(takes.filter((i) => i.poe_in === "powered" && !i.poe_injector).map((i) => i.cabled_to?.appliance_name ?? ""))].filter(Boolean);
   const byInjector = takes.flatMap((i) => (i.poe_in === "powered" && i.poe_injector ? [i.poe_injector] : []));
   // Cabled and with no state: its path goes where this access can't see.
-  const unpowered = poweredBy.length === 0 && byInjector.length === 0 && !takes.some((i) => i.cabled_to && !i.poe_in) && takes.length > 0 && !takes.some((i) => i.poe_in === "short");
+  const unpowered = poweredBy.length === 0 && byInjector.length === 0 && !takes.some((i) => pathHidden(i.path) && !i.poe_in) && takes.length > 0 && !takes.some((i) => i.poe_in === "short");
 
   const parts: ReactNode[] = [];
   if (primary) {

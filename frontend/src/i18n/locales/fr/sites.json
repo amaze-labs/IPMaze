@@ -385,7 +385,7 @@
     "overviewError": "Impossible de charger ce qui se trouve ici et les liens vers d'autres sites",
     "delete": {
       "title": "Supprimer {{name}} ?",
-      "description": "Ses réseaux, équipements et VPN inter-sites disparaissent avec lui, ainsi que chaque interface sur ces réseaux. Les hôtes restent, sans ces adresses. C'est irréversible.",
+      "description": "Ses réseaux, équipements, équipements intermédiaires et VPN inter-sites disparaissent avec lui, ainsi que chaque interface sur ces réseaux. Les hôtes restent, sans ces adresses. C'est irréversible.",
       "confirm": "Supprimer le site",
       "addresses_one": "{{count}} adresse publique disparaît avec lui.",
       "addresses_other": "{{count}} adresses publiques disparaissent avec lui.",

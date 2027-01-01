@@ -36,7 +36,7 @@
 
 **Produces:** `IN_LINE_KINDS`, `LINE_ONLY_KINDS = {"modem", "ont"}`, `CABLE_ONLY_KINDS = {"poe_injector"}`, `IN_LINE_POSITIONS_MAX = 144`, `PATH_MAX = 16`; `InLineDevice` (in `OWNED_MODELS`), `InLineStep(device_id, position, appliance_link_id, host_link_id, uplink_id, step)`; `InLineDeviceCreate / Update / Read`, `PathStepIn(device_id, position | None)`, `PathStep(device_id, name, kind, position)`.
 
-- [x] Models, with the unique name per scope as on `network_appliance`, and the CHECKs on `positions`, `kind` and the one cable of a step
+- [x] Models, with the unique name per scope as on `network_appliance`, and the CHECK on the one cable of a step (`positions` and `kind` are checked by the API and the import, like every closed set)
 - [x] Migration; on PostgreSQL the triggers of the pages' one (#639), for `in_line_device`: a converted workspace, a deleted account
 - [x] `KINDS`: a device is at its site; a step goes with its device (`of="device_id"`) and touches its device and its cable. `WAYS`: from the site to its devices. The same in the reference rules
 - [x] `in_line_devices` in `GET /api/counts`; the device in convert-to-tenant / -personal

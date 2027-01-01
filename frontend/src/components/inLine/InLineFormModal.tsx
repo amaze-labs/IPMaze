@@ -79,6 +79,7 @@ export function InLineFormModal({
     control,
     handleSubmit,
     reset,
+    resetField,
     watch,
     setValue,
     formState: { errors, dirtyFields },
@@ -121,7 +122,9 @@ export function InLineFormModal({
 
   const pickKind = (k: InLineKind) => {
     setValue("kind", k);
-    if (!device && !dirtyFields.positions) setValue("positions", usualPositions(k));
+    // Without the field, what was typed in it must not stop the save.
+    if (!manyPositions(k) && (device?.positions ?? 1) === 1) resetField("positions", { defaultValue: 1 });
+    else if (!device && !dirtyFields.positions) setValue("positions", usualPositions(k));
   };
 
   return (

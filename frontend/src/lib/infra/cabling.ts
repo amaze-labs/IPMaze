@@ -618,8 +618,8 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
       },
     };
   });
-  // one that only a cable of the channel, or a line, goes through stands
-  // there too, with nothing below it
+  // one that only a cable of the channel, a device's further cable or a line
+  // goes through stands there too, with nothing below it
   const standing = new Set(feeders.keys()), drawnThru = new Set(leaves.flatMap((l) => l.runs[0].stops.map((x) => x.id)));
   const bare = new Set<string>();
   for (const l of s.links) {
@@ -629,6 +629,7 @@ export function drawCablingSite(d: Drawing, m: InfraModel, s: SiteModel, layout:
       for (const a of [l.a, l.b]) if (bandIds.has(a.id)) standing.add(a.id);
     }
   }
+  for (const x of leaves.flatMap((l) => l.runs.slice(1).flatMap((r) => r.stops))) if (!drawnThru.has(x.id)) bare.add(x.id);
   const lines = order.flatMap((a) => a.ports.flatMap((p) => p.uplink ?? []));
   for (const x of [...s.hostLinks, ...lines].flatMap((l) => l.path.filter(isPanel))) if (!drawnThru.has(x.device_id!)) bare.add(x.device_id!);
   const roots = !order.length ? [] : [...new Set([...leaves.map((l) => l.runs[0].stops[0].id), ...bare])]

@@ -56,6 +56,7 @@ import { ApplianceAddressesSection } from "@/components/appliances/ApplianceAddr
 import { PublicAddressesSection } from "@/components/common/PublicAddressesSection";
 import { Button } from "@/components/ui/Button";
 import { airPortIds, airUplink, applianceIp, broadcasts, isAirPort, numberRanges, peerAddress, peerLabel, portInUse, portsInUse, uplinkPort, peerHidden } from "@/lib/appliances";
+import { pathHidden } from "@/lib/pathSteps";
 import { poeLine, poeName, poeShort, shortFrom, takesPoe } from "@/lib/poe";
 import { portName, printedNumber } from "@/lib/ports";
 import { siteVlans } from "@/lib/vlans";
@@ -352,7 +353,7 @@ export function ApplianceDetailsPage() {
   const byInjector = takes.flatMap(({ p }) => (p.poe_in === "powered" && p.poe_injector ? [p.poe_injector] : []));
   const poweredBy = [...new Set(byPort.map(({ p }) => p.peer!.appliance_name!))];
   // Cabled and with no state: its path goes where this access can't see.
-  const unpowered = !takes.some(({ p }) => p.peer && !p.poe_in) && takes.length > 0 && !takes.some(({ p }) => p.poe_in === "powered" || p.poe_in === "short");
+  const unpowered = !takes.some(({ p }) => pathHidden(p.path) && !p.poe_in) && takes.length > 0 && !takes.some(({ p }) => p.poe_in === "powered" || p.poe_in === "short");
   const select = (p: OverviewPort, additive: boolean) => {
     setRadioPicked(false);
     setPickedIds((cur) => {

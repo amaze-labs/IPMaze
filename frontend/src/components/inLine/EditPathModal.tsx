@@ -22,6 +22,8 @@ export interface PathTarget {
   from: string;
   /** Its two ends, in words. */
   context: string;
+  /** Its other end is at a site this access doesn't see. */
+  farHidden?: boolean;
 }
 
 /** Whether "Edit path" has anything to do: not in a workspace without
@@ -46,7 +48,8 @@ function EditPathModal({ target, onClose }: { target: PathTarget | null; onClose
 export function EditPathButton({ target, label, canWrite, icon, wordClass }: { target: PathTarget; label: string; canWrite: boolean; icon?: boolean; wordClass?: string }) {
   const { t } = useTranslation("inLine");
   const [open, setOpen] = useState(false);
-  const { shown, hidden } = usePathEditable(target.path, target.end.line, target.site);
+  const editable = usePathEditable(target.path, target.end.line, target.site);
+  const shown = editable.shown, hidden = editable.hidden || !!target.farHidden;
   if (!shown) return null;
   return (
     <>

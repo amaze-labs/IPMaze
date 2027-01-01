@@ -71,6 +71,8 @@ def _ref(doc, name):
 @pytest.mark.parametrize("change,said", [
     (lambda d: _cable(d)["path"][0].update(device_ref="il_99"), "il_99"),
     (lambda d: _cable(d)["path"][0].update(position=25), "panel"),
+    (lambda d: _cable(d)["path"][0].update(position=0), "panel"),
+    (lambda d: _cable(d)["path"][0].update(position=-10**30), "panel"),
     (lambda d: _cable(d)["path"][0].update(position=None), "panel"),
     (lambda d: _cable(d)["path"][0].update(position=9), "panel"),
     (lambda d: _cable(d)["path"].append({"device_ref": _ref(d, "panel"), "position": 20}), "panel"),

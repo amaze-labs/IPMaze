@@ -161,7 +161,7 @@ def check_position(positions: int, name: str, position: Optional[int]) -> int:
         if positions > 1:
             raise api_error("path_position_required", name=name, positions=positions)
         return 1
-    if position > positions:
+    if not 1 <= position <= positions:
         raise api_error("path_position_missing", name=name, positions=positions, position=position)
     return position
 

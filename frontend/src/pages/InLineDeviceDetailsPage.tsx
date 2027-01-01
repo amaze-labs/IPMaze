@@ -90,6 +90,7 @@ function PassActions({ pass, d }: { pass: InLinePass; d: InLineOverview }) {
   const queryClient = useQueryClient();
   const line = !!pass.uplink;
   const { a } = pass;
+  const farHidden = !line && !pass.b;
   const end: PathEnd =
     a.kind === "host"
       ? { line, host_id: a.host_id!, interface_id: a.interface_id! }
@@ -104,10 +105,10 @@ function PassActions({ pass, d }: { pass: InLinePass; d: InLineOverview }) {
       <EditPathButton
         label={t("path.edit")}
         canWrite={canWrite}
-        target={{ end, path: pass.path, site: d.site_id, from: (a.kind === "host" ? a.hostname : a.appliance_name) ?? "", context: ends.join(" → ") }}
+        target={{ end, path: pass.path, site: d.site_id, from: (a.kind === "host" ? a.hostname : a.appliance_name) ?? "", context: ends.join(" → "), farHidden }}
       />
       <ReadOnlyTooltip show={!canWrite}>
-        <Button variant="outline" size="sm" startContent={<X size={13} />} isLoading={takeOff.isPending} isDisabled={!canWrite || pathHidden(pass.path)} onPress={() => takeOff.mutate()}>
+        <Button variant="outline" size="sm" startContent={<X size={13} />} isLoading={takeOff.isPending} isDisabled={!canWrite || farHidden || pathHidden(pass.path)} onPress={() => takeOff.mutate()}>
           {t(line ? "path.takeOffLine" : "path.takeOffCable")}
         </Button>
       </ReadOnlyTooltip>
