@@ -374,7 +374,7 @@
     "overviewError": "Couldn't load what lives here and the links to other sites",
     "delete": {
       "title": "Delete {{name}}?",
-      "description": "Its networks, appliances and site-to-site VPNs go with it, and so does every interface on those networks. Hosts stay, without those addresses. This cannot be undone.",
+      "description": "Its networks, appliances, in-line devices and site-to-site VPNs go with it, and so does every interface on those networks. Hosts stay, without those addresses. This cannot be undone.",
       "confirm": "Delete site",
       "addresses_one": "{{count}} public address goes with it.",
       "addresses_other": "{{count}} public addresses go with it.",

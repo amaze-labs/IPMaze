@@ -374,7 +374,7 @@
     "overviewError": "Konnte nicht laden, was hier ist, und die Verbindungen zu anderen Standorten",
     "delete": {
       "title": "{{name}} löschen?",
-      "description": "Seine Netzwerke, Netzwerkgeräte und Standort-VPNs werden mitgelöscht, ebenso jede Schnittstelle in diesen Netzwerken. Hosts bleiben, ohne diese Adressen. Das kann nicht rückgängig gemacht werden.",
+      "description": "Seine Netzwerke, Netzwerkgeräte, Zwischengeräte und Standort-VPNs werden mitgelöscht, ebenso jede Schnittstelle in diesen Netzwerken. Hosts bleiben, ohne diese Adressen. Das kann nicht rückgängig gemacht werden.",
       "confirm": "Standort löschen",
       "addresses_one": "{{count}} öffentliche Adresse wird mit gelöscht.",
       "addresses_other": "{{count}} öffentliche Adressen werden mit gelöscht.",

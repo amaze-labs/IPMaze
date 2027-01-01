@@ -64,7 +64,7 @@ const canvasCorePlugin: Plugin = {
 // service worker answers offline with the app shell (navigateFallbackAllowlist
 // below). Keep in step with App.tsx.
 const SPA_ROUTES = [
-  "sites", "networks", "hosts", "appliances", "vips", "clusters", "wifis",
+  "sites", "networks", "hosts", "appliances", "in-line-devices", "vips", "clusters", "wifis",
   "labels", "pages", "gaps", "infrastructure", "workspaces",
   "login", "register", "forgot-password", "reset-password", "confirm-email",
   "invite",

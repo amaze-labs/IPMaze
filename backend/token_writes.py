@@ -160,6 +160,15 @@ _LINE = {
     **own("lines", "kind role carrier download_mbps upload_mbps public_addresses"),
     "public_address": w(PUBLIC_ADDRESSES),
 }
+# A path replaces the one there, which the token must see (#749).
+_STEP = {"device_id": FREE, "position": FREE}
+_SEES_PATH = ("in_line", "in_line.positions")
+_CABLE_PATH = {"path": w("ports.links", reads=_SEES_PATH, fields=_STEP)}
+_PATH = Write(
+    ("ports.links",), _CABLE_PATH, reads=("ports.links",), shape="PathRead", shown=("ports.links", "in_line"),
+    whole=("path",),
+)
+_IN_LINE = own("in_line", "kind name site_id model description positions poe_standard")
 _LINE_WHOLE = ("role", "carrier", "download_mbps", "upload_mbps")
 _BONDS = ("interfaces.bond", "ports.bond")
 _BOND = {
@@ -279,11 +288,13 @@ WRITES: dict[tuple[str, str], Write] = {
             _also(_INTERFACE, host_id="interfaces.bridged_to_interface_id", wifi_id="interfaces.wifi_ap_ids"),
             "interfaces.name"),
     ("POST", "/api/interfaces/{interface_id}/link"): Write(
-        ("ports.links",), {"peer_interface_id": FREE}, shape="HostLinkRead", shown=("ports.links", "interfaces"),
+        ("ports.links",), {"peer_interface_id": FREE, **_CABLE_PATH}, shape="HostLinkRead", shown=("ports.links", "interfaces"),
     ),
+    ("PUT", "/api/interfaces/{interface_id}/link/path"): _PATH,
     ("DELETE", "/api/interfaces/{interface_id}/link"): Write(("ports.links",)),
     ("PUT", "/api/interfaces/{interface_id}/uplink"): Write(
-        ("lines:create", "lines.interface_id"), _LINE, shape="UplinkRead", whole=_LINE_WHOLE,
+        ("lines:create", "lines.interface_id"),
+        {**_LINE, "path": w("lines.interface_id", reads=(*_SEES_PATH, "lines.interface_id"), fields=_STEP)}, shape="UplinkRead", whole=_LINE_WHOLE,
     ),
     ("DELETE", "/api/interfaces/{interface_id}/uplink"): Write(("lines:delete",), query=("keep_addresses",)),
     ("POST", "/api/interfaces/{vm_interface_id}/bridge"): Write(
@@ -347,15 +358,25 @@ WRITES: dict[tuple[str, str], Write] = {
     **_crud(_PORTS, "port_id", "ports", "AppliancePortRead", _PORT,
             {**_PORT, "remove_uplink": w("lines:delete"), "whole_bond": w(reads=("ports.bond",))}, "ports.label"),
     ("POST", f"{_PORTS}/{{port_id}}/link"): Write(
-        ("ports.links",), {"peer_port_id": FREE, "peer_interface_id": FREE},
+        ("ports.links",), {"peer_port_id": FREE, "peer_interface_id": FREE, **_CABLE_PATH},
         shape="ApplianceLinkRead", shown=("ports.links",),
     ),
+    ("PUT", f"{_PORTS}/{{port_id}}/link/path"): _PATH,
     ("DELETE", f"{_PORTS}/{{port_id}}/link"): Write(("ports.links",)),
     ("PUT", f"{_PORTS}/{{port_id}}/uplink"): Write(
-        ("lines:create", "lines.port_id"), {**_LINE, "make_wan": w("ports.role")},
+        ("lines:create", "lines.port_id"), {
+            **_LINE, "make_wan": w("ports.role"),
+            "path": w("lines.port_id", reads=(*_SEES_PATH, "lines.port_id"), fields=_STEP),
+        },
         shape="UplinkRead", whole=_LINE_WHOLE,
     ),
     ("DELETE", f"{_PORTS}/{{port_id}}/uplink"): Write(("lines:delete",), query=("keep_addresses",)),
+    # -- in-line devices: one that goes is taken off every cable and line
+    **_crud("/api/in-line-devices", "device_id", "in_line", "InLineDeviceRead", _IN_LINE,
+            {**_IN_LINE, "kind": w("in_line.kind", reads=("in_line.poe_standard",))}, "in_line.name"),
+    ("DELETE", "/api/in-line-devices/{device_id}"): Write(
+        ("in_line:delete", "ports.links", "lines.port_id", "lines.interface_id"),
+    ),
     # -- bonds: of a host's interfaces or of a device's ports, said by the row
     ("POST", "/api/bonds"): Write(
         _BONDS, {**_BOND, "appliance_id": FREE, "host_id": w("interfaces:create", "interfaces.host_id")},

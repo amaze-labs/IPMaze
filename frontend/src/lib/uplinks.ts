@@ -1,5 +1,6 @@
 import i18n, { locale } from "@/i18n";
-import type { ApplianceOverview, HostOverview, OverviewPort, SiteUplink, Uplink, UplinkInput, UplinkWrite } from "@/api/schemas";
+import type { ApplianceOverview, HostOverview, OverviewPort, PathStep, PathStepInput, SiteUplink, Uplink, UplinkInput, UplinkWrite } from "@/api/schemas";
+import { pathDraft, pathHidden } from "@/lib/pathSteps";
 import { portTag } from "@/lib/ports";
 import { publicAddressesText } from "@/lib/publicAddresses";
 
@@ -15,11 +16,14 @@ export interface UplinkDraft {
   had: string[];
   down: string;
   up: string;
+  /** What it passes through (#749), and what it did when the form opened. */
+  path: PathStepInput[];
+  through: PathStep[];
 }
 
 const text = (v: number | null) => (v == null ? "" : String(v));
 
-export const uplinkDraft = (u: UplinkWrite | null | undefined): UplinkDraft => ({
+export const uplinkDraft = (u: (UplinkWrite & Partial<Pick<Uplink, "path">>) | null | undefined): UplinkDraft => ({
   recorded: !!u,
   kind: u?.kind ?? "fiber",
   role: u?.role ?? "primary",
@@ -28,6 +32,8 @@ export const uplinkDraft = (u: UplinkWrite | null | undefined): UplinkDraft => (
   had: u?.public_addresses ?? [],
   down: text(u?.download_mbps ?? null),
   up: text(u?.upload_mbps ?? null),
+  path: pathDraft(u?.path ?? []),
+  through: u?.path ?? [],
 });
 
 const mbps = (v: string) => {
@@ -35,15 +41,17 @@ const mbps = (v: string) => {
   return Number.isFinite(n) && n >= 0 ? n : null;
 };
 
-/** The addresses go only when the list was changed: a write replaces the set,
- *  and one recorded meanwhile would be deleted. */
-export const uplinkWrite = (d: UplinkDraft): UplinkInput => ({
+/** The addresses and the path go only when they were changed: a write replaces
+ *  the set, and one recorded meanwhile would be deleted. On a cellular port
+ *  (`modem`) there is no path: what was picked before it became one is left. */
+export const uplinkWrite = (d: UplinkDraft, modem = false): UplinkInput => ({
   kind: d.kind,
   role: d.role,
   carrier: d.carrier.trim() || null,
   ...(d.addresses.join() !== d.had.join() && { public_addresses: d.addresses }),
   download_mbps: mbps(d.down),
   upload_mbps: mbps(d.up),
+  ...(!modem && !pathHidden(d.through) && JSON.stringify(d.path) !== JSON.stringify(pathDraft(d.through)) && { path: d.path }),
 });
 
 /**

@@ -13,6 +13,7 @@ import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
 import { LinesGoNote } from "@/components/common/LinesGoNote";
 import { UplinkFields } from "@/components/common/UplinkFields";
 import type { PublicAddressesHandle } from "@/components/common/PublicAddressesField";
+import { usePathReady } from "@/components/inLine/PathFields";
 import { Button } from "@/components/ui/Button";
 import { SelectInput, SelectItem, TextInput, fieldLabel, fieldLabelSuffix } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
@@ -42,6 +43,7 @@ export function VirtualPortModal({ isOpen, onClose, a, port }: Props) {
   const [mac, setMac] = useState("");
   const [bridges, setBridges] = useState<string[]>([]);
   const [uplink, setUplink] = useState<UplinkDraft>(() => uplinkDraft(null));
+  const pathOk = usePathReady(uplink.recorded ? uplink.path : []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -172,6 +174,7 @@ export function VirtualPortModal({ isOpen, onClose, a, port }: Props) {
                   none={t("portForm.uplink.none")}
                   siteId={a.site_id}
                   uplinkId={port?.uplink?.id}
+                  from={a.name}
                   addressesRef={addresses}
                 />
               )}
@@ -182,7 +185,7 @@ export function VirtualPortModal({ isOpen, onClose, a, port }: Props) {
               {t("common:actions.cancel")}
             </Button>
             <ReadOnlyTooltip show={!canWrite}>
-              <Button type="submit" form="virtual-port-form" variant="primary" isLoading={mutation.isPending} isDisabled={!canWrite}>
+              <Button type="submit" form="virtual-port-form" variant="primary" isLoading={mutation.isPending} isDisabled={!canWrite || !pathOk}>
                 {t(port ? "portForm.saveChanges" : "virtual.addInterface")}
               </Button>
             </ReadOnlyTooltip>

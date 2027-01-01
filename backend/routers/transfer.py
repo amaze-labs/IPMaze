@@ -95,6 +95,8 @@ from models import (
     HostLabel,
     HostLink,
     HostParent,
+    InLineDevice,
+    InLineStep,
     Int,
     Interface,
     InterfaceBase,
@@ -148,6 +150,7 @@ from models import (
 from page_links import to_ids, to_refs
 from appliance_maintenance import intrinsic_uplink_values
 from models import AP_UPLINK_PORT_NUMBER
+from routers._in_line import check_kind, check_position, load_paths
 from routers._import_document import IMPORT_TURN, DocumentReader
 from routers._wifi_vault import get_vault, set_vault
 from routers._appliance_addresses import load_appliance_addresses
@@ -598,6 +601,30 @@ class AppliancePortIn(BaseModel):
         return self.number
 
 
+class InLineDeviceIn(BaseModel):
+    """What sits in the middle of a cable or of a line (#749)."""
+    model_config = _COMMON_CFG
+    ref: _Ref = Field(alias="_ref")
+    site_ref: _Ref
+    kind: Annotated[str, enum_of(_m.ALLOWED_IN_LINE_KINDS)]
+    name: str
+    model: Optional[str] = None
+    description: Optional[str] = None
+    positions: Int = 1
+    poe_standard: Optional[Annotated[str, enum_of(_m.ALLOWED_POE_STANDARDS)]] = None
+
+
+class PathStepRefIn(BaseModel):
+    """One of them on a path, which goes from the end its row names first, or
+    from our end of a line. Missing in an older document."""
+    model_config = _COMMON_CFG
+    device_ref: _Ref
+    position: Optional[Int] = None
+
+
+_PathIn = Annotated[List[PathStepRefIn], MaxLen(_m.PATH_MAX), FailFast()]
+
+
 class UplinkIn(BaseModel):
     """The Internet line of a WAN port (#361) or of a host's interface
     (#597), exactly one of the two; the API's rules, by `UplinkWrite`."""
@@ -613,12 +640,13 @@ class UplinkIn(BaseModel):
     public_address: _OldAddress = Field(default=None, max_length=SUBNET_MAX)
     download_mbps: Optional[Float] = None
     upload_mbps: Optional[Float] = None
+    path: _PathIn = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _as_the_api(self):
-        own = {"ref", "port_ref", "interface_ref", "public_address"}
+        own = {"ref", "port_ref", "interface_ref", "public_address", "path"}
         clean = UplinkWrite.model_validate(self.model_dump(exclude=own))
-        for k, v in clean.model_dump(exclude={"public_address", "public_addresses"}).items():
+        for k, v in clean.model_dump(exclude={"public_address", "public_addresses", "path"}).items():
             object.__setattr__(self, k, v)
         return self
 
@@ -645,6 +673,7 @@ class ApplianceLinkIn(BaseModel):
     port_ref: _Ref
     peer_port_ref: Optional[_Ref] = None
     peer_interface_ref: Optional[_Ref] = None
+    path: _PathIn = Field(default_factory=list)
 
 
 class HostLinkIn(BaseModel):
@@ -652,6 +681,7 @@ class HostLinkIn(BaseModel):
     # No `_ref` — leaf record. A cable between two host interfaces (#74).
     interface_a_ref: _Ref
     interface_b_ref: _Ref
+    path: _PathIn = Field(default_factory=list)
 
 
 class InterfaceBridgeIn(BaseModel):
@@ -708,6 +738,7 @@ class ImportPayload(BaseModel):
     site_vpns: List[SiteVpnIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     appliances: List[ApplianceIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     appliance_ports: List[AppliancePortIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
+    in_line_devices: List[InLineDeviceIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     appliance_links: List[ApplianceLinkIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     uplinks: List[UplinkIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
     public_addresses: List[PublicAddressIn] = Field(default_factory=list, max_length=_IMPORT_LIST_MAX, fail_fast=True)
@@ -867,6 +898,9 @@ def export_all(
     host_links = session.exec(
         scope_list(select(HostLink), HostLink, ctx).order_by(HostLink.created_at)
     ).all()
+    in_line_devices = session.exec(
+        scope_list(select(InLineDevice), InLineDevice, ctx).order_by(InLineDevice.created_at, InLineDevice.id)
+    ).all()
     interface_bridges = session.exec(
         scope_list(select(InterfaceBridge), InterfaceBridge, ctx).order_by(
             InterfaceBridge.created_at
@@ -895,11 +929,18 @@ def export_all(
     # Lines and VIPs gain a ref so public addresses can name them (#610).
     uplink_ref = {u.id: f"u_{i}" for i, u in enumerate(uplinks)}
     vip_ref = {v.id: f"v_{i}" for i, v in enumerate(vips)}
+    in_line_ref = {d.id: f"il_{i}" for i, d in enumerate(in_line_devices)}
+    paths = {
+        cable_id: [{"device_ref": in_line_ref[step.device_id], "position": step.position} for step in path]
+        for model, rows in ((ApplianceLink, links), (HostLink, host_links), (Uplink, uplinks))
+        for cable_id, path in load_paths(session, model, [row.id for row in rows]).items()
+    }
     bond_ref = {b.id: f"b_{i}" for i, b in enumerate(bonds)}
     page_ref = {p.id: f"pg_{i}" for i, p in enumerate(pages)}
     linked = {
         "site": site_ref, "network": network_ref, "host": host_ref, "appliance": appliance_ref,
         "vip": vip_ref, "cluster": cluster_ref, "wifi": wifi_ref, "page": page_ref,
+        "in-line-device": in_line_ref,
     }
 
     # Member refs per bond, in BOND ORDER (bond_order, NULLs — rows bonded
@@ -1241,6 +1282,7 @@ def export_all(
                 "carrier": u.carrier,
                 "download_mbps": u.download_mbps,
                 "upload_mbps": u.upload_mbps,
+                "path": paths.get(u.id, []),
             }
             for u in uplinks
             if u.port_id in port_ref or u.interface_id in interface_ref
@@ -1258,6 +1300,19 @@ def export_all(
             }
             for a in public_addresses
         ],
+        "in_line_devices": [
+            {
+                "_ref": in_line_ref[d.id],
+                "site_ref": site_ref[d.site_id],
+                "kind": d.kind,
+                "name": d.name,
+                "model": d.model,
+                "description": d.description,
+                "positions": d.positions,
+                "poe_standard": d.poe_standard,
+            }
+            for d in in_line_devices
+        ],
         "appliance_links": [
             {
                 "port_ref": port_ref.get(l.port_id),
@@ -1267,6 +1322,7 @@ def export_all(
                 "peer_interface_ref": interface_ref.get(l.peer_interface_id)
                 if l.peer_interface_id
                 else None,
+                "path": paths.get(l.id, []),
             }
             for l in links
         ],
@@ -1274,6 +1330,7 @@ def export_all(
             {
                 "interface_a_ref": interface_ref[hl.interface_a_id],
                 "interface_b_ref": interface_ref[hl.interface_b_id],
+                "path": paths.get(hl.id, []),
             }
             for hl in host_links
             # Only when both endpoints have refs (they always should, since
@@ -1446,7 +1503,7 @@ _ROW_NOUNS = {
     "site_vpn": "SiteVpn", "link": "Link", "host_link": "Host link",
     "interface_bridge": "Interface bridge", "overlay_route": "Overlay route",
     "uplink": "Uplink", "public_address": "Public address",
-    "page": "Page",
+    "page": "Page", "in_line_device": "In-line device",
 }
 
 
@@ -1628,6 +1685,37 @@ def _check_vip_routers(payload: "ImportPayload", kinds: dict[str, str], warnings
 def _refused(row: dict, code: str, **params):
     """A row the API refuses with `code`, in that rule's own words."""
     return api_error("import_row_invalid", **row, message=invalid(code, **params).message())
+
+
+def _check_paths(payload: "ImportPayload") -> None:
+    """The API's rules for what a cable or a line passes through (#749), on
+    the cables that are kept."""
+    devices = {d.ref: d for d in payload.in_line_devices}
+    media = {p.ref: p.media for p in payload.appliance_ports}
+    taken: set[tuple[str, int]] = set()
+    for kind, rows in (
+        ("link", payload.appliance_links), ("host_link", payload.host_links), ("uplink", payload.uplinks),
+    ):
+        for idx, row in enumerate(rows):
+            what, here = _row(kind, index=idx), set()
+            if kind == "uplink" and row.path and media.get(row.port_ref) in _m.PORT_CELLULAR_MEDIA:
+                raise _refused(what, "path_on_cellular")
+            for step in row.path:
+                if (device := devices.get(step.device_ref)) is None:
+                    raise api_error(
+                        "import_in_line_device_ref_not_found", **what, field="device_ref", ref=step.device_ref
+                    )
+                if step.device_ref in here:
+                    raise _refused(what, "path_device_twice", name=device.name)
+                here.add(step.device_ref)
+                try:
+                    check_kind(device.kind, device.name, kind == "uplink")
+                    step.position = check_position(device.positions, device.name, step.position)
+                except ApiError as exc:
+                    raise api_error("import_row_invalid", **what, message=exc.detail) from exc
+                if (step.device_ref, step.position) in taken:
+                    raise _refused(what, "path_position_taken", name=device.name, position=step.position)
+                taken.add((step.device_ref, step.position))
 
 
 def _check_virtual_appliances(payload: "ImportPayload", warnings: "_Warnings") -> None:
@@ -1921,6 +2009,9 @@ def import_all(
             },
             _row("site", s.name),
         )
+    for d in payload.in_line_devices:
+        fields = d.model_dump(exclude={"ref", "site_ref"})
+        _crud_validate(_m.InLineFields, d, fields, _row("in_line_device", d.name))
     for w in payload.wifis:
         _crud_validate(
             WifiBase, w,
@@ -2145,6 +2236,12 @@ def import_all(
     host_refs = {h.ref for h in payload.hosts}
 
     _check_unique([p.ref for p in payload.pages], "page")
+    _check_unique([d.ref for d in payload.in_line_devices], "in-line device")
+    for d in payload.in_line_devices:
+        if d.site_ref not in site_refs:
+            raise api_error(
+                "import_site_ref_not_found", **_row("in_line_device", d.name), field="site_ref", ref=d.site_ref
+            )
     _check_unique([o.ref for o in payload.overlays], "overlay")
     _check_unique([m.ref for m in payload.overlay_members], "overlay member")
     overlay_refs = {o.ref for o in payload.overlays}
@@ -2679,6 +2776,7 @@ def import_all(
         seen_hostlink_iface_refs |= ends
         kept_host_links.append(hl)
     payload.host_links = kept_host_links
+    _check_paths(payload)
 
     # ---- Interface→bridge cross-refs (#75) ----
     # The source must be a VM interface; the bridge must be on one of the VM's
@@ -2907,7 +3005,7 @@ def import_all(
     # --------------------------------------------------------------
     if replace:
         # DB-level cascades take care of the rest:
-        #   Site → Network → Interface, Vip
+        #   Site → Network → Interface, Vip; InLineDevice → its steps
         #   Host → Interface, HostLabel, HostParent (as VM or as parent)
         #   Interface → host_link, interface_bridge (all endpoints CASCADE), so
         #          host-host links and bridge attachments go when their
@@ -3292,16 +3390,27 @@ def import_all(
             )
     session.flush()
 
+    in_line_uuid: dict[str, UUID] = {}
+    for d in payload.in_line_devices:
+        row = InLineDevice(
+            tenant_id=tenant_id, **owner, site_id=site_uuid[d.site_ref], **d.model_dump(exclude={"ref", "site_ref"}),
+        )
+        add(row)
+        in_line_uuid[d.ref] = row.id
+    # Cables and lines with a path, written once all of them exist.
+    passing: list[tuple[str, UUID, list[PathStepRefIn]]] = []
+
     uplink_ids: list[UUID] = []
     for u in payload.uplinks:
         row = Uplink(
             tenant_id=tenant_id, **owner,
             port_id=port_uuid[u.port_ref] if u.port_ref is not None else None,
             interface_id=interface_uuid[u.interface_ref] if u.interface_ref is not None else None,
-            **u.model_dump(exclude={"ref", "port_ref", "interface_ref", "public_address"}),
+            **u.model_dump(exclude={"ref", "port_ref", "interface_ref", "public_address", "path"}),
         )
         add(row)
         uplink_ids.append(row.id)
+        passing.append(("uplink_id", row.id, u.path))
 
     for lk in payload.appliance_links:
         row = ApplianceLink(
@@ -3318,6 +3427,7 @@ def import_all(
             ),
         )
         add(row)
+        passing.append(("appliance_link_id", row.id, lk.path))
 
     # Host-to-host links — after interfaces exist. Canonicalize ordering so the
     # pair constraint holds (interface_a_id < interface_b_id as strings).
@@ -3326,14 +3436,21 @@ def import_all(
         b_id = interface_uuid[hl.interface_b_ref]
         if str(a_id) >= str(b_id):
             a_id, b_id = b_id, a_id
-        add(
-            HostLink(
-                tenant_id=tenant_id,
-                **owner,
-                interface_a_id=a_id,
-                interface_b_id=b_id,
-            )
+            hl.path = hl.path[::-1]
+        row = HostLink(
+            tenant_id=tenant_id,
+            **owner,
+            interface_a_id=a_id,
+            interface_b_id=b_id,
         )
+        add(row)
+        passing.append(("host_link_id", row.id, hl.path))
+    session.flush()
+    for column, cable_id, path in passing:
+        for n, step in enumerate(path):
+            add(InLineStep(
+                device_id=in_line_uuid[step.device_ref], position=step.position, step=n, **{column: cable_id},
+            ))
 
     # Interface→bridge attachments (#75) — after interfaces and parents exist.
     for ib in payload.interface_bridges:
@@ -3473,7 +3590,7 @@ def import_all(
 
     _insert_pages(session, ctx, payload.pages, {
         "site": site_uuid, "network": network_uuid, "host": host_uuid, "appliance": appliance_uuid,
-        "vip": vip_uuid, "cluster": cluster_uuid, "wifi": wifi_uuid,
+        "vip": vip_uuid, "cluster": cluster_uuid, "wifi": wifi_uuid, "in-line-device": in_line_uuid,
     }, warnings)
 
     # After everything a line's site is derived from.
@@ -3504,6 +3621,7 @@ def import_all(
         "site_vpns": len(payload.site_vpns),
         "appliances": len(payload.appliances),
         "appliance_ports": len(payload.appliance_ports),
+        "in_line_devices": len(payload.in_line_devices),
         "uplinks": len(payload.uplinks),
         "appliance_links": len(payload.appliance_links),
         "host_links": len(payload.host_links),

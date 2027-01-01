@@ -10,11 +10,13 @@ import {
   Interface,
   Network,
   NetworkAppliance,
+  PathStepInput,
 } from "@/api/schemas";
 import { APPLIANCES_OVERVIEW_KEY, linkPort, listAppliancesOverview, updateAppliance } from "@/api/endpoints/appliances";
 import { AppliancePortPicker, HostInterfacePicker, useInterfaceWhere } from "@/components/common/CableEndPicker";
 import { EntityAutocomplete } from "@/components/common/EntityAutocomplete";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { PathFields, usePathReady } from "@/components/inLine/PathFields";
 import { useTenant } from "@/auth/TenantContext";
 import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/common/Segmented";
@@ -24,6 +26,7 @@ import { typeAndSpeed } from "@/lib/portMedia";
 import { isIntrinsicUplink, portName } from "@/lib/ports";
 import { interfaceLabel } from "@/lib/interfaces";
 import { sameSiteOrUnknown, useCableSites } from "@/lib/cableSites";
+import { invalidateWiring } from "@/components/bonds/wiring";
 import { fieldLabel } from "@/components/ui/fields";
 
 interface ConnectPortModalProps {
@@ -64,6 +67,8 @@ export function ConnectPortModal({
   const [peerApplianceId, setPeerApplianceId] = useState<string>("");
   const [peerPortId, setPeerPortId] = useState<string>("");
   const [airApId, setAirApId] = useState<string>("");
+  const [path, setPath] = useState<PathStepInput[]>([]);
+  const pathOk = usePathReady(path);
 
   useEffect(() => {
     if (isOpen) {
@@ -72,6 +77,7 @@ export function ConnectPortModal({
       setPeerApplianceId("");
       setPeerPortId("");
       setAirApId("");
+      setPath([]);
     }
   }, [isOpen]);
 
@@ -157,23 +163,18 @@ export function ConnectPortModal({
       if (!port) throw new Error("No port selected");
       if (targetType === "air") return updateAppliance(applianceId, { wireless_uplink_id: airApId });
       if (targetType === "interface") {
-        return linkPort(applianceId, port.id, { peer_interface_id: interfaceId });
+        return linkPort(applianceId, port.id, { peer_interface_id: interfaceId, path });
       }
-      return linkPort(applianceId, port.id, { peer_port_id: peerPortId });
+      return linkPort(applianceId, port.id, { peer_port_id: peerPortId, path });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["appliances"] });
-      queryClient.invalidateQueries({ queryKey: ["appliance", applianceId] });
-      queryClient.invalidateQueries({ queryKey: ["appliance-links"] });
-      queryClient.invalidateQueries({ queryKey: ["interfaces"] });
-      // The host interface's `cabled_to` on the hosts overview rows.
-      queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      invalidateWiring(queryClient);
       onClose();
     },
   });
 
   const canSubmit =
-    targetType === "interface" ? !!interfaceId : targetType === "air" ? !!airApId : !!peerPortId;
+    targetType === "air" ? !!airApId : pathOk && (targetType === "interface" ? !!interfaceId : !!peerPortId);
 
   return (
     <Modal
@@ -267,6 +268,8 @@ export function ConnectPortModal({
                   emptyPlaceholder={t("connect.noOtherAppliances")}
                 />
               )}
+
+              {targetType !== "air" && <PathFields value={path} onChange={setPath} site={site} from={source?.name ?? ""} />}
 
               <p className="text-[11px] text-default-500 pl-1 inline-flex items-center gap-1.5">
                 {targetType === "air" ? <Wifi size={12} className="shrink-0" /> : <Cable size={12} className="shrink-0" />}

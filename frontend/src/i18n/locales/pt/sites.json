@@ -385,7 +385,7 @@
     "overviewError": "Não foi possível carregar o que há aqui e os links para outros sites",
     "delete": {
       "title": "Excluir {{name}}?",
-      "description": "As redes, os equipamentos e as VPNs entre sites dele vão junto, assim como toda interface nessas redes. Os hosts ficam, sem esses endereços. Isto não pode ser desfeito.",
+      "description": "As redes, os equipamentos, os dispositivos intermediários e as VPNs entre sites dele vão junto, assim como toda interface nessas redes. Os hosts ficam, sem esses endereços. Isto não pode ser desfeito.",
       "confirm": "Excluir site",
       "addresses_one": "{{count}} endereço público vai junto.",
       "addresses_other": "{{count}} endereços públicos vão junto.",

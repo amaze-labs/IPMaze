@@ -1,16 +1,18 @@
 import { useTranslation } from "react-i18next";
 import { Plug, Unplug } from "lucide-react";
 
-import type { HostKind, HostOverviewInterface } from "@/api/schemas";
+import type { HostOverview, HostOverviewInterface } from "@/api/schemas";
 import { ReadOnlyTooltip } from "@/components/common/ReadOnlyTooltip";
+import { EditPathButton } from "@/components/inLine/EditPathModal";
 import { Button } from "@/components/ui/Button";
 import { wifiConnection } from "@/lib/interfaces";
 import { cabledPortName } from "@/lib/ports";
+import { uplinkKind } from "@/lib/uplinks";
 import { hides } from "@/lib/hidden";
 
 export interface InterfaceActionsProps {
   iface: HostOverviewInterface;
-  hostKind: HostKind;
+  host: Pick<HostOverview, "id" | "hostname" | "kind" | "site_id">;
   canWrite: boolean;
   onConnect: (iface: HostOverviewInterface) => void;
   /** Its cable (to an appliance port or another host) or its Wi-Fi is to be removed. */
@@ -36,8 +38,8 @@ const wordCls = "@2xl:hidden @6xl:inline";
  * Stateless on purpose: `HostInterfacesTable` renders it in both its table
  * and its row layout, so it must not hold state of its own.
  */
-export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisconnect, onDetach }: InterfaceActionsProps) {
-  const { t } = useTranslation(["hosts", "common"]);
+export function InterfaceActions({ iface, host, canWrite, onConnect, onDisconnect, onDetach }: InterfaceActionsProps) {
+  const { t } = useTranslation(["hosts", "common", "inLine"]);
   if (iface.represents_bond_id) return null;
 
   const connectLabel = t("detail.actions.connectAria", { name: iface.label });
@@ -59,6 +61,22 @@ export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisco
   );
 
   const c = iface.cabled_to;
+  // What its cable passes through, or its Internet line (#749).
+  const pathButton = (line: boolean, to: string) => (
+    <EditPathButton
+      icon
+      wordClass="@2xl:hidden"
+      label={t("inLine:path.edit")}
+      canWrite={canWrite}
+      target={{
+        end: { line, host_id: host.id, interface_id: iface.id },
+        path: line ? iface.uplink!.path : iface.path,
+        site: iface.network?.site_id ?? host.site_id,
+        from: host.hostname,
+        context: `${host.hostname} · ${iface.label} → ${to}`,
+      }}
+    />
+  );
   if (c || iface.wifi) {
     const peer = !c
       ? t("detail.actions.peerWifi", { conn: wifiConnection(iface.wifi!) })
@@ -67,21 +85,24 @@ export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisco
         : `${c.appliance_name ?? t("detail.actions.fallbackAppliance")}${c.port_number !== null ? ` · ${cabledPortName(c, { lower: true })}` : ""}`;
     const label = t("detail.actions.disconnectAria", { name: iface.label, peer });
     return (
-      <ReadOnlyTooltip show={!canWrite}>
-        <span title={label} className="inline-flex">
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={label}
-            className={actionCls}
-            isDisabled={!canWrite}
-            onPress={() => onDisconnect(iface)}
-            startContent={<Unplug size={13} />}
-          >
-            <span className={wordCls}>{t("common:actions.disconnect")}</span>
-          </Button>
-        </span>
-      </ReadOnlyTooltip>
+      <span className="inline-flex items-center justify-end gap-1">
+        {c && pathButton(false, peer)}
+        <ReadOnlyTooltip show={!canWrite}>
+          <span title={label} className="inline-flex">
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={label}
+              className={actionCls}
+              isDisabled={!canWrite}
+              onPress={() => onDisconnect(iface)}
+              startContent={<Unplug size={13} />}
+            >
+              <span className={wordCls}>{t("common:actions.disconnect")}</span>
+            </Button>
+          </span>
+        </ReadOnlyTooltip>
+      </span>
     );
   }
 
@@ -97,7 +118,7 @@ export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisco
     );
   }
 
-  if (hostKind === "virtual" && iface.bridges.length > 0) {
+  if (host.kind === "virtual" && iface.bridges.length > 0) {
     return (
       <span className="inline-flex flex-wrap items-center justify-end gap-1">
         {iface.bridges.map((b) => {
@@ -124,5 +145,11 @@ export function InterfaceActions({ iface, hostKind, canWrite, onConnect, onDisco
       </span>
     );
   }
-  return connect;
+  if (!iface.uplink) return connect;
+  return (
+    <span className="inline-flex items-center justify-end gap-1">
+      {pathButton(true, uplinkKind(iface.uplink))}
+      {connect}
+    </span>
+  );
 }

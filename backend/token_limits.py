@@ -68,6 +68,9 @@ AREAS: dict[str, dict[str, str]] = {
         details="kind role carrier download_mbps upload_mbps",
         links="site_id port_id interface_id appliance_id",
     ),
+    "in_line": _kinds(
+        names="name", notes="description", ids="model", details="kind positions poe_standard", links="site_id",
+    ),
     "wifis": _kinds(
         names="ssid", notes="description", secrets="password", details="band security",
         links="network_ids",
@@ -106,6 +109,7 @@ CREATE_NEEDS: dict[str, tuple[str, ...]] = {
     "appliances": ("appliances.kind", "appliances.name", "appliances.site_id"),
     "ports": (),
     "lines": ("lines.kind", "lines.role", "lines.carrier", "lines.download_mbps", "lines.upload_mbps"),
+    "in_line": ("in_line.kind", "in_line.name", "in_line.site_id"),
     "wifis": ("wifis.ssid",),
     "vips": ("vips.hostname", "vips.ip", "vips.network_id"),
     "reservations": ("reservations.ip", "reservations.note", "reservations.network_id"),
@@ -117,7 +121,7 @@ CREATE_NEEDS: dict[str, tuple[str, ...]] = {
 # What an alias starts with. Every name can have one.
 ALIASES = {
     "sites.name": "site", "hosts.hostname": "host", "appliances.name": "appliance",
-    "ports.label": "port", "wifis.ssid": "wifi", "vips.hostname": "vip", "groups.name": "group",
+    "ports.label": "port", "in_line.name": "in-line", "wifis.ssid": "wifi", "vips.hostname": "vip", "groups.name": "group",
     "overlays.name": "vpn", "overlays.member_name": "member", "overlays.route_name": "route",
     "pages.title": "page",
 }
@@ -453,13 +457,30 @@ _ALL_PUBLIC = (
 # nobody reads or changes one without the other.
 _PORT_NAME = ("ports.label", "ports.printed_number", "ports.media")
 _RANK = p("ports.media", "ports.printed_number")
-_POE_STATE = ("ports.links", "ports.poe", "ports.poe_standard", "ports.poe_needed", "appliances.poe_needed")
+# What powers a device may be an injector on its cable (#749).
+_INJECTOR = ("in_line.kind", "in_line.poe_standard")
+_POE_STATE = (
+    "ports.links", "ports.poe", "ports.poe_standard", "ports.poe_needed", "appliances.poe_needed", *_INJECTOR,
+)
+# What a cable passes through, and a line, by the end it is recorded on. Its
+# order is the cable's: it tells no name.
+_CABLE_PATH = p("ports.links", "in_line", shape="PathStep", order=())
+_LINE_PATH = pick(_which("port_id", "interface_id"), {
+    end: p(f"lines.{end}", "in_line", shape="PathStep", order=()) for end in ("port_id", "interface_id")
+})
+# What goes through a position: a cable, or a line of either kind.
+_THROUGH = ("in_line.positions", "ports.links", "lines.port_id", "lines.interface_id")
 # The end of a cable is a port or an interface; the speed to expect on it is
 # made of both (`routers/_link_speed.py`).
 _FAR_MEDIA = pick(_by("kind"), {"host": p("interfaces.media"), "appliance": p("ports.media")})
 _FAR_SPEED = pick(_by("kind"), {"host": p("interfaces.speed"), "appliance": p("ports.speed")})
 _LINK_SPEED = p("ports.links", "ports.speed", "interfaces.speed")
 _ROUTE_SUBNET = addr("overlays.routes", "networks.subnet")
+_IN_LINE = {
+    **own("in_line", "kind model description positions poe_standard site_id"),
+    "name": name("in_line.name", "id"),
+    "used": p(*_THROUGH, order=()),
+}
 
 _FAR_PORT = {
     "appliance_id": KEEP,
@@ -572,6 +593,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
     "SiteUplink": {
         **_LINE,
         **_LINE_ADDRESSES,
+        "path": _LINE_PATH,
         "appliance_id": p("lines.port_id"),
         "appliance_name": name("appliances.name", "appliance_id", "lines.port_id"),
         "port_id": p("lines.port_id"),
@@ -723,7 +745,9 @@ SHAPES: dict[str, dict[str, Rule]] = {
         **own("interfaces", "name mac addressing tagged poe_needed media speed bridged_to_interface_id"),
         "label": label(),
         "ip": addr("interfaces.ip"),
-        "poe_in": p("interfaces.poe_needed", "ports.links", "ports.poe", "ports.poe_standard"),
+        "poe_in": p("interfaces.poe_needed", "ports.links", "ports.poe", "ports.poe_standard", *_INJECTOR),
+        "poe_injector": p("interfaces.poe_needed", "ports.links", *_INJECTOR, shape="PoeInjector"),
+        "path": _CABLE_PATH,
         "link_speed": _LINK_SPEED,
         "network": p("interfaces.network_id", shape="OverviewNetwork"),
         "bond_id": p("interfaces.bond"),
@@ -899,6 +923,8 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "poe_needed": p("ports.poe_needed", "appliances.poe_needed"),
         "poe_out": p(*_POE_STATE, "interfaces.poe_needed"),
         "poe_in": p(*_POE_STATE),
+        "poe_injector": p(*_POE_STATE, shape="PoeInjector"),
+        "path": _CABLE_PATH,
         "link_speed": _LINK_SPEED,
         "peer": p("ports.links", shape="PortPeer"),
         "uplink": p("lines.port_id", shape="UplinkRead"),
@@ -909,10 +935,31 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "mode": p("ports.bond"),
         "member_ids": p("ports.bond", order=("ports.number",)),
     },
+    # -- in-line devices
+    "PathStep": {
+        "device_id": KEEP,
+        "name": name("in_line.name", "device_id"),
+        "kind": p("in_line.kind"),
+        "position": p("in_line.positions"),
+    },
+    "PathRead": {"path": _CABLE_PATH},
+    "PoeInjector": {**_ref("in_line.name"), "poe_standard": p("in_line.poe_standard")},
+    "InLineDeviceRead": _IN_LINE,
+    "InLineOverview": {**_IN_LINE, "passes": p(*_THROUGH, "interfaces", shape="InLinePass", order=())},
+    "InLinePass": {
+        "position": KEEP,
+        "a": p(shape="PortPeer"),
+        "b": p(shape="PortPeer"),
+        "uplink": p(shape="PassLine"),
+        "path": p("in_line", shape="PathStep", order=()),
+        "powers": p(*_POE_STATE, "interfaces.poe_needed"),
+    },
+    "PassLine": {"id": KEEP, **own("lines", "kind carrier")},
     # -- lines and public addresses
     "UplinkRead": {
         **_LINE,
         **_LINE_ADDRESSES,
+        "path": _LINE_PATH,
         "port_id": p("lines.port_id"),
         "interface_id": p("lines.interface_id"),
     },
@@ -1025,7 +1072,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
     # A number needs what its list needs.
     "Counts": {
         **{area: p(area) for area in ("sites", "networks", "hosts", "appliances", "vips", "wifis")},
-        "clusters": p("groups"), "labels": p("groups"),
+        "clusters": p("groups"), "labels": p("groups"), "in_line_devices": p("in_line"),
     },
     "PageRead": {"title": name("pages.title", "id"), "body": p("pages.body"), "revision": KEEP},
     # -- overlays
@@ -1161,7 +1208,7 @@ _CABLE_END = {
 _SITE_SUBNETS = p("overlays.routes", shape="data:site-subnet")
 SHAPES |= {
     "data:membership": keep("network_id"),
-    "data:cable": {**_CABLE_END, "link_speed": _LINK_SPEED},
+    "data:cable": {**_CABLE_END, "link_speed": _LINK_SPEED, "path": _CABLE_PATH},
     "data:wireless": {},
     "data:bridge": keep("source_interface_id target_interface_id"),
     "data:containment": {},
@@ -1298,6 +1345,7 @@ SHAPES |= {
         "overlay_routes": _table("overlays.routes", shape="x:route"),
         "appliances": _table("appliances", shape="x:appliance"),
         "appliance_ports": _table("ports", shape="x:port"),
+        "in_line_devices": _table("in_line", shape="x:in-line"),
         "uplinks": _table("lines", shape="x:line"),
         "public_addresses": _table("lines.public_addresses", shape="x:public"),
         "appliance_links": _table("ports.links", shape="x:cable"),
@@ -1422,7 +1470,17 @@ SHAPES |= {
         **_LINE,
         "port_ref": p("lines.port_id"),
         "interface_ref": p("lines.interface_id"),
+        "path": pick(_which("port_ref", "interface_ref"), {
+            f"{end}_ref": p(f"lines.{end}_id", "in_line", shape="x:step", order=()) for end in ("port", "interface")
+        }),
     },
+    "x:in-line": {
+        "_ref": KEEP,
+        **own("in_line", "kind model description positions poe_standard"),
+        "name": name("in_line.name", "_ref"),
+        "site_ref": p("in_line.site_id"),
+    },
+    "x:step": {"device_ref": KEEP, "position": p("in_line.positions")},
     "x:public": {
         "address": KEEP,
         "uplink_ref": KEEP,
@@ -1433,8 +1491,13 @@ SHAPES |= {
         "appliance_ref": p("lines.appliance_id"),
         "description": p("lines.description"),
     },
-    "x:cable": {**keep("port_ref peer_port_ref"), "peer_interface_ref": p("interfaces")},
-    "x:host-cable": keep("interface_a_ref interface_b_ref"),
+    "x:cable": {
+        **keep("port_ref peer_port_ref"), "peer_interface_ref": p("interfaces"),
+        "path": p("in_line", shape="x:step", order=()),
+    },
+    "x:host-cable": {
+        **keep("interface_a_ref interface_b_ref"), "path": p("in_line", shape="x:step", order=()),
+    },
     "x:bridge": keep("vm_interface_ref bridge_interface_ref"),
     "x:bond": {
         "_ref": KEEP,
@@ -1528,6 +1591,9 @@ ROUTES: dict[str, Route] = {
     "/api/counts": _route(shape="Counts"),
     "/api/public-addresses": _route("lines.public_addresses", shape="PublicAddressRead", site_id="lines.site_id"),
     "/api/public-addresses/{address_id}": _route("lines.public_addresses", shape="PublicAddressRead"),
+    "/api/in-line-devices": _route("in_line", shape="InLineDeviceRead"),
+    "/api/in-line-devices/{device_id}": _route("in_line", shape="InLineDeviceRead"),
+    "/api/in-line-devices/overview": _route("in_line", shape="InLineOverview", device_id=()),
     "/api/wifis": _route("wifis", shape="WifiRead"),
     "/api/wifis/{wifi_id}": _route("wifis", shape="WifiRead"),
     "/api/wifis/overview": _route("wifis", shape="WifiOverview", wifi_id=()),

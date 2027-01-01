@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Boxes,
   CornerDownLeft,
+  GitCommitHorizontal,
   MapPin,
   Network as NetworkIcon,
   NotebookText,
@@ -26,12 +27,14 @@ import { listNetworks } from "@/api/endpoints/networks";
 import type { Network } from "@/api/schemas";
 import { listHostsOverview } from "@/api/endpoints/hosts";
 import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview } from "@/api/endpoints/appliances";
+import { IN_LINE_OVERVIEW_KEY, listInLineOverview } from "@/api/endpoints/inLineDevices";
 import { listVips } from "@/api/endpoints/vips";
 import { listClusters } from "@/api/endpoints/clusters";
 import { listWifis } from "@/api/endpoints/wifis";
 import { listLabels } from "@/api/endpoints/labels";
 import { KIND_ICON as APPLIANCE_ICON, KIND_LABEL as APPLIANCE_LABEL } from "@/components/appliances/parts";
 import { eyebrow } from "@/components/common/Section";
+import { IN_LINE_ICON, inLineKind } from "@/components/inLine/parts";
 import { usePages } from "@/components/pages/usePages";
 import { Modal } from "@/components/ui/Modal";
 import { cn } from "@/lib/utils";
@@ -41,6 +44,7 @@ import { applianceSearchFields, hostSearchFields, matchesSearch } from "@/lib/in
 import { addressContains } from "@/lib/publicAddresses";
 import { findPublicAddress, findSitesForIp } from "@/lib/siteSearch";
 import { uplinkKind } from "@/lib/uplinks";
+import { inLineSearchFields } from "@/lib/inLine";
 import { lineWith } from "@/lib/pageText";
 import { siteLabel } from "@/lib/siteEmoji";
 
@@ -71,6 +75,7 @@ type Kind =
   | "network"
   | "host"
   | "appliance"
+  | "in-line-device"
   | "vip"
   | "cluster"
   | "wifi"
@@ -104,6 +109,7 @@ const KIND_META: Record<
   network: { label: () => i18n.t("common:entities.networks"), icon: NetworkIcon },
   host: { label: () => i18n.t("common:entities.hosts"), icon: Server },
   appliance: { label: () => i18n.t("common:entities.appliances"), icon: Router, tint: "text-appliance-fg" },
+  "in-line-device": { label: () => i18n.t("common:entities.in_line_devices"), icon: GitCommitHorizontal },
   vip: { label: () => i18n.t("common:entities.vips"), icon: Waypoints, tint: "text-vip-fg" },
   cluster: { label: () => i18n.t("common:entities.clusters"), icon: Boxes },
   wifi: { label: () => i18n.t("layout:search.wifis"), icon: WifiIcon },
@@ -120,6 +126,7 @@ const ROUTE_KIND: Record<string, Kind> = {
   networks: "network",
   hosts: "host",
   appliances: "appliance",
+  "in-line-devices": "in-line-device",
   vips: "vip",
   clusters: "cluster",
   wifis: "wifi",
@@ -139,6 +146,7 @@ const KIND_ORDER: Kind[] = [
   "network",
   "host",
   "appliance",
+  "in-line-device",
   "vip",
   "cluster",
   "wifi",
@@ -191,6 +199,11 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     queryFn: listAppliancesOverview,
     enabled: isOpen,
   });
+  const inLineQuery = useQuery({
+    queryKey: IN_LINE_OVERVIEW_KEY,
+    queryFn: listInLineOverview,
+    enabled: isOpen,
+  });
   const vipsQuery = useQuery({
     queryKey: ["vips"],
     queryFn: listVips,
@@ -238,6 +251,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
       network: [],
       host: [],
       appliance: [],
+      "in-line-device": [],
       vip: [],
       cluster: [],
       wifi: [],
@@ -411,6 +425,20 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
         });
       }
     }
+    for (const d of inLineQuery.data ?? []) {
+      const kind = inLineKind(d.kind);
+      if (matches([kind]) || matchesSearch(query, inLineSearchFields(d, siteName.get(d.site_id)))) {
+        out["in-line-device"].push({
+          kind: "in-line-device",
+          id: d.id,
+          primary: d.name,
+          mono: true,
+          icon: IN_LINE_ICON[d.kind],
+          secondary: [kind, d.model ?? siteName.get(d.site_id)].filter(Boolean).join(" · "),
+          to: `/in-line-devices/${d.id}`,
+        });
+      }
+    }
     for (const v of vipsQuery.data ?? []) {
       if (out.vip.some((hit) => hit.id === v.id)) continue;
       if (matches([v.hostname, v.ip, v.description])) {
@@ -485,6 +513,7 @@ export function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModalProps) {
     placeOf,
     hostsQuery.data,
     appliancesQuery.data,
+    inLineQuery.data,
     vipsQuery.data,
     clustersQuery.data,
     wifisQuery.data,

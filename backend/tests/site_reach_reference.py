@@ -19,7 +19,7 @@ from sqlmodel import SQLModel
 
 from models import (
     ApplianceAddress, ApplianceLink, ApplianceParent, AppliancePort, AppliancePortBridge,
-    ApplianceWifi, Bond, Cluster, Host, HostLabel, HostLink, HostParent, Interface,
+    ApplianceWifi, Bond, Cluster, Host, HostLabel, HostLink, HostParent, InLineDevice, InLineStep, Interface,
     InterfaceBridge, InterfaceWifiAp, IpReservation, Label, NETWORK_KIND_MESH, Network,
     NetworkAppliance, NetworkWifi, Overlay, OverlayMember, OverlayRoute, Page, PublicAddress,
     Site, SiteSpeedtest, SiteVpn, Uplink, Vip, VipAppliance, Wifi,
@@ -118,6 +118,11 @@ KINDS: dict[type[SQLModel], Kind] = {
     OverlayMember: Kind(lambda r, m: _union(r.at(Host, m.host_id), r.at(NetworkAppliance, m.appliance_id))),
     OverlayRoute: Kind(lambda r, x: _union({x.site_id}, r.at(OverlayMember, x.router_member_id)), ends=("site_id",)),
     Page: Kind(lambda r, p: NOWHERE, fixed=True),
+    InLineDevice: Kind(lambda r, d: {d.site_id}),
+    InLineStep: Kind(lambda r, x: _union(
+        r.at(InLineDevice, x.device_id), r.at(ApplianceLink, x.appliance_link_id), r.at(HostLink, x.host_link_id),
+        r.at(Uplink, x.uplink_id),
+    ), of="device_id"),
 }
 
 # Tables with a `tenant_id` (or tied to one) that hold no record of a network.

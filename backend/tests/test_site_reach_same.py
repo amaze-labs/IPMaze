@@ -28,7 +28,7 @@ _MANY = (
     (m.Site, 4), (m.Cluster, 4), (m.Label, 3), (m.Wifi, 4), (m.Page, 1), (m.NetworkAppliance, 8), (m.Network, 10),
     (m.Host, 16), (m.Bond, 6), (m.Interface, 26), (m.AppliancePort, 12), (m.ApplianceAddress, 4), (m.ApplianceWifi, 5),
     (m.ApplianceParent, 4), (m.AppliancePortBridge, 3), (m.HostLabel, 8), (m.HostParent, 9), (m.InterfaceBridge, 4),
-    (m.InterfaceWifiAp, 4), (m.ApplianceLink, 6), (m.HostLink, 3), (m.Uplink, 8), (m.Vip, 6), (m.VipAppliance, 4),
+    (m.InterfaceWifiAp, 4), (m.ApplianceLink, 6), (m.HostLink, 3), (m.Uplink, 8), (m.InLineDevice, 6), (m.InLineStep, 12), (m.Vip, 6), (m.VipAppliance, 4),
     (m.PublicAddress, 12), (m.IpReservation, 3), (m.SiteSpeedtest, 2), (m.SiteVpn, 3), (m.NetworkWifi, 8),
     (m.Overlay, 3), (m.OverlayMember, 7), (m.OverlayRoute, 3),
 )
@@ -40,6 +40,8 @@ _SET = {
 }
 # One of the two, never both.
 _EITHER = {m.PublicAddress: ("site_id", "uplink_id"), m.Uplink: ("interface_id", "port_id"), m.Bond: ("host_id", "appliance_id")}
+# One of the three.
+_CABLE = ("appliance_link_id", "host_link_id", "uplink_id")
 _ONE_OWNER = ("interface_id", "vip_id", "port_id", "appliance_id")
 
 
@@ -131,7 +133,7 @@ class Odd:
             "name": f"n{n}", "title": f"n{n}", "body": "", "hostname": f"n{r.randrange(9)}" if model is m.Host else f"n{n}",
             "ssid": f"n{n}", "color": "#112233", "subnet": f"10.{n // 256}.{n % 256}.0/24", "note": "x", "number": n,
             "address": f"198.51.{n // 256}.{n % 256}", "ip_a": "10.0.0.1", "ip_b": "10.0.0.2", "provider": "x",
-            "download_mbps": 1.0, "upload_mbps": 1.0, "kind": "switch",
+            "download_mbps": 1.0, "upload_mbps": 1.0, "kind": "switch", "step": 0,
         }.items():
             if name in model.model_fields and getattr(row, name, None) is None:
                 setattr(row, name, value)
@@ -144,11 +146,14 @@ class Odd:
         skip = set()
         if model in _EITHER:
             skip.add(r.choice(_EITHER[model]))
+        if model is m.InLineStep:
+            row.position = n
+            skip |= set(_CABLE) - {r.choice(_CABLE)}
         if model is m.PublicAddress:
             skip |= set(_ONE_OWNER) - {r.choice(_ONE_OWNER[:1] * 4 + _ONE_OWNER)}
         for fk, target in sorted(references(model), key=lambda f: f[0].parent.name != "host_id"):
             column = fk.parent.name
-            likely = 1 if column in _EITHER.get(model, ()) or not fk.parent.nullable else _SET.get((model, column), 0.5)
+            likely = 1 if column in (*_EITHER.get(model, ()), *_CABLE) or not fk.parent.nullable else _SET.get((model, column), 0.5)
             if column not in skip and r.random() < likely:
                 if target is m.Bond and model is m.Interface and not self.wild:
                     setattr(row, column, self.bond_of(row.host_id))
@@ -179,11 +184,11 @@ class Odd:
         if what < 0.3:
             s.add(self.row(r.choice([
                 m.Host, m.Interface, m.Interface, m.HostLabel, m.HostParent, m.NetworkWifi, m.Network, m.Vip,
-                m.PublicAddress, m.HostLink, m.OverlayMember, m.Uplink, m.InterfaceWifiAp, m.Cluster,
+                m.PublicAddress, m.HostLink, m.OverlayMember, m.Uplink, m.InterfaceWifiAp, m.Cluster, m.InLineDevice, m.InLineStep,
             ]), self.tenant))
             return
         if what < 0.55:  # what may be all that holds a host, a Wi-Fi or a cluster at a site
-            model = r.choice([m.Interface, m.Interface, m.NetworkWifi, m.HostParent, m.PublicAddress, m.Uplink, m.Vip])
+            model = r.choice([m.Interface, m.Interface, m.NetworkWifi, m.HostParent, m.PublicAddress, m.Uplink, m.Vip, m.InLineStep])
             rows = s.exec(select(model).order_by(*key_columns(model))).all()
             if rows and (what < 0.45 or not has_id(model)):
                 s.delete(r.choice(rows))
