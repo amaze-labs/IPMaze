@@ -30,9 +30,11 @@ export function askedFor(query: string): Asked {
   const typed = query.trim();
   // Leading zeros (`010.20.0.001`) are fine to look for, not to record.
   const plain = typed.includes(":") ? typed : typed.replace(/\b0+(?=\d)/g, "");
+  const address = looksLikeIp(typed) ? parsePublicAddress(plain)?.[0] : undefined;
   return {
     text: typed.toLowerCase(),
-    address: looksLikeIp(typed) ? parsePublicAddress(plain)?.[0] : undefined,
+    // Not an IPv4 written as an IPv6 (`::ffff:c000:201`), as in the API's search.
+    address: address && /^::ffff:[^:]+:[^:]+$/.test(address) ? undefined : address,
     mac: typedMac(typed),
   };
 }

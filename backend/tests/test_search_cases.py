@@ -67,6 +67,8 @@ QUERIES = [
     # public addresses: a machine's of each kind, a line's, nobody's, the agent's, one's own IP inside a subnet
     "203.0.113", "203.0.113.2", "203.0.113.3", "203.0.113.4", "203.0.113.6", "198.51.100.5", "198.51.100.66", "198.51.100.77",
     "192.0.2.70", "192.0.2.20", "192.0.2.21", "2001:db8::10", "2001:DB8:0:0::10", "2001:db8::", "::1",
+    # an IPv4 written as an IPv6 is a text like any other
+    "::ffff:c000:214", "::FFFF:C000:0214", "::ffff:192.0.2.20", "::ffff:0:0", "::ffff:1",
     # spaces around, a kind of appliance the user's language names
     "  nas-01 ", ("Router", ["router"]), ("sw", ["switch"]),
 ]

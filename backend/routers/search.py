@@ -132,15 +132,17 @@ _MAC = re.compile(r"[0-9a-f]{12}")
 
 
 def typed_address(text: str) -> Optional[str]:
-    """A whole IP as it is typed (`010.20.0.001`), as the API writes it."""
+    """A whole IP as it is typed (`010.20.0.001`), as the API writes it. Not an
+    IPv4 written as an IPv6 (`::ffff:c000:201`): no network here holds one."""
     if _V4.fullmatch(text):
         parts = [p.lstrip("0") or "0" for p in text.split(".")]
         return ".".join(parts) if all(len(p) <= 3 and int(p) <= 255 for p in parts) else None
     if _V6.fullmatch(text):
         try:
-            return str(IPv6Address(text))
+            ip = IPv6Address(text)
         except ValueError:
             return None
+        return None if ip.ipv4_mapped else str(ip)
     return None
 
 

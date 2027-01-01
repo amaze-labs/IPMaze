@@ -313,6 +313,11 @@
       {"kind": "host", "id": "a0a853ba-7e47-5387-aad4-36a35b508e6b", "name": "rented-1", "type": "physical"}]},
     {"q": "::1", "applianceKinds": [], "address": "::1", "hits": [
       {"kind": "host", "id": "a0a853ba-7e47-5387-aad4-36a35b508e6b", "name": "rented-1", "type": "physical"}]},
+    {"q": "::ffff:c000:214", "applianceKinds": [], "hits": []},
+    {"q": "::FFFF:C000:0214", "applianceKinds": [], "hits": []},
+    {"q": "::ffff:192.0.2.20", "applianceKinds": [], "hits": []},
+    {"q": "::ffff:0:0", "applianceKinds": [], "hits": []},
+    {"q": "::ffff:1", "applianceKinds": [], "address": "::ffff:1", "hits": []},
     {"q": "  nas-01 ", "applianceKinds": [], "hits": [
       {"kind": "host", "id": "a8165486-e062-54b7-a0b5-5136bc99c3f2", "name": "nas-01", "type": "physical", "description": "ZFS mirror"},
       {"kind": "host", "id": "ca60df0b-af4d-542a-824f-74960b756d1b", "name": "nas-01", "type": "physical", "address": "10.20.0.5"},
