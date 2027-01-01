@@ -96,8 +96,8 @@ export function ClusterFormModal({
     control,
     handleSubmit,
     reset,
-    // `dirtyFields` is read here so that it is tracked: `keepDirtyValues` below.
-    formState: { errors, isSubmitting, dirtyFields: _dirty },
+    // Read here so that it is tracked: `keepDirtyValues` below needs it too.
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm<FormValues>({ defaultValues: emptyForm() });
 
   // A VM added to a cluster of physical machines is not made a member: it is
@@ -157,8 +157,9 @@ export function ClusterFormModal({
       const vms = placed(values.host_ids);
       const payload: ClusterUpdate & { name: string } = buildPayload({ ...values, host_ids: values.host_ids.filter((id) => !vms.some((v) => v.id === id)) });
       if (!isEdit) return createCluster(payload);
-      // Who the members are never came: left alone, not emptied.
-      if (!membersQ.data) delete payload.host_ids;
+      // Members nobody touched are left alone: what is shown may be older than
+      // what is recorded, or may never have come.
+      if (!membersQ.data || !dirtyFields.host_ids) delete payload.host_ids;
       const saved = await updateCluster(cluster!.id, payload);
       const nodes = nodesIn(values.host_ids);
       for (const { id } of vms) {
@@ -174,6 +175,7 @@ export function ClusterFormModal({
       // Membership sync changed host.cluster_id / vip.cluster_id, so
       // hosts and vips lists must be refetched too.
       queryClient.invalidateQueries({ queryKey: ["hosts"] });
+      queryClient.invalidateQueries({ queryKey: ["interface-bridges"] });
       queryClient.invalidateQueries({ queryKey: ["vips"] });
       queryClient.invalidateQueries({ queryKey: ["networks"] });
       // The site overview lists its clusters (name, members) and their VIPs count in the allocation.
