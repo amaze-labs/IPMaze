@@ -422,7 +422,8 @@ class _Search:
         """The hosts at these sites, as the overview derives a host's site
         (`load_host_sites`): enough of them, by name, for a page of hits."""
         # Whoever may be there: by a network, by a public address of an
-        # interface with none, by a node it runs on, by its cluster.
+        # interface with none, or, when no network says where it is itself, by
+        # a node it runs on or by its cluster.
         member, peer = aliased(Host), aliased(Host)
         near = union(
             select(Interface.host_id).join(Network, Network.id == Interface.network_id)
@@ -432,10 +433,18 @@ class _Search:
         ).subquery()
         some = select(near.c.host_id)
         clusters = select(member.cluster_id).where(member.id.in_(some), member.cluster_id.is_not(None))
+
+        def silent(host_id: Any):
+            return ~exists(
+                select(Interface.id).join(Network, Network.id == Interface.network_id)
+                .where(Interface.host_id == host_id, Network.site_id.is_not(None))
+                .where(~exists(select(Overlay.id).where(Overlay.network_id == Network.id)))
+            )
+
         maybe = union(
             some,
-            select(HostParent.vm_host_id).where(HostParent.parent_host_id.in_(some)),
-            select(peer.id).where(peer.cluster_id.in_(clusters)),
+            select(HostParent.vm_host_id).where(HostParent.parent_host_id.in_(some), silent(HostParent.vm_host_id)),
+            select(peer.id).where(peer.cluster_id.in_(clusters), silent(peer.id)),
         ).subquery()
         stmt = self._mine(select(Host.id), Host).where(Host.id.in_(select(maybe.c[0])))
         stmt = stmt.order_by(folded(Host.hostname), Host.id)

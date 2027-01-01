@@ -56,14 +56,25 @@ def test_another_scope_is_never_searched(shared, acme):  # noqa: F811
 
 def test_a_host_is_found_by_the_site_its_overview_shows(shared):
     """The site is derived: by the host's addresses, by the nodes a VM runs on,
-    by its cluster, or by where a rented server's public address comes in."""
+    by its cluster, or by where a rented server's public address comes in. An
+    address on a network a mesh VPN took over says nothing of it."""
+    with Session(engine) as s:
+        mine = {"user_id": None, "tenant_id": s.exec(select(m.Site.tenant_id)).first()}
+        taken = m.Network(subnet="10.98.0.0/24", kind="site", site_id=uid("site-b"), **mine)
+        vm = m.Host(hostname="vm-on-vpn", kind="virtual", role="server", **mine)
+        s.add_all([taken, vm])
+        s.flush()
+        s.add(m.Overlay(name="old-vpn", provider="other", network_id=taken.id, **mine))
+        s.add(m.HostParent(vm_host_id=vm.id, parent_host_id=uid("node-1")))
+        s.add(m.Interface(host_id=vm.id, network_id=taken.id, ip="10.98.0.5", addressing="static", **mine))
+        s.commit()
     sites = {s["id"]: s["name"] for s in shared.get("/api/sites").json()}
     at: dict[str, set] = {name: set() for name in sites.values()}
     for h in shared.get("/api/hosts/overview").json():
         if h["site_id"]:
             at[sites[h["site_id"]]].add(h["id"])
     assert str(uid("vm-on-node")) in at["site-a"] and str(uid("node-2")) in at["site-a"]
-    assert str(uid("rented-1")) in at["colo"]
+    assert str(uid("rented-1")) in at["colo"] and str(_id("vm-on-vpn")) in at["site-a"]
     for name, hosts in at.items():
         r = shared.get("/api/search", params={"q": name, "kinds": "host", "limit": 50})
         assert {h["id"] for h in r.json()["hits"]} == hosts, name
