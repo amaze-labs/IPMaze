@@ -375,11 +375,12 @@ def test_kept_to_a_site_nothing_hidden_is_offered_or_told(shared, erin, keep):  
     keep(uid("site-b"))
     port_b = {"port_id": uid("rt-b/1")}
     answer = ask(erin, "interface", chosen=[uid("nas-b/far"), uid("gw/tun"), uid("nas-a/eth0"), uid("rt-a")], **port_b)
-    assert [label(r) for r in answer["choices"]] == ["gw/eth0", "gw/tun", "nas-01/eth0"]
-    # Of an interface on a mesh they aren't told about, no address.
-    tunnel = answer["choices"][1]
+    # A tunnel takes no cable, whether or not they see its mesh.
+    assert [label(r) for r in answer["choices"]] == ["gw/eth0", "nas-01/eth0"]
+    # One the form already has is still named; of its mesh and its address, nothing.
+    (tunnel,) = answer["chosen"]
+    assert label(tunnel) == "gw/tun"
     assert tunnel["hidden"] and not {"address", "addressing", "subnet"} & tunnel.keys()
-    assert answer["chosen"] == [tunnel]
     for q in ("10.30.0.77", "10.30", "100.64", "nord", "site-a", "node-1"):
         assert offered(erin, "interface", q=q, **port_b) == [], q
     # The cable of the access point ends at a switch of a site they don't see.

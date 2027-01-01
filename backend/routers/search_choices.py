@@ -272,8 +272,9 @@ class _Choices(_Search):
         ]
         stmt = self._interfaces(*first).where(
             Host.kind == "physical", Interface.represents_bond_id.is_(None), Interface.wifi_id.is_(None),
-            # A mesh's interface is a tunnel: no cable.
-            or_(Network.id.is_(None), Network.kind != NETWORK_KIND_MESH),
+            # A mesh's interface is a tunnel: no cable. So is one on a network
+            # the caller can't see: on a site's, they wouldn't see it either.
+            or_(Interface.network_id.is_(None), Network.kind != NETWORK_KIND_MESH),
             *(Interface.id.not_in(ends) for ends in cabled), *fits,
         )
         if self.about.interface_id is not None:
