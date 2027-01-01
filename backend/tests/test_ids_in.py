@@ -97,6 +97,7 @@ SHORT = {
     ("routers/appliances.py", "read_appliances", "seen"): "a subquery",
     ("routers/appliances.py", "read_links", "own"): "a subquery",
     ("routers/host_links.py", "read_host_links", "own"): "a subquery",
+    ("routers/host_overview.py", "read_hosts_overview", "seen"): "a subquery",
     ("routers/host_links.py", "read_interface_bridges", "own"): "a subquery",
     ("routers/users.py", "login", "[typed, trimmed]"): "two spellings of one username",
 }

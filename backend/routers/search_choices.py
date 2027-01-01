@@ -101,6 +101,7 @@ class Choice(BaseModel):
     owner: Optional[str] = None
     owner_id: Optional[UUID] = None
     owner_type: Optional[str] = None
+    role: Optional[str] = None
     description: Optional[str] = None
     model: Optional[str] = None
     cluster: Optional[str] = None
@@ -509,7 +510,7 @@ class _Choices(_Search):
             if asked is not None and (i := next((x for x in own[h.id] if x.network_id == asked), None)):
                 said = {"interface": interface_label(i, around[0].get(asked)), "interface_id": i.id, "address": i.ip}
             out[h.id] = Choice(
-                kind="host", id=h.id, name=h.hostname, type=h.kind, description=h.description or None,
+                kind="host", id=h.id, name=h.hostname, type=h.kind, role=h.role, description=h.description or None,
                 cluster=clusters.get(h.cluster_id), cluster_id=h.cluster_id,
                 **(said | {"site": around[2].get(at.get(h.id)), "site_id": at.get(h.id)}),
             )

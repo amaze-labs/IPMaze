@@ -205,7 +205,8 @@ def _member_sort_key(i: Interface):
 
 @router.get("/api/hosts/overview", response_model=list[HostOverview], tags=["hosts"])
 def read_hosts_overview(
-    host_id: Optional[UUID] = Query(None),
+    host_id: Optional[UUID] = None,
+    network_id: Optional[UUID] = None,
     session: Session = Depends(get_session),
     ctx: RequestContext = Depends(get_context),
 ):
@@ -216,7 +217,8 @@ def read_hosts_overview(
     Wi-Fi, a display `label` for an unnamed one), bonds, labels, cluster, site
     HA placement (`parent_host_ids`, `guest_ids`) and the virtual appliances
     that may run on it (`appliances`) in one call — the read
-    that answers "what is on my network". `host_id` narrows it to one host."""
+    that answers "what is on my network". `host_id` narrows it to one host,
+    `network_id` to the ones with an interface on that network."""
     all_hosts = {h.id: h for h in session.exec(scope_list(select(Host), Host, ctx)).all()}
     if host_id is not None:
         if host_id not in all_hosts:
@@ -224,6 +226,10 @@ def read_hosts_overview(
         targets = [all_hosts[host_id]]
     else:
         targets = sorted(all_hosts.values(), key=lambda h: (h.hostname, str(h.id)))
+    if network_id is not None:
+        seen = select(Network.id).where(Network.id == network_id)  # a hidden one is on nobody (#742)
+        on_it = set(session.exec(select(Interface.host_id).where(Interface.network_id.in_(seen))).all())
+        targets = [h for h in targets if h.id in on_it]
     if not targets:
         return []
     target_ids = [h.id for h in targets]

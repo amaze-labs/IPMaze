@@ -226,7 +226,7 @@ def test_a_node_is_physical_and_of_the_cluster_of_the_first(filled):  # noqa: F8
     assert "a-web" in alone and not {"node-1", "node-2", "vm-on-node"} & set(alone)
     assert ask(filled, "node", q="node-2")["choices"] == [{
         "kind": "host", "id": str(uid("node-2")), "name": "node-2", "type": "physical",
-        "description": "No address yet", "cluster": "pve", "cluster_id": str(uid("pve")), "site": "site-a",
+        "role": "server", "description": "No address yet", "cluster": "pve", "cluster_id": str(uid("pve")), "site": "site-a",
         "site_id": str(uid("site-a")),
     }]
 
@@ -412,6 +412,8 @@ def test_a_hidden_network_finds_no_appliance(shared, erin, keep):  # noqa: F811
     keep(uid("site-b"))
     assert "sw-b" in {a["name"] for a in erin.get("/api/appliances").json()}
     assert erin.get(path).json() == []
+    path = f"/api/hosts/overview?network_id={uid('nord')}"
+    assert shared.get(path).json() != [] == erin.get(path).json()
 
 
 def test_the_lists_of_one_host(filled):  # noqa: F811
