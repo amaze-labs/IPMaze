@@ -102,8 +102,10 @@ def test_a_device_they_see_by_a_mac_they_do_not(team, net, make_client):  # noqa
     assert r.status_code == 201, r.text
     made = _make(alice, t, sites=_limit(milan))
 
-    def found(*answers):
-        r = alice.post(f"/api/sites/{milan}/agent/scan", headers=_in(t), json=_report(MILAN, *answers))
+    def found(*answers, also=()):
+        report = _report(MILAN, *answers)
+        report["answers"][0]["macs"] += [{"mac": mac} for mac in also]
+        r = alice.post(f"/api/sites/{milan}/agent/scan", headers=_in(t), json=report)
         assert r.status_code == 204, r.text
         [finding] = _call(make_client, made, "/api/scans").json()[0]["findings"]
         return finding
@@ -111,7 +113,12 @@ def test_a_device_they_see_by_a_mac_they_do_not(team, net, make_client):  # noqa
     hidden = found(("10.0.0.9", MAC))
     assert (hidden["kind"], hidden["devices"], hidden["recorded"]) == ("address_changed", [], [])
     assert {"devices", "recorded"} <= set(hidden["_withheld"])
+    # Nor beside a MAC of nobody's.
+    conflict = found(("10.0.0.9", MAC), also=["00:00:5E:00:53:99"])
+    assert (conflict["kind"], conflict["devices"]) == ("ip_conflict", []) and "devices" in conflict["_withheld"]
     # By the MAC they do see, it is named.
+    conflict = found(("10.0.0.9", PHONE), also=["00:00:5E:00:53:99"])
+    assert (conflict["kind"], [d["name"] for d in conflict["devices"]]) == ("ip_conflict", ["secret-nas"])
     seen = found(("10.0.0.9", PHONE))
     assert ([d["name"] for d in seen["devices"]], seen["recorded"]) == (["secret-nas"], ["10.0.0.20"])
 

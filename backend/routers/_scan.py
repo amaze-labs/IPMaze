@@ -361,13 +361,15 @@ def _party(party: Party) -> ScanParty:
 
 
 def _device(party: Party, finding: Finding, inventory: NetworkInventory) -> ScanParty:
-    """A device that the MACs say it is. Where they are only on an interface
-    that the caller doesn't see, naming it would tell that interface's MAC: it
-    goes under the interface's id, and `site_answers.py` takes it out like any
-    hidden record."""
-    told = [inventory.unseen.get((party.id, mac)) for mac in finding.macs]
-    if told and all(told):
-        return ScanParty(kind=party.kind, id=told[0], name=None)
+    """A device that the MACs say it is. Where those of them that are its own
+    are only on interfaces that the caller doesn't see, naming it would tell
+    their MAC: it goes under such an interface's id, and `site_answers.py` takes
+    it out like any hidden record. Another device's MAC at the same address (an
+    `ip_conflict`) changes nothing."""
+    own = [mac for mac in finding.macs if mac in inventory.devices[party.id].macs]
+    unseen = [inventory.unseen.get((party.id, mac)) for mac in own]
+    if unseen and all(unseen):
+        return ScanParty(kind=party.kind, id=unseen[0], name=None)
     return _party(party)
 
 
