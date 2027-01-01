@@ -409,6 +409,9 @@ NOT_BOOL = BeforeValidator(_refuse_bool)
 Int = Annotated[int, NOT_BOOL]
 Float = Annotated[float, NOT_BOOL]
 PortNumber = Annotated[int, PydanticField(ge=0, le=65535), NOT_BOOL]
+# "GigabitEthernet1/0/" and the like fit.
+PORT_PREFIX_MAX = 32
+PortPrefix = Annotated[str, PydanticField(max_length=PORT_PREFIX_MAX), AfterValidator(str.strip)]
 
 
 class _OneOf(SchemaDoc):
@@ -3716,8 +3719,18 @@ class AppliancePortBase(SQLModel):
         default=None,
         description=(
             "The number printed next to the socket on the device; null = none. Unique per "
-            "appliance among numbered ports. Not the place: see `number`. Omitted on create, "
-            "it is `number` when no other port of the appliance prints it, else none."
+            "appliance and `number_prefix` among numbered ports. Not the place: see `number`. Omitted "
+            "on create, it is `number` when no other port with that prefix prints it, else none."
+        ),
+    )
+    # #636: '' and not NULL for none, so two ports without one still collide
+    # on their number.
+    number_prefix: PortPrefix = Field(
+        default="",
+        max_length=PORT_PREFIX_MAX,
+        description=(
+            "What goes before the printed number, for a device that counts each group of ports on its "
+            "own: `1/2/` and 1 make `1/2/1`. Empty = none, and always empty without a `printed_number`."
         ),
     )
     label: Optional[str] = Field(default=None, max_length=NAME_MAX)
@@ -3752,7 +3765,7 @@ class AppliancePort(AppliancePortBase, table=True):
         # NULLs never collide (SQLite and PostgreSQL alike): only numbered
         # ports are unique (#519).
         UniqueConstraint(
-            "appliance_id", "printed_number", name="uq_port_appliance_printed_number"
+            "appliance_id", "number_prefix", "printed_number", name="uq_port_appliance_printed_number"
         ),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -3824,13 +3837,15 @@ class AppliancePortRead(AppliancePortBase):
 
 
 class AppliancePortUpdate(RefusesNull, SQLModel):
-    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"number", "poe", "role"})
+    NOT_NULL: ClassVar[frozenset[str]] = frozenset({"number", "number_prefix", "poe", "role"})
     # The create's bounds (#431): a number outside them was stored, and the
     # appliance could no longer be read (AppliancePortRead refused it).
     number: Optional[PortNumber] = None
     # Null = no printed number (#519). A `number` change without it carries
     # the printed number along while the two were equal.
     printed_number: Optional[PortNumber] = None
+    # Omit to leave as is, "" = none (#636). It goes with the printed number.
+    number_prefix: Optional[PortPrefix] = None
     label: Optional[str] = Field(default=None, max_length=NAME_MAX)
     speed: Optional[PortSpeed] = Field(default=None, max_length=10)
     media: Optional[PortMedia] = Field(default=None, max_length=10)
@@ -4443,6 +4458,16 @@ class PanelPrintedNumber(BaseModel):
     the ports this save creates as well as the existing ones."""
     number: PortNumber
     printed_number: Optional[PortNumber]
+    number_prefix: Optional[PortPrefix] = PydanticField(
+        default=None,
+        description="What goes before the number (#636), \"\" = none. Omitted or null, the port keeps its own.",
+    )
+
+    @model_validator(mode="after")
+    def _prefix_needs_number(self):
+        if self.number_prefix and self.printed_number is None:
+            raise invalid("port_prefix_without_number")
+        return self
 
 
 class AppliancePanelUpdate(BaseModel):
@@ -4467,7 +4492,8 @@ class AppliancePanelUpdate(BaseModel):
     `printed_numbers` (#519) sets what the port at each listed final place
     prints, last. An unlisted port keeps its printed number; an unlisted
     port this save creates prints its place when no other port does, else
-    nothing. Two ports on one printed number is a 409."""
+    nothing. Two ports on one printed number with the same `number_prefix`
+    (#636) is a 409."""
     panel_layout: Optional[PanelLayout]
     port_defaults: Optional[AppliancePortDefaults] = None
     range_defaults: List[AppliancePortRangeDefaults] = Field(

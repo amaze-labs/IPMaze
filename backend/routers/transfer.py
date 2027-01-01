@@ -114,6 +114,7 @@ from models import (
     NetworkApplianceBase,
     PanelLayout,
     PortNumber,
+    PortPrefix,
     PublicAddress,
     NetworkBase,
     Overlay,
@@ -155,7 +156,7 @@ from routers._appliance_addresses import load_appliance_addresses
 from routers._appliance_placement import load_parent_ids, load_port_bridges
 from routers._cloud import Component, Subnet, check_site
 from routers._iface_wifi import hold_wifi_links, interface_ap_ids, network_wifi_links
-from routers._port_name import port_name
+from routers._port_name import port_name, printed_name
 from routers._public_addresses import load_lines, place_of_old_value
 from routers._router_pair import record_deduced_routers, vip_router_ids
 from routers._scope import owner_fields, scope_list
@@ -585,6 +586,8 @@ class AppliancePortIn(BaseModel):
     # #519: absent (a document from before it) = the number, as the upgrade
     # did — `printed_or_number` resolves it; an explicit null stays none.
     printed_number: Optional[PortNumber] = None
+    # #636: absent in older documents = none.
+    number_prefix: PortPrefix = ""
     label: Optional[str] = None
     speed: Optional[Annotated[str, enum_of(_m.ALLOWED_PORT_SPEEDS)]] = None
     media: Optional[Annotated[str, enum_of(_m.ALLOWED_PORT_MEDIA)]] = None
@@ -1235,6 +1238,7 @@ def export_all(
                 "appliance_ref": appliance_ref.get(p.appliance_id),
                 "number": p.number,
                 "printed_number": p.printed_number,
+                "number_prefix": p.number_prefix,
                 "label": p.label,
                 "speed": p.speed,
                 "media": p.media,
@@ -2504,18 +2508,21 @@ def import_all(
             walked.add(ref)
             ref = air_uplink.get(ref)
         air_checked |= walked
-    printed_seen: set[tuple[str, int]] = set()
+    printed_seen: set[tuple[str, str, int]] = set()
     for p in payload.appliance_ports:
         # Unique per appliance, as the API (#519), on the resolved value.
         printed = p.printed_or_number(appliance_kind_by_ref.get(p.appliance_ref))
-        if printed is not None:
-            if (p.appliance_ref, printed) in printed_seen:
+        if printed is None:
+            if p.number_prefix:
+                raise _refused(_row("appliance_port", p.ref), "port_prefix_without_number")
+        else:
+            if (p.appliance_ref, p.number_prefix, printed) in printed_seen:
                 raise api_error(
                     "import_port_printed_number_duplicate",
                     **_row("appliance_port", p.ref),
-                    printed_number=printed,
+                    printed_number=printed_name(p.number_prefix, printed),
                 )
-            printed_seen.add((p.appliance_ref, printed))
+            printed_seen.add((p.appliance_ref, p.number_prefix, printed))
         if p.appliance_ref not in appliance_refs:
             raise api_error(
                 "import_appliance_ref_not_found",
@@ -3273,6 +3280,7 @@ def import_all(
             appliance_id=appliance_uuid[p.appliance_ref],
             number=p.number,
             printed_number=p.printed_or_number(appliance_kind_by_ref.get(p.appliance_ref)),
+            number_prefix=p.number_prefix,
             label=p.label,
             speed=p.speed,
             media=p.media,

@@ -146,6 +146,8 @@ _APPLIANCE = {
 }
 _PORT_DEFAULTS = own("ports", "speed media poe poe_standard")
 _PORT = {
+    # One property with the number (#636): clearing that clears it too.
+    "number_prefix": w("ports.printed_number"),
     **own("ports", "number printed_number label poe_needed role mac untagged_vlan tagged_vlans"),
     **_PORT_DEFAULTS,
     "bridge_interface_ids": w("interfaces.bridged_to_interface_id"),
@@ -346,6 +348,7 @@ WRITES: dict[tuple[str, str], Write] = {
             "port_numbers": w("ports.number", fields={"port_id": FREE, "number": w("ports.number")}),
             "printed_numbers": w("ports.printed_number", fields={
                 "number": FREE, "printed_number": w("ports.printed_number"),
+                "number_prefix": w("ports.printed_number"),
             }),
         },
         shape="ApplianceRead", named=("appliances.name", "appliance_id"),

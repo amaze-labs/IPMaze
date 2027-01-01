@@ -81,7 +81,7 @@ def test_order_nesting_and_the_sites_address(api, net):
         "ip": net["nic"]["ip"], "host_id": net["host"]["id"],
         "site_id": site, "site_name": "site-a",
         "appliance_id": None, "appliance_name": None, "port_id": None,
-        "printed_number": None, "unnumbered_index": None, "media": None,
+        "printed_number": None, "number_prefix": None, "unnumbered_index": None, "media": None,
     }
     # the router's own list, and the machine's, each with its own depths
     assert _tree(_gw(api, net)["public_addresses"]) == _tree(s["public_addresses"])[:5]

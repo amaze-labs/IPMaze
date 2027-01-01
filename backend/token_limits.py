@@ -457,6 +457,8 @@ _ALL_PUBLIC = (
     "lines.public_addresses", "lines.site_id", "networks.subnet", "networks.site_id",
 )
 # "Port 7", "SFP+ 2": what a port without a label is called.
+# A prefix (#636) is part of the printed number: one property for the two, so
+# nobody reads or changes one without the other.
 _PORT_NAME = ("ports.label", "ports.printed_number", "ports.media")
 _RANK = p("ports.media", "ports.printed_number")
 _POE_STATE = ("ports.links", "ports.poe", "ports.poe_standard", "ports.poe_needed", "appliances.poe_needed")
@@ -474,6 +476,7 @@ _FAR_PORT = {
     "port_number": p("ports.number"),
     "port_role": p("ports.role"),
     "port_printed_number": p("ports.printed_number"),
+    "port_number_prefix": p("ports.printed_number"),
     "port_media": p("ports.media"),
     "port_unnumbered_index": _RANK,
     "port_poe": p("ports.poe"),
@@ -484,6 +487,7 @@ _FAR_PORT = {
     "interface": label(),
 }
 _PORT = {
+    "number_prefix": p("ports.printed_number"),
     **own("ports", "number printed_number speed media poe poe_standard role mac untagged_vlan tagged_vlans"),
     "label": name("ports.label", "id"),
     "appliance_id": KEEP,
@@ -584,6 +588,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "port_label": name("ports.label", "port_id", "lines.port_id"),
         "port_media": p("ports.media", "lines.port_id"),
         "printed_number": p("ports.printed_number", "lines.port_id"),
+        "number_prefix": p("ports.printed_number", "lines.port_id"),
         "unnumbered_index": p("ports.media", "ports.printed_number", "lines.port_id"),
         "host_id": p("lines.interface_id", "interfaces.host_id"),
         "hostname": name("hosts.hostname", "host_id", "lines.interface_id", "interfaces.host_id"),
@@ -1007,6 +1012,7 @@ SHAPES: dict[str, dict[str, Rule]] = {
         "appliance_name": name("appliances.name", "appliance_id"),
         "port_id": KEEP,
         "printed_number": p("ports.printed_number"),
+        "number_prefix": p("ports.printed_number"),
         "unnumbered_index": _RANK,
         "media": p("ports.media"),
         "site_id": p("lines.site_id"),
@@ -1157,6 +1163,7 @@ _node("appliances", _node_name("appliances.name"), p("appliances.site_id"), {
     "ports": p("ports", shape="data:port", order=("ports.number",)),
 })
 SHAPES["data:port"] = {
+    "number_prefix": p("ports.printed_number"),
     **own("ports", "number printed_number speed media role"),
     "label": name("ports.label", "id"),
     "unnumbered_index": _RANK,
@@ -1454,6 +1461,7 @@ SHAPES |= {
     },
     "x:port": {
         **keep("_ref appliance_ref"),
+        "number_prefix": p("ports.printed_number"),
         **own("ports", "number printed_number speed media poe poe_standard poe_needed role mac"
               " untagged_vlan tagged_vlans"),
         "label": name("ports.label", "_ref"),

@@ -431,6 +431,7 @@ def get_topology(
                         "id": str(p.id),
                         "number": p.number,
                         "printed_number": p.printed_number,
+                        "number_prefix": p.number_prefix,
                         "unnumbered_index": port_rank.get(p.id),
                         "label": p.label,
                         "speed": p.speed,

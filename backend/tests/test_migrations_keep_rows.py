@@ -304,6 +304,37 @@ def test_printed_number_copies_the_number(tmp_path):
     assert printed == {(sw, 0): 0, (sw, 1): 1, (sw, 5): 5, (ap, 0): None, (ap, 1): 1}
 
 
+def test_number_prefix_starts_empty_and_its_numbers_go_with_it(tmp_path):
+    """#636: no port has a prefix after the upgrade; going back, the numbers
+    that had one are dropped, since two ports may share one."""
+    db = tmp_path / "populated.db"
+    _alembic(db, "upgrade", "c7f3a9e1d468")  # the revision before #636
+
+    con = sqlite3.connect(db)
+    user, site, sw = (uuid.uuid4().hex for _ in range(3))
+    _insert(con, "user", id=user, username="migration-probe")
+    _insert(con, "site", id=site, name="A", user_id=user)
+    _insert(con, "network_appliance", id=sw, site_id=site, user_id=user, name="sw-probe", kind="switch")
+    for number in (1, 2, 3):
+        _insert(con, "appliance_port", appliance_id=sw, user_id=user, number=number, printed_number=number, poe=0)
+    con.commit()
+    con.close()
+
+    _alembic(db, "upgrade", "8620360f56fe")
+    con = sqlite3.connect(db)
+    rows = con.execute("SELECT number, number_prefix, printed_number FROM appliance_port ORDER BY number").fetchall()
+    con.execute("UPDATE appliance_port SET number_prefix = '1/2/', printed_number = 1 WHERE number = 3")
+    con.commit()
+    con.close()
+    assert rows == [(1, "", 1), (2, "", 2), (3, "", 3)]
+
+    _alembic(db, "downgrade", "c7f3a9e1d468")
+    con = sqlite3.connect(db)
+    rows = con.execute("SELECT number, printed_number FROM appliance_port ORDER BY number").fetchall()
+    con.close()
+    assert rows == [(1, 1), (2, 2), (3, None)]
+
+
 def test_an_access_point_from_before_the_uplink_port_upgrades(tmp_path):
     """#547: the data migration writes the columns of ITS time — the live
     model has ones later migrations add."""

@@ -408,6 +408,7 @@
   "port_poe_copper_only": "PoE は銅線専用です。{{media}} ポートには設定できません",
   "port_poe_needed_ap": "アクセスポイントでは、必要な PoE はポートではなく本体に登録します",
   "port_poe_standard_invalid": "poe_standard は {{allowed}} のいずれかである必要があります",
+  "port_prefix_without_number": "接頭辞は印字された番号の前に付きます。このポートには番号がありません",
   "port_poe_standard_off": "PoE 規格のあるポートは PoE を給電します。poe は false にできません",
   "port_printed_number_taken": "この機器の別のポートがすでに番号 {{printed_number}} です",
   "port_range_reversed": "範囲の最初のポートは、最後のポートより後にできません",
