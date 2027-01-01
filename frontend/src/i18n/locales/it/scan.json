@@ -120,10 +120,6 @@
     "notTried_one": "{{count}} non provato",
     "notTried_many": "{{count}} non provati",
     "notTried_other": "{{count}} non provati",
-    "left": "L'host è stato registrato senza la sua interfaccia, e non è stato possibile eliminarlo: <anchor>apri {{name}}</anchor> per aggiungere l'interfaccia o eliminarlo.",
-    "leftUnsure": "L'host potrebbe essere stato registrato senza la sua interfaccia, e non è stato possibile eliminarlo: <anchor>apri {{name}}</anchor> per controllare.",
-    "leftUnseen": "{{name}}, trovato a {{ip}}, è stato registrato senza la sua interfaccia, e non è stato possibile eliminarlo: aprilo per aggiungere l'interfaccia o eliminarlo.",
-    "leftUnseenUnsure": "{{name}}, trovato a {{ip}}, potrebbe essere stato registrato senza la sua interfaccia, e non è stato possibile eliminarlo: aprilo per controllare.",
     "sitesError": "Impossibile caricare i siti: per ora non si può registrare niente."
   },
   "pick": {

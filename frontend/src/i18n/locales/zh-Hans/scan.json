@@ -102,10 +102,6 @@
     "registered_other": "已登记 {{count}} 台设备",
     "refused_other": "{{count}} 台被拒绝",
     "notTried_other": "{{count}} 台未尝试",
-    "left": "主机已登记，但没有接口，且无法再将其删除：<anchor>打开 {{name}}</anchor> 以添加接口或删除主机。",
-    "leftUnsure": "主机可能已登记但没有接口，且无法再将其删除：<anchor>打开 {{name}}</anchor> 进行检查。",
-    "leftUnseen": "在 {{ip}} 发现的 {{name}} 已登记，但没有接口，且无法再将其删除：请打开它以添加接口或将其删除。",
-    "leftUnseenUnsure": "在 {{ip}} 发现的 {{name}} 可能已登记但没有接口，且无法再将其删除：请打开它进行检查。",
     "sitesError": "无法加载站点：暂时无法登记任何设备。"
   },
   "pick": {

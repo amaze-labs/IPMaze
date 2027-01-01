@@ -120,10 +120,6 @@
     "notTried_one": "{{count}} sin intentar",
     "notTried_many": "{{count}} sin intentar",
     "notTried_other": "{{count}} sin intentar",
-    "left": "El host se registró sin su interfaz y no se pudo eliminar: <anchor>abre {{name}}</anchor> para añadir la interfaz o eliminarlo.",
-    "leftUnsure": "Puede que el host se haya registrado sin su interfaz, y no se pudo eliminar: <anchor>abre {{name}}</anchor> para comprobarlo.",
-    "leftUnseen": "{{name}}, encontrado en {{ip}}, se registró sin su interfaz y no se pudo eliminar: ábrelo para añadir la interfaz o eliminarlo.",
-    "leftUnseenUnsure": "Puede que {{name}}, encontrado en {{ip}}, se haya registrado sin su interfaz, y no se pudo eliminar: ábrelo para comprobarlo.",
     "sitesError": "No se pudieron cargar los sitios: todavía no se puede registrar nada."
   },
   "pick": {

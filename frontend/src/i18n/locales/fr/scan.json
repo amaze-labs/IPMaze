@@ -120,10 +120,6 @@
     "notTried_one": "{{count}} non essayé",
     "notTried_many": "{{count}} non essayés",
     "notTried_other": "{{count}} non essayés",
-    "left": "L'hôte a été enregistré sans son interface, et n'a pas pu être supprimé : <anchor>ouvre {{name}}</anchor> pour ajouter l'interface ou le supprimer.",
-    "leftUnsure": "L'hôte a peut-être été enregistré sans son interface, et n'a pas pu être supprimé : <anchor>ouvre {{name}}</anchor> pour vérifier.",
-    "leftUnseen": "{{name}}, trouvé à {{ip}}, a été enregistré sans son interface, et n'a pas pu être supprimé : ouvre-le pour ajouter l'interface ou le supprimer.",
-    "leftUnseenUnsure": "{{name}}, trouvé à {{ip}}, a peut-être été enregistré sans son interface, et n'a pas pu être supprimé : ouvre-le pour vérifier.",
     "sitesError": "Impossible de charger les sites : rien ne peut encore être enregistré."
   },
   "pick": {

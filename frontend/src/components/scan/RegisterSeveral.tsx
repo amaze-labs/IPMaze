@@ -1,14 +1,12 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Spinner, toast } from "@heroui/react";
+import { Spinner } from "@heroui/react";
 import { Check, Radar } from "lucide-react";
-import { Link } from "react-router-dom";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
 import { ApiError, formatApiError } from "@/api/client";
 import { createAppliance } from "@/api/endpoints/appliances";
-import { createHost, deleteHost } from "@/api/endpoints/hosts";
-import { createInterface } from "@/api/endpoints/interfaces";
+import { createHost } from "@/api/endpoints/hosts";
 import { listSites } from "@/api/endpoints/sites";
 import type { Scan } from "@/api/schemas";
 import { Segmented } from "@/components/common/Segmented";
@@ -18,8 +16,6 @@ import { SelectInput, SelectItem, TextInput } from "@/components/ui/fields";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/Modal";
 import { locale } from "@/i18n";
 import { cloudSiteIds } from "@/lib/gaps";
-import { ERROR_TOAST_MS } from "@/lib/mutationErrors";
-import { recordPath } from "@/lib/pageLinks";
 import { offers, prefillOf, type FoundDevice } from "@/lib/scanFinds";
 import { isPhone, useRowWindow } from "@/lib/useRowWindow";
 import { cn } from "@/lib/utils";
@@ -52,9 +48,6 @@ interface Row {
   state: "waiting" | "running" | "registered" | "refused";
   /** Why it was refused. */
   reason: string | null;
-  /** A host saved without its interface, that couldn't be deleted. `unsure`:
-   *  the answer about the interface was lost, so it may have it. */
-  left: { id: string; unsure: boolean } | null;
 }
 
 function rowsOf(scans: Scan[]): Row[] {
@@ -75,21 +68,13 @@ function rowsOf(scans: Scan[]): Row[] {
         addressing: found.addressing,
         state: "waiting",
         reason: null,
-        left: null,
       };
     })
   );
 }
 
-/** A host was saved, its interface refused, and it couldn't be deleted. */
-class HostLeft extends Error {
-  constructor(readonly hostId: string, readonly cause: unknown) {
-    super();
-  }
-}
-
-/** What the forms save for the same values: one appliance, or a host and its
- *  interface. */
+/** What the forms save for the same values: one appliance, or a host with its
+ *  interface, both or neither. */
 async function register({ found, name, kind, addressing }: Row, atCloud: boolean): Promise<void> {
   const mac = found.mac;
   if (!isHost(kind)) {
@@ -105,23 +90,18 @@ async function register({ found, name, kind, addressing }: Row, atCloud: boolean
     });
     return;
   }
-  const host = await createHost({ hostname: name.trim(), kind, label_ids: [] });
-  try {
-    await createInterface({
-      host_id: host.id,
+  await createHost({
+    hostname: name.trim(),
+    kind,
+    label_ids: [],
+    interface: {
       network_id: found.network_id,
       addressing,
       ip: addressing === "dhcp" ? null : found.seenAt,
       mac,
       tagged: false,
-    });
-  } catch (err) {
-    // Left there, a second try would make another one.
-    await deleteHost(host.id).catch((e) => {
-      if (!(e instanceof ApiError && e.status === 404)) throw new HostLeft(host.id, err);
-    });
-    throw err;
-  }
+    },
+  });
 }
 
 /** Nobody answered, or the session is over: the next row would fail too. */
@@ -156,16 +136,14 @@ export function RegisterSeveral({ scans, onClose }: { scans: Scan[]; onClose: ()
   const [stopping, setStopping] = useState(false);
   const [outcome, setOutcome] = useState<string | null>(null);
   const stop = useRef(false);
-  const gone = useRef(false);
   useEffect(() => {
-    stop.current = gone.current = false;
+    stop.current = false;
     // Gone from the page while it runs: the row in hand is finished.
     return () => {
-      stop.current = gone.current = true;
+      stop.current = true;
     };
   }, []);
 
-  const closeRef = useRef<HTMLButtonElement>(null);
   const run = useMutation({
     mutationFn: async (queue: Row[]) => {
       const refused = new Set<string>();
@@ -179,18 +157,10 @@ export function RegisterSeveral({ scans, onClose }: { scans: Scan[]; onClose: ()
         try {
           await register(row, cloudSites.has(row.found.site_id));
         } catch (err) {
-          const left = err instanceof HostLeft ? err : null;
-          const why = left ? left.cause : err;
           // Hosts may share a name, appliances may not.
-          const reason = formatApiError(why, { conflict: t("appliances:form.conflict") });
-          after = { state: "refused", reason, left: left && { id: left.hostId, unsure: isCutOff(why) }, on: !left };
-          // Nobody would know of that host: its row went with the window.
-          if (left && gone.current) {
-            const values = { name: row.name.trim(), ip: row.found.seenAt };
-            toast.danger(t(isCutOff(why) ? "several.leftUnseenUnsure" : "several.leftUnseen", values), { timeout: ERROR_TOAST_MS });
-          }
+          after = { state: "refused", reason: formatApiError(err, { conflict: t("appliances:form.conflict") }) };
           refused.add(row.key);
-          cutOff = isCutOff(why);
+          cutOff = isCutOff(err);
         }
         change(row.key, after);
         if (cutOff) break;
@@ -210,10 +180,8 @@ export function RegisterSeveral({ scans, onClose }: { scans: Scan[]; onClose: ()
     setStopping(false);
     setOutcome(null);
     const { registered, refused, notTried } = await run.mutateAsync(picked);
-    // A host an earlier press left behind stays named until the window closes.
-    const leftBefore = rows.some((r) => r.left);
-    if (refused.size + notTried.size === 0 && !leftBefore) return onClose();
-    setRows((all) => all.filter((r) => refused.has(r.key) || notTried.has(r.key) || r.left));
+    if (refused.size + notTried.size === 0) return onClose();
+    setRows((all) => all.filter((r) => refused.has(r.key) || notTried.has(r.key)));
     setOutcome(
       [
         t("several.registered", { count: registered }),
@@ -229,15 +197,9 @@ export function RegisterSeveral({ scans, onClose }: { scans: Scan[]; onClose: ()
     setStopping(true);
   };
   const running = run.isPending;
-  // Only hosts left behind: nothing to press again, and the button goes.
-  const nothingLeft = outcome !== null && rows.every((r) => r.left);
-  useEffect(() => {
-    if (nothingLeft) closeRef.current?.focus();
-  }, [nothingLeft]);
-
   // A MAC listed twice is ticked by hand only: two records of one device are
   // more work to undo than one to add.
-  const inAll = (r: Row) => !!r.name.trim() && !r.left && !r.sameAs;
+  const inAll = (r: Row) => !!r.name.trim() && !r.sameAs;
   const named = rows.filter(inAll);
   const allOn = named.length > 0 && named.every((r) => r.on);
 
@@ -328,16 +290,14 @@ export function RegisterSeveral({ scans, onClose }: { scans: Scan[]; onClose: ()
             outcome
           )}
         </p>
-        <Button ref={closeRef} variant="outline" onPress={running ? askToStop : onClose}>
+        <Button variant="outline" onPress={running ? askToStop : onClose}>
           {t(running ? "several.stop" : outcome === null ? "common:actions.cancel" : "common:actions.close")}
         </Button>
-        {!nothingLeft && (
-          <Button isLoading={running} isDisabled={!running && (!sitesRead || picked.length === 0)} onPress={() => void start()}>
-            {running
-              ? t("several.running", { n: at.n.toLocaleString(locale()), total: at.total.toLocaleString(locale()) })
-              : t("several.submit", { count: picked.length })}
-          </Button>
-        )}
+        <Button isLoading={running} isDisabled={!running && (!sitesRead || picked.length === 0)} onPress={() => void start()}>
+          {running
+            ? t("several.running", { n: at.n.toLocaleString(locale()), total: at.total.toLocaleString(locale()) })
+            : t("several.submit", { count: picked.length })}
+        </Button>
       </ModalFooter>
     </Modal>
   );
@@ -355,12 +315,11 @@ const DeviceRow = memo(function DeviceRow({
   onChange: (key: string, patch: Partial<Row>) => void;
 }) {
   const { t } = useTranslation(["scan", "hosts", "appliances"]);
-  const { found, name, kind, on, left } = row;
+  const { found, name, kind, on } = row;
   const ip = found.seenAt;
   const label = (k: Kind) =>
     k === "physical" ? t("several.physicalHost") : k === "virtual" ? t("several.virtualHost") : t(`appliances:form.kind.${k}`);
-  const locked = running || !!left;
-  const off = !on || locked;
+  const off = !on || running;
   return (
     <div className={cn(COLUMNS, "gap-y-2 py-3 text-[13px]")}>
       {row.state === "running" ? (
@@ -374,7 +333,7 @@ const DeviceRow = memo(function DeviceRow({
           className="size-4 accent-primary"
           aria-label={t("several.which", { ip })}
           checked={on}
-          disabled={locked || !name.trim()}
+          disabled={running || !name.trim()}
           onChange={(e) => onChange(row.key, { on: e.target.checked })}
         />
       )}
@@ -394,7 +353,7 @@ const DeviceRow = memo(function DeviceRow({
         }
         placeholder={t("several.needsName")}
         maxLength={isHost(kind) ? 64 : 120}
-        isDisabled={locked}
+        isDisabled={running}
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck="false"
@@ -429,16 +388,6 @@ const DeviceRow = memo(function DeviceRow({
       {row.reason && (
         <p className="col-start-2 -col-end-1 break-words text-danger">
           {row.reason}
-          {left && !running && (
-            <span className="block text-foreground">
-              <Trans
-                t={t}
-                i18nKey={left.unsure ? "several.leftUnsure" : "several.left"}
-                values={{ name: name.trim() }}
-                components={{ anchor: <Link to={recordPath({ kind: "host", id: left.id })} className="text-link hover:underline" /> }}
-              />
-            </span>
-          )}
         </p>
       )}
     </div>

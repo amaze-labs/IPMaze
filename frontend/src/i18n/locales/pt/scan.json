@@ -120,10 +120,6 @@
     "notTried_one": "{{count}} não tentado",
     "notTried_many": "{{count}} não tentados",
     "notTried_other": "{{count}} não tentados",
-    "left": "O host foi registrado sem a interface e não foi possível excluí-lo: <anchor>abra {{name}}</anchor> para adicionar a interface ou excluí-lo.",
-    "leftUnsure": "O host pode ter sido registrado sem a interface, e não foi possível excluí-lo: <anchor>abra {{name}}</anchor> para conferir.",
-    "leftUnseen": "{{name}}, encontrado em {{ip}}, foi registrado sem a interface e não foi possível excluí-lo: abra-o para adicionar a interface ou excluí-lo.",
-    "leftUnseenUnsure": "{{name}}, encontrado em {{ip}}, pode ter sido registrado sem a interface, e não foi possível excluí-lo: abra-o para conferir.",
     "sitesError": "Não foi possível carregar os sites: ainda não dá para registrar nada."
   },
   "pick": {

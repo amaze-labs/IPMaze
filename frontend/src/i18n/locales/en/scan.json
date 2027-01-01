@@ -111,10 +111,6 @@
     "refused_other": "{{count}} refused",
     "notTried_one": "{{count}} not tried",
     "notTried_other": "{{count}} not tried",
-    "left": "The host was registered without its interface, and couldn't be deleted again: <anchor>open {{name}}</anchor> to add the interface or delete it.",
-    "leftUnsure": "The host may have been registered without its interface, and couldn't be deleted again: <anchor>open {{name}}</anchor> to check it.",
-    "leftUnseen": "{{name}}, found at {{ip}}, was registered without its interface, and couldn't be deleted again: open it to add the interface or delete it.",
-    "leftUnseenUnsure": "{{name}}, found at {{ip}}, may have been registered without its interface, and couldn't be deleted again: open it to check.",
     "sitesError": "Couldn't load the sites: nothing can be registered yet."
   },
   "pick": {

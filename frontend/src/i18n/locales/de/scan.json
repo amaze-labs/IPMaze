@@ -111,10 +111,6 @@
     "refused_other": "{{count}} abgelehnt",
     "notTried_one": "{{count}} nicht versucht",
     "notTried_other": "{{count}} nicht versucht",
-    "left": "Der Host wurde ohne seine Schnittstelle erfasst und konnte nicht wieder gelöscht werden: <anchor>{{name}} öffnen</anchor>, um die Schnittstelle hinzuzufügen oder ihn zu löschen.",
-    "leftUnsure": "Der Host wurde vielleicht ohne seine Schnittstelle erfasst und konnte nicht wieder gelöscht werden: <anchor>{{name}} öffnen</anchor>, um es zu prüfen.",
-    "leftUnseen": "{{name}}, gefunden unter {{ip}}, wurde ohne seine Schnittstelle erfasst und konnte nicht wieder gelöscht werden: Öffne ihn, um die Schnittstelle hinzuzufügen oder ihn zu löschen.",
-    "leftUnseenUnsure": "{{name}}, gefunden unter {{ip}}, wurde vielleicht ohne seine Schnittstelle erfasst und konnte nicht wieder gelöscht werden: Öffne ihn, um es zu prüfen.",
     "sitesError": "Die Standorte konnten nicht geladen werden: Noch kann nichts erfasst werden."
   },
   "pick": {
