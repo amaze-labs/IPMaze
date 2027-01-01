@@ -83,18 +83,20 @@ Derived at read time, never stored. The expected speed of a cable doesn't change
 ## The API
 
 - `GET` / `POST /api/in-line-devices`, `GET` / `PUT` / `DELETE /api/in-line-devices/{id}`.
+- `in_line_devices` in `GET /api/counts`, for the menu.
 - `GET /api/in-line-devices/overview`, narrowed to one with `device_id`: each device with its site, `used`, and what goes through each position in use (the two ends of the cable, or the line and its port, and the whole path).
 - `path` on the two requests that connect a cable, optional: `[{device_id, position}]`, from the port or the interface in the URL outwards.
 - `PUT /api/appliances/{id}/ports/{port_id}/link/path` and `PUT /api/interfaces/{id}/link/path` replace the path of a cable; an empty list removes it. The interface's route works on either kind of cable.
 - `path` in the `PUT` of a line replaces it; omitted or null keeps it.
 - Connecting two bonds records no path: each cable gets its own afterwards.
 
-Every read gives the path **as seen from the end that is read**, so the server turns it round for the other end. A step is `{id, name, kind, position}`, with `position` null on a device that has only one. It is in the appliance overview (`ports[].path`, `ports[].uplink.path`), the host overview (`interfaces[].path`, and the line's), the site overview's `uplinks`, and the cable edges of `/api/topology`.
+Every read gives the path **as seen from the end that is read**, so the server turns it round for the other end. A step is `{device_id, name, kind, position}`, with `position` null on a device that has only one: what is read can be sent back as it is. It is in the appliance overview (`ports[].path`, `ports[].uplink.path`), the host overview (`interfaces[].path`, and the line's), the site overview's `uplinks`, and the cable edges of `/api/topology`.
 
 ## Who sees what
 
-- Scope and roles as for any resource. Limited tokens: a new area for the devices; a path is covered by the property that covers its cable or its line, and a device's name in it by the area.
-- For the access limited to some sites (#742): a device follows its own site. A step at a hidden site shows "another site", with no name and no position. In a visible device, a position used by a hidden cable counts as in use, and nothing more is said.
+- Scope and roles as for any resource. Limited tokens: a new area for the devices; a path needs the area and the property that covers its cable or its line. How a device is powered is now made of the injector's standard too, so a limited token that read it needs the new area as well.
+- The gate on a save (#742) judges a step by its device and by its cable: somebody kept to one site can't take a device of theirs away from under another site's cable.
+- For the access limited to some sites (#742): a device follows its own site. A step at a hidden site keeps its place in the path and is empty, with its fields in `_withheld`: the web app shows "another site". With one between a device and the first injector that is seen, how the device is powered isn't said. In a visible device, a position used by a hidden cable counts as in use, and nothing more is said.
 
 ## Export, import, upgrade
 
