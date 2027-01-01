@@ -12,7 +12,7 @@ from dependencies import engine
 from tests.test_site_routes import acme, demo, erin, keep  # noqa: F401 (fixtures)
 from tests.test_token_limits import limited  # noqa: F401 (fixture)
 
-LISTS = ("sites", "networks", "hosts", "appliances", "vips", "clusters", "wifis", "labels")
+LISTS = ("sites", "networks", "hosts", "appliances", "vips", "clusters", "wifis", "labels", "in_line_devices")
 
 
 def _counts(client, **kw) -> dict:
@@ -23,7 +23,7 @@ def _counts(client, **kw) -> dict:
 
 def _lengths(client, **kw) -> dict:
     """What the sidebar showed when it measured the lists."""
-    rows = {name: client.get(f"/api/{name}", **kw).json() for name in LISTS}
+    rows = {name: client.get(f"/api/{name.replace('_', '-')}", **kw).json() for name in LISTS}
     rows["networks"] = [n for n in rows["networks"] if n["kind"] != "mesh"]
     return {name: len(found) for name, found in rows.items()}
 

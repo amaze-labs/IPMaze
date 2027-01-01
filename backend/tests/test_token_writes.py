@@ -815,8 +815,17 @@ def _story(do) -> None:
     do("POST", f"{A}/duplicate", {"name": "zz-copy", "site_id": far}, appliance_id=switch)
     wan = do("POST", P, {"number": 9, "label": "zz-wan", "role": "wan"}, appliance_id=router)
     do("PUT", f"{P}/{{port_id}}", {"label": "zz-wan-2"}, appliance_id=router, port_id=wan)
-    do("POST", f"{P}/{{port_id}}/link", {"peer_interface_id": eth[0]}, appliance_id=switch, port_id=own[1])
+    panel = do("POST", "/api/in-line-devices", {
+        "kind": "patch_panel", "name": "zz-panel", "site_id": site, "positions": 4,
+    })
+    do("PUT", "/api/in-line-devices/{device_id}", {"description": "zz-rack"}, device_id=panel)
+    do("POST", f"{P}/{{port_id}}/link", {
+        "peer_interface_id": eth[0], "path": [{"device_id": panel, "position": 1}],
+    }, appliance_id=switch, port_id=own[1])
+    for path, ids in ((f"{P}/{{port_id}}", {"appliance_id": switch, "port_id": own[1]}), (I, {"interface_id": eth[0]})):
+        do("PUT", f"{path}/link/path", {"path": [{"device_id": panel, "position": 2}]}, **ids)
     do("DELETE", f"{P}/{{port_id}}/link", appliance_id=switch, port_id=own[1])
+    do("DELETE", "/api/in-line-devices/{device_id}", device_id=panel)
     uplink = do("PUT", f"{P}/{{port_id}}/uplink", {
         "kind": "cable", **line, "public_addresses": ["198.51.100.9"],
     }, appliance_id=router, port_id=wan)

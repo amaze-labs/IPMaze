@@ -89,6 +89,7 @@ _MODEL = {
     "bridge_interface_ids": m.Interface, "bridged_to_interface_id": m.Interface, "peer_interface_id": m.Interface,
     "port_id": m.AppliancePort, "port_ids": m.AppliancePort, "peer_port_id": m.AppliancePort,
     "member_ids": m.Interface, "peer_bond_id": m.Bond, "uplink_id": m.Uplink, "router_member_id": m.OverlayMember,
+    "device_id": m.InLineDevice,
 }
 
 
@@ -134,6 +135,8 @@ def _own_records(client):
     nic = new("interfaces", host_id=host, name="eth0", network_id=net, ip="10.231.0.5")
     mesh = new("overlays", name="vpn-x", provider="x", topology="mesh", subnet="100.64.0.0/24")
     member = new("overlays/%s/members" % mesh, name="peer-x", kind="server", host_id=host, is_router=True)
+    cabled, cabled_nic = new(f"appliances/{switch}/ports", number=8), new("interfaces", host_id=host, name="eth8")
+    new(f"appliances/{switch}/ports/{cabled}/link", peer_interface_id=cabled_nic)
     return {
         "site": a, "site_b": b, "wifi": wifi, "net": net, "host": host, "vm": vm, "switch": switch, "router": router,
         "igw": new("appliances", name="igw-x", kind="igw", site_id=a),
@@ -146,6 +149,8 @@ def _own_records(client):
         "cluster": new("clusters", name="cl-x"),
         "vip": new("vips", hostname="vip-x", ip="10.231.0.8", network_id=net),
         "public": new("public-addresses", address="198.51.100.7", site_id=a),
+        "cabled": cabled, "cabled_nic": cabled_nic,
+        "panel": new("in-line-devices", name="panel-x", kind="patch_panel", site_id=a),
         "bond": new("bonds", name="bond0", mode="active-backup", host_id=host,
                     member_ids=[new("interfaces", host_id=host, name="eth2"),
                                 new("interfaces", host_id=host, name="eth3")]),
@@ -188,7 +193,16 @@ def _bodies(o):
         ("PUT", "/api/appliances/{appliance_id}/panel"): (
             {"appliance_id": o["switch"]}, {"panel_layout": None, "port_numbers": [{"number": 2}]}, {}),
         ("POST", "/api/appliances/{appliance_id}/ports/{port_id}/link"): (
-            {"appliance_id": o["switch"], "port_id": o["port"]}, {}, {}),
+            {"appliance_id": o["switch"], "port_id": o["port"]}, {}, {"device_id": {"peer_interface_id": o["spare"]}}),
+        ("PUT", "/api/appliances/{appliance_id}/ports/{port_id}/link/path"): (
+            {"appliance_id": o["switch"], "port_id": o["cabled"]}, {}, {}),
+        ("PUT", "/api/appliances/{appliance_id}/ports/{port_id}/uplink"): (
+            {"appliance_id": o["router"], "port_id": o["vm_port"]}, {"kind": "dsl", "make_wan": True}, {}),
+        ("PUT", "/api/interfaces/{interface_id}/link/path"): ({"interface_id": o["cabled_nic"]}, {}, {}),
+        ("PUT", "/api/interfaces/{interface_id}/uplink"): ({"interface_id": o["spare"]}, {"kind": "dsl"}, {}),
+        ("POST", "/api/in-line-devices"): ({}, {"name": "panel-new", "kind": "patch_panel"}, {}),
+        ("PUT", "/api/in-line-devices/{device_id}"): (
+            {"device_id": o["panel"]}, {"name": "panel-x", "kind": "patch_panel"}, {}),
         ("POST", "/api/bonds"): (
             {}, {"name": "bond-new", "mode": "active-backup", "host_id": o["host"], "member_ids": []},
             {"appliance_id": {"host_id": None}}),
@@ -216,7 +230,8 @@ def _bodies(o):
             "wifi_ap_id": {"@interface_id": o["nic"], "wifi_id": o["wifi"]},
             "wifi_ap_ids": {"@interface_id": o["nic"], "wifi_id": o["wifi"]},
         }),
-        ("POST", "/api/interfaces/{interface_id}/link"): ({"interface_id": o["spare"]}, {}, {}),
+        ("POST", "/api/interfaces/{interface_id}/link"): (
+            {"interface_id": o["spare"]}, {}, {"device_id": {"peer_interface_id": o["nic"]}}),
         ("POST", "/api/interfaces/{vm_interface_id}/bridge"): ({"vm_interface_id": o["vm_nic"]}, {}, {}),
         ("POST", "/api/networks"): ({}, {"subnet": "10.232.0.0/24", "site_id": o["site"]}, {}),
         ("PUT", "/api/networks/{network_id}"): ({"network_id": o["net"]}, {}, {}),

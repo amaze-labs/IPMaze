@@ -31,6 +31,7 @@ DROP_HOSTS = set("""
     tablet phone-2 laptop-2 tv-bedroom e-reader
 """.split())
 DROP_APPLIANCES = {"ap-shed", "vsw-lab"}
+DROP_IN_LINE = {"sp-shed", "inj-shed"}  # only the cable of cam-shed goes through them
 
 # Descriptions that name what was left out: (list, name) -> what to say.
 DESCRIPTIONS = {
@@ -89,6 +90,8 @@ def _forget(rows: dict[str, list[dict]], gone: set[str]) -> None:
             for k, v in row.items():
                 if k.endswith("_refs"):
                     row[k] = [ref for ref in v if ref not in gone]
+                elif k == "path":
+                    row[k] = [step for step in v if step["device_ref"] not in gone]
 
 
 def _renumber(value, new: dict[str, str]):
@@ -118,7 +121,8 @@ def cut(doc: dict) -> dict:
     _remove(rows, sites
             | _hosts_elsewhere(doc, sites)
             | _named(rows["hosts"], "hostname", DROP_HOSTS)
-            | _named(rows["appliances"], "name", DROP_APPLIANCES))
+            | _named(rows["appliances"], "name", DROP_APPLIANCES)
+            | _named(rows["in_line_devices"], "name", DROP_IN_LINE))
     for key, (by, field) in USED_BY.items():
         still = {ref for r in rows[by] for ref in _as_list(r[field])}
         _remove(rows, used[key] - still)

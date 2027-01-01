@@ -39,6 +39,7 @@ from models import (
     Network,
     NetworkAppliance,
     PanelLayout,
+    PathStep,
     PortBridge,
     Site,
     SiteVpn,
@@ -51,9 +52,11 @@ from routers._appliance_placement import load_parent_ids, load_port_bridges
 from routers._cloud import CloudSubnet, cloud_subnets
 from routers._iface_label import interface_label
 from routers._iface_wifi import interface_ap_ids
+from routers._in_line import PoeInjector, load_paths, poe_in, poe_out, read_path
 from routers._link_speed import link_speed
-from routers._poe import PoeState, poe_state, port_poe_needed
+from routers._poe import PoeState, port_poe_needed
 from routers._port_name import unnumbered_indexes
+from routers._port_peer import PortPeer, interface_peer, port_peer
 from routers._public_address_rows import PublicAddressLists, PublicAddressRow
 from routers._public_addresses import contains, uplink_reads
 from routers._router_pair import load_router_pairs
@@ -84,51 +87,6 @@ class OverviewAddress(BaseModel):
     gateway: bool
 
 
-class PortPeer(BaseModel):
-    """The far end of a port's cable: another appliance's port (the
-    `appliance_*` / `port_*` keys set) or a host interface (`host_*` /
-    `interface_*` / `bond_*`). One shape so the frontend schema stays a
-    single object."""
-
-    kind: Literal["appliance", "host"]
-    appliance_id: Optional[UUID]
-    appliance_name: Optional[str]
-    appliance_kind: Optional[str]
-    port_id: Optional[UUID]
-    port_number: Optional[int]
-    port_label: Optional[str]
-    port_role: Optional[str]
-    # What the far port's name needs (#519): its printed number, else its
-    # media and its rank among the unnumbered ports of that media.
-    port_printed_number: Optional[int]
-    port_media: Optional[str]
-    port_unnumbered_index: Optional[int]
-    # The PoE the far port supplies (#583); null for a host interface.
-    port_poe: Optional[bool]
-    port_poe_standard: Optional[str]
-    # The PoE the device at the far end takes over this cable: a host
-    # interface's, an access point's when the cable is in its uplink, or the
-    # one a switch or a router takes through that port (#634).
-    poe_needed: Optional[str]
-    # The far end's own type and speed (#726), the port's or the interface's.
-    media: Optional[str]
-    speed: Optional[str]
-    host_id: Optional[UUID]
-    hostname: Optional[str]
-    host_kind: Optional[str]
-    interface_id: Optional[UUID]
-    interface: Optional[str]
-    interface_ip: Optional[str]
-    # `static` / `dhcp` / `none` (#134): a NULL `interface_ip` alone can't
-    # tell a DHCP lease from no address at all.
-    interface_addressing: Optional[str]
-    # The interface is a member of this host bond; its address lives on the
-    # bond's device row (`bond_ip` / `bond_addressing`), not on the member.
-    bond_name: Optional[str]
-    bond_ip: Optional[str]
-    bond_addressing: Optional[str]
-
-
 class OverviewPort(BaseModel):
     id: UUID
     appliance_id: UUID
@@ -152,8 +110,11 @@ class OverviewPort(BaseModel):
     # #583, both derived from the cable: how this port powers the device at
     # the far end, and — on a port that takes PoE — how that end powers this
     # appliance. Null = no PoE device there.
+    # An injector on the cable, nearer to the device, takes this port's place
+    # (#749): `poe_out` is null, and the end it powers names it.
     poe_out: Optional[PoeState]
     poe_in: Optional[PoeState]
+    poe_injector: Optional[PoeInjector]
     role: str
     # The VLANs it carries (#632), null = not recorded: an id, and text of
     # ids and ranges ("20,30,60-65").
@@ -166,6 +127,8 @@ class OverviewPort(BaseModel):
     created_at: datetime
     updated_at: datetime
     peer: Optional[PortPeer]
+    # What its cable passes through (#749), from this port outwards.
+    path: list[PathStep]
     # A WAN port's Internet line (#361), when recorded.
     uplink: Optional[UplinkRead] = None
 
@@ -322,12 +285,19 @@ def read_appliances_overview(
 
     # A link is stored once, from `port_id`; either side may be ours.
     port_link: dict[UUID, tuple[str, UUID]] = {}
+    cable_of: dict[UUID, tuple[UUID, bool]] = {}  # the cable, and whether it is stored from the other end
     for link in session.exec(scope_list(select(ApplianceLink), ApplianceLink, ctx)).all():
         if link.peer_port_id is not None:
+            cable_of[link.peer_port_id] = link.id, True
             port_link[link.port_id] = ("port", link.peer_port_id)
             port_link[link.peer_port_id] = ("port", link.port_id)
         elif link.peer_interface_id is not None:
             port_link[link.port_id] = ("iface", link.peer_interface_id)
+        cable_of[link.port_id] = link.id, False
+    paths = load_paths(session, ApplianceLink, (
+        cable for port_id, (cable, _) in cable_of.items()
+        if port_id in ports and ports[port_id].appliance_id in target_ids
+    ))
 
     iface_ids = {peer for kind, peer in port_link.values() if kind == "iface"}
     ifaces = (
@@ -408,61 +378,22 @@ def read_appliances_overview(
 
     def _peer(port_id: UUID) -> Optional[PortPeer]:
         kind, far = port_link.get(port_id, (None, None))
-        empty = dict.fromkeys(PortPeer.model_fields, None)
         if kind == "port" and far in ports:
-            fp = ports[far]
-            fa = appliances[fp.appliance_id]
-            return PortPeer(
-                **{
-                    **empty,
-                    "kind": "appliance",
-                    "appliance_id": fa.id,
-                    "appliance_name": fa.name,
-                    "appliance_kind": fa.kind,
-                    "port_id": fp.id,
-                    "port_number": fp.number,
-                    "port_label": fp.label,
-                    "port_role": fp.role,
-                    "port_printed_number": fp.printed_number,
-                    "port_media": fp.media,
-                    "port_unnumbered_index": rank.get(fp.id),
-                    "port_poe": fp.poe,
-                    "port_poe_standard": fp.poe_standard,
-                    "poe_needed": port_poe_needed(fa, fp),
-                    "media": fp.media,
-                    "speed": fp.speed,
-                }
-            )
+            return port_peer(appliances[ports[far].appliance_id], ports[far], rank.get(far))
         if kind == "iface" and far in ifaces and ifaces[far].host_id in hosts:
             i = ifaces[far]
-            h = hosts[i.host_id]
             b = bonds_by_id.get(i.bond_id) if i.bond_id else None
-            dev = bond_device.get(b.id) if b else None
-            return PortPeer(
-                **{
-                    **empty,
-                    "kind": "host",
-                    "host_id": h.id,
-                    "hostname": h.hostname,
-                    "host_kind": h.kind,
-                    "interface_id": i.id,
-                    "interface": interface_label(i, networks.get(i.network_id)),
-                    "interface_ip": i.ip,
-                    "interface_addressing": i.addressing,
-                    "poe_needed": i.poe_needed,
-                    "media": i.media,
-                    "speed": i.speed,
-                    "bond_name": b.name if b else None,
-                    "bond_ip": dev.ip if dev else None,
-                    "bond_addressing": dev.addressing if dev else None,
-                }
-            )
+            return interface_peer(i, hosts[i.host_id], networks.get(i.network_id), b, bond_device.get(b.id) if b else None)
         return None
 
     def _port(a: NetworkAppliance, p: AppliancePort) -> OverviewPort:
         peer = _peer(p.id)
         needed = port_poe_needed(a, p)
-        powered_here = peer is not None and peer.kind == "appliance"
+        cable, turned = cable_of.get(p.id, (None, False))
+        path = paths.get(cable, [])
+        path = path[::-1] if turned else path
+        far_poe = bool(peer.port_poe) if peer is not None and peer.kind == "appliance" else None
+        power, injector = poe_in(needed, path, far_poe, peer.port_poe_standard if peer else None)
         return OverviewPort(
             id=p.id,
             appliance_id=p.appliance_id,
@@ -475,9 +406,10 @@ def read_appliances_overview(
             media=p.media,
             poe=p.poe,
             poe_standard=p.poe_standard,
-            poe_out=poe_state(peer.poe_needed, p.poe, p.poe_standard) if peer else None,
+            poe_out=poe_out(peer.poe_needed, path[::-1], p.poe, p.poe_standard) if peer else None,
             poe_needed=needed,
-            poe_in=poe_state(needed, bool(peer.port_poe), peer.port_poe_standard) if powered_here else None,
+            poe_in=power,
+            poe_injector=injector,
             role=p.role,
             untagged_vlan=p.untagged_vlan,
             tagged_vlans=p.tagged_vlans,
@@ -487,6 +419,7 @@ def read_appliances_overview(
             created_at=p.created_at,
             updated_at=p.updated_at,
             peer=peer,
+            path=read_path(path),
             uplink=uplink_of.get(p.id),
         )
 
