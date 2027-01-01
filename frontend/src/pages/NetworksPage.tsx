@@ -5,8 +5,8 @@ import { Spinner } from "@heroui/react";
 import { Network as NetworkIcon, RefreshCw, Trash2 } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
-import { listAppliances } from "@/api/endpoints/appliances";
-import { listHostsOverview } from "@/api/endpoints/hosts";
+import { listAppliancesWhere } from "@/api/endpoints/appliances";
+import { listHostsOverviewOn } from "@/api/endpoints/hosts";
 import { deleteNetwork, listNetworkAddresses, listNetworkUsage, listNetworks } from "@/api/endpoints/networks";
 import { deleteOverlay, listOverlayRoutes, listOverlays } from "@/api/endpoints/overlays";
 import { getSiteOverview, listSites, siteOverviewKey } from "@/api/endpoints/sites";
@@ -211,13 +211,13 @@ export function NetworksPage() {
   // The Internet lines (#597) of the interfaces that go with the network; a
   // bond's own interface stays (#557), and so does its line. Read again each
   // time the dialog opens: it names what is about to go.
-  const hostRowsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview, enabled: deleteOpen, staleTime: 0 });
+  const hostRowsQ = useQuery({ queryKey: ["hosts", { on: selected?.id }], queryFn: () => listHostsOverviewOn(selected!.id), enabled: deleteOpen && !!selected, staleTime: 0 });
   const linesGoing = (hostRowsQ.data ?? [])
     .flatMap((h) => h.interfaces)
     .flatMap((i) => (i.network?.id === selected?.id && !i.represents_bond_id && i.uplink ? [i.uplink] : []));
 
   // The addresses of appliances on it (#624) go too.
-  const applianceRowsQ = useQuery({ queryKey: ["appliances"], queryFn: listAppliances, enabled: deleteOpen, staleTime: 0 });
+  const applianceRowsQ = useQuery({ queryKey: ["appliances", { on: selected?.id }], queryFn: () => listAppliancesWhere({ network_id: selected!.id }), enabled: deleteOpen && !!selected, staleTime: 0 });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteNetwork(id),

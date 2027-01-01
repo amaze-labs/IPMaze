@@ -194,7 +194,6 @@
     "typeNotRecorded": "種類は未登録",
     "noAddress": "アドレスなし",
     "selectAppliance": "ネットワーク機器を選択",
-    "selectPort": "ポートを選択",
     "showAll": "すべてのポートを表示",
     "showAllHint": "トランシーバー、アダプター、ブレイクアウトケーブルを使う場合。",
     "otherTypes": "その他のポートの種類",
@@ -206,7 +205,6 @@
     "noPortFree": "{{name}} に空きポートがありません",
     "noPortFits": "{{name}} に {{media}} に合う空きポートがありません",
     "noInterfaceFits": "{{media}} に合う空きインターフェースがありません",
-    "otherPortsFree_other": "別の種類の空きポートが {{count}} 個あります: {{types}}。別の機器を選ぶか、ブレイクアウトケーブルやアダプターを使う場合はすべてのポートを表示してください。",
-    "otherInterfacesFree_other": "別の種類の空きインターフェースが {{count}} 個あります: {{types}}。ブレイクアウトケーブルやアダプターを使う場合はすべてのポートを表示してください。"
+    "otherPortsFree_other": "別の種類の空きポートが {{count}} 個あります: {{types}}。別の機器を選ぶか、ブレイクアウトケーブルやアダプターを使う場合はすべてのポートを表示してください。"
   }
 }

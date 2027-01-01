@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import { APPLIANCES_OVERVIEW_KEY, listAppliancesOverview, setPortUplink } from "@/api/endpoints/appliances";
+import { applianceOverviewKey, getApplianceOverview, listAppliancesWhere, setPortUplink } from "@/api/endpoints/appliances";
 import type { PublicAddressesHandle } from "@/components/common/PublicAddressesField";
 import { UplinkFields } from "@/components/common/UplinkFields";
 import { Button } from "@/components/ui/Button";
@@ -38,7 +38,10 @@ export function SetUpLineDialog({
 }) {
   const { t } = useTranslation(["publicAddresses", "common"]);
   const queryClient = useQueryClient();
-  const appliancesQuery = useQuery({ queryKey: APPLIANCES_OVERVIEW_KEY, queryFn: listAppliancesOverview });
+  const routersQuery = useQuery({
+    queryKey: ["appliances", { routersAt: siteId }],
+    queryFn: () => listAppliancesWhere({ kind: ["router"], site_id: siteId }),
+  });
   const addresses = useRef<PublicAddressesHandle>(null);
 
   const speed = {
@@ -54,9 +57,14 @@ export function SetUpLineDialog({
   const [routerId, setRouterId] = useState<string | null>(null);
   const [portId, setPortId] = useState<string | null>(null);
 
-  const routers = (appliancesQuery.data ?? []).filter((a) => a.kind === "router" && a.site_id === siteId);
+  const routers = routersQuery.data ?? [];
   const router = routers.find((a) => a.id === routerId) ?? (routers.length === 1 ? routers[0] : null);
-  const ports = [...(router?.ports ?? [])]
+  const panel = useQuery({
+    queryKey: applianceOverviewKey(router?.id ?? ""),
+    queryFn: () => getApplianceOverview(router!.id),
+    enabled: !!router,
+  }).data;
+  const ports = [...(panel?.ports ?? [])]
     .filter((p) => !p.uplink)
     .sort((a, b) => Number(b.role === "wan") - Number(a.role === "wan") || a.number - b.number);
   const port = ports.find((p) => p.id === portId) ?? null;
@@ -84,7 +92,7 @@ export function SetUpLineDialog({
     save.mutate(list ?? draft.addresses);
   };
 
-  const none = appliancesQuery.isSuccess && !routers.length;
+  const none = routersQuery.isSuccess && !routers.length;
 
   return (
     <Modal isOpen onOpenChange={(open) => !open && onClose()} size="md">
@@ -136,7 +144,7 @@ export function SetUpLineDialog({
                         />
                       ))}
                     </SelectInput>
-                    {router && !ports.length && <ModalError>{t("setUp.noPort")}</ModalError>}
+                    {panel && !ports.length && <ModalError>{t("setUp.noPort")}</ModalError>}
                   </div>
                 </div>
                 <UplinkFields fixed value={draft} onChange={change} siteId={siteId} addressesRef={addresses} />

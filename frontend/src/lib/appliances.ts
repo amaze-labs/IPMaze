@@ -1,4 +1,4 @@
-import type { ApplianceOverview, NetworkAppliance, OverviewPort, PortPeer } from "@/api/schemas";
+import type { ApplianceOverview, OverviewPort, PortPeer } from "@/api/schemas";
 import { poeName, suppliesPoe, takesPoe } from "@/lib/poe";
 import i18n from "@/i18n";
 import { cabledPortName, isIntrinsicUplink, portName, printedNumber } from "@/lib/ports";
@@ -91,12 +91,6 @@ export const airUplink = (a: Pick<ApplianceOverview, "wireless_path">) => a.wire
  *  in it, and it takes none. */
 export const isAirPort = (a: Pick<ApplianceOverview, "kind" | "wireless_path">, p: Pick<OverviewPort, "number" | "role">) =>
   !!airUplink(a) && isIntrinsicUplink(p, a.kind);
-
-/** Those ports' ids, for the pickers of a cable's end: they take none. */
-export const airPortIds = (appliances: NetworkAppliance[]) =>
-  appliances
-    .filter((a) => a.wireless_uplink_id)
-    .flatMap((a) => a.ports.filter((p) => isIntrinsicUplink(p, a.kind)).map((p) => p.id));
 
 /** "4, 7–14, 26" */
 export function numberRanges(ns: number[]): string {

@@ -1,4 +1,3 @@
-import { isCloudKind } from "@/lib/cloud";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Waypoints, Router, Network as NetworkIcon } from "lucide-react";
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -6,6 +5,8 @@ import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/re
 import { ApiError } from "@/api/client";
 import { useTranslation } from "react-i18next";
 import type {
+  ApplianceKind,
+  Choice,
   MeshEntryIn,
   MeshRouterIn,
   Network,
@@ -17,8 +18,6 @@ import type {
 } from "@/api/schemas";
 import { createOverlay, listOverlays, putMeshSite, updateOverlay } from "@/api/endpoints/overlays";
 import { getNextIp, listNetworks } from "@/api/endpoints/networks";
-import { listHostsOverview } from "@/api/endpoints/hosts";
-import { listAppliances } from "@/api/endpoints/appliances";
 import { getSiteOverview, siteOverviewKey } from "@/api/endpoints/sites";
 import { locale } from "@/i18n";
 import { isTechnology, TECHNOLOGIES } from "@/lib/meshTechnologies";
@@ -27,6 +26,7 @@ import { intToIp, ipToInt, parseSubnet } from "@/lib/subnet";
 import { useSiteAccess } from "@/auth/siteAccess";
 import { chipClass } from "@/components/common/Chip";
 import { EntityMultiPicker } from "@/components/common/EntityMultiPicker";
+import { useChoices } from "@/components/common/useChoices";
 import { IpHint } from "@/components/networks/IpHint";
 import { MeshTopologySelect } from "@/components/networks/MeshTopologySelect";
 import { Button } from "@/components/ui/Button";
@@ -63,7 +63,6 @@ const isCidr = (s: string) => parseSubnet(s) !== null;
 type NewIface = { name: string; ip: string };
 /** A routing peer of the dialog, keyed `h:<host id>` or `a:<appliance id>`:
  *  a host gets an interface on the mesh, an appliance just an address. */
-type Peer = { key: string; kind: "host" | "appliance"; id: string; name: string; description: string | null };
 const hostKey = (id: string) => `h:${id}`;
 const applianceKey = (id: string) => `a:${id}`;
 const isApplianceKey = (key: string) => key.startsWith("a:");
@@ -114,8 +113,6 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
 
   const overlaysQ = useQuery({ queryKey: ["overlays"], queryFn: listOverlays, enabled: isOpen });
   const networksQ = useQuery({ queryKey: ["networks"], queryFn: listNetworks, enabled: isOpen });
-  const hostsQ = useQuery({ queryKey: ["hosts", "overview"], queryFn: listHostsOverview, enabled: isOpen });
-  const appliancesQ = useQuery({ queryKey: ["appliances"], queryFn: listAppliances, enabled: isOpen });
   // The site page's own cache: which meshes the site is already in.
   const overviewQ = useQuery({
     queryKey: siteOverviewKey(site.id),
@@ -207,39 +204,13 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
   // A new mesh, or one without a range yet: addresses come on Save.
   const needsRange = isNew || (!!overlay && !overlay.network_id);
 
-  const siteHosts = useMemo(
-    () =>
-      (hostsQ.data ?? [])
-        .filter((h) => h.site_id === site.id)
-        .sort((a, b) => a.hostname.localeCompare(b.hostname, locale(), { numeric: true })),
-    [hostsQ.data, site.id]
-  );
-  const hostById = useMemo(() => new Map((hostsQ.data ?? []).map((h) => [h.id, h])), [hostsQ.data]);
-  const siteAppliances = useMemo(
-    () =>
-      (appliancesQ.data ?? [])
-        // A component a provider runs is never a member (#717).
-        .filter((a) => a.site_id === site.id && !isCloudKind(a.kind))
-        .sort((a, b) => a.name.localeCompare(b.name, locale(), { numeric: true })),
-    [appliancesQ.data, site.id]
-  );
-  const peers = useMemo<Peer[]>(
-    () => [
-      ...siteHosts.map((h) => ({ key: hostKey(h.id), kind: "host" as const, id: h.id, name: h.hostname, description: h.description ?? null })),
-      ...siteAppliances.map((a) => ({
-        key: applianceKey(a.id),
-        kind: "appliance" as const,
-        id: a.id,
-        name: a.name,
-        description: [t(`appliances:kind.${a.kind}`), a.model].filter(Boolean).join(" · "),
-      })),
-    ],
-    [siteHosts, siteAppliances, t]
-  );
-  const peerByKey = useMemo(() => new Map(peers.map((p) => [p.key, p])), [peers]);
-  /** A peer's name: the lists, else (Edit, lists not loaded) the row. */
+  // The site's hosts and appliances, each host with its interface on the mesh.
+  const peers = useChoices("mesh_peer", { site_id: site.id, network_id: meshNetId }, { value: peerKeys.map(idOf), enabled: isOpen });
+  const peerDescription = (p: Choice) =>
+    p.kind === "appliance" ? [t(`appliances:kind.${p.type as ApplianceKind}`), p.model].filter(Boolean).join(" · ") : (p.description ?? "");
+  /** A peer's name: its row, else (Edit, not read yet) the mesh's. */
   const peerName = (key: string) =>
-    peerByKey.get(key)?.name ??
+    peers.get(idOf(key))?.name ??
     mesh?.routers.find((r) => (r.appliance_id ? applianceKey(r.appliance_id) : hostKey(r.host_id!)) === key)?.hostname ??
     "—";
 
@@ -252,9 +223,13 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
       const r = mesh.routers.find((x) => x.host_id === hostId && x.interface_id);
       if (r?.interface_id) return { id: r.interface_id, label: r.interface_label, ip: r.ip };
     }
-    const i = hostById.get(hostId)?.interfaces.find((x) => x.network?.id === meshNetId);
-    return i ? { id: i.id, label: i.label, ip: i.ip } : null;
+    const h = peers.current(hostId) ? peers.get(hostId) : undefined;
+    return h?.interface_id ? { id: h.interface_id, label: h.interface ?? null, ip: h.address ?? null } : null;
   };
+  /** Whether that is known: before it, a host already on the mesh would look
+   *  like a new row. */
+  const known = (key: string) => !meshNetId || isApplianceKey(key) || !!onMesh(key) || peers.current(idOf(key));
+  const allKnown = peerKeys.every(known);
 
   const siteNetworks = useMemo(
     () => (networksQ.data ?? []).filter((n) => n.site_id === site.id && !isMeshNetwork(n)),
@@ -289,10 +264,10 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
   };
 
   // Every picked peer with a blank new row gets next-ip, once per mesh, one
-  // after the other so each sees the last. Waits for the hosts overview:
-  // before it, a host already on the mesh would look like a new row.
+  // after the other so each sees the last. Waits until it is known which of
+  // them are on the mesh already.
   useEffect(() => {
-    if (!isOpen || !meshNetId || !meshSubnet || !hostsQ.data) return;
+    if (!isOpen || !meshNetId || !meshSubnet || !allKnown) return;
     const todo = peerKeys.filter(
       (id) => !onMesh(id) && !newIfaces[id]?.ip && asked.current.get(id) !== meshNetId
     );
@@ -303,7 +278,7 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
     })();
     // newIfaces is read, not watched: a row the user clears stays blank.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, meshNetId, meshSubnet, peerKeys, hostsQ.data]);
+  }, [isOpen, meshNetId, meshSubnet, peerKeys, allKnown]);
 
   // Another mesh picked: the new rows' addresses belonged to the old one.
   const onChoiceChange = (next: string) => {
@@ -534,14 +509,17 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
 
             <ModalColumns at="sm">
               <ModalSection icon={Router} title={t("mesh.dialog.sections.peers")} right={<span className={`${mono} text-xs text-default-400`}>{peerKeys.length}</span>}>
-                <EntityMultiPicker<Peer>
-                  items={peers}
-                  selectedIds={peerKeys}
-                  onChange={setPeerKeys}
-                  getKey={(p) => p.key}
-                  searchText={(p) => `${p.name} ${p.description ?? ""}`}
+                <EntityMultiPicker<Choice>
+                  items={peers.items}
+                  remote={peers.remote}
+                  selectedIds={peerKeys.map(idOf)}
+                  onChange={(ids) =>
+                    setPeerKeys(ids.map((id) => peerKeys.find((k) => idOf(k) === id) ?? (peers.get(id)?.kind === "appliance" ? applianceKey(id) : hostKey(id))))
+                  }
+                  getKey={(p) => p.id}
+                  searchText={(p) => `${p.name} ${peerDescription(p)}`}
                   getTitle={(p) => <span className="font-mono">{p.name}</span>}
-                  getDescription={(p) => p.description}
+                  getDescription={peerDescription}
                   renderChip={(p) => p.name}
                   chipTone={(p) => (p.kind === "appliance" ? "appliance" : "neutral")}
                   ariaLabel={t("mesh.dialog.peersPick", { site: site.name })}
@@ -674,7 +652,7 @@ export function MeshJoinModal({ site, mesh, isOpen, onClose }: MeshJoinModalProp
             <Button variant="outline" onPress={close}>
               {t("common:actions.cancel")}
             </Button>
-            <Button variant="primary" onPress={onSave} isLoading={save.isPending}>
+            <Button variant="primary" onPress={onSave} isLoading={save.isPending} isDisabled={!allKnown}>
               {t("common:actions.save")}
             </Button>
           </ModalFooter>

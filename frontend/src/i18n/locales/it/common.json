@@ -220,7 +220,6 @@
     "typeNotRecorded": "tipo non registrato",
     "noAddress": "nessun indirizzo",
     "selectAppliance": "Seleziona un apparato",
-    "selectPort": "Seleziona una porta",
     "showAll": "Mostra tutte le porte",
     "showAllHint": "Per un transceiver, un adattatore o un cavo breakout.",
     "otherTypes": "Altri tipi di porta",
@@ -235,8 +234,6 @@
     "noPortFits": "Nessuna porta libera su {{name}} è compatibile con {{media}}",
     "noInterfaceFits": "Nessuna interfaccia libera è compatibile con {{media}}",
     "otherPortsFree_one": "Ha {{count}} porta libera di un altro tipo: {{types}}. Scegli un altro apparato, o mostra tutte le porte se usi un cavo breakout o un adattatore.",
-    "otherPortsFree_other": "Ha {{count}} porte libere di altri tipi: {{types}}. Scegli un altro apparato, o mostra tutte le porte se usi un cavo breakout o un adattatore.",
-    "otherInterfacesFree_one": "{{count}} interfaccia libera è di un altro tipo: {{types}}. Mostra tutte le porte se usi un cavo breakout o un adattatore.",
-    "otherInterfacesFree_other": "{{count}} interfacce libere sono di altri tipi: {{types}}. Mostra tutte le porte se usi un cavo breakout o un adattatore."
+    "otherPortsFree_other": "Ha {{count}} porte libere di altri tipi: {{types}}. Scegli un altro apparato, o mostra tutte le porte se usi un cavo breakout o un adattatore."
   }
 }

@@ -297,7 +297,6 @@
     }
   },
   "connect": {
-    "hostFallback": "хост",
     "title": "Подключить порт",
     "to": "Подключить к",
     "hostInterface": "Интерфейс хоста",
@@ -452,7 +451,6 @@
     "pinnedHere": "закреплён здесь",
     "anyAp": "любая AP",
     "loadError": "Не удалось загрузить это устройство",
-    "applianceFallback": "устройство",
     "printLabel": "Печать этикетки",
     "count": {
       "ssids_one": "SSID",

@@ -205,7 +205,6 @@
     "typeNotRecorded": "Typ nicht erfasst",
     "noAddress": "keine Adresse",
     "selectAppliance": "Netzwerkgerät wählen",
-    "selectPort": "Port wählen",
     "showAll": "Alle Ports anzeigen",
     "showAllHint": "Für einen Transceiver, einen Adapter oder ein Breakout-Kabel.",
     "otherTypes": "Andere Porttypen",
@@ -220,8 +219,6 @@
     "noPortFits": "Kein freier Port an {{name}} passt zu {{media}}",
     "noInterfaceFits": "Keine freie Schnittstelle passt zu {{media}}",
     "otherPortsFree_one": "{{count}} Port eines anderen Typs ist frei: {{types}}. Wähle ein anderes Netzwerkgerät oder zeige alle Ports an, wenn du ein Breakout-Kabel oder einen Adapter verwendest.",
-    "otherPortsFree_other": "{{count}} Ports anderer Typen sind frei: {{types}}. Wähle ein anderes Netzwerkgerät oder zeige alle Ports an, wenn du ein Breakout-Kabel oder einen Adapter verwendest.",
-    "otherInterfacesFree_one": "{{count}} freie Schnittstelle hat einen anderen Typ: {{types}}. Zeige alle Ports an, wenn du ein Breakout-Kabel oder einen Adapter verwendest.",
-    "otherInterfacesFree_other": "{{count}} freie Schnittstellen haben andere Typen: {{types}}. Zeige alle Ports an, wenn du ein Breakout-Kabel oder einen Adapter verwendest."
+    "otherPortsFree_other": "{{count}} Ports anderer Typen sind frei: {{types}}. Wähle ein anderes Netzwerkgerät oder zeige alle Ports an, wenn du ein Breakout-Kabel oder einen Adapter verwendest."
   }
 }

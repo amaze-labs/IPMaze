@@ -269,7 +269,6 @@
     }
   },
   "connect": {
-    "hostFallback": "Host",
     "title": "Port verbinden",
     "to": "Verbinden mit",
     "hostInterface": "Host-Schnittstelle",
@@ -424,7 +423,6 @@
     "pinnedHere": "hier fest",
     "anyAp": "beliebiger AP",
     "loadError": "Dieses Netzwerkgerät konnte nicht geladen werden",
-    "applianceFallback": "Netzwerkgerät",
     "printLabel": "Etikett drucken",
     "count": {
       "ssids_one": "SSID",

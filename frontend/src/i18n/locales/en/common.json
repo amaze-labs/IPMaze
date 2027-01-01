@@ -205,7 +205,6 @@
     "typeNotRecorded": "type not recorded",
     "noAddress": "no address",
     "selectAppliance": "Select an appliance",
-    "selectPort": "Select a port",
     "showAll": "Show all ports",
     "showAllHint": "For a transceiver, an adapter or a breakout cable.",
     "otherTypes": "Other port types",
@@ -220,8 +219,6 @@
     "noPortFits": "No free port on {{name}} fits {{media}}",
     "noInterfaceFits": "No free interface fits {{media}}",
     "otherPortsFree_one": "It has {{count}} free port of another type: {{types}}. Pick another appliance, or show all ports if you use a breakout cable or an adapter.",
-    "otherPortsFree_other": "It has {{count}} free ports of other types: {{types}}. Pick another appliance, or show all ports if you use a breakout cable or an adapter.",
-    "otherInterfacesFree_one": "{{count}} free interface is of another type: {{types}}. Show all ports if you use a breakout cable or an adapter.",
-    "otherInterfacesFree_other": "{{count}} free interfaces are of other types: {{types}}. Show all ports if you use a breakout cable or an adapter."
+    "otherPortsFree_other": "It has {{count}} free ports of other types: {{types}}. Pick another appliance, or show all ports if you use a breakout cable or an adapter."
   }
 }

@@ -112,6 +112,7 @@ async function prefetchWorkspace(scope: string | null, limited: boolean, passwor
     withRows(listSitesOverview, (rows) => rows.map((s) => ({ path: `/api/sites/overview?site_id=${s.site_id}`, body: [s] }))),
     withRows(listAppliancesOverview, (rows) => rows.map((a) => ({ path: `/api/appliances/overview?appliance_id=${a.id}`, body: [a] }))),
     withRows(listWifisOverview, (rows) => rows.map((w) => ({ path: `/api/wifis/overview?wifi_id=${w.wifi_id}`, body: [w] }))),
+    withRows(listAppliances, (rows) => [{ path: `/api/appliances?kind=vnet`, body: rows.filter((a) => a.kind === "vnet") }]),
     // A site's tunnels are the ones with an end there.
     withRows(() => listSiteVpns(), (rows) => sites.map((s) => ({
       path: `/api/site-vpns?site_id=${s.id}`,
@@ -124,7 +125,7 @@ async function prefetchWorkspace(scope: string | null, limited: boolean, passwor
       ],
       scope, askedFirst, halt,
     ),
-    getCounts, listNetworkUsage, listHosts, listClusters, listLabels, listAppliances,
+    getCounts, listNetworkUsage, listHosts, listClusters, listLabels,
     listVips, listInterfaces, listHostLinks, () => listBonds(), listApplianceLinks,
     listInterfaceBridges, getNavLinks, getAppVersion,
     // What an access kept to some sites (#742) is refused is not missing.
