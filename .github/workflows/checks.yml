@@ -42,7 +42,7 @@ jobs:
       rehearse: ${{ steps.changed.outputs.rehearse }}
       rebuild: ${{ steps.changed.outputs.rebuild }}
       build_matrix: ${{ steps.changed.outputs.build_matrix }}
-      publish_matrix: ${{ steps.changed.outputs.publish_matrix }}
+      images: ${{ steps.changed.outputs.images }}
     steps:
       # On a pull request, its merge into `main`: the first parent is `main`.
       # Otherwise the whole history: on `main` the last release is found from
@@ -73,15 +73,18 @@ jobs:
           rehearse=false
           [ -n "$base" ] && git diff --quiet "$base" HEAD -- .github/workflows .github/actions .github/scripts .github/what-to-check.json \
             || rehearse=true
-          # The images to try are the ones that changed, whatever is checked.
+          # Images to try are offered when this changes one, and then they are
+          # all built: one tag for the whole deployment.
           .github/scripts/what-changed.sh "$base" > "$RUNNER_TEMP/images"
+          .github/scripts/what-changed.sh "" > "$RUNNER_TEMP/all"
           # A change to what decides the checks runs them all.
           [ -n "$base" ] && git diff --quiet "$base" HEAD -- .github/workflows/checks.yml .github/scripts/what-changed.sh .github/what-to-check.json \
             || base=""
           .github/scripts/what-changed.sh "$base" > "$RUNNER_TEMP/changed"
           {
             grep '^verify=' "$RUNNER_TEMP/changed"
-            grep -E '^(rebuild|build_matrix|publish_matrix)=' "$RUNNER_TEMP/images"
+            grep '^rebuild=' "$RUNNER_TEMP/images"
+            grep -E '^(images|build_matrix)=' "$RUNNER_TEMP/all"
             echo "rehearse=$rehearse"
           } | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
@@ -175,8 +178,10 @@ jobs:
           fi
           echo "Every check this change needs has passed."
 
-  # The images this pull request or this branch changes, for a test
-  # deployment. The `preview` environment makes it start only when one of its
+  # Every image, as this pull request or this branch makes it and all under one
+  # tag, for a test deployment: offered when it changes at least one. None is
+  # the last release's under a new tag, `main` may have changed it since. The
+  # `preview` environment makes it start only when one of its
   # reviewers approves it (Review deployments, on the run), once every check
   # has passed; never required, so a pull request merges without it. Not on a
   # fork: its code would be published under our name, and its token can't push
@@ -184,7 +189,7 @@ jobs:
   # The conditions name `ready`: GitHub's implicit success() would skip these
   # jobs whenever a verify-* had nothing to check (#480).
   preview:
-    name: Preview image
+    name: Preview images
     needs: [changes, ready]
     if: >-
       !cancelled() && needs.ready.result == 'success' &&
@@ -261,7 +266,7 @@ jobs:
     if: "!cancelled() && needs.preview-build.result == 'success'"
     runs-on: ubuntu-latest
     strategy:
-      matrix: ${{ fromJSON(needs.changes.outputs.publish_matrix || '{"include":[]}') }}
+      matrix: ${{ fromJSON(needs.changes.outputs.images || '{"include":[]}') }}
     permissions:
       contents: read
       packages: write

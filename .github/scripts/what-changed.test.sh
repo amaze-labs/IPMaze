@@ -35,7 +35,6 @@ change docs/api.md
 expect verify '[]' HEAD^
 expect rebuild '[]' HEAD^
 expect build_matrix '{"include":[]}' HEAD^
-expect publish_matrix '{"include":[]}' HEAD^
 change docs/demo-workspace.json
 expect verify '["backend"]' HEAD^
 expect rebuild '[]' HEAD^
@@ -48,7 +47,6 @@ expect rebuild '["api"]' HEAD^
 change integrations/position/main.go
 expect verify '["position"]' HEAD^
 expect rebuild '["position"]' HEAD^
-expect publish_matrix '{"include":[{"key":"position","name":"ipmaze-position","context":"integrations/position"}]}' HEAD^
 expect verify '["backend","frontend","image","position"]' HEAD~3
 if "$here/what-changed.sh" nope > /dev/null 2>&1; then
   echo "FAIL: an unknown base must be refused" >&2; exit 1

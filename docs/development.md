@@ -159,13 +159,13 @@ Other workflows:
   to `main`, over everything that changed since the last release: two pull
   requests can each be green and still break together. Which path starts what
   is in `.github/what-to-check.json`.
-  After the checks, a pull request that changes an image shows a *Preview image*
+  After the checks, a pull request that changes an image shows a *Preview images*
   job that waits for a maintainer: approved (*Review deployments*), it publishes
-  every image the pull request changes, as it would be once merged, tagged
-  `pr-<number>-<commit>`, to try on a test instance. It blocks nothing, moves no
-  other tag and is never offered on a fork's pull request. A test database it
-  migrates may not start again with the released version if the pull request is
-  dropped.
+  every image, the integrations' too, as it would be once merged and all under
+  one tag, `pr-<number>-<commit>`, to try on a test instance. It blocks nothing,
+  moves no other tag and is never offered on a fork's pull request. A test
+  database it migrates may not start again with the released version if the pull
+  request is dropped.
   For work that has no pull request yet, start it by hand on the branch:
   *Actions > Checks > Run workflow*, or `gh workflow run checks.yml --ref
   <branch>`. It checks what the branch changed since it left `main`, then offers
