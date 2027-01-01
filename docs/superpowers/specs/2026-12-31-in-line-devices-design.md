@@ -135,9 +135,9 @@ The web app never reaches `main` before the API it needs: everything stays on th
 
 ## Done when
 
-- [ ] Two cables on one position, two saves at once: one is refused
-- [ ] The same path reads correctly from both ends, for each kind of cable
-- [ ] Disconnecting frees the positions; deleting a device leaves its cables
-- [ ] An access point behind an injector reads as powered, and the switch doesn't count it
-- [ ] A workspace with paths survives export and import, host links included
-- [ ] Workspaces without in-line devices look and draw as before
+- [x] Two cables on one position, two saves at once: one is refused
+- [x] The same path reads correctly from both ends, for each kind of cable
+- [x] Disconnecting frees the positions; deleting a device leaves its cables
+- [x] An access point behind an injector reads as powered, and the switch doesn't count it
+- [x] A workspace with paths survives export and import, host links included
+- [x] Workspaces without in-line devices look and draw as before

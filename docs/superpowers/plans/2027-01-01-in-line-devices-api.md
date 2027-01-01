@@ -87,7 +87,7 @@
 
 **Files:** `frontend/src/api/schemas.ts` (`device_id` in a step, nullable fields), `lib/inLine.ts`, `lib/infra/cabling.ts`, `App.tsx`, `Sidebar.tsx`, `vite.config.ts` (`SPA_ROUTES`), `lib/offlinePrefetch.ts`, `scripts/check-offline-fill.mjs`, global search, `MentionsSection`, `lib/pageLinks.ts`, `lib/counts.ts`, the token limits texts
 
-- [ ] Walk through in the browser against the real API: list, form, page, search, offline copy, a viewer; commit
+- [x] Walk through in the browser against the real API: list, form, page, search, offline copy, a viewer; commit
 
 ### Task 7: Connect, ports, interfaces
 
@@ -100,5 +100,5 @@
 
 ### Task 9: Finish
 
-- [ ] `docs/`, `README.md` where it lists what is recorded, `CLAUDE.md` domain model, `frontend/CLAUDE.md`, the nine languages (`i18n-coverage`), the README screenshots the demo changes
-- [ ] Every item of the design's "Done when" tried on the built image; then the pull request
+- [x] `docs/`, `README.md` where it lists what is recorded, `CLAUDE.md` domain model, `frontend/CLAUDE.md`, the nine languages (`i18n-coverage`), the README screenshots the demo changes
+- [x] Every item of the design's "Done when" tried on the built image; then the pull request
